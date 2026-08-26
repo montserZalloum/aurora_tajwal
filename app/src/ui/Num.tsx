@@ -1,0 +1,47 @@
+import { cn } from '../lib/utils'
+import { fmtHours, fmtMoney, fmtNum, fmtInt } from '../lib/format'
+
+type Props = {
+  value: number
+  kind?: 'int' | 'num' | 'hours' | 'money'
+  dp?: number
+  /** DS-24: negatives red-500, totals blue-600 */
+  tone?: 'auto' | 'plain' | 'total' | 'good' | 'bad' | 'muted'
+  bold?: boolean
+  suffix?: string
+  className?: string
+}
+
+/**
+ * DS-11 / DS-51 — every number in the system renders through here:
+ * monospace, tabular, LTR-isolated inside the RTL page, semantically coloured.
+ */
+export function Num({ value, kind = 'num', dp, tone = 'auto', bold, suffix, className }: Props) {
+  const text =
+    kind === 'int' ? fmtInt(value)
+    : kind === 'hours' ? fmtHours(value)
+    : kind === 'money' ? fmtMoney(value, dp ?? 3)
+    : fmtNum(value, dp ?? 2)
+
+  const resolved = tone === 'auto' ? (value < 0 ? 'bad' : 'plain') : tone
+  return (
+    <span
+      className={cn(
+        'num',
+        bold && 'font-bold',
+        resolved === 'bad' && 'text-red-500',
+        resolved === 'good' && 'text-emerald-600',
+        resolved === 'total' && 'text-blue-600 font-bold',
+        resolved === 'muted' && 'text-slate-400',
+        className,
+      )}
+    >
+      {text}{suffix ? <span className="text-[0.85em] opacity-70">{suffix}</span> : null}
+    </span>
+  )
+}
+
+/** Latin/code strings (job numbers, IBANs, PO refs) — LTR + mono, DS-51. */
+export function Code({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <span className={cn('num font-medium', className)}>{children}</span>
+}

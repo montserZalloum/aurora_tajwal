@@ -1,0 +1,22 @@
+# OS
+.DS_Store
+
+# Secrets — contains STITCH_API_KEY
+.mcp.json
+
+# Node
+node_modules/
+dist/
+dist-ssr/
+*.local
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Claude local state
+.claude/settings.local.json
+.claude/scheduled_tasks.lock

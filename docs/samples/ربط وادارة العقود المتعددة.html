@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>تجوال — ربط وإدارة العقود المتعددة (E-3)</title>
+
+  <!-- Google Fonts: Cairo (Arabic) & JetBrains Mono (Numbers & Rates) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* ERP Custom Scrollbars (DS-46) */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+
+<body class="h-screen w-screen overflow-hidden flex flex-col bg-slate-100 text-slate-800 select-none font-sans text-xs">
+
+  <!-- ========================================================================= -->
+  <!-- 1. APP SHELL: Dark Top Bar (DS-01 to DS-04)                               -->
+  <!-- ========================================================================= -->
+  <header class="bg-slate-900 text-white h-9 px-3 flex items-center justify-between border-b border-slate-800 shrink-0">
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-1.5 font-bold text-slate-100">
+        <i data-lucide="layers" class="w-4 h-4 text-blue-400"></i>
+        <span>تجوال — محرك العقود والامتثال المالي</span>
+        <span class="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.2 rounded font-mono border border-slate-700">v1.1</span>
+      </div>
+
+      <div class="h-3.5 w-px bg-slate-700 mx-1"></div>
+
+      <!-- Pulse Dot Connection Indicator -->
+      <div class="flex items-center gap-1.5 text-[11px] text-slate-300">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span>متصل بقاعدة البيانات المركزية</span>
+      </div>
+
+      <!-- Shortcuts Legend (DS-55) -->
+      <div class="hidden lg:flex items-center gap-2 text-[10px] text-slate-400 mr-4">
+        <span class="bg-slate-800 border border-slate-700 px-1.5 py-0.5 rounded font-mono text-slate-300">F3</span> بحث موظف
+        <span class="bg-slate-800 border border-slate-700 px-1.5 py-0.5 rounded font-mono text-slate-300">Ctrl+N</span> عقد جديد
+        <span class="bg-slate-800 border border-slate-700 px-1.5 py-0.5 rounded font-mono text-slate-300">Ctrl+S</span> حفظ التعديلات
+      </div>
+    </div>
+
+    <!-- Right Live System Context -->
+    <div class="flex items-center gap-3 text-slate-300 text-xs">
+      <span class="text-[10px] text-slate-400 font-semibold">حالات التعدد النشطة:</span>
+      <span class="font-mono font-bold text-blue-400 bg-blue-950/60 border border-blue-800 px-2 py-0.5 rounded text-[11px]">18 موظف (Multi-Contract)</span>
+    </div>
+  </header>
+
+  <!-- ========================================================================= -->
+  <!-- 2. SUB-HEADER & LIVE EMPLOYEE SEARCH SELECTOR                             -->
+  <!-- ========================================================================= -->
+  <div class="bg-white border-b border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-sm">
+    
+    <!-- Employee Quick Search & Info -->
+    <div class="flex items-center gap-3">
+      <div class="relative">
+        <div class="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none text-slate-400">
+          <i data-lucide="search" class="w-3.5 h-3.5"></i>
+        </div>
+        <input
+          type="text"
+          id="search-employee-input"
+          placeholder="ابحث بالاسم أو الرقم الوظيفي (F3)..."
+          class="text-xs pr-8 pl-12 py-1.5 border border-slate-300 rounded w-64 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 font-sans"
+          value="رائد عتويل (82308)"
+          onkeydown="handleSearchKeyDown(event)"
+        >
+        <span class="absolute inset-y-0 left-0 pl-2 flex items-center text-[10px] font-mono text-slate-400">F3</span>
+      </div>
+
+      <div class="h-6 w-px bg-slate-200 mx-1"></div>
+
+      <!-- Active Employee Profile Summary -->
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded bg-blue-100 border border-blue-300 text-blue-800 font-bold flex items-center justify-center text-xs font-mono">
+          82308
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-slate-800 text-sm">رائد محمد عتويل</span>
+            <span class="text-[10px] bg-slate-100 text-slate-600 border border-slate-300 px-1.5 py-0.2 rounded font-mono">الرقم الوطني: 9881024512</span>
+            <span class="text-[10px] bg-emerald-100 text-emerald-800 border border-emerald-300 px-1.5 py-0.2 rounded font-bold">2 عقود نشطة</span>
+          </div>
+          <p class="text-[10px] text-slate-500 flex items-center gap-2">
+            <span>المهنة الأساسية: <strong>فني سلامة عامة</strong></span>
+            <span>•</span>
+            <span>الموقع: <strong>سمنترا (Cementra)</strong></span>
+            <span>•</span>
+            <span class="text-amber-700 font-semibold flex items-center gap-0.5">
+              <i data-lucide="alert-circle" class="w-3 h-3"></i> يوجد تزامن عقود نشط (496 ساعة/شهر)
+            </span>
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Actions & Shortcuts -->
+    <div class="flex items-center gap-2">
+      <button
+        type="button"
+        onclick="openNewContractModal()"
+        class="px-3 py-1.5 font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded shadow-sm transition flex items-center gap-1.5"
+      >
+        <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+        <span>إضافة عقد جديد</span>
+        <span class="text-[9px] opacity-80 font-mono">[Ctrl+N]</span>
+      </button>
+
+      <button
+        type="button"
+        onclick="saveAllChanges()"
+        class="px-3 py-1.5 font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded transition flex items-center gap-1"
+      >
+        <i data-lucide="save" class="w-3.5 h-3.5 text-slate-600"></i>
+        <span>حفظ التغييرات</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 3. MAIN WORKSPACE: Contracts Matrix, Analysis & Timeline                  -->
+  <!-- ========================================================================= -->
+  <main class="flex-1 overflow-y-auto p-3 space-y-3 bg-slate-100">
+
+    <!-- Top Alert & Compliance Banner (FR-EMP-16, PRD-INV-20) -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+      
+      <!-- Card 1: Multi-Contract Overlap Notice (FR-EMP-2 / FR-EMP-16) -->
+      <div class="bg-amber-50 border border-amber-300 rounded p-2.5 shadow-sm text-amber-900 space-y-1">
+        <div class="flex items-center justify-between font-bold text-xs">
+          <span class="flex items-center gap-1.5">
+            <i data-lucide="git-merge" class="w-4 h-4 text-amber-700"></i>
+            حالة تعدد العقود والتزامن (FR-EMP-2 / FR-EMP-16)
+          </span>
+          <span class="text-[10px] bg-amber-200 text-amber-900 px-1.5 rounded font-mono">16h/Day Detected</span>
+        </div>
+        <p class="text-[11px] text-amber-800 leading-relaxed">
+          يمتلك هذا الموظف <strong>عقدين متزامنين</strong> في موقع سمنترا. يتم احتساب الأجر والفوترة <u>لكل عقد بشكل مستقل</u>، بينما تخضع ساعات العمل المجمعة لاختبار الامتثال لقانون العمل الأردني (المادة 57/59) في طبقة الرقابة.
+        </p>
+      </div>
+
+      <!-- Card 2: Social Security Single Allocation Invariant (PRD-INV-20 / BR-9c) -->
+      <div class="bg-blue-50 border border-blue-300 rounded p-2.5 shadow-sm text-blue-900 space-y-1">
+        <div class="flex items-center justify-between font-bold text-xs">
+          <span class="flex items-center gap-1.5">
+            <i data-lucide="shield-check" class="w-4 h-4 text-blue-700"></i>
+            حتمية اشتراك الضمان والسلف (PRD-INV-20)
+          </span>
+          <span class="text-[10px] bg-blue-200 text-blue-900 px-1.5 rounded font-mono font-bold">العقد الأساسي #CNT-101</span>
+        </div>
+        <p class="text-[11px] text-blue-800 leading-relaxed">
+          تُقتطع اشتراكات الضمان الاجتماعي (7.5%) واقتطاعات السلف المركزية حصراً من <strong>العقد الأساسي المحدد بنجمة</strong>، ويمنع النظام تكرار الخصم على العقد الثانوي.
+        </p>
+      </div>
+
+      <!-- Card 3: Dual Pricing Rule (FR-BIL-1 / BR-15) -->
+      <div class="bg-slate-50 border border-slate-300 rounded p-2.5 shadow-sm text-slate-800 space-y-1">
+        <div class="flex items-center justify-between font-bold text-xs">
+          <span class="flex items-center gap-1.5">
+            <i data-lucide="dollar-sign" class="w-4 h-4 text-emerald-600"></i>
+            التسعير المزدوج (سعر العامل وسعر العميل)
+          </span>
+          <span class="text-[10px] bg-slate-200 text-slate-700 px-1.5 rounded font-mono">BR-15 Dual Pricing</span>
+        </div>
+        <p class="text-[11px] text-slate-600 leading-relaxed">
+          تُحسب الرواتب وفق ريت العامل الداخلي، وتصدر الفواتير للعميل وفق ريت ومسمى الفوترة التجاري المعتمد لكل عقد، بلا أي إدخال مزدوج.
+        </p>
+      </div>
+    </div>
+
+    <!-- Section Title -->
+    <div class="flex items-center justify-between pt-1">
+      <div class="flex items-center gap-2">
+        <h2 class="text-xs font-bold text-slate-800 uppercase tracking-wider">قائمة العقود المرتبطة بالموظف</h2>
+        <span class="text-[10px] text-slate-500 font-mono">(إجمالي العقود المسجلة: 2)</span>
+      </div>
+      <div class="text-[11px] text-slate-500">
+        <span class="font-bold text-blue-700">★</span> يشير إلى العقد الأساسي المعتمد للاستقطاعات المركزية
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- CONTRACTS TABLE / CARDS GRID (DS-20 to DS-25)                             -->
+    <!-- ========================================================================= -->
+    <div class="bg-white border border-slate-200 rounded shadow-sm overflow-hidden">
+      <table class="w-full text-xs text-right border-collapse">
+        <thead>
+          <tr class="bg-slate-50 border-b border-slate-200 text-[10px] text-slate-600 font-semibold uppercase">
+            <th class="p-2.5 text-center w-12">الأساسي</th>
+            <th class="p-2.5">رقم العقد & الموقع</th>
+            <th class="p-2.5">القسم الداخلي & الحزمة</th>
+            <th class="p-2.5">المسمى والدرجة (الداخلي)</th>
+            <th class="p-2.5">مسمى الفوترة (العميل)</th>
+            <th class="p-2.5 text-center">نوع الدوام</th>
+            <th class="p-2.5 text-left">ريت الموظف (Pay Rate)</th>
+            <th class="p-2.5 text-left">ريت الفوترة (Billing)</th>
+            <th class="p-2.5 text-center">فترة السريان</th>
+            <th class="p-2.5 text-center">العمل الإضافي</th>
+            <th class="p-2.5 text-center w-24">إجراءات</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200" id="contracts-tbody">
+          
+          <!-- Contract Row 1 (Primary) -->
+          <tr class="hover:bg-slate-50/90 transition bg-blue-50/20" id="contract-row-101">
+            <td class="p-2 text-center">
+              <button
+                type="button"
+                title="العقد الأساسي الحالي (اضغط لتغييره)"
+                class="text-amber-500 hover:text-amber-600 text-sm font-bold cursor-default"
+              >
+                ★
+              </button>
+            </td>
+            <td class="p-2">
+              <div class="font-mono font-bold text-blue-700">#CNT-101</div>
+              <div class="text-[11px] font-semibold text-slate-800 flex items-center gap-1">
+                <i data-lucide="map-pin" class="w-3 h-3 text-slate-400"></i> سمنترا (Cementra)
+              </div>
+            </td>
+            <td class="p-2">
+              <div class="font-semibold text-slate-800">السلامة العامة — صباحي</div>
+              <div class="text-[10px] text-slate-400 font-mono">WP: Base Plant 2026</div>
+            </td>
+            <td class="p-2">
+              <div class="font-bold text-slate-800">مشرف سلامة عامة صباحي</div>
+              <div class="text-[10px] text-slate-500">درجة: <span class="font-mono font-bold text-slate-700">HP (ضغط عالي)</span></div>
+            </td>
+            <td class="p-2">
+              <div class="font-semibold text-purple-900">Safety Officer (Day Shift)</div>
+              <div class="text-[10px] text-slate-400 font-mono">Ref: CEM-SAF-01</div>
+            </td>
+            <td class="p-2 text-center">
+              <span class="text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-300 px-2 py-0.5 rounded-full font-mono">
+                شهري (248h)
+              </span>
+            </td>
+            <td class="p-2 text-left font-mono">
+              <div class="font-bold text-slate-900 text-xs dir-ltr">500.0000 JOD</div>
+              <div class="text-[10px] text-slate-400 dir-ltr">راتب شهري ثابت</div>
+            </td>
+            <td class="p-2 text-left font-mono">
+              <div class="font-bold text-emerald-700 text-xs dir-ltr">850.0000 JOD</div>
+              <div class="text-[10px] text-emerald-600 dir-ltr">سعر البيع للعميل</div>
+            </td>
+            <td class="p-2 text-center font-mono text-[11px]">
+              <div class="text-slate-800 font-bold dir-ltr">2026-01-01</div>
+              <div class="text-slate-400 text-[10px] dir-ltr">إلى 2026-12-31</div>
+            </td>
+            <td class="p-2 text-center">
+              <span class="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-300 font-bold px-1.5 py-0.2 rounded">
+                مفعّل (125%)
+              </span>
+            </td>
+            <td class="p-2 text-center">
+              <div class="flex items-center justify-center gap-1">
+                <button onclick="editContract('101')" class="p-1 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded" title="تعديل العقد">
+                  <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                </button>
+                <button onclick="terminateContract('101')" class="p-1 text-slate-500 hover:text-red-600 hover:bg-slate-100 rounded" title="إنهاء / إغلاق العقد">
+                  <i data-lucide="ban" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+
+          <!-- Contract Row 2 (Secondary Overlapping) -->
+          <tr class="hover:bg-slate-50/90 transition" id="contract-row-102">
+            <td class="p-2 text-center">
+              <button
+                type="button"
+                onclick="makePrimary('102')"
+                title="اضغط لجعله العقد الأساسي للاستقطاعات"
+                class="text-slate-300 hover:text-amber-500 text-sm font-bold transition"
+              >
+                ☆
+              </button>
+            </td>
+            <td class="p-2">
+              <div class="font-mono font-bold text-slate-700">#CNT-102</div>
+              <div class="text-[11px] font-semibold text-slate-800 flex items-center gap-1">
+                <i data-lucide="map-pin" class="w-3 h-3 text-slate-400"></i> سمنترا (Cementra)
+              </div>
+            </td>
+            <td class="p-2">
+              <div class="font-semibold text-slate-800">السلامة العامة — مسائي</div>
+              <div class="text-[10px] text-slate-400 font-mono">WP: Night Operations</div>
+            </td>
+            <td class="p-2">
+              <div class="font-bold text-slate-800">فني مساندة ليلية</div>
+              <div class="text-[10px] text-slate-500">درجة: <span class="font-mono font-bold text-slate-700">Standard (عادي)</span></div>
+            </td>
+            <td class="p-2">
+              <div class="font-semibold text-purple-900">Night Safety Tech</div>
+              <div class="text-[10px] text-slate-400 font-mono">Ref: CEM-SAF-02</div>
+            </td>
+            <td class="p-2 text-center">
+              <span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded-full font-mono">
+                يوميات (Daily 12h)
+              </span>
+            </td>
+            <td class="p-2 text-left font-mono">
+              <div class="font-bold text-slate-900 text-xs dir-ltr">18.0000 JOD</div>
+              <div class="text-[10px] text-slate-400 dir-ltr">يومية لكل 16 ساعة</div>
+            </td>
+            <td class="p-2 text-left font-mono">
+              <div class="font-bold text-emerald-700 text-xs dir-ltr">32.0000 JOD</div>
+              <div class="text-[10px] text-emerald-600 dir-ltr">سعر البيع للعميل</div>
+            </td>
+            <td class="p-2 text-center font-mono text-[11px]">
+              <div class="text-slate-800 font-bold dir-ltr">2026-04-01</div>
+              <div class="text-slate-400 text-[10px] dir-ltr">إلى 2026-10-31</div>
+            </td>
+            <td class="p-2 text-center">
+              <span class="text-[10px] bg-slate-100 text-slate-600 border border-slate-300 font-bold px-1.5 py-0.2 rounded">
+                غير خاضع
+              </span>
+            </td>
+            <td class="p-2 text-center">
+              <div class="flex items-center justify-center gap-1">
+                <button onclick="editContract('102')" class="p-1 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded" title="تعديل العقد">
+                  <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                </button>
+                <button onclick="terminateContract('102')" class="p-1 text-slate-500 hover:text-red-600 hover:bg-slate-100 rounded" title="إنهاء / إغلاق العقد">
+                  <i data-lucide="ban" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- 4. CONTRACT TIMELINE OVERLAP VISUALIZER                                   -->
+    <!-- ========================================================================= -->
+    <div class="bg-white border border-slate-200 rounded p-3 shadow-sm space-y-2">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-1.5">
+        <span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+          <i data-lucide="calendar-range" class="w-3.5 h-3.5 text-blue-600"></i>
+          المخطط الزمني لتزامن العقود (Contract Overlap Timeline — 2026)
+        </span>
+        <span class="text-[10px] text-slate-400 font-mono">Asia/Amman Calendar</span>
+      </div>
+
+      <!-- Month Axis Headers (LTR Axis with Arabic context per §6.0) -->
+      <div class="grid grid-cols-12 gap-1 text-[10px] text-center font-mono font-bold text-slate-500 pt-1 border-b border-slate-100 pb-1">
+        <div>Jan 01</div>
+        <div>Feb 02</div>
+        <div>Mar 03</div>
+        <div class="text-amber-700 bg-amber-50 rounded">Apr 04</div>
+        <div class="text-amber-700 bg-amber-50 rounded">May 05</div>
+        <div class="text-amber-700 bg-amber-50 rounded">Jun 06</div>
+        <div class="text-amber-700 bg-amber-50 rounded">Jul 07</div>
+        <div class="text-amber-700 bg-amber-50 rounded">Aug 08</div>
+        <div class="text-amber-700 bg-amber-50 rounded">Sep 09</div>
+        <div class="text-amber-700 bg-amber-50 rounded">Oct 10</div>
+        <div>Nov 11</div>
+        <div>Dec 12</div>
+      </div>
+
+      <!-- Timeline Bars -->
+      <div class="space-y-2 pt-1 text-xs font-mono">
+        
+        <!-- Bar 1: Contract 101 (Full Year) -->
+        <div class="flex items-center gap-2">
+          <div class="w-24 text-[10px] font-bold text-slate-600 truncate">#CNT-101 (شهري)</div>
+          <div class="flex-1 grid grid-cols-12 gap-1 h-5 bg-slate-50 rounded p-0.5 border border-slate-200">
+            <div class="col-span-12 bg-blue-500/90 text-white text-[9px] rounded flex items-center justify-center font-bold px-2 shadow-xs">
+              العقد الأساسي — سمنترا صباحي (طوال العام 2026)
+            </div>
+          </div>
+        </div>
+
+        <!-- Bar 2: Contract 102 (Apr to Oct) -->
+        <div class="flex items-center gap-2">
+          <div class="w-24 text-[10px] font-bold text-slate-600 truncate">#CNT-102 (يوميات)</div>
+          <div class="flex-1 grid grid-cols-12 gap-1 h-5 bg-slate-50 rounded p-0.5 border border-slate-200">
+            <div class="col-start-4 col-span-7 bg-amber-500/90 text-white text-[9px] rounded flex items-center justify-center font-bold px-2 shadow-xs">
+              عقد متزامن مسائي (Apr - Oct)
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Overlap Footnote -->
+      <div class="text-[10px] text-amber-800 bg-amber-50/60 p-1.5 rounded border border-amber-200 flex items-center gap-1.5 mt-2">
+        <i data-lucide="info" class="w-3 h-3 text-amber-600 shrink-0"></i>
+        <span>منطقة التزامن النشطة (أبريل إلى أكتوبر): يتم تسجيل الحضور لكل عقد على حدة، وفي شبكة الدوام (T-1) يظهر كـ سطرين تحت نفس الموظف.</span>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ========================================================================= -->
+  <!-- 5. STATUS BAR (DS-08)                                                     -->
+  <!-- ========================================================================= -->
+  <footer class="bg-slate-900 text-slate-400 h-6 px-3 flex items-center justify-between border-t border-slate-800 shrink-0 text-[10px] font-mono">
+    <div class="flex items-center gap-3">
+      <span>المستخدم: رائد المهيرات (مدير الرواتب)</span>
+      <span>•</span>
+      <span>محرك القواعد: فعال</span>
+    </div>
+    <div class="flex items-center gap-3">
+      <span class="text-emerald-400 flex items-center gap-1">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> لا توجد أخطاء تعارض غير محلولة
+      </span>
+      <span>•</span>
+      <span class="text-slate-300 font-bold" id="current-date-footer"></span>
+    </div>
+  </footer>
+
+  <!-- ========================================================================= -->
+  <!-- 6. MODAL: ADD / EDIT CONTRACT (ERP DENSE MODAL - DS-43)                    -->
+  <!-- ========================================================================= -->
+  <div id="contract-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-400 rounded shadow-2xl w-full max-w-2xl overflow-hidden animate-zoomIn text-xs">
+      
+      <!-- Modal Header (Dark Slate-800 DS-43) -->
+      <div class="bg-slate-800 text-white px-3 py-2 flex items-center justify-between border-b border-slate-700">
+        <div class="flex items-center gap-2 font-bold text-xs">
+          <i data-lucide="file-plus" class="w-4 h-4 text-blue-400"></i>
+          <span id="modal-title">إضافة عقد عمل تشغيلي جديد</span>
+          <span class="text-[10px] font-mono bg-slate-700 text-slate-300 px-1.5 rounded">Person #82308</span>
+        </div>
+        <button onclick="closeContractModal()" class="text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-3.5 space-y-3 max-h-[80vh] overflow-y-auto bg-slate-50">
+        
+        <!-- Org Scope Section -->
+        <div class="bg-white border border-slate-200 rounded p-2.5 space-y-2">
+          <span class="text-[10px] font-bold text-slate-500 uppercase block border-b border-slate-100 pb-1">نطاق الموقع والقسم التجاري</span>
+          
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-600 mb-1">الموقع (Site) <span class="text-red-500">*</span></label>
+              <select id="modal-site" class="w-full text-xs p-1.5 border border-slate-300 rounded bg-white">
+                <option value="cementra">سمنترا (Cementra)</option>
+                <option value="phosphate">الفوسفات — الشيدية</option>
+                <option value="attarat">العطارات (Attarat)</option>
+                <option value="gas">مشروع الغاز (GAS)</option>
+                <option value="tadamon">التضامن (Tadamon)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-600 mb-1">القسم الداخلي <span class="text-red-500">*</span></label>
+              <select id="modal-dept" class="w-full text-xs p-1.5 border border-slate-300 rounded bg-white">
+                <option value="safety_day">السلامة العامة — صباحي</option>
+                <option value="safety_night">السلامة العامة — مسائي</option>
+                <option value="maint">الصيانة الميكانيكية</option>
+                <option value="scaffold">السقالات والتشدير</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-600 mb-1">حزمة العمل / أمر الشراء (PO/WP)</label>
+              <input type="text" id="modal-wp" placeholder="e.g. PO: OM106252" class="w-full text-xs p-1.5 border border-slate-300 rounded font-mono bg-white">
+            </div>
+          </div>
+        </div>
+
+        <!-- Titles & Dual Pricing Section (Worker Pay vs Client Billing) -->
+        <div class="bg-white border border-slate-200 rounded p-2.5 space-y-2">
+          <span class="text-[10px] font-bold text-slate-500 uppercase block border-b border-slate-100 pb-1">المسميات والريت المزدوج (BR-15 / FR-BIL-1)</span>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            
+            <!-- Worker Side (Internal) -->
+            <div class="bg-blue-50/50 border border-blue-200 rounded p-2 space-y-2">
+              <span class="text-[10px] font-bold text-blue-900 block">طرف الموظف والراتب (Payroll Side)</span>
+              
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-600 mb-1">المسمى الوظيفي الداخلي</label>
+                <select id="modal-title-internal" class="w-full text-xs p-1.5 border border-slate-300 rounded bg-white">
+                  <option value="welder">لحام أنابيب (Welder)</option>
+                  <option value="scaffolder">فني سقايل (Scaffolder)</option>
+                  <option value="safety">مشرف سلامة عامة</option>
+                  <option value="helper">عامل مساند / خدمات</option>
+                </select>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-600 mb-1">الدرجة المهنية</label>
+                  <select id="modal-grade" class="w-full text-xs p-1.5 border border-slate-300 rounded bg-white">
+                    <option value="hp">HP (ضغط عالي)</option>
+                    <option value="lp">LP (ضغط منخفض)</option>
+                    <option value="std">عادي (Standard)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-600 mb-1">نوع الدوام</label>
+                  <select id="modal-att-type" class="w-full text-xs p-1.5 border border-slate-300 rounded bg-white font-bold text-blue-700">
+                    <option value="شهري">شهري</option>
+                    <option value="شفتات">شفتات</option>
+                    <option value="يوميات">يوميات</option>
+                    <option value="مقطوع">مقطوع</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-600 mb-1">ريت أجر الموظف (JOD)</label>
+                <input type="text" id="modal-pay-rate" value="500.00" class="w-full text-xs font-mono font-bold p-1.5 border border-slate-300 rounded text-left dir-ltr bg-white" placeholder="0.00">
+              </div>
+            </div>
+
+            <!-- Client Side (Billing) -->
+            <div class="bg-purple-50/50 border border-purple-200 rounded p-2 space-y-2">
+              <span class="text-[10px] font-bold text-purple-900 block">طرف العميل والفوترة (Billing Side)</span>
+              
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-600 mb-1">مسمى الفوترة التجاري للعميل (FR-BIL-1)</label>
+                <input type="text" id="modal-billing-title" value="Safety Officer - Grade A" class="w-full text-xs p-1.5 border border-slate-300 rounded bg-white" placeholder="Billing Title as in Contract">
+              </div>
+
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-600 mb-1">ريت الفوترة للعميل (Billing Rate JOD)</label>
+                <input type="text" id="modal-billing-rate" value="850.00" class="w-full text-xs font-mono font-bold p-1.5 border border-slate-300 rounded text-left dir-ltr bg-white text-emerald-700" placeholder="0.00">
+              </div>
+
+              <div class="flex items-center gap-2 pt-3">
+                <input type="checkbox" id="modal-ot-eligible" checked class="w-4 h-4 text-blue-600 rounded">
+                <label for="modal-ot-eligible" class="text-[11px] font-semibold text-slate-700 cursor-pointer">
+                  مؤهل للعمل الإضافي (Overtime Eligible)
+                </label>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Validity Dates & Primary Status -->
+        <div class="bg-white border border-slate-200 rounded p-2.5 space-y-2">
+          <span class="text-[10px] font-bold text-slate-500 uppercase block border-b border-slate-100 pb-1">فترة سريان العقد وتعيين العقد الأساسي</span>
+          
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-600 mb-1">ساري من تاريخ (Effective From) <span class="text-red-500">*</span></label>
+              <input type="date" id="modal-valid-from" value="2026-01-01" class="w-full text-xs font-mono p-1.5 border border-slate-300 rounded bg-white text-right">
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-600 mb-1">ساري إلى تاريخ (Effective To)</label>
+              <input type="date" id="modal-valid-to" value="2026-12-31" class="w-full text-xs font-mono p-1.5 border border-slate-300 rounded bg-white text-right">
+            </div>
+
+            <div class="flex items-center gap-2 pt-4">
+              <input type="checkbox" id="modal-is-primary" class="w-4 h-4 text-amber-600 rounded">
+              <label for="modal-is-primary" class="text-[11px] font-bold text-slate-800 cursor-pointer flex items-center gap-1">
+                <span class="text-amber-600">★</span> تعيين كعقد أساسي للاستقطاعات
+              </label>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="bg-slate-100 px-3 py-2 border-t border-slate-200 flex items-center justify-between">
+        <span class="text-[10px] text-slate-500">يتم التحقق آلياً من عدم تضارب البيانات المالية</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeContractModal()" class="px-3 py-1.5 font-semibold text-slate-600 hover:text-slate-800 bg-white border border-slate-300 rounded">
+            إلغاء
+          </button>
+          <button type="button" onclick="saveContractFromModal()" class="px-4 py-1.5 font-bold text-white bg-blue-600 hover:bg-blue-700 rounded shadow-xs flex items-center gap-1">
+            <i data-lucide="check" class="w-3.5 h-3.5"></i>
+            <span>تثبيت العقد</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 7. VANILLA JAVASCRIPT: Logic, Keyboard Shortcuts & Invariant Checks       -->
+  <!-- ========================================================================= -->
+  <script>
+    // Initialize Lucide Icons
+    lucide.createIcons();
+
+    // Footer date in Western Numerals (DS-51)
+    document.getElementById('current-date-footer').innerText = new Date().toLocaleDateString('en-GB');
+
+    // Make Contract Primary (PRD-INV-20)
+    function makePrimary(contractId) {
+      const rows = document.querySelectorAll('#contracts-tbody tr');
+      rows.forEach(row => {
+        row.classList.remove('bg-blue-50/20');
+        const starBtn = row.querySelector('td:first-child button');
+        if (starBtn) {
+          starBtn.innerText = '☆';
+          starBtn.className = 'text-slate-300 hover:text-amber-500 text-sm font-bold transition';
+          starBtn.setAttribute('onclick', `makePrimary('${row.id.replace('contract-row-', '')}')`);
+        }
+      });
+
+      const selectedRow = document.getElementById('contract-row-' + contractId);
+      if (selectedRow) {
+        selectedRow.classList.add('bg-blue-50/20');
+        const starBtn = selectedRow.querySelector('td:first-child button');
+        if (starBtn) {
+          starBtn.innerText = '★';
+          starBtn.className = 'text-amber-500 hover:text-amber-600 text-sm font-bold cursor-default';
+          starBtn.removeAttribute('onclick');
+        }
+      }
+
+      alert(`تم تعيين العقد #CNT-${contractId} كعقد أساسي (Primary Contract). ستُوجَّه استقطاعات الضمان والسلف المركزية حصراً إلى هذا العقد وفقاً لـ PRD-INV-20.`);
+      lucide.createIcons();
+    }
+
+    // Modal Handlers
+    function openNewContractModal() {
+      document.getElementById('modal-title').innerText = 'إضافة عقد عمل تشغيلي جديد';
+      document.getElementById('contract-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeContractModal() {
+      document.getElementById('contract-modal').classList.add('hidden');
+    }
+
+    function editContract(id) {
+      document.getElementById('modal-title').innerText = `تعديل بيانات العقد #CNT-${id}`;
+      document.getElementById('contract-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function terminateContract(id) {
+      if (confirm(`هل أنت متأكد من إنهاء/إغلاق العقد #CNT-${id}؟ سيتم إيقاف احتساب الساعات له من تاريخ الإغلاق.`)) {
+        const row = document.getElementById('contract-row-' + id);
+        if (row) {
+          row.classList.add('opacity-40', 'bg-slate-100');
+          row.querySelector('td:nth-child(2)').innerHTML += '<span class="text-[9px] bg-red-100 text-red-700 px-1 rounded font-bold">منتهي</span>';
+        }
+      }
+    }
+
+    function saveContractFromModal() {
+      alert('تم حفظ العقد بنجاح وربطه بملف الموظف وسجل الفوترة.');
+      closeContractModal();
+    }
+
+    function saveAllChanges() {
+      alert('تم حفظ كافة إعدادات وربط العقود بنجاح في قاعدة البيانات.');
+    }
+
+    // Keyboard Shortcuts (F3 search, Ctrl+N new contract, Ctrl+S save)
+    function handleSearchKeyDown(e) {
+      if (e.key === 'Enter') {
+        alert('جاري جلب ملف الموظف والعقود التابعة له...');
+      }
+    }
+
+    document.addEventListener('keydown', function(e) {
+      // F3 Key
+      if (e.key === 'F3') {
+        e.preventDefault();
+        const searchInput = document.getElementById('search-employee-input');
+        searchInput.focus();
+        searchInput.select();
+      }
+      // Ctrl+N or Cmd+N
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        openNewContractModal();
+      }
+      // Ctrl+S or Cmd+S
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        saveAllChanges();
+      }
+      // Esc to close modal
+      if (e.key === 'Escape') {
+        closeContractModal();
+      }
+    });
+  </script>
+</body>
+</html>

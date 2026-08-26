@@ -1,0 +1,95 @@
+import { useState } from 'react'
+import { HelpCircle, ChevronLeft } from 'lucide-react'
+import { cn } from '../lib/utils'
+import { Num } from './Num'
+
+export type TraceStep = {
+  /** Which layer of the rules engine produced this (PRD §4.5). */
+  layer: 'مدخل' | 'استهداف' | 'أولوية' | 'قالب' | 'تجاوز' | 'ناتج'
+  label: string
+  detail?: React.ReactNode
+  value?: number
+  unit?: string
+  ruleRef?: string
+}
+
+/**
+ * G1 / PRD §4.5 — "لماذا هذا الرقم؟". Every payslip, billing and classification
+ * amount can hang one of these off itself. Click the marker to unfold the
+ * resolution trace that produced the number.
+ */
+export function WhyThisNumber({
+  value, kind = 'money', steps, title = 'لماذا هذا الرقم؟', className,
+}: {
+  value: number
+  kind?: 'money' | 'hours' | 'num'
+  steps: TraceStep[]
+  title?: string
+  className?: string
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <span className={cn('relative inline-flex items-center gap-1', className)}>
+      <Num value={value} kind={kind} bold />
+      <button
+        onClick={() => setOpen((o) => !o)}
+        title={title}
+        className={cn('text-slate-300 hover:text-blue-600 transition', open && 'text-blue-600')}
+      >
+        <HelpCircle className="w-3.5 h-3.5" />
+      </button>
+      {open && (
+        <>
+          <span className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div className="absolute z-50 top-5 left-0 w-[420px] bg-white border border-slate-400 rounded shadow-2xl text-right animate-zoomIn">
+            <div className="bg-slate-800 text-white px-2.5 py-1.5 text-[11px] font-bold flex items-center justify-between rounded-t">
+              <span>{title}</span>
+              <span className="num text-[9px] text-slate-400">§4.5 · G1</span>
+            </div>
+            <ol className="divide-y divide-slate-100">
+              {steps.map((s, i) => (
+                <li key={i} className="px-2.5 py-1.5 flex items-start gap-2 hover:bg-slate-50">
+                  <span className={cn(
+                    'text-[9px] font-bold rounded px-1.5 py-0.5 shrink-0 mt-0.5 border',
+                    s.layer === 'تجاوز' ? 'bg-red-50 text-red-700 border-red-200'
+                    : s.layer === 'ناتج' ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-slate-50 text-slate-600 border-slate-200',
+                  )}>{s.layer}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[11px] font-semibold text-slate-800">{s.label}</span>
+                    {s.detail && <span className="block text-[10px] text-slate-500 leading-snug">{s.detail}</span>}
+                  </span>
+                  {s.value !== undefined && (
+                    <span className="shrink-0 text-[11px]">
+                      <Num value={s.value} kind={kind === 'money' ? 'money' : 'num'} dp={kind === 'money' ? 3 : 2} bold />
+                      {s.unit && <span className="text-[9px] text-slate-400 mr-0.5">{s.unit}</span>}
+                    </span>
+                  )}
+                  {s.ruleRef && <span className="num text-[9px] text-slate-400 shrink-0 mt-1">{s.ruleRef}</span>}
+                </li>
+              ))}
+            </ol>
+            <div className="bg-slate-50 border-t border-slate-200 px-2.5 py-1.5 flex items-center justify-between rounded-b">
+              <span className="text-[10px] font-bold text-slate-600">الناتج النهائي</span>
+              <Num value={value} kind={kind} tone="total" />
+            </div>
+          </div>
+        </>
+      )}
+    </span>
+  )
+}
+
+/** Compact inline breadcrumb of the scope chain that resolved a rule (§4.2). */
+export function ScopeChain({ chain }: { chain: string[] }) {
+  return (
+    <span className="inline-flex items-center gap-1 flex-wrap">
+      {chain.map((c, i) => (
+        <span key={i} className="inline-flex items-center gap-1">
+          {i > 0 && <ChevronLeft className="w-3 h-3 text-slate-300" />}
+          <span className={cn('text-[10px] rounded px-1.5 py-0.5 border', i === chain.length - 1 ? 'bg-blue-50 text-blue-700 border-blue-200 font-bold' : 'bg-slate-50 text-slate-500 border-slate-200')}>{c}</span>
+        </span>
+      ))}
+    </span>
+  )
+}

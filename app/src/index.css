@@ -1,0 +1,39 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    @apply bg-slate-100 text-slate-800 font-sans text-xs antialiased;
+    margin: 0;
+  }
+  /* DS-11 / DS-51: numbers always LTR + monospace inside Arabic context */
+  .num { font-family: 'JetBrains Mono', ui-monospace, monospace; direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; display: inline-block; }
+  /* `.num` is authored for inline spans; DataTable also puts it on the numeric
+     <td>/<th> itself (DS-23). There `display: inline-block` takes the cell out
+     of the table box model and the row reflows as wrapping inline boxes — keep
+     the mono/LTR/tabular treatment, restore the cell box. */
+  td.num, th.num { display: table-cell; }
+  /* DS-46: thin ERP scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #f1f5f9; }
+  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  /* native controls keep the ERP density */
+  input[type="date"], input[type="time"], input[type="number"] { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .55; }
+}
+
+@layer components {
+  /* DS-33: disabled / computed field reads as read-only without explanation */
+  .fld { @apply w-full text-xs p-1.5 border border-slate-300 rounded bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition; }
+  .fld:disabled, .fld[readonly] { @apply bg-slate-100 text-slate-500 border-slate-200 cursor-not-allowed; }
+  .fld-num { @apply text-left; direction: ltr; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  .lbl { @apply block text-[10px] font-semibold text-slate-600 mb-1; }
+  /* DS-12 exemption (PRD 6.0-4): Arabic gets weight+colour, Latin keeps uppercase/tracking */
+  .micro { @apply text-[10px] font-semibold text-slate-500; }
+  .micro-en { @apply text-[10px] font-bold text-slate-500 uppercase tracking-widest; }
+  .card { @apply bg-white border border-slate-200 rounded shadow-sm; }
+  .ltr { direction: ltr; unicode-bidi: isolate; }
+}

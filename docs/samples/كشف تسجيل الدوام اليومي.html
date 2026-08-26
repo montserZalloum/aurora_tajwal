@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>تجوال — كشف الحضور اليومي للقسم (T-2)</title>
+
+  <!-- Google Fonts: Cairo (Arabic) & JetBrains Mono (Numbers & Times) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom Scrollbars (DS-46) */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+
+<body class="h-screen w-screen overflow-hidden flex flex-col bg-slate-100 text-slate-800 select-none font-sans text-xs">
+
+  <!-- ========================================================================= -->
+  <!-- 1. APP SHELL: Dark Top Bar (DS-01 to DS-04)                               -->
+  <!-- ========================================================================= -->
+  <header class="bg-slate-900 text-white h-9 px-3 flex items-center justify-between border-b border-slate-800 shrink-0">
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-1.5 font-bold text-slate-100">
+        <i data-lucide="calendar-check" class="w-4 h-4 text-blue-400"></i>
+        <span>تجوال — كشف تسجيل الدوام اليومي</span>
+        <span class="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.2 rounded font-mono border border-slate-700">T-2</span>
+      </div>
+
+      <div class="h-3.5 w-px bg-slate-700 mx-1"></div>
+
+      <!-- Offline/Sync Status Indicator (Tablet & Field DS-54) -->
+      <div class="flex items-center gap-1.5 text-[11px] text-emerald-400 bg-emerald-950/60 border border-emerald-800 px-2 py-0.5 rounded">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>جاهز للعمل الميداني (مزامنة متصلة)</span>
+      </div>
+
+      <!-- Shortcuts Legend -->
+      <div class="hidden lg:flex items-center gap-2 text-[10px] text-slate-400 mr-3">
+        <span class="bg-slate-800 border border-slate-700 px-1.5 py-0.5 rounded font-mono text-slate-300">F2</span> تعديل الساعات
+        <span class="bg-slate-800 border border-slate-700 px-1.5 py-0.5 rounded font-mono text-slate-300">Enter</span> التالي
+      </div>
+    </div>
+
+    <!-- Right Context Stats -->
+    <div class="flex items-center gap-3 text-slate-300 text-xs">
+      <div class="flex items-center gap-1">
+        <span class="text-[10px] text-slate-400">الموقع:</span>
+        <strong class="text-white">الفوسفات — الشيدية (JPMC)</strong>
+      </div>
+      <div class="h-3 w-px bg-slate-700"></div>
+      <div class="flex items-center gap-1">
+        <span class="text-[10px] text-slate-400">المشرف المسؤول:</span>
+        <span class="text-amber-400 font-semibold">م. خلدون المجالي</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================= -->
+  <!-- 2. FILTER & CONTEXT CONTROL TOOLBAR (Touch-friendly DS-54)                 -->
+  <!-- ========================================================================= -->
+  <div class="bg-white border-b border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-sm">
+    
+    <!-- Left Selectors (Date, Site, Department, Shift) -->
+    <div class="flex flex-wrap items-center gap-2.5">
+      
+      <!-- Date Navigator (Asia/Amman BR-5) -->
+      <div class="flex items-center bg-slate-50 border border-slate-300 rounded overflow-hidden">
+        <button onclick="changeDay(-1)" title="اليوم السابق" class="p-1.5 hover:bg-slate-200 text-slate-600 transition">
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+        <div class="flex items-center gap-1 px-2.5 py-1">
+          <i data-lucide="calendar" class="w-3.5 h-3.5 text-blue-600"></i>
+          <input
+            type="date"
+            id="sheet-date"
+            value="2026-08-18"
+            onchange="refreshSheet()"
+            class="text-xs font-mono font-bold bg-transparent border-0 focus:ring-0 text-slate-800 p-0 cursor-pointer text-center"
+          >
+        </div>
+        <button onclick="changeDay(1)" title="اليوم التالي" class="p-1.5 hover:bg-slate-200 text-slate-600 transition">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Department Selector -->
+      <div class="flex items-center gap-1 bg-slate-50 border border-slate-300 rounded px-2 py-1">
+        <span class="text-[10px] text-slate-500 font-semibold">القسم:</span>
+        <select id="select-dept" onchange="refreshSheet()" class="text-xs font-bold bg-transparent border-0 focus:ring-0 text-slate-800 p-0 cursor-pointer">
+          <option value="maint_crew_a">التعدين والصيانة — شفت (A1)</option>
+          <option value="maint_crew_b">التعدين والصيانة — شفت (B1)</option>
+          <option value="safety_day">السلامة العامة والبيئة</option>
+          <option value="housekeeping">الخدمات الفندقية والمساندة</option>
+        </select>
+      </div>
+
+      <!-- Shift Window Info -->
+      <div class="flex items-center gap-1.5 bg-blue-50 border border-blue-200 text-blue-900 px-2 py-1 rounded text-xs">
+        <i data-lucide="clock" class="w-3.5 h-3.5 text-blue-600"></i>
+        <span>الشفت المعتمد:</span>
+        <strong class="font-mono font-bold">صباحي (06:00 - 18:00) 12h</strong>
+      </div>
+
+      <!-- Exceptions Only Filter Toggle -->
+      <label class="flex items-center gap-1.5 cursor-pointer bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded px-2 py-1 text-xs">
+        <input type="checkbox" id="toggle-exceptions-only" onchange="filterExceptionsOnly(this.checked)" class="w-3.5 h-3.5 text-blue-600 rounded">
+        <span class="font-semibold text-slate-700">عرض الاستثناءات فقط</span>
+      </label>
+    </div>
+
+    <!-- Action Buttons (Touch Friendly DS-54) -->
+    <div class="flex items-center gap-2">
+      
+      <!-- Preload Suggested Fill Button (FR-ATT-11) -->
+      <button
+        type="button"
+        onclick="preloadSuggestedFill()"
+        title="تعبئة ساعات الشفت المقترحة آلياً للموظفين المسجلين"
+        class="h-8 px-3 font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 border border-slate-300 rounded transition flex items-center gap-1.5"
+      >
+        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-600"></i>
+        <span>تحميل المقترح التلقائي</span>
+      </button>
+
+      <!-- Supervisor Daily Sign-off Button (FR-ATT-7 / DS-59) -->
+      <button
+        type="button"
+        id="btn-signoff"
+        onclick="openSignOffModal()"
+        class="h-8 px-4 font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded shadow-xs transition flex items-center gap-1.5"
+      >
+        <i data-lucide="check-check" class="w-4 h-4"></i>
+        <span>اعتماد وتوقيع الكشف اليومي</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 3. KPI SUMMARY STRIP (DS-04 / DS-40)                                      -->
+  <!-- ========================================================================= -->
+  <div class="bg-white border-b border-slate-200 px-4 py-1.5 flex flex-wrap items-center justify-between gap-4 text-xs shrink-0">
+    <div class="flex items-center gap-4 text-slate-600">
+      <div class="flex items-center gap-1.5">
+        <span class="text-[10px] text-slate-400 font-semibold uppercase">إجمالي كشف القسم:</span>
+        <span class="font-mono font-bold text-slate-900 text-sm" id="stat-total">7</span>
+      </div>
+      <div class="h-3 w-px bg-slate-200"></div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        <span class="text-[10px] text-slate-400 font-semibold uppercase">حضور مكتمل:</span>
+        <span class="font-mono font-bold text-emerald-700 text-sm" id="stat-present">5</span>
+      </div>
+      <div class="h-3 w-px bg-slate-200"></div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-red-500"></span>
+        <span class="text-[10px] text-slate-400 font-semibold uppercase">غياب:</span>
+        <span class="font-mono font-bold text-red-700 text-sm" id="stat-absent">1</span>
+      </div>
+      <div class="h-3 w-px bg-slate-200"></div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+        <span class="text-[10px] text-slate-400 font-semibold uppercase">إجازات رسمية:</span>
+        <span class="font-mono font-bold text-blue-700 text-sm" id="stat-leave">1</span>
+      </div>
+      <div class="h-3 w-px bg-slate-200"></div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+        <span class="text-[10px] text-slate-400 font-semibold uppercase">استثناءات / إضافي:</span>
+        <span class="font-mono font-bold text-amber-700 text-sm" id="stat-exceptions">2</span>
+      </div>
+    </div>
+
+    <!-- Total Hours Metric -->
+    <div class="flex items-center gap-2 font-mono text-xs bg-slate-50 border border-slate-200 px-2.5 py-0.5 rounded">
+      <span class="text-[10px] text-slate-500 font-sans font-semibold">مجموع الساعات المعتمدة:</span>
+      <span class="font-bold text-blue-700 text-sm dir-ltr" id="stat-total-hours">74.0 h</span>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 4. MAIN ATTENDANCE TABLE (DS-20 to DS-25 / DS-56)                         -->
+  <!-- ========================================================================= -->
+  <main class="flex-1 overflow-auto p-3 bg-slate-100">
+    <div class="bg-white border border-slate-200 rounded shadow-xs overflow-hidden">
+      <table class="w-full text-xs text-right border-collapse">
+        
+        <!-- Sticky Table Header (DS-25) -->
+        <thead class="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-[10px] text-slate-600 font-semibold uppercase">
+          <tr>
+            <th class="p-2 text-center w-8">#</th>
+            <th class="p-2 w-20">الرقم الموحد</th>
+            <th class="p-2 min-w-[160px]">اسم الموظف والمسمى التعاقدي</th>
+            <th class="p-2 text-center w-24">النمط والمطلوب</th>
+            <th class="p-2 text-center w-20">وقت الدخول</th>
+            <th class="p-2 text-center w-20">وقت الخروج</th>
+            <th class="p-2 text-center w-20">ساعات الجهاز</th>
+            <th class="p-2 text-center w-28 bg-blue-50/50 text-blue-900 border-x border-blue-100">
+              الساعات المعتمدة <span class="text-[9px] text-blue-600 font-mono">(F2)</span>
+            </th>
+            <th class="p-2 text-center w-20">المصدر</th>
+            <th class="p-2 text-center w-28">تصنيف الساعات (BR-1)</th>
+            <th class="p-2 min-w-[140px]">حالة اليوم والاستثناءات</th>
+            <th class="p-2 text-center w-16">إجراء</th>
+          </tr>
+        </thead>
+
+        <!-- Table Rows Container -->
+        <tbody class="divide-y divide-slate-100" id="attendance-tbody">
+
+          <!-- Row 1: Full Normal Attendance (Hussam) -->
+          <tr class="hover:bg-slate-50/90 transition" id="row-4471">
+            <td class="p-2 text-center text-slate-400 font-mono">1</td>
+            <td class="p-2 font-mono font-bold text-blue-700 dir-ltr text-right">4471</td>
+            <td class="p-2">
+              <div class="font-bold text-slate-800">حسام الدباس</div>
+              <div class="text-[10px] text-slate-500">مشرف ميكانيك — الفوسفات</div>
+            </td>
+            <td class="p-2 text-center font-mono">
+              <span class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-bold">12.0h</span>
+            </td>
+            <td class="p-2 text-center font-mono text-slate-700 dir-ltr">05:54</td>
+            <td class="p-2 text-center font-mono text-slate-700 dir-ltr">18:06</td>
+            <td class="p-2 text-center font-mono text-slate-500 dir-ltr">12h 12m</td>
+            <td class="p-1.5 text-center bg-blue-50/30 border-x border-blue-100">
+              <input
+                type="number"
+                step="0.25"
+                value="12.0"
+                onchange="updateRowHours('4471', this.value)"
+                class="w-20 text-center font-mono font-bold text-xs p-1 border border-slate-300 rounded focus:ring-1 focus:ring-blue-500 bg-white"
+              >
+            </td>
+            <td class="p-2 text-center">
+              <span class="text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded" title="سحب آلي من ساعة البصمة BioTime">
+                آلي (BioTime)
+              </span>
+            </td>
+            <td class="p-2 text-center font-mono text-[11px]">
+              <span class="text-slate-800 font-semibold" title="ساعات أساسية">12.0</span> /
+              <span class="text-slate-400" title="إضافي">0.0</span>
+            </td>
+            <td class="p-2">
+              <span class="text-[10px] text-emerald-700 font-semibold flex items-center gap-1">
+                <i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-600"></i> دوام مكتمل مطابق للنمط
+              </span>
+            </td>
+            <td class="p-2 text-center">
+              <button onclick="openAdjustmentModal('4471', 'حسام الدباس', 12.0, 'regular')" class="text-slate-400 hover:text-blue-600 p-1" title="تعديل / إضافة ملاحظة">
+                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>
+
+          <!-- Row 2: Punch Pathology / Orphan In-Punch (Ali Abu Shousha - Case C6) -->
+          <tr class="hover:bg-slate-50/90 transition bg-amber-50/30" id="row-4482">
+            <td class="p-2 text-center text-slate-400 font-mono">2</td>
+            <td class="p-2 font-mono font-bold text-blue-700 dir-ltr text-right">4482</td>
+            <td class="p-2">
+              <div class="font-bold text-slate-800">علي ابو شوشة</div>
+              <div class="text-[10px] text-slate-500">فني صيانة مضخات</div>
+            </td>
+            <td class="p-2 text-center font-mono">
+              <span class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-bold">12.0h</span>
+            </td>
+            <td class="p-2 text-center font-mono text-slate-700 dir-ltr">06:00</td>
+            <td class="p-2 text-center font-mono text-red-600 font-bold dir-ltr">--:--</td>
+            <td class="p-2 text-center font-mono text-slate-400 dir-ltr">--</td>
+            <td class="p-1.5 text-center bg-blue-50/30 border-x border-blue-100">
+              <input
+                type="number"
+                step="0.25"
+                value="12.0"
+                onchange="updateRowHours('4482', this.value)"
+                class="w-20 text-center font-mono font-bold text-xs p-1 border border-amber-400 rounded focus:ring-1 focus:ring-blue-500 bg-white"
+              >
+            </td>
+            <td class="p-2 text-center">
+              <span class="text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-300 px-1.5 py-0.5 rounded" title="بصمة دخول مفردة بدون خروج - تقدير المشرف">
+                معالجة يدوية
+              </span>
+            </td>
+            <td class="p-2 text-center font-mono text-[11px]">
+              <span class="text-slate-800 font-semibold">12.0</span> /
+              <span class="text-slate-400">0.0</span>
+            </td>
+            <td class="p-2">
+              <span class="text-[10px] text-amber-800 font-semibold flex items-center gap-1" title="حالة C6: بصمة دخول بدون خروج">
+                <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-600"></i> بصمة دخول يتيمة (تم الاعتماد من المشرف)
+              </span>
+            </td>
+            <td class="p-2 text-center">
+              <button onclick="openAdjustmentModal('4482', 'علي ابو شوشة', 12.0, 'orphan_punch')" class="text-amber-600 hover:text-blue-600 p-1" title="توثيق سبب الاعتماد">
+                <i data-lucide="file-warning" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>
+
+          <!-- Row 3: Multi-Contract Worker (Raed Atweel - FR-EMP-16) -->
+          <tr class="hover:bg-slate-50/90 transition" id="row-82308">
+            <td class="p-2 text-center text-slate-400 font-mono">3</td>
+            <td class="p-2 font-mono font-bold text-blue-700 dir-ltr text-right">82308</td>
+            <td class="p-2">
+              <div class="font-bold text-slate-800 flex items-center gap-1">
+                <span>رائد عتويل</span>
+                <span class="text-[9px] bg-purple-100 text-purple-700 px-1 rounded font-bold font-mono">عقد 1 صباحي</span>
+              </div>
+              <div class="text-[10px] text-slate-500">مشرف سلامة عامة صباحي</div>
+            </td>
+            <td class="p-2 text-center font-mono">
+              <span class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-bold">12.0h</span>
+            </td>
+            <td class="p-2 text-center font-mono text-slate-700 dir-ltr">05:48</td>
+            <td class="p-2 text-center font-mono text-slate-700 dir-ltr">18:15</td>
+            <td class="p-2 text-center font-mono text-slate-500 dir-ltr">12h 27m</td>
+            <td class="p-1.5 text-center bg-blue-50/30 border-x border-blue-100">
+              <input
+                type="number"
+                step="0.25"
+                value="12.0"
+                onchange="updateRowHours('82308', this.value)"
+                class="w-20 text-center font-mono font-bold text-xs p-1 border border-slate-300 rounded focus:ring-1 focus:ring-blue-500 bg-white"
+              >
+            </td>
+            <td class="p-2 text-center">
+              <span class="text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded">
+                آلي (BioTime)
+              </span>
+            </td>
+            <td class="p-2 text-center font-mono text-[11px]">
+              <span class="text-slate-800 font-semibold">12.0</span> /
+              <span class="text-slate-400">0.0</span>
+            </td>
+            <td class="p-2">
+              <span class="text-[10px] text-slate-600 font-semibold flex items-center gap-1">
+                <i data-lucide="check" class="w-3.5 h-3.5 text-slate-500"></i> تم التحقق من نافذة الشفت
+              </span>
+            </td>
+            <td class="p-2 text-center">
+              <button onclick="openAdjustmentModal('82308', 'رائد عتويل (عقد 1)', 12.0, 'regular')" class="text-slate-400 hover:text-blue-600 p-1">
+                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>
+
+          <!-- Row 4: Overtime with Supporting Document Requirement (Tariq Ziad - FR-ATT-6) -->
+          <tr class="hover:bg-slate-50/90 transition bg-amber-50/40" id="row-4501">
+            <td class="p-2 text-center text-slate-400 font-mono">4</td>
+            <td class="p-2 font-mono font-bold text-blue-700 dir-ltr text-right">4501</td>
+            <td class="p-2">
+              <div class="font-bold text-slate-800">طارق زياد</div>
+              <div class="text-[10px] text-slate-500">فني سقايل وهياكل</div>
+            </td>
+            <td class="p-2 text-center font-mono">
+              <span class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-bold">12.0h</span>
+            </td>
+            <td class="p-2 text-center font-mono text-slate-700 dir-ltr">05:50</td>
+            <td class="p-2 text-center font-mono text-slate-700 dir-ltr font-bold text-amber-800">20:05</td>
+            <td class="p-2 text-center font-mono text-slate-500 dir-ltr">14h 15m</td>
+            <td class="p-1.5 text-center bg-blue-50/30 border-x border-blue-100">
+              <input
+                type="number"
+                step="0.25"
+                value="14.0"
+                onchange="updateRowHours('4501', this.value)"
+                class="w-20 text-center font-mono font-bold text-xs p-1 border border-amber-400 rounded focus:ring-1 focus:ring-blue-500 bg-white text-amber-900"
+              >
+            </td>
+            <td class="p-2 text-center">
+              <span class="text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded">
+                آلي (BioTime)
+              </span>
+            </td>
+            <td class="p-2 text-center font-mono text-[11px]">
+              <span class="text-slate-800 font-semibold" title="ساعات أساسية">12.0</span> /
+              <span class="text-amber-700 font-bold" title="ساعات إضافية">+2.0 OT</span>
+            </td>
+            <td class="p-2">
+              <span class="text-[10px] text-amber-900 font-bold flex items-center gap-1 bg-amber-100/70 px-1.5 py-0.5 rounded border border-amber-300">
+                <i data-lucide="paperclip" class="w-3.5 h-3.5 text-amber-700"></i> عمل إضافي (+2س) — مطلوب مستند مساند (FR-ATT-6)
+              </span>
+            </td>
+            <td class="p-2 text-center">
+              <button onclick="openAdjustmentModal('4501', 'طارق زياد', 14.0, 'overtime')" class="text-amber-700 hover:text-blue-700 p-1" title="إرفاق مستند التكليف الإضافي">
+                <i data-lucide="file-plus" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>
+
+          <!-- Row 5: Approved Annual Leave (Ahmed Al-Najjar - BR-10a) -->
+          <tr class="hover:bg-slate-50/90 transition bg-blue-50/30" id="row-4512">
+            <td class="p-2 text-center text-slate-400 font-mono">5</td>
+            <td class="p-2 font-mono font-bold text-blue-700 dir-ltr text-right">4512</td>
+            <td class="p-2">
+              <div class="font-bold text-slate-800">أحمد النجار</div>
+              <div class="text-[10px] text-slate-500">فني كهرباء شاحنات</div>
+            </td>
+            <td class="p-2 text-center font-mono">
+              <span class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-bold">12.0h</span>
+            </td>
+            <td class="p-2 text-center font-mono text-slate-400 dir-ltr">--</td>
+            <td class="p-2 text-center font-mono text-slate-400 dir-ltr">--</td>
+            <td class="p-2 text-center font-mono text-slate-400 dir-ltr">0.0h</td>
+            <td class="p-1.5 text-center bg-blue-50/30 border-x border-blue-100">
+              <input
+                type="number"
+                disabled
+                value="12.0"
+                class="w-20 text-center font-mono font-bold text-xs p-1 border border-slate-200 rounded bg-slate-100 text-blue-800"
+              >
+            </td>
+            <td class="p-2 text-center">
+              <span class="text-[9px] font-bold bg-blue-100 text-blue-800 border border-blue-200 px-1.5 py-0.5 rounded">
+                إجازة رسمية
+              </span>
+            </td>
+            <td class="p-2 text-center font-mono text-[11px]">
+              <span class="text-blue-700 font-semibold">12.0 LEAVE</span>
+            </td>
+            <td class="p-2">
+              <span class="text-[10px] text-blue-800 font-semibold flex items-center gap-1">
+                <i data-lucide="plane" class="w-3.5 h-3.5 text-blue-600"></i> إجازة سنوية معتمدة مسبقاً (طلب #LV-89)
+              </span>
+            </td>
+            <td class="p-2 text-center">
+              <button class="text-slate-300 cursor-not-allowed p-1">
+                <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>
+
+          <!-- Row 6: Unexcused Absence (Mahmoud Al-Khawaldeh) -->
+          <tr class="hover:bg-slate-50/90 transition bg-red-50/40" id="row-4490">
+            <td class="p-2 text-center text-slate-400 font-mono">6</td>
+            <td class="p-2 font-mono font-bold text-blue-700 dir-ltr text-right">4490</td>
+            <td class="p-2">
+              <div class="font-bold text-slate-800">محمود الخوالدة</div>
+              <div class="text-[10px] text-slate-500">سائق قلاب ثقيل</div>
+            </td>
+            <td class="p-2 text-center font-mono">
+              <span class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-bold">12.0h</span>
+            </td>
+            <td class="p-2 text-center font-mono text-red-500 dir-ltr">--</td>
+            <td class="p-2 text-center font-mono text-red-500 dir-ltr">--</td>
+            <td class="p-2 text-center font-mono text-red-400 dir-ltr">0.0h</td>
+            <td class="p-1.5 text-center bg-blue-50/30 border-x border-blue-100">
+              <input
+                type="number"
+                step="0.25"
+                value="0.0"
+                onchange="updateRowHours('4490', this.value)"
+                class="w-20 text-center font-mono font-bold text-xs p-1 border border-red-300 rounded focus:ring-1 focus:ring-blue-500 bg-white text-red-700"
+              >
+            </td>
+            <td class="p-2 text-center">
+              <span class="text-[9px] font-bold bg-red-100 text-red-700 border border-red-200 px-1.5 py-0.5 rounded">
+                غياب
+              </span>
+            </td>
+            <td class="p-2 text-center font-mono text-[11px] text-red-600 font-bold">
+              0.0h
+            </td>
+            <td class="p-2">
+              <span class="text-[10px] text-red-700 font-bold flex items-center gap-1">
+                <i data-lucide="user-x" class="w-3.5 h-3.5 text-red-600"></i> غياب بدون إذن مسبق (لم تسجل بصمة)
+              </span>
+            </td>
+            <td class="p-2 text-center">
+              <button onclick="openAdjustmentModal('4490', 'محمود الخوالدة', 0.0, 'absence')" class="text-red-600 hover:text-blue-600 p-1" title="تسجيل مبرر أو إذن">
+                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>
+
+          <!-- Row 7: Suggested Fill Preloaded (Omar Al-Sukkari - FR-ATT-11) -->
+          <tr class="hover:bg-slate-50/90 transition" id="row-4520">
+            <td class="p-2 text-center text-slate-400 font-mono">7</td>
+            <td class="p-2 font-mono font-bold text-blue-700 dir-ltr text-right">4520</td>
+            <td class="p-2">
+              <div class="font-bold text-slate-800">عمر السكري</div>
+              <div class="text-[10px] text-slate-500">فني ميكانيك هيدروليك</div>
+            </td>
+            <td class="p-2 text-center font-mono">
+              <span class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-bold">12.0h</span>
+            </td>
+            <td class="p-2 text-center font-mono text-slate-700 dir-ltr">06:05</td>
+            <td class="p-2 text-center font-mono text-slate-700 dir-ltr">18:00</td>
+            <td class="p-2 text-center font-mono text-slate-500 dir-ltr">11h 55m</td>
+            <td class="p-1.5 text-center bg-blue-50/30 border-x border-blue-100">
+              <input
+                type="number"
+                step="0.25"
+                value="12.0"
+                onchange="updateRowHours('4520', this.value)"
+                class="w-20 text-center font-mono font-bold text-xs p-1 border border-slate-300 rounded focus:ring-1 focus:ring-blue-500 bg-white"
+              >
+            </td>
+            <td class="p-2 text-center">
+              <span class="text-[9px] font-bold bg-slate-100 text-slate-700 border border-slate-300 px-1.5 py-0.5 rounded" title="تطبيق المقترح التلقائي مع ربع ساعة سماح">
+                مقترح (Suggested)
+              </span>
+            </td>
+            <td class="p-2 text-center font-mono text-[11px]">
+              <span class="text-slate-800 font-semibold">12.0</span> /
+              <span class="text-slate-400">0.0</span>
+            </td>
+            <td class="p-2">
+              <span class="text-[10px] text-slate-600 flex items-center gap-1">
+                <i data-lucide="check" class="w-3.5 h-3.5 text-emerald-600"></i> ضمن فترة السماح (Grace Period 15m)
+              </span>
+            </td>
+            <td class="p-2 text-center">
+              <button onclick="openAdjustmentModal('4520', 'عمر السكري', 12.0, 'regular')" class="text-slate-400 hover:text-blue-600 p-1">
+                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>
+
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <!-- ========================================================================= -->
+  <!-- 5. STATUS BAR (DS-08)                                                     -->
+  <!-- ========================================================================= -->
+  <footer class="bg-slate-900 text-slate-400 h-6 px-3 flex items-center justify-between border-t border-slate-800 shrink-0 text-[10px] font-mono">
+    <div class="flex items-center gap-3">
+      <span>الكشف: قيد المراجعة اليومية (مفتوح للتعديل)</span>
+      <span>•</span>
+      <span>محطة الاعتماد: مشرف الموقع (Station 1/5)</span>
+    </div>
+    <div class="flex items-center gap-3">
+      <span>توقيت عمان: Asia/Amman</span>
+      <span>•</span>
+      <span class="text-slate-300 font-bold" id="current-timestamp"></span>
+    </div>
+  </footer>
+
+  <!-- ========================================================================= -->
+  <!-- 6. MODAL: REASONED ADJUSTMENT & OT AUTHORIZATION (BR-16 / FR-ATT-6)       -->
+  <!-- ========================================================================= -->
+  <div id="adjustment-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-400 rounded shadow-2xl w-full max-w-lg overflow-hidden animate-zoomIn text-xs">
+      
+      <!-- Modal Header -->
+      <div class="bg-slate-800 text-white px-3 py-2 flex items-center justify-between border-b border-slate-700">
+        <div class="flex items-center gap-2 font-bold">
+          <i data-lucide="sliders" class="w-4 h-4 text-blue-400"></i>
+          <span>توثيق وتعديل دوام الموظف (BR-16)</span>
+        </div>
+        <button onclick="closeAdjustmentModal()" class="text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-3.5 space-y-3 bg-slate-50">
+        
+        <div class="p-2 bg-blue-50 border border-blue-200 rounded flex items-center justify-between">
+          <div>
+            <div class="font-bold text-blue-950" id="modal-emp-name">حسام الدباس</div>
+            <div class="text-[10px] text-blue-700 font-mono" id="modal-emp-id">Master ID: 4471</div>
+          </div>
+          <span class="text-[10px] bg-white border border-blue-300 text-blue-800 font-bold px-2 py-1 rounded font-mono">
+            النمط: 12 ساعة
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[10px] font-semibold text-slate-600 mb-1">الساعات المعتمدة الجديدة <span class="text-red-500">*</span></label>
+            <input type="number" step="0.25" id="modal-hours-input" class="w-full text-xs font-mono font-bold p-1.5 border border-slate-300 rounded text-center bg-white">
+          </div>
+
+          <div>
+            <label class="block text-[10px] font-semibold text-slate-600 mb-1">رمز سبب التعديل (Reason Code) <span class="text-red-500">*</span></label>
+            <select id="modal-reason-select" class="w-full text-xs p-1.5 border border-slate-300 rounded bg-white">
+              <option value="ot_approved">عمل إضافي بتكليف رسمي (OT Approved)</option>
+              <option value="orphan_repair">معالجة بصمة يتيمة / خطأ جهاز</option>
+              <option value="official_permission">إذن رسمي من مدير المشروع</option>
+              <option value="site_delay">تأخير بعذر تشغيلي معتمد</option>
+              <option value="absence_unexcused">غياب بدون عذر</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Overtime Supporting Document Upload Simulation (FR-ATT-6 / PRD-INV-21) -->
+        <div class="p-2.5 bg-amber-50/70 border border-amber-200 rounded space-y-1.5">
+          <label class="block text-[10px] font-bold text-amber-900 flex items-center justify-between">
+            <span>المستند المساند للعمل الإضافي (FR-ATT-6)</span>
+            <span class="text-[9px] text-amber-700 font-mono">document_key NOT NULL</span>
+          </label>
+          <div class="flex items-center gap-2">
+            <input type="file" class="text-[10px] text-slate-500 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-[10px] file:font-semibold file:bg-amber-100 file:text-amber-800 hover:file:bg-amber-200">
+          </div>
+          <span class="text-[9px] text-amber-700 block">لا يتم صرف علاوة العمل الإضافي بدون إرفاق صورة مستند التكليف المعتمد.</span>
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-semibold text-slate-600 mb-1">ملاحظة المشرف التفصيلية (سجل التدقيق)</label>
+          <textarea rows="2" id="modal-note-input" placeholder="اكتب سبب التعديل بالتفصيل..." class="w-full text-xs p-1.5 border border-slate-300 rounded bg-white"></textarea>
+        </div>
+
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="bg-slate-100 px-3 py-2 border-t border-slate-200 flex items-center justify-between">
+        <span class="text-[10px] text-slate-500 font-mono">BR-16: كل تعديل يدوي يسجل باسم المشرف</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeAdjustmentModal()" class="px-3 py-1.5 font-semibold text-slate-600 hover:text-slate-800 bg-white border border-slate-300 rounded">
+            إلغاء
+          </button>
+          <button type="button" onclick="saveAdjustment()" class="px-4 py-1.5 font-bold text-white bg-blue-600 hover:bg-blue-700 rounded shadow-xs flex items-center gap-1">
+            <i data-lucide="check" class="w-3.5 h-3.5"></i>
+            <span>تثبيت التعديل</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 7. MODAL: SIGN-OFF & SUBMIT SHEET (FR-ATT-7 / FR-WFL-1)                   -->
+  <!-- ========================================================================= -->
+  <div id="signoff-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-400 rounded shadow-2xl w-full max-w-md overflow-hidden animate-zoomIn text-xs">
+      <div class="bg-slate-800 text-white px-3 py-2 flex items-center justify-between border-b border-slate-700">
+        <div class="flex items-center gap-2 font-bold">
+          <i data-lucide="file-signature" class="w-4 h-4 text-emerald-400"></i>
+          <span>اعتماد وتوقيع كشف الدوام اليومي</span>
+        </div>
+        <button onclick="closeSignOffModal()" class="text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-3.5 space-y-3 bg-slate-50">
+        <div class="p-2.5 bg-emerald-50 border border-emerald-200 rounded text-emerald-900 text-xs space-y-1">
+          <span class="font-bold block">ملخص الكشف الجاهز للاعتماد:</span>
+          <div class="font-mono text-[11px] grid grid-cols-2 gap-1 pt-1">
+            <span>• عدد العمال الحاضرين: <strong>5</strong></span>
+            <span>• إجمالي الساعات: <strong>74.0 h</strong></span>
+            <span>• حالات الغياب: <strong>1</strong></span>
+            <span>• الاستثناءات الموثقة: <strong>2</strong></span>
+          </div>
+        </div>
+
+        <p class="text-[11px] text-slate-600 leading-relaxed">
+          بالضغط على «تأكيد وتوقيع»، يتم ترحيل الكشف إلى <strong>محطة اعتماد ممثل العميل / الموارد البشرية</strong>، ويقفل الكشف عن التعديل المباشر إلا بطلب استرجاع رسمي.
+        </p>
+
+        <div>
+          <label class="block text-[10px] font-semibold text-slate-600 mb-1">الرقم السري للمشرف / تأكيد الهوية <span class="text-red-500">*</span></label>
+          <input type="password" id="supervisor-pin" value="1234" class="w-full text-xs font-mono p-1.5 border border-slate-300 rounded text-center bg-white tracking-widest">
+        </div>
+      </div>
+
+      <div class="bg-slate-100 px-3 py-2 border-t border-slate-200 flex items-center justify-end gap-2">
+        <button type="button" onclick="closeSignOffModal()" class="px-3 py-1.5 font-semibold text-slate-600 bg-white border border-slate-300 rounded">
+          تراجع
+        </button>
+        <button type="button" onclick="confirmSignOff()" class="px-4 py-1.5 font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded shadow-xs flex items-center gap-1.5">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          <span>تأكيد وتوقيع الكشف</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 8. VANILLA JAVASCRIPT: Logic, Calculations & Invariants                   -->
+  <!-- ========================================================================= -->
+  <script>
+    // Initialize Lucide Icons
+    lucide.createIcons();
+
+    // Set Live Western Timestamp
+    document.getElementById('current-timestamp').innerText = new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toLocaleDateString('en-GB');
+
+    let currentEditingId = null;
+
+    // Date Navigation
+    function changeDay(delta) {
+      const dateInput = document.getElementById('sheet-date');
+      const currentDate = new Date(dateInput.value);
+      currentDate.setDate(currentDate.getDate() + delta);
+      dateInput.value = currentDate.toISOString().split('T')[0];
+      refreshSheet();
+    }
+
+    function refreshSheet() {
+      // Simulate reload animation
+      const tbody = document.getElementById('attendance-tbody');
+      tbody.classList.add('opacity-50');
+      setTimeout(() => {
+        tbody.classList.remove('opacity-50');
+      }, 150);
+    }
+
+    // Preload Suggested Fill (FR-ATT-11)
+    function preloadSuggestedFill() {
+      const rows = document.querySelectorAll('#attendance-tbody tr');
+      rows.forEach(row => {
+        const input = row.querySelector('input[type="number"]');
+        if (input && !input.disabled && input.value === '0.0') {
+          // If it was empty or zero, set shift hours
+          input.value = '12.0';
+        }
+      });
+      recalculateTotals();
+      alert('تم تحميل ساعات الشفت المقترحة (12 ساعة) لكافة الموظفين غير المسجلين بنجاح.');
+    }
+
+    // Live Hour Updates & Metric Recalculations (BR-1)
+    function updateRowHours(empId, val) {
+      const numVal = parseFloat(val) || 0;
+      const row = document.getElementById('row-' + empId);
+      
+      // Update classification breakdown cell
+      const classCell = row.querySelector('td:nth-child(10)');
+      if (classCell) {
+        const basic = Math.min(numVal, 12.0);
+        const ot = Math.max(numVal - 12.0, 0);
+        classCell.innerHTML = `<span class="text-slate-800 font-semibold">${basic.toFixed(1)}</span> / <span class="${ot > 0 ? 'text-amber-700 font-bold' : 'text-slate-400'}">${ot > 0 ? '+' + ot.toFixed(1) + ' OT' : '0.0'}</span>`;
+      }
+
+      recalculateTotals();
+    }
+
+    function recalculateTotals() {
+      let totalHours = 0;
+      let presentCount = 0;
+      let absentCount = 0;
+
+      const inputs = document.querySelectorAll('#attendance-tbody input[type="number"]');
+      inputs.forEach(input => {
+        const val = parseFloat(input.value) || 0;
+        totalHours += val;
+        if (val > 0) presentCount++;
+        else absentCount++;
+      });
+
+      document.getElementById('stat-total-hours').innerText = totalHours.toFixed(1) + ' h';
+      document.getElementById('stat-present').innerText = presentCount;
+      document.getElementById('stat-absent').innerText = absentCount;
+    }
+
+    // Filter Exceptions Only
+    function filterExceptionsOnly(showOnly) {
+      const rows = document.querySelectorAll('#attendance-tbody tr');
+      rows.forEach(row => {
+        const hasException = row.classList.contains('bg-amber-50/30') || 
+                             row.classList.contains('bg-amber-50/40') || 
+                             row.classList.contains('bg-red-50/40');
+        if (showOnly && !hasException) {
+          row.classList.add('hidden');
+        } else {
+          row.classList.remove('hidden');
+        }
+      });
+    }
+
+    // Modal Handlers (BR-16 Reasoned Overrides)
+    function openAdjustmentModal(empId, name, hours, type) {
+      currentEditingId = empId;
+      document.getElementById('modal-emp-name').innerText = name;
+      document.getElementById('modal-emp-id').innerText = 'Master ID: ' + empId;
+      document.getElementById('modal-hours-input').value = hours;
+      document.getElementById('adjustment-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeAdjustmentModal() {
+      document.getElementById('adjustment-modal').classList.add('hidden');
+      currentEditingId = null;
+    }
+
+    function saveAdjustment() {
+      if (!currentEditingId) return;
+      const newHours = document.getElementById('modal-hours-input').value;
+      const row = document.getElementById('row-' + currentEditingId);
+      if (row) {
+        const input = row.querySelector('input[type="number"]');
+        if (input) {
+          input.value = newHours;
+          updateRowHours(currentEditingId, newHours);
+        }
+      }
+      alert('تم توثيق التعديل وربطه بملف التدقيق الخاص بالمشرف وفقاً لـ BR-16.');
+      closeAdjustmentModal();
+    }
+
+    // Sign-Off Handlers (DS-59)
+    function openSignOffModal() {
+      document.getElementById('signoff-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeSignOffModal() {
+      document.getElementById('signoff-modal').classList.add('hidden');
+    }
+
+    function conf

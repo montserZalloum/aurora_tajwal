@@ -1,0 +1,2 @@
+ you can spread upto 15 agents, use Sonnet 5 for work and Opus 5 to verify, exclude the reports, the customer portal, the employee portal, we want to focus on the
+admin and his pages only on this phase, we will do the rest in the next phase, after you finish create a markdown file of what we did and what left. PRD:
