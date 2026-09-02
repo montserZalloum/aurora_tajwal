@@ -9,6 +9,7 @@ import { seedRuleTemplates } from './templates.js'
 import { seedSystemRuleSet } from './system-rule-set.js'
 import { seedSiteProfiles } from './site-profiles.js'
 import { closeOwnerPool } from './owner-pool.js'
+import { seedPhase1 } from './p1/index.js'
 
 loadEnv()
 
@@ -93,6 +94,13 @@ export async function seedAll(): Promise<void> {
   // 11. field_visibility — the phase-1/phase-5 entities' sensitive fields, so the
   // authorisation matrix is complete before the data exists (spec §1.3).
   await seedFieldVisibility()
+
+  // 12. the phase-1 business load (P1-T11): the org, the catalogue, the price lists,
+  // the 240 persons with their chains and contracts, the corpus witnesses, the merge
+  // and badge queues, and the account links. It comes LAST because every table it
+  // writes points at legal_entity, role or site_profile — and it is idempotent, so
+  // `gates/p1/seed-idempotent.spec.ts` calling it again after `seedAll()` is a no-op.
+  await seedPhase1()
 }
 
 const entry = process.argv[1]

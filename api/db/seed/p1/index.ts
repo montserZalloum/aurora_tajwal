@@ -1,9 +1,9 @@
 /**
  * `pnpm db:seed`, phase-1 half — the business the phase-0 seed left empty.
  *
- * Signatures fixed in P1-T01 so the gate specs have something to import and so a red
- * test says "P1-T11 has not run" rather than "module not found". The bodies land in
- * P1-T11.
+ * Signatures fixed in P1-T01 so the gate specs had something to import and so a red
+ * test said "P1-T11 has not run" rather than "module not found"; the bodies landed in
+ * P1-T11 and live in the modules beside this one, one per loader.
  *
  * What it must load, in dependency order (phase-1 spec §6, read alongside
  * `packages/seed-data`):
@@ -44,52 +44,64 @@
  * belongs to a later phase's rule parameters, not to this reference data.
  */
 
-const NOT_IMPLEMENTED = 'P1-T11 has not run: the phase-1 seed is declared but not implemented'
+import { loadLookups } from './lookups.js'
+import { loadMergeCandidates, loadBadgeSightings } from './merge-and-sightings.js'
+import { loadOrg } from './org.js'
+import { loadPersons } from './persons.js'
+import { loadPriceLists } from './price-lists.js'
+import { loadUserLinks } from './users.js'
+import { loadWitnesses } from './witness-persons.js'
 
 /** 1. `client`, `commercial_contract`, `site`, `department`, `work_package`. */
 export async function seedOrg(): Promise<void> {
-  throw new Error(`${NOT_IMPLEMENTED} (seedOrg)`)
+  await loadOrg()
 }
 
 /** 2. The six A-6 lookups plus job titles, grades and their effective-dated defaults. */
 export async function seedLookups(): Promise<void> {
-  throw new Error(`${NOT_IMPLEMENTED} (seedLookups)`)
+  await loadLookups()
 }
 
 /** 3. `price_list` and the billing title × grade × hour class matrix. */
 export async function seedPriceLists(): Promise<void> {
-  throw new Error(`${NOT_IMPLEMENTED} (seedPriceLists)`)
+  await loadPriceLists()
 }
 
 /** 4. The 240 synthetic persons with their identifiers, contracts and disbursement. */
 export async function seedPersons(): Promise<void> {
-  throw new Error(`${NOT_IMPLEMENTED} (seedPersons)`)
+  await loadPersons()
 }
 
 /** 5. The corpus witness persons of case group A (`witnesses.ts`). */
 export async function seedWitnesses(): Promise<void> {
-  throw new Error(`${NOT_IMPLEMENTED} (seedWitnesses)`)
+  await loadWitnesses()
 }
 
 /** 6. `merge_candidate` rows — never scored on a name. */
 export async function seedMergeCandidates(): Promise<void> {
-  throw new Error(`${NOT_IMPLEMENTED} (seedMergeCandidates)`)
+  await loadMergeCandidates()
 }
 
 /** 7. `unresolved_badge_sighting` rows for E-4, status `open`. */
 export async function seedBadgeSightings(): Promise<void> {
-  throw new Error(`${NOT_IMPLEMENTED} (seedBadgeSightings)`)
+  await loadBadgeSightings()
 }
 
 /** 8. Person and client links on the existing accounts, and the external rep's link row. */
 export async function seedUserLinks(): Promise<void> {
-  throw new Error(`${NOT_IMPLEMENTED} (seedUserLinks)`)
+  await loadUserLinks()
 }
 
 /**
  * The phase-1 seed, in dependency order. Called by `seedAll()` after the phase-0
  * reference load, because every table here points at `legal_entity`, `role` or
  * `site_profile`.
+ *
+ * Called TWICE per `runSeed()` in `gates/p1/seed-idempotent.spec.ts` (once inside
+ * `seedAll()`, once by the spec itself) — which an idempotent seed does not notice.
+ * Every statement below is `ON CONFLICT DO NOTHING` on a derived id, and every UPDATE
+ * is guarded on the column still being NULL, so the second pass writes nothing and the
+ * ids of the first survive.
  */
 export async function seedPhase1(): Promise<void> {
   await seedOrg()

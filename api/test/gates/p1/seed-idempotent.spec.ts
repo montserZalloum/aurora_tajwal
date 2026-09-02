@@ -17,6 +17,10 @@ import {
 import { beforeEach, describe, expect, it } from 'vitest'
 import { seedAll } from '../../../db/seed/index.js'
 import { seedPhase1 } from '../../../db/seed/p1/index.js'
+import { A1_JOB_NUMBER } from '../../../db/seed/p1/witnesses.js'
+import { searchPersons } from '../../../src/kernel/identity/search.js'
+import { buildScopeContext, type ScopeContext } from '../../../src/kernel/iam/index.js'
+import { seedSession } from '../../fixtures/p0/index.js'
 import { TRAINING_JOB_TITLE_NAME } from '../../fixtures/p1/index.js'
 import { businessTables, ownerPool, truncateAll } from '../../setup.js'
 
@@ -123,6 +127,30 @@ const CORPUS = {
 }
 
 /**
+ * The two accounts the scope assertion below turns on, named by the string a person
+ * TYPES at the login box: `accounts.ts` writes the corpus user id into
+ * `user_account.login`, so these are handles anybody can look up in `USERS` rather
+ * than ids derived from a hash.
+ *
+ *   U-133  ريم الشوابكة, مدير الموارد البشرية — «كل المواقع», the account manual gate
+ *          §3.1 logs in as.
+ *   U-140  فادي النسور, محاسب فوترة — «العملاء 1–4», the one scope §6 spells out as a
+ *          SET of clients, and so the one that can show a grant still narrowing.
+ */
+const HR_LOGIN = 'U-133'
+const BILLING_LOGIN = 'U-140'
+
+/**
+ * The business date the register is read on: the corpus's own «today». `EMPLOYEES` is
+ * generated from a 2026-08-26 seed and the account list's `lastSeen` stamps land that
+ * same week, so every seeded contract is live here and every seeded grant has opened.
+ * Fixed rather than `today()` on purpose — a `data_scope` row and an
+ * `employment_contract` are both DATED, and an assertion that drifts with the wall
+ * clock is one that starts failing on a morning when nobody changed anything.
+ */
+const REGISTER_AS_OF = '2026-08-26'
+
+/**
  * One `pnpm db:seed`: phase 0's reference load, then phase 1's.
  *
  * Once P1-T11 wires `seedPhase1()` into `seedAll()` this runs the phase-1 half twice per
@@ -202,6 +230,35 @@ function fingerprintSize(fingerprint: Record<string, string[]>): number {
 async function count(sql: string, values: readonly unknown[] = []): Promise<number> {
   const { rows } = await ownerPool().query<{ n: string }>(sql, [...values])
   return Number(rows[0]?.n ?? -1)
+}
+
+/**
+ * What a seeded login is, at the moment it asks a question: a real `session` row for
+ * the account, then `buildScopeContext()` over it — the same two steps
+ * `platform/http/session.guard.ts` performs on every request, reading the dated
+ * `data_scope` rows that are live on `asOf` and nothing else.
+ *
+ * Deliberately NOT a hand-built `ScopeContext`. A literal `{scopes: [...]}` in a spec
+ * is a statement about what the author believed the seed had granted, and believing it
+ * is precisely how a database that granted nothing stayed green for a whole wave.
+ */
+async function contextOf(login: string): Promise<ScopeContext> {
+  const { rows } = await ownerPool().query<{ id: string; realm: 'staff' | 'external' }>(
+    'SELECT id, realm FROM user_account WHERE login = $1',
+    [login],
+  )
+  const account = rows[0]
+  if (!account) throw new Error(`the seed loaded no account with login ${login}`)
+  return buildScopeContext(await seedSession(account.id, { realm: account.realm }), REGISTER_AS_OF)
+}
+
+/**
+ * E-1's own read — `GET /persons`, first page — and the number its footer prints.
+ * `total_row_count` is the whole SCOPED set (§2.7), not the page, which is why it is
+ * the honest measure of «how much of the register does this login hold».
+ */
+async function registerCount(ctx: ScopeContext): Promise<number> {
+  return (await searchPersons({ limit: 50, offset: 0 }, ctx)).total_row_count
 }
 
 describe('phase-1 gate · pnpm db:seed is idempotent', () => {
@@ -475,5 +532,71 @@ describe('phase-1 gate · what the phase-1 seed loads (spec §6)', () => {
     // `now()` and the assertion must not depend on the second it ran in.
     expect(Number(rows[0]?.daysOut ?? -1)).toBeGreaterThanOrEqual(29)
     expect(Number(rows[0]?.daysOut ?? -1)).toBeLessThanOrEqual(31)
+  })
+
+  it('scopes those accounts, so every seeded login can read the register and the narrow ones read less of it', async () => {
+    // §6 step 8's OTHER half — «Scopes from `scope` strings mapped to sites/clients» —
+    // and the half this suite had no way to notice was missing (P1-FIX-08).
+    //
+    // `scoped()` FAILS CLOSED by design (kernel/iam): an account holding no `data_scope`
+    // row for a dimension the entity carries is ANDed with FALSE, never waved through.
+    // The first pass of the phase-1 loader wrote the `person_id` and `client_id` links
+    // the assertion above checks and NO scope rows at all — so a clean
+    // `db:migrate && db:seed` left a database holding 261 people in which every seeded
+    // login saw none of them: `GET /persons` answered `{rows: [], total_row_count: 0}`,
+    // `GET /persons/{id}` 404'd, every contract read was ANDed with FALSE, and manual
+    // gate §3.1 — «log in as HR, press F3, type 82308 → حسام's file opens» — could not
+    // pass for a single account in the seed. Nothing went red, because every FIXTURE in
+    // this suite writes its own `data_scope` rows: the seed was the one caller that had
+    // none, and «the accounts gain their person links» is a sentence that stays true of
+    // a database nobody can read.
+    //
+    // So this asserts the SENTENCE and not the rows. Counting `data_scope` would be
+    // counting the implementation, and a control that measures something adjacent to
+    // what the rule means is the shape this repo has already been bitten by five times.
+    // The context is built the way a REQUEST builds it (`contextOf()`) and the read is
+    // the one E-1 makes (`searchPersons`), so what fails when the fix is lost is «HR
+    // cannot open the register» — the sentence the customer would have used.
+    //
+    // Reverting looks like: deleting the `for (const user of USERS) await grantScopes(user)`
+    // line from `loadUserLinks()` in `api/db/seed/p1/users.ts`, emptying `grantScopes()`,
+    // or dropping its `legal_entity` row (the dimension `person` itself carries) and
+    // keeping only the narrower client/site rows. Under the first two every count below
+    // is 0 and the F3 lookup finds nobody; under the third the three estate-wide accounts
+    // go to 0 while فادي survives, which the loop catches.
+    const contexts = new Map<string, ScopeContext>()
+    for (const user of USERS) contexts.set(user.id, await contextOf(user.id))
+
+    const hr = contexts.get(HR_LOGIN)!
+    const hrTotal = await registerCount(hr)
+    expect(
+      hrTotal,
+      'gate §3.1: HR opens E-1 and it lists the 240 and the witnesses, with a footer count',
+    ).toBeGreaterThanOrEqual(CORPUS.persons)
+
+    // The F3 box itself. A footer count is a number; this is the man's file opening —
+    // the job number typed off a sheet, matched by PREFIX, resolving to exactly حسام
+    // (case A1). A seed that granted the WRONG legal entity would satisfy nothing here.
+    const f3 = await searchPersons({ q: A1_JOB_NUMBER, limit: 5, offset: 0 }, hr)
+    expect(f3.total_row_count, 'F3 · 82308 finds one man, not none and not a page').toBe(1)
+    expect(f3.rows[0]?.master_job_number, 'and the file that opens is حسام’s').toBe(A1_JOB_NUMBER)
+
+    // Every OTHER seeded login too, the external rep included. The defect was never «HR
+    // has no scope», it was «nobody does», and an assertion about the one account
+    // somebody remembered is exactly how the next loader quietly loses the other seven.
+    for (const user of USERS) {
+      expect(
+        await registerCount(contexts.get(user.id)!),
+        `${user.id} (${user.name}) is scoped «${user.scope}» and must see somebody`,
+      ).toBeGreaterThan(0)
+    }
+
+    // And a narrow scope must still NARROW. «العملاء 1–4» is four of the seven clients,
+    // so فادي reads a register that is neither empty nor the estate — the property that
+    // separates this fix from «grant everybody everything», which would have satisfied
+    // every sentence above and given a billing accountant the whole payroll.
+    const billing = await registerCount(contexts.get(BILLING_LOGIN)!)
+    expect(billing, '«العملاء 1–4» is not «no clients»').toBeGreaterThan(0)
+    expect(billing, '«العملاء 1–4» is not «the whole estate»').toBeLessThan(hrTotal)
   })
 })
