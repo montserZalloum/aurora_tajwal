@@ -1,4 +1,4 @@
-import { DOMAIN_ERROR_CODES, DomainError } from '@tajwal/contracts'
+import { DOMAIN_ERROR_CODES, DomainError, Money } from '@tajwal/contracts'
 import type {
   ClonePriceListInput,
   CreatePriceListInput,
@@ -13,6 +13,7 @@ import { appPool } from '../../platform/db/pool.js'
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
 import { createAuditWriter } from '../audit/index.js'
+import { onlyRow } from './support.js'
 import type { PriceListItemsDiff, PriceListListQuery, PriceListService, PriceListWriteMode } from './index.js'
 
 /**
@@ -38,15 +39,22 @@ import type { PriceListItemsDiff, PriceListListQuery, PriceListService, PriceLis
  * the table and writes nothing — the diff is computed from a plain `SELECT`, and
  * nothing between that read and the return touches the database.
  *
- * **Removing a cell without a DELETE grant.** `price_list_item` carries no
- * `archived_at` and the app role holds no DELETE on any business table (INV-10,
- * migration 0002). `apply` mode calls `price_list_apply_items()`
- * (migration `0108_price_list_item_apply.sql`), a SECURITY DEFINER function scoped to
- * exactly this table and this operation — see that migration's own comment for why a
- * new migration was the right call and how it leaves `inv-10.spec.ts` provably
- * unaffected (`has_table_privilege(app_role, 'price_list_item', 'DELETE')` stays
- * false). It is called only after this service has already confirmed the target list
- * is still `draft`.
+ * **Removing a cell without a DELETE grant.** The app role holds no DELETE on any
+ * business table (INV-10, migration 0002), so a cell the operator drops from the
+ * matrix is ARCHIVED rather than destroyed: migration
+ * `0108_price_list_item_lifecycle.sql` gave `price_list_item` a surrogate `id`, an
+ * `archived_at`, and a PARTIAL unique index on the business key
+ * `WHERE archived_at IS NULL` — the same "live row" idiom `person_national_id_live`
+ * uses in 0103. `apply` is then three ordinary app-role statements: insert the added,
+ * update the changed, stamp `archived_at` on the removed. Every read path in this file
+ * filters `archived_at IS NULL`, so the live matrix is exactly what was last applied,
+ * and a cell removed and later restored inserts cleanly because the archived row sits
+ * outside the index.
+ *
+ * 0108's own header records the road NOT taken and why (a SECURITY DEFINER function
+ * doing the DELETE with the owner's privileges, which would have left
+ * `has_table_privilege(app_role, …, 'DELETE')` false and INV-10's test green while
+ * exactly the forbidden thing went on happening). Do not reopen it here.
  */
 
 const PRICE_LIST_COLUMNS = `id, legal_entity_id, commercial_contract_id, code,
@@ -85,6 +93,31 @@ function cellKey(item: { billing_title_id: string; grade_id: string; hour_class:
 }
 
 /**
+ * Two spellings of one rate are one rate. `price_list_item.unit_rate` is NUMERIC(18,4)
+ * and comes back from the driver at the column's scale — "2.5000" — while
+ * `positiveMoneyString` accepts one to four decimals, so an operator (or A-4 re-posting
+ * the matrix it just read from a form that trimmed the zeros) can legally send "2.5" for
+ * the cell that already says "2.5000". Compared as TEXT those differ, and the diff
+ * reports a rate change that never happened: `totals.unchanged` collapses to zero, the
+ * modal tells the operator that every rate moved, and the apply-mode audit event — whose
+ * whole purpose is that «the event alone explains what the matrix used to say» — records
+ * the same fiction against the rows phase 7 prices invoices from. A preview that cannot
+ * tell a change from a no-op is not a preview.
+ *
+ * So: compare as MONEY, through the repo's one decimal type, and state the rate back at
+ * the scale the column stores it at. `Money.of` rejects a JS number outright, `eq` is
+ * exact-decimal, and neither rounds — nothing here is arithmetic (INV-5, INV-6).
+ */
+function sameRate(before: string, after: string): boolean {
+  return Money.of(before).eq(Money.of(after))
+}
+
+/** The rate as the column holds it, so the diff row and a later GET agree character for character. */
+function rateAsStored(rate: string): string {
+  return Money.of(rate, 4).toString()
+}
+
+/**
  * The SAME computation for both modes — `preview` returns it without writing
  * anything, `apply` writes it and returns the identical shape, so a client that
  * called both in sequence can assert they agree (`price-list-preview-diff.spec.ts`).
@@ -112,16 +145,16 @@ function computeDiff(
         hour_class: item.hour_class,
         change: 'added',
         unit_rate_before: null,
-        unit_rate_after: item.unit_rate,
+        unit_rate_after: rateAsStored(item.unit_rate),
       })
-    } else if (before.unit_rate !== item.unit_rate || before.uom !== item.uom) {
+    } else if (!sameRate(before.unit_rate, item.unit_rate) || before.uom !== item.uom) {
       changed.push({
         billing_title_id: item.billing_title_id,
         grade_id: item.grade_id,
         hour_class: item.hour_class,
         change: 'changed',
         unit_rate_before: before.unit_rate,
-        unit_rate_after: item.unit_rate,
+        unit_rate_after: rateAsStored(item.unit_rate),
       })
     } else {
       unchangedCount += 1
@@ -166,9 +199,9 @@ export class PgPriceListService implements PriceListService {
       `SELECT ${PRICE_LIST_COLUMNS} FROM price_list WHERE id = $1`,
       [id],
     )
-    const row = rows[0]
-    if (!row) throw new Error(`price list ${id} not found`)
-    return row
+    // "does not exist" is the phrase `notFoundOn404` (support.ts) turns into a 404 —
+    // the same contract every other service in this module keeps with its controller.
+    return onlyRow(rows, 'price list', id)
   }
 
   async items(id: string): Promise<PriceListItemRow[]> {
@@ -377,11 +410,16 @@ export class PgPriceListService implements PriceListService {
         entityType: 'price_list',
         entityId: id,
         action: 'update',
-        before: { unchanged_count: diff.unchangedCount },
+        // The DIFF rows, not three integers: a `changed` row carries both rates, so
+        // the event alone explains what the matrix used to say — which is the whole
+        // point of auditing a bulk write that phase 7 will price invoices off.
+        before: { item_count: existing.length },
         after: {
-          added: diff.added.length,
-          changed: diff.changed.length,
-          removed: diff.removed.length,
+          item_count: items.length,
+          unchanged_count: diff.unchangedCount,
+          added: diff.added,
+          changed: diff.changed,
+          removed: diff.removed,
         },
         reason: ctx.reason ?? null,
         reasonCodeId: null,

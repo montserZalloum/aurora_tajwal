@@ -55,6 +55,23 @@ const SEEDED = {
 const CHANGED_REGULAR = '2.7500'
 const ADDED_HOLIDAY_UNWORKED = '1.2500'
 
+/**
+ * The SAME three rates as `SEEDED`, spelled with the fewest decimals that still name the
+ * money. `price_list_item.unit_rate` is `NUMERIC(18,4)` (CONVENTIONS §3) and the driver
+ * hands it back at the column's scale — `'2.5000'` — while the payload schema
+ * `positiveMoneyString` accepts one to four places, so `'2.5'` is a legal spelling of the
+ * cell that already says `'2.5000'`. This is not a contrived payload: it is what A-4 posts
+ * the moment a form trims its trailing zeros, or an operator types a rate the short way.
+ */
+const SEEDED_SPELLED_SHORT = {
+  regular: '2.5',
+  overtime: '3.75',
+  rest_pay: '5',
+} as const
+
+/** `CHANGED_REGULAR` — a rate that genuinely moved — spelled the same short way. */
+const CHANGED_REGULAR_SHORT = '2.75'
+
 const CTX: WriteContext = {
   actorId: fixtureId('USERPRICEADMIN', 1),
   actorRole: 'super_admin',
@@ -94,11 +111,33 @@ type Cell = {
  * The stored matrix, read straight from the table rather than through the service under
  * test. A preview that wrote its change would be invisible to a re-read that went back
  * through the same code path.
+ *
+ * `archived_at IS NULL` because the stored MATRIX is the live cells. Migration 0108 —
+ * which landed after this file was written — gave `price_list_item` a surrogate key and
+ * an `archived_at`, so that removing a cell from the A-4 matrix archives it instead of
+ * needing the DELETE grant INV-10 withholds; every read path filters on it. Without the
+ * filter this helper asserts that a removed cell physically leaves the table, which is
+ * the one shape the invariant forbids and which the apply-mode case below explicitly
+ * licenses a superseding column to avoid. `stillArchived()` is the other half: the row
+ * is out of the matrix AND still on disk, which is what phase 7 needs to explain an
+ * invoice from the cell that priced it.
  */
 async function storedItems(priceListId: string): Promise<Cell[]> {
   const { rows } = await ownerPool().query<Cell>(
     `SELECT billing_title_id, grade_id, hour_class, unit_rate::text AS unit_rate, uom
-       FROM price_list_item WHERE price_list_id = $1 ORDER BY hour_class`,
+       FROM price_list_item WHERE price_list_id = $1 AND archived_at IS NULL
+        ORDER BY hour_class`,
+    [priceListId],
+  )
+  return rows
+}
+
+/** The rates of the cells this list has archived, by hour class. */
+async function archivedItems(priceListId: string): Promise<Cell[]> {
+  const { rows } = await ownerPool().query<Cell>(
+    `SELECT billing_title_id, grade_id, hour_class, unit_rate::text AS unit_rate, uom
+       FROM price_list_item WHERE price_list_id = $1 AND archived_at IS NOT NULL
+        ORDER BY hour_class`,
     [priceListId],
   )
   return rows
@@ -138,6 +177,37 @@ function editedMatrix(lookups: LookupsFixture): PriceListItemsInput {
       grade_id: grade,
       hour_class: 'holiday_unworked',
       unit_rate: ADDED_HOLIDAY_UNWORKED,
+    },
+  ])
+}
+
+/**
+ * The seeded matrix posted back WHOLE with every rate spelled short — nothing added,
+ * nothing left out, `regular` at whatever `regularRate` names and `uom` at the schema's
+ * default `hour`, which is what the fixture seeded. Everything the diff could report is
+ * therefore held still except the one question this pair of cases is about: whether it can
+ * tell two spellings of one rate from two rates.
+ */
+function matrixSpelledShort(lookups: LookupsFixture, regularRate: string): PriceListItemsInput {
+  const grade = lookups.gradeIds[2]
+  return priceListItemsSchema.parse([
+    {
+      billing_title_id: lookups.billingTitleId,
+      grade_id: grade,
+      hour_class: 'regular',
+      unit_rate: regularRate,
+    },
+    {
+      billing_title_id: lookups.billingTitleId,
+      grade_id: grade,
+      hour_class: 'overtime',
+      unit_rate: SEEDED_SPELLED_SHORT.overtime,
+    },
+    {
+      billing_title_id: lookups.billingTitleId,
+      grade_id: grade,
+      hour_class: 'rest_pay',
+      unit_rate: SEEDED_SPELLED_SHORT.rest_pay,
     },
   ])
 }
@@ -265,6 +335,105 @@ describe('A-4 · a bulk item update in PREVIEW mode returns the diff and writes 
       readBack.map((item) => item.hour_class).sort(),
       'the matrix the service reads back is the matrix that was posted',
     ).toEqual(['holiday_unworked', 'overtime', 'regular'])
+
+    // The other half of "not dropped by a DELETE": the cell the operator removed is out of
+    // the matrix and still on disk, at the rate it carried. Phase 7 prices every billed hour
+    // off these rows, and an invoice raised last month has to stay explicable by the cell
+    // that priced it (0108's COMMENT ON COLUMN says exactly this).
+    expect(ratesByClass(await archivedItems(lookups.priceListId))).toEqual({
+      rest_pay: SEEDED.rest_pay,
+    })
+  })
+
+  it('calls the current matrix, re-posted with the rates spelled shorter, three UNCHANGED cells', async () => {
+    // CONVENTIONS §4 from the other side, and the reason this case exists at all.
+    //
+    // `computeDiff` decided "changed" by comparing the two rates as TEXT —
+    // `before.unit_rate !== item.unit_rate`. The stored side of that comparison always
+    // arrives from the driver at the column's scale, because `unit_rate` is NUMERIC(18,4);
+    // the payload side is whatever `positiveMoneyString` let through, one to four places.
+    // So re-posting the CURRENT matrix with nothing touched and only the trailing zeros
+    // trimmed classed all three cells as `changed`, reported `unchangedCount = 0`, and in
+    // apply mode wrote that fiction into the audit event whose stated purpose is that «the
+    // event alone explains what the matrix used to say» — against the very rows phase 7
+    // prices invoices from. The operator was told every rate had moved, and the only way to
+    // discover none had was to save it and compare. A preview that cannot tell a change
+    // from a no-op is not a preview; it is three integers with a modal around them.
+    //
+    // Reverting the fix means putting `!sameRate(before.unit_rate, item.unit_rate)` back to
+    // `before.unit_rate !== item.unit_rate` in `computeDiff`. This case then goes red with
+    // three phantom `changed` rows and an `unchangedCount` of 0.
+    const service = createPriceListService()
+    const diff = await service.replaceItems(
+      lookups.priceListId,
+      matrixSpelledShort(lookups, SEEDED_SPELLED_SHORT.regular),
+      'preview',
+      CTX,
+    )
+
+    // `toEqual([])` rather than a length, so a failure names the cells the diff invented.
+    expect(diff.added, 'every cell in the payload is already in the matrix').toEqual([])
+    expect(
+      diff.changed,
+      '"2.5" and "2.5000" are one rate — nothing here was repriced',
+    ).toEqual([])
+    expect(diff.removed, 'the whole matrix was posted back, so nothing was dropped').toEqual([])
+    expect(diff.unchangedCount, 'three cells, and the operator touched none of them').toBe(3)
+  })
+
+  it('still calls a real reprice a change when it too is spelled short, and states it back at the column scale', async () => {
+    // The control that makes the case above bite, in the shape this file already uses for
+    // "wrote nothing": a diff that had stopped detecting anything at all — every cell
+    // `unchanged`, always — passes it. So the SAME short spelling is used here for a rate
+    // that genuinely moved (2.75 against a stored 2.5000) and it still has to land in
+    // `changed`, with the two cells around it still counted as untouched.
+    //
+    // The second half is the scale. `unit_rate_after` is both the rate the apply writes and
+    // the rate the modal shows opposite the old one, so it has to be stated at the scale the
+    // column holds — otherwise the operator reads «2.5000 ← 2.75» and A-4 re-opens on a row
+    // whose rate appears to have changed again between the diff and the GET. Asserting the
+    // constant alone would only pin a string, so the apply and the read-back are here too:
+    // the diff row and the matrix the service hands back afterwards agree character for
+    // character. Reverting `rateAsStored()` to the raw payload value turns that last
+    // assertion red on its own.
+    const service = createPriceListService()
+    const preview = await service.replaceItems(
+      lookups.priceListId,
+      matrixSpelledShort(lookups, CHANGED_REGULAR_SHORT),
+      'preview',
+      CTX,
+    )
+
+    expect(preview.added).toEqual([])
+    expect(preview.removed).toEqual([])
+    expect(
+      preview.unchangedCount,
+      'overtime and rest_pay were re-posted at their own rates, short-spelled',
+    ).toBe(2)
+
+    const changed = only(preview.changed, 'changed row')
+    expect(changed.hour_class).toBe('regular')
+    expect(changed.change).toBe('changed')
+    expect(changed.unit_rate_before, 'the stored rate, as the column holds it').toBe(SEEDED.regular)
+    expect(changed.unit_rate_after, 'the submitted rate, restated at the column scale').toBe(
+      CHANGED_REGULAR,
+    )
+
+    await service.replaceItems(
+      lookups.priceListId,
+      matrixSpelledShort(lookups, CHANGED_REGULAR_SHORT),
+      'apply',
+      CTX,
+    )
+    const readBack = await service.items(lookups.priceListId)
+    const regular = only(
+      readBack.filter((item) => item.hour_class === 'regular'),
+      'regular cell',
+    )
+    expect(
+      regular.unit_rate,
+      'the rate the diff promised and the rate a later GET returns are the same characters',
+    ).toBe(changed.unit_rate_after)
   })
 })
 

@@ -27,6 +27,7 @@ import type {
   WorkPackageStatus,
 } from '@tajwal/contracts'
 import type { WriteContext } from '../../platform/db/repository.js'
+import { PgPriceListService } from './price-list.service.js'
 
 /**
  * kernel/org — clients, commercial contracts, sites, dated departments, work packages
@@ -322,5 +323,5 @@ export interface PriceListService {
 export { createClientService, createCommercialContractService, createDepartmentService, createSiteService, createWorkPackageService } from './org.factories.js'
 
 export function createPriceListService(): PriceListService {
-  throw new Error('P1-T04 has not run: price lists are declared but not implemented')
+  return new PgPriceListService()
 }
