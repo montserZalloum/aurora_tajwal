@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { dbConfig } from '../../src/platform/db/config.js'
-import { migrate } from '../../src/platform/db/migrate.js'
+import { loadMigrations, migrate } from '../../src/platform/db/migrate.js'
 import {
   BUSINESS_TIMEZONE,
   asOf,
@@ -14,14 +14,14 @@ const MIGRATIONS = fileURLToPath(new URL('../../db/migrations', import.meta.url)
 
 describe('P0-T02 · database platform', () => {
   it('applied every migration in the directory', async () => {
+    // Derived from the directory rather than hard-coded, so adding a migration in a
+    // later phase does not fail a test that has nothing to say about it.
+    const onDisk = (await loadMigrations(MIGRATIONS)).map((m) => m.name)
     const { rows } = await ownerPool().query<{ name: string }>(
       'SELECT name FROM schema_migration ORDER BY version',
     )
-    expect(rows.map((r) => r.name)).toEqual([
-      '0001_extensions',
-      '0002_roles_and_grants',
-      '0003_legal_entity',
-    ])
+    expect(rows.map((r) => r.name)).toEqual(onDisk)
+    expect(onDisk.length).toBeGreaterThanOrEqual(3)
   })
 
   it('is idempotent — a second run applies nothing', async () => {

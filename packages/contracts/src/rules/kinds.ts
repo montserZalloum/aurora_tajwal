@@ -1,0 +1,77 @@
+/**
+ * The rule kinds (PRD §4.3, extended by the phase-0 spec §1.2).
+ *
+ * A kind is what the completeness check iterates over. PRD §3.2.8 puts it plainly:
+ * *a parameter that is not a kind is invisible to it*. That is why income_tax, eos
+ * and classification_source are kinds here even though the PRD's list did not name
+ * them — a tax bracket set nobody notices is missing is a payroll run that halts in
+ * production instead of in a report.
+ *
+ * Phase 0 registers a template with a parameter schema and defaults for EVERY kind.
+ * Only `pay_model.monthly` has a real evaluator; every other implementation_key
+ * resolves to NotImplementedTemplate, which the completeness check treats as present
+ * (its parameters can still be validated) and the dry run reports as skipped.
+ */
+
+export const RULE_KINDS = [
+  'pay_model',
+  'rest_proration',
+  'ph_multiplier',
+  'rest_day_multiplier',
+  'holiday_allowance',
+  'ot_rule',
+  'ot_authorization',
+  'rounding',
+  'allowance_proration',
+  'ss_policy',
+  'ss_allocation',
+  'leave_policy',
+  'qualifying_day',
+  'grace_policy',
+  'transition_day',
+  'midnight_ph',
+  'billing_recognition',
+  'billing_ot',
+  'fingerprint_exempt_policy',
+  'queue_sla',
+  'correction_policy',
+  'income_tax',
+  'eos',
+  'classification_source',
+] as const
+
+export type RuleKind = (typeof RULE_KINDS)[number]
+
+/** The phase that ships each kind's evaluator. Phase 0 registers all of their schemas. */
+export const KIND_IMPLEMENTED_IN: Record<RuleKind, number> = {
+  pay_model: 0, // pay_model.monthly only; the other five variants land in phase 5
+  transition_day: 2,
+  rounding: 3,
+  grace_policy: 3,
+  ot_authorization: 3,
+  queue_sla: 3,
+  ph_multiplier: 4,
+  rest_day_multiplier: 4,
+  midnight_ph: 4,
+  ot_rule: 4,
+  qualifying_day: 4,
+  rest_proration: 5,
+  holiday_allowance: 5,
+  allowance_proration: 5,
+  ss_policy: 5,
+  ss_allocation: 5,
+  leave_policy: 5,
+  fingerprint_exempt_policy: 5,
+  income_tax: 5,
+  eos: 5,
+  billing_recognition: 7,
+  billing_ot: 7,
+  correction_policy: 7,
+  classification_source: 7, // the abstraction lands in phase 4; the other sources in 7
+}
+
+/** The one evaluator phase 0 implements (spec §2.6). */
+export const P0_IMPLEMENTED_TEMPLATE = 'pay_model.monthly'
+
+/** What a template with no evaluator yet resolves to. */
+export const NOT_IMPLEMENTED_TEMPLATE = 'NotImplementedTemplate'
