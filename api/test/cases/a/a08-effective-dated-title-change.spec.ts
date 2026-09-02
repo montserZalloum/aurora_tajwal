@@ -1,9 +1,10 @@
-import { amendContractSchema } from '@tajwal/contracts'
+import { DomainError, amendContractSchema } from '@tajwal/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { A8_EFFECTIVE_FROM, A8_MEMO_DATE } from '../../../db/seed/p1/witnesses.js'
 import { createContractService } from '../../../src/kernel/identity/index.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
 import { PERMISSIONS, SENSITIVE_PERMISSIONS } from '../../authz/matrix.js'
+import { seedReasonCode } from '../../fixtures/p0/index.js'
 import {
   seedLookupsFixture,
   seedOrgFixture,
@@ -80,6 +81,18 @@ const NEW_DAILY_RATE = '40.0000'
 const REVERT_ON = '2026-06-01'
 const AFTER_REVERT = '2026-06-15'
 const BETWEEN_SPLIT_AND_REVERT = '2026-05-15'
+
+/**
+ * The date a LATER CLOSE tries to push the already-closed predecessor out to. A month
+ * past the split, so the window it would re-open — [04-30, 06-01) — is thirty-two days on
+ * which the man holds two contracts, one paying 30 a day and one 40. It is the same day
+ * as `REVERT_ON` by arithmetic and not by meaning: that one is an amendment, this one is
+ * a close, and the whole of P1-FIX-06 is that the two verbs are not interchangeable.
+ */
+const EXTEND_TO = '2026-06-01'
+
+/** EARLIER than the predecessor's own `effective_to` — the direction a close is for. */
+const SHORTEN_TO = '2026-03-01'
 
 /**
  * A fully permitted staff actor. Fully permitted for the reason `support/app.ts` gives
@@ -169,6 +182,26 @@ function fieldPaths(body: unknown): string[] {
   return Array.isArray(fields)
     ? fields.map((field: unknown) => String((field as { path?: unknown }).path))
     : []
+}
+
+/**
+ * Attempts the write and insists it was impossible, handing the `DomainError` back so the
+ * case can say WHICH refusal it got. `.rejects.toThrow()` would be half a test here: it
+ * passes just as happily when the call fails for an unrelated reason — a missing fixture,
+ * a scope that granted nothing — and this file's entire subject is that a refusal for the
+ * wrong reason and a refusal for the right one are a man's May pay apart. The throw on
+ * the success path prints what was returned, because «the close was allowed» is the
+ * failure a reader of this file will be trying to understand.
+ */
+async function refused(attempt: () => Promise<unknown>): Promise<DomainError> {
+  let allowed: unknown
+  try {
+    allowed = await attempt()
+  } catch (error) {
+    if (error instanceof DomainError) return error
+    throw error
+  }
+  throw new Error(`the close was allowed (it returned ${JSON.stringify(allowed)})`)
 }
 
 describe('A8 · «فني سقايل من 29-4»: the effective-dated title change', () => {
@@ -463,5 +496,155 @@ describe('A8 · «فني سقايل من 29-4»: the effective-dated title chang
     expect(afterRevert.map((row) => row.id)).toEqual([revert.successor.id])
     expect(afterRevert[0]?.job_title_id).toBe(lookups.jobTitleIds[0])
     expect(afterRevert[0]?.pay_rate).toBe(OLD_DAILY_RATE)
+  })
+
+  /**
+   * **P1-FIX-06 — a close only ever SHORTENS.**
+   *
+   * `close()` validated `effective_to` against the row's own `effective_from` and against
+   * nothing else, so the same verb that ends a contract could also move `effective_to`
+   * FORWARD. On an untouched open row that is merely a wrong-headed way to extend a man's
+   * engagement; on a row the amendment above has already closed it is a second live
+   * contract. The promotion leaves [01-01, 04-30) at thirty and [04-30, ∞) at forty with
+   * zero shared days — and a later `close(C1, {effective_to: '2026-06-01'})` restored the
+   * predecessor to [01-01, 06-01), which is the man on two contracts at two rates for
+   * thirty-two days with nothing in the row to say which one payroll should read.
+   *
+   * The database cannot object, and this file already knows why: the comment on
+   * `overlapOf()` above says it, `amend()`'s own doc comment says it, and it is the
+   * reason the half-open convention is enforced in the service or not at all —
+   * `employment_contract_no_same_post_overlap` keys on (person, site, department, TITLE)
+   * and the whole point of an A8 successor is that its title differs. The two rows an
+   * allowed close would straddle here are a «فني» and a «فني سقايل», so the constraint
+   * sees no conflict at all — and a close is an UPDATE besides, not the INSERT it watches.
+   *
+   * Reverting the fix looks like dropping the `before.effective_to` comparison from
+   * `close()` in `src/kernel/identity/contract.service.ts` — the guard that answers 422
+   * with field `effective_to` and code `extends_closed_contract` — or "simplifying" it
+   * back to a comparison against `effective_from`. Either way the close below is allowed,
+   * `refused()` fails saying what it returned, and the as-of read answers with two rows.
+   */
+  it('refuses a close that pushes the amended row PAST its own effective_to', async () => {
+    const service = createContractService()
+    const promotion = await service.amend(
+      scaffolder.contractId,
+      {
+        effective_from: SPLIT_ON,
+        changes: { job_title_id: scaffolder.scaffolderTitleId, pay_rate: NEW_DAILY_RATE },
+        reason: 'مذكرة ترقية فني سقايل بتاريخ 29-4',
+      },
+      fullyPermitted(org, SPLIT_ON),
+    )
+    const reasonCodeId = await seedReasonCode({ domain: 'identity', code: 'CONTRACT_END' })
+
+    const refusal = await refused(() =>
+      service.close(
+        scaffolder.contractId,
+        {
+          effective_to: EXTEND_TO,
+          reason_code_id: reasonCodeId,
+          note: 'إغلاق العقد القديم بعد الترقية',
+        },
+        fullyPermitted(org, EXTEND_TO),
+      ),
+    )
+
+    // Named, like the two 422s above it: E-3 binds this to the date box, and a bare
+    // «العقد مغلق بالفعل» against no field sends the user back through a form he has
+    // already filled looking for what it is complaining about.
+    expect(refusal.status).toBe(422)
+    expect(refusal.code).toBe('ValidationFailed')
+    expect(fieldPaths(refusal.toEnvelope())).toContain('effective_to')
+
+    // And THIS is what the case is about. An error string is not the property; the
+    // property is that the man is still on one contract in May. A guard that refused and
+    // then left the row half-mutated would satisfy the three assertions above and pay him
+    // twice, which is the shape of failure this repo keeps finding after the fact.
+    const rows = await contractsOf(scaffolder.personId)
+    expect(rows).toHaveLength(2)
+    expect(rows[0]?.effective_to, 'the split date the amendment wrote, untouched').toBe(SPLIT_ON)
+
+    const overlap = await overlapOf(scaffolder.personId)
+    expect(overlap.pairs, 'no pair of this man s rows may intersect').toBe(0)
+    expect(overlap.days).toBe(0)
+
+    // Read back through the same as-of query the rest of the file uses, on a day INSIDE
+    // the window the close would have re-opened: one contract, one title, one rate.
+    // Without the guard this answers with two rows — the «فني» at 30 and the «فني سقايل»
+    // at 40 — on every one of the thirty-two days from 04-30 to 06-01.
+    const inMay = await service.forPerson(
+      scaffolder.personId,
+      BETWEEN_SPLIT_AND_REVERT,
+      fullyPermitted(org, BETWEEN_SPLIT_AND_REVERT),
+    )
+    expect(inMay.map((row) => row.id)).toEqual([promotion.successor.id])
+    expect(inMay[0]?.pay_rate).toBe(NEW_DAILY_RATE)
+    expect(inMay[0]?.job_title_id).toBe(scaffolder.scaffolderTitleId)
+  })
+
+  /**
+   * The control for the case above, and it is not decoration: a `close()` that refused
+   * every date, or refused every row that already carries an `effective_to`, would pass
+   * every assertion in it while making offboarding impossible — and A7's «gone by July»
+   * is a close on exactly these rows. Both are exercised here, on the two rows the same
+   * promotion produced, so what the guard is about is the DIRECTION of the move and not
+   * the fact that a row has been closed once already.
+   */
+  it('accepts a close that brings the date FORWARD, on an open row and a closed one', async () => {
+    const service = createContractService()
+    const promotion = await service.amend(
+      scaffolder.contractId,
+      {
+        effective_from: SPLIT_ON,
+        changes: { job_title_id: scaffolder.scaffolderTitleId, pay_rate: NEW_DAILY_RATE },
+        reason: 'مذكرة ترقية فني سقايل بتاريخ 29-4',
+      },
+      fullyPermitted(org, SPLIT_ON),
+    )
+    const reasonCodeId = await seedReasonCode({ domain: 'identity', code: 'CONTRACT_END' })
+
+    // The ordinary offboarding: the OPEN successor, closed at 06-01. PD-39 again — that
+    // is the first day he is not live, so 31 May is his last paid day and not 30 May.
+    const closedSuccessor = await service.close(
+      promotion.successor.id,
+      { effective_to: EXTEND_TO, reason_code_id: reasonCodeId, note: 'انتهاء التكليف' },
+      fullyPermitted(org, EXTEND_TO),
+    )
+    expect(closedSuccessor.effective_to).toBe(EXTEND_TO)
+    expect(closedSuccessor.status).toBe('ended')
+
+    // The same verb on the row `amend` already closed, in the shortening direction: the
+    // predecessor pulled in from 04-30 to 03-01. A correction of that kind is a close;
+    // pushing the same date the other way is not, and only the second is refused.
+    const shortened = await service.close(
+      scaffolder.contractId,
+      { effective_to: SHORTEN_TO, reason_code_id: reasonCodeId, note: 'تصحيح تاريخ الانتهاء' },
+      fullyPermitted(org, SHORTEN_TO),
+    )
+    expect(shortened.effective_to).toBe(SHORTEN_TO)
+
+    const rows = await contractsOf(scaffolder.personId)
+    expect(rows.map((row) => row.effective_to)).toEqual([SHORTEN_TO, EXTEND_TO])
+
+    // Both closes accepted and the man still never on two contracts at once: what the
+    // half-open convention buys is that shortening cannot create an overlap either.
+    const overlap = await overlapOf(scaffolder.personId)
+    expect(overlap.pairs).toBe(0)
+    expect(overlap.days).toBe(0)
+
+    // The consequence, where it is paid: still the فني سقايل in May, and nobody at all in
+    // June, because the successor's last covered day was 31 May.
+    const inMay = await service.forPerson(
+      scaffolder.personId,
+      BETWEEN_SPLIT_AND_REVERT,
+      fullyPermitted(org, BETWEEN_SPLIT_AND_REVERT),
+    )
+    const inJune = await service.forPerson(
+      scaffolder.personId,
+      AFTER_REVERT,
+      fullyPermitted(org, AFTER_REVERT),
+    )
+    expect(inMay.map((row) => row.id)).toEqual([promotion.successor.id])
+    expect(inJune.map((row) => row.id), 'closed at 06-01: he is not live on 06-15').toEqual([])
   })
 })

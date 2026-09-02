@@ -1,4 +1,5 @@
 import type { ContractService } from './index.js'
+import { PgContractService } from './contract.service.js'
 
 /**
  * P1-T06's factory, in its own file for the reason `kernel/org/org.factories.ts` exists:
@@ -7,5 +8,5 @@ import type { ContractService } from './index.js'
  * same factory block in the same working tree.
  */
 export function createContractService(): ContractService {
-  throw new Error('P1-T06 has not run: employment contracts are declared but not implemented')
+  return new PgContractService()
 }

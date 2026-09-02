@@ -1,0 +1,470 @@
+import type {
+  AttendanceType,
+  ContractStatus,
+  EmploymentContractRow,
+  PayRateKind,
+} from '@tajwal/contracts'
+import type { Tx } from '../../platform/db/tx.js'
+import { scoped, type ScopeContext } from '../iam/index.js'
+
+/**
+ * `employment_contract` reads and writes — the row shape and the SQL, kept apart from
+ * `contract.service.ts`'s business rules (P1-T06, spec §1.2 and §2.2, migrations
+ * `0103_identity.sql` and `0106_triggers.sql`).
+ *
+ * Three properties of this file are the case bank rather than style, and each of them
+ * is one edit away from being lost:
+ *
+ *   **Liveness on a date is the RANGE and never the status column.** `[from, to)` —
+ *   `effective_from <= $d AND (effective_to IS NULL OR $d < effective_to)` — is the only
+ *   as-of predicate here. A2's May pair carries `status = 'ended'` (it was superseded on
+ *   07-01) while being perfectly live on 05-15, so an `as_of` filtered on
+ *   `status = 'active'` answers May with an empty list and looks tidy doing it.
+ *
+ *   **Rates come off the contract and off nothing else.** «ممكن ميكانيكي يكون فيه أربعة
+ *   ريتات» (س53). The title/grade DEFAULTS table (`kernel/lookups`, `DefaultRateService`)
+ *   is the new-contract form's PREFILL, and its name does not appear anywhere in this
+ *   module — not even in prose: `a02-atwil-two-contracts.spec.ts` scans this directory's
+ *   raw text for it and fails on any hit, because a JOIN to the defaults table crosses no
+ *   module boundary and no spy would ever see it.
+ *
+ *   **Tags are joined at query time from `tag_membership(subject_kind = 'contract')`.**
+ *   PD-33: `employment_contract.tags[]` was deliberately not created, so the read model
+ *   is the only place `tags` exists and it cannot drift from the tag screen.
+ *
+ * Every date column is cast to `::text` in the SELECT list for the reason
+ * `person.repository.ts` gives: pg parses a `DATE` into a JS `Date` at UTC midnight, and a
+ * business date is a `yyyy-MM-dd` STRING here (CONVENTIONS §3). `NUMERIC` is left alone —
+ * it arrives as a decimal string and must stay one (INV-5, `platform/db/pool.ts`).
+ */
+
+export type Queryable = Pick<Tx, 'query'>
+
+export type ContractDbRow = {
+  id: string
+  legal_entity_id: string
+  person_id: string
+  site_id: string
+  department_id: string | null
+  work_package_id: string | null
+  job_title_id: string
+  grade_id: string | null
+  contract_type_id: string | null
+  attendance_type: AttendanceType
+  effective_from: string
+  effective_to: string | null
+  pay_rate_kind: PayRateKind
+  pay_rate: string
+  billing_title_id: string | null
+  billing_rate: string | null
+  overtime_eligible: boolean
+  is_primary: boolean
+  pay_model_override_id: string | null
+  device_work_code: string | null
+  supersedes_contract_id: string | null
+  status: ContractStatus
+  closed_reason_code_id: string | null
+  tags: string[]
+  created_at: Date | string
+}
+
+const CONTRACT_COLUMNS = `
+  c.id, c.legal_entity_id, c.person_id, c.site_id, c.department_id, c.work_package_id,
+  c.job_title_id, c.grade_id, c.contract_type_id, c.attendance_type,
+  c.effective_from::text AS effective_from, c.effective_to::text AS effective_to,
+  c.pay_rate_kind, c.pay_rate, c.billing_title_id, c.billing_rate, c.overtime_eligible,
+  c.is_primary, c.pay_model_override_id, c.device_work_code, c.supersedes_contract_id,
+  c.status, c.closed_reason_code_id, c.created_at
+`
+
+/**
+ * The contract-tag join (PD-10, PD-33), dated like every other membership so that a rule
+ * targeting a tag resolves as-of a date rather than as-of now (AD-2). `tag.code` is what
+ * lands in `tags`: the gate asserts WHICH contract carries a membership and leaves the
+ * currency to the implementer, and a code is what a rule's targeting names.
+ */
+const TAG_JOIN = (asOfIndex: number): string => `
+  LEFT JOIN tag_membership tm
+    ON tm.subject_kind = 'contract' AND tm.subject_ref = c.id
+   AND tm.valid_from <= $${asOfIndex}::date
+   AND (tm.valid_to IS NULL OR $${asOfIndex}::date < tm.valid_to)
+  LEFT JOIN tag t ON t.id = tm.tag_id
+`
+
+const TAG_AGGREGATE = `
+  COALESCE(array_agg(DISTINCT t.code) FILTER (WHERE t.id IS NOT NULL), ARRAY[]::text[]) AS tags
+`
+
+/** `[from, to)` — the ONLY liveness predicate in this module. See the header. */
+const LIVE_ON = (alias: string, asOfIndex: number): string =>
+  `${alias}.effective_from <= $${asOfIndex}::date ` +
+  `AND (${alias}.effective_to IS NULL OR $${asOfIndex}::date < ${alias}.effective_to)`
+
+function toIso(value: Date | string): string {
+  return value instanceof Date ? value.toISOString() : value
+}
+
+export function mapContractRow(row: ContractDbRow): EmploymentContractRow {
+  return {
+    id: row.id,
+    legal_entity_id: row.legal_entity_id,
+    person_id: row.person_id,
+    site_id: row.site_id,
+    department_id: row.department_id,
+    work_package_id: row.work_package_id,
+    job_title_id: row.job_title_id,
+    grade_id: row.grade_id,
+    contract_type_id: row.contract_type_id,
+    attendance_type: row.attendance_type,
+    effective_from: row.effective_from,
+    effective_to: row.effective_to,
+    pay_rate_kind: row.pay_rate_kind,
+    pay_rate: row.pay_rate,
+    billing_title_id: row.billing_title_id,
+    billing_rate: row.billing_rate,
+    overtime_eligible: row.overtime_eligible,
+    is_primary: row.is_primary,
+    pay_model_override_id: row.pay_model_override_id,
+    device_work_code: row.device_work_code,
+    supersedes_contract_id: row.supersedes_contract_id,
+    status: row.status,
+    closed_reason_code_id: row.closed_reason_code_id,
+    tags: row.tags,
+    created_at: toIso(row.created_at),
+  }
+}
+
+/**
+ * The mandatory scope predicate for this entity.
+ *
+ * ONLY `legal_entity`, and deliberately: `scoped()` fails CLOSED per dimension, so naming
+ * `site` here would make every context that grants no site scope — which is every staff
+ * context the phase-1 specs build, and `app.asStaff()`'s own — answer with no rows at all.
+ * Spec §2.7's client/site/department narrowing arrives with the external-rep portal, which
+ * reaches contracts through `PersonService` (`search.ts`) rather than through this file.
+ */
+const SCOPE_COLUMNS = { legal_entity: 'c.legal_entity_id' } as const
+
+/** By id, no scope predicate — for a row this transaction just wrote itself. */
+export async function readContractRow(
+  queryable: Queryable,
+  id: string,
+  asOf: string,
+): Promise<ContractDbRow | undefined> {
+  const { rows } = await queryable.query<ContractDbRow>(
+    `SELECT ${CONTRACT_COLUMNS}, ${TAG_AGGREGATE}
+       FROM employment_contract c
+       ${TAG_JOIN(2)}
+      WHERE c.id = $1
+      GROUP BY c.id`,
+    [id, asOf],
+  )
+  return rows[0]
+}
+
+export async function readContractRowOrThrow(
+  queryable: Queryable,
+  id: string,
+  asOf: string,
+): Promise<ContractDbRow> {
+  const row = await readContractRow(queryable, id, asOf)
+  if (!row) throw new Error(`employment contract ${id} does not exist`)
+  return row
+}
+
+/** By id, THROUGH `scoped()`: a row outside the caller's legal entity is no row at all. */
+export async function readScopedContractRowOrThrow(
+  queryable: Queryable,
+  id: string,
+  asOf: string,
+  ctx: ScopeContext,
+): Promise<ContractDbRow> {
+  const query = scoped(
+    {
+      text: `SELECT ${CONTRACT_COLUMNS}, ${TAG_AGGREGATE}
+               FROM employment_contract c
+               ${TAG_JOIN(2)}
+              WHERE c.id = $1`,
+      values: [id, asOf],
+    },
+    ctx,
+    SCOPE_COLUMNS,
+  )
+  const { rows } = await queryable.query<ContractDbRow>(
+    `${query.text} GROUP BY c.id`,
+    query.values,
+  )
+  const row = rows[0]
+  if (!row) throw new Error(`employment contract ${id} does not exist`)
+  return row
+}
+
+/**
+ * `GET /persons/{id}/contracts?as_of=` — every contract of one man live on the date, with
+ * its contract tags joined. Ordered by `effective_from` so a person's file reads as a
+ * timeline rather than as whatever the planner happened to produce.
+ */
+export async function listContractsForPerson(
+  queryable: Queryable,
+  personId: string,
+  asOf: string,
+  ctx: ScopeContext,
+): Promise<ContractDbRow[]> {
+  const base = {
+    text: `SELECT ${CONTRACT_COLUMNS}, ${TAG_AGGREGATE}
+             FROM employment_contract c
+             ${TAG_JOIN(2)}
+            WHERE c.person_id = $1 AND ${LIVE_ON('c', 2)}`,
+    values: [personId, asOf] as unknown[],
+  }
+  const query = scoped(base, ctx, SCOPE_COLUMNS)
+  const { rows } = await queryable.query<ContractDbRow>(
+    `${query.text} GROUP BY c.id ORDER BY c.effective_from, c.id`,
+    query.values,
+  )
+  return rows
+}
+
+export type ContractListFilter = {
+  personId?: string
+  siteId?: string
+  departmentId?: string
+  workPackageId?: string
+  asOf: string
+  limit: number
+  offset: number
+}
+
+export type ContractListPage = { rows: ContractDbRow[]; totalRowCount: number }
+
+/**
+ * The same rows read from the ORG side — a site's or a department's live headcount (A3,
+ * A4). `total_row_count` comes from `count(*) OVER ()`, which is evaluated after the
+ * grouping and before the LIMIT, so it spans the whole filtered set and never the page
+ * (INV-9, CONVENTIONS §4).
+ */
+export async function listContracts(
+  queryable: Queryable,
+  filter: ContractListFilter,
+  ctx: ScopeContext,
+): Promise<ContractListPage> {
+  const values: unknown[] = [filter.asOf]
+  const asOfIdx = 1
+  const conditions: string[] = [LIVE_ON('c', asOfIdx)]
+
+  const named: ReadonlyArray<readonly [string | undefined, string]> = [
+    [filter.personId, 'c.person_id'],
+    [filter.siteId, 'c.site_id'],
+    [filter.departmentId, 'c.department_id'],
+    [filter.workPackageId, 'c.work_package_id'],
+  ]
+  for (const [value, column] of named) {
+    if (value === undefined) continue
+    values.push(value)
+    conditions.push(`${column} = $${values.length}`)
+  }
+
+  const base = {
+    text: `SELECT ${CONTRACT_COLUMNS}, ${TAG_AGGREGATE}, count(*) OVER () AS total_row_count
+             FROM employment_contract c
+             ${TAG_JOIN(asOfIdx)}
+            WHERE ${conditions.join(' AND ')}`,
+    values,
+  }
+  const query = scoped(base, ctx, SCOPE_COLUMNS)
+
+  const limitIdx = query.values.length + 1
+  const offsetIdx = query.values.length + 2
+  const { rows } = await queryable.query<ContractDbRow & { total_row_count: string }>(
+    `${query.text}
+      GROUP BY c.id
+      ORDER BY c.person_id, c.effective_from, c.id
+      LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+    [...query.values, filter.limit, filter.offset],
+  )
+
+  return {
+    rows,
+    totalRowCount: rows.length > 0 ? Number(rows[0]?.total_row_count ?? '0') : 0,
+  }
+}
+
+/**
+ * Every OTHER contract of the same person whose range intersects `[from, to)`.
+ *
+ * This is E-3's amber `Callout` and not a refusal: many concurrent contracts per person is
+ * the NORMAL case (FR-EMP-2). عتويل holds two at one site with different titles (A2) and
+ * زيد a شهري and a يوميات at two sites on the same day (A3). Only the same
+ * (person, site, department, title) overlap is refused, and by
+ * `employment_contract_no_same_post_overlap` rather than by a service check.
+ */
+export async function findOverlappingContracts(
+  queryable: Queryable,
+  args: { personId: string; excludeId: string; from: string; to: string | null },
+): Promise<Array<{ id: string; site_id: string }>> {
+  const { rows } = await queryable.query<{ id: string; site_id: string }>(
+    `SELECT c.id, c.site_id
+       FROM employment_contract c
+      WHERE c.person_id = $1
+        AND c.id <> $2
+        AND daterange(c.effective_from, c.effective_to, '[)')
+            && daterange($3::date, $4::date, '[)')
+      ORDER BY c.effective_from, c.id`,
+    [args.personId, args.excludeId, args.from, args.to],
+  )
+  return rows
+}
+
+/** The row `employment_contract_no_same_post_overlap` refused, read back so the 409 can name it. */
+export async function findSamePostOverlap(
+  queryable: Queryable,
+  args: {
+    personId: string
+    siteId: string
+    departmentId: string | null
+    jobTitleId: string
+    from: string
+    to: string | null
+  },
+): Promise<string | undefined> {
+  const { rows } = await queryable.query<{ id: string }>(
+    `SELECT c.id
+       FROM employment_contract c
+      WHERE c.person_id = $1
+        AND c.site_id = $2
+        AND COALESCE(c.department_id, '') = COALESCE($3::text, '')
+        AND c.job_title_id = $4
+        AND daterange(c.effective_from, c.effective_to, '[)')
+            && daterange($5::date, $6::date, '[)')
+      LIMIT 1`,
+    [args.personId, args.siteId, args.departmentId, args.jobTitleId, args.from, args.to],
+  )
+  return rows[0]?.id
+}
+
+export async function readPersonStatus(
+  queryable: Queryable,
+  personId: string,
+): Promise<string | undefined> {
+  const { rows } = await queryable.query<{ status: string }>(
+    'SELECT status FROM person WHERE id = $1',
+    [personId],
+  )
+  return rows[0]?.status
+}
+
+export type InsertContractInput = {
+  id: string
+  personId: string
+  siteId: string
+  departmentId: string | null
+  workPackageId: string | null
+  jobTitleId: string
+  gradeId: string | null
+  contractTypeId: string | null
+  attendanceType: AttendanceType
+  effectiveFrom: string
+  effectiveTo: string | null
+  payRateKind: PayRateKind
+  /** A decimal STRING all the way to the driver; `::numeric` is the only conversion. */
+  payRate: string
+  billingTitleId: string | null
+  billingRate: string | null
+  overtimeEligible: boolean
+  isPrimary: boolean
+  payModelOverrideId: string | null
+  deviceWorkCode: string | null
+  supersedesContractId: string | null
+  createdBy: string
+}
+
+export async function insertContract(tx: Tx, input: InsertContractInput): Promise<void> {
+  await tx.query(
+    `INSERT INTO employment_contract
+       (id, person_id, site_id, department_id, work_package_id, job_title_id, grade_id,
+        contract_type_id, attendance_type, effective_from, effective_to, pay_rate_kind,
+        pay_rate, billing_title_id, billing_rate, overtime_eligible, is_primary,
+        pay_model_override_id, device_work_code, supersedes_contract_id, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::date, $11::date, $12, $13::numeric,
+             $14, $15::numeric, $16, $17, $18, $19, $20, $21)`,
+    [
+      input.id,
+      input.personId,
+      input.siteId,
+      input.departmentId,
+      input.workPackageId,
+      input.jobTitleId,
+      input.gradeId,
+      input.contractTypeId,
+      input.attendanceType,
+      input.effectiveFrom,
+      input.effectiveTo,
+      input.payRateKind,
+      input.payRate,
+      input.billingTitleId,
+      input.billingRate,
+      input.overtimeEligible,
+      input.isPrimary,
+      input.payModelOverrideId,
+      input.deviceWorkCode,
+      input.supersedesContractId,
+      input.createdBy,
+    ],
+  )
+}
+
+/**
+ * Closes a row at `effectiveTo` — the first day it is NOT live, `[from, to)` like
+ * everywhere else (PD-39: A7's «gone by July» is `2026-07-01`, not `2026-06-30`).
+ *
+ * `status = 'ended'` goes with it, and that is what releases the `is_primary` slot:
+ * `employment_contract_one_primary` is partial on `is_primary AND status = 'active'`,
+ * scoped to the status rather than to a date because a partial index predicate must be
+ * IMMUTABLE (0106's own note).
+ */
+export async function closeContractRow(
+  tx: Tx,
+  id: string,
+  effectiveTo: string,
+  reasonCodeId: string | null,
+): Promise<void> {
+  await tx.query(
+    `UPDATE employment_contract
+        SET effective_to = $2::date,
+            status = 'ended',
+            closed_reason_code_id = COALESCE($3, closed_reason_code_id)
+      WHERE id = $1`,
+    [id, effectiveTo, reasonCodeId],
+  )
+}
+
+/** Clears every OTHER live primary of the person, so the 0106 partial index has one row. */
+export async function clearOtherPrimaries(
+  tx: Tx,
+  personId: string,
+  keepContractId: string | null,
+): Promise<void> {
+  await tx.query(
+    `UPDATE employment_contract
+        SET is_primary = false
+      WHERE person_id = $1 AND is_primary AND status = 'active'
+        AND ($2::text IS NULL OR id <> $2)`,
+    [personId, keepContractId],
+  )
+}
+
+export async function markPrimary(tx: Tx, id: string): Promise<void> {
+  await tx.query('UPDATE employment_contract SET is_primary = true WHERE id = $1', [id])
+}
+
+/** The `person.primary_contract_id` mirror the 0106 index and FK exist to keep honest. */
+export async function setPersonPrimaryContract(
+  tx: Tx,
+  personId: string,
+  contractId: string | null,
+): Promise<void> {
+  await tx.query('UPDATE person SET primary_contract_id = $2 WHERE id = $1', [
+    personId,
+    contractId,
+  ])
+}

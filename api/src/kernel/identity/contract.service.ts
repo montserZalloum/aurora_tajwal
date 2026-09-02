@@ -1,0 +1,610 @@
+import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  type AmendContractInput,
+  type CloseContractInput,
+  type CreateContractInput,
+  type EmploymentContractRow,
+  type FieldError,
+  type SetPrimaryContractInput,
+} from '@tajwal/contracts'
+import { ulid } from 'ulid'
+import { appPool } from '../../platform/db/pool.js'
+import { inTransaction, type Tx } from '../../platform/db/tx.js'
+import { today } from '../../platform/time.js'
+import { createAuditWriter } from '../audit/index.js'
+import { project, type ScopeContext } from '../iam/index.js'
+import type {
+  ContractAmendResult,
+  ContractListQuery,
+  ContractService,
+  ContractWarning,
+  ContractWriteResult,
+  ListResult,
+} from './index.js'
+import {
+  clearOtherPrimaries,
+  closeContractRow,
+  findOverlappingContracts,
+  findSamePostOverlap,
+  insertContract,
+  listContracts,
+  listContractsForPerson,
+  mapContractRow,
+  markPrimary,
+  readContractRowOrThrow,
+  readPersonStatus,
+  readScopedContractRowOrThrow,
+  setPersonPrimaryContract,
+  type ContractDbRow,
+} from './contract.repository.js'
+
+/**
+ * `ContractService` — employment contracts (P1-T06, spec §1.2 and §2.2, FR-EMP-2,
+ * FR-EMP-6, FR-EMP-8, cases A2, A3, A4, A7, A8, A9).
+ *
+ * There is deliberately NO `update()`, and that absence is the refusal (A9). A title,
+ * grade or rate change is `amend` — dated, close plus successor, in one transaction — and
+ * a one-off deviation from the contract's rate is an `override` in kernel/audit with a
+ * computed value, an applied value, a reason code and an approver. نورالدين's contract
+ * says forty; the hand-written sheet paid twenty; an in-place `PUT` would have made the
+ * second number true and the decision unreachable.
+ *
+ * The three refusals this file owns, and where each of them actually lives:
+ *
+ *   **A draft person holds no contract** (FR-EMP-8). 0106's trigger is the guarantee — it
+ *   covers the seed, bulk mobilization, an import and phase 3's sync replay, none of which
+ *   goes near a screen. The check below is what makes the REFUSAL legible to E-3 and E-8
+ *   instead of arriving as a raw `restrict_violation`, and it writes nothing and promotes
+ *   nobody on its way past: approval is HR's act, and a service that promoted a man in
+ *   order to give him a contract would have made FR-EMP-8 unenforceable from inside.
+ *
+ *   **The same post twice** is refused by `employment_contract_no_same_post_overlap`, a
+ *   GiST exclusion, so a write path that forgot to look still cannot insert it. This file
+ *   only translates the 23P01 into a 409 that NAMES the overlapping row — «مع أي عقد؟» is
+ *   the reviewer's question and "an overlap exists" answers nobody.
+ *
+ *   **Everything wider than that is legal** and comes back in `warnings[]` (FR-EMP-2). A
+ *   warning never blocks a save.
+ *
+ * Money is a decimal STRING from the driver to the wire and back (INV-5). Nothing here
+ * adds, rounds or parses a rate; `pay_rate` is carried, never computed.
+ */
+
+/** A refusal that has to name a field so E-3 can bind it to a box. */
+function validationFailed(fields: readonly FieldError[], messageEn: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 422,
+    messageAr: 'فشل التحقق من صحة الطلب',
+    messageEn,
+    details: { fields: [...fields] },
+  })
+}
+
+function field(path: string, code: string, messageAr: string, messageEn: string): FieldError {
+  return { path, code, message_ar: messageAr, message_en: messageEn }
+}
+
+/**
+ * FR-EMP-8, service-side. The code is `ValidationFailed` because no member of the closed
+ * `DOMAIN_ERROR_CODES` union names this refusal and PD-40 forbids inventing one locally —
+ * a module-local string constant is exactly how one refusal comes to be spelled two ways.
+ * The message names the man and the rule, which is what the operator reading a failed
+ * mobilization of several hundred rows actually needs. Reported to the orchestrator as a
+ * candidate for the union.
+ */
+function draftPersonRefusal(personId: string): DomainError {
+  return validationFailed(
+    [
+      field(
+        'person_id',
+        'draft_person',
+        'الشخص مسودة ولا يمكن أن يحمل عقد عمل — يجب اعتماده أولاً',
+        `person ${personId} is a draft and cannot hold an employment contract`,
+      ),
+    ],
+    `person ${personId} is a draft and cannot hold an employment contract (FR-EMP-8); ` +
+      'approve the onboarding draft first',
+  )
+}
+
+/** SQLSTATE 23P01 — an exclusion violation. 0103's constraint, not a service check. */
+const EXCLUSION_VIOLATION = '23P01'
+
+function isExclusionViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === EXCLUSION_VIOLATION
+  )
+}
+
+/**
+ * The 409 the same-post overlap becomes. `DatedRowStarted` is the closest member of the
+ * closed union — it is the code for a dated row whose validity conflicts with the write —
+ * and `details.overlapping_contract_id` is the answer to «مع أي عقد؟».
+ */
+function samePostOverlap(overlappingId: string | undefined): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.DatedRowStarted,
+    status: 409,
+    messageAr: 'يوجد عقد آخر لنفس الشخص على نفس الموقع والقسم والمسمى في نفس الفترة',
+    messageEn:
+      'a contract for the same person, site, department and job title already covers ' +
+      'part of this period',
+    details: overlappingId ? { overlapping_contract_id: overlappingId } : {},
+  })
+}
+
+/**
+ * E-3's amber `Callout`, computed over the rows the write actually produced. `code`
+ * distinguishes A2's shape (two posts at ONE site) from A3's and A4's (two sites) because
+ * the reviewer's next question differs: the first is «هل المسميان مختلفان؟» and the second
+ * is «من أي موقع يُدفع له؟».
+ */
+async function warningsFor(
+  queryable: { query: Tx['query'] },
+  row: ContractDbRow,
+): Promise<ContractWarning[]> {
+  const others = await findOverlappingContracts(queryable, {
+    personId: row.person_id,
+    excludeId: row.id,
+    from: row.effective_from,
+    to: row.effective_to,
+  })
+  return others.map((other) => ({
+    code: other.site_id === row.site_id ? 'overlap_same_site' : 'overlap_other_site',
+    contract_id: other.id,
+    site_id: other.site_id,
+    message_ar:
+      other.site_id === row.site_id
+        ? 'يوجد عقد آخر ساري لنفس الشخص على نفس الموقع في نفس الفترة'
+        : 'يوجد عقد آخر ساري لنفس الشخص على موقع آخر في نفس الفترة',
+  }))
+}
+
+/** §2.7's two exemptions: `super_admin`, and the man reading his own file. */
+async function shouldAuditRead(ctx: ScopeContext, personId: string): Promise<boolean> {
+  if (ctx.principal.roles.includes('super_admin')) return false
+  const { rows } = await appPool().query<{ person_id: string | null }>(
+    'SELECT person_id FROM user_account WHERE id = $1',
+    [ctx.principal.userAccountId],
+  )
+  return rows[0]?.person_id !== personId
+}
+
+/**
+ * §2.7: `/persons/{id}/contracts` is a read of person-identifying data and is audited —
+ * ONE event per request with the returned ids in `after`, never one per row, for the
+ * reason `search.ts` gives about E-1's list.
+ */
+async function auditContractRead(
+  ctx: ScopeContext,
+  personId: string,
+  contractIds: readonly string[],
+): Promise<void> {
+  if (!(await shouldAuditRead(ctx, personId))) return
+  await createAuditWriter().write({
+    actorId: ctx.principal.userAccountId,
+    actorRole: ctx.principal.roles[0] ?? null,
+    realm: ctx.principal.realm,
+    entityType: 'person',
+    entityId: personId,
+    action: 'read',
+    before: null,
+    after: { contract_ids: [...contractIds] },
+    reason: null,
+    reasonCodeId: null,
+    ip: null,
+    station: null,
+    requestId: null,
+  })
+}
+
+async function auditContractWrite(
+  ctx: ScopeContext,
+  args: {
+    contractId: string
+    action: 'create' | 'update'
+    before: EmploymentContractRow | null
+    after: EmploymentContractRow | null
+    reason: string | null
+    reasonCodeId?: string | null
+  },
+): Promise<void> {
+  await createAuditWriter().write({
+    actorId: ctx.principal.userAccountId,
+    actorRole: ctx.principal.roles[0] ?? null,
+    realm: ctx.principal.realm,
+    entityType: 'employment_contract',
+    entityId: args.contractId,
+    action: args.action,
+    before: args.before,
+    after: args.after,
+    reason: args.reason,
+    reasonCodeId: args.reasonCodeId ?? null,
+    ip: null,
+    station: null,
+    requestId: null,
+  })
+}
+
+/** Projected through `ctx.fieldVisibility` BEFORE the row leaves the service (PD-26). */
+function projected(row: ContractDbRow, ctx: ScopeContext): EmploymentContractRow {
+  return project('employment_contract', mapContractRow(row), ctx) as EmploymentContractRow
+}
+
+/**
+ * The successor's own field values: the predecessor's, overridden by exactly the keys the
+ * amendment named. `contractChangesSchema` is a `strictObject().partial()`, so an
+ * unrecognised key is already a 422 at the pipe and never silently stripped — a stripped
+ * key is an amendment the user believes he made and the successor row does not carry.
+ */
+function successorFieldsFrom(
+  predecessor: ContractDbRow,
+  changes: AmendContractInput['changes'],
+): Omit<Parameters<typeof insertContract>[1], 'id' | 'effectiveFrom' | 'createdBy'> {
+  const pick = <T>(named: T | undefined, current: T): T => (named === undefined ? current : named)
+  return {
+    personId: predecessor.person_id,
+    // Not amendable (`contractChangesSchema` has no `site_id`): a move to another site is
+    // a close plus a new contract, because the overlap key is scoped per site.
+    siteId: predecessor.site_id,
+    departmentId: pick(changes.department_id, predecessor.department_id),
+    workPackageId: pick(changes.work_package_id, predecessor.work_package_id),
+    jobTitleId: pick(changes.job_title_id, predecessor.job_title_id),
+    gradeId: pick(changes.grade_id, predecessor.grade_id),
+    contractTypeId: pick(changes.contract_type_id, predecessor.contract_type_id),
+    attendanceType: pick(changes.attendance_type, predecessor.attendance_type),
+    effectiveTo: predecessor.effective_to,
+    payRateKind: pick(changes.pay_rate_kind, predecessor.pay_rate_kind),
+    payRate: pick(changes.pay_rate, predecessor.pay_rate),
+    billingTitleId: pick(changes.billing_title_id, predecessor.billing_title_id),
+    billingRate: pick(changes.billing_rate, predecessor.billing_rate),
+    overtimeEligible: pick(changes.overtime_eligible, predecessor.overtime_eligible),
+    // The primary flag travels with the post: the predecessor is closed in the same
+    // transaction (`status = 'ended'`), which releases the 0106 partial index's slot.
+    isPrimary: predecessor.is_primary,
+    payModelOverrideId: pick(changes.pay_model_override_id, predecessor.pay_model_override_id),
+    deviceWorkCode: pick(changes.device_work_code, predecessor.device_work_code),
+    supersedesContractId: predecessor.id,
+  }
+}
+
+export class PgContractService implements ContractService {
+  async forPerson(
+    personId: string,
+    asOf: string | undefined,
+    ctx: ScopeContext,
+  ): Promise<EmploymentContractRow[]> {
+    const on = asOf ?? today()
+    const rows = await listContractsForPerson(appPool(), personId, on, ctx)
+    await auditContractRead(ctx, personId, rows.map((row) => row.id))
+    return rows.map((row) => projected(row, ctx))
+  }
+
+  async list(
+    query: ContractListQuery,
+    ctx: ScopeContext,
+  ): Promise<ListResult<EmploymentContractRow>> {
+    const page = await listContracts(
+      appPool(),
+      {
+        personId: query.person_id,
+        siteId: query.site_id,
+        departmentId: query.department_id,
+        workPackageId: query.work_package_id,
+        asOf: query.as_of ?? today(),
+        limit: query.limit,
+        offset: query.offset,
+      },
+      ctx,
+    )
+    return {
+      rows: page.rows.map((row) => projected(row, ctx)),
+      total_row_count: page.totalRowCount,
+    }
+  }
+
+  async create(
+    personId: string,
+    input: CreateContractInput,
+    ctx: ScopeContext,
+  ): Promise<ContractWriteResult> {
+    return inTransaction(async (tx) => {
+      // BEFORE anything is written. 0106's trigger would refuse the INSERT anyway; what
+      // this buys is a refusal E-3 and E-8 can read, and a transaction that never touched
+      // `person` at all.
+      const status = await readPersonStatus(tx, personId)
+      if (status === undefined) throw new Error(`person ${personId} does not exist`)
+      if (status === 'draft') throw draftPersonRefusal(personId)
+
+      const id = ulid()
+      if (input.is_primary) await clearOtherPrimaries(tx, personId, null)
+
+      try {
+        await insertContract(tx, {
+          id,
+          personId,
+          siteId: input.site_id,
+          departmentId: input.department_id,
+          workPackageId: input.work_package_id,
+          jobTitleId: input.job_title_id,
+          gradeId: input.grade_id,
+          contractTypeId: input.contract_type_id,
+          attendanceType: input.attendance_type,
+          effectiveFrom: input.effective_from,
+          effectiveTo: input.effective_to,
+          payRateKind: input.pay_rate_kind,
+          payRate: input.pay_rate,
+          billingTitleId: input.billing_title_id,
+          billingRate: input.billing_rate,
+          overtimeEligible: input.overtime_eligible,
+          isPrimary: input.is_primary,
+          payModelOverrideId: input.pay_model_override_id,
+          deviceWorkCode: input.device_work_code,
+          supersedesContractId: null,
+          createdBy: ctx.principal.userAccountId,
+        })
+      } catch (error) {
+        if (!isExclusionViolation(error)) throw error
+        // The transaction is already aborted, so the row is read on a fresh connection.
+        const overlapping = await findSamePostOverlap(appPool(), {
+          personId,
+          siteId: input.site_id,
+          departmentId: input.department_id,
+          jobTitleId: input.job_title_id,
+          from: input.effective_from,
+          to: input.effective_to,
+        })
+        throw samePostOverlap(overlapping)
+      }
+
+      if (input.is_primary) await setPersonPrimaryContract(tx, personId, id)
+
+      const row = await readContractRowOrThrow(tx, id, input.effective_from)
+      const warnings = await warningsFor(tx, row)
+
+      await auditContractWrite(ctx, {
+        contractId: id,
+        action: 'create',
+        before: null,
+        after: mapContractRow(row),
+        reason: null,
+      })
+
+      return { contract: projected(row, ctx), warnings }
+    })
+  }
+
+  /**
+   * Case A8, both rows, from ONE transaction. `effective_from` is the FIRST DAY AT THE NEW
+   * value (DD-9's shipped default pays the memo day at the OLD rate): memo 2026-04-29 ⇒
+   * `effective_from = 2026-04-30`, the predecessor closes AT 04-30 and `[from, to)` leaves
+   * the two rows zero overlapping days.
+   *
+   * Nothing in the database enforces that: `employment_contract_no_same_post_overlap` keys
+   * on (person, site, department, TITLE), and the whole point of an A8 successor is that
+   * its title differs — so an `amend` that left the two rows overlapping by a day would be
+   * accepted without complaint. The half-open convention is enforced here or not at all,
+   * which is why the close and the insert share ONE date value.
+   */
+  async amend(
+    contractId: string,
+    input: AmendContractInput,
+    ctx: ScopeContext,
+  ): Promise<ContractAmendResult> {
+    // A8's undated memo: never a silent split at today's date. The schema refuses it at
+    // the pipe with a field path the form can bind; this is the same refusal for a caller
+    // that reached the service directly.
+    if (!input.effective_from) {
+      throw validationFailed(
+        [
+          field(
+            'effective_from',
+            'required',
+            'تاريخ سريان التعديل مطلوب',
+            'an amendment must carry the first day at the new value',
+          ),
+        ],
+        'amend requires effective_from: the first day at the new value',
+      )
+    }
+    // PD-44: a sensitive action refused for want of a reason is `ReasonRequired`, not
+    // `ValidationFailed`. §7 lists a contract amendment among the sensitive operations.
+    if (!input.reason || input.reason.trim() === '') {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.ReasonRequired,
+        status: 422,
+        messageAr: 'سبب التعديل مطلوب',
+        messageEn: 'a contract amendment is a sensitive operation and requires a reason',
+        details: { permission: 'identity.contract.amend' },
+      })
+    }
+
+    return inTransaction(async (tx) => {
+      const predecessor = await readContractRowOrThrow(tx, contractId, input.effective_from)
+
+      if (input.effective_from <= predecessor.effective_from) {
+        throw validationFailed(
+          [
+            field(
+              'effective_from',
+              'before_contract_start',
+              'تاريخ السريان يسبق بداية العقد',
+              `effective_from must be after the contract's own effective_from ` +
+                `(${predecessor.effective_from})`,
+            ),
+          ],
+          'an amendment may not start before the row it amends',
+        )
+      }
+      if (predecessor.effective_to !== null && predecessor.effective_to <= input.effective_from) {
+        throw validationFailed(
+          [
+            field(
+              'effective_from',
+              'after_contract_end',
+              'العقد منتهٍ قبل تاريخ السريان المطلوب',
+              `the contract already ends on ${predecessor.effective_to}`,
+            ),
+          ],
+          'an amendment may not start after the row it amends has ended',
+        )
+      }
+
+      // ONE date on both rows: `effective_to` is the first day NOT covered and
+      // `effective_from` is the first day covered, so the same value is «cleanly split».
+      // The close runs FIRST — the successor may carry the same title, and the exclusion
+      // constraint would refuse it against a still-open predecessor.
+      await closeContractRow(tx, contractId, input.effective_from, null)
+
+      const successorId = ulid()
+      const fields = successorFieldsFrom(predecessor, input.changes)
+      try {
+        await insertContract(tx, {
+          ...fields,
+          id: successorId,
+          effectiveFrom: input.effective_from,
+          createdBy: ctx.principal.userAccountId,
+        })
+      } catch (error) {
+        if (!isExclusionViolation(error)) throw error
+        throw samePostOverlap(
+          await findSamePostOverlap(appPool(), {
+            personId: fields.personId,
+            siteId: fields.siteId,
+            departmentId: fields.departmentId,
+            jobTitleId: fields.jobTitleId,
+            from: input.effective_from,
+            to: fields.effectiveTo,
+          }),
+        )
+      }
+
+      if (fields.isPrimary) await setPersonPrimaryContract(tx, fields.personId, successorId)
+
+      const closed = await readContractRowOrThrow(tx, contractId, input.effective_from)
+      const successor = await readContractRowOrThrow(tx, successorId, input.effective_from)
+      const warnings = await warningsFor(tx, successor)
+
+      await auditContractWrite(ctx, {
+        contractId,
+        action: 'update',
+        before: mapContractRow(predecessor),
+        after: mapContractRow(successor),
+        reason: input.reason,
+      })
+
+      return {
+        closed: projected(closed, ctx),
+        successor: projected(successor, ctx),
+        warnings,
+      }
+    })
+  }
+
+  async close(
+    contractId: string,
+    input: CloseContractInput,
+    ctx: ScopeContext,
+  ): Promise<EmploymentContractRow> {
+    return inTransaction(async (tx) => {
+      const before = await readContractRowOrThrow(tx, contractId, input.effective_to)
+      if (input.effective_to <= before.effective_from) {
+        throw validationFailed(
+          [
+            field(
+              'effective_to',
+              'before_contract_start',
+              'تاريخ الإغلاق يسبق بداية العقد',
+              `effective_to must be after the contract's effective_from ` +
+                `(${before.effective_from})`,
+            ),
+          ],
+          'a contract may not close before it started',
+        )
+      }
+      // A CLOSE ONLY EVER SHORTENS (P1-FIX-06). Without this the same verb could move
+      // `effective_to` FORWARD, and on an A8 row that has already been amended that
+      // re-opens the predecessor straight across its own successor: امند leaves
+      // [01-01, 04-30) at thirty and [04-30, ∞) at forty with zero shared days, and a
+      // later close of the OLD row at 06-01 would put the man on two live contracts at
+      // two rates for thirty-two days. Nothing in the database would object —
+      // `employment_contract_no_same_post_overlap` keys on the job TITLE and the whole
+      // point of an A8 successor is that its title differs, which is the same gap
+      // `amend()`'s doc comment names and compensates for. Extending a contract is a
+      // new row or an amendment; it is not a close.
+      if (before.effective_to !== null && input.effective_to > before.effective_to) {
+        throw validationFailed(
+          [
+            field(
+              'effective_to',
+              'extends_closed_contract',
+              'العقد مغلق بالفعل في تاريخ أبكر — التمديد ليس إغلاقاً',
+              `the contract already ends on ${before.effective_to}; a close may only ` +
+                'bring that date forward, never push it out',
+            ),
+          ],
+          'a close may only shorten a contract, never extend it',
+        )
+      }
+
+      // PD-39: `effective_to` is the first day the contract is NOT live. A7's «gone by
+      // July» is 2026-07-01 and not 2026-06-30 — the two read the same in English and
+      // differ by a day of two men's June pay in a half-open schema.
+      await closeContractRow(tx, contractId, input.effective_to, input.reason_code_id)
+      if (before.is_primary) await setPersonPrimaryContract(tx, before.person_id, null)
+
+      const after = await readContractRowOrThrow(tx, contractId, input.effective_to)
+      await auditContractWrite(ctx, {
+        contractId,
+        action: 'update',
+        before: mapContractRow(before),
+        after: mapContractRow(after),
+        reason: input.note,
+        reasonCodeId: input.reason_code_id,
+      })
+      return projected(after, ctx)
+    })
+  }
+
+  /**
+   * Moves `is_primary` and the `person.primary_contract_id` mirror together, under
+   * `employment_contract_one_primary`. Audited (§2.2): phase 5's `ss_allocation` falls
+   * back on this choice when the primary is inactive in a month, so "who moved it" is a
+   * question that gets asked about money later.
+   */
+  async setPrimary(
+    contractId: string,
+    input: SetPrimaryContractInput,
+    ctx: ScopeContext,
+  ): Promise<EmploymentContractRow> {
+    return inTransaction(async (tx) => {
+      const before = await readContractRowOrThrow(tx, contractId, ctx.asOf)
+      await clearOtherPrimaries(tx, before.person_id, contractId)
+      await markPrimary(tx, contractId)
+      await setPersonPrimaryContract(tx, before.person_id, contractId)
+
+      const after = await readContractRowOrThrow(tx, contractId, ctx.asOf)
+      await auditContractWrite(ctx, {
+        contractId,
+        action: 'update',
+        before: mapContractRow(before),
+        after: mapContractRow(after),
+        reason: input.note,
+      })
+      return projected(after, ctx)
+    })
+  }
+}
+
+/** Scoped single read, for the controller's 404 path. */
+export async function readContractForCaller(
+  contractId: string,
+  ctx: ScopeContext,
+): Promise<EmploymentContractRow> {
+  const row = await readScopedContractRowOrThrow(appPool(), contractId, ctx.asOf, ctx)
+  return projected(row, ctx)
+}
