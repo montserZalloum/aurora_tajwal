@@ -1,6 +1,21 @@
 import { Module } from '@nestjs/common'
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core'
 import { ConfigModule } from '@nestjs/config'
+import { AuditController } from './kernel/audit/audit.controller.js'
+import { OverrideController } from './kernel/audit/override.controller.js'
+import { ReasonCodeController } from './kernel/audit/reason-code.controller.js'
+import { UserController } from './kernel/iam/user.controller.js'
+import { DryRunReportController } from './kernel/rules/dry-run-report.controller.js'
+import { RuleSetController } from './kernel/rules/rule-set.controller.js'
+import { RuleTemplateController } from './kernel/rules/rule-template.controller.js'
+import { SiteProfileController } from './kernel/rules/site-profile.controller.js'
+import { TagController } from './kernel/rules/tag.controller.js'
+import { ErrorEnvelopeFilter } from './platform/http/error-envelope.filter.js'
 import { HealthController } from './platform/http/health.controller.js'
+import { IdempotencyInterceptor } from './platform/http/idempotency.interceptor.js'
+import { OpenApiController } from './platform/http/openapi.controller.js'
+import { SessionGuard } from './platform/http/session.guard.js'
+import { EventsController } from './platform/sse.js'
 
 /**
  * The modular monolith's root (PRD §2.3). Modules are added phase by phase:
@@ -8,9 +23,36 @@ import { HealthController } from './platform/http/health.controller.js'
  * `legal_entity`. The dependency law — one `index.ts` per module, no cross-module
  * foreign keys except to identity and org, `classification` never imports
  * `payroll` — is enforced in CI (CONVENTIONS.md §1).
+ *
+ * The platform chain (CONVENTIONS §4) is registered here, as `APP_*` providers,
+ * rather than with `app.useGlobalGuards()`/etc. in `main.ts`: providers on this
+ * module are picked up identically by `NestFactory.create(AppModule)` and by
+ * `Test.createTestingModule({ imports: [AppModule] })` (api/test/support/app.ts)
+ * without either caller having to remember the wiring by hand. `SessionGuard`
+ * runs first (route-level `@Public()` skips it for `/health` and
+ * `/openapi.json`), then `IdempotencyInterceptor`, then `ErrorEnvelopeFilter`
+ * catches whatever any of the above — or a handler — throws.
  */
 @Module({
   imports: [ConfigModule.forRoot({ isGlobal: true })],
-  controllers: [HealthController],
+  controllers: [
+    HealthController,
+    OpenApiController,
+    EventsController,
+    ReasonCodeController,
+    AuditController,
+    OverrideController,
+    UserController,
+    RuleSetController,
+    RuleTemplateController,
+    TagController,
+    SiteProfileController,
+    DryRunReportController,
+  ],
+  providers: [
+    { provide: APP_GUARD, useClass: SessionGuard },
+    { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
+    { provide: APP_FILTER, useClass: ErrorEnvelopeFilter },
+  ],
 })
 export class AppModule {}

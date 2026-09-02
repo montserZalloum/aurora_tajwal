@@ -1,0 +1,193 @@
+import { RULE_KINDS } from '@tajwal/contracts'
+import { ulid } from 'ulid'
+import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { createRuleSetService } from '../authoring.factories.js'
+import { createCompiler } from '../targeting/compiler.js'
+import type { CohortSource, CompletenessChecker, CompletenessReport, CompletenessRow } from '../index.js'
+import { loadCandidatesByKind, missingDefaultParams, rankCandidates, type Resolution } from './candidates.js'
+import { otRuleFindings } from './br3-checks.js'
+import { leavePolicyFindings, vacuousFindings } from './additional-checks.js'
+import { ambiguousRow, gapRow, missingDefaultRow } from './messages.js'
+
+/**
+ * The completeness check (spec §2.4): every registered kind, over every cohort the
+ * source enumerates — projected on EVERY targetable attribute the source carries,
+ * tags and person_id included (third meeting §5.3). A cohort a kind resolves
+ * nothing for is a `gap`; two candidates tying on `(scope_level, priority)` is
+ * `ambiguous` — the SAME condition resolver.ts halts on (spec §2.2), ranked the
+ * SAME way (`candidates.ts`, `rankCandidates`), so the check and the resolver can
+ * never certify different winners.
+ *
+ * Runs against ONE specific DRAFT `rule_set_id`, never the active system set:
+ * proving a draft complete is exactly what stands between it and activation
+ * (guardrail 3), so the check has to be able to see a set that has never been
+ * active. `loadCandidatesByKind` is deliberately its own query, not resolver.ts's
+ * `loadCandidates()` (which only ever looks at the currently ACTIVE set).
+ */
+
+type SetRow = { id: string; version_hash: string | null }
+
+async function loadSet(tx: Tx, ruleSetId: string): Promise<SetRow> {
+  const { rows } = await tx.query<SetRow>('SELECT id, version_hash FROM rule_set WHERE id = $1', [
+    ruleSetId,
+  ])
+  const row = rows[0]
+  if (!row) throw new Error(`rule set ${ruleSetId} does not exist`)
+  return row
+}
+
+type ReportDbRow = {
+  id: string
+  rule_set_id: string
+  version_hash: string
+  cohort_count: number
+  error_count: number
+  warning_count: number
+  rows: CompletenessRow[]
+  acknowledged_warnings: string[] | null
+  acknowledged_by: string | null
+  acknowledged_at: Date | null
+}
+
+function mapReport(row: ReportDbRow): CompletenessReport {
+  return {
+    id: row.id,
+    ruleSetId: row.rule_set_id,
+    versionHash: row.version_hash,
+    cohortCount: row.cohort_count,
+    errorCount: row.error_count,
+    warningCount: row.warning_count,
+    rows: row.rows,
+    acknowledgedWarnings: row.acknowledged_warnings ?? [],
+    acknowledgedBy: row.acknowledged_by,
+    acknowledgedAt: row.acknowledged_at ? row.acknowledged_at.toISOString() : null,
+  }
+}
+
+export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): CompletenessChecker {
+  const compiler = createCompiler()
+
+  return {
+    async check(ruleSetId: string, period: string, by: string): Promise<CompletenessReport> {
+      return inTransaction(async (tx) => {
+        const set = await loadSet(tx, ruleSetId)
+        // The STORED hash, like dry-runner.ts: activation compares a report to
+        // `rule_set.version_hash`, so that is the value this report has to bind to.
+        const versionHash = set.version_hash ?? (await createRuleSetService().versionHash(ruleSetId))
+        const cohorts = await deps.cohorts.enumerate(period)
+        const candidatesByKind = await loadCandidatesByKind(tx, ruleSetId)
+
+        const rows: CompletenessRow[] = []
+        const otRuleResolutions: Resolution[] = []
+        const leavePolicyResolutions: Resolution[] = []
+
+        for (const kind of RULE_KINDS) {
+          const candidates = candidatesByKind.get(kind) ?? []
+          for (const cohort of cohorts) {
+            const matching = rankCandidates(
+              candidates.filter((candidate) => compiler.matches(candidate.targeting, cohort)),
+            )
+            const winner = matching[0]
+            if (!winner) {
+              rows.push(gapRow(ruleSetId, kind, cohort))
+              continue
+            }
+
+            const runnerUp = matching[1]
+            if (
+              runnerUp &&
+              runnerUp.scopeLevel === winner.scopeLevel &&
+              runnerUp.priority === winner.priority
+            ) {
+              rows.push(ambiguousRow(ruleSetId, kind, cohort, winner, runnerUp))
+              continue
+            }
+
+            for (const parameter of missingDefaultParams(winner)) {
+              rows.push(missingDefaultRow(ruleSetId, kind, cohort, winner, parameter))
+            }
+
+            if (kind === 'ot_rule') otRuleResolutions.push({ cohort, winner })
+            if (kind === 'leave_policy') leavePolicyResolutions.push({ cohort, winner })
+          }
+        }
+
+        // BR-3 / INV-16 and the leave-tier checks: properties of a WINNING RULE,
+        // evaluated once per distinct winner rather than once per cohort it wins
+        // for (candidates.ts, groupByWinningRule) — see br3-checks.ts's header.
+        rows.push(...otRuleFindings(ruleSetId, otRuleResolutions))
+        rows.push(...leavePolicyFindings(ruleSetId, leavePolicyResolutions))
+        // The bullets with no P0 data behind them yet: still executed against the
+        // live population on every run (additional-checks.ts's header).
+        rows.push(...vacuousFindings(cohorts))
+
+        const errorCount = rows.filter((row) => row.severity === 'error').length
+        const warningCount = rows.filter((row) => row.severity === 'warning').length
+        const id = ulid()
+
+        await tx.query(
+          `INSERT INTO completeness_report
+             (id, rule_set_id, version_hash, ran_by, cohort_count, error_count, warning_count, rows)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`,
+          [id, ruleSetId, versionHash, by, cohorts.length, errorCount, warningCount, JSON.stringify(rows)],
+        )
+        // The pointer activate() reads (activation.service.ts): the LATEST check is
+        // what a fresh activation attempt sees, exactly like dry-runner.ts's
+        // dry_run_report_id pointer.
+        await tx.query('UPDATE rule_set SET completeness_report_id = $2 WHERE id = $1', [
+          ruleSetId,
+          id,
+        ])
+
+        return {
+          id,
+          ruleSetId,
+          versionHash,
+          cohortCount: cohorts.length,
+          errorCount,
+          warningCount,
+          rows,
+          acknowledgedWarnings: [],
+          acknowledgedBy: null,
+          acknowledgedAt: null,
+        }
+      })
+    },
+
+    async acknowledge(reportId: string, warningKeys: string[], by: string): Promise<CompletenessReport> {
+      return inTransaction(async (tx) => {
+        const { rows: existing } = await tx.query<{ rows: CompletenessRow[] }>(
+          'SELECT rows FROM completeness_report WHERE id = $1',
+          [reportId],
+        )
+        const current = existing[0]
+        if (!current) throw new Error(`completeness_report ${reportId} does not exist`)
+
+        // Errors can never be acknowledged away (spec §2.4): only codes that are
+        // actually a WARNING on this report are accepted, whatever the caller sent —
+        // and acknowledging never touches error_count regardless.
+        const acknowledgeableCodes = new Set<string>(
+          current.rows.filter((row) => row.severity === 'warning').map((row) => row.code),
+        )
+        const accepted = [...new Set(warningKeys.filter((code) => acknowledgeableCodes.has(code)))]
+
+        await tx.query(
+          `UPDATE completeness_report
+              SET acknowledged_warnings = $2::jsonb, acknowledged_by = $3, acknowledged_at = now()
+            WHERE id = $1`,
+          [reportId, JSON.stringify(accepted), by],
+        )
+
+        const { rows } = await tx.query<ReportDbRow>(
+          `SELECT id, rule_set_id, version_hash, cohort_count, error_count, warning_count,
+                  rows, acknowledged_warnings, acknowledged_by, acknowledged_at
+             FROM completeness_report WHERE id = $1`,
+          [reportId],
+        )
+        const row = rows[0]
+        if (!row) throw new Error(`completeness_report ${reportId} vanished during acknowledge`)
+        return mapReport(row)
+      })
+    },
+  }
+}

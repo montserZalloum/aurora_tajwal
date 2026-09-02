@@ -380,12 +380,18 @@ describe('phase-0 gate · INV-16 · a negotiated flat overtime rate is a warning
     // A warning nobody has to answer is a warning nobody reads. The point of the
     // narrowing is not that the inversion is tolerated — it is that a person accepts it
     // by name before payroll starts paying it.
+    //
+    // WarningsUnacknowledged, not CompletenessErrors: this report has ZERO errors, and
+    // the sibling case above pins errorCount at 0 for this same rule set. Telling an
+    // operator "the completeness check found errors" when it found none sends them
+    // looking for a fault that is not there. The two codes exist precisely to keep
+    // "you have something to fix" and "you have something to accept" apart.
     const report = await checkerOver().check(world.setId, PERIOD, world.author)
     await attachDryRunReport(world.setId, report.versionHash, world.activator)
 
     await expect(
       createActivationService().activate(world.setId, world.activator, ACTIVATION_REASON),
-    ).rejects.toMatchObject({ code: DOMAIN_ERROR_CODES.CompletenessErrors, status: 409 })
+    ).rejects.toMatchObject({ code: DOMAIN_ERROR_CODES.WarningsUnacknowledged, status: 409 })
 
     expect(await statusOf(world.setId)).toBe('draft')
   })

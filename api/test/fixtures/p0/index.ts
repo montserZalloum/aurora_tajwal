@@ -265,13 +265,21 @@ export type SeedUserOptions = {
 }
 
 /** An account with dated role grants, permissions and data scopes. */
+/**
+ * Distinguishes accounts seeded without an explicit id. The default used to be a
+ * single fixed id, so a second `seedUser()` in one test collided on the primary key
+ * — and the failure surfaced as whatever the second caller was actually testing.
+ */
+let seededUsers = 0
+
 export async function seedUser(options: SeedUserOptions = {}): Promise<{
   id: string
   login: string
   roleIds: string[]
 }> {
-  const id = options.id ?? fixtureId('USER', 1)
-  const login = options.login ?? `user-${id.slice(-4)}`
+  seededUsers += 1
+  const login = options.login ?? `user-${String(seededUsers).padStart(4, '0')}`
+  const id = options.id ?? fixtureId(`USER${login.replaceAll(/[^0-9A-Za-z]/g, '')}`, seededUsers)
   const realm = options.realm ?? 'staff'
   await ownerPool().query(
     `INSERT INTO user_account (id, realm, login, display_name, status, password_hash, created_by)
