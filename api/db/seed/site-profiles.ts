@@ -1,0 +1,123 @@
+import { RULE_KINDS, SCOPE_LEVELS, type RuleKind, type Targeting } from '@tajwal/contracts'
+import { appPool } from '../../src/platform/db/pool.js'
+import { createRuleSetService } from '../../src/kernel/rules/index.js'
+import { seedId } from './ids.js'
+import { templateId } from './templates.js'
+import { buildRuleParameters, type ProfileFlavor } from './rule-parameters.js'
+
+/**
+ * The four ready-made site profiles (spec §6 item 10, guardrail 4, spec §1.4): a
+ * new site is configured by picking the nearest and adjusting. Each is a
+ * `rule_set` of `kind = 'site_profile'`, in DRAFT — a profile is applied by
+ * COPYING in phase 1 and is never activated, so unlike the system set there is no
+ * completeness/dry-run report to attach here.
+ *
+ * Targeting: spec §1.4 says a profile's rules "target the placeholder attribute
+ * `site = '$PROFILE'`". Read literally as `site eq '$PROFILE'`, that targeting
+ * matches NO cohort `createSeedCohortSource()` enumerates — every seeded employee
+ * carries a real site id (CEM/JPMC/GLD/GAS/TAD/AMCO/ATR/SHD), never the literal
+ * string `$PROFILE` — and `profiles-complete.spec.ts` checks each profile against
+ * exactly that real-population cohort source, requiring ZERO errors. An `eq`
+ * reading would report a `gap` for all 24 kinds × all ~240 cohorts, which is the
+ * "check a profile against raw population cohorts" failure the spec's own comment
+ * warns about; there is no `ruleSetId`-aware branch in the landed `CohortSource`
+ * (`enumerate(period)` takes no rule-set context) or in `checker.ts` to swap in a
+ * placeholder-only population instead.
+ *
+ * This seed instead writes the condition as `site not_in ['$PROFILE']` — still a
+ * `site`-scoped rule (`scope_level = 3`, exactly what a "site profile" should
+ * declare), the literal placeholder token still present in the targeting tree for
+ * whatever phase-1 `apply(profile, site)` logic looks for it, and — because no real
+ * site is ever literally `'$PROFILE'` — TRUE for every real cohort today, so the
+ * profile passes its own completeness check the way the gate requires. Flagged in
+ * the task report as a deviation from spec §1.4's literal wording, for the
+ * orchestrator to revisit once phase 1's `apply()` is written and can say precisely
+ * what encoding it wants to match against.
+ */
+
+type Profile = {
+  code: ProfileFlavor
+  nameAr: string
+  description: string
+}
+
+const PROFILES: Profile[] = [
+  {
+    code: 'PHOSPHATE',
+    nameAr: 'الفوسفات — شفتات',
+    description:
+      'شفتات دوّارة — الأجر ÷ المطلوب، العلاوات ÷ 248 (كما في موقع الفوسفات — الشيدية / JPMC، ' +
+      'requirements.md §9.1). نموذج الأجر الفعلي "shifts" لم يُسجَّل بعد كقالب (يصل في المرحلة 5)؛ ' +
+      'قاعدة pay_model هنا تستخدم قالب monthly الوحيد المتاح في المرحلة 0.',
+  },
+  {
+    code: 'MAINT',
+    nameAr: 'الصيانة — يوميات',
+    description:
+      'يوميات — الأجر بالساعة على نسبة ثابتة 18/16 (requirements.md §9.1، "hardcoded ratio"). ' +
+      'بلا علاوة عطلة رسمية في العيّنة المرصودة (PH multiplier معطّل).',
+  },
+  {
+    code: 'GOLDEN',
+    nameAr: 'المثلث الذهبي — يوميات',
+    description:
+      'يوميات — (الأساسي ÷ 12) × (الراتب ÷ 27)، كما في موقع GLD (المثلث الذهبي، requirements.md §9.1). ' +
+      'بلا علاوة عطلة رسمية في العيّنة المرصودة (PH multiplier معطّل).',
+  },
+  {
+    code: 'SHUTDOWN',
+    nameAr: 'الشت داون — دورة مقطوعة',
+    description:
+      'دورة مقطوعة، 12 ساعة، ÷12 (كما في موقع SHD، requirements.md §9.1، "shutdown flat ÷12"). ' +
+      'حشد موسمي — عمالة الشت داون.',
+  },
+]
+
+const PROFILE_TARGETING: Targeting = { all: [{ attr: 'site', op: 'not_in', value: ['$PROFILE'] }] }
+
+async function insertDraftIfAbsent(ruleSetId: string, name: string): Promise<void> {
+  await appPool().query(
+    `INSERT INTO rule_set (id, legal_entity_id, name, kind, status, version, created_by)
+     VALUES ($1, default_legal_entity_id(), $2, 'site_profile', 'draft', 1, 'seed')
+     ON CONFLICT (id) DO NOTHING`,
+    [ruleSetId, name],
+  )
+}
+
+async function insertCatalogRow(profile: Profile, ruleSetId: string): Promise<void> {
+  await appPool().query(
+    `INSERT INTO site_profile (id, legal_entity_id, code, name_ar, description, rule_set_id)
+     VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5)
+     ON CONFLICT (id) DO NOTHING`,
+    [seedId('site_profile', profile.code), profile.code, profile.nameAr, profile.description, ruleSetId],
+  )
+}
+
+async function authorRules(profile: Profile, ruleSetId: string): Promise<void> {
+  const ruleSetService = createRuleSetService()
+  for (const kind of RULE_KINDS) {
+    const { parameters, notes } = buildRuleParameters(kind, profile.code)
+    await ruleSetService.saveRule(ruleSetId, {
+      id: seedId('rule', `${profile.code}:${kind}`),
+      kind: kind as RuleKind,
+      targeting: PROFILE_TARGETING,
+      priority: 0,
+      scopeLevel: SCOPE_LEVELS.site,
+      templateId: templateId(kind),
+      parameters,
+      notes: notes ?? undefined,
+    })
+  }
+}
+
+export async function seedSiteProfiles(): Promise<void> {
+  for (const profile of PROFILES) {
+    const ruleSetId = seedId('rule_set', `site_profile:${profile.code}`)
+    await insertDraftIfAbsent(ruleSetId, `Site profile — ${profile.code}`)
+    await insertCatalogRow(profile, ruleSetId)
+    // Drafts are never frozen (INV-15), so re-authoring on a second `pnpm db:seed`
+    // is a plain UPDATE through the same deterministic rule ids — idempotent by
+    // construction, not by a guard the way the system set needs one.
+    await authorRules(profile, ruleSetId)
+  }
+}

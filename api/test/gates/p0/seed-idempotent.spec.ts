@@ -2,6 +2,7 @@ import { RULE_KINDS } from '@tajwal/contracts'
 import { REASON_CODES, TAGS, USERS } from '@tajwal/seed-data'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { seedAll } from '../../../db/seed/index.js'
+import { PERMISSION_MATRIX, ROLES, allowedPermissions } from '../../authz/matrix.js'
 import { businessTables, ownerPool } from '../../setup.js'
 
 /**
@@ -168,15 +169,43 @@ describe('phase-0 gate · what the seed loads (spec §6)', () => {
     expect(activate, 'rules.rule_set.activate should be in the catalog').toHaveLength(1)
     expect(activate[0]?.is_sensitive).toBe(true)
 
-    // role_permission comes from the matrix (spec §6). A role with no permissions is
-    // a role that cannot be used, which is a seed bug rather than a policy.
-    const { rows: unpermitted } = await ownerPool().query<{ code: string }>(
-      `SELECT r.code
-         FROM role r
-    LEFT JOIN role_permission rp ON rp.role_id = r.id
-        WHERE rp.permission_id IS NULL`,
+    // role_permission comes from the matrix (spec §6), so the assertion is that the
+    // seed MATCHES the matrix — every allow has a row, and no row exists that the
+    // matrix does not allow.
+    //
+    // Not "every role has at least one permission", which was the earlier form and
+    // was wrong: the matrix denies external_client_rep all 28 P0 permissions, and
+    // that is a fact about the phase rather than a seed bug. The client portal is
+    // phase 6; until it exists that role has nothing in scope to be granted. An
+    // assertion that a role must hold something would have been satisfied only by
+    // inventing a grant, which is the opposite of what a permission matrix is for.
+    const { rows: granted } = await ownerPool().query<{ role: string; permission: string }>(
+      `SELECT r.code AS role, p.code AS permission
+         FROM role_permission rp
+         JOIN role r ON r.id = rp.role_id
+         JOIN permission p ON p.id = rp.permission_id`,
     )
-    expect(unpermitted.map((row) => row.code)).toEqual([])
+    const seeded = new Set(granted.map((row) => `${row.role}|${row.permission}`))
+    const expected = new Set(
+      PERMISSION_MATRIX.filter((row) => row.expect === 'allow').map(
+        (row) => `${row.role}|${row.permission}`,
+      ),
+    )
+    expect([...seeded].filter((pair) => !expected.has(pair)), 'granted but denied by the matrix')
+      .toEqual([])
+    expect([...expected].filter((pair) => !seeded.has(pair)), 'allowed by the matrix but not seeded')
+      .toEqual([])
+
+    // And the phase's own shape, stated rather than implied: every staff role has a
+    // surface in P0, and the external realm does not have one yet.
+    for (const role of ROLES) {
+      const allowed = allowedPermissions(role)
+      if (role === 'external_client_rep') {
+        expect(allowed, 'the client portal is phase 6; nothing is in scope yet').toEqual([])
+      } else {
+        expect(allowed.length, `${role} must be able to do something`).toBeGreaterThan(0)
+      }
+    }
   })
 
   it('loads the seed-data user accounts with argon2 hashes', async () => {

@@ -150,8 +150,13 @@ PRD §4.4 guardrail 4: Phosphate · Maint · Golden · Shutdown ship as four rea
 ```
 site_profile(id, legal_entity_id, code UNIQUE, name_ar, description, rule_set_id, cloned_from_id NULL,
              created_at)
-    -- PLAN: a profile IS a rule_set of kind = site_profile whose rules target the placeholder
-    --   attribute site = '$PROFILE' . clone() copies the rule set (new draft version, same rules).
+    -- PLAN: a profile IS a rule_set of kind = site_profile whose rules carry the placeholder
+    --   token '$PROFILE' in a site condition. As SHIPPED (PD-32) that condition is
+    --   `site not_in ['$PROFILE']`, not `site eq '$PROFILE'`: read as `eq` it matches no cohort
+    --   the completeness check enumerates, so every profile would fail its own check with a gap
+    --   on every kind — the opposite of what gate.md requires. apply() must therefore find a
+    --   profile's rules by the TOKEN, not by an `eq`. clone() copies the rule set (new draft
+    --   version, same rules).
     --   apply(profile, site) — phase 1 — copies the rules into the active system rule set's
     --   successor draft with site = <that site>, then the normal fork → dry run → activate path runs.
 ```

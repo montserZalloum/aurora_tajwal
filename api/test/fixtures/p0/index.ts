@@ -91,8 +91,10 @@ export function defaultSchemaFor(kind: RuleKind): Record<string, unknown> {
     // greater than basic — an overtime hour that costs less than a basic hour is
     // almost always a misconfiguration, and the check has to be able to see both.
     case 'ot_rule':
+      // Equal by default — see packages/contracts/src/rules/templates/ot_rule.ts.
+      // A template whose own defaults trip BR-3 cannot be activated at all.
       properties.basic_denominator = { type: 'string', default: '1.0000' }
-      properties.premium_denominator = { type: 'string', default: '1.7500' }
+      properties.premium_denominator = { type: 'string', default: '1.0000' }
       properties.basic_hourly = { type: 'string', default: '1.0000' }
       properties.premium_flat_hourly = { type: 'string', default: '1.7500' }
       break
