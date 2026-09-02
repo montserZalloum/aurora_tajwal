@@ -53,6 +53,24 @@ export type MoneyScale = 2 | 3 | 4
 /** The maximum number of decimals `Money.of` accepts. More is a caller bug, not a rounding event. */
 export const MONEY_MAX_DECIMALS = 4
 
+/** The working scale of every amount that does not declare otherwise. */
+const DEFAULT_SCALE: MoneyScale = 4
+
+/**
+ * An exact decimal string and nothing else: no exponent notation, no whitespace,
+ * no `NaN`/`Infinity` — those are floats wearing a costume.
+ */
+const EXACT_DECIMAL = /^-?\d+(?:\.(\d+))?$/
+
+/**
+ * Normalises a factor/divisor into this project's Decimal clone. A foreign
+ * `Decimal` (another clone, another config) is re-parsed through its exact
+ * string form so its rounding configuration never leaks into ours.
+ */
+function toDec(value: DecimalValue | string): DecimalValue {
+  return new Dec(typeof value === 'string' ? value : value.toString())
+}
+
 export class Money {
   /** The exact value. Never a float, never rounded on the way in. */
   readonly value: DecimalValue
@@ -69,64 +87,120 @@ export class Money {
    * than four decimals, anything non-finite, and — deliberately — a JS number:
    * by the time a float reaches here the damage is already done.
    */
-  static of(_value: string | Money, _scale?: MoneyScale): Money {
-    throw new Error('Money.of is implemented by P0-T05')
+  static of(value: string | Money, scale?: MoneyScale): Money {
+    if (value instanceof Money) {
+      return new Money(value.value, scale ?? value.scale)
+    }
+    if (typeof value !== 'string') {
+      throw new TypeError(
+        'Money.of: a JavaScript number is not accepted — parse the exact decimal string instead (INV-5)',
+      )
+    }
+    const match = EXACT_DECIMAL.exec(value)
+    if (!match) {
+      throw new RangeError(`Money.of: ${JSON.stringify(value)} is not an exact decimal string`)
+    }
+    const decimals = match[1]?.length ?? 0
+    const statedScale = scale ?? DEFAULT_SCALE
+    if (decimals > MONEY_MAX_DECIMALS) {
+      throw new RangeError(
+        `Money.of: ${JSON.stringify(value)} has ${decimals} decimals; construction is exact (BR-13) — ` +
+          'if this value is a computed result, bring it to a declared scale with truncate()',
+      )
+    }
+    if (decimals > statedScale) {
+      throw new RangeError(
+        `Money.of: ${JSON.stringify(value)} has more decimals than its stated scale ${statedScale} — ` +
+          'restate the scale through truncate(), never at construction',
+      )
+    }
+    return new Money(new Dec(value), statedScale)
   }
 
-  static zero(_scale?: MoneyScale): Money {
-    throw new Error('Money.zero is implemented by P0-T05')
+  static zero(scale: MoneyScale = DEFAULT_SCALE): Money {
+    return new Money(new Dec(0), scale)
   }
 
   /** Sums exactly. An empty list is zero, not an error — an employee with no lines earns nothing. */
-  static sum(_amounts: readonly Money[], _scale?: MoneyScale): Money {
-    throw new Error('Money.sum is implemented by P0-T05')
+  static sum(amounts: readonly Money[], scale?: MoneyScale): Money {
+    let total = new Dec(0)
+    for (const amount of amounts) total = total.add(amount.value)
+    return new Money(total, scale ?? amounts[0]?.scale ?? DEFAULT_SCALE)
   }
 
-  add(_other: Money): Money {
-    throw new Error('Money.add is implemented by P0-T05')
+  add(other: Money): Money {
+    return new Money(this.value.add(other.value), this.scale)
   }
 
-  sub(_other: Money): Money {
-    throw new Error('Money.sub is implemented by P0-T05')
+  sub(other: Money): Money {
+    return new Money(this.value.sub(other.value), this.scale)
   }
 
   /** Multiplies by a dimensionless factor (a multiplier, a ratio, a count of hours). */
-  mul(_factor: DecimalValue | string): Money {
-    throw new Error('Money.mul is implemented by P0-T05')
+  mul(factor: DecimalValue | string): Money {
+    return new Money(this.value.mul(toDec(factor)), this.scale)
   }
 
   /** Divides by a dimensionless divisor. Full precision; truncate() states the scale. */
-  div(_divisor: DecimalValue | string): Money {
-    throw new Error('Money.div is implemented by P0-T05')
+  div(divisor: DecimalValue | string): Money {
+    const d = toDec(divisor)
+    if (d.isZero()) {
+      throw new RangeError('Money.div: divisor is zero')
+    }
+    return new Money(this.value.div(d), this.scale)
   }
 
   neg(): Money {
-    throw new Error('Money.neg is implemented by P0-T05')
+    return new Money(this.value.neg(), this.scale)
   }
 
   abs(): Money {
-    throw new Error('Money.abs is implemented by P0-T05')
+    return new Money(this.value.abs(), this.scale)
   }
 
-  cmp(_other: Money): -1 | 0 | 1 {
-    throw new Error('Money.cmp is implemented by P0-T05')
+  cmp(other: Money): -1 | 0 | 1 {
+    return this.value.comparedTo(other.value) as -1 | 0 | 1
   }
 
-  eq(_other: Money): boolean {
-    throw new Error('Money.eq is implemented by P0-T05')
+  eq(other: Money): boolean {
+    return this.value.equals(other.value)
   }
 
   isZero(): boolean {
-    throw new Error('Money.isZero is implemented by P0-T05')
+    return this.value.isZero()
   }
 
   isNegative(): boolean {
-    throw new Error('Money.isNegative is implemented by P0-T05')
+    return this.value.isNegative()
   }
 
-  /** The amount at its declared scale, zero-padded: `"576.9230"`, `"576.92"`. */
+  /**
+   * The amount at its declared scale, zero-padded: `"576.9230"`, `"576.92"`.
+   *
+   * A value carrying MORE decimals than its scale is an intermediate result — the
+   * output of a `div`, mid-formula — and it has no display form. Rendering it would
+   * mean cutting it here, and a display method that cuts is a second truncation
+   * point, which is the one thing INV-6 says must not exist. So it throws, naming
+   * `truncate()`.
+   *
+   * That is deliberately loud: `toJSON()` goes through here, so an untruncated
+   * amount in a response fails at serialisation with a message that says what to do,
+   * rather than reaching the client as a plausible number nobody will question.
+   */
   toString(): string {
-    throw new Error('Money.toString is implemented by P0-T05')
+    const rendered = this.value.toString()
+    const negative = rendered.startsWith('-')
+    const digits = negative ? rendered.slice(1) : rendered
+    const dot = digits.indexOf('.')
+    const int = dot === -1 ? digits : digits.slice(0, dot)
+    const frac = dot === -1 ? '' : digits.slice(dot + 1)
+    if (frac.length > this.scale) {
+      throw new RangeError(
+        `Money.toString: ${rendered} carries ${frac.length} decimals at scale ${this.scale}. ` +
+          'This is an intermediate result; bring it to a declared scale with truncate() (INV-6).',
+      )
+    }
+    return `${negative ? '-' : ''}${int}.${frac.padEnd(this.scale, '0')}`
   }
 
   /** Money crosses the wire as a string. Never as a number (CONVENTIONS §6). */
@@ -146,46 +220,62 @@ export class Hours {
   }
 
   /** Rejects non-integers: a fractional second is a unit error somewhere upstream. */
-  static fromSeconds(_seconds: number): Hours {
-    throw new Error('Hours.fromSeconds is implemented by P0-T05')
+  static fromSeconds(seconds: number): Hours {
+    if (!Number.isInteger(seconds)) {
+      throw new RangeError(`Hours.fromSeconds: ${seconds} is not an integer number of seconds`)
+    }
+    return new Hours(seconds)
   }
 
   /** Parses `"8"`, `"7.5"` — decimal hours — into whole seconds, exactly. */
-  static fromDecimalHours(_hours: string | DecimalValue): Hours {
-    throw new Error('Hours.fromDecimalHours is implemented by P0-T05')
+  static fromDecimalHours(hours: string | DecimalValue): Hours {
+    const seconds = toDec(hours).mul(3600)
+    if (!seconds.isInteger()) {
+      throw new RangeError(
+        `Hours.fromDecimalHours: ${JSON.stringify(hours.toString())} is not a whole number of seconds`,
+      )
+    }
+    if (seconds.abs().greaterThan(Number.MAX_SAFE_INTEGER)) {
+      throw new RangeError('Hours.fromDecimalHours: exceeds the safe integer range')
+    }
+    return new Hours(seconds.toNumber())
   }
 
   static zero(): Hours {
-    throw new Error('Hours.zero is implemented by P0-T05')
+    return new Hours(0)
   }
 
-  static sum(_hours: readonly Hours[]): Hours {
-    throw new Error('Hours.sum is implemented by P0-T05')
+  static sum(hours: readonly Hours[]): Hours {
+    let total = 0
+    for (const h of hours) total += h.seconds
+    return new Hours(total)
   }
 
-  add(_other: Hours): Hours {
-    throw new Error('Hours.add is implemented by P0-T05')
+  add(other: Hours): Hours {
+    return new Hours(this.seconds + other.seconds)
   }
 
-  sub(_other: Hours): Hours {
-    throw new Error('Hours.sub is implemented by P0-T05')
+  sub(other: Hours): Hours {
+    return new Hours(this.seconds - other.seconds)
   }
 
-  cmp(_other: Hours): -1 | 0 | 1 {
-    throw new Error('Hours.cmp is implemented by P0-T05')
+  cmp(other: Hours): -1 | 0 | 1 {
+    if (this.seconds < other.seconds) return -1
+    if (this.seconds > other.seconds) return 1
+    return 0
   }
 
   isZero(): boolean {
-    throw new Error('Hours.isZero is implemented by P0-T05')
+    return this.seconds === 0
   }
 
   isNegative(): boolean {
-    throw new Error('Hours.isNegative is implemented by P0-T05')
+    return this.seconds < 0
   }
 
   /** A Decimal, not a number — this feeds rate × hours. */
   toDecimalHours(): DecimalValue {
-    throw new Error('Hours.toDecimalHours is implemented by P0-T05')
+    return new Dec(this.seconds).div(3600)
   }
 
   /** Hours cross the wire as their seconds, so no client can re-derive them wrongly. */
@@ -203,6 +293,14 @@ export class Hours {
  * counts them against that list, so a new one has to be argued for rather than
  * merged.
  */
-export function truncate(_value: DecimalValue | Money, _scale: MoneyScale): Money {
-  throw new Error('truncate is implemented by P0-T05')
+export function truncate(value: DecimalValue | Money, scale: MoneyScale): Money {
+  const dec = value instanceof Money ? value.value : toDec(value)
+  if (!dec.isFinite()) {
+    throw new RangeError('truncate: value must be finite')
+  }
+  // ROUND_DOWN is decimal.js's toward-zero mode: 0.99999 → 0.9999, -0.12345 → -0.1234.
+  const truncated = dec.toDecimalPlaces(scale, Decimal.ROUND_DOWN)
+  // Back in through Money.of: the result re-enters through the same exactness
+  // gate as every other Money — at `scale` decimals it always passes.
+  return Money.of(truncated.toString(), scale)
 }

@@ -159,3 +159,19 @@ describe('Hours are integer seconds', () => {
     expect(JSON.parse(JSON.stringify(Hours.fromSeconds(27_000)))).toEqual({ seconds: 27_000 })
   })
 })
+
+describe('an intermediate result has no display form', () => {
+  it('refuses to render a value carrying more decimals than its scale', () => {
+    // 600 / 248 is 2.419354838709677419... — a real intermediate. Rendering it at
+    // scale 4 would be a truncation, and truncations happen in exactly one place.
+    const intermediate = Money.of('600').div(new Dec(248))
+    expect(() => intermediate.toString()).toThrow(/truncate\(\)/)
+    expect(() => JSON.stringify({ amount: intermediate })).toThrow(/truncate\(\)/)
+    expect(truncate(intermediate, 4).toString()).toBe('2.4193')
+  })
+
+  it('still renders a value that already fits, padding to the scale', () => {
+    expect(Money.of('600').div(new Dec(2)).toString()).toBe('300.0000')
+    expect(Money.of('5').toString()).toBe('5.0000')
+  })
+})

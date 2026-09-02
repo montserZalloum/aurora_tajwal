@@ -1,3 +1,7 @@
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import ts from 'typescript'
+
 /**
  * `pnpm lint:money` — the INV-5 / INV-2 gate.
  *
@@ -77,15 +81,425 @@ export const FORBIDDEN_SQL_TYPES = [
   'float',
 ] as const
 
+const MONEY_TYPE_NAMES: readonly string[] = MONEY_TYPES
+
+/** `+ - * / % **` and their compound assignments. */
+const MONEY_OPERATORS: ReadonlySet<ts.SyntaxKind> = new Set([
+  ts.SyntaxKind.PlusToken,
+  ts.SyntaxKind.MinusToken,
+  ts.SyntaxKind.AsteriskToken,
+  ts.SyntaxKind.AsteriskAsteriskToken,
+  ts.SyntaxKind.SlashToken,
+  ts.SyntaxKind.PercentToken,
+  ts.SyntaxKind.PlusEqualsToken,
+  ts.SyntaxKind.MinusEqualsToken,
+  ts.SyntaxKind.AsteriskEqualsToken,
+  ts.SyntaxKind.AsteriskAsteriskEqualsToken,
+  ts.SyntaxKind.SlashEqualsToken,
+  ts.SyntaxKind.PercentEqualsToken,
+])
+
+const MATH_ROUNDING_FNS: ReadonlySet<string> = new Set(['round', 'floor', 'ceil', 'trunc'])
+
+/**
+ * `parseFloat`/`parseInt` take only strings, so a type check can never see what
+ * the string holds — and a parsed float is exactly the escape this linter exists
+ * to catch. They are banned outright; exact parsing is `Money.of` / `new Dec`.
+ */
+const FLOAT_PARSERS: ReadonlySet<string> = new Set(['parseFloat', 'parseInt'])
+
+const COLUMN_PATTERNS = FORBIDDEN_COLUMN_NAMES.map(
+  (name) => [name, new RegExp(`\\b${name}\\b`, 'gi')] as const,
+)
+
+const SQL_TYPE_PATTERNS = FORBIDDEN_SQL_TYPES.map(
+  (type) => [type, new RegExp(`\\b${type.replace(' ', '\\s+')}\\b`, 'gi')] as const,
+)
+
+/** Directory names that never hold lintable sources. */
+const SKIPPED_DIRS = new Set(['node_modules', 'dist', '.git'])
+
+function isUnder(dir: string, file: string): boolean {
+  const relative = path.relative(dir, file)
+  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)
+}
+
+/** Recursively collects lintable files; a missing input means the linter cannot run. */
+async function collectFiles(input: string): Promise<string[]> {
+  const stat = await fs.stat(input).catch(() => null)
+  if (!stat) throw new Error(`lint:money cannot run: path does not exist: ${input}`)
+  if (stat.isFile()) return [input]
+  if (!stat.isDirectory()) {
+    throw new Error(`lint:money cannot run: not a file or directory: ${input}`)
+  }
+  const collected: string[] = []
+  const walk = async (dir: string): Promise<void> => {
+    for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+      if (SKIPPED_DIRS.has(entry.name)) continue
+      const entryPath = path.join(dir, entry.name)
+      if (entry.isDirectory()) await walk(entryPath)
+      else if (entry.isFile()) collected.push(entryPath)
+    }
+  }
+  await walk(input)
+  return collected
+}
+
+function typeNameOf(type: ts.Type): string | undefined {
+  return type.getSymbol()?.getName() ?? type.aliasSymbol?.getName()
+}
+
+/**
+ * Type-based, not name-based: a value is money because its TYPE is Money, Hours
+ * or Decimal (`DecimalValue` included — the alias resolves to the Decimal class),
+ * however the variable happened to be named.
+ */
+function isMoneyType(type: ts.Type): boolean {
+  if (type.isUnion()) return type.types.some(isMoneyType)
+  const names = [type.getSymbol()?.getName(), type.aliasSymbol?.getName()]
+  return names.some((name) => name !== undefined && MONEY_TYPE_NAMES.includes(name))
+}
+
+type TsRuleContext = {
+  checker: ts.TypeChecker
+  sourceFile: ts.SourceFile
+  display: string
+  exemptToNumber: boolean
+  findings: Finding[]
+}
+
+function report(
+  ctx: TsRuleContext,
+  node: ts.Node,
+  rule: LintRule,
+  message: string,
+): void {
+  const { line, character } = ts.getLineAndCharacterOfPosition(
+    ctx.sourceFile,
+    node.getStart(ctx.sourceFile),
+  )
+  ctx.findings.push({ file: ctx.display, line: line + 1, column: character + 1, rule, message })
+}
+
+function checkBinaryExpression(ctx: TsRuleContext, node: ts.BinaryExpression): void {
+  if (!MONEY_OPERATORS.has(node.operatorToken.kind)) return
+  const left = ctx.checker.getTypeAtLocation(node.left)
+  const right = ctx.checker.getTypeAtLocation(node.right)
+  const moneyType = [left, right].find(isMoneyType)
+  if (!moneyType) return
+  report(
+    ctx,
+    node,
+    'money-arithmetic',
+    `bare \`${node.operatorToken.getText(ctx.sourceFile)}\` on ${typeNameOf(moneyType) ?? 'a money value'} — ` +
+      'use the value-type methods (.add/.sub/.mul/.div) so no float ever forms (INV-5)',
+  )
+}
+
+function checkCallExpression(ctx: TsRuleContext, node: ts.CallExpression): void {
+  const callee = node.expression
+  if (ts.isPropertyAccessExpression(callee)) {
+    const name = callee.name.text
+    if (name === 'toNumber') {
+      if (ctx.exemptToNumber) return
+      const receiver = ctx.checker.getTypeAtLocation(callee.expression)
+      if (isMoneyType(receiver)) {
+        report(
+          ctx,
+          node,
+          'money-to-number',
+          `.toNumber() takes a ${typeNameOf(receiver) ?? 'money value'} back to a float — ` +
+            'there is deliberately no way to do that (INV-5)',
+        )
+      }
+      return
+    }
+    if (name === 'toFixed') {
+      const receiver = ctx.checker.getTypeAtLocation(callee.expression)
+      if (isMoneyType(receiver)) {
+        report(
+          ctx,
+          node,
+          'money-rounding',
+          `.toFixed() rounds a ${typeNameOf(receiver) ?? 'money value'} outside truncate() — ` +
+            'truncation toward zero lives in truncate() only (INV-6)',
+        )
+      }
+      return
+    }
+    if (FLOAT_PARSERS.has(name)) {
+      report(
+        ctx,
+        node,
+        'money-rounding',
+        `${name}() parses into a float — parse exactly with Money.of / new Dec (INV-5)`,
+      )
+      return
+    }
+    if (
+      ts.isIdentifier(callee.expression) &&
+      callee.expression.text === 'Math' &&
+      MATH_ROUNDING_FNS.has(name)
+    ) {
+      const argument = node.arguments[0]
+      if (argument && isMoneyType(ctx.checker.getTypeAtLocation(argument))) {
+        report(
+          ctx,
+          node,
+          'money-rounding',
+          `Math.${name}() rounds a money value outside truncate() (INV-6)`,
+        )
+      }
+      return
+    }
+    return
+  }
+  if (ts.isIdentifier(callee)) {
+    if (FLOAT_PARSERS.has(callee.text)) {
+      report(
+        ctx,
+        node,
+        'money-rounding',
+        `${callee.text}() parses into a float — parse exactly with Money.of / new Dec (INV-5)`,
+      )
+      return
+    }
+    if (callee.text === 'Number') {
+      const argument = node.arguments[0]
+      if (argument && isMoneyType(ctx.checker.getTypeAtLocation(argument))) {
+        report(
+          ctx,
+          node,
+          'money-rounding',
+          'Number() puts a money value through a float (INV-5)',
+        )
+      }
+    }
+  }
+}
+
+/**
+ * One TS program for every .ts input (this runs on every `pnpm gate`). The
+ * `@tajwal/contracts` path mapping points at the sources so the check does not
+ * depend on a stale or missing `dist` build.
+ */
+function lintTypeScriptFiles(
+  files: readonly string[],
+  context: { cwd: string; contractsDir: string },
+): Finding[] {
+  const absoluteFiles = files.map((f) => path.resolve(context.cwd, f))
+  const displayByAbsolute = new Map(absoluteFiles.map((abs, i) => [abs, files[i] ?? abs]))
+  const program = ts.createProgram({
+    rootNames: absoluteFiles,
+    options: {
+      target: ts.ScriptTarget.ES2023,
+      module: ts.ModuleKind.NodeNext,
+      moduleResolution: ts.ModuleResolutionKind.NodeNext,
+      strict: true,
+      esModuleInterop: true,
+      skipLibCheck: true,
+      noEmit: true,
+      paths: {
+        '@tajwal/contracts': [path.resolve(context.cwd, 'packages/contracts/src/index.ts')],
+      },
+    },
+  })
+
+  // A linter that cannot parse its inputs must never read as a clean repository:
+  // syntax-level diagnostics (and option/global ones) surface as exit 2, not 0.
+  // Semantic diagnostics are expected instead — fixtures carry deliberate
+  // type errors behind @ts-expect-error — and do not stop the checker from
+  // resolving the types these rules match on.
+  const fatal = [
+    ...program.getOptionsDiagnostics(),
+    ...program.getGlobalDiagnostics(),
+    ...program.getSyntacticDiagnostics(),
+  ]
+  const firstFatal = fatal[0]
+  if (firstFatal) {
+    throw new Error(
+      `lint:money cannot run: ${ts.flattenDiagnosticMessageText(firstFatal.messageText, ' ')}`,
+    )
+  }
+
+  const checker = program.getTypeChecker()
+  const findings: Finding[] = []
+  for (const absolute of absoluteFiles) {
+    const sourceFile = program.getSourceFile(absolute)
+    if (!sourceFile) throw new Error(`lint:money cannot run: ${absolute} was not loaded`)
+    const ctx: TsRuleContext = {
+      checker,
+      sourceFile,
+      display: displayByAbsolute.get(absolute) ?? absolute,
+      exemptToNumber: isUnder(context.contractsDir, absolute),
+      findings,
+    }
+    const visit = (node: ts.Node): void => {
+      if (ts.isBinaryExpression(node)) checkBinaryExpression(ctx, node)
+      else if (ts.isCallExpression(node)) checkCallExpression(ctx, node)
+      ts.forEachChild(node, visit)
+    }
+    visit(sourceFile)
+  }
+  return findings
+}
+
+/**
+ * Offsets preserved, contents blanked: `--` line comments, block comments and
+ * '...' string literals (with '' escapes). A column TYPE is matched in code
+ * positions only — the word "real" inside a comment or a COMMENT ON COLUMN
+ * string is not a floating-point column.
+ */
+function maskSql(text: string): string {
+  const chars = text.split('')
+  const blank = (index: number): void => {
+    if (chars[index] !== '\n') chars[index] = ' '
+  }
+  let i = 0
+  while (i < chars.length) {
+    const c = chars[i]
+    const next = chars[i + 1]
+    if (c === '-' && next === '-') {
+      while (i < chars.length && chars[i] !== '\n') {
+        blank(i)
+        i++
+      }
+    } else if (c === '/' && next === '*') {
+      blank(i)
+      blank(i + 1)
+      i += 2
+      while (i < chars.length && !(chars[i] === '*' && chars[i + 1] === '/')) {
+        blank(i)
+        i++
+      }
+      if (i < chars.length) {
+        blank(i)
+        blank(i + 1)
+        i += 2
+      }
+    } else if (c === "'") {
+      blank(i)
+      i++
+      while (i < chars.length) {
+        if (chars[i] === "'" && chars[i + 1] === "'") {
+          blank(i)
+          blank(i + 1)
+          i += 2
+        } else if (chars[i] === "'") {
+          blank(i)
+          i++
+          break
+        } else {
+          blank(i)
+          i++
+        }
+      }
+    } else {
+      i++
+    }
+  }
+  return chars.join('')
+}
+
+function positionAt(text: string, offset: number): { line: number; column: number } {
+  let line = 1
+  let lineStart = 0
+  for (let i = 0; i < offset; i++) {
+    if (text.charCodeAt(i) === 10) {
+      line++
+      lineStart = i + 1
+    }
+  }
+  return { line, column: offset - lineStart + 1 }
+}
+
+function scanColumns(
+  display: string,
+  text: string,
+  findings: Finding[],
+): void {
+  for (const [name, pattern] of COLUMN_PATTERNS) {
+    for (const match of text.matchAll(pattern)) {
+      const { line, column } = positionAt(text, match.index)
+      findings.push({
+        file: display,
+        line,
+        column,
+        rule: 'projection-column',
+        message:
+          `'${name}' outside the projection namespace — the required-hours figure is ` +
+          'derived, never stored (INV-2)',
+      })
+    }
+  }
+}
+
+async function lintSqlFile(
+  display: string,
+  projectionDirs: readonly string[],
+): Promise<Finding[]> {
+  const findings: Finding[] = []
+  const text = await fs.readFile(display, 'utf8')
+  const masked = maskSql(text)
+  for (const [type, pattern] of SQL_TYPE_PATTERNS) {
+    for (const match of masked.matchAll(pattern)) {
+      const { line, column } = positionAt(masked, match.index)
+      findings.push({
+        file: display,
+        line,
+        column,
+        rule: 'migration-float',
+        message:
+          `'${type}' is a floating-point column type — money is NUMERIC(18,4), ` +
+          'durations are INTEGER seconds (INV-5, CONVENTIONS §3)',
+      })
+    }
+  }
+  const absolute = path.resolve(display)
+  if (!projectionDirs.some((dir) => isUnder(dir, absolute))) {
+    scanColumns(display, masked, findings)
+  }
+  return findings
+}
+
 /**
  * Lints the given files and directories. Returns every finding; the caller decides
  * what to do with them. An empty array means clean.
  */
 export async function lintMoney(
-  _paths: readonly string[],
-  _options: LintOptions = {},
+  paths: readonly string[],
+  options: LintOptions = {},
 ): Promise<Finding[]> {
-  throw new Error('lintMoney is implemented by P0-T05')
+  const cwd = process.cwd()
+  const projectionDirs = (options.projectionDirs ?? DEFAULT_PROJECTION_DIRS).map((dir) =>
+    path.resolve(cwd, dir),
+  )
+  const contractsDir = path.resolve(cwd, options.contractsDir ?? 'packages/contracts')
+
+  const tsFiles: string[] = []
+  const sqlFiles: string[] = []
+  for (const input of paths) {
+    for (const file of await collectFiles(input)) {
+      if (file.endsWith('.ts')) tsFiles.push(file)
+      else if (file.endsWith('.sql')) sqlFiles.push(file)
+    }
+  }
+
+  const findings: Finding[] = []
+  if (tsFiles.length > 0) {
+    findings.push(...lintTypeScriptFiles(tsFiles, { cwd, contractsDir }))
+    for (const file of tsFiles) {
+      const absolute = path.resolve(cwd, file)
+      if (projectionDirs.some((dir) => isUnder(dir, absolute))) continue
+      scanColumns(file, await fs.readFile(file, 'utf8'), findings)
+    }
+  }
+  for (const file of sqlFiles) {
+    findings.push(...(await lintSqlFile(file, projectionDirs)))
+  }
+  return findings.toSorted(
+    (a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column,
+  )
 }
 
 export function formatFindings(findings: readonly Finding[]): string {
