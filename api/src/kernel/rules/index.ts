@@ -258,51 +258,18 @@ export interface ActivationService {
 
 // ------------------------------------------------------------------ factories
 //
-// The gate specs call these; the implementer replaces the throwing body. Declaring
-// them here rather than letting each spec import a file that does not exist yet is
-// what makes a failing test say "P0-T09 has not run" instead of "module not found".
+// The gate specs call these; each implementer replaces the throwing body in ITS OWN
+// file. They live apart rather than together so two lanes running at once never edit
+// the same file — P0-T08 owns authoring, P0-T09 owns resolution, P0-T12/T13 own
+// planning. Declaring them at all is what makes a failing test say "P0-T09 has not
+// run" instead of "module not found".
 
-export function createTargetingCompiler(): TargetingCompiler {
-  throw new Error('createTargetingCompiler() is implemented by P0-T09')
-}
-
-export function createResolver(_deps: { compiler?: TargetingCompiler } = {}): Resolver {
-  throw new Error('createResolver() is implemented by P0-T09')
-}
-
-export function createTraceStore(): TraceStore {
-  throw new Error('createTraceStore() is implemented by P0-T09')
-}
-
-export function createTemplateRegistry(): TemplateRegistry {
-  throw new Error('createTemplateRegistry() is implemented by P0-T08')
-}
-
-export function createRuleSetService(): RuleSetService {
-  throw new Error('createRuleSetService() is implemented by P0-T08')
-}
-
-export function createCompletenessChecker(_deps: { cohorts: CohortSource }): CompletenessChecker {
-  throw new Error('createCompletenessChecker() is implemented by P0-T12')
-}
-
-/** Cohorts from packages/seed-data in P0; phase 1 replaces it with the contract source. */
-export function createSeedCohortSource(): CohortSource {
-  throw new Error('createSeedCohortSource() is implemented by P0-T12')
-}
-
-export function createDryRunner(_deps: {
-  evaluator: DryRunEvaluator
-  cohorts: CohortSource
-}): DryRunner {
-  throw new Error('createDryRunner() is implemented by P0-T13')
-}
-
-/** The one evaluator phase 0 implements: pay_model.monthly (spec §2.6). */
-export function createMonthlyEvaluator(): DryRunEvaluator {
-  throw new Error('createMonthlyEvaluator() is implemented by P0-T13')
-}
-
-export function createActivationService(): ActivationService {
-  throw new Error('createActivationService() is implemented by P0-T13')
-}
+export { createTemplateRegistry, createRuleSetService } from './authoring.factories.js'
+export { createTargetingCompiler, createResolver, createTraceStore } from './resolution.factories.js'
+export {
+  createActivationService,
+  createCompletenessChecker,
+  createDryRunner,
+  createMonthlyEvaluator,
+  createSeedCohortSource,
+} from './planning.factories.js'
