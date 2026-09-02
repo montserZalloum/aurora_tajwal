@@ -1,0 +1,455 @@
+<title>كتيّب الردّ على أسئلة الشاشات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+
+<style>
+  :root {
+    --ground:#F6F7F5; --surface:#FFFFFF; --surface-alt:#EEF1EE;
+    --ink:#161A1D; --ink-soft:#4C5450; --ink-faint:#7C8480;
+    --rule:#DCE0DB; --rule-strong:#C3C9C2;
+    --accent:#0F5C4E; --accent-soft:#E4EFEA;
+    --alarm:#96271D; --pending:#8F5E14; --pending-soft:#F8EEDC;
+    --display:"Noto Kufi Arabic","Segoe UI",system-ui,sans-serif;
+    --body:"IBM Plex Sans Arabic","Segoe UI",system-ui,sans-serif;
+    --mono:"IBM Plex Mono",ui-monospace,"SF Mono",monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground:#12151A; --surface:#191D22; --surface-alt:#21262C;
+      --ink:#E7EAE5; --ink-soft:#A8B0AA; --ink-faint:#7C8580;
+      --rule:#2C3238; --rule-strong:#3C444A;
+      --accent:#52B79C; --accent-soft:#16302A;
+      --alarm:#E2887C; --pending:#D6A657; --pending-soft:#2E2617;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground:#12151A; --surface:#191D22; --surface-alt:#21262C;
+    --ink:#E7EAE5; --ink-soft:#A8B0AA; --ink-faint:#7C8580;
+    --rule:#2C3238; --rule-strong:#3C444A;
+    --accent:#52B79C; --accent-soft:#16302A;
+    --alarm:#E2887C; --pending:#D6A657; --pending-soft:#2E2617;
+  }
+
+  * { box-sizing:border-box; }
+  body {
+    direction:rtl; background:var(--ground); color:var(--ink);
+    font-family:var(--body); font-size:16px; line-height:1.7;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap { max-width:60rem; margin:0 auto; padding:0 1.5rem 6rem; }
+
+  .masthead {
+    border-bottom:2px solid var(--ink); padding:3rem 0 1.4rem; margin-bottom:2.5rem;
+    display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:1.25rem;
+  }
+  .masthead h1 {
+    font-family:var(--display); font-weight:700;
+    font-size:clamp(1.7rem,4vw,2.5rem); line-height:1.25; margin:0 0 .35rem; text-wrap:balance;
+  }
+  .masthead p { margin:0; color:var(--ink-soft); max-width:44ch; }
+  .stamp {
+    font-family:var(--mono); font-size:.72rem; line-height:1.9; color:var(--ink-faint);
+    direction:ltr; text-align:left; border-inline-start:2px solid var(--rule-strong);
+    padding-inline-start:1rem; white-space:nowrap;
+  }
+
+  section { margin-bottom:3.5rem; }
+  .eyebrow {
+    font-family:var(--mono); font-size:.7rem; letter-spacing:.16em; color:var(--accent);
+    text-transform:uppercase; direction:ltr; text-align:right; margin:0 0 .45rem;
+  }
+  h2 {
+    font-family:var(--display); font-weight:700;
+    font-size:clamp(1.25rem,2.5vw,1.6rem); margin:0 0 .5rem; text-wrap:balance;
+  }
+  .lede { color:var(--ink-soft); max-width:68ch; margin:0 0 1.6rem; }
+  p { max-width:68ch; }
+
+  /* ── Three question types ── */
+  .types { display:grid; grid-template-columns:repeat(auto-fit,minmax(15rem,1fr)); gap:1px;
+           background:var(--rule); border:1px solid var(--rule); border-radius:3px; overflow:hidden; }
+  .types > div { background:var(--surface); padding:1.3rem 1.35rem; }
+  .types h3 { font-family:var(--display); font-weight:500; font-size:1.02rem; margin:0 0 .15rem; }
+  .types .kind { font-family:var(--mono); font-size:.7rem; letter-spacing:.12em; color:var(--accent);
+                 direction:ltr; text-align:right; margin:0 0 .6rem; }
+  .types p { margin:0; font-size:.93rem; color:var(--ink-soft); }
+  .types .line {
+    margin-top:.8rem; padding:.6rem .75rem; background:var(--accent-soft);
+    border-inline-start:3px solid var(--accent); border-radius:2px;
+    font-size:.9rem; color:var(--ink);
+  }
+
+  /* ── Patterns ── */
+  .patterns { list-style:none; margin:0; padding:0; }
+  .patterns > li {
+    display:grid; grid-template-columns:auto 1fr; gap:1.1rem;
+    padding:1.25rem 0; border-top:1px solid var(--rule);
+  }
+  .patterns > li:last-child { border-bottom:1px solid var(--rule); }
+  .pat-tag {
+    font-family:var(--mono); font-size:.68rem; letter-spacing:.1em; color:var(--surface);
+    background:var(--accent); border-radius:2px; padding:.22rem .45rem;
+    direction:ltr; height:fit-content; white-space:nowrap;
+  }
+  .patterns h3 { font-family:var(--display); font-weight:500; font-size:1.02rem; margin:0 0 .3rem; }
+  .patterns p { margin:0 0 .55rem; font-size:.94rem; color:var(--ink-soft); max-width:66ch; }
+  .say {
+    font-size:.93rem; padding:.55rem .8rem; background:var(--surface);
+    border:1px solid var(--rule); border-inline-start:3px solid var(--rule-strong);
+    border-radius:2px; color:var(--ink);
+  }
+  .say::before {
+    content:"قل"; font-family:var(--mono); font-size:.68rem; color:var(--ink-faint);
+    margin-inline-end:.55rem;
+  }
+
+  /* ── Search ── */
+  .searchbar { position:sticky; top:0; z-index:5; background:var(--ground);
+               padding:.9rem 0 .75rem; border-bottom:1px solid var(--rule); margin-bottom:1.1rem; }
+  .searchbar input {
+    width:100%; font-family:var(--body); font-size:1rem; color:var(--ink);
+    background:var(--surface); border:1px solid var(--rule-strong); border-radius:3px;
+    padding:.7rem .9rem; outline:none;
+  }
+  .searchbar input:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+  .searchbar input::placeholder { color:var(--ink-faint); }
+  .filters { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.65rem; }
+  .filters button {
+    font-family:var(--body); font-size:.83rem; color:var(--ink-soft);
+    background:var(--surface); border:1px solid var(--rule); border-radius:2px;
+    padding:.25rem .6rem; cursor:pointer;
+  }
+  .filters button:hover { border-color:var(--rule-strong); }
+  .filters button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .filters button[aria-pressed="true"] {
+    background:var(--accent); border-color:var(--accent); color:var(--surface); font-weight:500;
+  }
+  .count { font-family:var(--mono); font-size:.75rem; color:var(--ink-faint);
+           direction:ltr; text-align:right; margin:.55rem 0 0; }
+
+  .results { display:grid; gap:1px; background:var(--rule);
+             border:1px solid var(--rule); border-radius:3px; overflow:hidden; }
+  .row { background:var(--surface); padding:.85rem 1rem;
+         display:grid; grid-template-columns:3.6rem 1fr auto; gap:.9rem; align-items:baseline; }
+  .row .code {
+    font-family:var(--mono); font-size:.8rem; font-weight:500; color:var(--accent);
+    direction:ltr; text-align:right;
+  }
+  .row .t { font-weight:600; font-size:.96rem; margin:0 0 .15rem; }
+  .row .s { font-size:.88rem; color:var(--ink-soft); margin:0; max-width:none; }
+  .row .meta {
+    font-family:var(--mono); font-size:.68rem; color:var(--ink-faint);
+    direction:ltr; white-space:nowrap; text-align:left;
+  }
+  .row .meta b { color:var(--pending); font-weight:500; }
+  .empty { background:var(--surface); padding:2rem 1rem; text-align:center; color:var(--ink-faint); }
+
+  /* ── Rescue lines ── */
+  .rescue { display:grid; gap:.8rem; }
+  .rescue li { list-style:none; background:var(--surface); border:1px solid var(--rule);
+               border-inline-start:3px solid var(--pending); border-radius:3px; padding:.9rem 1.1rem; }
+  .rescue q { display:block; font-size:1rem; color:var(--ink); font-weight:500; quotes:"«" "»"; }
+  .rescue span { display:block; font-size:.88rem; color:var(--ink-soft); margin-top:.35rem; }
+
+  .warn { background:var(--pending-soft); border:1px solid var(--pending);
+          border-radius:3px; padding:1.15rem 1.3rem; }
+  .warn p { margin:0; max-width:72ch; }
+  .warn strong { color:var(--pending); }
+
+  footer { border-top:1px solid var(--rule); margin-top:4rem; padding-top:1.4rem;
+           font-size:.85rem; color:var(--ink-faint); }
+
+  @media (max-width:34rem) {
+    .row { grid-template-columns:3rem 1fr; }
+    .row .meta { grid-column:2; text-align:right; direction:rtl; }
+    .stamp { border:none; padding:0; }
+    .patterns > li { grid-template-columns:1fr; gap:.5rem; }
+    .pat-tag { justify-self:start; }
+  }
+</style>
+
+<div class="wrap">
+
+  <header class="masthead">
+    <div>
+      <h1>كتيّب الردّ على أسئلة الشاشات</h1>
+      <p>ابحث عن أي شاشة في ثانيتين، واعرف نمط الجواب قبل أن يُسأل السؤال.</p>
+    </div>
+    <div class="stamp">TAJWAL WFM<br>81 SCREENS<br>QUICK REFERENCE</div>
+  </header>
+
+  <section>
+    <p class="eyebrow">The Rule</p>
+    <h2>كل سؤال عن الشاشات هو أحد ثلاثة</h2>
+    <p class="lede">لن يُسأل سؤال رابع. وكل نوع منها له طريقة جواب واحدة تصلح لكل الشاشات الـ٨١ — دون أن تحفظ شاشة واحدة.</p>
+    <div class="types">
+      <div>
+        <p class="kind">TYPE 01</p>
+        <h3>أين أجد كذا؟</h3>
+        <p>سؤال موقع، لا سؤال منطق. جوابه في جدول البحث أسفل هذه الصفحة — اكتب الكلمة وستظهر الشاشة ورمزها.</p>
+        <div class="line">إن لم تجدها، فهذه <strong>معلومة ثمينة</strong> لا إحراج: وظيفة ناقصة اكتُشفت في وقتها.</div>
+      </div>
+      <div>
+        <p class="kind">TYPE 02</p>
+        <h3>لماذا هي هكذا؟</h3>
+        <p>سؤال تصميم. وجوابه دائماً أحد ثمانية أنماط متكرّرة في النظام كله — لا خصوصية في الشاشة نفسها.</p>
+        <div class="line">الأنماط الثمانية في القسم التالي. احفظها وحدها، تُجب عن أي شاشة.</div>
+      </div>
+      <div>
+        <p class="kind">TYPE 03</p>
+        <h3>ماذا لو حصل كذا؟</h3>
+        <p>سؤال حالة حدّية — عقد ينتهي منتصف الشهر، موظف بعقدين، بصمة ناقصة. وهو أثمن سؤال يُطرح عليك.</p>
+        <div class="line">لا تخترع جواباً. سجّلها كحالة، وقل: <strong>«هذه حالة نريد تثبيتها معكم الآن»</strong>.</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <p class="eyebrow">Eight Patterns</p>
+    <h2>ثمانية أنماط تجيب عن أكثر أسئلة «لماذا»</h2>
+    <p class="lede">هذه قرارات تصميم سارية على النظام كله، لا على شاشة بعينها. إن عرفتها، أجبت عن شاشة لم تفتحها قط.</p>
+
+    <ul class="patterns">
+      <li>
+        <span class="pat-tag">DATED</span>
+        <div>
+          <h3>كل شيء مؤرَّخ بالسريان</h3>
+          <p>العقد والسعر والدرجة والقسم — كلها كيانات لها تاريخ بداية ونهاية. لهذا ترى في شاشات الإعدادات عمودَي «من» و«إلى» حيث تتوقع قيمة واحدة.</p>
+          <div class="say">تغيير السعر اليوم لا يفسد فواتير الشهر الماضي — يسري من تاريخه، والقديم يبقى كما صُرف.</div>
+        </div>
+      </li>
+      <li>
+        <span class="pat-tag">DERIVED</span>
+        <div>
+          <h3>المشتقّ لا يُدخَل</h3>
+          <p>«المطلوب» وبنود الفوترة وساعات الأجر تُحسب من الروستر والبصمة، ولا تُكتب بيد أحد. لهذا بعض الشاشات للقراءة فقط بحكم بنائها.</p>
+          <div class="say">لو سمحنا بإدخاله يدوياً، لعاد الخطأ الذي نبني النظام لمنعه. وإن أردتم تغييره فبتغيير مصدره.</div>
+        </div>
+      </li>
+      <li>
+        <span class="pat-tag">SOURCE</span>
+        <div>
+          <h3>كل قيمة تقول من أين جاءت</h3>
+          <p>في الشبكة الشهرية لكل خلية علامة مصدر: آلي من البصمة، أو يدوي، أو مقترح، أو مرحّل. وإن عُدّلت يدوياً ظهرت عليها علامة زاوية.</p>
+          <div class="say">لن تجدوا رقماً في النظام لا يُعرف من أدخله ومتى ولماذا.</div>
+        </div>
+      </li>
+      <li>
+        <span class="pat-tag">TRACE</span>
+        <div>
+          <h3>«لماذا هذا الرقم؟» على كل سطر</h3>
+          <p>في قسيمة الراتب، كل سطر يفتح أثره: من الساعة إلى القاعدة إلى الدينار. وهو الجواب على أكثر شكوى تتكرر — «الموظف يسأل ولا نعرف نشرح».</p>
+          <div class="say">أي رقم في السلب يُفتح ويُشرح أمام الموظف نفسه، بلا رجوع للمحاسب.</div>
+        </div>
+      </li>
+      <li>
+        <span class="pat-tag">QUEUE</span>
+        <div>
+          <h3>الاستثناء يصير طابوراً، لا ملاحظة</h3>
+          <p>كل حالة مشبوهة تدخل طابور مراجعة له مالك ومهلة وتصعيد. بدل أن ينتبه لها أحد صدفة أو لا ينتبه.</p>
+          <div class="say">الإقفال نفسه يمتنع إن بقي في الطوابير ما يعيقه — فلا يُقفل شهر على خطأ معلوم.</div>
+        </div>
+      </li>
+      <li>
+        <span class="pat-tag">PARAM</span>
+        <div>
+          <h3>معامل داخل نموذج، لا كود</h3>
+          <p>أغلب ما ناقشناه في الجولات السابقة أُغلق كقيمة تضبطونها أنتم: السقوف، والنسب، والمقامات، وأيام الست ساعات. لأن كل عميل عندكم يعمل بطريقة مختلفة.</p>
+          <div class="say">إن خالفتمونا في أي قاعدة، فالتغيير ضبطُ معامل لا إعادةُ بناء.</div>
+        </div>
+      </li>
+      <li>
+        <span class="pat-tag">VERSION</span>
+        <div>
+          <h3>لا شيء يسري قبل تجربة</h3>
+          <p>القواعد لها إصدارات، ولها مقارنة بالإصدار السابق، ولها تشغيل تجريبي يُظهر الأثر قبل التفعيل. وكذلك الرواتب لها إصدارات تُقارن.</p>
+          <div class="say">لن تكتشفوا أثر تغيير قاعدة في كشف الرواتب — بل قبله، في تقرير التجربة.</div>
+        </div>
+      </li>
+      <li>
+        <span class="pat-tag">2-FACE</span>
+        <div>
+          <h3>وجه للأجر ووجه للفوترة</h3>
+          <p>نفس الساعة تُسعَّر مرتين: مرة بسعر الأجر ومرة بسعر البيع. لهذا ترى في شاشات الأشهر الخاصة والعقود حقلين حيث تتوقع حقلاً.</p>
+          <div class="say">ومن الفرق بين الوجهين تظهر ربحية كل عقد — وهي أول ما لا تستطيعون استخراجه اليوم.</div>
+        </div>
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <p class="eyebrow">Lookup · 81</p>
+    <h2>ابحث عن أي شاشة</h2>
+    <p class="lede">اكتب كلمة عربية، أو رمز الشاشة (<span style="font-family:var(--mono);direction:ltr;display:inline-block">T-1</span>)، أو اسم وحدة. يبحث في العنوان والوصف معاً.</p>
+
+    <div class="searchbar">
+      <label for="q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">ابحث في الشاشات</label>
+      <input id="q" type="search" placeholder="مثال:  سلف   ·   بصمة   ·   فاتورة   ·   T-1   ·   ضمان" autocomplete="off">
+      <div class="filters" id="filters"></div>
+      <p class="count" id="count"></p>
+    </div>
+
+    <div class="results" id="results"></div>
+  </section>
+
+  <section>
+    <p class="eyebrow">When Stuck</p>
+    <h2>حين لا تعرف الجواب</h2>
+    <p class="lede">هذه ليست مراوغات — هي الجواب المهني الصحيح. وفي اجتماع مراجعة، تحويل السؤال إلى متطلَّب مكتوب مكسب لا خسارة.</p>
+    <ul class="rescue">
+      <li>
+        <q>هذه حالة نريد تثبيتها معكم الآن — كيف تتعاملون معها اليوم يدوياً؟</q>
+        <span>الأفضل على الإطلاق. يقلب السؤال إلى جلسة التقاط متطلبات، وهو غرض الاجتماع أصلاً.</span>
+      </li>
+      <li>
+        <q>هذا معامل داخل نموذج — الشاشة مبنية، والقيمة الابتدائية نضبطها معكم.</q>
+        <span>صحيح فعلاً لأكثر قواعد الحساب. لا تستعمله في سؤال عن وجود وظيفة، فقط في سؤال عن قيمة قاعدة.</span>
+      </li>
+      <li>
+        <q>تفصيل هذا الحقل مثبت في وثيقة المتطلبات — أرجع إليه وأؤكده لكم اليوم، لا أخمّنه الآن.</q>
+        <span>الجواب الصحيح لأي سؤال عن حقل بعينه. الدقة هنا أثمن من السرعة.</span>
+      </li>
+      <li>
+        <q>لم نغطِّ هذه — وهذا بالضبط ما نبحث عنه في هذا الاجتماع. دعني أسجّلها.</q>
+        <span>حين تكون وظيفة ناقصة فعلاً. اكتبها أمامه — الكتابة نفسها تُطمئن أكثر من أي جواب مرتجل.</span>
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <p class="eyebrow">Do Not</p>
+    <h2>ثلاثة أخطاء تكلّف أكثر من «لا أعرف»</h2>
+    <div class="warn">
+      <p>
+        <strong>١. لا تخترع سلوكاً لم يُبنَ.</strong> أي وعد تقوله اليوم يصير متطلَّباً غداً، وأنت من سيبنيه.
+        <br><br>
+        <strong>٢. لا تدافع عن الأرقام الظاهرة.</strong> هي بيانات تجريبية — قلها مرة واحدة في أول الاجتماع، ثم أعد إليها كل سؤال عن رقم.
+        <br><br>
+        <strong>٣. لا تقل «الشاشة جاهزة».</strong> قل «الشاشة مبنية، والمحرّك خلفها هو المرحلة التالية» — الفرق بينهما شهور عمل، ومن يخلط بينهما اليوم يدفع الثمن عند التسليم.
+      </p>
+    </div>
+  </section>
+
+  <footer>
+    <p>مرجع سريع مشتقّ مباشرة من تعريفات الشاشات في الكود (<span style="font-family:var(--mono);direction:ltr;display:inline-block">nav/screens.ts</span>) — العناوين والأوصاف كما هي في النظام، لا معاد صياغتها. تفصيل الحقول لكل شاشة في وثيقة المتطلبات §6.</p>
+  </footer>
+
+</div>
+
+<script>
+  var SCREENS = [{"id":"A-1","t":"العملاء والعقود التجارية","s":"العميل، مدة العقد، قائمة الأسعار، قالب الفاتورة، الاعتراف بالعطل، وجه الشهر الخاص للفوترة — كيان مؤرَّخ","mod":"admin","g":"العملاء والمواقع","dev":"desktop","ph":"P1"},{"id":"A-2","t":"المواقع والأقسام","s":"الموقع، البروفايل، الموقع الجغرافي؛ تواريخ فتح وإغلاق القسم، علم خارج العقد الأساسي، تجاوز السعر","mod":"admin","g":"العملاء والمواقع","dev":"desktop","ph":"P1"},{"id":"A-3","t":"حزم العمل وأوامر الشراء","s":"العميل، العقد، رقم أمر الشراء، الفترة (FR-BIL-9)","mod":"admin","g":"العملاء والمواقع","dev":"desktop","ph":"P1"},{"id":"A-4","t":"قوائم الأسعار","s":"المسمى الفوتري × الدرجة × صنف الساعة ← السعر، مؤرَّخ بالسريان","mod":"admin","g":"العملاء والمواقع","dev":"desktop","ph":"P1"},{"id":"A-5","t":"المسميات الوظيفية والدرجات","s":"المسمى، الدرجة، هل هو مسمى فوتري، الرواتب المؤرَّخة (FR-EMP-6)","mod":"admin","g":"المرجعيات","dev":"desktop","ph":"P1"},{"id":"A-6","t":"القوائم المرجعية","s":"الأقسام، الجنسيات، أنواع العقود، البنوك (قائمة لا نص حر)، رموز الأسباب، أنواع البدلات، فئات التسويات","mod":"admin","g":"المرجعيات","dev":"desktop","ph":"P1"},{"id":"A-7","t":"أنواع الإجازات","s":"الاستحقاق، التراكم، الترحيل والانتهاء، جدول الشرائح، السقف، التوثيق، احتساب الراحة، المنح المباشر (FR-PAY-15)","mod":"admin","g":"المرجعيات","dev":"desktop","ph":"P5"},{"id":"A-8","t":"تقويم العطل الرسمية","s":"السنة، التواريخ، البلوك، الطول؛ الاعتراف بالعطلة لكل عميل (BR-22, FR-FRI-11)","mod":"admin","g":"المرجعيات","dev":"desktop","ph":"P2"},{"id":"A-9","t":"إصدارات مجموعات القواعد","s":"قائمة الإصدارات، الحالة، مدى السريان، الفرق عن السابق، تقرير التشغيل الجاف، التفعيل","mod":"admin","g":"محرّك القواعد","dev":"desktop","ph":"P0"},{"id":"A-10","t":"محرّر القواعد","s":"بنّاء الاستهداف (الطبقة 1) + الأولوية (الطبقة 2) + القالب والمعاملات (الطبقة 3)","mod":"admin","g":"محرّك القواعد","dev":"desktop","ph":"P0"},{"id":"A-11","t":"بروفايلات المواقع","s":"أربعة بروفايلات جاهزة؛ استنساخ وتعديل (الضمانة الرابعة §4.4)","mod":"admin","g":"محرّك القواعد","dev":"desktop","ph":"P0"},{"id":"A-12","t":"اكتمال الإعدادات","s":"الفجوات والالتباسات والافتراضات الناقصة وانعكاس العلاوات — كل بند موصول بمحرّره، وحاجب للإقفال (§4.6)","mod":"admin","g":"محرّك القواعد","dev":"desktop","ph":"P0"},{"id":"A-13","t":"المستخدمون والأدوار والصلاحيات","s":"مصفوفة الأدوار، نطاق البيانات، ظهور الحقول (§4.9)","mod":"admin","g":"الوصول والحوكمة","dev":"desktop","ph":"P1"},{"id":"A-14","t":"سلاسل الاعتماد","s":"المحطات لكل عميل/قسم، تفعيل اعتماد العميل، المعتمدون المزدوجون والدوّارون (FR-WFL-1/2)","mod":"admin","g":"الوصول والحوكمة","dev":"desktop","ph":"P6"},{"id":"A-15","t":"أجهزة البصمة والتسجيل","s":"سجل الأجهزة، ربط الرقم التسلسلي بالموقع، مصدر إسناد البطاقة (FR-ATT-10)","mod":"admin","g":"الأجهزة والدوام","dev":"desktop","ph":"P3"},{"id":"A-16","t":"التاغات (الوسوم)","s":"كتالوج التاغات، على ماذا ينطبق كل تاغ، العضوية الحالية (§4.1)","mod":"admin","g":"محرّك القواعد","dev":"desktop","ph":"P0"},{"id":"A-17","t":"تفويضات العمل الإضافي","s":"النطاق، الفترة، سقف الساعات، الوثيقة المرفقة، السبب، المفوِّض؛ وقائمة غير المفوَّض (FR-ATT-6)","mod":"admin","g":"الأجهزة والدوام","dev":"desktop","ph":"P3"},{"id":"A-18","t":"المستخدمون الخارجيون والتفويضات","s":"دعوات ممثلي العميل، تواريخ إعادة التحقق، الكفيل، إنهاء الوصول؛ التفويضات بنطاقها وتواريخها","mod":"admin","g":"الوصول والحوكمة","dev":"desktop","ph":"P1 / P6"},{"id":"A-19","t":"مدد الطوابير والتصعيد","s":"لكل نوع طابور: المهلة، جهة التصعيد، هل يحجب الإقفال؛ ولكل محطة: زمن الدوران ودور التصعيد (§5.6)","mod":"admin","g":"الوصول والحوكمة","dev":"desktop","ph":"P6"},{"id":"A-20","t":"مصفوفة أزمنة التنقّل","s":"أزواج المواقع ← أدنى دقائق تنقّل، تغذّي فحص الاستحالة الجغرافية (FR-ATT-5)","mod":"admin","g":"الأجهزة والدوام","dev":"desktop","ph":"P3"},{"id":"E-1","t":"سجل الموظفين","s":"الرقم الوظيفي الموحد، الاسم، المواقع، النوع، الحالة — F3 بحث بالرقم الوظيفي","mod":"employee","g":"ملفات الموظفين","dev":"desktop","ph":"P1"},{"id":"E-2","t":"ملف الموظف","s":"الهوية، الرقم الوطني، الجنسية، تاريخ التعيين، بيانات الصرف، أجر التأمين المسجّل، إعفاء البصمة، التاغات والوثائق","mod":"employee","g":"ملفات الموظفين","dev":"desktop","ph":"P1"},{"id":"E-3","t":"ربط وإدارة العقود المتعددة","s":"كل العقود المتزامنة جنباً إلى جنب: المدد، الرواتب، أسعار البيع، أنواع الدوام، أهلية الإضافي؛ وتحذيرات التداخل","mod":"employee","g":"ملفات الموظفين","dev":"desktop","ph":"P1"},{"id":"E-4","t":"ربط معرّفات البصمة","s":"البطاقة × الجهاز/الموقع ← الرقم الوظيفي مع فترات الصلاحية؛ والبطاقات غير المحلولة","mod":"employee","g":"الهوية والربط","dev":"desktop","ph":"P1"},{"id":"E-5","t":"دمج السجلات المكرّرة","s":"أزواج المرشحين (لا مطابقة بالاسم وحده أبداً)، معاينة ما سينتقل، التنفيذ بسبب موثّق","mod":"employee","g":"الهوية والربط","dev":"desktop","ph":"P1"},{"id":"E-6","t":"الحساب المالي للموظف","s":"السلفة الحالية، السلف القديمة، الرصيد، رصيد الأمانات، أرصدة الإجازات","mod":"employee","g":"ملفات الموظفين","dev":"desktop","ph":"P1"},{"id":"E-7","t":"التسجيل الميداني","s":"صور الوثائق ← ملف مؤقت ← مساعدة OCR ← الاعتماد","mod":"employee","g":"الحشد والميدان","dev":"touch","ph":"P1"},{"id":"E-8","t":"كشف المباشرات (الحشد الجماعي)","s":"الاسم، الرقم الوطني، الهوية/الجواز، المهنة والدرجة، الأجر اليومي، تاريخ المباشرة، الجاهزية، الملاحظات","mod":"employee","g":"الحشد والميدان","dev":"touch","ph":"P1"},{"id":"E-9","t":"الأرصدة الافتتاحية","s":"تاريخ الأساس؛ خطط السلف بأقساطها المرحّلة وغير المرحّلة، المحتجز غير المسنَد، الأمانات، الإجازات بمرساها، أجر التأمين، تاريخ التعيين — مع مطابقة على مستوى الخطة","mod":"employee","g":"الهوية والربط","dev":"desktop","ph":"P8"},{"id":"E-10","t":"نهاية الخدمة","s":"احتساب الخدمة من تاريخ التعيين، آخر أجر، القالب المطبَّق، الاستحقاق حتى التاريخ، تسوية الإنهاء","mod":"employee","g":"ملفات الموظفين","dev":"desktop","ph":"P5"},{"id":"R-1","t":"أنواع الشفتات","s":"النافذة، هل يعبر منتصف الليل، الساعات الاسمية، لحظة التسليم","mod":"roster","g":"تعريف الروستر","dev":"desktop","ph":"P2"},{"id":"R-2","t":"تعريفات الدورات","s":"الطول، يوم الحد، تسلسل الشفتات (ثابت/متبادل)، قاعدة يوم الانتقال","mod":"roster","g":"تعريف الروستر","dev":"desktop","ph":"P2"},{"id":"R-3","t":"سجل الأنماط","s":"مُنطَّق بالموقع/القسم والفترة؛ مولَّد مقابل مؤلَّف؛ كاشف التكرار","mod":"roster","g":"تعريف الروستر","dev":"desktop","ph":"P2"},{"id":"R-4","t":"الخطة السنوية (الفوسفات)","s":"عرض خطة 403 يوم؛ توليد الشرائح الشهرية؛ إظهار انقسامات يوم الحد","mod":"roster","g":"التخطيط والإسناد","dev":"desktop","ph":"P2"},{"id":"R-5","t":"خط زمن الإسنادات","s":"لكل موظف، مقاطع مؤرَّخة على شريط تقويمي؛ السحب للتقسيم؛ التعارضات محجوبة","mod":"roster","g":"التخطيط والإسناد","dev":"desktop","ph":"P2"},{"id":"R-6","t":"قلب الروستر (Flip)","s":"النطاق، تاريخ السريان، النمط الجديد، قاعدة يوم الانتقال، السبب؛ معاينة المطلوب وأثر الأجر وقائمة الأيام التي ستُفتح","mod":"roster","g":"التخطيط والإسناد","dev":"touch","ph":"P2"},{"id":"R-7","t":"عرض المطلوب","s":"لكل شخص/شهر، مشتق، مع تفصيل المقاطع المنتجة له — للقراءة فقط بحكم البناء؛ يعرض المطلوب وساعات الروستر جنباً إلى جنب","mod":"roster","g":"المطلوب والفروقات","dev":"desktop","ph":"P2"},{"id":"R-8","t":"الأشهر الخاصة","s":"الشهر، النمط، القيمة أو النسبة، وجه الرواتب، وجه الفوترة","mod":"roster","g":"المطلوب والفروقات","dev":"desktop","ph":"P2"},{"id":"R-9","t":"إعلان روستر العميل","s":"خطة العميل المستوردة (D/N/OFF، «12*2») وربطها بالأنماط الداخلية","mod":"roster","g":"المطلوب والفروقات","dev":"desktop","ph":"P2"},{"id":"R-10","t":"فروقات الروستر","s":"التغطية المعلنة من العميل مقابل الواقع الموظَّف، مسعّرة (BR-24)","mod":"roster","g":"المطلوب والفروقات","dev":"desktop","ph":"P2"},{"id":"R-11","t":"أيام الانتقال","s":"صفوف تجاوز يوم الانتقال التي ولّدها القلب: التاريخ، النمط الخارج والداخل، الساعات، القاعدة المطبّقة — مولَّدة وللقراءة فقط","mod":"roster","g":"التخطيط والإسناد","dev":"desktop","ph":"P2"},{"id":"T-1","t":"شبكة الدوام الشهرية (موظف × يوم)","s":"أكثر شاشة استخداماً في النظام. رأس ثابت، عمود اسم مجمَّد، خلايا مضغوطة؛ تلوين دلالي، علامة التعديل اليدوي، علم المصدر — F2 لإدخال الدوام","mod":"attendance","g":"الكشوف","dev":"dual","ph":"P3"},{"id":"T-2","t":"كشف الدوام اليومي للقسم","s":"قسم واحد، يوم واحد؛ التعبئة المقترحة محمّلة مسبقاً؛ تعديل الاستثناءات فقط؛ التوقيع","mod":"attendance","g":"الكشوف","dev":"touch","ph":"P3"},{"id":"T-3","t":"كشف الدوام الأسبوعي للقسم","s":"نفس اليومي، بمدى أسبوع","mod":"attendance","g":"الكشوف","dev":"touch","ph":"P3"},{"id":"T-4","t":"شهر الموظف الواحد","s":"شخص واحد عبر كل عقوده؛ التقسيم لكل عقد ظاهر","mod":"attendance","g":"الكشوف","dev":"dual","ph":"P3"},{"id":"T-5","t":"وحدة استيراد البصمة","s":"قائمة الدفعات، المصدر، النافذة، أعداد الصفوف، المحجوز، تقرير التنظيف، إعادة التشغيل","mod":"attendance","g":"البصمة والتنظيف","dev":"desktop","ph":"P3"},{"id":"T-6","t":"فاحص البصمات","s":"البصمات الخام لشخص/يوم، قرارات الاقتران، الثواني الدقيقة، الإصلاح المطبَّق ومن طبّقه","mod":"attendance","g":"البصمة والتنظيف","dev":"desktop","ph":"P3"},{"id":"T-7","t":"طوابير المراجعة","s":"ستة عشر نوع طابور: غير مقترن، يتيم، >20 ساعة، إسناد ملتبس، بطاقة مجهولة، تكرار عبر الكشوف، إضافي غير مفوَّض، استحالة جغرافية… مؤرَّخة بمواعيد استحقاق وتصعيد","mod":"attendance","g":"البصمة والتنظيف","dev":"dual","ph":"P3"},{"id":"T-8","t":"إدخال التعديلات والتجاوزات","s":"من ← إلى، رمز السبب، الملاحظة، فحص السقف، الفاعل","mod":"attendance","g":"التعديلات والتوقيع","dev":"touch","ph":"P3"},{"id":"T-9","t":"الكشف اليومي الموقَّع","s":"مولَّد بقالب العميل، بخانتَي توقيع الطرفين (FR-ATT-7)","mod":"attendance","g":"التعديلات والتوقيع","dev":"touch","ph":"P3"},{"id":"T-10","t":"الالتقاط دون اتصال","s":"سطح عمل المشرف حيث «ما فيها بث»: قسم اليوم، التعبئة المقترحة، تعديل الاستثناءات، التوقيع — يعمل كاملاً دون اتصال","mod":"attendance","g":"الميدان والمزامنة","dev":"touch","ph":"P3"},{"id":"T-11","t":"حالة المزامنة والبيانات المرجعية","s":"عمق الصادر، آخر مزامنة ناجحة، عمر شريحة الروستر المخزّنة مع تحذير التقادم، التعارضات بانتظار المراجعة","mod":"attendance","g":"الميدان والمزامنة","dev":"touch","ph":"P3"},{"id":"T-12","t":"صحة الأجهزة","s":"لكل جهاز: آخر سحب ناجح، بصمات آخر 24 ساعة، الإخفاقات، تنبيهات الصمت","mod":"attendance","g":"الميدان والمزامنة","dev":"desktop","ph":"P3"},{"id":"T-13","t":"تعارض الروستر مع الدوام","s":"مقارنة ثلاثية: النمط المسنَد مقابل روستر العميل المعلن مقابل البصمات الفعلية، بسماحية قابلة للضبط","mod":"attendance","g":"الميدان والمزامنة","dev":"desktop","ph":"P3"},{"id":"P-1","t":"لوحة الدورة الشهرية","s":"الأقسام × الأشهر، حالة الإقفال، أعداد الطوابير الحاجبة، تنبيه اليوم المستهدف","mod":"payroll","g":"الدورة والاحتساب","dev":"dual","ph":"P5"},{"id":"P-2","t":"تشغيل الرواتب","s":"الاحتساب، النتائج لكل موظف، قائمة الأخطاء والمحجوبين (صافي سالب، انقطاع الاستمرارية، قاعدة مفقودة)","mod":"payroll","g":"الدورة والاحتساب","dev":"desktop","ph":"P5"},{"id":"P-3","t":"مقارنة الإصدارات","s":"إصدار 1 ↔ 2 ↔ 3، لكل موظف، لكل بند، مع الأسباب","mod":"payroll","g":"الدورة والاحتساب","dev":"desktop","ph":"P5"},{"id":"P-4","t":"قسيمة الراتب (السلب)","s":"الأساسي · استحقاق الراحة · بدل العطل · الإضافي بأنواعه · البدلات · الاستقطاعات بحصتَي الضمان · الصافي · باقي السلف — مع «لماذا هذا الرقم؟» على كل بند","mod":"payroll","g":"الدورة والاحتساب","dev":"desktop","ph":"P5"},{"id":"P-5","t":"طلبات الإجازات والأرصدة","s":"الطلب، الاعتماد، التوثيق، مؤشر السقف عند الرصيد، الشريحة المطبَّقة","mod":"payroll","g":"الاستحقاقات","dev":"desktop","ph":"P5"},{"id":"P-6","t":"السلف","s":"نافذة الطلب، الطلب، المراجعة (المبلغ قابل للتعديل)، الاعتماد، السند، الأقساط، مطابقة دفتر الأستاذ","mod":"payroll","g":"الاستحقاقات","dev":"desktop","ph":"P5"},{"id":"P-7","t":"التسويات والفروقات","s":"فئات مصنّفة، مبالغ ± ، الفترة المستهدفة","mod":"payroll","g":"الاستحقاقات","dev":"desktop","ph":"P5"},{"id":"P-8","t":"تقدير الضمان الاجتماعي","s":"الأيام المجمّعة عبر الكشوف، أساس التغطية، تحذير الفارق بين الوعاء والأجر الفعلي، التجاوزات","mod":"payroll","g":"الاستحقاقات","dev":"desktop","ph":"P5"},{"id":"P-9","t":"دورة التواريخ الحرة","s":"إعلان البدء والانتهاء، الشريحة السكانية، حزم العمل وأوامر الشراء، نموذج الأجر، دفعة السلف، أنصاف الأشهر، تسوية واحدة","mod":"payroll","g":"الصرف والإقفال","dev":"desktop","ph":"P5"},{"id":"P-10","t":"الصرف وتعليمات الدفع","s":"تعليمات الدفع حسب القناة؛ قائمة «موقف» بأرصدة الأمانات؛ التحقق من الحقول المطلوبة لكل قناة؛ تصدير ملف الدفع","mod":"payroll","g":"الصرف والإقفال","dev":"desktop","ph":"P5"},{"id":"P-11","t":"إقفال الفترة","s":"اقتراح ← اعتماد، القسم × الشهر، اللقطة، إعادة الفتح بسبب؛ بنود الطوابير الحاجبة مصنّفة مع أصحابها","mod":"payroll","g":"الصرف والإقفال","dev":"desktop","ph":"P5"},{"id":"P-12","t":"تجميع التسوية","s":"قسائم الشخص — أنصاف دورة التواريخ الحرة والعقود المتزامنة — مجمّعة في تسوية واحدة؛ TRUNC مرة واحدة؛ تعليمة دفع واحدة","mod":"payroll","g":"الصرف والإقفال","dev":"desktop","ph":"P5"},{"id":"P-13","t":"التحويلات الداخلية","s":"«نقل» و«على راتبه» كحركات نقل صريحة: المصدر، الهدف، الساعات أو المبلغ، من قرّر، السبب","mod":"payroll","g":"الصرف والإقفال","dev":"desktop","ph":"P5"},{"id":"B-1","t":"بنود الفوترة","s":"الساعات المصنّفة مسعّرة بأسعار البيع؛ علم القابلية للفوترة؛ القسم المحمَّل بالكلفة","mod":"billing","g":"الفوترة","dev":"desktop","ph":"P7"},{"id":"B-2","t":"بنّاء الفواتير","s":"لكل عميل/حزمة/فترة؛ مجمّعة بالمسمى؛ بنود غير عمالية؛ معاينة القالب","mod":"billing","g":"الفوترة","dev":"desktop","ph":"P7"},{"id":"B-3","t":"كتالوج البنود غير العمالية","s":"مواد، عدد، آليات، سقالات، حراريات بأسعار العقد","mod":"billing","g":"الفوترة","dev":"desktop","ph":"P7"},{"id":"B-4","t":"الربحية","s":"الإيراد مقابل كلفة نفس العمال لكل عقد/حزمة/فترة، شاملاً فجوة الشهر الخاص وفروقات الروستر","mod":"billing","g":"التحليل","dev":"desktop","ph":"P7"},{"id":"B-5","t":"كشف الفوترة بنمط AMCO","s":"ثلاثة صفوف لكل موظف، قاعدة الإضافي بوقت الخروج، تجميع الكشوف اليومية","mod":"billing","g":"الفوترة","dev":"desktop","ph":"P7"},{"id":"B-6","t":"الإشعارات الدائنة وتعديل الفواتير","s":"تصحيحات على فاتورة صادرة: السجل المصدر، البند المعدِّل، رمز السبب، معتمد ثانٍ، الوثيقة الناتجة","mod":"billing","g":"الفوترة","dev":"desktop","ph":"P7"},{"id":"C-1","t":"بوابة العميل — الكشف اليومي","s":"مُنطَّقة، اعتماد/رفض مع سبب، السجل؛ «اعتماد الكل عدا المؤشَّر» مع ذكر العدد على الزر","mod":"portal","g":"بوابة العميل","dev":"touch","ph":"P6"},{"id":"C-2","t":"بوابة العميل — الكشف الشهري","s":"نفس اليومي، بمدى شهر","mod":"portal","g":"بوابة العميل","dev":"touch","ph":"P6"},{"id":"S-1","t":"بوابة الموظف","s":"بياناته، دوامه، قسيمته، رصيد سلفته، طلب إجازة","mod":"portal","g":"بوابة الموظف","dev":"touch","ph":"P6"},{"id":"N-1","t":"مركز الإشعارات","s":"الإشعارات داخل النظام هي القناة الوحيدة: الإسنادات، التصعيدات، الرفوضات، تغيّر حالة الإقفال، تنبيهات صمت الأجهزة","mod":"portal","g":"الإشعارات","dev":"desktop","ph":"P6"},{"id":"RP-1","t":"مصمّم التقارير","s":"حقول دلالية، مرشّحات بلغة الطبقة 1، تجميع، إجماليات مع أعداد الصفوف — بديل Crystal Reports","mod":"portal","g":"التقارير","dev":"desktop","ph":"P8"},{"id":"RP-2","t":"مشغّل التقارير والتصدير","s":"تشغيل، جدولة، تصدير Excel و PDF","mod":"portal","g":"التقارير","dev":"desktop","ph":"P8"},{"id":"RP-3","t":"سجل الاستثناءات والتجاوزات","s":"كل انحراف بفاعله وسببه وفارقه — التقرير الذي يحل محل ~200 خلية غير مرئية","mod":"portal","g":"التقارير","dev":"desktop","ph":"P8"},{"id":"RP-4","t":"مستكشف سجل التدقيق","s":"خط زمن الكيان، قبل/بعد، السبب، الفاعل","mod":"portal","g":"التقارير","dev":"desktop","ph":"P8"}];
+
+  var MODULES = {
+    admin:      'الإدارة والإعدادات',
+    employee:   'الموظفون والعقود',
+    roster:     'الروستر والمطلوب',
+    attendance: 'الدوام والحضور',
+    payroll:    'الرواتب والصرف',
+    billing:    'الفوترة والربحية',
+    portal:     'البوابات والتقارير'
+  };
+  var DEVICE = { desktop:'مكتبي', touch:'تابلت', dual:'مزدوج' };
+
+  var q = document.getElementById('q');
+  var results = document.getElementById('results');
+  var countEl = document.getElementById('count');
+  var filtersEl = document.getElementById('filters');
+  var activeModule = null;
+
+  // Build module filter buttons
+  var allBtn = document.createElement('button');
+  allBtn.textContent = 'الكل';
+  allBtn.setAttribute('aria-pressed', 'true');
+  allBtn.addEventListener('click', function () { setModule(null); });
+  filtersEl.appendChild(allBtn);
+
+  var modBtns = { };
+  Object.keys(MODULES).forEach(function (key) {
+    var n = SCREENS.filter(function (s) { return s.mod === key; }).length;
+    var b = document.createElement('button');
+    b.textContent = MODULES[key] + ' (' + n + ')';
+    b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', function () { setModule(activeModule === key ? null : key); });
+    filtersEl.appendChild(b);
+    modBtns[key] = b;
+  });
+
+  function setModule(key) {
+    activeModule = key;
+    allBtn.setAttribute('aria-pressed', key === null ? 'true' : 'false');
+    Object.keys(modBtns).forEach(function (k) {
+      modBtns[k].setAttribute('aria-pressed', k === key ? 'true' : 'false');
+    });
+    render();
+  }
+
+  // Normalise Arabic: strip diacritics/tatweel, unify alef/ya/ta-marbuta forms
+  function norm(str) {
+    return String(str)
+      .replace(/[ً-ْـ]/g, '')
+      .replace(/[آأإٱ]/g, 'ا')
+      .replace(/ى/g, 'ي')
+      .replace(/ة/g, 'ه')
+      .replace(/[‌-‏]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  function render() {
+    var terms = norm(q.value).split(/\s+/).filter(Boolean);
+    var list = SCREENS.filter(function (s) {
+      if (activeModule && s.mod !== activeModule) return false;
+      if (!terms.length) return true;
+      var hay = norm(s.id + ' ' + s.t + ' ' + s.s + ' ' + s.g + ' ' + MODULES[s.mod]);
+      return terms.every(function (t) { return hay.indexOf(t) !== -1; });
+    });
+
+    countEl.textContent = list.length + ' / ' + SCREENS.length;
+    results.textContent = '';
+
+    if (!list.length) {
+      var e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = 'لا شاشة بهذا الوصف — وهذه معلومة تستحق التسجيل، لا الاعتذار.';
+      results.appendChild(e);
+      return;
+    }
+
+    var frag = document.createDocumentFragment();
+    list.forEach(function (s) {
+      var row = document.createElement('div');
+      row.className = 'row';
+
+      var code = document.createElement('div');
+      code.className = 'code';
+      code.textContent = s.id;
+
+      var mid = document.createElement('div');
+      var t = document.createElement('p');
+      t.className = 't';
+      t.textContent = s.t;
+      var sm = document.createElement('p');
+      sm.className = 's';
+      sm.textContent = s.s;
+      mid.appendChild(t);
+      mid.appendChild(sm);
+
+      var meta = document.createElement('div');
+      meta.className = 'meta';
+      var ph = document.createElement('b');
+      ph.textContent = s.ph;
+      meta.appendChild(ph);
+      meta.appendChild(document.createTextNode(' · ' + DEVICE[s.dev]));
+
+      row.appendChild(code);
+      row.appendChild(mid);
+      row.appendChild(meta);
+      frag.appendChild(row);
+    });
+    results.appendChild(frag);
+  }
+
+  q.addEventListener('input', render);
+  render();
+</script>

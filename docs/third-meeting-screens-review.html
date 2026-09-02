@@ -1,0 +1,690 @@
+<title>مراجعة شاشات تجوال</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+
+<style>
+  :root {
+    --ground:      #F6F7F5;
+    --surface:     #FFFFFF;
+    --surface-alt: #EEF1EE;
+    --ink:         #161A1D;
+    --ink-soft:    #4C5450;
+    --ink-faint:   #7C8480;
+    --rule:        #DCE0DB;
+    --rule-strong: #C3C9C2;
+    --accent:      #0F5C4E;
+    --accent-soft: #E4EFEA;
+    --alarm:       #96271D;
+    --alarm-soft:  #F7E7E4;
+    --pending:     #8F5E14;
+    --pending-soft:#F8EEDC;
+
+    --display: "Noto Kufi Arabic", "Segoe UI", system-ui, sans-serif;
+    --body:    "IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif;
+    --mono:    "IBM Plex Mono", ui-monospace, "SF Mono", monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground:      #12151A;
+      --surface:     #191D22;
+      --surface-alt: #21262C;
+      --ink:         #E7EAE5;
+      --ink-soft:    #A8B0AA;
+      --ink-faint:   #7C8580;
+      --rule:        #2C3238;
+      --rule-strong: #3C444A;
+      --accent:      #52B79C;
+      --accent-soft: #16302A;
+      --alarm:       #E2887C;
+      --alarm-soft:  #33201D;
+      --pending:     #D6A657;
+      --pending-soft:#2E2617;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --ground:      #12151A;
+    --surface:     #191D22;
+    --surface-alt: #21262C;
+    --ink:         #E7EAE5;
+    --ink-soft:    #A8B0AA;
+    --ink-faint:   #7C8580;
+    --rule:        #2C3238;
+    --rule-strong: #3C444A;
+    --accent:      #52B79C;
+    --accent-soft: #16302A;
+    --alarm:       #E2887C;
+    --alarm-soft:  #33201D;
+    --pending:     #D6A657;
+    --pending-soft:#2E2617;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    direction: rtl;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 16px;
+    line-height: 1.75;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 62rem;
+    margin: 0 auto;
+    padding: 0 1.5rem 6rem;
+  }
+
+  /* ── Masthead ─────────────────────────────────────────── */
+  .masthead {
+    border-bottom: 2px solid var(--ink);
+    padding: 3.5rem 0 1.5rem;
+    margin-bottom: 3rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.5rem;
+  }
+  .masthead h1 {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(1.9rem, 4.5vw, 2.9rem);
+    line-height: 1.25;
+    margin: 0 0 .4rem;
+    text-wrap: balance;
+  }
+  .masthead p {
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: 1.02rem;
+    max-width: 46ch;
+  }
+  .stamp {
+    font-family: var(--mono);
+    font-size: .74rem;
+    line-height: 1.9;
+    color: var(--ink-faint);
+    text-align: left;
+    direction: ltr;
+    border-inline-start: 2px solid var(--rule-strong);
+    padding-inline-start: 1rem;
+    white-space: nowrap;
+  }
+
+  /* ── Sections ─────────────────────────────────────────── */
+  section { margin-bottom: 3.75rem; }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: .7rem;
+    letter-spacing: .16em;
+    color: var(--accent);
+    text-transform: uppercase;
+    direction: ltr;
+    text-align: right;
+    margin: 0 0 .5rem;
+  }
+  h2 {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(1.3rem, 2.6vw, 1.65rem);
+    margin: 0 0 .5rem;
+    text-wrap: balance;
+  }
+  .lede {
+    color: var(--ink-soft);
+    max-width: 68ch;
+    margin: 0 0 1.75rem;
+  }
+  p { max-width: 68ch; }
+
+  /* ── Callout ──────────────────────────────────────────── */
+  .callout {
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    padding: 1.25rem 1.4rem;
+    margin: 0 0 2.5rem;
+  }
+  .callout p { margin: 0; max-width: 72ch; }
+  .callout strong { color: var(--accent); }
+
+  .callout--warn { background: var(--pending-soft); border-color: var(--pending); }
+  .callout--warn strong { color: var(--pending); }
+
+  /* ── Split rule counters ──────────────────────────────── */
+  .tally {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: 1px;
+    background: var(--rule);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-bottom: 2rem;
+  }
+  .tally div { background: var(--surface); padding: 1.1rem 1.2rem; }
+  .tally dt {
+    font-size: .78rem;
+    color: var(--ink-faint);
+    margin: 0 0 .3rem;
+  }
+  .tally dd {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 1.6rem;
+    font-weight: 500;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+  }
+  .tally dd span {
+    font-family: var(--body);
+    font-size: .8rem;
+    color: var(--ink-soft);
+    margin-inline-start: .35rem;
+  }
+
+  /* ── Month cycle spine ────────────────────────────────── */
+  .spine { list-style: none; margin: 0; padding: 0; }
+  .spine > li {
+    display: grid;
+    grid-template-columns: 3.25rem 1fr;
+    gap: 1.25rem;
+    padding: 1.4rem 0;
+    border-top: 1px solid var(--rule);
+  }
+  .spine > li:last-child { border-bottom: 1px solid var(--rule); }
+  .step-no {
+    font-family: var(--mono);
+    font-size: 1.5rem;
+    font-weight: 500;
+    color: var(--rule-strong);
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+  .step h3 {
+    font-family: var(--display);
+    font-weight: 500;
+    font-size: 1.06rem;
+    margin: 0 0 .3rem;
+  }
+  .step p {
+    margin: 0 0 .7rem;
+    color: var(--ink-soft);
+    font-size: .95rem;
+    max-width: 66ch;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .chip {
+    font-size: .8rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    padding: .18rem .5rem;
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+  .chip b {
+    font-family: var(--mono);
+    font-weight: 500;
+    font-size: .74rem;
+    color: var(--accent);
+    margin-inline-end: .35rem;
+    direction: ltr;
+    display: inline-block;
+  }
+  .chip--hero { border-color: var(--accent); background: var(--accent-soft); }
+
+  /* ── Tables ───────────────────────────────────────────── */
+  .scroll { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .92rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+  }
+  caption {
+    text-align: right;
+    font-size: .82rem;
+    color: var(--ink-faint);
+    padding-bottom: .5rem;
+  }
+  th {
+    text-align: right;
+    font-family: var(--body);
+    font-weight: 600;
+    font-size: .82rem;
+    color: var(--ink-soft);
+    background: var(--surface-alt);
+    padding: .7rem .9rem;
+    border-bottom: 1px solid var(--rule-strong);
+    white-space: nowrap;
+  }
+  td {
+    padding: .7rem .9rem;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  .num {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    direction: ltr;
+    text-align: right;
+  }
+  .money { color: var(--alarm); font-weight: 500; }
+
+  /* ── Q&A ──────────────────────────────────────────────── */
+  .qa { display: grid; gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 3px; overflow: hidden; }
+  .qa > div { background: var(--surface); padding: 1.3rem 1.4rem; }
+  .qa h3 {
+    font-family: var(--display);
+    font-weight: 500;
+    font-size: 1rem;
+    margin: 0 0 .55rem;
+    color: var(--ink);
+  }
+  .qa h3::before {
+    content: "س";
+    font-family: var(--mono);
+    font-size: .72rem;
+    color: var(--surface);
+    background: var(--ink-faint);
+    border-radius: 2px;
+    padding: .1rem .38rem;
+    margin-inline-end: .6rem;
+    vertical-align: .12em;
+  }
+  .qa p { margin: 0; font-size: .95rem; color: var(--ink-soft); }
+  .qa p + p { margin-top: .6rem; }
+  .qa em {
+    font-style: normal;
+    color: var(--ink);
+    font-weight: 600;
+    background: var(--accent-soft);
+    padding: 0 .2rem;
+  }
+
+  /* ── Ask list ─────────────────────────────────────────── */
+  .asks { list-style: none; margin: 0; padding: 0; display: grid; gap: .85rem; }
+  .asks li {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-inline-start: 3px solid var(--pending);
+    border-radius: 3px;
+    padding: .95rem 1.15rem;
+  }
+  .asks strong { display: block; font-weight: 600; margin-bottom: .2rem; }
+  .asks span { font-size: .92rem; color: var(--ink-soft); }
+
+  footer {
+    border-top: 1px solid var(--rule);
+    margin-top: 4rem;
+    padding-top: 1.5rem;
+    font-size: .85rem;
+    color: var(--ink-faint);
+  }
+  footer p { max-width: 72ch; }
+
+  @media (max-width: 34rem) {
+    .spine > li { grid-template-columns: 2.25rem 1fr; gap: .9rem; }
+    .step-no { font-size: 1.15rem; }
+    .stamp { border: none; padding: 0; }
+  }
+</style>
+
+<div class="wrap">
+
+  <header class="masthead">
+    <div>
+      <h1>مراجعة الشاشات — الاجتماع الثالث</h1>
+      <p>خريطة النظام كما بُني حتى اليوم: ما تفعله كل مجموعة شاشات، وأين نقف، وما ننتظره منكم.</p>
+    </div>
+    <div class="stamp">
+      TAJWAL WFM<br>
+      81 SCREENS · v1<br>
+      2026-08-31
+    </div>
+  </header>
+
+  <!-- ─────────────────────────────────────────────────── -->
+  <section>
+    <p class="eyebrow">Status</p>
+    <h2>ما الذي تنظرون إليه بالضبط</h2>
+    <div class="callout callout--warn">
+      <p><strong>هذه واجهات، لا نظام عامل.</strong> الشاشات الـ٨١ مبنية بالكامل ومربوطة ببعضها، لكن البيانات التي تظهر فيها <strong>بيانات تجريبية</strong> — أسماء وأرقام وضعناها لنُري شكل الشاشة ومحتواها. الأرقام فيها ليست حسابات، ولا تُقرأ ولا تُراجَع. الغرض من هذا الاجتماع أن نثبّت <strong>الشكل والمحتوى</strong> قبل أن يُبنى المحرّك خلفها، لأن تغيير الشاشة اليوم ساعة، وتغييرها بعد بنائها أسبوع.</p>
+    </div>
+
+    <p class="lede">أول سؤال يتبادر عند فتح القائمة: لماذا ٨١ شاشة؟ الجواب أن أكثرها ليست شاشات تُفتح كل يوم. القسمة الحقيقية:</p>
+
+    <dl class="tally">
+      <div>
+        <dt>دورة الشهر التشغيلية</dt>
+        <dd>53 <span>شاشة</span></dd>
+      </div>
+      <div>
+        <dt>إعدادات تُضبط مرة</dt>
+        <dd>20 <span>شاشة</span></dd>
+      </div>
+      <div>
+        <dt>بوابات وتقارير</dt>
+        <dd>8 <span>شاشات</span></dd>
+      </div>
+    </dl>
+
+    <p>الموظف الذي يشغّل الرواتب لن يرى العشرين شاشة الإدارية إلا نادراً — تُضبط عند التركيب وتُراجَع عند تغيّر عقد أو سعر. والثلاث والخمسون الباقية ليست ثلاثاً وخمسين محطة، بل <strong>ثماني محطات</strong> هي دورة الشهر عندكم كما تجري اليوم بالضبط.</p>
+  </section>
+
+  <!-- ─────────────────────────────────────────────────── -->
+  <section>
+    <p class="eyebrow">The Monthly Cycle</p>
+    <h2>دورة الشهر في ثماني محطات</h2>
+    <p class="lede">هذا هو الترتيب الذي نقترح أن نستعرض به الشاشات — لا وحدة بعد وحدة، بل كما يمشي الشهر فعلياً من فتح الموقع إلى إصدار الفاتورة. الشاشات المظلّلة هي الأكثر استعمالاً في كل محطة.</p>
+
+    <ol class="spine">
+      <li>
+        <div class="step-no">٠١</div>
+        <div class="step">
+          <h3>التهيئة — قبل أن يبدأ الشهر</h3>
+          <p>العميل، والموقع، والقسم، والسعر، والمسمى الوظيفي، والعطل الرسمية. كلها <strong>كيانات مؤرَّخة</strong> — أي أن تغيير سعر اليوم لا يفسد فواتير الشهر الماضي، بل يسري من تاريخه. وشاشة «اكتمال الإعدادات» تمنع فتح الشهر إن بقي نقص.</p>
+          <div class="chips">
+            <span class="chip"><b>A-1</b>العملاء والعقود التجارية</span>
+            <span class="chip"><b>A-2</b>المواقع والأقسام</span>
+            <span class="chip"><b>A-4</b>قوائم الأسعار</span>
+            <span class="chip"><b>A-5</b>المسميات والدرجات</span>
+            <span class="chip"><b>A-8</b>تقويم العطل الرسمية</span>
+            <span class="chip chip--hero"><b>A-12</b>اكتمال الإعدادات</span>
+          </div>
+        </div>
+      </li>
+
+      <li>
+        <div class="step-no">٠٢</div>
+        <div class="step">
+          <h3>الموظفون والعقود</h3>
+          <p>الملف الشخصي، وتاريخ التعيين، والعقود المتزامنة للموظف الواحد جنباً إلى جنب، وربط رقم البصمة برقم الموظف. و«كشف المباشرات» بصيغته الميدانية على التابلت كما تعبّئونه اليوم.</p>
+          <div class="chips">
+            <span class="chip chip--hero"><b>E-1</b>سجل الموظفين</span>
+            <span class="chip"><b>E-2</b>ملف الموظف</span>
+            <span class="chip"><b>E-3</b>ربط العقود المتعددة</span>
+            <span class="chip"><b>E-4</b>ربط معرّفات البصمة</span>
+            <span class="chip"><b>E-8</b>كشف المباشرات</span>
+          </div>
+        </div>
+      </li>
+
+      <li>
+        <div class="step-no">٠٣</div>
+        <div class="step">
+          <h3>الروستر و«المطلوب»</h3>
+          <p>الشفتات والدورات والأنماط، ثم إسنادها للموظفين على خط زمني. ومنها يُشتقّ <strong>«المطلوب»</strong> اشتقاقاً — لا يُدخَل يدوياً — مع إظهار التفصيل الذي أنتجه. و«قلب الروستر» يُظهر قبل التنفيذ أثره على الأجر والأيام المعتمدة.</p>
+          <div class="chips">
+            <span class="chip"><b>R-1</b>أنواع الشفتات</span>
+            <span class="chip"><b>R-3</b>سجل الأنماط</span>
+            <span class="chip"><b>R-4</b>الخطة السنوية (الفوسفات)</span>
+            <span class="chip"><b>R-5</b>خط زمن الإسنادات</span>
+            <span class="chip chip--hero"><b>R-7</b>عرض المطلوب</span>
+            <span class="chip"><b>R-6</b>قلب الروستر</span>
+          </div>
+        </div>
+      </li>
+
+      <li>
+        <div class="step-no">٠٤</div>
+        <div class="step">
+          <h3>التقاط الدوام</h3>
+          <p>سحب البصمات من الأجهزة، وفحص البصمة الخام لكل موظف/يوم بثوانيها. وحيث «ما فيها بث» — يعمل المشرف على التابلت <strong>دون اتصال بالكامل</strong>، والمزامنة تجري لاحقاً.</p>
+          <div class="chips">
+            <span class="chip"><b>T-5</b>وحدة استيراد البصمة</span>
+            <span class="chip"><b>T-6</b>فاحص البصمات</span>
+            <span class="chip chip--hero"><b>T-10</b>الالتقاط دون اتصال</span>
+            <span class="chip"><b>T-2</b>الكشف اليومي للقسم</span>
+            <span class="chip"><b>T-12</b>صحة الأجهزة</span>
+          </div>
+        </div>
+      </li>
+
+      <li>
+        <div class="step-no">٠٥</div>
+        <div class="step">
+          <h3>التنظيف والمراجعة</h3>
+          <p>هنا يُمسك الخطأ قبل أن يصير راتباً. «طوابير المراجعة» تجمع كل حالة مشبوهة في مكان واحد — بصمة بلا قرين، بصمة مجهولة، أكثر من ٢٤ ساعة، تعارض مع الروستر، إضافي بلا تفويض، تنقّل مستحيل جغرافياً. ولكل بند مهلة ومسؤول وتصعيد.</p>
+          <div class="chips">
+            <span class="chip chip--hero"><b>T-7</b>طوابير المراجعة</span>
+            <span class="chip"><b>T-8</b>التعديلات والتجاوزات</span>
+            <span class="chip"><b>T-13</b>تعارض الروستر مع الدوام</span>
+            <span class="chip"><b>A-17</b>تفويضات العمل الإضافي</span>
+          </div>
+        </div>
+      </li>
+
+      <li>
+        <div class="step-no">٠٦</div>
+        <div class="step">
+          <h3>الشبكة الشهرية والاعتماد</h3>
+          <p><strong>الشاشة الأكثر استعمالاً في النظام كله.</strong> موظف × يوم لشهر كامل — ٤٥٦ صفاً × ٣١ يوماً. لكل خلية أربع معلومات في آنٍ: الساعات، ولون يدل على نوع اليوم (غياب، إجازة، عطلة، راحة)، وعلامة إن عُدّلت يدوياً، وخط تحتها يدل على مصدرها (آلي / يدوي / مقترح / مرحّل). ثم تُوقَّع الكشوف ويعتمدها العميل من بوابته.</p>
+          <div class="chips">
+            <span class="chip chip--hero"><b>T-1</b>الشبكة الشهرية</span>
+            <span class="chip"><b>T-4</b>شهر الموظف الواحد</span>
+            <span class="chip"><b>T-9</b>الكشف اليومي الموقَّع</span>
+            <span class="chip"><b>C-1</b>بوابة العميل — يومي</span>
+            <span class="chip"><b>C-2</b>بوابة العميل — شهري</span>
+          </div>
+        </div>
+      </li>
+
+      <li>
+        <div class="step-no">٠٧</div>
+        <div class="step">
+          <h3>الرواتب والصرف</h3>
+          <p>احتساب، ثم قسيمة راتب فيها <strong>«لماذا هذا الرقم؟» على كل سطر</strong> — يفتح أثر الحساب من الساعة إلى الدينار. ومعها السلف بدفعاتها، والتسويات، وتقدير الضمان الاجتماعي، والصرف بقنواته، ثم الإقفال الذي يمنع نفسه إن بقي في الطوابير ما يعيقه.</p>
+          <div class="chips">
+            <span class="chip"><b>P-1</b>لوحة الدورة الشهرية</span>
+            <span class="chip"><b>P-2</b>تشغيل الرواتب</span>
+            <span class="chip chip--hero"><b>P-4</b>قسيمة الراتب (السلب)</span>
+            <span class="chip"><b>P-6</b>السلف</span>
+            <span class="chip"><b>P-8</b>تقدير الضمان الاجتماعي</span>
+            <span class="chip"><b>P-10</b>الصرف وتعليمات الدفع</span>
+            <span class="chip"><b>P-11</b>إقفال الفترة</span>
+          </div>
+        </div>
+      </li>
+
+      <li>
+        <div class="step-no">٠٨</div>
+        <div class="step">
+          <h3>الفوترة والربحية</h3>
+          <p>نفس الساعات المعتمدة تُسعَّر مرتين: مرة بسعر الأجر ومرة بسعر البيع. ومن الفرق تظهر <strong>ربحية كل عقد وكل حزمة عمل</strong> — وهو ما لا يمكن استخراجه اليوم من ملفات إكسل منفصلة.</p>
+          <div class="chips">
+            <span class="chip"><b>B-1</b>بنود الفوترة</span>
+            <span class="chip chip--hero"><b>B-2</b>بنّاء الفواتير</span>
+            <span class="chip"><b>B-5</b>كشف الفوترة بنمط AMCO</span>
+            <span class="chip chip--hero"><b>B-4</b>الربحية</span>
+          </div>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <!-- ─────────────────────────────────────────────────── -->
+  <section>
+    <p class="eyebrow">Beyond the Cycle</p>
+    <h2>الشاشات التي ليست في الدورة</h2>
+    <p class="lede">ثمان وعشرون شاشة خارج المحطات الثماني. وهي ليست زوائد — كل مجموعة منها تحلّ مشكلة بعينها ذكرتموها.</p>
+
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>المجموعة</th>
+            <th>الشاشات</th>
+            <th>لماذا هي موجودة</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>محرّك القواعد</strong></td>
+            <td class="num">A-9 · A-10 · A-11 · A-16</td>
+            <td>عملاؤكم الأربعة يعملون بأربع طرق مختلفة، وسيأتي خامس بطريقة خامسة. فبدل أن تطلبوا منّا برمجة كل استثناء، تبنون القاعدة بأنفسكم: شرط، وأولوية، وقالب بمعاملات. ومعها إصدارات وتشغيل تجريبي قبل التفعيل.</td>
+          </tr>
+          <tr>
+            <td><strong>الحوكمة والصلاحيات</strong></td>
+            <td class="num">A-13 · A-14 · A-18 · A-19</td>
+            <td>مَن يرى ماذا، ومَن يعتمد بعد مَن، ومهلة كل طابور ومَن يُصعَّد إليه. وممثلو العملاء كمستخدمين خارجيين لهم صلاحية محدودة وتاريخ انتهاء.</td>
+          </tr>
+          <tr>
+            <td><strong>التقارير</strong></td>
+            <td class="num">RP-1 · RP-2 · RP-3 · RP-4</td>
+            <td>بديل Crystal Reports: تبنون التقرير بأنفسكم من حقول مفهومة. و«سجل الاستثناءات» يُظهر كل انحراف بفاعله وسببه — وهو التقرير الذي يستبدل نحو ٢٠٠ خلية معدّلة يدوياً لا يراها أحد اليوم.</td>
+          </tr>
+          <tr>
+            <td><strong>الميدان والهوية</strong></td>
+            <td class="num">E-5 · E-7 · E-9 · T-11 · A-20</td>
+            <td>دمج السجلات المكرّرة، والتسجيل الميداني بالصور، والأرصدة الافتتاحية للترحيل، وحالة المزامنة، ومصفوفة أزمنة التنقّل بين المواقع.</td>
+          </tr>
+          <tr>
+            <td><strong>حالات خاصة</strong></td>
+            <td class="num">P-9 · P-12 · P-13 · R-8 · B-6</td>
+            <td>دورة التواريخ الحرة (الشت داون)، وتجميع التسوية، و«النقل» و«على راتبه» كحركات صريحة لا خلايا مخفية، والأشهر الخاصة، والإشعارات الدائنة.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ─────────────────────────────────────────────────── -->
+  <section>
+    <p class="eyebrow">Anticipated</p>
+    <h2>أسئلة نتوقعها — وأجوبتها</h2>
+
+    <div class="qa">
+      <div>
+        <h3>الأرقام في الشاشات غلط. من أين جئتم بهذه الأسماء؟</h3>
+        <p>كلها <em>بيانات تجريبية</em> وُضعت عمداً لملء الشاشة. لا تقرأوا الأرقام ولا تراجعوها — راجعوا <strong>الأعمدة</strong>: هل ينقص عمود تحتاجونه؟ هل يوجد عمود لا معنى له عندكم؟ هذا وحده ما نطلبه منكم اليوم.</p>
+      </div>
+      <div>
+        <h3>هذه الشاشة معقّدة وكثيرة الأعمدة.</h3>
+        <p>قولوا لنا <em>أي عمود بالتحديد</em>. الشبكة الشهرية كثيفة عن قصد لأنها تحلّ محل كشف إكسل عرضه ٣١ عموداً تفتحونه اليوم — وضغطها أكثر يخفي معلومة يحتاجها المدخِل. أما بقية الشاشات فكل عمود فيها قابل للإخفاء أو النقل.</p>
+      </div>
+      <div>
+        <h3>أين التقرير الفلاني الذي نطبعه كل شهر؟</h3>
+        <p>مصمّم التقارير (RP-1) يبنيه، لكنه <em>ينتظر نماذجكم</em>. وهذا أهم ما ننتظره منكم اليوم — فالمولّد يُبنى على شكل مخرجاته، لا العكس.</p>
+      </div>
+      <div>
+        <h3>لماذا شاشة لبناء القواعد؟ ابنوها أنتم في البرنامج.</h3>
+        <p>لأن كل عميل من عملائكم يحسب بطريقة مختلفة، ولأنكم قلتم إن المرونة مطلوبة. لو برمجناها ثابتة، فكل عميل جديد يعني <em>طلب تعديل وانتظار إصدار</em>. وبهذه الشاشة يصير ضبط معامل تفعلونه في دقائق.</p>
+      </div>
+      <div>
+        <h3>هل هذا كل شيء؟ متى نرى النظام يعمل؟</h3>
+        <p>أول قيمة حقيقية عند اكتمال مرحلة الدوام: الاستيراد والتنظيف والشبكة الشهرية والالتقاط دون اتصال — أي <em>نظام حضور عامل يستبدل أكثر خطواتكم عرضة للخطأ</em>، قبل أن يُشغَّل أي راتب.</p>
+      </div>
+      <div>
+        <h3>ولماذا لا يبدأ النظام من بياناتنا القديمة؟</h3>
+        <p>لأنكم اخترتم الترحيل اليدوي، وهو قرار سليم اختصر علينا سبعة أسئلة عالقة. أثره أن <em>ما قبل يوم التشغيل لن يكون داخل النظام</em> — فأي تقرير يعبر ذلك الحد (مقارنة سنة بسنة مثلاً) يعمل من يوم التشغيل فصاعداً.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────────────────────────────────────────────── -->
+  <section>
+    <p class="eyebrow">Findings</p>
+    <h2>ستة اكتشافات مالية — للعلم، ولا ننتظر جواباً</h2>
+    <p class="lede">وجدناها أثناء الفحص البرمجي لملفاتكم، لا بحثاً عنها. التصرف فيها شأنكم، وبعضها يستحق رأي مستشاركم — لكن واجبنا أن نضعها بين أيديكم مكتوبة.</p>
+
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>الموضع</th>
+            <th>ما وجدناه</th>
+            <th>المقدار</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>إضافي JPMC</strong></td>
+            <td>حُذفت خلية نقل الإضافي للموظفين الشهريين السبعة في تموز، فبقيت ٣٨٥٫٥ ساعة غير مدفوعة — وعمود التحقق في ملفكم نفسه كان يؤشّر الخطأ ولم ينتبه إليه أحد.</td>
+            <td class="num money">≈ 1,185 د</td>
+          </tr>
+          <tr>
+            <td><strong>ازدواج جمعة العيد</strong></td>
+            <td>في المثلث الذهبي دُفعت جمعة ٢٩ أيار مرتين: داخل بدل الـ٤٨ ساعة ومع خانة الجمعة معاً.</td>
+            <td class="num money">64 ساعة × 8</td>
+          </tr>
+          <tr>
+            <td><strong>ضمان الشت داون</strong></td>
+            <td>٤٥٦ عاملاً بلا ضمان اجتماعي إطلاقاً. والقانون يشمل العامل بالمياومة عند ١٦ يوماً فأكثر في الشهر التقويمي الواحد — والدورة عبرت شهرين.</td>
+            <td class="num">يُحسب</td>
+          </tr>
+          <tr>
+            <td><strong>رواتب الضمان المسجَّلة</strong></td>
+            <td>تخالف الأجر الفعلي في الاتجاهين: أحدهم مسجَّل بـ٣٠٠ وأجره ١٬٢٨٠، وآخر مسجَّل بـ١٬٠٠٠ وأجره ٩٠٠.</td>
+            <td class="num">—</td>
+          </tr>
+          <tr>
+            <td><strong>بدل إجازة التضامن</strong></td>
+            <td>بدل الإجازة السنوية يُحسب في الملف ثم لا يدخل الإجمالي أصلاً — مالٌ حُسب وأُسقط.</td>
+            <td class="num">—</td>
+          </tr>
+          <tr>
+            <td><strong>مقام الفوسفات</strong></td>
+            <td>بدل الإجازة يُقسم على ٢٤٠ بدل (٨ × أيام الشهر)، فيُدفع زائداً في شهور الـ٣١ يوماً.</td>
+            <td class="num money">≈ 3.3%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ─────────────────────────────────────────────────── -->
+  <section>
+    <p class="eyebrow">The One Question</p>
+    <h2>السؤال الوحيد المتبقي</h2>
+    <div class="callout">
+      <p><strong>هل من كشف أو تقرير أو مستند تنتجونه اليوم بشكل دوري — لأنفسكم أو لعميل — لم يرد في الملفات الثلاثة عشر التي أرسلتموها؟</strong></p>
+    </div>
+    <p>بدأنا بثمانية وعشرين سؤالاً ولم يبقَ إلا هذا، وهو ليس عن كيفية عمل النظام. سببه أننا وجدنا في عدة ملفات شيتات إضافية بجانب شيت الرواتب، فيها نفس الموظفين بأرقام مختلفة، ولا نعرف ما هي: كشف بأسعار مسطّحة بلا خصومات في الصيانة، وأسعار ١٫٠٠٠ و١٫٠٤٨ و١٫١٢٩ في الغاز وسمنترا، وشيتان في JPMC <strong>ساعاتهما لا يمكن اشتقاقها من كشف الرواتب إطلاقاً</strong> — أي أنها آتية من مصدر لا نعرفه.</p>
+    <p>ونصيحتنا أن يكون الجواب عن <strong>الحاضر لا الماضي</strong>: أرونا كل ما تنتجونه اليوم، لا ما في الملفات القديمة فقط. فالمعامل الناقص ضبطٌ، والوظيفة الناقصة إعادةُ بناء.</p>
+  </section>
+
+  <!-- ─────────────────────────────────────────────────── -->
+  <section>
+    <p class="eyebrow">Awaiting</p>
+    <h2>ما ننتظره منكم — تسليمات لا أسئلة</h2>
+    <ul class="asks">
+      <li>
+        <strong>نماذج التقارير والكشوف الجديدة</strong>
+        <span>التي وعدتم بها («انسَ القديم») — وهي أهم ما ننتظره الآن، لأن مولّد التقارير يُبنى على شكل مخرجاته.</span>
+      </li>
+      <li>
+        <strong>كريدنشلز نظام البصمة</strong>
+        <span>واسمه محسوم: ملفات التصدير تقول BioTime، فتجاهلوا سؤالنا السابق عن «بيولاب».</span>
+      </li>
+      <li>
+        <strong>قرار النشر لموقع سمنترا</strong>
+        <span>أيُركَّب فيه جهاز بصمة أم يبقى إدخالاً يدوياً؟ لا يوقف هذا التصميم — النظام يدعم الحالتين لكل موظف على حدة — لكنه يحدّد كيف يُهيَّأ الموقع يوم التشغيل.</span>
+      </li>
+      <li>
+        <strong>موعد اجتماع وحدة المستودعات واللوجستيات</strong>
+        <span>للمثلث الذهبي وسمنترا.</span>
+      </li>
+      <li>
+        <strong>تواريخ التعيين للموظفين القائمين</strong>
+        <span>مكافأة نهاية الخدمة تُحسب على سنوات الخدمة × آخر أجر. فإن لم تُدخَل تواريخ التعيين، لن يستطيع النظام حسابها لأحد — وسجلاتكم ترجع إلى ٢٠١٧.</span>
+      </li>
+    </ul>
+  </section>
+
+  <footer>
+    <p>وثيقة مراجعة داخلية للاجتماع الثالث — ٣١ آب ٢٠٢٦. مرجع تفصيل الحقول لكل شاشة هو وثيقة المتطلبات (PRD §6). الأرقام الظاهرة داخل الشاشات بيانات تجريبية ولا تمثّل حسابات فعلية.</p>
+  </footer>
+
+</div>
