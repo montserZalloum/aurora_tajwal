@@ -4,14 +4,16 @@ import { appPool } from '../../platform/db/pool.js'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagination.js'
 import { requestScope } from '../../platform/http/session.guard.js'
+import { today } from '../../platform/time.js'
 import {
   createActivationService,
+  createCompletenessChecker,
   createDryRunner,
   createMonthlyEvaluator,
   createRuleSetService,
   createSeedCohortSource,
 } from './index.js'
-import type { RuleRow } from './index.js'
+import type { CompletenessReport, RuleSetDiff, RuleSetRow, RuleRow } from './index.js'
 
 /**
  * `GET /rule-sets` · `GET /rule-sets/{id}` · `POST /rule-sets/{id}/rules` ·
@@ -28,9 +30,10 @@ import type { RuleRow } from './index.js'
  * container at bootstrap and takes down every route, including the ones that
  * have nothing to do with dry-run or activation.
  *
- * `fork`, `diff` and `completeness-check` are in spec §4's table but exercised
- * by none of the three P0-T10 gate specs; they are left for the task that
- * wires the rest of A-9/A-10.
+ * `fork`, `diff` and `completeness-check` were added once the wave-3 screen specs
+ * were written: A-9's version list and A-12's report cannot be wired without them,
+ * and leaving three frontend lanes to each add an endpoint would have had them
+ * contend over one controller.
  */
 type RuleSetListRow = {
   id: string
@@ -41,10 +44,14 @@ type RuleSetListRow = {
   version: number
   version_hash: string | null
   effective_from: string | null
+  effective_to: string | null
   forked_from_id: string | null
   superseded_by: string | null
   created_by: string
   activated_by: string | null
+  activated_at: string | null
+  completeness_report_id: string | null
+  dry_run_report_id: string | null
 }
 
 @Controller('rule-sets')
@@ -70,8 +77,9 @@ export class RuleSetController {
       appPool().query<{ count: string }>(`SELECT count(*)::text AS count FROM rule_set ${where}`, values),
       appPool().query<RuleSetListRow>(
         `SELECT id, legal_entity_id, name, kind, status, version, version_hash,
-                effective_from::text AS effective_from, forked_from_id, superseded_by,
-                created_by, activated_by
+                effective_from::text AS effective_from, effective_to::text AS effective_to,
+                forked_from_id, superseded_by, created_by, activated_by,
+                activated_at::text AS activated_at, completeness_report_id, dry_run_report_id
            FROM rule_set ${where}
           ORDER BY created_at DESC, id
           LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
@@ -92,6 +100,42 @@ export class RuleSetController {
       }
       throw error
     }
+  }
+
+  /**
+   * Guardrail 2: a change to an activated set is a NEW VERSION, never an edit. Fork
+   * is therefore the only way to get an editable copy of what is running, and it
+   * copies every rule to fresh ids pointing at the SAME template versions — which is
+   * what keeps the active set resolving unchanged while the draft is worked on.
+   */
+  @Post(':id/fork')
+  async fork(@Param('id') id: string, @Req() request: HttpRequest): Promise<RuleSetRow> {
+    return createRuleSetService().fork(id, requestScope(request).principal.userAccountId)
+  }
+
+  /** Per-rule added / removed / changed, with each parameter's before and after. */
+  @Get(':a/diff/:b')
+  async diff(@Param('a') a: string, @Param('b') b: string): Promise<RuleSetDiff> {
+    return createRuleSetService().diff(a, b)
+  }
+
+  /**
+   * Runs the check and returns the report. Blocking semantics live in activate() —
+   * running the check is something you should be able to do freely and often, and a
+   * check you are afraid to run is a check nobody runs.
+   */
+  @Post(':id/completeness-check')
+  async completenessCheck(
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+    @Req() request: HttpRequest,
+  ): Promise<CompletenessReport> {
+    const period = typeof body.period === 'string' ? body.period : today().slice(0, 7)
+    return createCompletenessChecker({ cohorts: createSeedCohortSource() }).check(
+      id,
+      period,
+      requestScope(request).principal.userAccountId,
+    )
   }
 
   @Post(':id/rules')

@@ -1,0 +1,600 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SCOPE_LEVELS, TARGETING_ATTRS, conditionsOf, scopeLevelOf } from '@tajwal/contracts'
+import type { Targeting } from '@tajwal/contracts'
+import { EMPLOYEES } from '@tajwal/seed-data'
+import { SCREENS } from '../../src/nav/screens'
+import A10RuleEditor from '../../src/pages/admin/A10RuleEditor'
+
+/**
+ * A-10, the rule editor, wired to the API (spec §5).
+ *
+ * Automates gate.md §3 check 3 in full — "A-10 on v2: add a `ph_multiplier` rule
+ * targeting site JPMC **and** excluding one person; save; the scope level shows
+ * `person`; try to save on v1 → locked («مقفل» badge, disabled fields, no error
+ * toast — DS-59)" — and the A-10 half of check 4, the landing of A-12's fix link on
+ * the named rule and parameter.
+ *
+ * The assertion this file exists for is the scope level. A rule that names one
+ * person is a per-employee decision, and third meeting §4.2 is the agreement that
+ * such a decision is filed openly as a rule at `scope_level = person` rather than
+ * hidden in a column somewhere. The level is DECLARED by the author and VALIDATED
+ * against the targeting on save (spec §1.2) — so an author who files a
+ * person-specific rule at system level to duck a priority conflict is exactly the
+ * failure the validation exists to stop, and A-10 is where they would try it. The
+ * editor must therefore show `person` the moment a person condition is added, and
+ * post that level, and it must get the level from `scopeLevelOf()` in
+ * `@tajwal/contracts` rather than from a second ladder of its own — a second ladder
+ * is a second answer to "how specific is this rule?", and the resolver only honours
+ * one of them.
+ *
+ * The other half of the file is the parameter form. It is GENERATED from the
+ * template's `parameter_schema` as returned by the API. A form hard-coded per kind
+ * is a second copy of the schema living in the browser: the day a template version
+ * adds a parameter, the server starts requiring a value the screen has no field for,
+ * and the accountant gets a 422 they cannot act on.
+ *
+ * Fetch is stubbed with `vi.stubGlobal` rather than msw. tasks.md suggests msw, but
+ * msw is not installed and `api-client.spec.ts` and `auth-boundary.spec.tsx` already
+ * establish the stub pattern; one convention beats two. This is a deliberate
+ * substitution, not an oversight.
+ *
+ * Written red in P0-T15's wave; made green by P0-T16.
+ */
+
+const A10 = SCREENS.find((s) => s.id === 'A-10')!
+
+/**
+ * The person the rule excludes. `person_id` in P0 is the seed job number: there is
+ * no `/persons` endpoint in spec §4 and no `person` table until phase 1, so the
+ * picker's cohort is `packages/seed-data` (spec §6, CONVENTIONS §6).
+ */
+const EXCLUDED = EMPLOYEES.find((e) => e.siteId === 'JPMC')!
+
+/* ── fixtures: the shapes `api/src/kernel/rules/index.ts` actually declares ──── */
+
+/**
+ * `TemplateRow`. `parameterSchema` is the JSON Schema the seed generates from the
+ * Zod schema in `packages/contracts/src/rules/templates/` — every property required
+ * and carrying a default (guardrail 1), money-like values as decimal STRINGS.
+ */
+const TEMPLATE_V1 = {
+  id: 'TPL-PH-FLAT-1',
+  kind: 'ph_multiplier',
+  code: 'flat',
+  templateVersion: 1,
+  implementationKey: 'NotImplementedTemplate',
+  parameterSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['enabled', 'multiplier'],
+    properties: {
+      enabled: { type: 'boolean', title: 'مفعّلة', default: true },
+      multiplier: {
+        type: 'string',
+        title: 'المضاعف',
+        pattern: '^-?\\d+(\\.\\d{1,4})?$',
+        default: '1.5000',
+      },
+    },
+  },
+}
+
+/**
+ * The same template one version on, with a parameter added. `min_hours` carries no
+ * `title` on purpose: the generated form must fall back to the property name rather
+ * than dropping a field it has no Arabic label for. A dropped field is a parameter
+ * the author cannot set and the server still requires.
+ */
+const TEMPLATE_V2 = {
+  ...TEMPLATE_V1,
+  id: 'TPL-PH-FLAT-2',
+  templateVersion: 2,
+  parameterSchema: {
+    ...TEMPLATE_V1.parameterSchema,
+    required: ['enabled', 'multiplier', 'min_hours'],
+    properties: {
+      ...TEMPLATE_V1.parameterSchema.properties,
+      min_hours: { type: 'integer', default: 0 },
+    },
+  },
+}
+
+const TEMPLATES = [TEMPLATE_V1, TEMPLATE_V2]
+
+/** `RuleRow`. The targeting is the contracts grammar, checked here at compile time. */
+const RULE_SITE_AND_PERSON = {
+  id: 'RUL-2200',
+  ruleSetId: 'RS-V2',
+  kind: 'ph_multiplier',
+  targeting: {
+    all: [
+      { attr: 'site', op: 'eq', value: 'JPMC' },
+      { attr: 'person', op: 'not_in', value: [EXCLUDED.jobNo] },
+    ],
+  } as Targeting,
+  priority: 20,
+  scopeLevel: SCOPE_LEVELS.person,
+  templateId: TEMPLATE_V1.id,
+  // "2.0000", not 2. A single Number() on the way to the input renders "2" and
+  // INV-5 is over on the browser side, quietly, four decimal places at a time.
+  parameters: { enabled: true, multiplier: '2.0000' },
+  notes: 'مضاعف العطل الرسمية — الفوسفات باستثناء مشرف الوردية',
+}
+
+const RULE_SITE_ONLY = {
+  id: 'RUL-2201',
+  ruleSetId: 'RS-V2',
+  kind: 'ph_multiplier',
+  targeting: { all: [{ attr: 'site', op: 'eq', value: 'JPMC' }] } as Targeting,
+  priority: 10,
+  scopeLevel: SCOPE_LEVELS.site,
+  templateId: TEMPLATE_V1.id,
+  parameters: { enabled: true, multiplier: '1.5000' },
+  notes: 'مضاعف العطل الرسمية — الفوسفات',
+}
+
+const RULE_ON_V1 = {
+  ...RULE_SITE_ONLY,
+  id: 'RUL-1100',
+  ruleSetId: 'RS-V1',
+  parameters: { enabled: true, multiplier: '1.7500' },
+}
+
+/** `RuleSetRow & { rules: RuleRow[] }` — what `GET /rule-sets/{id}` returns (spec §4). */
+const DRAFT_V2 = {
+  id: 'RS-V2',
+  legalEntityId: 'LE-TAJWAL',
+  name: 'قواعد النظام',
+  kind: 'system',
+  status: 'draft',
+  version: 2,
+  versionHash: null,
+  effectiveFrom: null,
+  forkedFromId: 'RS-V1',
+  supersededBy: null,
+  createdBy: 'seed',
+  activatedBy: null,
+  dryRunReportId: null,
+  completenessReportId: null,
+  rules: [RULE_SITE_AND_PERSON, RULE_SITE_ONLY],
+}
+
+const ACTIVE_V1 = {
+  ...DRAFT_V2,
+  id: 'RS-V1',
+  status: 'active',
+  version: 1,
+  versionHash: 'a1b2c3',
+  effectiveFrom: '2026-01-01',
+  forkedFromId: null,
+  createdBy: 'seed',
+  activatedBy: 'U-1',
+  dryRunReportId: 'DR-1',
+  completenessReportId: 'CR-1',
+  rules: [RULE_ON_V1],
+}
+
+const RULE_SETS: Record<string, unknown> = { 'RS-V2': DRAFT_V2, 'RS-V1': ACTIVE_V1 }
+
+/* ── harness ────────────────────────────────────────────────────────────────── */
+
+type Sent = { url: string; method: string; headers: Headers; body: Record<string, any> }
+
+let sent: Sent[]
+let saveReply: () => Response
+let fetchMock: ReturnType<typeof vi.fn>
+
+/**
+ * A response FACTORY, as in `api-client.spec.ts`: a body stream can be consumed
+ * once, so every call builds a fresh Response rather than handing back a shared one.
+ */
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+
+beforeEach(() => {
+  sent = []
+  saveReply = () => json(RULE_SITE_AND_PERSON)
+  fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    const url = String(input)
+    const method = (init.method ?? 'GET').toUpperCase()
+
+    if (method !== 'GET') {
+      sent.push({
+        url,
+        method,
+        headers: new Headers(init.headers as HeadersInit | undefined),
+        body: init.body ? JSON.parse(String(init.body)) : {},
+      })
+      return saveReply()
+    }
+
+    if (url.startsWith('/api/rule-templates')) {
+      return json({ rows: TEMPLATES, total_row_count: TEMPLATES.length })
+    }
+    const setId = /^\/api\/rule-sets\/([^/?]+)/.exec(url)?.[1]
+    if (setId && RULE_SETS[setId]) return json(RULE_SETS[setId])
+
+    return json({ code: 'NotFound', message_ar: 'غير موجود', message_en: 'not found' }, 404)
+  })
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+/**
+ * The deep link is A-10's address (spec §2.4, third meeting §4.3):
+ * `/admin/rule-editor?set=<id>&rule=<id>&param=<name>`. No `rule` means a new rule
+ * on that set — which is how gate §3.3 is performed: open v2, add a rule.
+ */
+function renderEditor(search: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[`/admin/rule-editor${search}`]}>
+        <A10RuleEditor screen={A10} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+const getUrls = () =>
+  fetchMock.mock.calls.map((call) => String(call[0]))
+
+/**
+ * What the control labelled «مستوى النطاق» is telling the author. The screen may
+ * keep the prototype's `<select>` (kept in step with the targeting) or render the
+ * derived level read-only; either way this is the one place the author is told how
+ * specific their rule is, and «شخص» is the word the prototype already uses for
+ * `person`.
+ */
+function shownScopeLevel(): string {
+  const control = screen.getByLabelText('مستوى النطاق')
+  if (control instanceof HTMLSelectElement) {
+    return (control.selectedOptions[0]?.textContent ?? control.value).trim()
+  }
+  return (control.textContent ?? '').trim()
+}
+
+/**
+ * spec §4's endpoint table writes the rule payload in snake_case (`scope_level`)
+ * while `api/src/kernel/rules/index.ts` types it camelCase (`scopeLevel`). The two
+ * documents disagree and P0-T16 will settle it; what this file is actually asserting
+ * is the VALUE — that the level the editor declares is the level the targeting
+ * implies — so it reads whichever key the implementer chose rather than pretending
+ * to know.
+ */
+function declaredScopeLevel(body: Record<string, any>): unknown {
+  return body.scope_level ?? body.scopeLevel
+}
+
+const clickButton = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+const change = (el: Element, value: string) => fireEvent.change(el, { target: { value } })
+
+/**
+ * Adds a condition to the ROOT group — the first «إضافة شرط» in the document, since
+ * a nested group renders inside its parent. Every scenario here builds a flat
+ * `all: [...]`; AND/OR nesting is the builder's own affair.
+ */
+const addCondition = () =>
+  fireEvent.click(screen.getAllByRole('button', { name: /إضافة شرط/ })[0])
+
+/* ── the screen reads the server, not its own module ────────────────────────── */
+
+describe('A-10 gets its rule set and its templates from the API', () => {
+  it('fetches the set named in the deep link and the template catalogue', async () => {
+    renderEditor('?set=RS-V2&rule=RUL-2200')
+    await waitFor(() =>
+      expect(
+        getUrls().filter((u) => u.startsWith('/api/rule-sets/RS-V2')),
+        'A-10 must load the rule set the deep link names',
+      ).not.toHaveLength(0),
+    )
+    // spec §5: "template select → parameter form generated from parameter_schema".
+    // The schema arrives from here and nowhere else.
+    await waitFor(() =>
+      expect(
+        getUrls().filter((u) => u.startsWith('/api/rule-templates')),
+        'the template catalogue and its parameter schemas come from GET /api/rule-templates',
+      ).not.toHaveLength(0),
+    )
+  })
+
+  it('shows the rules of the fetched set and none of the page-local fakes', async () => {
+    renderEditor('?set=RS-V2&rule=RUL-2200')
+    // The rule the deep link names, by the id the SERVER gave it.
+    expect(await screen.findByText('RUL-2200')).toBeTruthy()
+    // The prototype's hard-coded rule id and its invented sibling ladder. CONVENTIONS
+    // §6 requires the fake-data fallback deleted, not commented out: a screen that
+    // still has one will happily show yesterday's rules when a fetch fails, and the
+    // person reading it has no way to tell.
+    expect(screen.queryByText('RUL-041')).toBeNull()
+    expect(screen.queryByText(/مضاعف الإضافي الافتراضي/)).toBeNull()
+  })
+
+  it('offers the templates the server returned rather than its own six', async () => {
+    renderEditor('?set=RS-V2&rule=RUL-2200')
+    const select = (await screen.findByLabelText('قالب الاحتساب')) as HTMLSelectElement
+    // Template versions are rows, never mutations (spec §1.2). If the select is built
+    // from a literal in the screen, an activated set can point at a version the editor
+    // cannot even name, and the author silently re-templates the rule on save.
+    expect([...select.options].map((o) => o.value).sort()).toEqual(
+      [TEMPLATE_V1.id, TEMPLATE_V2.id].sort(),
+    )
+  })
+})
+
+/* ── layer 1: the grammar is the contract's, not the screen's ───────────────── */
+
+describe('the targeting builder speaks the contracts grammar', () => {
+  it('offers exactly the closed attribute set', async () => {
+    renderEditor('?set=RS-V2')
+    addCondition()
+    const attr = (await screen.findByLabelText('الخاصية')) as HTMLSelectElement
+    // spec §2.1: the attribute set is CLOSED, and a condition on anything else is a
+    // 422 at save time. A builder with its own list offers attributes the server will
+    // reject (the prototype's `ssEnrolled` and `hireDate`) and hides ones it needs —
+    // `person` above all, without which gate §3.3 cannot be performed at all.
+    expect([...attr.options].map((o) => o.value).sort()).toEqual([...TARGETING_ATTRS].sort())
+  })
+
+  it('offers a tag has and lacks, and nothing else', async () => {
+    renderEditor('?set=RS-V2')
+    addCondition()
+    const attr = (await screen.findByLabelText('الخاصية')) as HTMLSelectElement
+    change(attr, 'tag')
+    const op = screen.getByLabelText('العملية') as HTMLSelectElement
+    // `conditionSchema` refuses `tag eq`. Offering it produces a form that submits and
+    // then fails, which teaches the author to distrust the whole screen.
+    expect([...op.options].map((o) => o.value).sort()).toEqual(['has', 'lacks'])
+  })
+})
+
+/* ── the centrepiece: gate §3 check 3 ───────────────────────────────────────── */
+
+describe('the scope level follows the targeting (third meeting §4.2)', () => {
+  it('moves to person the moment one person is excluded', async () => {
+    renderEditor('?set=RS-V2')
+    await screen.findByLabelText('نوع القاعدة')
+
+    // A new rule targets nobody until its author says otherwise.
+    expect(screen.queryAllByLabelText('الخاصية')).toHaveLength(0)
+
+    // Condition 1 — site JPMC. While it is the only row its controls are unambiguous.
+    addCondition()
+    change(await screen.findByLabelText('الخاصية'), 'site')
+    change(screen.getByLabelText('العملية'), 'eq')
+    change(screen.getByLabelText('القيمة'), 'JPMC')
+    expect(shownScopeLevel()).toContain('موقع')
+
+    // Condition 2 — everyone matching the rest, except one person.
+    addCondition()
+    const attrs = screen.getAllByLabelText('الخاصية')
+    change(attrs[attrs.length - 1], 'person')
+    const ops = screen.getAllByLabelText('العملية')
+    change(ops[ops.length - 1], 'not_in')
+    const picker = screen.getByLabelText('الأشخاص') as HTMLSelectElement
+    change(picker, EXCLUDED.jobNo)
+
+    // The picker names people. A payroll accountant cannot check an exclusion list of
+    // job numbers against the person they meant to exclude.
+    expect(picker.selectedOptions[0]?.textContent ?? '').toContain(EXCLUDED.name)
+
+    // gate §3.3, the visible half: adding the person condition moves the rule up the
+    // chain on its own. If it does not, an author can leave the level at «موقع» and
+    // the resolver will let a site rule outrank a rule about one named person.
+    expect(shownScopeLevel()).toContain('شخص')
+  })
+
+  it('posts the person scope level, the person id and the priority', async () => {
+    renderEditor('?set=RS-V2')
+    change(await screen.findByLabelText('نوع القاعدة'), 'ph_multiplier')
+    change(await screen.findByLabelText('قالب الاحتساب'), TEMPLATE_V1.id)
+
+    addCondition()
+    change(await screen.findByLabelText('الخاصية'), 'site')
+    change(screen.getByLabelText('العملية'), 'eq')
+    change(screen.getByLabelText('القيمة'), 'JPMC')
+
+    addCondition()
+    const attrs = screen.getAllByLabelText('الخاصية')
+    change(attrs[attrs.length - 1], 'person')
+    const ops = screen.getAllByLabelText('العملية')
+    change(ops[ops.length - 1], 'not_in')
+    change(screen.getByLabelText('الأشخاص'), EXCLUDED.jobNo)
+
+    change(screen.getByLabelText('الأولوية'), '30')
+    clickButton(/حفظ/)
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    const save = sent[0]
+    expect(save.method).toBe('POST')
+    expect(save.url).toBe('/api/rule-sets/RS-V2/rules')
+    // A double-click on save must not file the rule twice (CONVENTIONS §4).
+    expect(save.headers.get('Idempotency-Key')).toBeTruthy()
+
+    const body = save.body
+    expect(body.kind).toBe('ph_multiplier')
+    expect(body.priority).toBe(30)
+
+    // The AST, in the grammar the server validates with — not a private shape the
+    // editor invented and the API has to guess at.
+    const conditions = conditionsOf(body.targeting)
+    expect(conditions.map((c) => [c.attr, c.op])).toEqual([
+      ['site', 'eq'],
+      ['person', 'not_in'],
+    ])
+    expect(conditions[0].value).toBe('JPMC')
+    expect(conditions[1].value).toEqual([EXCLUDED.jobNo])
+
+    // The declared level equals the level the targeting implies. This is the exact
+    // pair the API re-checks on save (spec §1.2); an editor that posts them apart is
+    // an editor that has an opinion about scope, and only `scopeLevelOf` may.
+    expect(scopeLevelOf(body.targeting)).toBe(SCOPE_LEVELS.person)
+    expect(declaredScopeLevel(body)).toBe(SCOPE_LEVELS.person)
+  })
+})
+
+/* ── layer 3: the parameter form is generated ───────────────────────────────── */
+
+describe('the parameter form is generated from parameter_schema', () => {
+  it('renders one field per property, pre-filled with the default as a string', async () => {
+    renderEditor('?set=RS-V2')
+    change(await screen.findByLabelText('نوع القاعدة'), 'ph_multiplier')
+    change(await screen.findByLabelText('قالب الاحتساب'), TEMPLATE_V1.id)
+
+    const multiplier = (await screen.findByLabelText('المضاعف')) as HTMLInputElement
+    expect(screen.getByLabelText('مفعّلة')).toBeTruthy()
+    // Guardrail 1: every parameter has a default, so a rule is never partly specified.
+    // "1.5000" and not "1.5": the default is a decimal string all the way from the
+    // template row to the input, and a Number() anywhere on that path loses the
+    // trailing places for good (INV-5).
+    expect(multiplier.value).toBe('1.5000')
+    // v1 has no min_hours; a form that shows one is not reading the schema.
+    expect(screen.queryByLabelText('min_hours')).toBeNull()
+  })
+
+  it('follows the template version instead of a form hard-coded per kind', async () => {
+    renderEditor('?set=RS-V2')
+    change(await screen.findByLabelText('نوع القاعدة'), 'ph_multiplier')
+    const template = await screen.findByLabelText('قالب الاحتساب')
+
+    change(template, TEMPLATE_V1.id)
+    await screen.findByLabelText('المضاعف')
+    expect(screen.queryByLabelText('min_hours')).toBeNull()
+
+    change(template, TEMPLATE_V2.id)
+    // A template version that adds a parameter is a NEW row, never an edit (spec
+    // §1.2). If the form is hard-coded per kind, v2's parameter has no input, the
+    // author cannot supply it, and the save comes back 422 on a field they cannot
+    // see. The label falls back to the property name because this property carries
+    // no title — a field with an awkward label beats a missing field.
+    expect(await screen.findByLabelText('min_hours')).toBeTruthy()
+    expect(screen.getByLabelText('المضاعف')).toBeTruthy()
+  })
+
+  it('marks the offending input and posts nothing when a parameter fails the schema', async () => {
+    renderEditor('?set=RS-V2&rule=RUL-2200')
+    const multiplier = (await screen.findByLabelText('المضاعف')) as HTMLInputElement
+
+    change(multiplier, 'abc')
+    clickButton(/حفظ/)
+
+    // The message text is not asserted: it comes from the Zod schema in
+    // `packages/contracts`, and a form that restates it in its own words has become a
+    // second schema. What matters is that the error is bound to the field that caused
+    // it — an author facing one form-wide "تعذّر الحفظ" has to guess which of five
+    // parameters is wrong.
+    await waitFor(() => expect(multiplier.getAttribute('aria-invalid')).toBe('true'))
+    const describedBy = multiplier.getAttribute('aria-describedby')
+    expect(describedBy, 'the invalid input must point at the message explaining it').toBeTruthy()
+    expect((document.getElementById(describedBy!)?.textContent ?? '').trim().length).toBeGreaterThan(0)
+
+    expect(screen.getByLabelText('مفعّلة').getAttribute('aria-invalid')).not.toBe('true')
+    // Nothing left the browser: client-side validation is the same schema the server
+    // holds, so a payload it rejects has no business being sent.
+    expect(sent).toHaveLength(0)
+  })
+})
+
+/* ── the server has the last word ───────────────────────────────────────────── */
+
+describe('a 422 lands on the field the server named', () => {
+  it('paints details.fields onto the inputs they address', async () => {
+    saveReply = () =>
+      json(
+        {
+          code: 'ValidationFailed',
+          message_ar: 'تعذّر حفظ القاعدة — راجع الحقول المعلّمة',
+          message_en: 'the rule payload failed validation',
+          details: {
+            fields: [
+              {
+                path: 'parameters.multiplier',
+                code: 'invalid_string',
+                message_ar: 'المضاعف يجب أن يكون رقماً عشرياً بأربع خانات على الأكثر',
+                message_en: 'multiplier must be a decimal string with up to 4 places',
+              },
+            ],
+          },
+          trace_id: '01TRACE0000000000000000010',
+        },
+        422,
+      )
+
+    renderEditor('?set=RS-V2&rule=RUL-2200')
+    const multiplier = (await screen.findByLabelText('المضاعف')) as HTMLInputElement
+    change(multiplier, '9.9999')
+    clickButton(/حفظ/)
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    // The server's own Arabic, verbatim. The client cannot know why the template
+    // rejected a value — the schema lives on the template row and can change with a
+    // version — so a generic "حدث خطأ" throws away the only usable half of the reply.
+    expect(await screen.findByText(/المضاعف يجب أن يكون رقماً عشرياً/)).toBeTruthy()
+    // `details.fields[].path` is a dotted path into the payload precisely so a form
+    // can bind without parsing prose (`packages/contracts/src/errors.ts`).
+    await waitFor(() => expect(multiplier.getAttribute('aria-invalid')).toBe('true'))
+    expect(screen.getByLabelText('مفعّلة').getAttribute('aria-invalid')).not.toBe('true')
+  })
+})
+
+/* ── DS-59 ──────────────────────────────────────────────────────────────────── */
+
+describe('a non-draft rule set is locked, not scolded (DS-59)', () => {
+  it('disables the fields, shows «مقفل», and says nothing when an edit is attempted', async () => {
+    renderEditor('?set=RS-V1&rule=RUL-1100')
+
+    // INV-15: an activated set is frozen by a database trigger. The screen's job is to
+    // make that legible before anyone types — DS-59's "الإقفال لازم يكون مقروء بنظرة،
+    // مش برسالة خطأ عند المحاولة".
+    expect((await screen.findAllByText('مقفل')).length).toBeGreaterThan(0)
+
+    const multiplier = (await screen.findByLabelText('المضاعف')) as HTMLInputElement
+    expect(multiplier.disabled).toBe(true)
+    expect((screen.getByLabelText('الأولوية') as HTMLInputElement).disabled).toBe(true)
+    expect((screen.getByLabelText('قالب الاحتساب') as HTMLSelectElement).disabled).toBe(true)
+    for (const attr of screen.getAllByLabelText('الخاصية')) {
+      expect((attr as HTMLSelectElement).disabled).toBe(true)
+    }
+    expect((screen.getByRole('button', { name: /حفظ/ }) as HTMLButtonElement).disabled).toBe(true)
+
+    // The value on screen is still the one v1 was activated with, in full precision.
+    expect(multiplier.value).toBe('1.7500')
+
+    // An author who tries anyway. (jsdom dispatches events at disabled controls that a
+    // browser would swallow, so what is asserted afterwards is the consequence — that
+    // nothing was sent and nobody was told off — not the keystroke itself.)
+    change(multiplier, '3.0000')
+    clickButton(/حفظ/)
+
+    // No alarm, because nothing went wrong: the author looked at a version of the
+    // rules that has already been used to pay people, and being told off for it is
+    // both rude and uninformative.
+    expect(screen.queryAllByRole('alert')).toHaveLength(0)
+    expect(screen.queryByText(/خطأ/)).toBeNull()
+    expect(sent).toHaveLength(0)
+  })
+})
+
+/* ── the A-10 half of gate §3 check 4 ───────────────────────────────────────── */
+
+describe('the fix link from A-12 lands on the rule and the parameter it names', () => {
+  it('selects the rule and focuses the parameter from the query string', async () => {
+    // `completeness_report.rows[].fix_link` is
+    // `/admin/rule-editor?set=<id>&rule=<id>&param=<name>` (spec §2.4). A finding you
+    // cannot navigate to is noise, and a link that lands on the right screen but the
+    // wrong rule is worse than noise — it invites an edit to the wrong rule.
+    renderEditor('?set=RS-V2&rule=RUL-2200&param=multiplier')
+
+    const multiplier = (await screen.findByLabelText('المضاعف')) as HTMLInputElement
+    expect(screen.getByText('RUL-2200')).toBeTruthy()
+    expect(multiplier.value).toBe('2.0000')
+    await waitFor(() => expect(document.activeElement).toBe(multiplier))
+  })
+})

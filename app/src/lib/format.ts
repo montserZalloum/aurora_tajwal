@@ -9,6 +9,25 @@ export const fmtHours = (n: number) => fmtNum(n, 1)
 /** JOD amounts: 3 decimals is the customer's corpus convention (TRUNC to 3). */
 export const fmtMoney = (n: number, dp = 3) => fmtNum(n, dp)
 
+/**
+ * An amount the API sent, formatted WITHOUT ever becoming a number.
+ *
+ * The server sends exact decimal strings — "576.9230" — and INV-5 does not stop at
+ * the network boundary: `Number("576.9230")` on the client is the same float hazard
+ * as it is on the server, and it is worse here because nobody is looking. So the
+ * grouping is done on the integer part as a STRING and the fraction is passed
+ * through exactly as it arrived, at whatever scale the server declared.
+ */
+export const fmtMoneyString = (value: string) => {
+  const negative = value.startsWith('-')
+  const digits = negative ? value.slice(1) : value
+  const dot = digits.indexOf('.')
+  const whole = dot === -1 ? digits : digits.slice(0, dot)
+  const fraction = dot === -1 ? '' : digits.slice(dot + 1)
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return `${negative ? '-' : ''}${grouped}${fraction ? `.${fraction}` : ''}`
+}
+
 export const fmtInt = (n: number) => n.toLocaleString('en-US')
 
 /** dd/MM/yyyy — the footer + report convention in the samples. */

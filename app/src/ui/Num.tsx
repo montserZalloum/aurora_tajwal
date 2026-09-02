@@ -1,8 +1,16 @@
 import { cn } from '../lib/utils'
-import { fmtHours, fmtMoney, fmtNum, fmtInt } from '../lib/format'
+import { fmtHours, fmtMoney, fmtMoneyString, fmtNum, fmtInt } from '../lib/format'
 
 type Props = {
-  value: number
+  /**
+   * A number for counts, hours and ratios; a STRING for an amount that came from
+   * the API. CONVENTIONS §6 asks for two things at once — every number renders
+   * through this component, and money stays the exact string the server sent — and
+   * they are only compatible if this accepts both. A string is rendered at the
+   * scale it arrived at and is never parsed (INV-5 does not stop at the network
+   * boundary).
+   */
+  value: number | string
   kind?: 'int' | 'num' | 'hours' | 'money'
   dp?: number
   /** DS-24: negatives red-500, totals blue-600 */
@@ -18,12 +26,14 @@ type Props = {
  */
 export function Num({ value, kind = 'num', dp, tone = 'auto', bold, suffix, className }: Props) {
   const text =
-    kind === 'int' ? fmtInt(value)
+    typeof value === 'string' ? fmtMoneyString(value)
+    : kind === 'int' ? fmtInt(value)
     : kind === 'hours' ? fmtHours(value)
     : kind === 'money' ? fmtMoney(value, dp ?? 3)
     : fmtNum(value, dp ?? 2)
 
-  const resolved = tone === 'auto' ? (value < 0 ? 'bad' : 'plain') : tone
+  const negative = typeof value === 'string' ? value.trimStart().startsWith('-') : value < 0
+  const resolved = tone === 'auto' ? (negative ? 'bad' : 'plain') : tone
   return (
     <span
       className={cn(
