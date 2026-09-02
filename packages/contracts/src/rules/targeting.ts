@@ -33,6 +33,22 @@ import { SCOPE_LEVELS, type ScopeLevel } from './scope.js'
  * convention as every dated table in the schema (CONVENTIONS §3's
  * `daterange(valid_from, valid_to, '[)')`). A closed upper bound is how two "current"
  * periods end up both matching on the same day.
+ *
+ * ## `fingerprint_exempt` is an attribute, not a behaviour (FR-EMP-11)
+ *
+ * The exempt cohort's four pay properties — fixed salary, no overtime, no rest
+ * entitlement, allowances allowed — are the `fingerprint_exempt_policy` rule kind's
+ * (PRD §4.3, phase 5). What belongs in the attribute set is only the flag such a rule
+ * targets: `person.fingerprint_exempt`, BOOLEAN NOT NULL DEFAULT false
+ * (`0103_identity.sql`), which the contract cohort source resolves from the real column
+ * (phase-1 spec §2.6, §3). v1.0 carried the column and stopped there; a column alone
+ * gives the category none of its properties and is invisible to the completeness check
+ * (PRD §1257).
+ *
+ * It is the ONLY boolean in the vector. Both halves of the compiler stringify before
+ * comparing, so `{attr: 'fingerprint_exempt', op: 'eq', value: true}` and the same
+ * condition written `value: 'true'` are one condition — Postgres renders a boolean
+ * `'true'` / `'false'`, which is exactly what `String(true)` gives in memory.
  */
 
 export const TARGETING_ATTRS = [
@@ -47,6 +63,7 @@ export const TARGETING_ATTRS = [
   'grade',
   'nationality',
   'tag',
+  'fingerprint_exempt',
   'date_range',
   'person',
 ] as const
@@ -58,11 +75,11 @@ export type TargetingOp = (typeof TARGETING_OPS)[number]
 
 /**
  * Which scope level an attribute puts a rule at. The organisational attributes climb
- * the chain; the descriptive ones (contract type, grade, nationality, tag) refine a
- * rule without making it more specific in the scope sense, so a site rule still beats
- * a system-wide "all night-shift workers" rule. `record` has no targeting attribute:
- * a record-level deviation is an `override`, which is a reasoned action with an
- * approver, not a rule.
+ * the chain; the descriptive ones (contract type, grade, nationality, tag, fingerprint
+ * exemption) refine a rule without making it more specific in the scope sense, so a
+ * site rule still beats a system-wide "all night-shift workers" rule. `record` has no
+ * targeting attribute: a record-level deviation is an `override`, which is a reasoned
+ * action with an approver, not a rule.
  */
 export const ATTR_SCOPE_LEVEL: Record<TargetingAttr, ScopeLevel> = {
   legal_entity: SCOPE_LEVELS.system,
@@ -78,6 +95,8 @@ export const ATTR_SCOPE_LEVEL: Record<TargetingAttr, ScopeLevel> = {
   grade: SCOPE_LEVELS.system,
   nationality: SCOPE_LEVELS.system,
   tag: SCOPE_LEVELS.system,
+  /** Descriptive: the exempt cohort is a population, not a rung on the scope chain. */
+  fingerprint_exempt: SCOPE_LEVELS.system,
 }
 
 const scalar = z.union([z.string(), z.number(), z.boolean()])
@@ -161,6 +180,8 @@ export type TargetingSubject = {
   job_title?: string
   grade?: string
   nationality?: string
+  /** FR-EMP-11, the flag only — the pay behaviour is the fingerprint_exempt_policy rule. */
+  fingerprint_exempt?: boolean
   tags: readonly string[]
   person_id?: string
   /** The business date the resolution is as-of. */

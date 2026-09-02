@@ -17,6 +17,7 @@ export const ATTR_LABEL_AR: Record<TargetingAttr, string> = {
   job_title: 'المسمى الوظيفي',
   grade: 'الدرجة',
   nationality: 'الجنسية',
+  fingerprint_exempt: 'معفى من البصمة',
   tag: 'التاغ',
   date_range: 'المدى الزمني',
   person: 'شخص محدد',

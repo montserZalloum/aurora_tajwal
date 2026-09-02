@@ -39,6 +39,11 @@ const BASE_ROLES = [
   'external_client_rep',
   'hr',
   'payroll_accountant',
+  // Phase 1's two additions (§5.8 "eight base roles, extensible"): the customer's own
+  // user list has a مدقّق داخلي who must read everything and write nothing, and a
+  // مدخلة بيانات who captures identity data and decides none of it.
+  'internal_auditor',
+  'data_entry',
 ]
 
 /** Guardrail 4 (PRD §4.4): the four ready-made profiles a new site starts from. */
@@ -196,12 +201,22 @@ describe('phase-0 gate · what the seed loads (spec §6)', () => {
     expect([...expected].filter((pair) => !seeded.has(pair)), 'allowed by the matrix but not seeded')
       .toEqual([])
 
-    // And the phase's own shape, stated rather than implied: every staff role has a
-    // surface in P0, and the external realm does not have one yet.
+    // And the phase's own shape, stated rather than implied: every role has a surface,
+    // and the external realm's is exactly one read.
+    //
+    // In phase 0 this line read `toEqual([])` — the client portal was phase 6 and a rep
+    // could do nothing at all. Phase 1 changed that deliberately: gate.md requires a
+    // client rep to read the persons of their own client, scoped, with the national id
+    // hidden. The assertion is kept tight rather than relaxed to `>= 0`, because the
+    // thing worth pinning is that the external surface grows ONE code at a time and
+    // every one of them is in the `portals` module — the only module an external session
+    // can satisfy (`EXTERNAL_PERMISSION_MODULES`).
     for (const role of ROLES) {
       const allowed = allowedPermissions(role)
       if (role === 'external_client_rep') {
-        expect(allowed, 'the client portal is phase 6; nothing is in scope yet').toEqual([])
+        expect(allowed, 'a rep reads their own client’s people, and nothing else').toEqual([
+          'portals.person.read',
+        ])
       } else {
         expect(allowed.length, `${role} must be able to do something`).toBeGreaterThan(0)
       }

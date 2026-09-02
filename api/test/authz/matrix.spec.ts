@@ -61,11 +61,21 @@ const SS_WAGE = '420.0000'
 const PAY_RATE = '600.0000'
 const IBAN = 'JO00TAJW0000000000000000000001'
 
+const PASSPORT_NO = 'N1234567'
+const BIRTH_DATE = '1988-04-12'
+const BILLING_RATE = '3.4000'
+const WALLET_PHONE = '0790000001'
+
 const SECRET_TEXT: Record<string, string> = {
   'person.national_id': NATIONAL_ID,
   'person.ss_registered_wage': SS_WAGE,
   'employment_contract.pay_rate': PAY_RATE,
   'payment_instruction.channel_data': IBAN,
+  'person.passport_no': PASSPORT_NO,
+  'person.birth_date': BIRTH_DATE,
+  'employment_contract.billing_rate': BILLING_RATE,
+  'person_disbursement_profile.iban': IBAN,
+  'person_disbursement_profile.wallet_phone': WALLET_PHONE,
 }
 
 /**
@@ -81,6 +91,8 @@ const SOURCE_ROWS: Record<SensitiveEntity, { row: Record<string, unknown>; neigh
       master_job_number: '82308',
       national_id: NATIONAL_ID,
       ss_registered_wage: SS_WAGE,
+      passport_no: PASSPORT_NO,
+      birth_date: BIRTH_DATE,
     },
     neighbour: 'master_job_number',
   },
@@ -90,6 +102,7 @@ const SOURCE_ROWS: Record<SensitiveEntity, { row: Record<string, unknown>; neigh
       person_id: 'PERSON-0001',
       attendance_type: 'شهري',
       pay_rate: PAY_RATE,
+      billing_rate: BILLING_RATE,
     },
     neighbour: 'attendance_type',
   },
@@ -99,6 +112,19 @@ const SOURCE_ROWS: Record<SensitiveEntity, { row: Record<string, unknown>; neigh
       person_id: 'PERSON-0001',
       channel: 'bank',
       channel_data: { iban: IBAN, swift: 'TAJWJOAX' },
+    },
+    neighbour: 'channel',
+  },
+  // Phase 1. The dated profile that phase 5's payment_instruction reads as-of the
+  // settlement date; the IBAN and the wallet phone are the two fields on it that say
+  // where a man's money actually goes.
+  person_disbursement_profile: {
+    row: {
+      id: 'PDPROF-0001',
+      person_id: 'PERSON-0001',
+      channel: 'bank',
+      iban: IBAN,
+      wallet_phone: WALLET_PHONE,
     },
     neighbour: 'channel',
   },
@@ -203,12 +229,18 @@ describe('the authorisation matrix is well formed', () => {
     )
   })
 
-  it('covers the eight base roles of PRD §5.8 and no others', () => {
+  it('covers the eight base roles of PRD §5.8 plus the two phase-1 additions', () => {
+    // §5.8 says "eight base roles, extensible". Phase 1 extends it, because the
+    // customer's own user list contains a مدقّق داخلي and a مدخلة بيانات and folding
+    // either into `hr` would have handed both the right to merge two people into one.
+    // Adding an eleventh role is a decision, not an oversight, so it changes this line.
     expect(ROLES.toSorted()).toEqual(
       [
+        'data_entry',
         'department_head',
         'external_client_rep',
         'hr',
+        'internal_auditor',
         'payroll_accountant',
         'project_manager',
         'site_manager',
@@ -244,23 +276,46 @@ describe('the authorisation matrix is well formed', () => {
     }
   })
 
-  it('marks exactly rule activation and override approval as sensitive', () => {
-    // Spec §2.7: a sensitive action without a reason is a 422. Adding a third one is
-    // a decision, not an oversight, so it changes this line.
+  it('marks exactly the irreversible and the reach-widening actions as sensitive', () => {
+    // Spec §2.7: a sensitive action without a reason is a 422. Adding one is a
+    // decision, not an oversight, so it changes this line.
+    //
+    // Phase 0's two were "switch a rule set on" and "approve a deviation from a
+    // computed number". Phase 1's seven are the same idea applied to identity and
+    // access: a merge and a department close cannot be undone, a contract amendment
+    // changes what somebody is paid, and the three grant actions plus external
+    // offboarding change what an account can reach.
     expect(SENSITIVE_PERMISSIONS.toSorted()).toEqual([
       'audit.override.approve',
+      'iam.external.offboard',
+      'iam.role.set_field_visibility',
+      'iam.users.grant_role',
+      'iam.users.set_scope',
+      'identity.contract.amend',
+      'identity.merge.execute',
+      'org.department.close',
       'rules.rule_set.activate',
     ])
   })
 
-  it('allows nothing at all to a role in the external realm', () => {
-    // The P0 surface is entirely internal: a client rep's own work — approving daily
-    // sheets — arrives in phase 6. The row set exists now so that the phase which
-    // adds `workflow.daily_sheet.approve` has to add it deliberately.
+  it('allows the external realm exactly one thing, and it is in the portals module', () => {
+    // Phase 0's surface was entirely internal and this assertion read `[]`. Phase 1
+    // gives the external realm its first permission, because gate.md requires a client
+    // rep to read the persons of their own client — scoped, and with the national id
+    // HIDDEN rather than masked.
+    //
+    // The module matters more than the code. `permissionRealm()` derives the realm from
+    // a code's first segment and `EXTERNAL_PERMISSION_MODULES` is `{ 'portals' }`, so an
+    // external session cannot satisfy an `identity.*` or `iam.*` code however this grid
+    // is written. Asserting the module here is what stops a future phase granting a rep
+    // something that silently never works — or, worse, that does.
     const externalAllows = PERMISSION_MATRIX.filter(
       (row) => ROLE_REALM[row.role] === 'external' && row.expect === 'allow',
     )
-    expect(externalAllows).toEqual([])
+    expect(externalAllows.map((row) => row.permission)).toEqual(['portals.person.read'])
+    for (const row of externalAllows) {
+      expect(row.permission.split('.')[0], 'an external allow outside `portals` can never be satisfied').toBe('portals')
+    }
   })
 
   it('keeps rule authors and rule activators disjoint (PRD §7.3 segregation of duties)', () => {
@@ -293,12 +348,21 @@ describe('the authorisation matrix is well formed', () => {
     expect(seen.size).toBe(FIELD_MATRIX.length)
   })
 
-  it('covers the four independently maskable fields of PRD §7.3', () => {
+  it('covers PRD §7.3\u2019s four maskable fields and phase 1\u2019s five new columns', () => {
+    // `project()` fails OPEN (PD-25): a sensitive column with no row here is readable
+    // by everyone. So this list is not documentation — it is the thing that has to grow
+    // in the same change as the migration that adds the column, and this assertion is
+    // what makes forgetting it fail rather than leak.
     expect(SENSITIVE_FIELDS.map((f) => f.key)).toEqual([
       'person.national_id',
       'person.ss_registered_wage',
       'employment_contract.pay_rate',
       'payment_instruction.channel_data',
+      'person.passport_no',
+      'person.birth_date',
+      'employment_contract.billing_rate',
+      'person_disbursement_profile.iban',
+      'person_disbursement_profile.wallet_phone',
     ])
   })
 

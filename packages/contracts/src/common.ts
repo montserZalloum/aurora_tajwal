@@ -1,0 +1,80 @@
+/**
+ * Primitives shared by the phase-1 resource schemas (org, lookups, identity,
+ * onboarding, users).
+ *
+ * Phase 0 wrote its one date field as a literal regex inline, because it had exactly
+ * one. Phase 1 has around forty — every dated table in CONVENTIONS §3 surfaces as a
+ * `valid_from` / `valid_to` pair on some form — and forty copies of a regex is forty
+ * chances for one of them to be written `\d{2}-\d{2}-\d{4}` by somebody working fast.
+ * Case A10 is the corpus's own version of that mistake: Tadamon's hire dates lived
+ * INSIDE the name string, and nobody could compute end of service from them.
+ *
+ * The naming follows `rules/templates/common.ts`, which is the existing precedent for
+ * a shared-primitives module in this package.
+ */
+
+import { z } from 'zod'
+
+/** `yyyy-MM-dd`, the only date shape that crosses the wire. Business dates are Asia/Amman. */
+export const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a date as yyyy-MM-dd')
+
+/**
+ * A validity range, half-open `[from, to)`, `to: null` = open-ended — the same
+ * convention as `daterange(valid_from, valid_to, '[)')` in every dated table and as
+ * PD-23 fixed it for targeting. A closed upper bound is how two "current" rows both
+ * match on the same day.
+ */
+export const validitySchema = z.object({
+  valid_from: dateString,
+  valid_to: dateString.nullable().default(null),
+})
+export type Validity = z.infer<typeof validitySchema>
+
+/**
+ * A money amount on the wire is a decimal STRING, never a JS number (INV-5). Four
+ * decimal places matches NUMERIC(18,4); the client formats it, and `Money.of()` is the
+ * only thing that parses it.
+ */
+export const moneyString = z
+  .string()
+  .regex(/^-?\d+(\.\d{1,4})?$/, 'a decimal string with up to 4 places, e.g. "40.0000"')
+
+/** A non-negative money amount — rates, budgets and wages, none of which are ever negative. */
+export const positiveMoneyString = z
+  .string()
+  .regex(/^\d+(\.\d{1,4})?$/, 'a non-negative decimal string with up to 4 places')
+
+/** An entity id. Plain strings throughout this package — there are no branded id types. */
+export const id = z.string().min(1).max(64)
+
+/** Arabic display name. Required wherever the UI has to show something. */
+export const nameAr = z.string().min(1).max(200)
+
+/** Latin display name, optional everywhere: much of the corpus has no English name at all. */
+export const nameEn = z.string().max(200).nullable().default(null)
+
+/**
+ * A short stable code a human types and greps for (`CL-01`, `JT-03`, `ATR-DEV-01`).
+ * Constrained to the ASCII set the customer's own sheets use, because a code with an
+ * Arabic character in it cannot be typed on the devices the site engineers carry.
+ */
+export const code = z
+  .string()
+  .min(1)
+  .max(40)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, 'letters, digits, dot, dash and underscore')
+
+/**
+ * The reason a sensitive action was taken. §5.8 makes it mandatory on merge, department
+ * close, role and visibility changes, external offboarding and contract amendment — and
+ * "mandatory" has to mean something more than a non-empty string, or it becomes «تعديل».
+ */
+export const reasonText = z.string().min(3).max(1000)
+
+/** The four ways a man's attendance is counted, exactly as the customer writes them. */
+export const ATTENDANCE_TYPES = ['شهري', 'شفتات', 'يوميات', 'مقطوع'] as const
+export type AttendanceType = (typeof ATTENDANCE_TYPES)[number]
+
+/** How a contract's pay_rate is denominated. */
+export const PAY_RATE_KINDS = ['monthly', 'daily', 'hourly'] as const
+export type PayRateKind = (typeof PAY_RATE_KINDS)[number]

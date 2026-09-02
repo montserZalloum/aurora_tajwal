@@ -32,6 +32,10 @@ const ROLE_NAME_AR: Record<RoleCode, string> = {
   hr: 'الموارد البشرية',
   payroll_accountant: 'محاسب رواتب',
   external_client_rep: 'ممثل العميل',
+  // Phase 1's two additions, named as the customer's own user list names them
+  // (packages/seed-data USERS): مدقّق داخلي and مدخلة بيانات.
+  internal_auditor: 'مدقّق داخلي',
+  data_entry: 'مدخل بيانات',
 }
 
 export async function seedRoles(): Promise<void> {

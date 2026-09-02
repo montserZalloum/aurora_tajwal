@@ -30,8 +30,23 @@
 // ---------------------------------------------------------------------- roles
 
 /**
- * The eight base roles of PRD §5.8, in the order the PRD names them. Seeded by
- * migration 0005's `role` table, never created at runtime.
+ * The eight base roles of PRD §5.8, in the order the PRD names them, followed by the
+ * two phase-1 additions. Seeded by migration 0005's `role` table, never created at
+ * runtime.
+ *
+ * §5.8 says "eight base roles, extensible", and phase 1's seed needs the extension:
+ * the customer's own user list (`packages/seed-data` USERS) contains مدقّق داخلي and
+ * مدخلة بيانات, and mapping either of them onto one of the eight would have been a lie
+ * with consequences. An internal auditor folded into `hr` would gain the right to
+ * merge people; a data-entry clerk folded into `hr` would gain the same. Both new
+ * roles are staff-realm.
+ *
+ *   internal_auditor — reads everything, writes nothing. The role exists to be able to
+ *     answer "who changed this and why" without being able to change it, which is the
+ *     only way the answer is worth anything.
+ *   data_entry — captures identity data (persons, identifiers, mobilization rows) and
+ *     decides nothing. Notably NOT allowed to merge: a merge is irreversible and is a
+ *     verdict about two human beings being one person (FR-EMP-5, INV-8).
  */
 export const ROLES = [
   'super_admin',
@@ -42,6 +57,8 @@ export const ROLES = [
   'hr',
   'payroll_accountant',
   'external_client_rep',
+  'internal_auditor',
+  'data_entry',
 ] as const
 
 export type RoleCode = (typeof ROLES)[number]
@@ -63,6 +80,8 @@ export const ROLE_REALM: Record<RoleCode, Realm> = {
   hr: 'staff',
   payroll_accountant: 'staff',
   external_client_rep: 'external',
+  internal_auditor: 'staff',
+  data_entry: 'staff',
 }
 
 // ---------------------------------------------------------------- permissions
@@ -115,6 +134,100 @@ export const PERMISSIONS = [
   // and is the only thing `session.revoked_at` / `revoked_reason` exist for in P0.
   'iam.user_account.read',
   'iam.session.revoke',
+  // ------------------------------------------------------------ phase 1 ----
+  // org — phase-1 spec §4: clients, commercial contracts, sites, dated departments,
+  // work packages, price lists. The organisational structure everything else keys on.
+  'org.client.read',
+  'org.client.create',
+  'org.client.update',
+  'org.client.archive',
+  'org.commercial_contract.read',
+  'org.commercial_contract.create',
+  'org.commercial_contract.update',
+  'org.site.read',
+  'org.site.create',
+  'org.site.update',
+  'org.department.read',
+  'org.department.create',
+  'org.department.update',
+  'org.department.close',
+  'org.work_package.read',
+  'org.work_package.create',
+  'org.work_package.update',
+  'org.price_list.read',
+  'org.price_list.create',
+  'org.price_list.update',
+  'org.price_list.clone',
+  // lookups — phase-1 spec §1.4 and §4. One code family for the six A-6 lookups
+  // (they share a controller and a screen), and job titles/grades/default rates apart
+  // from them because those carry money and a headcount.
+  'lookups.lookup.read',
+  'lookups.lookup.create',
+  'lookups.lookup.update',
+  'lookups.lookup.archive',
+  'lookups.job_title.read',
+  'lookups.job_title.create',
+  'lookups.job_title.update',
+  'lookups.job_title_rate.read',
+  'lookups.job_title_rate.create',
+  // identity — phase-1 spec §1.2, §2.2–§2.4. Persons, the four ID chains, employment
+  // contracts, resolution, merge, onboarding, mobilization, documents, disbursement.
+  'identity.person.read',
+  'identity.person.create',
+  'identity.person.update',
+  'identity.person.archive',
+  'identity.identifier.read',
+  'identity.identifier.create',
+  'identity.identifier.update',
+  'identity.contract.read',
+  'identity.contract.create',
+  'identity.contract.amend',
+  'identity.contract.close',
+  'identity.contract.set_primary',
+  'identity.merge.read',
+  'identity.merge.preview',
+  'identity.merge.execute',
+  'identity.merge.dismiss',
+  'identity.resolve.run',
+  'identity.unresolved_badge.read',
+  'identity.unresolved_badge.map',
+  'identity.onboarding.read',
+  'identity.onboarding.create',
+  'identity.onboarding.submit',
+  'identity.onboarding.approve',
+  'identity.onboarding.reject',
+  'identity.mobilization.read',
+  'identity.mobilization.create',
+  'identity.mobilization.commit',
+  'identity.document.read',
+  'identity.document.upload',
+  'identity.document.verify',
+  'identity.disbursement.read',
+  'identity.disbursement.update',
+  // iam — phase-1 spec §2.5: user administration (A-13) and the external-user
+  // lifecycle (A-18). Delegations are CRUD here and are consulted in phase 6.
+  'iam.users.read',
+  'iam.users.invite',
+  'iam.users.deactivate',
+  'iam.users.grant_role',
+  'iam.users.set_scope',
+  'iam.role.set_field_visibility',
+  'iam.external.read',
+  'iam.external.invite',
+  'iam.external.reverify',
+  'iam.external.offboard',
+  'iam.delegation.read',
+  'iam.delegation.create',
+  'iam.delegation.revoke',
+  // portals — the external realm's first permission (PD-34).
+  //
+  // `permissionRealm()` derives the realm from a code's MODULE and
+  // `EXTERNAL_PERMISSION_MODULES` is `{ 'portals' }`, so an external session can never
+  // satisfy an `identity.*` code however the grid is written. But gate.md requires an
+  // external rep to read the persons of their own client, scoped and with the national
+  // id HIDDEN. That read therefore needs a code the external realm can hold, and
+  // `GET /persons` accepts either this or `identity.person.read`.
+  'portals.person.read',
 ] as const
 
 export type PermissionCode = (typeof PERMISSIONS)[number]
@@ -128,6 +241,18 @@ export type PermissionCode = (typeof PERMISSIONS)[number]
 export const SENSITIVE_PERMISSIONS = [
   'rules.rule_set.activate',
   'audit.override.approve',
+  // Phase 1 (spec §2.5, §7): a merge, a department close, a contract amendment, and
+  // the three ways to widen somebody's reach. Each one either changes an obligation to
+  // pay a person, ends a dated entity other rows point at, or enlarges what an account
+  // can see — and each is unexplainable afterwards without the reason that was given
+  // at the time.
+  'org.department.close',
+  'identity.contract.amend',
+  'identity.merge.execute',
+  'iam.users.grant_role',
+  'iam.users.set_scope',
+  'iam.role.set_field_visibility',
+  'iam.external.offboard',
 ] as const satisfies readonly PermissionCode[]
 
 export type PermissionExpectation = 'allow' | 'deny'
@@ -163,35 +288,42 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
   'rules.rule_set.read': {
     super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
     department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
   },
   // Forking opens the draft you are about to write in — an authoring act, and the
   // first half of the authoring/activation split.
   'rules.rule_set.fork': {
     super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
     department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
   // SENSITIVE. The second half of the split.
   'rules.rule_set.activate': {
     super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
   'rules.rule.create': {
     super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
     department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
   'rules.rule.update': {
     super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
     department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
   'rules.rule.archive': {
     super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
     department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
   // Running the check is read-only and the activator must be able to run it before
   // switching anything on — otherwise activation is a decision taken on trust.
   'rules.completeness_check.run': {
     super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
     department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
   // Acknowledging a warning UNBLOCKS activation (INV-16 as narrowed in PRD §3.3), so
   // it belongs to the activator. An author who may wave through their own warning has
@@ -199,40 +331,48 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
   'rules.completeness_report.acknowledge': {
     super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
   'rules.dry_run.run': {
     super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
     department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
   // The dry-run report names a per-employee money difference, so it is a payroll
   // document even though it hangs off a rule set. The site line does not see it.
   'rules.dry_run_report.read': {
     super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
     department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
   },
   'rules.rule_template.read': {
     super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
     department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
   },
   // Registering a template version changes what every future rule can express. That
   // is a platform act, not a configuration one.
   'rules.rule_template.create': {
     super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
   'rules.site_profile.read': {
     super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
   },
   // A site profile IS a rule set (spec §1.4), so cloning and editing one is authoring
   // and follows the same split.
   'rules.site_profile.clone': {
     super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
   'rules.site_profile.update': {
     super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
   // "Why is this number this number" is the doctrine of the whole engine, so every
   // staff role can open a trace. The client rep cannot: a trace explains what Tajwal
@@ -240,26 +380,31 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
   'rules.trace.read': {
     super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
     department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
   },
 
   // --------------------------------------------------------------------- tags
   'tags.tag.read': {
     super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
     department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
   },
   // The tag catalogue is reference data — «دائم», «يوجد بصمه» — and tags are targeting
   // attributes, so anyone who can invent one can silently redirect a rule. HR owns it.
   'tags.tag.create': {
     super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
     department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
   'tags.tag.update': {
     super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
     department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
   'tags.tag_membership.read': {
     super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
     department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
   },
   // Adding a membership moves a person between cohorts — with a reason, dated. The
   // site manager does it for their own people; the payroll accountant must not, or
@@ -267,6 +412,7 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
   'tags.tag_membership.create': {
     super_admin: A, project_manager: D, site_manager: A, site_supervisor: D,
     department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
 
   // -------------------------------------------------------------------- audit
@@ -275,47 +421,56 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
   'audit.audit_event.read': {
     super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
   },
   // Everyone who can propose or approve anything needs the reason catalogue, or they
   // will pick the nearest wrong code and the exceptions report becomes noise.
   'audit.reason_code.read': {
     super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
     department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
   },
   'audit.reason_code.create': {
     super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
   'audit.override.read': {
     super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
     department_head: A, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
   },
   // Proposers: the people who see the discrepancy. Approvers: the people who answer
   // for the money. Disjoint by construction.
   'audit.override.propose': {
     super_admin: D, project_manager: D, site_manager: A, site_supervisor: A,
     department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
   // SENSITIVE.
   'audit.override.approve': {
     super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
     department_head: A, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
   'audit.override.reject': {
     super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
     department_head: A, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
   // Applying an approved override writes the ledger entry into a payroll run, which
   // is the accountant's hand on the keyboard, not the approver's.
   'audit.override.apply': {
     super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
   // Voiding writes the reversal. It is itself logged, so the accountant may undo
   // their own application; the site line may not.
   'audit.override.void': {
     super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
 
   // ---------------------------------------------------------------------- iam
@@ -324,12 +479,476 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
   'iam.user_account.read': {
     super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
     department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
   },
   // Forced revocation is what makes "left the company on Thursday" take effect on
   // Thursday rather than when a cookie expires.
   'iam.session.revoke': {
     super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
     department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+
+  // ==================================================================== phase 1
+
+  // ---------------------------------------------------------------------- org
+  // The commercial structure belongs to the project manager: they own the client
+  // relationship, the contract and the price list. `super_admin` administers it with
+  // them — this is configuration, not business data, which is the line phase 0 drew
+  // when it denied super_admin rule AUTHORING but allowed it the catalogues.
+  //
+  // Everyone internal reads `site` and `department`, because every other screen in the
+  // system filters by them; a supervisor who cannot resolve a department id sees a
+  // page of empty labels.
+  'org.client.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  'org.client.create': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'org.client.update': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'org.client.archive': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'org.commercial_contract.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  'org.commercial_contract.create': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'org.commercial_contract.update': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'org.site.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: A,
+  },
+  'org.site.create': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // A site manager maintains their own site's record — geo, profile, tone. The data
+  // scope, not this permission, is what stops them editing somebody else's.
+  'org.site.update': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'org.department.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: A,
+  },
+  'org.department.create': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'org.department.update': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // SENSITIVE. Closing a department is dated and irreversible in the sense that
+  // matters: every roster assignment, contract and cost centre pointing at it keeps
+  // pointing at it, and the reason is the only record of why the work stopped.
+  'org.department.close': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'org.work_package.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: A,
+  },
+  'org.work_package.create': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'org.work_package.update': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // A price list is what the client is charged. It is commercial information, and the
+  // site roles are denied it for the same reason they are denied billing_rate: the
+  // margin is visible the moment both halves are.
+  'org.price_list.read': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  'org.price_list.create': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'org.price_list.update': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'org.price_list.clone': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+
+  // ------------------------------------------------------------------ lookups
+  // Everyone reads the lookups — they are the labels on every dropdown in the system.
+  // HR owns editing them, with super_admin: the catalogues are HR reference data
+  // (DD-10 already puts the holiday calendar under an HR role), and a nationality
+  // invented by a site engineer mid-shift is how the A-6 lists became unusable.
+  'lookups.lookup.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: A,
+  },
+  'lookups.lookup.create': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'lookups.lookup.update': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'lookups.lookup.archive': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'lookups.job_title.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: A,
+  },
+  'lookups.job_title.create': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'lookups.job_title.update': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // The DEFAULT rates behind A-5. They prefill a contract form and are read by nothing
+  // in the money path (gates/p1/title-rate-not-in-money-path.spec.ts enforces that), so
+  // this is a commercial read rather than a payroll one.
+  'lookups.job_title_rate.read': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  'lookups.job_title_rate.create': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+
+  // ----------------------------------------------------------------- identity
+  // The split that matters in this module is CAPTURE versus DECISION.
+  //
+  // Capturing identity data — typing a man's name and national id, photographing his
+  // documents, entering a mobilization sheet — is what the site roles and the data
+  // entry clerk do, and they do it from a tablet on site (E-7, E-8 are Touch screens).
+  // Deciding — approving a draft into a real person, amending a contract, and above
+  // all MERGING two records into one — is HR's, because each of those creates or
+  // changes an obligation to pay somebody.
+  //
+  // `super_admin` is denied every identity write. It administers the system, not the
+  // workforce; the same reasoning that denies it rule authoring denies it this.
+  'identity.person.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: A,
+  },
+  'identity.person.create': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: A,
+  },
+  'identity.person.update': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: A,
+  },
+  'identity.person.archive': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'identity.identifier.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: A,
+  },
+  'identity.identifier.create': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: A,
+  },
+  'identity.identifier.update': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: A,
+  },
+  'identity.contract.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: A,
+  },
+  // A contract carries a pay rate and a billing rate. Writing one is agreeing what a
+  // man is paid, which is HR's and the project manager's, and is not data entry.
+  'identity.contract.create': {
+    super_admin: D, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'identity.contract.amend': {
+    super_admin: D, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'identity.contract.close': {
+    super_admin: D, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'identity.contract.set_primary': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'identity.merge.read': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  'identity.merge.preview': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // SENSITIVE. The single most irreversible act in this module: two records become
+  // one, history moves, and a job number starts redirecting forever. HR alone, with a
+  // reason code and a note, against a preview they have actually looked at.
+  'identity.merge.execute': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'identity.merge.dismiss': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // Resolution is what phase 3's importer calls for every punch. It reads identifiers
+  // and creates nothing (§7-13), but it is the hinge the whole attendance chain hangs
+  // on, so it is not left open to the site roles.
+  'identity.resolve.run': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'identity.unresolved_badge.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: A, data_entry: A,
+  },
+  // Mapping a sighting to a person creates a person_identifier — an identity claim.
+  'identity.unresolved_badge.map': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: A,
+  },
+  'identity.onboarding.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: A, data_entry: A,
+  },
+  // E-7 is a Touch screen used by a site engineer standing next to the man. That is
+  // the whole point of field onboarding, so the site roles create and submit.
+  'identity.onboarding.create': {
+    super_admin: D, project_manager: D, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: A,
+  },
+  'identity.onboarding.submit': {
+    super_admin: D, project_manager: D, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: A,
+  },
+  // Approval is what assigns the master job number and makes the man employable. It
+  // is the boundary between "somebody photographed a document" and "somebody can be
+  // paid", and it belongs to HR alone.
+  'identity.onboarding.approve': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'identity.onboarding.reject': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'identity.mobilization.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: A, data_entry: A,
+  },
+  'identity.mobilization.create': {
+    super_admin: D, project_manager: D, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: A,
+  },
+  // Commit creates persons AND contracts in one transaction — 452 of them, in case A6.
+  // Preparing that batch is field work; applying it is not.
+  'identity.mobilization.commit': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'identity.document.read': {
+    super_admin: A, project_manager: D, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: A, data_entry: A,
+  },
+  'identity.document.upload': {
+    super_admin: D, project_manager: D, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: A,
+  },
+  'identity.document.verify': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // The disbursement profile is where the money goes. Reading it is HR's and payroll's;
+  // nobody on site has a reason to know a man's IBAN, and the field grid hides it from
+  // them even if a permission were granted by mistake.
+  'identity.disbursement.read': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  'identity.disbursement.update': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+
+  // ---------------------------------------------------------------------- iam
+  // User administration is super_admin's and HR's — HR because onboarding a Tajwal
+  // employee and giving them a login is one act at this customer. But GRANTING A ROLE,
+  // SETTING A SCOPE and CHANGING FIELD VISIBILITY are super_admin's alone and are all
+  // sensitive: they are the three ways to widen what somebody can see, and HR being
+  // able to widen its own reach would make the matrix decorative.
+  'iam.users.read': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  'iam.users.invite': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'iam.users.deactivate': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // SENSITIVE.
+  'iam.users.grant_role': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // SENSITIVE.
+  'iam.users.set_scope': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // SENSITIVE.
+  'iam.role.set_field_visibility': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // The external-user lifecycle is administered from Tajwal's side by the commercial
+  // owner of the relationship — the project manager — with super_admin. These are
+  // STAFF codes about external accounts, not permissions the external realm holds.
+  'iam.external.read': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  'iam.external.invite': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'iam.external.reverify': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // SENSITIVE. Offboarding revokes sessions and ends somebody's access to their own
+  // company's data; the reason is the only thing that later explains it.
+  'iam.external.offboard': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'iam.delegation.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  'iam.delegation.create': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'iam.delegation.revoke': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+
+  // ------------------------------------------------------------------ portals
+  // The external realm's first and only phase-1 allow. Everything that makes it safe
+  // is elsewhere: the data scope narrows the rows to the rep's own client, and the
+  // field grid HIDES person.national_id from them entirely (hidden, not masked — the
+  // key is absent, so they cannot even learn that Tajwal holds one).
+  'portals.person.read': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: A,
+    internal_auditor: D, data_entry: D,
   },
 }
 
@@ -416,6 +1035,27 @@ export const SENSITIVE_FIELDS = [
     entity: 'payment_instruction',
     field: 'channel_data',
   },
+  // Phase 1, spec §2.5. Every one of these is a column migrations 0103 and 0104 create,
+  // and each row is written in the SAME change as the migration on purpose: `project()`
+  // fails OPEN (PD-25 — a field with no visibility row is visible), so the window between
+  // a sensitive column existing and its row being decided is a window in which it leaks.
+  { key: 'person.passport_no', entity: 'person', field: 'passport_no' },
+  { key: 'person.birth_date', entity: 'person', field: 'birth_date' },
+  {
+    key: 'employment_contract.billing_rate',
+    entity: 'employment_contract',
+    field: 'billing_rate',
+  },
+  {
+    key: 'person_disbursement_profile.iban',
+    entity: 'person_disbursement_profile',
+    field: 'iban',
+  },
+  {
+    key: 'person_disbursement_profile.wallet_phone',
+    entity: 'person_disbursement_profile',
+    field: 'wallet_phone',
+  },
 ] as const
 
 export type SensitiveFieldKey = (typeof SENSITIVE_FIELDS)[number]['key']
@@ -441,10 +1081,19 @@ const FIELD_GRID: Record<SensitiveFieldKey, Record<RoleCode, FieldVisibility>> =
   'person.national_id': {
     super_admin: V, project_manager: M, site_manager: M, site_supervisor: M,
     department_head: M, hr: V, payroll_accountant: M, external_client_rep: H,
+    internal_auditor: M, data_entry: V,
   },
+  // CHANGED IN PHASE 1, deliberately: site_manager, site_supervisor and department_head
+  // move from `hidden` to `masked`. Phase-1 gate.md §3 item 2 requires that a site
+  // supervisor opening E-2 sees «•••» for the SS wage — which `hidden` cannot produce,
+  // because a hidden field's key is absent (PD-26). Spec §2.5 asks for the same thing.
+  // The supervisory roles therefore learn that a registered wage is on file, which is a
+  // real widening and the reason it is written down here rather than quietly edited: an
+  // incomplete SS registration is a defect a site manager has to be able to see.
   'person.ss_registered_wage': {
-    super_admin: V, project_manager: M, site_manager: H, site_supervisor: H,
-    department_head: H, hr: V, payroll_accountant: V, external_client_rep: H,
+    super_admin: V, project_manager: M, site_manager: M, site_supervisor: M,
+    department_head: M, hr: V, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: V, data_entry: M,
   },
   // The project manager owns the commercial relationship and therefore the cost side.
   // The site manager may see that a rate is set — an unrated worker on site is a
@@ -452,12 +1101,57 @@ const FIELD_GRID: Record<SensitiveFieldKey, Record<RoleCode, FieldVisibility>> =
   'employment_contract.pay_rate': {
     super_admin: V, project_manager: V, site_manager: M, site_supervisor: H,
     department_head: H, hr: V, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: V, data_entry: H,
   },
   // Bank coordinates are the payment file. HR captures them at onboarding and can see
   // they are on file; only payroll reads them back.
   'payment_instruction.channel_data': {
     super_admin: V, project_manager: H, site_manager: H, site_supervisor: H,
     department_head: H, hr: M, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: M, data_entry: H,
+  },
+
+  // ------------------------------------------------------- phase-1 additions
+  // A passport number identifies a man as completely as a national ID does, and for
+  // most of this workforce it is the ONLY identifier there is — 28 % of the seeded
+  // population has no national id at all. It therefore gets national_id's row, not a
+  // softer one.
+  'person.passport_no': {
+    super_admin: V, project_manager: M, site_manager: M, site_supervisor: M,
+    department_head: M, hr: V, payroll_accountant: M, external_client_rep: H,
+    internal_auditor: M, data_entry: V,
+  },
+  // A birth date is the third leg of the merge scorer (birth_date + phone) and is
+  // personal data with no operational use on site. Masked rather than hidden for the
+  // roles that capture it, because "is this record complete" is a question they answer.
+  'person.birth_date': {
+    super_admin: V, project_manager: M, site_manager: M, site_supervisor: M,
+    department_head: M, hr: V, payroll_accountant: M, external_client_rep: H,
+    internal_auditor: M, data_entry: V,
+  },
+  // The BILLING rate is the client's side of the same contract row. The project manager
+  // owns it outright; the site roles must not see it at all, because the margin between
+  // pay_rate and billing_rate is commercial information and both halves are on one row.
+  'employment_contract.billing_rate': {
+    super_admin: V, project_manager: V, site_manager: H, site_supervisor: H,
+    department_head: H, hr: M, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: V, data_entry: H,
+  },
+  // The IBAN is the account the money lands in — the single field that turns a payroll
+  // system into a way to steal from it. HR captures it and can see it is on file;
+  // payroll reads it back to build the file; nobody else has any business with it.
+  'person_disbursement_profile.iban': {
+    super_admin: V, project_manager: H, site_manager: H, site_supervisor: H,
+    department_head: H, hr: M, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: M, data_entry: H,
+  },
+  // A wallet phone is the same thing for the unbanked half of this workforce, and is
+  // additionally a way to contact a man directly. Same row as the IBAN, for the same
+  // reason: it is where the money goes.
+  'person_disbursement_profile.wallet_phone': {
+    super_admin: V, project_manager: H, site_manager: H, site_supervisor: H,
+    department_head: H, hr: M, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: M, data_entry: H,
   },
 }
 

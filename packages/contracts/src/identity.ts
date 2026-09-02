@@ -1,0 +1,679 @@
+/**
+ * Identity — persons, the four identifier chains, employment contracts, resolution and
+ * merge (PRD §3.2.2 and §3.5, phase-1 spec §1.2 and §2.1–§2.3, migration
+ * `api/db/migrations/0103_identity.sql`).
+ *
+ * A person is not a row in a payroll sheet. He is one master job number with four
+ * parallel identifier chains (case A1: حسام is 82308 internally, TB121 on the Attarat
+ * device, BioTime 12 at Maintenance), as many concurrent contracts as the work needs
+ * (A2, A3), and a history that survives being merged with his own duplicate (A5, A6).
+ * Every one of those was a real defect in the customer's spreadsheets. Each is closed by
+ * a constraint in 0103 and by a shape here, and the two must agree field for field —
+ * a schema that admits what the database rejects only moves the failure later.
+ *
+ * Four things this file exists to make impossible:
+ *
+ *   **A date inside a name.** Tadamon kept hire dates in the name string, so end of
+ *   service could not be computed for anybody (FR-MIG-2, case A10). `hire_date` is
+ *   required, and `createPersonSchema` REJECTS a `name_ar` carrying a date-like token
+ *   with the issue pointed at `hire_date` — the field the value belongs in.
+ *
+ *   **An undated amendment.** A8's one undated memo was never split, so a man was paid
+ *   the wrong rate for a month. `amendContractSchema` requires `effective_from`: a 422,
+ *   never a silent in-place edit and never a silent split at today's date. `effective_from`
+ *   is the FIRST DAY AT THE NEW RATE (DD-9: the memo day is paid at the old rate), so the
+ *   API takes an unambiguous date and the E-3 form derives it from the memo date.
+ *
+ *   **A name used as evidence.** `matched_on` admits only MERGE_MATCH_SIGNALS, and a name
+ *   is not among them (INV-8, case A5: سامي العموش appears twice with the identical name
+ *   string and two different national ids — two men). Name similarity may be computed for
+ *   DISPLAY and may never reach `matched_on` or `score`.
+ *
+ *   **A rate as a float.** Every amount is a decimal STRING (INV-5): `"1.2500"` and
+ *   `"2.2500"` are عتويل's two live hourly rates (A2), `"40.0000"` is نورالدين's daily
+ *   rate (A9). A float that has already lost precision cannot be recovered later.
+ *
+ * `attendance_type` is mandatory on the contract and is never a tag (PD-10, third meeting
+ * §5.4), and a masked field is `'•••'` with a sibling `_masked` map (PD-26). The read
+ * types say both out loud, so a client cannot mistake "you may not see this" for "this is
+ * not recorded".
+ */
+
+import { z } from 'zod'
+import {
+  ATTENDANCE_TYPES,
+  PAY_RATE_KINDS,
+  type AttendanceType,
+  type PayRateKind,
+  dateString,
+  id,
+  nameAr,
+  nameEn,
+  positiveMoneyString,
+  reasonText,
+  validitySchema,
+} from './common.js'
+
+// ------------------------------------------------------------------ closed sets
+
+/**
+ * `draft` = created by field onboarding or bulk mobilization and not yet approved by HR
+ * (FR-EMP-8). A trigger rejects an employment contract for a draft person; phase 5 refuses
+ * payment instructions for one.
+ */
+export const PERSON_STATUSES = ['draft', 'probation', 'active', 'suspended', 'archived'] as const
+export type PersonStatus = (typeof PERSON_STATUSES)[number]
+
+export const PERSON_GENDERS = ['male', 'female'] as const
+export type PersonGender = (typeof PERSON_GENDERS)[number]
+
+/**
+ * The four parallel chains plus the national id (FR-EMP-1, case A1). Uniqueness holds only
+ * within `(kind, scope, period)` — the same digits belong to different people on different
+ * devices, and BioTime ids 8–68 are a disjoint space from job numbers. That is how the
+ * client's hardware works; it is not a defect to be normalised away.
+ */
+export const IDENTIFIER_KINDS = [
+  'internal_reference',
+  'client_badge',
+  'biotime_id',
+  'statement_serial',
+  'national_id',
+] as const
+export type IdentifierKind = (typeof IDENTIFIER_KINDS)[number]
+
+export const CONTRACT_STATUSES = ['active', 'ended', 'suspended'] as const
+export type ContractStatus = (typeof CONTRACT_STATUSES)[number]
+
+/** E-5's review states. `merged` is terminal and carries the `merge_id` that closed it. */
+export const MERGE_CANDIDATE_STATUSES = [
+  'pending',
+  'weak',
+  'confirmed',
+  'dismissed',
+  'merged',
+] as const
+export type MergeCandidateStatus = (typeof MERGE_CANDIDATE_STATUSES)[number]
+
+/**
+ * The only admissible reasons for proposing a merge (INV-8, case A5). A NAME is not a
+ * signal and is deliberately not expressible here: two men share the identical `name_ar`
+ * سامي العموش and differ only by national id, and a scanner that scored on name similarity
+ * would propose merging them.
+ *
+ * The database backs this up rather than trusting the service:
+ * `merge_candidate_matched_on_is_evidence` CHECKs `matched_on <@ ARRAY[...]` with exactly
+ * these four values, so `name` is refused at the schema — not by the UI, not by the
+ * service, by the database.
+ */
+export const MERGE_MATCH_SIGNALS = [
+  'national_id',
+  'passport_no',
+  'birth_date_phone',
+  'identifier_value',
+] as const
+export type MergeMatchSignal = (typeof MERGE_MATCH_SIGNALS)[number]
+
+/** The three outcomes of §2.1. Two of them are quarantines, and neither creates a person. */
+export const RESOLVE_STATUSES = ['resolved', 'unknown_badge', 'ambiguous_badge'] as const
+export type ResolveStatus = (typeof RESOLVE_STATUSES)[number]
+
+// --------------------------------------------------------------------- masking
+
+/**
+ * PD-26. A masked field is the literal `'•••'` — never `null`, because a null still tells
+ * the client the field exists and lets it branch on the value's absence. A HIDDEN field's
+ * key is absent entirely, which is why every maskable field below is an OPTIONAL property:
+ * the client type has to admit that the key may simply not be there.
+ */
+export type MaskedValue = '•••'
+
+/** A field the projector may return as `'•••'` instead of its value. */
+export type Maskable<T> = T | MaskedValue
+
+/**
+ * The sibling marker: `{ national_id: true }`. A map rather than a list because
+ * `row._masked?.national_id` is the natural check and a map can later carry WHY a field
+ * was masked. Hidden fields are named nowhere — mentioning one would confirm it exists.
+ */
+export type MaskedMap<F extends string> = Partial<Record<F, true>>
+
+/** The person fields the authorisation matrix carries a visibility row for (spec §2.5). */
+export const MASKABLE_PERSON_FIELDS = [
+  'national_id',
+  'passport_no',
+  'birth_date',
+  'ss_registered_wage',
+] as const
+export type MaskablePersonField = (typeof MASKABLE_PERSON_FIELDS)[number]
+
+/** The contract fields with a visibility row: both rates (spec §2.5). */
+export const MASKABLE_CONTRACT_FIELDS = ['pay_rate', 'billing_rate'] as const
+export type MaskableContractField = (typeof MASKABLE_CONTRACT_FIELDS)[number]
+
+// ---------------------------------------------------------------------- person
+
+/**
+ * Case A10, at the form. «رجب عبد الحميد سليمان 10-6-2026» is a real Tadamon row: the hire
+ * date lived inside the name, so nobody could compute end of service. Any `d-m-yyyy` token
+ * anywhere in the name is enough to stop the save.
+ */
+const DATE_IN_NAME = /\d{1,2}-\d{1,2}-\d{4}/
+
+const carriesDateToken = (name: string | undefined): boolean =>
+  name !== undefined && DATE_IN_NAME.test(name)
+
+/**
+ * Pointed at `hire_date` and not at `name_ar`, because the useful instruction is where the
+ * value BELONGS, not merely that the name is wrong.
+ */
+const DATE_IN_NAME_MESSAGE =
+  'the name carries a date («10-6-2026»); a hire date belongs in the hire-date field, ' +
+  'not inside the name'
+
+/**
+ * `master_job_number` is absent on purpose: it is assigned on promotion from draft (or on
+ * direct HR creation), never reused, never edited, and written as an
+ * `internal_reference` identifier in the same transaction so the four chains are uniform.
+ * `status` is absent for the same reason — HR creation and field onboarding start a person
+ * in different states, and neither is the caller's to choose.
+ */
+const personFields = z.object({
+  name_ar: nameAr,
+  name_en: nameEn,
+  /** UNIQUE among live persons: a duplicate is a 409 OFFERING a merge candidate, never an
+   *  automatic merge (INV-8's spirit — a machine may present evidence, not reach a verdict). */
+  national_id: z.string().min(1).max(40).nullable().default(null),
+  passport_no: z.string().min(1).max(40).nullable().default(null),
+  nationality_id: id.nullable().default(null),
+  /** REQUIRED (FR-MIG-2, case A10): end of service cannot be computed without it. */
+  hire_date: dateString,
+  birth_date: dateString.nullable().default(null),
+  gender: z.enum(PERSON_GENDERS).nullable().default(null),
+  /** On the PERSON, not the contract (requirements §13 IR-1): one subscription per person,
+   *  however many contracts he holds. Sensitive — masked for supervisory roles. */
+  ss_registered_wage: positiveMoneyString.nullable().default(null),
+  ss_enrolled: z.boolean().default(false),
+  ss_number: z.string().max(40).nullable().default(null),
+  /** FR-EMP-11. A TARGETING ATTRIBUTE only; what it does to pay is a rule (phase 5). */
+  fingerprint_exempt: z.boolean().default(false),
+  phone: z.string().max(40).nullable().default(null),
+  notes: z.string().max(2000).nullable().default(null),
+})
+
+export const createPersonSchema = personFields.superRefine((person, ctx) => {
+  if (carriesDateToken(person.name_ar)) {
+    ctx.addIssue({ code: 'custom', message: DATE_IN_NAME_MESSAGE, path: ['hire_date'] })
+  }
+})
+export type CreatePersonInput = z.infer<typeof createPersonSchema>
+
+/**
+ * A partial of the same fields — including `hire_date`, which may be CORRECTED but never
+ * cleared. The A10 check runs here too: a name pasted into an edit form is the same hazard
+ * as a name pasted into a create form.
+ */
+export const updatePersonSchema = personFields.partial().superRefine((person, ctx) => {
+  if (carriesDateToken(person.name_ar)) {
+    ctx.addIssue({ code: 'custom', message: DATE_IN_NAME_MESSAGE, path: ['hire_date'] })
+  }
+})
+export type UpdatePersonInput = z.infer<typeof updatePersonSchema>
+
+// ------------------------------------------------------------------ identifier
+
+/**
+ * `POST /persons/{id}/identifiers`. The person is in the path. A live duplicate within the
+ * same `(kind, value, scope, period)` is a 409 from `person_identifier_one_live_owner` —
+ * and only within that far: the same badge digits on a DIFFERENT device may belong to
+ * somebody else, which is case A1 and not a constraint gap.
+ */
+export const createIdentifierSchema = z
+  .object({
+    kind: z.enum(IDENTIFIER_KINDS),
+    value: z.string().min(1).max(120),
+    /** The serial as the BioTime export carries it — the export has no site identity at
+     *  all. Phase 3 creates `device` and adds the foreign key in its own migration. */
+    scope_device_serial: z.string().max(120).nullable().default(null),
+    scope_site_id: id.nullable().default(null),
+    /** Where the mapping came from: an import file, E-4's badge screen, a mobilization batch. */
+    source: z.string().max(200).nullable().default(null),
+    ...validitySchema.shape,
+  })
+  .superRefine((identifier, ctx) => {
+    if (identifier.valid_to !== null && !(identifier.valid_from < identifier.valid_to)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'the range is half-open [from, to): valid_to must be after valid_from',
+        path: ['valid_to'],
+      })
+    }
+  })
+export type CreateIdentifierInput = z.infer<typeof createIdentifierSchema>
+
+/**
+ * `PUT /identifiers/{id}` — VALIDITY ONLY. A badge's kind, value or scope are never edited:
+ * changing them in place would rewrite history for every punch already resolved through
+ * this row. Closing the row and opening a new one is the only way to reassign a badge, and
+ * that is what makes the 07-31 → 08-01 night shift of the previous holder resolve correctly.
+ */
+export const updateIdentifierValiditySchema = z
+  .object({ ...validitySchema.shape })
+  .superRefine((validity, ctx) => {
+    if (validity.valid_to !== null && !(validity.valid_from < validity.valid_to)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'the range is half-open [from, to): valid_to must be after valid_from',
+        path: ['valid_to'],
+      })
+    }
+  })
+export type UpdateIdentifierValidityInput = z.infer<typeof updateIdentifierValiditySchema>
+
+// ---------------------------------------------------------- employment contract
+
+/**
+ * `POST /persons/{id}/contracts`. Many concurrent contracts per person is the NORMAL case
+ * (FR-EMP-2), not an exception: عتويل holds two at one site with different titles (A2) and
+ * زيد holds a شهري and a يوميات at two sites on the same day (A3). Only a same
+ * (site, department, title) overlap is rejected, by `employment_contract_no_same_post_overlap`;
+ * everything wider is legal and produces E-3's amber warning in `warnings[]`.
+ *
+ * `supersedes_contract_id` is absent from the payload: it is written by `amend`, which is
+ * the only thing allowed to create a successor.
+ */
+export const createContractSchema = z
+  .object({
+    site_id: id,
+    department_id: id.nullable().default(null),
+    work_package_id: id.nullable().default(null),
+    job_title_id: id,
+    grade_id: id.nullable().default(null),
+    contract_type_id: id.nullable().default(null),
+    /** MANDATORY here and never a tag (PD-10). The four values are the customer's own terms,
+     *  stored as written — a translation layer would be one more place for شفتات and يوميات
+     *  to be confused with each other. */
+    attendance_type: z.enum(ATTENDANCE_TYPES),
+    effective_from: dateString,
+    effective_to: dateString.nullable().default(null),
+    pay_rate_kind: z.enum(PAY_RATE_KINDS),
+    /** A decimal STRING: `"1.2500"`, `"2.2500"` (A2), `"40.0000"` (A9). Rates live HERE and
+     *  nowhere else — «ممكن ميكانيكي يكون فيه أربعة ريتات» — and `job_title_grade_rate`
+     *  only prefills this form. */
+    pay_rate: positiveMoneyString,
+    /** FR-BIL-1: what the client is billed for may not be the internal title. */
+    billing_title_id: id.nullable().default(null),
+    billing_rate: positiveMoneyString.nullable().default(null),
+    overtime_eligible: z.boolean().default(true),
+    /** Exactly one live contract per person carries this; it mirrors
+     *  `person.primary_contract_id`. */
+    is_primary: z.boolean().default(false),
+    pay_model_override_id: id.nullable().default(null),
+    /** FR-EMP-15 step 1: the BioTime Work Code that attributes a punch to THIS contract
+     *  rather than to the person's other one. Phase 3 consumes it. */
+    device_work_code: z.string().max(60).nullable().default(null),
+  })
+  .superRefine((contract, ctx) => {
+    if (contract.effective_to !== null && !(contract.effective_from < contract.effective_to)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'the range is half-open [from, to): effective_to must be after effective_from',
+        path: ['effective_to'],
+      })
+    }
+  })
+export type CreateContractInput = z.infer<typeof createContractSchema>
+
+/**
+ * What an amendment may change. `strictObject` here and not elsewhere: an unrecognised key
+ * in `changes` must be a 422 and never be quietly stripped, because a stripped key is an
+ * amendment the user believes he made and the successor row does not carry.
+ *
+ * `site_id` is not amendable. A move to another site is a close plus a new contract — the
+ * overlap constraint is scoped per (person, site, department, title), so a successor at a
+ * different site is a different post, not a version of this one.
+ */
+export const contractChangesSchema = z
+  .strictObject({
+    department_id: id.nullable(),
+    work_package_id: id.nullable(),
+    job_title_id: id,
+    grade_id: id.nullable(),
+    contract_type_id: id.nullable(),
+    attendance_type: z.enum(ATTENDANCE_TYPES),
+    pay_rate_kind: z.enum(PAY_RATE_KINDS),
+    pay_rate: positiveMoneyString,
+    billing_title_id: id.nullable(),
+    billing_rate: positiveMoneyString.nullable(),
+    overtime_eligible: z.boolean(),
+    device_work_code: z.string().max(60).nullable(),
+    pay_model_override_id: id.nullable(),
+  })
+  .partial()
+export type ContractChanges = z.infer<typeof contractChangesSchema>
+
+/**
+ * `POST /contracts/{id}/amend` — close plus successor in ONE transaction (case A8,
+ * FR-EMP-6).
+ *
+ * `effective_from` is REQUIRED, and that is the whole point of the schema. A8's undated
+ * memo («فني سقايل» with no date) was never split in the source system, so a rate change
+ * silently applied to the whole month. Here an amendment without a date is a 422 — never a
+ * silent split at today's date, never an in-place edit of `pay_rate`.
+ *
+ * The date is the FIRST DAY AT THE NEW RATE (DD-9's shipped default pays the memo day at
+ * the OLD rate), so memo 2026-04-29 ⇒ `effective_from = 2026-04-30`: the predecessor closes
+ * at 2026-04-30 and `[from, to)` leaves the two rows zero overlapping days.
+ */
+export const amendContractSchema = z
+  .object({
+    effective_from: dateString,
+    changes: contractChangesSchema,
+    /**
+     * REQUIRED. Spec §7 lists «contract amendment» among the sensitive operations whose
+     * reason is mandatory, and `identity.contract.amend` is in `SENSITIVE_PERMISSIONS`,
+     * which makes the audit writer answer 422 without one anyway. Leaving it optional
+     * here would only move that refusal from the validation pipe — where it arrives as a
+     * field error the form can bind — to the write path, where it arrives as a bare 422
+     * against no field at all. The endpoint table's `{effective_from, changes}` is a
+     * shorthand for the two fields the CASE is about, not an exhaustive body.
+     */
+    reason: reasonText,
+  })
+  .superRefine((amendment, ctx) => {
+    if (Object.values(amendment.changes).every((value) => value === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'an amendment must change something; name at least one field',
+        path: ['changes'],
+      })
+    }
+  })
+export type AmendContractInput = z.infer<typeof amendContractSchema>
+
+/**
+ * `POST /contracts/{id}/close`. `effective_to` is the first day the contract is NOT live —
+ * the same half-open `[from, to)` as everywhere else. The reason is a code from the
+ * `reason_code` lookup and not free text, so offboarding reasons stay countable.
+ */
+export const closeContractSchema = z.object({
+  effective_to: dateString,
+  reason_code_id: id,
+  note: reasonText.nullable().default(null),
+})
+export type CloseContractInput = z.infer<typeof closeContractSchema>
+
+/**
+ * `POST /contracts/{id}/set-primary`. The contract is in the path; the body carries only
+ * the audit note, because the change is audited (spec §2.2) and phase 5's `ss_allocation`
+ * falls back on this choice when the primary is inactive in a month.
+ */
+export const setPrimaryContractSchema = z.strictObject({
+  note: reasonText.nullable().default(null),
+})
+export type SetPrimaryContractInput = z.infer<typeof setPrimaryContractSchema>
+
+// ------------------------------------------------------------------- resolution
+
+/**
+ * A punch instant as the device reports it — `yyyy-MM-ddTHH:mm[:ss]`, with an optional
+ * offset. Business dates are Asia/Amman (CONVENTIONS §3), and BioTime exports a local
+ * wall-clock stamp with no zone at all, which is why the offset is optional rather than
+ * required. Local to this module: `punched_at` is the only timestamp phase 1 accepts.
+ */
+const punchedAtString = z
+  .string()
+  .regex(
+    /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})?$/,
+    'a timestamp as yyyy-MM-ddTHH:mm[:ss] with an optional offset',
+  )
+
+/**
+ * `POST /identity/resolve` (§2.1, PRD §3.5). Used by phase 3's importer; tested here.
+ *
+ * `site_id` is explicit because a BioTime export carries NO site identity — only the device
+ * serial — and until phase 3 creates `device` the caller supplies the site it registered the
+ * device under. The signature does not change when it does.
+ */
+export const resolveIdentitySchema = z.object({
+  device_serial: z.string().min(1).max(120),
+  site_id: id,
+  raw_badge: z.string().min(1).max(120),
+  punched_at: punchedAtString,
+  /**
+   * BR-5's entry date for an OUT-punch: the date of the pending in-punch of the same shift.
+   * Absent when no in-punch is pending, in which case the punch's own local date is used.
+   * Validity is evaluated on the ENTRY DATE and never on `punched_at` — that is what lets
+   * the 06:00 out-punch of a night shift resolve when the badge expired at midnight, and
+   * what stops a badge reassigned on the 1st from capturing the previous holder's
+   * month-crossing shift.
+   */
+  pending_in_entry_date: dateString.optional(),
+})
+export type ResolveIdentityInput = z.infer<typeof resolveIdentitySchema>
+
+/**
+ * The result, discriminated on `status` so a caller cannot read `person_id` off a
+ * quarantine. Neither quarantine ever creates a person (§7-13): an unknown badge is a row
+ * in E-4's list, and an ambiguous one names every candidate identifier rather than picking
+ * the lowest id. The resolver reads no name and no client-department string (INV-8).
+ */
+export const resolveResultSchema = z.discriminatedUnion('status', [
+  z.object({
+    status: z.literal('resolved'),
+    /** Already followed through `person.merged_into_person_id`: a merged man's old badge
+     *  still resolves, to the survivor (FR-EMP-5). */
+    person_id: id,
+    identifier_id: id,
+  }),
+  z.object({ status: z.literal('unknown_badge') }),
+  z.object({
+    status: z.literal('ambiguous_badge'),
+    /** Two or more live owners in the same scope. Every one of them, so the human deciding
+     *  sees the whole conflict. */
+    identifier_ids: z.array(id).min(2),
+  }),
+])
+export type ResolveResult = z.infer<typeof resolveResultSchema>
+
+// ------------------------------------------------------------------------ merge
+
+/**
+ * `person_merge_distinct` refuses a merge of a person with himself, and a survivor outside
+ * the pair is meaningless — the merged row's `merged_into_person_id` has to point at one of
+ * the two. Both are checked here so the form can mark the offending field.
+ */
+const mergePairIssues = (
+  merge: { a: string; b: string; survivor: string },
+): { message: string; path: [string] }[] => {
+  const issues: { message: string; path: [string] }[] = []
+  if (merge.a === merge.b) {
+    issues.push({ message: 'a and b are the same person', path: ['b'] })
+  }
+  if (merge.survivor !== merge.a && merge.survivor !== merge.b) {
+    issues.push({
+      message: 'the survivor must be one of the two persons merged',
+      path: ['survivor'],
+    })
+  }
+  return issues
+}
+
+/**
+ * `POST /persons/merge/preview`. Mandatory before an execute: it lists, per registered
+ * `Mover`, what would move, and its hash is what `mergeExecuteSchema` carries back.
+ */
+export const mergePreviewSchema = z
+  .object({ a: id, b: id, survivor: id })
+  .superRefine((merge, ctx) => {
+    for (const issue of mergePairIssues(merge)) ctx.addIssue({ code: 'custom', ...issue })
+  })
+export type MergePreviewInput = z.infer<typeof mergePreviewSchema>
+
+/**
+ * `POST /persons/merge` — sensitive, audited, and irreversible in one transaction.
+ *
+ * `preview_hash` is required: an execute without it is a 409, and one whose hash no longer
+ * matches the computed preview is a 409 too. Nobody merges two files having seen a picture
+ * of a third. `reason_code_id` is required because §5.8 makes a merge's reason mandatory,
+ * and `person_merge.reason_code_id` is NOT NULL.
+ */
+export const mergeExecuteSchema = z
+  .object({
+    a: id,
+    b: id,
+    survivor: id,
+    reason_code_id: id,
+    note: reasonText.nullable().default(null),
+    preview_hash: z.string().min(1).max(128),
+  })
+  .superRefine((merge, ctx) => {
+    for (const issue of mergePairIssues(merge)) ctx.addIssue({ code: 'custom', ...issue })
+  })
+export type MergeExecuteInput = z.infer<typeof mergeExecuteSchema>
+
+/** What one registered `Mover` would move, with a sample so the reviewer sees actual rows. */
+export type MergeMoverPreview = {
+  /** The mover's entity name — `identifiers`, `contracts`, `tag_memberships`, `documents`… */
+  entity: string
+  count: number
+  sample: readonly string[]
+}
+
+/**
+ * The preview E-5 renders. `conflicts` is the honest half: two live identifiers with the
+ * same `(kind, value, scope)` cannot both survive, so the merged man's is CLOSED at the
+ * merge date — never dropped, because a dropped identifier is a punch that stops resolving.
+ */
+export type MergePreviewResult = {
+  a: string
+  b: string
+  survivor: string
+  movers: readonly MergeMoverPreview[]
+  conflicts: readonly { entity: string; reason: string; sample: readonly string[] }[]
+  /** Echoed back by `mergeExecuteSchema.preview_hash`. */
+  preview_hash: string
+}
+
+// ------------------------------------------------------------------- read models
+
+/** `GET /persons` — E-1's list row, plus `total_row_count` on the envelope. */
+export type PersonListRow = {
+  id: string
+  master_job_number: string | null
+  name_ar: string
+  status: PersonStatus
+  /** Every site the person holds a live contract at (A3, A4: one man, two sites). */
+  sites: readonly string[]
+  attendance_types: readonly AttendanceType[]
+  tags: readonly string[]
+  /** True when the row was reached through the merge redirect — E-1's «مدموج» badge. */
+  merged: boolean
+}
+
+/**
+ * `GET /persons/{id}`. The four sensitive keys are OPTIONAL and their values `Maskable`,
+ * which is the type-level statement of PD-26: a supervisory role sees `'•••'` with the key
+ * named in `_masked`, an external client rep does not see the key at all, and no client can
+ * tell "hidden from you" from "never recorded" — deliberately.
+ */
+export type PersonRow = {
+  id: string
+  legal_entity_id: string
+  master_job_number: string | null
+  name_ar: string
+  name_en: string | null
+  national_id?: Maskable<string | null>
+  passport_no?: Maskable<string | null>
+  nationality_id: string | null
+  hire_date: string
+  birth_date?: Maskable<string | null>
+  gender: PersonGender | null
+  status: PersonStatus
+  /** A decimal string, `NUMERIC(18,4)` at rest. Sensitive; masked for supervisory roles. */
+  ss_registered_wage?: Maskable<string | null>
+  ss_enrolled: boolean
+  ss_number: string | null
+  fingerprint_exempt: boolean
+  primary_contract_id: string | null
+  phone: string | null
+  notes: string | null
+  /** The redirect. Set only on an archived, merged person. */
+  merged_into_person_id: string | null
+  /** True when this lookup FOLLOWED the redirect to get here (E-1's «مدموج» badge). */
+  merged: boolean
+  archived_at: string | null
+  created_at: string
+  /** Absent when nothing was masked for this caller (PD-26). */
+  _masked?: MaskedMap<MaskablePersonField>
+}
+
+/** `GET /persons/{id}/identifiers`. One row per chain per period — never one per person. */
+export type PersonIdentifierRow = {
+  id: string
+  person_id: string
+  kind: IdentifierKind
+  value: string
+  scope_device_serial: string | null
+  scope_site_id: string | null
+  valid_from: string
+  valid_to: string | null
+  source: string | null
+  created_at: string
+}
+
+/**
+ * `GET /persons/{id}/contracts?as_of=`. Both rates are decimal strings and both are
+ * maskable. `tags` is joined from `tag_membership(subject_kind = 'contract')` at query
+ * time: the PRD's `tags[]` array column was deliberately not created, because a
+ * denormalised second copy could only ever drift from the tag screen.
+ */
+export type EmploymentContractRow = {
+  id: string
+  legal_entity_id: string
+  person_id: string
+  site_id: string
+  department_id: string | null
+  work_package_id: string | null
+  job_title_id: string
+  grade_id: string | null
+  contract_type_id: string | null
+  attendance_type: AttendanceType
+  effective_from: string
+  effective_to: string | null
+  pay_rate_kind: PayRateKind
+  pay_rate?: Maskable<string>
+  billing_title_id: string | null
+  billing_rate?: Maskable<string | null>
+  overtime_eligible: boolean
+  is_primary: boolean
+  pay_model_override_id: string | null
+  device_work_code: string | null
+  /** The predecessor an `amend` closed to open this row (case A8). */
+  supersedes_contract_id: string | null
+  status: ContractStatus
+  closed_reason_code_id: string | null
+  tags: readonly string[]
+  created_at: string
+  _masked?: MaskedMap<MaskableContractField>
+}
+
+/**
+ * `GET /persons/merge-candidates`. `score` is a decimal string like every other numeric on
+ * the wire, so 0.70 stays 0.70. It is the sum of the weights of `matched_on` and of nothing
+ * else: name similarity may be shown beside this row but never contributes to the score and
+ * never enters `matched_on` (INV-8, case A5).
+ */
+export type MergeCandidateRow = {
+  id: string
+  person_a_id: string
+  person_b_id: string
+  score: string
+  matched_on: readonly MergeMatchSignal[]
+  status: MergeCandidateStatus
+  detected_at: string
+  reviewed_by: string | null
+  reviewed_at: string | null
+  /** Set when this candidate ended in a merge; points at the `person_merge` row. */
+  merge_id: string | null
+}

@@ -9,6 +9,10 @@ import {
 } from '@tajwal/contracts'
 import argon2 from 'argon2'
 import { ownerPool } from '../../setup.js'
+import { SENSITIVE_PERMISSIONS } from '../../authz/matrix.js'
+
+/** The sensitive set, as the matrix declares it — the single source (see seedUser below). */
+const SENSITIVE = new Set<string>(SENSITIVE_PERMISSIONS)
 
 /**
  * Phase-0 gate fixtures.
@@ -325,7 +329,14 @@ export async function seedUser(options: SeedUserOptions = {}): Promise<{
       await ownerPool().query(
         `INSERT INTO permission (id, code, module, entity, action, is_sensitive)
          VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (code) DO NOTHING`,
-        [permissionId, code, module, entity, action, action === 'activate' || action === 'approve'],
+        // `is_sensitive` is read from the matrix, not inferred from the action verb.
+        // It used to be `action === 'activate' || action === 'approve'`, which was true
+        // of phase 0's two sensitive codes by coincidence of their names. Phase 1's are
+        // `execute`, `close`, `amend`, `grant_role`, `set_scope`, `set_field_visibility`
+        // and `offboard` — none of which that guess catches, so every spec seeding
+        // through this fixture would have exercised the reason-optional path against a
+        // permission the matrix calls sensitive.
+        [permissionId, code, module, entity, action, SENSITIVE.has(code)],
       )
       const { rows: pr } = await ownerPool().query<{ id: string }>(
         'SELECT id FROM permission WHERE code = $1',

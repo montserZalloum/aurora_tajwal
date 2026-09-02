@@ -35,7 +35,14 @@ import type { TargetingCompiler } from '../index.js'
  *
  * The cohort relation the SQL half targets (fixed by the property spec): one column
  * per TargetingSubject field under the same names, `tags TEXT[]`, `"date" DATE`,
- * absent attributes as NULL.
+ * `fingerprint_exempt BOOLEAN`, absent attributes as NULL.
+ *
+ * `fingerprint_exempt` (FR-EMP-11, phase-1 spec §2.6 and §3) is the one non-TEXT scalar
+ * in the vector, so it is the one place the two halves could agree on a value and still
+ * disagree on its type. They are held together by stringifying on both sides: in memory
+ * `String(actual)`, in SQL `column::text` — Postgres renders a boolean `'true'` /
+ * `'false'`, the same two tokens `String(true)` gives. An author may therefore write
+ * `value: true` or `value: 'true'` and get one answer from both halves.
  */
 
 /** The cohort column a targeting attribute compiles against. */
@@ -50,6 +57,7 @@ const COLUMN: Record<TargetingAttr, string> = {
   job_title: 'job_title',
   grade: 'grade',
   nationality: 'nationality',
+  fingerprint_exempt: 'fingerprint_exempt',
   tag: 'tags',
   date_range: '"date"', // a keyword; quoted in the cohort contract
   person: 'person_id',
@@ -60,8 +68,12 @@ type Scalar = string | number | boolean
 /** Attributes that read a plain scalar off the subject (`tag`/`date_range` are special-cased). */
 type ScalarAttr = Exclude<TargetingAttr, 'tag' | 'date_range'>
 
-/** The subject attribute a condition reads; `person` lives on the subject as `person_id`. */
-function attributeOf(subject: TargetingSubject, attr: ScalarAttr): string | undefined {
+/**
+ * The subject attribute a condition reads; `person` lives on the subject as `person_id`.
+ * The return is widened by `fingerprint_exempt`, the vector's one boolean — every caller
+ * below stringifies it, so the widening costs no existing attribute a change in meaning.
+ */
+function attributeOf(subject: TargetingSubject, attr: ScalarAttr): string | boolean | undefined {
   return attr === 'person' ? subject.person_id : subject[attr]
 }
 
@@ -89,10 +101,10 @@ function matchesCondition(condition: Condition, subject: TargetingSubject): bool
     case 'eq':
       return actual !== undefined && String(actual) === String(condition.value)
     case 'in':
-      return actual !== undefined && values.includes(actual)
+      return actual !== undefined && values.includes(String(actual))
     case 'not_in':
       // PD-22: no attribute at all SATISFIES the exclusion.
-      return actual === undefined || !values.includes(actual)
+      return actual === undefined || !values.includes(String(actual))
     default:
       return false
   }
@@ -123,6 +135,17 @@ function compileNode(node: Node, alias: string, values: unknown[]): string {
   return compileCondition(node, alias, values)
 }
 
+/**
+ * What a scalar leaf compares: the cohort column, rendered as text. Only
+ * `fingerprint_exempt` needs the cast — it is BOOLEAN in the schema
+ * (`0103_identity.sql`) while the in-memory half compares `String(actual)`, and
+ * `boolean = text` has no operator in Postgres. Every other attribute is already TEXT,
+ * so its fragment is byte-for-byte what it was before this attribute existed.
+ */
+function comparable(attr: ScalarAttr, column: string): string {
+  return attr === 'fingerprint_exempt' ? `${column}::text` : column
+}
+
 function compileCondition(condition: Condition, alias: string, values: unknown[]): string {
   const column = `${alias}.${COLUMN[condition.attr]}`
 
@@ -142,20 +165,22 @@ function compileCondition(condition: Condition, alias: string, values: unknown[]
     return `(${column} >= $${from}::date AND ($${to}::date IS NULL OR ${column} < $${to}::date)) IS TRUE`
   }
 
+  const compared = comparable(condition.attr, column)
+
   switch (condition.op) {
     case 'eq':
       values.push(String(condition.value))
       // IS TRUE: a NULL column is "does not equal", never "unknown" — so a `not`
       // group around this leaf sees FALSE where JavaScript sees false (PD-22).
-      return `(${column} = $${values.length}) IS TRUE`
+      return `(${compared} = $${values.length}) IS TRUE`
     case 'in': {
       values.push(asScalars(condition.value).map(String))
-      return `(${column} = ANY($${values.length}::text[])) IS TRUE`
+      return `(${compared} = ANY($${values.length}::text[])) IS TRUE`
     }
     case 'not_in': {
       values.push(asScalars(condition.value).map(String))
       // PD-22 verbatim: the row must survive a NULL column.
-      return `(${column} IS NULL OR ${column} <> ALL($${values.length}::text[]))`
+      return `(${column} IS NULL OR ${compared} <> ALL($${values.length}::text[]))`
     }
     default:
       throw new Error(`cannot compile ${condition.attr} ${condition.op} to SQL`)

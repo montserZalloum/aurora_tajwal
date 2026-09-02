@@ -75,6 +75,15 @@ const GRADES = ['A', 'B', 'C'] as const
 const NATIONALITIES = ['JO', 'EG', 'BD'] as const
 const TAGS = ['TAG-NIGHT', 'TAG-EXEMPT', 'TAG-ACTING'] as const
 
+/**
+ * FR-EMP-11, the vector's one boolean. `undefined` is a member for the same reason it
+ * is a member of the organisational attributes: `TargetingSubject.fingerprint_exempt`
+ * is optional and phase 0's seed source does not set it, so a cohort reaches SQL with
+ * the column NULL — and PD-22 says such a cohort SATISFIES a negative condition. A
+ * universe of `true | false` alone would let a NULL-blind `not_in` pass this file.
+ */
+const FINGERPRINT_EXEMPT = [true, false, undefined] as const
+
 const PERSONS: string[] = Array.from(
   { length: 12 },
   (_, index) => `PERSON-${String(index + 1).padStart(4, '0')}`,
@@ -136,6 +145,10 @@ function generateSubjects(): TargetingSubject[] {
       tags: TAGS.filter(() => rnd() < 0.4),
       person_id: pick(rnd, PERSONS),
       date: pick(rnd, DATES),
+      // Drawn last on purpose: every field above takes the same bits it took before
+      // this attribute existed, so the thirteen older trees still face the population
+      // they were written against.
+      fingerprint_exempt: pick(rnd, FINGERPRINT_EXEMPT),
     })
   }
   return subjects
@@ -168,6 +181,7 @@ const COHORT_COLUMNS = `
   job_title            TEXT,
   grade                TEXT,
   nationality          TEXT,
+  fingerprint_exempt   BOOLEAN,
   tags                 TEXT[] NOT NULL DEFAULT '{}',
   person_id            TEXT,
   "date"               DATE NOT NULL
@@ -185,11 +199,12 @@ async function buildCohortRelation(): Promise<void> {
   await owner.query(
     `INSERT INTO ${COHORT}
        (row_no, legal_entity, client, commercial_contract, site, department, contract_type,
-        attendance_type, job_title, grade, nationality, tags, person_id, "date")
+        attendance_type, job_title, grade, nationality, fingerprint_exempt, tags,
+        person_id, "date")
      SELECT (r->>'row_no')::int,
             r->>'legal_entity', r->>'client', r->>'commercial_contract', r->>'site',
             r->>'department', r->>'contract_type', r->>'attendance_type', r->>'job_title',
-            r->>'grade', r->>'nationality',
+            r->>'grade', r->>'nationality', (r->>'fingerprint_exempt')::boolean,
             ARRAY(SELECT jsonb_array_elements_text(r->'tags')),
             r->>'person_id', (r->>'date')::date
        FROM jsonb_array_elements($1::jsonb) AS r`,
@@ -288,6 +303,26 @@ const TREES: TargetingCase[] = [
     // cohort in the resolver and not in the check is a gap the report will not show.
     name: 'not_in · client, sometimes absent',
     targeting: target('client', 'not_in', ['CL-JPMC']),
+  },
+  {
+    // FR-EMP-11. The one boolean column: in memory `String(true) === String(true)`, in
+    // SQL `fingerprint_exempt::text = 'true'`. Without the cast Postgres has no
+    // `boolean = text` operator at all and this tree cannot even run.
+    name: 'eq · fingerprint_exempt, written as a boolean',
+    targeting: target('fingerprint_exempt', 'eq', true),
+  },
+  {
+    // The same attribute written the other legal way. An author who types 'true' and an
+    // author who types true must select the same cohort, in both halves.
+    name: 'in · fingerprint_exempt, written as a string',
+    targeting: target('fingerprint_exempt', 'in', ['true']),
+  },
+  {
+    // The PD-22 seam on a boolean: the cohorts whose flag is NULL must match, exactly
+    // as `undefined` does in memory. `fingerprint_exempt::text <> ALL(...)` alone is
+    // NULL for them and they drop out of the completeness check but not the resolver.
+    name: 'not_in · fingerprint_exempt, sometimes absent',
+    targeting: target('fingerprint_exempt', 'not_in', ['true']),
   },
   {
     name: 'has · tag',
@@ -400,6 +435,10 @@ describe('phase-0 gate · matches() and toSql() are one predicate', () => {
     expect(distinct((s) => s.date)).toBe(DATES.length)
     // All eight tag combinations, the empty set included.
     expect(new Set(SUBJECTS.map((s) => [...s.tags].join(','))).size).toBe(2 ** TAGS.length)
+    expect(
+      new Set(SUBJECTS.map((s) => s.fingerprint_exempt)),
+      'including the cohorts whose exemption flag is not set at all (PD-22)',
+    ).toEqual(new Set(FINGERPRINT_EXEMPT))
   })
 
   it('mirrors every subject into the cohort relation, NULLs and all', async () => {
