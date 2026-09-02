@@ -1,7 +1,7 @@
 import type { PersonGender, PersonRow, PersonStatus } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import type { Tx } from '../../platform/db/tx.js'
-import { scoped, type ScopeContext } from '../iam/index.js'
+import { scoped, type ScopeContext, type ScopeKind } from '../iam/index.js'
 
 /**
  * `person` reads and writes — the row shape and the SQL, kept apart from
@@ -55,6 +55,127 @@ function toIso(value: Date | string | null): string | null {
   return value instanceof Date ? value.toISOString() : value
 }
 
+// ------------------------------------------------------------- §2.7 data scope
+
+/**
+ * Spec §2.7's scope resolution, in one place because two files read persons.
+ *
+ * A `data_scope` row of kind `client`, `site`, `department` or `work_package` names
+ * nothing `person` carries: those four are columns of `employment_contract` (the
+ * client through the contract's site). So the grant is not a column filter at all —
+ * it is a PREDICATE OVER THE CONTRACTS, and a person is visible when ANY of his live
+ * contracts is in scope. A `legal_entity` grant stays what it always was, a column on
+ * the person himself, and `scoped()` ANDs it on top as the outer boundary.
+ *
+ * **The four kinds are OR'ed, never ANDed**, and that is a decision rather than a
+ * convenience. A `data_scope` row is a GRANT, so adding one may only ever widen what
+ * an account sees: a manager granted `site = S` and then additionally
+ * `work_package = W` elsewhere must see both, and under an intersection the second
+ * grant would have taken the first one away. It also cannot be written as one
+ * `scoped()` call, because `scoped()` CONJOINS the kinds it is handed — exactly right
+ * for the dimensions of one row, and the wrong shape for a union of grants — so each
+ * kind is passed to it on its own and the disjunction is assembled here. `scoped()`
+ * still owns every piece of SQL that touches a scope ref: the refs are data and travel
+ * in `values`, and the only strings interpolated below are this file's own constants.
+ */
+const CONTRACT_SCOPE_COLUMNS: ReadonlyArray<readonly [ScopeKind, string]> = [
+  ['client', 'scope_site.client_id'],
+  ['site', 'scope_ec.site_id'],
+  ['department', 'scope_ec.department_id'],
+  ['work_package', 'scope_ec.work_package_id'],
+]
+
+/**
+ * "This contract row is one the caller may see" — `undefined` when the context holds
+ * no contract-level grant at all, which is what makes every call site below a no-op
+ * for a legal-entity-scoped staff account.
+ *
+ * `contractAlias` is the caller's own code-side alias (`ec`, `ecs`, …), never input:
+ * the same rule `scoped()` states for its column names.
+ */
+export function contractScopeClause(
+  ctx: ScopeContext,
+  values: unknown[],
+  contractAlias: string,
+): string | undefined {
+  const granted = CONTRACT_SCOPE_COLUMNS.filter(([kind]) =>
+    ctx.scopes.some((scope) => scope.kind === kind),
+  )
+  if (granted.length === 0) return undefined
+
+  const clauses = granted.map(([kind, column]) => {
+    const before = values.length
+    // One kind per call, so `scoped()` emits exactly one `IN (…)` and the OR below
+    // stays a union of grants. It appends its refs after the values it was handed,
+    // and only those appended refs are carried back onto the caller's array.
+    const perKind = scoped(
+      {
+        text: `SELECT 1
+                 FROM employment_contract scope_ec
+                 JOIN site scope_site ON scope_site.id = scope_ec.site_id
+                WHERE scope_ec.id = ${contractAlias}.id`,
+        values: values.slice(),
+      },
+      ctx,
+      { [kind]: column },
+    )
+    values.push(...perKind.values.slice(before))
+    return `EXISTS (${perKind.text})`
+  })
+  return `(${clauses.join(' OR ')})`
+}
+
+/**
+ * "This person holds a live contract the caller may see" — the §2.7 sentence itself,
+ * as a WHERE clause over a query that aliases `person` as `p`. `undefined` when the
+ * context grants nothing at contract level, so a legal-entity-scoped account keeps
+ * seeing the person with no contract at all (a person approved out of onboarding
+ * before HR gets to his contract is still a person, FR-EMP-8).
+ *
+ * `asOfIndex` names an existing `$n` holding `ctx.asOf`; without one the date is
+ * appended here. Liveness is the contract's own `[effective_from, effective_to)`, the
+ * same half-open window every other predicate in this module uses.
+ */
+export function personInScopeClause(
+  ctx: ScopeContext,
+  values: unknown[],
+  asOfIndex?: number,
+): string | undefined {
+  const inScope = contractScopeClause(ctx, values, 'visible_ec')
+  if (!inScope) return undefined
+
+  let asOf = asOfIndex
+  if (asOf === undefined) {
+    values.push(ctx.asOf)
+    asOf = values.length
+  }
+  return `EXISTS (SELECT 1
+                    FROM employment_contract visible_ec
+                   WHERE visible_ec.person_id = p.id
+                     AND visible_ec.effective_from <= $${asOf}::date
+                     AND (visible_ec.effective_to IS NULL OR $${asOf}::date < visible_ec.effective_to)
+                     AND ${inScope})`
+}
+
+/**
+ * What `scoped()` itself is given for a query over `person`.
+ *
+ * The legal-entity column stays whenever it is granted — and ALSO when nothing at all
+ * is, because `scoped()` answers an empty grant with `FALSE` and that is the
+ * fail-closed floor a context with no scopes must keep hitting. Only a context whose
+ * grants are ALL contract-level drops it, and there `personInScopeClause()` is the
+ * floor instead: an external rep holds `client` and no legal entity (spec §2.5), and
+ * asking `scoped()` for a legal-entity column he was never granted would answer FALSE
+ * and show him nothing.
+ */
+export function personScopeColumns(ctx: ScopeContext): Partial<Record<ScopeKind, string>> {
+  const grantsLegalEntity = ctx.scopes.some((scope) => scope.kind === 'legal_entity')
+  const grantsContractScope = CONTRACT_SCOPE_COLUMNS.some(([kind]) =>
+    ctx.scopes.some((scope) => scope.kind === kind),
+  )
+  return grantsLegalEntity || !grantsContractScope ? { legal_entity: 'p.legal_entity_id' } : {}
+}
+
 /**
  * `merged` is NOT a column: it is true only when the CALLER followed a redirect to
  * reach this row (`PersonService.byJobNumber`'s own contract). `get()` never follows
@@ -105,19 +226,32 @@ export async function readPersonRowOrThrow(queryable: Queryable, id: string): Pr
 
 /**
  * By id, THROUGH `scoped()` (mandatory: a call without a `ScopeContext` throws by
- * design — `kernel/iam/index.js`'s own contract). A row outside the caller's granted
- * legal entity comes back as no row at all, which is what lets the service answer a
- * 404 rather than confirm that somebody else's person exists.
+ * design — `kernel/iam/index.js`'s own contract) and through §2.7's contract-level
+ * predicate. A row outside the caller's granted legal entity — or belonging to a man
+ * none of whose live contracts is in the caller's scope — comes back as no row at all,
+ * which is what lets the service answer a 404 rather than confirm that somebody else's
+ * person exists.
+ *
+ * The list and this share one predicate on purpose: a scoped list in front of an
+ * unscoped `GET /persons/{id}` is the same leak with one more click before it.
  */
 export async function readScopedPersonRow(
   queryable: Queryable,
   id: string,
   ctx: ScopeContext,
 ): Promise<PersonDbRow | undefined> {
+  const values: unknown[] = [id]
+  const conditions = ['p.id = $1']
+  const inScope = personInScopeClause(ctx, values)
+  if (inScope) conditions.push(inScope)
+
   const query = scoped(
-    { text: `SELECT ${PERSON_COLUMNS} FROM person p WHERE p.id = $1`, values: [id] },
+    {
+      text: `SELECT ${PERSON_COLUMNS} FROM person p WHERE ${conditions.join(' AND ')}`,
+      values,
+    },
     ctx,
-    { legal_entity: 'p.legal_entity_id' },
+    personScopeColumns(ctx),
   )
   const { rows } = await queryable.query<PersonDbRow>(query.text, query.values)
   return rows[0]

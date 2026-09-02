@@ -116,13 +116,23 @@ export class PgPersonService implements PersonService {
 
     // FOLLOWS `merged_into_person_id`, however many merges deep (FR-EMP-5): the number
     // is on paper the client is still holding, so a merged job number is never a 404.
+    //
+    // The WALK is unscoped and the ANSWER is not, and the split is the point (P1-FIX-05).
+    // A redirect has to be followable even when the merged shell falls outside the
+    // caller's scope — otherwise a merge inside one site makes the survivor unreachable
+    // from another — but the row that comes back is re-read through the scope predicate.
+    // `readScopedPersonRow`'s own doc states the rule this once broke: «a scoped list in
+    // front of an unscoped GET /persons/{id} is the same leak with one more click before
+    // it», and a master job number is printed on the client's own paperwork, so the job
+    // number was the click.
     let id = firstId
     let followed = false
     for (let hops = 0; hops < 10; hops += 1) {
       const row = await readPersonRowOrThrow(appPool(), id)
       if (!row.merged_into_person_id) {
+        const visible = await readScopedPersonRowOrThrow(appPool(), id, ctx)
         if (await shouldAuditPersonRead(ctx, id)) await auditPersonRead(ctx, id)
-        return project('person', mapPersonRow(row, followed), ctx) as PersonRow
+        return project('person', mapPersonRow(visible, followed), ctx) as PersonRow
       }
       id = row.merged_into_person_id
       followed = true
@@ -206,7 +216,10 @@ export class PgPersonService implements PersonService {
 
   async update(id: string, input: UpdatePersonInput, ctx: ScopeContext): Promise<PersonRow> {
     return inTransaction(async (tx) => {
-      const before = await readPersonRowOrThrow(tx, id)
+      // Scoped, so a write is refused for exactly the rows a read is (P1-FIX-05): an
+      // account that cannot see a man may not edit or archive him either, and the
+      // `before` snapshot the audit event carries is the one the caller was entitled to.
+      const before = await readScopedPersonRowOrThrow(tx, id, ctx)
 
       if (input.national_id !== undefined && input.national_id !== null && input.national_id !== before.national_id) {
         const candidateId = await findLiveNationalIdHolder(tx, input.national_id)
@@ -246,7 +259,7 @@ export class PgPersonService implements PersonService {
 
   async archive(id: string, reason: string, ctx: ScopeContext): Promise<PersonRow> {
     return inTransaction(async (tx) => {
-      const before = await readPersonRowOrThrow(tx, id)
+      const before = await readScopedPersonRowOrThrow(tx, id, ctx)
       await archivePerson(tx, id)
       const after = await readPersonRowOrThrow(tx, id)
 

@@ -22,6 +22,7 @@ import {
   seedPersonFixture,
   type ExternalRepFixture,
   type OrgFixture,
+  type PersonFixture,
 } from '../../fixtures/p1/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
@@ -92,12 +93,32 @@ const UNASSIGNED_PERSONS = 1
 /** What a staff account with a legal-entity scope sees. */
 const ESTATE_PERSONS = IN_SCOPE_PERSONS + OUT_OF_SCOPE_PERSONS + UNASSIGNED_PERSONS
 
+/**
+ * One seeded man as the job-number cases need him: his id AND the master job number the
+ * fixture gave him, carried together so a case that asks for the SAME man by both keys
+ * cannot silently drift onto two different people.
+ *
+ * `PersonFixture.masterJobNumber` is `string | null` because FR-EMP-8 withholds the
+ * number from a DRAFT person until HR approves him. Nobody in this world is a draft, so a
+ * null here is a broken fixture rather than a case to handle, and it fails loudly instead
+ * of reaching the route as the literal text `null`.
+ */
+type Man = { id: string; jobNumber: string }
+
+function manOf(person: PersonFixture | undefined): Man {
+  if (!person?.masterJobNumber) throw new Error('seedWorld seeded a person with no job number')
+  return { id: person.id, jobNumber: person.masterJobNumber }
+}
+
 type World = {
   repOrg: OrgFixture
   otherOrg: OrgFixture
   rep: ExternalRepFixture
   inScopePersonIds: string[]
   outOfScopePersonIds: string[]
+  /** One man on each side of the boundary, by both of his keys. */
+  inScopeMan: Man
+  outOfScopeMan: Man
   unassignedPersonId: string
 }
 
@@ -111,7 +132,7 @@ async function seedWorld(): Promise<World> {
   const repOrg = await seedOrgFixture({ n: 1 })
   const otherOrg = await seedOrgFixture({ n: 2 })
 
-  const inScopePersonIds: string[] = []
+  const inScope: PersonFixture[] = []
   for (let n = 1; n <= IN_SCOPE_PERSONS; n += 1) {
     const person = await seedPersonFixture({
       n,
@@ -124,10 +145,10 @@ async function seedWorld(): Promise<World> {
       departmentId: repOrg.openDepartmentId,
       isPrimary: true,
     })
-    inScopePersonIds.push(person.id)
+    inScope.push(person)
   }
 
-  const outOfScopePersonIds: string[] = []
+  const outOfScope: PersonFixture[] = []
   for (let n = 1; n <= OUT_OF_SCOPE_PERSONS; n += 1) {
     const person = await seedPersonFixture({
       n: 20 + n,
@@ -140,7 +161,7 @@ async function seedWorld(): Promise<World> {
       departmentId: otherOrg.openDepartmentId,
       isPrimary: true,
     })
-    outOfScopePersonIds.push(person.id)
+    outOfScope.push(person)
   }
 
   const unassigned = await seedPersonFixture({ n: 40, nationalId: '9930000001' })
@@ -150,8 +171,10 @@ async function seedWorld(): Promise<World> {
     repOrg,
     otherOrg,
     rep,
-    inScopePersonIds,
-    outOfScopePersonIds,
+    inScopePersonIds: inScope.map((person) => person.id),
+    outOfScopePersonIds: outOfScope.map((person) => person.id),
+    inScopeMan: manOf(inScope[0]),
+    outOfScopeMan: manOf(outOfScope[0]),
     unassignedPersonId: unassigned.id,
   }
 }
@@ -284,6 +307,92 @@ describe('§7.3 · a rep scoped to one client sees that client and nothing else'
 
     const other = await repAgent.get(`/api/persons/${outsider}`)
     expect([403, 404], `status was ${other.status}`).toContain(other.status)
+  })
+
+  it('scopes the master-job-number lookup the same way — the number is on the client’s paperwork', async () => {
+    // The case above with the click TAKEN AWAY (P1-FIX-05). `GET /persons/{id}` read
+    // through `readScopedPersonRowOrThrow` and `GET /persons/by-job-number/{n}` read
+    // through the UNSCOPED `readPersonRowOrThrow`, so one account got a 404 from the id
+    // route and the other client’s man — name, hire_date, phone, ss_number, notes — out of
+    // the job-number route. A person id is a ULID nobody guesses. A master job number is
+    // five digits printed on the client’s own paperwork and typed into F3 all day, so the
+    // lookup that was trivial to reach was the one that was not scoped, which is the worst
+    // way round it could have been. `readScopedPersonRow`’s own doc had already written
+    // down the rule this broke: «a scoped list in front of an unscoped GET /persons/{id}
+    // is the same leak with one more click before it».
+    //
+    // REVERTING is one line in `person.service.ts`’s `byJobNumber`: drop the
+    // `readScopedPersonRowOrThrow` re-read of the terminal row and project the unscoped
+    // `row` the merge walk is already holding. The WALK must stay unscoped — a redirect
+    // has to be followable, or a merge inside one site makes the survivor unreachable from
+    // another (`merge.spec.ts`) — so it is the SPLIT between an unscoped walk and a scoped
+    // answer that is the fix, and the split is what this case pins.
+    const { inScopeMan, outOfScopeMan } = world
+
+    // The control, stated first and deliberately, for the reason the id case states its
+    // positive half first: a handler that refuses everything, or a job number that was
+    // never seeded, refuses the rep for a reason that has nothing to do with scope. The
+    // estate-scoped staff account asks for the SAME url and gets the man back, so the url
+    // is right, the number is real, and the lookup is wired to something.
+    const staffLookup = await staffAgent.get(
+      `/api/persons/by-job-number/${outOfScopeMan.jobNumber}`,
+    )
+    expect(staffLookup.status, staffLookup.text).toBe(200)
+    expect((staffLookup.body as { id: string }).id).toBe(outOfScopeMan.id)
+
+    // Refused over HTTP, and refused the way the id route refuses him: a status that tells
+    // him nothing, and — the half that matters — a body with no FILE in it. Not «no id in
+    // the body»: what the unscoped read handed over was the man’s name, his hire date, his
+    // phone, his SS number and the notes somebody wrote about him, and a refusal that
+    // carries any one of those is not a refusal.
+    const byId = await repAgent.get(`/api/persons/${outOfScopeMan.id}`)
+    const byNumber = await repAgent.get(`/api/persons/by-job-number/${outOfScopeMan.jobNumber}`)
+    for (const [route, response] of [
+      ['id', byId],
+      ['job number', byNumber],
+    ] as const) {
+      expect([403, 404], `the ${route} route answered ${response.status}`).toContain(
+        response.status,
+      )
+      const body = response.body as Record<string, unknown>
+      for (const field of ['name_ar', 'hire_date', 'phone', 'ss_number', 'notes']) {
+        expect(Object.keys(body), `the ${route} route returned ${field}`).not.toContain(field)
+      }
+    }
+
+    // Now the half that fails when the fix is reverted — and the reason it cannot be the
+    // HTTP half today. `by-job-number` declares only `identity.person.read`
+    // (`person.controller.ts`), and an external session can never satisfy an `identity.*`
+    // code however the grid is written (PD-34), so both refusals above are the PERMISSION
+    // GUARD’s and this rep never reaches the scope predicate at all. A case that stopped
+    // there would be the exact shape this repo has already shipped: a control that is
+    // present, green and dead. The HTTP half is written anyway, because that guard is one
+    // decorator and the argument for widening it is inside the defect itself — the number
+    // is on the client’s paperwork, the rep is the man holding the paperwork — and on the
+    // day somebody adds `portals.person.read` to that route, those four assertions are
+    // what notice whether the scope predicate was underneath it.
+    //
+    // So the law is pinned at the layer that owns it, with the rep’s OWN ScopeContext, the
+    // same way `it('the service says the same thing when called directly')` below pins the
+    // list rather than trusting the route to keep saying it.
+    const persons = createPersonService()
+    const ctx = await scopeOf(world.rep)
+
+    // «does not exist» and not merely «some error»: `notFound()` in the controller turns
+    // exactly that phrase into the 404 the caller must get, so a refusal worded any other
+    // way is a 500 — which is itself an answer, and the answer is «he is there».
+    await expect(persons.byJobNumber(outOfScopeMan.jobNumber, ctx)).rejects.toThrow(
+      /does not exist/,
+    )
+
+    // And the half that stops the case being satisfied by breaking the lookup instead of
+    // scoping it: the rep’s OWN client’s man still comes back by number. «Refused» above
+    // therefore means «not yours» and not «`byJobNumber` throws».
+    const own = await persons.byJobNumber(inScopeMan.jobNumber, ctx)
+    expect(own.id, 'the rep’s own client’s man, by the number on the paperwork').toBe(
+      inScopeMan.id,
+    )
+    expect(own.master_job_number).toBe(inScopeMan.jobNumber)
   })
 
   it('the service says the same thing when called directly', async () => {

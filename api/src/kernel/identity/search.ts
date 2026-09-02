@@ -3,6 +3,11 @@ import { appPool } from '../../platform/db/pool.js'
 import { createAuditWriter } from '../audit/index.js'
 import { scoped, type ScopeContext } from '../iam/index.js'
 import type { ListResult, PersonListQuery } from './index.js'
+import {
+  contractScopeClause,
+  personInScopeClause,
+  personScopeColumns,
+} from './person.repository.js'
 
 /**
  * `GET /persons` — E-1's one search box (F3), case A5's own file.
@@ -75,6 +80,27 @@ export async function searchPersons(
   const asOfIdx = 1
   const conditions: string[] = []
 
+  // §2.7, twice over. `andFilterScope()` narrows the ?site / ?attendance_type / ?tag
+  // probes to contracts the caller may see, so a rep cannot use a filter as an oracle
+  // about where else his client's man works; `andRowScope` narrows the row's OWN
+  // aggregates, so `sites[]`, `attendance_types[]` and `tags[]` never name a posting
+  // outside the caller's scope. Both are empty — and every use below a no-op — for a
+  // legal-entity-scoped staff account, which is every staff account in phase 1.
+  //
+  // The filter half is built ON FIRST USE and memoised, and that is not a micro
+  // optimisation: `contractScopeClause` appends the scope refs to `values`, and a
+  // parameter that ends up in no clause makes Postgres refuse the whole statement with
+  // «could not determine data type of parameter $n». Memoised rather than rebuilt so
+  // the three filters share one set of refs.
+  let filterScope: string | undefined | null = null
+  const andFilterScope = (): string => {
+    if (filterScope === null) filterScope = contractScopeClause(ctx, values, 'ecs') ?? undefined
+    return filterScope === undefined ? '' : ` AND ${filterScope}`
+  }
+  // The LEFT JOIN is always in the query, so this one is always used.
+  const rowScope = contractScopeClause(ctx, values, 'ec')
+  const andRowScope = rowScope ? ` AND ${rowScope}` : ''
+
   // FR-EMP-8: a person field onboarding created and HR has not approved is not a
   // member of the workforce E-1 lists by default.
   if (!query.include_drafts) conditions.push("p.status <> 'draft'")
@@ -102,7 +128,7 @@ export async function searchPersons(
       `EXISTS (SELECT 1 FROM employment_contract ecs
                 WHERE ecs.person_id = p.id AND ecs.site_id = $${i}
                   AND ecs.effective_from <= $${asOfIdx}::date
-                  AND (ecs.effective_to IS NULL OR $${asOfIdx}::date < ecs.effective_to))`,
+                  AND (ecs.effective_to IS NULL OR $${asOfIdx}::date < ecs.effective_to)${andFilterScope()})`,
     )
   }
 
@@ -113,7 +139,7 @@ export async function searchPersons(
       `EXISTS (SELECT 1 FROM employment_contract ecs
                 WHERE ecs.person_id = p.id AND ecs.attendance_type = $${i}
                   AND ecs.effective_from <= $${asOfIdx}::date
-                  AND (ecs.effective_to IS NULL OR $${asOfIdx}::date < ecs.effective_to))`,
+                  AND (ecs.effective_to IS NULL OR $${asOfIdx}::date < ecs.effective_to)${andFilterScope()})`,
     )
   }
 
@@ -126,7 +152,7 @@ export async function searchPersons(
                 WHERE tms.subject_kind = 'contract' AND ecs.person_id = p.id
                   AND tms.tag_id = $${i}
                   AND tms.valid_from <= $${asOfIdx}::date
-                  AND (tms.valid_to IS NULL OR $${asOfIdx}::date < tms.valid_to))`,
+                  AND (tms.valid_to IS NULL OR $${asOfIdx}::date < tms.valid_to)${andFilterScope()})`,
     )
   }
 
@@ -140,6 +166,15 @@ export async function searchPersons(
     }
   }
 
+  // §2.7's own sentence: a `data_scope` row of kind client/site/department/work_package
+  // is a predicate over `employment_contract`, and the person is visible when ANY of his
+  // live contracts is in scope. It sits in the WHERE and not in a join, so the window
+  // `count(*) OVER ()` below counts exactly the people this caller may see — INV-9's
+  // «the whole set» is the whole SCOPED set, and a rep must never learn the estate's
+  // headcount from a number at the bottom of his own list.
+  const personInScope = personInScopeClause(ctx, values, asOfIdx)
+  if (personInScope) conditions.push(personInScope)
+
   const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
 
   const baseText = `
@@ -152,7 +187,7 @@ export async function searchPersons(
       LEFT JOIN employment_contract ec
         ON ec.person_id = p.id
        AND ec.effective_from <= $${asOfIdx}::date
-       AND (ec.effective_to IS NULL OR $${asOfIdx}::date < ec.effective_to)
+       AND (ec.effective_to IS NULL OR $${asOfIdx}::date < ec.effective_to)${andRowScope}
       LEFT JOIN tag_membership tm
         ON tm.subject_kind = 'contract' AND tm.subject_ref = ec.id
        AND tm.valid_from <= $${asOfIdx}::date
@@ -163,7 +198,7 @@ export async function searchPersons(
   // The mandatory floor: a query built without a ScopeContext throws here by design
   // (kernel/iam/index.ts). `?scope=` above only ever NARROWS inside what this already
   // grants.
-  const scopedQuery = scoped({ text: baseText, values }, ctx, { legal_entity: 'p.legal_entity_id' })
+  const scopedQuery = scoped({ text: baseText, values }, ctx, personScopeColumns(ctx))
 
   const limitIdx = scopedQuery.values.length + 1
   const offsetIdx = scopedQuery.values.length + 2
