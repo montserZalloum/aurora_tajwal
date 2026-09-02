@@ -1,0 +1,86 @@
+/**
+ * Time. Three kinds of it, kept apart on purpose (PRD §3.4, CONVENTIONS §3).
+ *
+ *   validity time    — when a fact is true in the business world.
+ *                      `valid_from` / `valid_to` (NULL = open-ended), or a
+ *                      `daterange`. Overlaps are refused by
+ *                      `EXCLUDE USING gist` (see `excludeOverlap`).
+ *   decision time    — which rule set produced a number. Snapshotted on the
+ *                      payroll run, never re-derived from "the rules today".
+ *   transaction time — when the row was written. `timestamptz`, append-only.
+ *
+ * All business dates are computed in Asia/Amman. The database session timezone is
+ * UTC and stays that way; conversion happens here and nowhere else. A `new Date()`
+ * scattered through a service is how a night shift ends up on the wrong day, and a
+ * day on the wrong side of a month boundary is a wrong payslip.
+ */
+
+export const BUSINESS_TIMEZONE = process.env.BUSINESS_TIMEZONE ?? 'Asia/Amman'
+
+/** A business date as `yyyy-MM-dd`. Not a Date — a Date is an instant, this is a day. */
+export type BusinessDate = string
+
+const dayFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: BUSINESS_TIMEZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+/** The business date an instant falls on, in Asia/Amman. */
+export function toBusinessDate(at: Date): BusinessDate {
+  return dayFormatter.format(at)
+}
+
+/** Today's business date. The only place the clock is read for a date. */
+export function today(now: Date = new Date()): BusinessDate {
+  return toBusinessDate(now)
+}
+
+const BUSINESS_DATE = /^\d{4}-\d{2}-\d{2}$/
+
+export function assertBusinessDate(value: string): BusinessDate {
+  if (!BUSINESS_DATE.test(value)) {
+    throw new TypeError(`not a business date (expected yyyy-MM-dd): ${value}`)
+  }
+  return value
+}
+
+/**
+ * The as-of predicate for an effective-dated table, as a SQL fragment with two
+ * positional placeholders' worth of the same date:
+ *
+ *   valid_from <= $1 AND (valid_to IS NULL OR $1 < valid_to)
+ *
+ * Half-open `[from, to)` throughout, matching the `daterange(..., '[)')` the
+ * exclusion constraints use. A closed upper bound is how two "current" rows end up
+ * valid on the same day.
+ */
+export function asOf(alias?: string): string {
+  const q = alias ? `${alias}.` : ''
+  return `${q}valid_from <= $1 AND (${q}valid_to IS NULL OR $1 < ${q}valid_to)`
+}
+
+/**
+ * The DDL for "these rows may not overlap in time for the same key".
+ *
+ *   ALTER TABLE <table> ADD CONSTRAINT <table>_no_overlap
+ *     EXCLUDE USING gist (<key> WITH =, daterange(valid_from, valid_to, '[)') WITH &&);
+ *
+ * `key` may be several columns. Needs btree_gist (migration 0001) for the equality
+ * part of a non-geometric key.
+ */
+export function excludeOverlap(
+  table: string,
+  key: string | readonly string[],
+  opts: { from?: string; to?: string; where?: string } = {},
+): string {
+  const keys = (typeof key === 'string' ? [key] : key).map((k) => `${k} WITH =`).join(', ')
+  const from = opts.from ?? 'valid_from'
+  const to = opts.to ?? 'valid_to'
+  const where = opts.where ? ` WHERE (${opts.where})` : ''
+  return (
+    `ALTER TABLE ${table} ADD CONSTRAINT ${table}_no_overlap ` +
+    `EXCLUDE USING gist (${keys}, daterange(${from}, ${to}, '[)') WITH &&)${where};`
+  )
+}

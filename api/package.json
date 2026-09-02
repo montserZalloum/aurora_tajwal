@@ -10,9 +10,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "perf": "vitest run --mode perf",
-    "db:migrate": "node --experimental-strip-types src/platform/db/migrate.cli.ts",
-    "db:reset": "node --experimental-strip-types src/platform/db/reset.cli.ts",
-    "db:seed": "node --experimental-strip-types db/seed/index.ts"
+    "db:migrate": "tsx src/platform/db/migrate.cli.ts",
+    "db:reset": "tsx src/platform/db/reset.cli.ts",
+    "db:seed": "tsx db/seed/index.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.3",
@@ -45,6 +45,7 @@
     "@types/supertest": "^6.0.3",
     "drizzle-kit": "^0.31.10",
     "supertest": "^7.1.4",
+    "tsx": "^4.20.6",
     "typescript": "~6.0.2",
     "unplugin-swc": "^1.5.11",
     "vitest": "^4.1.11"

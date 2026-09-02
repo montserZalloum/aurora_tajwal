@@ -4,7 +4,7 @@
 
 | # | Phase | Status | Started | Gate run | Last commit | Notes |
 |---|---|---|---|---|---|---|
-| 0 | Foundation | not started | | | | DD-1 to confirm at kickoff (DECISIONS.md PD-1) |
+| 0 | Foundation | in progress (last green: P0-T02) | 2026-09-02 | | e6d8dac | DD-1 confirmed at kickoff: PD-1 shipped default (Node 24 · NestJS 11 · Drizzle · PostgreSQL 16) |
 | 1 | Org, identity, access | not started | | | | |
 | 2 | Rostering | not started | | | | س6 open — ships `split_at_handover` |
 | 3 | Attendance | not started | | | | needs BioTime credentials for the live pull only; the importer works on the export files in `docs/files-sent-from-them` |
@@ -20,7 +20,8 @@ Status values: `not started` · `in progress (last green: P<n>-T<nn>)` · `parti
 
 Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer: kimi-k3 | sonnet-5 | opus-5 (orchestrator did it directly)> · <commit> · <one-line note>`
 
-(none yet)
+2026-09-02 10:30 · P0-T01 · opus-5 (orchestrator did it directly) · ee11ed9 · pnpm workspace, PostgreSQL 16 compose, NestJS 11 api skeleton, packages/contracts + packages/seed-data (PD-7 move); install · db:up · typecheck · lint · test · app build · api boot all green
+2026-09-02 10:35 · P0-T02 · opus-5 (orchestrator did it directly) · e6d8dac · db platform: migration runner (checksum-locked, advisory-locked, one transaction each), migrations 0001–0003, app role with no DELETE grant, platform/time.ts (Asia/Amman, asOf, excludeOverlap), test harness against tajwal_test; 8/8 platform specs green, db:reset rebuilds both databases from scratch
 
 ## Kimi quota log
 

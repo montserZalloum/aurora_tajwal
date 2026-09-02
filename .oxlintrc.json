@@ -16,6 +16,9 @@
     // a module's file stays a comment until its phase fills it in.
     "unicorn/no-empty-file": "off",
     // Polling a readiness probe is sequential on purpose.
-    "no-await-in-loop": "off"
+    "no-await-in-loop": "off",
+    // `pg` is CommonJS: `import pg from "pg"` then `pg.Pool` is the form that
+    // works under NodeNext ESM; the named exports are not reliably reachable.
+    "import/no-named-as-default-member": "off"
   }
 }

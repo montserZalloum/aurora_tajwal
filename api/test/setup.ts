@@ -1,0 +1,112 @@
+import { fileURLToPath } from 'node:url'
+import pg from 'pg'
+import { beforeAll, afterAll, beforeEach } from 'vitest'
+import { loadEnv } from '../src/platform/env.js'
+import { dbConfig } from '../src/platform/db/config.js'
+import { migrate } from '../src/platform/db/migrate.js'
+import { closePool } from '../src/platform/db/pool.js'
+
+/**
+ * The API test harness. Tests run against a real PostgreSQL (`tajwal_test`) —
+ * exclusion constraints, partitions, grants and triggers are the invariants, and a
+ * fake database cannot prove any of them (PD-5).
+ *
+ * Migrations are applied once per run (guarded by the runner's advisory lock, so
+ * parallel files do not race), and every table is truncated before each test file.
+ * Truncation runs as the owner: the app role has no TRUNCATE grant, which is the
+ * point of migration 0002.
+ */
+
+const MIGRATIONS = fileURLToPath(new URL('../db/migrations', import.meta.url))
+
+loadEnv()
+
+let owner: pg.Pool
+let migrated = false
+
+/** Owner-privileged pool: setup, fixtures, truncation, and asserting grants. */
+export function ownerPool(): pg.Pool {
+  if (!owner) owner = new pg.Pool({ connectionString: dbConfig().ownerUrl, max: 4 })
+  return owner
+}
+
+/**
+ * A pool connected as the least-privileged application role. Invariant tests use it
+ * to attempt the violation — `DELETE` on a business table, `UPDATE` on an
+ * append-only one — and assert `insufficient_privilege` (INV-10).
+ */
+export function appRolePool(): pg.Pool {
+  const config = dbConfig()
+  return new pg.Pool({ connectionString: config.appUrl, max: 2 })
+}
+
+/**
+ * Tables a test must never truncate.
+ *
+ * `legal_entity` is created AND populated by migration 0003: it is the reserved
+ * «الشركة» dimension every scoped table defaults to and references, so emptying it
+ * would cascade the whole schema away and leave later inserts with no default to
+ * resolve. It is reference data owned by the migration, not state owned by a test.
+ * Everything seeded by `pnpm db:seed` is fair game and gets truncated.
+ */
+const PRESERVED = new Set(['legal_entity'])
+
+/** Every table the migrations created, excluding the runner's own bookkeeping. */
+export async function businessTables(): Promise<string[]> {
+  const { rows } = await ownerPool().query<{ tablename: string }>(
+    `SELECT c.relname AS tablename
+       FROM pg_class c
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public'
+        AND c.relkind IN ('r', 'p')
+        AND c.relispartition = false
+        AND c.relname <> 'schema_migration'
+      ORDER BY 1`,
+  )
+  return rows.map((r) => r.tablename)
+}
+
+/**
+ * Reference rows a migration created and every test assumes. Asserted rather than
+ * assumed: a migration runs once, so a database whose row was destroyed — by an
+ * older harness, by a stray TRUNCATE in a test — would stay broken forever with a
+ * failure that points at the test, not at the cause. The insert is the same
+ * ON CONFLICT DO NOTHING the migration uses, so it is a no-op on a healthy database.
+ */
+export async function ensureReferenceData(): Promise<void> {
+  await ownerPool().query(
+    `INSERT INTO legal_entity (id, code, name_ar, name_en, is_default)
+     VALUES ('00000000000000000000000000', 'TAJWAL', 'تجوال', 'Tajwal', true)
+     ON CONFLICT (code) DO NOTHING`,
+  )
+}
+
+export async function truncateAll(): Promise<void> {
+  const tables = (await businessTables()).filter((t) => !PRESERVED.has(t))
+  if (!tables.length) return
+  const list = tables.map((t) => `"${t}"`).join(', ')
+  await ownerPool().query(`TRUNCATE ${list} RESTART IDENTITY CASCADE`)
+}
+
+beforeAll(async () => {
+  if (!migrated) {
+    const config = dbConfig()
+    await migrate({
+      ownerUrl: config.ownerUrl,
+      appRole: config.appRole,
+      appPassword: config.appPassword,
+      dir: MIGRATIONS,
+    })
+    migrated = true
+  }
+  await ensureReferenceData()
+})
+
+beforeEach(async () => {
+  await truncateAll()
+})
+
+afterAll(async () => {
+  await closePool()
+  await owner?.end()
+})
