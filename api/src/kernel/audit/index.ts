@@ -86,6 +86,13 @@ export interface OverrideService {
     subjectRef: Record<string, unknown>
     computedValue: unknown
     appliedValue: unknown
+    /**
+     * The money the deviation costs, as a Money string, computed by the module that
+     * owns the subject and passed in HERE — at proposal time, not at approval time.
+     * BR-16's whole point is that the approver sees the number before saying yes.
+     * Null only where the subject is not monetary (an attendance correction, say).
+     */
+    moneyEffect: string | null
     reasonCodeId: string
     note?: string
     proposedBy: string

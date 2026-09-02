@@ -1,0 +1,465 @@
+import {
+  RULE_KINDS,
+  type Condition,
+  type RuleKind,
+  type ScopeLevel,
+  type Targeting,
+  type TargetingAttr,
+  type TargetingOp,
+} from '@tajwal/contracts'
+import { ownerPool } from '../../setup.js'
+
+/**
+ * Phase-0 gate fixtures.
+ *
+ * Every gate spec builds its world through these, for one reason: the scenarios in
+ * gate.md overlap heavily — most of them need a template registry, a draft set, some
+ * rules and a person — and if each spec seeds its own the specs stop agreeing about
+ * what "a rule set" is long before the implementation does.
+ *
+ * Ids are deterministic and readable (`01RULE_______________0001`) so a failing
+ * assertion names something a person can grep for, and so two fixtures never collide
+ * by accident. They are ULID-shaped (26 chars, Crockford base32) because the trace id
+ * carries its partition key in its time prefix (spec §2.3) and the columns are sized
+ * for it.
+ */
+
+const BASE32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+
+/** A deterministic, readable, ULID-shaped id: `prefix` padded out to 26 characters. */
+export function fixtureId(prefix: string, n = 1): string {
+  const head = prefix.toUpperCase().replaceAll(/[^0-9A-HJKMNP-TV-Z]/g, '0')
+  const tail = String(n).padStart(4, '0').replaceAll(/[^0-9]/g, '0')
+  const filler = BASE32[0]!.repeat(Math.max(0, 26 - head.length - tail.length))
+  return (head + filler + tail).slice(0, 26)
+}
+
+// --------------------------------------------------------------- templates
+
+export type SeededTemplate = { id: string; kind: RuleKind; code: string; version: number }
+
+/**
+ * One template per kind, each with a parameter schema whose every field has a
+ * default (guardrail 1). `pay_model.monthly` is the only one with a real
+ * implementation key in P0; the rest resolve to NotImplementedTemplate.
+ */
+export async function seedTemplates(): Promise<Map<RuleKind, SeededTemplate>> {
+  const seeded = new Map<RuleKind, SeededTemplate>()
+  for (const [index, kind] of RULE_KINDS.entries()) {
+    const code = kind === 'pay_model' ? 'monthly' : 'default'
+    const id = fixtureId(`TPL${kind.replaceAll('_', '')}`, index + 1)
+    const implementationKey =
+      kind === 'pay_model' ? 'pay_model.monthly' : 'NotImplementedTemplate'
+    await ownerPool().query(
+      `INSERT INTO rule_template
+         (id, kind, code, name_ar, template_version, parameter_schema, implementation_key)
+       VALUES ($1, $2, $3, $4, 1, $5::jsonb, $6)
+       ON CONFLICT (kind, code, template_version) DO NOTHING`,
+      [id, kind, code, kind, JSON.stringify(defaultSchemaFor(kind)), implementationKey],
+    )
+    seeded.set(kind, { id, kind, code, version: 1 })
+  }
+  return seeded
+}
+
+/**
+ * A JSON-Schema-shaped parameter schema in which every field carries a default
+ * (guardrail 1: a rule set is never partially specified).
+ *
+ * These stand in for the real per-kind Zod schemas P0-T08 ships in
+ * packages/contracts/src/rules/templates/. They carry the parameters the gate specs
+ * actually set, so that `additionalProperties: false` means something: a spec that
+ * stores a parameter no schema knows about is a spec that will break the day the
+ * real schemas are enforced, and it should break here instead.
+ */
+export function defaultSchemaFor(kind: RuleKind): Record<string, unknown> {
+  const properties: Record<string, unknown> = {
+    enabled: { type: 'boolean', default: true },
+  }
+
+  switch (kind) {
+    case 'pay_model':
+      properties.salary = { type: 'string', default: '600.0000' }
+      properties.denominator_hours_per_day = { type: 'integer', default: 8 }
+      break
+    // The multipliers are a single rate applied to a bucket of hours (PRD §4.3).
+    case 'ph_multiplier':
+    case 'rest_day_multiplier':
+      properties.multiplier = { type: 'string', default: '1.5000' }
+      break
+    // BR-3 / INV-16: the pair the completeness check compares. premium must not be
+    // greater than basic — an overtime hour that costs less than a basic hour is
+    // almost always a misconfiguration, and the check has to be able to see both.
+    case 'ot_rule':
+      properties.basic_denominator = { type: 'string', default: '1.0000' }
+      properties.premium_denominator = { type: 'string', default: '1.7500' }
+      properties.basic_hourly = { type: 'string', default: '1.0000' }
+      properties.premium_flat_hourly = { type: 'string', default: '1.7500' }
+      break
+    case 'rest_proration':
+      properties.min_qualifying_days = { type: 'integer', default: 0 }
+      break
+    case 'holiday_allowance':
+      properties.bonus_multiplier = { type: 'string', default: '1.0000' }
+      break
+    default:
+      break
+  }
+
+  return {
+    type: 'object',
+    additionalProperties: false,
+    required: Object.keys(properties),
+    properties,
+  }
+}
+
+/** Registers a second version of a template — used by the template-snapshot gate. */
+export async function seedTemplateVersion(
+  base: SeededTemplate,
+  version: number,
+  extraProperty: string,
+): Promise<SeededTemplate> {
+  const id = fixtureId(`TPLV${version}${base.kind.replaceAll('_', '')}`, version)
+  const schema = defaultSchemaFor(base.kind) as {
+    properties: Record<string, unknown>
+    required: string[]
+  }
+  // A NEW template version adds an OPTIONAL parameter: it carries a default, so an
+  // activated set resolving against v1 keeps resolving unchanged, and a draft may
+  // adopt v2 without restating anything.
+  schema.properties[extraProperty] = { type: 'string', default: '0.0000' }
+  await ownerPool().query(
+    `INSERT INTO rule_template
+       (id, kind, code, name_ar, template_version, parameter_schema, implementation_key,
+        supersedes_template_id)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8)`,
+    [
+      id,
+      base.kind,
+      base.code,
+      base.kind,
+      version,
+      JSON.stringify(schema),
+      base.kind === 'pay_model' ? 'pay_model.monthly' : 'NotImplementedTemplate',
+      base.id,
+    ],
+  )
+  return { id, kind: base.kind, code: base.code, version }
+}
+
+// --------------------------------------------------------------- rule sets
+
+export type RuleSpec = {
+  id?: string
+  kind: RuleKind
+  targeting: Targeting
+  priority?: number
+  scopeLevel: ScopeLevel
+  templateId: string
+  parameters?: Record<string, unknown>
+}
+
+export type SeedRuleSetOptions = {
+  id?: string
+  name?: string
+  version?: number
+  kind?: 'system' | 'site_profile'
+  versionHash?: string
+  createdBy?: string
+  rules?: RuleSpec[]
+}
+
+/** A draft rule set with its rules. Drafts are editable; the freeze starts at activation. */
+export async function seedDraftRuleSet(options: SeedRuleSetOptions = {}): Promise<{
+  id: string
+  ruleIds: string[]
+}> {
+  const id = options.id ?? fixtureId('SET', options.version ?? 1)
+  await ownerPool().query(
+    `INSERT INTO rule_set (id, name, kind, status, version, version_hash, created_by)
+     VALUES ($1, $2, $3, 'draft', $4, $5, $6)`,
+    [
+      id,
+      options.name ?? `system v${options.version ?? 1}`,
+      options.kind ?? 'system',
+      options.version ?? 1,
+      options.versionHash ?? `hash-v${options.version ?? 1}`,
+      options.createdBy ?? 'author',
+    ],
+  )
+  const ruleIds: string[] = []
+  for (const [index, rule] of (options.rules ?? []).entries()) {
+    const ruleId = rule.id ?? fixtureId(`RULE${rule.kind.replaceAll('_', '').slice(0, 8)}`, index + 1)
+    await ownerPool().query(
+      `INSERT INTO rule (id, rule_set_id, kind, targeting, priority, scope_level, template_id, parameters)
+       VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8::jsonb)`,
+      [
+        ruleId,
+        id,
+        rule.kind,
+        JSON.stringify(rule.targeting),
+        rule.priority ?? 0,
+        rule.scopeLevel,
+        rule.templateId,
+        JSON.stringify(rule.parameters ?? {}),
+      ],
+    )
+    ruleIds.push(ruleId)
+  }
+  return { id, ruleIds }
+}
+
+/**
+ * Activates a seeded draft the way activate() will: a dry-run report first, then the
+ * lifecycle columns. Written as raw SQL rather than through the service so the gate
+ * specs for OTHER concerns do not depend on P0-T13 having landed.
+ */
+export async function activateSeededRuleSet(
+  ruleSetId: string,
+  options: { by?: string; effectiveFrom?: string; versionHash?: string } = {},
+): Promise<{ dryRunReportId: string }> {
+  const dryRunReportId = fixtureId('DRYRUN', Number(ruleSetId.slice(-4)) || 1)
+  const hash = options.versionHash ?? `hash-${ruleSetId.slice(-4)}`
+  await ownerPool().query(
+    `INSERT INTO dry_run_report (id, rule_set_id, version_hash, period, ran_by, status)
+     VALUES ($1, $2, $3, '2026-05', $4, 'complete')
+     ON CONFLICT (id) DO NOTHING`,
+    [dryRunReportId, ruleSetId, hash, options.by ?? 'activator'],
+  )
+  await ownerPool().query(
+    `UPDATE rule_set
+        SET status = 'active', effective_from = $2::date,
+            activated_by = $3, activated_at = now(), dry_run_report_id = $4
+      WHERE id = $1`,
+    [ruleSetId, options.effectiveFrom ?? '2026-01-01', options.by ?? 'activator', dryRunReportId],
+  )
+  return { dryRunReportId }
+}
+
+// ------------------------------------------------------------------- targeting
+
+/** `{ all: [ { attr, op, value } ] }` — the common single-condition shape. */
+export function target(attr: TargetingAttr, op: TargetingOp, value: Condition['value']): Targeting {
+  return { all: [condition(attr, op, value)] }
+}
+
+export function condition(
+  attr: TargetingAttr,
+  op: TargetingOp,
+  value: Condition['value'],
+): Condition {
+  return { attr, op, value }
+}
+
+// ------------------------------------------------------------------- identity
+
+export type SeedUserOptions = {
+  id?: string
+  realm?: 'staff' | 'external'
+  login?: string
+  roles?: Array<{ code: string; permissions: string[] }>
+  scopes?: Array<{ kind: string; ref: string }>
+  status?: 'invited' | 'active' | 'suspended' | 'deactivated'
+  passwordHash?: string
+}
+
+/** An account with dated role grants, permissions and data scopes. */
+export async function seedUser(options: SeedUserOptions = {}): Promise<{
+  id: string
+  login: string
+  roleIds: string[]
+}> {
+  const id = options.id ?? fixtureId('USER', 1)
+  const login = options.login ?? `user-${id.slice(-4)}`
+  const realm = options.realm ?? 'staff'
+  await ownerPool().query(
+    `INSERT INTO user_account (id, realm, login, display_name, status, password_hash, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6, 'seed')`,
+    [id, realm, login, login, options.status ?? 'active', options.passwordHash ?? null],
+  )
+
+  const roleIds: string[] = []
+  for (const [index, role] of (options.roles ?? []).entries()) {
+    const roleId = fixtureId(`ROLE${role.code.replaceAll('_', '').slice(0, 10)}`, index + 1)
+    await ownerPool().query(
+      `INSERT INTO role (id, code, name_ar, realm, is_system)
+       VALUES ($1, $2, $2, $3, true) ON CONFLICT (code) DO NOTHING`,
+      [roleId, role.code, realm],
+    )
+    const { rows } = await ownerPool().query<{ id: string }>(
+      'SELECT id FROM role WHERE code = $1',
+      [role.code],
+    )
+    const actualRoleId = rows[0]?.id ?? roleId
+    roleIds.push(actualRoleId)
+
+    for (const [p, code] of role.permissions.entries()) {
+      const [module = '', entity = '', action = ''] = code.split('.')
+      const permissionId = fixtureId(`PERM${code.replaceAll('.', '').slice(0, 10)}`, p + 1)
+      await ownerPool().query(
+        `INSERT INTO permission (id, code, module, entity, action, is_sensitive)
+         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (code) DO NOTHING`,
+        [permissionId, code, module, entity, action, action === 'activate' || action === 'approve'],
+      )
+      const { rows: pr } = await ownerPool().query<{ id: string }>(
+        'SELECT id FROM permission WHERE code = $1',
+        [code],
+      )
+      await ownerPool().query(
+        `INSERT INTO role_permission (role_id, permission_id) VALUES ($1, $2)
+         ON CONFLICT DO NOTHING`,
+        [actualRoleId, pr[0]?.id],
+      )
+    }
+
+    await ownerPool().query(
+      `INSERT INTO user_role (id, user_account_id, role_id, granted_by, valid_from)
+       VALUES ($1, $2, $3, 'seed', DATE '2020-01-01')`,
+      [fixtureId(`UR${id.slice(-4)}`, index + 1), id, actualRoleId],
+    )
+  }
+
+  for (const [index, scope] of (options.scopes ?? []).entries()) {
+    await ownerPool().query(
+      `INSERT INTO data_scope (id, user_account_id, scope_kind, scope_ref, granted_by, valid_from)
+       VALUES ($1, $2, $3, $4, 'seed', DATE '2020-01-01')`,
+      [fixtureId(`DS${id.slice(-4)}`, index + 1), id, scope.kind, scope.ref],
+    )
+  }
+
+  return { id, login, roleIds }
+}
+
+// --------------------------------------------------------------- reason codes
+
+export async function seedReasonCode(
+  options: { domain?: string; code?: string; requiresNote?: boolean } = {},
+): Promise<string> {
+  const id = fixtureId(`RSN${(options.code ?? 'ADJ').replaceAll('_', '')}`, 1)
+  await ownerPool().query(
+    `INSERT INTO reason_code (id, domain, code, name_ar, requires_note)
+     VALUES ($1, $2, $3, $3, $4) ON CONFLICT (domain, code) DO NOTHING`,
+    [id, options.domain ?? 'payroll', options.code ?? 'ADJ', options.requiresNote ?? true],
+  )
+  const { rows } = await ownerPool().query<{ id: string }>(
+    'SELECT id FROM reason_code WHERE domain = $1 AND code = $2',
+    [options.domain ?? 'payroll', options.code ?? 'ADJ'],
+  )
+  return rows[0]?.id ?? id
+}
+
+// ------------------------------------------------------- sessions and access
+//
+// Added after the first wave of gate specs: three of them hand-rolled the same
+// `session` INSERT and two hand-rolled the same `field_visibility` INSERT. Local
+// copies of a fixture are how two specs quietly stop agreeing about what a session
+// is. The specs written before these existed still carry their own helpers; the
+// P0-T07 brief consolidates them.
+
+/** An open, unexpired session. `buildScopeContext()` is the only route to a Principal. */
+export async function seedSession(
+  userAccountId: string,
+  options: { realm?: 'staff' | 'external'; expiresInHours?: number; revoked?: boolean } = {},
+): Promise<string> {
+  const id = fixtureId(`SESS${userAccountId.slice(-4)}`, 1)
+  await ownerPool().query(
+    `INSERT INTO session (id, user_account_id, realm, expires_at, revoked_at)
+     VALUES ($1, $2, $3, now() + make_interval(hours => $4), $5)`,
+    [
+      id,
+      userAccountId,
+      options.realm ?? 'staff',
+      options.expiresInHours ?? 12,
+      options.revoked ? new Date().toISOString() : null,
+    ],
+  )
+  return id
+}
+
+export type FieldVisibilityRow = {
+  roleId: string
+  entity: string
+  field: string
+  visibility: 'visible' | 'masked' | 'hidden'
+}
+
+export async function seedFieldVisibility(rows: readonly FieldVisibilityRow[]): Promise<void> {
+  for (const row of rows) {
+    await ownerPool().query(
+      `INSERT INTO field_visibility (role_id, entity, field, visibility)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (role_id, entity, field) DO UPDATE SET visibility = EXCLUDED.visibility`,
+      [row.roleId, row.entity, row.field, row.visibility],
+    )
+  }
+}
+
+/**
+ * A dated grant that has already expired. Role grants and data scopes expire on
+ * their own rather than being revoked by someone remembering to revoke them
+ * (migration 0005), so "yesterday's cover arrangement is gone today" has to be
+ * testable without waiting a day.
+ */
+export async function seedExpiredScope(
+  userAccountId: string,
+  scope: { kind: string; ref: string },
+): Promise<void> {
+  await ownerPool().query(
+    `INSERT INTO data_scope (id, user_account_id, scope_kind, scope_ref, granted_by, valid_from, valid_to)
+     VALUES ($1, $2, $3, $4, 'seed', DATE '2020-01-01', DATE '2020-06-01')`,
+    [fixtureId(`DSEXP${userAccountId.slice(-4)}`, 1), userAccountId, scope.kind, scope.ref],
+  )
+}
+
+// --------------------------------------------------------------- dry runs
+//
+// activateSeededRuleSet() writes a dry-run report AND flips the set to active. Every
+// "activation is blocked because …" scenario needs the first half without the second,
+// which is exactly the state a real draft is in between `pnpm dry-run` and `activate`.
+
+export async function attachDryRunReport(
+  ruleSetId: string,
+  options: { by?: string; versionHash?: string; period?: string; rows?: unknown[] } = {},
+): Promise<string> {
+  const id = fixtureId(`DRAFTRUN${ruleSetId.slice(-4)}`, 1)
+  const rows = options.rows ?? []
+  await ownerPool().query(
+    `INSERT INTO dry_run_report (id, rule_set_id, version_hash, period, ran_by, status, row_count, rows)
+     SELECT $1, id, COALESCE($3, version_hash), $4, $5, 'complete', $6, $7::jsonb
+       FROM rule_set WHERE id = $2`,
+    [
+      id,
+      ruleSetId,
+      options.versionHash ?? null,
+      options.period ?? '2026-05',
+      options.by ?? 'author',
+      rows.length,
+      JSON.stringify(rows),
+    ],
+  )
+  return id
+}
+
+export async function attachCompletenessReport(
+  ruleSetId: string,
+  options: { by?: string; versionHash?: string; rows?: unknown[]; errorCount?: number } = {},
+): Promise<string> {
+  const id = fixtureId(`CMPL${ruleSetId.slice(-4)}`, 1)
+  const rows = options.rows ?? []
+  await ownerPool().query(
+    `INSERT INTO completeness_report
+       (id, rule_set_id, version_hash, ran_by, error_count, warning_count, rows)
+     SELECT $1, id, COALESCE($3, version_hash), $4, $5, 0, $6::jsonb
+       FROM rule_set WHERE id = $2`,
+    [
+      id,
+      ruleSetId,
+      options.versionHash ?? null,
+      options.by ?? 'author',
+      options.errorCount ?? 0,
+      JSON.stringify(rows),
+    ],
+  )
+  return id
+}

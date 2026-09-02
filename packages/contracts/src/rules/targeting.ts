@@ -16,6 +16,23 @@ import { SCOPE_LEVELS, type ScopeLevel } from './scope.js'
  *   person `in`     — only these people.
  *   person `not_in` — everyone matching the rest, except these.
  * Both make the rule person-scoped.
+ *
+ * ## Two semantics the compiler must get identically right (PD-22, PD-23)
+ *
+ * **An absent attribute satisfies a negative condition.** If a subject has no
+ * `department`, then `department not_in ['X']` MATCHES. In JavaScript that falls out
+ * naturally; in SQL it does not — `col <> ALL(...)` is NULL for a NULL column and the
+ * row silently drops out. The SQL side must therefore be written
+ * `(col IS NULL OR col <> ALL(...))`, and `not` groups must be NULL-safe throughout.
+ * This is not a technicality: `not_in` means "everyone matching the rest, except
+ * these" (third meeting §4.2), and someone with no department is part of everyone.
+ * The two halves disagreeing here is how the completeness check reports gaps that
+ * are not gaps and misses ones that are.
+ *
+ * **`between` is half-open, `[from, to)`, and `to: null` is open-ended.** The same
+ * convention as every dated table in the schema (CONVENTIONS §3's
+ * `daterange(valid_from, valid_to, '[)')`). A closed upper bound is how two "current"
+ * periods end up both matching on the same day.
  */
 
 export const TARGETING_ATTRS = [

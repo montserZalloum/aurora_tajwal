@@ -53,10 +53,14 @@ export type ScopedQuery = { text: string; values: unknown[] }
  * not carry is not filtered on.
  */
 export function scoped(
-  _query: ScopedQuery,
-  _ctx: ScopeContext | undefined,
+  query: ScopedQuery,
+  ctx: ScopeContext | undefined,
   _entityScopeColumns: Partial<Record<ScopeKind, string>>,
 ): ScopedQuery {
+  // The missing-context guard is CONTRACT, not implementation, so it is live from
+  // day one: an unscoped query must never be answerable, not even by an unfinished
+  // build. `where` names the query so the 500 points at the caller that forgot.
+  if (!ctx) throw new MissingScopeContext(query.text.slice(0, 120))
   throw new Error('scoped() is implemented by P0-T07')
 }
 

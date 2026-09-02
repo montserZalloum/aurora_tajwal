@@ -37,7 +37,29 @@ export const DOMAIN_ERROR_CODES = {
   ReasonRequired: 'ReasonRequired',
   /** Same Idempotency-Key, different request body. 422. */
   IdempotencyKeyConflict: 'IdempotencyKeyConflict',
+  /** A payload failed its schema — targeting, parameters, scope_level. 422 with per-field details. */
+  ValidationFailed: 'ValidationFailed',
+  /** activate() while a completeness WARNING is still unacknowledged. 409. */
+  WarningsUnacknowledged: 'WarningsUnacknowledged',
+  /** Wrong login or password. 401 — deliberately indistinguishable between the two. */
+  InvalidCredentials: 'InvalidCredentials',
+  /** Too many failed attempts; the account is locked until `details.locked_until`. 429. */
+  AccountLocked: 'AccountLocked',
+  /** The session row is revoked or expired. 401. */
+  SessionInvalid: 'SessionInvalid',
 } as const
+
+/**
+ * The per-field shape of a 422. One array, so a form can bind errors to inputs
+ * without parsing prose: `details.fields = [{ path, code, message_ar, message_en }]`.
+ */
+export type FieldError = {
+  /** Dotted path into the submitted payload, e.g. `targeting.all.0.attr`, `parameters.salary`. */
+  path: string
+  code: string
+  message_ar: string
+  message_en: string
+}
 
 export type DomainErrorCode = (typeof DOMAIN_ERROR_CODES)[keyof typeof DOMAIN_ERROR_CODES]
 
@@ -77,9 +99,15 @@ export class DomainError extends Error {
  * The halt. `details.rules` carries BOTH rule ids and `details.subject` the vector
  * that matched them, because the person who has to fix this needs to know which two
  * rules and for whom — not that "a conflict occurred".
+ *
+ * The two ids are sorted ascending (PD-25). That is a presentation decision, not a
+ * precedence one: the message has to be reproducible in a test, a log line and a
+ * screenshot, and two runs naming the same pair in different orders look like two
+ * different faults. Nothing anywhere may read the order as "the winner".
  */
 export class AmbiguousRuleResolution extends DomainError {
   constructor(args: { kind: string; subject: Record<string, unknown>; rules: [string, string] }) {
+    const rules = [...args.rules].sort() as [string, string]
     super({
       code: DOMAIN_ERROR_CODES.AmbiguousRuleResolution,
       status: 409,
@@ -87,7 +115,7 @@ export class AmbiguousRuleResolution extends DomainError {
       messageEn:
         `two rules tie on (scope_level, priority) for kind ${args.kind}; ` +
         'resolution halts rather than picking one',
-      details: { kind: args.kind, subject: args.subject, rules: args.rules },
+      details: { kind: args.kind, subject: args.subject, rules },
     })
   }
 }

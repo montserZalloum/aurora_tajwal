@@ -1,0 +1,463 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import {
+  MASKED_VALUE,
+  buildScopeContext,
+  createAuthService,
+  project,
+  type Realm,
+  type ScopeContext,
+} from '../../src/kernel/iam/index.js'
+import { fixtureId, seedUser } from '../fixtures/p0/index.js'
+import { ownerPool } from '../setup.js'
+import {
+  FIELD_MATRIX,
+  OVERRIDE_APPROVAL_PERMISSIONS,
+  OVERRIDE_PROPOSAL_PERMISSIONS,
+  PERMISSIONS,
+  PERMISSION_MATRIX,
+  ROLES,
+  ROLE_REALM,
+  RULE_ACTIVATION_PERMISSIONS,
+  RULE_AUTHORING_PERMISSIONS,
+  SENSITIVE_FIELDS,
+  SENSITIVE_PERMISSIONS,
+  allowedPermissions,
+  fieldRowsFor,
+  permissionRowsFor,
+  rolesAllowed,
+  type PermissionCode,
+  type RoleCode,
+  type SensitiveEntity,
+} from './matrix.js'
+
+/**
+ * The authorisation matrix suite — gate.md §2: "every P0 `(role, permission)` and
+ * `(role, entity, field)` row asserted allow/deny — generated from `matrix.ts`, so a
+ * row added to the table without a matching seed fails". Green when P0-T07 lands the
+ * IAM kernel (`can()`, `project()`, `buildScopeContext()`).
+ *
+ * The generation is literal: `matrix.ts` is the only source of both the assertion and
+ * the seed. Each role is seeded with exactly the grants its ALLOW rows name, and then
+ * every row — allow and deny — is asserted. So a row added to the table with no
+ * matching grant fails as an allow that was never seeded, and a grant that widens by
+ * accident fails as a deny that came back true. The table cannot be satisfied by
+ * writing more code; it can only be satisfied by agreeing with it.
+ *
+ * PRD §8.5 is the reason this file is 288 assertions rather than a paragraph: v1.0
+ * "listed the controls without a single test behind any of them", and a permission
+ * defect and a payroll defect are the same class of failure with different victims.
+ * The victim here is a client rep reading another client's national IDs, or a rule
+ * author switching on the rule they just wrote.
+ */
+
+/** Inside every seeded grant's validity window (`valid_from` 2020-01-01, open-ended). */
+const AS_OF = '2026-05-15'
+
+// Synthetic values. Nothing here is a real person's identifier — the point of the
+// leak assertions below is that the string must not survive the projection, so it has
+// to be a string we can search for and one nobody could be harmed by.
+const NATIONAL_ID = '9999000001'
+const SS_WAGE = '420.0000'
+const PAY_RATE = '600.0000'
+const IBAN = 'JO00TAJW0000000000000000000001'
+
+const SECRET_TEXT: Record<string, string> = {
+  'person.national_id': NATIONAL_ID,
+  'person.ss_registered_wage': SS_WAGE,
+  'employment_contract.pay_rate': PAY_RATE,
+  'payment_instruction.channel_data': IBAN,
+}
+
+/**
+ * One row per sensitive entity, carrying the sensitive fields and one ordinary
+ * neighbour. The neighbour matters: `project()` must filter fields, not empty rows,
+ * and a projection that returns `{}` would otherwise pass every masked and hidden
+ * assertion in this file.
+ */
+const SOURCE_ROWS: Record<SensitiveEntity, { row: Record<string, unknown>; neighbour: string }> = {
+  person: {
+    row: {
+      id: 'PERSON-0001',
+      master_job_number: '82308',
+      national_id: NATIONAL_ID,
+      ss_registered_wage: SS_WAGE,
+    },
+    neighbour: 'master_job_number',
+  },
+  employment_contract: {
+    row: {
+      id: 'CONTRACT-0001',
+      person_id: 'PERSON-0001',
+      attendance_type: 'شهري',
+      pay_rate: PAY_RATE,
+    },
+    neighbour: 'attendance_type',
+  },
+  payment_instruction: {
+    row: {
+      id: 'PAYINS-0001',
+      person_id: 'PERSON-0001',
+      channel: 'bank',
+      channel_data: { iban: IBAN, swift: 'TAJWJOAX' },
+    },
+    neighbour: 'channel',
+  },
+}
+
+// --------------------------------------------------------------------- seeding
+
+/**
+ * The whole P0 permission catalogue, whatever any role holds.
+ *
+ * Without it a DENY would be indistinguishable from "that permission code does not
+ * exist" — the weakest possible pass. With it, every deny asserted below is a
+ * permission that is real, that some other role holds, and that this role is refused.
+ *
+ * Written as SQL because no fixture builder covers the catalogue: `seedUser()` inserts
+ * only the codes a role is granted, which is the opposite of what this needs.
+ */
+async function seedPermissionCatalogue(): Promise<Map<PermissionCode, string>> {
+  const codes = [...PERMISSIONS]
+  const ids = codes.map((_, index) => fixtureId('PERM', index + 1))
+  const sensitive = new Set<string>(SENSITIVE_PERMISSIONS)
+  await ownerPool().query(
+    `INSERT INTO permission (id, code, module, entity, action, is_sensitive)
+     SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::boolean[])
+     ON CONFLICT (code) DO NOTHING`,
+    [
+      ids,
+      codes,
+      codes.map((code) => code.split('.')[0] ?? ''),
+      codes.map((code) => code.split('.')[1] ?? ''),
+      codes.map((code) => code.split('.')[2] ?? ''),
+      codes.map((code) => sensitive.has(code)),
+    ],
+  )
+  const { rows } = await ownerPool().query<{ id: string; code: string }>(
+    'SELECT id, code FROM permission',
+  )
+  return new Map(rows.map((row) => [row.code as PermissionCode, row.id]))
+}
+
+/** The role's `field_visibility` rows, straight from the matrix. */
+async function seedFieldVisibility(roleId: string, role: RoleCode): Promise<void> {
+  const rows = fieldRowsFor(role)
+  await ownerPool().query(
+    `INSERT INTO field_visibility (role_id, entity, field, visibility)
+     SELECT $1::text, * FROM unnest($2::text[], $3::text[], $4::text[])`,
+    [
+      roleId,
+      rows.map((row) => row.entity),
+      rows.map((row) => row.field),
+      rows.map((row) => row.expect),
+    ],
+  )
+}
+
+/**
+ * A live session row. The signed cookie carries `session.id` and this row is the
+ * truth (migration 0005), so a context built from an id is the same context a request
+ * would get.
+ */
+async function openSession(userAccountId: string, realm: Realm, n = 1): Promise<string> {
+  const id = fixtureId('SESSION', n)
+  await ownerPool().query(
+    `INSERT INTO session (id, user_account_id, realm, expires_at)
+     VALUES ($1, $2, $3, now() + INTERVAL '1 day')`,
+    [id, userAccountId, realm],
+  )
+  return id
+}
+
+/**
+ * Seeds one role exactly as the matrix describes it and returns the context a request
+ * from that account would carry. Nothing is granted that the table does not name.
+ */
+async function signIn(role: RoleCode): Promise<ScopeContext> {
+  await seedPermissionCatalogue()
+  const { id, roleIds } = await seedUser({
+    id: fixtureId(`USER${role.replaceAll('_', '')}`, 1),
+    realm: ROLE_REALM[role],
+    login: role,
+    roles: [{ code: role, permissions: allowedPermissions(role) }],
+    scopes: [{ kind: 'legal_entity', ref: 'TAJWAL' }],
+  })
+  await seedFieldVisibility(roleIds[0]!, role)
+  const sessionId = await openSession(id, ROLE_REALM[role])
+  return buildScopeContext(sessionId, AS_OF)
+}
+
+// ---------------------------------------------------------------- the matrix
+
+describe('the authorisation matrix is well formed', () => {
+  // These assertions are about the table, not about the implementation, and they are
+  // the reason the generated suite can be trusted: a generator over a table with a
+  // hole in it produces a suite with a hole in it, and nobody notices, because the
+  // missing test is the one that was never written.
+
+  it('states every role against every permission exactly once', () => {
+    expect(PERMISSION_MATRIX).toHaveLength(ROLES.length * PERMISSIONS.length)
+    const seen = new Set(PERMISSION_MATRIX.map((row) => `${row.role}|${row.permission}`))
+    expect(seen.size, 'a duplicated pair means one of the two is never asserted').toBe(
+      PERMISSION_MATRIX.length,
+    )
+  })
+
+  it('covers the eight base roles of PRD §5.8 and no others', () => {
+    expect(ROLES.toSorted()).toEqual(
+      [
+        'department_head',
+        'external_client_rep',
+        'hr',
+        'payroll_accountant',
+        'project_manager',
+        'site_manager',
+        'site_supervisor',
+        'super_admin',
+      ].toSorted(),
+    )
+    expect(new Set(PERMISSION_MATRIX.map((row) => row.role)).size).toBe(ROLES.length)
+  })
+
+  it('covers every permission', () => {
+    expect(new Set(PERMISSION_MATRIX.map((row) => row.permission)).size).toBe(PERMISSIONS.length)
+  })
+
+  it('gives every permission code the module.entity.action shape the DB enforces', () => {
+    // `permission_code_is_module_entity_action` (migration 0005) is a CHECK, so a
+    // typo here would fail as a constraint violation deep inside a seed rather than
+    // as a matrix defect. Catch it where it can be read.
+    for (const code of PERMISSIONS) {
+      expect(code, `${code} must be <module>.<entity>.<action>`).toMatch(
+        /^[a-z_]+\.[a-z_]+\.[a-z_]+$/,
+      )
+      expect(code.split('.')).toHaveLength(3)
+    }
+  })
+
+  it('leaves no permission that nobody may exercise', () => {
+    // A permission with no holder is either dead configuration or a code that was
+    // mistyped on both sides of the table, which reads as "denied to everyone" and
+    // silently disables a screen.
+    for (const permission of PERMISSIONS) {
+      expect(rolesAllowed(permission), `nobody may ${permission}`).not.toHaveLength(0)
+    }
+  })
+
+  it('marks exactly rule activation and override approval as sensitive', () => {
+    // Spec §2.7: a sensitive action without a reason is a 422. Adding a third one is
+    // a decision, not an oversight, so it changes this line.
+    expect(SENSITIVE_PERMISSIONS.toSorted()).toEqual([
+      'audit.override.approve',
+      'rules.rule_set.activate',
+    ])
+  })
+
+  it('allows nothing at all to a role in the external realm', () => {
+    // The P0 surface is entirely internal: a client rep's own work — approving daily
+    // sheets — arrives in phase 6. The row set exists now so that the phase which
+    // adds `workflow.daily_sheet.approve` has to add it deliberately.
+    const externalAllows = PERMISSION_MATRIX.filter(
+      (row) => ROLE_REALM[row.role] === 'external' && row.expect === 'allow',
+    )
+    expect(externalAllows).toEqual([])
+  })
+
+  it('keeps rule authors and rule activators disjoint (PRD §7.3 segregation of duties)', () => {
+    // The corpus's rule changes were made and switched on by the same hand. The
+    // 409 `AuthorActivatorSame` guardrail catches the same PERSON; only the table can
+    // catch the same ROLE, and a role that can do both makes a second account a
+    // five-minute workaround.
+    const authors = new Set(RULE_AUTHORING_PERMISSIONS.flatMap((p) => rolesAllowed(p)))
+    const activators = new Set(RULE_ACTIVATION_PERMISSIONS.flatMap((p) => rolesAllowed(p)))
+    expect(authors.size, 'somebody must be able to author rules').toBeGreaterThan(0)
+    expect(activators.size, 'somebody must be able to activate them').toBeGreaterThan(0)
+    const both = [...authors].filter((role) => activators.has(role))
+    expect(both, 'these roles may both write a rule and switch it on').toEqual([])
+  })
+
+  it('keeps override proposers and override approvers disjoint', () => {
+    // BR-16: every deviation from a computed value is reasoned and reviewed. A role
+    // that proposes and approves its own override is the ~200 hand-typed adjustments
+    // of the verification analysis, with a workflow drawn around them.
+    const proposers = new Set(OVERRIDE_PROPOSAL_PERMISSIONS.flatMap((p) => rolesAllowed(p)))
+    const approvers = new Set(OVERRIDE_APPROVAL_PERMISSIONS.flatMap((p) => rolesAllowed(p)))
+    expect(proposers.size).toBeGreaterThan(0)
+    expect(approvers.size).toBeGreaterThan(0)
+    expect([...proposers].filter((role) => approvers.has(role))).toEqual([])
+  })
+
+  it('states every role against every sensitive field exactly once', () => {
+    expect(FIELD_MATRIX).toHaveLength(ROLES.length * SENSITIVE_FIELDS.length)
+    const seen = new Set(FIELD_MATRIX.map((row) => `${row.role}|${row.entity}|${row.field}`))
+    expect(seen.size).toBe(FIELD_MATRIX.length)
+  })
+
+  it('covers the four independently maskable fields of PRD §7.3', () => {
+    expect(SENSITIVE_FIELDS.map((f) => f.key)).toEqual([
+      'person.national_id',
+      'person.ss_registered_wage',
+      'employment_contract.pay_rate',
+      'payment_instruction.channel_data',
+    ])
+  })
+
+  it('hides every sensitive field from the external client rep', () => {
+    // PRD §8.5 states the question this whole file answers: "whether a client rep can
+    // see another client's national IDs". Masked is not good enough here — a masked
+    // pay rate still tells a client that Tajwal records one.
+    const external = fieldRowsFor('external_client_rep')
+    expect(external.map((row) => row.expect)).toEqual(external.map(() => 'hidden'))
+  })
+
+  it('leaves every sensitive field readable by somebody', () => {
+    // A field nobody may read cannot be captured, corrected, or paid from.
+    for (const field of SENSITIVE_FIELDS) {
+      const readers = FIELD_MATRIX.filter(
+        (row) => row.key === field.key && row.expect === 'visible',
+      )
+      expect(readers, `nobody may read ${field.key}`).not.toHaveLength(0)
+    }
+  })
+})
+
+describe('the permission catalogue the matrix seeds', () => {
+  it('lands every code and marks the sensitive ones', async () => {
+    // The CHECK constraint on `permission` does the shape check for real here: this
+    // insert fails outright on a code whose segments do not compose it.
+    await seedPermissionCatalogue()
+    const { rows } = await ownerPool().query<{ code: string; is_sensitive: boolean }>(
+      // COLLATE "C" is byte-wise, which is what JavaScript's default sort is.
+      // The database's own collation ignores punctuation, so `rules.dry_run.run`
+      // and `rules.dry_run_report.read` come back in the opposite order and a
+      // correct catalogue looks like a defect.
+      'SELECT code, is_sensitive FROM permission ORDER BY code COLLATE "C"',
+    )
+    expect(rows.map((row) => row.code)).toEqual(PERMISSIONS.toSorted())
+    expect(rows.filter((row) => row.is_sensitive).map((row) => row.code)).toEqual(
+      SENSITIVE_PERMISSIONS.toSorted(),
+    )
+  })
+})
+
+// ------------------------------------------------------- the generated suite
+
+describe.each([...ROLES])('%s', (role) => {
+  let ctx: ScopeContext
+
+  beforeEach(async () => {
+    ctx = await signIn(role)
+  })
+
+  it.each(permissionRowsFor(role))('$permission → $expect', ({ permission, expect: outcome }) => {
+    const auth = createAuthService()
+    expect(auth.can(ctx.principal, permission)).toBe(outcome === 'allow')
+  })
+
+  it.each(fieldRowsFor(role))('$entity.$field → $expect', ({ entity, field, key, expect: want }) => {
+    const source = SOURCE_ROWS[entity]
+    const projected = project(entity, source.row, ctx)
+    const secret = SECRET_TEXT[key]!
+
+    if (want === 'visible') {
+      expect(projected[field]).toEqual(source.row[field])
+      expect(JSON.stringify(projected)).toContain(secret)
+    }
+
+    if (want === 'masked') {
+      // The bullet string is what the UI renders. The second assertion is the one
+      // that matters: server-side projection means the value never reaches the
+      // client, so there is no un-masking path to find — not in a sibling key, not in
+      // a metadata envelope, not anywhere in the serialised response.
+      expect(projected[field]).toBe(MASKED_VALUE)
+      expect(JSON.stringify(projected), 'the masked value leaked into the response').not.toContain(
+        secret,
+      )
+    }
+
+    if (want === 'hidden') {
+      expect(Object.hasOwn(projected, field), 'a hidden field must not have a key').toBe(false)
+      expect(JSON.stringify(projected)).not.toContain(secret)
+    }
+
+    // Whatever happened to the sensitive field, the ordinary one beside it survives.
+    // A projection that returns an empty object satisfies "masked" and "hidden" while
+    // breaking every screen.
+    expect(projected[source.neighbour]).toEqual(source.row[source.neighbour])
+  })
+})
+
+// ------------------------------------------------------ the two hard invariants
+
+describe('a permission is never granted by prefix', () => {
+  // The cheapest way to implement `can()` is a `startsWith` over the granted codes,
+  // and it is wrong in the direction that matters: a role holding `rules.rule.create`
+  // would then also satisfy a guard written as `rules.rule` — or, on a bad day,
+  // `rules`. Attempt it and assert it is impossible.
+  let ctx: ScopeContext
+
+  beforeEach(async () => {
+    ctx = await signIn('payroll_accountant')
+  })
+
+  it.each(['rules', 'rules.rule', 'rules.rule_set', 'rules.rule.', 'rules.*', '*'])(
+    'the rule author does not satisfy %s',
+    (probe) => {
+      expect(createAuthService().can(ctx.principal, probe)).toBe(false)
+    },
+  )
+
+  it('the rule author still does not satisfy activation', () => {
+    // The segregation-of-duties assertion, from the runtime side rather than the table.
+    expect(createAuthService().can(ctx.principal, 'rules.rule_set.activate')).toBe(false)
+  })
+})
+
+describe('the external realm cannot be widened by configuration', () => {
+  it('a staff role granted directly to an external account satisfies nothing', async () => {
+    // PRD §7.3: "a client rep can never be granted a staff scope by configuration
+    // error". The realm check runs BEFORE the role check, so this is testable only by
+    // committing the configuration error on purpose — inserting a staff role row and
+    // a live dated grant straight into the tables, past every service that would have
+    // refused. If `can()` consults roles first, this test hands a contractor's portal
+    // login the entire payroll surface.
+    const catalogue = await seedPermissionCatalogue()
+    const { id } = await seedUser({
+      id: fixtureId('USEREXTERNALREP', 2),
+      realm: 'external',
+      login: 'external_client_rep',
+      roles: [{ code: 'external_client_rep', permissions: [] }],
+    })
+
+    const smuggledRoleId = fixtureId('ROLEPAYROLLACCT', 9)
+    await ownerPool().query(
+      `INSERT INTO role (id, code, name_ar, realm, is_system)
+       VALUES ($1, 'payroll_accountant', 'محاسب رواتب', 'staff', true)`,
+      [smuggledRoleId],
+    )
+    const staffPermissionIds = allowedPermissions('payroll_accountant').map(
+      (code) => catalogue.get(code)!,
+    )
+    await ownerPool().query(
+      `INSERT INTO role_permission (role_id, permission_id)
+       SELECT $1::text, * FROM unnest($2::text[])`,
+      [smuggledRoleId, staffPermissionIds],
+    )
+    await ownerPool().query(
+      `INSERT INTO user_role (id, user_account_id, role_id, granted_by, valid_from)
+       VALUES ($1, $2, $3, 'configuration-error', DATE '2020-01-01')`,
+      [fixtureId('URSMUGGLED', 1), id, smuggledRoleId],
+    )
+
+    const sessionId = await openSession(id, 'external', 2)
+    const ctx = await buildScopeContext(sessionId, AS_OF)
+    const auth = createAuthService()
+
+    for (const permission of PERMISSIONS) {
+      expect(
+        auth.can(ctx.principal, permission),
+        `the external realm satisfied the staff permission ${permission}`,
+      ).toBe(false)
+    }
+  })
+})

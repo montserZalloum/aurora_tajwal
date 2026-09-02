@@ -39,6 +39,14 @@ export type RuleSetRow = {
   version: number
   versionHash: string | null
   effectiveFrom: string | null
+  /** Where a fork came from — the provenance A-9 renders in the version list. */
+  forkedFromId: string | null
+  supersededBy: string | null
+  /**
+   * `user_account.id`, or one of the two reserved system actors `'seed'` and
+   * `'system'`. Untyped TEXT with no foreign key precisely because of those two:
+   * the migration and the seed both write rule sets before any account exists.
+   */
   createdBy: string
   activatedBy: string | null
   dryRunReportId: string | null
@@ -95,6 +103,13 @@ export interface TemplateRegistry {
   byKind(kind: RuleKind): Promise<TemplateRow[]>
   /** Every kind has at least one template, and every parameter has a default. */
   assertComplete(): Promise<void>
+  /**
+   * Withdraws a template version from use by new drafts. It is REFUSED while any
+   * non-draft rule set still references it, because an activated set must keep
+   * resolving against the version it was activated against (AD-2). The row is never
+   * deleted — INV-10 applies here as everywhere.
+   */
+  retire(templateId: string, by: string): Promise<TemplateRow>
 }
 
 export interface RuleSetService {
@@ -158,6 +173,14 @@ export type CompletenessReport = {
   errorCount: number
   warningCount: number
   rows: CompletenessRow[]
+  /**
+   * Warnings a human has looked at and accepted, by `code:cohortKey`. Activation is
+   * refused while any warning is unacknowledged (WarningsUnacknowledged) — a warning
+   * nobody has to answer for is a warning nobody reads.
+   */
+  acknowledgedWarnings: string[]
+  acknowledgedBy: string | null
+  acknowledgedAt: string | null
 }
 
 /**
@@ -174,6 +197,8 @@ export interface CohortSource {
 
 export interface CompletenessChecker {
   check(ruleSetId: string, period: string, by: string): Promise<CompletenessReport>
+  /** Records that a human accepted these warnings, with who and when. Errors cannot be acknowledged. */
+  acknowledge(reportId: string, warningKeys: string[], by: string): Promise<CompletenessReport>
 }
 
 // ------------------------------------------------------------------ P0-T13
@@ -191,6 +216,12 @@ export type DryRunReport = {
   ruleSetId: string
   versionHash: string
   period: string
+  /**
+   * The service-layer count. The HTTP envelope calls the same number
+   * `total_row_count` (CONVENTIONS §4, INV-9) because that name is a promise to the
+   * client that the count spans the whole set and not the page. Both names are
+   * correct at their own layer; do not "fix" one to match the other.
+   */
   rowCount: number
   rows: DryRunRow[]
   /** Templates with no evaluator yet. Reported as skipped, never as a zero delta. */
