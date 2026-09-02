@@ -14,6 +14,7 @@ import {
   createSeedCohortSource,
 } from './index.js'
 import type { CompletenessReport, RuleSetDiff, RuleSetRow, RuleRow } from './index.js'
+import { RequirePermission } from '../../platform/http/permission.guard.js'
 
 /**
  * `GET /rule-sets` · `GET /rule-sets/{id}` · `POST /rule-sets/{id}/rules` ·
@@ -56,6 +57,7 @@ type RuleSetListRow = {
 
 @Controller('rule-sets')
 export class RuleSetController {
+  @RequirePermission('rules.rule_set.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<RuleSetListRow>> {
     const { limit, offset } = pageOf(query)
@@ -90,6 +92,7 @@ export class RuleSetController {
     return { rows, total_row_count: Number(countRows[0]?.count ?? 0), totals: {} }
   }
 
+  @RequirePermission('rules.rule_set.read')
   @Get(':id')
   async get(@Param('id') id: string): Promise<unknown> {
     try {
@@ -108,12 +111,14 @@ export class RuleSetController {
    * copies every rule to fresh ids pointing at the SAME template versions — which is
    * what keeps the active set resolving unchanged while the draft is worked on.
    */
+  @RequirePermission('rules.rule_set.fork')
   @Post(':id/fork')
   async fork(@Param('id') id: string, @Req() request: HttpRequest): Promise<RuleSetRow> {
     return createRuleSetService().fork(id, requestScope(request).principal.userAccountId)
   }
 
   /** Per-rule added / removed / changed, with each parameter's before and after. */
+  @RequirePermission('rules.rule_set.read')
   @Get(':a/diff/:b')
   async diff(@Param('a') a: string, @Param('b') b: string): Promise<RuleSetDiff> {
     return createRuleSetService().diff(a, b)
@@ -124,6 +129,7 @@ export class RuleSetController {
    * running the check is something you should be able to do freely and often, and a
    * check you are afraid to run is a check nobody runs.
    */
+  @RequirePermission('rules.completeness_check.run')
   @Post(':id/completeness-check')
   async completenessCheck(
     @Param('id') id: string,
@@ -138,6 +144,7 @@ export class RuleSetController {
     )
   }
 
+  @RequirePermission('rules.rule.create')
   @Post(':id/rules')
   async createRule(@Param('id') ruleSetId: string, @Body() body: Record<string, unknown>): Promise<RuleRow> {
     const rule: Omit<RuleRow, 'ruleSetId'> = {
@@ -158,6 +165,7 @@ export class RuleSetController {
     return await createRuleSetService().saveRule(ruleSetId, rule)
   }
 
+  @RequirePermission('rules.rule_set.activate')
   @Post(':id/activate')
   async activate(
     @Param('id') ruleSetId: string,
@@ -168,6 +176,7 @@ export class RuleSetController {
     return await createActivationService().activate(ruleSetId, ctx.principal.userAccountId, body?.reason ?? '')
   }
 
+  @RequirePermission('rules.dry_run.run')
   @Post(':id/dry-run')
   async dryRun(
     @Param('id') ruleSetId: string,

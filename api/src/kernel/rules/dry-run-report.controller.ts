@@ -3,6 +3,7 @@ import { Money } from '@tajwal/contracts'
 import { appPool } from '../../platform/db/pool.js'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
+import { RequirePermission } from '../../platform/http/permission.guard.js'
 
 /**
  * `GET /api/dry-run-reports/{id}` — not named in spec §4's table (the dry-run
@@ -32,6 +33,7 @@ type DryRunReportRow = {
 
 @Controller('dry-run-reports')
 export class DryRunReportController {
+  @RequirePermission('rules.dry_run_report.read')
   @Get(':id')
   async get(
     @Param('id') id: string,

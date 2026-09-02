@@ -1,6 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common'
 import { appPool } from '../../platform/db/pool.js'
 import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagination.js'
+import { RequirePermission } from '../../platform/http/permission.guard.js'
 
 /**
  * `GET /api/users?realm=` (spec §4): "read-only in P0" — invitation and role
@@ -20,6 +21,7 @@ type UserAccountRow = {
 
 @Controller('users')
 export class UserController {
+  @RequirePermission('iam.user_account.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<UserAccountRow>> {
     const { limit, offset } = pageOf(query)

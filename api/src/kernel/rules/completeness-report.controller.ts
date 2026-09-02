@@ -4,6 +4,7 @@ import type { HttpRequest } from '../../platform/http/http-request.js'
 import { requestScope } from '../../platform/http/session.guard.js'
 import { createCompletenessChecker, createSeedCohortSource } from './index.js'
 import type { CompletenessReport } from './index.js'
+import { RequirePermission } from '../../platform/http/permission.guard.js'
 
 /**
  * `GET /completeness-reports/{id}` · `POST /completeness-reports/{id}/acknowledge`.
@@ -16,6 +17,7 @@ import type { CompletenessReport } from './index.js'
  */
 @Controller('completeness-reports')
 export class CompletenessReportController {
+  @RequirePermission('rules.completeness_check.run')
   @Get(':id')
   async get(@Param('id') id: string): Promise<Record<string, unknown>> {
     const { rows } = await appPool().query<Record<string, unknown>>(
@@ -37,6 +39,7 @@ export class CompletenessReportController {
    * and merging would let two people each accept half of something neither of them
    * saw in full.
    */
+  @RequirePermission('rules.completeness_report.acknowledge')
   @Post(':id/acknowledge')
   async acknowledge(
     @Param('id') id: string,

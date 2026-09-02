@@ -4,6 +4,7 @@ import type { HttpRequest, HttpResponse } from '../../platform/http/http-request
 import { Public, SESSION_COOKIE } from '../../platform/http/session.guard.js'
 import { createAuthService } from './index.js'
 import type { MeResponse } from './index.js'
+import { SelfService } from '../../platform/http/permission.guard.js'
 
 /**
  * `POST /auth/login` · `POST /auth/logout` · `GET /auth/me` (spec §4).
@@ -87,6 +88,7 @@ export class AuthController {
    * Not `@Public()` — a 401 here is the ordinary first second of a working day, and
    * the client's AuthBoundary reads it as "show the login screen".
    */
+  @SelfService()
   @Get('me')
   async me(@Req() request: HttpRequest): Promise<MeResponse> {
     const sessionId = request.signedCookies?.[SESSION_COOKIE] as string

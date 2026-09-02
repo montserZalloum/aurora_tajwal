@@ -1,6 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common'
 import { appPool } from '../../platform/db/pool.js'
 import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagination.js'
+import { RequirePermission } from '../../platform/http/permission.guard.js'
 
 /**
  * `GET /api/overrides?subject=` (spec §4). Read-only listing over `"override"`
@@ -25,6 +26,7 @@ type OverrideRow = {
 
 @Controller('overrides')
 export class OverrideController {
+  @RequirePermission('audit.override.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<OverrideRow>> {
     const { limit, offset } = pageOf(query)

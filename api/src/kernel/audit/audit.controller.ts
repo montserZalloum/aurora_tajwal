@@ -1,6 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common'
 import { createAuditWriter } from './index.js'
 import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagination.js'
+import { RequirePermission } from '../../platform/http/permission.guard.js'
 
 /**
  * `GET /api/audit?entity_type=&entity_id=&from=&to=` (spec §4). Thin HTTP
@@ -12,6 +13,7 @@ import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagi
  */
 @Controller('audit')
 export class AuditController {
+  @RequirePermission('audit.audit_event.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<unknown>> {
     const { limit, offset } = pageOf(query)

@@ -1,6 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common'
 import { appPool } from '../../platform/db/pool.js'
 import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
+import { RequirePermission } from '../../platform/http/permission.guard.js'
 
 /**
  * `GET /api/tags` (spec §4). The tag catalogue — targeting attributes third
@@ -20,6 +21,7 @@ type TagRow = {
 
 @Controller('tags')
 export class TagController {
+  @RequirePermission('tags.tag.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<TagRow>> {
     const { limit, offset } = pageOf(query)

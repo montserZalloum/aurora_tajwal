@@ -17,6 +17,7 @@ import { HealthController } from './platform/http/health.controller.js'
 import { IdempotencyInterceptor } from './platform/http/idempotency.interceptor.js'
 import { OpenApiController } from './platform/http/openapi.controller.js'
 import { SessionGuard } from './platform/http/session.guard.js'
+import { PermissionGuard } from './platform/http/permission.guard.js'
 import { EventsController } from './platform/sse.js'
 
 /**
@@ -55,6 +56,13 @@ import { EventsController } from './platform/sse.js'
   ],
   providers: [
     { provide: APP_GUARD, useClass: SessionGuard },
+    // Order matters and is the point: SessionGuard proves WHO, PermissionGuard proves
+    // WHAT, and Nest runs APP_GUARD providers in declaration order. Registered in
+    // P1-FIX-01, after gates/p1/scoped-external-rep.spec.ts found that nothing had ever
+    // proved the second half — `can()` was implemented, matrix-tested 1,196 ways, and
+    // called by no controller, so every phase-0 endpoint answered any authenticated
+    // session of either realm.
+    { provide: APP_GUARD, useClass: PermissionGuard },
     { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
     { provide: APP_FILTER, useClass: ErrorEnvelopeFilter },
   ],

@@ -2,6 +2,7 @@ import { Controller, Get, Query } from '@nestjs/common'
 import type { RuleKind } from '@tajwal/contracts'
 import { createTemplateRegistry } from './index.js'
 import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagination.js'
+import { RequirePermission } from '../../platform/http/permission.guard.js'
 
 /**
  * `GET /api/rule-templates?kind=` (spec §4) — the editor renders A-10's
@@ -12,6 +13,7 @@ import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagi
  */
 @Controller('rule-templates')
 export class RuleTemplateController {
+  @RequirePermission('rules.rule_template.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<unknown>> {
     const registry = createTemplateRegistry()

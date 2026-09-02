@@ -1,6 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common'
 import { appPool } from '../../platform/db/pool.js'
 import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
+import { RequirePermission } from '../../platform/http/permission.guard.js'
 
 /**
  * `GET /api/site-profiles` (spec §4, guardrail 4). A profile IS a `rule_set` of
@@ -20,6 +21,7 @@ type SiteProfileRow = {
 
 @Controller('site-profiles')
 export class SiteProfileController {
+  @RequirePermission('rules.site_profile.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<SiteProfileRow>> {
     const { limit, offset } = pageOf(query)

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { appPool } from '../../platform/db/pool.js'
 import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagination.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
+import { RequirePermission } from '../../platform/http/permission.guard.js'
 
 /**
  * `GET /api/reason-codes` · `POST /api/reason-codes` (spec §4). The closed
@@ -43,6 +44,7 @@ const COLUMNS =
 
 @Controller('reason-codes')
 export class ReasonCodeController {
+  @RequirePermission('audit.reason_code.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<ReasonCodeRow>> {
     const { limit, offset } = pageOf(query)
@@ -63,6 +65,7 @@ export class ReasonCodeController {
     return { rows, total_row_count: Number(countRows[0]?.count ?? 0), totals: {} }
   }
 
+  @RequirePermission('audit.reason_code.create')
   @Post()
   async create(@Body(zodBody(createReasonCodeSchema)) body: CreateReasonCodeInput): Promise<ReasonCodeRow> {
     const id = ulid()

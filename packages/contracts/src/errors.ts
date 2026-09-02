@@ -78,6 +78,14 @@ export const DOMAIN_ERROR_CODES = {
   /** A user editing their own roles, scopes or field visibility. 409 (spec §2.5). */
   SelfGrant: 'SelfGrant',
   /**
+   * The session is valid and the principal may not do this. 403, never 401.
+   *
+   * A 401 here would send an honest client into a login loop it can never win: logging
+   * in again produces the same principal and the same refusal. The distinction is the
+   * difference between "who are you" and "not you".
+   */
+  PermissionDenied: 'PermissionDenied',
+  /**
    * An in-place edit of a dated row whose validity has already begun. 409.
    *
    * A commercial contract that has started, an ACTIVE price list, an employment contract
