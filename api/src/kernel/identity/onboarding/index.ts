@@ -13,7 +13,6 @@ import type {
   OnboardingListQuery,
   PersonDocument,
   RejectOnboardingInput,
-  Targeting,
   UnresolvedBadgeListQuery,
   UnresolvedBadgeSighting,
   UpdateOnboardingInput,
@@ -405,81 +404,22 @@ export interface UnresolvedBadgeService {
   ): Promise<UnresolvedBadgeSighting>
 }
 
-// ------------------------------------------- P1-T10: site_profile.apply (deferred)
+// ------------------------------------------- P1-T10c: site_profile.apply (moved)
+//
+// The declaration lived here while `site` did not exist and this module was the only
+// home phase 0 could give it. P1-T10c moved the body — and the two names that describe
+// it — to `api/src/kernel/rules/site-profile.apply.ts`, its proper home: a site profile
+// IS a rule set (spec §1.4), what `apply()` produces is a successor draft of the active
+// system rule set, and both halves of PD-32 are statements about targeting. The
+// re-export stays so that `gates/p1/site-profile-apply.spec.ts` — and any caller that
+// already reached for it here — keeps one import to make.
 
-/**
- * The placeholder token a site profile's rules carry instead of a real site. Phase 0's
- * seed writes it as the VALUE of a `site` condition; `apply()` finds a profile's rules by
- * this token and by nothing else.
- */
-export const PROFILE_SITE_TOKEN = '$PROFILE'
-
-/** What `siteProfileApply` produced. A-9 lists the draft; A-12 runs the check on it. */
-export type SiteProfileApplication = {
-  /** The successor DRAFT of the active system rule set the rules were copied into. */
-  ruleSetId: string
-  siteId: string
-  /**
-   * How many copied rules had their placeholder condition rewritten. Zero is a FAILURE,
-   * never a quiet success: a profile that retargets nothing has just been copied
-   * estate-wide (see the note on `retargetProfileTargeting`).
-   */
-  retargetedRuleCount: number
-}
-
-/**
- * Rewrites one rule's targeting for a real site, and the single easiest thing in this
- * phase to get wrong.
- *
- * Spec §1.4 says a profile's rules "target the placeholder attribute `site = '$PROFILE'`".
- * THE SHIPPED SEED DOES NOT WRITE THAT. PD-32: `api/db/seed/site-profiles.ts` writes
- * `{ all: [{ attr: 'site', op: 'not_in', value: ['$PROFILE'] }] }`, because read as `eq`
- * the condition matches no cohort the completeness check enumerates — every seeded person
- * carries a real site id — and all four shipped profiles would fail their own
- * completeness check with a gap on every kind, while gate.md requires the opposite.
- *
- * So the rule is: find the condition by the `$PROFILE` TOKEN in its value, whatever the
- * operator, wherever it sits in the (nested) targeting tree, and REPLACE THE WHOLE
- * CONDITION with `{ attr: 'site', op: 'eq', value: <siteId> }`. Not "flip the operator",
- * not "add a narrowing condition beside it".
- *
- * What happens if this is written as a search for `op === 'eq'`: nothing matches, the
- * successor draft carries `site not_in ['$PROFILE']` unchanged, and because no real site
- * is ever literally `'$PROFILE'` that condition is TRUE FOR EVERY SITE. The copied rules
- * are site-scoped (`scope_level = 3`), so they would outrank the system rules for the
- * whole estate. Completeness would pass, the dry run would look plausible, and the first
- * activation would retarget every site in the company to one client's profile.
- */
-export function retargetProfileTargeting(_targeting: Targeting, _siteId: string): Targeting {
-  throw new Error(
-    'P1-T10 has not run: profile retargeting is declared but not implemented',
-  )
-}
-
-/**
- * `POST /site-profiles/{id}/apply {site_id}` — phase 0's deferred endpoint (spec §2.7,
- * guardrail 4). Copies the profile's rules into a SUCCESSOR DRAFT of the active system
- * rule set, retargeted onto the real site by `retargetProfileTargeting`, and stops there:
- * the normal completeness → dry run → activate path follows through the existing rules
- * services, with the same guardrails and the same segregation of duties. `apply()` never
- * activates anything.
- *
- * Sensitive and audited (§2.7), hence `by` and `reason` alongside the two ids the brief
- * names: applying a profile rewrites how a site is paid, and 422 `ReasonRequired` is the
- * same refusal every other sensitive action gets.
- *
- * P1-T10 may move this body to `api/src/kernel/rules/site-profile.apply.ts` (its file
- * list in tasks.md) and re-export it from here; the declaration lives with the rest of
- * P1-T10 so `gates/p1/site-profile-apply.spec.ts` has one import to make.
- */
-export function siteProfileApply(
-  _profileRuleSetId: string,
-  _siteId: string,
-  _by: string,
-  _reason: string,
-): Promise<SiteProfileApplication> {
-  throw new Error('P1-T10 has not run: site_profile.apply is declared but not implemented')
-}
+export {
+  PROFILE_SITE_TOKEN,
+  retargetProfileTargeting,
+  siteProfileApply,
+} from '../../rules/site-profile.apply.js'
+export type { SiteProfileApplication } from '../../rules/site-profile.apply.js'
 
 // ------------------------------------------------------------------ factories
 //

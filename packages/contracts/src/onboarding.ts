@@ -352,6 +352,17 @@ export const MOBILIZATION_INVALID_REASONS = [
   'unknown_job_title',
   'start_date_too_old',
   'duplicate_row_in_batch',
+  /**
+   * No daily rate on a row that would otherwise be committed. `employment_contract.pay_rate`
+   * is NOT NULL and `mobilizationRowSchema.daily_rate` is nullable, so such a row cannot
+   * become a contract — and until this member existed the preview had no vocabulary to say
+   * so, and the refusal happened at COMMIT instead. That breaks the rule the preview is for
+   * (CONVENTIONS §4): the operator approved 456 outcomes and the commit produced a
+   * different answer. Filling the rate from `job_title_grade_rate` was the other option and
+   * is worse — a rate nobody saw in the preview is a rate nobody approved, and A9 is what
+   * happens when a number arrives on a contract without a decision behind it (P1-FIX-14).
+   */
+  'no_pay_rate',
 ] as const
 export type MobilizationInvalidReason = (typeof MOBILIZATION_INVALID_REASONS)[number]
 

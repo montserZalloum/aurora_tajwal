@@ -205,9 +205,22 @@ function tsFilesUnder(dir: string): string[] {
   })
 }
 
+/**
+ * Comments out, code in. The rule is «no QUERY under `kernel/identity` names the defaults
+ * table», and a scan over raw text also catches the doc comment that explains why a module
+ * deliberately does NOT read it — which is the opposite of the offence, and punishing it
+ * teaches the next implementer to stop writing the explanation down. Stripping first is
+ * crude (a `//` inside a string literal would go with it) and is the right crudeness here:
+ * it can only ever make the scan MISS something, never invent an offender, and the
+ * sabotage control below is what keeps a scan that has stopped seeing anything honest.
+ */
+function withoutComments(source: string): string {
+  return source.replaceAll(/\/\*[\s\S]*?\*\//g, ' ').replaceAll(/\/\/[^\n]*/g, ' ')
+}
+
 function filesNamingTheDefaultsTable(dir: string): string[] {
   return tsFilesUnder(dir).filter((file) =>
-    readFileSync(file, 'utf8').includes('job_title_grade_rate'),
+    withoutComments(readFileSync(file, 'utf8')).includes('job_title_grade_rate'),
   )
 }
 

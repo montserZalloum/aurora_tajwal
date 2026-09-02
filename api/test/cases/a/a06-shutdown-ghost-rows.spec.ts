@@ -16,6 +16,7 @@ import { fixtureId } from '../../fixtures/p0/index.js'
 import {
   defaultLegalEntityId,
   mobilizationBatchFixture,
+  seedPersonFixture,
   type MobilizationBatchFixture,
 } from '../../fixtures/p1/index.js'
 import { ownerPool } from '../../setup.js'
@@ -277,7 +278,23 @@ describe('A6 · 456 rows, 452 men, four spellings', () => {
     }
   })
 
-  it('leaves the four in the merge queue, pending, matched on the national id', async () => {
+  it('leaves the four in a queue a human reviews, keyed on the national id', async () => {
+    // WHICH QUEUE, AND WHY NOT THE OTHER ONE (PD-42, P1-FIX-11).
+    //
+    // gate.md's A6 row ends «the scanner then lists the 4 as `pending` with
+    // `matched_on = [national_id]`», and this case asserted exactly that until it was run.
+    // It cannot hold, for a reason that is a property of the schema rather than of any
+    // implementation: a `merge_candidate` row names TWO persons, `person_national_id_live`
+    // (0103) makes a national id unique across every non-archived person, and commit
+    // DELIBERATELY creates nobody for the four blocked rows — which is the previous case's
+    // whole point. So for each of the four there is exactly one person record in the world
+    // carrying that national id, and a pair cannot be made out of one man.
+    //
+    // The queue the four actually arrive in is the batch's own uncommitted rows, each
+    // carrying `candidate_person_id`: that IS a human's review queue, it is E-8's, and it
+    // names the man the row collided with. What the case insists on is unchanged — four
+    // blocked rows do not evaporate, and what identifies them is the id and never the
+    // spelling. What changed is that it now asserts the queue that exists.
     const mobilization = createMobilizationService()
     const preview = await mobilization.create(await sheetOf(batch), OPERATOR, AS_OF)
     await mobilization.commit(preview.batch_id, { preview_hash: preview.preview_hash }, OPERATOR)
@@ -289,32 +306,92 @@ describe('A6 · 456 rows, 452 men, four spellings', () => {
     // `scanned` is reported so that an empty queue reads as «لا يوجد تطابق» and not as a job
     // that never ran — which, over a population of 456, is the difference the corpus turns on.
     expect(report.scanned, 'a scan that examined nothing is not a scan').toBeGreaterThan(0)
-    expect(report.created).toBe(A6_DUPLICATE_VARIANTS)
+    expect(
+      report.created,
+      'the scanner proposes nothing it cannot support: each of the four national ids is ' +
+        'held by exactly ONE person record, and a merge candidate needs two',
+    ).toBe(0)
 
-    const pending = await merge.candidates({ status: 'pending', limit: 50, offset: 0 }, ctx)
-    expect(pending.total_row_count).toBe(A6_DUPLICATE_VARIANTS)
-    expect(pending.rows).toHaveLength(A6_DUPLICATE_VARIANTS)
-
-    for (const candidate of pending.rows) {
-      // `merge_candidate_matched_on_is_evidence` (0103) refuses the value `name` at the
-      // schema, so a scorer that used spelling could not even write down its reason. This
-      // asserts the other half: the reason it DOES write down is the national id, alone —
-      // a candidate carrying two signals here would mean the scorer found something the
-      // case is not about and the score stopped being 0.60.
-      expect(candidate.matched_on).toEqual(['national_id'])
-      expect(candidate.status).toBe('pending')
-      expect(candidate.person_a_id).not.toBe(candidate.person_b_id)
+    // The four, in the queue they are in, each naming the man it collided with — by id.
+    const { rows: parked } = await ownerPool().query<{
+      row_no: number
+      national_id: string | null
+      candidate_person_id: string | null
+    }>(
+      `SELECT row_no, national_id, candidate_person_id
+         FROM mobilization_row
+        WHERE batch_id = $1 AND outcome = 'duplicate_candidate'
+        ORDER BY row_no`,
+      [preview.batch_id],
+    )
+    expect(parked).toHaveLength(A6_DUPLICATE_VARIANTS)
+    for (const row of parked) {
+      expect(row.candidate_person_id, 'a blocked row that names nobody is a row nobody can settle').not.toBeNull()
+      expect(batch.existingPersonIds).toContain(row.candidate_person_id)
+      // The evidence is the id the two rows share, and it is on the row a human opens.
+      const { rows: collided } = await ownerPool().query<{ national_id: string | null }>(
+        'SELECT national_id FROM person WHERE id = $1',
+        [row.candidate_person_id],
+      )
+      expect(collided[0]?.national_id).toBe(row.national_id)
     }
-
-    // One candidate per colliding man — the four men whose national ids the blocked rows
-    // repeat, each named exactly once. The counterpart in each pair is left to the
-    // implementation: `person_national_id_live` forbids a second LIVE person holding that
-    // national id, so what the queue pairs the blocked row WITH is a design decision this
-    // case does not make. What it does insist on is that four blocked rows do not evaporate
-    // — they arrive in the queue a human reviews, keyed on the id and never on the name.
-    const named = new Set(pending.rows.flatMap((row) => [row.person_a_id, row.person_b_id]))
+    const named = new Set(parked.map((row) => row.candidate_person_id))
     for (const existing of batch.existingPersonIds) {
       expect(named, 'every man the sheet collided with is in the queue').toContain(existing)
     }
+  })
+
+  it('and the scanner is not merely inert: a real pair IS proposed, on the id', async () => {
+    // The control that stops the case above being satisfied by a scanner that has stopped
+    // working. `report.created === 0` means something only if a scanner that WOULD have
+    // found something is looking — so this seeds the duplicate shape that genuinely exists
+    // in this schema (one live record and one archived, which `person_national_id_live`
+    // permits because it indexes only the non-archived rows) and asserts it comes back.
+    //
+    // Both signals, because that is what one man recorded twice looks like: the same
+    // national id (0.60) and the same birth date and phone (0.30). 0.90 clears
+    // `MERGE_CANDIDATE_THRESHOLD` and the pair is `pending` — a human is asked. The id
+    // alone would be 0.60 and `weak`, which is the scorer saying «worth listing, not worth
+    // interrupting anyone over», and is also worth knowing about A6: the strongest single
+    // signal there is does not on its own reach the confidence that puts a pair in front
+    // of somebody.
+    const sharedNationalId = '9781234560'
+    const sharedBirthDate = '1988-04-17'
+    const sharedPhone = '0790000811'
+    const live = await seedPersonFixture({
+      n: 811,
+      nameAr: 'محمد عبدالله ٣',
+      nationalId: sharedNationalId,
+      birthDate: sharedBirthDate,
+      phone: sharedPhone,
+    })
+    const archived = await seedPersonFixture({
+      n: 812,
+      // A DIFFERENT spelling, exactly as the corpus has it. It contributes nothing: the
+      // schema refuses `name` in `matched_on` (0103) and the scorer never reads one.
+      nameAr: 'محمد العبد الله ٣',
+      nationalId: sharedNationalId,
+      birthDate: sharedBirthDate,
+      phone: sharedPhone,
+      status: 'archived',
+    })
+
+    const ctx = await estateContext()
+    const merge = createMergeService()
+    const report = await merge.scan(ctx)
+    expect(report.created, 'one pair, out of one man recorded twice').toBe(1)
+
+    const pending = await merge.candidates({ status: 'pending', limit: 50, offset: 0 }, ctx)
+    expect(pending.total_row_count).toBe(1)
+    const candidate = pending.rows[0]
+    // `merge_candidate_matched_on_is_evidence` (0103) refuses the value `name` at the
+    // schema, so a scorer that used spelling could not even write down its reason. This
+    // asserts the other half: what it DOES write down is the evidence, and the id is in it.
+    expect(candidate?.matched_on).toContain('national_id')
+    expect(candidate?.matched_on).not.toContain('name')
+    expect(candidate?.status).toBe('pending')
+    expect([candidate?.person_a_id, candidate?.person_b_id].toSorted()).toEqual(
+      [live.id, archived.id].toSorted(),
+    )
   })
 })
