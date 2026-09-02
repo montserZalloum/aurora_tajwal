@@ -21,12 +21,19 @@ import { api, ApiError } from '../src/api/client'
  * Written red in P0-T04; made green by P0-T11.
  */
 
+/**
+ * A response FACTORY, not a response. A body stream can be consumed once, and a real
+ * `fetch` hands back a fresh object per call — a mock that resolves one shared
+ * Response would make the client look broken on its second request, or push it into
+ * cloning every response to work around a test artefact.
+ */
 const okJson = (body: unknown, init: ResponseInit = {}) =>
-  new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-    ...init,
-  })
+  () =>
+    new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+      ...init,
+    })
 
 let fetchMock: ReturnType<typeof vi.fn>
 
@@ -53,7 +60,7 @@ function headerOf(init: RequestInit, name: string): string | undefined {
 
 describe('the client speaks the API conventions', () => {
   it('sends every request under /api with credentials', async () => {
-    fetchMock.mockResolvedValue(okJson({ rows: [], total_row_count: 0 }))
+    fetchMock.mockImplementation(okJson({ rows: [], total_row_count: 0 }))
     await api.get('/rule-sets')
     const [url, init] = lastCall()
     expect(url).toBe('/api/rule-sets')
@@ -61,7 +68,7 @@ describe('the client speaks the API conventions', () => {
   })
 
   it('puts an Idempotency-Key on every non-GET, and a different one each time', async () => {
-    fetchMock.mockResolvedValue(okJson({ id: 'x' }))
+    fetchMock.mockImplementation(okJson({ id: 'x' }))
     await api.post('/rule-sets/abc/fork', {})
     const first = headerOf(lastCall()[1], 'Idempotency-Key')
     await api.post('/rule-sets/abc/fork', {})
@@ -75,19 +82,19 @@ describe('the client speaks the API conventions', () => {
   })
 
   it('does not put an Idempotency-Key on a GET', async () => {
-    fetchMock.mockResolvedValue(okJson({ rows: [], total_row_count: 0 }))
+    fetchMock.mockImplementation(okJson({ rows: [], total_row_count: 0 }))
     await api.get('/rule-sets')
     expect(headerOf(lastCall()[1], 'Idempotency-Key')).toBeUndefined()
   })
 
   it('lets a caller pass its own key, so a retry is a retry and not a new intention', async () => {
-    fetchMock.mockResolvedValue(okJson({ id: 'x' }))
+    fetchMock.mockImplementation(okJson({ id: 'x' }))
     await api.post('/rule-sets/abc/fork', {}, { idempotencyKey: 'fixed-key-01' })
     expect(headerOf(lastCall()[1], 'Idempotency-Key')).toBe('fixed-key-01')
   })
 
   it('keeps money as the string the server sent', async () => {
-    fetchMock.mockResolvedValue(
+    fetchMock.mockImplementation(
       okJson({ rows: [{ amount: '576.9230', net: '576.92' }], total_row_count: 1 }),
     )
     const body = await api.get<{ rows: Array<{ amount: string; net: string }> }>('/dry-run')
@@ -99,7 +106,7 @@ describe('the client speaks the API conventions', () => {
 
 describe('the client surfaces the error envelope', () => {
   it('throws a typed ApiError carrying the code, the Arabic message and the trace id', async () => {
-    fetchMock.mockResolvedValue(
+    fetchMock.mockImplementation(
       okJson(
         {
           code: 'AmbiguousRuleResolution',
@@ -130,7 +137,7 @@ describe('the client surfaces the error envelope', () => {
   it('still produces an ApiError when the body is not the envelope', async () => {
     // A proxy 502 or an nginx error page is not JSON. The client must not turn that
     // into an unhandled parse failure three components deep.
-    fetchMock.mockResolvedValue(new Response('<html>502</html>', { status: 502 }))
+    fetchMock.mockImplementation(() => new Response('<html>502</html>', { status: 502 }))
     const thrown = await api.get('/rule-sets').then(
       () => undefined,
       (error: unknown) => error,
@@ -140,7 +147,7 @@ describe('the client surfaces the error envelope', () => {
   })
 
   it('signals an expired session rather than throwing an anonymous 401', async () => {
-    fetchMock.mockResolvedValue(
+    fetchMock.mockImplementation(
       okJson({ code: 'SessionInvalid', message_ar: '', message_en: '' }, { status: 401 }),
     )
     const thrown = await api.get('/auth/me').then(

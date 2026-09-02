@@ -2,14 +2,17 @@ import { Building2, Search, Bell, ChevronDown } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 import { SCREENS } from '../nav/screens'
+import { useLogout } from '../api/auth'
 import { cn } from '../lib/utils'
 
-const MENUS: { label: string; items: { label: string; shortcut?: string; to?: string }[] }[] = [
+type MenuItem = { label: string; shortcut?: string; to?: string; action?: 'logout' }
+
+const MENUS: { label: string; items: MenuItem[] }[] = [
   { label: 'ملف', items: [
     { label: 'سجل الموظفين', shortcut: 'F3', to: '/employee/list' },
     { label: 'ملف موظف جديد', shortcut: 'Ctrl+N', to: '/employee/file' },
     { label: 'الأرصدة الافتتاحية', to: '/employee/opening-balances' },
-    { label: 'تسجيل الخروج' },
+    { label: 'تسجيل الخروج', action: 'logout' },
   ]},
   { label: 'عمليات', items: [
     { label: 'شبكة الدوام الشهرية', shortcut: 'F2', to: '/attendance/monthly-grid' },
@@ -35,6 +38,7 @@ const MENUS: { label: string; items: { label: string; shortcut?: string; to?: st
 /** DS-02 / DS-03 / DS-04 — dark title bar, menus, live KPIs, global search. */
 export function TopBar() {
   const nav = useNavigate()
+  const logout = useLogout()
   const [open, setOpen] = useState<string | null>(null)
   const [q, setQ] = useState('')
 
@@ -118,8 +122,12 @@ export function TopBar() {
                 {m.items.map((it) => (
                   <button
                     key={it.label}
-                    onClick={() => { if (it.to) nav(it.to); setOpen(null) }}
-                    className="w-full text-right px-3 py-1.5 text-[11px] hover:bg-blue-50 flex items-center justify-between gap-6"
+                    disabled={it.action === 'logout' && logout.isPending}
+                    onClick={() => {
+                      if (it.action === 'logout') { logout.mutate() } else if (it.to) { nav(it.to) }
+                      setOpen(null)
+                    }}
+                    className="w-full text-right px-3 py-1.5 text-[11px] hover:bg-blue-50 flex items-center justify-between gap-6 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <span>{it.label}</span>
                     {it.shortcut && <span className="num text-[9px] text-slate-400">{it.shortcut}</span>}

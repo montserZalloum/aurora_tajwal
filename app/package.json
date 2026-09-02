@@ -12,15 +12,19 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@hookform/resolvers": "^5",
     "@tajwal/contracts": "workspace:*",
     "@tajwal/seed-data": "workspace:*",
+    "@tanstack/react-query": "^5",
     "@tanstack/react-table": "^9.1.2",
     "clsx": "^2.1.1",
     "lucide-react": "^1.34.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
+    "react-hook-form": "^7",
     "react-router-dom": "^7.18.2",
-    "recharts": "^3.10.1"
+    "recharts": "^3.10.1",
+    "ulid": "^3"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^7.0.1",

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { ChevronDown, PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { navTree, MODULES, type ModuleKey } from '../nav/screens'
+import { useMe, REALM_LABEL_AR } from '../api/auth'
 import { icon } from './icons'
 import { cn } from '../lib/utils'
 
@@ -17,10 +18,38 @@ const COUNTERS: Record<string, { n: number; tone: string }> = {
   'T-13': { n: 8, tone: 'bg-amber-500' },
 }
 
+type NavTree = ReturnType<typeof navTree>
+
+/**
+ * The sidebar shows only screens the signed-in user's permissions allow
+ * (spec §5, gate.md §3) — it is NOT the security boundary, the API is; a
+ * module or group left with nothing visible disappears entirely rather than
+ * render an empty heading.
+ *
+ * `permissions === null` means "not known yet" (no session resolved), and
+ * that fails OPEN — the full tree, unfiltered — never closed: a menu must
+ * never invent a denial the server has not made, and the 81 render tests
+ * never establish a session at all.
+ */
+function filterTree(tree: NavTree, permissions: readonly string[] | null): NavTree {
+  if (!permissions) return tree
+  const allowed = new Set(permissions)
+  return tree
+    .map((m) => ({
+      ...m,
+      groups: m.groups
+        .map((g) => ({ ...g, screens: g.screens.filter((s) => allowed.has(s.permission)) }))
+        .filter((g) => g.screens.length > 0),
+    }))
+    .filter((m) => m.groups.length > 0)
+}
+
 /** DS-05 / DS-06 — dark fixed-width sidebar on the right (RTL), grouped, with counters. */
 export function Sidebar() {
   const loc = useLocation()
-  const tree = navTree()
+  const { data: me } = useMe()
+  const tree = filterTree(navTree(), me?.permissions ?? null)
+  const screenCount = tree.reduce((a, m) => a + m.groups.reduce((b, g) => b + g.screens.length, 0), 0)
   const activeModule = tree.find((m) => m.groups.some((g) => g.screens.some((s) => s.path === loc.pathname)))?.module
   const [collapsed, setCollapsed] = useState(false)
   const [openModules, setOpenModules] = useState<Record<string, boolean>>({
@@ -53,7 +82,7 @@ export function Sidebar() {
   return (
     <aside className="w-[248px] bg-slate-800 text-slate-300 flex flex-col shrink-0 border-l border-slate-900">
       <div className="px-2.5 py-1.5 flex items-center justify-between border-b border-slate-700/60 shrink-0">
-        <span className="text-[10px] font-semibold text-slate-400">شجرة الشاشات — 81 شاشة</span>
+        <span className="text-[10px] font-semibold text-slate-400">شجرة الشاشات — <span className="num">{screenCount}</span> شاشة</span>
         <button onClick={() => setCollapsed(true)} className="text-slate-500 hover:text-white transition">
           <PanelRightClose className="w-3.5 h-3.5" />
         </button>
@@ -116,14 +145,22 @@ export function Sidebar() {
         })}
       </nav>
 
-      {/* DS-06 — current user identity */}
+      {/* DS-06 — current user identity. Falls back to the prototype's fixed
+          placeholder until a session resolves, so this never flashes empty. */}
       <div className="shrink-0 border-t border-slate-700/60 p-2">
         <div className="bg-slate-900 rounded border border-slate-700 p-2">
-          <div className="text-[11px] font-bold text-white truncate">أحمد الرياحي</div>
-          <div className="text-[10px] text-slate-400 truncate">محاسب رواتب — الإدارة المركزية</div>
+          <div className="text-[11px] font-bold text-white truncate">{me?.user.display_name ?? 'أحمد الرياحي'}</div>
+          <div className="text-[10px] text-slate-400 truncate flex items-center gap-1.5">
+            {me ? (
+              <>
+                <span className="num text-slate-300">{me.roles[0] ?? me.realm}</span>
+                <span>— {REALM_LABEL_AR[me.realm]}</span>
+              </>
+            ) : 'محاسب رواتب — الإدارة المركزية'}
+          </div>
           <div className="mt-1 flex items-center gap-1 text-[9px] text-slate-500">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            نطاق البيانات: كل المواقع
+            نطاق البيانات: {me ? `${me.scopes.length} نطاق` : 'كل المواقع'}
           </div>
         </div>
       </div>

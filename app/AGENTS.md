@@ -1,8 +1,18 @@
 # Tajwal UI — build contract
 
-Front-end-only prototype of the 81 screens in `../docs/screens.md` (authoritative) and
-`../docs/PRD.md` §6. No backend, no database, no network. Fake data only.
-The client will click through this to see how the system will look.
+The 81 screens in `../docs/screens.md` (authoritative) and `../docs/PRD.md` §6,
+approved and never rewritten (PD-6) — screens are wired in place. As of P0-T11
+this is no longer a front-end-only prototype: `src/api/` talks to the real
+`api/` backend (base `/api`, cookie session, `Idempotency-Key` on every
+non-GET — `CONVENTIONS.md` §4 and §6), and an `AuthBoundary` bootstraps every
+load from `GET /api/auth/me` before anything else renders.
+
+A screen is wired one task at a time. Until its task lands, it keeps reading
+fake data from `src/data` (itself a re-export of `packages/seed-data`, PD-7) —
+that is what keeps the client's demo working while the rest of the system is
+still being built. A wired screen replaces its `src/data` import with hooks
+from `src/api/<module>.ts` and **deletes** its fake-data fallback; it does not
+comment it out.
 
 Design law: `../design-guidelines.md` (DS-01…DS-59). Read it. Highlights that
 are *not optional*:
@@ -30,18 +40,46 @@ are *not optional*:
 
 ```
 src/ui/          design-system primitives  — DO NOT EDIT, import only
-src/shell/       app shell (top bar, sidebar, status bar) — DO NOT EDIT
-src/nav/screens.ts   the 81-screen registry, routes, nav tree — DO NOT EDIT
+src/shell/       app shell (top bar, sidebar, status bar) — DO NOT EDIT, except
+                  the auth boundary wiring and the status-bar's current-user line
+src/nav/screens.ts   the 81-screen registry, routes, nav tree — DO NOT EDIT,
+                  except each row's `permission` column (below)
 src/data/        shared fake domain data   — DO NOT EDIT, import only
 src/lib/         cn, seeded, formatters    — DO NOT EDIT
-src/pages/<module>/<File>.tsx   ← you write ONLY these
+src/api/         the typed client (`client.ts`), the auth boundary, and one
+                  hooks module per domain (`auth.ts`, and one per module as it
+                  is wired) — TanStack Query, CONVENTIONS.md §6
+src/pages/<module>/<File>.tsx   ← you write ONLY these, plus src/pages/Login.tsx
 ```
 
-**You may only create/modify files under `src/pages/`.** If your screen needs
-data the shared layer doesn't have, define it as a module-level `const` **inside
-your own page file** (deterministic — no `Math.random()` at render time, no
-`Date.now()` in the render path). Never add to `src/data/`, never edit a file
-another agent might touch.
+**You may only create/modify files under `src/pages/` and `src/api/`,** plus the
+`permission` value on your screen's row in `src/nav/screens.ts` and the
+auth-boundary/status-bar-user edges of `src/shell/` named above. If your screen
+needs data the shared layer doesn't have, define it as a module-level `const`
+**inside your own page file** (deterministic — no `Math.random()` at render
+time, no `Date.now()` in the render path). Never add to `src/data/`, never edit
+a file another agent might touch.
+
+**Wiring a screen** (`CONVENTIONS.md` §6): replace its `src/data` import with
+hooks from `src/api/<module>.ts`; replace local mutation `useState` with a
+mutation that carries an `Idempotency-Key` (the client adds one automatically —
+pass `idempotencyKey` yourself only to make a retry a retry, never a fresh
+submission); add the loading/error/locked/offline states the screen's row in
+`screens.md` requires; keep money as the **string** the API sent — it still
+renders through `<Num>`/`<Code>`, never through `Number()` or `.toFixed()`.
+Forms use React Hook Form bound to the Zod schema from `@tajwal/contracts` —
+the same schema the API validates with — when one exists for that screen;
+where it does not yet, say so in your report rather than inventing one in
+`app/`.
+
+The `permission` column on every `ScreenDef` (added in P0-T11) is what lets the
+sidebar show only what the signed-in user's permissions allow — it is not the
+security boundary, the API is, but a menu item that leads to a 403 has told the
+user something false about their own job. Shape is `<module>.<entity>.<action>`
+(a read screen is `.read`); use the exact code from
+`api/test/authz/matrix.ts` where one exists for your screen, and follow the
+same shape for the rest — those are invented until a later phase's matrix
+covers them, so flag which ones you chose.
 
 ## Page contract
 
@@ -65,6 +103,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 the summary line, and the scrolling workspace. Do not rebuild the header, the
 sidebar or the status bar.
 
+The one exception is `src/pages/Login.tsx`: the `AuthBoundary` renders it in
+place of the whole shell before a session exists, so it takes no `screen` prop
+and does not go through `<Page>` — there is no sidebar or status bar yet to fit
+inside.
+
 ## Primitives (import from `../../ui/…`)
 
 | Component | Use |
@@ -84,6 +127,10 @@ sidebar or the status bar.
 Read the actual source of a primitive before using it; the prop names above are exact.
 
 ## Data (import from `../../data`)
+
+Re-exported from `@tajwal/seed-data` (PD-7) so a screen that has not been wired
+yet — or the parts of a wired screen still waiting on an endpoint — keeps
+reading the same deterministic fake data it always has:
 
 `SITES · CLIENTS · JOB_TITLES · GRADES · NATIONALITIES · BANKS · DISBURSEMENT_CHANNELS ·
 REASON_CODES · ALLOWANCE_TYPES · LEAVE_TYPES · HOLIDAYS_2026 · TAGS · USERS · ROLES ·
@@ -109,7 +156,10 @@ Helpers in `../../lib/utils`: `cn seeded pick`.
    456-worker shutdown surge, ~165,604 JOD settlements, JOD to 3 decimals).
 2. **It is interactive.** Filters filter, tabs switch, rows select, modals open
    and close, toggles toggle, the primary action shows a transient confirmation.
-   All local `useState`. No fetch, no router data loading.
+   An unwired screen does this with local `useState` — no fetch, no router data
+   loading. A wired screen does it with `src/api/` hooks instead: query state
+   (loading/error) drives the states in point 3, and a mutation's transient
+   confirmation follows its `onSuccess`, not a local timer.
 3. **Its states exist where they matter** — empty, locked (DS-59), blocked,
    offline (touch screens), and the error/warning treatment for the rule the
    screen enforces.
