@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Users, Search, AlertTriangle, Fingerprint, ArrowLeft } from 'lucide-react'
+import { Users, Search, AlertTriangle, ArrowLeft, Info, Layers } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, type Col } from '../../ui/DataTable'
@@ -8,29 +8,112 @@ import { Num, Code } from '../../ui/Num'
 import { Badge, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Drawer } from '../../ui/Modal'
-import { fmtDate } from '../../lib/format'
-import { EMPLOYEES, employeeByJobNo, siteById, TAGS, ATT_TYPE_TONE, type Employee, type AttendanceType } from '../../data'
-import type { ScreenDef } from '../../nav/screens'
+import { useTags } from '../../api/tags'
+import {
+  messageOf, usePersonByJobNumber, usePersons, useSiteCatalogue,
+  PERSON_STATUS_AR,
+  type PersonListRow, type PersonStatus,
+} from '../../api/identity'
+import { SCREENS, type ScreenDef } from '../../nav/screens'
 
-const ATT_TYPES: AttendanceType[] = ['شهري', 'شفتات', 'يوميات', 'مقطوع']
+/**
+ * E-1 «سجل الموظفين» — wired to `GET /api/persons` (spec §5).
+ *
+ * Three things this screen is, and none of them is "a table of people":
+ *
+ *   The search box is the SERVER's. `q` matches a job number by prefix, a national id
+ *   EXACTLY and a name by CONTAINS — three OR'ed clauses in one WHERE, over a column
+ *   (`national_id`) the list projection deliberately does not send. A browser filtering
+ *   the rows it already drew cannot reproduce that, and the name is a FILTER and never
+ *   a join key: case A5 is two live men behind one identical name string, and both of
+ *   them come back (INV-8).
+ *
+ *   The count is the server's, over the whole filtered set and not the page (INV-9).
+ *
+ *   F3 focuses the box (DS-55) and Enter looks the number up through
+ *   `GET /persons/by-job-number/{n}` — the one endpoint that FOLLOWS the merge
+ *   redirect, so a number printed on paper the client is still holding lands on the
+ *   survivor rather than on a 404 (FR-EMP-5).
+ */
 
-const STATUS_TONE: Record<Employee['status'], Tone> = {
-  'نشط': 'emerald', 'تحت التجربة': 'amber', 'موقوف': 'red', 'مؤرشف': 'slate',
+/** The four ways a man's attendance is counted, as the customer writes them. */
+const ATT_TYPES = ['شهري', 'شفتات', 'يوميات', 'مقطوع'] as const
+
+const ATT_TONE: Record<string, Tone> = {
+  'شهري': 'blue', 'شفتات': 'purple', 'يوميات': 'amber', 'مقطوع': 'emerald',
 }
 
-const EMPLOYEE_TAGS = TAGS.filter((t) => t.appliesTo === 'موظف')
+const STATUS_TONE: Record<PersonStatus, Tone> = {
+  draft: 'slate', probation: 'amber', active: 'emerald', suspended: 'red', archived: 'slate',
+}
+
+/** `person.status` is an English closed set; none of the five is a word to show an
+ *  Arabic-speaking HR officer (DS-50, PRD §6.0(4)). */
+const STATUS_OPTIONS: PersonStatus[] = ['active', 'probation', 'suspended', 'archived', 'draft']
+
+const E2_PATH = SCREENS.find((entry) => entry.id === 'E-2')?.path ?? '/employee/file'
+
+/** How long the box waits before it asks. `GET /persons` writes ONE audited read per
+ *  REQUEST (§2.7, §7.3): a box that queries per character turns «who looked this man
+ *  up?» into five rows of noise per lookup, in the one table an investigation reads. */
+const SEARCH_DEBOUNCE_MS = 300
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const nav = useNavigate()
   const searchRef = useRef<HTMLInputElement>(null)
 
   const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
   const [siteFilter, setSiteFilter] = useState('all')
-  const [attFilter, setAttFilter] = useState<'all' | AttendanceType>('all')
-  const [statusFilter, setStatusFilter] = useState<'all' | Employee['status']>('all')
+  const [attFilter, setAttFilter] = useState('all')
+  const [statusFilter, setStatusFilter] = useState('all')
   const [tagFilter, setTagFilter] = useState('all')
-  const [heldOnly, setHeldOnly] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
+  const [lookupNumber, setLookupNumber] = useState<string>()
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), SEARCH_DEBOUNCE_MS)
+    return () => window.clearTimeout(timer)
+  }, [query])
+
+  const filters = useMemo(
+    () => ({
+      q: debouncedQuery || undefined,
+      site: siteFilter === 'all' ? undefined : siteFilter,
+      attendance_type: attFilter === 'all' ? undefined : attFilter,
+      status: statusFilter === 'all' ? undefined : statusFilter,
+      tag: tagFilter === 'all' ? undefined : tagFilter,
+    }),
+    [debouncedQuery, siteFilter, attFilter, statusFilter, tagFilter],
+  )
+
+  const register = usePersons(filters)
+  const sites = useSiteCatalogue()
+  const tags = useTags()
+  const lookup = usePersonByJobNumber(lookupNumber)
+
+  /**
+   * The box has text the server has not been asked about yet. The register on screen
+   * no longer answers the question being typed, so it stops claiming to: showing the
+   * previous result set under a new search term is the same lie as showing a stale
+   * total under a filter (INV-9), and here the stale rows are people.
+   */
+  const searchPending = query.trim() !== debouncedQuery
+
+  const rows = useMemo(
+    () => (searchPending ? [] : register.data?.rows ?? []),
+    [searchPending, register.data],
+  )
+  const totalRowCount = searchPending ? 0 : register.data?.total_row_count ?? 0
+
+  /** `site_id` is an opaque id on the wire; the names live on `GET /api/sites` and
+   *  nowhere else. An id we do not know is an em dash — never a guess, and never the
+   *  first row of the catalogue, which would label 1,106 people «سمنترا». */
+  const siteNames = useMemo(() => {
+    const byId = new Map<string, string>()
+    for (const site of sites.data?.rows ?? []) byId.set(site.id, site.name_ar)
+    return byId
+  }, [sites.data])
 
   // F3 — DS-55: focus the job-number search box, matching the shell's own hint.
   useEffect(() => {
@@ -45,54 +128,70 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const filtered = useMemo(() => {
-    const q = query.trim()
-    return EMPLOYEES.filter((e) => {
-      if (siteFilter !== 'all' && e.siteId !== siteFilter) return false
-      if (attFilter !== 'all' && e.attendanceType !== attFilter) return false
-      if (statusFilter !== 'all' && e.status !== statusFilter) return false
-      if (tagFilter !== 'all' && !e.tags.includes(tagFilter)) return false
-      if (heldOnly && !e.held) return false
-      if (q && !(e.jobNo.includes(q) || e.name.includes(q) || e.nationalId.includes(q))) return false
-      return true
-    })
-  }, [query, siteFilter, attFilter, statusFilter, tagFilter, heldOnly])
+  // The F3 lookup opens the FILE, by id. The job number is what the user typed; the id
+  // is what the record is — and for a merged number the id that comes back is the
+  // SURVIVOR's, never the shell the caller pointed at.
+  const openedRef = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    const person = lookup.data
+    if (!person || !lookupNumber) return
+    const token = `${lookupNumber}→${person.id}`
+    if (openedRef.current === token) return
+    openedRef.current = token
+    nav(`${E2_PATH}?id=${person.id}`)
+  }, [lookup.data, lookupNumber, nav])
 
-  const total = EMPLOYEES.length
-  const byType = (t: AttendanceType) => EMPLOYEES.filter((e) => e.attendanceType === t).length
-  const heldCount = EMPLOYEES.filter((e) => e.held).length
-  const fpExemptCount = EMPLOYEES.filter((e) => e.fingerprintExempt).length
+  const selected = rows.find((row) => row.id === openId)
 
-  const openEmployee = openId ? employeeByJobNo(openId) : undefined
-
-  const cols: Col<Employee>[] = [
-    { key: 'jobNo', header: 'الرقم الوظيفي', sub: 'Master ID', sticky: true, render: (e) => <Code className="font-bold">{e.jobNo}</Code> },
-    { key: 'name', header: 'الاسم', render: (e) => <span className="font-semibold text-slate-800">{e.name}</span> },
-    { key: 'natId', header: 'الرقم الوطني', render: (e) => e.nationalId ? <Code>{e.nationalId}</Code> : <span className="text-slate-300">—</span> },
-    { key: 'site', header: 'الموقع', render: (e) => { const s = siteById(e.siteId); return <Badge tone={s.tone}>{s.name}</Badge> } },
-    { key: 'dept', header: 'القسم', render: (e) => <span className="text-slate-600">{e.department}</span> },
+  const cols: Col<PersonListRow>[] = [
     {
-      key: 'title', header: 'المسمى والدرجة', render: (e) => (
+      key: 'jobNo', header: 'الرقم الوظيفي', sub: 'Master ID', sticky: true, width: '150px',
+      render: (p) => (
         <span className="flex items-center gap-1.5">
-          <span className="font-semibold text-slate-700">{e.jobTitle}</span>
-          <Badge tone="slate">{e.grade}</Badge>
+          {p.master_job_number
+            ? <Code className="font-bold">{p.master_job_number}</Code>
+            : <span className="text-slate-300">—</span>}
+          {p.merged && <Badge tone="purple">مدموج</Badge>}
         </span>
       ),
     },
-    { key: 'att', header: 'نوع الدوام', render: (e) => <Badge tone={ATT_TYPE_TONE[e.attendanceType]}>{e.attendanceType}</Badge> },
-    { key: 'status', header: 'الحالة', render: (e) => <Badge tone={STATUS_TONE[e.status]}>{e.status}</Badge> },
+    { key: 'name', header: 'الاسم', render: (p) => <span className="font-semibold text-slate-800">{p.name_ar}</span> },
     {
-      key: 'tags', header: 'التاغات', render: (e) => (
+      key: 'sites', header: 'المواقع', sub: 'عقود سارية',
+      render: (p) => (
         <span className="flex flex-wrap items-center gap-1">
-          {e.tags.slice(0, 2).map((t) => <Badge key={t} tone="slate">{t}</Badge>)}
-          {e.tags.length > 2 && <span className="num text-[9px] text-slate-400">+{e.tags.length - 2}</span>}
+          {p.sites.length === 0 && <span className="text-slate-300">—</span>}
+          {p.sites.map((id) => {
+            const name = siteNames.get(id)
+            return name
+              ? <Badge key={id} tone="blue">{name}</Badge>
+              : <span key={id} className="text-slate-300">—</span>
+          })}
         </span>
       ),
     },
     {
-      key: 'held', header: 'موقف للصرف', align: 'center', render: (e) => e.held
-        ? <Badge tone="red" dot>موقف</Badge>
-        : <span className="text-slate-300">—</span>,
+      key: 'att', header: 'نوع الدوام',
+      render: (p) => (
+        <span className="flex flex-wrap items-center gap-1">
+          {p.attendance_types.length === 0 && <span className="text-slate-300">—</span>}
+          {p.attendance_types.map((t) => <Badge key={t} tone={ATT_TONE[t] ?? 'slate'}>{t}</Badge>)}
+        </span>
+      ),
+    },
+    {
+      key: 'status', header: 'الحالة', align: 'center',
+      render: (p) => <Badge tone={STATUS_TONE[p.status]}>{PERSON_STATUS_AR[p.status]}</Badge>,
+    },
+    {
+      key: 'tags', header: 'التاغات',
+      render: (p) => (
+        <span className="flex flex-wrap items-center gap-1">
+          {p.tags.length === 0 && <span className="text-slate-300">—</span>}
+          {p.tags.slice(0, 2).map((t) => <Badge key={t} tone="slate" mono>{t}</Badge>)}
+          {p.tags.length > 2 && <span className="num text-[9px] text-slate-400">+{p.tags.length - 2}</span>}
+        </span>
+      ),
     },
   ]
 
@@ -108,7 +207,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               ref={searchRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return
+                const typed = query.trim()
+                if (typed) setLookupNumber(typed)
+              }}
               placeholder="بحث بالاسم أو الرقم الوظيفي أو الرقم الوطني…"
+              aria-label="بحث في سجل الموظفين"
               className="fld pr-7 pl-12 w-72"
             />
             <span className="num absolute left-1.5 top-1/2 -translate-y-1/2 text-[9px] font-bold bg-slate-100 text-slate-500 border border-slate-300 rounded px-1 py-0.5">F3</span>
@@ -117,64 +222,96 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="الموقع">
             <ControlSelect value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}>
               <option value="all">كل المواقع</option>
-              {Array.from(new Set(EMPLOYEES.map((e) => e.siteId))).map((id) => (
-                <option key={id} value={id}>{siteById(id).name}</option>
+              {(sites.data?.rows ?? []).map((s) => (
+                <option key={s.id} value={s.id}>{s.name_ar}</option>
               ))}
             </ControlSelect>
           </Control>
 
           <Control label="نوع الدوام">
-            <ControlSelect value={attFilter} onChange={(e) => setAttFilter(e.target.value as 'all' | AttendanceType)}>
+            <ControlSelect value={attFilter} onChange={(e) => setAttFilter(e.target.value)}>
               <option value="all">الكل</option>
               {ATT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </ControlSelect>
           </Control>
 
           <Control label="الحالة">
-            <ControlSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as 'all' | Employee['status'])}>
+            <ControlSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="all">الكل</option>
-              <option value="نشط">نشط</option>
-              <option value="تحت التجربة">تحت التجربة</option>
-              <option value="موقوف">موقوف</option>
-              <option value="مؤرشف">مؤرشف</option>
+              {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{PERSON_STATUS_AR[s]}</option>)}
             </ControlSelect>
           </Control>
 
           <Control label="التاغ">
             <ControlSelect value={tagFilter} onChange={(e) => setTagFilter(e.target.value)}>
               <option value="all">كل التاغات</option>
-              {EMPLOYEE_TAGS.map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}
+              {(tags.data?.rows ?? []).map((t) => <option key={t.id} value={t.code}>{t.name_ar}</option>)}
             </ControlSelect>
           </Control>
 
-          <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer select-none bg-slate-50 border border-slate-300 rounded px-2 py-1">
-            <input type="checkbox" checked={heldOnly} onChange={(e) => setHeldOnly(e.target.checked)} className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600" />
-            موقف فقط
-          </label>
-
           <span className="mr-auto text-[11px] text-slate-500">
-            <span className="num font-bold text-slate-800">{filtered.length}</span> من <span className="num font-bold text-slate-800">{total}</span> موظف
+            <Num value={rows.length} kind="int" className="font-bold text-slate-800" /> من{' '}
+            <Num value={totalRowCount} kind="int" className="font-bold text-slate-800" /> موظف
           </span>
         </>
       }
     >
-      <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-2">
-        <KpiCard label="إجمالي الموظفين" value={<Num kind="int" value={total} bold />} icon={<Users className="w-4 h-4" />} tone="blue" context="في هذا السجل" />
-        {ATT_TYPES.map((t) => (
-          <KpiCard key={t} label={t} value={<Num kind="int" value={byType(t)} bold />} tone={ATT_TYPE_TONE[t] as 'blue' | 'emerald' | 'amber' | 'purple'} context="نوع الدوام" />
-        ))}
-        <KpiCard label="موقف للصرف" value={<Num kind="int" value={heldCount} bold tone="bad" />} icon={<AlertTriangle className="w-4 h-4" />} tone="red" context="FR-PAY-17(b)" />
-        <KpiCard label="معفى من البصمة" value={<Num kind="int" value={fpExemptCount} bold />} icon={<Fingerprint className="w-4 h-4" />} tone="purple" context="FR-EMP-11" />
+      {register.isError && (
+        <Callout className="shrink-0" tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="لم يُحمَّل السجل — لا تُعرض أي بيانات بديلة">
+          {messageOf(register.error)}
+        </Callout>
+      )}
+
+      {lookup.isError && (
+        <Callout className="shrink-0" tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="لم يُفتح أي ملف">
+          {messageOf(lookup.error)}
+        </Callout>
+      )}
+
+      <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-2">
+        <KpiCard
+          label="إجمالي الموظفين"
+          value={<Num kind="int" value={totalRowCount} bold />}
+          icon={<Users className="w-4 h-4" />}
+          tone="blue"
+          context="احتسبه الخادم على كامل المجموعة — PRD-INV-9"
+        />
+        <KpiCard
+          label="المعروض في هذه الصفحة"
+          value={<Num kind="int" value={rows.length} bold />}
+          icon={<Layers className="w-4 h-4" />}
+          tone="slate"
+          context="صفوف هذه الصفحة فقط"
+        />
       </div>
 
-      <Card title="سجل الموظفين" icon={<Users className="w-3.5 h-3.5" />} refId="PRD-INV-9" bodyClass="p-0" className="flex-1 min-h-0">
+      <Callout
+        className="shrink-0"
+        tone="slate"
+        icon={<Info className="w-4 h-4" />}
+        title="فلتر «الموقوف صرفه» مرفوع من هذه الشاشة حتى المرحلة 5"
+      >
+        «الموقوف صرفه» حالة دفع (FR-PAY-17(b)) يُحتجز فيها الصافي في حساب الأمانات، ولا تُنتج هذه
+        المرحلة أي بيانات تجيبها: لا يرسل <Code>GET /persons</Code> هذا الحقل ولا يقبله كفلتر. فلتر
+        يسأل عن حقل لا يرسله الخادم يعيد الجميع أو لا أحد، وكلاهما يقول لموظفة الموارد البشرية شيئاً
+        عمّن يُصرف له. يعود مع ملف الصرف في المرحلة 5.
+      </Callout>
+
+      <Card
+        title="سجل الموظفين"
+        icon={<Users className="w-3.5 h-3.5" />}
+        refId="PRD-INV-9"
+        bodyClass="p-0"
+        className="flex-1 min-h-0"
+      >
         <DataTable
           cols={cols}
-          rows={filtered}
-          rowKey={(e) => e.jobNo}
-          onRowClick={(e) => setOpenId(e.jobNo)}
+          rows={rows}
+          rowKey={(p) => p.id}
+          onRowClick={(p) => setOpenId(p.id)}
           selectedKey={openId ?? undefined}
-          rowTone={(e) => e.held ? 'danger' : e.status === 'موقوف' ? 'warn' : undefined}
+          rowTone={(p) => (p.merged ? 'muted' : p.status === 'suspended' ? 'warn' : undefined)}
+          empty={searchPending || register.isPending ? 'جارٍ التحميل…' : 'لا توجد بيانات'}
           footer
           countLabel="موظف"
           className="max-h-[68vh]"
@@ -182,72 +319,66 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Card>
 
       <Drawer
-        open={!!openEmployee}
+        open={!!selected}
         onClose={() => setOpenId(null)}
-        title={openEmployee?.name ?? ''}
+        title={selected?.name_ar ?? ''}
         icon={<Users className="w-4 h-4" />}
         footer={
-          <Button variant="ghost" icon={<ArrowLeft className="w-3.5 h-3.5" />} onClick={() => nav('/employee/file')}>
+          <Button
+            variant="ghost"
+            icon={<ArrowLeft className="w-3.5 h-3.5" />}
+            onClick={() => selected && nav(`${E2_PATH}?id=${selected.id}`)}
+          >
             فتح الملف الكامل
           </Button>
         }
       >
-        {openEmployee && (
+        {selected && (
           <>
-            <div className="flex items-center gap-2">
-              <Code className="text-sm font-bold">{openEmployee.jobNo}</Code>
-              <Badge tone={STATUS_TONE[openEmployee.status]}>{openEmployee.status}</Badge>
-              {openEmployee.held && <Badge tone="red" dot>موقف للصرف</Badge>}
+            <div className="flex items-center gap-2 flex-wrap">
+              {selected.master_job_number
+                ? <Code className="text-sm font-bold">{selected.master_job_number}</Code>
+                : <Badge tone="amber">بلا رقم وظيفي بعد</Badge>}
+              <Badge tone={STATUS_TONE[selected.status]}>{PERSON_STATUS_AR[selected.status]}</Badge>
+              {selected.merged && <Badge tone="purple">مدموج</Badge>}
             </div>
-
-            {openEmployee.held && (
-              <Callout tone="red" title="حساب موقف للصرف" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
-                الصافي يُحتجز آلياً في حساب الأمانات ولا يدخل ملف الصرف — FR-PAY-17(b). الرصيد المعلَّق حالياً{' '}
-                <Num kind="money" value={openEmployee.suspenseBalance} tone="bad" bold /> د.أ.
-              </Callout>
-            )}
 
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div>
-                <div className="micro">الرقم الوطني</div>
-                <div className="font-bold">{openEmployee.nationalId ? <Code>{openEmployee.nationalId}</Code> : <span className="text-slate-300">—</span>}</div>
-              </div>
-              <div>
-                <div className="micro">الجنسية</div>
-                <div className="font-bold">{openEmployee.nationality}</div>
-              </div>
-              <div>
-                <div className="micro">الموقع</div>
-                <div className="font-bold"><Badge tone={siteById(openEmployee.siteId).tone}>{siteById(openEmployee.siteId).name}</Badge></div>
-              </div>
-              <div>
-                <div className="micro">القسم</div>
-                <div className="font-bold">{openEmployee.department}</div>
-              </div>
-              <div>
-                <div className="micro">المسمى والدرجة</div>
-                <div className="font-bold flex items-center gap-1.5">{openEmployee.jobTitle} <Badge tone="slate">{openEmployee.grade}</Badge></div>
+                <div className="micro">المواقع</div>
+                <div className="flex flex-wrap gap-1 mt-0.5">
+                  {selected.sites.length === 0 && <span className="text-slate-300">—</span>}
+                  {selected.sites.map((id) => {
+                    const name = siteNames.get(id)
+                    return name
+                      ? <Badge key={id} tone="blue">{name}</Badge>
+                      : <span key={id} className="text-slate-300">—</span>
+                  })}
+                </div>
               </div>
               <div>
                 <div className="micro">نوع الدوام</div>
-                <div className="font-bold"><Badge tone={ATT_TYPE_TONE[openEmployee.attendanceType]}>{openEmployee.attendanceType}</Badge></div>
-              </div>
-              <div>
-                <div className="micro">تاريخ التعيين</div>
-                <div className="font-bold"><Code>{fmtDate(openEmployee.hireDate)}</Code></div>
-              </div>
-              <div>
-                <div className="micro">الهاتف</div>
-                <div className="font-bold"><Code>{openEmployee.phone}</Code></div>
+                <div className="flex flex-wrap gap-1 mt-0.5">
+                  {selected.attendance_types.length === 0 && <span className="text-slate-300">—</span>}
+                  {selected.attendance_types.map((t) => (
+                    <Badge key={t} tone={ATT_TONE[t] ?? 'slate'}>{t}</Badge>
+                  ))}
+                </div>
               </div>
             </div>
 
             <div>
               <div className="micro mb-1">التاغات</div>
               <div className="flex flex-wrap gap-1">
-                {openEmployee.tags.map((t) => <Badge key={t} tone="slate">{t}</Badge>)}
+                {selected.tags.length === 0 && <span className="text-slate-300">—</span>}
+                {selected.tags.map((t) => <Badge key={t} tone="slate" mono>{t}</Badge>)}
               </div>
             </div>
+
+            <p className="text-[10px] text-slate-500 leading-relaxed">
+              لا يرسل <Code>GET /persons</Code> أي حقل حسّاس في هذه القائمة — لا رقم وطني ولا أجر
+              اشتراك. تظهر الحقول المسموح بها لدورك في ملف الموظف نفسه، بحسب إسقاط الخادم (PD-26).
+            </p>
           </>
         )}
       </Drawer>

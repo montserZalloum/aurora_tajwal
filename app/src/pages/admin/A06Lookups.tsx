@@ -1,292 +1,547 @@
 import { useEffect, useState } from 'react'
 import {
-  List, Building2, Globe2, FileSignature, Landmark, AlertCircle, Wallet, Scale, Boxes,
-  Plus, Pencil, Power, CheckCircle2, ShieldAlert,
+  List, Globe2, FileSignature, Landmark, Wallet, Scale, Boxes,
+  Plus, Pencil, Archive, CheckCircle2, ShieldAlert, AlertTriangle, EyeOff,
 } from 'lucide-react'
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
-import { DataTable, type Col } from '../../ui/DataTable'
+import { DataTable, type Col, RowCount } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge, type Tone } from '../../ui/Badge'
 import { Button, IconButton } from '../../ui/Button'
-import { Field, Input, Textarea } from '../../ui/Field'
+import { Field, Input, Select, Checkbox, Textarea, Stat } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { SideTabs } from '../../ui/Tabs'
 import type { ScreenDef } from '../../nav/screens'
-import {
-  SITES, NATIONALITIES, BANKS, REASON_CODES, ALLOWANCE_TYPES, ATT_TYPE_TONE, type AttendanceType,
-} from '../../data/core'
-import { EMPLOYEES, employeesByDept } from '../../data/employees'
-import { SETTLEMENTS } from '../../data/payroll'
-import { NON_LABOR } from '../../data/billing'
+import { fmtDateTime } from '../../lib/format'
+import { useArchiveLookup, useCreateLookup, useLookup, useUpdateLookup } from '../../api/lookups'
+import type {
+  AllowanceTypeKind, LookupCreateInput, LookupKind, LookupRow,
+} from '../../api/lookups'
 
-type LookupItem = {
-  id: string
-  code: string
-  name: string
-  /** ReactNode so counts inside the label still render through <Num> (DS-11). */
-  meta: React.ReactNode
-  amount?: number
-  badges: { label: React.ReactNode; tone: Tone }[]
-  usage: number
-  active: boolean
-}
-
-const seedCount = (key: string, spread: number) => {
-  let h = 0
-  for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0
-  return 6 + (h % spread)
-}
-
-const CONTRACT_TYPES: { code: AttendanceType; label: string; desc: string; template: string }[] = [
-  { code: 'شهري', label: 'شهري ثابت', desc: 'راتب شهري ثابت — نموذج monthly', template: 'monthly' },
-  { code: 'شفتات', label: 'شفتات دوّارة', desc: 'أنماط شفت متتالية — نموذج shifts', template: 'shifts' },
-  { code: 'يوميات', label: 'يوميات', desc: 'أجر باليوم/الساعة — نموذج daily_wage', template: 'daily_wage' },
-  { code: 'مقطوع', label: 'مقطوع', desc: 'مبلغ مقطوع طوال الخدمة — نموذج lump_sum', template: 'lump_sum' },
-]
-
-const SETTLEMENT_CATEGORIES = ['فرق ساعات', 'فرق سعر', 'خصم إداري', 'مكافأة', 'تصحيح شهر سابق', 'نقل داخلي'] as const
-const NON_LABOR_KINDS = ['سقالات', 'حراريات', 'آليات', 'عدد وأدوات', 'مواد'] as const
-
-function buildDomains() {
-  const departments: LookupItem[] = SITES.flatMap((s) =>
-    s.departments.map((d, i) => ({
-      id: `${s.id}-D${i + 1}`, code: `${s.id}-D${i + 1}`, name: d, meta: s.name,
-      badges: [{ label: s.profile, tone: s.tone }],
-      usage: employeesByDept(s.id, d).length, active: true,
-    })),
-  )
-
-  const nationalities: LookupItem[] = NATIONALITIES.map((n, i) => ({
-    id: `NAT-${i + 1}`, code: `NAT-${i + 1}`, name: n, meta: n === 'أردني' ? 'عمالة محلية' : 'عمالة وافدة',
-    badges: n === 'أردني' ? [{ label: 'محلية', tone: 'blue' as Tone }] : [{ label: 'وافدة', tone: 'cyan' as Tone }],
-    usage: EMPLOYEES.filter((e) => e.nationality === n).length, active: true,
-  }))
-
-  const contractTypes: LookupItem[] = CONTRACT_TYPES.map((t, i) => ({
-    id: `CT-${i + 1}`, code: `CT-${i + 1}`, name: t.label, meta: t.desc,
-    badges: [{ label: t.template, tone: ATT_TYPE_TONE[t.code] }],
-    usage: EMPLOYEES.flatMap((e) => e.contracts).filter((c) => c.attendanceType === t.code).length, active: true,
-  }))
-
-  const banks: LookupItem[] = BANKS.map((b) => ({
-    id: b.code, code: b.code, name: b.name, meta: b.swift,
-    badges: [{ label: 'SWIFT', tone: 'slate' as Tone }],
-    usage: EMPLOYEES.filter((e) => e.bank === b.name).length, active: true,
-  }))
-
-  const reasonCodes: LookupItem[] = REASON_CODES.map((r) => ({
-    id: r.code, code: r.code, name: r.label, meta: r.applies,
-    badges: [r.requiresDoc ? { label: 'يتطلب مستند', tone: 'amber' as Tone } : { label: 'بدون مستند', tone: 'slate' as Tone }],
-    usage: seedCount(r.code, 140), active: true,
-  }))
-
-  const allowanceTypes: LookupItem[] = ALLOWANCE_TYPES.map((a) => ({
-    id: a.code, code: a.code, name: a.label,
-    meta: a.taxable ? 'خاضع للضريبة' : 'غير خاضع للضريبة',
-    amount: a.default || undefined,
-    badges: [{ label: a.kind, tone: a.kind === 'بدل' ? 'emerald' as Tone : 'red' as Tone }],
-    usage: seedCount(a.code, 260), active: true,
-  }))
-
-  const settlementCategories: LookupItem[] = SETTLEMENT_CATEGORIES.map((c, i) => {
-    const rows = SETTLEMENTS.filter((s) => s.category === c)
-    const total = rows.reduce((s, r) => s + Math.abs(r.amount), 0)
-    return {
-      id: `STC-${i + 1}`, code: `STC-${i + 1}`, name: c,
-      meta: c === 'خصم إداري' ? 'دائماً بإشارة سالبة' : 'حسب طبيعة الحالة',
-      amount: total,
-      badges: [{ label: <><Num kind="int" value={rows.length} /> تسوية</>, tone: 'purple' as Tone }],
-      usage: rows.length, active: true,
-    }
-  })
-
-  const nonLaborKinds: LookupItem[] = NON_LABOR_KINDS.map((k, i) => {
-    const rows = NON_LABOR.filter((n) => n.kind === k)
-    const avgPrice = rows.length ? rows.reduce((s, r) => s + r.contractPrice, 0) / rows.length : 0
-    return {
-      id: `NLK-${i + 1}`, code: `NLK-${i + 1}`, name: k,
-      meta: <><Num kind="int" value={rows.length} /> بند مرتبط في دليل البنود</>,
-      amount: avgPrice,
-      badges: [{ label: 'غير عمالي', tone: 'orange' as Tone }],
-      usage: rows.length, active: true,
-    }
-  })
-
-  return {
-    dept: departments, nat: nationalities, ct: contractTypes, bank: banks,
-    reason: reasonCodes, allow: allowanceTypes, stl: settlementCategories, nl: nonLaborKinds,
-  }
-}
-
-const INITIAL = buildDomains()
+/**
+ * A-6 «القوائم المرجعية» — wired to `kernel/lookups` (spec §4 and §5's A-6 bullet).
+ *
+ * Six tables, six URL segments, one controller and one editor: everything a screen offers
+ * as a dropdown lives in a table with its own editor, because a bank name typed twice two
+ * different ways is a payment file that bounces on a spelling (requirements §7-7).
+ *
+ * Three rules shape everything below.
+ *
+ *   **INV-10 — archive replaces delete.** Nothing here deletes. `archive()` sets
+ *   `archived_at` and KEEPS the row, so last quarter's payment file still resolves the
+ *   bank it named; what the archive blocks is the NEXT reference.
+ *
+ *   **PD-43 — an archived row leaves the DEFAULT list and stays reachable.** The default
+ *   list is the set of values a form may still OFFER, so «إظهار المؤرشفة» is opt-in and the
+ *   screen never asks for archived rows unless it was told to.
+ *
+ *   **PD-47 — `allowance_type.kind` has a `deduction` member.** Five of the customer's ten
+ *   rows are استقطاعات, phase 5 prices from this column, and a deduction labelled بدل is a
+ *   line ADDED where it must be SUBTRACTED. The four kinds cross the wire in English and
+ *   four Arabic words come back out; the raw enum is never shown to a payroll accountant.
+ *
+ * Two of the prototype's eight tabs are gone because they were never lookups: departments
+ * are dated rows under a site (`GET /sites/{id}/departments`, spec §1.4) and reason codes
+ * are phase 0's own paged endpoint with its own permission.
+ */
 
 type DomainMeta = {
-  id: keyof typeof INITIAL
+  kind: LookupKind
   label: string
   icon: React.ReactNode
   refId: string
+  /** «الجنسية» · «البنك» … — the noun the name column and the form field are labelled with. */
   nameLabel: string
-  metaLabel: string
   countLabel: string
-  metaMono?: boolean
-  showAmount?: boolean
-  amountLabel?: string
+  hasNameEn: boolean
   note: string
 }
 
 const DOMAINS: DomainMeta[] = [
-  { id: 'dept', label: 'الأقسام', icon: <Building2 className="w-3.5 h-3.5" />, refId: 'FR-EMP-6', nameLabel: 'القسم', metaLabel: 'الموقع', countLabel: 'قسم', note: 'الأقسام مشتقة من مواقع العمل (A-2) — كيان مؤرَّخ بتواريخ فتح/إغلاق.' },
-  { id: 'nat', label: 'الجنسيات', icon: <Globe2 className="w-3.5 h-3.5" />, refId: 'FR-EMP-6', nameLabel: 'الجنسية', metaLabel: 'التصنيف', countLabel: 'جنسية', note: 'قائمة مغلقة تُستخدم في نموذج تعريف الموظف (E-2) ولوحة الامتثال.' },
-  { id: 'ct', label: 'أنواع العقود', icon: <FileSignature className="w-3.5 h-3.5" />, refId: 'FR-EMP-6', nameLabel: 'نوع العقد', metaLabel: 'نموذج الاحتساب', countLabel: 'نوع عقد', note: 'كل نوع يربط بقالب حساب أجر من كتالوج الطبقة 3 (§4.3) — لا يُنشأ نوع عقد بلا نموذج مرتبط.' },
-  { id: 'bank', label: 'البنوك', icon: <Landmark className="w-3.5 h-3.5" />, refId: 'FR-EMP-6', nameLabel: 'البنك', metaLabel: 'رمز السويفت', countLabel: 'بنك', metaMono: true, note: 'قائمة مرجعية مغلقة — لا يُسمح بإدخال اسم بنك كنص حر عند تعريف قناة الصرف أو الآيبان.' },
-  { id: 'reason', label: 'رموز الأسباب', icon: <AlertCircle className="w-3.5 h-3.5" />, refId: 'FR-ATT-14', nameLabel: 'رمز السبب', metaLabel: 'ينطبق على', countLabel: 'رمز سبب', note: 'يُلزم بها كل تعديل دوام أو استقطاع أو إعادة فتح كشف مقفل — بعضها يفرض إرفاق مستند.' },
-  { id: 'allow', label: 'أنواع البدلات والاستقطاعات', icon: <Wallet className="w-3.5 h-3.5" />, refId: 'FR-PAY-11', nameLabel: 'البند', metaLabel: 'المعالجة الضريبية', countLabel: 'نوع بند', showAmount: true, amountLabel: 'القيمة الافتراضية', note: 'تُستخدم في محرك القواعد كمعاملات لقالب allowance_proration.' },
-  { id: 'stl', label: 'فئات التسويات', icon: <Scale className="w-3.5 h-3.5" />, refId: '§9.2', nameLabel: 'الفئة', metaLabel: 'ملاحظة', countLabel: 'فئة تسوية', showAmount: true, amountLabel: 'إجمالي القيمة المطلقة', note: 'تصنيف حركات التسوية اليدوية (STL) — كل تسوية تحمل فئة واحدة وسبباً واعتماداً.' },
-  { id: 'nl', label: 'أنواع البنود غير العمالية', icon: <Boxes className="w-3.5 h-3.5" />, refId: 'FR-BIL-9', nameLabel: 'نوع البند', metaLabel: 'الاستخدام', countLabel: 'نوع بند', showAmount: true, amountLabel: 'متوسط سعر العقد', note: 'مواد وعدد وآليات تُفوتر مستقلة عن ساعات العمل — تغذّي دليل البنود (NL) في A-3/A-4.' },
+  {
+    kind: 'nationalities', label: 'الجنسيات', icon: <Globe2 className="w-3.5 h-3.5" />,
+    refId: 'FR-EMP-6', nameLabel: 'الجنسية', countLabel: 'جنسية', hasNameEn: true,
+    note: 'قائمة مغلقة تُستخدم في نموذج تعريف الموظف (E-2) ولوحة الامتثال.',
+  },
+  {
+    kind: 'contract-types', label: 'أنواع العقود', icon: <FileSignature className="w-3.5 h-3.5" />,
+    refId: 'FR-EMP-6', nameLabel: 'نوع العقد', countLabel: 'نوع عقد', hasNameEn: true,
+    note: 'طريقة احتساب الدوام حقل إلزامي على العقد نفسه ومن مجموعة مغلقة — ليست عنصراً في هذه القائمة ولا وسماً (PD-10).',
+  },
+  {
+    kind: 'banks', label: 'البنوك', icon: <Landmark className="w-3.5 h-3.5" />,
+    refId: '§7-7', nameLabel: 'البنك', countLabel: 'بنك', hasNameEn: true,
+    note: 'قائمة مرجعية مغلقة — لا يُسمح بإدخال اسم بنك كنص حر عند تعريف قناة الصرف أو الآيبان.',
+  },
+  {
+    kind: 'allowance-types', label: 'أنواع البدلات والاستقطاعات', icon: <Wallet className="w-3.5 h-3.5" />,
+    refId: 'FR-PAY-11', nameLabel: 'البند', countLabel: 'نوع بند', hasNameEn: false,
+    note: 'كتالوج البنود فقط: لا يحمل الجدول أي قيمة مالية — التسعير يقع في قواعد الطبقة الثالثة (DD-14).',
+  },
+  {
+    kind: 'settlement-categories', label: 'فئات التسويات', icon: <Scale className="w-3.5 h-3.5" />,
+    refId: '§9.2', nameLabel: 'الفئة', countLabel: 'فئة تسوية', hasNameEn: false,
+    note: 'تصنيف حركات التسوية اليدوية؛ الإشارة وحدها تقرر اتجاه السطر. المبالغ نفسها تُخزَّن مع كل تسوية على حدة.',
+  },
+  {
+    kind: 'non-labor-kinds', label: 'أنواع البنود غير العمالية', icon: <Boxes className="w-3.5 h-3.5" />,
+    refId: 'FR-BIL-9', nameLabel: 'نوع البند', countLabel: 'نوع بند', hasNameEn: false,
+    note: 'مواد وعدد وآليات تُفوتر مستقلة عن ساعات العمل — تغذّي دليل البنود في A-3/A-4.',
+  },
 ]
 
-type FormState = { name: string; code: string; meta: string; amount: string }
-const emptyForm = (): FormState => ({ name: '', code: '', meta: '', amount: '' })
+/** The four kinds cross the wire in English; these four Arabic words come back out (PD-47). */
+const ALLOWANCE_KIND_LABEL_AR: Record<AllowanceTypeKind, string> = {
+  allowance: 'بدل',
+  reimbursement: 'استرداد',
+  bonus: 'مكافأة',
+  deduction: 'استقطاع',
+}
+
+const ALLOWANCE_KIND_TONE: Record<AllowanceTypeKind, Tone> = {
+  allowance: 'emerald',
+  reimbursement: 'cyan',
+  bonus: 'purple',
+  deduction: 'red',
+}
+
+const Dash = () => <span className="text-slate-300">—</span>
+
+type FormState = {
+  code: string
+  name_ar: string
+  name_en: string
+  swift: string
+  kind: AllowanceTypeKind
+  taxable: boolean
+  prorated: boolean
+  sign: '1' | '-1'
+}
+
+const emptyForm = (): FormState => ({
+  code: '', name_ar: '', name_en: '', swift: '',
+  kind: 'allowance', taxable: false, prorated: true, sign: '1',
+})
+
+function formOf(row: LookupRow): FormState {
+  return {
+    code: row.code,
+    name_ar: row.name_ar,
+    name_en: row.name_en ?? '',
+    swift: row.swift ?? '',
+    kind: row.kind ?? 'allowance',
+    taxable: row.taxable ?? false,
+    prorated: row.prorated ?? true,
+    sign: row.sign === -1 ? '-1' : '1',
+  }
+}
+
+/**
+ * The payload for one kind and nothing else. `allowance_type` has no `swift` column and
+ * `bank` has no `taxable`; a field the API has no column for is dropped in silence, and an
+ * operator who typed it watched it be accepted and never stored.
+ */
+function payloadFor(domain: DomainMeta, form: FormState): LookupCreateInput {
+  const base = { code: form.code.trim(), name_ar: form.name_ar.trim() }
+  switch (domain.kind) {
+    case 'banks':
+      return { ...base, name_en: form.name_en.trim() || null, swift: form.swift.trim() || null }
+    case 'nationalities':
+    case 'contract-types':
+      return { ...base, name_en: form.name_en.trim() || null }
+    case 'allowance-types':
+      return { ...base, kind: form.kind, taxable: form.taxable, prorated: form.prorated }
+    case 'settlement-categories':
+      return { ...base, sign: form.sign === '-1' ? -1 : 1 }
+    default:
+      return base
+  }
+}
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [active, setActive] = useState<DomainMeta['id']>('dept')
-  const [domains, setDomains] = useState(INITIAL)
-  const [modal, setModal] = useState<{ mode: 'add' | 'edit'; id?: string } | null>(null)
-  const [form, setForm] = useState<FormState>(emptyForm())
-  const [toast, setToast] = useState<string | null>(null)
+  const [activeKind, setActiveKind] = useState<LookupKind>('nationalities')
+  const [includeArchived, setIncludeArchived] = useState(false)
+  const [dialog, setDialog] = useState<{ mode: 'create' | 'edit'; row?: LookupRow } | null>(null)
+  const [form, setForm] = useState<FormState>(emptyForm)
+  const [archiving, setArchiving] = useState<LookupRow | null>(null)
+  const [archiveReason, setArchiveReason] = useState('')
+  const [saved, setSaved] = useState<string>()
 
   useEffect(() => {
-    if (!toast) return
-    const t = setTimeout(() => setToast(null), 2600)
-    return () => clearTimeout(t)
-  }, [toast])
+    if (!saved) return
+    const timer = window.setTimeout(() => setSaved(undefined), 2600)
+    return () => window.clearTimeout(timer)
+  }, [saved])
 
-  const meta = DOMAINS.find((d) => d.id === active)!
-  const rows = domains[active]
-  const totalActive = Object.values(domains).flat().filter((r) => r.active).length
-  const totalInactive = Object.values(domains).flat().filter((r) => !r.active).length
+  const domain = DOMAINS.find((d) => d.kind === activeKind) ?? DOMAINS[0]!
 
-  const openAdd = () => { setModal({ mode: 'add' }); setForm(emptyForm()) }
-  const openEdit = (r: LookupItem) => {
-    setModal({ mode: 'edit', id: r.id })
-    setForm({ name: r.name, code: r.code, meta: typeof r.meta === 'string' ? r.meta : '', amount: r.amount != null ? String(r.amount) : '' })
+  const listQuery = useLookup(activeKind, includeArchived ? { includeArchived: true } : undefined)
+  const rows = listQuery.data?.rows ?? []
+
+  const create = useCreateLookup(activeKind)
+  const update = useUpdateLookup(activeKind)
+  const archive = useArchiveLookup(activeKind)
+
+  function openCreate() {
+    setForm(emptyForm())
+    setDialog({ mode: 'create' })
   }
-  const toggleActive = (r: LookupItem) => {
-    setDomains((prev) => ({ ...prev, [active]: prev[active].map((x) => x.id === r.id ? { ...x, active: !x.active } : x) }))
-    setToast(`${r.active ? 'تم إيقاف' : 'تم تفعيل'} «${r.name}»`)
+
+  function openEdit(row: LookupRow) {
+    setForm(formOf(row))
+    setDialog({ mode: 'edit', row })
   }
-  const submit = () => {
-    if (!form.name.trim()) return
-    if (modal?.mode === 'edit' && modal.id) {
-      setDomains((prev) => ({ ...prev, [active]: prev[active].map((x) => x.id === modal.id ? { ...x, name: form.name, code: form.code || x.code, meta: form.meta || x.meta, amount: form.amount ? +form.amount : x.amount } : x) }))
-      setToast(`تم تعديل «${form.name}»`)
-    } else {
-      const id = `${active.toUpperCase()}-N${rows.length + 1}`
-      const item: LookupItem = {
-        id, code: form.code || id, name: form.name.trim(), meta: form.meta || '—',
-        amount: form.amount ? +form.amount : undefined, badges: [{ label: 'جديد', tone: 'blue' }], usage: 0, active: true,
-      }
-      setDomains((prev) => ({ ...prev, [active]: [...prev[active], item] }))
-      setToast(`تمت إضافة «${item.name}» إلى ${meta.label}`)
+
+  function submit() {
+    const payload = payloadFor(domain, form)
+    if (dialog?.mode === 'edit' && dialog.row) {
+      // `code` is absent from all six UPDATE schemas: it is the stable handle the seeds,
+      // the customer's sheets and every export join on. A bad code is archived, not edited.
+      const { code: _omitted, ...input } = payload
+      update.mutate(
+        { id: dialog.row.id, input },
+        { onSuccess: (row) => { setDialog(null); setSaved(`تم تعديل «${row.name_ar}»`) } },
+      )
+      return
     }
-    setModal(null)
+    create.mutate(payload, {
+      onSuccess: (row) => { setDialog(null); setSaved(`تمت إضافة «${row.name_ar}» إلى ${domain.label}`) },
+    })
   }
 
-  const cols: Col<LookupItem>[] = [
-    { key: 'code', header: 'الرمز', render: (r) => <Code>{r.code}</Code>, width: '90px', sticky: true },
-    { key: 'name', header: meta.nameLabel, render: (r) => (
-      <div className="flex items-center gap-1.5">
-        <span className={r.active ? 'font-bold text-slate-800' : 'font-bold text-slate-400 line-through'}>{r.name}</span>
-        {r.badges.map((b, i) => <Badge key={i} tone={b.tone}>{b.label}</Badge>)}
-      </div>
-    ) },
-    { key: 'meta', header: meta.metaLabel, render: (r) => meta.metaMono ? <Code>{r.meta}</Code> : <span className="text-slate-600">{r.meta}</span> },
-    ...(meta.showAmount ? [{ key: 'amount', header: meta.amountLabel ?? 'القيمة', numeric: true, render: (r: LookupItem) => r.amount != null ? <Num kind="money" value={r.amount} /> : <span className="text-slate-300">—</span> } as Col<LookupItem>] : []),
-    { key: 'usage', header: 'عدد مرات الاستخدام', numeric: true, render: (r) => <Num kind="int" bold value={r.usage} />, total: (rs) => <Num kind="int" tone="total" value={rs.reduce((s, x) => s + x.usage, 0)} /> },
-    { key: 'status', header: 'الحالة', align: 'center', render: (r) => r.active ? <Badge tone="emerald" dot>نشط</Badge> : <Badge tone="slate" dot>موقوف</Badge> },
-    { key: 'actions', header: '', align: 'center', width: '80px', render: (r) => (
-      <div className="flex items-center justify-center gap-1">
-        <IconButton icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => openEdit(r)} title="تعديل" />
-        <IconButton icon={<Power className="w-3.5 h-3.5" />} onClick={() => toggleActive(r)} title={r.active ? 'إيقاف' : 'تفعيل'} className={r.active ? '' : 'text-emerald-600'} />
-      </div>
-    ) },
+  function openArchive(row: LookupRow) {
+    setArchiveReason('')
+    setArchiving(row)
+  }
+
+  function confirmArchive() {
+    if (!archiving) return
+    archive.mutate(
+      // A blank reason crosses the wire as null, never as an empty string the audit keeps.
+      { id: archiving.id, reason: archiveReason.trim() || null },
+      { onSuccess: (row) => { setArchiving(null); setSaved(`أُرشفت «${row.name_ar}»`) } },
+    )
+  }
+
+  // ── columns ──────────────────────────────────────────────────────────────
+
+  const cols: Col<LookupRow>[] = [
+    { key: 'code', header: 'الرمز', width: '120px', sticky: true, render: (r) => <Code>{r.code}</Code> },
+    {
+      key: 'name', header: domain.nameLabel, render: (r) => (
+        <span className="flex items-center gap-1.5 flex-wrap">
+          <span className={r.archived_at ? 'font-bold text-slate-400' : 'font-bold text-slate-800'}>{r.name_ar}</span>
+          {r.archived_at && <Badge tone="slate" dot>مؤرشف</Badge>}
+        </span>
+      ),
+    },
+    ...(domain.hasNameEn
+      ? [{
+          key: 'nameEn', header: 'التسمية بالإنجليزية',
+          render: (r: LookupRow) => r.name_en ? <Code className="text-slate-500">{r.name_en}</Code> : <Dash />,
+        } as Col<LookupRow>]
+      : []),
+    ...(domain.kind === 'banks'
+      ? [{
+          key: 'swift', header: 'رمز السويفت', sub: 'BIC',
+          render: (r: LookupRow) => r.swift ? <Code>{r.swift}</Code> : <Dash />,
+        } as Col<LookupRow>]
+      : []),
+    ...(domain.kind === 'allowance-types'
+      ? [
+          {
+            key: 'kind', header: 'طبيعة البند', align: 'center',
+            render: (r: LookupRow) => r.kind
+              ? <Badge tone={ALLOWANCE_KIND_TONE[r.kind]} dot>{ALLOWANCE_KIND_LABEL_AR[r.kind]}</Badge>
+              : <Dash />,
+          } as Col<LookupRow>,
+          {
+            key: 'taxable', header: 'المعالجة الضريبية',
+            render: (r: LookupRow) => r.taxable === undefined ? <Dash />
+              : <Badge tone={r.taxable ? 'amber' : 'slate'}>{r.taxable ? 'خاضع للضريبة' : 'غير خاضع للضريبة'}</Badge>,
+          } as Col<LookupRow>,
+          {
+            key: 'prorated', header: 'التناسب مع المدة',
+            render: (r: LookupRow) => r.prorated === undefined ? <Dash />
+              : <Badge tone={r.prorated ? 'blue' : 'slate'}>{r.prorated ? 'يتناسب مع المدة' : 'لا يتناسب'}</Badge>,
+          } as Col<LookupRow>,
+        ]
+      : []),
+    ...(domain.kind === 'settlement-categories'
+      ? [{
+          key: 'sign', header: 'اتجاه السطر', align: 'center',
+          render: (r: LookupRow) => r.sign === undefined ? <Dash />
+            : <Badge tone={r.sign === -1 ? 'red' : 'emerald'} dot>{r.sign === -1 ? 'يُخصم' : 'يُضاف'}</Badge>,
+        } as Col<LookupRow>]
+      : []),
+    {
+      key: 'usage', header: 'عدد مرات الاستخدام', sub: 'صفوف حيّة تشير إليه', numeric: true,
+      render: (r) => <Num kind="int" bold value={r.usage_count} />,
+    },
+    {
+      key: 'actions', header: '', align: 'center', width: '90px', render: (r) => (
+        <div className="flex items-center justify-center gap-1">
+          <IconButton icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => openEdit(r)} title="تعديل" />
+          {!r.archived_at && (
+            <IconButton icon={<Archive className="w-3.5 h-3.5" />} onClick={() => openArchive(r)} title="أرشفة" />
+          )}
+        </div>
+      ),
+    },
   ]
+
+  const listError = listQuery.error
+  const archivedShown = rows.filter((r) => r.archived_at).length
+  const unreferenced = rows.filter((r) => r.usage_count === 0).length
 
   return (
     <Page
       screen={screen}
       icon={<List className="w-4 h-4" />}
-      actions={toast ? <span className="text-emerald-600 text-xs font-semibold flex items-center gap-1"><CheckCircle2 className="w-4 h-4" />{toast}</span> : undefined}
+      actions={saved ? (
+        <span className="text-emerald-600 text-xs font-semibold flex items-center gap-1">
+          <CheckCircle2 className="w-4 h-4" />{saved}
+        </span>
+      ) : undefined}
       flush
       scroll={false}
     >
       <div className="flex-1 flex min-h-0 min-w-0">
-      <SideTabs
-        title="مجالات القوائم المرجعية"
-        tabs={DOMAINS.map((d) => ({ id: d.id, label: d.label, icon: d.icon, badge: <Badge tone="slate" mono>{domains[d.id].length}</Badge> }))}
-        active={active}
-        onChange={(id) => setActive(id as DomainMeta['id'])}
-        footer={
-          <div className="space-y-1">
-            <div className="flex items-center justify-between"><span className="text-slate-400">عناصر نشطة</span><Num kind="int" value={totalActive} className="text-emerald-400" /></div>
-            <div className="flex items-center justify-between"><span className="text-slate-400">عناصر موقوفة</span><Num kind="int" value={totalInactive} className="text-slate-500" /></div>
+        <SideTabs
+          title="مجالات القوائم المرجعية"
+          tabs={DOMAINS.map((d) => ({ id: d.kind, label: d.label, icon: d.icon }))}
+          active={activeKind}
+          onChange={(id) => setActiveKind(id as LookupKind)}
+          footer={
+            <div className="space-y-1">
+              <div className="text-slate-400 leading-relaxed">
+                كل قائمة جدول مستقل بمحرِّره. الأقسام ورموز الأسباب ليست قوائم مرجعية ولها مصادرها الخاصة.
+              </div>
+            </div>
+          }
+        />
+
+        <div className="flex-1 min-w-0 min-h-0 overflow-y-auto p-3 space-y-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <KpiCard
+              label="مجالات القوائم المرجعية"
+              value={<Num kind="int" value={DOMAINS.length} />}
+              icon={<List className="w-4 h-4" />}
+              tone="slate"
+              context="كل مجال بجدوله وضوابطه"
+            />
+            <KpiCard
+              label={`عناصر ${domain.label}`}
+              value={listQuery.data ? <Num kind="int" value={listQuery.data.total_row_count} /> : '—'}
+              icon={domain.icon}
+              tone="blue"
+              context={`${domain.countLabel} — حسب الخادم`}
+            />
+            <KpiCard
+              label="عناصر مؤرشفة ظاهرة"
+              value={listQuery.data ? <Num kind="int" value={archivedShown} /> : '—'}
+              icon={<EyeOff className="w-4 h-4" />}
+              tone="amber"
+              context="لا تُطرح في نماذج الإدخال الجديدة"
+            />
+            <KpiCard
+              label="قيم لا يشير إليها شيء"
+              value={listQuery.data ? <Num kind="int" value={unreferenced} /> : '—'}
+              icon={<Archive className="w-4 h-4" />}
+              tone="purple"
+              context="قابلة للأرشفة دون نقاش"
+            />
           </div>
-        }
-      />
-      <div className="flex-1 min-w-0 min-h-0 overflow-y-auto p-3 space-y-3">
-        <div className="grid grid-cols-4 gap-3">
-          <KpiCard label="مجالات القوائم المرجعية" value={<Num kind="int" value={DOMAINS.length} />} icon={<List className="w-4 h-4" />} tone="slate" context="كل مجال بجدوله وضوابطه" />
-          <KpiCard label={`عناصر ${meta.label}`} value={<Num kind="int" value={rows.length} />} icon={meta.icon} tone="blue" context={meta.countLabel} />
-          <KpiCard label="إجمالي مرات الاستخدام" value={<Num kind="int" value={rows.reduce((s, r) => s + r.usage, 0)} />} icon={<Scale className="w-4 h-4" />} tone="purple" context="عبر العقود وكشوف الرواتب" />
-          <KpiCard label="عناصر موقوفة في هذا المجال" value={<Num kind="int" value={rows.filter((r) => !r.active).length} />} icon={<Power className="w-4 h-4" />} tone="amber" context="لا تُطرح في نماذج الإدخال الجديدة" />
+
+          {listError && (
+            <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر قراءة هذه القائمة المرجعية">
+              {listError.messageAr || listError.messageEn}
+            </Callout>
+          )}
+
+          {domain.kind === 'banks' && (
+            <Callout tone="amber" title="البنوك قائمة مرجعية مغلقة" icon={<ShieldAlert className="w-3.5 h-3.5" />}>
+              لا يُسمح بإدخال اسم بنك كنص حر عند تعريف قناة الصرف أو الآيبان لأي موظف — يجب الاختيار من هذه القائمة فقط، ورمز البنك الدولي مُتحقَّق منه في الخادم.
+            </Callout>
+          )}
+
+          <Card
+            title={domain.label}
+            icon={domain.icon}
+            refId={domain.refId}
+            actions={
+              <div className="flex items-center gap-3">
+                <Checkbox
+                  label="إظهار المؤرشفة"
+                  checked={includeArchived}
+                  onChange={(e) => setIncludeArchived(e.target.checked)}
+                />
+                <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openCreate}>إضافة عنصر</Button>
+              </div>
+            }
+            footer={
+              <span className="flex items-center justify-between gap-3 flex-wrap">
+                <span className="text-slate-500">{domain.note}</span>
+                {listQuery.data && <RowCount n={listQuery.data.total_row_count} label={domain.countLabel} />}
+              </span>
+            }
+          >
+            {listError ? (
+              <Callout tone="slate" title="القائمة غير متاحة للاطّلاع">
+                هذه ليست قائمة فارغة — الخادم رفض القراءة. لا تُضف قيمة جديدة قبل الاطّلاع على الموجود، فالتكرار هو ما وُجدت القائمة المرجعية لمنعه.
+              </Callout>
+            ) : (
+              <DataTable
+                cols={cols}
+                rows={rows}
+                rowKey={(r) => r.id}
+                rowTone={(r) => r.archived_at ? 'muted' : undefined}
+                empty={listQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد عناصر في هذه القائمة'}
+              />
+            )}
+          </Card>
         </div>
-
-        {active === 'bank' && (
-          <Callout tone="amber" title="البنوك قائمة مرجعية مغلقة" icon={<ShieldAlert className="w-3.5 h-3.5" />}>
-            لا يُسمح بإدخال اسم بنك كنص حر عند تعريف قناة الصرف أو الآيبان لأي موظف — يجب الاختيار من هذه القائمة فقط. إضافة بنك جديد هنا تجعله فوراً متاحاً في كل نماذج الموظفين (E-2) وملفات الصرف.
-          </Callout>
-        )}
-
-        <Card
-          title={meta.label}
-          icon={meta.icon}
-          refId={meta.refId}
-          actions={<Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openAdd}>إضافة عنصر</Button>}
-          footer={<span className="text-[11px] text-slate-500">{meta.note}</span>}
-        >
-          <DataTable cols={cols} rows={rows} rowKey={(r) => r.id} rowTone={(r) => r.active ? undefined : 'muted'} footer countLabel={meta.countLabel} />
-        </Card>
-      </div>
       </div>
 
+      {/* ── add / edit one value ─────────────────────────────────────────── */}
       <Modal
-        open={!!modal}
-        onClose={() => setModal(null)}
-        title={`${modal?.mode === 'edit' ? 'تعديل عنصر في' : 'إضافة عنصر إلى'} «${meta.label}»`}
-        icon={<Plus className="w-4 h-4" />}
-        refId={meta.refId}
-        footer={<>
-          <Button variant="secondary" onClick={() => setModal(null)}>إلغاء</Button>
-          <Button variant="primary" onClick={submit}>حفظ</Button>
-        </>}
+        open={dialog !== null}
+        onClose={() => setDialog(null)}
+        title={`${dialog?.mode === 'edit' ? 'تعديل عنصر في' : 'إضافة عنصر إلى'} «${domain.label}»`}
+        icon={dialog?.mode === 'edit' ? <Pencil className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+        refId={domain.refId}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDialog(null)}>إلغاء</Button>
+            <Button variant="primary" onClick={submit} disabled={create.isPending || update.isPending}>حفظ</Button>
+          </>
+        }
       >
         <div className="grid grid-cols-2 gap-3">
-          <Field label="الرمز" hint="اتركه فارغاً للترقيم التلقائي">
-            <Input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="ltr text-left" />
+          <Field
+            label="الرمز"
+            required={dialog?.mode !== 'edit'}
+            hint={dialog?.mode === 'edit' ? 'الرمز ثابت — يُصحَّح بأرشفة الصفّ وإنشاء بديله' : 'حروف وأرقام لاتينية'}
+          >
+            {dialog?.mode === 'edit'
+              ? <Input value={form.code} readOnly className="ltr text-left bg-slate-100 text-slate-500" />
+              : <Input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="ltr text-left" />}
           </Field>
-          <Field label={meta.nameLabel} required>
-            <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+
+          <Field label={domain.nameLabel} required>
+            <Input value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} />
           </Field>
-          <Field label={meta.metaLabel} className="col-span-2">
-            <Textarea value={form.meta} onChange={(e) => setForm({ ...form, meta: e.target.value })} />
-          </Field>
-          {meta.showAmount && (
-            <Field label={meta.amountLabel ?? 'القيمة'}>
-              <Input numeric value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0.000" />
+
+          {domain.hasNameEn && (
+            <Field label="التسمية بالإنجليزية">
+              <Input value={form.name_en} onChange={(e) => setForm({ ...form, name_en: e.target.value })} className="ltr text-left" />
+            </Field>
+          )}
+
+          {domain.kind === 'banks' && (
+            <Field label="رمز السويفت" hint="ثمانية أو أحد عشر محرفاً — أو اتركه فارغاً لبنك يُصرف بالآيبان وحده">
+              <Input value={form.swift} onChange={(e) => setForm({ ...form, swift: e.target.value })} className="ltr text-left" />
+            </Field>
+          )}
+
+          {domain.kind === 'allowance-types' && (
+            <>
+              <Field label="طبيعة البند" required>
+                <Select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as AllowanceTypeKind })}>
+                  <option value="allowance">بدل</option>
+                  <option value="reimbursement">استرداد</option>
+                  <option value="bonus">مكافأة</option>
+                  <option value="deduction">استقطاع</option>
+                </Select>
+              </Field>
+              <Field label="المعالجة الضريبية">
+                <Checkbox
+                  label="يدخل في وعاء ضريبة الدخل"
+                  checked={form.taxable}
+                  onChange={(e) => setForm({ ...form, taxable: e.target.checked })}
+                />
+              </Field>
+              <Field label="التناسب مع المدة">
+                <Checkbox
+                  label="الشهر الجزئي يستحق جزءاً من القيمة"
+                  checked={form.prorated}
+                  onChange={(e) => setForm({ ...form, prorated: e.target.checked })}
+                />
+              </Field>
+            </>
+          )}
+
+          {domain.kind === 'settlement-categories' && (
+            <Field label="اتجاه السطر" required hint="إشارة موجبة تُضاف إلى المخالصة وسالبة تُخصم منها">
+              <Select value={form.sign} onChange={(e) => setForm({ ...form, sign: e.target.value === '-1' ? '-1' : '1' })}>
+                <option value="1">يُضاف</option>
+                <option value="-1">يُخصم</option>
+              </Select>
             </Field>
           )}
         </div>
+
+        {(create.isError || update.isError) && (
+          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم الحفظ">
+            {(create.error ?? update.error)?.messageAr || (create.error ?? update.error)?.messageEn}
+          </Callout>
+        )}
+      </Modal>
+
+      {/* ── archive: the only way a value leaves a dropdown (INV-10) ─────── */}
+      <Modal
+        open={archiving !== null}
+        onClose={() => setArchiving(null)}
+        title="أرشفة قيمة من القائمة المرجعية"
+        icon={<Archive className="w-4 h-4" />}
+        refId="INV-10 · PD-43"
+        width="max-w-xl"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setArchiving(null)}>تراجع</Button>
+            <Button variant="danger" icon={<Archive className="w-3.5 h-3.5" />} onClick={confirmArchive} disabled={archive.isPending}>
+              تأكيد الأرشفة
+            </Button>
+          </>
+        }
+      >
+        <Callout tone="amber" title="الأرشفة تُخرج القيمة من القوائم ولا تمسّ الصفّ" icon={<ShieldAlert className="w-3.5 h-3.5" />}>
+          الصفّ يبقى كما هو وكل إشارة سابقة إليه تظل صالحة؛ ما يتوقف هو طرحه في نماذج الإدخال الجديدة. يبقى ظاهراً هنا عبر «إظهار المؤرشفة».
+        </Callout>
+
+        {archiving && (
+          <div className="grid grid-cols-3 gap-3">
+            <Stat label="القيمة" value={archiving.name_ar} />
+            <Stat label="الرمز" value={<Code>{archiving.code}</Code>} />
+            <Stat
+              label="صفوف حيّة تشير إليها"
+              value={<Num kind="int" bold tone={archiving.usage_count > 0 ? 'bad' : 'plain'} value={archiving.usage_count} />}
+            />
+          </div>
+        )}
+
+        {archiving && archiving.usage_count > 0 && (
+          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="هذه القيمة مستخدمة الآن">
+            الصفوف الحيّة التي تشير إليها تبقى صالحة بعد الأرشفة؛ ما يُمنع هو ربط صفّ جديد بها.
+          </Callout>
+        )}
+
+        <Field label="السبب" hint="اختياري — يُسجَّل في محضر التدقيق متى أُدخل">
+          <Textarea value={archiveReason} onChange={(e) => setArchiveReason(e.target.value)} placeholder="مثال: أُغلق الفرع ولم يعد يُصرف من خلاله" />
+        </Field>
+
+        {archiving?.archived_at && (
+          <div className="text-[11px] text-slate-500">
+            أُرشفت سابقاً في <Code>{fmtDateTime(archiving.archived_at)}</Code>
+          </div>
+        )}
+
+        {archive.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم الأرشفة">
+            {archive.error.messageAr || archive.error.messageEn}
+          </Callout>
+        )}
       </Modal>
     </Page>
   )

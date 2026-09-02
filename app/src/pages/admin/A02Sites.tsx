@@ -1,228 +1,310 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
-  MapPinned, Plus, Search, Building2, Users, MapPin, History, CheckCircle2, XCircle, DoorClosed,
+  MapPinned, Plus, Search, Building2, Users, MapPin, History, CheckCircle2, XCircle,
+  DoorClosed, AlertTriangle, Lock,
 } from 'lucide-react'
-import { Page, Control, ControlSelect, Timeline, EmptyState } from '../../ui/Page'
+import { closeDepartmentSchema, createDepartmentSchema, updateDepartmentSchema } from '@tajwal/contracts'
+import { Page, Control, Timeline, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
-import { DataTable, type Col, RowCount } from '../../ui/DataTable'
-import { Badge, StatusDot } from '../../ui/Badge'
+import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Badge, StatusDot, type Tone } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
-import { Field, Input, Toggle, Stat, ReadOnly } from '../../ui/Field'
+import { Field, Input, Textarea, Toggle, Stat, ReadOnly } from '../../ui/Field'
 import { Segmented } from '../../ui/Tabs'
 import { Drawer, Modal } from '../../ui/Modal'
 import { fmtDate } from '../../lib/format'
-import { SITES, type Site } from '../../data'
+import {
+  useCloseDepartment, useCreateDepartment, useDepartments, useSites, useUpdateDepartment,
+} from '../../api/org'
+import type { DepartmentRow, SiteRow } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
 
-/* ── page-local fake data: departments as a dated entity ──────────────────── */
+/**
+ * A-2 «المواقع والأقسام» (spec §4 · §5, gate.md §3 check 8).
+ *
+ * The screen turns on one sentence: **a department is a DATED entity.** It is never
+ * deleted (INV-10) — closing sets `closed_on` and KEEPS the row, because rostering needs
+ * the department that was live on the day and not the one that is live now — and a
+ * department that closes and comes back is a NEW row under the SAME code, which is
+ * exactly what `department_no_overlap` is shaped to allow. So the as-of list holds one of
+ * that pair or the other and never both, the rows are keyed on `id` rather than folded
+ * together by their code, and «الكل» asks the SERVER for the closed rows rather than
+ * filtering an array the page already had.
+ *
+ * Closing is sensitive (§5.8): the reason lands in the audit event with the actor, and
+ * the answer to "why did Cementra stop having a production department in May?" is written
+ * at the moment somebody knows it or it is never written. `headcount` is `count(*)` over
+ * live contracts, computed by the server as of the list's own date — never re-derived
+ * here, because the browser has no contracts.
+ */
 
-type Department = {
-  key: string
-  siteId: string
-  name: string
-  costCentre: string
-  openDate: string
-  closeDate: string | null
-  outsideBaseContract: boolean
-  priceOverride: number | null
-  headcount: number
-}
+const SITE_TONES: Tone[] = ['slate', 'blue', 'emerald', 'red', 'amber', 'purple', 'orange', 'cyan', 'pink']
+const toneOf = (tone: string | null): Tone =>
+  SITE_TONES.includes((tone ?? '') as Tone) ? ((tone ?? 'slate') as Tone) : 'slate'
 
-const OPEN_MONTHS = ['01', '03', '04', '06', '07', '09', '10', '12']
+type DeptFilter = 'الكل' | 'مفتوحة' | 'مغلقة'
 
-const DEPARTMENTS: Department[] = SITES.flatMap((s, si) =>
-  s.departments.map((name, di) => {
-    const idx = si * 7 + di
-    const year = 2021 + ((si + di) % 5)
-    const month = OPEN_MONTHS[idx % OPEN_MONTHS.length]
-    const outside = idx % 6 === 0
-    const closed = idx % 11 === 3 && di === s.departments.length - 1
-    return {
-      key: `${s.id}::${name}`,
-      siteId: s.id,
-      name,
-      costCentre: `CC-${s.id}-${String(di + 1).padStart(2, '0')}`,
-      openDate: `${year}-${month}-01`,
-      closeDate: closed ? '2026-05-31' : null,
-      outsideBaseContract: outside,
-      priceOverride: outside ? +(2.8 + (idx % 6) * 0.35).toFixed(3) : null,
-      headcount: Math.max(4, Math.round(s.headcount / s.departments.length) + ((idx % 5) - 2) * 4),
-    }
-  }),
-)
-
-/** A second dated event per department — the amendment that changed its terms. */
-function historyOf(d: Department) {
-  const items: { time: string; title: string; body?: React.ReactNode; tone: 'blue' | 'amber' | 'emerald' | 'slate' }[] = [
-    { time: fmtDate(d.openDate), title: 'فتح القسم', body: <span>مركز التكلفة <Code>{d.costCentre}</Code></span>, tone: 'slate' },
-  ]
-  if (d.outsideBaseContract) {
-    items.push({ time: fmtDate(d.openDate), title: 'تصنيف خارج العقد الأساسي', body: 'يُسعّر بتجاوز سعر مستقل عن قائمة العقد', tone: 'amber' })
-  }
-  if (d.closeDate) {
-    items.push({ time: fmtDate(d.closeDate), title: 'إغلاق القسم', body: 'أُعيد توزيع القوى العاملة على أقسام أخرى', tone: 'slate' })
-  } else {
-    items.push({ time: 'ساري', title: 'الوضع الحالي', body: <span><Num value={d.headcount} kind="int" bold /> موظف مسجّل</span>, tone: 'emerald' })
-  }
-  return items
-}
-
-const PROFILE_OPTIONS = ['الكل', 'شهري ثابت', 'شفتات دوّارة', 'يوميات', 'مقطوع'] as const
-type ProfileFilter = (typeof PROFILE_OPTIONS)[number]
+const pad = (n: number) => String(n).padStart(2, '0')
+const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
+  const asOf = useMemo(() => isoOf(new Date()), [])
+
   const [query, setQuery] = useState('')
-  const [profile, setProfile] = useState<ProfileFilter>('الكل')
-  const [selectedSiteId, setSelectedSiteId] = useState(SITES[0].id)
-  const [deptStatus, setDeptStatus] = useState<'الكل' | 'مفتوحة' | 'مغلقة'>('الكل')
-  const [drawerDept, setDrawerDept] = useState<Department | null>(null)
-  const [overrides, setOverrides] = useState<Record<string, { outside?: boolean; price?: number }>>({})
-  const [flash, setFlash] = useState<string | null>(null)
-  const [newOpen, setNewOpen] = useState(false)
+  const [selectedSiteId, setSelectedSiteId] = useState<string>()
+  const [deptFilter, setDeptFilter] = useState<DeptFilter>('الكل')
+  const [drawerDeptId, setDrawerDeptId] = useState<string>()
 
-  const [dName, setDName] = useState('')
-  const [dOpen, setDOpen] = useState('')
-  const [dOutside, setDOutside] = useState(false)
-  const [dPrice, setDPrice] = useState('')
-  const [dHeadcount, setDHeadcount] = useState('')
-  const [extraDepts, setExtraDepts] = useState<Department[]>([])
-
-  function showFlash(msg: string) {
-    setFlash(msg)
-    window.setTimeout(() => setFlash(null), 2800)
-  }
-
-  const filteredSites = SITES.filter((s) => {
+  const sitesQuery = useSites()
+  const sites = sitesQuery.data?.rows ?? []
+  const filteredSites = sites.filter((site) => {
     const q = query.trim()
-    const matchesQ = !q || s.name.includes(q) || s.nameEn.toLowerCase().includes(q.toLowerCase()) || s.geo.includes(q)
-    const matchesProfile = profile === 'الكل' || s.profile === profile
-    return matchesQ && matchesProfile
+    if (!q) return true
+    return (
+      site.name_ar.includes(q) ||
+      (site.name_en ?? '').toLowerCase().includes(q.toLowerCase()) ||
+      (site.geo_label ?? '').includes(q) ||
+      site.code.toLowerCase().includes(q.toLowerCase())
+    )
   })
+  const selectedSite = sites.find((s) => s.id === selectedSiteId) ?? filteredSites[0] ?? sites[0]
 
-  const selectedSite = SITES.find((s) => s.id === selectedSiteId) ?? SITES[0]
-  const allDepts = [...DEPARTMENTS, ...extraDepts]
-  const siteDepts = allDepts.filter((d) => d.siteId === selectedSite.id).filter((d) => {
-    if (deptStatus === 'مفتوحة') return !d.closeDate
-    if (deptStatus === 'مغلقة') return !!d.closeDate
-    return true
-  })
+  // «الكل» and «مغلقة» need the closed rows, and the closed rows live on the server's
+  // side of the as-of predicate — a page that filters what it already has shows nothing.
+  const includeClosed = deptFilter !== 'مفتوحة'
+  const departmentsQuery = useDepartments(selectedSite?.id, { asOf, includeClosed })
+  const allDepartments = departmentsQuery.data?.rows ?? []
+  const departments = deptFilter === 'مغلقة'
+    ? allDepartments.filter((d) => d.closed_on !== null)
+    : allDepartments
 
-  function effOutside(d: Department) { return overrides[d.key]?.outside ?? d.outsideBaseContract }
-  function effPrice(d: Department) { return overrides[d.key]?.price ?? d.priceOverride }
+  const drawerDept = allDepartments.find((d) => d.id === drawerDeptId)
 
-  function saveDrawer(d: Department, outside: boolean, price: string) {
-    setOverrides((prev) => ({ ...prev, [d.key]: { outside, price: outside ? (Number(price) || 0) : undefined } }))
-    showFlash(`تم حفظ إعدادات قسم «${d.name}»`)
-    setDrawerDept(null)
+  const createDepartment = useCreateDepartment()
+  const updateDepartment = useUpdateDepartment()
+  const closeDepartment = useCloseDepartment()
+
+  // ── new department ─────────────────────────────────────────────────────────
+  const [newOpen, setNewOpen] = useState(false)
+  const [dCode, setDCode] = useState('')
+  const [dNameAr, setDNameAr] = useState('')
+  const [dNameEn, setDNameEn] = useState('')
+  const [dCostCentre, setDCostCentre] = useState('')
+  const [dOpenedOn, setDOpenedOn] = useState('')
+  const [dOutside, setDOutside] = useState(false)
+  const [dFormError, setDFormError] = useState<string>()
+
+  function openNewDepartment() {
+    setDCode(''); setDNameAr(''); setDNameEn(''); setDCostCentre(''); setDOpenedOn('')
+    setDOutside(false); setDFormError(undefined)
+    createDepartment.reset()
+    setNewOpen(true)
   }
 
-  function submitNewDept() {
-    if (!dName || !dOpen) return
-    const key = `${selectedSite.id}::${dName}::new${extraDepts.length}`
-    setExtraDepts((prev) => [...prev, {
-      key, siteId: selectedSite.id, name: dName,
-      costCentre: `CC-${selectedSite.id}-${String(siteDepts.length + 1).padStart(2, '0')}`,
-      openDate: dOpen, closeDate: null,
-      outsideBaseContract: dOutside, priceOverride: dOutside ? (Number(dPrice) || 0) : null,
-      headcount: Number(dHeadcount) || 0,
-    }])
-    setNewOpen(false)
-    showFlash(`تم فتح قسم جديد «${dName}» في ${selectedSite.name} اعتباراً من ${fmtDate(dOpen)}`)
-    setDName(''); setDOpen(''); setDOutside(false); setDPrice(''); setDHeadcount('')
+  function submitNewDepartment() {
+    if (!selectedSite) return
+    const parsed = createDepartmentSchema.safeParse({
+      site_id: selectedSite.id,
+      code: dCode,
+      name_ar: dNameAr,
+      name_en: dNameEn === '' ? null : dNameEn,
+      opened_on: dOpenedOn,
+      outside_base_contract: dOutside,
+      // A REFERENCE to a price list, never a typed rate: there is no JOD-per-hour column
+      // on `department` and there never was (FR-BIL-9 — work outside the base contract
+      // bills against a work package at a list the client agreed to, and A-4 owns those).
+      price_list_override_id: null,
+      cost_centre: dCostCentre === '' ? null : dCostCentre,
+    })
+    if (!parsed.success) {
+      setDFormError('الرمز واسم القسم وتاريخ الفتح مطلوبة — الرمز بحروف وأرقام لاتينية')
+      return
+    }
+    setDFormError(undefined)
+    createDepartment.mutate(parsed.data, { onSuccess: () => setNewOpen(false) })
   }
 
-  const siteCols: Col<Site>[] = [
+  // ── close (sensitive, §5.8) ────────────────────────────────────────────────
+  const [closeOpen, setCloseOpen] = useState(false)
+  const [closedOn, setClosedOn] = useState('')
+  const [closeReason, setCloseReason] = useState('')
+  const [closeFormError, setCloseFormError] = useState<string>()
+
+  function openClose() {
+    setClosedOn(''); setCloseReason(''); setCloseFormError(undefined)
+    closeDepartment.reset()
+    setCloseOpen(true)
+  }
+
+  function submitClose() {
+    if (!drawerDept || drawerDept.closed_on !== null) return
+    const parsed = closeDepartmentSchema.safeParse({ closed_on: closedOn, reason: closeReason.trim() })
+    if (!parsed.success) {
+      setCloseFormError('سبب الإغلاق إلزامي ولا يقلّ عن ثلاثة أحرف، وتاريخ الإغلاق مطلوب')
+      return
+    }
+    setCloseFormError(undefined)
+    closeDepartment.mutate(
+      { id: drawerDept.id, siteId: drawerDept.site_id, body: parsed.data },
+      {
+        onSuccess: () => {
+          setCloseOpen(false)
+          setDrawerDeptId(undefined)
+        },
+      },
+    )
+  }
+
+  // ── the tables ─────────────────────────────────────────────────────────────
+
+  const siteCols: Col<SiteRow>[] = [
     {
       key: 'name', header: 'الموقع', sticky: true,
       render: (s) => (
         <div className="flex items-center gap-2 min-w-0">
-          <StatusDot tone={s.tone} />
+          <StatusDot tone={toneOf(s.tone)} />
           <div className="min-w-0">
-            <div className="font-bold text-slate-800 truncate">{s.name}</div>
-            <div className="text-[10px] text-slate-400 num truncate">{s.nameEn} · {s.id}</div>
+            <div className="font-bold text-slate-800 truncate">{s.name_ar}</div>
+            {s.name_en && <div className="text-[10px] text-slate-400 num truncate">{s.name_en}</div>}
           </div>
         </div>
       ),
     },
-    { key: 'profile', header: 'البروفايل', render: (s) => <Badge tone={s.tone}>{s.profile}</Badge> },
-    { key: 'geo', header: 'الموقع الجغرافي', render: (s) => <span className="text-[11px] text-slate-600">{s.geo}</span> },
-    { key: 'headcount', header: 'القوى العاملة', numeric: true, render: (s) => <Num value={s.headcount} kind="int" bold />, total: (rows) => <Num value={rows.reduce((a, r) => a + r.headcount, 0)} kind="int" tone="total" /> },
-    { key: 'depts', header: 'الأقسام', numeric: true, render: (s) => <Num value={s.departments.length} kind="int" /> },
+    { key: 'code', header: 'الرمز', render: (s) => <Code>{s.code}</Code> },
+    {
+      key: 'geo', header: 'الموقع الجغرافي',
+      render: (s) => s.geo_label
+        ? <span className="text-[11px] text-slate-600">{s.geo_label}</span>
+        : <span className="text-slate-300">—</span>,
+    },
+    { key: 'client', header: 'العميل', render: (s) => <Code className="text-slate-600">{s.client_id}</Code> },
   ]
 
-  const deptCols: Col<Department>[] = [
+  const deptCols: Col<DepartmentRow>[] = [
     {
       key: 'name', header: 'القسم', sticky: true,
       render: (d) => (
         <div>
-          <div className="font-semibold text-slate-800">{d.name}</div>
-          <div className="text-[10px] text-slate-400 num">{d.costCentre}</div>
+          <div className="font-semibold text-slate-800">{d.name_ar}</div>
+          {d.cost_centre
+            ? <div className="text-[10px] text-slate-400 num">{d.cost_centre}</div>
+            : <div className="text-[10px] text-slate-300">بلا مركز تكلفة</div>}
         </div>
       ),
     },
-    { key: 'open', header: 'فتح القسم', render: (d) => <Code>{fmtDate(d.openDate)}</Code> },
+    { key: 'code', header: 'الرمز', render: (d) => <Code>{d.code}</Code> },
+    { key: 'open', header: 'فتح القسم', render: (d) => <Code>{fmtDate(d.opened_on)}</Code> },
     {
       key: 'close', header: 'إغلاق القسم',
-      render: (d) => d.closeDate
-        ? <span className="flex items-center gap-1 text-red-600 font-semibold"><DoorClosed className="w-3 h-3" /><Code>{fmtDate(d.closeDate)}</Code></span>
+      render: (d) => d.closed_on
+        ? (
+          <span className="flex items-center gap-1 text-red-600 font-semibold">
+            <DoorClosed className="w-3 h-3" />
+            <Code>{fmtDate(d.closed_on)}</Code>
+            <Badge tone="slate">مغلق</Badge>
+          </span>
+        )
         : <Badge tone="emerald" dot>مفتوح</Badge>,
     },
     {
       key: 'outside', header: 'خارج العقد الأساسي', align: 'center',
-      render: (d) => effOutside(d)
+      render: (d) => d.outside_base_contract
         ? <Badge tone="orange" dot>نعم</Badge>
         : <span className="text-slate-300">—</span>,
     },
     {
-      key: 'price', header: 'تجاوز السعر', numeric: true,
-      render: (d) => effOutside(d) && effPrice(d) ? <Num value={effPrice(d)!} kind="money" tone="total" /> : <span className="text-slate-300">قائمة العقد</span>,
+      key: 'override', header: 'تجاوز قائمة الأسعار',
+      render: (d) => d.price_list_override_id
+        ? <Code className="text-[10px]">{d.price_list_override_id}</Code>
+        : <span className="text-slate-300 text-[11px]">قائمة العقد</span>,
     },
     { key: 'hc', header: 'القوى العاملة', numeric: true, render: (d) => <Num value={d.headcount} kind="int" /> },
   ]
 
-  const outsideCount = siteDepts.filter(effOutside).length
+  const outsideCount = departments.filter((d) => d.outside_base_contract).length
 
   return (
     <Page
       screen={screen}
       icon={<MapPinned className="w-4 h-4" />}
-      actions={<Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => setNewOpen(true)}>قسم جديد</Button>}
+      actions={
+        <Button
+          variant="primary" icon={<Plus className="w-3.5 h-3.5" />}
+          disabled={!selectedSite} onClick={openNewDepartment}
+        >
+          قسم جديد
+        </Button>
+      }
       toolbar={
         <>
           <Control label="بحث">
             <Search className="w-3 h-3 text-slate-400" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="اسم الموقع، الموقع الجغرافي…" className="text-xs bg-transparent border-0 focus:ring-0 focus:outline-none w-44" />
+            <input
+              value={query} onChange={(e) => setQuery(e.target.value)}
+              placeholder="اسم الموقع، الموقع الجغرافي…"
+              className="text-xs bg-transparent border-0 focus:ring-0 focus:outline-none w-44"
+            />
           </Control>
-          <Control label="البروفايل">
-            <ControlSelect value={profile} onChange={(e) => setProfile(e.target.value as ProfileFilter)}>
-              {PROFILE_OPTIONS.map((p) => <option key={p} value={p}>{p}</option>)}
-            </ControlSelect>
-          </Control>
-          <span className="text-[10px] text-slate-400 mr-auto"><Num value={filteredSites.length} kind="int" /> / <Num value={SITES.length} kind="int" /> موقع</span>
-          {flash && <Callout tone="emerald" className="py-1 px-2"><span className="text-[11px] font-semibold">{flash}</span></Callout>}
+          <span className="mr-auto" />
+          {sitesQuery.isFetching && <span className="text-[10px] text-slate-400">جارٍ التحميل…</span>}
         </>
       }
     >
       <div className="flex gap-3 flex-1 min-h-0 items-start">
-        <Card title="المواقع" icon={<MapPinned className="w-3.5 h-3.5" />} refId="§3.2.1" className="w-[420px] shrink-0" bodyClass="p-0">
-          {filteredSites.length === 0
-            ? <EmptyState title="لا توجد مواقع مطابقة" hint="جرّب تعديل البحث أو مرشّح البروفايل." />
-            : <DataTable cols={siteCols} rows={filteredSites} rowKey={(s) => s.id} onRowClick={(s) => setSelectedSiteId(s.id)} selectedKey={selectedSiteId} footer countLabel="موقع" />}
+        <Card
+          title="المواقع" icon={<MapPinned className="w-3.5 h-3.5" />} refId="§3.2.1"
+          className="w-[420px] shrink-0" bodyClass="p-0"
+          footer={<RowCount n={sitesQuery.data?.total_row_count ?? 0} label="موقع" />}
+        >
+          {sitesQuery.isError ? (
+            <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل المواقع" className="m-3">
+              {sitesQuery.error.messageAr || sitesQuery.error.messageEn}
+            </Callout>
+          ) : filteredSites.length === 0 ? (
+            <EmptyState
+              title="لا توجد مواقع"
+              hint={sitesQuery.isPending ? 'جارٍ التحميل…' : 'جرّب تعديل البحث.'}
+            />
+          ) : (
+            <DataTable
+              cols={siteCols} rows={filteredSites} rowKey={(s) => s.id}
+              onRowClick={(s) => { setSelectedSiteId(s.id); setDrawerDeptId(undefined) }}
+              selectedKey={selectedSite?.id}
+            />
+          )}
         </Card>
 
         <div className="flex-1 min-w-0 space-y-3">
           <Card
-            title={<span className="flex items-center gap-2"><StatusDot tone={selectedSite.tone} />{selectedSite.name}</span>}
+            title={
+              <span className="flex items-center gap-2">
+                <StatusDot tone={toneOf(selectedSite?.tone ?? null)} />
+                {selectedSite?.name_ar ?? '—'}
+              </span>
+            }
             icon={<Building2 className="w-3.5 h-3.5" />}
             refId="§3.2.1"
-            actions={<Badge tone={selectedSite.tone}>{selectedSite.profile}</Badge>}
+            actions={selectedSite && <Code className="text-[11px]">{selectedSite.code}</Code>}
           >
             <div className="grid grid-cols-5 gap-3">
-              <Stat label="العميل" value={<Code>{selectedSite.client}</Code>} />
-              <Stat label="الموقع الجغرافي" value={<span className="flex items-center gap-1"><MapPin className="w-3 h-3 text-slate-400" />{selectedSite.geo}</span>} />
-              <Stat label="القوى العاملة" value={<Num value={selectedSite.headcount} kind="int" bold />} />
-              <Stat label="عدد الأقسام" value={<Num value={siteDepts.length} kind="int" />} />
+              <Stat label="العميل" value={selectedSite ? <Code>{selectedSite.client_id}</Code> : '—'} />
+              <Stat
+                label="الموقع الجغرافي"
+                value={
+                  <span className="flex items-center gap-1">
+                    <MapPin className="w-3 h-3 text-slate-400" />
+                    {selectedSite?.geo_label ?? '—'}
+                  </span>
+                }
+              />
+              <Stat
+                label="الإحداثيات"
+                value={selectedSite?.geo_lat && selectedSite.geo_lng
+                  ? <Code className="text-[10px]">{`${selectedSite.geo_lat} / ${selectedSite.geo_lng}`}</Code>
+                  : <span className="text-slate-400">— غير مسجّلة</span>}
+              />
+              <Stat label="المنطقة الزمنية" value={<Code>{selectedSite?.timezone ?? '—'}</Code>} />
               <Stat label="خارج العقد الأساسي" value={<Num value={outsideCount} kind="int" tone={outsideCount > 0 ? 'bad' : 'plain'} />} />
             </div>
           </Card>
@@ -233,82 +315,245 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             refId="§3.2.1"
             actions={
               <Segmented
-                value={deptStatus} onChange={setDeptStatus}
-                options={[{ value: 'الكل', label: 'الكل' }, { value: 'مفتوحة', label: 'مفتوحة' }, { value: 'مغلقة', label: 'مغلقة' }]}
+                value={deptFilter}
+                onChange={(value) => { setDeptFilter(value); setDrawerDeptId(undefined) }}
+                options={[
+                  { value: 'الكل' as DeptFilter, label: 'الكل' },
+                  { value: 'مفتوحة' as DeptFilter, label: 'مفتوحة' },
+                  { value: 'مغلقة' as DeptFilter, label: 'مغلقة' },
+                ]}
               />
             }
             bodyClass="p-0"
-            footer={<RowCount n={siteDepts.length} label="قسم" />}
+            footer={<RowCount n={departmentsQuery.data?.total_row_count ?? 0} label="قسم" />}
           >
-            {siteDepts.length === 0
-              ? <EmptyState title="لا توجد أقسام مطابقة" />
-              : <DataTable cols={deptCols} rows={siteDepts} rowKey={(d) => d.key} onRowClick={setDrawerDept} selectedKey={drawerDept?.key} />}
+            {departmentsQuery.isError ? (
+              <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل أقسام الموقع" className="m-3">
+                {departmentsQuery.error.messageAr || departmentsQuery.error.messageEn}
+              </Callout>
+            ) : departments.length === 0 ? (
+              <EmptyState
+                title="لا توجد أقسام"
+                hint={departmentsQuery.isPending ? 'جارٍ التحميل…' : 'لم يُفتح أي قسم في هذا الموقع ضمن هذا العرض.'}
+              />
+            ) : (
+              <DataTable
+                cols={deptCols} rows={departments} rowKey={(d) => d.id}
+                onRowClick={(d) => setDrawerDeptId(d.id)} selectedKey={drawerDeptId}
+              />
+            )}
           </Card>
 
           {outsideCount > 0 && (
-            <Callout tone="amber" icon={<XCircle className="w-3.5 h-3.5" />} title="أقسام مسعّرة خارج العقد الأساسي">
-              <Num value={outsideCount} kind="int" bold /> من <Num value={siteDepts.length} kind="int" /> قسم في {selectedSite.name} يُسعّر بتجاوز سعر مستقل عن قائمة أسعار العقد — راجع التسعير في «قوائم الأسعار» (A-4).
+            <Callout tone="amber" icon={<XCircle className="w-3.5 h-3.5" />} title="أقسام مسعّرة خارج العقد الأساسي" right={<span className="num text-[10px]">FR-BIL-9</span>}>
+              <Num value={outsideCount} kind="int" bold /> من <Num value={departments.length} kind="int" /> قسم في هذا الموقع يُسعّر بقائمة أسعار مستقلة عن قائمة العقد — راجع «قوائم الأسعار» (A-4).
             </Callout>
           )}
         </div>
       </div>
 
-      <Drawer open={!!drawerDept} onClose={() => setDrawerDept(null)} title={drawerDept ? `قسم — ${drawerDept.name}` : ''} icon={<Building2 className="w-4 h-4" />}>
-        {drawerDept && <DeptDetail key={drawerDept.key} dept={drawerDept} outside={effOutside(drawerDept)} price={effPrice(drawerDept)} onSave={saveDrawer} />}
+      {/* ── the department inspector ───────────────────────────────────────── */}
+      <Drawer
+        open={!!drawerDept}
+        onClose={() => setDrawerDeptId(undefined)}
+        title={drawerDept ? `قسم — ${drawerDept.name_ar}` : ''}
+        icon={<Building2 className="w-4 h-4" />}
+      >
+        {drawerDept && (
+          <DeptDetail
+            key={drawerDept.id}
+            dept={drawerDept}
+            saving={updateDepartment.isPending}
+            error={updateDepartment.isError ? (updateDepartment.error.messageAr || updateDepartment.error.messageEn) : undefined}
+            onClose={openClose}
+            onSave={(outside, overrideId) => {
+              if (drawerDept.closed_on !== null) return
+              const parsed = updateDepartmentSchema.safeParse({
+                site_id: drawerDept.site_id,
+                code: drawerDept.code,
+                name_ar: drawerDept.name_ar,
+                name_en: drawerDept.name_en,
+                opened_on: drawerDept.opened_on,
+                outside_base_contract: outside,
+                price_list_override_id: overrideId === '' ? null : overrideId,
+                cost_centre: drawerDept.cost_centre,
+              })
+              if (!parsed.success) return
+              updateDepartment.mutate({ id: drawerDept.id, siteId: drawerDept.site_id, body: parsed.data })
+            }}
+          />
+        )}
       </Drawer>
 
+      {/* ── closing is sensitive (§5.8): the reason is part of the action ──── */}
+      <Modal
+        open={closeOpen} onClose={() => setCloseOpen(false)}
+        title={drawerDept ? `إغلاق قسم — ${drawerDept.name_ar}` : ''}
+        icon={<DoorClosed className="w-4 h-4" />}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCloseOpen(false)}>إلغاء</Button>
+            <Button variant="danger" onClick={submitClose} disabled={closeDepartment.isPending}>تأكيد الإغلاق</Button>
+          </>
+        }
+      >
+        {closeDepartment.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر إغلاق القسم">
+            {closeDepartment.error.messageAr || closeDepartment.error.messageEn}
+          </Callout>
+        )}
+        <Callout tone="amber" title="إجراء حسّاس — يُسجَّل مع المنفّذ في سجل التدقيق">
+          الإغلاق لا يحذف القسم: يُضبط تاريخ الإغلاق ويبقى السجل، فيظل كل ما أشار إلى هذا القسم قابلاً للحل. والقسم الذي يعود لاحقاً يُفتح كسجل جديد بالرمز نفسه.
+        </Callout>
+        <Field label="تاريخ الإغلاق" required>
+          <Input type="date" numeric value={closedOn} onChange={(e) => setClosedOn(e.target.value)} />
+        </Field>
+        <Field label="سبب الإغلاق" required error={closeFormError} hint="لا يقلّ عن ثلاثة أحرف — يُكتب في حدث التدقيق">
+          <Textarea value={closeReason} onChange={(e) => setCloseReason(e.target.value)} />
+        </Field>
+      </Modal>
+
+      {/* ── opening a department ───────────────────────────────────────────── */}
       <Modal
         open={newOpen} onClose={() => setNewOpen(false)}
-        title={`قسم جديد — ${selectedSite.name}`} icon={<Plus className="w-4 h-4" />}
-        footer={<>
-          <Button variant="ghost" onClick={() => setNewOpen(false)}>إلغاء</Button>
-          <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={submitNewDept} disabled={!dName || !dOpen}>حفظ القسم</Button>
-        </>}
+        title={`قسم جديد — ${selectedSite?.name_ar ?? ''}`} icon={<Plus className="w-4 h-4" />}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setNewOpen(false)}>إلغاء</Button>
+            <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={submitNewDepartment} disabled={createDepartment.isPending}>حفظ القسم</Button>
+          </>
+        }
       >
+        {createDepartment.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر فتح القسم">
+            {createDepartment.error.messageAr || createDepartment.error.messageEn}
+          </Callout>
+        )}
         <div className="grid grid-cols-2 gap-3">
-          <Field label="اسم القسم" required><Input value={dName} onChange={(e) => setDName(e.target.value)} /></Field>
-          <Field label="تاريخ الفتح" required><Input type="date" numeric value={dOpen} onChange={(e) => setDOpen(e.target.value)} /></Field>
-          <Field label="القوى العاملة المتوقعة"><Input type="number" numeric value={dHeadcount} onChange={(e) => setDHeadcount(e.target.value)} /></Field>
-          <div className="flex items-end"><Toggle checked={dOutside} onChange={setDOutside} label="خارج العقد الأساسي" /></div>
-          {dOutside && <Field label="سعر التجاوز (د.أ/ساعة)" className="col-span-2"><Input type="number" step="0.001" numeric value={dPrice} onChange={(e) => setDPrice(e.target.value)} /></Field>}
+          <Field label="رمز القسم" required error={dFormError} hint="الرمز هو ما يُعاد فتح القسم به لاحقاً">
+            <Input value={dCode} onChange={(e) => setDCode(e.target.value)} />
+          </Field>
+          <Field label="اسم القسم" required>
+            <Input value={dNameAr} onChange={(e) => setDNameAr(e.target.value)} />
+          </Field>
+          <Field label="الاسم بالإنجليزية">
+            <Input value={dNameEn} onChange={(e) => setDNameEn(e.target.value)} />
+          </Field>
+          <Field label="مركز التكلفة">
+            <Input value={dCostCentre} onChange={(e) => setDCostCentre(e.target.value)} />
+          </Field>
+          <Field label="تاريخ الفتح" required>
+            <Input type="date" numeric value={dOpenedOn} onChange={(e) => setDOpenedOn(e.target.value)} />
+          </Field>
+          <div className="flex items-end">
+            <Toggle checked={dOutside} onChange={setDOutside} label="خارج العقد الأساسي" />
+          </div>
         </div>
+        <p className="text-[11px] text-slate-500">
+          القوى العاملة ليست حقلاً في هذا النموذج: هي عدد العقود السارية الذي يحسبه الخادم في تاريخ العرض، ولا يوجد عمود تُكتب فيه.
+        </p>
       </Modal>
     </Page>
   )
 }
 
+/**
+ * DS-59 — a closed department is a LOCKED record: read-only fields and a «مغلق» badge,
+ * never an error message on an attempted edit. The server would answer 409 for a second
+ * close and would ACCEPT a `PUT` that rewrote a period people have already been rostered
+ * and paid against, so the refusal has to be visible before the click.
+ */
 function DeptDetail({
-  dept, outside, price, onSave,
+  dept, saving, error, onClose, onSave,
 }: {
-  dept: Department
-  outside: boolean
-  price: number | null
-  onSave: (d: Department, outside: boolean, price: string) => void
+  dept: DepartmentRow
+  saving: boolean
+  error?: string
+  onClose: () => void
+  onSave: (outside: boolean, overrideId: string) => void
 }) {
-  const [localOutside, setLocalOutside] = useState(outside)
-  const [localPrice, setLocalPrice] = useState(price ? String(price) : '')
+  const locked = dept.closed_on !== null
+  const [outside, setOutside] = useState(dept.outside_base_contract)
+  const [overrideId, setOverrideId] = useState(dept.price_list_override_id ?? '')
+
   return (
     <>
-      <div className="grid grid-cols-2 gap-3">
-        <ReadOnly label="مركز التكلفة" value={<Code>{dept.costCentre}</Code>} />
-        <ReadOnly label="الموقع" value={dept.siteId} />
-        <ReadOnly label="تاريخ الفتح" value={<Code>{fmtDate(dept.openDate)}</Code>} />
-        <ReadOnly label="تاريخ الإغلاق" value={dept.closeDate ? <Code>{fmtDate(dept.closeDate)}</Code> : <Badge tone="emerald" dot>مفتوح</Badge>} />
-      </div>
-      <Field label="خارج العقد الأساسي">
-        <Toggle checked={localOutside} onChange={setLocalOutside} label="يُسعّر بتجاوز سعر مستقل" />
-      </Field>
-      {localOutside && (
-        <Field label="سعر التجاوز (د.أ/ساعة)" hint="يتجاوز سعر قائمة الأسعار الافتراضية لهذا القسم فقط">
-          <Input type="number" step="0.001" numeric value={localPrice} onChange={(e) => setLocalPrice(e.target.value)} />
-        </Field>
+      {locked && (
+        <Callout tone="slate" icon={<Lock className="w-3.5 h-3.5" />} title="قسم مغلق — للاطلاع فقط" right={<Badge tone="slate">مقفل</Badge>}>
+          هذا السجل يصف نافذة زمنية انتهت. لا يُغلق مرتين ولا تُعدَّل بنوده، لأن أشهراً كاملة من الجدولة والفوترة مرتبطة به كما كان. القسم الذي عاد للعمل هو سجل آخر بالرمز نفسه.
+        </Callout>
       )}
+      {error && (
+        <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر حفظ التغييرات">{error}</Callout>
+      )}
+      <div className="grid grid-cols-2 gap-3">
+        <ReadOnly label="رمز القسم" value={<Code>{dept.code}</Code>} />
+        <ReadOnly label="مركز التكلفة" value={dept.cost_centre ? <Code>{dept.cost_centre}</Code> : <span className="text-slate-400">— بلا مركز تكلفة</span>} />
+        <ReadOnly label="تاريخ الفتح" value={<Code>{fmtDate(dept.opened_on)}</Code>} />
+        <ReadOnly
+          label="تاريخ الإغلاق"
+          value={dept.closed_on ? <Code>{fmtDate(dept.closed_on)}</Code> : <Badge tone="emerald" dot>مفتوح</Badge>}
+        />
+        <ReadOnly label="القوى العاملة (عقود سارية)" value={<Num value={dept.headcount} kind="int" bold />} />
+        <ReadOnly label="الموقع" value={<Code className="text-[10px]">{dept.site_id}</Code>} />
+      </div>
+
+      {locked ? (
+        <ReadOnly
+          label="خارج العقد الأساسي"
+          value={dept.outside_base_contract ? 'يُسعّر بتجاوز سعر مستقل' : 'يُسعّر بقائمة العقد'}
+        />
+      ) : (
+        <>
+          <Field label="خارج العقد الأساسي" refId="FR-BIL-9">
+            <Toggle checked={outside} onChange={setOutside} label="يُسعّر بتجاوز سعر مستقل" />
+          </Field>
+          {outside && (
+            <Field label="معرّف قائمة الأسعار البديلة" hint="مرجع إلى قائمة أسعار في A-4 — لا سعر يُكتب هنا">
+              <Input value={overrideId} onChange={(e) => setOverrideId(e.target.value)} />
+            </Field>
+          )}
+        </>
+      )}
+
       <div>
         <div className="lbl mb-1 flex items-center gap-1"><History className="w-3 h-3" />السجل المؤرَّخ</div>
-        <Timeline items={historyOf(dept)} />
+        <Timeline
+          items={[
+            {
+              time: fmtDate(dept.opened_on),
+              title: 'فتح القسم',
+              body: dept.cost_centre ? <span>مركز التكلفة <Code>{dept.cost_centre}</Code></span> : 'بلا مركز تكلفة',
+              tone: 'slate' as const,
+            },
+            ...(dept.closed_on
+              ? [{
+                time: fmtDate(dept.closed_on),
+                title: 'إغلاق القسم',
+                body: 'أُغلق السجل وبقي — الفترة قبله ما زالت قابلة للحساب',
+                tone: 'red' as const,
+              }]
+              : [{
+                time: 'ساري',
+                title: 'الوضع الحالي',
+                body: <span><Num value={dept.headcount} kind="int" bold /> عقد ساري</span>,
+                tone: 'emerald' as const,
+              }]),
+          ]}
+        />
       </div>
-      <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-        <Button variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={() => onSave(dept, localOutside, localPrice)}>حفظ التغييرات</Button>
+
+      <div className="flex justify-between gap-2 pt-2 border-t border-slate-100">
+        <Button variant="danger" icon={<DoorClosed className="w-3.5 h-3.5" />} disabled={locked} onClick={onClose}>
+          إغلاق القسم
+        </Button>
+        <Button
+          variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />}
+          disabled={locked || saving}
+          onClick={() => onSave(outside, overrideId)}
+        >
+          حفظ التغييرات
+        </Button>
       </div>
     </>
   )

@@ -1,155 +1,218 @@
 import { useState } from 'react'
-import { PackageOpen, Search, Wallet, TrendingDown, ClipboardList, RefreshCcw, AlertTriangle } from 'lucide-react'
+import {
+  PackageOpen, Search, Wallet, TrendingDown, ClipboardList, RefreshCcw, AlertTriangle, CheckCircle2,
+} from 'lucide-react'
+import { WORK_PACKAGE_STATUSES, updateWorkPackageSchema } from '@tajwal/contracts'
+import type { WorkPackageStatus } from '@tajwal/contracts'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
-import { DataTable, type Col } from '../../ui/DataTable'
+import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Badge } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
 import { Stat, ReadOnly } from '../../ui/Field'
 import { Drawer } from '../../ui/Modal'
 import { fmtDate } from '../../lib/format'
-import { cn } from '../../lib/utils'
-import { WORK_PACKAGES, CLIENTS, clientById, type WorkPackage } from '../../data'
+import {
+  addMoneyStrings, useClients, useCommercialContractsOfClients, useUpdateWorkPackage,
+  useWorkPackages, zeroMoneyString,
+} from '../../api/org'
+import type { WorkPackageRow } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
 
-const STATUS_OPTIONS = ['الكل', 'نشطة', 'مكتملة', 'معلّقة'] as const
-type StatusFilter = (typeof STATUS_OPTIONS)[number]
+/**
+ * A-3 «حزم العمل وأوامر الشراء» (FR-BIL-9, spec §4 · §5).
+ *
+ * The screen exists because billing keys on the PACKAGE — not on the site and not on the
+ * commercial contract. The shutdown ran nine packages against numbers the CLIENT issued
+ * and one settlement spanned two client entities at once (OMCO 866 / AMCO 66), so the set
+ * of keys a billing clerk matches against the client's paperwork is the PO number, the
+ * contract code and the period. All three are nullable on `work_package`, and an absent
+ * billing key is STATED rather than left as a blank cell a reader mistakes for a
+ * rendering failure.
+ *
+ * `budget` is a real column; consumption against it is computed by phase 7 and is stored
+ * nowhere yet. So the consumed figure is an honest zero at the budget's own declared
+ * scale — and the tile says which kind of zero it is, because the day phase 7 lands a
+ * package that really has consumed nothing renders the identical glyph, and those are
+ * opposite answers to the question a client asks on the phone.
+ *
+ * Money never becomes a JS number here: the budgets are added as decimal STRINGS
+ * (`addMoneyStrings`), because `Number("185000.0000")` back out through `fmtMoney` is
+ * "227,750.500" and through the prototype's `dp={0}` is "227,751" — a JOD the customer
+ * never budgeted, on the screen whose whole purpose is reconciling against their PO.
+ */
 
-const STATUS_TONE: Record<WorkPackage['status'], 'emerald' | 'blue' | 'amber'> = {
-  'نشطة': 'emerald', 'مكتملة': 'blue', 'معلّقة': 'amber',
+const STATUS_LABEL_AR: Record<WorkPackageStatus, string> = {
+  active: 'نشطة',
+  completed: 'مكتملة',
+  suspended: 'معلّقة',
 }
 
-type ClientSummary = { clientId: string; clientName: string; count: number; budget: number; consumed: number }
-
-function consumptionTone(pct: number): 'emerald' | 'amber' | 'red' {
-  if (pct >= 100) return 'red'
-  if (pct >= 85) return 'amber'
-  return 'emerald'
+const STATUS_TONE: Record<WorkPackageStatus, 'emerald' | 'blue' | 'amber'> = {
+  active: 'emerald',
+  completed: 'blue',
+  suspended: 'amber',
 }
 
-function ProgressBar({ budget, consumed }: { budget: number; consumed: number }) {
-  const pct = budget > 0 ? (consumed / budget) * 100 : 0
-  const clamped = Math.min(100, pct)
-  const tone = consumptionTone(pct)
-  const bar = { emerald: 'bg-emerald-500', amber: 'bg-amber-500', red: 'bg-red-500' }[tone]
-  return (
-    <div className="min-w-[120px]">
-      <div className="h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
-        <div className={cn('h-full rounded-full', bar)} style={{ width: `${clamped}%` }} />
-      </div>
-      <div className="flex items-center justify-between mt-0.5">
-        <span className={cn('num text-[10px] font-bold', tone === 'red' ? 'text-red-600' : tone === 'amber' ? 'text-amber-600' : 'text-emerald-600')}>
-          {pct.toFixed(0)}٪
-        </span>
-        {pct >= 100 && <AlertTriangle className="w-3 h-3 text-red-500" />}
-      </div>
-    </div>
-  )
+/** The cycle the «تحديث الحالة» control walks: نشطة → معلّقة → مكتملة → نشطة. */
+const NEXT_STATUS: Record<WorkPackageStatus, WorkPackageStatus> = {
+  active: 'suspended',
+  suspended: 'completed',
+  completed: 'active',
+}
+
+/** NUMERIC(18,4) — the scale the column was declared with, and the scale a zero wears. */
+const MONEY_SCALE = 4
+const ZERO = zeroMoneyString(MONEY_SCALE)
+
+const negate = (value: string) => (value.startsWith('-') ? value.slice(1) : `-${value}`)
+
+type ClientSummary = {
+  clientId: string
+  clientName: string
+  count: number
+  /** `null` when nobody agreed a ceiling for any of this client's packages — a zero
+   *  there would say a ceiling of nothing was agreed, which is the opposite. */
+  budget: string | null
+  consumed: string
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [query, setQuery] = useState('')
-  const [clientFilter, setClientFilter] = useState('الكل')
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('الكل')
-  const [drawerId, setDrawerId] = useState<string | null>(null)
-  const [statusOverride, setStatusOverride] = useState<Record<string, WorkPackage['status']>>({})
-  const [flash, setFlash] = useState<string | null>(null)
+  const [clientFilter, setClientFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState<WorkPackageStatus | ''>('')
+  const [drawerId, setDrawerId] = useState<string>()
 
-  function showFlash(msg: string) {
-    setFlash(msg)
-    window.setTimeout(() => setFlash(null), 2800)
-  }
+  const packagesQuery = useWorkPackages({ client: clientFilter, status: statusFilter })
+  const packages = packagesQuery.data?.rows ?? []
 
-  function effStatus(wp: WorkPackage) { return statusOverride[wp.id] ?? wp.status }
+  const clientsQuery = useClients()
+  const clients = clientsQuery.data?.rows ?? []
+  const clientName = (id: string) => clients.find((c) => c.id === id)?.name_ar ?? '—'
 
-  const filtered = WORK_PACKAGES.filter((wp) => {
+  // The contract CODE a clerk matches against the paperwork lives on the contract, not on
+  // the package: one request per client that actually appears, never one per row.
+  const clientIdsInList = Array.from(new Set(packages.map((pkg) => pkg.client_id)))
+  const contracts = useCommercialContractsOfClients(clientIdsInList)
+
+  const updatePackage = useUpdateWorkPackage()
+
+  const visible = packages.filter((pkg) => {
     const q = query.trim()
-    const matchesQ = !q || wp.title.includes(q) || wp.poNumber.includes(q) || wp.id.includes(q) || wp.contractNo.includes(q)
-    const matchesClient = clientFilter === 'الكل' || wp.clientId === clientFilter
-    const matchesStatus = statusFilter === 'الكل' || effStatus(wp) === statusFilter
-    return matchesQ && matchesClient && matchesStatus
+    if (!q) return true
+    return pkg.name.includes(q) || (pkg.po_number ?? '').toLowerCase().includes(q.toLowerCase())
   })
 
-  const totalBudget = filtered.reduce((s, wp) => s + wp.budget, 0)
-  const totalConsumed = filtered.reduce((s, wp) => s + wp.consumed, 0)
-  const totalRemaining = totalBudget - totalConsumed
-  const overBudgetCount = filtered.filter((wp) => wp.consumed > wp.budget).length
+  const budgets = visible.map((pkg) => pkg.budget).filter((b): b is string => b !== null)
+  const totalBudget = budgets.length > 0 ? addMoneyStrings(budgets, MONEY_SCALE) : ZERO
+  // Phase 7 computes consumption; nothing stores it yet, so every package consumed zero
+  // and the total of those zeros is a zero at the same declared scale.
+  const totalConsumed = ZERO
+  const totalRemaining = addMoneyStrings([totalBudget, negate(totalConsumed)], MONEY_SCALE)
+  // Nothing can overrun a ceiling that was never set, and nothing has been measured yet.
+  const overBudgetCount = 0
 
-  const drawerPkg = WORK_PACKAGES.find((wp) => wp.id === drawerId) ?? null
+  const drawerPkg = packages.find((pkg) => pkg.id === drawerId)
 
-  const clientSummary: ClientSummary[] = CLIENTS
-    .map((c) => {
-      const pkgs = filtered.filter((wp) => wp.clientId === c.id)
+  const summary: ClientSummary[] = clientIdsInList
+    .map((clientId) => {
+      const rows = visible.filter((pkg) => pkg.client_id === clientId)
+      const own = rows.map((pkg) => pkg.budget).filter((b): b is string => b !== null)
       return {
-        clientId: c.id, clientName: c.name, count: pkgs.length,
-        budget: pkgs.reduce((s, wp) => s + wp.budget, 0),
-        consumed: pkgs.reduce((s, wp) => s + wp.consumed, 0),
+        clientId,
+        clientName: clientName(clientId),
+        count: rows.length,
+        budget: own.length > 0 ? addMoneyStrings(own, MONEY_SCALE) : null,
+        consumed: ZERO,
       }
     })
-    .filter((r) => r.count > 0)
-    .sort((a, b) => b.budget - a.budget)
+    .filter((row) => row.count > 0)
 
-  function cycleStatus(wp: WorkPackage) {
-    const order: WorkPackage['status'][] = ['نشطة', 'معلّقة', 'مكتملة']
-    const cur = effStatus(wp)
-    const next = order[(order.indexOf(cur) + 1) % order.length]
-    setStatusOverride((prev) => ({ ...prev, [wp.id]: next }))
-    showFlash(`تم تحديث حالة «${wp.title}» إلى «${next}»`)
+  function cycleStatus(pkg: WorkPackageRow) {
+    const parsed = updateWorkPackageSchema.safeParse({
+      client_id: pkg.client_id,
+      commercial_contract_id: pkg.commercial_contract_id,
+      po_number: pkg.po_number,
+      name: pkg.name,
+      valid_from: pkg.valid_from,
+      valid_to: pkg.valid_to,
+      status: NEXT_STATUS[pkg.status],
+      // The budget goes back exactly as it arrived: `Number("185000.0000")` and back is
+      // `185000`, and the four places the customer agreed the figure to are then gone
+      // from the database, not merely from a render.
+      budget: pkg.budget,
+    })
+    if (!parsed.success) return
+    updatePackage.mutate({ id: pkg.id, body: parsed.data })
   }
 
-  const cols: Col<WorkPackage>[] = [
+  const cols: Col<WorkPackageRow>[] = [
     {
-      key: 'title', header: 'حزمة العمل', sticky: true,
-      render: (wp) => (
-        <div className="min-w-0">
-          <div className="font-bold text-slate-800 truncate">{wp.title}</div>
-          <div className="text-[10px] text-slate-400 num">{wp.id}</div>
-        </div>
-      ),
+      key: 'name', header: 'حزمة العمل', sticky: true,
+      render: (pkg) => <div className="font-bold text-slate-800 min-w-0 truncate">{pkg.name}</div>,
     },
-    { key: 'client', header: 'العميل', render: (wp) => <span className="text-[11px]">{clientById(wp.clientId).name}</span> },
-    { key: 'contract', header: 'العقد', render: (wp) => <Code>{wp.contractNo}</Code> },
-    { key: 'po', header: 'أمر الشراء', render: (wp) => <Code className="font-bold">{wp.poNumber}</Code> },
-    { key: 'period', header: 'الفترة', render: (wp) => <span className="num text-[11px]">{fmtDate(wp.from)} → {fmtDate(wp.to)}</span> },
+    { key: 'client', header: 'العميل', render: (pkg) => <span className="text-[11px]">{clientName(pkg.client_id)}</span> },
     {
-      key: 'budget', header: 'الميزانية', numeric: true, render: (wp) => <Num value={wp.budget} kind="money" dp={0} />,
-      total: (rows) => <Num value={rows.reduce((s, r) => s + r.budget, 0)} kind="money" dp={0} tone="total" />,
+      key: 'contract', header: 'العقد',
+      render: (pkg) => {
+        if (!pkg.commercial_contract_id) return <span className="text-[11px] text-slate-500">بدون عقد</span>
+        const code = contracts.byId.get(pkg.commercial_contract_id)?.code
+        return code ? <Code>{code}</Code> : <span className="text-[11px] text-slate-400">…</span>
+      },
     },
     {
-      key: 'consumed', header: 'المستهلك', numeric: true, render: (wp) => <Num value={wp.consumed} kind="money" dp={0} tone={wp.consumed > wp.budget ? 'bad' : 'auto'} />,
-      total: (rows) => <Num value={rows.reduce((s, r) => s + r.consumed, 0)} kind="money" dp={0} tone="total" />,
+      key: 'po', header: 'أمر الشراء',
+      render: (pkg) => pkg.po_number
+        ? <Code className="font-bold">{pkg.po_number}</Code>
+        : <span className="text-[11px] text-slate-500">بدون أمر شراء</span>,
     },
-    { key: 'progress', header: 'الاستهلاك', width: '140px', render: (wp) => <ProgressBar budget={wp.budget} consumed={wp.consumed} /> },
     {
-      key: 'status', header: 'الحالة', align: 'center',
-      render: (wp) => <Badge tone={STATUS_TONE[effStatus(wp)]} dot>{effStatus(wp)}</Badge>,
-    },
-  ]
-
-  const clientCols: Col<ClientSummary>[] = [
-    {
-      key: 'client', header: 'العميل', sticky: true,
-      render: (r) => (
-        <span className="flex items-center gap-1.5">
-          <span className="font-bold text-slate-800">{r.clientName}</span>
-          <Badge tone="slate"><Num value={r.count} kind="int" /> حزمة</Badge>
+      key: 'period', header: 'الفترة',
+      render: (pkg) => (
+        <span className="text-[11px] flex items-center gap-1">
+          <Code>{fmtDate(pkg.valid_from)}</Code>
+          <span className="text-slate-300">→</span>
+          {pkg.valid_to ? <Code>{fmtDate(pkg.valid_to)}</Code> : <span className="text-emerald-600 font-semibold">مستمر</span>}
         </span>
       ),
     },
     {
-      key: 'budget', header: 'الميزانية', numeric: true, render: (r) => <Num value={r.budget} kind="money" dp={0} />,
-      total: (rows) => <Num value={rows.reduce((s, r) => s + r.budget, 0)} kind="money" dp={0} tone="total" />,
+      key: 'budget', header: 'الميزانية', numeric: true,
+      render: (pkg) => pkg.budget
+        ? <Num value={pkg.budget} />
+        : <span className="text-[11px] text-slate-500 font-normal">بلا سقف متفق عليه</span>,
+    },
+    { key: 'consumed', header: 'المستهلك', numeric: true, render: () => <Num value={ZERO} tone="muted" /> },
+    {
+      key: 'status', header: 'الحالة', align: 'center',
+      render: (pkg) => <Badge tone={STATUS_TONE[pkg.status]} dot>{STATUS_LABEL_AR[pkg.status]}</Badge>,
+    },
+  ]
+
+  const summaryCols: Col<ClientSummary>[] = [
+    {
+      key: 'client', header: 'العميل', sticky: true,
+      render: (row) => (
+        <span className="flex items-center gap-1.5">
+          <span className="font-bold text-slate-800">{row.clientName}</span>
+          <Badge tone="slate"><Num value={row.count} kind="int" /> حزمة</Badge>
+        </span>
+      ),
     },
     {
-      key: 'consumed', header: 'المستهلك', numeric: true, render: (r) => <Num value={r.consumed} kind="money" dp={0} tone={r.consumed > r.budget ? 'bad' : 'auto'} />,
-      total: (rows) => <Num value={rows.reduce((s, r) => s + r.consumed, 0)} kind="money" dp={0} tone="total" />,
+      key: 'budget', header: 'الميزانية', numeric: true,
+      render: (row) => row.budget
+        ? <Num value={row.budget} />
+        : <span className="text-[11px] text-slate-500 font-normal">بلا سقف متفق عليه</span>,
     },
+    { key: 'consumed', header: 'المستهلك', numeric: true, render: (row) => <Num value={row.consumed} tone="muted" /> },
     {
-      key: 'remaining', header: 'المتبقي', numeric: true, render: (r) => <Num value={r.budget - r.consumed} kind="money" dp={0} tone={r.budget - r.consumed < 0 ? 'bad' : 'good'} />,
-      total: (rows) => <Num value={rows.reduce((s, r) => s + (r.budget - r.consumed), 0)} kind="money" dp={0} tone="total" />,
+      key: 'remaining', header: 'المتبقي', numeric: true,
+      render: (row) => row.budget
+        ? <Num value={addMoneyStrings([row.budget, negate(row.consumed)], MONEY_SCALE)} tone="good" />
+        : <span className="text-slate-300">—</span>,
     },
-    { key: 'progress', header: 'الاستهلاك', width: '140px', render: (r) => <ProgressBar budget={r.budget} consumed={r.consumed} /> },
   ]
 
   return (
@@ -160,72 +223,176 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <>
           <Control label="بحث">
             <Search className="w-3 h-3 text-slate-400" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="اسم الحزمة، رقم أمر الشراء…" className="text-xs bg-transparent border-0 focus:ring-0 focus:outline-none w-48" />
+            <input
+              value={query} onChange={(e) => setQuery(e.target.value)}
+              placeholder="اسم الحزمة، رقم أمر الشراء…"
+              className="text-xs bg-transparent border-0 focus:ring-0 focus:outline-none w-48"
+            />
           </Control>
           <Control label="العميل">
             <ControlSelect value={clientFilter} onChange={(e) => setClientFilter(e.target.value)}>
-              <option value="الكل">كل العملاء</option>
-              {CLIENTS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <option value="">كل العملاء</option>
+              {clients.map((c) => <option key={c.id} value={c.id}>{c.name_ar}</option>)}
             </ControlSelect>
           </Control>
           <Control label="الحالة">
-            <ControlSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}>
-              {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
+            <ControlSelect
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as WorkPackageStatus | '')}
+            >
+              <option value="">كل الحالات</option>
+              {WORK_PACKAGE_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL_AR[s]}</option>)}
             </ControlSelect>
           </Control>
-          <span className="text-[10px] text-slate-400 mr-auto"><Num value={filtered.length} kind="int" /> / <Num value={WORK_PACKAGES.length} kind="int" /> حزمة</span>
-          {flash && <Callout tone="emerald" className="py-1 px-2"><span className="text-[11px] font-semibold">{flash}</span></Callout>}
+          <span className="mr-auto" />
+          {packagesQuery.isFetching && <span className="text-[10px] text-slate-400">جارٍ التحميل…</span>}
         </>
       }
     >
       <div className="shrink-0 grid grid-cols-4 gap-3">
-        <KpiCard label="إجمالي الميزانية" value={<Num value={totalBudget} kind="money" dp={0} />} icon={<Wallet className="w-4 h-4" />} tone="blue" context={<span><Num value={filtered.length} kind="int" /> حزمة</span>} />
-        <KpiCard label="المستهلك" value={<Num value={totalConsumed} kind="money" dp={0} />} icon={<TrendingDown className="w-4 h-4" />} tone="amber" context={totalBudget > 0 ? <span><Num value={(totalConsumed / totalBudget) * 100} kind="num" dp={1} suffix="٪" /> من الميزانية</span> : '—'} />
-        <KpiCard label="المتبقي" value={<Num value={totalRemaining} kind="money" dp={0} tone={totalRemaining < 0 ? 'bad' : 'auto'} />} icon={<ClipboardList className="w-4 h-4" />} tone={totalRemaining < 0 ? 'red' : 'emerald'} context="ميزانية − مستهلك" />
-        <KpiCard label="حزم تجاوزت الميزانية" value={<Num value={overBudgetCount} kind="int" tone={overBudgetCount > 0 ? 'bad' : 'auto'} />} icon={<AlertTriangle className="w-4 h-4" />} tone={overBudgetCount > 0 ? 'red' : 'slate'} context="FR-BIL-9" />
+        <KpiCard
+          label="إجمالي الميزانية"
+          value={<Num value={totalBudget} />}
+          icon={<Wallet className="w-4 h-4" />}
+          tone="blue"
+          context={<span><Num value={visible.length} kind="int" /> حزمة معروضة</span>}
+        />
+        <KpiCard
+          label="المستهلك"
+          value={<Num value={totalConsumed} />}
+          icon={<TrendingDown className="w-4 h-4" />}
+          tone="slate"
+          context="لم يُحسب بعد — الاستهلاك تكتبه المرحلة 7"
+        />
+        <KpiCard
+          label="المتبقي"
+          value={<Num value={totalRemaining} />}
+          icon={<ClipboardList className="w-4 h-4" />}
+          tone="emerald"
+          context="ميزانية − مستهلك"
+        />
+        <KpiCard
+          label="حزم تجاوزت الميزانية"
+          value={<Num value={overBudgetCount} kind="int" />}
+          icon={<AlertTriangle className="w-4 h-4" />}
+          tone="slate"
+          context="FR-BIL-9"
+        />
       </div>
 
-      <Card
-        className="shrink-0"
-        title="توزيع الميزانية حسب العميل" icon={<ClipboardList className="w-3.5 h-3.5" />} bodyClass="p-0"
-        footer={<span className="text-[10px] text-slate-500">انقر على عميل لتصفية الجدول أدناه — <Num value={clientSummary.length} kind="int" bold /> عميل ضمن نطاق البحث الحالي</span>}
+      {packagesQuery.isError && (
+        <Callout
+          className="shrink-0" tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />}
+          title="تعذّر تحميل حزم العمل"
+        >
+          {packagesQuery.error.messageAr
+            || packagesQuery.error.messageEn
+            || 'فشل الطلب قبل أن يصل ردّ من الخادم. لا يمكن القول إنه لا توجد حزم — أعد المحاولة.'}
+        </Callout>
+      )}
+
+      {!packagesQuery.isError && (
+        <>
+          <Card
+            className="shrink-0"
+            title="توزيع الميزانية حسب العميل" icon={<ClipboardList className="w-3.5 h-3.5" />}
+            bodyClass="p-0"
+            footer={<span className="text-[10px] text-slate-500">انقر على عميل لتصفية الجدول أدناه من الخادم</span>}
+          >
+            {summary.length === 0
+              ? <EmptyState title="لا توجد بيانات ميزانية" hint={packagesQuery.isPending ? 'جارٍ التحميل…' : undefined} />
+              : (
+                <DataTable
+                  cols={summaryCols} rows={summary} rowKey={(row) => row.clientId}
+                  onRowClick={(row) => setClientFilter(row.clientId)}
+                  selectedKey={clientFilter === '' ? undefined : clientFilter}
+                  dense
+                />
+              )}
+          </Card>
+
+          <Card
+            title="حزم العمل وأوامر الشراء" icon={<PackageOpen className="w-3.5 h-3.5" />}
+            refId="FR-BIL-9" bodyClass="p-0" className="shrink-0"
+            footer={<RowCount n={packagesQuery.data?.total_row_count ?? 0} label="حزمة" />}
+          >
+            {visible.length === 0
+              ? (
+                <EmptyState
+                  title="لا توجد حزم مطابقة"
+                  hint={packagesQuery.isPending ? 'جارٍ التحميل…' : 'جرّب تعديل البحث أو المرشّحات.'}
+                />
+              )
+              : (
+                <DataTable
+                  cols={cols} rows={visible} rowKey={(pkg) => pkg.id}
+                  onRowClick={(pkg) => setDrawerId(pkg.id)} selectedKey={drawerId}
+                />
+              )}
+          </Card>
+        </>
+      )}
+
+      <Drawer
+        open={!!drawerPkg}
+        onClose={() => { setDrawerId(undefined); updatePackage.reset() }}
+        title={drawerPkg ? drawerPkg.name : ''}
+        icon={<PackageOpen className="w-4 h-4" />}
       >
-        {clientSummary.length === 0
-          ? <EmptyState title="لا توجد حزم مطابقة للمرشّحات الحالية" />
-          : <DataTable cols={clientCols} rows={clientSummary} rowKey={(r) => r.clientId} onRowClick={(r) => setClientFilter(r.clientId)} selectedKey={clientFilter === 'الكل' ? undefined : clientFilter} footer countLabel="عميل" dense />}
-      </Card>
-
-      <Card title="حزم العمل وأوامر الشراء" icon={<PackageOpen className="w-3.5 h-3.5" />} refId="FR-BIL-9" bodyClass="p-0" className="shrink-0">
-        {filtered.length === 0
-          ? <EmptyState title="لا توجد حزم مطابقة" hint="جرّب تعديل البحث أو المرشّحات." />
-          : <DataTable cols={cols} rows={filtered} rowKey={(wp) => wp.id} onRowClick={(wp) => setDrawerId(wp.id)} selectedKey={drawerId ?? undefined} footer countLabel="حزمة" />}
-      </Card>
-
-      <Drawer open={!!drawerPkg} onClose={() => setDrawerId(null)} title={drawerPkg ? drawerPkg.title : ''} icon={<PackageOpen className="w-4 h-4" />}>
         {drawerPkg && (
           <>
-            <div className="grid grid-cols-2 gap-3">
-              <ReadOnly label="رقم الحزمة" value={<Code>{drawerPkg.id}</Code>} />
-              <ReadOnly label="العميل" value={clientById(drawerPkg.clientId).name} />
-              <ReadOnly label="رقم العقد" value={<Code>{drawerPkg.contractNo}</Code>} />
-              <ReadOnly label="أمر الشراء" value={<Code>{drawerPkg.poNumber}</Code>} refId="FR-BIL-9" />
-              <ReadOnly label="من تاريخ" value={<Code>{fmtDate(drawerPkg.from)}</Code>} />
-              <ReadOnly label="إلى تاريخ" value={<Code>{fmtDate(drawerPkg.to)}</Code>} />
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <Stat label="الميزانية" value={<Num value={drawerPkg.budget} kind="money" dp={0} bold />} />
-              <Stat label="المستهلك" value={<Num value={drawerPkg.consumed} kind="money" dp={0} bold tone={drawerPkg.consumed > drawerPkg.budget ? 'bad' : 'plain'} />} />
-              <Stat label="المتبقي" value={<Num value={drawerPkg.budget - drawerPkg.consumed} kind="money" dp={0} bold tone={drawerPkg.budget - drawerPkg.consumed < 0 ? 'bad' : 'good'} />} />
-            </div>
-            <ProgressBar budget={drawerPkg.budget} consumed={drawerPkg.consumed} />
-            {drawerPkg.consumed > drawerPkg.budget && (
-              <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تجاوز الميزانية">
-                استهلاك الحزمة تجاوز الميزانية المرصودة بمقدار <Num value={drawerPkg.consumed - drawerPkg.budget} kind="money" dp={0} tone="bad" bold />.
+            {updatePackage.isError && (
+              <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر حفظ الحالة">
+                {updatePackage.error.messageAr || updatePackage.error.messageEn}
               </Callout>
             )}
+            {updatePackage.isSuccess && (
+              <Callout tone="emerald" icon={<CheckCircle2 className="w-3.5 h-3.5" />} title="حُفظت الحالة على الخادم">
+                الحالة المعروضة أدناه هي ما ردّ به الخادم بعد الكتابة.
+              </Callout>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <ReadOnly label="رقم الحزمة" value={<Code className="text-[10px]">{drawerPkg.id}</Code>} />
+              <ReadOnly label="العميل" value={clientName(drawerPkg.client_id)} />
+              <ReadOnly
+                label="العقد التجاري"
+                value={drawerPkg.commercial_contract_id
+                  ? <Code>{contracts.byId.get(drawerPkg.commercial_contract_id)?.code ?? drawerPkg.commercial_contract_id}</Code>
+                  : <span className="text-slate-500">بدون عقد — تسوية تتجاوز كياناً واحداً</span>}
+              />
+              <ReadOnly
+                label="أمر الشراء"
+                refId="FR-BIL-9"
+                value={drawerPkg.po_number ? <Code>{drawerPkg.po_number}</Code> : <span className="text-slate-500">بدون أمر شراء</span>}
+              />
+              <ReadOnly label="من تاريخ" value={<Code>{fmtDate(drawerPkg.valid_from)}</Code>} />
+              <ReadOnly
+                label="إلى تاريخ"
+                value={drawerPkg.valid_to ? <Code>{fmtDate(drawerPkg.valid_to)}</Code> : <Badge tone="emerald" dot>مستمر</Badge>}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Stat
+                label="الميزانية"
+                value={drawerPkg.budget ? <Num value={drawerPkg.budget} bold /> : <span className="text-slate-500">بلا سقف متفق عليه</span>}
+              />
+              <Stat label="المستهلك" value={<Num value={ZERO} tone="muted" bold />} />
+            </div>
+            <Callout tone="slate" title="الاستهلاك تكتبه المرحلة 7">
+              لا يوجد اليوم عمود ولا حساب للاستهلاك مقابل الحزمة؛ الصفر أعلاه يعني «لم يُقَس» لا «صُرف لا شيء».
+            </Callout>
             <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-              <span className="text-[11px] text-slate-500 flex items-center gap-1.5">الحالة الحالية <Badge tone={STATUS_TONE[effStatus(drawerPkg)]} dot>{effStatus(drawerPkg)}</Badge></span>
-              <Button variant="primary" icon={<RefreshCcw className="w-3.5 h-3.5" />} onClick={() => cycleStatus(drawerPkg)}>تحديث الحالة</Button>
+              <span className="text-[11px] text-slate-500 flex items-center gap-1.5">
+                الحالة الحالية
+                <Badge tone={STATUS_TONE[drawerPkg.status]} dot>{STATUS_LABEL_AR[drawerPkg.status]}</Badge>
+              </span>
+              <Button
+                variant="primary" icon={<RefreshCcw className="w-3.5 h-3.5" />}
+                disabled={updatePackage.isPending}
+                onClick={() => cycleStatus(drawerPkg)}
+              >
+                تحديث الحالة
+              </Button>
             </div>
           </>
         )}

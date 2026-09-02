@@ -177,7 +177,10 @@ nationality(id, code, name_ar, name_en, archived_at NULL)
 contract_type(id, code, name_ar, archived_at NULL)          -- «أنواع العقود»
 bank(id, name_ar, name_en, swift, archived_at NULL)         -- §7-7: a LOOKUP, never free text (PRD §3.2.6)
 allowance_type(id, code, name_ar, kind, taxable bool, prorated bool, archived_at NULL)
-    kind ∈ {allowance, reimbursement, bonus}                 -- phase 5 prices them; the catalog is here
+    kind ∈ {allowance, reimbursement, bonus, deduction}      -- phase 5 prices them; the catalog is here
+                                                             -- `deduction` added by PD-47/migration 0109: half the
+                                                             -- customer's catalogue is «استقطاعات» and this set had
+                                                             -- nowhere to put it
 settlement_category(id, code, name_ar, sign, archived_at NULL)   -- «فئات المخالصة»; phase 5's
                                                                   --   settlement_component uses it
 non_labor_kind(id, code, name_ar, archived_at NULL)          -- phase 7's non_labor_item.kind

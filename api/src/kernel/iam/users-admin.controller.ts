@@ -20,11 +20,13 @@ import {
   type SetUserScopesInput,
   type UserRow,
 } from '@tajwal/contracts'
+import { appPool } from '../../platform/db/pool.js'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { stringParam, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { Public, requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
+import type { RoleRow } from '@tajwal/contracts'
 import type { Principal } from './index.js'
 import {
   createExternalUserService,
@@ -191,11 +193,49 @@ export class UsersAdminController {
 }
 
 /**
- * `GET|PUT /roles/{id}/field-visibility` — A-13's fields tab. The matrix it edits is
- * what `project()` applies server-side; the UI reflects it and never implements it.
+ * `GET /roles` and `GET|PUT /roles/{id}/field-visibility` — A-13's roles and fields tabs.
+ * The matrix the second pair edits is what `project()` applies server-side; the UI
+ * reflects it and never implements it.
  */
 @Controller('roles')
 export class RoleFieldVisibilityController {
+  /**
+   * The role catalogue (P1-FIX-18). A-13's roles tab, its fields-tab role picker and
+   * A-18's invite form all need it, and it did not exist: `useRoles()` was wired to a
+   * route that answers 404 against a real server, so three surfaces of A-13 were correct
+   * in the tests — which stub `fetch` — and empty in the running app. That is the same
+   * shape as `can()` matrix-tested 1,196 ways and called by no controller, one layer up,
+   * and it is why gate.md §3 walks the app rather than trusting the suite.
+   *
+   * `user_count` is here rather than derived in the browser because a role nobody holds is
+   * exactly what an administrator is looking for on this screen, and counting it client-side
+   * would mean counting only the page that happened to be loaded (INV-9).
+   */
+  @RequirePermission('iam.users.read')
+  @Get()
+  async listRoles(@Query() query: Record<string, string>): Promise<ListResponse<RoleRow>> {
+    const realm = stringParam(query, 'realm')
+    const where = realm ? 'WHERE r.realm = $1' : ''
+    const values = realm ? [realm] : []
+    const { rows } = await appPool().query<Omit<RoleRow, 'user_count'> & { user_count: string }>(
+      `SELECT r.id, r.code, r.name_ar, r.name_en, r.realm, r.is_system, r.description,
+              (SELECT count(*)
+                 FROM user_role ur
+                WHERE ur.role_id = r.id
+                  AND ur.withdrawn_at IS NULL
+                  AND ur.valid_from <= CURRENT_DATE
+                  AND (ur.valid_to IS NULL OR CURRENT_DATE < ur.valid_to))::text AS user_count
+         FROM role r ${where}
+        ORDER BY r.realm, r.code`,
+      values,
+    )
+    return {
+      rows: rows.map((row) => ({ ...row, user_count: Number(row.user_count) })),
+      total_row_count: rows.length,
+      totals: {},
+    }
+  }
+
   @RequirePermission('iam.users.read')
   @Get(':id/field-visibility')
   async get(@Param('id') id: string): Promise<ListResponse<FieldVisibilityRow>> {

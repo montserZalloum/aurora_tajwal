@@ -1,121 +1,272 @@
 import { useEffect, useState } from 'react'
-import { IdCard, Plus, History, Users, Layers3, BadgeCheck, CheckCircle2, Search, Clock } from 'lucide-react'
-import { Page } from '../../ui/Page'
+import {
+  IdCard, Plus, Users, Layers3, BadgeCheck, CheckCircle2, Search, Clock, Pencil,
+  AlertTriangle, CalendarClock,
+} from 'lucide-react'
+import { Page, Control } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, type Col, RowCount } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
-import { Button, IconButton } from '../../ui/Button'
-import { Field, Input, Select, Checkbox } from '../../ui/Field'
-import { Modal, Drawer } from '../../ui/Modal'
-import { Tabs, Segmented } from '../../ui/Tabs'
+import { Button } from '../../ui/Button'
+import { Field, Input, Select, Checkbox, ReadOnly, Stat } from '../../ui/Field'
+import { Modal } from '../../ui/Modal'
+import { Tabs } from '../../ui/Tabs'
 import type { ScreenDef } from '../../nav/screens'
-import { JOB_TITLES, GRADES, type JobTitle } from '../../data/core'
-import { EMPLOYEES } from '../../data/employees'
 import { fmtDate } from '../../lib/format'
+import {
+  useCreateGrade, useCreateJobTitle, useCreateTitleRate, useJobTitleGrades, useJobTitles,
+  useTitleRates, useUpdateJobTitle,
+} from '../../api/lookups'
+import type { GradeRow, JobTitleGradeRateRow, JobTitleRow, PayRateKind } from '../../api/lookups'
 
-/** Relative pay-scale multiplier per grade, used only to project the matrix view. */
-const GRADE_MULT: Record<string, number> = { 'A+': 1.35, A: 1.15, B: 1.00, C: 0.85, D: 0.70 }
+/**
+ * A-5 «المسميات الوظيفية والدرجات» — wired to `kernel/lookups` (spec §4's `job-titles`
+ * row, §5's A-5 bullet, `FR-EMP-6`).
+ *
+ * The prototype projected the whole matrix from one base rate per title times a per-grade
+ * constant. Three things were wrong with that and all three are visible here now:
+ *
+ *   A rate is a ROW, not a formula. `job_title_grade_rate` holds one per (title, grade,
+ *   period) and «ممكن ميكانيكي يكون فيه أربعة ريتات» — four grades, four unrelated
+ *   numbers. So the matrix's rows are the SELECTED TITLE'S OWN grades, not a global
+ *   A+…D scale that exists nowhere in the schema.
+ *
+ *   A rate is EFFECTIVE-DATED, half-open `[valid_from, valid_to)`. The as-of control in
+ *   the toolbar chooses which rates the matrix shows, and the filter is the server's.
+ *
+ *   These rates are DEFAULTS for prefilling a new contract, and nothing else. The
+ *   contract's own `pay_rate` is what pays a man; the callout on the matrix says so,
+ *   because an operator reading a grid of rates under a job title will otherwise argue
+ *   with a payslip that came off a contract.
+ *
+ * Money is the STRING the server sent, from the database to the pixel (INV-5): `<Num>`
+ * renders "48.0000" without ever parsing it, and the amount an operator types is posted
+ * back as the string they typed it as.
+ */
 
-const rateAtGrade = (jt: JobTitle, grade: string, kind: 'cost' | 'sale') => {
-  const base = kind === 'cost' ? jt.costRate : jt.saleRate
-  const homeMult = GRADE_MULT[jt.grade] ?? 1
-  const targetMult = GRADE_MULT[grade] ?? 1
-  return +((base / homeMult) * targetMult).toFixed(3)
+/** Today, as `yyyy-MM-dd` — the date the matrix opens on. Read once, never in render. */
+function todayIso(): string {
+  const now = new Date()
+  const pad = (v: number) => String(v).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
-/** Headcount per title, derived from the shared employee roster. */
-const HEADCOUNT: Record<string, number> = Object.fromEntries(
-  JOB_TITLES.map((jt) => [jt.code, EMPLOYEES.filter((e) => e.jobCode === jt.code).length]),
-)
+const RATE_KIND_LABEL_AR: Record<PayRateKind, string> = {
+  monthly: 'شهري',
+  daily: 'يومي',
+  hourly: 'بالساعة',
+}
 
-type RateVersion = { from: string; to: string | null; cost: number; sale: number; note: string }
+const Dash = () => <span className="text-slate-300">—</span>
 
-/** Effective-dated rate history per title — deterministic, screen-local fake data (FR-EMP-6). */
-const RATE_HISTORY: Record<string, RateVersion[]> = Object.fromEntries(
-  JOB_TITLES.map((jt, i) => {
-    const step1 = `2024-0${1 + (i % 6)}-01`
-    const step2 = `2025-0${3 + (i % 6)}-01`
-    const g1 = 0.86 - (i % 3) * 0.02
-    const g2 = 0.94 - (i % 3) * 0.01
-    const rows: RateVersion[] = [
-      { from: '2023-01-01', to: step1, cost: +(jt.costRate * g1).toFixed(3), sale: +(jt.saleRate * g1).toFixed(3), note: 'سعر تأسيسي عند اعتماد الدليل' },
-      { from: step1, to: step2, cost: +(jt.costRate * g2).toFixed(3), sale: +(jt.saleRate * g2).toFixed(3), note: 'تعديل دوري معتمد من الإدارة' },
-      { from: step2, to: null, cost: jt.costRate, sale: jt.saleRate, note: 'الساري حالياً' },
-    ]
-    return [jt.code, rows]
-  }),
-)
+type TitleForm = { code: string; name_ar: string; name_en: string; is_billing_title: boolean }
+type GradeForm = { code: string; name_ar: string }
+type RateForm = {
+  grade_id: string
+  default_pay_rate_kind: PayRateKind
+  valid_from: string
+  default_pay_rate: string
+  default_billing_rate: string
+}
 
-type NewTitleForm = { code: string; name: string; grade: string; isBillingTitle: boolean; costRate: string; saleRate: string; from: string }
-
-const emptyForm = (): NewTitleForm => ({ code: '', name: '', grade: 'C', isBillingTitle: true, costRate: '', saleRate: '', from: '2026-08-26' })
+const emptyTitleForm = (): TitleForm => ({ code: '', name_ar: '', name_en: '', is_billing_title: true })
+const emptyGradeForm = (): GradeForm => ({ code: '', name_ar: '' })
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [titles, setTitles] = useState<JobTitle[]>(JOB_TITLES)
   const [tab, setTab] = useState<'table' | 'matrix'>('table')
-  const [rateKind, setRateKind] = useState<'cost' | 'sale'>('sale')
   const [q, setQ] = useState('')
-  const [addOpen, setAddOpen] = useState(false)
-  const [form, setForm] = useState<NewTitleForm>(emptyForm())
-  const [historyCode, setHistoryCode] = useState<string | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string>()
+  const [asOf, setAsOf] = useState(todayIso)
+
+  const [titleDialog, setTitleDialog] = useState<'create' | 'edit' | null>(null)
+  const [titleForm, setTitleForm] = useState<TitleForm>(emptyTitleForm)
+  const [gradeOpen, setGradeOpen] = useState(false)
+  const [gradeForm, setGradeForm] = useState<GradeForm>(emptyGradeForm)
+  const [rateOpen, setRateOpen] = useState(false)
+  const [rateForm, setRateForm] = useState<RateForm>({
+    grade_id: '', default_pay_rate_kind: 'daily', valid_from: '', default_pay_rate: '', default_billing_rate: '',
+  })
+  const [saved, setSaved] = useState<string>()
 
   useEffect(() => {
-    if (!toast) return
-    const t = setTimeout(() => setToast(null), 2600)
-    return () => clearTimeout(t)
-  }, [toast])
+    if (!saved) return
+    const timer = window.setTimeout(() => setSaved(undefined), 2600)
+    return () => window.clearTimeout(timer)
+  }, [saved])
 
-  const filtered = titles.filter((t) => !q || t.name.includes(q) || t.code.includes(q))
-  const billingCount = titles.filter((t) => t.isBillingTitle).length
-  const avgSale = titles.reduce((s, t) => s + t.saleRate, 0) / titles.length
-  const totalHeadcount = titles.reduce((s, t) => s + (HEADCOUNT[t.code] ?? 0), 0)
-  const historyTitle = historyCode ? titles.find((t) => t.code === historyCode) : null
+  const search = q.trim()
+  const titlesQuery = useJobTitles(search ? { q: search } : undefined)
+  const titles = titlesQuery.data?.rows ?? []
+  const effectiveId = selectedId ?? titles[0]?.id
+  const selected = titles.find((t) => t.id === effectiveId)
 
-  const submitNew = () => {
-    if (!form.name.trim() || !form.costRate || !form.saleRate) return
-    const code = form.code.trim() || `JT-${String(titles.length + 1).padStart(2, '0')}`
-    const nt: JobTitle = {
-      code, name: form.name.trim(), grade: form.grade, isBillingTitle: form.isBillingTitle,
-      costRate: +Number(form.costRate).toFixed(3), saleRate: +Number(form.saleRate).toFixed(3),
-    }
-    setTitles((prev) => [...prev, nt])
-    setAddOpen(false)
-    setForm(emptyForm())
-    setToast(`تمت إضافة المسمى «${nt.name}» بنجاح`)
+  const gradesQuery = useJobTitleGrades(effectiveId)
+  const grades = gradesQuery.data?.rows ?? []
+
+  /** The matrix: the rows LIVE on the chosen date, filtered by the server. */
+  const matrixQuery = useTitleRates(asOf ? effectiveId : undefined, asOf)
+  const matrixRates = matrixQuery.data?.rows ?? []
+  /** The history: every dated row for this title, so a change reads as two rows, not one. */
+  const historyQuery = useTitleRates(effectiveId)
+  const history = historyQuery.data?.rows ?? []
+
+  const createTitle = useCreateJobTitle()
+  const updateTitle = useUpdateJobTitle()
+  const createGrade = useCreateGrade(effectiveId)
+  const createRate = useCreateTitleRate(effectiveId)
+
+  const rateOf = (gradeId: string): JobTitleGradeRateRow | undefined =>
+    matrixRates.find((r) => r.grade_id === gradeId)
+  const gradeCodeOf = (gradeId: string): string =>
+    grades.find((g) => g.id === gradeId)?.code ?? gradeId
+
+  function openCreateTitle() {
+    setTitleForm(emptyTitleForm())
+    setTitleDialog('create')
   }
 
-  const tableCols: Col<JobTitle>[] = [
-    { key: 'code', header: 'الرمز', render: (r) => <Code>{r.code}</Code>, width: '80px', sticky: true },
-    { key: 'name', header: 'المسمى الوظيفي', render: (r) => <span className="font-bold text-slate-800">{r.name}</span> },
-    { key: 'grade', header: 'الدرجة', align: 'center', render: (r) => <Badge tone="purple" mono>{r.grade}</Badge> },
-    { key: 'billing', header: 'مسمى فوترة', align: 'center', render: (r) => r.isBillingTitle ? <Badge tone="emerald" dot>فوتري</Badge> : <Badge tone="slate">داخلي</Badge> },
-    { key: 'cost', header: 'سعر التكلفة', sub: 'JOD / ساعة', numeric: true, render: (r) => <Num kind="money" value={r.costRate} />, total: (rows) => <span className="whitespace-nowrap"><span className="text-[9px] text-slate-500 font-semibold">متوسط </span><Num kind="money" tone="total" value={rows.reduce((s, x) => s + x.costRate, 0) / (rows.length || 1)} /></span> },
-    { key: 'sale', header: 'سعر البيع', sub: 'JOD / ساعة', numeric: true, render: (r) => <Num kind="money" tone="good" value={r.saleRate} />, total: (rows) => <span className="whitespace-nowrap"><span className="text-[9px] text-slate-500 font-semibold">متوسط </span><Num kind="money" tone="total" value={rows.reduce((s, x) => s + x.saleRate, 0) / (rows.length || 1)} /></span> },
-    { key: 'margin', header: 'هامش', sub: '%', numeric: true, render: (r) => <Num kind="num" dp={1} tone="good" value={((r.saleRate - r.costRate) / r.costRate) * 100} suffix="%" /> },
-    { key: 'hc', header: 'عدد الموظفين', numeric: true, render: (r) => <Num kind="int" bold value={HEADCOUNT[r.code] ?? 0} />, total: (rows) => <Num kind="int" tone="total" value={rows.reduce((s, x) => s + (HEADCOUNT[x.code] ?? 0), 0)} /> },
-    { key: 'hist', header: 'السجل', align: 'center', render: (r) => (
-      <IconButton icon={<History className="w-3.5 h-3.5" />} onClick={(e) => { e.stopPropagation(); setHistoryCode(r.code) }} title="سجل الأسعار" />
-    ) },
-  ]
+  function openEditTitle() {
+    if (!selected) return
+    setTitleForm({
+      code: selected.code,
+      name_ar: selected.name_ar,
+      name_en: selected.name_en ?? '',
+      is_billing_title: selected.is_billing_title,
+    })
+    setTitleDialog('edit')
+  }
 
-  const matrixCols: Col<JobTitle>[] = [
-    { key: 'name', header: 'المسمى', render: (r) => (
-      <div className="min-w-0">
-        <div className="font-bold text-slate-800 truncate">{r.name}</div>
-        <div className="text-[10px] text-slate-400"><Code>{r.code}</Code> — الدرجة الأصلية <Badge tone="purple" mono className="mr-1">{r.grade}</Badge></div>
-      </div>
-    ), width: '220px', sticky: true },
-    ...GRADES.map((g): Col<JobTitle> => ({
-      key: `g-${g}`, header: g, numeric: true, align: 'center',
-      render: (r) => (
-        <span className={r.grade === g ? 'inline-flex items-center gap-1 bg-blue-50 ring-1 ring-blue-300 rounded px-1.5 py-0.5' : ''}>
-          <Num kind="money" value={rateAtGrade(r, g, rateKind)} tone={r.grade === g ? 'total' : 'auto'} bold={r.grade === g} />
+  function submitTitle() {
+    const payload = {
+      name_ar: titleForm.name_ar.trim(),
+      name_en: titleForm.name_en.trim() || null,
+      is_billing_title: titleForm.is_billing_title,
+    }
+    if (titleDialog === 'edit') {
+      if (!effectiveId) return
+      // `code` is deliberately not in the payload — `updateJobTitleSchema` omits it.
+      updateTitle.mutate(
+        { id: effectiveId, input: payload },
+        { onSuccess: (row) => { setTitleDialog(null); setSaved(`تم تعديل «${row.name_ar}»`) } },
+      )
+      return
+    }
+    createTitle.mutate(
+      { code: titleForm.code.trim(), ...payload },
+      { onSuccess: (row) => { setTitleDialog(null); setSaved(`تمت إضافة المسمى «${row.name_ar}»`) } },
+    )
+  }
+
+  function openAddGrade() {
+    setGradeForm(emptyGradeForm())
+    setGradeOpen(true)
+  }
+
+  function submitGrade() {
+    createGrade.mutate(
+      {
+        code: gradeForm.code.trim(),
+        name_ar: gradeForm.name_ar.trim() || null,
+        // Display order within the title; grades are not alphabetical.
+        sort_order: grades.length + 1,
+      },
+      { onSuccess: () => { setGradeOpen(false); setSaved('تمت إضافة الدرجة') } },
+    )
+  }
+
+  function openAddRate() {
+    setRateForm({
+      grade_id: grades[0]?.id ?? '',
+      default_pay_rate_kind: 'daily',
+      valid_from: asOf,
+      default_pay_rate: '',
+      default_billing_rate: '',
+    })
+    setRateOpen(true)
+  }
+
+  function submitRate() {
+    createRate.mutate(
+      {
+        grade_id: rateForm.grade_id,
+        valid_from: rateForm.valid_from,
+        valid_to: null,
+        default_pay_rate_kind: rateForm.default_pay_rate_kind,
+        // The string the operator typed, unchanged — never Number()'d (INV-5).
+        default_pay_rate: rateForm.default_pay_rate.trim(),
+        default_billing_rate: rateForm.default_billing_rate.trim() || null,
+      },
+      { onSuccess: () => { setRateOpen(false); setSaved('سُجّل السعر الجديد كصفّ خَلَف') } },
+    )
+  }
+
+  // ── columns ──────────────────────────────────────────────────────────────
+
+  const titleCols: Col<JobTitleRow>[] = [
+    { key: 'code', header: 'الرمز', width: '110px', sticky: true, render: (r) => <Code>{r.code}</Code> },
+    {
+      key: 'name', header: 'المسمى الوظيفي', render: (r) => (
+        <span className="flex items-center gap-1.5">
+          <span className="font-bold text-slate-800">{r.name_ar}</span>
+          {r.archived_at && <Badge tone="slate">مؤرشف</Badge>}
         </span>
       ),
-    })),
+    },
+    { key: 'nameEn', header: 'التسمية بالإنجليزية', render: (r) => r.name_en ? <Code className="text-slate-500">{r.name_en}</Code> : <Dash /> },
+    {
+      key: 'billing', header: 'مسمى فوترة', align: 'center',
+      render: (r) => r.is_billing_title ? <Badge tone="emerald" dot>فوتري</Badge> : <Badge tone="slate">داخلي</Badge>,
+    },
+    { key: 'grades', header: 'عدد الدرجات', numeric: true, render: (r) => <Num kind="int" value={r.grade_count} /> },
+    { key: 'hc', header: 'عدد الموظفين', sub: 'عقود سارية', numeric: true, render: (r) => <Num kind="int" bold value={r.headcount} /> },
   ]
+
+  const gradeCols: Col<GradeRow>[] = [
+    { key: 'code', header: 'رمز الدرجة', width: '110px', sticky: true, render: (r) => <Code>{r.code}</Code> },
+    {
+      key: 'name', header: 'الدرجة', render: (r) => (
+        <span className="flex items-center gap-1.5">
+          <span className="font-bold text-slate-800">{r.name_ar ?? '—'}</span>
+          {r.archived_at && <Badge tone="slate">مؤرشف</Badge>}
+        </span>
+      ),
+    },
+    { key: 'order', header: 'الترتيب', numeric: true, render: (r) => <Num kind="int" tone="muted" value={r.sort_order} /> },
+    { key: 'hc', header: 'عدد الموظفين', sub: 'عقود سارية', numeric: true, render: (r) => <Num kind="int" bold value={r.headcount} /> },
+  ]
+
+  const historyCols: Col<JobTitleGradeRateRow>[] = [
+    { key: 'grade', header: 'الدرجة', width: '110px', sticky: true, render: (r) => <Code>{gradeCodeOf(r.grade_id)}</Code> },
+    { key: 'from', header: 'من تاريخ', render: (r) => <Code>{fmtDate(r.valid_from)}</Code> },
+    {
+      key: 'to', header: 'إلى تاريخ',
+      render: (r) => r.valid_to ? <Code>{fmtDate(r.valid_to)}</Code> : <Badge tone="emerald" dot>ساري</Badge>,
+    },
+    { key: 'kind', header: 'نوع السعر', render: (r) => <Badge tone="purple">{RATE_KIND_LABEL_AR[r.default_pay_rate_kind]}</Badge> },
+    { key: 'pay', header: 'سعر التكلفة الافتراضي', numeric: true, render: (r) => <Num kind="money" value={r.default_pay_rate} /> },
+    { key: 'bill', header: 'سعر البيع الافتراضي', numeric: true, render: (r) => r.default_billing_rate ? <Num kind="money" tone="good" value={r.default_billing_rate} /> : <Dash /> },
+  ]
+
+  const matrixCols: Col<GradeRow>[] = [
+    { key: 'code', header: 'رمز الدرجة', width: '110px', sticky: true, render: (r) => <Code>{r.code}</Code> },
+    { key: 'name', header: 'الدرجة', render: (r) => <span className="font-bold text-slate-800">{r.name_ar ?? '—'}</span> },
+    { key: 'hc', header: 'عدد الموظفين', numeric: true, render: (r) => <Num kind="int" tone="muted" value={r.headcount} /> },
+    {
+      key: 'pay', header: 'سعر التكلفة الافتراضي', sub: 'JOD', numeric: true,
+      render: (r) => { const rate = rateOf(r.id); return rate ? <Num kind="money" bold value={rate.default_pay_rate} /> : <Dash /> },
+    },
+    {
+      key: 'bill', header: 'سعر البيع الافتراضي', sub: 'JOD', numeric: true,
+      render: (r) => { const rate = rateOf(r.id); return rate?.default_billing_rate ? <Num kind="money" tone="good" value={rate.default_billing_rate} /> : <Dash /> },
+    },
+    {
+      key: 'kind', header: 'نوع السعر', align: 'center',
+      render: (r) => { const rate = rateOf(r.id); return rate ? <Badge tone="purple">{RATE_KIND_LABEL_AR[rate.default_pay_rate_kind]}</Badge> : <Dash /> },
+    },
+  ]
+
+  const listError = titlesQuery.error
 
   return (
     <Page
@@ -123,126 +274,366 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<IdCard className="w-4 h-4" />}
       actions={
         <div className="flex items-center gap-2">
-          {toast && <span className="text-emerald-600 text-xs font-semibold flex items-center gap-1"><CheckCircle2 className="w-4 h-4" />{toast}</span>}
-          <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => setAddOpen(true)}>إضافة مسمى</Button>
+          {saved && (
+            <span className="text-emerald-600 text-xs font-semibold flex items-center gap-1">
+              <CheckCircle2 className="w-4 h-4" />{saved}
+            </span>
+          )}
+          <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openCreateTitle}>إضافة مسمى</Button>
         </div>
       }
-      toolbar={<Tabs tabs={[
-        { id: 'table', label: 'الجدول الرئيسي', icon: <IdCard className="w-3.5 h-3.5" /> },
-        { id: 'matrix', label: 'مصفوفة الدرجات', icon: <Layers3 className="w-3.5 h-3.5" /> },
-      ]} active={tab} onChange={(id) => setTab(id as 'table' | 'matrix')} className="border-b-0 px-0" />}
+      toolbar={
+        <>
+          <Tabs
+            tabs={[
+              { id: 'table', label: 'الجدول الرئيسي', icon: <IdCard className="w-3.5 h-3.5" /> },
+              { id: 'matrix', label: 'مصفوفة الدرجات والأسعار', icon: <Layers3 className="w-3.5 h-3.5" /> },
+            ]}
+            active={tab}
+            onChange={(id) => setTab(id as 'table' | 'matrix')}
+            className="border-b-0 px-0"
+          />
+          <Control label="الأسعار كما في تاريخ">
+            <Input
+              type="date"
+              numeric
+              value={asOf}
+              onChange={(e) => setAsOf(e.target.value)}
+              className="w-32"
+            />
+          </Control>
+          <RefTag>FR-EMP-6</RefTag>
+        </>
+      }
     >
-      <div className="shrink-0 grid grid-cols-4 gap-3">
-        <KpiCard label="عدد المسميات الوظيفية" value={<Num kind="int" value={titles.length} />} icon={<IdCard className="w-4 h-4" />} tone="blue" context="مسمى معتمد في الدليل" />
-        <KpiCard label="مسميات فوترية" value={<Num kind="int" value={billingCount} />} icon={<BadgeCheck className="w-4 h-4" />} tone="emerald" context={<span>من أصل <Num kind="int" value={titles.length} /> — تُستخدم في قوائم الأسعار A-4</span>} />
-        <KpiCard label="متوسط سعر البيع" value={<Num kind="money" value={avgSale} />} icon={<Layers3 className="w-4 h-4" />} tone="purple" context="د.أ / ساعة عمل" />
-        <KpiCard label="إجمالي الموظفين المرتبطين" value={<Num kind="int" value={totalHeadcount} />} icon={<Users className="w-4 h-4" />} tone="amber" context="عبر كل المسميات — من العينة الحية" />
+      {listError && (
+        <Callout className="shrink-0" tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل دليل المسميات">
+          {listError.messageAr || listError.messageEn}
+        </Callout>
+      )}
+
+      <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3">
+        <KpiCard
+          label="عدد المسميات الوظيفية"
+          value={titlesQuery.data ? <Num kind="int" value={titlesQuery.data.total_row_count} /> : '—'}
+          icon={<IdCard className="w-4 h-4" />}
+          tone="blue"
+          context="حسب الخادم — لا حسب ما رُسم على الشاشة"
+        />
+        <KpiCard
+          label="المسمى المختار"
+          value={selected ? <Code className="text-2xl">{selected.code}</Code> : '—'}
+          icon={<BadgeCheck className="w-4 h-4" />}
+          tone="emerald"
+          context={selected ? `${selected.name_ar} — ${selected.is_billing_title ? 'مسمى فوتري' : 'مسمى داخلي'}` : 'اختر مسمى من الجدول'}
+        />
+        <KpiCard
+          label="موظفون على المسمى المختار"
+          value={selected ? <Num kind="int" value={selected.headcount} /> : '—'}
+          icon={<Users className="w-4 h-4" />}
+          tone="amber"
+          context="عقود سارية فقط — محسوبة في الخادم"
+        />
+        <KpiCard
+          label="درجات المسمى المختار"
+          value={selected ? <Num kind="int" value={selected.grade_count} /> : '—'}
+          icon={<Layers3 className="w-4 h-4" />}
+          tone="purple"
+          context="لكل درجة سعر افتراضي مستقل"
+        />
       </div>
 
       {tab === 'table' && (
-        <Card
-          title="جدول المسميات والدرجات"
-          icon={<IdCard className="w-3.5 h-3.5" />}
-          refId="FR-EMP-6"
-          actions={
-            <Field className="w-56">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2" />
-                <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بالاسم أو الرمز…" className="pr-7" />
-              </div>
-            </Field>
-          }
-          dense
-          className="flex-1 min-h-0"
-        >
-          <DataTable
-            cols={tableCols}
-            rows={filtered}
-            rowKey={(r) => r.code}
-            footer
-            countLabel="مسمى وظيفي"
-            onRowClick={(r) => setHistoryCode(r.code)}
-          />
-        </Card>
-      )}
-
-      {tab === 'matrix' && (
         <>
-          <Callout tone="blue" title="كيف تُقرأ المصفوفة" icon={<Layers3 className="w-3.5 h-3.5" />}>
-            كل صف هو مسمى وظيفي، وكل عمود درجة (A+ حتى D). الخلية المظلَّلة هي الدرجة الفعلية المسندة لهذا المسمى اليوم؛ باقي الخلايا تُسقِط نفس المسمى على درجات أخرى بمعامل مصفوفة الرواتب — للاستخدام عند إعادة تصنيف موظف أو تسعير مسمى جديد.
-          </Callout>
           <Card
-            title="مصفوفة الدرجات — المسمى × الدرجة"
-            icon={<Layers3 className="w-3.5 h-3.5" />}
+            title="جدول المسميات والدرجات"
+            icon={<IdCard className="w-3.5 h-3.5" />}
             refId="FR-EMP-6"
-            actions={<Segmented options={[{ value: 'sale', label: 'سعر البيع' }, { value: 'cost', label: 'سعر التكلفة' }]} value={rateKind} onChange={setRateKind} />}
+            actions={
+              <Field className="w-56">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2" />
+                  <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بالاسم أو الرمز…" className="pr-7" />
+                </div>
+              </Field>
+            }
+            footer={
+              titlesQuery.data
+                ? <RowCount n={titlesQuery.data.total_row_count} label="مسمى وظيفي في الدليل" />
+                : <span className="text-slate-400">—</span>
+            }
             dense
           >
-            <DataTable cols={matrixCols} rows={titles} rowKey={(r) => r.code} footer countLabel="مسمى وظيفي" />
+            <DataTable
+              cols={titleCols}
+              rows={titles}
+              rowKey={(r) => r.id}
+              selectedKey={effectiveId}
+              onRowClick={(r) => setSelectedId(r.id)}
+              rowTone={(r) => r.archived_at ? 'muted' : undefined}
+              empty={titlesQuery.isPending ? 'جارٍ التحميل…' : listError ? 'تعذّر قراءة الدليل' : 'لا توجد مسميات وظيفية'}
+            />
+          </Card>
+
+          <Card
+            title={selected ? <>درجات المسمى <Code>{selected.code}</Code></> : 'درجات المسمى'}
+            icon={<Layers3 className="w-3.5 h-3.5" />}
+            refId="FR-EMP-6"
+            actions={
+              <div className="flex items-center gap-2">
+                <Button icon={<Pencil className="w-3.5 h-3.5" />} disabled={!selected} onClick={openEditTitle}>تعديل المسمى</Button>
+                <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} disabled={!selected} onClick={openAddGrade}>إضافة درجة</Button>
+              </div>
+            }
+            footer={
+              gradesQuery.data
+                ? <RowCount n={gradesQuery.data.total_row_count} label="درجة تحت هذا المسمى" />
+                : <span className="text-slate-400">—</span>
+            }
+            dense
+          >
+            {gradesQuery.isError ? (
+              <div className="p-3">
+                <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل الدرجات">
+                  {gradesQuery.error.messageAr || gradesQuery.error.messageEn}
+                </Callout>
+              </div>
+            ) : (
+              <DataTable
+                cols={gradeCols}
+                rows={grades}
+                rowKey={(r) => r.id}
+                rowTone={(r) => r.archived_at ? 'muted' : undefined}
+                empty={!selected ? 'اختر مسمى وظيفياً لعرض درجاته' : gradesQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد درجات تحت هذا المسمى'}
+              />
+            )}
+          </Card>
+
+          <Card
+            title="سجل الأسعار الافتراضية المؤرَّخ"
+            icon={<Clock className="w-3.5 h-3.5" />}
+            refId="FR-EMP-6"
+            footer={
+              historyQuery.data
+                ? <RowCount n={historyQuery.data.total_row_count} label="صفّ سعر مؤرَّخ" />
+                : <span className="text-slate-400">—</span>
+            }
+            dense
+          >
+            {historyQuery.isError ? (
+              <div className="p-3">
+                <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل سجل الأسعار">
+                  {historyQuery.error.messageAr || historyQuery.error.messageEn}
+                </Callout>
+              </div>
+            ) : (
+              <DataTable
+                cols={historyCols}
+                rows={history}
+                rowKey={(r) => r.id}
+                rowTone={(r) => r.valid_to === null ? 'ok' : undefined}
+                empty={!selected ? 'اختر مسمى وظيفياً لعرض سجل أسعاره' : historyQuery.isPending ? 'جارٍ التحميل…' : 'لم يُسجَّل سعر افتراضي لهذا المسمى بعد'}
+              />
+            )}
           </Card>
         </>
       )}
 
-      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="إضافة مسمى وظيفي" icon={<Plus className="w-4 h-4" />} refId="FR-EMP-6"
-        footer={<>
-          <Button variant="secondary" onClick={() => setAddOpen(false)}>إلغاء</Button>
-          <Button variant="primary" onClick={submitNew}>حفظ المسمى</Button>
-        </>}
+      {tab === 'matrix' && (
+        <>
+          <Callout
+            className="shrink-0"
+            tone="amber"
+            title="هذه أسعار افتراضية للتعبئة المسبقة — وليست ما يُصرف"
+            icon={<AlertTriangle className="w-3.5 h-3.5" />}
+            right={<RefTag>FR-EMP-6</RefTag>}
+          >
+            تُستخدم هذه الأسعار لتعبئة نموذج العقد الجديد فقط؛ السعر المعتمد للصرف هو سعر العقد نفسه، وقد يحمل نفس المسمى أربعة أسعار مختلفة. كل خانة هنا صفّ مؤرَّخ في الجدول، والتاريخ في الشريط العلوي هو الذي يختار أيّ صفّ يظهر.
+          </Callout>
+
+          <Card
+            title={selected ? <>مصفوفة الدرجات — <Code>{selected.code}</Code> كما في <Code>{fmtDate(asOf)}</Code></> : 'مصفوفة الدرجات'}
+            icon={<Layers3 className="w-3.5 h-3.5" />}
+            refId="FR-EMP-6"
+            actions={
+              <Button variant="primary" icon={<CalendarClock className="w-3.5 h-3.5" />} disabled={!selected} onClick={openAddRate}>
+                إضافة سعر
+              </Button>
+            }
+            footer={
+              gradesQuery.data
+                ? <RowCount n={gradesQuery.data.total_row_count} label="درجة في المصفوفة" />
+                : <span className="text-slate-400">—</span>
+            }
+            dense
+          >
+            {matrixQuery.isError ? (
+              <div className="p-3">
+                <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل الأسعار">
+                  {matrixQuery.error.messageAr || matrixQuery.error.messageEn}
+                </Callout>
+              </div>
+            ) : (
+              <DataTable
+                cols={matrixCols}
+                rows={grades}
+                rowKey={(r) => r.id}
+                empty={!selected ? 'اختر مسمى وظيفياً لعرض مصفوفته' : gradesQuery.isPending || matrixQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد درجات تحت هذا المسمى'}
+              />
+            )}
+          </Card>
+        </>
+      )}
+
+      {/* ── add / rename a title ─────────────────────────────────────────── */}
+      <Modal
+        open={titleDialog !== null}
+        onClose={() => setTitleDialog(null)}
+        title={titleDialog === 'edit' ? 'تعديل المسمى الوظيفي' : 'إضافة مسمى وظيفي'}
+        icon={titleDialog === 'edit' ? <Pencil className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+        refId="FR-EMP-6"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setTitleDialog(null)}>إلغاء</Button>
+            <Button
+              variant="primary"
+              onClick={submitTitle}
+              disabled={createTitle.isPending || updateTitle.isPending}
+            >
+              حفظ المسمى
+            </Button>
+          </>
+        }
       >
         <div className="grid grid-cols-2 gap-3">
-          <Field label="رمز المسمى" hint="اتركه فارغاً للترقيم التلقائي">
-            <Input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="JT-16" className="ltr text-left" />
+          {titleDialog === 'edit' ? (
+            <ReadOnly
+              label="رمز المسمى"
+              value={<Code>{titleForm.code}</Code>}
+              className="col-span-1"
+            />
+          ) : (
+            <Field label="رمز المسمى" required hint="حروف وأرقام لاتينية — الرمز ثابت ولا يُعدَّل لاحقاً">
+              <Input value={titleForm.code} onChange={(e) => setTitleForm({ ...titleForm, code: e.target.value })} className="ltr text-left" />
+            </Field>
+          )}
+          <Field label="الاسم بالعربية" required>
+            <Input value={titleForm.name_ar} onChange={(e) => setTitleForm({ ...titleForm, name_ar: e.target.value })} placeholder="مثال: فني تبريد وتكييف" />
           </Field>
-          <Field label="اسم المسمى" required>
-            <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="مثال: فني تبريد وتكييف" />
+          <Field label="التسمية بالإنجليزية">
+            <Input value={titleForm.name_en} onChange={(e) => setTitleForm({ ...titleForm, name_en: e.target.value })} className="ltr text-left" />
           </Field>
-          <Field label="الدرجة">
-            <Select value={form.grade} onChange={(e) => setForm({ ...form, grade: e.target.value })}>
-              {GRADES.map((g) => <option key={g} value={g}>{g}</option>)}
-            </Select>
-          </Field>
-          <Field label="تاريخ السريان">
-            <Input type="date" value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} numeric />
-          </Field>
-          <Field label="سعر التكلفة (JOD/ساعة)" required>
-            <Input numeric value={form.costRate} onChange={(e) => setForm({ ...form, costRate: e.target.value })} placeholder="0.000" />
-          </Field>
-          <Field label="سعر البيع (JOD/ساعة)" required>
-            <Input numeric value={form.saleRate} onChange={(e) => setForm({ ...form, saleRate: e.target.value })} placeholder="0.000" />
-          </Field>
-          <Field label="مسمى فوترة" className="col-span-2">
-            <Checkbox label="يظهر في قوائم الأسعار وفواتير العميل (A-4)" checked={form.isBillingTitle} onChange={(e) => setForm({ ...form, isBillingTitle: e.target.checked })} />
+          <Field label="مسمى فوترة">
+            <Checkbox
+              label="يظهر في قوائم الأسعار وفواتير العميل (A-4)"
+              checked={titleForm.is_billing_title}
+              onChange={(e) => setTitleForm({ ...titleForm, is_billing_title: e.target.checked })}
+            />
           </Field>
         </div>
+        <Callout tone="slate" title="الدرجات والأسعار تُضاف بعد إنشاء المسمى">
+          الدرجة صفّ تابع للمسمى، والسعر الافتراضي صفّ مؤرَّخ تحت زوج (المسمى، الدرجة) — لا يحمل جدول المسميات أياً منهما.
+        </Callout>
+        {(createTitle.isError || updateTitle.isError) && (
+          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم الحفظ">
+            {(createTitle.error ?? updateTitle.error)?.messageAr || (createTitle.error ?? updateTitle.error)?.messageEn}
+          </Callout>
+        )}
       </Modal>
 
-      <Drawer open={!!historyCode} onClose={() => setHistoryCode(null)} title={historyTitle ? `سجل أسعار — ${historyTitle.name}` : 'سجل الأسعار'} icon={<Clock className="w-4 h-4" />}
-        footer={<Button variant="secondary" onClick={() => setHistoryCode(null)}>إغلاق</Button>}
-      >
-        {historyTitle && (
+      {/* ── add a grade under the selected title ─────────────────────────── */}
+      <Modal
+        open={gradeOpen}
+        onClose={() => setGradeOpen(false)}
+        title={selected ? <>إضافة درجة تحت <Code>{selected.code}</Code></> : 'إضافة درجة'}
+        icon={<Layers3 className="w-4 h-4" />}
+        refId="FR-EMP-6"
+        footer={
           <>
-            <div className="flex items-center gap-2 flex-wrap">
-              <Badge tone="purple" mono>{historyTitle.grade}</Badge>
-              <Badge tone={historyTitle.isBillingTitle ? 'emerald' : 'slate'}>{historyTitle.isBillingTitle ? 'مسمى فوتري' : 'مسمى داخلي'}</Badge>
-              <RefTag>FR-EMP-6</RefTag>
-              <span className="text-[11px] text-slate-500">— <Num kind="int" value={HEADCOUNT[historyTitle.code] ?? 0} /> موظف مرتبط حالياً</span>
-            </div>
-            <DataTable
-              cols={[
-                { key: 'from', header: 'من تاريخ', render: (v: RateVersion) => <Code>{fmtDate(v.from)}</Code> },
-                { key: 'to', header: 'إلى تاريخ', render: (v: RateVersion) => v.to ? <Code>{fmtDate(v.to)}</Code> : <Badge tone="emerald">ساري</Badge> },
-                { key: 'cost', header: 'التكلفة', numeric: true, render: (v: RateVersion) => <Num kind="money" value={v.cost} /> },
-                { key: 'sale', header: 'البيع', numeric: true, render: (v: RateVersion) => <Num kind="money" tone="good" value={v.sale} /> },
-                { key: 'note', header: 'ملاحظة', render: (v: RateVersion) => <span className="text-[11px] text-slate-600">{v.note}</span> },
-              ]}
-              rows={RATE_HISTORY[historyTitle.code] ?? []}
-              rowKey={(_v, i) => `${historyTitle.code}-${i}`}
-              rowTone={(v) => v.to === null ? 'ok' : undefined}
-            />
-            <RowCount n={(RATE_HISTORY[historyTitle.code] ?? []).length} label="نسخة سعر مؤرَّخة" />
+            <Button variant="secondary" onClick={() => setGradeOpen(false)}>إلغاء</Button>
+            <Button variant="primary" onClick={submitGrade} disabled={createGrade.isPending}>حفظ الدرجة</Button>
           </>
+        }
+      >
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="رمز الدرجة" required hint="الدرجة تابعة لهذا المسمى وحده">
+            <Input value={gradeForm.code} onChange={(e) => setGradeForm({ ...gradeForm, code: e.target.value })} className="ltr text-left" />
+          </Field>
+          <Field label="اسم الدرجة">
+            <Input value={gradeForm.name_ar} onChange={(e) => setGradeForm({ ...gradeForm, name_ar: e.target.value })} />
+          </Field>
+        </div>
+        {createGrade.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم إضافة الدرجة">
+            {createGrade.error.messageAr || createGrade.error.messageEn}
+          </Callout>
         )}
-      </Drawer>
+      </Modal>
+
+      {/* ── a new default rate: a successor row, never an edit ───────────── */}
+      <Modal
+        open={rateOpen}
+        onClose={() => setRateOpen(false)}
+        title={selected ? <>إضافة سعر افتراضي — <Code>{selected.code}</Code></> : 'إضافة سعر افتراضي'}
+        icon={<CalendarClock className="w-4 h-4" />}
+        refId="FR-EMP-6"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setRateOpen(false)}>إلغاء</Button>
+            <Button variant="primary" onClick={submitRate} disabled={createRate.isPending}>حفظ السعر</Button>
+          </>
+        }
+      >
+        <Callout tone="blue" title="السعر الجديد صفّ خَلَف، والسعر الحالي يُغلق في تاريخ السريان">
+          المدى نصف مفتوح: السعر السابق يسري حتى اليوم السابق للتاريخ الجديد، والجديد يسري منه — بلا يوم مشترك. لا يُعدَّل صفّ سعر في مكانه.
+        </Callout>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="الدرجة" required>
+            <Select
+              value={rateForm.grade_id}
+              onChange={(e) => { if (e.target.value) setRateForm({ ...rateForm, grade_id: e.target.value }) }}
+            >
+              {grades.map((g) => (
+                <option key={g.id} value={g.id}>{g.code}{g.name_ar ? ` — ${g.name_ar}` : ''}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="نوع السعر" required>
+            <Select
+              value={rateForm.default_pay_rate_kind}
+              onChange={(e) => setRateForm({ ...rateForm, default_pay_rate_kind: e.target.value as PayRateKind })}
+            >
+              <option value="daily">يومي</option>
+              <option value="monthly">شهري</option>
+              <option value="hourly">بالساعة</option>
+            </Select>
+          </Field>
+          <Field label="ساري من" required hint="يجب أن يبدأ بعد تاريخ بداية السعر الحالي">
+            <Input type="date" numeric value={rateForm.valid_from} onChange={(e) => setRateForm({ ...rateForm, valid_from: e.target.value })} />
+          </Field>
+          <Field label="سعر التكلفة الافتراضي" required hint="يُرسل كنص كما كُتب — بمنازله العشرية">
+            <Input numeric value={rateForm.default_pay_rate} onChange={(e) => setRateForm({ ...rateForm, default_pay_rate: e.target.value })} placeholder="0.0000" />
+          </Field>
+          <Field label="سعر البيع الافتراضي" hint="اتركه فارغاً لمسمى لا يُفوتر عليه">
+            <Input numeric value={rateForm.default_billing_rate} onChange={(e) => setRateForm({ ...rateForm, default_billing_rate: e.target.value })} placeholder="0.0000" />
+          </Field>
+        </div>
+        {rateForm.grade_id && (
+          <div className="grid grid-cols-2 gap-3">
+            <Stat label="السعر الحالي لهذه الدرجة" value={
+              rateOf(rateForm.grade_id)
+                ? <Num kind="money" value={rateOf(rateForm.grade_id)!.default_pay_rate} />
+                : <span className="text-slate-400 text-xs">لا يوجد سعر افتراضي</span>
+            } />
+            <Stat label="الدرجة" value={<Code>{gradeCodeOf(rateForm.grade_id)}</Code>} />
+          </div>
+        )}
+        {createRate.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم السعر الجديد">
+            {createRate.error.messageAr || createRate.error.messageEn}
+          </Callout>
+        )}
+      </Modal>
     </Page>
   )
 }

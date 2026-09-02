@@ -78,3 +78,22 @@ export type AttendanceType = (typeof ATTENDANCE_TYPES)[number]
 /** How a contract's pay_rate is denominated. */
 export const PAY_RATE_KINDS = ['monthly', 'daily', 'hourly'] as const
 export type PayRateKind = (typeof PAY_RATE_KINDS)[number]
+
+/**
+ * Jordan's statutory social-security rates, as EXACT DECIMAL STRINGS (P1-FIX-25).
+ *
+ * They lived in `packages/seed-data` as JavaScript numbers — `0.0750` — which is fine for
+ * a prototype drawing a percentage and is not fine anywhere near a wage: phase 5 computes
+ * an employee's contribution from the registered wage, and a rate that reached that
+ * calculation as a float would be INV-5's hazard arriving through the one door nobody was
+ * watching. Here they are strings `Money`/`Decimal` can parse exactly, and phase-1 spec
+ * §5's E-2 bullet already said they belong to «the contracts package constants».
+ *
+ * The VALUES are statutory and the SPLIT is not a Tajwal decision; phase 5 will make them
+ * `ss_policy` rule parameters, at which point these become the shipped default and this
+ * comment becomes the note explaining where they came from.
+ */
+export const SS_EMPLOYEE_RATE = '0.0750'
+export const SS_EMPLOYER_RATE = '0.1425'
+/** DD-7's threshold: below this many distinct worked days in a month, no subscription. */
+export const SS_MIN_DAYS = 15

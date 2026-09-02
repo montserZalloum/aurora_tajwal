@@ -1,377 +1,597 @@
 import { useMemo, useState } from 'react'
 import {
-  UserPlus, ShieldCheck, Clock, UserX, Ban, CheckCircle2, XCircle,
-  AlertTriangle, ArrowLeftRight, CalendarRange, Building2, MailWarning, Send, Users2,
+  UserPlus, ShieldCheck, Clock, UserX, Ban, CheckCircle2, AlertTriangle, ArrowLeftRight,
+  Building2, MailWarning, Send, Users2, Info,
 } from 'lucide-react'
-import { Page, Control } from '../../ui/Page'
+import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
-import { Badge } from '../../ui/Badge'
+import { Badge, RefTag, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
-import { Field, Input, Select, Textarea } from '../../ui/Field'
+import { Field, Input, Select, Textarea, ReadOnly } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { Tabs } from '../../ui/Tabs'
-import { DataTable, type Col } from '../../ui/DataTable'
+import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
-import { CLIENTS, USERS, clientById, type Tone } from '../../data/core'
 import { fmtDate } from '../../lib/format'
+import {
+  useClientCatalogue, useDelegations, useExternalUsers, useInviteUser,
+  useOffboardExternalUser, useReverifyExternalUser, useRoles,
+} from '../../api/users'
+import type { DelegationRow, ExternalRepRow, UserStatus } from '@tajwal/contracts'
 import type { ScreenDef } from '../../nav/screens'
 
-// ── Fake data — module-level, deterministic (AGENTS.md) ─────────────────────
+/**
+ * A-18 «المستخدمون الخارجيون والتفويضات», wired to `kernel/iam`'s external-user
+ * lifecycle (`GET /users/external`, `POST /users/{id}/reverify|offboard`,
+ * `POST /users/invite`) and to `GET /delegations`. Approved UI (PD-6), wired in place.
+ *
+ * ## Silence deactivates, and only the server may move the clock
+ *
+ * A client representative is an employee of the CLIENT, not of Tajwal (§5.8), so no HR
+ * event in this system will ever deactivate him: an ex-employee of the client keeps
+ * approving attendance sheets indefinitely and neither side notices. The account
+ * therefore carries a re-verification date, a sponsor advances it, and `reverify_due_at`
+ * passing SUSPENDS the account rather than extending it.
+ *
+ * Which is why every countdown below is `days_to_due` as the server sent it. It is whole
+ * days to the due date in Asia/Amman, and so is the lapse job's "today"; a browser that
+ * subtracts two dates in its own timezone is one day out for half the world and
+ * disagrees with the job that will actually suspend the account. Nothing here recomputes
+ * it, extends it, or moves a row optimistically ahead of a response.
+ *
+ * Three states this screen has to keep apart, because they look alike and are not:
+ *   - an INVITED rep has an invitation, not yet a clock (`reverify_due_at` is null); what
+ *     his row says instead is when the 72-hour link dies, or a spent invitation and a
+ *     fresh one are indistinguishable.
+ *   - a rep suspended by CONTRACT expiry (`cascadeContractExpiry`) has a perfectly
+ *     healthy clock; painting him overdue sends somebody to chase a confirmation that
+ *     would change nothing.
+ *   - an OFFBOARDED account is off the clock entirely (INV-10 keeps the row); an overdue
+ *     nag on a closed account is the noise that hides the rows where it means something.
+ *
+ * ## The delegations tab is read-only, and says so
+ *
+ * spec §8's deviation row: `delegation` is a table plus its CRUD in phase 1 and NOTHING
+ * consults it — phase 6 puts it on the approval action. A «تفويض جديد» button that writes
+ * a row no approval path reads is a promise this screen cannot keep: the manager who
+ * creates it goes on leave believing his site is covered, and every approval that week is
+ * refused to the person he named. So the rows are shown, the callout explains, and the
+ * tab offers no verb at all.
+ */
 
-const TODAY = '2026-08-26'
-const dayDiff = (iso: string) => Math.round((new Date(iso + 'T00:00:00').getTime() - new Date(TODAY + 'T00:00:00').getTime()) / 86400000)
-
-type RepStatus = 'مدعو' | 'نشط' | 'موقوف' | 'أُنهي'
-
-type ClientRep = {
-  id: string
-  name: string
-  clientId: string
-  status: RepStatus
-  scope: string
-  sponsor: string
-  sponsorRole: string
-  invitedAt: string
-  verifiedAt: string | null
-  reverifyDueAt: string
-  offboardedAt?: string
-  offboardedReason?: string
+/** `user_account.status` in the reps tab's vocabulary. `deactivated` is an offboarding here. */
+const REP_STATUS_LABEL: Record<UserStatus, string> = {
+  invited: 'مدعو',
+  active: 'نشط',
+  suspended: 'موقوف',
+  deactivated: 'أُنهي',
 }
 
-const INITIAL_REPS: ClientRep[] = [
-  { id: 'ER-01', name: 'م. زياد حدادين', clientId: 'CL-02', status: 'نشط', scope: 'اعتماد كشوف الدوام — التعدين شفت A وشفت B', sponsor: 'ريم الشوابكة', sponsorRole: 'مدير الموارد البشرية', invitedAt: '2025-08-01', verifiedAt: '2026-06-02', reverifyDueAt: '2026-09-01' },
-  { id: 'ER-02', name: 'دانا الخصاونة', clientId: 'CL-02', status: 'نشط', scope: 'اعتماد كشوف الدوام — الصيانة المركزية (تغطية مزدوجة)', sponsor: 'ريم الشوابكة', sponsorRole: 'مدير الموارد البشرية', invitedAt: '2026-01-15', verifiedAt: '2026-07-20', reverifyDueAt: '2026-09-30' },
-  { id: 'ER-03', name: 'رنا الحوامدة', clientId: 'CL-01', status: 'نشط', scope: 'اعتماد كشوف الدوام — كل الأقسام', sponsor: 'فادي النسور', sponsorRole: 'محاسب فوترة', invitedAt: '2025-11-10', verifiedAt: '2026-05-30', reverifyDueAt: '2026-08-28' },
-  { id: 'ER-04', name: 'خالد أبو غزالة', clientId: 'CL-04', status: 'موقوف', scope: 'اعتماد كشوف الدوام — التشغيل والصيانة', sponsor: 'فادي النسور', sponsorRole: 'محاسب فوترة', invitedAt: '2025-09-01', verifiedAt: '2026-04-10', reverifyDueAt: '2026-07-10' },
-  { id: 'ER-05', name: 'ليلى العموش', clientId: 'CL-05', status: 'نشط', scope: 'اعتماد كشوف الدوام — خط الإنتاج 1', sponsor: 'أحمد الرياحي', sponsorRole: 'محاسب رواتب', invitedAt: '2026-02-01', verifiedAt: '2026-06-15', reverifyDueAt: '2026-09-13' },
-  { id: 'ER-06', name: 'سليم بني هاني', clientId: 'CL-06', status: 'مدعو', scope: 'اعتماد كشوف الدوام — الخدمات الفندقية', sponsor: 'ريم الشوابكة', sponsorRole: 'مدير الموارد البشرية', invitedAt: '2026-08-20', verifiedAt: null, reverifyDueAt: '2026-09-20' },
-  { id: 'ER-07', name: 'نور السعودي', clientId: 'CL-07', status: 'نشط', scope: 'اعتماد كشوف الدوام — التشغيل', sponsor: 'أحمد الرياحي', sponsorRole: 'محاسب رواتب', invitedAt: '2026-05-01', verifiedAt: '2026-08-01', reverifyDueAt: '2026-10-30' },
-  { id: 'ER-08', name: 'محمود الزعبي', clientId: 'CL-01', status: 'أُنهي', scope: 'اعتماد كشوف الدوام — خط الإنتاج 2 (سابقاً)', sponsor: 'فادي النسور', sponsorRole: 'محاسب فوترة', invitedAt: '2025-03-01', verifiedAt: '2025-09-01', reverifyDueAt: '2025-12-01', offboardedAt: '2026-03-14', offboardedReason: 'مغادرة الموظف لشركة العميل' },
-  { id: 'ER-09', name: 'عمر الطراونة', clientId: 'CL-02', status: 'موقوف', scope: 'اعتماد كشوف الدوام — السلامة العامة', sponsor: 'ريم الشوابكة', sponsorRole: 'مدير الموارد البشرية', invitedAt: '2025-12-01', verifiedAt: '2026-03-01', reverifyDueAt: '2026-06-01' },
-  { id: 'ER-10', name: 'سامر النسور', clientId: 'CL-03', status: 'مدعو', scope: 'اعتماد كشوف الدوام — المستودعات (بانتظار تفعيل اعتماد العميل)', sponsor: 'هبة القضاة', sponsorRole: 'مدخلة بيانات', invitedAt: '2026-08-24', verifiedAt: null, reverifyDueAt: '2026-09-24' },
-]
-
-const REP_STATUS_TONE: Record<RepStatus, Tone> = { 'مدعو': 'blue', 'نشط': 'emerald', 'موقوف': 'red', 'أُنهي': 'slate' }
-const OFFBOARD_REASONS = ['مغادرة الموظف لشركة العميل', 'انتهاء العقد التجاري', 'طلب العميل', 'قرار داخلي']
-
-type Delegation = {
-  id: string
-  fromName: string
-  fromRole: string
-  toName: string
-  toRole: string
-  scope: string
-  station?: string
-  fromDate: string
-  toDate: string
-  reason: string
-  createdBy: string
-  createdAt: string
+const REP_STATUS_TONE: Record<UserStatus, Tone> = {
+  invited: 'blue',
+  active: 'emerald',
+  suspended: 'red',
+  deactivated: 'slate',
 }
 
-const INITIAL_DELEGATIONS: Delegation[] = [
-  { id: 'DLG-401', fromName: 'أحمد الرياحي', fromRole: 'محاسب رواتب', toName: 'فادي النسور', toRole: 'محاسب فوترة', scope: 'اعتماد محطة محاسب الرواتب — كل المواقع', station: 'محاسب الرواتب', fromDate: '2026-08-20', toDate: '2026-08-30', reason: 'إجازة سنوية', createdBy: 'ريم الشوابكة', createdAt: '2026-08-15' },
-  { id: 'DLG-402', fromName: 'م. خلدون المجالي', fromRole: 'مهندس قسم', toName: 'م. عاطف الدروبي', toRole: 'مهندس قسم', scope: 'اعتماد محطة مهندس القسم — التعدين شفت A', station: 'مهندس القسم', fromDate: '2026-08-10', toDate: '2026-08-24', reason: 'دورة تدريبية خارج الأردن', createdBy: 'ريم الشوابكة', createdAt: '2026-08-05' },
-  { id: 'DLG-403', fromName: 'سامي العبادي', fromRole: 'مشرف موقع', toName: 'ماهر الحياري', toRole: 'مشرف موقع', scope: 'اعتماد محطة مشرف الموقع — الصيانة الميكانيكية', station: 'مشرف الموقع', fromDate: '2026-08-22', toDate: '2026-09-05', reason: 'مغادرة مؤقتة للعلاج', createdBy: 'ريم الشوابكة', createdAt: '2026-08-20' },
-  { id: 'DLG-404', fromName: 'أحمد الرياحي', fromRole: 'محاسب رواتب', toName: 'عبدالله الطراونة', toRole: 'مدقّق داخلي', scope: 'اعتماد محطة محاسب الرواتب — كل المواقع', station: 'محاسب الرواتب', fromDate: '2026-08-25', toDate: '2026-09-02', reason: 'تكليف مؤقت', createdBy: 'ريم الشوابكة', createdAt: '2026-08-22' },
-  { id: 'DLG-405', fromName: 'ريم الشوابكة', fromRole: 'مدير الموارد البشرية', toName: 'فادي النسور', toRole: 'محاسب فوترة', scope: 'اعتماد إداري — تفويض عام', fromDate: '2026-09-01', toDate: '2026-09-10', reason: 'انتداب طارئ', createdBy: 'ريم الشوابكة', createdAt: '2026-08-26' },
-  { id: 'DLG-406', fromName: 'فادي النسور', fromRole: 'محاسب فوترة', toName: 'أحمد الرياحي', toRole: 'محاسب رواتب', scope: 'اعتماد فواتير العملاء 1–4', fromDate: '2026-07-01', toDate: '2026-07-15', reason: 'إجازة سنوية', createdBy: 'ريم الشوابكة', createdAt: '2026-06-25' },
-  { id: 'DLG-407', fromName: 'م. عاطف الدروبي', fromRole: 'مهندس قسم', toName: 'م. باسل عتويل', toRole: 'مهندس قسم', scope: 'اعتماد محطة مهندس القسم — الصيانة المركزية', station: 'مهندس القسم', fromDate: '2026-06-01', toDate: '2026-06-20', reason: 'إجازة سنوية', createdBy: 'ريم الشوابكة', createdAt: '2026-05-28' },
-  { id: 'DLG-408', fromName: 'سامي العبادي', fromRole: 'مشرف موقع', toName: 'رامي أبو زيد', toRole: 'مشرف موقع', scope: 'اعتماد محطة مشرف الموقع — الصيانة الميكانيكية', station: 'مشرف الموقع', fromDate: '2026-08-28', toDate: '2026-09-04', reason: 'تكليف مؤقت', createdBy: 'ريم الشوابكة', createdAt: '2026-08-24' },
-  { id: 'DLG-409', fromName: 'عبدالله الطراونة', fromRole: 'مدقّق داخلي', toName: 'ريم الشوابكة', toRole: 'مدير الموارد البشرية', scope: 'صلاحية قراءة فقط — تدقيق الاستثناءات', fromDate: '2026-09-15', toDate: '2026-09-25', reason: 'دورة تدريبية خارج الأردن', createdBy: 'عبدالله الطراونة', createdAt: '2026-08-26' },
-  { id: 'DLG-410', fromName: 'أحمد الرياحي', fromRole: 'محاسب رواتب', toName: 'فادي النسور', toRole: 'محاسب فوترة', scope: 'اعتماد محطة محاسب الرواتب — موقع الفوسفات فقط', station: 'محاسب الرواتب', fromDate: '2026-05-01', toDate: '2026-05-10', reason: 'إجازة سنوية', createdBy: 'ريم الشوابكة', createdAt: '2026-04-25' },
-  { id: 'DLG-411', fromName: 'م. خلدون المجالي', fromRole: 'مهندس قسم', toName: 'م. عاطف الدروبي', toRole: 'مهندس قسم', scope: 'اعتماد محطة مهندس القسم — التعدين شفت B', station: 'مهندس القسم', fromDate: '2026-08-26', toDate: '2026-09-01', reason: 'انتداب طارئ', createdBy: 'ريم الشوابكة', createdAt: '2026-08-26' },
-  { id: 'DLG-412', fromName: 'سامي العبادي', fromRole: 'مشرف موقع', toName: 'نضال السرحان', toRole: 'مشرف موقع', scope: 'اعتماد محطة مشرف الموقع — الخدمات المساندة', station: 'مشرف الموقع', fromDate: '2026-07-20', toDate: '2026-08-05', reason: 'دورة تدريبية خارج الأردن', createdBy: 'ريم الشوابكة', createdAt: '2026-07-15' },
-]
+const REP_FILTERS = ['الكل', 'مدعو', 'نشط', 'موقوف', 'أُنهي'] as const
+type RepFilter = (typeof REP_FILTERS)[number]
 
-const REASONS = ['إجازة سنوية', 'تكليف مؤقت', 'دورة تدريبية خارج الأردن', 'انتداب طارئ', 'مغادرة مؤقتة للعلاج']
-const STATIONS = ['مشرف الموقع', 'مهندس القسم', 'محاسب الرواتب', 'ممثل العميل', 'المدير المالي']
-const INTERNAL_USERS = USERS.filter((u) => u.role !== 'ممثل العميل' && u.status === 'نشط')
+/**
+ * The role every client representative is invited with.
+ *
+ * `POST /users/invite` takes role IDS, and phase 1 registers `GET /roles` on no
+ * controller, so this screen has nothing to resolve `external_client_rep` against. It
+ * asks for the catalogue anyway — `useRoles()` is the right endpoint and the moment it
+ * lands this becomes a real lookup — and falls back to the CODE, which is the stable
+ * half of a role's identity (PD-29: `Principal.roles` carries codes, not ids). An
+ * invitation that grants no role at all creates an account that can log in and do
+ * nothing, which is indistinguishable to the rep from a broken system, so the field is
+ * never sent empty. Flagged in the task report: until `GET /roles` exists, an invitation
+ * sent from here names a role the server cannot resolve.
+ */
+const EXTERNAL_REP_ROLE_CODE = 'external_client_rep'
 
-type DelStatus = 'نشطة' | 'مجدولة' | 'منتهية'
-const delStatus = (d: Delegation): DelStatus => (d.fromDate > TODAY ? 'مجدولة' : d.toDate < TODAY ? 'منتهية' : 'نشطة')
-const DEL_STATUS_TONE: Record<DelStatus, Tone> = { 'نشطة': 'emerald', 'مجدولة': 'blue', 'منتهية': 'slate' }
+/** §5.8 / `reasonText`: min 3 after trimming — "mandatory" must mean more than non-empty. */
+const reasonGiven = (value: string) => value.trim().length >= 3
+
+type Tab = 'reps' | 'delegations'
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [tab, setTab] = useState<'reps' | 'delegations'>('reps')
-  const [reps, setReps] = useState(INITIAL_REPS)
-  const [delegations, setDelegations] = useState(INITIAL_DELEGATIONS)
-  const [flash, setFlash] = useState<string | null>(null)
-  const notify = (msg: string) => { setFlash(msg); window.setTimeout(() => setFlash((cur) => (cur === msg ? null : cur)), 2800) }
+  const [tab, setTab] = useState<Tab>('reps')
 
-  // reps tab state
-  const [repStatusFilter, setRepStatusFilter] = useState<'الكل' | RepStatus>('الكل')
+  const repsQuery = useExternalUsers()
+  // Nothing in this phase consults a delegation, so the list is read when its tab is
+  // opened rather than on every visit to the reps tab.
+  const delegationsQuery = useDelegations({ enabled: tab === 'delegations' })
+  const clientsQuery = useClientCatalogue()
+  const rolesQuery = useRoles()
+
+  const reps: ExternalRepRow[] = useMemo(() => repsQuery.data?.rows ?? [], [repsQuery.data])
+  const totalReps = repsQuery.data?.total_row_count ?? reps.length
+  const delegations: DelegationRow[] = useMemo(
+    () => delegationsQuery.data?.rows ?? [],
+    [delegationsQuery.data],
+  )
+  const totalDelegations = delegationsQuery.data?.total_row_count ?? delegations.length
+
+  const [statusFilter, setStatusFilter] = useState<RepFilter>('الكل')
+  const filteredReps = reps.filter(
+    (rep) => statusFilter === 'الكل' || REP_STATUS_LABEL[rep.status] === statusFilter,
+  )
+
   const [inviteOpen, setInviteOpen] = useState(false)
-  const [offboardTarget, setOffboardTarget] = useState<ClientRep | null>(null)
-  const [offboardReason, setOffboardReason] = useState(OFFBOARD_REASONS[0])
-  const [inviteForm, setInviteForm] = useState({ name: '', clientId: CLIENTS[0].id, scope: '', sponsorId: INTERNAL_USERS[0].id })
+  const [inviteName, setInviteName] = useState('')
+  const [inviteClientId, setInviteClientId] = useState('')
+  const [inviteEmail, setInviteEmail] = useState('')
 
-  // delegations tab state
-  const [delFilter, setDelFilter] = useState<'الكل' | DelStatus>('الكل')
-  const [delOpen, setDelOpen] = useState(false)
-  const [delForm, setDelForm] = useState({ fromId: INTERNAL_USERS[0].id, toId: INTERNAL_USERS[1].id, scope: '', station: '', fromDate: '2026-09-01', toDate: '2026-09-10', reason: REASONS[0] })
+  const [offboardTargetId, setOffboardTargetId] = useState<string | null>(null)
+  const offboardTarget = reps.find((rep) => rep.user_account_id === offboardTargetId) ?? null
+  const [offboardReason, setOffboardReason] = useState('')
 
-  const filteredReps = reps.filter((r) => repStatusFilter === 'الكل' || r.status === repStatusFilter)
-  const activeCount = reps.filter((r) => r.status === 'نشط').length
-  const suspendedCount = reps.filter((r) => r.status === 'موقوف').length
-  const invitedCount = reps.filter((r) => r.status === 'مدعو').length
-  const dueSoonCount = reps.filter((r) => r.status === 'نشط' && dayDiff(r.reverifyDueAt) >= 0 && dayDiff(r.reverifyDueAt) <= 7).length
+  const reverify = useReverifyExternalUser()
+  const offboard = useOffboardExternalUser()
+  const invite = useInviteUser()
 
-  const overlapMap = useMemo(() => {
-    const map = new Map<string, boolean>()
-    for (const a of delegations) {
-      const key = `${a.fromName}::${a.station ?? a.scope}`
-      const overlapping = delegations.some((b) => {
-        if (b.id === a.id) return false
-        if (`${b.fromName}::${b.station ?? b.scope}` !== key) return false
-        return a.fromDate <= b.toDate && b.fromDate <= a.toDate
-      })
-      map.set(a.id, overlapping)
+  /**
+   * The catalogue, so the first invitation for a client that has no rep yet is possible
+   * at all; the clients already on the rows are the fallback when it cannot be read.
+   */
+  const clientOptions = useMemo(() => {
+    const catalogue = clientsQuery.data?.rows ?? []
+    if (catalogue.length > 0) {
+      return catalogue.map((client) => ({ id: client.id, name: client.name_ar }))
     }
-    return map
-  }, [delegations])
+    const seen = new Map<string, string>()
+    for (const rep of reps) seen.set(rep.client_id, rep.client_name_ar)
+    return Array.from(seen, ([id, name]) => ({ id, name }))
+  }, [clientsQuery.data, reps])
 
-  const filteredDelegations = delegations.filter((d) => delFilter === 'الكل' || delStatus(d) === delFilter)
-  const activeDelCount = delegations.filter((d) => delStatus(d) === 'نشطة').length
-  const scheduledDelCount = delegations.filter((d) => delStatus(d) === 'مجدولة').length
-  const expiredDelCount = delegations.filter((d) => delStatus(d) === 'منتهية').length
-  const overlapCount = delegations.filter((d) => overlapMap.get(d.id)).length
+  const externalRepRoleId =
+    (rolesQuery.data?.rows ?? []).find((role) => role.code === EXTERNAL_REP_ROLE_CODE)?.id
+    ?? EXTERNAL_REP_ROLE_CODE
 
-  const submitOffboard = () => {
-    if (!offboardTarget) return
-    setReps((prev) => prev.map((r) => r.id === offboardTarget.id ? { ...r, status: 'أُنهي', offboardedAt: TODAY, offboardedReason: offboardReason } : r))
-    notify(`تم إنهاء خدمة الممثل «${offboardTarget.name}» — ${offboardReason}`)
-    setOffboardTarget(null)
+  /** `(realm, login)` is the account's identity; the address is where the link goes. */
+  const derivedLogin = inviteEmail.split('@')[0]?.trim() ?? ''
+  const canInvite = !!inviteName.trim() && !!inviteClientId && !!derivedLogin
+
+  function submitInvite() {
+    if (!canInvite) return
+    invite.mutate(
+      {
+        // The realm law (`inviteUserSchema`'s superRefine): an external account BELONGS to
+        // a client. Without one its data scope anchors to nothing in particular, which is
+        // a portal login that can see rows nobody decided it should see.
+        realm: 'external',
+        client_id: inviteClientId,
+        login: derivedLogin,
+        display_name: inviteName.trim(),
+        contact_email: inviteEmail.trim(),
+        roles: [externalRepRoleId],
+        scopes: [{ scope_kind: 'client', scope_ref: inviteClientId }],
+      },
+      {
+        onSuccess: () => {
+          setInviteOpen(false)
+          setInviteName('')
+          setInviteClientId('')
+          setInviteEmail('')
+        },
+      },
+    )
   }
 
-  const submitInvite = () => {
-    if (!inviteForm.name.trim()) return
-    const sponsor = USERS.find((u) => u.id === inviteForm.sponsorId)!
-    const due = new Date(TODAY + 'T00:00:00'); due.setDate(due.getDate() + 90)
-    const dueIso = due.toISOString().slice(0, 10)
-    setReps((prev) => [{ id: `ER-${String(11 + prev.length)}`, name: inviteForm.name, clientId: inviteForm.clientId, status: 'مدعو', scope: inviteForm.scope || 'بانتظار تحديد النطاق', sponsor: sponsor.name, sponsorRole: sponsor.role, invitedAt: TODAY, verifiedAt: null, reverifyDueAt: dueIso }, ...prev])
-    notify(`تم إرسال دعوة إلى «${inviteForm.name}»`)
-    setInviteOpen(false)
-    setInviteForm({ name: '', clientId: CLIENTS[0].id, scope: '', sponsorId: INTERNAL_USERS[0].id })
+  function openOffboard(rep: ExternalRepRow) {
+    setOffboardTargetId(rep.user_account_id)
+    setOffboardReason('')
+    offboard.reset()
   }
 
-  const submitDelegation = () => {
-    const from = USERS.find((u) => u.id === delForm.fromId)!
-    const to = USERS.find((u) => u.id === delForm.toId)!
-    const rec: Delegation = {
-      id: `DLG-${400 + delegations.length + 20}`, fromName: from.name, fromRole: from.role, toName: to.name, toRole: to.role,
-      scope: delForm.scope || 'اعتماد عام', station: delForm.station || undefined, fromDate: delForm.fromDate, toDate: delForm.toDate,
-      reason: delForm.reason, createdBy: 'ريم الشوابكة', createdAt: TODAY,
-    }
-    const overlaps = delegations.some((b) => `${b.fromName}::${b.station ?? b.scope}` === `${rec.fromName}::${rec.station ?? rec.scope}` && rec.fromDate <= b.toDate && b.fromDate <= rec.toDate)
-    setDelegations((prev) => [rec, ...prev])
-    notify(overlaps ? `تم إنشاء التفويض — تنبيه: يوجد تداخل مع تفويض آخر لنفس المفوِّض والنطاق` : `تم إنشاء تفويض من «${from.name}» إلى «${to.name}»`)
-    setDelOpen(false)
+  function submitOffboard() {
+    if (!offboardTarget || !reasonGiven(offboardReason)) return
+    offboard.mutate(
+      { userId: offboardTarget.user_account_id, reason: offboardReason.trim() },
+      { onSuccess: () => setOffboardTargetId(null) },
+    )
   }
 
-  const repCols: Col<ClientRep>[] = [
+  const activeCount = reps.filter((rep) => rep.status === 'active').length
+  const suspendedCount = reps.filter((rep) => rep.status === 'suspended').length
+  const invitedCount = reps.filter((rep) => rep.status === 'invited').length
+  const dueSoonCount = reps.filter(
+    (rep) => rep.status === 'active' && rep.days_to_due !== null && rep.days_to_due >= 0 && rep.days_to_due <= 7,
+  ).length
+
+  const openDelegations = delegations.filter((row) => row.revoked_at === null).length
+  const revokedDelegations = delegations.length - openDelegations
+
+  const repCols: Col<ExternalRepRow>[] = [
     {
-      key: 'name', header: 'الممثل', sticky: true,
-      render: (r) => (
+      key: 'rep', header: 'الممثل', sticky: true,
+      render: (rep) => (
         <div className="min-w-0">
-          <div className="font-bold truncate">{r.name}</div>
-          <span className="flex items-center gap-1 text-[10px] text-slate-400 mt-0.5"><Building2 className="w-2.5 h-2.5" />{clientById(r.clientId).name}</span>
+          <div className="font-bold truncate">{rep.display_name}</div>
+          <span className="flex items-center gap-1 text-[10px] text-slate-400 mt-0.5">
+            <Building2 className="w-2.5 h-2.5 shrink-0" />
+            <span className="truncate">{rep.client_name_ar}</span>
+          </span>
+          <Code className="text-[10px] text-slate-400">{rep.contact_email}</Code>
         </div>
       ),
     },
-    { key: 'status', header: 'الحالة', render: (r) => <Badge tone={REP_STATUS_TONE[r.status]}>{r.status}</Badge> },
-    { key: 'scope', header: 'نطاق الاعتماد', render: (r) => <span className="text-slate-600">{r.scope}</span> },
     {
-      key: 'sponsor', header: 'الراعي الداخلي',
-      render: (r) => <div><div className="font-semibold">{r.sponsor}</div><div className="text-[10px] text-slate-400">{r.sponsorRole}</div></div>,
+      key: 'login', header: 'الحساب',
+      render: (rep) => <Code className="text-[10px]">{rep.login}</Code>,
+    },
+    {
+      key: 'status', header: 'الحالة', align: 'center',
+      render: (rep) => <Badge tone={REP_STATUS_TONE[rep.status]} dot>{REP_STATUS_LABEL[rep.status]}</Badge>,
+    },
+    {
+      key: 'sponsor', header: 'الكفيل لدى العميل',
+      // Free text naming a person at the CLIENT — the one who vouches that this account
+      // still belongs to somebody who works there. Tajwal cannot know, and asks (§5.8).
+      render: (rep) => rep.sponsor_contact
+        ? <span className="text-[11px] text-slate-700">{rep.sponsor_contact}</span>
+        : <span className="text-[10px] text-slate-400">لم يُسمَّ كفيل بعد</span>,
     },
     {
       key: 'reverify', header: 'إعادة التحقق', numeric: true,
-      render: (r) => {
-        if (r.status === 'أُنهي') return <span className="text-slate-400 text-[10px]">—</span>
-        const d = dayDiff(r.reverifyDueAt)
-        const overdue = d < 0
-        const soon = d >= 0 && d <= 7
+      render: (rep) => {
+        if (rep.status === 'deactivated') {
+          return (
+            <div className="text-left">
+              {rep.offboarded_at ? <Code className="text-[10px] text-slate-400">{fmtDate(rep.offboarded_at)}</Code> : <span className="text-[10px] text-slate-400">—</span>}
+              <div className="text-[9px] text-slate-400">حساب مُغلق — خارج العدّاد</div>
+            </div>
+          )
+        }
+        if (rep.reverify_due_at === null || rep.days_to_due === null) {
+          return (
+            <div className="text-left">
+              <span className="text-[10px] text-slate-500">لم يبدأ العدّاد — بانتظار قبول الدعوة</span>
+              {rep.invitation_expires_at && (
+                <div className="text-[9px] text-amber-600">
+                  تنتهي الدعوة <Code>{fmtDate(rep.invitation_expires_at)}</Code>
+                </div>
+              )}
+            </div>
+          )
+        }
+        const overdue = rep.days_to_due < 0
+        const soon = rep.days_to_due >= 0 && rep.days_to_due <= 7
         return (
           <div className="text-left">
-            <Code className={overdue ? 'text-red-500 font-bold' : soon ? 'text-amber-600 font-bold' : ''}>{fmtDate(r.reverifyDueAt)}</Code>
-            {overdue && <div className="text-[9px] text-red-500">تجاوز الموعد — يلزم تعليق تلقائي</div>}
-            {!overdue && soon && <div className="text-[9px] text-amber-600">خلال <Num value={d} kind="int" bold /> يوم</div>}
+            <Code className={overdue ? 'text-red-600 font-bold' : soon ? 'text-amber-600 font-bold' : ''}>
+              {fmtDate(rep.reverify_due_at)}
+            </Code>
+            {overdue ? (
+              <div className="text-[9px] text-red-600">
+                تجاوز الموعد بـ <Num value={-rep.days_to_due} kind="int" bold /> يوماً
+              </div>
+            ) : (
+              <div className={soon ? 'text-[9px] text-amber-600' : 'text-[9px] text-slate-500'}>
+                بعد <Num value={rep.days_to_due} kind="int" bold /> يوماً
+              </div>
+            )}
           </div>
         )
       },
     },
     {
       key: 'action', header: 'إجراء', align: 'center',
-      render: (r) => r.status === 'أُنهي'
-        ? <span className="text-[10px] text-slate-400">{r.offboardedReason}</span>
-        : <Button variant="danger" icon={<UserX className="w-3 h-3" />} onClick={() => setOffboardTarget(r)}>إنهاء الخدمة</Button>,
+      render: (rep) => {
+        // DS-59: a closed record shows its state, not an action that will fail — and it
+        // keeps the reason the server recorded, never one this screen reconstructed.
+        if (rep.status === 'deactivated') {
+          return (
+            <span className="text-[10px] text-slate-500">
+              {rep.offboarded_reason ?? 'أُنهي دون سبب مسجَّل'}
+            </span>
+          )
+        }
+        return (
+          <span className="flex items-center justify-center gap-1 flex-wrap">
+            {rep.status !== 'invited' && (
+              <Button
+                className="text-[10px] px-2 py-1" icon={<CheckCircle2 className="w-3 h-3" />}
+                disabled={reverify.isPending}
+                onClick={() => reverify.mutate({ userId: rep.user_account_id, sponsor_contact: rep.sponsor_contact })}
+              >
+                إعادة التحقق
+              </Button>
+            )}
+            <Button
+              variant="danger" className="text-[10px] px-2 py-1" icon={<UserX className="w-3 h-3" />}
+              onClick={() => openOffboard(rep)}
+            >
+              إنهاء الخدمة
+            </Button>
+          </span>
+        )
+      },
     },
   ]
 
-  const delCols: Col<Delegation>[] = [
+  const delegationCols: Col<DelegationRow>[] = [
     {
-      key: 'from', header: 'من', sticky: true,
-      render: (d) => <div><div className="font-bold">{d.fromName}</div><div className="text-[10px] text-slate-400">{d.fromRole}</div></div>,
+      key: 'from', header: 'من (المفوِّض)', sticky: true,
+      render: (row) => (
+        <div className="min-w-0">
+          <div className="font-bold truncate">{row.from_display_name}</div>
+          <Code className="text-[10px] text-slate-400">{row.from_user_id}</Code>
+        </div>
+      ),
     },
     {
-      key: 'to', header: 'إلى',
-      render: (d) => <div><div className="font-bold">{d.toName}</div><div className="text-[10px] text-slate-400">{d.toRole}</div></div>,
+      key: 'to', header: 'إلى (المفوَّض إليه)',
+      render: (row) => (
+        <div className="min-w-0">
+          <div className="font-bold truncate">{row.to_display_name}</div>
+          <Code className="text-[10px] text-slate-400">{row.to_user_id}</Code>
+        </div>
+      ),
     },
     {
       key: 'scope', header: 'النطاق',
-      render: (d) => (
+      // `scope_ref` and `station_id` arrive as ids and nothing names them — that is the
+      // phase-6 gap the callout owns. Showing the reference still beats showing nothing:
+      // a delegation whose scope is invisible is one nobody can audit.
+      render: (row) => (
         <div className="min-w-0">
-          <div className="text-slate-600 truncate">{d.scope}</div>
-          {d.station && <Badge tone="purple" className="mt-0.5">{d.station}</Badge>}
+          <Code className="text-[10px]">{row.scope_ref}</Code>
+          {row.station_id && <div className="mt-0.5"><Badge tone="purple" mono>{row.station_id}</Badge></div>}
         </div>
       ),
     },
     {
       key: 'period', header: 'الفترة', numeric: true,
-      render: (d) => <Code>{fmtDate(d.fromDate)} ← {fmtDate(d.toDate)}</Code>,
+      // `delegation_range` is INCLUSIVE at both ends, unlike every half-open validity in
+      // this system: it is a span of working days a human typed.
+      render: (row) => (
+        <span className="flex items-center gap-1 justify-start">
+          <Code>{fmtDate(row.from_date)}</Code>
+          <span className="text-slate-400">←</span>
+          <Code>{fmtDate(row.to_date)}</Code>
+        </span>
+      ),
     },
-    { key: 'status', header: 'الحالة', render: (d) => <Badge tone={DEL_STATUS_TONE[delStatus(d)]}>{delStatus(d)}</Badge> },
     {
-      key: 'overlap', header: 'تداخل',
-      render: (d) => overlapMap.get(d.id) ? <Badge tone="red" dot><AlertTriangle className="w-2.5 h-2.5" />تداخل مع تفويض آخر</Badge> : <span className="text-[10px] text-slate-300">—</span>,
+      key: 'state', header: 'الحالة', align: 'center',
+      render: (row) => row.revoked_at
+        ? <Badge tone="slate">مسحوب</Badge>
+        : <Badge tone="emerald" dot>مسجَّل</Badge>,
     },
-    { key: 'reason', header: 'السبب', render: (d) => <span className="text-slate-500">{d.reason}</span> },
+    {
+      key: 'reason', header: 'السبب',
+      render: (row) => (
+        <div className="min-w-0">
+          <span className="text-[11px] text-slate-600">{row.reason}</span>
+          {row.revoked_reason && (
+            <div className="text-[10px] text-slate-400">سبب السحب: {row.revoked_reason}</div>
+          )}
+        </div>
+      ),
+    },
   ]
 
   return (
     <Page screen={screen} icon={<UserPlus className="w-4 h-4" />}>
-      {flash && <Callout tone="emerald" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>{flash}</Callout>}
+      {repsQuery.isError && (
+        <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل ممثلي العميل">
+          {repsQuery.error.messageAr || repsQuery.error.messageEn}
+        </Callout>
+      )}
+      {delegationsQuery.isError && (
+        <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل التفويضات">
+          {delegationsQuery.error.messageAr || delegationsQuery.error.messageEn}
+        </Callout>
+      )}
+      {reverify.isError && (
+        <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم تُسجَّل إعادة التحقق">
+          {reverify.error.messageAr || reverify.error.messageEn}
+        </Callout>
+      )}
+      {offboard.isError && (
+        <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم يُنفَّذ إنهاء الخدمة">
+          {offboard.error.messageAr || offboard.error.messageEn}
+        </Callout>
+      )}
 
-      <Callout className="shrink-0" tone="blue" icon={<ShieldCheck className="w-3.5 h-3.5" />} title="هوية خارجية — دورة حياة، لا تسجيل دخول عابر">
-        ممثل العميل موظَّف لدى العميل نفسه، لذلك لا يُلغيه أي حدث موارد بشرية داخل Tajwal. كل حساب خارجي يحمل موعد إعادة تحقق (افتراضياً كل <span className="num">90</span> يوماً)
-        ويتحوّل تلقائياً إلى «موقوف» عند عدم التجديد، وانتهاء العقد التجاري يُعلِّق حساباته تلقائياً (§3.2.9، FR-WFL-2).
+      <Callout
+        className="shrink-0" tone="blue" icon={<ShieldCheck className="w-3.5 h-3.5" />}
+        title="هوية خارجية — دورة حياة، لا تسجيل دخول عابر" right={<RefTag>§3.2.9 · FR-WFL-2</RefTag>}
+      >
+        ممثل العميل موظَّف لدى العميل نفسه، لذلك لا يُلغيه أي حدث موارد بشرية داخل Tajwal. كل حساب خارجي يحمل موعد
+        إعادة تحقق (افتراضياً كل <span className="num">90</span> يوماً)، والصمت يُعطِّل: مرور الموعد يوقف الحساب ولا
+        يمدّده. العدّاد يُحسب على الخادم بتوقيت عمّان، وهذه الشاشة تعرضه ولا تعيد حسابه.
       </Callout>
 
-      <Tabs className="shrink-0"
+      <Tabs
+        className="shrink-0"
         tabs={[
-          { id: 'reps', label: 'ممثلو العميل', icon: <Users2 className="w-3.5 h-3.5" />, badge: <Badge tone="slate" mono>{reps.length}</Badge> },
-          { id: 'delegations', label: 'التفويضات', icon: <ArrowLeftRight className="w-3.5 h-3.5" />, badge: <Badge tone="slate" mono>{delegations.length}</Badge> },
+          { id: 'reps', label: 'ممثلو العميل', icon: <Users2 className="w-3.5 h-3.5" />, badge: <Badge tone="slate" mono>{totalReps}</Badge> },
+          { id: 'delegations', label: 'التفويضات', icon: <ArrowLeftRight className="w-3.5 h-3.5" /> },
         ]}
         active={tab}
-        onChange={(id) => setTab(id as 'reps' | 'delegations')}
+        onChange={(id) => setTab(id as Tab)}
       />
 
       {tab === 'reps' && (
         <>
           <div className="grid grid-cols-4 gap-3 shrink-0">
-            <KpiCard label="ممثلون نشطون" value={<Num value={activeCount} kind="int" />} icon={<ShieldCheck className="w-4 h-4" />} tone="emerald" />
-            <KpiCard label="موقوفون" value={<Num value={suspendedCount} kind="int" tone={suspendedCount ? 'bad' : 'auto'} />} icon={<Ban className="w-4 h-4" />} tone="red" context="تجاوزوا موعد إعادة التحقق" />
-            <KpiCard label="بانتظار إعادة التحقق قريباً" value={<Num value={dueSoonCount} kind="int" />} icon={<Clock className="w-4 h-4" />} tone="amber" context={<span>خلال <Num value={7} kind="int" /> أيام</span>} />
-            <KpiCard label="دعوات معلَّقة" value={<Num value={invitedCount} kind="int" />} icon={<MailWarning className="w-4 h-4" />} tone="blue" />
+            <KpiCard
+              label="ممثلون نشطون" value={<Num value={activeCount} kind="int" />}
+              icon={<ShieldCheck className="w-4 h-4" />} tone="emerald"
+            />
+            <KpiCard
+              label="موقوفون" value={<Num value={suspendedCount} kind="int" tone={suspendedCount ? 'bad' : 'auto'} />}
+              icon={<Ban className="w-4 h-4" />} tone="red"
+              /* Not «تجاوزوا موعد إعادة التحقق»: a rep suspended by contract expiry has a
+                 healthy clock, and telling somebody to chase his sponsor changes nothing. */
+              context="بانتهاء المهلة أو بانتهاء عقد العميل"
+            />
+            <KpiCard
+              label="بانتظار إعادة التحقق قريباً" value={<Num value={dueSoonCount} kind="int" />}
+              icon={<Clock className="w-4 h-4" />} tone="amber"
+              context={<span>خلال <Num value={7} kind="int" /> أيام حسب عدّاد الخادم</span>}
+            />
+            <KpiCard
+              label="دعوات معلَّقة" value={<Num value={invitedCount} kind="int" />}
+              icon={<MailWarning className="w-4 h-4" />} tone="blue"
+              context="لم يبدأ عدّاد إعادة التحقق بعد"
+            />
           </div>
 
           <Card
-            title="ممثلو العميل" icon={<Users2 className="w-3.5 h-3.5" />} refId="§3.2.9 / FR-WFL-2" bodyClass="p-0" className="min-h-0 flex-1"
+            title="ممثلو العميل" icon={<Users2 className="w-3.5 h-3.5" />} refId="§3.2.9 · FR-WFL-2"
+            bodyClass="p-0" className="min-h-0 flex-1"
             actions={
               <>
                 <Control label="الحالة">
-                  <select value={repStatusFilter} onChange={(e) => setRepStatusFilter(e.target.value as typeof repStatusFilter)} className="text-xs font-bold bg-transparent border-0 focus:ring-0 p-0 cursor-pointer">
-                    {(['الكل', 'مدعو', 'نشط', 'موقوف', 'أُنهي'] as const).map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
+                  <ControlSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as RepFilter)}>
+                    {REP_FILTERS.map((option) => <option key={option} value={option}>{option}</option>)}
+                  </ControlSelect>
                 </Control>
-                <Button variant="primary" icon={<Send className="w-3.5 h-3.5" />} onClick={() => setInviteOpen(true)}>دعوة ممثل جديد</Button>
+                <Button variant="primary" icon={<Send className="w-3.5 h-3.5" />} onClick={() => { invite.reset(); setInviteOpen(true) }}>
+                  دعوة ممثل جديد
+                </Button>
               </>
             }
-            footer={<span className="text-[10px] text-slate-500">إنهاء الخدمة متاح من Tajwal ومن مسؤول العميل المفوَّض على حدٍّ سواء — ينتهي تلقائياً عند انتهاء العقد التجاري.</span>}
+            /* INV-9. The endpoint takes `?client=` and no status, so the filter above is
+               the reader's own and the rows in front of him are a SUBTOTAL over a filtered
+               range. The server's count of the whole population stays on screen beside it. */
+            footer={
+              <span className="flex items-center gap-2 flex-wrap">
+                <RowCount n={totalReps} label="ممثلاً" />
+                {filteredReps.length !== reps.length && (
+                  <span className="text-[10px] text-slate-500">
+                    المعروض بعد التصفية <Num value={filteredReps.length} kind="int" bold /> صفاً
+                  </span>
+                )}
+              </span>
+            }
           >
-            <DataTable cols={repCols} rows={filteredReps} rowKey={(r) => r.id} rowTone={(r) => r.status === 'موقوف' ? 'danger' : r.status === 'أُنهي' ? 'muted' : undefined} footer countLabel="ممثل" />
+            <DataTable
+              cols={repCols} rows={filteredReps} rowKey={(rep) => rep.user_account_id}
+              rowTone={(rep) =>
+                rep.status === 'deactivated' ? 'muted'
+                : rep.status === 'suspended' ? 'danger'
+                : rep.days_to_due !== null && rep.days_to_due >= 0 && rep.days_to_due <= 7 ? 'warn'
+                : undefined}
+              empty={repsQuery.isPending ? 'جارٍ تحميل الممثلين…' : 'لا يوجد ممثلون'}
+            />
           </Card>
         </>
       )}
 
       {tab === 'delegations' && (
         <>
-          <div className="grid grid-cols-4 gap-3 shrink-0">
-            <KpiCard label="تفويضات نشطة الآن" value={<Num value={activeDelCount} kind="int" />} icon={<CheckCircle2 className="w-4 h-4" />} tone="emerald" />
-            <KpiCard label="مجدولة" value={<Num value={scheduledDelCount} kind="int" />} icon={<CalendarRange className="w-4 h-4" />} tone="blue" />
-            <KpiCard label="منتهية" value={<Num value={expiredDelCount} kind="int" />} icon={<XCircle className="w-4 h-4" />} tone="slate" />
-            <KpiCard label="فيها تداخل" value={<Num value={overlapCount} kind="int" tone={overlapCount ? 'bad' : 'auto'} />} icon={<AlertTriangle className="w-4 h-4" />} tone="red" context="نفس المفوِّض ونفس النطاق" />
+          <Callout
+            className="shrink-0" tone="amber" icon={<Info className="w-3.5 h-3.5" />}
+            title="سجل للقراءة فقط — مسار الاعتماد الذي يحترم التفويض يأتي في المرحلة 6"
+            right={<RefTag>FR-WFL-2</RefTag>}
+          >
+            المرحلة <span className="num">1</span> تبني جدول التفويضات وعملياته، ولا شيء في هذا الإصدار يستشيره:
+            زرُّ إنشاء تفويض هنا كان سيكتب صفاً لا يقرؤه أي مسار اعتماد، فيسافر المدير وهو يظن موقعه مغطّى بينما
+            تُرفض كل اعتمادات ذلك الأسبوع لمن سمّاه. لذلك تُعرض الصفوف كما هي — بما فيها المسحوبة، أرشفةً لا حذفاً —
+            بلا أي إجراء حتى المرحلة <span className="num">6</span>.
+          </Callout>
+
+          <div className="grid grid-cols-3 gap-3 shrink-0">
+            <KpiCard
+              label="تفويضات مسجَّلة" value={<Num value={totalDelegations} kind="int" />}
+              icon={<ArrowLeftRight className="w-4 h-4" />} tone="blue" context="ما يعدّه الخادم عن السجل كاملاً"
+            />
+            <KpiCard
+              label="قائمة (غير مسحوبة)" value={<Num value={openDelegations} kind="int" />}
+              icon={<CheckCircle2 className="w-4 h-4" />} tone="emerald"
+            />
+            <KpiCard
+              label="مسحوبة" value={<Num value={revokedDelegations} kind="int" />}
+              icon={<UserX className="w-4 h-4" />} tone="slate" context="تبقى في السجل بسبب السحب"
+            />
           </div>
 
           <Card
-            title="التفويضات" icon={<ArrowLeftRight className="w-3.5 h-3.5" />} refId="FR-WFL-2" bodyClass="p-0" className="min-h-0 flex-1"
-            actions={
-              <>
-                <Control label="الحالة">
-                  <select value={delFilter} onChange={(e) => setDelFilter(e.target.value as typeof delFilter)} className="text-xs font-bold bg-transparent border-0 focus:ring-0 p-0 cursor-pointer">
-                    {(['الكل', 'نشطة', 'مجدولة', 'منتهية'] as const).map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                </Control>
-                <Button variant="primary" icon={<UserPlus className="w-3.5 h-3.5" />} onClick={() => setDelOpen(true)}>تفويض جديد</Button>
-              </>
-            }
-            footer={<span className="text-[10px] text-slate-500">التفويض هو غطاء المعتمدين المزدوجين والدوّارين — تاريخ مؤرَّخ ومسجَّل، وليس مشاركة كلمة مرور.</span>}
+            title="التفويضات" icon={<ArrowLeftRight className="w-3.5 h-3.5" />} refId="FR-WFL-2"
+            bodyClass="p-0" className="min-h-0 flex-1"
+            footer={<RowCount n={totalDelegations} label="تفويضاً" />}
           >
-            <DataTable cols={delCols} rows={filteredDelegations} rowKey={(d) => d.id} rowTone={(d) => overlapMap.get(d.id) ? 'warn' : undefined} footer countLabel="تفويض" />
+            <DataTable
+              cols={delegationCols} rows={delegations} rowKey={(row) => row.id}
+              rowTone={(row) => row.revoked_at ? 'muted' : undefined}
+              empty={delegationsQuery.isPending ? 'جارٍ تحميل التفويضات…' : 'لا توجد تفويضات'}
+            />
           </Card>
         </>
       )}
 
-      <Modal open={inviteOpen} onClose={() => setInviteOpen(false)} title="دعوة ممثل عميل جديد" icon={<Send className="w-4 h-4" />} refId="FR-WFL-2"
-        footer={<><Button variant="secondary" onClick={() => setInviteOpen(false)}>إلغاء</Button><Button variant="primary" onClick={submitInvite}>إرسال الدعوة</Button></>}
+      {/* ── invitation: the realm law (spec §2.5) ──────────────────────────── */}
+      <Modal
+        open={inviteOpen} onClose={() => setInviteOpen(false)}
+        title="دعوة ممثل عميل جديد" icon={<Send className="w-4 h-4" />} width="max-w-lg" refId="§2.5 · FR-WFL-2"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setInviteOpen(false)}>إلغاء</Button>
+            <Button variant="primary" disabled={!canInvite || invite.isPending} onClick={submitInvite}>
+              إرسال الدعوة
+            </Button>
+          </>
+        }
       >
-        <Field label="الاسم" required><Input value={inviteForm.name} onChange={(e) => setInviteForm((f) => ({ ...f, name: e.target.value }))} placeholder="اسم ممثل العميل" /></Field>
-        <Field label="العميل" required>
-          <Select value={inviteForm.clientId} onChange={(e) => setInviteForm((f) => ({ ...f, clientId: e.target.value }))}>
-            {CLIENTS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        {invite.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم تُقبل الدعوة">
+            {invite.error.messageAr || invite.error.messageEn}
+          </Callout>
+        )}
+        <Field label="الاسم" required>
+          <Input aria-label="الاسم" value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder="اسم ممثل العميل" />
+        </Field>
+        <Field label="العميل" required hint="الحساب الخارجي يخصّ عميلاً — بدونه لا ينعقد نطاق بياناته على شيء">
+          <Select aria-label="العميل" value={inviteClientId} onChange={(e) => setInviteClientId(e.target.value)}>
+            <option value="">— اختر العميل —</option>
+            {clientOptions.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
           </Select>
         </Field>
-        <Field label="نطاق الاعتماد" hint="ما الذي يحق لهذا الممثل اعتماده"><Textarea value={inviteForm.scope} onChange={(e) => setInviteForm((f) => ({ ...f, scope: e.target.value }))} placeholder="مثال: اعتماد كشوف الدوام — قسم التعدين" /></Field>
-        <Field label="الراعي الداخلي" hint="الشخص الذي يضمن صحة هذا الممثل">
-          <Select value={inviteForm.sponsorId} onChange={(e) => setInviteForm((f) => ({ ...f, sponsorId: e.target.value }))}>
-            {INTERNAL_USERS.map((u) => <option key={u.id} value={u.id}>{u.name} — {u.role}</option>)}
-          </Select>
+        <Field label="البريد الإلكتروني" required hint="إليه يُرسَل رابط الدعوة لمرة واحدة، ويعيش 72 ساعة">
+          <Input aria-label="البريد الإلكتروني" type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="name@client.example" />
         </Field>
+        <ReadOnly label="اسم الدخول" value={derivedLogin ? <Code>{derivedLogin}</Code> : <span className="text-slate-400">يُشتق من البريد</span>} />
+        <p className="text-[10px] text-slate-400">
+          <RefTag>§2.5</RefTag> تُنشأ الدعوة بحالة «مدعو» بلا كلمة مرور، ولا يبدأ عدّاد إعادة التحقق إلا عند قبولها:
+          التسعون يوماً تُحسب من القبول لا من الإرسال.
+        </p>
       </Modal>
 
-      <Modal open={delOpen} onClose={() => setDelOpen(false)} title="تفويض اعتماد جديد" icon={<ArrowLeftRight className="w-4 h-4" />} refId="FR-WFL-2"
-        footer={<><Button variant="secondary" onClick={() => setDelOpen(false)}>إلغاء</Button><Button variant="primary" onClick={submitDelegation}>إنشاء التفويض</Button></>}
+      {/* ── offboarding is sensitive (§5.8, PD-44) ─────────────────────────── */}
+      <Modal
+        open={!!offboardTarget} onClose={() => setOffboardTargetId(null)}
+        title={`إنهاء خدمة — ${offboardTarget?.display_name ?? ''}`} icon={<UserX className="w-4 h-4" />}
+        width="max-w-lg" refId="§5.8"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setOffboardTargetId(null)}>تراجع</Button>
+            <Button variant="danger" disabled={!reasonGiven(offboardReason) || offboard.isPending} onClick={submitOffboard}>
+              تأكيد إنهاء الخدمة
+            </Button>
+          </>
+        }
       >
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="من (المفوِّض)" required>
-            <Select value={delForm.fromId} onChange={(e) => setDelForm((f) => ({ ...f, fromId: e.target.value }))}>
-              {INTERNAL_USERS.map((u) => <option key={u.id} value={u.id}>{u.name} — {u.role}</option>)}
-            </Select>
-          </Field>
-          <Field label="إلى (المفوَّض إليه)" required>
-            <Select value={delForm.toId} onChange={(e) => setDelForm((f) => ({ ...f, toId: e.target.value }))}>
-              {INTERNAL_USERS.map((u) => <option key={u.id} value={u.id}>{u.name} — {u.role}</option>)}
-            </Select>
-          </Field>
-        </div>
-        <Field label="النطاق" required><Input value={delForm.scope} onChange={(e) => setDelForm((f) => ({ ...f, scope: e.target.value }))} placeholder="مثال: اعتماد محطة مشرف الموقع — الصيانة الكهربائية" /></Field>
-        <Field label="المحطة (اختياري)">
-          <Select value={delForm.station} onChange={(e) => setDelForm((f) => ({ ...f, station: e.target.value }))}>
-            <option value="">— بلا محطة محدَّدة —</option>
-            {STATIONS.map((s) => <option key={s} value={s}>{s}</option>)}
-          </Select>
+        <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+          يفقد هذا الممثل صلاحية اعتماد أي كشف فور التأكيد. الحساب يبقى في السجل وتتغيّر حالته — أرشفة لا حذف.
+        </Callout>
+        <Field label="سبب إنهاء الخدمة" required refId="PD-44">
+          <Textarea
+            aria-label="سبب إنهاء الخدمة" value={offboardReason}
+            onChange={(e) => setOffboardReason(e.target.value)}
+            placeholder="مثال: انتهاء العقد التجاري — تبليغ من العميل"
+          />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="من تاريخ" required><Input type="date" numeric value={delForm.fromDate} onChange={(e) => setDelForm((f) => ({ ...f, fromDate: e.target.value }))} /></Field>
-          <Field label="إلى تاريخ" required><Input type="date" numeric value={delForm.toDate} onChange={(e) => setDelForm((f) => ({ ...f, toDate: e.target.value }))} /></Field>
-        </div>
-        <Field label="السبب">
-          <Select value={delForm.reason} onChange={(e) => setDelForm((f) => ({ ...f, reason: e.target.value }))}>
-            {REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
-          </Select>
-        </Field>
-      </Modal>
-
-      <Modal open={!!offboardTarget} onClose={() => setOffboardTarget(null)} title={`إنهاء خدمة — ${offboardTarget?.name ?? ''}`} icon={<UserX className="w-4 h-4" />}
-        footer={<><Button variant="secondary" onClick={() => setOffboardTarget(null)}>تراجع</Button><Button variant="danger" onClick={submitOffboard}>تأكيد إنهاء الخدمة</Button></>}
-      >
-        <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />}>سيفقد هذا الممثل صلاحية اعتماد أي كشف فور التأكيد. القرار مسجَّل ومرتبط بالراعي الداخلي.</Callout>
-        <Field label="سبب إنهاء الخدمة" required>
-          <Select value={offboardReason} onChange={(e) => setOffboardReason(e.target.value)}>
-            {OFFBOARD_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
-          </Select>
-        </Field>
+        <p className="text-[10px] text-slate-400">
+          هذا السبب هو الجواب الذي يُسأل بعد أشهر: لماذا توقّف هذا الشخص عن اعتماد كشوفنا؟ عبارة عامة تضع «تعديل»
+          مكان الجواب.
+        </p>
       </Modal>
     </Page>
   )

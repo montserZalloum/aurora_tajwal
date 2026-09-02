@@ -1,193 +1,311 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Briefcase, Plus, CalendarRange, CalendarDays, History, Percent,
-  ShieldCheck, FileText, Search,
+  ShieldCheck, FileText, Search, Archive, GitBranch, Pencil, AlertTriangle, Lock,
 } from 'lucide-react'
+import {
+  commercialContractSuccessorSchema,
+  createClientSchema,
+  updateCommercialContractSchema,
+  CLIENT_STATUSES,
+  SPECIAL_MONTH_BILLING_FACES,
+} from '@tajwal/contracts'
+import type {
+  ClientStatus, CommercialContractSuccessorInput, SpecialMonthBillingFace,
+} from '@tajwal/contracts'
 import { Page, Control, ControlSelect, Timeline, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
-import { DataTable, type Col } from '../../ui/DataTable'
+import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
-import { Field, Input, Select, Toggle, Checkbox, Stat } from '../../ui/Field'
-import { Segmented } from '../../ui/Tabs'
+import { Field, Input, Select, Checkbox, Stat, ReadOnly } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { fmtDate } from '../../lib/format'
 import {
-  CLIENTS, SITES, HOLIDAYS_2026, PRICE_LISTS, SPECIAL_MONTHS, siteById,
-  type Client, type Holiday,
-} from '../../data'
+  useArchiveClient, useClients, useCommercialContracts, useCreateClient,
+  useCreateContractSuccessor, useSites, useUpdateCommercialContract,
+} from '../../api/org'
+import type { ClientRow, CommercialContractRow } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
 
-/* ── page-local fake data: effective-dated contract history ──────────────── */
+/**
+ * A-1 «العملاء والعقود التجارية» (spec §4 · §5, gate.md §3 check 8).
+ *
+ * One idea holds the screen together: **a commercial contract that has started is never
+ * edited.** A renewal or an effective-dated change is a NEW ROW under the same
+ * `(client_id, code)`, linked by `supersedes_commercial_contract_id`, and the version
+ * card below is a walk down that chain — July's invoice has to stay explicable by the
+ * contract version that was live in July. So an in-place `PUT` is offered only while
+ * `valid_from` is still in the future; once it has passed the record is LOCKED (DS-59 —
+ * read-only fields and a «مقفل» badge, never an error message after the click) and «عقد
+ * خلف» is the way through.
+ *
+ * Two faces on this screen belong to later phases and are rendered `ReadOnly` with the
+ * phase said out loud (§5): `holiday_recognition_policy_id` is written by phase 2
+ * (BR-22, FR-FRI-11) and the special-month billing face is read against phase 7's linked
+ * periods. A control that looks editable and silently does nothing is worse than an
+ * absent one — an operations manager who has ticked «معترفة» for Cementra's Eid believes
+ * the client is being billed for it.
+ */
 
-type ContractVersion = { version: number; from: string; to: string | null; priceList: string; invoiceTemplate: string; note: string }
+// ── vocabulary: the API's enums translated once, here ────────────────────────
 
-const CONTRACT_VERSIONS: Record<string, ContractVersion[]> = Object.fromEntries(
-  CLIENTS.map((c, i) => {
-    const startYear = Number(c.from.slice(0, 4))
-    const versions: ContractVersion[] = []
-    if (i % 3 !== 2) {
-      versions.push({
-        version: 1,
-        from: `${startYear - 1}-01-01`, to: c.from,
-        priceList: `PL-${c.id}-${String(startYear - 1).slice(2)}`,
-        invoiceTemplate: 'قالب أولي — ما قبل التحديث',
-        note: 'توقيع العقد الأصلي',
-      })
-    }
-    if (i % 2 === 0) {
-      versions.push({
-        version: versions.length + 1,
-        from: c.from, to: null,
-        priceList: `${c.priceList} — مراجعة`,
-        invoiceTemplate: c.invoiceTemplate,
-        note: 'تجديد سنوي — مراجعة الأسعار',
-      })
-    }
-    versions.push({
-      version: versions.length + 1,
-      from: c.from, to: c.to,
-      priceList: c.priceList, invoiceTemplate: c.invoiceTemplate,
-      note: 'الإصدار الساري حالياً',
-    })
-    return [c.id, versions]
-  }),
-)
-
-const STATUS_OPTIONS = ['الكل', 'نشط', 'قيد التجديد', 'منتهٍ'] as const
-type StatusFilter = (typeof STATUS_OPTIONS)[number]
-
-const STATUS_TONE: Record<Client['status'], 'emerald' | 'amber' | 'slate'> = {
-  'نشط': 'emerald', 'قيد التجديد': 'amber', 'منتهٍ': 'slate',
+const STATUS_LABEL_AR: Record<ClientStatus, string> = {
+  active: 'نشط',
+  renewing: 'قيد التجديد',
+  ended: 'منتهٍ',
 }
 
-type Override = { billable?: boolean; approval?: boolean; face?: 'قيمة' | 'نسبة'; holidays?: Record<string, boolean> }
+const STATUS_TONE: Record<ClientStatus, 'emerald' | 'amber' | 'slate'> = {
+  active: 'emerald',
+  renewing: 'amber',
+  ended: 'slate',
+}
+
+/**
+ * FR-ROS-5a(c). Deliberately NOT «قيمة ثابتة» / «نسبة مئوية»: those two were the labels
+ * of a two-way switch this screen no longer offers, because the face is a term of a
+ * contract that has started and changing it in place is a 409.
+ */
+const FACE_LABEL_AR: Record<SpecialMonthBillingFace, string> = {
+  value: 'قيمة مقطوعة عن الشهر',
+  ratio: 'نسبة من المطلوب',
+}
+
+const CORRECTION_LABEL_AR: Record<string, string> = {
+  credit_note: 'إشعار دائن',
+  next_period_adjustment: 'تسوية في الفترة التالية',
+}
+
+const pad = (n: number) => String(n).padStart(2, '0')
+const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+
+/** The chain, oldest first — `valid_from` ascending is the only order a timeline has. */
+function chainOf(rows: readonly CommercialContractRow[]): CommercialContractRow[] {
+  return [...rows].sort((a, b) => (a.valid_from < b.valid_from ? -1 : a.valid_from > b.valid_from ? 1 : 0))
+}
+
+type ContractForm = {
+  validFrom: string
+  validTo: string
+  priceListId: string
+  invoiceTemplateId: string
+  face: SpecialMonthBillingFace
+  billable: boolean
+  approval: boolean
+  reverifyDays: string
+  correction: string
+  status: ClientStatus
+}
+
+function formOf(row: CommercialContractRow): ContractForm {
+  return {
+    validFrom: row.valid_from,
+    validTo: row.valid_to ?? '',
+    priceListId: row.price_list_id ?? '',
+    invoiceTemplateId: row.invoice_template_id ?? '',
+    face: row.special_month_billing_face,
+    billable: row.billable_default,
+    approval: row.client_approval_enabled,
+    reverifyDays: String(row.external_reverify_days),
+    correction: row.correction_policy ?? '',
+    status: row.status,
+  }
+}
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
+  const today = useMemo(() => isoOf(new Date()), [])
+
   const [query, setQuery] = useState('')
-  const [status, setStatus] = useState<StatusFilter>('الكل')
-  const [selectedId, setSelectedId] = useState(CLIENTS[0].id)
-  const [overrides, setOverrides] = useState<Record<string, Override>>({})
-  const [extraVersions, setExtraVersions] = useState<Record<string, ContractVersion[]>>({})
-  const [flash, setFlash] = useState<string | null>(null)
-  const [modalOpen, setModalOpen] = useState(false)
+  const [status, setStatus] = useState<ClientStatus | ''>('')
+  const [selectedId, setSelectedId] = useState<string>()
 
-  // new-contract form state
-  const [nFrom, setNFrom] = useState('')
-  const [nTo, setNTo] = useState('')
-  const [nPriceList, setNPriceList] = useState('')
-  const [nTemplate, setNTemplate] = useState('')
-  const [nFace, setNFace] = useState<'قيمة' | 'نسبة'>('قيمة')
-  const [nBillable, setNBillable] = useState(true)
-  const [nApproval, setNApproval] = useState(true)
-  const [nHolidays, setNHolidays] = useState<Record<string, boolean>>({})
+  const clientsQuery = useClients({ status, q: query })
+  const clients = clientsQuery.data?.rows ?? []
+  const selected = clients.find((c) => c.id === selectedId) ?? clients[0]
 
-  const filtered = CLIENTS.filter((c) => {
-    const q = query.trim()
-    const matchesQ = !q || c.name.includes(q) || c.nameEn.toLowerCase().includes(q.toLowerCase()) || c.contractNo.includes(q) || c.id.includes(q)
-    const matchesStatus = status === 'الكل' || c.status === status
-    return matchesQ && matchesStatus
-  })
+  const contractsQuery = useCommercialContracts(selected?.id)
+  const chain = chainOf(contractsQuery.data?.rows ?? [])
+  const live = chain.find((c) => c.valid_from <= today && (c.valid_to === null || today < c.valid_to))
+  const current = live ?? chain[chain.length - 1]
+  const started = current ? current.valid_from <= today : false
 
-  const selected = CLIENTS.find((c) => c.id === selectedId) ?? CLIENTS[0]
-  const ov = overrides[selected.id] ?? {}
-  const effBillable = ov.billable ?? selected.billableDefault
-  const effApproval = ov.approval ?? selected.clientApproval
-  const effFace = ov.face ?? selected.specialMonthFace
-  const effHoliday = (h: Holiday) => ov.holidays?.[h.date] ?? h.recognisedBy.includes(selected.id)
+  const sitesQuery = useSites(selected?.id)
 
-  function patchOv(id: string, patch: Partial<Override>) {
-    setOverrides((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }))
-  }
-  function toggleHoliday(h: Holiday) {
-    const cur = effHoliday(h)
-    setOverrides((prev) => ({
-      ...prev,
-      [selected.id]: { ...prev[selected.id], holidays: { ...(prev[selected.id]?.holidays ?? {}), [h.date]: !cur } },
-    }))
-  }
-  function showFlash(msg: string) {
-    setFlash(msg)
-    window.setTimeout(() => setFlash(null), 2800)
-  }
+  const createClient = useCreateClient()
+  const archiveClient = useArchiveClient()
+  const updateContract = useUpdateCommercialContract()
+  const createSuccessor = useCreateContractSuccessor()
 
-  function historyFor(id: string) {
-    return [...(CONTRACT_VERSIONS[id] ?? []), ...(extraVersions[id] ?? [])]
+  // ── the three dialogues ────────────────────────────────────────────────────
+  const [newClientOpen, setNewClientOpen] = useState(false)
+  const [nCode, setNCode] = useState('')
+  const [nNameAr, setNNameAr] = useState('')
+  const [nNameEn, setNNameEn] = useState('')
+  const [nStatus, setNStatus] = useState<ClientStatus>('active')
+  const [newClientError, setNewClientError] = useState<string>()
+
+  const [archiveOpen, setArchiveOpen] = useState(false)
+
+  const [editOpen, setEditOpen] = useState(false)
+  const [editForm, setEditForm] = useState<ContractForm | null>(null)
+  const [editError, setEditError] = useState<string>()
+
+  const [successorOpen, setSuccessorOpen] = useState(false)
+  const [effectiveFrom, setEffectiveFrom] = useState('')
+  const [successorForm, setSuccessorForm] = useState<ContractForm | null>(null)
+  const [successorError, setSuccessorError] = useState<string>()
+
+  function openNewClient() {
+    setNCode(''); setNNameAr(''); setNNameEn(''); setNStatus('active')
+    setNewClientError(undefined)
+    setNewClientOpen(true)
   }
 
-  function openNewContract() {
-    setNFrom(''); setNTo('')
-    setNPriceList(selected.priceList); setNTemplate(selected.invoiceTemplate)
-    setNFace(effFace); setNBillable(effBillable); setNApproval(effApproval)
-    setNHolidays(Object.fromEntries(HOLIDAYS_2026.map((h) => [h.date, effHoliday(h)])))
-    setModalOpen(true)
+  function submitNewClient() {
+    const parsed = createClientSchema.safeParse({
+      code: nCode,
+      name_ar: nNameAr,
+      name_en: nNameEn === '' ? null : nNameEn,
+      tags: [],
+      status: nStatus,
+    })
+    if (!parsed.success) {
+      setNewClientError('راجع الرمز والاسم بالعربية — كلاهما مطلوب')
+      return
+    }
+    createClient.mutate(parsed.data, {
+      onSuccess: () => {
+        setNewClientOpen(false)
+      },
+    })
   }
 
-  function submitNewContract() {
-    if (!nFrom) return
-    const list = historyFor(selected.id)
-    setExtraVersions((prev) => ({
-      ...prev,
-      [selected.id]: [...(prev[selected.id] ?? []), {
-        version: list.length + 1, from: nFrom, to: nTo || null,
-        priceList: nPriceList || selected.priceList, invoiceTemplate: nTemplate || selected.invoiceTemplate,
-        note: 'عقد جديد — أُنشئ من الشاشة',
-      }],
-    }))
-    patchOv(selected.id, { billable: nBillable, approval: nApproval, face: nFace, holidays: nHolidays })
-    setModalOpen(false)
-    showFlash(`تم إنشاء عقد جديد لـ«${selected.name}» بسريان اعتباراً من ${fmtDate(nFrom)}`)
+  function openEdit() {
+    if (!current) return
+    setEditForm(formOf(current))
+    setEditError(undefined)
+    setEditOpen(true)
   }
 
-  const clientSites = SITES.filter((s) => s.client === selected.id)
-  const linkedSpecialMonths = SPECIAL_MONTHS.filter((sm) => clientSites.some((s) => s.id === sm.siteId))
+  function submitEdit() {
+    if (!current || !editForm) return
+    const parsed = updateCommercialContractSchema.safeParse({
+      client_id: current.client_id,
+      code: current.code,
+      valid_from: editForm.validFrom,
+      valid_to: editForm.validTo === '' ? null : editForm.validTo,
+      price_list_id: editForm.priceListId === '' ? null : editForm.priceListId,
+      invoice_template_id: editForm.invoiceTemplateId === '' ? null : editForm.invoiceTemplateId,
+      special_month_billing_face: editForm.face,
+      billable_default: editForm.billable,
+      client_approval_enabled: editForm.approval,
+      external_reverify_days: Number.parseInt(editForm.reverifyDays, 10),
+      correction_policy: editForm.correction === '' ? null : editForm.correction,
+      status: editForm.status,
+    })
+    if (!parsed.success) {
+      setEditError('راجع تواريخ السريان — المدى نصف مفتوح [من، إلى)')
+      return
+    }
+    setEditError(undefined)
+    updateContract.mutate(
+      { id: current.id, clientId: current.client_id, body: parsed.data },
+      { onSuccess: () => setEditOpen(false) },
+    )
+  }
 
-  const clientCols: Col<Client>[] = [
+  function openSuccessor() {
+    if (!current) return
+    setSuccessorForm(formOf(current))
+    setEffectiveFrom('')
+    setSuccessorError(undefined)
+    setSuccessorOpen(true)
+  }
+
+  /**
+   * The successor payload is the CHANGED fields plus `effective_from` — never a copy of
+   * the whole row. `commercialContractSuccessorSchema` refuses a body with no changed
+   * field at all («a successor with no changed field is a version of nothing»), and that
+   * refusal is worth catching here rather than after the round trip: an identical
+   * successor closes a live row and opens a copy of it, so every downstream reference now
+   * points at a version whose only difference is that somebody pressed save.
+   */
+  function submitSuccessor() {
+    if (!current || !successorForm) return
+    const changed: Partial<CommercialContractSuccessorInput> = {}
+    const nextValidTo = successorForm.validTo === '' ? null : successorForm.validTo
+    if (nextValidTo !== current.valid_to) changed.valid_to = nextValidTo
+    const nextPriceList = successorForm.priceListId === '' ? null : successorForm.priceListId
+    if (nextPriceList !== current.price_list_id) changed.price_list_id = nextPriceList
+    const nextTemplate = successorForm.invoiceTemplateId === '' ? null : successorForm.invoiceTemplateId
+    if (nextTemplate !== current.invoice_template_id) changed.invoice_template_id = nextTemplate
+    if (successorForm.face !== current.special_month_billing_face) {
+      changed.special_month_billing_face = successorForm.face
+    }
+    if (successorForm.billable !== current.billable_default) changed.billable_default = successorForm.billable
+    if (successorForm.approval !== current.client_approval_enabled) {
+      changed.client_approval_enabled = successorForm.approval
+    }
+    const nextDays = Number.parseInt(successorForm.reverifyDays, 10)
+    if (Number.isFinite(nextDays) && nextDays !== current.external_reverify_days) {
+      changed.external_reverify_days = nextDays
+    }
+    const nextCorrection = successorForm.correction === '' ? null : successorForm.correction
+    if (nextCorrection !== current.correction_policy) {
+      changed.correction_policy = nextCorrection as CommercialContractSuccessorInput['correction_policy']
+    }
+    if (successorForm.status !== current.status) changed.status = successorForm.status
+
+    const parsed = commercialContractSuccessorSchema.safeParse({ effective_from: effectiveFrom, ...changed })
+    if (!parsed.success) {
+      setSuccessorError(
+        Object.keys(changed).length === 0
+          ? 'العقد الخلف لا بدّ أن يغيّر بنداً واحداً على الأقل — وإلا فهو إصدار عن لا شيء'
+          : 'راجع تاريخ السريان — يُكتب بصيغة yyyy-MM-dd ويجب أن يسبق تاريخ الانتهاء',
+      )
+      return
+    }
+    setSuccessorError(undefined)
+    createSuccessor.mutate(
+      { id: current.id, clientId: current.client_id, body: parsed.data },
+      { onSuccess: () => setSuccessorOpen(false) },
+    )
+  }
+
+  // ── the client list ────────────────────────────────────────────────────────
+
+  const clientCols: Col<ClientRow>[] = [
     {
       key: 'name', header: 'العميل', sticky: true,
       render: (c) => (
         <div className="min-w-0">
-          <div className="font-bold text-slate-800 truncate">{c.name}</div>
-          <div className="text-[10px] text-slate-400 num truncate">{c.nameEn} · {c.id}</div>
+          <div className="font-bold text-slate-800 truncate">{c.name_ar}</div>
+          {c.name_en && <div className="text-[10px] text-slate-400 num truncate">{c.name_en}</div>}
         </div>
       ),
     },
-    { key: 'contractNo', header: 'رقم العقد', render: (c) => <Code>{c.contractNo}</Code> },
+    { key: 'code', header: 'الرمز', render: (c) => <Code>{c.code}</Code> },
     {
-      key: 'period', header: 'مدة العقد',
-      render: (c) => <span className="text-[11px]"><span className="num">{fmtDate(c.from)}</span> → {c.to ? <span className="num">{fmtDate(c.to)}</span> : 'مفتوح'}</span>,
+      key: 'status', header: 'الحالة', align: 'center',
+      render: (c) => <Badge tone={STATUS_TONE[c.status]} dot>{STATUS_LABEL_AR[c.status]}</Badge>,
     },
-    { key: 'status', header: 'الحالة', align: 'center', render: (c) => <Badge tone={STATUS_TONE[c.status]} dot>{c.status}</Badge> },
+    {
+      key: 'archived', header: 'مؤرشف', align: 'center',
+      render: (c) => c.archived_at ? <Badge tone="slate">مؤرشف</Badge> : <span className="text-slate-300">—</span>,
+    },
   ]
 
-  const holidayCols: Col<Holiday>[] = [
-    {
-      key: 'name', header: 'العطلة',
-      render: (h) => (
-        <div>
-          <div className="font-semibold text-slate-800">{h.name}</div>
-          {h.block && <div className="text-[10px] text-slate-400">{h.block}</div>}
-        </div>
-      ),
-    },
-    { key: 'date', header: 'التاريخ', numeric: true, render: (h) => <Code>{fmtDate(h.date)}</Code> },
-    { key: 'days', header: 'الأيام', numeric: true, render: (h) => <Num value={h.days} kind="int" /> },
-    {
-      key: 'rec', header: 'الاعتراف بالعميل', align: 'center',
-      render: (h) => (
-        <button onClick={() => toggleHoliday(h)} className="cursor-pointer">
-          <Badge tone={effHoliday(h) ? 'emerald' : 'slate'} dot>{effHoliday(h) ? 'معترفة' : 'غير معترفة'}</Badge>
-        </button>
-      ),
-    },
-  ]
+  const contractError = updateContract.error ?? createSuccessor.error
 
   return (
     <Page
       screen={screen}
       icon={<Briefcase className="w-4 h-4" />}
-      actions={<Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openNewContract}>عقد جديد</Button>}
+      actions={
+        <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openNewClient}>عميل جديد</Button>
+      }
       toolbar={
         <>
           <Control label="بحث">
@@ -199,169 +317,372 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             />
           </Control>
           <Control label="الحالة">
-            <ControlSelect value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)}>
-              {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
+            <ControlSelect value={status} onChange={(e) => setStatus(e.target.value as ClientStatus | '')}>
+              <option value="">الكل</option>
+              {CLIENT_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL_AR[s]}</option>)}
             </ControlSelect>
           </Control>
-          <span className="text-[10px] text-slate-400 mr-auto"><Num value={filtered.length} kind="int" /> / <Num value={CLIENTS.length} kind="int" /> عميل</span>
-          {flash && <Callout tone="emerald" className="py-1 px-2"><span className="text-[11px] font-semibold">{flash}</span></Callout>}
+          <span className="mr-auto" />
+          {clientsQuery.isFetching && <span className="text-[10px] text-slate-400">جارٍ التحميل…</span>}
         </>
       }
     >
       <div className="flex gap-3 flex-1 min-h-0 items-start">
-        <Card title="العملاء والعقود" icon={<Briefcase className="w-3.5 h-3.5" />} className="w-[420px] shrink-0" bodyClass="p-0">
-          {filtered.length === 0
-            ? <EmptyState title="لا يوجد عملاء مطابقون" hint="جرّب تعديل البحث أو مرشّح الحالة." />
-            : (
-              <DataTable
-                cols={clientCols} rows={filtered} rowKey={(c) => c.id}
-                onRowClick={(c) => setSelectedId(c.id)} selectedKey={selectedId}
-                footer countLabel="عميل"
-              />
-            )}
+        <Card
+          title="العملاء والعقود"
+          icon={<Briefcase className="w-3.5 h-3.5" />}
+          refId="§3.2.1"
+          className="w-[420px] shrink-0"
+          bodyClass="p-0"
+          footer={<RowCount n={clientsQuery.data?.total_row_count ?? 0} label="عميل" />}
+        >
+          {clientsQuery.isError ? (
+            <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل قائمة العملاء" className="m-3">
+              {clientsQuery.error.messageAr || clientsQuery.error.messageEn}
+            </Callout>
+          ) : clients.length === 0 ? (
+            <EmptyState
+              title="لا يوجد عملاء"
+              hint={clientsQuery.isPending ? 'جارٍ التحميل…' : 'لم يُسجَّل أي عميل مطابق في هذا الكيان القانوني بعد.'}
+            />
+          ) : (
+            <DataTable
+              cols={clientCols} rows={clients} rowKey={(c) => c.id}
+              onRowClick={(c) => setSelectedId(c.id)} selectedKey={selected?.id}
+            />
+          )}
         </Card>
 
         <div className="flex-1 min-w-0 space-y-3">
           <Card
-            title={`بيانات العقد — ${selected.name}`}
+            title={`بيانات العقد — ${selected?.name_ar ?? '—'}`}
             icon={<CalendarRange className="w-3.5 h-3.5" />}
-            actions={<Badge tone={STATUS_TONE[selected.status]} dot>{selected.status}</Badge>}
+            refId="FR-BIL-4"
+            actions={
+              <span className="flex items-center gap-2">
+                {selected && <Badge tone={STATUS_TONE[selected.status]} dot>{STATUS_LABEL_AR[selected.status]}</Badge>}
+                {started && <Badge tone="slate"><Lock className="w-2.5 h-2.5" />مقفل</Badge>}
+                <Button
+                  variant="secondary" icon={<Pencil className="w-3.5 h-3.5" />}
+                  disabled={!current || started} onClick={openEdit}
+                >
+                  تعديل العقد
+                </Button>
+                <Button
+                  variant="primary" icon={<GitBranch className="w-3.5 h-3.5" />}
+                  disabled={!current} onClick={openSuccessor}
+                >
+                  عقد خلف
+                </Button>
+                <Button
+                  variant="ghost" icon={<Archive className="w-3.5 h-3.5" />}
+                  disabled={!selected} onClick={() => setArchiveOpen(true)}
+                >
+                  أرشفة
+                </Button>
+              </span>
+            }
           >
-            <div className="grid grid-cols-4 gap-3">
-              <Stat label="رقم العقد" value={<Code>{selected.contractNo}</Code>} />
-              <Stat label="من تاريخ" value={<Code>{fmtDate(selected.from)}</Code>} />
-              <Stat label="إلى تاريخ" value={<Code>{selected.to ? fmtDate(selected.to) : 'مفتوح'}</Code>} />
-              <Stat label="قائمة الأسعار" value={<Code>{selected.priceList}</Code>} />
-              <Stat label="قالب الفاتورة" value={selected.invoiceTemplate} />
-              <Stat label="عدد المواقع" value={<Num value={clientSites.length} kind="int" />} />
-              <Stat label="إجمالي القوى العاملة" value={<Num value={clientSites.reduce((s, x) => s + x.headcount, 0)} kind="int" bold />} />
-              <Stat label="عدد إصدارات العقد" value={<Num value={historyFor(selected.id).length} kind="int" />} />
-            </div>
-            <div className="flex items-center gap-6 mt-3 pt-3 border-t border-slate-100">
-              <div className="flex items-center gap-2">
-                <RefTag>FR-BIL-4</RefTag>
-                <Toggle
-                  checked={effBillable}
-                  onChange={(v) => { patchOv(selected.id, { billable: v }); showFlash(v ? 'تم تفعيل الفوترة الافتراضية' : 'تم إيقاف الفوترة الافتراضية') }}
-                  label="فوترة افتراضية للساعات"
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
-                <Toggle
-                  checked={effApproval}
-                  onChange={(v) => { patchOv(selected.id, { approval: v }); showFlash(v ? 'اعتماد العميل مُفعّل على الكشوف' : 'تم تعطيل اعتماد العميل') }}
-                  label="يتطلب اعتماد العميل على الكشوف"
-                />
-              </div>
-            </div>
+            {current ? (
+              <>
+                {started && (
+                  <Callout tone="slate" icon={<Lock className="w-3.5 h-3.5" />} title="هذا الإصدار بدأ سريانه — للاطلاع فقط" right={<RefTag>PD-23</RefTag>} className="mb-3">
+                    لا يُعدَّل عقد بدأ سريانه في مكانه؛ أي تغيير يُنشأ كعقد خلف بتاريخ سريان جديد، فتبقى فاتورة الشهر الماضي مفسَّرة بالإصدار الذي كان سارياً حينها.
+                  </Callout>
+                )}
+                <div className="grid grid-cols-4 gap-3">
+                  <Stat label="رقم العقد" value={<Code>{current.code}</Code>} />
+                  <Stat label="ساري من" value={<Code>{fmtDate(current.valid_from)}</Code>} />
+                  <Stat
+                    label="ينتهي في"
+                    value={current.valid_to ? <Code>{fmtDate(current.valid_to)}</Code> : <span className="text-emerald-600">مفتوح</span>}
+                  />
+                  <Stat label="عدد إصدارات العقد" value={<Num value={chain.length} kind="int" />} />
+                  <Stat
+                    label="قائمة الأسعار"
+                    value={current.price_list_id ? <Code>{current.price_list_id}</Code> : <span className="text-slate-400">— غير مسندة</span>}
+                  />
+                  <Stat
+                    label="قالب الفاتورة"
+                    value={current.invoice_template_id ? <Code>{current.invoice_template_id}</Code> : <span className="text-slate-400">— غير مسند</span>}
+                  />
+                  <Stat label="عدد المواقع" value={<Num value={sitesQuery.data?.total_row_count ?? 0} kind="int" />} />
+                  <Stat label="إعادة تحقق ممثلي العميل (يوم)" value={<Num value={current.external_reverify_days} kind="int" />} />
+                </div>
+                <div className="grid grid-cols-3 gap-3 mt-3 pt-3 border-t border-slate-100">
+                  <ReadOnly
+                    label="فوترة افتراضية للساعات"
+                    refId="FR-BIL-4"
+                    value={current.billable_default ? 'مفعّلة' : 'معطّلة'}
+                  />
+                  <ReadOnly
+                    label="يتطلب اعتماد العميل على الكشوف"
+                    value={
+                      <span className="flex items-center gap-1.5">
+                        <ShieldCheck className="w-3 h-3 text-slate-400" />
+                        {current.client_approval_enabled ? 'مطلوب' : 'غير مطلوب'}
+                      </span>
+                    }
+                  />
+                  <ReadOnly
+                    label="سياسة التصحيح"
+                    value={current.correction_policy ? CORRECTION_LABEL_AR[current.correction_policy] ?? current.correction_policy : '— تُقرَّر بالقاعدة'}
+                  />
+                </div>
+              </>
+            ) : (
+              <EmptyState
+                title="لا يوجد عقد تجاري لهذا العميل"
+                hint={contractsQuery.isPending ? 'جارٍ التحميل…' : 'أنشئ عقداً بتاريخ سريان لبدء الفوترة.'}
+              />
+            )}
           </Card>
 
-          <Card title="سجل إصدارات العقد" icon={<History className="w-3.5 h-3.5" />} bodyClass="pt-2">
-            <Timeline
-              items={historyFor(selected.id).map((v, idx, arr) => ({
-                time: `${fmtDate(v.from)} → ${v.to ? fmtDate(v.to) : 'ساري'}`,
-                title: <span>إصدار <span className="num">{v.version}</span> — <Code>{v.priceList}</Code></span>,
-                actor: v.invoiceTemplate,
-                body: v.note,
-                tone: (idx === arr.length - 1 ? 'blue' : 'slate') as 'blue' | 'slate',
-              }))}
-            />
+          <Card title="سجل إصدارات العقد" icon={<History className="w-3.5 h-3.5" />} refId="§3.2.1" bodyClass="pt-2">
+            {contractsQuery.isError ? (
+              <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل سلسلة الإصدارات">
+                {contractsQuery.error.messageAr || contractsQuery.error.messageEn}
+              </Callout>
+            ) : chain.length === 0 ? (
+              <EmptyState title="لا توجد إصدارات" hint={contractsQuery.isPending ? 'جارٍ التحميل…' : undefined} />
+            ) : (
+              <Timeline
+                items={chain.map((version, idx) => ({
+                  time: `${fmtDate(version.valid_from)} → ${version.valid_to ? fmtDate(version.valid_to) : 'ساري'}`,
+                  title: <span>إصدار <span className="num">{idx + 1}</span></span>,
+                  body: (
+                    <span>
+                      {version.supersedes_commercial_contract_id ? 'خلف للإصدار السابق' : 'الإصدار الأول تحت هذا الرمز'}
+                      {' · '}وجه الشهر الخاص: {FACE_LABEL_AR[version.special_month_billing_face]}
+                      {' · '}اعتماد العميل: {version.client_approval_enabled ? 'مطلوب' : 'غير مطلوب'}
+                    </span>
+                  ),
+                  tone: (version.id === current?.id ? 'blue' : 'slate') as 'blue' | 'slate',
+                }))}
+              />
+            )}
           </Card>
 
           <Card
             title="الاعتراف بالعطل الرسمية لهذا العميل"
             icon={<CalendarDays className="w-3.5 h-3.5" />}
-            refId="FR-BIL-3 · FR-FRI-11"
-            bodyClass="p-0"
-            footer={<span className="text-[10px] text-slate-500"><Num value={HOLIDAYS_2026.filter(effHoliday).length} kind="int" bold /> من <Num value={HOLIDAYS_2026.length} kind="int" /> عطلة معترفة — انقر على الشارة للتبديل</span>}
+            refId="BR-22 · FR-FRI-11"
           >
-            <DataTable cols={holidayCols} rows={HOLIDAYS_2026} rowKey={(h) => h.date} dense />
+            <ReadOnly
+              label="سياسة الاعتراف بالعطل المرتبطة بالعقد"
+              value={current?.holiday_recognition_policy_id
+                ? <Code>{current.holiday_recognition_policy_id}</Code>
+                : <span className="text-slate-400">— لم تُسند بعد</span>}
+            />
+            <Callout tone="slate" className="mt-2">
+              سياسات العطل تُكتب في المرحلة الثانية (تقويم العطل A-8)، ولا يوجد في هذه المرحلة أي مصدر لحالة الاعتراف لكل عطلة لكل عميل. تُعرض هنا للاطلاع فقط حتى تُملأ.
+            </Callout>
           </Card>
 
           <Card title="وجه الفوترة للأشهر الخاصة" icon={<Percent className="w-3.5 h-3.5" />} refId="FR-ROS-5a(c)">
-            <div className="flex items-center gap-3 flex-wrap">
-              <Segmented
-                value={effFace}
-                onChange={(v) => { patchOv(selected.id, { face: v }); showFlash(`تم ضبط وجه الفوترة على «${v}»`) }}
-                options={[
-                  { value: 'قيمة', label: 'قيمة ثابتة (ساعات معيارية)' },
-                  { value: 'نسبة', label: 'نسبة مئوية من المطلوب' },
-                ]}
-              />
-              <p className="text-[11px] text-slate-500 flex-1 min-w-[220px]">
-                الفجوة بين وجه الرواتب ووجه الفوترة في الأشهر الخاصة (رمضان، الصيانة السنوية) تُرحَّل كسطر ربحية مستقل — FR-ROS-5a(d).
-              </p>
-            </div>
-            {linkedSpecialMonths.length > 0 && (
-              <div className="mt-3 space-y-1.5">
-                {linkedSpecialMonths.map((sm) => (
-                  <div key={sm.id} className="flex items-center justify-between text-[11px] bg-slate-50 border border-slate-200 rounded px-2 py-1.5">
-                    <span className="font-semibold text-slate-700">{sm.month} — {siteById(sm.siteId).name}</span>
-                    <span className="flex items-center gap-3 text-slate-500">
-                      <span>وجه الرواتب <Num value={sm.payrollFace} kind="hours" bold /></span>
-                      <span>وجه الفوترة <Num value={sm.billingFace} kind="hours" bold /></span>
-                      <span>الفجوة <Num value={sm.billingFace - sm.payrollFace} kind="hours" tone={sm.billingFace - sm.payrollFace >= 0 ? 'good' : 'bad'} bold /></span>
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
+            <ReadOnly
+              label="وجه الفوترة في هذا الإصدار"
+              value={current ? FACE_LABEL_AR[current.special_month_billing_face] : '—'}
+            />
+            <Callout tone="slate" className="mt-2">
+              الوجه بندٌ من بنود العقد: تغييره على عقد بدأ سريانه يكون بعقد خلف لا بتبديله في مكانه. أما الأشهر الخاصة المرتبطة (رمضان، الصيانة السنوية) والفجوة بين وجه الرواتب ووجه الفوترة فتُحسب في المرحلة السابعة — FR-ROS-5a(d).
+            </Callout>
           </Card>
         </div>
       </div>
 
+      {/* ── new client ───────────────────────────────────────────────────── */}
       <Modal
-        open={modalOpen} onClose={() => setModalOpen(false)}
-        title={`عقد جديد — ${selected.name}`} icon={<FileText className="w-4 h-4" />}
-        refId={selected.id} width="max-w-3xl"
+        open={newClientOpen} onClose={() => setNewClientOpen(false)}
+        title="عميل جديد" icon={<Plus className="w-4 h-4" />}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setModalOpen(false)}>إلغاء</Button>
-            <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={submitNewContract} disabled={!nFrom}>حفظ العقد الجديد</Button>
+            <Button variant="ghost" onClick={() => setNewClientOpen(false)}>إلغاء</Button>
+            <Button variant="primary" onClick={submitNewClient} disabled={createClient.isPending}>حفظ العميل</Button>
           </>
         }
       >
+        {createClient.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر إنشاء العميل">
+            {createClient.error.messageAr || createClient.error.messageEn}
+          </Callout>
+        )}
         <div className="grid grid-cols-2 gap-3">
-          <Field label="ساري من تاريخ" required>
-            <Input type="date" numeric value={nFrom} onChange={(e) => setNFrom(e.target.value)} />
+          <Field label="الرمز" required error={newClientError}>
+            <Input value={nCode} onChange={(e) => setNCode(e.target.value)} />
           </Field>
-          <Field label="حتى تاريخ" hint="اتركها فارغة لعقد مفتوح">
-            <Input type="date" numeric value={nTo} onChange={(e) => setNTo(e.target.value)} />
+          <Field label="الاسم بالعربية" required>
+            <Input value={nNameAr} onChange={(e) => setNNameAr(e.target.value)} />
           </Field>
-          <Field label="قائمة الأسعار">
-            <Select value={nPriceList} onChange={(e) => setNPriceList(e.target.value)}>
-              {PRICE_LISTS.map((pl) => <option key={pl.id} value={pl.id}>{pl.name}</option>)}
+          <Field label="الاسم بالإنجليزية">
+            <Input value={nNameEn} onChange={(e) => setNNameEn(e.target.value)} />
+          </Field>
+          <Field label="حالة التعاقد">
+            <Select value={nStatus} onChange={(e) => setNStatus(e.target.value as ClientStatus)}>
+              {CLIENT_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL_AR[s]}</option>)}
             </Select>
           </Field>
-          <Field label="قالب الفاتورة">
-            <Input value={nTemplate} onChange={(e) => setNTemplate(e.target.value)} />
-          </Field>
-          <Field label="وجه الفوترة للأشهر الخاصة" refId="FR-ROS-5a(c)">
-            <Select value={nFace} onChange={(e) => setNFace(e.target.value as 'قيمة' | 'نسبة')}>
-              <option value="قيمة">قيمة ثابتة</option>
-              <option value="نسبة">نسبة مئوية</option>
-            </Select>
-          </Field>
-          <div className="flex items-end gap-4">
-            <Toggle checked={nBillable} onChange={setNBillable} label="فوترة افتراضية" />
-            <Toggle checked={nApproval} onChange={setNApproval} label="اعتماد العميل" />
-          </div>
-        </div>
-        <div>
-          <div className="lbl mb-1">العطل المعترف بها في هذا العقد</div>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1 border border-slate-200 rounded p-2 max-h-40 overflow-y-auto">
-            {HOLIDAYS_2026.map((h) => (
-              <Checkbox
-                key={h.date}
-                checked={nHolidays[h.date] ?? false}
-                onChange={(e) => setNHolidays((prev) => ({ ...prev, [h.date]: e.target.checked }))}
-                label={<span className="flex items-center gap-1.5">{h.name} <Code className="text-[10px] text-slate-400">{fmtDate(h.date)}</Code></span>}
-              />
-            ))}
-          </div>
         </div>
       </Modal>
+
+      {/* ── archive (INV-10: archived, never deleted) ─────────────────────── */}
+      <Modal
+        open={archiveOpen} onClose={() => setArchiveOpen(false)}
+        title={`أرشفة العميل — ${selected?.name_ar ?? ''}`} icon={<Archive className="w-4 h-4" />}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setArchiveOpen(false)}>إلغاء</Button>
+            <Button
+              variant="danger"
+              disabled={!selected || archiveClient.isPending}
+              onClick={() => {
+                if (!selected) return
+                archiveClient.mutate(selected.id, { onSuccess: () => setArchiveOpen(false) })
+              }}
+            >
+              تأكيد
+            </Button>
+          </>
+        }
+      >
+        {archiveClient.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّرت الأرشفة">
+            {archiveClient.error.messageAr || archiveClient.error.messageEn}
+          </Callout>
+        )}
+        <p className="text-[11px] text-slate-600 leading-relaxed">
+          لا يُحذف شيء في هذا النظام: تُضبط علامة الأرشفة ويبقى السجل، لأن كل عقد وموقع وفاتورة وحدث تدقيق أشار إلى هذا العميل يجب أن يظل قابلاً للحل — العميل المؤرشف ما زال هو الجواب على «من فُوتر في أيار؟».
+        </p>
+      </Modal>
+
+      {/* ── in-place edit, while valid_from is still in the future ────────── */}
+      <Modal
+        open={editOpen} onClose={() => setEditOpen(false)}
+        title={`تعديل العقد — ${current?.code ?? ''}`} icon={<Pencil className="w-4 h-4" />}
+        refId={current?.id} width="max-w-3xl"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setEditOpen(false)}>إلغاء</Button>
+            <Button variant="primary" onClick={submitEdit} disabled={updateContract.isPending}>حفظ</Button>
+          </>
+        }
+      >
+        {editForm && (
+          <div className="grid grid-cols-2 gap-3">
+            <Field
+              label="ساري من تاريخ"
+              required
+              error={updateContract.isError ? (updateContract.error.messageAr || updateContract.error.messageEn) : editError}
+            >
+              <Input type="date" numeric value={editForm.validFrom} onChange={(e) => setEditForm({ ...editForm, validFrom: e.target.value })} />
+            </Field>
+            <Field label="حتى تاريخ" hint="اتركها فارغة لعقد مفتوح">
+              <Input type="date" numeric value={editForm.validTo} onChange={(e) => setEditForm({ ...editForm, validTo: e.target.value })} />
+            </Field>
+            <Field label="معرّف قائمة الأسعار">
+              <Input value={editForm.priceListId} onChange={(e) => setEditForm({ ...editForm, priceListId: e.target.value })} />
+            </Field>
+            <Field label="معرّف قالب الفاتورة">
+              <Input value={editForm.invoiceTemplateId} onChange={(e) => setEditForm({ ...editForm, invoiceTemplateId: e.target.value })} />
+            </Field>
+            <Field label="وجه الفوترة للأشهر الخاصة" refId="FR-ROS-5a(c)">
+              <Select value={editForm.face} onChange={(e) => setEditForm({ ...editForm, face: e.target.value as SpecialMonthBillingFace })}>
+                {SPECIAL_MONTH_BILLING_FACES.map((f) => <option key={f} value={f}>{FACE_LABEL_AR[f]}</option>)}
+              </Select>
+            </Field>
+            <Field label="حالة التعاقد">
+              <Select value={editForm.status} onChange={(e) => setEditForm({ ...editForm, status: e.target.value as ClientStatus })}>
+                {CLIENT_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL_AR[s]}</option>)}
+              </Select>
+            </Field>
+            <Field label="إعادة تحقق ممثلي العميل (يوم)">
+              <Input type="number" numeric value={editForm.reverifyDays} onChange={(e) => setEditForm({ ...editForm, reverifyDays: e.target.value })} />
+            </Field>
+            <div className="flex flex-col justify-end gap-2">
+              <Checkbox
+                checked={editForm.billable}
+                onChange={(e) => setEditForm({ ...editForm, billable: e.target.checked })}
+                label="فوترة افتراضية للساعات"
+              />
+              <Checkbox
+                checked={editForm.approval}
+                onChange={(e) => setEditForm({ ...editForm, approval: e.target.checked })}
+                label="يتطلب اعتماد العميل على الكشوف"
+              />
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* ── successor (gate.md §3.8) ──────────────────────────────────────── */}
+      <Modal
+        open={successorOpen} onClose={() => setSuccessorOpen(false)}
+        title={`عقد خلف — ${current?.code ?? ''}`} icon={<GitBranch className="w-4 h-4" />}
+        refId={current?.id} width="max-w-3xl"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setSuccessorOpen(false)}>إلغاء</Button>
+            <Button variant="primary" onClick={submitSuccessor} disabled={createSuccessor.isPending}>حفظ</Button>
+          </>
+        }
+      >
+        {successorForm && (
+          <>
+            <Callout tone="blue" title="العقد الخلف يُغلق الإصدار الحالي ويفتح التالي في اليوم نفسه" right={<RefTag>PD-23</RefTag>}>
+              المدى نصف مفتوح: الإصدار السابق يُغلق في تاريخ السريان نفسه الذي يفتح فيه الخلف، فلا يوجد يوم واحد يسري فيه إصداران ولا يوم لا يسري فيه أيّهما. الرمز والعميل لا يُعادان في الطلب — الخلف هو العقد نفسه تحت الرمز نفسه.
+            </Callout>
+            <div className="grid grid-cols-2 gap-3">
+              <Field
+                label="ساري اعتباراً من"
+                required
+                error={createSuccessor.isError ? (createSuccessor.error.messageAr || createSuccessor.error.messageEn) : successorError}
+              >
+                <Input type="date" numeric value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
+              </Field>
+              <Field label="حتى تاريخ" hint="اتركها فارغة لعقد مفتوح">
+                <Input type="date" numeric value={successorForm.validTo} onChange={(e) => setSuccessorForm({ ...successorForm, validTo: e.target.value })} />
+              </Field>
+              <Field label="معرّف قائمة الأسعار">
+                <Input value={successorForm.priceListId} onChange={(e) => setSuccessorForm({ ...successorForm, priceListId: e.target.value })} />
+              </Field>
+              <Field label="معرّف قالب الفاتورة">
+                <Input value={successorForm.invoiceTemplateId} onChange={(e) => setSuccessorForm({ ...successorForm, invoiceTemplateId: e.target.value })} />
+              </Field>
+              <Field label="وجه الفوترة للأشهر الخاصة" refId="FR-ROS-5a(c)">
+                <Select value={successorForm.face} onChange={(e) => setSuccessorForm({ ...successorForm, face: e.target.value as SpecialMonthBillingFace })}>
+                  {SPECIAL_MONTH_BILLING_FACES.map((f) => <option key={f} value={f}>{FACE_LABEL_AR[f]}</option>)}
+                </Select>
+              </Field>
+              <Field label="حالة التعاقد">
+                <Select value={successorForm.status} onChange={(e) => setSuccessorForm({ ...successorForm, status: e.target.value as ClientStatus })}>
+                  {CLIENT_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL_AR[s]}</option>)}
+                </Select>
+              </Field>
+              <Field label="إعادة تحقق ممثلي العميل (يوم)">
+                <Input type="number" numeric value={successorForm.reverifyDays} onChange={(e) => setSuccessorForm({ ...successorForm, reverifyDays: e.target.value })} />
+              </Field>
+              <div className="flex flex-col justify-end gap-2">
+                <Checkbox
+                  checked={successorForm.billable}
+                  onChange={(e) => setSuccessorForm({ ...successorForm, billable: e.target.checked })}
+                  label="فوترة افتراضية للساعات"
+                />
+                <Checkbox
+                  checked={successorForm.approval}
+                  onChange={(e) => setSuccessorForm({ ...successorForm, approval: e.target.checked })}
+                  label="يتطلب اعتماد العميل على الكشوف"
+                />
+              </div>
+            </div>
+          </>
+        )}
+      </Modal>
+
+      {contractError && !editOpen && !successorOpen && (
+        <Callout tone="red" icon={<FileText className="w-3.5 h-3.5" />} title="تعذّر حفظ التغيير على العقد" className="shrink-0">
+          {contractError.messageAr || contractError.messageEn}
+        </Callout>
+      )}
     </Page>
   )
 }

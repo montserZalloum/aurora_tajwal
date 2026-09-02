@@ -435,6 +435,63 @@ function serveMobilization(preview: ApiPreview, commit: Reply = { body: COMMIT_4
   serve('POST', /^\/api\/mobilization\/batches$/, { body: preview })
   serve('GET', new RegExp(`^/api/mobilization/batches/${BATCH}$`), { body: preview })
   serve('POST', new RegExp(`^/api/mobilization/batches/${BATCH}/commit$`), commit)
+  serveCatalogue()
+}
+
+/**
+ * The four catalogue reads the toolbar makes (P1-FIX-27).
+ *
+ * The site, department, work package and job title used to come from `app/src/data` — the
+ * prototype population — which meant the ids this screen posts into
+ * `POST /mobilization/batches` were SEED ids. Against a real database that is a batch
+ * naming a site that does not exist, or, worse, one that does and is somebody else's. They
+ * come from the server now, so the stub has to serve them, and the ids below are the ones
+ * every assertion in this file about `site_id` and `work_package_id` reads back.
+ */
+// `WORK_PACKAGE`, `DEPARTMENT` and `JOB_TITLE` are already the batch's own ids above; the
+// catalogue serves the SAME ones, so what the toolbar picks and what the preview echoes are
+// one id rather than two that happen to agree.
+const SITE = '01SITE0000000000000000SHD'
+const CLIENT = '01CLIENT00000000000000001'
+
+function serveCatalogue() {
+  serve('GET', /^\/api\/sites(\?.*)?$/, {
+    body: {
+      rows: [{ id: SITE, client_id: CLIENT, code: 'SHD', name_ar: 'الشت داون (حشد موسمي)' }],
+      total_row_count: 1,
+      totals: {},
+    },
+  })
+  serve('GET', /^\/api\/sites\/[^/]+\/departments(\?.*)?$/, {
+    body: {
+      rows: [{ id: DEPARTMENT, site_id: SITE, code: 'SCAFF', name_ar: 'السقالات' }],
+      total_row_count: 1,
+      totals: {},
+    },
+  })
+  serve('GET', /^\/api\/work-packages(\?.*)?$/, {
+    body: {
+      rows: [
+        {
+          id: WORK_PACKAGE,
+          client_id: CLIENT,
+          po_number: 'PO-SHD-2026-01',
+          name: 'حشد الشت داون',
+        },
+      ],
+      total_row_count: 1,
+      totals: {},
+    },
+  })
+  serve('GET', /^\/api\/job-titles(\?.*)?$/, {
+    body: {
+      rows: [
+        { id: JOB_TITLE, code: 'SCAFF', name_ar: 'فني سقايل', is_billing_title: true },
+      ],
+      total_row_count: 1,
+      totals: {},
+    },
+  })
 }
 
 function mount() {
@@ -556,7 +613,23 @@ function enterSheet(rows: ApiRow[]) {
  * Send the sheet for its preview. The one primary action on the view (DS-54) posts the
  * batch; the preview modal that follows is what the operator approves.
  */
+/**
+ * The toolbar reads its site, department, work package and job title from the server
+ * (P1-FIX-27), so the batch cannot name any of them until those four have arrived. Waiting
+ * for the site option is waiting for the whole catalogue: they are fetched together and the
+ * site is the one the other three hang off.
+ */
+async function catalogueLoaded() {
+  await waitFor(() =>
+    expect(
+      screen.queryAllByRole('option').some((option) => /الشت داون/.test(option.textContent ?? '')),
+      'the site picker never filled — E-8 posts a batch naming no site',
+    ).toBe(true),
+  )
+}
+
 async function previewSheet() {
+  await catalogueLoaded()
   const [action] = screen.queryAllByRole('button', { name: /إرسال الكشف|معاينة/ })
   if (!action) throw new Error('E-8 has no primary action to send the sheet with')
   fireEvent.click(action)

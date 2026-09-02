@@ -143,8 +143,18 @@ export type BankRow = z.infer<typeof bankRowSchema>
 
 // ---------------------------------------------------------- allowance type
 
-/** What the line IS, which decides where phase 5 puts it — not what it is worth. */
-export const ALLOWANCE_TYPE_KINDS = ['allowance', 'reimbursement', 'bonus'] as const
+/**
+ * What the line IS, which decides where phase 5 puts it — not what it is worth.
+ *
+ * `deduction` is the fourth member and the reason it exists is that half the customer's
+ * catalogue is one: «البدلات والاستقطاعات» is five `AL-…` allowances and five `DD-…`
+ * deductions (social security, the advance instalment, absence, an administrative
+ * deduction, health insurance). Migration 0109 widened the CHECK for exactly that (PD-47)
+ * and this enum did not follow, so `POST /lookups/allowance-types` refused at the
+ * validation pipe what the database would have accepted — the write path for five of the
+ * customer's ten rows was closed while both halves looked correct (P1-FIX-17).
+ */
+export const ALLOWANCE_TYPE_KINDS = ['allowance', 'reimbursement', 'bonus', 'deduction'] as const
 export type AllowanceTypeKind = (typeof ALLOWANCE_TYPE_KINDS)[number]
 
 /**

@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common'
+import { JobTitleController } from './job-title.controller.js'
+import { LookupsController } from './lookups.controller.js'
 
 /**
  * kernel/lookups — the A-6 catalogue (nationalities, contract types, banks,
@@ -11,5 +13,5 @@ import { Module } from '@nestjs/common'
  * one file in one working tree is how a wave loses work. The orchestrator wires
  * the module once; each lane owns only its own module's `controllers` array.
  */
-@Module({ controllers: [] })
+@Module({ controllers: [LookupsController, JobTitleController] })
 export class LookupsModule {}

@@ -1,8 +1,12 @@
 import { useState } from 'react'
-import { Tags, Search, Copy, AlertTriangle, CalendarRange, AlarmClockCheck, ListChecks } from 'lucide-react'
-import { Page, Control, EmptyState } from '../../ui/Page'
+import {
+  Tags, Copy, AlertTriangle, CalendarRange, AlarmClockCheck, ListChecks, Lock, GitCompare,
+} from 'lucide-react'
+import { HOUR_CLASSES, clonePriceListSchema, priceListItemsSchema } from '@tajwal/contracts'
+import type { HourClass, PriceListItemInput, PriceListStatus } from '@tajwal/contracts'
+import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
-import { DataTable, type Col } from '../../ui/DataTable'
+import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
@@ -10,213 +14,333 @@ import { Field, Input } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { fmtDate } from '../../lib/format'
 import { cn } from '../../lib/utils'
-import { PRICE_LISTS, PRICE_ROWS, JOB_TITLES, HOUR_CLASSES, CLIENTS, clientById } from '../../data'
+import {
+  compareMoneyStrings, useClients, useClonePriceList, useCommercialContracts, useGradesOfTitles,
+  useJobTitles, usePriceListItems, usePriceLists, useReplacePriceListItems,
+} from '../../api/org'
+import type { PriceListItemDiffRow, PriceListItemRow, PriceListItemsDiff, PriceListRow } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
 
-/* ── types ─────────────────────────────────────────────────────────────── */
-
-type PriceListEntry = {
-  id: string
-  name: string
-  clientId: string
-  from: string
-  to: string
-  rows: number
-  status: 'سارية' | 'مسودة'
-}
-
-type MatrixRow = {
-  titleCode: string
-  title: string
-  grade: string
-  from: string
-  to: string | null
-  rates: Record<string, number>
-}
-
-const BILLING_TITLES = JOB_TITLES.filter((jt) => jt.isBillingTitle)
-const BASIC_HC = HOUR_CLASSES.find((h) => h.code === 'HC-BASIC')!
-
 /**
- * `PRICE_ROWS` in the shared data layer only carries a matrix for `PL-CL-01`.
- * For every other list this page synthesises a per-client rate matrix from
- * `JOB_TITLES` × `HOUR_CLASSES` — a deterministic scale factor per client,
- * with CL-04 (GAS) deliberately given a flat negotiated OT rate below basic,
- * replicating the real premium-denominator inversion in the corpus (`BR-3`).
+ * A-4 «قوائم الأسعار» (spec §4 · §5, gate.md §3 check 9).
+ *
+ * CONVENTIONS §4's «no bulk change without a preview» wearing a screen. The matrix editor
+ * posts the WHOLE matrix to `?preview=true` first, shows what moved, and writes nothing
+ * until a human confirms — the flag is a query parameter and not a body field precisely
+ * so it cannot be forgotten, and the same payload is posted twice so the two calls differ
+ * in nothing but the flag.
+ *
+ * An ACTIVE list is immutable: a rate the client agreed to and has been invoiced against
+ * is not a field to leave open and refuse. DS-59 — disabled cells and a «مقفل» badge,
+ * never an error after the click — and *clone* is the way through, which copies every
+ * item across where `POST /price-lists` would open an empty list phase 7 reports as a
+ * billing gap on every bucket.
+ *
+ * Every rate is the exact decimal STRING the server sent, from the database to the pixel
+ * (INV-5). `Number("2.6250")` renders "2.625"; at ten thousand billed hours that is 250
+ * JOD, on a rate nobody edited. The premium-inversion warning (PRD-INV-16 / BR-3)
+ * compares those strings by VALUE — `'13.0000' < '5.2000'` is true as TEXT, and a card
+ * that rises the whole way up would raise a false alarm on every supervisor row.
  */
-function buildMatrix(list: PriceListEntry): MatrixRow[] {
-  const clientIdx = CLIENTS.findIndex((c) => c.id === list.clientId)
-  const factor = list.clientId === 'CL-01' ? 1 : +(0.86 + (Math.abs(clientIdx) % 6) * 0.055).toFixed(3)
-  return BILLING_TITLES.map((jt, ti) => {
-    const rates: Record<string, number> = {}
-    for (const hc of HOUR_CLASSES) {
-      if (list.clientId === 'CL-01') {
-        const real = PRICE_ROWS.find((r) => r.listId === 'PL-CL-01' && r.title === jt.name && r.hourClass === hc.label)
-        rates[hc.code] = real ? real.rate : +(jt.saleRate * hc.mult).toFixed(3)
-      } else if (list.clientId === 'CL-04' && hc.code === 'HC-OT1') {
-        // GAS — a flat negotiated OT rate under basic, a commercial term not an error (PRD-INV-16 / BR-3).
-        rates[hc.code] = +(jt.saleRate * factor * 0.82).toFixed(3)
-      } else {
-        rates[hc.code] = +(jt.saleRate * hc.mult * factor).toFixed(3)
-      }
-    }
-    return {
-      titleCode: jt.code, title: jt.name, grade: jt.grade,
-      from: ti % 7 === 0 ? '2026-04-01' : list.from,
-      to: ti === 2 ? '2026-10-31' : null,
-      rates,
-    }
-  })
+
+const STATUS_LABEL_AR: Record<PriceListStatus, string> = {
+  draft: 'مسودة',
+  active: 'سارية',
+  superseded: 'مستبدلة',
 }
 
-function rowHasInversion(row: MatrixRow, rateOf: (row: MatrixRow, hcCode: string) => number) {
-  const basic = rateOf(row, BASIC_HC.code)
-  return HOUR_CLASSES.some((hc) => hc.mult > 1 && rateOf(row, hc.code) < basic)
+const STATUS_TONE: Record<PriceListStatus, 'slate' | 'emerald'> = {
+  draft: 'slate',
+  active: 'emerald',
+  superseded: 'slate',
 }
 
-function RateCell({
-  value, isBasic, inverted, onChange,
-}: { value: number; isBasic: boolean; inverted: boolean; onChange: (v: number) => void }) {
-  return (
-    <span className={cn('inline-flex items-center gap-1', inverted && 'text-red-600')}>
-      {inverted && <AlertTriangle className="w-3 h-3 shrink-0" />}
-      <input
-        type="number" step="0.001" value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className={cn(
-          'num font-bold w-[62px] text-left bg-transparent border rounded px-1 py-0.5',
-          'focus:outline-none focus:ring-1 focus:ring-blue-400',
-          inverted ? 'border-red-300 bg-red-50' : isBasic ? 'border-blue-200 bg-blue-50/50' : 'border-transparent hover:border-slate-300',
-        )}
-      />
-    </span>
-  )
+/** The BILLING hour classes (`HOUR_CLASSES` in the contracts) — not the pay palette. */
+const HOUR_CLASS_LABEL_AR: Record<HourClass, string> = {
+  regular: 'أساسي',
+  overtime: 'إضافي',
+  overtime_holiday: 'إضافي على عطلة',
+  rest_pay: 'بدل راحة',
+  holiday_unworked: 'عطلة غير مشتغلة',
+  non_labor: 'غير عمالة',
 }
+
+/** Classes a rate below basic is a premium inversion on (BR-3). */
+const PREMIUM_CLASSES: HourClass[] = ['overtime', 'overtime_holiday', 'rest_pay', 'holiday_unworked']
+
+const CHANGE_LABEL_AR: Record<PriceListItemDiffRow['change'], string> = {
+  added: 'مضافة',
+  changed: 'معدّلة',
+  removed: 'محذوفة',
+}
+
+const CHANGE_TONE: Record<PriceListItemDiffRow['change'], 'emerald' | 'blue' | 'red'> = {
+  added: 'emerald',
+  changed: 'blue',
+  removed: 'red',
+}
+
+type MatrixRow = { billingTitleId: string; gradeId: string }
+
+const cellKey = (row: MatrixRow, hourClass: HourClass) =>
+  `${row.billingTitleId}|${row.gradeId}|${hourClass}`
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const matrixCells = BILLING_TITLES.length * HOUR_CLASSES.length
-  const basePriceLists: PriceListEntry[] = PRICE_LISTS.map((l) => ({ ...l, rows: matrixCells }))
-  const [extraLists, setExtraLists] = useState<PriceListEntry[]>([])
-  const [selectedId, setSelectedId] = useState(basePriceLists[0].id)
-  const [edited, setEdited] = useState<Record<string, number>>({})
-  const [query, setQuery] = useState('')
-  const [warningsOnly, setWarningsOnly] = useState(false)
-  const [copyOpen, setCopyOpen] = useState(false)
-  const [copyName, setCopyName] = useState('')
-  const [copyFrom, setCopyFrom] = useState('')
-  const [flash, setFlash] = useState<string | null>(null)
+  const [clientId, setClientId] = useState<string>()
+  const [contractId, setContractId] = useState<string>()
+  const [selectedListId, setSelectedListId] = useState<string>()
+  const [edits, setEdits] = useState<Record<string, string>>({})
 
-  const allLists = [...basePriceLists, ...extraLists]
+  const clientsQuery = useClients()
+  const clients = clientsQuery.data?.rows ?? []
+  const client = clients.find((c) => c.id === clientId) ?? clients[0]
 
-  function showFlash(msg: string) {
-    setFlash(msg)
-    window.setTimeout(() => setFlash(null), 2800)
+  const contractsQuery = useCommercialContracts(client?.id)
+  const contracts = contractsQuery.data?.rows ?? []
+  const contract = contracts.find((c) => c.id === contractId) ?? contracts[0]
+
+  const listsQuery = usePriceLists(contract?.id)
+  const lists = listsQuery.data?.rows ?? []
+  const selectedList: PriceListRow | undefined = lists.find((l) => l.id === selectedListId) ?? lists[0]
+  const locked = selectedList !== undefined && selectedList.status !== 'draft'
+
+  const itemsQuery = usePriceListItems(selectedList?.id)
+  const items = itemsQuery.data?.rows ?? []
+
+  const jobTitlesQuery = useJobTitles()
+  const jobTitles = jobTitlesQuery.data?.rows ?? []
+
+  // The matrix axis: one row per (billing title × grade) the SERVER priced, in the order
+  // it sent them. Nothing is invented for a cell there is no row for — an unpriced bucket
+  // is a billing gap phase 7 reports, not a zero.
+  const matrixRows: MatrixRow[] = []
+  const seen = new Set<string>()
+  for (const item of items) {
+    const key = `${item.billing_title_id}|${item.grade_id}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    matrixRows.push({ billingTitleId: item.billing_title_id, gradeId: item.grade_id })
   }
 
-  function rateOf(listId: string) {
-    return (row: MatrixRow, hcCode: string) => edited[`${listId}::${row.titleCode}::${hcCode}`] ?? row.rates[hcCode]
-  }
+  const grades = useGradesOfTitles(Array.from(new Set(matrixRows.map((row) => row.billingTitleId))))
 
-  function listWarningCount(list: PriceListEntry) {
-    const matrix = buildMatrix(list)
-    const rf = rateOf(list.id)
-    return matrix.filter((row) => rowHasInversion(row, rf)).length
-  }
+  const itemAt = (row: MatrixRow, hourClass: HourClass): PriceListItemRow | undefined =>
+    items.find(
+      (item) =>
+        item.billing_title_id === row.billingTitleId &&
+        item.grade_id === row.gradeId &&
+        item.hour_class === hourClass,
+    )
 
-  const filteredLists = allLists.filter((l) => {
-    const q = query.trim()
-    const client = clientById(l.clientId)
-    const matchesQ = !q || l.name.includes(q) || client.name.includes(q) || l.id.includes(q)
-    const matchesWarn = !warningsOnly || listWarningCount(l) > 0
-    return matchesQ && matchesWarn
-  })
+  const rateOf = (row: MatrixRow, hourClass: HourClass): string =>
+    edits[cellKey(row, hourClass)] ?? itemAt(row, hourClass)?.unit_rate ?? ''
 
-  const selected = allLists.find((l) => l.id === selectedId) ?? allLists[0]
-  const matrix = buildMatrix(selected)
-  const rf = rateOf(selected.id)
-  const warningRows = matrix.filter((row) => rowHasInversion(row, rf))
+  const titleName = (id: string) => jobTitles.find((t) => t.id === id)?.name_ar ?? '—'
+  const gradeName = (id: string) => grades.byId.get(id)?.code ?? ''
 
-  function openCopyModal() {
-    setCopyName(`${selected.name} — نسخة`)
-    setCopyFrom('')
-    setCopyOpen(true)
-  }
-
-  function submitCopy() {
-    if (!copyFrom || !copyName) return
-    const newId = `PL-COPY-${extraLists.length + 1}`
-    const entry: PriceListEntry = {
-      id: newId, name: copyName, clientId: selected.clientId,
-      from: copyFrom, to: selected.to, rows: matrix.length * HOUR_CLASSES.length, status: 'مسودة',
-    }
-    // materialise the current effective rates onto the new list, independent of the source going forward
-    setEdited((prev) => {
-      const next = { ...prev }
-      for (const row of matrix) {
-        for (const hc of HOUR_CLASSES) next[`${newId}::${row.titleCode}::${hc.code}`] = rf(row, hc.code)
-      }
-      return next
+  /** BR-3 — decimal comparison, never lexicographic. */
+  function inversionsOf(row: MatrixRow): HourClass[] {
+    const basic = rateOf(row, 'regular')
+    if (basic === '') return []
+    return PREMIUM_CLASSES.filter((hourClass) => {
+      const rate = rateOf(row, hourClass)
+      return rate !== '' && compareMoneyStrings(rate, basic) < 0
     })
-    setExtraLists((prev) => [...prev, entry])
-    setSelectedId(newId)
-    setCopyOpen(false)
-    showFlash(`تم إنشاء «${copyName}» بسريان اعتباراً من ${fmtDate(copyFrom)}`)
   }
 
-  const listCols: Col<PriceListEntry>[] = [
+  const warningRows = matrixRows.filter((row) => inversionsOf(row).length > 0)
+
+  /** The whole matrix, as the bare array `priceListItemsSchema` takes. */
+  function buildPayload(): PriceListItemInput[] {
+    const payload: PriceListItemInput[] = []
+    for (const row of matrixRows) {
+      for (const hourClass of HOUR_CLASSES) {
+        const rate = rateOf(row, hourClass)
+        if (rate === '') continue
+        payload.push({
+          billing_title_id: row.billingTitleId,
+          grade_id: row.gradeId,
+          hour_class: hourClass,
+          unit_rate: rate,
+          uom: itemAt(row, hourClass)?.uom ?? 'hour',
+        })
+      }
+    }
+    return payload
+  }
+
+  // ── the preview → confirm cycle ────────────────────────────────────────────
+  const replaceItems = useReplacePriceListItems()
+  const [diffOpen, setDiffOpen] = useState(false)
+  const [diff, setDiff] = useState<PriceListItemsDiff | null>(null)
+  /** The EXACT payload that was previewed — the apply must resend it unchanged. */
+  const [previewed, setPreviewed] = useState<PriceListItemInput[] | null>(null)
+  const [payloadError, setPayloadError] = useState<string>()
+
+  function reviewChanges() {
+    if (!selectedList || locked) return
+    const payload = buildPayload()
+    const parsed = priceListItemsSchema.safeParse(payload)
+    if (!parsed.success) {
+      setPayloadError('راجع الأسعار: كل خلية سعر عشري موجب بأربع خانات على الأكثر، وخلية واحدة لكل مسمى × درجة × صنف ساعة')
+      return
+    }
+    setPayloadError(undefined)
+    setPreviewed(payload)
+    replaceItems.mutate(
+      { listId: selectedList.id, items: payload, mode: 'preview' },
+      {
+        onSuccess: (preview) => {
+          setDiff(preview)
+          setDiffOpen(true)
+        },
+      },
+    )
+  }
+
+  function applyChanges() {
+    if (!selectedList || !previewed) return
+    replaceItems.mutate(
+      { listId: selectedList.id, items: previewed, mode: 'apply' },
+      {
+        onSuccess: () => {
+          setDiffOpen(false)
+          setDiff(null)
+          setPreviewed(null)
+          setEdits({})
+        },
+      },
+    )
+  }
+
+  // ── clone (the only way through an active list) ────────────────────────────
+  const clonePriceList = useClonePriceList()
+  const [cloneOpen, setCloneOpen] = useState(false)
+  const [cloneFrom, setCloneFrom] = useState('')
+  const [cloneError, setCloneError] = useState<string>()
+
+  function openClone() {
+    setCloneFrom('')
+    setCloneError(undefined)
+    clonePriceList.reset()
+    setCloneOpen(true)
+  }
+
+  function submitClone() {
+    if (!selectedList) return
+    const parsed = clonePriceListSchema.safeParse({ valid_from: cloneFrom })
+    if (!parsed.success) {
+      setCloneError('تاريخ السريان مطلوب — الزوج (الرمز، تاريخ السريان) هو ما يفرّق بين نسختي القائمة')
+      return
+    }
+    setCloneError(undefined)
+    clonePriceList.mutate(
+      { id: selectedList.id, body: parsed.data },
+      {
+        onSuccess: (created) => {
+          setCloneOpen(false)
+          setSelectedListId(created.id)
+          setEdits({})
+        },
+      },
+    )
+  }
+
+  // ── the two tables ─────────────────────────────────────────────────────────
+
+  const listCols: Col<PriceListRow>[] = [
     {
-      key: 'name', header: 'قائمة الأسعار', sticky: true,
-      render: (l) => (
+      key: 'code', header: 'قائمة الأسعار', sticky: true,
+      render: (list) => (
         <div className="min-w-0">
-          <div className="font-bold text-slate-800 truncate">{l.name}</div>
-          <div className="text-[10px] text-slate-400 num truncate">{l.id}</div>
+          <Code className="font-bold text-slate-800">{list.code}</Code>
+          {list.cloned_from_id && <div className="text-[10px] text-slate-400">منسوخة عن نسخة سابقة</div>}
         </div>
       ),
     },
-    { key: 'client', header: 'العميل', render: (l) => <span className="text-[11px]">{clientById(l.clientId).name}</span> },
-    { key: 'period', header: 'السريان', render: (l) => <span className="num text-[11px]">{fmtDate(l.from)} → {fmtDate(l.to)}</span> },
-    { key: 'rows', header: 'الخلايا السعرية', numeric: true, render: (l) => <Num value={l.rows} kind="int" tone="muted" /> },
+    {
+      key: 'range', header: 'السريان',
+      render: (list) => (
+        <span className="text-[11px] flex items-center gap-1">
+          <Code>{fmtDate(list.valid_from)}</Code>
+          <span className="text-slate-300">→</span>
+          {list.valid_to
+            ? <Code>{fmtDate(list.valid_to)}</Code>
+            : <span className="text-emerald-600 font-semibold">مفتوح</span>}
+        </span>
+      ),
+    },
     {
       key: 'status', header: 'الحالة', align: 'center',
-      render: (l) => {
-        const w = listWarningCount(l)
-        return (
-          <span className="flex items-center justify-center gap-1">
-            <Badge tone={l.status === 'سارية' ? 'emerald' : 'slate'} dot>{l.status}</Badge>
-            {w > 0 && <Badge tone="red"><Num value={w} kind="int" /> انعكاس</Badge>}
-          </span>
-        )
-      },
+      render: (list) => (
+        <span className="flex items-center justify-center gap-1">
+          <Badge tone={STATUS_TONE[list.status]} dot={list.status === 'active'}>{STATUS_LABEL_AR[list.status]}</Badge>
+          {list.status !== 'draft' && <Badge tone="slate">مقفل</Badge>}
+        </span>
+      ),
     },
   ]
 
-  const cols: Col<MatrixRow>[] = [
+  const matrixCols: Col<MatrixRow>[] = [
     {
       key: 'title', header: 'المسمى الفوتري', sticky: true,
       render: (row) => (
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="font-bold text-slate-800">{row.title}</span>
-            <Badge tone="slate">{row.grade}</Badge>
-            {rowHasInversion(row, rf) && <AlertTriangle className="w-3 h-3 text-red-500" />}
+            <span className="font-bold text-slate-800">{titleName(row.billingTitleId)}</span>
+            {gradeName(row.gradeId) && <Badge tone="slate" mono>{gradeName(row.gradeId)}</Badge>}
+            {inversionsOf(row).length > 0 && <AlertTriangle className="w-3 h-3 text-red-500" />}
           </div>
-          <div className="text-[10px] text-slate-400 num">{fmtDate(row.from)} → {row.to ? fmtDate(row.to) : 'مفتوح'}</div>
         </div>
       ),
     },
-    ...HOUR_CLASSES.map((hc): Col<MatrixRow> => ({
-      key: hc.code, header: hc.label, sub: `×${hc.mult.toFixed(2)}`, numeric: true,
+    ...HOUR_CLASSES.map((hourClass): Col<MatrixRow> => ({
+      key: hourClass,
+      header: HOUR_CLASS_LABEL_AR[hourClass],
+      numeric: true,
       render: (row) => {
-        const value = rf(row, hc.code)
-        const inverted = hc.mult > 1 && value < rf(row, BASIC_HC.code)
+        const value = rateOf(row, hourClass)
+        const inverted = inversionsOf(row).includes(hourClass)
         return (
-          <RateCell
-            value={value} isBasic={hc.code === BASIC_HC.code} inverted={inverted}
-            onChange={(v) => setEdited((prev) => ({ ...prev, [`${selected.id}::${row.titleCode}::${hc.code}`]: v }))}
+          <input
+            type="text"
+            inputMode="decimal"
+            dir="ltr"
+            value={value}
+            disabled={locked}
+            onChange={(e) => {
+              if (locked) return
+              setEdits((prev) => ({ ...prev, [cellKey(row, hourClass)]: e.target.value }))
+            }}
+            className={cn(
+              'num font-bold w-[76px] text-left bg-transparent border rounded px-1 py-0.5',
+              'focus:outline-none focus:ring-1 focus:ring-blue-400 disabled:text-slate-500 disabled:bg-slate-50',
+              inverted ? 'border-red-300 bg-red-50'
+                : hourClass === 'regular' ? 'border-blue-200 bg-blue-50/50'
+                  : 'border-transparent hover:border-slate-300',
+            )}
           />
         )
       },
     })),
+  ]
+
+  const diffCols: Col<PriceListItemDiffRow>[] = [
+    { key: 'title', header: 'المسمى الفوتري', render: (row) => <span className="font-semibold">{titleName(row.billing_title_id)}</span> },
+    { key: 'grade', header: 'الدرجة', render: (row) => <Badge tone="slate" mono>{gradeName(row.grade_id) || '—'}</Badge> },
+    { key: 'class', header: 'صنف الساعة', render: (row) => HOUR_CLASS_LABEL_AR[row.hour_class] },
+    {
+      key: 'before', header: 'السعر قبل', numeric: true,
+      render: (row) => row.unit_rate_before ? <Num value={row.unit_rate_before} tone="muted" /> : <span className="text-slate-300">—</span>,
+    },
+    {
+      key: 'after', header: 'السعر بعد', numeric: true,
+      render: (row) => row.unit_rate_after ? <Num value={row.unit_rate_after} bold /> : <span className="text-slate-300">—</span>,
+    },
+    {
+      key: 'change', header: 'نوع التغيير', align: 'center',
+      render: (row) => <Badge tone={CHANGE_TONE[row.change]}>{CHANGE_LABEL_AR[row.change]}</Badge>,
+    },
   ]
 
   return (
@@ -225,62 +349,201 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<Tags className="w-4 h-4" />}
       toolbar={
         <>
-          <Control label="بحث">
-            <Search className="w-3 h-3 text-slate-400" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="اسم القائمة، العميل…" className="text-xs bg-transparent border-0 focus:ring-0 focus:outline-none w-44" />
+          <Control label="العميل">
+            <ControlSelect
+              value={client?.id ?? ''}
+              onChange={(e) => { setClientId(e.target.value); setContractId(undefined); setSelectedListId(undefined); setEdits({}) }}
+            >
+              {clients.map((c) => <option key={c.id} value={c.id}>{c.name_ar}</option>)}
+            </ControlSelect>
           </Control>
-          <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer select-none">
-            <input type="checkbox" checked={warningsOnly} onChange={(e) => setWarningsOnly(e.target.checked)} className="w-3.5 h-3.5 rounded border-slate-300 text-red-600" />
-            قوائم فيها تحذير انعكاس فقط
-          </label>
-          <span className="text-[10px] text-slate-400 mr-auto"><Num value={filteredLists.length} kind="int" /> / <Num value={allLists.length} kind="int" /> قائمة</span>
-          {flash && <Callout tone="emerald" className="py-1 px-2"><span className="text-[11px] font-semibold">{flash}</span></Callout>}
+          <Control label="العقد التجاري">
+            <ControlSelect
+              value={contract?.id ?? ''}
+              onChange={(e) => { setContractId(e.target.value); setSelectedListId(undefined); setEdits({}) }}
+            >
+              {contracts.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}
+            </ControlSelect>
+          </Control>
+          <span className="mr-auto" />
+          {(listsQuery.isFetching || itemsQuery.isFetching) && <span className="text-[10px] text-slate-400">جارٍ التحميل…</span>}
         </>
       }
     >
       <div className="flex gap-3 flex-1 min-h-0 items-start">
-        <Card title="قوائم الأسعار" icon={<Tags className="w-3.5 h-3.5" />} refId="§3.2.1" className="w-[380px] shrink-0" bodyClass="p-0">
-          {filteredLists.length === 0
-            ? <EmptyState title="لا توجد قوائم مطابقة" />
-            : <DataTable cols={listCols} rows={filteredLists} rowKey={(l) => l.id} onRowClick={(l) => setSelectedId(l.id)} selectedKey={selectedId} footer countLabel="قائمة" />}
+        <Card
+          title="قوائم الأسعار" icon={<Tags className="w-3.5 h-3.5" />} refId="§3.2.1"
+          className="w-[380px] shrink-0" bodyClass="p-0"
+          footer={<RowCount n={listsQuery.data?.total_row_count ?? 0} label="قائمة" />}
+        >
+          {listsQuery.isError ? (
+            <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل قوائم الأسعار" className="m-3">
+              {listsQuery.error.messageAr || listsQuery.error.messageEn}
+            </Callout>
+          ) : lists.length === 0 ? (
+            <EmptyState title="لا توجد قوائم أسعار لهذا العقد" hint={listsQuery.isPending ? 'جارٍ التحميل…' : undefined} />
+          ) : (
+            <DataTable
+              cols={listCols} rows={lists} rowKey={(list) => list.id}
+              onRowClick={(list) => { setSelectedListId(list.id); setEdits({}) }}
+              selectedKey={selectedList?.id}
+            />
+          )}
         </Card>
 
         <div className="flex-1 min-w-0 space-y-3">
           <Card
-            title={<span className="flex items-center gap-2">مصفوفة الأسعار — {selected.name}<Badge tone="slate">مؤرَّخ بالسريان</Badge></span>}
+            title={
+              <span className="flex items-center gap-2">
+                مصفوفة الأسعار — <Code>{selectedList?.code ?? '—'}</Code>
+                <Badge tone="slate">مؤرَّخ بالسريان</Badge>
+                {locked && <Badge tone="slate"><Lock className="w-2.5 h-2.5" />مقفل</Badge>}
+              </span>
+            }
             icon={<CalendarRange className="w-3.5 h-3.5" />}
             refId="§3.2.1 · FR-BIL-6"
-            actions={<Button variant="secondary" icon={<Copy className="w-3.5 h-3.5" />} onClick={openCopyModal}>نسخ إلى قائمة جديدة بتاريخ سريان</Button>}
+            actions={
+              <span className="flex items-center gap-2">
+                <Button
+                  variant="primary" icon={<GitCompare className="w-3.5 h-3.5" />}
+                  disabled={locked || matrixRows.length === 0 || replaceItems.isPending}
+                  onClick={reviewChanges}
+                >
+                  مراجعة التغييرات
+                </Button>
+                <Button
+                  variant="secondary" icon={<Copy className="w-3.5 h-3.5" />}
+                  disabled={!selectedList} onClick={openClone}
+                >
+                  نسخ إلى قائمة جديدة بتاريخ سريان
+                </Button>
+              </span>
+            }
+            footer={<RowCount n={itemsQuery.data?.total_row_count ?? 0} label="خلية سعرية" />}
           >
+            {locked && (
+              <Callout tone="slate" icon={<Lock className="w-3.5 h-3.5" />} title="قائمة سارية — غير قابلة للتعديل" right={<RefTag>INV-15</RefTag>} className="mb-3">
+                الأسعار في هذه القائمة اتفق عليها العميل وفُوتر عليها. تغيير أي سعر يكون بنسخ القائمة إلى مسودة جديدة بتاريخ سريان، لا بتحرير هذه.
+              </Callout>
+            )}
+
             <div className="grid grid-cols-3 gap-3 mb-3">
-              <KpiCard label="مسميات فوترية مسعّرة" value={<Num value={BILLING_TITLES.length} kind="int" />} icon={<ListChecks className="w-4 h-4" />} tone="blue" context={`لعميل ${clientById(selected.clientId).name}`} />
-              <KpiCard label="أصناف الساعات" value={<Num value={HOUR_CLASSES.length} kind="int" />} icon={<AlarmClockCheck className="w-4 h-4" />} tone="slate" context="أساسي … إضافي على عطلة" />
-              <KpiCard label="تحذيرات انعكاس العلاوة" value={<Num value={warningRows.length} kind="int" />} icon={<AlertTriangle className="w-4 h-4" />} tone={warningRows.length > 0 ? 'red' : 'emerald'} context="PRD-INV-16 · BR-3" />
+              <KpiCard
+                label="مسميات فوترية مسعّرة"
+                value={<Num value={matrixRows.length} kind="int" />}
+                icon={<ListChecks className="w-4 h-4" />} tone="blue"
+                context={contract ? `للعقد ${contract.code}` : '—'}
+              />
+              <KpiCard
+                label="أصناف الساعات"
+                value={<Num value={HOUR_CLASSES.length} kind="int" />}
+                icon={<AlarmClockCheck className="w-4 h-4" />} tone="slate"
+                context="مجموعة الفوترة المغلقة"
+              />
+              <KpiCard
+                label="تحذيرات انعكاس العلاوة"
+                value={<Num value={warningRows.length} kind="int" />}
+                icon={<AlertTriangle className="w-4 h-4" />}
+                tone={warningRows.length > 0 ? 'red' : 'emerald'}
+                context="PRD-INV-16 · BR-3"
+              />
             </div>
 
             {warningRows.length > 0 && (
               <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تحذير انعكاس العلاوة" right={<RefTag>PRD-INV-16 · BR-3</RefTag>} className="mb-3">
-                <Num value={warningRows.length} kind="int" bold /> مسمى فوتري فيه صنف ساعة إضافي بسعر أقل من السعر الأساسي — لا يُرفض تلقائياً (قد يكون شرطاً تعاقدياً كحالة الغاز)، لكنه يستوجب إقراراً صريحاً قبل الاعتماد: {warningRows.map((r) => r.title).join('، ')}.
+                <Num value={warningRows.length} kind="int" bold /> مسمى فوتري فيه صنف ساعة إضافي بسعر أقل من السعر الأساسي — لا يُرفض تلقائياً (قد يكون شرطاً تعاقدياً)، لكنه يستوجب إقراراً صريحاً قبل الاعتماد.
               </Callout>
             )}
 
-            <DataTable cols={cols} rows={matrix} rowKey={(r) => r.titleCode} footer countLabel="مسمى فوتري" dense />
+            {payloadError && (
+              <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم تُرسل المصفوفة" className="mb-3">
+                {payloadError}
+              </Callout>
+            )}
+
+            {itemsQuery.isError ? (
+              <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل بنود القائمة">
+                {itemsQuery.error.messageAr || itemsQuery.error.messageEn}
+              </Callout>
+            ) : matrixRows.length === 0 ? (
+              <EmptyState
+                title="لا توجد بنود سعرية في هذه القائمة"
+                hint={itemsQuery.isPending
+                  ? 'جارٍ التحميل…'
+                  : 'لم يُسعَّر أي مسمى فوتري بعد. الخلية غير الموجودة فجوة فوترة تُبلَّغ في المرحلة السابعة، لا سعر صفر.'}
+              />
+            ) : (
+              <DataTable cols={matrixCols} rows={matrixRows} rowKey={(row) => `${row.billingTitleId}|${row.gradeId}`} dense />
+            )}
           </Card>
         </div>
       </div>
 
+      {/* ── the preview modal: nothing is written until this is confirmed ──── */}
       <Modal
-        open={copyOpen} onClose={() => setCopyOpen(false)}
-        title="نسخ إلى قائمة جديدة بتاريخ سريان" icon={<Copy className="w-4 h-4" />} refId={selected.id}
-        footer={<>
-          <Button variant="ghost" onClick={() => setCopyOpen(false)}>إلغاء</Button>
-          <Button variant="primary" icon={<Copy className="w-3.5 h-3.5" />} onClick={submitCopy} disabled={!copyFrom || !copyName}>إنشاء النسخة</Button>
-        </>}
+        open={diffOpen && diff !== null}
+        onClose={() => setDiffOpen(false)}
+        title="مراجعة تغييرات المصفوفة قبل الحفظ"
+        icon={<GitCompare className="w-4 h-4" />}
+        refId={selectedList?.code}
+        width="max-w-4xl"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setDiffOpen(false)}>إلغاء</Button>
+            <Button variant="primary" onClick={applyChanges} disabled={replaceItems.isPending}>تأكيد الحفظ</Button>
+          </>
+        }
       >
-        <Field label="اسم القائمة الجديدة" required><Input value={copyName} onChange={(e) => setCopyName(e.target.value)} /></Field>
-        <Field label="ساري اعتباراً من" required hint="تُنسخ كل معدلات المصفوفة الحالية كنقطة بداية للقائمة الجديدة"><Input type="date" numeric value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)} /></Field>
+        {replaceItems.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="رفض الخادم حفظ المصفوفة">
+            {replaceItems.error.messageAr || replaceItems.error.messageEn}
+          </Callout>
+        )}
+        {diff && (
+          <>
+            <Callout tone="blue" title="ما الذي سيتغيّر" right={<RefTag>CONVENTIONS §4</RefTag>}>
+              <span className="flex items-center gap-3 flex-wrap">
+                <span>مضافة <Num value={diff.totals.added} kind="int" bold /></span>
+                <span>معدّلة <Num value={diff.totals.changed} kind="int" bold /></span>
+                <span>محذوفة <Num value={diff.totals.removed} kind="int" bold /></span>
+                <span>دون تغيير <Num value={diff.totals.unchanged} kind="int" bold /> خلية</span>
+              </span>
+            </Callout>
+            {diff.rows.length === 0 ? (
+              <EmptyState title="لا توجد تغييرات في هذه المصفوفة" />
+            ) : (
+              <DataTable cols={diffCols} rows={diff.rows} rowKey={(row) => `${row.billing_title_id}|${row.grade_id}|${row.hour_class}`} dense />
+            )}
+            <RowCount n={diff.total_row_count} label="تغيير" />
+            <p className="text-[11px] text-slate-500">
+              الحذف ليس تفصيلاً: الخلية المحذوفة تتوقف عن التسعير، وتُبلَّغ في المرحلة السابعة كفجوة فوترة على فاتورة الشهر التالي.
+            </p>
+          </>
+        )}
+      </Modal>
+
+      {/* ── clone ─────────────────────────────────────────────────────────── */}
+      <Modal
+        open={cloneOpen} onClose={() => setCloneOpen(false)}
+        title="نسخ إلى قائمة جديدة بتاريخ سريان" icon={<Copy className="w-4 h-4" />}
+        refId={selectedList?.code}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCloneOpen(false)}>إلغاء</Button>
+            <Button variant="primary" icon={<Copy className="w-3.5 h-3.5" />} onClick={submitClone} disabled={clonePriceList.isPending}>إنشاء النسخة</Button>
+          </>
+        }
+      >
+        {clonePriceList.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر إنشاء النسخة">
+            {clonePriceList.error.messageAr || clonePriceList.error.messageEn}
+          </Callout>
+        )}
+        <Field label="ساري اعتباراً من" required error={cloneError} hint="تُنسخ كل بنود القائمة المصدر كنقطة بداية للمسودة الجديدة">
+          <Input type="date" numeric value={cloneFrom} onChange={(e) => setCloneFrom(e.target.value)} />
+        </Field>
         <div className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded p-2">
-          المصدر: <Code>{selected.id}</Code> — <Num value={BILLING_TITLES.length} kind="int" /> مسمى × <Num value={HOUR_CLASSES.length} kind="int" /> أصناف ساعة = <Num value={matrixCells} kind="int" bold /> خلية سعرية.
+          النسخة تحتفظ برمز القائمة المصدر؛ الزوج (الرمز، تاريخ السريان) هو ما يفرّق بين النسختين. إنشاء قائمة جديدة فارغة شيء آخر تماماً: كل خلية فيها فجوة فوترة.
         </div>
       </Modal>
     </Page>

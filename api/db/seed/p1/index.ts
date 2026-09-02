@@ -49,6 +49,7 @@ import { loadMergeCandidates, loadBadgeSightings } from './merge-and-sightings.j
 import { loadOrg } from './org.js'
 import { loadPersons } from './persons.js'
 import { loadPriceLists } from './price-lists.js'
+import { loadPhase1ReasonCodes } from './reason-codes.js'
 import { loadUserLinks } from './users.js'
 import { loadWitnesses } from './witness-persons.js'
 
@@ -93,6 +94,16 @@ export async function seedUserLinks(): Promise<void> {
 }
 
 /**
+ * 9. The reason codes phase 1's own sensitive actions need (P1-FIX-21). Not in
+ * `packages/seed-data`, because they are not the customer's data: `person_merge.
+ * reason_code_id` is NOT NULL and no seeded domain is a merge, so E-5's execute was wired
+ * to a picker with nothing in it.
+ */
+export async function seedPhase1ReasonCodes(): Promise<void> {
+  await loadPhase1ReasonCodes()
+}
+
+/**
  * The phase-1 seed, in dependency order. Called by `seedAll()` after the phase-0
  * reference load, because every table here points at `legal_entity`, `role` or
  * `site_profile`.
@@ -112,4 +123,5 @@ export async function seedPhase1(): Promise<void> {
   await seedMergeCandidates()
   await seedBadgeSightings()
   await seedUserLinks()
+  await seedPhase1ReasonCodes()
 }

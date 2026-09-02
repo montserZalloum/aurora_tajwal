@@ -45,6 +45,18 @@ export {
 } from './rules/kinds.js'
 export type { RuleKind } from './rules/kinds.js'
 
+export {
+  TAG_SUBJECT_KINDS,
+  closeTagMembershipSchema,
+  createTagMembershipSchema,
+  createTagSchema,
+} from './rules/tags.js'
+export type {
+  CloseTagMembershipInput,
+  CreateTagInput,
+  CreateTagMembershipInput,
+  TagSubjectKind,
+} from './rules/tags.js'
 export { TRACE_LAYER_BY_KIND, TRACE_STEP_KINDS, toDisplayTrace } from './rules/trace.js'
 export type { ResolutionTrace, ResolutionTraceStep, TraceStepKind } from './rules/trace.js'
 
@@ -115,6 +127,9 @@ export type {
 export {
   ATTENDANCE_TYPES,
   PAY_RATE_KINDS,
+  SS_EMPLOYEE_RATE,
+  SS_EMPLOYER_RATE,
+  SS_MIN_DAYS,
   dateString,
   moneyString,
   positiveMoneyString,

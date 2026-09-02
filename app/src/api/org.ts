@@ -1,0 +1,721 @@
+import { useContext } from 'react'
+import {
+  QueryClient,
+  QueryClientContext,
+  useMutation,
+  useQueries,
+  useQuery,
+  type UseMutationResult,
+  type UseQueryResult,
+} from '@tanstack/react-query'
+import type {
+  ClientRow,
+  ClientStatus,
+  ClonePriceListInput,
+  CloseDepartmentInput,
+  CommercialContractRow,
+  CommercialContractSuccessorInput,
+  CreateClientInput,
+  CreateCommercialContractInput,
+  CreateDepartmentInput,
+  DepartmentRow,
+  GradeRow,
+  JobTitleRow,
+  PriceListItemDiffRow,
+  PriceListItemInput,
+  PriceListItemRow,
+  PriceListRow,
+  SiteRow,
+  UpdateClientInput,
+  UpdateCommercialContractInput,
+  UpdateDepartmentInput,
+  UpdateWorkPackageInput,
+  WorkPackageRow,
+  WorkPackageStatus,
+} from '@tajwal/contracts'
+import { api, type ApiError } from './client'
+
+/**
+ * Hooks over `kernel/org` — clients, commercial contracts, sites, dated departments,
+ * work packages and price lists (spec §4 and §5; A-1 · A-2 · A-3 · A-4).
+ *
+ * Same shape as `./rules.ts`, the reference module. Four things this module exists to
+ * hold down, repeated once here rather than at every call site:
+ *
+ *   **Money and coordinates stay STRINGS.** `budget` and `unit_rate` are NUMERIC(18,4)
+ *   and `geo_lat`/`geo_lng` are NUMERIC(9,6); the API sends "185000.0000", never a JS
+ *   number, and nothing in this file or a caller runs `Number()` / `parseFloat()` over
+ *   one (INV-5, CONVENTIONS §6). The two decimal helpers at the bottom exist so a screen
+ *   that has to ADD or COMPARE those figures — A-3's budget KPI, A-4's premium-inversion
+ *   check — can do it without ever parsing one into a float.
+ *
+ *   **A commercial contract that has started is amended by a SUCCESSOR ROW.** An in-place
+ *   `PUT` is legal only while `valid_from` is still in the future; after that the server
+ *   answers 409 `DatedRowStarted` and `useCreateContractSuccessor` is the only way through
+ *   (migration 0101, A-1's version timeline).
+ *
+ *   **A department is closed, never deleted** (INV-10). `useCloseDepartment` posts
+ *   `{closed_on, reason}` — the reason is REQUIRED on the input type because §5.8 makes
+ *   the close sensitive, and a hook that defaulted it to an empty string would be the
+ *   untraceable adjustment BR-16 exists to stop.
+ *
+ *   **No bulk price change without a preview** (CONVENTIONS §4). `useReplacePriceListItems`
+ *   takes the mode as an argument and puts it on the QUERY STRING, exactly as
+ *   `PriceListController.replaceItems` reads it — the body is the bare matrix in both
+ *   modes, so the same payload is posted twice and the two calls differ in nothing but
+ *   the flag.
+ *
+ * Every hook survives being called with NO `<QueryClientProvider>` above it:
+ * `app/test/render.test.tsx` mounts all 81 screens bare, and TanStack Query v5 throws at
+ * render without a client. See `useAmbientClient` below.
+ */
+
+// ── the provider-less render-smoke-test escape hatch (mirrors ./rules.ts) ─────
+
+const FALLBACK_QUERY_CLIENT = new QueryClient({
+  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+})
+
+function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
+  const ctx = useContext(QueryClientContext)
+  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
+}
+
+// ── shapes (CONVENTIONS §4 envelope; rows are the contracts' own row types) ───
+
+export type ListResponse<T> = { rows: T[]; total_row_count: number; totals: Record<string, unknown> }
+
+export type {
+  ClientRow,
+  CommercialContractRow,
+  DepartmentRow,
+  GradeRow,
+  JobTitleRow,
+  PriceListItemDiffRow,
+  PriceListItemRow,
+  PriceListRow,
+  SiteRow,
+  WorkPackageRow,
+}
+
+/**
+ * `POST /commercial-contracts/{id}/successor` answers with the PAIR the repository
+ * writes in one transaction: the predecessor closed at `effective_from` and the
+ * successor opened on it. The pair is the point — a response carrying only the new row
+ * would leave the caller asserting the absence of an overlap rather than the presence
+ * of a chain.
+ */
+export type ContractSuccession = {
+  predecessor: CommercialContractRow
+  successor: CommercialContractRow
+}
+
+/**
+ * The wire shape of `PUT /price-lists/{id}/items` in BOTH modes
+ * (`PriceListItemsDiffResponse`, `price-list.controller.ts`). The three named arrays sit
+ * beside the flat `rows` deliberately: those counts are the sentence A-4's modal leads
+ * with, and `totals.unchanged` is stated rather than left to be inferred from a
+ * subtraction the client would have to compute itself.
+ */
+export type PriceListItemsDiff = {
+  price_list_id: string
+  mode: 'preview' | 'apply'
+  rows: PriceListItemDiffRow[]
+  added: PriceListItemDiffRow[]
+  changed: PriceListItemDiffRow[]
+  removed: PriceListItemDiffRow[]
+  total_row_count: number
+  totals: { added: number; changed: number; removed: number; unchanged: number }
+}
+
+export type ClientListParams = { status?: ClientStatus | ''; q?: string }
+export type WorkPackageListParams = { client?: string; contract?: string; status?: WorkPackageStatus | '' }
+export type DepartmentListParams = { asOf?: string; includeClosed?: boolean }
+
+// ── query keys ───────────────────────────────────────────────────────────────
+
+const KEYS = {
+  clients: (params?: ClientListParams) => ['org', 'clients', 'list', params ?? {}] as const,
+  clientsAll: () => ['org', 'clients'] as const,
+  contracts: (clientId: string | undefined, asOf?: string) =>
+    ['org', 'clients', clientId, 'commercial-contracts', asOf ?? null] as const,
+  contractsOf: (clientId: string | undefined) => ['org', 'clients', clientId, 'commercial-contracts'] as const,
+  sites: (clientId: string | undefined) => ['org', 'sites', 'list', clientId ?? null] as const,
+  sitesAll: () => ['org', 'sites'] as const,
+  departments: (siteId: string | undefined, params: DepartmentListParams) =>
+    ['org', 'sites', siteId, 'departments', params.asOf ?? null, params.includeClosed ?? false] as const,
+  departmentsOf: (siteId: string | undefined) => ['org', 'sites', siteId, 'departments'] as const,
+  workPackages: (params?: WorkPackageListParams) => ['org', 'work-packages', 'list', params ?? {}] as const,
+  workPackagesAll: () => ['org', 'work-packages'] as const,
+  priceLists: (contractId: string | undefined) => ['org', 'price-lists', 'list', contractId] as const,
+  priceListsAll: () => ['org', 'price-lists'] as const,
+  priceListItems: (listId: string | undefined) => ['org', 'price-lists', listId, 'items'] as const,
+  jobTitles: () => ['org', 'job-titles', 'list'] as const,
+  grades: (titleId: string | undefined) => ['org', 'job-titles', titleId, 'grades'] as const,
+}
+
+function qs(pairs: Array<[string, string | undefined]>): string {
+  const search = new URLSearchParams()
+  for (const [key, value] of pairs) if (value !== undefined && value !== '') search.set(key, value)
+  const query = search.toString()
+  return query ? `?${query}` : ''
+}
+
+// ── clients (A-1) ────────────────────────────────────────────────────────────
+
+/**
+ * `GET /clients?status=&q=` — the server owns the filter. `q` matches the code and both
+ * names and `status` is the API enum, never the Arabic label: a screen that puts «قيد
+ * التجديد» on the query string asks for a status no CHECK constraint allows, and the
+ * empty answer looks like a fact about the business rather than a mistranslation.
+ */
+export function useClients(params?: ClientListParams): UseQueryResult<ListResponse<ClientRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([
+    ['status', params?.status],
+    ['q', params?.q],
+  ])
+  return useQuery(
+    {
+      queryKey: KEYS.clients(params),
+      queryFn: () => api.get<ListResponse<ClientRow>>(`/clients${query}`),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+/**
+ * `GET /clients/{id}/commercial-contracts` — the WHOLE chain of every code the client
+ * has, ordered by `(code, valid_from)`. `asOf` is deliberately optional and left unset by
+ * A-1: a timeline built from an as-of query is a timeline with one entry in it.
+ */
+export function useCommercialContracts(
+  clientId: string | undefined,
+  asOf?: string,
+): UseQueryResult<ListResponse<CommercialContractRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([['as_of', asOf]])
+  return useQuery(
+    {
+      queryKey: KEYS.contracts(clientId, asOf),
+      queryFn: () =>
+        api.get<ListResponse<CommercialContractRow>>(`/clients/${clientId}/commercial-contracts${query}`),
+      enabled: hasProvider && !!clientId,
+    },
+    client,
+  )
+}
+
+/**
+ * The same read for SEVERAL clients at once (A-3): a work package row carries
+ * `commercial_contract_id` and nothing else about the contract, and the code a billing
+ * clerk matches against the client's paperwork lives on the contract. There is no bare
+ * `GET /commercial-contracts` — a contract has no meaning outside its client — so this is
+ * one request per client that actually appears in the list, never one per row.
+ */
+export function useCommercialContractsOfClients(clientIds: string[]): {
+  byId: Map<string, CommercialContractRow>
+  isPending: boolean
+} {
+  const { client, hasProvider } = useAmbientClient()
+  return useQueries(
+    {
+      queries: clientIds.map((clientId) => ({
+        queryKey: KEYS.contracts(clientId),
+        queryFn: () =>
+          api.get<ListResponse<CommercialContractRow>>(`/clients/${clientId}/commercial-contracts`),
+        enabled: hasProvider && !!clientId,
+      })),
+      combine: (results) => ({
+        byId: new Map(
+          results.flatMap((result) => (result.data?.rows ?? []).map((row) => [row.id, row] as const)),
+        ),
+        isPending: results.some((result) => result.isPending),
+      }),
+    },
+    client,
+  )
+}
+
+/** `POST /clients` — the list is the source of truth, so it is re-read, never spliced. */
+export function useCreateClient(): UseMutationResult<ClientRow, ApiError, CreateClientInput> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: CreateClientInput) => api.post<ClientRow>('/clients', body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.clientsAll() })
+      },
+    },
+    client,
+  )
+}
+
+/** `PUT /clients/{id}` — a FULL replacement (`updateClientSchema` IS the create shape). */
+export function useUpdateClient(): UseMutationResult<
+  ClientRow,
+  ApiError,
+  { id: string; body: UpdateClientInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: UpdateClientInput }) =>
+        api.put<ClientRow>(`/clients/${id}`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.clientsAll() })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /clients/{id}/archive` — INV-10: nothing in this system is deleted. `archived_at`
+ * is set and the row stays, because every contract, site, invoice and audit event that
+ * ever pointed at this client must keep resolving. No mandatory reason: §5.8 does not
+ * list client archival, and `ClientController.archive` says so in a comment.
+ */
+export function useArchiveClient(): UseMutationResult<ClientRow, ApiError, string> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (clientId: string) => api.post<ClientRow>(`/clients/${clientId}/archive`),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.clientsAll() })
+      },
+    },
+    client,
+  )
+}
+
+// ── commercial contracts (A-1) ───────────────────────────────────────────────
+
+export function useCreateCommercialContract(): UseMutationResult<
+  CommercialContractRow,
+  ApiError,
+  CreateCommercialContractInput
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: CreateCommercialContractInput) =>
+        api.post<CommercialContractRow>('/commercial-contracts', body),
+      onSuccess: (row) => {
+        void client.invalidateQueries({ queryKey: KEYS.contractsOf(row.client_id) })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `PUT /commercial-contracts/{id}` — legal ONLY while `valid_from` is in the future. The
+ * body is the whole row (`updateCommercialContractSchema` IS the create schema): every
+ * field carries a `.default()`, so a body that simply does not mention `status` writes
+ * `active` over a contract that is `renewing`. A started row comes back 409
+ * `DatedRowStarted`; the caller renders that inline on the dates.
+ */
+export function useUpdateCommercialContract(): UseMutationResult<
+  CommercialContractRow,
+  ApiError,
+  { id: string; clientId: string; body: UpdateCommercialContractInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; clientId: string; body: UpdateCommercialContractInput }) =>
+        api.put<CommercialContractRow>(`/commercial-contracts/${id}`, body),
+      onSuccess: (_row, { clientId }) => {
+        void client.invalidateQueries({ queryKey: KEYS.contractsOf(clientId) })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /commercial-contracts/{id}/successor` — the changed fields plus `effective_from`,
+ * which closes the predecessor and opens the successor in one transaction. `client_id`
+ * and `code` are absent from the payload by design: a successor is the same contract
+ * under the same code, and the exclusion constraint keys on the pair.
+ */
+export function useCreateContractSuccessor(): UseMutationResult<
+  ContractSuccession,
+  ApiError,
+  { id: string; clientId: string; body: CommercialContractSuccessorInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; clientId: string; body: CommercialContractSuccessorInput }) =>
+        api.post<ContractSuccession>(`/commercial-contracts/${id}/successor`, body),
+      onSuccess: (_pair, { clientId }) => {
+        void client.invalidateQueries({ queryKey: KEYS.contractsOf(clientId) })
+      },
+    },
+    client,
+  )
+}
+
+// ── sites and departments (A-2) ──────────────────────────────────────────────
+
+export function useSites(clientId?: string): UseQueryResult<ListResponse<SiteRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([['client', clientId]])
+  return useQuery(
+    {
+      queryKey: KEYS.sites(clientId),
+      queryFn: () => api.get<ListResponse<SiteRow>>(`/sites${query}`),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+/**
+ * `GET /sites/{id}/departments?as_of=&include_closed=` — spec §5's
+ * `useDepartments(siteId, asOf)`.
+ *
+ * A department is a DATED entity: without `include_closed` the answer is the as-of list
+ * (`opened_on <= as_of AND (closed_on IS NULL OR as_of < closed_on)`), so a code that
+ * closed and came back is ONE of its two rows and never both. `includeClosed` asks for
+ * the whole history instead — the only way to see the pair, and the only way to keep a
+ * department in front of the reader after they have just closed it.
+ */
+export function useDepartments(
+  siteId: string | undefined,
+  params: DepartmentListParams = {},
+): UseQueryResult<ListResponse<DepartmentRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([
+    ['as_of', params.asOf],
+    ['include_closed', params.includeClosed ? 'true' : undefined],
+  ])
+  return useQuery(
+    {
+      queryKey: KEYS.departments(siteId, params),
+      queryFn: () => api.get<ListResponse<DepartmentRow>>(`/sites/${siteId}/departments${query}`),
+      enabled: hasProvider && !!siteId,
+    },
+    client,
+  )
+}
+
+export function useCreateDepartment(): UseMutationResult<DepartmentRow, ApiError, CreateDepartmentInput> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: CreateDepartmentInput) => api.post<DepartmentRow>('/departments', body),
+      onSuccess: (row) => {
+        void client.invalidateQueries({ queryKey: KEYS.departmentsOf(row.site_id) })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `PUT /departments/{id}` — a full replacement, and deliberately unable to carry
+ * `closed_on`: a department is opened by this payload and CLOSED by
+ * `closeDepartmentSchema`, which is sensitive and carries a reason. An edit form that
+ * could set a closing date would be a way to close a department with no reason attached
+ * and no audit event that says who.
+ */
+export function useUpdateDepartment(): UseMutationResult<
+  DepartmentRow,
+  ApiError,
+  { id: string; siteId: string; body: UpdateDepartmentInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; siteId: string; body: UpdateDepartmentInput }) =>
+        api.put<DepartmentRow>(`/departments/${id}`, body),
+      onSuccess: (_row, { siteId }) => {
+        void client.invalidateQueries({ queryKey: KEYS.departmentsOf(siteId) })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /departments/{id}/close` — sensitive (§5.8). `reason` is a required field on the
+ * input type rather than an optional one: `reasonText` is `min(3)` because "mandatory"
+ * has to mean something more than a non-empty string, and the answer to "why did Cementra
+ * stop having a production department in May?" is written at the moment somebody knows
+ * it or it is never written.
+ */
+export function useCloseDepartment(): UseMutationResult<
+  DepartmentRow,
+  ApiError,
+  { id: string; siteId: string; body: CloseDepartmentInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; siteId: string; body: CloseDepartmentInput }) =>
+        api.post<DepartmentRow>(`/departments/${id}/close`, body),
+      onSuccess: (_row, { siteId }) => {
+        void client.invalidateQueries({ queryKey: KEYS.departmentsOf(siteId) })
+      },
+    },
+    client,
+  )
+}
+
+// ── work packages (A-3) ──────────────────────────────────────────────────────
+
+/** `GET /work-packages?client=&contract=&status=` — the endpoint's own filters (FR-BIL-9). */
+export function useWorkPackages(
+  params?: WorkPackageListParams,
+): UseQueryResult<ListResponse<WorkPackageRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([
+    ['client', params?.client],
+    ['contract', params?.contract],
+    ['status', params?.status],
+  ])
+  return useQuery(
+    {
+      queryKey: KEYS.workPackages(params),
+      queryFn: () => api.get<ListResponse<WorkPackageRow>>(`/work-packages${query}`),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+/**
+ * `PUT /work-packages/{id}` — a full-body replacement. `WorkPackageRepository.update`
+ * writes every column unconditionally, so a body carrying `{status}` alone does not patch
+ * the status: it blanks the PO number, the name, the budget and both dates.
+ */
+export function useUpdateWorkPackage(): UseMutationResult<
+  WorkPackageRow,
+  ApiError,
+  { id: string; body: UpdateWorkPackageInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: UpdateWorkPackageInput }) =>
+        api.put<WorkPackageRow>(`/work-packages/${id}`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.workPackagesAll() })
+      },
+    },
+    client,
+  )
+}
+
+// ── price lists (A-4) ────────────────────────────────────────────────────────
+
+/**
+ * `GET /price-lists?contract=` — the contract is REQUIRED, not defaulted:
+ * `price_list.commercial_contract_id` is NOT NULL, "every price list in the estate" is
+ * not a screen A-4 has, and a bare call is answered 422 by `PriceListController.list`
+ * rather than silently crossing client boundaries.
+ */
+export function usePriceLists(contractId: string | undefined): UseQueryResult<ListResponse<PriceListRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.priceLists(contractId),
+      queryFn: () => api.get<ListResponse<PriceListRow>>(`/price-lists?contract=${encodeURIComponent(contractId ?? '')}`),
+      enabled: hasProvider && !!contractId,
+    },
+    client,
+  )
+}
+
+export function usePriceListItems(
+  listId: string | undefined,
+): UseQueryResult<ListResponse<PriceListItemRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.priceListItems(listId),
+      queryFn: () => api.get<ListResponse<PriceListItemRow>>(`/price-lists/${listId}/items`),
+      enabled: hasProvider && !!listId,
+    },
+    client,
+  )
+}
+
+/**
+ * `PUT /price-lists/{id}/items[?preview=true]` — the whole matrix in one payload, and
+ * nothing else. The preview flag is a QUERY PARAMETER and not a body field (CONVENTIONS
+ * §4): a mode field inside the body has a default, and the default of a forgotten field
+ * is a bulk write nobody previewed. `preview` writes nothing; `apply` saves the identical
+ * computation and hands the same diff back.
+ *
+ * The two calls carry DIFFERENT Idempotency-Keys — the client mints a fresh ULID per
+ * request and no caller may pin one here. `idempotency_key` is keyed on (key, actor)
+ * alone, not on the method or the path, so replaying the preview's key on the apply would
+ * return the STORED preview response: the operator sees the same diff, the screen says it
+ * saved, and nothing was written.
+ */
+export function useReplacePriceListItems(): UseMutationResult<
+  PriceListItemsDiff,
+  ApiError,
+  { listId: string; items: PriceListItemInput[]; mode: 'preview' | 'apply' }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ listId, items, mode }: { listId: string; items: PriceListItemInput[]; mode: 'preview' | 'apply' }) =>
+        api.put<PriceListItemsDiff>(
+          `/price-lists/${listId}/items${mode === 'preview' ? '?preview=true' : ''}`,
+          items,
+        ),
+      onSuccess: (diff, { listId, mode }) => {
+        // A preview writes nothing, so nothing it returns may invalidate a read.
+        if (mode === 'apply') {
+          void client.invalidateQueries({ queryKey: KEYS.priceListItems(listId) })
+          void client.invalidateQueries({ queryKey: KEYS.priceListsAll() })
+        }
+        return diff
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /price-lists/{id}/clone` — the only way to change an ACTIVE list. The clone opens
+ * as a `draft` at `valid_from` with every item copied across; `POST /price-lists` opens an
+ * EMPTY one, and phase 7 would report every bucket on it as a billing gap. The list is
+ * re-read rather than spliced, so the row on screen is the row the server made.
+ */
+export function useClonePriceList(): UseMutationResult<
+  PriceListRow,
+  ApiError,
+  { id: string; body: ClonePriceListInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: ClonePriceListInput }) =>
+        api.post<PriceListRow>(`/price-lists/${id}/clone`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.priceListsAll() })
+      },
+    },
+    client,
+  )
+}
+
+// ── the label source for A-4's matrix axis ───────────────────────────────────
+//
+// A `price_list_item` row carries `billing_title_id`, `grade_id` and `hour_class` — ids
+// and an enum. «المسمى الفوتري» is a NAME, and a ULID in that column is not a billing
+// title anybody can check a rate card against. `GET /job-titles` and
+// `GET /job-titles/{id}/grades` are §4's routes for it; they belong to the lookups module
+// (A-5/A-6) as WRITE surfaces, and these two read-only hooks are declared here so A-4
+// does not depend on another lane's file. If `app/src/api/lookups.ts` later exports the
+// same reads, these two are the ones to delete.
+
+export function useJobTitles(): UseQueryResult<ListResponse<JobTitleRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.jobTitles(),
+      queryFn: () => api.get<ListResponse<JobTitleRow>>('/job-titles'),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+/** Grades are per title, never global — the same letter means different things under
+ *  different titles — so they are read one title at a time and merged by id here. */
+export function useGradesOfTitles(titleIds: string[]): {
+  byId: Map<string, GradeRow>
+  isPending: boolean
+} {
+  const { client, hasProvider } = useAmbientClient()
+  return useQueries(
+    {
+      queries: titleIds.map((titleId) => ({
+        queryKey: KEYS.grades(titleId),
+        queryFn: () => api.get<ListResponse<GradeRow>>(`/job-titles/${titleId}/grades`),
+        enabled: hasProvider && !!titleId,
+      })),
+      combine: (results) => ({
+        byId: new Map(
+          results.flatMap((result) => (result.data?.rows ?? []).map((row) => [row.id, row] as const)),
+        ),
+        isPending: results.some((result) => result.isPending),
+      }),
+    },
+    client,
+  )
+}
+
+// ── decimal-string arithmetic (INV-5) ────────────────────────────────────────
+//
+// The two operations a screen in this module genuinely needs over money it received:
+// A-3 totals a column of budgets, A-4 compares an overtime rate against basic. Both are
+// done on the STRINGS, by aligning the fractional parts and working in BigInt, because
+// the alternative on each is a real defect and not a stylistic one:
+//
+//   `Number("185000.0000") + Number("42750.5000")` renders "227,750.500" at fmtMoney's
+//   three places and "227,751" at the prototype's zero — a JOD the customer never
+//   budgeted, on a screen whose whole purpose is reconciling against their PO.
+//
+//   `"13.0000" < "5.2000"` is TRUE as text. Every supervisor row on a rate card that
+//   rises the whole way up would raise a premium-inversion warning (PRD-INV-16 / BR-3),
+//   and a false alarm is worse than none: it is the one people learn to dismiss before
+//   the real one arrives.
+
+function splitDecimal(value: string): { sign: bigint; whole: string; fraction: string } {
+  const trimmed = value.trim()
+  const negative = trimmed.startsWith('-')
+  const digits = negative ? trimmed.slice(1) : trimmed.startsWith('+') ? trimmed.slice(1) : trimmed
+  const dot = digits.indexOf('.')
+  return {
+    sign: negative ? -1n : 1n,
+    whole: (dot === -1 ? digits : digits.slice(0, dot)).replace(/\D/g, '') || '0',
+    fraction: (dot === -1 ? '' : digits.slice(dot + 1)).replace(/\D/g, ''),
+  }
+}
+
+const scaled = (value: string, scale: number): bigint => {
+  const { sign, whole, fraction } = splitDecimal(value)
+  return sign * BigInt(`${whole}${fraction.padEnd(scale, '0').slice(0, scale)}`)
+}
+
+const scaleOf = (value: string): number => splitDecimal(value).fraction.length
+
+/**
+ * Adds decimal strings exactly and returns one at the widest scale any input declared —
+ * the scale is the server's statement of how exact the figure is, and dropping it is
+ * dropping information the customer agreed to.
+ */
+export function addMoneyStrings(values: readonly string[], fallbackScale = 4): string {
+  const present = values.filter((value) => value !== '' && value !== null && value !== undefined)
+  const scale = present.reduce((widest, value) => Math.max(widest, scaleOf(value)), 0) || fallbackScale
+  const total = present.reduce((sum, value) => sum + scaled(value, scale), 0n)
+  const negative = total < 0n
+  const digits = (negative ? -total : total).toString().padStart(scale + 1, '0')
+  const whole = digits.slice(0, digits.length - scale)
+  const fraction = scale === 0 ? '' : digits.slice(digits.length - scale)
+  return `${negative ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''}`
+}
+
+/** A zero at a declared scale — "0.0000", not "0" — so a consumed column lines up with
+ *  the budget beside it. */
+export function zeroMoneyString(scale = 4): string {
+  return scale === 0 ? '0' : `0.${'0'.repeat(scale)}`
+}
+
+/** `-1 | 0 | 1`, comparing two decimal strings by VALUE and never as text. */
+export function compareMoneyStrings(a: string, b: string): number {
+  const scale = Math.max(scaleOf(a), scaleOf(b))
+  const left = scaled(a, scale)
+  const right = scaled(b, scale)
+  return left === right ? 0 : left < right ? -1 : 1
+}

@@ -1,138 +1,152 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
-  GitMerge, PlusCircle, Save, MapPin, Star, Ban, Edit3,
-  ShieldCheck, DollarSign, CalendarRange, Info, AlertTriangle, CheckCircle2,
+  GitMerge, PlusCircle, Star, Ban, Edit3, ShieldCheck, DollarSign,
+  CalendarRange, Info, AlertTriangle, CheckCircle2,
 } from 'lucide-react'
-import { Page, Control, ControlSelect } from '../../ui/Page'
+import { Page, Control } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button, IconButton } from '../../ui/Button'
-import { Field, Input, Select, Checkbox } from '../../ui/Field'
+import { Field, Input, Select, Textarea, Checkbox } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
-import type { ScreenDef } from '../../nav/screens'
-import { EMPLOYEES, FEATURED, employeeByJobNo, type Contract } from '../../data/employees'
-import { SITES, JOB_TITLES, ATT_TYPE_TONE, SS_EMPLOYEE_RATE, type AttendanceType } from '../../data/core'
-import { WORK_PACKAGES } from '../../data/billing'
 import { cn } from '../../lib/utils'
 import { fmtDate } from '../../lib/format'
+import {
+  PAY_RATE_KIND_AR, dayAfter, fieldErrorFor, messageOf, todayIso,
+  useAmendContract, useCloseContract, useContracts, useCreateContract, usePerson,
+  useReasonCodes, useSetPrimaryContract,
+  type ContractAmendResult, type ContractWarning, type EmploymentContractRow,
+} from '../../api/identity'
+import type { ScreenDef } from '../../nav/screens'
 
-/** English billing-title gloss per internal job code — screen-local, no shared data touched. */
-const JOB_TITLE_EN: Record<string, string> = {
-  'JT-01': 'General Labourer', 'JT-02': 'Skilled Worker', 'JT-03': 'Mechanical Technician',
-  'JT-04': 'Electrical Technician', 'JT-05': 'Senior Welder', 'JT-06': 'Equipment Operator',
-  'JT-07': 'Truck Driver', 'JT-08': 'Site Supervisor', 'JT-09': 'Section Engineer',
-  'JT-10': 'Safety Observer', 'JT-11': 'Hospitality Worker', 'JT-12': 'Warehouse Keeper',
-  'JT-13': 'Scaffolding Technician', 'JT-14': 'Refractory Technician', 'JT-15': 'Site Accountant',
+/**
+ * E-3 «ربط وإدارة العقود المتعددة» — the reference implementation for FR-EMP-2, wired
+ * to `GET /persons/{id}/contracts?as_of=` and the three dated verbs (spec §5).
+ *
+ * Many concurrent contracts per person is the NORMAL case, and three things this screen
+ * does must never be conflated:
+ *
+ *   **The 409 is a REFUSAL and renders INLINE ON THE DATES.** Only a same
+ *   (site, department, title) overlap is refused, by `employment_contract_no_same_post_overlap`,
+ *   and the dates are what is wrong — a form-wide «تعذّر الحفظ» leaves the reviewer to
+ *   work out which of eleven inputs the server meant, and the answer is never the rate.
+ *
+ *   **`warnings[]` is an ADVISORY and does not block the save.** عتويل holds two
+ *   contracts at one site with different titles (A2) and زيد a شهري and a يوميات at two
+ *   departments (A3). A browser that refuses those has re-implemented a rule the schema
+ *   deliberately does not have, and both cases become unsaveable through this screen.
+ *
+ *   **An amendment is a CLOSE PLUS A SUCCESSOR** out of one transaction, and the two
+ *   rows share ZERO days. `effective_from` is the FIRST DAY AT THE NEW VALUE, so the
+ *   form derives it from the memo date as memo + 1 and SAYS SO: DD-9's shipped default
+ *   pays the memo day at the old rate, and a derived date with no explanation is a
+ *   number the operator will «correct» back to the memo day (A8).
+ *
+ * There is deliberately no `PUT /contracts/{id}`. A rate change is `amend`; a deviation
+ * from a contract's rate is an `override` with a reason and an approver. The absence of
+ * the verb is the refusal (A9, س59).
+ */
+
+const ATT_TYPES = ['شهري', 'شفتات', 'يوميات', 'مقطوع'] as const
+
+const ATT_TONE: Record<string, 'blue' | 'purple' | 'amber' | 'emerald' | 'slate'> = {
+  'شهري': 'blue', 'شفتات': 'purple', 'يوميات': 'amber', 'مقطوع': 'emerald',
 }
 
-/** Nominal hours/day per attendance type — used only to size the overlap-hours warning. */
-const NOMINAL_HOURS: Record<AttendanceType, number> = { 'شهري': 8, 'شفتات': 12, 'يوميات': 8, 'مقطوع': 8 }
+/** `pay_rate_kind` follows the attendance type: a يوميات contract is priced per day. */
+const RATE_KIND_OF: Record<string, 'monthly' | 'daily' | 'hourly'> = {
+  'شهري': 'monthly', 'يوميات': 'daily', 'شفتات': 'hourly', 'مقطوع': 'monthly',
+}
 
 const YEAR = 2026
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-const jobTitleOf = (code: string) => JOB_TITLES.find((j) => j.code === code) ?? JOB_TITLES[0]
-const siteOf = (id: string) => SITES.find((s) => s.id === id) ?? SITES[0]
-
-/** Work package the contract is billed under — deterministic pick from the site's client packages. */
-function workPackageOf(c: Contract) {
-  const pkgs = WORK_PACKAGES.filter((w) => w.clientId === siteOf(c.siteId).client)
-  if (pkgs.length === 0) return null
-  return pkgs[(c.attendanceType === 'يوميات' ? 1 : 0) % pkgs.length]
-}
-
-/** Commercial billing reference printed on the client invoice line (FR-BIL-1). */
-const billingRefOf = (c: Contract) => `${c.siteId}-${c.jobCode}`
-
-/** Clip a contract's [from, to] to the 2026 month axis (1..12), open-ended = runs to year end. */
+/** Clip a contract's `[from, to)` to the 2026 month axis; open-ended runs to year end. */
 function monthRange(from: string, to: string | null): [number, number] {
-  const f = new Date(from + 'T00:00:00')
-  const start = f.getFullYear() < YEAR ? 1 : f.getFullYear() > YEAR ? 12 : f.getMonth() + 1
+  const start = from.slice(0, 4) < String(YEAR) ? 1 : from.slice(0, 4) > String(YEAR) ? 12 : Number(from.slice(5, 7))
   let end = 12
   if (to) {
-    const t = new Date(to + 'T00:00:00')
-    end = t.getFullYear() < YEAR ? 1 : t.getFullYear() > YEAR ? 12 : t.getMonth() + 1
+    end = to.slice(0, 4) < String(YEAR) ? 1 : to.slice(0, 4) > String(YEAR) ? 12 : Number(to.slice(5, 7))
   }
   return [Math.min(Math.max(start, 1), 12), Math.min(Math.max(end, 1), 12)]
 }
 
-const rangesOverlap = (aFrom: string, aTo: string | null, bFrom: string, bTo: string | null) =>
-  aFrom <= (bTo ?? '9999-12-31') && bFrom <= (aTo ?? '9999-12-31')
+const ADD_DATE_ERROR_ID = 'e3-add-effective-from-error'
+const ADD_DATE_TO_ERROR_ID = 'e3-add-effective-to-error'
+const AMEND_DATE_ERROR_ID = 'e3-amend-effective-from-error'
+const AMEND_REASON_ERROR_ID = 'e3-amend-reason-error'
 
-const nextContractId = (jobNo: string, existing: Contract[]) => `CNT-${jobNo}-${existing.length + 1}`
-
-/** Multi-contract employees float to the top of the picker — this screen exists for them. */
-const EMPLOYEE_OPTIONS = [...EMPLOYEES].sort((a, b) => {
-  const ma = a.contracts.length > 1 ? 0 : 1
-  const mb = b.contracts.length > 1 ? 0 : 1
-  return ma !== mb ? ma - mb : a.jobNo.localeCompare(b.jobNo)
-})
-
-type FormState = {
-  id: string | null
-  siteId: string
-  department: string
-  jobCode: string
-  attendanceType: AttendanceType
-  rate: string
-  rateUnit: Contract['rateUnit']
-  billRate: string
-  otEligible: boolean
-  from: string
-  to: string
-  primary: boolean
+type AddForm = {
+  site_id: string
+  department_id: string
+  job_title_id: string
+  attendance_type: string
+  pay_rate: string
+  billing_rate: string
+  effective_from: string
+  effective_to: string
+  overtime_eligible: boolean
+  is_primary: boolean
 }
 
-const emptyForm = (siteId: string): FormState => ({
-  id: null, siteId, department: siteOf(siteId).departments[0], jobCode: JOB_TITLES[0].code,
-  attendanceType: 'يوميات', rate: '', rateUnit: 'يوم', billRate: '', otEligible: true,
-  from: `${YEAR}-01-01`, to: '', primary: false,
+const emptyAddForm = (): AddForm => ({
+  site_id: '', department_id: '', job_title_id: '', attendance_type: 'يوميات',
+  pay_rate: '', billing_rate: '', effective_from: '', effective_to: '',
+  overtime_eligible: true, is_primary: false,
 })
 
-function buildContractFields(form: FormState, rate: number, billRate: number) {
-  return {
-    siteId: form.siteId, department: form.department, jobCode: form.jobCode,
-    attendanceType: form.attendanceType, from: form.from, to: form.to || null,
-    rate, rateUnit: form.rateUnit, billRate, otEligible: form.otEligible,
-  }
+type AmendForm = {
+  contract: EmploymentContractRow
+  memo_date: string
+  effective_from: string
+  pay_rate: string
+  billing_rate: string
+  reason: string
+}
+
+type CloseForm = {
+  contract: EmploymentContractRow
+  effective_to: string
+  reason_code_id: string
+  note: string
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [jobNo, setJobNo] = useState(FEATURED.jobNo)
-  const employee = employeeByJobNo(jobNo) ?? FEATURED
-  const [contracts, setContracts] = useState<Contract[]>(employee.contracts)
-  const [toast, setToast] = useState<React.ReactNode>(null)
-  const [modalOpen, setModalOpen] = useState(false)
-  const [form, setForm] = useState<FormState>(() => emptyForm(employee.siteId))
-  const [formError, setFormError] = useState<string | null>(null)
+  const [search] = useSearchParams()
+  const personId = search.get('person') ?? search.get('id') ?? undefined
 
-  function flash(msg: React.ReactNode) {
-    setToast(msg)
-    window.setTimeout(() => setToast(null), 2800)
-  }
+  const [asOf, setAsOf] = useState(() => todayIso())
 
-  function pickEmployee(next: string) {
-    setJobNo(next)
-    setContracts((employeeByJobNo(next) ?? FEATURED).contracts)
-  }
+  const person = usePerson(personId)
+  const contracts = useContracts(personId, asOf)
+  const reasonCodes = useReasonCodes()
 
-  function setPrimary(id: string) {
-    setContracts((prev) => prev.map((c) => ({ ...c, primary: c.id === id })))
-    flash(<>تم تعيين العقد <Code>{id}</Code> كعقد أساسي — سيُوجَّه اشتراك الضمان والسلف إليه حصراً (PRD-INV-20).</>)
-  }
+  const createContract = useCreateContract(personId)
+  const amendContract = useAmendContract(personId)
+  const closeContract = useCloseContract(personId)
+  const setPrimary = useSetPrimaryContract(personId)
 
-  function terminate(id: string) {
-    setContracts((prev) => prev.map((c) => (c.id === id ? { ...c, status: 'منتهٍ' } : c)))
-    flash(<>تم إنهاء العقد <Code>{id}</Code>. سيتوقف احتساب الساعات له من تاريخ الإغلاق.</>)
-  }
+  const [addForm, setAddForm] = useState<AddForm | null>(null)
+  const [amendForm, setAmendForm] = useState<AmendForm | null>(null)
+  const [closeForm, setCloseForm] = useState<CloseForm | null>(null)
+  const [reasonMissing, setReasonMissing] = useState(false)
 
-  const openNew = useCallback(() => {
-    setForm(emptyForm(employee.siteId))
-    setFormError(null)
-    setModalOpen(true)
-  }, [employee.siteId])
+  /** The server's own advisory, kept on screen after the modal closes — it names the
+   *  OTHER contract, which is the reviewer's next question. */
+  const [warnings, setWarnings] = useState<ContractWarning[]>([])
+  const [amendResult, setAmendResult] = useState<ContractAmendResult | null>(null)
+
+  const rows = contracts.data?.rows ?? []
+  const totalRowCount = contracts.data?.total_row_count ?? 0
+
+  const openAdd = useCallback(() => {
+    createContract.reset()
+    setWarnings([])
+    setAddForm(emptyAddForm())
+  }, [createContract])
 
   // DS-55 — the key hints printed on the buttons are live, not decoration.
   useEffect(() => {
@@ -140,182 +154,205 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       const mod = e.ctrlKey || e.metaKey
       if (mod && e.key.toLowerCase() === 'n') {
         e.preventDefault()
-        openNew()
-      } else if (mod && e.key.toLowerCase() === 's') {
-        e.preventDefault()
-        flash('تم حفظ كافة إعدادات وربط العقود بنجاح.')
+        openAdd()
       } else if (e.key === 'Escape') {
-        setModalOpen(false)
+        setAddForm(null)
+        setAmendForm(null)
+        setCloseForm(null)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [openNew])
+  }, [openAdd])
 
-  function openEdit(c: Contract) {
-    setForm({
-      id: c.id, siteId: c.siteId, department: c.department, jobCode: c.jobCode,
-      attendanceType: c.attendanceType, rate: String(c.rate), rateUnit: c.rateUnit,
-      billRate: String(c.billRate), otEligible: c.otEligible, from: c.from, to: c.to ?? '', primary: c.primary,
+  function openAmend(contract: EmploymentContractRow) {
+    amendContract.reset()
+    setReasonMissing(false)
+    setAmendResult(null)
+    setAmendForm({
+      contract,
+      memo_date: '',
+      effective_from: '',
+      pay_rate: '',
+      billing_rate: '',
+      reason: '',
     })
-    setFormError(null)
-    setModalOpen(true)
   }
 
-  function submit() {
-    const rate = Number(form.rate)
-    const billRate = Number(form.billRate)
-    if (!form.from || !Number.isFinite(rate) || rate <= 0 || !Number.isFinite(billRate) || billRate <= 0) {
-      setFormError('الحقول المطلوبة: تاريخ البدء، ريت الموظف، وريت الفوترة — أكبر من صفر.')
-      return
-    }
-    const conflict = contracts.find(
-      (c) => c.id !== form.id && c.status === 'نشط' && c.siteId === form.siteId && c.department === form.department
-        && rangesOverlap(form.from, form.to || null, c.from, c.to),
+  function openClose(contract: EmploymentContractRow) {
+    closeContract.reset()
+    setCloseForm({ contract, effective_to: '', reason_code_id: '', note: '' })
+  }
+
+  function submitAdd() {
+    if (!addForm) return
+    createContract.mutate(
+      {
+        site_id: addForm.site_id,
+        department_id: addForm.department_id || null,
+        work_package_id: null,
+        job_title_id: addForm.job_title_id,
+        grade_id: null,
+        contract_type_id: null,
+        attendance_type: addForm.attendance_type as 'شهري',
+        effective_from: addForm.effective_from,
+        effective_to: addForm.effective_to || null,
+        pay_rate_kind: RATE_KIND_OF[addForm.attendance_type] ?? 'hourly',
+        pay_rate: addForm.pay_rate,
+        billing_title_id: null,
+        billing_rate: addForm.billing_rate || null,
+        overtime_eligible: addForm.overtime_eligible,
+        is_primary: addForm.is_primary,
+        pay_model_override_id: null,
+        device_work_code: null,
+      },
+      {
+        onSuccess: (result) => {
+          setWarnings(result.warnings ?? [])
+          setAddForm(null)
+        },
+      },
     )
-    if (conflict) {
-      setFormError(`تعارض: العقد ${conflict.id} نشط بنفس الموقع والقسم (${siteOf(conflict.siteId).name} — ${conflict.department}) خلال هذه الفترة.`)
-      return
-    }
-    const fields = buildContractFields(form, rate, billRate)
-    setContracts((prev) => {
-      let next: Contract[]
-      if (form.id) {
-        next = prev.map((c) => (c.id === form.id ? { ...c, ...fields } : c))
-      } else {
-        next = [...prev, { id: nextContractId(employee.jobNo, prev), ...fields, primary: false, status: 'نشط' }]
-      }
-      if (form.primary) {
-        const targetId = form.id ?? next[next.length - 1].id
-        next = next.map((c) => ({ ...c, primary: c.id === targetId }))
-      }
-      return next
-    })
-    setModalOpen(false)
-    flash(form.id
-      ? <>تم تحديث العقد <Code>{form.id}</Code> بنجاح.</>
-      : 'تمت إضافة العقد الجديد وربطه بملف الموظف وسجل الفوترة.')
   }
 
-  const primaryContract = contracts.find((c) => c.primary)
-  const activeCount = contracts.filter((c) => c.status === 'نشط').length
-  const monthActive = Array.from({ length: 12 }, (_, i) => {
-    const m = i + 1
-    return contracts.filter((c) => c.status === 'نشط').filter((c) => {
-      const [s, e] = monthRange(c.from, c.to)
-      return m >= s && m <= e
-    })
-  })
-  const overlapMonths = monthActive.map((cs, i) => ({ month: i + 1, contracts: cs })).filter((x) => x.contracts.length > 1)
-  const hasOverlap = overlapMonths.length > 0
-  const overlapHoursPerDay = hasOverlap
-    ? overlapMonths[0].contracts.reduce((sum, c) => sum + NOMINAL_HOURS[c.attendanceType], 0)
-    : 0
-  const overlapStart = hasOverlap ? overlapMonths[0].month : 0
-  const overlapEnd = hasOverlap ? overlapMonths[overlapMonths.length - 1].month : 0
+  function submitAmend() {
+    if (!amendForm) return
+    // PD-44: the server answers `ReasonRequired` either way, but a form that ships the
+    // request has walked the operator through a decision the system was never going to
+    // accept — and this form is the only place the reason can still be typed without
+    // starting over.
+    if (!amendForm.reason.trim()) {
+      setReasonMissing(true)
+      return
+    }
+    setReasonMissing(false)
+    const changes: Record<string, unknown> = {}
+    if (amendForm.pay_rate.trim()) changes.pay_rate = amendForm.pay_rate.trim()
+    if (amendForm.billing_rate.trim()) changes.billing_rate = amendForm.billing_rate.trim()
+    amendContract.mutate(
+      {
+        contractId: amendForm.contract.id,
+        effective_from: amendForm.effective_from,
+        changes,
+        reason: amendForm.reason.trim(),
+      },
+      {
+        onSuccess: (result) => {
+          setAmendResult(result)
+          setWarnings(result.warnings ?? [])
+          setAmendForm(null)
+        },
+      },
+    )
+  }
 
-  /** Approved-sample column set (docs/samples — ربط وادارة العقود المتعددة.html). */
-  const contractCols: Col<Contract>[] = [
+  function submitClose() {
+    if (!closeForm) return
+    closeContract.mutate(
+      {
+        contractId: closeForm.contract.id,
+        effective_to: closeForm.effective_to,
+        reason_code_id: closeForm.reason_code_id,
+        note: closeForm.note.trim() || null,
+      },
+      { onSuccess: () => setCloseForm(null) },
+    )
+  }
+
+  const addOverlap = createContract.isError ? createContract.error : null
+  const addDateInvalid = !!addOverlap
+  const overlappingContractId =
+    typeof addOverlap?.details?.overlapping_contract_id === 'string'
+      ? addOverlap.details.overlapping_contract_id
+      : undefined
+
+  const amendDateError = fieldErrorFor(amendContract.error, 'effective_from')
+
+  const primaryContract = rows.find((c) => c.is_primary)
+  const activeCount = rows.filter((c) => c.status === 'active').length
+
+  const contractCols: Col<EmploymentContractRow>[] = [
     {
       key: 'primary', header: 'الأساسي', align: 'center', width: '54px',
       render: (c) => (
         <button
-          type="button" onClick={() => setPrimary(c.id)} disabled={c.status !== 'نشط'}
-          title={c.primary ? 'العقد الأساسي الحالي' : 'اضغط لجعله العقد الأساسي للاستقطاعات'}
-          className={cn('transition disabled:cursor-not-allowed', c.primary ? 'text-amber-500' : 'text-slate-300 hover:text-amber-500')}
+          type="button"
+          aria-pressed={c.is_primary}
+          aria-label={c.is_primary ? 'العقد الأساسي الحالي' : 'تعيين هذا العقد كعقد أساسي'}
+          onClick={() => setPrimary.mutate({ contractId: c.id })}
+          className={cn('transition', c.is_primary ? 'text-amber-500' : 'text-slate-300 hover:text-amber-500')}
         >
-          <Star className={cn('w-4 h-4', c.primary && 'fill-amber-400')} />
+          <Star className={cn('w-4 h-4', c.is_primary && 'fill-amber-400')} />
         </button>
       ),
     },
     {
-      key: 'id', header: 'رقم العقد والموقع', width: '150px',
+      key: 'id', header: 'رقم العقد', width: '180px',
       render: (c) => (
         <div>
           <div className="flex items-center gap-1.5">
-            <Code className={cn('font-bold', c.primary ? 'text-blue-700' : 'text-slate-700')}>{c.id}</Code>
-            {c.status !== 'نشط' && <Badge tone={c.status === 'معلّق' ? 'amber' : 'red'}>{c.status}</Badge>}
+            <Code className={cn('font-bold', c.is_primary ? 'text-blue-700' : 'text-slate-700')}>{c.id}</Code>
+            {c.status !== 'active' && <Badge tone="slate">{c.status === 'ended' ? 'منتهٍ' : 'معلّق'}</Badge>}
           </div>
-          <div className="text-[11px] font-semibold text-slate-800 flex items-center gap-1">
-            <MapPin className="w-3 h-3 text-slate-400" />{siteOf(c.siteId).name}
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: 'dept', header: 'القسم الداخلي والحزمة', width: '170px',
-      render: (c) => {
-        const wp = workPackageOf(c)
-        return (
-          <div>
-            <div className="font-semibold text-slate-800">{c.department}</div>
-            {wp && <div className="text-[10px] text-slate-400"><Code>WP</Code>: {wp.title} — <Code>{wp.poNumber}</Code></div>}
-          </div>
-        )
-      },
-    },
-    {
-      key: 'title', header: 'المسمى والدرجة (الداخلي)', width: '160px',
-      render: (c) => {
-        const jt = jobTitleOf(c.jobCode)
-        return (
-          <div>
-            <div className="font-bold text-slate-800">{jt.name}</div>
-            <div className="text-[10px] text-slate-500">درجة: <Code className="font-bold text-slate-700">{jt.grade}</Code></div>
-          </div>
-        )
-      },
-    },
-    {
-      key: 'billing', header: 'مسمى الفوترة (العميل)', width: '160px',
-      render: (c) => (
-        <div>
-          <div className="font-semibold text-purple-900">{JOB_TITLE_EN[c.jobCode] ?? jobTitleOf(c.jobCode).name}</div>
-          <div className="text-[10px] text-slate-400"><Code>Ref: {billingRefOf(c)}</Code></div>
+          {c.supersedes_contract_id && (
+            <div className="text-[10px] text-slate-400">خلف لـ <Code>{c.supersedes_contract_id}</Code></div>
+          )}
         </div>
       ),
     },
     {
       key: 'att', header: 'نوع الدوام', align: 'center', width: '90px',
-      render: (c) => <Badge tone={ATT_TYPE_TONE[c.attendanceType]}>{c.attendanceType}</Badge>,
+      render: (c) => <Badge tone={ATT_TONE[c.attendance_type] ?? 'slate'}>{c.attendance_type}</Badge>,
     },
     {
-      key: 'rate', header: 'ريت الموظف', sub: 'Pay Rate', align: 'end', width: '110px',
+      key: 'rate', header: 'ريت أجر الموظف', sub: 'Pay Rate', align: 'end', width: '120px',
       render: (c) => (
         <div>
-          <Num value={c.rate} kind="money" bold />
-          <div className="text-[10px] text-slate-400">أجر لكل {c.rateUnit}</div>
+          {c.pay_rate === undefined
+            ? <span className="text-slate-300">—</span>
+            : <Num value={c.pay_rate} bold />}
+          <div className="text-[10px] text-slate-400">أجر لكل {PAY_RATE_KIND_AR[c.pay_rate_kind] ?? c.pay_rate_kind}</div>
         </div>
       ),
     },
     {
-      key: 'bill', header: 'ريت الفوترة', sub: 'Billing', align: 'end', width: '110px',
+      key: 'bill', header: 'ريت الفوترة', sub: 'Billing', align: 'end', width: '120px',
       render: (c) => (
-        <div>
-          <Num value={c.billRate} kind="money" tone="good" bold />
-          <div className="text-[10px] text-emerald-600">سعر البيع للعميل</div>
-        </div>
+        c.billing_rate === undefined || c.billing_rate === null
+          ? <span className="text-slate-300">—</span>
+          : <Num value={c.billing_rate} tone="good" bold />
       ),
     },
     {
-      key: 'range', header: 'فترة السريان', align: 'center', width: '120px',
+      key: 'range', header: 'فترة السريان', align: 'center', width: '140px',
       render: (c) => (
         <div>
-          <Code className="font-bold text-slate-800">{fmtDate(c.from)}</Code>
-          <div className="text-[10px] text-slate-400">{c.to ? <>إلى <Code>{fmtDate(c.to)}</Code></> : 'مستمر — بلا نهاية'}</div>
+          <Code className="font-bold text-slate-800">{fmtDate(c.effective_from)}</Code>
+          <div className="text-[10px] text-slate-400">
+            {c.effective_to ? <>إلى <Code>{fmtDate(c.effective_to)}</Code></> : 'مستمر — بلا نهاية'}
+          </div>
         </div>
       ),
     },
     {
       key: 'ot', header: 'العمل الإضافي', align: 'center', width: '100px',
-      render: (c) => <Badge tone={c.otEligible ? 'emerald' : 'slate'}>{c.otEligible ? 'مفعّل' : 'غير خاضع'}</Badge>,
+      render: (c) => <Badge tone={c.overtime_eligible ? 'emerald' : 'slate'}>{c.overtime_eligible ? 'مفعّل' : 'غير خاضع'}</Badge>,
+    },
+    {
+      key: 'tags', header: 'تاغات العقد',
+      render: (c) => (
+        <span className="flex flex-wrap items-center gap-1">
+          {c.tags.length === 0 && <span className="text-slate-300">—</span>}
+          {c.tags.map((t) => <Badge key={t} tone="slate">{t}</Badge>)}
+        </span>
+      ),
     },
     {
       key: 'actions', header: 'إجراءات', align: 'center', width: '80px',
       render: (c) => (
         <div className="flex items-center justify-center gap-1">
-          <IconButton icon={<Edit3 className="w-3.5 h-3.5" />} onClick={() => openEdit(c)} title="تعديل العقد" />
-          <IconButton icon={<Ban className="w-3.5 h-3.5" />} onClick={() => terminate(c.id)} title="إنهاء / إغلاق العقد" disabled={c.status !== 'نشط'} />
+          <IconButton icon={<Edit3 className="w-3.5 h-3.5" />} onClick={() => openAmend(c)} aria-label="تعديل العقد بتاريخ سريان" title="تعديل العقد بتاريخ سريان" />
+          <IconButton icon={<Ban className="w-3.5 h-3.5" />} onClick={() => openClose(c)} aria-label="إنهاء العقد بتاريخ" title="إنهاء العقد بتاريخ" disabled={c.status !== 'active'} />
         </div>
       ),
     },
@@ -326,236 +363,433 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       screen={screen}
       icon={<GitMerge className="w-4 h-4" />}
       actions={
-        <>
-          <Button variant="primary" icon={<PlusCircle className="w-3.5 h-3.5" />} shortcut="Ctrl+N" onClick={openNew}>
-            إضافة عقد جديد
-          </Button>
-          <Button variant="secondary" icon={<Save className="w-3.5 h-3.5" />} shortcut="Ctrl+S" onClick={() => flash('تم حفظ كافة إعدادات وربط العقود بنجاح.')}>
-            حفظ التغييرات
-          </Button>
-        </>
+        <Button variant="primary" icon={<PlusCircle className="w-3.5 h-3.5" />} shortcut="Ctrl+N" onClick={openAdd}>
+          إضافة عقد جديد
+        </Button>
       }
       toolbar={
         <>
-          <Control label="الموظف">
-            <ControlSelect value={jobNo} onChange={(e) => pickEmployee(e.target.value)}>
-              {EMPLOYEE_OPTIONS.map((e) => (
-                <option key={e.jobNo} value={e.jobNo}>
-                  {e.jobNo} — {e.name}{e.contracts.length > 1 ? ' (عقدان)' : ''}
-                </option>
-              ))}
-            </ControlSelect>
+          <Control label="كما في تاريخ">
+            <input
+              type="date"
+              value={asOf}
+              onChange={(e) => setAsOf(e.target.value)}
+              className="num text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0"
+            />
           </Control>
           <div className="h-6 w-px bg-slate-200 mx-1" />
-          <div className="w-8 h-8 rounded bg-blue-100 border border-blue-300 text-blue-800 font-bold flex items-center justify-center text-[11px] shrink-0">
-            <Code>{employee.jobNo}</Code>
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-slate-800 text-xs">{employee.name}</span>
-              <Badge tone="slate">الرقم الوطني: <Code>{employee.nationalId || '—'}</Code></Badge>
-              <Badge tone="emerald"><Num value={activeCount} kind="int" /> عقود نشطة</Badge>
-            </div>
-            <p className="text-[10px] text-slate-500 flex items-center gap-2 flex-wrap">
-              <span>المهنة الأساسية: <strong className="text-slate-700">{employee.jobTitle}</strong></span>
-              <span>•</span>
-              <span>الموقع: <strong className="text-slate-700">{siteOf(employee.siteId).name}</strong></span>
-              {hasOverlap && (
-                <span className="text-amber-700 font-semibold flex items-center gap-0.5">
-                  <AlertTriangle className="w-3 h-3" /> تزامن عقود نشط — <Num value={overlapHoursPerDay} kind="hours" tone="bad" bold /> ساعة/يوم
-                </span>
-              )}
-            </p>
+          <div className="min-w-0 flex items-center gap-2 flex-wrap">
+            <span className="font-bold text-slate-800 text-xs">{person.data?.name_ar ?? 'ملف الموظف'}</span>
+            {person.data?.master_job_number && <Code className="text-slate-500">{person.data.master_job_number}</Code>}
+            <Badge tone="emerald"><Num value={activeCount} kind="int" /> عقود سارية في هذا التاريخ</Badge>
           </div>
         </>
       }
     >
-      {toast && (
-        <Callout tone="emerald" icon={<CheckCircle2 className="w-4 h-4" />}>{toast}</Callout>
+      {contracts.isError && (
+        <Callout className="shrink-0" tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="لم تُحمَّل العقود">
+          {messageOf(contracts.error)}
+        </Callout>
       )}
 
-      <div className="shrink-0 grid grid-cols-1 lg:grid-cols-3 gap-3">
+      {warnings.length > 0 && (
         <Callout
-          tone="amber" icon={<GitMerge className="w-4 h-4" />}
-          title="تزامن العقود المتعددة" right={<RefTag>FR-EMP-2 / FR-EMP-16</RefTag>}
+          className="shrink-0"
+          tone="amber"
+          icon={<AlertTriangle className="w-4 h-4" />}
+          title="تنبيه من الخادم — حُفظ العقد"
+          right={<RefTag>FR-EMP-2</RefTag>}
         >
-          يمتلك هذا الموظف <strong><Num value={activeCount} kind="int" /> عقود نشطة</strong>. يُحتسب الأجر والفوترة لكل عقد بشكل مستقل، بينما تخضع
-          ساعات العمل المجمّعة لاختبار الامتثال لقانون العمل الأردني (المادة 57/59) عند تجاوزها <Num value={16} kind="hours" bold /> ساعة/يوم.
-          {hasOverlap && <> رُصد تزامن فعلي بواقع <Num value={overlapHoursPerDay} kind="hours" tone="bad" bold /> ساعة/يوم خلال {MONTHS_SHORT[overlapStart - 1]}–{MONTHS_SHORT[overlapEnd - 1]}.</>}
-        </Callout>
-        <Callout
-          tone="blue" icon={<ShieldCheck className="w-4 h-4" />}
-          title="حتمية العقد الأساسي" right={<RefTag>PRD-INV-20 / BR-9c</RefTag>}
-        >
-          تُقتطع اشتراكات الضمان الاجتماعي (<Num value={SS_EMPLOYEE_RATE * 100} kind="num" dp={2} suffix="%" bold />) وأقساط السلف المركزية حصراً من العقد الأساسي المحدد بنجمة
-          (<Code>{primaryContract?.id ?? '—'}</Code>)، ويمنع النظام تكرار الخصم على أي عقد ثانوي لنفس الشخص.
-        </Callout>
-        <Callout
-          tone="slate" icon={<DollarSign className="w-4 h-4" />}
-          title="التسعير المزدوج" right={<RefTag>BR-15 / FR-BIL-1</RefTag>}
-        >
-          تُحسب الرواتب وفق ريت العامل الداخلي، وتصدر الفواتير للعميل وفق ريت ومسمى الفوترة التجاري المعتمد لكل عقد على حدة، بلا أي إدخال مزدوج.
-        </Callout>
-      </div>
-
-      <div className="shrink-0 flex items-center justify-between pt-1">
-        <div className="flex items-center gap-2">
-          <h2 className="text-xs font-bold text-slate-800">قائمة العقود المرتبطة بالموظف</h2>
-          <span className="text-[10px] text-slate-500">(إجمالي العقود: <Num value={contracts.length} kind="int" />)</span>
-        </div>
-        <div className="text-[10px] text-slate-500 flex items-center gap-1">
-          <Star className="w-3 h-3 text-amber-500 fill-amber-500" /> يشير إلى العقد الأساسي المعتمد للاستقطاعات المركزية
-        </div>
-      </div>
-
-      <Card className="shrink-0" bodyClass="p-0" footer={<RowCount n={contracts.length} label="عقد مسجَّل" />}>
-        <DataTable
-          cols={contractCols}
-          rows={contracts}
-          rowKey={(c) => c.id}
-          rowTone={(c) => (c.status !== 'نشط' ? 'muted' : c.primary ? 'info' : undefined)}
-          className="max-h-[42vh]"
-          empty="لا يوجد أي عقد مسجَّل لهذا الموظف"
-        />
-      </Card>
-
-      <Card className="shrink-0" title={<>المخطط الزمني لتزامن العقود (<Code>{YEAR}</Code>)</>} icon={<CalendarRange className="w-3.5 h-3.5" />} refId="§6.2">
-        <div className="space-y-2">
-          {/* PRD §6.0(3): the day/month axis stays LTR — Jan leftmost, ascending rightwards. */}
-          <div dir="ltr" className="grid grid-cols-12 gap-1 text-[10px] text-center font-semibold text-slate-500 pb-1 border-b border-slate-100">
-            {MONTHS_SHORT.map((m, i) => (
-              <div key={m} className={cn('num', hasOverlap && i + 1 >= overlapStart && i + 1 <= overlapEnd && 'text-amber-700 bg-amber-50 rounded')}>
-                {m} {String(i + 1).padStart(2, '0')}
+          <div className="space-y-1">
+            {warnings.map((w, i) => (
+              <div key={`${w.contract_id}-${i}`} className="flex flex-wrap items-center gap-1.5">
+                <span>{w.message_ar}</span>
+                <Code className="font-bold">{w.contract_id}</Code>
               </div>
             ))}
           </div>
+        </Callout>
+      )}
+
+      {amendResult && (
+        <Callout
+          className="shrink-0"
+          tone="emerald"
+          icon={<CheckCircle2 className="w-4 h-4" />}
+          title="اعتُمد التعديل — صفّان بتاريخين، بلا يوم مشترك"
+          right={<RefTag>FR-EMP-6 / DD-9</RefTag>}
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <div className="border border-emerald-200 rounded p-2 bg-white/60">
+              <div className="micro">العقد المُغلق</div>
+              <div className="font-bold"><Code>{amendResult.closed.id}</Code></div>
+              <div className="text-[11px]">
+                بالقيمة{' '}
+                {amendResult.closed.pay_rate === undefined
+                  ? <span className="text-slate-300">—</span>
+                  : <Num value={amendResult.closed.pay_rate} bold />}{' '}
+                حتى <Code>{amendResult.closed.effective_to ? fmtDate(amendResult.closed.effective_to) : '—'}</Code>
+              </div>
+            </div>
+            <div className="border border-emerald-200 rounded p-2 bg-white/60">
+              <div className="micro">العقد الخلف</div>
+              <div className="font-bold"><Code>{amendResult.successor.id}</Code></div>
+              <div className="text-[11px]">
+                بالقيمة{' '}
+                {amendResult.successor.pay_rate === undefined
+                  ? <span className="text-slate-300">—</span>
+                  : <Num value={amendResult.successor.pay_rate} bold />}{' '}
+                من <Code>{fmtDate(amendResult.successor.effective_from)}</Code>
+              </div>
+            </div>
+          </div>
+        </Callout>
+      )}
+
+      <div className="shrink-0 grid grid-cols-1 lg:grid-cols-3 gap-3">
+        <Callout tone="amber" icon={<GitMerge className="w-4 h-4" />} title="العقود المتزامنة هي الحالة الطبيعية" right={<RefTag>FR-EMP-2 / FR-EMP-16</RefTag>}>
+          يُحتسب الأجر والفوترة لكل عقد على حدة. الخادم وحده يقرر ما يُرفض: تطابق (الموقع، القسم،
+          المسمى) في فترة متداخلة يُرفض بـ 409 على حقول التاريخ، وما هو أوسع من ذلك يُحفظ ويعود مع
+          تنبيه كهرماني يسمّي العقد الآخر.
+        </Callout>
+        <Callout tone="blue" icon={<ShieldCheck className="w-4 h-4" />} title="حتمية العقد الأساسي" right={<RefTag>PRD-INV-20 / BR-9c</RefTag>}>
+          تُقتطع اشتراكات الضمان الاجتماعي وأقساط السلف من العقد الأساسي المحدد بنجمة
+          (<Code>{primaryContract?.id ?? '—'}</Code>) حصراً، ويمنع النظام تكرار الخصم على أي عقد ثانوي.
+        </Callout>
+        <Callout tone="slate" icon={<DollarSign className="w-4 h-4" />} title="التسعير المزدوج" right={<RefTag>BR-15 / FR-BIL-1</RefTag>}>
+          تُحسب الرواتب وفق ريت العامل الداخلي، وتصدر الفواتير وفق ريت الفوترة المعتمد لكل عقد —
+          وكلاهما نصّ عشري كما أرسله الخادم، بلا أي تقريب في المتصفح (INV-5).
+        </Callout>
+      </div>
+
+      <Card
+        className="shrink-0"
+        title="قائمة العقود المرتبطة بالموظف"
+        icon={<GitMerge className="w-3.5 h-3.5" />}
+        refId="PRD-INV-9"
+        bodyClass="p-0"
+        footer={
+          <span className="flex items-center justify-between gap-2">
+            <RowCount n={totalRowCount} label="عقد" />
+            <span className="text-[10px] text-slate-500 flex items-center gap-1">
+              <Star className="w-3 h-3 text-amber-500 fill-amber-500" /> العقد الأساسي المعتمد للاستقطاعات المركزية
+            </span>
+          </span>
+        }
+      >
+        <DataTable
+          cols={contractCols}
+          rows={rows}
+          rowKey={(c) => c.id}
+          rowTone={(c) => (c.status !== 'active' ? 'muted' : c.is_primary ? 'info' : undefined)}
+          className="max-h-[42vh]"
+          empty={contracts.isPending ? 'جارٍ التحميل…' : 'لا يوجد أي عقد ساري في هذا التاريخ'}
+        />
+      </Card>
+
+      <Card className="shrink-0" title={<>المخطط الزمني للعقود (<Code>{YEAR}</Code>)</>} icon={<CalendarRange className="w-3.5 h-3.5" />} refId="§6.2">
+        <div className="space-y-2">
+          {/* PRD §6.0(3): the month axis stays LTR — Jan leftmost, ascending rightwards. */}
+          <div dir="ltr" className="grid grid-cols-12 gap-1 text-[10px] text-center font-semibold text-slate-500 pb-1 border-b border-slate-100">
+            {MONTHS_SHORT.map((m, i) => (
+              <div key={m} className="num">{m} {String(i + 1).padStart(2, '0')}</div>
+            ))}
+          </div>
           <div className="space-y-2 pt-1">
-            {contracts.map((c) => {
-              const [s, e] = monthRange(c.from, c.to)
+            {rows.length === 0 && (
+              <div className="text-[11px] text-slate-400 text-center py-3">لا يوجد عقد لعرضه على المحور الزمني</div>
+            )}
+            {rows.map((c) => {
+              const [s, e] = monthRange(c.effective_from, c.effective_to)
               return (
                 <div key={c.id} className="flex items-center gap-2">
-                  <div className="w-32 text-[10px] font-bold text-slate-600 truncate"><Code>{c.id}</Code> ({c.attendanceType})</div>
+                  <div className="w-40 text-[10px] font-bold text-slate-600 truncate"><Code>{c.id}</Code></div>
                   <div dir="ltr" className="flex-1 grid grid-cols-12 gap-1 h-5 bg-slate-50 rounded p-0.5 border border-slate-200">
                     <div
                       dir="rtl"
                       className={cn(
                         'text-white text-[9px] rounded flex items-center justify-center font-bold px-2 truncate',
-                        c.status !== 'نشط' ? 'bg-slate-400' : c.primary ? 'bg-blue-500/90' : 'bg-amber-500/90',
+                        c.status !== 'active' ? 'bg-slate-400' : c.is_primary ? 'bg-blue-500/90' : 'bg-amber-500/90',
                       )}
                       style={{ gridColumn: `${s} / ${e + 1}` }}
                     >
-                      {c.primary ? 'العقد الأساسي' : 'عقد ثانوي'} — {siteOf(c.siteId).name}
+                      {c.is_primary ? 'العقد الأساسي' : 'عقد ثانوي'} — {c.attendance_type}
                     </div>
                   </div>
                 </div>
               )
             })}
           </div>
-          {hasOverlap ? (
-            <div className="text-[10px] text-amber-800 bg-amber-50/60 p-1.5 rounded border border-amber-200 flex items-center gap-1.5 mt-2">
-              <Info className="w-3 h-3 text-amber-600 shrink-0" />
-              <span>
-                منطقة التزامن ({MONTHS_SHORT[overlapStart - 1]}–{MONTHS_SHORT[overlapEnd - 1]}): تسجيل حضور مستقل لكل عقد، وإجمالي الالتزام النظري
-                {' '}<Num value={overlapHoursPerDay} kind="hours" tone="bad" bold /> ساعة/يوم — يتجاوز سقف <Num value={16} kind="hours" /> ساعة/يوم المستهدف بالرقابة (FR-EMP-16).
-              </span>
-            </div>
-          ) : (
-            <div className="text-[10px] text-slate-500 bg-slate-50 p-1.5 rounded border border-slate-200 flex items-center gap-1.5 mt-2">
-              <Info className="w-3 h-3 text-slate-400 shrink-0" /> لا يوجد تزامن نشط بين العقود الحالية لهذا الموظف.
-            </div>
-          )}
+          <div className="text-[10px] text-slate-500 bg-slate-50 p-1.5 rounded border border-slate-200 flex items-center gap-1.5 mt-2">
+            <Info className="w-3 h-3 text-slate-400 shrink-0" />
+            المدى نصف مفتوح <Code>[from, to)</Code>: العقد المُغلق في تاريخ ما لا يشترك ولو بيوم واحد
+            مع خلفه المفتوح في التاريخ نفسه.
+          </div>
         </div>
       </Card>
 
+      {/* ── add a contract ─────────────────────────────────────────────── */}
       <Modal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={form.id ? `تعديل بيانات العقد ${form.id}` : 'إضافة عقد عمل تشغيلي جديد'}
+        open={!!addForm}
+        onClose={() => setAddForm(null)}
+        title="إضافة عقد عمل تشغيلي جديد"
         icon={<PlusCircle className="w-4 h-4 text-blue-400" />}
-        refId={`Person #${employee.jobNo}`}
         footer={
           <>
-            <span className="text-[10px] text-slate-500 ml-auto">يتم التحقق آلياً من عدم تضارب الموقع والقسم والتواريخ.</span>
-            <Button variant="secondary" onClick={() => setModalOpen(false)}>إلغاء</Button>
-            <Button variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submit}>تثبيت العقد</Button>
+            <span className="text-[10px] text-slate-500 ml-auto">التداخل يقرّره الخادم — لا يُرفض شيء في المتصفح.</span>
+            <Button variant="secondary" onClick={() => setAddForm(null)}>إلغاء</Button>
+            <Button variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submitAdd} disabled={createContract.isPending}>
+              تثبيت العقد
+            </Button>
           </>
         }
       >
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-          <Field label="الموقع" required>
-            <Select
-              value={form.siteId}
-              onChange={(e) => setForm((f) => ({ ...f, siteId: e.target.value, department: siteOf(e.target.value).departments[0] }))}
-            >
-              {SITES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </Select>
-          </Field>
-          <Field label="القسم الداخلي" required>
-            <Select value={form.department} onChange={(e) => setForm((f) => ({ ...f, department: e.target.value }))}>
-              {siteOf(form.siteId).departments.map((d) => <option key={d} value={d}>{d}</option>)}
-            </Select>
-          </Field>
-          <Field label="المسمى الوظيفي">
-            <Select value={form.jobCode} onChange={(e) => setForm((f) => ({ ...f, jobCode: e.target.value }))}>
-              {JOB_TITLES.map((j) => <option key={j.code} value={j.code}>{j.name}</option>)}
-            </Select>
-          </Field>
-        </div>
+        {addForm && (
+          <>
+            {createContract.isError && (
+              <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم حفظ العقد">
+                <div className="space-y-1">
+                  <div>{messageOf(createContract.error)}</div>
+                  {overlappingContractId && (
+                    <div className="flex items-center gap-1.5">
+                      <span>العقد المتداخل:</span>
+                      <Code className="font-bold">{overlappingContractId}</Code>
+                    </div>
+                  )}
+                </div>
+              </Callout>
+            )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="bg-blue-50/50 border border-blue-200 rounded p-2 space-y-2">
-            <span className="text-[10px] font-bold text-blue-900 block">طرف الموظف والراتب</span>
-            <Field label="نوع الدوام">
-              <Select
-                value={form.attendanceType}
-                onChange={(e) => setForm((f) => ({
-                  ...f,
-                  attendanceType: e.target.value as AttendanceType,
-                  rateUnit: e.target.value === 'شهري' ? 'شهر' : e.target.value === 'يوميات' ? 'يوم' : 'ساعة',
-                }))}
-              >
-                <option value="شهري">شهري</option>
-                <option value="شفتات">شفتات</option>
-                <option value="يوميات">يوميات</option>
-                <option value="مقطوع">مقطوع</option>
-              </Select>
-            </Field>
-            <Field label={`ريت أجر الموظف (JOD/${form.rateUnit})`} required>
-              <Input numeric value={form.rate} onChange={(e) => setForm((f) => ({ ...f, rate: e.target.value }))} placeholder="0.000" />
-            </Field>
-          </div>
-          <div className="bg-purple-50/50 border border-purple-200 rounded p-2 space-y-2">
-            <span className="text-[10px] font-bold text-purple-900 block">طرف العميل والفوترة (BR-15)</span>
-            <Field label={`ريت الفوترة للعميل (JOD/${form.rateUnit})`} required>
-              <Input numeric value={form.billRate} onChange={(e) => setForm((f) => ({ ...f, billRate: e.target.value }))} placeholder="0.000" />
-            </Field>
-            <div className="pt-3">
-              <Checkbox
-                label="مؤهل للعمل الإضافي (Overtime Eligible)"
-                checked={form.otEligible}
-                onChange={(e) => setForm((f) => ({ ...f, otEligible: e.target.checked }))}
-              />
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+              <Field label="الموقع (معرّف الموقع)" required hint="معرّف الموقع كما يرسله الخادم — يصل منتقي الدليل مع شاشة A-2">
+                <Input value={addForm.site_id} onChange={(e) => setAddForm({ ...addForm, site_id: e.target.value })} dir="ltr" className="text-left" />
+              </Field>
+              <Field label="القسم (معرّف القسم)">
+                <Input value={addForm.department_id} onChange={(e) => setAddForm({ ...addForm, department_id: e.target.value })} dir="ltr" className="text-left" />
+              </Field>
+              <Field label="المسمى الوظيفي (المعرّف)" required>
+                <Input value={addForm.job_title_id} onChange={(e) => setAddForm({ ...addForm, job_title_id: e.target.value })} dir="ltr" className="text-left" />
+              </Field>
             </div>
-          </div>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-          <Field label="ساري من تاريخ" required>
-            <Input type="date" numeric value={form.from} onChange={(e) => setForm((f) => ({ ...f, from: e.target.value }))} />
-          </Field>
-          <Field label="ساري إلى تاريخ (اختياري)">
-            <Input type="date" numeric value={form.to} onChange={(e) => setForm((f) => ({ ...f, to: e.target.value }))} />
-          </Field>
-          <div className="flex items-center pt-4">
-            <Checkbox
-              label={<span className="flex items-center gap-1"><Star className="w-3 h-3 text-amber-500" /> تعيين كعقد أساسي</span>}
-              checked={form.primary}
-              onChange={(e) => setForm((f) => ({ ...f, primary: e.target.checked }))}
-            />
-          </div>
-        </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="bg-blue-50/50 border border-blue-200 rounded p-2 space-y-2">
+                <span className="text-[10px] font-bold text-blue-900 block">طرف الموظف والراتب</span>
+                <Field label="نوع الدوام" required>
+                  <Select value={addForm.attendance_type} onChange={(e) => setAddForm({ ...addForm, attendance_type: e.target.value })}>
+                    {ATT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                  </Select>
+                </Field>
+                <Field
+                  label={`ريت أجر الموظف (JOD/${PAY_RATE_KIND_AR[RATE_KIND_OF[addForm.attendance_type] ?? 'hourly']})`}
+                  required
+                  hint="نصّ عشري كما يخزّنه العمود — لا يُحوَّل إلى رقم في المتصفح"
+                >
+                  <Input numeric value={addForm.pay_rate} onChange={(e) => setAddForm({ ...addForm, pay_rate: e.target.value })} />
+                </Field>
+              </div>
+              <div className="bg-purple-50/50 border border-purple-200 rounded p-2 space-y-2">
+                <span className="text-[10px] font-bold text-purple-900 block">طرف العميل والفوترة (BR-15)</span>
+                <Field label="ريت الفوترة للعميل" required>
+                  <Input numeric value={addForm.billing_rate} onChange={(e) => setAddForm({ ...addForm, billing_rate: e.target.value })} />
+                </Field>
+                <div className="pt-3">
+                  <Checkbox
+                    label="مؤهل للعمل الإضافي"
+                    checked={addForm.overtime_eligible}
+                    onChange={(e) => setAddForm({ ...addForm, overtime_eligible: e.target.checked })}
+                  />
+                </div>
+              </div>
+            </div>
 
-        {formError && <Callout tone="red">{formError}</Callout>}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+              <Field label="ساري من تاريخ" required>
+                <Input
+                  type="date"
+                  numeric
+                  value={addForm.effective_from}
+                  onChange={(e) => setAddForm({ ...addForm, effective_from: e.target.value })}
+                  aria-invalid={addDateInvalid ? 'true' : undefined}
+                  aria-describedby={addDateInvalid ? ADD_DATE_ERROR_ID : undefined}
+                  className={cn(addDateInvalid && 'border-red-400 bg-red-50/60')}
+                />
+                {addDateInvalid && (
+                  <span id={ADD_DATE_ERROR_ID} className="block text-[10px] text-red-600 mt-0.5">
+                    {messageOf(createContract.error)}
+                    {overlappingContractId ? ` — ${overlappingContractId}` : ''}
+                  </span>
+                )}
+              </Field>
+              <Field label="ساري إلى تاريخ (اختياري)">
+                <Input
+                  type="date"
+                  numeric
+                  value={addForm.effective_to}
+                  onChange={(e) => setAddForm({ ...addForm, effective_to: e.target.value })}
+                  aria-invalid={addDateInvalid ? 'true' : undefined}
+                  aria-describedby={addDateInvalid ? ADD_DATE_TO_ERROR_ID : undefined}
+                  className={cn(addDateInvalid && 'border-red-400 bg-red-50/60')}
+                />
+                {addDateInvalid && (
+                  <span id={ADD_DATE_TO_ERROR_ID} className="block text-[10px] text-red-600 mt-0.5">
+                    الفترة هي ما رفضه الخادم — عدّل التواريخ أو القسم أو المسمى.
+                  </span>
+                )}
+              </Field>
+              <div className="flex items-center pt-4">
+                <Checkbox
+                  label={<span className="flex items-center gap-1"><Star className="w-3 h-3 text-amber-500" /> تعيين كعقد أساسي</span>}
+                  checked={addForm.is_primary}
+                  onChange={(e) => setAddForm({ ...addForm, is_primary: e.target.checked })}
+                />
+              </div>
+            </div>
+          </>
+        )}
+      </Modal>
+
+      {/* ── amend: close plus successor ────────────────────────────────── */}
+      <Modal
+        open={!!amendForm}
+        onClose={() => setAmendForm(null)}
+        title={amendForm ? `تعديل العقد ${amendForm.contract.id}` : 'تعديل العقد'}
+        icon={<Edit3 className="w-4 h-4 text-blue-400" />}
+        refId="FR-EMP-6 / DD-9"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setAmendForm(null)}>إلغاء</Button>
+            <Button variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submitAmend} disabled={amendContract.isPending}>
+              اعتماد التعديل
+            </Button>
+          </>
+        }
+      >
+        {amendForm && (
+          <>
+            <Callout tone="blue" icon={<Info className="w-4 h-4" />} title="التعديل إغلاق وخلَف، لا تحرير في مكانه">
+              يُدفع يوم المذكرة بالأجر القديم، فيبدأ سريان القيمة الجديدة في اليوم التالي للمذكرة
+              (DD-9). يُغلق العقد الحالي في ذلك التاريخ ويُفتح خلَفه فيه، فلا يشتركان بيوم واحد.
+            </Callout>
+
+            {amendContract.isError && (
+              <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم التعديل">
+                {messageOf(amendContract.error)}
+              </Callout>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              <Field label="تاريخ المذكرة" hint="التاريخ المكتوب على المذكرة — لا تاريخ السريان">
+                <Input
+                  type="date"
+                  numeric
+                  value={amendForm.memo_date}
+                  onChange={(e) =>
+                    setAmendForm({
+                      ...amendForm,
+                      memo_date: e.target.value,
+                      effective_from: dayAfter(e.target.value),
+                    })
+                  }
+                />
+              </Field>
+              <Field label="أول يوم بالقيمة الجديدة (تاريخ السريان)" required>
+                <Input
+                  type="date"
+                  numeric
+                  value={amendForm.effective_from}
+                  onChange={(e) => setAmendForm({ ...amendForm, effective_from: e.target.value })}
+                  aria-invalid={amendDateError ? 'true' : undefined}
+                  aria-describedby={amendDateError ? AMEND_DATE_ERROR_ID : undefined}
+                  className={cn(amendDateError && 'border-red-400 bg-red-50/60')}
+                />
+                {amendDateError && (
+                  <span id={AMEND_DATE_ERROR_ID} className="block text-[10px] text-red-600 mt-0.5">
+                    {amendDateError.message_ar ?? amendDateError.message_en ?? ''}
+                  </span>
+                )}
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              <Field label="ريت أجر الموظف الجديد" hint="اتركه فارغاً إذا لم يتغيّر">
+                <Input numeric value={amendForm.pay_rate} onChange={(e) => setAmendForm({ ...amendForm, pay_rate: e.target.value })} />
+              </Field>
+              <Field label="ريت الفوترة الجديد" hint="اتركه فارغاً إذا لم يتغيّر">
+                <Input numeric value={amendForm.billing_rate} onChange={(e) => setAmendForm({ ...amendForm, billing_rate: e.target.value })} />
+              </Field>
+            </div>
+
+            <Field label="السبب" required hint="التعديل إجراء حسّاس يُسجَّل في محضر التدقيق (spec §7)">
+              <Textarea
+                value={amendForm.reason}
+                onChange={(e) => {
+                  setAmendForm({ ...amendForm, reason: e.target.value })
+                  if (e.target.value.trim()) setReasonMissing(false)
+                }}
+                aria-invalid={reasonMissing ? 'true' : undefined}
+                aria-describedby={reasonMissing ? AMEND_REASON_ERROR_ID : undefined}
+                className={cn(reasonMissing && 'border-red-400 bg-red-50/60')}
+              />
+              {reasonMissing && (
+                <span id={AMEND_REASON_ERROR_ID} className="block text-[10px] text-red-600 mt-0.5">
+                  السبب إلزامي — «لماذا تغيّر أجر هذا الرجل في نيسان؟» سؤال يُسأل بعد سنة.
+                </span>
+              )}
+            </Field>
+          </>
+        )}
+      </Modal>
+
+      {/* ── close a contract ───────────────────────────────────────────── */}
+      <Modal
+        open={!!closeForm}
+        onClose={() => setCloseForm(null)}
+        title={closeForm ? `إنهاء العقد ${closeForm.contract.id}` : 'إنهاء العقد'}
+        icon={<Ban className="w-4 h-4 text-red-400" />}
+        refId="PD-39 / INV-10"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setCloseForm(null)}>إلغاء</Button>
+            <Button variant="danger" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submitClose} disabled={closeContract.isPending}>
+              تأكيد الإنهاء
+            </Button>
+          </>
+        }
+      >
+        {closeForm && (
+          <>
+            <Callout tone="amber" icon={<Info className="w-4 h-4" />} title="الإنهاء صفّ بتاريخ، لا حذف">
+              تاريخ الإغلاق هو <strong>أول يوم لا يكون فيه العقد سارياً</strong> (PD-39): «انتهى مع
+              تموز» تعني <Code>2026-07-01</Code> لا <Code>2026-06-30</Code>. لا حذف نهائي في النظام
+              (INV-10) — يبقى الصفّ بتاريخه.
+            </Callout>
+
+            {closeContract.isError && (
+              <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم الإنهاء">
+                {messageOf(closeContract.error)}
+              </Callout>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              <Field label="تاريخ الإغلاق (أول يوم غير ساري)" required>
+                <Input type="date" numeric value={closeForm.effective_to} onChange={(e) => setCloseForm({ ...closeForm, effective_to: e.target.value })} />
+              </Field>
+              <Field label="السبب" required hint="رمز من دليل الأسباب — لا نصّ حر، حتى تبقى الأسباب قابلة للعدّ">
+                <Select value={closeForm.reason_code_id} onChange={(e) => setCloseForm({ ...closeForm, reason_code_id: e.target.value })}>
+                  <option value="">— اختر سبباً —</option>
+                  {(reasonCodes.data?.rows ?? []).map((r) => (
+                    <option key={r.id} value={r.id}>{r.code} — {r.name_ar}</option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+
+            <Field label="ملاحظة">
+              <Textarea value={closeForm.note} onChange={(e) => setCloseForm({ ...closeForm, note: e.target.value })} />
+            </Field>
+          </>
+        )}
       </Modal>
     </Page>
   )

@@ -262,11 +262,11 @@ const SENSITIVE_KEYS = ['national_id', 'ss_registered_wage', 'pay_rate', 'iban']
  * The screens that still render `packages/seed-data` through `app/src/data`, as
  * CONVENTIONS §6 allows until each is wired. They are enumerated rather than
  * pattern-matched so the exemption cannot quietly grow.
+ *
+ * A-13, E-2 and E-5 left this list when phase 1 wired them (P1-FIX-26); P-10 and S-1 are
+ * phases 5 and 6.
  */
 const UNWIRED_PROTOTYPE_SCREENS = [
-  'pages/admin/A13Users.tsx',
-  'pages/employee/E02EmployeeFile.tsx',
-  'pages/employee/E05DuplicateMerge.tsx',
   'pages/payroll/P10Disbursement.tsx',
   'pages/portal/S01EmployeePortal.tsx',
 ]
@@ -313,24 +313,53 @@ describe('phase-0 gate · the client has no way to un-mask', () => {
     expect(files.length, `no sources under ${APP_SRC}`).toBeGreaterThan(50)
   })
 
-  it('names a sensitive field by its raw key only in the unwired prototype screens', () => {
-    const offenders = clientSources()
-      .filter((file) => sensitiveKeysIn(file.source).length > 0)
-      .map((file) => file.path)
-      .filter((path) => !UNWIRED_PROTOTYPE_SCREENS.includes(path))
-      .sort()
-    expect(offenders, 'a new client file reached for a sensitive field by its raw key').toEqual([])
+  it('names a sensitive field only over data the SERVER decided to send', () => {
+    // REWRITTEN IN P1-FIX-26, and the reason is worth having in front of the next reader.
+    //
+    // This case used to forbid a sensitive KEY from appearing anywhere outside the
+    // enumerated prototype screens. That was satisfiable exactly as long as no screen
+    // showing a person was wired — and wiring E-2 is phase 1's job. A wired employee file
+    // must name `national_id`: rendering it, as «•••» or as the value or not at all
+    // depending on what `project()` decided, IS the screen's job (PD-26), and a rule that
+    // makes doing that job an offence is a rule that gets deleted rather than obeyed the
+    // first time it bites.
+    //
+    // What survives wiring, and is the thing the case was always about, is WHERE the value
+    // comes from. `app/src/data` is the prototype's fake population — real-looking national
+    // ids and IBANs that no server ever masked. A file may read that, or it may name a
+    // sensitive field; it may not do both. The exemption list is the screens still waiting
+    // for their phase, and a screen leaves it by being wired, not by being edited.
+    const both = clientSources()
+      .filter(
+        (file) =>
+          sensitiveKeysIn(file.source).length > 0 &&
+          READS_PROTOTYPE_DATA.test(file.source) &&
+          !UNWIRED_PROTOTYPE_SCREENS.includes(file.path),
+      )
+      .map((file) => `${file.path} (${sensitiveKeysIn(file.source).join(', ')})`)
+      .toSorted()
+
+    expect(
+      both,
+      'this file names a sensitive field AND reads the prototype population: the value it ' +
+        'renders is a fake one no server ever decided to mask',
+    ).toEqual([])
   })
 
   it('lets the prototype exemption expire the moment a screen is wired', () => {
-    // The exemption is for screens still rendering fake data. The day one of them is
-    // wired to the API it must take its sensitive keys with it, because from then on
-    // the value it is naming is a value the server decided whether to send. Deleting a
-    // screen or cleaning it up is fine; carrying the key across the wiring is not.
+    // The other direction, and the one that keeps the list from becoming a permanent
+    // amnesty. A screen on it must STILL be reading fake data and must NOT be wired: the
+    // day it is wired it takes its sensitive keys across into a world where the server
+    // decides what they hold, and it has no business on this list any more. Being deleted
+    // or cleaned up is fine; being on the list while wired is not.
     const stillExempt = clientSources().filter(
       (file) =>
         UNWIRED_PROTOTYPE_SCREENS.includes(file.path) && sensitiveKeysIn(file.source).length > 0,
     )
+    expect(
+      stillExempt.length,
+      'the exemption list names screens that no longer need it — take them off it',
+    ).toBe(UNWIRED_PROTOTYPE_SCREENS.length)
     for (const file of stillExempt) {
       expect(
         READS_THE_API_CLIENT.test(file.source),

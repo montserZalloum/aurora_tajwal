@@ -20,7 +20,7 @@ import { CompletenessReportController } from './kernel/rules/completeness-report
 import { RuleSetController } from './kernel/rules/rule-set.controller.js'
 import { RuleTemplateController } from './kernel/rules/rule-template.controller.js'
 import { SiteProfileController } from './kernel/rules/site-profile.controller.js'
-import { TagController } from './kernel/rules/tag.controller.js'
+import { TagController, TraceController } from './kernel/rules/tag.controller.js'
 import { ClientController } from './kernel/org/client.controller.js'
 import { CommercialContractController } from './kernel/org/commercial-contract.controller.js'
 import { SiteController } from './kernel/org/site.controller.js'
@@ -85,6 +85,7 @@ import { EventsController } from './platform/sse.js'
     RuleSetController,
     RuleTemplateController,
     TagController,
+    TraceController,
     SiteProfileController,
     DryRunReportController,
     ClientController,

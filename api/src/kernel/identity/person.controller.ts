@@ -46,6 +46,38 @@ function scopeParam(
   return { kind: raw.slice(0, separator) as ScopeKind, ref: raw.slice(separator + 1) }
 }
 
+/**
+ * `GET /persons/{id}/financial-account`. Three list envelopes and one scalar block, all
+ * empty in phase 1 (spec §8). Declared here rather than in `packages/contracts` because
+ * every field it will one day carry belongs to a phase-5 table, and a Zod schema for a
+ * shape whose rows nothing can produce is a contract nobody validates against.
+ * `e06.spec.tsx` pins the same shape from the other side.
+ */
+type AccountListEnvelope = {
+  rows: never[]
+  total_row_count: number
+  /** Server-computed over the whole set. Decimal STRINGS, days included (INV-5). */
+  totals: Record<string, string>
+}
+
+export type FinancialAccountResponse = {
+  person_id: string
+  person_name_ar: string
+  /**
+   * Nullable, because a DRAFT person has no job number until HR approves him (FR-EMP-8)
+   * and a draft still has a — empty — financial account. Rendering "null" as a number
+   * would be the screen inventing one.
+   */
+  master_job_number: string | null
+  as_of: string
+  current_advance: null
+  advances: AccountListEnvelope
+  ledger: AccountListEnvelope
+  leave: AccountListEnvelope
+  suspense: { balance: string; opened_at: string | null; reason: string | null; held: boolean }
+  trace_id: string
+}
+
 function notFound(error: unknown): never {
   if (error instanceof Error && error.message.includes('does not exist')) {
     throw new NotFoundException(error.message)
@@ -168,5 +200,59 @@ export class PersonController {
     @Req() request: HttpRequest,
   ): Promise<PersonIdentifierRow[]> {
     return createIdentifierService().listFor(personId, requestScope(request))
+  }
+
+  /**
+   * `GET /persons/{id}/financial-account` — E-6, and phase 1's answer to it is an empty
+   * one (spec §8's deviation table: «wired to a real endpoint that returns empty ledgers»,
+   * because its data is phase 5's and the screen still runs on the API rather than on
+   * fake data).
+   *
+   * Note what this is NOT. It is not a 404, not a 501 and not an empty body: it is a
+   * complete, well-formed account whose ledgers happen to hold nothing, with
+   * `total_row_count: 0` stated three times over and `as_of` saying which day the
+   * balances are for — a balance without a date is not a balance. E-6's job is to render
+   * that as an ANSWER rather than as an absence, and `e06.spec.tsx` asserts that the
+   * loading, empty and error states are three different renders, because a screen that
+   * shows nothing for three different reasons has told the user nothing.
+   *
+   * The shape is fixed HERE and in `e06.spec.tsx` together (P1-FIX-20). Phase 5 fills the
+   * rows; it does not get to change the envelope underneath a wired screen. Every
+   * decimal — days included — is a STRING, because INV-5 does not stop at the network
+   * boundary. The read is audited like every other read of a person's file (§2.7).
+   */
+  @RequirePermission('identity.person.read')
+  @Get(':id/financial-account')
+  async financialAccount(
+    @Param('id') id: string,
+    @Req() request: HttpRequest,
+  ): Promise<FinancialAccountResponse> {
+    const ctx = requestScope(request)
+    let person
+    try {
+      person = await createPersonService().get(id, ctx)
+    } catch (error) {
+      notFound(error)
+    }
+    return {
+      person_id: person.id,
+      person_name_ar: person.name_ar,
+      master_job_number: person.master_job_number,
+      as_of: ctx.asOf,
+      current_advance: null,
+      advances: {
+        rows: [],
+        total_row_count: 0,
+        totals: { approved_amount: '0.0000', outstanding_balance: '0.0000' },
+      },
+      ledger: {
+        rows: [],
+        total_row_count: 0,
+        totals: { debit: '0.0000', credit: '0.0000', closing_balance: '0.0000' },
+      },
+      leave: { rows: [], total_row_count: 0, totals: { available_days: '0.0' } },
+      suspense: { balance: '0.0000', opened_at: null, reason: null, held: false },
+      trace_id: request.traceId,
+    }
   }
 }

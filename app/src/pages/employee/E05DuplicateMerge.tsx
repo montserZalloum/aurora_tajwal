@@ -1,282 +1,504 @@
-import { useState } from 'react'
-import { Combine, ShieldAlert, AlertTriangle, CheckCircle2, Scale, Info, Split, ArrowLeftRight } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Combine, ShieldAlert, AlertTriangle, CheckCircle2, Scale, Info, Split, ArrowLeftRight, Search,
+} from 'lucide-react'
 import { Page } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
-import { DataTable } from '../../ui/DataTable'
+import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
-import { Field, Textarea, Checkbox } from '../../ui/Field'
+import { Field, Select, Textarea, Checkbox } from '../../ui/Field'
 import { Segmented } from '../../ui/Tabs'
-import type { ScreenDef } from '../../nav/screens'
-import { DUPLICATE_CANDIDATES, type Employee } from '../../data/employees'
-import { siteById } from '../../data/core'
 import { cn } from '../../lib/utils'
+import { fmtDate } from '../../lib/format'
+import {
+  MERGE_CANDIDATE_STATUS_AR, MERGE_ENTITY_AR, MERGE_SIGNAL_AR, PERSON_STATUS_AR,
+  isMasked, messageOf,
+  useDismissMergeCandidate, useMerge, useMergeCandidates, useMergePreview, usePersonFiles,
+  useReasonCodes, useScanMergeCandidates,
+  type MergeCandidateRow, type MergeCandidateStatus, type MergeResult, type PersonRow,
+} from '../../api/identity'
+import type { ScreenDef } from '../../nav/screens'
 
-type FieldDef = { key: string; label: string; value: (e: Employee) => string }
+/**
+ * E-5 «دمج السجلات المكرّرة» — wired to `GET /api/identity/merge-candidates` and the
+ * three merge verbs (spec §5, FR-EMP-5).
+ *
+ * Note the queue's PATH. It is `identity/merge-candidates` and not
+ * `persons/merge-candidates` (PD-51): `PersonController.@Get(':id')` is registered
+ * first, so Express would answer the second path with «person merge-candidates does not
+ * exist» — a 404 a client reads as «no duplicates», which is the most expensive wrong
+ * answer this screen can give.
+ *
+ * Three rules make this the most dangerous screen in the module:
+ *
+ *   **The preview is mandatory and its hash goes into the execute.** The server
+ *   RECOMPUTES the hash and compares; no hash, a hash it never issued, and a hash whose
+ *   population has moved all fail the same test. Nobody merges two files having seen a
+ *   picture of a third — so switching the surviving record re-previews, because what
+ *   moves depends entirely on which file survives.
+ *
+ *   **`matched_on` never contains a name (INV-8).** Eleven pairs in the A6 corpus were
+ *   merged by somebody reading names off a screen, and case A5 is two men behind one
+ *   identical `name_ar`. The scanner scores on ids only and the database refuses `name`
+ *   at the schema. Here the id is the EVIDENCE and the name difference is ANNOTATION —
+ *   never the other way round.
+ *
+ *   **A merge is sensitive, audited and irreversible (PD-44, §5.8).** A reason CODE is
+ *   mandatory because free text cannot be counted across two hundred merges, and the
+ *   note is mandatory because «RC-11» does not answer «why was this man's file merged in
+ *   August 2026?». The button is dead until both exist: a control that looks live and
+ *   produces a 422 has walked the operator through a decision the system was never going
+ *   to accept.
+ */
 
-/** Field-by-field comparison shown in the survivor picker. */
-const FIELDS: FieldDef[] = [
-  { key: 'name', label: 'الاسم', value: (e) => e.name },
-  { key: 'nationalId', label: 'الرقم الوطني', value: (e) => e.nationalId || '—' },
-  { key: 'birthDate', label: 'تاريخ الميلاد', value: (e) => e.birthDate },
-  { key: 'nationality', label: 'الجنسية', value: (e) => e.nationality },
-  { key: 'phone', label: 'الهاتف', value: (e) => e.phone },
-  { key: 'site', label: 'الموقع', value: (e) => siteById(e.siteId).name },
-  { key: 'department', label: 'القسم', value: (e) => e.department },
-  { key: 'jobTitle', label: 'المسمى الوظيفي', value: (e) => e.jobTitle },
-  { key: 'hireDate', label: 'تاريخ التعيين', value: (e) => e.hireDate },
-  { key: 'status', label: 'حالة التوظيف', value: (e) => e.status },
-  { key: 'bank', label: 'البنك', value: (e) => e.bank },
-  { key: 'iban', label: 'IBAN', value: (e) => e.iban },
-]
-
-const STATUS_TONE: Record<string, Tone> = {
-  'بانتظار المراجعة': 'blue',
-  'مرشّح ضعيف': 'slate',
-  'مؤكَّد': 'amber',
-  'مدموج': 'emerald',
+const STATUS_TONE: Record<MergeCandidateStatus, Tone> = {
+  pending: 'blue', weak: 'slate', confirmed: 'amber', dismissed: 'slate', merged: 'emerald',
 }
 
-/** Payroll cycles run through August 2026 — deterministic from hire date, no randomness. */
-const monthsSince = (dateIso: string) => {
-  const d = new Date(dateIso + 'T00:00:00')
-  return Math.max(1, (2026 - d.getFullYear()) * 12 + (8 - (d.getMonth() + 1)) + 1)
+const STATUS_FILTERS: Array<{ value: 'all' | MergeCandidateStatus; label: string }> = [
+  { value: 'all', label: 'الكل' },
+  { value: 'pending', label: MERGE_CANDIDATE_STATUS_AR.pending },
+  { value: 'weak', label: MERGE_CANDIDATE_STATUS_AR.weak },
+  { value: 'confirmed', label: MERGE_CANDIDATE_STATUS_AR.confirmed },
+  { value: 'merged', label: MERGE_CANDIDATE_STATUS_AR.merged },
+]
+
+/** The comparison, field by field. `undefined` is a HIDDEN key and renders as nothing
+ *  claimed; `'•••'` is the projection's own answer and renders verbatim (PD-26). */
+type CompareField = { key: string; label: string; read: (p: PersonRow) => string | null | undefined }
+
+const COMPARE_FIELDS: CompareField[] = [
+  { key: 'name', label: 'الاسم كما هو مسجَّل', read: (p) => p.name_ar },
+  { key: 'jobNo', label: 'الرقم الوظيفي', read: (p) => p.master_job_number },
+  { key: 'nationalId', label: 'الرقم الوطني', read: (p) => p.national_id },
+  { key: 'birthDate', label: 'تاريخ الميلاد', read: (p) => p.birth_date },
+  { key: 'phone', label: 'الهاتف', read: (p) => p.phone },
+  { key: 'hireDate', label: 'تاريخ التعيين', read: (p) => p.hire_date },
+  { key: 'status', label: 'حالة الملف', read: (p) => PERSON_STATUS_AR[p.status] },
+]
+
+function CompareValue({ value }: { value: string | null | undefined }) {
+  if (value === undefined || value === null || value === '') return <span className="text-slate-300">—</span>
+  if (isMasked(value)) return <Code>{value}</Code>
+  return <span className="font-semibold text-slate-800">{value}</span>
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [statusFilter, setStatusFilter] = useState<'all' | 'بانتظار المراجعة' | 'مرشّح ضعيف' | 'مؤكَّد'>('all')
-  const [selectedId, setSelectedId] = useState<string>(DUPLICATE_CANDIDATES[0]?.id ?? '')
-  const [statusOverride, setStatusOverride] = useState<Record<string, string>>({})
-  const [survivor, setSurvivor] = useState<Record<string, 'a' | 'b'>>(
-    Object.fromEntries(FIELDS.map((f) => [f.key, 'a' as const])),
+  const [statusFilter, setStatusFilter] = useState<'all' | MergeCandidateStatus>('all')
+  const [selectedId, setSelectedId] = useState<string>()
+  const [survivorId, setSurvivorId] = useState<string>()
+  const [reasonCodeId, setReasonCodeId] = useState('')
+  const [note, setNote] = useState('')
+  const [acknowledged, setAcknowledged] = useState(false)
+  const [result, setResult] = useState<MergeResult | null>(null)
+
+  const queue = useMergeCandidates(statusFilter === 'all' ? undefined : statusFilter)
+  const reasonCodes = useReasonCodes()
+  const preview = useMergePreview()
+  const merge = useMerge()
+  const dismissCandidate = useDismissMergeCandidate()
+  const scan = useScanMergeCandidates()
+
+  const rows = useMemo(() => queue.data?.rows ?? [], [queue.data])
+  const totalRowCount = queue.data?.total_row_count ?? 0
+
+  /** Every pair names two people and `MergeCandidateRow` carries ids only, so each file
+   *  is its own audited read (§2.7). There is no batch person endpoint. */
+  const personIds = useMemo(
+    () => Array.from(new Set(rows.flatMap((row) => [row.person_a_id, row.person_b_id]))),
+    [rows],
   )
-  const [masterSide, setMasterSide] = useState<'a' | 'b'>('a')
-  const [reason, setReason] = useState('')
-  const [confirmChecked, setConfirmChecked] = useState(false)
-  const [toast, setToast] = useState<React.ReactNode>(null)
+  const personQueries = usePersonFiles(personIds)
+  const people = useMemo(() => {
+    const byId = new Map<string, PersonRow>()
+    personQueries.forEach((query, index) => {
+      const id = personIds[index]
+      if (id && query.data) byId.set(id, query.data)
+    })
+    return byId
+  }, [personQueries, personIds])
 
-  function flash(msg: React.ReactNode) {
-    setToast(msg)
-    window.setTimeout(() => setToast(null), 3200)
+  const pair = rows.find((row) => row.id === selectedId)
+  const personA = pair ? people.get(pair.person_a_id) : undefined
+  const personB = pair ? people.get(pair.person_b_id) : undefined
+
+  const previewMutate = preview.mutate
+  const previewedRef = useRef<string>(undefined)
+
+  useEffect(() => {
+    if (!pair || !survivorId) return
+    const token = `${pair.id}:${survivorId}`
+    if (previewedRef.current === token) return
+    previewedRef.current = token
+    previewMutate({ a: pair.person_a_id, b: pair.person_b_id, survivor: survivorId })
+  }, [pair, survivorId, previewMutate])
+
+  function selectPair(row: MergeCandidateRow) {
+    merge.reset()
+    setResult(null)
+    setSelectedId(row.id)
+    setSurvivorId(row.person_a_id)
+    setReasonCodeId('')
+    setNote('')
+    setAcknowledged(false)
   }
 
-  const rows = DUPLICATE_CANDIDATES.map((c) => ({ ...c, status: statusOverride[c.id] ?? c.status }))
-  const listRows = statusFilter === 'all' ? rows : rows.filter((r) => r.status === statusFilter)
-  const pair = rows.find((r) => r.id === selectedId)
-  const avgScore = rows.reduce((s, r) => s + r.score, 0) / (rows.length || 1)
+  const previewData = preview.data
+  const previewIsForThisPair =
+    !!previewData && !!pair && !!survivorId &&
+    previewData.survivor === survivorId &&
+    [previewData.a, previewData.b].includes(pair.person_a_id)
 
-  function selectPair(id: string) {
-    const p = rows.find((r) => r.id === id)
-    if (!p) return
-    setSelectedId(id)
-    const defMaster: 'a' | 'b' = p.a.hireDate <= p.b.hireDate ? 'a' : 'b'
-    setMasterSide(defMaster)
-    setSurvivor(Object.fromEntries(FIELDS.map((f) => [f.key, defMaster])))
-    setReason('')
-    setConfirmChecked(false)
-  }
+  const alreadyMerged = pair?.status === 'merged'
+  const canExecute =
+    !!pair && !!survivorId && !!previewData && !alreadyMerged &&
+    reasonCodeId.trim().length > 0 && note.trim().length > 0 && acknowledged && !merge.isPending
 
   function executeMerge() {
-    if (!pair || !reason.trim() || !confirmChecked) return
-    setStatusOverride((prev) => ({ ...prev, [pair.id]: 'مدموج' }))
-    const masterEmp = masterSide === 'a' ? pair.a : pair.b
-    const otherEmp = masterSide === 'a' ? pair.b : pair.a
-    flash(
-      <>
-        تم دمج السجلين — الرقم <Code className="font-bold">{masterEmp.jobNo}</Code> هو الرقم الباقي، ويبقى الرقم{' '}
-        <Code>{otherEmp.jobNo}</Code> قابلاً للتتبع كإعادة توجيه دائم (FR-EMP-5).
-      </>,
+    if (!pair || !survivorId || !previewData || !canExecute) return
+    merge.mutate(
+      {
+        a: pair.person_a_id,
+        b: pair.person_b_id,
+        survivor: survivorId,
+        reason_code_id: reasonCodeId,
+        note: note.trim(),
+        preview_hash: previewData.preview_hash,
+      },
+      { onSuccess: (merged) => setResult(merged) },
     )
-    setConfirmChecked(false)
   }
 
-  const masterEmp = pair ? (masterSide === 'a' ? pair.a : pair.b) : undefined
-  const mergedAway = pair ? (masterSide === 'a' ? pair.b : pair.a) : undefined
-  const payslips = mergedAway ? monthsSince(mergedAway.hireDate) : 0
-  const attendanceDays = payslips * 22
+  const cols: Col<MergeCandidateRow>[] = [
+    {
+      key: 'score', header: 'درجة التطابق', numeric: true, width: '110px',
+      render: (r) => <Num value={r.score} bold />,
+    },
+    {
+      key: 'matched', header: 'دليل الترشيح',
+      render: (r) => (
+        <div className="flex flex-wrap gap-1">
+          {r.matched_on.map((signal) => (
+            <Badge key={signal} tone="blue">{MERGE_SIGNAL_AR[signal] ?? signal}</Badge>
+          ))}
+        </div>
+      ),
+    },
+    {
+      key: 'a', header: 'الطرف الأول',
+      render: (r) => {
+        const person = people.get(r.person_a_id)
+        return (
+          <div>
+            <span className="font-semibold text-slate-800">{person?.name_ar ?? '—'}</span>{' '}
+            <Code className="text-slate-500">{person?.master_job_number ?? '—'}</Code>
+          </div>
+        )
+      },
+    },
+    {
+      key: 'b', header: 'الطرف الثاني',
+      render: (r) => {
+        const person = people.get(r.person_b_id)
+        return (
+          <div>
+            <span className="font-semibold text-slate-800">{person?.name_ar ?? '—'}</span>{' '}
+            <Code className="text-slate-500">{person?.master_job_number ?? '—'}</Code>
+          </div>
+        )
+      },
+    },
+    { key: 'detected', header: 'رُصد في', align: 'center', render: (r) => <Code className="text-[11px]">{fmtDate(r.detected_at)}</Code> },
+    {
+      key: 'status', header: 'الحالة', align: 'center',
+      render: (r) => <Badge tone={STATUS_TONE[r.status]}>{MERGE_CANDIDATE_STATUS_AR[r.status]}</Badge>,
+    },
+  ]
 
   return (
     <Page
       screen={screen}
       icon={<Combine className="w-4 h-4" />}
+      actions={
+        <Button
+          variant="secondary"
+          icon={<Search className="w-3.5 h-3.5" />}
+          onClick={() => scan.mutate()}
+          disabled={scan.isPending}
+        >
+          إعادة فحص المكرّرات
+        </Button>
+      }
       toolbar={
         <Segmented
           value={statusFilter}
           onChange={setStatusFilter}
-          options={[
-            { value: 'all', label: 'الكل' },
-            { value: 'بانتظار المراجعة', label: 'بانتظار المراجعة' },
-            { value: 'مرشّح ضعيف', label: 'مرشّح ضعيف' },
-            { value: 'مؤكَّد', label: 'مؤكَّد' },
-          ]}
+          options={STATUS_FILTERS.map((f) => ({ value: f.value, label: f.label }))}
         />
       }
     >
-      {toast && <Callout tone="emerald" icon={<CheckCircle2 className="w-4 h-4" />}>{toast}</Callout>}
+      {queue.isError && (
+        <Callout className="shrink-0" tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="لم يُحمَّل طابور المرشحين">
+          {messageOf(queue.error)}
+        </Callout>
+      )}
+
+      {scan.data && (
+        <Callout className="shrink-0" tone="blue" icon={<Search className="w-4 h-4" />} title="اكتمل الفحص">
+          <span className="flex flex-wrap items-center gap-3">
+            <span>فُحص <Num value={scan.data.scanned} kind="int" bold /> ملفاً</span>
+            <span>أُنشئ <Num value={scan.data.created} kind="int" bold /> زوجاً</span>
+            <span>حُدِّث <Num value={scan.data.updated} kind="int" bold /> زوجاً</span>
+          </span>
+        </Callout>
+      )}
+
+      {result && (
+        <Callout
+          className="shrink-0"
+          tone="emerald"
+          icon={<CheckCircle2 className="w-4 h-4" />}
+          title="اكتمل الدمج"
+          right={<RefTag>FR-EMP-5</RefTag>}
+        >
+          <div className="space-y-2">
+            <div>
+              الرقم الباقي <Code className="font-bold">{result.survivor.master_job_number ?? '—'}</Code>،
+              ويبقى الرقم <Code>{result.merged.master_job_number ?? '—'}</Code> قابلاً للتتبع كإعادة
+              توجيه دائم — أي بحث به يفتح الملف الباقي.
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {Object.entries(result.moved).map(([entity, count]) => (
+                <span key={entity} className="border border-emerald-200 bg-white/70 rounded px-2 py-1">
+                  <span className="micro">{MERGE_ENTITY_AR[entity] ?? entity}</span>
+                  <span className="block text-sm font-bold"><Num value={count} kind="int" /></span>
+                </span>
+              ))}
+            </div>
+          </div>
+        </Callout>
+      )}
 
       <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <KpiCard label="مرشحو الدمج" tone="blue" icon={<Combine className="w-4 h-4" />} value={<Num value={rows.length} kind="int" />} context="أزواج مرشّحة للمراجعة" />
         <KpiCard
-          label="بانتظار المراجعة" tone="amber" icon={<ShieldAlert className="w-4 h-4" />}
-          value={<Num value={rows.filter((r) => r.status === 'بانتظار المراجعة').length} kind="int" />} context="تحتاج قراراً بشرياً"
+          label="أزواج في هذا الطابور" tone="blue" icon={<Combine className="w-4 h-4" />}
+          value={<Num value={totalRowCount} kind="int" />} context="احتسبه الخادم على كامل المجموعة"
         />
         <KpiCard
-          label="مؤكَّد — جاهز للدمج" tone="red" icon={<AlertTriangle className="w-4 h-4" />}
-          value={<Num value={rows.filter((r) => r.status === 'مؤكَّد').length} kind="int" tone="bad" />} context="أعلى درجات التطابق"
+          label="المعروض في هذه الصفحة" tone="slate" icon={<ShieldAlert className="w-4 h-4" />}
+          value={<Num value={rows.length} kind="int" />} context="صفوف هذه الصفحة فقط"
         />
-        <KpiCard label="متوسط درجة التطابق" tone="purple" icon={<Scale className="w-4 h-4" />} value={<Num value={avgScore * 100} kind="num" dp={0} suffix="%" />} context="عبر كل المرشحين" />
+        <KpiCard
+          label="الزوج المفتوح" tone="amber" icon={<Split className="w-4 h-4" />}
+          value={pair ? <Code className="text-lg">{MERGE_CANDIDATE_STATUS_AR[pair.status]}</Code> : '—'}
+          context={pair ? 'قرار بشري مطلوب' : 'اختر زوجاً من الطابور'}
+        />
+        <KpiCard
+          label="درجة الزوج المفتوح" tone="purple" icon={<Scale className="w-4 h-4" />}
+          value={pair ? <Num value={pair.score} /> : '—'}
+          context="مجموع أوزان دليل الترشيح — لا الاسم"
+        />
       </div>
 
-      <Callout className="shrink-0" tone="blue" icon={<Info className="w-4 h-4" />} title="قاعدة الترشيح — لا مطابقة بالاسم وحده أبداً" right={<RefTag>PRD-INV-8</RefTag>}>
-        يُرشَّح الزوج فقط عند تطابق أحد مفاتيح الهوية الصلبة معاً: <strong>الرقم الوطني + تاريخ الميلاد</strong>، أو <strong>رقم الجواز</strong>،
-        أو <strong>الرقم الوطني + رقم الهاتف</strong>. لا يوجد أي فحص يبني قراره على نص اسم حر وحده، ولا أي وصلة (join) مفتاحها اسم — تشابه
-        الاسم فقط بلا مفتاح هوية صلب لا يُنتج مرشحاً إطلاقاً.
+      <Callout
+        className="shrink-0"
+        tone="blue"
+        icon={<Info className="w-4 h-4" />}
+        title="لا ترشيح بالاسم وحده أبداً"
+        right={<RefTag>PRD-INV-8</RefTag>}
+      >
+        الدليل المقبول أربعة فقط: الرقم الوطني، رقم الجواز، تاريخ الميلاد مع الهاتف، أو قيمة معرّف
+        مشترك — وقاعدة البيانات نفسها ترفض أي دليل غيرها. اختلاف كتابة الاسم يُعرض هنا للقراءة، لا
+        كسبب: رجلان يحملان الاسم نفسه حرفياً وليسا الشخص نفسه، وأحد عشر زوجاً في السجل التاريخي
+        دُمجت لأن أحدهم قرأ اسمين على شاشة.
       </Callout>
 
-      <Card className="shrink-0" title="أزواج الترشيح للدمج" icon={<Combine className="w-3.5 h-3.5" />} refId="FR-EMP-5" bodyClass="p-0">
+      <Card
+        className="shrink-0"
+        title="أزواج الترشيح للدمج"
+        icon={<Combine className="w-3.5 h-3.5" />}
+        refId="FR-EMP-5 / PRD-INV-9"
+        bodyClass="p-0"
+        footer={<RowCount n={totalRowCount} label="زوج مرشّح" />}
+      >
         <DataTable
-          cols={[
-            {
-              key: 'score', header: 'التطابق', numeric: true,
-              render: (r) => <Num value={r.score * 100} kind="num" dp={0} suffix="%" tone={r.score >= 0.85 ? 'good' : r.score >= 0.75 ? 'plain' : 'bad'} bold />,
-            },
-            {
-              key: 'matched', header: 'معايير التطابق',
-              render: (r) => <div className="flex flex-wrap gap-1">{r.matchedOn.map((m) => <Badge key={m} tone="blue">{m}</Badge>)}</div>,
-            },
-            { key: 'a', header: 'الطرف الأول', render: (r) => <div><span className="font-semibold text-slate-800">{r.a.name}</span> <Code className="text-slate-400">{r.a.jobNo}</Code></div> },
-            { key: 'b', header: 'الطرف الثاني', render: (r) => <div><span className="font-semibold text-slate-800">{r.b.name}</span> <Code className="text-slate-400">{r.b.jobNo}</Code></div> },
-            { key: 'status', header: 'الحالة', align: 'center', render: (r) => <Badge tone={STATUS_TONE[r.status] ?? 'slate'}>{r.status}</Badge> },
-          ]}
-          rows={listRows}
+          cols={cols}
+          rows={rows}
           rowKey={(r) => r.id}
-          onRowClick={(r) => selectPair(r.id)}
+          onRowClick={selectPair}
           selectedKey={selectedId}
-          rowTone={(r) => (r.status === 'مدموج' ? 'ok' : r.status === 'مؤكَّد' ? 'warn' : undefined)}
-          footer
-          countLabel="زوج مرشّح"
+          rowTone={(r) => (r.status === 'merged' ? 'ok' : r.status === 'confirmed' ? 'warn' : undefined)}
+          empty={queue.isPending ? 'جارٍ التحميل…' : 'لا يوجد تطابق في هذا الطابور'}
         />
       </Card>
 
-      {pair && masterEmp && mergedAway && (
+      {pair && (
         <>
           <Card
-            title={`مقارنة السجلين — ${pair.a.name} × ${pair.b.name}`}
+            title="مقارنة السجلين"
             icon={<Split className="w-3.5 h-3.5" />}
+            refId="PD-26"
             actions={
               <div className="flex items-center gap-1.5 text-[10px] text-slate-500">
                 <span>السجل الباقي:</span>
                 <Segmented
-                  value={masterSide} onChange={setMasterSide}
-                  options={[{ value: 'a', label: <Code>{pair.a.jobNo}</Code> }, { value: 'b', label: <Code>{pair.b.jobNo}</Code> }]}
+                  value={survivorId ?? pair.person_a_id}
+                  onChange={(value) => setSurvivorId(value)}
+                  options={[
+                    { value: pair.person_a_id, label: personA?.master_job_number ?? pair.person_a_id },
+                    { value: pair.person_b_id, label: personB?.master_job_number ?? pair.person_b_id },
+                  ]}
                 />
               </div>
             }
           >
             <div className="border border-slate-200 rounded overflow-hidden">
-              <div className="grid grid-cols-[120px_1fr_1fr] bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-600">
+              <div className="grid grid-cols-[150px_1fr_1fr] bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-600">
                 <div className="p-2">الحقل</div>
-                <div className="p-2">{pair.a.name} <Code className="text-slate-400 font-normal">{pair.a.jobNo}</Code></div>
-                <div className="p-2">{pair.b.name} <Code className="text-slate-400 font-normal">{pair.b.jobNo}</Code></div>
+                <div className="p-2">الطرف الأول</div>
+                <div className="p-2">الطرف الثاني</div>
               </div>
-              {FIELDS.map((f) => {
-                const va = f.value(pair.a)
-                const vb = f.value(pair.b)
-                const diff = va !== vb
+              {COMPARE_FIELDS.map((field) => {
+                const left = personA ? field.read(personA) : undefined
+                const right = personB ? field.read(personB) : undefined
+                const same = left !== undefined && left !== null && left === right
                 return (
-                  <div key={f.key} className={cn('grid grid-cols-[120px_1fr_1fr] border-b border-slate-100 text-xs last:border-b-0', diff && 'bg-amber-50/60')}>
-                    <div className="p-2 font-semibold text-slate-500 text-[11px] flex items-center">{f.label}</div>
-                    <label className="p-2 flex items-center gap-1.5 cursor-pointer">
-                      {diff && (
-                        <input
-                          type="radio" name={`survivor-${f.key}`} checked={survivor[f.key] !== 'b'}
-                          onChange={() => setSurvivor((s) => ({ ...s, [f.key]: 'a' }))} className="w-3.5 h-3.5 text-blue-600"
-                        />
-                      )}
-                      <span className={cn(diff && 'font-bold text-amber-900')}>{va}</span>
-                    </label>
-                    <label className="p-2 flex items-center gap-1.5 cursor-pointer">
-                      {diff && (
-                        <input
-                          type="radio" name={`survivor-${f.key}`} checked={survivor[f.key] === 'b'}
-                          onChange={() => setSurvivor((s) => ({ ...s, [f.key]: 'b' }))} className="w-3.5 h-3.5 text-blue-600"
-                        />
-                      )}
-                      <span className={cn(diff && 'font-bold text-amber-900')}>{vb}</span>
-                    </label>
+                  <div
+                    key={field.key}
+                    className={cn(
+                      'grid grid-cols-[150px_1fr_1fr] border-b border-slate-100 text-xs last:border-b-0',
+                      same && 'bg-emerald-50/50',
+                    )}
+                  >
+                    <div className="p-2 font-semibold text-slate-500 text-[11px] flex items-center gap-1">
+                      {field.label}
+                      {same && <Badge tone="emerald">متطابق</Badge>}
+                    </div>
+                    <div className="p-2"><CompareValue value={left} /></div>
+                    <div className="p-2"><CompareValue value={right} /></div>
                   </div>
                 )
               })}
             </div>
+            <p className="text-[10px] text-slate-500 mt-2 leading-relaxed">
+              الحقول الحسّاسة تصل محسومة من الخادم: القيمة المحجوبة تُعرض كما أُرسلت، والحقل المخفي
+              لا يُذكر إطلاقاً — لا توجد أي طريقة في هذه الشاشة لكشف أيّهما (PD-26).
+            </p>
           </Card>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            <Card title="معاينة ما سينتقل" icon={<ArrowLeftRight className="w-3.5 h-3.5" />} refId="FR-EMP-5">
-              <p className="text-[10px] text-slate-500 mb-2">
-                من الرقم <Code>{mergedAway.jobNo}</Code> إلى الرقم الباقي <Code className="font-bold text-blue-700">{masterEmp.jobNo}</Code> — بلا فقدان ساعة واحدة.
-              </p>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                <div className="border border-slate-200 rounded p-2">
-                  <div className="micro">عقود</div>
-                  <div className="text-lg font-bold"><Num value={mergedAway.contracts.length} kind="int" /></div>
-                  <div className="text-[10px] text-slate-500">تُنقل بكامل مددها وأسعارها</div>
-                </div>
-                <div className="border border-slate-200 rounded p-2">
-                  <div className="micro">بصمات مرتبطة</div>
-                  <div className="text-lg font-bold"><Num value={mergedAway.badges.length} kind="int" /></div>
-                  <div className="text-[10px] text-slate-500">تُعاد ربطها بالرقم الباقي</div>
-                </div>
-                <div className="border border-slate-200 rounded p-2">
-                  <div className="micro">أيام دوام</div>
-                  <div className="text-lg font-bold"><Num value={attendanceDays} kind="int" /></div>
-                  <div className="text-[10px] text-slate-500">منذ التعيين (<Num value={payslips} kind="int" /> شهر)</div>
-                </div>
-                <div className="border border-slate-200 rounded p-2">
-                  <div className="micro">قسائم رواتب</div>
-                  <div className="text-lg font-bold"><Num value={payslips} kind="int" /></div>
-                  <div className="text-[10px] text-slate-500">تُنسخ إلى السجل التاريخي للرقم الباقي</div>
-                </div>
-                <div className="border border-slate-200 rounded p-2">
-                  <div className="micro">سلف مفتوحة</div>
-                  <div className="text-lg font-bold">
-                    {mergedAway.advanceBalance > 0 ? <Num value={mergedAway.advanceBalance} kind="money" tone="bad" /> : <Num value={0} kind="int" tone="muted" />}
+            <Card title="معاينة ما سينتقل" icon={<ArrowLeftRight className="w-3.5 h-3.5" />} refId="§2.3">
+              {preview.isPending && <div className="text-[11px] text-slate-400">جارٍ حساب المعاينة…</div>}
+              {preview.isError && (
+                <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر حساب المعاينة">
+                  {messageOf(preview.error)}
+                </Callout>
+              )}
+              {previewData && (
+                <>
+                  <p className="text-[10px] text-slate-500 mb-2">
+                    تُحسب الأعداد على قاعدة البيانات، لكل جدول على حدة — وتُنقل إلى الملف الباقي بلا
+                    فقدان صفّ واحد. الأصفار مذكورة لأن «لا شيء لينتقل» و«لم يُنظر في هذا الجدول»
+                    جوابان مختلفان.
+                  </p>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                    {previewData.movers.map((mover) => (
+                      <div key={mover.entity} className="border border-slate-200 rounded p-2">
+                        <div className="micro">{MERGE_ENTITY_AR[mover.entity] ?? mover.entity}</div>
+                        <div className="text-lg font-bold"><Num value={mover.count} kind="int" /></div>
+                      </div>
+                    ))}
                   </div>
-                  <div className="text-[10px] text-slate-500">{mergedAway.advanceBalance > 0 ? 'رصيد سلفة قائم ينتقل مع الاستحقاق' : 'لا يوجد رصيد سلفة'}</div>
-                </div>
-                <div className="border border-slate-200 rounded p-2">
-                  <div className="micro">أرصدة إجازات</div>
-                  <div className="text-lg font-bold"><Num value={mergedAway.leaveBalance} kind="num" dp={1} tone={mergedAway.leaveBalance > 0 ? 'plain' : 'muted'} /></div>
-                  <div className="text-[10px] text-slate-500">يوم متبقٍ يُضاف لرصيد الرقم الباقي</div>
-                </div>
-              </div>
+                  {previewData.conflicts.length > 0 && (
+                    <Callout className="mt-2" tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="تعارضات يحسمها الدمج بالإغلاق لا بالحذف">
+                      <div className="space-y-1">
+                        {previewData.conflicts.map((conflict, index) => (
+                          <div key={`${conflict.entity}-${index}`}>
+                            <span className="font-bold">{MERGE_ENTITY_AR[conflict.entity] ?? conflict.entity}</span>
+                            {' — '}
+                            <span>{conflict.reason}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </Callout>
+                  )}
+                  {!previewIsForThisPair && (
+                    <div className="text-[10px] text-amber-700 mt-2">تتغيّر المعاينة مع تغيّر السجل الباقي — يُعاد حسابها الآن.</div>
+                  )}
+                </>
+              )}
             </Card>
 
-            <Card title="تنفيذ الدمج" icon={<CheckCircle2 className="w-3.5 h-3.5" />} refId="FR-EMP-5">
+            <Card title="تنفيذ الدمج" icon={<CheckCircle2 className="w-3.5 h-3.5" />} refId="PD-44 / §5.8">
               <div className="space-y-2.5">
-                <Field label="سبب الدمج" required hint="يُحفظ في سجل التدقيق مع المستخدم والوقت">
+                <Field label="ملاحظة الدمج" required hint="تُحفظ في محضر التدقيق مع المستخدم والوقت — وهي أيضاً سبب الاستبعاد إن قررت أنهما ليسا الشخص نفسه">
                   <Textarea
-                    value={reason} onChange={(e) => setReason(e.target.value)}
-                    placeholder="مثال: نفس الرقم الوطني وتاريخ الميلاد — تأكيد يدوي من الموارد البشرية."
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder="مثال: نفس الرقم الوطني وتاريخ الميلاد والهاتف — تأكيد يدوي."
                   />
                 </Field>
+
+                <Field label="رمز سبب الدمج" required hint="مفردات مغلقة — النصّ الحر لا يُعدّ عبر مئتي عملية دمج">
+                  <Select value={reasonCodeId} onChange={(e) => setReasonCodeId(e.target.value)}>
+                    <option value="">— اختر رمزاً —</option>
+                    {(reasonCodes.data?.rows ?? []).map((r) => (
+                      <option key={r.id} value={r.id}>{r.code} — {r.name_ar}</option>
+                    ))}
+                  </Select>
+                </Field>
+
                 <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />}>
                   <Checkbox
-                    checked={confirmChecked} onChange={(e) => setConfirmChecked(e.target.checked)}
-                    label={
-                      <span>
-                        أؤكد أن هذا الإجراء <strong>نهائي ولا يمكن التراجع عنه</strong>. سيبقى الرقم <Code>{mergedAway.jobNo}</Code> قابلاً
-                        للتتبع كإعادة توجيه دائم نحو <Code>{masterEmp.jobNo}</Code> (FR-EMP-5).
-                      </span>
-                    }
+                    checked={acknowledged}
+                    onChange={(e) => setAcknowledged(e.target.checked)}
+                    label={<span>أؤكد أن هذا الإجراء <strong>نهائي ولا يمكن التراجع عنه</strong>.</span>}
                   />
                 </Callout>
+
+                {merge.isError && (
+                  <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم الدمج — لم يُنقل أي صفّ">
+                    <div className="space-y-1">
+                      <div>{messageOf(merge.error)}</div>
+                      {typeof merge.error?.details?.constraint === 'string' && (
+                        <div className="flex items-center gap-1.5">
+                          <span>القيد الذي رفض العملية:</span>
+                          <Code className="font-bold">{merge.error.details.constraint}</Code>
+                        </div>
+                      )}
+                    </div>
+                  </Callout>
+                )}
+
+                {alreadyMerged && (
+                  <Callout tone="slate" title="مقفل — هذا الزوج مدموج بالفعل">
+                    الدمج لا يُكرَّر ولا يُتراجع عنه؛ يبقى الصفّ في الطابور لأنه قرار يخصّ صاحبه.
+                  </Callout>
+                )}
+
                 <div className="flex justify-end">
                   <Button
-                    variant="danger" disabled={!reason.trim() || !confirmChecked || pair.status === 'مدموج'}
-                    icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={executeMerge}
+                    variant="danger"
+                    disabled={!canExecute}
+                    icon={<CheckCircle2 className="w-3.5 h-3.5" />}
+                    onClick={executeMerge}
                   >
-                    {pair.status === 'مدموج' ? 'تم الدمج' : 'تنفيذ الدمج نهائياً'}
+                    {alreadyMerged ? 'تم الدمج' : 'تنفيذ الدمج نهائياً'}
+                  </Button>
+                </div>
+
+                <div className="flex justify-end">
+                  <Button
+                    variant="secondary"
+                    disabled={note.trim().length < 3 || dismissCandidate.isPending}
+                    onClick={() => {
+                      if (note.trim().length < 3) return
+                      dismissCandidate.mutate({ candidateId: pair.id, reason: note.trim() })
+                    }}
+                  >
+                    ليسا نفس الشخص
                   </Button>
                 </div>
               </div>

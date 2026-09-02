@@ -1,0 +1,390 @@
+import { useContext } from 'react'
+import {
+  QueryClient,
+  QueryClientContext,
+  useMutation,
+  useQuery,
+  type UseMutationResult,
+  type UseQueryResult,
+} from '@tanstack/react-query'
+import type {
+  ClientRow,
+  DataScopeGrant,
+  DelegationRow,
+  ExternalRepRow,
+  FieldVisibilityRow,
+  RoleGrant,
+  RoleRow,
+  UserRow,
+  UserStatus,
+} from '@tajwal/contracts'
+import { api, type ApiError } from './client'
+
+/**
+ * Hooks over `kernel/iam`'s user administration — A-13 (`users`, `roles`,
+ * `roles/{id}/field-visibility`) and A-18's reps and delegations tabs
+ * (`users/external`, `delegations`). Spec §4 and §5; `packages/contracts/src/users.ts`
+ * is the shape of every payload below and the reason for most of the rules.
+ *
+ * Copied from `./rules.ts`, the reference module, including the two conventions worth
+ * repeating once at the top rather than at each call site:
+ *
+ *   Every hook survives being called with NO `<QueryClientProvider>` above it.
+ *   `app/test/render.test.tsx` mounts all 81 screens bare — no provider, no session —
+ *   so a wired screen must not crash it. See `useAmbientClient` below.
+ *
+ *   Nothing here parses a value the server sent. There is no money on these rows, but
+ *   `days_to_due` is the same kind of promise: it is whole days to `reverify_due_at`
+ *   counted SERVER-side in Asia/Amman, and a browser that recomputes it in its own
+ *   timezone disagrees with the job that will actually suspend the account. It is read,
+ *   never derived (`externalRepRowSchema`).
+ *
+ * ## Two endpoints this module calls that phase 1 has not registered yet
+ *
+ *   `GET /roles` — `roleRowSchema` is landed and spec §5 names `useRoles()`, but no
+ *   controller serves it (`RoleFieldVisibilityController` serves `{id}/field-visibility`
+ *   and nothing else). A-13's matrix and fields tabs cannot exist without the role
+ *   catalogue, and A-18 cannot resolve `external_client_rep` to the role ID that
+ *   `POST /users/invite` wants, so this module calls the route the endpoint is
+ *   documented to land at. Until it lands this 404s against a real server.
+ *
+ *   `GET /users` is still phase 0's `UserController`, whose SELECT carries no `roles`,
+ *   no `scopes` and no `is_self` — all three are on `userRowSchema`, and dated grants
+ *   plus the read-only own row are unimplementable without them. Typed here as the
+ *   contract describes it, which is what `UserAdminService.list(query, viewerId)`
+ *   produces.
+ *
+ * Both are flagged in the task report; neither is fixable from `app/`.
+ */
+
+// ── the provider-less render-smoke-test escape hatch (mirrors ./rules.ts) ────
+
+const FALLBACK_QUERY_CLIENT = new QueryClient({
+  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+})
+
+function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
+  const ctx = useContext(QueryClientContext)
+  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
+}
+
+// ── shapes (CONVENTIONS §4 envelope) ────────────────────────────────────────
+
+export type ListResponse<T> = { rows: T[]; total_row_count: number; totals: Record<string, unknown> }
+
+/**
+ * `POST /users/invite` → `InvitationIssued` (`kernel/iam/phase1.ts`): the created
+ * account, the one-time token — returned ONCE, only its hash is stored — and the 72 h
+ * the invitation lives.
+ */
+export type InvitationIssued = { user: UserRow; token: string; expiresAt: string }
+
+/** `GET /users?realm=&status=` — `usersQuerySchema` is a strict object: no other key. */
+export type UsersQueryParams = { realm?: 'staff' | 'external'; status?: UserStatus }
+
+// ── query keys ──────────────────────────────────────────────────────────────
+
+const KEYS = {
+  /** Everything under the users tree, so one grant invalidates the directory it came from. */
+  users: ['users'] as const,
+  usersList: (params?: UsersQueryParams) => ['users', 'list', params ?? {}] as const,
+  externalAll: ['users', 'external'] as const,
+  external: (clientId: string | undefined) => ['users', 'external', clientId ?? 'all'] as const,
+  roles: () => ['roles', 'list'] as const,
+  fieldVisibility: (roleId: string | undefined) => ['roles', roleId, 'field-visibility'] as const,
+  delegations: (scope: string | undefined) => ['delegations', 'list', scope ?? 'all'] as const,
+  clients: () => ['clients', 'list'] as const,
+}
+
+// ── reads ───────────────────────────────────────────────────────────────────
+
+/**
+ * `GET /users` — the staff directory A-13 lists. `usersQuerySchema` is a
+ * `z.strictObject({realm, status})`: an unknown parameter is a 422 naming a field the
+ * operator never filled in, so nothing else may be appended to be helpful.
+ */
+export function useUsers(params?: UsersQueryParams): UseQueryResult<ListResponse<UserRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const qs = new URLSearchParams()
+  if (params?.realm) qs.set('realm', params.realm)
+  if (params?.status) qs.set('status', params.status)
+  const query = qs.toString()
+  return useQuery(
+    {
+      queryKey: KEYS.usersList(params),
+      queryFn: () => api.get<ListResponse<UserRow>>(query ? `/users?${query}` : '/users'),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+/**
+ * `GET /roles` — the role catalogue (`roleRowSchema`). `user_count` is on the row
+ * precisely so a role nobody holds is visible as one, and `is_system` marks the ten
+ * seeded from the authorisation matrix: they are not editable at runtime, because the
+ * next `pnpm db:seed` would revert anything that was.
+ */
+export function useRoles(): UseQueryResult<ListResponse<RoleRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.roles(),
+      queryFn: () => api.get<ListResponse<RoleRow>>('/roles'),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+/**
+ * `GET /roles/{id}/field-visibility` — one role's whole matrix, `(entity, field)` keyed
+ * on the serialiser's own column names. `project()` fails OPEN (PD-25), so a column with
+ * no row here is a column everybody can read.
+ */
+export function useFieldVisibility(
+  roleId: string | undefined,
+): UseQueryResult<ListResponse<FieldVisibilityRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.fieldVisibility(roleId),
+      queryFn: () => api.get<ListResponse<FieldVisibilityRow>>(`/roles/${roleId}/field-visibility`),
+      enabled: hasProvider && !!roleId,
+    },
+    client,
+  )
+}
+
+/**
+ * `GET /users/external?client=` — A-18's reps tab (`UsersAdminController.listExternal`).
+ * Not in spec §4's endpoint table, which lists the `/users` verbs only; the tab it feeds
+ * is in §5 and the controller ships it. `days_to_due` arrives computed.
+ */
+export function useExternalUsers(clientId?: string): UseQueryResult<ListResponse<ExternalRepRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.external(clientId),
+      queryFn: () =>
+        api.get<ListResponse<ExternalRepRow>>(
+          clientId ? `/users/external?client=${encodeURIComponent(clientId)}` : '/users/external',
+        ),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+/**
+ * `GET /delegations?scope=` — read-only in phase 1. `enabled` is a caller's switch
+ * because A-18 only reads them when its second tab is open: nothing in this phase
+ * consults a delegation, so fetching the list on every visit to the reps tab would be a
+ * request nobody asked for.
+ */
+export function useDelegations(opts?: {
+  scope?: string
+  enabled?: boolean
+}): UseQueryResult<ListResponse<DelegationRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const scope = opts?.scope
+  return useQuery(
+    {
+      queryKey: KEYS.delegations(scope),
+      queryFn: () =>
+        api.get<ListResponse<DelegationRow>>(
+          scope ? `/delegations?scope=${encodeURIComponent(scope)}` : '/delegations',
+        ),
+      enabled: hasProvider && opts?.enabled !== false,
+    },
+    client,
+  )
+}
+
+/**
+ * `GET /clients` — the catalogue A-18's invitation picks from. The reps rows carry only
+ * the clients that already HAVE a rep, and the first invitation for a client is exactly
+ * the case that matters, so the picker reads the catalogue rather than the list it is
+ * about to add to. (`ClientController.list`, spec §4's A-1 row.)
+ */
+export function useClientCatalogue(): UseQueryResult<ListResponse<ClientRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.clients(),
+      queryFn: () => api.get<ListResponse<ClientRow>>('/clients'),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+// ── mutations ───────────────────────────────────────────────────────────────
+
+/**
+ * `POST /users/invite` — the realm law (`inviteUserSchema`'s superRefine) is the whole
+ * point of the payload: `external` REQUIRES a `client_id`, `staff` REFUSES one. This
+ * hook sends what the caller passes through unchanged; it never fills a `client_id` in
+ * or strips one out to make a request validate.
+ */
+export function useInviteUser(): UseMutationResult<
+  InvitationIssued,
+  ApiError,
+  {
+    realm: 'staff' | 'external'
+    client_id: string | null
+    login: string
+    display_name: string
+    contact_email: string
+    roles: string[]
+    scopes: Array<{ scope_kind: string; scope_ref: string }>
+  }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body) => api.post<InvitationIssued>('/users/invite', body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.users })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /users/{id}/deactivate {reason}` — archival, never deletion (INV-10): the row
+ * stays and the status changes. `user_account_deactivation_is_reasoned` says the same
+ * thing in the database that `deactivateUserSchema` says on the wire, and this hook
+ * sends the reason it was given rather than defaulting a blank one to satisfy the shape.
+ */
+export function useDeactivateUser(): UseMutationResult<UserRow, ApiError, { userId: string; reason: string }> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ userId, reason }: { userId: string; reason: string }) =>
+        api.post<UserRow>(`/users/${userId}/deactivate`, { reason }),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.users })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `PUT /users/{id}/roles` — the COMPLETE dated grant set, not a delta: a PUT of the
+ * whole set is what makes the before/after of the audit event mean something. 409
+ * `SelfGrant` when the account is the caller's own, and the list is re-read rather than
+ * patched locally because `user_role_no_overlap` may have refused a period the browser
+ * thought it was writing.
+ */
+export function useSetUserRoles(): UseMutationResult<
+  UserRow,
+  ApiError,
+  { userId: string; grants: RoleGrant[]; reason: string }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ userId, grants, reason }: { userId: string; grants: RoleGrant[]; reason: string }) =>
+        api.put<UserRow>(`/users/${userId}/roles`, { grants, reason }),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.users })
+      },
+    },
+    client,
+  )
+}
+
+/** `PUT /users/{id}/scopes` — the complete dated scope set, same semantics as the roles PUT. */
+export function useSetUserScopes(): UseMutationResult<
+  UserRow,
+  ApiError,
+  { userId: string; scopes: DataScopeGrant[]; reason: string }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ userId, scopes, reason }: { userId: string; scopes: DataScopeGrant[]; reason: string }) =>
+        api.put<UserRow>(`/users/${userId}/scopes`, { scopes, reason }),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.users })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `PUT /roles/{id}/field-visibility` — the role's WHOLE matrix in one payload
+ * (`setFieldVisibilitySchema`), because the audit event's before/after is what somebody
+ * reads a year later and because the fields tab is a grid the user edits as a grid.
+ * Sensitive: unmasking a column is the change nobody should make silently.
+ */
+export function useSetFieldVisibility(): UseMutationResult<
+  ListResponse<FieldVisibilityRow>,
+  ApiError,
+  { roleId: string; rows: FieldVisibilityRow[]; reason: string }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ roleId, rows, reason }: { roleId: string; rows: FieldVisibilityRow[]; reason: string }) =>
+        api.put<ListResponse<FieldVisibilityRow>>(`/roles/${roleId}/field-visibility`, { rows, reason }),
+      onSuccess: (_result, { roleId }) => {
+        void client.invalidateQueries({ queryKey: KEYS.fieldVisibility(roleId) })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /users/{id}/reverify` — the sponsor said the person still works there. No
+ * `reason`, deliberately (`reverifyUserSchema`): re-verification is the routine act that
+ * keeps an account alive, and demanding prose for the routine act is how a control
+ * becomes a formality. `sponsor_contact` refreshes the person who vouches when that has
+ * changed; the server advances `reverify_due_at` from NOW by the interval, never from
+ * the old due date, and the new row is what the screen renders.
+ */
+export function useReverifyExternalUser(): UseMutationResult<
+  ExternalRepRow,
+  ApiError,
+  { userId: string; sponsor_contact: string | null }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ userId, sponsor_contact }: { userId: string; sponsor_contact: string | null }) =>
+        api.post<ExternalRepRow>(`/users/${userId}/reverify`, { sponsor_contact }),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.externalAll })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /users/{id}/offboard {reason}` — the external counterpart of deactivation, and
+ * sensitive for the same reason: months later somebody asks why this person stopped
+ * being able to approve our timesheets, and `offboarded_reason` is the answer.
+ */
+export function useOffboardExternalUser(): UseMutationResult<
+  ExternalRepRow,
+  ApiError,
+  { userId: string; reason: string }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ userId, reason }: { userId: string; reason: string }) =>
+        api.post<ExternalRepRow>(`/users/${userId}/offboard`, { reason }),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.externalAll })
+      },
+    },
+    client,
+  )
+}

@@ -262,10 +262,18 @@ describe('phase-0 gate · what the seed loads (spec §6)', () => {
   })
 
   it('loads the reason codes', async () => {
+    // A SUPERSET, not an equality (P1-FIX-24). `REASON_CODES` is the customer's own list
+    // and this assertion is that the phase-0 seed loads all of it — but a later phase's
+    // sensitive actions need vocabulary the customer never wrote down: `person_merge.
+    // reason_code_id` is NOT NULL and no domain in their five is a merge, so phase 1 seeds
+    // its own (`db/seed/p1/reason-codes.ts`). Asserting equality here would mean a phase
+    // that added a reason code broke phase 0's gate, which is not a property anybody wants.
+    // What is still falsifiable is what this row is about: every one of the customer's
+    // codes is there, and none of them was dropped or renamed on the way in.
     const { rows } = await ownerPool().query<{ code: string }>('SELECT code FROM reason_code')
-    expect(rows.map((row) => row.code).toSorted()).toEqual(
-      REASON_CODES.map((reason) => reason.code).toSorted(),
-    )
+    const loaded = new Set(rows.map((row) => row.code))
+    const missing = REASON_CODES.map((reason) => reason.code).filter((code) => !loaded.has(code))
+    expect(missing, 'the seed dropped a reason code the customer gave us').toEqual([])
   })
 
   it('registers a rule template for every one of the twenty-four kinds', async () => {
