@@ -5,7 +5,7 @@
 | # | Phase | Status | Started | Gate run | Last commit | Notes |
 |---|---|---|---|---|---|---|
 | 0 | Foundation | **done** | 2026-09-02 | 2026-09-02 · c6c4d9e | c6c4d9e | DD-1 confirmed at kickoff: PD-1 shipped default (Node 24 · NestJS 11 · Drizzle · PostgreSQL 16) |
-| 1 | Org, identity, access | in progress (last green: P1-T02) | 2026-09-02 | | 0ce0d52 | wave 0 done; wave 1 (T03–T11) not dispatched |
+| 1 | Org, identity, access | in progress (last green: P1-T02) | 2026-09-02 | | 9739484 | wave 0 done. T03/T04/T05 landed as WIP and are NOT done — resume there |
 | 2 | Rostering | not started | | | | س6 open — ships `split_at_handover` |
 | 3 | Attendance | not started | | | | needs BioTime credentials for the live pull only; the importer works on the export files in `docs/files-sent-from-them` |
 | 4 | Classification | not started | | | | |
@@ -44,6 +44,9 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 
 2026-09-02 18:05 · P1-T02 · opus-5 (orchestrator; a 4-agent workflow drafted the module skeletons and fixtures, a 10-agent workflow drafted the specs) · 2d4000d + ac70ef9 · the phase-1 kernel module public APIs with throwing bodies, `api/test/fixtures/p1` (2,249 lines, a builder per case-A witness), and the 30 failing spec files: `cases/a/a01..a10`, `invariants/inv-08`, and 18 files under `gates/p1`. 1,841 tests total — 1,626 passing, 215 red by design, zero phase-0 files failing. Migration 0107 (three audit actions, the invitation moved to `user_account`) and six domain error codes were added because writing the signatures proved they were missing. PD-33..PD-44 recorded
 2026-09-02 18:55 · P1-FIX-01 · opus-5 (orchestrator did it directly) · 0ce0d52 · the permission guard. `gates/p1/scoped-external-rep.spec.ts` found that NO controller had ever checked a permission: `SessionGuard` was the only APP_GUARD and it only authenticates, so all 24 phase-0 endpoints answered any authenticated session of either realm — an external client rep could read `GET /api/users` and enumerate every staff account. `can()` was implemented and matrix-tested 1,196 ways and called by nothing. Second APP_GUARD added, failing closed, with all 24 endpoints annotated
+
+2026-09-02 19:45 · P1-T03, P1-T04, P1-T05 · sonnet-5 (Kimi's weekly window closed — see the quota log) · 9739484 · WORK IN PROGRESS, NOT DONE. All three lanes were stopped mid-implementation; their files are committed so nothing is lost and the tree is clean. Phase 0 re-verified green on a clean database (32 files, 1,539 tests) with all three lanes' code present, so nothing landed is a regression. Their own specs are still red: org + lookups 10/35 passing, identity 0/18
+2026-09-02 19:20 · P1-FIX-02 · opus-5 (orchestrator did it directly) · 9739484 · migration 0108 and the INV-10 strengthening. P1-T04 proposed a SECURITY DEFINER function to let the A-4 matrix drop a price cell, and its own comment noted that `has_table_privilege(app_role, …, 'DELETE')` — what inv-10.spec.ts asserts — would stay false. Refused: it routes around the invariant through the gap between what INV-10 means and what its test measures. Replaced with archival (surrogate id + `archived_at` + a partial unique index on the live business key, the `person_national_id_live` idiom); `inv-10.spec.ts` now fails on ANY SECURITY DEFINER routine in `public`
 
 ## Kimi quota log
 
@@ -120,3 +123,40 @@ Deviations from `spec.md`, all recorded as PD entries rather than left in the co
 Parameters left `unconfirmed` in the seed, each against the DD that owns it: DD-3 qualifying day, DD-4 the OT base, DD-5 income-tax brackets, DD-6 end of service, DD-8 billing recognition, DD-14 the allowance denominator, DD-15 leave tiers, DD-16 rounding, DD-17 midnight/PH, DD-18 the correction policy. Every one ships the plan's default and is tagged; none of them blocked a session and none was silently changed.
 
 Three defects are worth carrying forward as lessons rather than as items, because each was found by a different means and none by the thing that should have found it. The shipped `ot_rule` template defaulted `premium_denominator` ABOVE `basic_denominator`, so a rule set on pure defaults tripped BR-3 and could never be activated — the first thing anyone did with the engine would have been to hit an error the engine created; it came from a test fixture and was mirrored faithfully into the real template. `saveRule()` never moved `rule_set.version_hash`, so activation's stale-report guard could only fail when a test rewrote the column by hand — the guard was present, green, and dead. And the auth endpoints did not exist at all: two lanes each deferred the controller to the other, every auth test called the service directly, 826 tests passed, and nobody could log in. That last one was found by starting the server and trying.
+
+## Where the next session resumes (phase 1, wave 1)
+
+**Start here.** Wave 0 is complete and committed: the schema (migrations 0101–0108), the six contract
+modules, the kernel module public APIs with throwing bodies, `api/test/fixtures/p1`, and all 30 phase-1
+spec files. `pnpm gate`'s non-test half is clean and phase 0 is green; the phase-1 specs are red by
+design and they are the specification wave 1 works to.
+
+**Three lanes are half-built and committed as WIP** (`9739484`). Do not treat any of them as done:
+
+| Task | State | What is left |
+|---|---|---|
+| P1-T03 org | services + controllers written, registered in `app.module.ts` | `org-crud-dated.spec.ts` still red; the lane never finished its own verification loop |
+| P1-T04 lookups + price lists | lookups services written; `price-list.service.ts` written and its `apply` path REWRITTEN BY THE ORCHESTRATOR against migration 0108 | no `lookups.module.ts` and nothing wired into `app.module.ts`; `lookups.spec.ts` and `price-list-preview-diff.spec.ts` still red |
+| P1-T05 persons + identifiers | services + controllers written, `identity.module.ts` wired by the orchestrator | all 18 target tests still red; the lane never finished |
+
+**Two process lessons, both learned the expensive way this session.**
+
+1. *Do not run wave-1 lanes in parallel against one database.* Three concurrent vitest processes
+   deadlock each other's per-test `TRUNCATE`, and a `db:reset` racing a concurrent `migrate()` left
+   `tajwal_test` holding a migration's columns with no `schema_migration` row. Every reading taken
+   while lanes were running was untrustworthy; four phase-0 files "failed" and then passed 32/32 in
+   isolation. Either run one lane at a time, or give each lane its own database by setting
+   `TEST_DATABASE_URL` to a throwaway (create it, let `setup.ts` migrate it, drop it after).
+2. *An implementer stopped by a monitor does not report.* Both Sonnet lanes ended their turn waiting on
+   a background test run and never produced their structured report, so the orchestrator had to review
+   the diff cold. Tell the lane to run its specs in the FOREGROUND and report, however long it takes.
+
+**Kimi is out until the weekly window turns.** All three lanes hit the 7-day quota, not the 5-hour one,
+so the next session's re-probe will almost certainly fail too. Wave 1 and wave 2 on Sonnet 5 is a real
+budget change against PD-16 and the owner has been told.
+
+**Two carried items became this session's own work, and are done:** the 74 invented screen permission
+codes (phase 1's sixteen are corrected) and the matrix-generator clause gate.md asked for
+(`permission-coverage.spec.ts`). **One new carried item:** the GitNexus index is stale, so the
+`detect_changes()` the root AGENTS.md requires before committing has been returning 0 changed symbols
+all session — it cannot see any phase-1 file. Run `node .gitnexus/run.cjs analyze` before relying on it.
