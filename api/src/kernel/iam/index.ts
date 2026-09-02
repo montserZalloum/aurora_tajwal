@@ -307,6 +307,7 @@ async function contextFromSession(session: LiveSession, asOf: string): Promise<S
        JOIN role r ON r.id = ur.role_id
       WHERE ur.user_account_id = $1
         AND r.realm = $2
+        AND ur.withdrawn_at IS NULL
         AND ur.valid_from <= $3
         AND (ur.valid_to IS NULL OR $3 < ur.valid_to)
       ORDER BY r.code`,
@@ -339,6 +340,7 @@ async function contextFromSession(session: LiveSession, asOf: string): Promise<S
     `SELECT scope_kind, scope_ref
        FROM data_scope
       WHERE user_account_id = $1
+        AND withdrawn_at IS NULL
         AND valid_from <= $2
         AND (valid_to IS NULL OR $2 < valid_to)
       ORDER BY scope_kind, scope_ref`,

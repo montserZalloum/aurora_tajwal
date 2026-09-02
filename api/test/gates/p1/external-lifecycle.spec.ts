@@ -1,7 +1,16 @@
-import { inviteUserSchema, type InviteUserInput } from '@tajwal/contracts'
+import {
+  inviteUserSchema,
+  type InviteUserInput,
+  type SetUserRolesInput,
+  type SetUserScopesInput,
+} from '@tajwal/contracts'
 import type { Agent } from 'supertest'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { buildScopeContext, type Principal } from '../../../src/kernel/iam/index.js'
+import {
+  buildScopeContext,
+  type Principal,
+  type ScopeContext,
+} from '../../../src/kernel/iam/index.js'
 import {
   createExternalUserService,
   createUserAdminService,
@@ -813,5 +822,273 @@ describe('A-18 · deactivate revokes live sessions in the same transaction', () 
       'no live session survives the deactivation',
     ).toBe(0)
     expect((await agent.get('/api/auth/me')).status, 'dead after').toBe(401)
+  })
+})
+
+// ------------------------------------ a withdrawal takes effect when it is made
+
+/**
+ * A-13 · `PUT /users/{id}/roles` and `PUT /users/{id}/scopes` (spec §2.5, gate.md §3
+ * row 10, PD-46, migration 0110).
+ *
+ * ## Why this group is in the external-lifecycle file
+ *
+ * It is the same sentence read from the other end. Everything above pins «silence
+ * deactivates»: an account nobody re-verified stops working on its own, on the day the
+ * clock says so. This pins the other half — «a correction takes effect when it is
+ * made». Both are about the day access ENDS, and both had the same failure available to
+ * them: the endpoint reports success and the account keeps what it was supposed to lose.
+ *
+ * ## The defect (P1-FIX-07)
+ *
+ * Both endpoints take the COMPLETE set and withdraw a grant the new set no longer names
+ * by CLOSING the dated row, never by deleting it (INV-10 — an erased grant is a period
+ * of access nobody can account for afterwards). That much is right. But
+ * `user_role_valid_range` and `data_scope_valid_range` forbid `valid_to = valid_from`,
+ * so a grant that STARTED TODAY could only be closed at `valid_from + 1 day` and stayed
+ * live until midnight, and a FUTURE-dated one came into force on its start date exactly
+ * as if nobody had withdrawn it. An admin who granted `super_admin` by mistake at 09:00
+ * and corrected it at 09:00:30 was told the correction had been saved, and the account
+ * held `super_admin` for the rest of the day. A date cannot say «this stopped at
+ * 09:00:30»; a timestamp can, so migration 0110 gave both tables `withdrawn_at` and
+ * every reader of a LIVE grant filters on it.
+ *
+ * ## What these cases assert, and what they refuse to assert
+ *
+ * The RESOLVED PRINCIPAL and the resolved scopes — what `buildScopeContext()` puts on
+ * the next request, which is what `can()` and every repository predicate actually read.
+ * Never the `user_role` or `data_scope` row: the row is precisely the thing that stayed
+ * there and lied, and a case that read it back would have been green right through the
+ * defect. `GET /users` is no good either, and deliberately so — `loadUserRows` returns
+ * the whole dated history of a grant so the A-13 screen can show what was held and when.
+ *
+ * Reverting looks like: dropping either `withdrawn_at IS NULL` line from
+ * `contextFromSession` (kernel/iam/index.ts), or letting `closingDateFor`
+ * (kernel/iam/users.admin.service.ts) go back to shortening `valid_to` alone. Either one
+ * turns the first, second and fourth cases red — the withdrawn grant is still on the
+ * principal, on the day it was withdrawn and on the day it was due to start.
+ *
+ * The revival cases are the counterweight and they are not decoration. A withdrawal that
+ * could never be lifted would satisfy every assertion above and be the worse bug:
+ * `user_role_no_overlap` refuses a fresh row over the same period, so a re-grant would
+ * either 409 or leave the account holding a grant that is present, listed by the
+ * endpoint, and dead. Dropping the `SET withdrawn_at = NULL` revival turns them red.
+ */
+
+/** The staff role the story is about: the one an accidental grant costs the most. */
+const SUPER_ADMIN = 'super_admin'
+
+/**
+ * One permission off `super_admin`'s row in the matrix, seeded rather than the whole row:
+ * what is under test is that the permission arrives and LEAVES with the grant, and a
+ * hundred codes prove that no better than one does.
+ */
+const GRANT_ROLE_PERMISSION = 'iam.users.grant_role'
+
+/** A complete role set, every grant starting TODAY — the shape a date could not close. */
+function rolesFromToday(roleIds: readonly string[], reason: string): SetUserRolesInput {
+  return {
+    grants: roleIds.map((roleId) => ({ role_id: roleId, valid_from: today(), valid_to: null })),
+    reason,
+  }
+}
+
+/** The same, for `client` data scopes: the complete set, all of it starting today. */
+function clientScopesFromToday(refs: readonly string[], reason: string): SetUserScopesInput {
+  return {
+    scopes: refs.map((ref) => ({
+      scope_kind: 'client',
+      scope_ref: ref,
+      valid_from: today(),
+      valid_to: null,
+    })),
+    reason,
+  }
+}
+
+/**
+ * The scopes the request guard would have carried, read the same way `principalOfSession`
+ * reads the principal — from the database, through the loader, never assembled by hand.
+ */
+async function scopesOfSession(sessionId: string): Promise<ScopeContext['scopes']> {
+  return (await buildScopeContext(sessionId, today())).scopes
+}
+
+describe('A-13 · a grant withdrawn today is dead today, not at midnight', () => {
+  let org: OrgFixture
+  let rep: ExternalRepFixture
+  /** The Tajwal admin doing the granting and the taking back. */
+  let actor: Principal
+  let superAdminRoleId: string
+  /** The account the mistake is made ON. Never the actor: that is 409 `SelfGrant`. */
+  let target: { id: string }
+  let targetSession: string
+
+  beforeEach(async () => {
+    org = await seedOrgFixture()
+    rep = await seedExternalRepFixture({ clientId: org.clientId })
+
+    const admin = await seedUser({
+      login: 'iam-admin',
+      realm: 'staff',
+      roles: [{ code: SUPER_ADMIN, permissions: [GRANT_ROLE_PERMISSION] }],
+    })
+    superAdminRoleId = admin.roleIds[0] ?? ''
+    actor = await principalOfSession(await seedSession(admin.id, { realm: 'staff' }))
+
+    // Seeded with no roles at all, so «carries super_admin» and «does not» are the only
+    // two readings its principal can have.
+    target = await seedUser({ login: 'ops-assistant', realm: 'staff' })
+    targetSession = await seedSession(target.id, { realm: 'staff' })
+  })
+
+  it('the role granted this morning and taken back the same minute is gone NOW', async () => {
+    const { users } = servicesAt()
+
+    // 09:00 — the mistake. A grant starting today, which is what an admin means when he
+    // grants a role: not «from tomorrow», from now.
+    await users.setRoles(
+      target.id,
+      rolesFromToday([superAdminRoleId], 'تفويض مؤقت أثناء إجازة المدير'),
+      actor,
+    )
+    const granted = await principalOfSession(targetSession)
+    expect(granted.roles, 'a grant starting today is live today').toContain(SUPER_ADMIN)
+    expect(granted.permissions, 'and the permission comes with it').toContain(
+      GRANT_ROLE_PERMISSION,
+    )
+
+    // 09:00:30 — the correction. The COMPLETE set no longer names it; nothing is deleted.
+    await users.setRoles(target.id, rolesFromToday([], 'الإسناد كان خطأً وسُحب فوراً'), actor)
+
+    const after = await principalOfSession(targetSession)
+    expect(after.roles, 'the withdrawal is effective now, not at midnight').not.toContain(
+      SUPER_ADMIN,
+    )
+    // The line that matters operationally: `can()` reads `permissions`, so a role that
+    // lingers for the rest of the day is a day of `iam.users.grant_role` on an account
+    // somebody already corrected.
+    expect(after.permissions).not.toContain(GRANT_ROLE_PERMISSION)
+  })
+
+  it('a grant withdrawn BEFORE it starts never comes into force', async () => {
+    // The half that is invisible until it bites: nothing looks wrong on the day of the
+    // withdrawal — the grant was not live anyway — and then it switches itself on next
+    // week. `buildScopeContext` takes the date as a parameter precisely so this question
+    // can be asked without waiting for the day.
+    const nextWeek = toBusinessDate(new Date(Date.now() + 7 * 86_400_000))
+    const { users } = servicesAt()
+
+    await users.setRoles(
+      target.id,
+      {
+        grants: [{ role_id: superAdminRoleId, valid_from: nextWeek, valid_to: null }],
+        reason: 'تفويض يبدأ الأسبوع القادم',
+      },
+      actor,
+    )
+    expect(
+      (await principalOfSession(targetSession)).roles,
+      'not live today — it has not started',
+    ).not.toContain(SUPER_ADMIN)
+    // Stated before the withdrawal, so the assertion after it is not vacuous: this grant
+    // really was going to come into force.
+    expect((await buildScopeContext(targetSession, nextWeek)).principal.roles).toContain(
+      SUPER_ADMIN,
+    )
+
+    await users.setRoles(target.id, rolesFromToday([], 'أُلغي التفويض قبل أن يبدأ'), actor)
+
+    expect(
+      (await buildScopeContext(targetSession, nextWeek)).principal.roles,
+      'withdrawn before it started, so it never starts',
+    ).not.toContain(SUPER_ADMIN)
+  })
+
+  it('naming the same grant again makes it live: a withdrawal is not a tombstone', async () => {
+    const { users } = servicesAt()
+
+    await users.setRoles(
+      target.id,
+      rolesFromToday([superAdminRoleId], 'تفويض مؤقت أثناء إجازة المدير'),
+      actor,
+    )
+    await users.setRoles(target.id, rolesFromToday([], 'الإسناد كان خطأً وسُحب فوراً'), actor)
+    expect((await principalOfSession(targetSession)).roles).not.toContain(SUPER_ADMIN)
+
+    // The same role over the same period, decided again — which is the ordinary shape of
+    // «he does need it after all», not an exotic case.
+    await users.setRoles(
+      target.id,
+      rolesFromToday([superAdminRoleId], 'أُعيد الإسناد بعد موافقة المدير'),
+      actor,
+    )
+
+    const revived = await principalOfSession(targetSession)
+    expect(revived.roles, 'the account holds what the set says it holds').toContain(SUPER_ADMIN)
+    expect(revived.permissions).toContain(GRANT_ROLE_PERMISSION)
+  })
+
+  it("a client scope withdrawn the day it was granted leaves the rep's context", async () => {
+    // PRD §8.5 in one line: whether a client rep can reach another client's data. The
+    // rep is lent a second client for a shutdown and it is taken back the same day, which
+    // under the defect meant he could read that client until midnight.
+    const otherOrg = await seedOrgFixture({ n: 4 })
+    const { users } = servicesAt()
+
+    await users.setScopes(
+      rep.userAccountId,
+      clientScopesFromToday([rep.clientId, otherOrg.clientId], 'تغطية مؤقتة لعميل ثانٍ'),
+      actor,
+    )
+    expect(await scopesOfSession(rep.sessionId)).toContainEqual({
+      kind: 'client',
+      ref: otherOrg.clientId,
+    })
+
+    await users.setScopes(
+      rep.userAccountId,
+      clientScopesFromToday([rep.clientId], 'انتهت التغطية المؤقتة'),
+      actor,
+    )
+
+    const narrowed = await scopesOfSession(rep.sessionId)
+    expect(narrowed, 'the scope the set stopped naming is gone today').not.toContainEqual({
+      kind: 'client',
+      ref: otherOrg.clientId,
+    })
+    // And the one the set still names survived. Without this the case would also pass
+    // against a `setScopes` that empties the account on every call, which is the adjacent
+    // measurement, not the rule.
+    expect(narrowed, 'his own client is untouched').toContainEqual({
+      kind: 'client',
+      ref: rep.clientId,
+    })
+  })
+
+  it('and naming that client again in a later set restores it', async () => {
+    const otherOrg = await seedOrgFixture({ n: 4 })
+    const { users } = servicesAt()
+
+    await users.setScopes(
+      rep.userAccountId,
+      clientScopesFromToday([rep.clientId, otherOrg.clientId], 'تغطية مؤقتة لعميل ثانٍ'),
+      actor,
+    )
+    await users.setScopes(
+      rep.userAccountId,
+      clientScopesFromToday([rep.clientId], 'انتهت التغطية المؤقتة'),
+      actor,
+    )
+    await users.setScopes(
+      rep.userAccountId,
+      clientScopesFromToday([rep.clientId, otherOrg.clientId], 'مُددت التغطية بطلب العميل'),
+      actor,
+    )
+
+    expect(
+      await scopesOfSession(rep.sessionId),
+      'the withdrawal was a stamp, not a headstone',
+    ).toContainEqual({ kind: 'client', ref: otherOrg.clientId })
   })
 })

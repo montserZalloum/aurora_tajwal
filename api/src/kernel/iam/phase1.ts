@@ -16,11 +16,13 @@ import type {
   UserRow,
   UsersQuery,
 } from '@tajwal/contracts'
-import type { PgBoss } from 'pg-boss'
 import type { Tx } from '../../platform/db/tx.js'
 import type { BusinessDate } from '../../platform/time.js'
 import type { Principal } from './index.js'
 import { DOMAIN_ERROR_CODES } from '@tajwal/contracts'
+import { createDelegationServiceImpl } from './delegation.service.js'
+import { createExternalUserServiceImpl } from './external.service.js'
+import { createUserAdminServiceImpl } from './users.admin.service.js'
 
 /**
  * kernel/iam, phase 1 — user administration (A-13), the client-rep lifecycle (A-18)
@@ -158,11 +160,11 @@ export interface UserAdminService {
    * the row moves to `status = 'active'`. For an external account this delegates to
    * `ExternalUserService.accept`, which starts the clock.
    *
-   * NOTE for P1-T09: 0105 put `invitation_token_hash` / `invitation_expires_at` on
-   * `external_user_link` only, so a STAFF invitation has nowhere to store its token
-   * today. Either the columns move onto `user_account` (a migration, hence a P1-FIX to
-   * the orchestrator) or a staff account gets its password another way. Do not invent a
-   * second token store here.
+   * The token store is `user_account.invitation_token_hash` / `invitation_expires_at`,
+   * where migration 0107 moved it (PD-37): 0105 had put the columns on
+   * `external_user_link`, which left a STAFF invitation nowhere to keep its token and
+   * this endpoint unimplementable for half the accounts it serves. One mechanism, both
+   * realms, beside `status = 'invited'` and a null password hash.
    */
   acceptInvitation(userAccountId: string, input: AcceptInvitationInput): Promise<UserRow>
 
@@ -364,85 +366,49 @@ export type ContractExpiryCascadeRun = {
 /** Both jobs take the clock and nothing else; see `Clock` for why it is a parameter. */
 export type JobDeps = { clock: Clock }
 
-/** pg-boss queue name (spec §2.5 names the job `external-reverify-lapse`). */
-export const EXTERNAL_REVERIFY_LAPSE_QUEUE = 'external-reverify-lapse'
-
 /**
- * Daily at 03:00 UTC — 06:00 in Asia/Amman, so the run happens after Amman's midnight
- * and before the working day. The comparison itself is on the business date, not on the
- * cron's zone: `reverify_due_at < today(clock.now())` and `status = 'active'` →
- * `suspended`, with an audit event whose reason is «انتهاء مدة إعادة التحقق»
- * ("reverification lapsed", spec §2.5).
- *
- * P1-T09, note: `AuditAction` in `kernel/audit/index.ts` has no `suspend` member, so the
- * event is an `update` carrying `after = { status: 'suspended' }` and that reason. Adding
- * the action to the union is a phase-0 kernel edit and therefore a P1-FIX, not this
- * lane's to make quietly.
+ * The pg-boss queue names and cron expressions, re-exported from the schedule module
+ * that registers them (`platform/jobs/external-lifecycle.schedule.ts`) so that the
+ * queue name a worker is registered under and the queue name a spec asserts on can
+ * never be two strings. The schedule is half the control: a lapse job that exists and
+ * is never registered suspends nobody.
  */
-export const EXTERNAL_REVERIFY_LAPSE_CRON = '0 3 * * *'
-
-export const CONTRACT_EXPIRY_CASCADE_QUEUE = 'contract-expiry-cascade'
-
-/** Half an hour after the lapse job, so the two never contend for the same accounts. */
-export const CONTRACT_EXPIRY_CASCADE_CRON = '30 3 * * *'
+export {
+  CONTRACT_EXPIRY_CASCADE_CRON,
+  CONTRACT_EXPIRY_CASCADE_QUEUE,
+  EXTERNAL_REVERIFY_LAPSE_CRON,
+  EXTERNAL_REVERIFY_LAPSE_QUEUE,
+} from '../../platform/jobs/external-lifecycle.schedule.js'
 
 // ------------------------------------------------------------------ factories
 //
-// The gate specs call these. Every body throws from the FACTORY rather than from an
-// object of throwing methods, the way `kernel/rules` does: one throw per service, and
-// the message names the task whose brief replaces it.
-//
-// Parameters are `_`-prefixed only because `noUnusedParameters` is on
-// (tsconfig.base.json) and nothing reads them yet. The names without the underscore are
-// the contract; the implementer drops it along with the throw.
+// The bodies live beside this file, one module per service, and are re-exported here so
+// that the gate specs and every caller keep importing ONE module — the same thing
+// `kernel/rules/index.ts` does with its four `*.factories.ts`. The split is what let
+// P1-T09 land without touching a line of phase 0's `./index.js`, which the session
+// guard loads on every request in the system.
 
-export function createUserAdminService(_deps: {
+export function createUserAdminService(deps: {
   external: ExternalUserService
 }): UserAdminService {
-  throw new Error('P1-T09 has not run: user administration is declared but not implemented')
+  return createUserAdminServiceImpl(deps)
 }
 
-export function createExternalUserService(_deps: JobDeps): ExternalUserService {
-  throw new Error(
-    'P1-T09 has not run: the external-user lifecycle is declared but not implemented',
-  )
+export function createExternalUserService(deps: JobDeps): ExternalUserService {
+  return createExternalUserServiceImpl(deps)
 }
 
 export function createDelegationService(): DelegationService {
-  throw new Error('P1-T09 has not run: delegations are declared but not implemented')
+  return createDelegationServiceImpl()
 }
 
 /**
- * The `external-reverify-lapse` job body. Idempotent: a second run on the same day
- * finds nothing still `active` past its date and reports an empty list, so an operator
- * who is not sure the schedule fired may simply run it again.
+ * The two scheduled job bodies and their registration, from `platform/jobs` — the
+ * directory `runPartitionMaintenance` established for exactly this. Both take the clock
+ * and nothing else; see `Clock` above for why it is a parameter rather than a global.
  */
-export function runExternalReverifyLapse(_deps: JobDeps): Promise<ExternalReverifyLapse> {
-  throw new Error(
-    'P1-T09 has not run: the external-reverify-lapse job is declared but not implemented',
-  )
-}
-
-/**
- * The `contract-expiry-cascade` job body: every commercial contract whose `valid_to` has
- * passed, cascaded through `ExternalUserService.cascadeContractExpiry` — one transaction
- * per contract, so one client's failure cannot leave another client's reps half-suspended.
- */
-export function runContractExpiryCascade(_deps: JobDeps): Promise<ContractExpiryCascadeRun> {
-  throw new Error(
-    'P1-T09 has not run: the contract-expiry-cascade job is declared but not implemented',
-  )
-}
-
-/**
- * Registers both schedules and their workers on an already-started `PgBoss`, the shape
- * `registerPartitionMaintenance` fixed in P0-T18. Like that one it is deliberately not
- * invoked in this tree: constructing the process-wide instance and calling `.start()` is
- * an application-bootstrap concern. P1-T09 may move this into
- * `external-lifecycle.schedule.ts` to mirror phase 0's file split exactly.
- */
-export function registerExternalLifecycleJobs(_boss: PgBoss, _deps: JobDeps): Promise<void> {
-  throw new Error(
-    'P1-T09 has not run: the external-lifecycle schedules are declared but not registered',
-  )
-}
+export {
+  runContractExpiryCascade,
+  runExternalReverifyLapse,
+} from '../../platform/jobs/external-lifecycle.js'
+export { registerExternalLifecycleJobs } from '../../platform/jobs/external-lifecycle.schedule.js'
