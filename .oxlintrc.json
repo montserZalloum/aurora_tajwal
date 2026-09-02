@@ -3,7 +3,7 @@
   "plugins": ["typescript", "oxc", "unicorn", "import"],
   "categories": { "correctness": "error", "suspicious": "warn", "perf": "warn" },
   "env": { "node": true, "es2024": true },
-  "ignorePatterns": ["**/dist/**", "**/node_modules/**", "app/**"],
+  "ignorePatterns": ["**/dist/**", "**/node_modules/**", "app/**", "tools/fixtures/**"],
   "rules": {
     "no-console": "off",
     "typescript/no-explicit-any": "warn",

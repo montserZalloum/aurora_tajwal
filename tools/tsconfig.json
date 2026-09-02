@@ -1,0 +1,16 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist",
+    "tsBuildInfoFile": "dist/.tsbuildinfo",
+    "types": ["node"],
+    "lib": ["ES2023"]
+  },
+  // fixtures/ holds deliberate violations — bare arithmetic on Money, a float
+  // column, a stored required-hours column. They are input to lint:money, not
+  // code, and several of them do not type-check on purpose.
+  "include": ["*.ts"],
+  "exclude": ["fixtures", "dist"],
+  "references": [{ "path": "../packages/contracts" }]
+}
