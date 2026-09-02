@@ -155,7 +155,9 @@ describe('phase-0 gate · login, logout, me', () => {
       realm: string
       revoked_at: Date | null
       ip: string | null
-    }>('SELECT user_account_id, realm, revoked_at, ip::text AS ip FROM session WHERE id = $1', [
+      // host(), not ip::text: an inet always casts WITH its masklen, so ip::text is
+      // '10.0.0.7/32' and no implementation could ever satisfy the bare form.
+    }>('SELECT user_account_id, realm, revoked_at, host(ip) AS ip FROM session WHERE id = $1', [
       session.id,
     ])
     expect(rows, 'the session must exist as a row, not only as a cookie').toHaveLength(1)
