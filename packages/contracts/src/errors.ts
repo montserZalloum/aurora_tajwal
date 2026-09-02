@@ -98,6 +98,21 @@ export const DOMAIN_ERROR_CODES = {
   /** A new reference to an archived lookup row. 409 — the row stays, the reference does not. */
   ArchivedReference: 'ArchivedReference',
   /**
+   * Two person files that cannot be made into one. 409, naming the entity and the rows.
+   *
+   * Merging repoints every row of the merged man at the survivor, and some of those rows
+   * are governed by exclusion constraints that were written about ONE person: both men
+   * holding a contract at the same (site, department, job title) over overlapping dates,
+   * two open disbursement profiles, the same tag over overlapping periods. Repointing makes
+   * the two rows collide, and the database refuses — correctly, because the collision is a
+   * real question («which of these two postings is the man's?») that a merge cannot answer.
+   *
+   * It exists so that question reaches the operator as a refusal that NAMES the rows,
+   * instead of as the raw constraint failure a 500 renders. E-5's preview already reports
+   * these under `conflicts`; this is what happens when somebody merges anyway.
+   */
+  MergeConflict: 'MergeConflict',
+  /**
    * `resolve()` found more than one live identifier for a badge. 409, with every
    * candidate identifier id in `details`.
    *

@@ -432,8 +432,21 @@ export interface Mover {
    * drift from it.
    */
   readonly table: string
-  /** The column carrying the person key — `person_id` on all of this phase's tables. */
-  readonly personColumn: string
+  /**
+   * The columns carrying a person key on this table — usually just `person_id`, but
+   * `mobilization_row` carries `candidate_person_id` as well and both must move together:
+   * a batch row still pointing at a man who has been merged away is the duplicate the
+   * system was already told about and is still showing, which is precisely what A6 found
+   * by hand months later.
+   *
+   * PLURAL, and that is the correction (P1-FIX-10). It was one column, which made
+   * `covered()` structurally incapable of holding both of `mobilization_row`'s — so
+   * `movers-registered.spec.ts` asked for a second column it could never be given while
+   * asking, in the same file, for one mover per table. Two of its own assertions could not
+   * both pass. A mover moves a TABLE; how many of that table's columns point at a person
+   * is a fact about the schema, not about the registry.
+   */
+  readonly personColumns: readonly string[]
   /** What WOULD move: a count, a sample of ids so a reviewer sees rows, and the conflicts. */
   preview(mergedPersonId: string, survivorPersonId: string): Promise<MoverPreview>
   /**

@@ -299,9 +299,15 @@ describe('FR-EMP-5 gate · every person-keyed table has a registered Mover', () 
 
     // `covered()` is what this gate diffs against the catalog, so it has to be the same
     // set `all()` returns and not a second, hand-written list beside it — the module's own
-    // reason for declaring `table` and `personColumn` as DATA.
+    // reason for declaring `table` and `personColumns` as DATA. One mover per TABLE and one
+    // entry per person-shaped COLUMN: `mobilization_row` has two of the latter and moves
+    // them in one statement, and until P1-FIX-10 this assertion and «decides every column
+    // that points at a person» could not both pass, because `Mover.personColumn` was
+    // singular and nine columns cannot come out of eight tables.
     expect(probe.covered.map(key).toSorted()).toEqual(
-      probe.movers.map((mover) => `${mover.table}.${mover.personColumn}`).toSorted(),
+      probe.movers
+        .flatMap((mover) => mover.personColumns.map((column) => `${mover.table}.${column}`))
+        .toSorted(),
     )
   })
 })

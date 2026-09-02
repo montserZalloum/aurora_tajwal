@@ -1,4 +1,4 @@
-import { DomainError, type MergeExecuteInput } from '@tajwal/contracts'
+import { DOMAIN_ERROR_CODES, DomainError, type MergeExecuteInput } from '@tajwal/contracts'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   createIdentityResolver,
@@ -943,5 +943,91 @@ describe('the merge pair itself is refused by the schema', () => {
         [world.mergedId],
       ),
     ).rejects.toMatchObject({ code: '23514' })
+  })
+})
+
+describe('E-5 · two files that cannot be made into one are REFUSED, not half-merged', () => {
+  // P1-FIX-15. Repointing every row at the survivor can collide with an exclusion
+  // constraint that was written about ONE person, and
+  // `employment_contract_no_same_post_overlap` is the one an operator meets: both men
+  // posted to the same (site, department, job title) over overlapping dates is not a
+  // merge the database can perform, because «which of these two postings is the man's?»
+  // is a real question and a merge cannot answer it.
+  //
+  // Before the fix the operator got that as the raw constraint failure — a 500 on the
+  // most dangerous write in the module, on a screen whose whole purpose is that nobody
+  // merges two files having seen a picture of a third. `seedMergeWorld` deliberately puts
+  // the two men on DIFFERENT titles so the ordinary cases can merge; this one puts them
+  // on the same post, which is the shape E-5's `conflicts` list warns about.
+  let world: MergeWorld
+  let ctx: ScopeContext
+
+  beforeEach(async () => {
+    world = await seedMergeWorld()
+    ctx = await mergeContext()
+    // Repoint the merged man's contract onto the survivor's exact post. Straight SQL: the
+    // service would refuse it as an overlap for the MERGED man, and the state being set up
+    // is two men each legitimately holding the same post — which is legal, and is exactly
+    // why the merge cannot proceed.
+    const { rows } = await ownerPool().query<{ job_title_id: string; grade_id: string | null }>(
+      'SELECT job_title_id, grade_id FROM employment_contract WHERE id = $1',
+      [world.survivorContractId],
+    )
+    await ownerPool().query(
+      'UPDATE employment_contract SET job_title_id = $2, grade_id = $3 WHERE id = $1',
+      [world.mergedContractId, rows[0]?.job_title_id, rows[0]?.grade_id],
+    )
+  })
+
+  it('answers 409 MergeConflict naming the constraint, and moves nothing', async () => {
+    const failure = await expectRefusal(() => performMerge(world, ctx))
+    expect(failure.code).toBe(DOMAIN_ERROR_CODES.MergeConflict)
+    expect(failure.status).toBe(409)
+    expect(
+      failure.details['constraint'],
+      'the refusal names WHAT stopped it — «an error occurred» sends the operator nowhere',
+    ).toBe('employment_contract_no_same_post_overlap')
+
+    // Nothing half-applied: the merged man is still himself, still holding his own
+    // contract, and no `person_merge` row was written.
+    await expectMergedManUntouched(world)
+    expect(
+      await countOf('SELECT count(*)::text AS count FROM person_merge WHERE merged_person_id = $1', [
+        world.mergedId,
+      ]),
+      'a refused merge leaves no record of having happened',
+    ).toBe(0)
+    expect(
+      await countOf(
+        'SELECT count(*)::text AS count FROM employment_contract WHERE id = $1 AND person_id = $2',
+        [world.mergedContractId, world.mergedId],
+      ),
+      'his contract is still his',
+    ).toBe(1)
+  })
+
+  it('and the same pair merges once the collision is settled', async () => {
+    // The control. A refusal that could not be lifted would be a merge screen nobody can
+    // use, and a guard that refuses everything passes the case above for the wrong reason.
+    //
+    // «Settled» here is the operator correcting the posting — the second file's contract
+    // goes back to the title it was entered under before somebody duplicated the man.
+    // Note what does NOT settle it: closing the second contract at today's date still
+    // leaves the two rows sharing every day from the start of the year, and `[from, to)`
+    // over an OPEN survivor contract means the overlap is the history, not the future.
+    const { rows } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM job_title WHERE id <> (
+         SELECT job_title_id FROM employment_contract WHERE id = $1
+       ) LIMIT 1`,
+      [world.survivorContractId],
+    )
+    await ownerPool().query('UPDATE employment_contract SET job_title_id = $2 WHERE id = $1', [
+      world.mergedContractId,
+      rows[0]?.id,
+    ])
+
+    const { result } = await performMerge(world, ctx)
+    expect(result.id, 'the merge went through once the two men held different posts').toBeTruthy()
+    expect(result.merged.status).toBe('archived')
   })
 })
