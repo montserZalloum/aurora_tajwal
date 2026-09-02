@@ -9,7 +9,7 @@
     "start": "node dist/src/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "perf": "vitest run --mode perf",
+    "perf": "vitest run --config vitest.perf.config.ts",
     "db:migrate": "tsx src/platform/db/migrate.cli.ts",
     "db:reset": "tsx src/platform/db/reset.cli.ts",
     "db:seed": "tsx db/seed/index.ts"

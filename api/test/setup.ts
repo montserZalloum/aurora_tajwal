@@ -88,7 +88,17 @@ export async function truncateAll(): Promise<void> {
   await ownerPool().query(`TRUNCATE ${list} RESTART IDENTITY CASCADE`)
 }
 
+/**
+ * The perf suite imports this file for `ownerPool`, `truncateAll` and
+ * `ensureReferenceData`, but supplies its own lifecycle (test/perf-setup.ts): it
+ * seeds a hundred thousand rows once and must not have them truncated between
+ * cases. Registering these hooks unconditionally would empty its fixture and let the
+ * budget pass against no data.
+ */
+const IS_PERF_RUN = process.env.VITEST_PERF === '1'
+
 beforeAll(async () => {
+  if (IS_PERF_RUN) return
   if (!migrated) {
     const config = dbConfig()
     await migrate({
@@ -103,10 +113,12 @@ beforeAll(async () => {
 })
 
 beforeEach(async () => {
+  if (IS_PERF_RUN) return
   await truncateAll()
 })
 
 afterAll(async () => {
+  if (IS_PERF_RUN) return
   await closePool()
   await owner?.end()
 })

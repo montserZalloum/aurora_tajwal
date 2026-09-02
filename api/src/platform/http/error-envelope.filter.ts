@@ -1,5 +1,6 @@
 import { Catch, HttpException, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common'
-import { DomainError, type ErrorEnvelope } from '@tajwal/contracts'
+import { DOMAIN_ERROR_CODES, DomainError, type ErrorEnvelope, type FieldError } from '@tajwal/contracts'
+import { ZodError } from 'zod'
 import { ulid } from 'ulid'
 import type { HttpRequest, HttpResponse } from './http-request.js'
 
@@ -67,6 +68,28 @@ export class ErrorEnvelopeFilter implements ExceptionFilter {
     // last-resort fallback for the (untested, defensive-only) case a failure
     // happens before it ran.
     const traceId = req?.traceId ?? ulid()
+
+    // A schema failure is the CLIENT's fault and must say so. Left to fall through,
+    // a raw ZodError becomes a 500 — "the server broke" — and sends whoever is
+    // debugging it into the server instead of at the payload they sent. It carries
+    // per-field detail, so the response does too: a 422 that only says "invalid"
+    // makes the user hunt for which field.
+    if (exception instanceof ZodError) {
+      const fields: FieldError[] = exception.issues.map((issue) => ({
+        path: issue.path.join('.'),
+        code: issue.code,
+        message_ar: 'قيمة غير صالحة',
+        message_en: issue.message,
+      }))
+      res.status(422).json({
+        code: DOMAIN_ERROR_CODES.ValidationFailed,
+        message_ar: 'البيانات المُرسَلة غير صالحة',
+        message_en: 'the request payload failed validation',
+        details: { fields },
+        trace_id: traceId,
+      } satisfies ErrorEnvelope)
+      return
+    }
 
     if (exception instanceof DomainError) {
       res.status(exception.status).json(exception.toEnvelope(traceId))

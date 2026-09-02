@@ -13,6 +13,9 @@ export default defineConfig({
     environment: 'node',
     globals: true,
     include: ['test/**/*.spec.ts'],
+    // The perf suite is measured wall-clock time over 100k seeded rows. It is run by
+    // `pnpm perf` and by the phase gate, never on every commit, where it would be
+    // flaky noise rather than signal.
     setupFiles: ['test/setup.ts'],
     exclude: ['test/perf/**'],
     passWithNoTests: true,

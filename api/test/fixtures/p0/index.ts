@@ -7,6 +7,7 @@ import {
   type TargetingAttr,
   type TargetingOp,
 } from '@tajwal/contracts'
+import argon2 from 'argon2'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -264,6 +265,13 @@ export type SeedUserOptions = {
   scopes?: Array<{ kind: string; ref: string }>
   status?: 'invited' | 'active' | 'suspended' | 'deactivated'
   passwordHash?: string
+  /**
+   * A plaintext password, hashed here with argon2 — the same way the seed and the
+   * login path do it. Tests that go through HTTP need an account they can actually
+   * log in as, and hand-writing an argon2 hash into a spec is how a spec ends up
+   * asserting against a hash nobody can reproduce.
+   */
+  password?: string
 }
 
 /** An account with dated role grants, permissions and data scopes. */
@@ -286,7 +294,14 @@ export async function seedUser(options: SeedUserOptions = {}): Promise<{
   await ownerPool().query(
     `INSERT INTO user_account (id, realm, login, display_name, status, password_hash, created_by)
      VALUES ($1, $2, $3, $4, $5, $6, 'seed')`,
-    [id, realm, login, login, options.status ?? 'active', options.passwordHash ?? null],
+    [
+      id,
+      realm,
+      login,
+      login,
+      options.status ?? 'active',
+      options.passwordHash ?? (options.password ? await argon2.hash(options.password) : null),
+    ],
   )
 
   const roleIds: string[] = []

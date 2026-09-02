@@ -25,6 +25,19 @@ export type HttpResponse = {
   statusCode: number
   setHeader(name: string, value: string): void
   status(code: number): { json(body: unknown): void }
+  /** Signed session cookie (PD-3) — set on login, cleared on logout. */
+  cookie(name: string, value: string, options?: CookieOptions): void
+  clearCookie(name: string, options?: CookieOptions): void
+}
+
+export type CookieOptions = {
+  httpOnly?: boolean
+  signed?: boolean
+  secure?: boolean
+  sameSite?: 'lax' | 'strict' | 'none'
+  expires?: Date
+  maxAge?: number
+  path?: string
 }
 
 /**
