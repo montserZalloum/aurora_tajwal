@@ -75,8 +75,15 @@ import type { WriteContext } from '../../platform/db/repository.js'
 
 export type LookupListQuery = {
   /**
-   * Archived rows stay listed — with the count that shows why they are still reachable —
-   * rather than vanishing from a screen whose whole job is to explain the dropdowns.
+   * Archived rows are EXCLUDED by default and included when this is set.
+   *
+   * The two readings were left contradictory in the first draft of this file, and a
+   * gate spec declined to legislate it, correctly. Settled here: the default list is the
+   * set of values a form may still OFFER, and an archived row is by definition one it may
+   * not — a screen that keeps offering a bank nobody may be paid through is the screen
+   * that created the problem archiving exists to solve. The row itself is never gone
+   * (INV-10); it stays reachable with `includeArchived`, carries its `archived_at` and its
+   * usage count, and every EXISTING reference to it still resolves.
    */
   includeArchived?: boolean
   /** Matches code and names. A filter, never a join key (INV-8). */

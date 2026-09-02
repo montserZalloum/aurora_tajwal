@@ -1,0 +1,817 @@
+import { inviteUserSchema, type InviteUserInput } from '@tajwal/contracts'
+import type { Agent } from 'supertest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { buildScopeContext, type Principal } from '../../../src/kernel/iam/index.js'
+import {
+  createExternalUserService,
+  createUserAdminService,
+  EXTERNAL_REVERIFY_LAPSE_CRON,
+  EXTERNAL_REVERIFY_LAPSE_QUEUE,
+  runContractExpiryCascade,
+  runExternalReverifyLapse,
+  type Clock,
+  type ExternalUserService,
+  type UserAdminService,
+} from '../../../src/kernel/iam/phase1.js'
+import { withTransaction } from '../../../src/platform/db/tx.js'
+import { toBusinessDate, today } from '../../../src/platform/time.js'
+import { fixtureId, seedSession, seedUser } from '../../fixtures/p0/index.js'
+import {
+  externalAgent,
+  seedExternalRepFixture,
+  seedOrgFixture,
+  type ExternalRepFixture,
+  type OrgFixture,
+} from '../../fixtures/p1/index.js'
+import { ownerPool } from '../../setup.js'
+import { createTestApp, type TestApp } from '../../support/app.js'
+
+/**
+ * Phase-1 exit gate, `gate.md` §2 row `gates/p1/external-lifecycle.spec.ts` (PRD §5.8,
+ * §3.2.9; phase-1 spec §2.5):
+ *
+ *   "invite (external requires `client_id`; staff rejects it) → accept sets
+ *    `reverify_due_at = +90 d` (or the contract's `external_reverify_days`) → `reverify`
+ *    advances it → advancing the fake clock past `reverify_due_at` and running the job →
+ *    `suspended` with an audit event; commercial-contract expiry suspends its reps in the
+ *    same transaction; offboarding by the client's delegated admin works; sessions are
+ *    revoked on deactivate"
+ *
+ * ## The hole this closes
+ *
+ * A client representative is an employee of the CLIENT, not of Tajwal. No HR event in
+ * this system will ever deactivate him. An ex-employee of Phosphate keeps approving
+ * attendance sheets indefinitely, and neither side notices: on Tajwal's side nothing
+ * happened, and on the client's side the account is invisible. That is not a hypothetical
+ * — it is the shape of every dormant portal account anyone has ever found in an audit.
+ *
+ * So the account carries a clock, and the rule the whole file exists to pin is one
+ * sentence: **silence deactivates; it does not extend.** Nobody objecting is not consent.
+ * Only `accept()` and `reverify()` may push the due date forward, and each of them
+ * records who confirmed.
+ *
+ * ## Why the clock is a parameter
+ *
+ * `createExternalUserService({ clock })` and both job bodies take a `Clock` (phase1.ts)
+ * precisely so this file can advance it. A body that calls `new Date()` cannot be tested
+ * for lapse at all without waiting ninety days, which in practice means the lapse is
+ * never tested and ships broken. `FakeClock` below is the whole reason the dependency
+ * exists; an implementation that ignores it fails here.
+ *
+ * ## Red for the right reason
+ *
+ * Every factory in `src/kernel/iam/phase1.ts` throws `"P1-T09 has not run: …"`. The
+ * factories are called INSIDE each `it` rather than in `beforeEach`, so each test reports
+ * that message against its own assertion rather than dying in setup. Three groups of
+ * assertions are GREEN today and say so in their comments: the `inviteUserSchema`
+ * refinement (P1-T01 landed it), `audit_event.action = 'suspend'` (migration 0107), and
+ * the two pg-boss schedule constants.
+ */
+
+// ------------------------------------------------------------------ constants
+
+/**
+ * The corpus instant every clock in this file starts at, expressed with Amman's offset.
+ * Jordan has been permanently UTC+03 since 2022, so the business date and the instant
+ * never disagree by a DST hour here — which is what lets the due dates below be stated
+ * as literal dates rather than recomputed by the same arithmetic the implementation uses.
+ */
+const T0 = '2026-09-01T09:00:00+03:00'
+
+/** §5.8's default cadence, and `commercial_contract.external_reverify_days`' DEFAULT. */
+const DEFAULT_REVERIFY_DAYS = 90
+
+/** T0 + 90 days, in Asia/Amman. Counted by hand: 29 in Sept, 31 in Oct, 30 in Nov. */
+const DUE_AT_90_DAYS = '2026-11-30'
+
+/** A two-week shutdown crew — 0105's own example of why the cadence is per contract. */
+const SHUTDOWN_REVERIFY_DAYS = 14
+
+/** T0 + 14 days. */
+const DUE_AT_14_DAYS = '2026-09-15'
+
+/** The first business date on which the 90-day rep is overdue. */
+const LAPSE_DAY = '2026-12-01'
+
+/** Spec §2.5: the invitation link is good for 72 hours and then it is not. */
+const INVITATION_TTL_HOURS = 72
+
+/** Long enough for argon2 and for `acceptInvitationSchema`'s min of 12. */
+const NEW_PASSWORD = 'rep-password-2026'
+
+/**
+ * A `Clock` a test can move. The lapse job's whole behaviour is "what does the estate
+ * look like on a later day", and the only honest way to ask that of a service is to hand
+ * it a different day.
+ */
+class FakeClock implements Clock {
+  private at: Date
+
+  constructor(at: string = T0) {
+    this.at = new Date(at)
+  }
+
+  now(): Date {
+    return new Date(this.at.getTime())
+  }
+
+  /** Moves the clock forward. Days, because every deadline in §5.8 is counted in days. */
+  advanceDays(days: number): void {
+    this.at = new Date(this.at.getTime() + days * 86_400_000)
+  }
+
+  /** Moves the clock to a business date at 09:00 Amman — the working morning of that day. */
+  setBusinessDate(date: string): void {
+    this.at = new Date(`${date}T09:00:00+03:00`)
+  }
+}
+
+type Services = { clock: FakeClock; external: ExternalUserService; users: UserAdminService }
+
+/**
+ * Both services over one clock. Called from inside each `it`: `createExternalUserService`
+ * throws today, and a throw in a `beforeEach` would report the same failure for every
+ * case in the file with no indication of which behaviour is missing.
+ */
+function servicesAt(clock: FakeClock = new FakeClock()): Services {
+  const external = createExternalUserService({ clock })
+  const users = createUserAdminService({ external })
+  return { clock, external, users }
+}
+
+type LinkRow = {
+  client_id: string
+  contact_email: string
+  sponsor_contact: string | null
+  verified_at: Date | null
+  reverify_due_at: Date | null
+  reverify_interval_days: number
+  offboarded_at: Date | null
+  offboarded_reason: string | null
+  offboarded_by: string | null
+}
+
+async function linkOf(userAccountId: string): Promise<LinkRow | undefined> {
+  const { rows } = await ownerPool().query<LinkRow>(
+    `SELECT client_id, contact_email, sponsor_contact, verified_at, reverify_due_at,
+            reverify_interval_days, offboarded_at, offboarded_reason, offboarded_by
+       FROM external_user_link WHERE user_account_id = $1`,
+    [userAccountId],
+  )
+  return rows[0]
+}
+
+type AccountRow = {
+  status: string
+  client_id: string | null
+  password_hash: string | null
+  invitation_token_hash: string | null
+  invitation_expires_at: Date | null
+  deactivated_at: Date | null
+  deactivated_by: string | null
+  deactivation_reason: string | null
+}
+
+async function accountOf(userAccountId: string): Promise<AccountRow | undefined> {
+  // The invitation columns are on `user_account`, not on `external_user_link`: migration
+  // 0107 moved them (PD-37) so that a STAFF invitation has somewhere to put its token.
+  const { rows } = await ownerPool().query<AccountRow>(
+    `SELECT status, client_id, password_hash, invitation_token_hash, invitation_expires_at,
+            deactivated_at, deactivated_by, deactivation_reason
+       FROM user_account WHERE id = $1`,
+    [userAccountId],
+  )
+  return rows[0]
+}
+
+/** Counts come back from pg as STRINGS (the type-parser override in platform/db). */
+async function countOf(sql: string, values: unknown[] = []): Promise<number> {
+  const { rows } = await ownerPool().query<{ count: string }>(sql, values)
+  return Number(rows[0]?.count ?? '0')
+}
+
+/** The `suspend` events written against one account (migration 0107 added the verb). */
+async function suspendEvents(userAccountId: string): Promise<
+  Array<{ reason: string | null; entity_type: string; after: Record<string, unknown> | null }>
+> {
+  const { rows } = await ownerPool().query<{
+    reason: string | null
+    entity_type: string
+    after: Record<string, unknown> | null
+  }>(
+    `SELECT reason, entity_type, after FROM audit_event
+      WHERE action = 'suspend' AND entity_id = $1 ORDER BY at, id`,
+    [userAccountId],
+  )
+  return rows
+}
+
+/**
+ * The principal the session guard would have built from a session row — realm, roles,
+ * permissions and scopes all read from the database rather than typed by hand, because a
+ * hand-built principal is a principal that can hold a combination the loader would never
+ * produce (and `contextFromSession` filters role grants by realm, which is half the law
+ * under test).
+ */
+async function principalOfSession(sessionId: string): Promise<Principal> {
+  return (await buildScopeContext(sessionId, today())).principal
+}
+
+/** A staff actor — the Tajwal commercial owner in §5.8's language. */
+async function staffPrincipal(login: string): Promise<Principal> {
+  const staff = await seedUser({ login, realm: 'staff' })
+  return principalOfSession(await seedSession(staff.id, { realm: 'staff' }))
+}
+
+/** An invite payload complete but for the two fields the realm law is about. */
+function invitation(overrides: Partial<InviteUserInput> & { login: string }): InviteUserInput {
+  const { login, ...rest } = overrides
+  return {
+    realm: 'external',
+    login,
+    display_name: `مندوب ${login}`,
+    contact_email: `${login}@client.example`,
+    roles: [],
+    scopes: [],
+    ...rest,
+  }
+}
+
+// ------------------------------------------------------------ §3.2.9 realm law
+
+describe('A-18 · invite: external REQUIRES a client, staff REFUSES one', () => {
+  let org: OrgFixture
+
+  beforeEach(async () => {
+    // Truncation is per TEST (setup.ts's beforeEach), so the world is built here.
+    org = await seedOrgFixture()
+  })
+
+  it('the contract schema already refuses both halves', () => {
+    // GREEN today: `inviteUserSchema`'s superRefine landed with P1-T01. It is asserted
+    // anyway because the two halves fail for different reasons and one of them is quiet
+    // — a staff account carrying a client_id reads like a harmless narrowing and is in
+    // fact an internal account a later scope join will treat as a customer's.
+    const externalWithoutClient = inviteUserSchema.safeParse(invitation({ login: 'rep-a' }))
+    expect(externalWithoutClient.success).toBe(false)
+    expect(JSON.stringify(externalWithoutClient.error?.issues)).toContain('client_id')
+
+    const staffWithClient = inviteUserSchema.safeParse(
+      invitation({ login: 'staff-a', realm: 'staff', client_id: org.clientId }),
+    )
+    expect(staffWithClient.success).toBe(false)
+    expect(JSON.stringify(staffWithClient.error?.issues)).toContain('client_id')
+  })
+
+  it('refuses an external invite with no client, at the SERVICE', async () => {
+    // The law lives in `invite()` and not in a CHECK: 0105's header explains why (phase 0
+    // seeded U-171 «ممثل العميل» before `client` existed, so the constraint would be
+    // false
+    // of a seeded row). A law that lives only in the request schema is a law that any
+    // internal caller — a seed, a job, a future admin script — walks straight past.
+    const { users } = servicesAt()
+
+    await expect(users.invite(invitation({ login: 'rep-no-client' }), 'admin')).rejects.toThrow(
+      /client_id/,
+    )
+    // And it refuses BEFORE writing anything. A half-created external account with no
+    // client is an identity whose data scope resolves to nothing in particular, which is
+    // a portal login seeing rows nobody decided it should see.
+    const externalAccounts = await countOf(
+      "SELECT count(*)::text AS count FROM user_account WHERE realm = 'external'",
+    )
+    expect(externalAccounts).toBe(0)
+  })
+
+  it('refuses a staff invite that carries a client', async () => {
+    const { users } = servicesAt()
+
+    await expect(
+      users.invite(
+        invitation({ login: 'staff-with-client', realm: 'staff', client_id: org.clientId }),
+        'admin',
+      ),
+    ).rejects.toThrow(/client_id/)
+    expect(await countOf('SELECT count(*)::text AS count FROM user_account')).toBe(0)
+  })
+
+  it('creates the invited account, its link and a hashed 72-hour token', async () => {
+    const { users, clock } = servicesAt()
+
+    const issued = await users.invite(
+      invitation({ login: 'rep-cl-01', client_id: org.clientId }),
+      'admin',
+    )
+
+    const account = await accountOf(issued.user.id)
+    expect(account?.status, 'invited, not active: the token is still unspent').toBe('invited')
+    expect(account?.client_id).toBe(org.clientId)
+    expect(account?.password_hash, 'an invited account has no password yet').toBeNull()
+
+    // The token is returned ONCE, to be emailed. Only its hash is stored: an invitation
+    // table holding live tokens is a table whose backup grants access.
+    expect(issued.token.length).toBeGreaterThan(16)
+    expect(account?.invitation_token_hash).not.toBeNull()
+    expect(account?.invitation_token_hash).not.toBe(issued.token)
+
+    const expiresAt = new Date(issued.expiresAt)
+    expect(expiresAt.getTime() - clock.now().getTime()).toBe(INVITATION_TTL_HOURS * 3_600_000)
+
+    const link = await linkOf(issued.user.id)
+    expect(link?.client_id).toBe(org.clientId)
+    // An invited rep has an invitation, not yet a clock. `verified_at` and
+    // `reverify_due_at` stay NULL until somebody accepts — the constraint
+    // `external_user_link_verified_has_due_date` says the same thing from the database.
+    expect(link?.verified_at).toBeNull()
+    expect(link?.reverify_due_at).toBeNull()
+    expect(link?.reverify_interval_days).toBe(DEFAULT_REVERIFY_DAYS)
+  })
+
+  it('copies the contract cadence at invitation time and never re-reads it', async () => {
+    // §5.8 "per contract": a client with a two-week shutdown crew and a client with a
+    // five-year contract do not need the same cadence. Copied rather than read live, so
+    // that shortening the cadence later cannot retroactively suspend reps who were
+    // verified under the old one — the audit question is always "what was the rule when
+    // this person was verified", never "what is the rule now".
+    const shutdown = await seedOrgFixture({
+      n: 3,
+      externalReverifyDays: SHUTDOWN_REVERIFY_DAYS,
+    })
+    const { users } = servicesAt()
+
+    const issued = await users.invite(
+      invitation({ login: 'rep-shutdown', client_id: shutdown.clientId }),
+      'admin',
+    )
+    expect((await linkOf(issued.user.id))?.reverify_interval_days).toBe(SHUTDOWN_REVERIFY_DAYS)
+
+    await ownerPool().query(
+      'UPDATE commercial_contract SET external_reverify_days = 365 WHERE id = $1',
+      [shutdown.commercialContractId],
+    )
+    expect(
+      (await linkOf(issued.user.id))?.reverify_interval_days,
+      'the copied cadence does not follow the contract',
+    ).toBe(SHUTDOWN_REVERIFY_DAYS)
+  })
+})
+
+// ------------------------------------------------------- accept starts the clock
+
+describe('A-18 · accept starts the re-verification clock', () => {
+  let org: OrgFixture
+
+  beforeEach(async () => {
+    org = await seedOrgFixture()
+  })
+
+  it('sets the password, activates, and dates the clock 90 days out', async () => {
+    const clock = new FakeClock()
+    const { users, external } = servicesAt(clock)
+
+    const issued = await users.invite(
+      invitation({ login: 'rep-accepts', client_id: org.clientId }),
+      'admin',
+    )
+    const rep = await external.accept(issued.user.id, {
+      token: issued.token,
+      password: NEW_PASSWORD,
+    })
+
+    const account = await accountOf(issued.user.id)
+    expect(account?.status).toBe('active')
+    expect(account?.password_hash, 'the token bought a password').not.toBeNull()
+
+    const link = await linkOf(issued.user.id)
+    expect(link?.verified_at).not.toBeNull()
+    expect(toBusinessDate(link?.verified_at ?? new Date(0))).toBe(toBusinessDate(clock.now()))
+    // The golden date comes from §5.8's ninety days and the corpus instant T0, counted by
+    // hand above — not from whatever the implementation happens to produce.
+    expect(toBusinessDate(link?.reverify_due_at ?? new Date(0))).toBe(DUE_AT_90_DAYS)
+    // The row the A-18 tab renders says the same thing, server-side (INV-9): a browser in
+    // another timezone must not be what decides whether an account lapsed today.
+    expect(rep.reverify_due_at).not.toBeNull()
+    expect(toBusinessDate(new Date(rep.reverify_due_at ?? ''))).toBe(DUE_AT_90_DAYS)
+    expect(rep.reverify_interval_days).toBe(DEFAULT_REVERIFY_DAYS)
+    expect(rep.days_to_due).toBe(DEFAULT_REVERIFY_DAYS)
+  })
+
+  it('honours the contract cadence rather than the ninety-day default', async () => {
+    const shutdown = await seedOrgFixture({ n: 3, externalReverifyDays: SHUTDOWN_REVERIFY_DAYS })
+    const { users, external } = servicesAt()
+
+    const issued = await users.invite(
+      invitation({ login: 'rep-shutdown-accepts', client_id: shutdown.clientId }),
+      'admin',
+    )
+    await external.accept(issued.user.id, { token: issued.token, password: NEW_PASSWORD })
+
+    expect(toBusinessDate((await linkOf(issued.user.id))?.reverify_due_at ?? new Date(0))).toBe(
+      DUE_AT_14_DAYS,
+    )
+  })
+
+  it('refuses a token that is not the one that was issued', async () => {
+    // The token IS the authentication on this endpoint — the account has no password yet
+    // — so a body that accepts any string accepts anybody.
+    const { users, external } = servicesAt()
+
+    const issued = await users.invite(
+      invitation({ login: 'rep-bad-token', client_id: org.clientId }),
+      'admin',
+    )
+    await expect(
+      external.accept(issued.user.id, { token: `${issued.token}x`, password: NEW_PASSWORD }),
+    ).rejects.toThrow()
+    expect((await accountOf(issued.user.id))?.status).toBe('invited')
+  })
+})
+
+// ------------------------------------------------------------- reverify advances
+
+describe('A-18 · reverify advances the clock, and only a human can', () => {
+  let org: OrgFixture
+  let rep: ExternalRepFixture
+
+  beforeEach(async () => {
+    org = await seedOrgFixture()
+    rep = await seedExternalRepFixture({ clientId: org.clientId })
+  })
+
+  it('moves verified_at to now and the due date one interval past it', async () => {
+    const clock = new FakeClock()
+    const { external } = servicesAt(clock)
+    const before = await linkOf(rep.userAccountId)
+
+    // Sixty days into the ninety: the sponsor confirms the person still works there.
+    clock.advanceDays(60)
+    const row = await external.reverify(
+      rep.userAccountId,
+      { sponsor_contact: 'new.sponsor@client.example' },
+      await staffPrincipal('commercial-owner'),
+    )
+
+    const after = await linkOf(rep.userAccountId)
+    expect(toBusinessDate(after?.verified_at ?? new Date(0))).toBe(toBusinessDate(clock.now()))
+    // Advanced from NOW, by the interval — not from the old due date, which would let a
+    // late confirmation quietly buy back the days nobody was watching.
+    expect(toBusinessDate(after?.reverify_due_at ?? new Date(0))).toBe(
+      toBusinessDate(new Date(clock.now().getTime() + DEFAULT_REVERIFY_DAYS * 86_400_000)),
+    )
+    expect((after?.reverify_due_at ?? new Date(0)).getTime()).toBeGreaterThan(
+      (before?.reverify_due_at ?? new Date(0)).getTime(),
+    )
+    expect(after?.sponsor_contact, 'who vouches is part of the record').toBe(
+      'new.sponsor@client.example',
+    )
+    expect(row.days_to_due).toBe(DEFAULT_REVERIFY_DAYS)
+  })
+
+  it('writes an audit event naming who confirmed', async () => {
+    // Re-verification deliberately takes no `reason` (demanding prose for the routine act
+    // is how a control becomes a formality). Who confirmed and when is the fact anyone
+    // will actually ask for, so it has to be in the log.
+    const actor = await staffPrincipal('commercial-owner-2')
+    const { external } = servicesAt()
+
+    await external.reverify(rep.userAccountId, { sponsor_contact: null }, actor)
+
+    expect(
+      await countOf(
+        `SELECT count(*)::text AS count FROM audit_event
+          WHERE entity_type = 'user_account' AND entity_id = $1 AND actor_id = $2`,
+        [rep.userAccountId, actor.userAccountId],
+      ),
+    ).toBeGreaterThan(0)
+  })
+
+  it('refuses a rep re-verifying himself', async () => {
+    // The authority is a realm question, which is why `reverify` takes a `Principal` and
+    // not an actor id: an account that can extend its own life has no clock on it at all.
+    const { external } = servicesAt()
+
+    await expect(
+      external.reverify(
+        rep.userAccountId,
+        { sponsor_contact: null },
+        await principalOfSession(rep.sessionId),
+      ),
+    ).rejects.toThrow()
+  })
+})
+
+// -------------------------------------------------------- silence deactivates
+
+describe('A-18 · the lapse job: silence deactivates, it does not extend', () => {
+  let org: OrgFixture
+  let rep: ExternalRepFixture
+
+  beforeEach(async () => {
+    org = await seedOrgFixture()
+    rep = await seedExternalRepFixture({ clientId: org.clientId })
+    // Verified at T0 with the default cadence, so the due date is the golden one.
+    await ownerPool().query(
+      `UPDATE external_user_link
+          SET verified_at = $2::timestamptz,
+              reverify_due_at = $3::timestamptz,
+              reverify_interval_days = $4
+        WHERE user_account_id = $1`,
+      [rep.userAccountId, T0, `${DUE_AT_90_DAYS}T09:00:00+03:00`, DEFAULT_REVERIFY_DAYS],
+    )
+  })
+
+  it('suspends the account once the clock is past the due date', async () => {
+    const clock = new FakeClock()
+    clock.setBusinessDate(LAPSE_DAY)
+
+    const lapse = await runExternalReverifyLapse({ clock })
+
+    expect(lapse.asOf, 'the run compares on the Amman business date').toBe(LAPSE_DAY)
+    expect(lapse.suspended).toContain(rep.userAccountId)
+    expect((await accountOf(rep.userAccountId))?.status).toBe('suspended')
+  })
+
+  it('leaves an account whose date has not passed alone', async () => {
+    // The mirror-image failure. A job that suspends early is not a safer job — it is one
+    // that locks a client's approver out of a payroll week for no reason, and the next
+    // person to be asked about it turns the whole control off.
+    const clock = new FakeClock()
+    clock.setBusinessDate(DUE_AT_90_DAYS)
+
+    const lapse = await runExternalReverifyLapse({ clock })
+
+    expect(lapse.suspended, 'due TODAY is not yet overdue').not.toContain(rep.userAccountId)
+    expect((await accountOf(rep.userAccountId))?.status).toBe('active')
+  })
+
+  it('writes audit_event(action = suspend) carrying the reason', async () => {
+    const clock = new FakeClock()
+    clock.setBusinessDate(LAPSE_DAY)
+
+    await runExternalReverifyLapse({ clock })
+
+    const events = await suspendEvents(rep.userAccountId)
+    expect(events, 'the event is the only proof that silence did this').toHaveLength(1)
+    expect(events[0]?.entity_type).toBe('user_account')
+    // Spec §2.5 names the reason «reverification lapsed». The assertion is on the fact
+    // being recorded, not on one wording: what nobody may lose is that the account was
+    // closed by a deadline and not by a person.
+    expect(events[0]?.reason ?? '').not.toBe('')
+    expect(events[0]?.after).toMatchObject({ status: 'suspended' })
+  })
+
+  it('is idempotent: a second run finds nothing and writes nothing', async () => {
+    // Operations reruns a job it is not sure fired. A second suspension event on the same
+    // account would make the log say it happened twice.
+    const clock = new FakeClock()
+    clock.setBusinessDate(LAPSE_DAY)
+
+    await runExternalReverifyLapse({ clock })
+    const second = await runExternalReverifyLapse({ clock })
+
+    expect(second.suspended).toEqual([])
+    expect(await suspendEvents(rep.userAccountId)).toHaveLength(1)
+  })
+
+  it('accepts the `suspend` verb at the database', async () => {
+    // GREEN today, and deliberately so: `audit_event.action` is a CLOSED CHECK, and
+    // migration 0107 added `suspend`, `merge` and `deactivate` to it. If a later
+    // migration re-narrows the vocabulary, the lapse job's event would fail at INSERT in
+    // production and this line is what would say so first.
+    await expect(
+      ownerPool().query(
+        `INSERT INTO audit_event (id, entity_type, entity_id, action, actor_id)
+         VALUES ('01SUSPENDVERB0000000000001', 'user_account', $1, 'suspend', 'gate')`,
+        [rep.userAccountId],
+      ),
+    ).resolves.toBeDefined()
+    await expect(
+      ownerPool().query(
+        `INSERT INTO audit_event (id, entity_type, entity_id, action, actor_id)
+         VALUES ('01SUSPENDVERB0000000000002', 'user_account', $1, 'suspension', 'gate')`,
+        [rep.userAccountId],
+      ),
+    ).rejects.toMatchObject({ code: '23514' })
+  })
+
+  it('is scheduled daily, before the working day in Amman', () => {
+    // GREEN today (both are constants). Named here because the schedule is half the
+    // control: a lapse job that exists and is never registered suspends nobody.
+    expect(EXTERNAL_REVERIFY_LAPSE_QUEUE).toBe('external-reverify-lapse')
+    expect(EXTERNAL_REVERIFY_LAPSE_CRON).toBe('0 3 * * *')
+  })
+})
+
+// ------------------------------------------------ the commercial-contract cascade
+
+describe('A-18 · commercial-contract expiry suspends its reps in ONE transaction', () => {
+  let org: OrgFixture
+  let rep: ExternalRepFixture
+
+  beforeEach(async () => {
+    org = await seedOrgFixture()
+    rep = await seedExternalRepFixture({ clientId: org.clientId })
+  })
+
+  it('suspends the client reps of the expired contract', async () => {
+    const { external } = servicesAt()
+
+    const cascade = await withTransaction((tx) =>
+      external.cascadeContractExpiry(tx, org.commercialContractId, 'commercial-owner'),
+    )
+
+    expect(cascade.clientId).toBe(org.clientId)
+    expect(cascade.suspended).toEqual([rep.userAccountId])
+    expect((await accountOf(rep.userAccountId))?.status).toBe('suspended')
+    expect(await suspendEvents(rep.userAccountId)).toHaveLength(1)
+  })
+
+  it('rolls back with the caller: no rep is suspended by a change that did not land', async () => {
+    // THE point of the row. `tx` is the first parameter and not an optional convenience
+    // because spec §2.5 says the suspension happens "in the same transaction as the
+    // status change". Two failures are possible and this asserts against both: a commit
+    // that lands the expiry without the suspensions leaves live portal logins on a
+    // contract that ended, and a suspension that survives a rolled-back expiry locks out
+    // a client whose contract is still running.
+    const { external } = servicesAt()
+
+    await expect(
+      withTransaction(async (tx) => {
+        await external.cascadeContractExpiry(tx, org.commercialContractId, 'commercial-owner')
+        // Whatever the caller was doing around the cascade fails here — an EXCLUDE
+        // violation on the successor row, a validation error, a lost connection.
+        throw new Error('the caller failed after the cascade')
+      }),
+    ).rejects.toThrow('the caller failed after the cascade')
+
+    expect((await accountOf(rep.userAccountId))?.status).toBe('active')
+    expect(await suspendEvents(rep.userAccountId)).toHaveLength(0)
+  })
+
+  it('keeps the reps of a client that still has another live contract', async () => {
+    // "Only reps whose LAST live contract with that client this was." A client with two
+    // contracts renewing one at a time would otherwise lose its approvers on every
+    // renewal boundary, which is how a control gets switched off for being annoying.
+    const secondContractId = fixtureId('CMCB', 1)
+    await ownerPool().query(
+      `INSERT INTO commercial_contract
+         (id, legal_entity_id, client_id, code, valid_from, valid_to,
+          special_month_billing_face, billable_default, client_approval_enabled,
+          external_reverify_days, status, created_by)
+       VALUES ($1, $2, $3, $4, DATE '2026-01-01', NULL, 'value', true, false, 90,
+               'active', 'gate')`,
+      [secondContractId, org.legalEntityId, org.clientId, 'CMC-01-SECOND'],
+    )
+    const { external } = servicesAt()
+
+    const cascade = await withTransaction((tx) =>
+      external.cascadeContractExpiry(tx, org.commercialContractId, 'commercial-owner'),
+    )
+
+    expect(cascade.suspended).toEqual([])
+    expect((await accountOf(rep.userAccountId))?.status).toBe('active')
+  })
+
+  it('the daily job cascades every contract whose valid_to has passed', async () => {
+    await ownerPool().query(
+      "UPDATE commercial_contract SET valid_to = DATE '2026-08-31' WHERE id = $1",
+      [org.commercialContractId],
+    )
+    const clock = new FakeClock()
+
+    const run = await runContractExpiryCascade({ clock })
+
+    expect(run.asOf).toBe(today(clock.now()))
+    expect(run.cascades.map((c) => c.commercialContractId)).toContain(org.commercialContractId)
+    expect((await accountOf(rep.userAccountId))?.status).toBe('suspended')
+  })
+})
+
+// ------------------------------------------------------------------ offboarding
+
+describe('A-18 · the client offboards its own person', () => {
+  let org: OrgFixture
+  let rep: ExternalRepFixture
+  let delegatedAdmin: ExternalRepFixture
+
+  beforeEach(async () => {
+    org = await seedOrgFixture()
+    rep = await seedExternalRepFixture({ n: 1, clientId: org.clientId })
+    // Phase 1's matrix has exactly one external role (`external_client_rep`), so "the
+    // client's delegated admin" is an external principal of THIS client. The boundary the
+    // assertions are about is the client, which is the boundary §5.8 is about.
+    delegatedAdmin = await seedExternalRepFixture({
+      n: 2,
+      login: 'client-admin',
+      clientId: org.clientId,
+    })
+  })
+
+  it('offboards, deactivates and records who and why', async () => {
+    // Waiting for Tajwal to notice that somebody left the client is the exact failure
+    // §5.8 exists to prevent: the client knows the day it happens and Tajwal never does.
+    const { external } = servicesAt()
+
+    const row = await external.offboard(
+      rep.userAccountId,
+      { reason: 'انتهت علاقته بالعميل' },
+      await principalOfSession(delegatedAdmin.sessionId),
+    )
+
+    const link = await linkOf(rep.userAccountId)
+    expect(link?.offboarded_at).not.toBeNull()
+    expect(link?.offboarded_reason).toBe('انتهت علاقته بالعميل')
+    expect(link?.offboarded_by).toBe(delegatedAdmin.userAccountId)
+    expect(row.offboarded_at).not.toBeNull()
+    // Offboarding is archival, like everything else here (INV-10): the row stays and the
+    // account is refused entry.
+    expect((await accountOf(rep.userAccountId))?.status).toBe('deactivated')
+  })
+
+  it("refuses another client's delegated admin", async () => {
+    // The one thing that must not be true of "the client can offboard": that ANY external
+    // principal can. PRD §8.5 frames this whole surface as the one deciding whether a
+    // client rep can reach another client's data.
+    const otherOrg = await seedOrgFixture({ n: 4 })
+    const stranger = await seedExternalRepFixture({
+      n: 5,
+      login: 'other-client-admin',
+      clientId: otherOrg.clientId,
+    })
+    const { external } = servicesAt()
+
+    await expect(
+      external.offboard(
+        rep.userAccountId,
+        { reason: 'محاولة من عميل آخر' },
+        await principalOfSession(stranger.sessionId),
+      ),
+    ).rejects.toThrow()
+    expect((await accountOf(rep.userAccountId))?.status).toBe('active')
+    expect((await linkOf(rep.userAccountId))?.offboarded_at).toBeNull()
+  })
+
+  it('refuses a blank reason', async () => {
+    // §5.8 marks offboarding `is_sensitive`, and «مطلوب» has to mean more than a non-empty
+    // string or the field fills with a space. `external_user_link_offboarding_has_reason`
+    // is the database saying the same thing from underneath.
+    const { external } = servicesAt()
+
+    await expect(
+      external.offboard(
+        rep.userAccountId,
+        { reason: '  ' },
+        await principalOfSession(delegatedAdmin.sessionId),
+      ),
+    ).rejects.toThrow()
+    expect((await accountOf(rep.userAccountId))?.status).toBe('active')
+  })
+})
+
+// -------------------------------------------------- deactivate revokes sessions
+
+describe('A-18 · deactivate revokes live sessions in the same transaction', () => {
+  let app: TestApp
+  let org: OrgFixture
+  let rep: ExternalRepFixture
+  let agent: Agent
+
+  beforeEach(async () => {
+    org = await seedOrgFixture()
+    rep = await seedExternalRepFixture({ clientId: org.clientId })
+    app = await createTestApp()
+    agent = await externalAgent(app, rep)
+  })
+
+  afterEach(async () => {
+    await app?.close()
+  })
+
+  it('the cookie that worked a moment ago is worth nothing', async () => {
+    // PD-3: the session ROW is the truth, which is the whole reason sessions are rows.
+    // A deactivation that waits for a cookie to expire is a deactivation that does not
+    // take effect on the day somebody is walked off a site.
+    expect((await agent.get('/api/auth/me')).status, 'live before').toBe(200)
+
+    const { users } = servicesAt()
+    await users.deactivate(rep.userAccountId, { reason: 'انتهاء التعاقد' }, 'admin')
+
+    const account = await accountOf(rep.userAccountId)
+    expect(account?.status).toBe('deactivated')
+    // `user_account_deactivation_is_reasoned` demands all three together; the service
+    // must set them together rather than leaving the CHECK to catch it.
+    expect(account?.deactivated_at).not.toBeNull()
+    expect(account?.deactivated_by).toBe('admin')
+    expect(account?.deactivation_reason).toBe('انتهاء التعاقد')
+
+    expect(
+      await countOf(
+        `SELECT count(*)::text AS count FROM session
+          WHERE user_account_id = $1 AND revoked_at IS NULL`,
+        [rep.userAccountId],
+      ),
+      'no live session survives the deactivation',
+    ).toBe(0)
+    expect((await agent.get('/api/auth/me')).status, 'dead after').toBe(401)
+  })
+})

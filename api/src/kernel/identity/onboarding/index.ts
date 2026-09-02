@@ -228,13 +228,35 @@ export interface OnboardingService {
 /**
  * E-8, «كشف المباشرات» (spec §2.4). Two calls and a hash between them.
  *
- * `create` computes the PREVIEW server-side and stores it on `mobilization_batch`: each
- * row is `new_person` (no id matched), `matched_existing` (a national id or passport
- * matched a live person — a new contract only, no second person), `duplicate_candidate`
- * (the id belongs to a draft or archived person, or an identifier collides) or `invalid`
- * (no id document, unknown job title, a start date older than today − 60 days, or a
- * duplicate row within the sheet itself). A client never proposes an outcome; a client
- * that sends one is sending an opinion, and the preview is not an opinion.
+ * `create` computes the PREVIEW server-side and stores it on `mobilization_batch`. A
+ * client never proposes an outcome; a client that sends one is sending an opinion, and
+ * the preview is not an opinion. The four outcomes divide on ONE question — would
+ * committing this row be a decision the server is entitled to make?
+ *
+ *   new_person          no id matched anything. Commit creates the person and contract.
+ *   matched_existing    a national id or passport matched a LIVE person AND the name
+ *                       agrees. The row is that man being re-mobilized; commit adds a
+ *                       contract and no second person.
+ *   duplicate_candidate an id matched, but committing would be a GUESS: the id belongs
+ *                       to a draft or archived person, or an identifier collides, or —
+ *                       case A6 — the id matches a live person while the NAME is spelled
+ *                       differently. Never committed; the row stays on the batch with its
+ *                       candidate id for a human to settle.
+ *   invalid             no id document, unknown job title, a start date older than
+ *                       today − 60 days, or a duplicate row within the sheet itself.
+ *
+ * The third limb of `duplicate_candidate` reconciles spec §2.4 with gate.md's A6 row,
+ * which disagreed: §2.4 defines the outcome as draft-or-archived only, while A6 requires
+ * four rows whose national ids match ACTIVE persons to come back as duplicate_candidate
+ * and stay uncommitted (PD-41). A6 is what actually happened — 456 rows went in, 452 were
+ * real people, and the four spelling variants were found by hand months later in an
+ * advances aggregation. Under §2.4's narrower reading those four would have been
+ * `matched_existing` and would have silently grown a contract each.
+ *
+ * Using the name here does NOT violate INV-8. INV-8 forbids a free-text string producing
+ * a terminal verdict, and this is the opposite: the name difference is what STOPS the
+ * server reaching a verdict and hands the row to a person. Name similarity may escalate
+ * to review; it may never decide an identity, and it never enters `matched_on` or a score.
  *
  * `commit` applies EXACTLY those outcomes and nothing else. It carries the preview hash
  * and refuses a stale one with 409 `PreviewStale` — if somebody created one of

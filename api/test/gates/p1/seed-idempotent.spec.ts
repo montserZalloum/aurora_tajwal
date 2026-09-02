@@ -1,0 +1,479 @@
+import { readdir, readFile } from 'node:fs/promises'
+import path from 'node:path'
+import {
+  ALLOWANCE_TYPES,
+  BANKS,
+  CLIENTS,
+  DUPLICATE_CANDIDATES,
+  EMPLOYEES,
+  JOB_TITLES,
+  NATIONALITIES,
+  PRICE_LISTS,
+  SITES,
+  UNRESOLVED_BADGES,
+  USERS,
+  WORK_PACKAGES,
+} from '@tajwal/seed-data'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { seedAll } from '../../../db/seed/index.js'
+import { seedPhase1 } from '../../../db/seed/p1/index.js'
+import { TRAINING_JOB_TITLE_NAME } from '../../fixtures/p1/index.js'
+import { businessTables, ownerPool, truncateAll } from '../../setup.js'
+
+/**
+ * Phase-1 exit gate, gate.md §2 — `api/test/gates/p1/seed-idempotent.spec.ts`,
+ * "`pnpm db:seed` twice → identical counts".
+ *
+ * Red until P1-T11 implements `api/db/seed/p1/*`: `seedPhase1()` throws
+ * "P1-T11 has not run" today, and every scenario here starts by calling it.
+ *
+ * **P1-T11 must also wire `seedPhase1()` into `seedAll()`** (`api/db/seed/index.ts`,
+ * after step 11 — every phase-1 table points at `legal_entity`, `role` or
+ * `site_profile`). It is deliberately NOT wired yet: a throwing seed inside `seedAll()`
+ * would break `pnpm db:seed` for phase 0 and turn `gates/p0/seed-idempotent.spec.ts` red
+ * for a reason that has nothing to do with phase 0. So this file composes the two halves
+ * itself (`runSeed()` below) and the wiring lands with the implementation.
+ *
+ * This is the phase-1 SIBLING of `gates/p0/seed-idempotent.spec.ts`, not a copy of it.
+ * That file owns the phase-0 reference load — roles, permissions, templates, the system
+ * rule set, the four profiles — and its own reasoning about why identity matters
+ * (a completeness report's `fix_link` carries a rule id; a developer's bookmark has to
+ * survive a re-seed). Everything below is about the phase-1 half only, and it adds the
+ * property phase 0 could not state:
+ *
+ *   1. re-seeding an already-seeded database  leaves identical counts and identical ids.
+ *   2. seeding an EMPTY database twice        produces identical ids.
+ *
+ * (2) is not implied by (1), and it is the one that proves «nothing here calls `ulid()`»
+ * (`api/db/seed/p1/index.ts`'s header). A seed that generates a random id and inserts it
+ * `ON CONFLICT DO NOTHING` passes (1) forever: the second run's random id is thrown away
+ * by the conflict, so the row keeps whatever the FIRST run happened to write. Only a
+ * from-scratch re-run can tell a derived `seedId(namespace, key)` from a `ulid()` — and
+ * a from-scratch re-run is what every developer does after `pnpm db:reset`, what CI does
+ * on every branch, and what the demo machine did the week before the customer saw it.
+ *
+ * Asserting that property rather than grepping the source for `ulid` is deliberate: a
+ * grep proves nobody has typed the word yet. `Math.random()`, `crypto.randomUUID()`,
+ * `Date.now()` and an id read back from a `RETURNING` clause all defeat a grep and all
+ * fail scenario (2).
+ *
+ * The last describe exists because a seed that inserts NOTHING satisfies every sentence
+ * above perfectly. Its golden quantities come from `packages/seed-data` — the source the
+ * seed reads — and from `api/db/seed/p1/index.ts`'s own §6 checklist, never from counting
+ * what an implementation happened to insert. What each of those rows MEANS is asserted by
+ * the case specs (`cases/a/*`); here they only keep the idempotency claim from being
+ * vacuously true of an empty database.
+ */
+
+const MIGRATIONS = path.resolve(import.meta.dirname, '../../../db/migrations')
+
+/** `CREATE TABLE <name>` at the start of a line — the DDL, never the prose around it. */
+const CREATE_TABLE = /^CREATE TABLE (?:IF NOT EXISTS )?"?([a-z_]+)"?/gm
+
+/**
+ * The tables the phase-1 seed is responsible for filling, from the seed's own §6 list.
+ * Named here rather than derived, because "the seed populated every table it scanned"
+ * is satisfied by a seed that populates nothing at all.
+ */
+const REQUIRED_PHASE1_TABLES = [
+  'client',
+  'commercial_contract',
+  'site',
+  'department',
+  'work_package',
+  'nationality',
+  'contract_type',
+  'bank',
+  'allowance_type',
+  'settlement_category',
+  'non_labor_kind',
+  'job_title',
+  'grade',
+  'job_title_grade_rate',
+  'price_list',
+  'price_list_item',
+  'person',
+  'person_identifier',
+  'employment_contract',
+  'person_disbursement_profile',
+  'merge_candidate',
+  'unresolved_badge_sighting',
+  'external_user_link',
+]
+
+/** The four contract types §6 names: «دائم · موسمي · مؤقت · تدريب». */
+const CONTRACT_TYPES = ['دائم', 'موسمي', 'مؤقت', 'تدريب']
+
+/**
+ * Golden quantities, all derived from `packages/seed-data` rather than written down.
+ * A literal would drift the day somebody adds a client; an expression cannot.
+ */
+const CORPUS = {
+  clients: CLIENTS.length,
+  sites: SITES.length,
+  departments: SITES.reduce((total, site) => total + site.departments.length, 0),
+  workPackages: WORK_PACKAGES.length,
+  persons: EMPLOYEES.length,
+  contracts: EMPLOYEES.reduce((total, employee) => total + employee.contracts.length, 0),
+  badges: EMPLOYEES.reduce((total, employee) => total + employee.badges.length, 0),
+  /** The 28 % with no national id — the population the merge scanner actually faces. */
+  blankNationalIds: EMPLOYEES.filter((employee) => employee.nationalId === '').length,
+  /** U-171, م. زياد حدادين — the one «ممثل العميل» in the phase-0 account list. */
+  externalReps: USERS.filter((user) => user.role === 'ممثل العميل').length,
+}
+
+/**
+ * One `pnpm db:seed`: phase 0's reference load, then phase 1's.
+ *
+ * Once P1-T11 wires `seedPhase1()` into `seedAll()` this runs the phase-1 half twice per
+ * call — which an idempotent seed does not notice, and if it does, this file is exactly
+ * where that has to be caught.
+ */
+async function runSeed(): Promise<void> {
+  await seedAll()
+  await seedPhase1()
+}
+
+/** Every table a phase-1 migration creates, read from the migrations themselves. */
+async function phase1Tables(): Promise<string[]> {
+  const files = (await readdir(MIGRATIONS)).filter((name) => /^01\d\d_.*\.sql$/.test(name))
+  const tables: string[] = []
+  for (const file of files.toSorted()) {
+    const sql = await readFile(path.join(MIGRATIONS, file), 'utf8')
+    for (const match of sql.matchAll(CREATE_TABLE)) {
+      const table = match[1]
+      if (table !== undefined) tables.push(table)
+    }
+  }
+  return tables.toSorted()
+}
+
+/**
+ * A table's primary key, read from the catalog rather than listed here — so
+ * `price_list_item` (four columns), `mobilization_row` (two) and `external_user_link`
+ * (`user_account_id`) are fingerprinted on their real identity and not skipped for not
+ * having a column called `id`.
+ */
+async function primaryKeyColumns(table: string): Promise<string[]> {
+  const { rows } = await ownerPool().query<{ name: string }>(
+    `SELECT a.attname AS name
+       FROM pg_index i
+       JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey)
+      WHERE i.indrelid = to_regclass($1) AND i.indisprimary
+      ORDER BY a.attnum`,
+    [table],
+  )
+  if (rows.length === 0) throw new Error(`${table} has no primary key — nothing to fingerprint`)
+  return rows.map((row) => row.name)
+}
+
+async function rowCounts(tables: readonly string[]): Promise<Record<string, number>> {
+  const counts: Record<string, number> = {}
+  for (const table of tables) {
+    // `count(*)` is int8 and comes back from pg as a STRING; `-1` for a missing row so a
+    // broken read can never coincide with a real count.
+    const { rows } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM "${table}"`,
+    )
+    counts[table] = Number(rows[0]?.n ?? -1)
+  }
+  return counts
+}
+
+/** Every row's primary key, per table, ordered — the identity of the seeded world. */
+async function keyFingerprint(tables: readonly string[]): Promise<Record<string, string[]>> {
+  const fingerprint: Record<string, string[]> = {}
+  for (const table of tables) {
+    const columns = await primaryKeyColumns(table)
+    const projection = columns.map((column) => `"${column}"`).join(', ')
+    const { rows } = await ownerPool().query<{ key: string }>(
+      `SELECT concat_ws('|', ${projection}) AS key FROM "${table}" ORDER BY 1`,
+    )
+    fingerprint[table] = rows.map((row) => row.key)
+  }
+  return fingerprint
+}
+
+/** How many rows the fingerprint saw in total — the guard against a vacuous comparison. */
+function fingerprintSize(fingerprint: Record<string, string[]>): number {
+  return Object.values(fingerprint).reduce((total, keys) => total + keys.length, 0)
+}
+
+async function count(sql: string, values: readonly unknown[] = []): Promise<number> {
+  const { rows } = await ownerPool().query<{ n: string }>(sql, [...values])
+  return Number(rows[0]?.n ?? -1)
+}
+
+describe('phase-1 gate · pnpm db:seed is idempotent', () => {
+  it('leaves identical row counts when it runs twice', async () => {
+    // Over EVERY business table, not only phase 1's: step 8 of the phase-1 seed reaches
+    // back into phase 0's `user_account` to attach the person and client links, and a
+    // second run that inserted an account instead of updating one would show up here
+    // and nowhere else.
+    const tables = await businessTables()
+    await runSeed()
+    const first = await rowCounts(tables)
+    await runSeed()
+    const second = await rowCounts(tables)
+
+    expect(second).toEqual(first)
+    for (const table of REQUIRED_PHASE1_TABLES) {
+      expect(first[table], `${table} should be seeded`).toBeGreaterThan(0)
+    }
+  })
+
+  it('reuses every phase-1 id rather than deleting and re-inserting the rows', async () => {
+    // The property counts cannot see. A seed that truncates and reloads keeps its counts
+    // exactly and still breaks the world: every foreign key in the estate, every screen
+    // deep link, every `fix_link` in a completeness report and every id in a bug report
+    // is pointing at a row that no longer exists — and nothing fails, it just resolves to
+    // nothing. `gates/p0/seed-idempotent.spec.ts` argues this at length for phase 0; the
+    // phase-1 half has more to lose, because a person id is what a screenshot, an F3
+    // lookup and a merge audit trail all quote.
+    const tables = await phase1Tables()
+    await runSeed()
+    const before = await keyFingerprint(tables)
+    await runSeed()
+    const after = await keyFingerprint(tables)
+
+    expect(fingerprintSize(before), 'the seed must actually have loaded something').toBeGreaterThan(
+      CORPUS.persons,
+    )
+    expect(after).toEqual(before)
+  })
+
+  it('derives every id: seeding an EMPTY database twice produces the same ids', async () => {
+    // The `ulid()` test, stated as a property rather than as a grep (see the header).
+    // `truncateAll()` empties every business table and preserves `legal_entity`, which
+    // migration 0003 owns — so the second pass is a genuine `pnpm db:reset && db:seed`,
+    // the thing every developer and every CI branch does.
+    //
+    // The fingerprint is taken over PHASE-1 tables only, so a phase-0 id that was not
+    // derived would fail phase 0's gate rather than confusing this one.
+    const tables = await phase1Tables()
+    await runSeed()
+    const first = await keyFingerprint(tables)
+
+    await truncateAll()
+    expect(fingerprintSize(await keyFingerprint(tables)), 'truncation should empty them').toBe(0)
+
+    await runSeed()
+    const second = await keyFingerprint(tables)
+
+    expect(fingerprintSize(first)).toBeGreaterThan(CORPUS.persons)
+    expect(second).toEqual(first)
+  })
+
+  it('fingerprints every table a phase-1 migration created', async () => {
+    // Green today, and it is what keeps the two scenarios above honest: they assert over
+    // whatever `phase1Tables()` returns, so a scan that quietly returned nothing would
+    // make both of them pass against an empty comparison. This is the scan's own test.
+    //
+    // It fails when: a 01xx migration adds a table the scan's regex cannot see (a
+    // `CREATE TABLE` indented, or split across lines), when a table is renamed out from
+    // under the required list, or when the glob stops matching the phase-1 migrations.
+    // Verified by sabotage while writing: pointing the glob at `00xx` fails the first
+    // assertion, and a required table that no migration creates fails the second.
+    const scanned = await phase1Tables()
+    const existing = new Set(await businessTables())
+
+    expect(
+      scanned.filter((table) => !existing.has(table)),
+      'scanned out of the migrations but absent from the database',
+    ).toEqual([])
+    expect(
+      REQUIRED_PHASE1_TABLES.filter((table) => !scanned.includes(table)),
+      'tables the phase-1 seed must fill that the scan never found',
+    ).toEqual([])
+  })
+})
+
+describe('phase-1 gate · what the phase-1 seed loads (spec §6)', () => {
+  beforeEach(async () => {
+    await runSeed()
+  })
+
+  it('loads the org skeleton — clients, contracts, sites, dated departments, packages', async () => {
+    expect(await count('SELECT count(*)::text AS n FROM client')).toBe(CORPUS.clients)
+    expect(await count('SELECT count(*)::text AS n FROM site')).toBe(CORPUS.sites)
+    expect(await count('SELECT count(*)::text AS n FROM work_package')).toBe(CORPUS.workPackages)
+
+    // At least one contract per client (§6: «`CLIENTS` → `client` + one
+    // `commercial_contract` each»). More is legitimate — a renewal is a SUCCESSOR row
+    // (0101), and two of the corpus clients are «قيد التجديد».
+    expect(
+      await count('SELECT count(*)::text AS n FROM commercial_contract'),
+    ).toBeGreaterThanOrEqual(CORPUS.clients)
+
+    // Every department the corpus lists, including the closed ones: a closed department
+    // KEEPS its row (`closed_on`, never a DELETE — INV-10, A-2).
+    expect(await count('SELECT count(*)::text AS n FROM department')).toBeGreaterThanOrEqual(
+      CORPUS.departments,
+    )
+    expect(
+      await count('SELECT count(*)::text AS n FROM department WHERE closed_on IS NOT NULL'),
+      '§6 seeds two Cementra departments closed, so the dated entity is exercised by the ' +
+        'seed and not only by a test',
+    ).toBeGreaterThanOrEqual(2)
+  })
+
+  it('loads the catalogue: the six lookups, the titles, the grades and their rates', async () => {
+    expect(await count('SELECT count(*)::text AS n FROM nationality')).toBeGreaterThanOrEqual(
+      NATIONALITIES.length,
+    )
+    expect(await count('SELECT count(*)::text AS n FROM allowance_type')).toBeGreaterThanOrEqual(
+      ALLOWANCE_TYPES.length,
+    )
+    expect(await count('SELECT count(*)::text AS n FROM settlement_category')).toBeGreaterThan(0)
+    expect(await count('SELECT count(*)::text AS n FROM non_labor_kind')).toBeGreaterThan(0)
+
+    // §7-7 and FR-EMP-6: a bank is a LOOKUP WITH A SWIFT, never free text. A name typed
+    // twice, two ways, is a payment file that bounces.
+    expect(await count('SELECT count(*)::text AS n FROM bank')).toBe(BANKS.length)
+    expect(
+      await count("SELECT count(*)::text AS n FROM bank WHERE swift IS NULL OR swift = ''"),
+      'a bank row with no SWIFT is the free-text bank name wearing a lookup’s clothes',
+    ).toBe(0)
+
+    const { rows: types } = await ownerPool().query<{ name_ar: string }>(
+      'SELECT name_ar FROM contract_type',
+    )
+    const seededTypes = types.map((row) => row.name_ar)
+    expect(
+      CONTRACT_TYPES.filter((name) => !seededTypes.includes(name)),
+      'the four contract types §6 names',
+    ).toEqual([])
+
+    // JOB_TITLES plus «تدريب التعبئة», which case A7 turns on: a trainee is a man with an
+    // ordinary contract on an ordinary title, so the title has to EXIST (FR-EMP-14, س47).
+    expect(await count('SELECT count(*)::text AS n FROM job_title')).toBeGreaterThanOrEqual(
+      JOB_TITLES.length + 1,
+    )
+    expect(
+      await count('SELECT count(*)::text AS n FROM job_title WHERE name_ar = $1', [
+        TRAINING_JOB_TITLE_NAME,
+      ]),
+    ).toBe(1)
+
+    // A grade belongs to a title (0102: an LP welder at 40 and an HP welder at 80 are one
+    // title at two grades), and the dated default rate is prefill only — never the number
+    // a payslip reads (`title-rate-not-in-money-path.spec.ts`).
+    expect(await count('SELECT count(*)::text AS n FROM grade')).toBeGreaterThanOrEqual(
+      JOB_TITLES.length,
+    )
+    expect(
+      await count('SELECT count(*)::text AS n FROM job_title_grade_rate'),
+    ).toBeGreaterThanOrEqual(JOB_TITLES.length)
+    expect(await count('SELECT count(*)::text AS n FROM price_list')).toBeGreaterThanOrEqual(
+      PRICE_LISTS.length,
+    )
+    expect(await count('SELECT count(*)::text AS n FROM price_list_item')).toBeGreaterThan(0)
+  })
+
+  it('loads the population with its chains, contracts, disbursement and blank ids', async () => {
+    // The 240 of `EMPLOYEES`, plus the corpus witnesses `seed-witnesses.spec.ts` counts.
+    expect(await count('SELECT count(*)::text AS n FROM person')).toBeGreaterThanOrEqual(
+      CORPUS.persons,
+    )
+    expect(
+      await count('SELECT count(*)::text AS n FROM employment_contract'),
+    ).toBeGreaterThanOrEqual(CORPUS.contracts)
+    expect(
+      await count('SELECT count(*)::text AS n FROM person_disbursement_profile'),
+    ).toBeGreaterThanOrEqual(CORPUS.persons)
+
+    // §6: the job number is a `person_identifier(internal_reference)` as well as a column,
+    // and every badge is a `client_badge` scoped to its device serial — so all four chains
+    // are uniform and `resolve()` can follow any of them (spec §2.2, A1).
+    expect(await count('SELECT count(*)::text AS n FROM person_identifier')).toBeGreaterThanOrEqual(
+      CORPUS.persons + CORPUS.badges,
+    )
+    expect(
+      await count(
+        "SELECT count(*)::text AS n FROM person_identifier WHERE kind = 'client_badge' " +
+          'AND scope_device_serial IS NULL',
+      ),
+      'a client badge with no device scope is the collision A1 is about, seeded in',
+    ).toBe(0)
+
+    // The 28 % with no national id, kept blank on purpose: the merge scanner has to work
+    // on a population where its strongest signal is usually missing, because that is the
+    // real one. A seed that invented an id for everybody would make E-5 and A6 look easy.
+    expect(
+      await count("SELECT count(*)::text AS n FROM person WHERE national_id IS NULL OR national_id = ''"),
+    ).toBeGreaterThanOrEqual(CORPUS.blankNationalIds)
+  })
+
+  it('loads the merge candidates and the open badge sightings', async () => {
+    // Never MORE than the corpus offers: a seed that invents candidates is a seed that
+    // invents work for E-5. Possibly fewer — `matched_on` is closed at the schema
+    // (`merge_candidate_matched_on_is_evidence`), and §6 says a `matchedOn` that is a NAME
+    // is DROPPED rather than translated (INV-8, A5).
+    const candidates = await count('SELECT count(*)::text AS n FROM merge_candidate')
+    expect(candidates).toBeGreaterThan(0)
+    expect(candidates).toBeLessThanOrEqual(DUPLICATE_CANDIDATES.length)
+
+    // E-4's five, all `open`: phase 3's importer writes these from quarantined punches,
+    // and phase 1 owns the screen that maps them — which needs something real to open on.
+    expect(await count('SELECT count(*)::text AS n FROM unresolved_badge_sighting')).toBe(
+      UNRESOLVED_BADGES.length,
+    )
+    expect(
+      await count("SELECT count(*)::text AS n FROM unresolved_badge_sighting WHERE status <> 'open'"),
+      'a sighting the seed already resolved is one nobody has to map (§7-13: a badge is ' +
+        'never turned into a person by a machine)',
+    ).toBe(0)
+  })
+
+  it('links the phase-0 accounts and makes the realm law true of the seeded data', async () => {
+    // §6 step 8. The realm law — "external requires a client, staff never accepts one"
+    // (spec §2.5) — is NOT a CHECK, and 0105's header says why: phase 0 seeded U-171 at a
+    // time when `client` did not exist, so a CHECK added in 0105 would have failed against
+    // every already-seeded database. The law is enforced in the invite path and made true
+    // of the seeded data HERE. That makes this assertion the only thing standing between
+    // «the law holds» and «the law holds except for the one account that predates it».
+    expect(
+      await count(
+        "SELECT count(*)::text AS n FROM user_account WHERE realm = 'external' AND client_id IS NULL",
+      ),
+      'an external account with no client is a rep scoped to everybody',
+    ).toBe(0)
+    expect(
+      await count(
+        "SELECT count(*)::text AS n FROM user_account WHERE realm = 'staff' AND client_id IS NOT NULL",
+      ),
+      'a staff account carrying a client is a staff session that looks external',
+    ).toBe(0)
+    expect(
+      await count('SELECT count(*)::text AS n FROM user_account WHERE person_id IS NOT NULL'),
+      '§6 step 8: the phase-0 accounts gain their person links',
+    ).toBeGreaterThan(0)
+
+    // U-171 (م. زياد حدادين, ممثل العميل) gains the `external_user_link` §6 names, to
+    // CL-02 — the client `scoped-external-rep.spec.ts` and manual step 11 both work
+    // against — with the re-verification clock already running. `verified_at` without
+    // `reverify_due_at` is refused by 0105's CHECK; an account with neither is one that
+    // never lapses, which is the exact hole the table was created to close.
+    const { rows } = await ownerPool().query<{
+      clientCode: string | null
+      daysOut: string | null
+      verified: boolean
+    }>(
+      `SELECT c.code                                                      AS "clientCode",
+              round(extract(epoch FROM (l.reverify_due_at - now())) / 86400)::text AS "daysOut",
+              (l.verified_at IS NOT NULL)                                 AS verified
+         FROM external_user_link l
+         JOIN user_account u ON u.id = l.user_account_id
+         LEFT JOIN client c ON c.id = l.client_id`,
+    )
+    expect(rows, 'one link per «ممثل العميل» in the phase-0 account list').toHaveLength(
+      CORPUS.externalReps,
+    )
+    expect(rows[0]?.clientCode).toBe('CL-02')
+    expect(rows[0]?.verified).toBe(true)
+    // §6: «`reverify_due_at` 30 days out». A day either side, because the seed's clock is
+    // `now()` and the assertion must not depend on the second it ran in.
+    expect(Number(rows[0]?.daysOut ?? -1)).toBeGreaterThanOrEqual(29)
+    expect(Number(rows[0]?.daysOut ?? -1)).toBeLessThanOrEqual(31)
+  })
+})

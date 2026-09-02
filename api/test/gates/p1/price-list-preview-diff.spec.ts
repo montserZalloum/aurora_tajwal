@@ -1,0 +1,438 @@
+import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  clonePriceListSchema,
+  priceListItemsSchema,
+  updatePriceListSchema,
+} from '@tajwal/contracts'
+import type { PriceListItemDiffRow, PriceListItemsInput } from '@tajwal/contracts'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { createPriceListService } from '../../../src/kernel/org/index.js'
+import type { WriteContext } from '../../../src/platform/db/repository.js'
+import { fixtureId } from '../../fixtures/p0/index.js'
+import { ORG_VALID_FROM, type LookupsFixture, seedLookupsFixture } from '../../fixtures/p1/index.js'
+import { ownerPool } from '../../setup.js'
+
+/**
+ * Phase-1 exit gate — gate.md §2, row `gates/p1/price-list-preview-diff.spec.ts`
+ * (CONVENTIONS §4): "bulk item update with `?preview=true` returns added/changed/removed;
+ * active lists reject writes; clone carries `valid_from`".
+ *
+ * CONVENTIONS §4 states the rule and its verdict in one line: «No bulk change without a
+ * preview … A bulk endpoint that only says "ok" is a defect.» A-4's diff modal is the
+ * user-facing half — three cells changed, and the operator is shown exactly three lines
+ * before confirming — but the half that has to be TESTED is the other one: a preview that
+ * has already written the change is not a preview, it is a confirmation dialog after the
+ * fact, and it is indistinguishable from a correct one until somebody cancels.
+ *
+ * That is why the central assertion here is not on the counts. `replaceItems` in preview
+ * mode is handed a payload that changes one cell, adds one and drops one; a preview that
+ * secretly applied it would leave the table with three rows, exactly as it found it. A
+ * count-only test passes against that. So the table is snapshotted before and compared
+ * cell by cell afterwards, and the apply case is asserted alongside it so that "wrote
+ * nothing" cannot be satisfied by a `replaceItems` that never writes in either mode.
+ *
+ * The immutability half is INV-15's reasoning applied to money the client has already
+ * agreed to (0102's own comment): editing an ACTIVE list in place silently reprices
+ * invoices already issued, so an active list refuses BOTH modes — «the preview of a
+ * change that cannot be saved is a worse answer than the refusal» — and the only route
+ * through is `clone()`, which opens a draft at a new `valid_from` carrying every item.
+ *
+ * Red until P1-T04, which replaces `createPriceListService()` in
+ * `api/src/kernel/org/index.ts`. There is no database backstop to lean on here: 0102 puts
+ * no trigger on `price_list`, deliberately, so every clause in this file is the service's
+ * to keep.
+ */
+
+/** The A-4 matrix as the fixture seeds it: three cells of one billing title × grade. */
+const SEEDED = {
+  regular: '2.5000',
+  overtime: '3.7500',
+  rest_pay: '5.0000',
+} as const
+
+/** The three edits A-4's modal is asked to explain: one changed, one added, one dropped. */
+const CHANGED_REGULAR = '2.7500'
+const ADDED_HOLIDAY_UNWORKED = '1.2500'
+
+const CTX: WriteContext = {
+  actorId: fixtureId('USERPRICEADMIN', 1),
+  actorRole: 'super_admin',
+  realm: 'staff',
+  requestId: fixtureId('REQPRICEDIFF', 1),
+}
+
+/** `noUncheckedIndexedAccess` makes `rows[0]` optional; a missing row is a failure. */
+function only<T>(rows: readonly T[], what: string): T {
+  const row = rows[0]
+  if (row === undefined) throw new Error(`expected one ${what} and found none`)
+  return row
+}
+
+async function refused(attempt: () => Promise<unknown>): Promise<DomainError> {
+  let allowed: unknown
+  try {
+    allowed = await attempt()
+  } catch (error) {
+    if (error instanceof DomainError) return error
+    throw error
+  }
+  throw new Error(
+    `the write was allowed (it returned ${JSON.stringify(allowed)}); it must be refused`,
+  )
+}
+
+type Cell = {
+  billing_title_id: string
+  grade_id: string
+  hour_class: string
+  unit_rate: string
+  uom: string
+}
+
+/**
+ * The stored matrix, read straight from the table rather than through the service under
+ * test. A preview that wrote its change would be invisible to a re-read that went back
+ * through the same code path.
+ */
+async function storedItems(priceListId: string): Promise<Cell[]> {
+  const { rows } = await ownerPool().query<Cell>(
+    `SELECT billing_title_id, grade_id, hour_class, unit_rate::text AS unit_rate, uom
+       FROM price_list_item WHERE price_list_id = $1 ORDER BY hour_class`,
+    [priceListId],
+  )
+  return rows
+}
+
+/** `hour_class → rate`, the shape an assertion failure is readable in. */
+function ratesByClass(cells: readonly Cell[]): Record<string, string> {
+  return Object.fromEntries(cells.map((cell) => [cell.hour_class, cell.unit_rate]))
+}
+
+function cellKey(row: PriceListItemDiffRow): string {
+  return `${row.billing_title_id}|${row.grade_id}|${row.hour_class}`
+}
+
+/**
+ * The payload A-4 posts: `regular` repriced, `overtime` repeated unchanged,
+ * `holiday_unworked` added, `rest_pay` left out — which is how a `PUT` of the whole
+ * matrix says "removed".
+ */
+function editedMatrix(lookups: LookupsFixture): PriceListItemsInput {
+  const grade = lookups.gradeIds[2]
+  return priceListItemsSchema.parse([
+    {
+      billing_title_id: lookups.billingTitleId,
+      grade_id: grade,
+      hour_class: 'regular',
+      unit_rate: CHANGED_REGULAR,
+    },
+    {
+      billing_title_id: lookups.billingTitleId,
+      grade_id: grade,
+      hour_class: 'overtime',
+      unit_rate: SEEDED.overtime,
+    },
+    {
+      billing_title_id: lookups.billingTitleId,
+      grade_id: grade,
+      hour_class: 'holiday_unworked',
+      unit_rate: ADDED_HOLIDAY_UNWORKED,
+    },
+  ])
+}
+
+describe('A-4 · a bulk item update in PREVIEW mode returns the diff and writes nothing', () => {
+  let lookups: LookupsFixture
+
+  beforeEach(async () => {
+    // Per TEST: setup.ts truncates in a `beforeEach`, so a `beforeAll` fixture is gone
+    // before the first case runs. The list is seeded `draft`, the editable state.
+    lookups = await seedLookupsFixture()
+  })
+
+  it('names every added, changed and removed cell, with both rates on the changed one', async () => {
+    const service = createPriceListService()
+    const diff = await service.replaceItems(
+      lookups.priceListId,
+      editedMatrix(lookups),
+      'preview',
+      CTX,
+    )
+
+    expect(diff.priceListId).toBe(lookups.priceListId)
+    expect(diff.mode, "'preview' is the promise that nothing was written").toBe('preview')
+
+    // Three separate arrays rather than one list with a `change` column, because the
+    // three counts are the sentence the modal leads with (the module's own note).
+    expect(diff.added).toHaveLength(1)
+    expect(diff.changed).toHaveLength(1)
+    expect(diff.removed).toHaveLength(1)
+    expect(diff.unchangedCount, 'overtime was repeated at its own rate').toBe(1)
+
+    const added = only(diff.added, 'added row')
+    expect(cellKey(added)).toBe(
+      `${lookups.billingTitleId}|${lookups.gradeIds[2]}|holiday_unworked`,
+    )
+    expect(added.change).toBe('added')
+    expect(added.unit_rate_before, 'an added cell has no before').toBeNull()
+    expect(added.unit_rate_after, 'money is a decimal STRING (INV-5)').toBe(ADDED_HOLIDAY_UNWORKED)
+
+    const changed = only(diff.changed, 'changed row')
+    expect(changed.hour_class).toBe('regular')
+    expect(changed.change).toBe('changed')
+    // Both sides, because the modal's whole job is «2.5000 ← 2.7500» and a diff that
+    // carried only the new rate would tell the operator nothing they did not just type.
+    expect(changed.unit_rate_before).toBe(SEEDED.regular)
+    expect(changed.unit_rate_after).toBe(CHANGED_REGULAR)
+
+    const removed = only(diff.removed, 'removed row')
+    expect(removed.hour_class).toBe('rest_pay')
+    expect(removed.change).toBe('removed')
+    expect(removed.unit_rate_before).toBe(SEEDED.rest_pay)
+    expect(removed.unit_rate_after, 'a removed cell has no after').toBeNull()
+  })
+
+  it('leaves the stored matrix byte-for-byte as it found it', async () => {
+    // THE clause a count-only test would miss. The payload changes one cell, adds one and
+    // drops one — so a preview that had already applied it would leave THREE rows behind,
+    // exactly the number it started with. Only the contents tell the two apart.
+    const before = await storedItems(lookups.priceListId)
+    expect(ratesByClass(before), 'the fixture matrix, before anything is asked of it').toEqual({
+      regular: SEEDED.regular,
+      overtime: SEEDED.overtime,
+      rest_pay: SEEDED.rest_pay,
+    })
+
+    const service = createPriceListService()
+    await service.replaceItems(lookups.priceListId, editedMatrix(lookups), 'preview', CTX)
+
+    const after = await storedItems(lookups.priceListId)
+    expect(after, 'a preview writes NOTHING — same cells, same rates, same uom').toEqual(before)
+    expect(ratesByClass(after)['regular'], 'the repriced cell was not repriced').toBe(
+      SEEDED.regular,
+    )
+    expect(
+      ratesByClass(after)['rest_pay'],
+      'and the dropped cell was not dropped',
+    ).toBe(SEEDED.rest_pay)
+    expect(ratesByClass(after)['holiday_unworked'], 'and the added cell was not added').toBe(
+      undefined,
+    )
+  })
+
+  it('returns the SAME diff in apply mode, and then the matrix IS the payload', async () => {
+    // The control that makes the case above bite: `replaceItems` must be capable of
+    // writing, or "wrote nothing" is satisfied by a method that never writes at all.
+    //
+    // It is also where INV-10 has to be faced honestly. The application role holds no
+    // DELETE grant on any business table (0002, `inv-10.spec.ts`), so P1-T04 cannot make
+    // `rest_pay` disappear with a `DELETE`. What the gate requires is the OUTCOME — after
+    // an apply, the matrix is the payload and nothing else — and how that is reached
+    // (a superseding column added by a later 01xx migration, a versioned item row) is
+    // P1-T04's decision. Silently keeping a cell the operator deleted is not one of the
+    // options: phase 7 prices every billed hour off these rows.
+    const service = createPriceListService()
+    const preview = await service.replaceItems(
+      lookups.priceListId,
+      editedMatrix(lookups),
+      'preview',
+      CTX,
+    )
+    const applied = await service.replaceItems(
+      lookups.priceListId,
+      editedMatrix(lookups),
+      'apply',
+      CTX,
+    )
+
+    expect(applied.mode).toBe('apply')
+    expect(applied.added, 'the same computation, saved rather than discarded').toEqual(
+      preview.added,
+    )
+    expect(applied.changed).toEqual(preview.changed)
+    expect(applied.removed).toEqual(preview.removed)
+    expect(applied.unchangedCount).toBe(preview.unchangedCount)
+
+    expect(ratesByClass(await storedItems(lookups.priceListId))).toEqual({
+      regular: CHANGED_REGULAR,
+      overtime: SEEDED.overtime,
+      holiday_unworked: ADDED_HOLIDAY_UNWORKED,
+    })
+
+    const readBack = await service.items(lookups.priceListId)
+    expect(
+      readBack.map((item) => item.hour_class).sort(),
+      'the matrix the service reads back is the matrix that was posted',
+    ).toEqual(['holiday_unworked', 'overtime', 'regular'])
+  })
+})
+
+describe('A-4 · an ACTIVE price list refuses writes in either mode', () => {
+  let active: LookupsFixture
+
+  beforeEach(async () => {
+    active = await seedLookupsFixture({ priceListStatus: 'active' })
+  })
+
+  it('refuses the apply with 409 DatedRowStarted and leaves the rates alone', async () => {
+    // 0102: «Editing an active list in place would silently reprice invoices already
+    // issued.» The refusal is the same code as a started commercial contract because it
+    // is the same rule — a dated row whose validity has begun is superseded, never edited.
+    const service = createPriceListService()
+    const error = await refused(() =>
+      service.replaceItems(active.priceListId, editedMatrix(active), 'apply', CTX),
+    )
+
+    expect(error.code).toBe(DOMAIN_ERROR_CODES.DatedRowStarted)
+    expect(error.status).toBe(409)
+    expect(ratesByClass(await storedItems(active.priceListId))).toEqual({
+      regular: SEEDED.regular,
+      overtime: SEEDED.overtime,
+      rest_pay: SEEDED.rest_pay,
+    })
+  })
+
+  it('refuses the PREVIEW too, rather than showing a diff that cannot be saved', async () => {
+    // The module's own words. A modal that lists three changes and then fails on confirm
+    // teaches the operator that the preview is decoration; the refusal has to arrive at
+    // the moment they ask, on the screen where the answer is «clone this list».
+    const service = createPriceListService()
+    const error = await refused(() =>
+      service.replaceItems(active.priceListId, editedMatrix(active), 'preview', CTX),
+    )
+
+    expect(error.code).toBe(DOMAIN_ERROR_CODES.DatedRowStarted)
+    expect(error.status).toBe(409)
+  })
+
+  it('refuses an in-place update of the list header', async () => {
+    const service = createPriceListService()
+    const error = await refused(() =>
+      service.update(
+        active.priceListId,
+        updatePriceListSchema.parse({
+          commercial_contract_id: active.commercialContractId,
+          code: 'PL-01',
+          valid_from: '2026-07-01',
+          status: 'active',
+        }),
+        CTX,
+      ),
+    )
+
+    expect(error.code).toBe(DOMAIN_ERROR_CODES.DatedRowStarted)
+    expect(error.status).toBe(409)
+
+    const { rows } = await ownerPool().query<{ valid_from: string; status: string }>(
+      'SELECT valid_from::text AS valid_from, status FROM price_list WHERE id = $1',
+      [active.priceListId],
+    )
+    const unchanged = only(rows, 'price list')
+    expect(unchanged.valid_from).toBe(ORG_VALID_FROM)
+    expect(unchanged.status).toBe('active')
+  })
+
+  it('still accepts writes to a DRAFT list on the same contract', async () => {
+    // The mirror image. A service that refused every write would pass all three cases
+    // above and make A-4 unusable — a draft list is exactly the thing that is meant to be
+    // edited, and it is what `clone()` hands back.
+    const draft = await seedLookupsFixture({
+      n: 2,
+      commercialContractId: active.commercialContractId,
+    })
+
+    const service = createPriceListService()
+    const diff = await service.replaceItems(draft.priceListId, editedMatrix(draft), 'apply', CTX)
+
+    expect(diff.mode).toBe('apply')
+    expect(ratesByClass(await storedItems(draft.priceListId))['regular']).toBe(CHANGED_REGULAR)
+    expect(
+      ratesByClass(await storedItems(active.priceListId))['regular'],
+      'and the active list next to it did not move',
+    ).toBe(SEEDED.regular)
+  })
+})
+
+describe('A-4 · clone is the only way to change an active list, and it carries valid_from', () => {
+  let active: LookupsFixture
+  /** The day the new prices start. The pair (code, valid_from) is what tells versions apart. */
+  const clonedFrom = '2027-01-01'
+
+  beforeEach(async () => {
+    active = await seedLookupsFixture({ priceListStatus: 'active' })
+  })
+
+  it('opens a draft at the requested valid_from, under the same code, with every item', async () => {
+    const service = createPriceListService()
+    const source = await service.get(active.priceListId)
+    const clone = await service.clone(
+      active.priceListId,
+      clonePriceListSchema.parse({ valid_from: clonedFrom }),
+      CTX,
+    )
+
+    expect(clone.id).not.toBe(active.priceListId)
+    expect(clone.valid_from, 'the requested date, not the source date and not today').toBe(
+      clonedFrom,
+    )
+    expect(clone.status, 'a clone opens editable').toBe('draft')
+    expect(clone.cloned_from_id, 'the chain says which list this one came from').toBe(
+      active.priceListId,
+    )
+    expect(clone.code, 'a clone keeps the code it came from when none is given').toBe(source.code)
+    expect(clone.commercial_contract_id).toBe(active.commercialContractId)
+
+    // Every item copied: a clone that arrived empty would silently price the next period
+    // at nothing, and phase 7 reports a missing cell as a billing gap rather than zero.
+    expect(ratesByClass(await storedItems(clone.id))).toEqual({
+      regular: SEEDED.regular,
+      overtime: SEEDED.overtime,
+      rest_pay: SEEDED.rest_pay,
+    })
+  })
+
+  it('leaves the source list untouched and still active', async () => {
+    const service = createPriceListService()
+    await service.clone(
+      active.priceListId,
+      clonePriceListSchema.parse({ valid_from: clonedFrom }),
+      CTX,
+    )
+
+    const { rows } = await ownerPool().query<{ valid_from: string; status: string }>(
+      'SELECT valid_from::text AS valid_from, status FROM price_list WHERE id = $1',
+      [active.priceListId],
+    )
+    const source = only(rows, 'source price list')
+    expect(source.status, 'the source is superseded when the CLONE activates, not now').toBe(
+      'active',
+    )
+    expect(source.valid_from).toBe(ORG_VALID_FROM)
+    expect(ratesByClass(await storedItems(active.priceListId))).toEqual({
+      regular: SEEDED.regular,
+      overtime: SEEDED.overtime,
+      rest_pay: SEEDED.rest_pay,
+    })
+  })
+
+  it('hands back a list the operator can actually edit', async () => {
+    // The point of the whole route. A clone that came back `active`, or that refused
+    // `replaceItems`, would leave A-4 with no way at all to change a price — which is the
+    // failure mode immutability is supposed to prevent, arrived at from the other side.
+    const service = createPriceListService()
+    const clone = await service.clone(
+      active.priceListId,
+      clonePriceListSchema.parse({ valid_from: clonedFrom }),
+      CTX,
+    )
+
+    const diff = await service.replaceItems(clone.id, editedMatrix(active), 'apply', CTX)
+    expect(diff.changed).toHaveLength(1)
+    expect(ratesByClass(await storedItems(clone.id))['regular']).toBe(CHANGED_REGULAR)
+    expect(
+      ratesByClass(await storedItems(active.priceListId))['regular'],
+      'and the priced-and-invoiced original still says what it always said',
+    ).toBe(SEEDED.regular)
+  })
+})

@@ -1246,10 +1246,23 @@ export async function seedExternalRepFixture(
   // §3.2.9's realm law — external requires a client — is enforced in the invite path
   // rather than by a CHECK (0105's header explains why), so the fixture sets the column
   // the invite path would have set.
-  await ownerPool().query('UPDATE user_account SET client_id = $2 WHERE id = $1', [
-    userAccountId,
-    clientId,
-  ])
+  //
+  // The invitation lives on `user_account` and not on `external_user_link`: migration
+  // 0107 moved it there (PD-37), because `POST /users/{id}/accept-invitation` serves BOTH
+  // realms and a staff invitation had nowhere to put its token. Writing it to the link
+  // was this builder's shape until 0107 dropped those two columns.
+  await ownerPool().query(
+    `UPDATE user_account
+        SET client_id = $2,
+            invitation_token_hash = $3,
+            invitation_expires_at = now() + interval '72 hours'
+      WHERE id = $1`,
+    [
+      userAccountId,
+      clientId,
+      createHash('sha256').update(`invitation:${userAccountId}`).digest('hex'),
+    ],
+  )
 
   await seedFieldVisibility(
     fieldRowsFor('external_client_rep').map((row) => ({
@@ -1263,12 +1276,11 @@ export async function seedExternalRepFixture(
   await ownerPool().query(
     `INSERT INTO external_user_link
        (user_account_id, client_id, contact_email, sponsor_contact, verified_at,
-        reverify_due_at, reverify_interval_days, invited_by, invited_at,
-        invitation_token_hash, invitation_expires_at)
+        reverify_due_at, reverify_interval_days, invited_by, invited_at)
      VALUES ($1, $2, $3, $4,
              CASE WHEN $5::boolean THEN now() ELSE NULL END,
              CASE WHEN $5::boolean THEN now() + make_interval(days => $6::int) ELSE NULL END,
-             $6::int, $7, now(), $8, now() + interval '72 hours')
+             $6::int, $7, now())
      ON CONFLICT (user_account_id) DO NOTHING`,
     [
       userAccountId,
@@ -1278,7 +1290,6 @@ export async function seedExternalRepFixture(
       verified,
       reverifyIntervalDays,
       FIXTURE_ACTOR,
-      createHash('sha256').update(`invitation:${userAccountId}`).digest('hex'),
     ],
   )
 

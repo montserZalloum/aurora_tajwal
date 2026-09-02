@@ -1,0 +1,565 @@
+import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  commercialContractSuccessorSchema,
+  createDepartmentSchema,
+  updateCommercialContractSchema,
+} from '@tajwal/contracts'
+import { beforeEach, describe, expect, it } from 'vitest'
+import {
+  createCommercialContractService,
+  createDepartmentService,
+} from '../../../src/kernel/org/index.js'
+import type { WriteContext } from '../../../src/platform/db/repository.js'
+import { fixtureId } from '../../fixtures/p0/index.js'
+import {
+  DEPARTMENT_CLOSED_ON,
+  ORG_VALID_FROM,
+  type OrgFixture,
+  seedContractFixture,
+  seedOrgFixture,
+} from '../../fixtures/p1/index.js'
+import { ownerPool } from '../../setup.js'
+
+/**
+ * Phase-1 exit gate — gate.md §2, row `gates/p1/org-crud-dated.spec.ts` (PRD §3.2.1):
+ * "department close sets `closed_on` and keeps the row; a reopened department is a new
+ * row with the same code; contract successor rows do not overlap; in-place edit of a
+ * started contract → 409".
+ *
+ * Both halves of this row come from one sentence in the corpus (requirements.md §67):
+ * «Departments are dated entities that open and close (Cementra's التشدير/الشافطة/الغسيل
+ * are outside the base contract with special rates; one activity lived 1.5 years, closed,
+ * may return)». A flat `department` lookup answers "which departments exist" and cannot
+ * answer "which departments existed during the shutdown" — and phase 2 rosters patterns
+ * at department level, so it needs the department that was live ON THE DAY, not the one
+ * that is live now. The same argument, applied to money rather than to rosters, is why a
+ * `commercial_contract` is versioned by SUCCESSOR ROWS: the July invoice must still be
+ * explicable by the contract version that was live in July (0101's own header).
+ *
+ * Two failure modes are being guarded against, and they are opposites:
+ *
+ *   A CLOSE THAT DELETES. Every reference that ever pointed at the department — a
+ *   contract, a roster pattern, an invoice line — dangles or silently retargets. The
+ *   assertion is therefore not "close() returned closed_on" but "the row is still there
+ *   afterwards and the contract that named it still resolves".
+ *
+ *   AN EDIT THAT REWRITES HISTORY. A `PUT` on a contract whose `valid_from` has passed
+ *   changes the terms the last invoice was raised under, in place, with nothing left to
+ *   show that it ever said something else. That is a 409, and the answer is a successor.
+ *   Its mirror image matters just as much: a service that refused EVERY `PUT` would pass
+ *   a one-sided test while making A-1 unusable, so the last case here edits a contract
+ *   whose `valid_from` is still in the future and requires it to succeed.
+ *
+ * Red until P1-T03, which replaces the throwing factories in `api/src/kernel/org/index.ts`
+ * with the five entity services. The three DATABASE cases below are GREEN TODAY on
+ * purpose — `department_no_overlap` and `commercial_contract_no_overlap` landed with
+ * migration 0101 — and they are what makes the service assertions meaningful: the gate
+ * claims the exclusion constraint PERMITS a non-overlapping reopen and REFUSES an
+ * overlapping one, and neither claim may rest on a service that has not been written.
+ */
+
+/** The department the corpus closes and reopens, closed on the day A-2's drawer posts. */
+const CLOSED_ON = '2026-06-01'
+
+/** §5.8 makes a department close sensitive: the reason is mandatory and lands in the audit. */
+const CLOSE_REASON = 'انتهاء نشاط الغسيل في سيمنترا — إغلاق القسم'
+
+/**
+ * `audit_event.actor_id` is a plain TEXT column with no foreign key (0004), so the actor
+ * does not have to be a seeded account for the write to land. It is a fixed id rather
+ * than a random one so that a failing audit assertion in a later spec names something a
+ * human can grep for.
+ */
+const CTX: WriteContext = {
+  actorId: fixtureId('USERORGADMIN', 1),
+  actorRole: 'super_admin',
+  realm: 'staff',
+  requestId: fixtureId('REQORGDATED', 1),
+}
+
+/**
+ * A date computed from the clock rather than written as a literal. `update()` is legal
+ * only while `valid_from` is still in the FUTURE, so a hard-coded `2027-01-01` would make
+ * the control case green today and silently red on the day it arrives — a test whose
+ * verdict depends on when it is run is not a test.
+ */
+function daysFromToday(days: number): string {
+  const at = new Date(Date.now() + days * 24 * 60 * 60 * 1000)
+  return at.toISOString().slice(0, 10)
+}
+
+/** `noUncheckedIndexedAccess` makes `rows[0]` optional; a missing row is a failure, not undefined. */
+function only<T>(rows: T[], what: string): T {
+  const row = rows[0]
+  if (row === undefined) throw new Error(`expected one ${what} row and found none`)
+  return row
+}
+
+/**
+ * Runs a write that must be refused. Returning a value is the failure this file exists to
+ * prevent, so it is reported as one — with what came back, because "expected a rejection"
+ * alone would not tell the implementer whether they edited the row or forked it.
+ */
+async function refused(attempt: () => Promise<unknown>): Promise<DomainError> {
+  let allowed: unknown
+  try {
+    allowed = await attempt()
+  } catch (error) {
+    if (error instanceof DomainError) return error
+    throw error
+  }
+  throw new Error(
+    `the write was allowed (it returned ${JSON.stringify(allowed)}); it must be refused`,
+  )
+}
+
+/** The department's own row, read as text — pg parses DATE into a JS `Date` otherwise. */
+async function departmentRow(id: string): Promise<{
+  code: string
+  opened_on: string
+  closed_on: string | null
+}> {
+  const { rows } = await ownerPool().query<{
+    code: string
+    opened_on: string
+    closed_on: string | null
+  }>(
+    `SELECT code, opened_on::text AS opened_on, closed_on::text AS closed_on
+       FROM department WHERE id = $1`,
+    [id],
+  )
+  return only(rows, 'department')
+}
+
+/** Every row a site ever had under one code, oldest first — closed ones included. */
+async function departmentsUnderCode(
+  siteId: string,
+  code: string,
+): Promise<Array<{ id: string; opened_on: string; closed_on: string | null }>> {
+  const { rows } = await ownerPool().query<{
+    id: string
+    opened_on: string
+    closed_on: string | null
+  }>(
+    `SELECT id, opened_on::text AS opened_on, closed_on::text AS closed_on
+       FROM department WHERE site_id = $1 AND code = $2 ORDER BY opened_on`,
+    [siteId, code],
+  )
+  return rows
+}
+
+async function countOf(sql: string, params: unknown[]): Promise<number> {
+  // Counts come back from pg as STRINGS (the INT8 type-parser override in platform/db).
+  const { rows } = await ownerPool().query<{ count: string }>(sql, params)
+  return Number(rows[0]?.count ?? '0')
+}
+
+/** The versions of one contract code live on a date — at most one, by the exclusion constraint. */
+async function contractsLiveOn(clientId: string, code: string, on: string): Promise<string[]> {
+  const { rows } = await ownerPool().query<{ id: string }>(
+    `SELECT id FROM commercial_contract
+      WHERE client_id = $1 AND code = $2
+        AND daterange(valid_from, valid_to, '[)') @> $3::date
+      ORDER BY valid_from`,
+    [clientId, code, on],
+  )
+  return rows.map((row) => row.id)
+}
+
+describe('A-2 · closing a department sets closed_on and KEEPS the row (§3.2.1)', () => {
+  let org: OrgFixture
+
+  beforeEach(async () => {
+    // Seeded per TEST, not per file: setup.ts truncates in a `beforeEach`, so anything
+    // built in a `beforeAll` is gone before the first `it` runs.
+    org = await seedOrgFixture()
+  })
+
+  it('returns the closed row and deletes nothing', async () => {
+    const service = createDepartmentService()
+    const closed = await service.close(
+      org.openDepartmentId,
+      { closed_on: CLOSED_ON, reason: CLOSE_REASON },
+      { ...CTX, reason: CLOSE_REASON },
+    )
+
+    expect(closed.id, 'close returns the SAME row, not a replacement').toBe(org.openDepartmentId)
+    expect(closed.closed_on).toBe(CLOSED_ON)
+    expect(closed.opened_on, 'the opening date is history and does not move').toBe(ORG_VALID_FROM)
+
+    // The clause the gate row leads with. A service that archived by deleting would
+    // satisfy every assertion above — `close()` could return the row it just removed —
+    // so the row is read back from the database rather than from the return value.
+    const persisted = await departmentRow(org.openDepartmentId)
+    expect(persisted.closed_on).toBe(CLOSED_ON)
+    expect(
+      await countOf('SELECT count(*)::text AS count FROM department WHERE id = $1', [
+        org.openDepartmentId,
+      ]),
+      'closing is a date, never a delete (INV-10)',
+    ).toBe(1)
+  })
+
+  it('leaves the contract that named the department still resolving', async () => {
+    // Why the row is kept, stated as the thing that would break: phase 2 assigns roster
+    // patterns at department level and phase 7 charges cost centres by it, so a contract
+    // written against «التعبئة» in January must still be able to say so in September.
+    const contract = await seedContractFixture({
+      siteId: org.siteId,
+      departmentId: org.openDepartmentId,
+    })
+
+    const service = createDepartmentService()
+    await service.close(
+      org.openDepartmentId,
+      { closed_on: CLOSED_ON, reason: CLOSE_REASON },
+      { ...CTX, reason: CLOSE_REASON },
+    )
+
+    const { rows } = await ownerPool().query<{ name_ar: string; closed_on: string }>(
+      `SELECT d.name_ar, d.closed_on::text AS closed_on
+         FROM employment_contract c JOIN department d ON d.id = c.department_id
+        WHERE c.id = $1`,
+      [contract.id],
+    )
+    const joined = only(rows, 'contract → department')
+    expect(joined.name_ar, 'the join still lands on a real department').toBe('التعبئة')
+    expect(joined.closed_on, 'and it is visibly closed, not missing').toBe(CLOSED_ON)
+  })
+})
+
+describe('A-2 · a REOPENED department is a NEW row with the same code', () => {
+  let org: OrgFixture
+
+  beforeEach(async () => {
+    org = await seedOrgFixture()
+  })
+
+  it('opens a second row on the day the first closed, and both rows exist', async () => {
+    // «one activity lived 1.5 years, closed, may return» (requirements.md §67). There is
+    // deliberately no `reopen()`: reopening is `create()` again, which is why the schema
+    // carries an EXCLUDE over (site_id, code, period) and not a UNIQUE on (site_id, code).
+    const service = createDepartmentService()
+    const original = await departmentRow(org.openDepartmentId)
+
+    await service.close(
+      org.openDepartmentId,
+      { closed_on: CLOSED_ON, reason: CLOSE_REASON },
+      { ...CTX, reason: CLOSE_REASON },
+    )
+
+    const reopened = await service.create(
+      createDepartmentSchema.parse({
+        site_id: org.siteId,
+        code: original.code,
+        name_ar: 'التعبئة',
+        // The very day it closed. `[from, to)` is half-open, so the two periods share
+        // zero days at the tightest boundary the constraint can be given.
+        opened_on: CLOSED_ON,
+      }),
+      CTX,
+    )
+
+    expect(reopened.id, 'a reopen is a NEW row, never the old one edited back to life').not.toBe(
+      org.openDepartmentId,
+    )
+    expect(reopened.code, 'under the same code the customer has always used').toBe(original.code)
+    expect(reopened.opened_on).toBe(CLOSED_ON)
+    expect(reopened.closed_on).toBeNull()
+
+    const both = await departmentsUnderCode(org.siteId, original.code)
+    expect(both.map((row) => row.id), 'both rows exist, oldest first').toEqual([
+      org.openDepartmentId,
+      reopened.id,
+    ])
+    expect(both.map((row) => [row.opened_on, row.closed_on])).toEqual([
+      [ORG_VALID_FROM, CLOSED_ON],
+      [CLOSED_ON, null],
+    ])
+  })
+
+  it('lists the closed row and the reopened one, and picks the right one as of a date', async () => {
+    // A-2 shows a closed department with the «مغلق» badge rather than hiding it, and the
+    // as-of list is what phase 2 will ask "which department was live that day".
+    const service = createDepartmentService()
+    const original = await departmentRow(org.openDepartmentId)
+
+    await service.close(
+      org.openDepartmentId,
+      { closed_on: CLOSED_ON, reason: CLOSE_REASON },
+      { ...CTX, reason: CLOSE_REASON },
+    )
+    const reopened = await service.create(
+      createDepartmentSchema.parse({
+        site_id: org.siteId,
+        code: original.code,
+        name_ar: 'التعبئة',
+        opened_on: CLOSED_ON,
+      }),
+      CTX,
+    )
+
+    const everything = await service.list({ siteId: org.siteId, includeClosed: true })
+    expect(
+      everything.filter((row) => row.code === original.code).map((row) => row.id).sort(),
+      'the closed row stays listed — it is a badge, not a disappearance',
+    ).toEqual([org.openDepartmentId, reopened.id].sort())
+
+    const beforeTheClose = await service.list({ siteId: org.siteId, asOf: '2026-05-31' })
+    expect(beforeTheClose.map((row) => row.id)).toContain(org.openDepartmentId)
+    expect(beforeTheClose.map((row) => row.id)).not.toContain(reopened.id)
+
+    const onTheCloseDate = await service.list({ siteId: org.siteId, asOf: CLOSED_ON })
+    expect(
+      onTheCloseDate.map((row) => row.id),
+      'half-open: the close date belongs to the successor, not to both',
+    ).toContain(reopened.id)
+    expect(onTheCloseDate.map((row) => row.id)).not.toContain(org.openDepartmentId)
+  })
+
+  it('the exclusion constraint PERMITS the pair, because the periods do not overlap', async () => {
+    // GREEN TODAY: `department_no_overlap` shipped with migration 0101, and this is the
+    // half of the constraint that is easy to get wrong in the other direction — a UNIQUE
+    // on (site_id, code) would make the corpus's returning activity unrepresentable.
+    // The fixture's second department is already CLOSED at DEPARTMENT_CLOSED_ON.
+    const closed = await departmentRow(org.closedDepartmentId)
+    expect(closed.closed_on, 'the fixture ships a closed department for exactly this').toBe(
+      DEPARTMENT_CLOSED_ON,
+    )
+
+    await ownerPool().query(
+      `INSERT INTO department
+         (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
+       VALUES ($1, $2, $3, $4, 'الغسيل', $5::date, 'gate')`,
+      [
+        fixtureId('DEPTREOPEN', 1),
+        org.legalEntityId,
+        org.siteId,
+        closed.code,
+        DEPARTMENT_CLOSED_ON,
+      ],
+    )
+
+    const both = await departmentsUnderCode(org.siteId, closed.code)
+    expect(both, 'one code, two dated rows, no complaint from the database').toHaveLength(2)
+  })
+
+  it('refuses an OVERLAPPING row under the same code with SQLSTATE 23P01', async () => {
+    // The other half, and the reason the constraint exists: two rows claiming «الغسيل»
+    // on one day at one site make "the department live on D" a question with two answers,
+    // which surfaces months later as a roster assigned to the wrong cost centre.
+    const closed = await departmentRow(org.closedDepartmentId)
+
+    await expect(
+      ownerPool().query(
+        `INSERT INTO department
+           (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
+         VALUES ($1, $2, $3, $4, 'الغسيل', $5::date, 'gate')`,
+        [
+          fixtureId('DEPTCLASH', 1),
+          org.legalEntityId,
+          org.siteId,
+          closed.code,
+          // One month INSIDE [2026-01-01, 2026-03-01).
+          '2026-02-01',
+        ],
+      ),
+    ).rejects.toMatchObject({ code: '23P01' })
+  })
+})
+
+describe('A-1 · commercial contract successor rows do not overlap', () => {
+  let org: OrgFixture
+  /** A renewal effective next year, so nothing here depends on today's date. */
+  const renewalOn = daysFromToday(365)
+  const dayBeforeRenewal = daysFromToday(364)
+
+  beforeEach(async () => {
+    org = await seedOrgFixture()
+  })
+
+  it('closes the predecessor exactly where the successor opens', async () => {
+    const service = createCommercialContractService()
+    const succession = await service.createSuccessor(
+      org.commercialContractId,
+      commercialContractSuccessorSchema.parse({
+        effective_from: renewalOn,
+        billable_default: false,
+      }),
+      CTX,
+    )
+
+    const { predecessor, successor } = succession
+    expect(predecessor.id, 'the pair is returned so the JOIN between them is assertable').toBe(
+      org.commercialContractId,
+    )
+    expect(predecessor.valid_to).toBe(renewalOn)
+    expect(successor.valid_from).toBe(renewalOn)
+    expect(successor.id).not.toBe(predecessor.id)
+    expect(successor.code, 'a successor is the same contract under the same code').toBe(
+      predecessor.code,
+    )
+    expect(successor.client_id).toBe(predecessor.client_id)
+    expect(successor.supersedes_commercial_contract_id).toBe(predecessor.id)
+    expect(successor.billable_default, 'the changed field is on the NEW row').toBe(false)
+    expect(
+      predecessor.billable_default,
+      'and the version already invoiced under is untouched',
+    ).toBe(true)
+
+    // Half-open `[from, to)`: the two rows must share zero days, and the only honest way
+    // to say that is to ask the database that enforces it.
+    const { rows } = await ownerPool().query<{ overlaps: boolean }>(
+      `SELECT daterange(a.valid_from, a.valid_to, '[)')
+           && daterange(b.valid_from, b.valid_to, '[)') AS overlaps
+         FROM commercial_contract a, commercial_contract b
+        WHERE a.id = $1 AND b.id = $2`,
+      [predecessor.id, successor.id],
+    )
+    expect(only(rows, 'overlap probe').overlaps, 'zero overlapping days').toBe(false)
+  })
+
+  it('leaves exactly one version live on any day, including the boundary', async () => {
+    const service = createCommercialContractService()
+    const { predecessor, successor } = await service.createSuccessor(
+      org.commercialContractId,
+      commercialContractSuccessorSchema.parse({ effective_from: renewalOn, status: 'renewing' }),
+      CTX,
+    )
+
+    expect(await contractsLiveOn(org.clientId, predecessor.code, ORG_VALID_FROM)).toEqual([
+      predecessor.id,
+    ])
+    expect(await contractsLiveOn(org.clientId, predecessor.code, dayBeforeRenewal)).toEqual([
+      predecessor.id,
+    ])
+    expect(
+      await contractsLiveOn(org.clientId, predecessor.code, renewalOn),
+      'the effective day belongs to the successor alone',
+    ).toEqual([successor.id])
+
+    // A-1's timeline is a walk down `supersedes_commercial_contract_id`, oldest first.
+    const timeline = await service.versions(successor.id)
+    expect(timeline.map((row) => row.id)).toEqual([predecessor.id, successor.id])
+
+    const asOfRenewal = await service.list({ clientId: org.clientId, asOf: renewalOn })
+    expect(
+      asOfRenewal.filter((row) => row.code === predecessor.code).map((row) => row.id),
+      'an as-of list of one code is one row, by construction',
+    ).toEqual([successor.id])
+  })
+
+  it('refuses an overlapping version at the database with SQLSTATE 23P01', async () => {
+    // GREEN TODAY: `commercial_contract_no_overlap` shipped with 0101. It is the backstop
+    // under `createSuccessor` — a service bug that opened the successor a month early
+    // would be a second live contract for one code, i.e. two prices for one hour of work.
+    await expect(
+      ownerPool().query(
+        `INSERT INTO commercial_contract
+           (id, legal_entity_id, client_id, code, valid_from, valid_to, created_by)
+         VALUES ($1, $2, $3, (SELECT code FROM commercial_contract WHERE id = $4),
+                 $5::date, NULL, 'gate')`,
+        [
+          fixtureId('CMCCLASH', 1),
+          org.legalEntityId,
+          org.clientId,
+          org.commercialContractId,
+          renewalOn,
+        ],
+      ),
+    ).rejects.toMatchObject({ code: '23P01' })
+  })
+})
+
+describe('A-1 · a STARTED contract is amended, never edited in place', () => {
+  let org: OrgFixture
+
+  beforeEach(async () => {
+    // `valid_from` is ORG_VALID_FROM (2026-01-01) — in the past, so this contract has
+    // begun and may have been invoiced under.
+    org = await seedOrgFixture()
+  })
+
+  it('refuses an in-place PUT with 409 DatedRowStarted and changes nothing', async () => {
+    const service = createCommercialContractService()
+    const error = await refused(() =>
+      service.update(
+        org.commercialContractId,
+        updateCommercialContractSchema.parse({
+          client_id: org.clientId,
+          code: 'CMC-01',
+          valid_from: ORG_VALID_FROM,
+          special_month_billing_face: 'ratio',
+          billable_default: false,
+        }),
+        CTX,
+      ),
+    )
+
+    expect(error.code).toBe(DOMAIN_ERROR_CODES.DatedRowStarted)
+    expect(error.status).toBe(409)
+
+    // The refusal has to be a refusal. An implementation that threw AFTER writing, or one
+    // that quietly forked a successor instead of failing, is the same class of defect as
+    // the edit itself: the operator is told "no" and the terms changed anyway.
+    const { rows } = await ownerPool().query<{
+      face: string
+      billable_default: boolean
+    }>(
+      `SELECT special_month_billing_face AS face, billable_default
+         FROM commercial_contract WHERE id = $1`,
+      [org.commercialContractId],
+    )
+    const unchanged = only(rows, 'commercial contract')
+    expect(unchanged.face).toBe('value')
+    expect(unchanged.billable_default).toBe(true)
+    expect(
+      await countOf(
+        'SELECT count(*)::text AS count FROM commercial_contract WHERE client_id = $1',
+        [org.clientId],
+      ),
+      'and no successor appeared behind the 409',
+    ).toBe(1)
+  })
+
+  it('ALLOWS an in-place PUT while valid_from is still in the future', async () => {
+    // The mirror image, and the reason it is here: a service that refused every `PUT`
+    // would pass the case above while making A-1 unusable — a contract signed for next
+    // quarter is corrected by editing it, not by versioning a row nobody has billed
+    // under. The clock is the whole rule, so the control has to move with it.
+    const futureFrom = daysFromToday(180)
+    const future = await seedOrgFixture({
+      n: 2,
+      validFrom: futureFrom,
+      departmentClosedOn: daysFromToday(210),
+    })
+
+    const service = createCommercialContractService()
+    const edited = await service.update(
+      future.commercialContractId,
+      updateCommercialContractSchema.parse({
+        client_id: future.clientId,
+        code: 'CMC-02',
+        valid_from: futureFrom,
+        special_month_billing_face: 'ratio',
+        billable_default: false,
+      }),
+      CTX,
+    )
+
+    expect(edited.id, 'the same row, edited').toBe(future.commercialContractId)
+    expect(edited.special_month_billing_face).toBe('ratio')
+    expect(edited.billable_default).toBe(false)
+    expect(
+      edited.supersedes_commercial_contract_id,
+      'an edit is an edit — no successor was forked',
+    ).toBeNull()
+    expect(
+      await countOf(
+        'SELECT count(*)::text AS count FROM commercial_contract WHERE client_id = $1',
+        [future.clientId],
+      ),
+    ).toBe(1)
+  })
+})
