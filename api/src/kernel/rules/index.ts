@@ -260,16 +260,15 @@ export interface ActivationService {
 //
 // The gate specs call these; each implementer replaces the throwing body in ITS OWN
 // file. They live apart rather than together so two lanes running at once never edit
-// the same file — P0-T08 owns authoring, P0-T09 owns resolution, P0-T12/T13 own
-// planning. Declaring them at all is what makes a failing test say "P0-T09 has not
+// the same file — P0-T08 owns authoring, P0-T09 owns resolution, P0-T12 owns
+// completeness, P0-T13 owns the dry run. Declaring them at all is what makes a failing test say "P0-T09 has not
 // run" instead of "module not found".
 
 export { createTemplateRegistry, createRuleSetService } from './authoring.factories.js'
 export { createTargetingCompiler, createResolver, createTraceStore } from './resolution.factories.js'
+export { createCompletenessChecker, createSeedCohortSource } from './completeness.factories.js'
 export {
   createActivationService,
-  createCompletenessChecker,
   createDryRunner,
   createMonthlyEvaluator,
-  createSeedCohortSource,
-} from './planning.factories.js'
+} from './dry-run.factories.js'
