@@ -6,11 +6,13 @@ import {
   type TargetingAttr,
   type TargetingSubject,
 } from '@tajwal/contracts'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createContractCohortSource } from '../../../src/kernel/identity/index.js'
 import {
   createCompletenessChecker,
+  createSeedCohortSource,
   createTargetingCompiler,
+  type CompletenessReport,
 } from '../../../src/kernel/rules/index.js'
 import {
   condition,
@@ -36,6 +38,7 @@ import {
   type SeedContractOptions,
 } from '../../fixtures/p1/index.js'
 import { ownerPool } from '../../setup.js'
+import { createTestApp, type TestApp } from '../../support/app.js'
 
 /**
  * Phase-1 exit gate, gate.md §2 — `gates/p1/contract-cohort-source.spec.ts`, PRD §4.6:
@@ -68,6 +71,12 @@ import { ownerPool } from '../../setup.js'
  * `status = 'ended'` label does not decide that); and a person-scope rule is visible for
  * that person's cohorts AND FOR NOBODY ELSE'S — because a check that reports the whole
  * site is as blind as one that reports nothing, only louder.
+ *
+ * Those four describes hand the source to a checker they build themselves, which proves it
+ * CORRECT and nothing whatever about it being REGISTERED. A fifth goes through
+ * `POST /rule-sets/{id}/completeness-check` instead, because for a while the source had no
+ * caller in `api/src` at all and every case above stayed green — its own comment tells that
+ * story.
  *
  * Red until P1-T07 (`createContractCohortSource`), which throws
  * "P1-T07 has not run" today.
@@ -653,5 +662,177 @@ describe('phase-1 gate · ContractCohortSource · a person-scope rule, for that 
     expect(matched, 'exactly one of his two cohorts').toHaveLength(1)
     expect(matched[0]?.person_id).toBe(world.witness)
     expect(matched[0]?.department).toBe(first?.department)
+  })
+})
+
+describe('phase-1 gate · ContractCohortSource · the source the ROUTE actually uses', () => {
+  let app: TestApp
+  let world: World
+
+  beforeAll(async () => {
+    app = await createTestApp()
+  })
+
+  afterAll(async () => {
+    await app.close()
+  })
+
+  beforeEach(async () => {
+    // Built per TEST and never in `beforeAll`: `test/setup.ts` truncates in a `beforeEach`,
+    // so a population seeded once per file is gone before the first `it` runs.
+    world = await buildWorld()
+  })
+
+  it('runs POST /rule-sets/{id}/completeness-check over employment_contract, never over EMPLOYEES', async () => {
+    // Everything above this line constructs its OWN checker
+    // (`createCompletenessChecker({ cohorts: createContractCohortSource() })`) and so
+    // proves only that the source is CORRECT. It proves nothing whatsoever about the
+    // source being REGISTERED — and it was not. `createContractCohortSource()`, whose own
+    // doc comment says it REPLACES phase 0's `SeedCohortSource` as the registered
+    // `CohortSource`, had NO CALLER anywhere in `api/src`. All three production routes —
+    // `POST /rule-sets/{id}/completeness-check`, `POST /rule-sets/{id}/dry-run`,
+    // `POST /completeness-reports/{id}/acknowledge` — still built
+    // `createCompletenessChecker({ cohorts: createSeedCohortSource() })`.
+    //
+    // So the check that GATES RULE-SET ACTIVATION was computed over
+    // `packages/seed-data`'s flat `EMPLOYEES` array and never over `employment_contract`:
+    // زيد's two live contracts were one row, A8's amendment twins were invisible, and a
+    // rule aimed at the `fingerprint_exempt` cohort was validated against a vector that
+    // has no such attribute. Ten green cases in this file, and the control was dead.
+    //
+    // That is this repository's signature failure for the SIXTH time — a control present,
+    // green and dead: the `version_hash` guard `saveRule()` never moved, an `AuthService`
+    // behind no `POST /auth/login`, `can()` behind no guard on any of twenty-four
+    // endpoints (`permission.guard.ts`'s header records that one). Each was found by
+    // going through the door rather than by testing the lock, which is what this case
+    // does and what none of the four describes above it can do.
+    //
+    // It asserts nothing about the source's arithmetic. It asserts WHICH POPULATION the
+    // ROUTE examined, three times over, so that a partial regression cannot slip through:
+    // the DENOMINATOR the report counted, the FINDINGS it produced, and the SHAPE of the
+    // cohorts those findings name. A case that only checked the route answers 200 would
+    // be the same dead control one layer up.
+    //
+    // Reverting looks like one identifier: put `createSeedCohortSource()` back in place of
+    // `createContractCohortSource()` on the `completenessCheck` handler of
+    // `api/src/kernel/rules/rule-set.controller.ts`. Then the denominator comes back as
+    // the seed array's, the two gap rows vanish because `person not_in [زيد]` matches
+    // every seed cohort (his DATABASE id is in none of them), `errorCount` is zero, and
+    // the set is activatable. Every assertion below fails.
+    const fromDatabase = await enumerate()
+    const fromSeedArray = await createSeedCohortSource().enumerate(PERIOD)
+
+    // The premise the whole case rests on: the two candidate populations must be
+    // impossible to confuse, or an assertion satisfied by BOTH proves nothing. They are —
+    // the seed array knows its men by job number and nothing at all about
+    // `fingerprint_exempt`, `contract_type` or a commercial contract, while this database
+    // holds nine people by ULID and thirteen contracts, two of them زيد's at once.
+    expect(fromSeedArray.length, 'packages/seed-data still ships a population').toBeGreaterThan(0)
+    expect(
+      fromSeedArray.length,
+      'the seed array and this database must disagree about how many cohorts exist',
+    ).not.toBe(fromDatabase.length)
+    const seedPeople = new Set(fromSeedArray.map((cohort) => cohort.person_id))
+    expect(
+      fromDatabase.filter((cohort) => seedPeople.has(cohort.person_id)),
+      'no cohort can be reached from both sources: one names men by job number, one by ULID',
+    ).toEqual([])
+
+    // The same set the person-scope case above builds, for the same reason: the ONLY
+    // `rounding` rule in it excludes زيد المشاقبة BY NAME, so he is covered by nothing and
+    // his payroll line halts at run time. The exclusion is expressible only against a
+    // vector carrying his database `person_id`.
+    const his = cohortsOf(fromDatabase, world.witness)
+    expect(his, 'A3 holds two live contracts with different vectors').toHaveLength(2)
+
+    const templates = await seedTemplates()
+    const legalEntity = fromDatabase[0]?.legal_entity ?? ''
+    const setId = fixtureId('SETHTTPCHECK', 1)
+    await seedDraftRuleSet({
+      id: setId,
+      name: 'checked through the route, not through a hand-built checker',
+      rules: [
+        ...baselineRules(templates, legalEntity, ['rounding']),
+        {
+          id: fixtureId('RULEHTTPROUND', 1),
+          kind: 'rounding',
+          targeting: { all: [condition('person', 'not_in', [world.witness])] },
+          scopeLevel: SCOPE_LEVELS.person,
+          templateId: templates.get('rounding')!.id,
+          parameters: {},
+        },
+      ],
+    })
+
+    const { agent } = await app.asStaff()
+    const response = await agent
+      .post(`/api/rule-sets/${setId}/completeness-check`)
+      .send({ period: PERIOD })
+
+    // Necessary, and on its own worth nothing — the route answered 2xx for the whole time
+    // it was reading the wrong population.
+    expect(response.status, 'the route must exist and answer').toBeLessThan(300)
+    const report = response.body as CompletenessReport
+
+    // ONE — the denominator. `cohortCount` is how many cohorts the check examined, and a
+    // check over the wrong population gets it loudly wrong rather than subtly.
+    expect(report.cohortCount, 'the report counted the cohorts this database holds').toBe(
+      fromDatabase.length,
+    )
+    expect(
+      report.cohortCount,
+      'and not the EMPLOYEES array, whatever the checker happened to be handed',
+    ).not.toBe(fromSeedArray.length)
+
+    // TWO — the findings. A person-scope exclusion can only produce a gap if the vector
+    // the route enumerated carries زيد's DATABASE id; the seed array's `person_id` is his
+    // job number, so under the seed source the same rule matches every cohort, reports
+    // nothing, and lets the set through. Two rows, not one: two live contracts is a fact
+    // of `employment_contract` that the flat array cannot represent at all.
+    const gaps = report.rows.filter((row) => row.code === 'gap' && row.kind === 'rounding')
+    expect(
+      new Set(gaps.map((row) => row.cohort.person_id)),
+      'the man the only rounding rule excludes, named by the id the database gave him',
+    ).toEqual(new Set([world.witness]))
+    expect(gaps, 'one finding per live contract of his, not one per person').toHaveLength(
+      his.length,
+    )
+    expect(
+      new Set(gaps.map((row) => row.cohort.department)),
+      'both of his posts — التعبئة and الشافطة — or one contract went unverified',
+    ).toEqual(new Set(his.map((cohort) => cohort.department)))
+
+    // THREE — the shape. `SeedCohortSource` projects no `fingerprint_exempt` at all, so a
+    // finding that carries one can only have come from a contract-backed vector. This is
+    // the attribute FR-EMP-11's `fingerprint_exempt_policy` rule reaches its cohort
+    // through: a report whose cohorts lack it is a report no such rule can be checked in.
+    expect(
+      gaps.every((row) => typeof row.cohort.fingerprint_exempt === 'boolean'),
+      'the cohorts the route examined are contract-backed vectors, not seed rows',
+    ).toBe(true)
+    const named = report.rows
+      .map((row) => row.cohort.person_id)
+      .filter((id): id is string => id !== undefined)
+    expect(
+      named.filter((id) => seedPeople.has(id)),
+      'not one finding is about a man who exists only in the seed array',
+    ).toEqual([])
+
+    // And the consequence, which is the reason the row is in gate.md at all: two errors
+    // stand between this set and activation. Asserted on the STORED report as well as the
+    // returned one, because `activate()` reads the row and not the response body — a
+    // denominator that is right in the payload and wrong in the table gates nothing.
+    expect(report.errorCount, 'the set cannot be activated while a man is uncovered').toBe(
+      gaps.length,
+    )
+    const { rows: stored } = await ownerPool().query<{
+      cohort_count: number
+      error_count: number
+    }>('SELECT cohort_count, error_count FROM completeness_report WHERE id = $1', [report.id])
+    expect(
+      stored[0]?.cohort_count,
+      'the persisted denominator is the one the database produced',
+    ).toBe(fromDatabase.length)
+    expect(stored[0]?.error_count).toBe(gaps.length)
   })
 })

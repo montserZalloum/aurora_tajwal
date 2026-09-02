@@ -2,7 +2,8 @@ import { Body, Controller, Get, NotFoundException, Param, Post, Req } from '@nes
 import { appPool } from '../../platform/db/pool.js'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { requestScope } from '../../platform/http/session.guard.js'
-import { createCompletenessChecker, createSeedCohortSource } from './index.js'
+import { createContractCohortSource } from '../identity/index.js'
+import { createCompletenessChecker } from './index.js'
 import type { CompletenessReport } from './index.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 
@@ -46,7 +47,7 @@ export class CompletenessReportController {
     @Body() body: { warnings?: string[] },
     @Req() request: HttpRequest,
   ): Promise<CompletenessReport> {
-    return createCompletenessChecker({ cohorts: createSeedCohortSource() }).acknowledge(
+    return createCompletenessChecker({ cohorts: createContractCohortSource() }).acknowledge(
       id,
       body?.warnings ?? [],
       requestScope(request).principal.userAccountId,

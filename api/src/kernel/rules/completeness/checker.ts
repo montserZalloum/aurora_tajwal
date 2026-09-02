@@ -80,6 +80,7 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
         const rows: CompletenessRow[] = []
         const otRuleResolutions: Resolution[] = []
         const leavePolicyResolutions: Resolution[] = []
+        const correctionPolicyResolutions: Resolution[] = []
 
         for (const kind of RULE_KINDS) {
           const candidates = candidatesByKind.get(kind) ?? []
@@ -109,6 +110,9 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
 
             if (kind === 'ot_rule') otRuleResolutions.push({ cohort, winner })
             if (kind === 'leave_policy') leavePolicyResolutions.push({ cohort, winner })
+            // PRD-INV-19: which commercial contracts actually resolved one, so
+            // additional-checks.ts can name the ones that did not (phase 1, spec §2.6).
+            if (kind === 'correction_policy') correctionPolicyResolutions.push({ cohort, winner })
           }
         }
 
@@ -117,9 +121,11 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
         // for (candidates.ts, groupByWinningRule) — see br3-checks.ts's header.
         rows.push(...otRuleFindings(ruleSetId, otRuleResolutions))
         rows.push(...leavePolicyFindings(ruleSetId, leavePolicyResolutions))
-        // The bullets with no P0 data behind them yet: still executed against the
-        // live population on every run (additional-checks.ts's header).
-        rows.push(...vacuousFindings(cohorts))
+        // The bullets whose data arrives later than P0: still executed against the
+        // live population on every run (additional-checks.ts's header). The
+        // correction-policy half stops being vacuous the moment a cohort source
+        // projects `commercial_contract` — phase 1's does (spec §2.6).
+        rows.push(...vacuousFindings(ruleSetId, cohorts, correctionPolicyResolutions))
 
         const errorCount = rows.filter((row) => row.severity === 'error').length
         const warningCount = rows.filter((row) => row.severity === 'warning').length

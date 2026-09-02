@@ -5,13 +5,13 @@ import type { HttpRequest } from '../../platform/http/http-request.js'
 import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagination.js'
 import { requestScope } from '../../platform/http/session.guard.js'
 import { today } from '../../platform/time.js'
+import { createContractCohortSource } from '../identity/index.js'
 import {
   createActivationService,
   createCompletenessChecker,
   createDryRunner,
   createMonthlyEvaluator,
   createRuleSetService,
-  createSeedCohortSource,
 } from './index.js'
 import type { CompletenessReport, RuleSetDiff, RuleSetRow, RuleRow } from './index.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
@@ -23,7 +23,7 @@ import { RequirePermission } from '../../platform/http/permission.guard.js'
  * Every service call below goes through the LANDED factories in
  * `kernel/rules/index.ts` — `createRuleSetService()` (P0-T08),
  * `createActivationService()` / `createDryRunner()` / `createMonthlyEvaluator()`
- * (P0-T13), `createSeedCohortSource()` (P0-T12) — called fresh PER REQUEST
+ * (P0-T13) — called fresh PER REQUEST
  * rather than stored on the controller. That is deliberate, not a style
  * choice: the factories this controller does not own are still being landed by
  * two lanes running in parallel with this one, and calling them at
@@ -137,7 +137,7 @@ export class RuleSetController {
     @Req() request: HttpRequest,
   ): Promise<CompletenessReport> {
     const period = typeof body.period === 'string' ? body.period : today().slice(0, 7)
-    return createCompletenessChecker({ cohorts: createSeedCohortSource() }).check(
+    return createCompletenessChecker({ cohorts: createContractCohortSource() }).check(
       id,
       period,
       requestScope(request).principal.userAccountId,
@@ -186,7 +186,7 @@ export class RuleSetController {
     const ctx = requestScope(req)
     const dryRunner = createDryRunner({
       evaluator: createMonthlyEvaluator(),
-      cohorts: createSeedCohortSource(),
+      cohorts: createContractCohortSource(),
     })
     const report = await dryRunner.run(ruleSetId, body?.period ?? '', ctx.principal.userAccountId)
     // PD-30: `rowCount` (service) and `total_row_count` (HTTP) are the same

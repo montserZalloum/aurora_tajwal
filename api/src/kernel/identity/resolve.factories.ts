@@ -1,9 +1,11 @@
 import type { CohortSource } from '../rules/index.js'
+import { createPgContractCohortSource } from './cohort-source.js'
 import type { IdentityResolver, ResolverDeps } from './index.js'
+import { PgIdentityResolver } from './resolve.js'
 
 /** P1-T07's factories. See `contract.factories.ts` for why they are not in `index.ts`. */
-export function createIdentityResolver(_deps: ResolverDeps): IdentityResolver {
-  throw new Error('P1-T07 has not run: identity resolution is declared but not implemented')
+export function createIdentityResolver(deps: ResolverDeps): IdentityResolver {
+  return new PgIdentityResolver(deps)
 }
 
 /**
@@ -19,5 +21,5 @@ export function createIdentityResolver(_deps: ResolverDeps): IdentityResolver {
  * for phase 0's own tests.
  */
 export function createContractCohortSource(): CohortSource {
-  throw new Error('P1-T07 has not run: the contract cohort source is declared but not implemented')
+  return createPgContractCohortSource()
 }

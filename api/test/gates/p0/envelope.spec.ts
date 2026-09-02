@@ -8,6 +8,7 @@ import {
   seedTemplates,
   target,
 } from '../../fixtures/p0/index.js'
+import { seedContractFixture } from '../../fixtures/p1/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
@@ -138,6 +139,21 @@ async function seedWorld(): Promise<World> {
   })
 
   await seedDraftRuleSet({ id: SET_DRAFT, name: 'system v3 — editable', version: 3 })
+
+  // ONE live employment contract, so the dry-run route has a cohort to resolve for.
+  //
+  // The tied pair above targets `legal_entity eq TAJWAL` at system scope, so it matches
+  // every cohort there is — but only if there IS one. Until P1-FIX-09 the route enumerated
+  // `packages/seed-data`'s flat EMPLOYEES array and always had subjects; it now enumerates
+  // `employment_contract`, which is the whole point of `ContractCohortSource` (spec §2.6)
+  // and the reason the check that gates activation stopped examining a fixture. On an empty
+  // business that means zero subjects, and a dry run over nobody resolves nothing and
+  // cannot halt — a 201 with `evaluated_subjects: 0`, which is the honest answer to the
+  // question asked and the wrong world for this case to ask it in.
+  //
+  // So the world gains a man with a contract live in `PERIOD`. That is what the halt is
+  // about: «two rules tie FOR WHOM», and a tie nobody is standing under is not one.
+  await seedContractFixture({ n: 91, effectiveFrom: '2026-01-01' })
 
   // A dry-run report carrying money. Raw SQL because no fixture builder covers a
   // report WITH rows — `activateSeededRuleSet` only makes the empty one activation

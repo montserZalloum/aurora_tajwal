@@ -1,4 +1,4 @@
-import type { TargetingSubject } from '@tajwal/contracts'
+import { SCOPE_LEVELS, type TargetingSubject } from '@tajwal/contracts'
 import type { CompletenessRow } from '../index.js'
 import { groupByWinningRule, mergedParameters, scopeTruncatedCohort, type Resolution } from './candidates.js'
 import { fixLink } from './messages.js'
@@ -115,32 +115,59 @@ export function leavePolicyFindings(setId: string, resolutions: readonly Resolut
 }
 
 /**
- * The bullets with genuinely no P0 data behind them: `price_list_item` and
- * `commercial_contract`/`correction_policy` (phase 1 billing), `queue_item`
- * (phase 6 workflow), `ss_allocation`'s multi-contract signal (phase 1
- * `employment_contract`), and `overtime_eligible` (phase 3 classification). Each
- * derivation below runs against the live population on every `check()` call; it
- * just has nothing to find yet.
+ * The bullets whose data arrives later than P0: `commercial_contract`/`correction_policy`
+ * (wired in phase 1, below), `price_list_item` and `queue_item` (phase 6 workflow),
+ * `ss_allocation`'s multi-contract signal, and `overtime_eligible` (phase 3
+ * classification). Each derivation runs against the live population on every `check()`
+ * call; the ones with no data yet just have nothing to find.
+ *
+ * `correctionPolicyResolutions` is every cohort that resolved a `correction_policy` rule
+ * CLEANLY this run — the checker's own per-kind pass, handed over rather than recomputed,
+ * so the two can never certify different winners.
  */
-export function vacuousFindings(cohorts: readonly TargetingSubject[]): CompletenessRow[] {
+export function vacuousFindings(
+  setId: string,
+  cohorts: readonly TargetingSubject[],
+  correctionPolicyResolutions: readonly Resolution[] = [],
+): CompletenessRow[] {
   const rows: CompletenessRow[] = []
 
-  // missing_correction_policy — every commercial_contract in use should resolve
-  // one (spec §2.4; vacuous in P0 per the deviation table, §8: "no contracts exist
-  // yet"). Phase 1: for each id in `commercialContractsInUse`, resolve
-  // `correction_policy` for a representative subject on that contract and push a
-  // `missing_correction_policy` row on a gap. Unreachable while SeedCohortSource
-  // never sets `commercial_contract` (spec §6 names the eight attributes it does
-  // project) — the derivation still runs, and the assertion below is loud rather
-  // than silent the day that changes and this still has not been wired up.
-  const commercialContractsInUse = new Set(
-    cohorts.map((cohort) => cohort.commercial_contract).filter((value): value is string => value !== undefined),
+  // missing_correction_policy — every commercial_contract in use must resolve one
+  // (spec §2.4, PRD-INV-19). Vacuous in P0 per the deviation table, §8 ("no contracts
+  // exist yet") and unreachable while `SeedCohortSource` set no `commercial_contract`;
+  // phase 1's `ContractCohortSource` projects it (spec §2.6) and this is where the
+  // assertion stops being vacuous.
+  //
+  // Deduplicated to ONE row per commercial contract rather than one per cohort, like
+  // BR-3's checks: the finding is about a CONTRACT with no correction policy behind it,
+  // and the per-cohort half is already reported as a `gap` on the kind. A contract counts
+  // as covered when any cohort billing against it resolved the kind — the gap rows say
+  // which cohorts did not.
+  const covered = new Set(
+    correctionPolicyResolutions
+      .map(({ cohort }) => cohort.commercial_contract)
+      .filter((value): value is string => value !== undefined),
   )
-  if (commercialContractsInUse.size > 0) {
-    throw new Error(
-      'completeness check: commercial_contract is now populated on the cohort ' +
-        'projection but missing_correction_policy is still unimplemented — wire it up',
-    )
+  const representatives = new Map<string, TargetingSubject>()
+  for (const cohort of cohorts) {
+    const contract = cohort.commercial_contract
+    if (contract === undefined || covered.has(contract) || representatives.has(contract)) continue
+    representatives.set(contract, cohort)
+  }
+  for (const [contract, representative] of [...representatives].toSorted(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  )) {
+    rows.push({
+      severity: 'error',
+      code: 'missing_correction_policy',
+      kind: 'correction_policy',
+      cohort: scopeTruncatedCohort(representative, SCOPE_LEVELS.commercial_contract),
+      rules: [],
+      message_ar:
+        'لا توجد قاعدة «correction_policy» تنطبق على العقد التجاري ' +
+        `«${contract}» — تصحيح فاتورة صادرة عنه بلا سياسة تحكمه`,
+      fix_link: fixLink(setId),
+    })
   }
 
   // missing_ot_authorization — every overtime_eligible cohort should resolve one
