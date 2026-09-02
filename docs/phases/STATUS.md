@@ -4,7 +4,7 @@
 
 | # | Phase | Status | Started | Gate run | Last commit | Notes |
 |---|---|---|---|---|---|---|
-| 0 | Foundation | in progress (last green: P0-T09) | 2026-09-02 | | 0264535 | DD-1 confirmed at kickoff: PD-1 shipped default (Node 24 · NestJS 11 · Drizzle · PostgreSQL 16) |
+| 0 | Foundation | **done** | 2026-09-02 | 2026-09-02 · c6c4d9e | c6c4d9e | DD-1 confirmed at kickoff: PD-1 shipped default (Node 24 · NestJS 11 · Drizzle · PostgreSQL 16) |
 | 1 | Org, identity, access | not started | | | | |
 | 2 | Rostering | not started | | | | س6 open — ships `split_at_handover` |
 | 3 | Attendance | not started | | | | needs BioTime credentials for the live pull only; the importer works on the export files in `docs/files-sent-from-them` |
@@ -29,6 +29,16 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 2026-09-02 12:40 · P0-T11 (tests) · opus-5 (orchestrator did it directly) · 53f1aa5 · api-client and auth-boundary specs written red; tasks.md named them but nothing had written them
 2026-09-02 12:55 · P0-T06 · sonnet-5 (Kimi's three lanes saturated) · 87a7f6f · audit writer, override service, migration 0009 override_to_ledger trigger; 29/29 green. Orchestrator review found approve()/reject() dropping their reason — a sensitive action leaving no record of why — now required and written to audit_event in the same transaction
 2026-09-02 13:00 · P0-T09 · kimi-k3 (max effort) · 0264535 · targeting compiler, resolver, trace store; 57/57 green incl. 14 trees x 1,000 subjects agreeing across matches() and toSql(). Orchestrator review restricted resolution to the SYSTEM set: an activated site_profile would have silently overridden it
+2026-09-02 13:20 · P0-T08 · kimi-k3 (max effort) · e0f4b2c · rule sets, rules, the 24 template schemas, fork/diff/versionHash; 47/47 green
+2026-09-02 14:20 · P0-T13 · kimi-k3 then sonnet-5 (quota) · 8d09afe · dry run, activation guardrails, pay_model.monthly at 576.9230; 16/16 green. Orchestrator found saveRule() never moved rule_set.version_hash, so the stale-report guard could never fire from a real edit
+2026-09-02 14:55 · P0-T10 · kimi-k3 then sonnet-5 (quota) · 0d71394 · the platform chain: idempotency with an in_flight claim, the error envelope, trace ids, pagination with totals, SSE, the test harness; 29/30
+2026-09-02 14:55 · P0-T12 · sonnet-5 (quota fallback) · 0d71394 · the completeness check, its cohort source over every targetable attribute incl. person_id, and the BR-3 pair; 18/18 green
+2026-09-02 15:20 · P0-T14 · sonnet-5 · 8f0a336 · the seed: 24 templates, the system rule set v1 activated through the real path, the four profiles, 10 kinds tagged `unconfirmed`; 28/28 green. Orchestrator found the shipped ot_rule default was itself BR-3-invalid
+2026-09-02 15:40 · P0-T15 · sonnet-5 · 9402127 · app/src/api/rules.ts and screens A-9, A-12; 35/35 green
+2026-09-02 15:55 · P0-T18 · sonnet-5 · 4422be1 · backups with a restore run for real (24/24 tables), the partition job, capacity, threat model, a11y audit; 21/21 green. Found SESSION_SECRET falling back to a repo literal
+2026-09-02 16:05 · P0-T16 · sonnet-5 · 17e8876 · screen A-10, the targeting builder over the contracts grammar; 13/13 green
+2026-09-02 16:05 · P0-T17 · sonnet-5 · 17e8876 · screens A-11 and A-16; 29/29 green
+2026-09-02 16:30 · P0-T19 · opus-5 (orchestrator did it directly) · c6c4d9e · ran gate.md. Found and fixed: the auth endpoints did not exist at all, loadEnv() resolved a different path from the build than from source, main.ts never loaded .env, and a ZodError became a 500 instead of a 422
 
 ## Kimi quota log
 
@@ -41,14 +51,61 @@ Append one entry per fallback (ORCHESTRATION.md §3.2 step 4): `YYYY-MM-DD HH:MM
 
 All three lanes in flight at 14:35 hit the same account-wide window. Kimi K3 delivered T05, T07, T08 and T09 before it closed — the four hardest lanes of wave 1, including the resolver and the money value types.
 
+## Phase 0 gate evidence (gate.md §5)
+
+Commit: `c6c4d9e`. `pnpm gate` exits 0.
+
+| Suite | Files | Tests |
+|---|---|---|
+| `packages/contracts` | 1 | 24 |
+| `api` | 30 | 630 |
+| `app` | 8 | 172 |
+| **total** | **39** | **826** |
+
+**PRD §9 exit gate, clause by clause**
+
+| Clause | Where it is proved |
+|---|---|
+| `INV-5` green | `inv-05.spec.ts` — `lint:money` rejects all 10 bad fixtures by rule, accepts the ok set, trips INV-2 on the same file without the projection exemption, exits 2 rather than 0 when the linter itself cannot run, and NUMERIC arrives as a string |
+| `INV-10` green | `inv-10.spec.ts` — DELETE, TRUNCATE and CREATE all raise `insufficient_privilege` as the app role; the three append-only tables refuse UPDATE while still accepting inserts |
+| `INV-15` green | `inv-15.spec.ts` — the freeze holds against the OWNER role, a draft still edits freely, activation cannot be faked past its constraints |
+| overlapping targeting across ≥3 scope levels incl. person resolves deterministically | `resolution-three-scopes.spec.ts` — four scope levels, four subjects each landing on a different rule, 100 identical resolutions, `not_in` leaving the excluded person on the next scope down, and an activated site profile NOT winning |
+| a deliberate tie halts naming both rules | `tie-halts.spec.ts` — 9 cases incl. 50 concurrent resolutions halting on the same pair, no fall-through to the system rule beneath, and a different priority on the same overlap resolving cleanly |
+| completeness rejects a seeded gap and a seeded ambiguity with the cohort named | `completeness-gap-and-ambiguity.spec.ts`, `completeness-person-scope.spec.ts` — including a person-scope finding reported for that person's cohort ONLY |
+| a dry run reports a per-employee money difference | `dry-run-money-difference.spec.ts` |
+| a template version change leaves an activated snapshot resolving unchanged | `template-version-snapshot.spec.ts` |
+
+**§4 performance** — trace retrieval median **0.3 ms**, worst **0.6 ms** over 100,000 rows across 12 partitions (budget 200 ms). Completeness check **14 ms** over 240 cohorts × 24 kinds (budget 5 s).
+
+**§3.9 backup and restore, run for real** — `ops/backup.sh` then `ops/restore.sh` into `tajwal_restore`: **24/24 tables match row for row**. The refusals were tested too: pointing `restore.sh` at `tajwal_dev` exits 1 and leaves it untouched.
+
+**§3 manual checklist** — items 1 and 9 were exercised against the running server and the real database (login 201 with an HttpOnly signed cookie, `/auth/me` returning realm `staff` with `payroll_accountant` and 21 permissions, `/rule-sets` returning `total_row_count` 5, `/auth/me` 401 immediately after logout; and the restore above). Items 2–8 are covered by the five screen specs at component level with a stubbed fetch, which is strong evidence but is NOT the same as a person clicking through the built app. **A human should still walk items 2–8 before the phase is shown to the customer.**
+
 ## Open blockers
 
 Questions only the owner can answer, with the exact question and what is blocked. Everything else continues.
 
-(none yet)
+(none — nothing in phase 0 was blocked on a decision only the owner could make)
+
+## Carried into phase 1 (not blockers, but do not lose them)
+
+1. **`api/Dockerfile` does not exist.** `docker-compose.prod.yml`'s `build: ./api` fails until it lands. No phase-0 task owned it.
+2. **The dry run is synchronous.** spec §4 describes it as a pg-boss job whose report arrives over SSE; the landed controller answers inline. Fine at seed scale, wrong at 650 employees × a real payroll. Reconcile before A-9 is demonstrated on a large dataset.
+3. **74 screen permission codes were invented** by P0-T11 for the phase 1–8 screens, since only 7 are backed by `api/test/authz/matrix.ts`. Each phase should correct its own screens' codes as the matrix grows.
+4. **The a11y audit has open FAILs** (`docs/ops/a11y-tokens.md`): `text-slate-400` on white 2.56:1 and on slate-50 2.45:1 against a 4.5:1 threshold, `text-slate-300` on white 1.48:1, and DS-33's locked-field pairing 4.34:1 — the mechanism DS-59 depends on. §8.5 says these are DS notes, not silent changes; somebody who owns `design-guidelines.md` has to weigh them.
+5. **The two production volumes share one filesystem** until an operator partitions the 320 GB disk, so they are not yet the capacity firewall third meeting §5.5 asked for.
+6. **Capacity re-check in early 2029** against real numbers. The base case says the disk fills ~March 2042; if attachments are undercounted by 2.5× it is ~December 2033, and attachments are the term the PRD never quantified.
+7. **PD-32** — a site profile's rules carry `$PROFILE` as `site not_in ['$PROFILE']`, not the `eq` spec §1.4's wording implies. Phase 1's `apply(profile, site)` must find them by the TOKEN.
+8. **`TemplateRegistry.retire()` is a no-op on the unpinned path** — `rule_template` has no retirement column and the app role cannot write the table. The refusal half is implemented and tested. Runtime withdrawal needs a migration and a column-level grant.
 
 ## Handoff notes
 
 One paragraph per finished phase: what the next phase inherits, deviations from `spec.md` and why, parameters left `unconfirmed`.
 
-(none yet)
+**Phase 0 → phase 1.** Phase 1 inherits a running system with an empty business. The migration runner refuses a merged migration that has been edited, and numbers migrations per phase, so phase 1 starts at `0100`. `Repository.writeAudited()` is the single write path and already joins the request transaction and writes its `audit_event`; `scoped()` throws `MissingScopeContext` rather than answering an unscoped query, and `project()` applies field visibility server-side with a missing row meaning VISIBLE (PD-25), guarded by an authorisation matrix that fails when a sensitive field has no explicit row. The rules engine resolves against the SYSTEM set only, halts on a tie naming both rules, and its targeting compiler produces one predicate twice — in memory and in SQL — with a property test holding the two together across 14 trees and 1,000 subjects; PD-22 and PD-23 are where they would otherwise diverge and both are settled. `CohortSource` is the seam phase 1 replaces: swap `SeedCohortSource` for one backed by `employment_contract` and the completeness check starts seeing real people, which is the whole point of third meeting §5.3. `app/src/api/rules.ts` is the reference data module, and its one non-obvious property is deliberate — every hook survives being rendered with no `QueryClientProvider`, because `render.test.tsx` mounts all 81 screens bare and TanStack Query throws at render without a client.
+
+Deviations from `spec.md`, all recorded as PD entries rather than left in the code: `MoneyScale` is `2 | 3 | 4` so PD-17's invoice scale needs no second truncation function; migration `0008_platform.sql` was added because CONVENTIONS §3 wants one concern per migration, which moved the override trigger to `0009`; a site profile's placeholder is `not_in` rather than `eq` (PD-32); and the masked-field marker is a map rather than a list (PD-26, corrected to match the shipped contract rather than the other way round).
+
+Parameters left `unconfirmed` in the seed, each against the DD that owns it: DD-3 qualifying day, DD-4 the OT base, DD-5 income-tax brackets, DD-6 end of service, DD-8 billing recognition, DD-14 the allowance denominator, DD-15 leave tiers, DD-16 rounding, DD-17 midnight/PH, DD-18 the correction policy. Every one ships the plan's default and is tagged; none of them blocked a session and none was silently changed.
+
+Three defects are worth carrying forward as lessons rather than as items, because each was found by a different means and none by the thing that should have found it. The shipped `ot_rule` template defaulted `premium_denominator` ABOVE `basic_denominator`, so a rule set on pure defaults tripped BR-3 and could never be activated — the first thing anyone did with the engine would have been to hit an error the engine created; it came from a test fixture and was mirrored faithfully into the real template. `saveRule()` never moved `rule_set.version_hash`, so activation's stale-report guard could only fail when a test rewrote the column by hand — the guard was present, green, and dead. And the auth endpoints did not exist at all: two lanes each deferred the controller to the other, every auth test called the service directly, 826 tests passed, and nobody could log in. That last one was found by starting the server and trying.
