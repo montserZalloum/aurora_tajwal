@@ -8,12 +8,16 @@ import { appRolePool, businessTables, ownerPool } from '../setup.js'
  * API actually runs as, and showing the database refuses. Not by grepping for the
  * word DELETE, which only proves nobody has written one yet.
  *
- * Two layers:
+ * Three layers:
  *   every business table  no DELETE, no TRUNCATE. Archival is a status column.
  *   append-only tables    additionally no UPDATE. audit_event,
  *                         exception_ledger_entry and resolution_trace record what
  *                         happened; a row that can be edited afterwards is not a
  *                         record of what happened.
+ *   no way around either  no SECURITY DEFINER routine in `public`. Added in phase 1
+ *                         (see below), because the first two layers measure a table
+ *                         PRIVILEGE, and a privilege check is not the same claim as
+ *                         the invariant.
  */
 
 const APPEND_ONLY = ['audit_event', 'exception_ledger_entry', 'resolution_trace']
@@ -139,5 +143,41 @@ describe('INV-10 · append-only tables cannot be updated', () => {
     } finally {
       await pool.end()
     }
+  })
+})
+
+describe('INV-10 · and no routine that reaches past it', () => {
+  it('defines no SECURITY DEFINER function in the public schema', async () => {
+    // The two layers above assert a PRIVILEGE: `has_table_privilege(app_role, t, 'DELETE')`
+    // is false, and a DELETE issued as the app role raises 42501. A SECURITY DEFINER
+    // function defeats both without touching either. It runs as its OWNER — the migration
+    // role — so the DELETE inside it succeeds, while the privilege the specs above read
+    // stays false and they keep passing.
+    //
+    // This is not hypothetical. P1-T04 proposed exactly that to let the A-4 price matrix
+    // drop a cell (`price_list_apply_items`, a SECURITY DEFINER routine issuing a DELETE
+    // on `price_list_item`), and its own comment said the quiet part plainly: the
+    // privilege "stays false", so `inv-10.spec.ts` would go on passing. The reasoning was
+    // careful and the conclusion was wrong, and the reason it was wrong is the reason this
+    // test exists — the invariant would have been green while the thing it forbids was
+    // happening. Migration 0108 took the archival route instead.
+    //
+    // So the rule is blunt, because a nuanced version ("no SECURITY DEFINER that DELETEs")
+    // invites the next person to find the next gap: this schema has no legitimate use for
+    // privilege escalation, and if one ever arrives it should arrive as a deliberate edit
+    // to this list with a written reason, reviewed as the security change it is.
+    const { rows } = await ownerPool().query<{ name: string; owner: string }>(
+      `SELECT p.proname AS name, pg_get_userbyid(p.proowner) AS owner
+         FROM pg_proc p
+         JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.prosecdef
+        ORDER BY p.proname`,
+    )
+
+    expect(
+      rows.map((r) => `${r.name} (owner ${r.owner})`),
+      'a SECURITY DEFINER routine runs with its owner privileges and can do what the app ' +
+        'role is forbidden — including the DELETE the two specs above prove is refused',
+    ).toEqual([])
   })
 })

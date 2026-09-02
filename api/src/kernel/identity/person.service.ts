@@ -1,0 +1,272 @@
+import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  type CreatePersonInput,
+  type PersonListRow,
+  type PersonRow,
+  type UpdatePersonInput,
+} from '@tajwal/contracts'
+import { ulid } from 'ulid'
+import { appPool } from '../../platform/db/pool.js'
+import { inTransaction } from '../../platform/db/tx.js'
+import { createAuditWriter } from '../audit/index.js'
+import { project, type ScopeContext } from '../iam/index.js'
+import type { ListResult, PersonListQuery, PersonService } from './index.js'
+import {
+  archivePerson,
+  findLiveNationalIdHolder,
+  insertInternalReferenceIdentifier,
+  insertPerson,
+  mapPersonRow,
+  nextMasterJobNumber,
+  readPersonRow,
+  readPersonRowOrThrow,
+  readScopedPersonRowOrThrow,
+  updatePerson,
+  type PersonPatch,
+} from './person.repository.js'
+import { searchPersons } from './search.js'
+
+/**
+ * `PersonService` — persons and the direct-HR-creation half of §2.2 (P1-T05).
+ *
+ * Every write is one transaction, joining the ambient one when a caller already
+ * opened one (`platform/db/tx.ts`) and opening its own otherwise — the same
+ * `inTransaction` pattern `kernel/rules`'s services use, so the person row, its
+ * `internal_reference` identifier and its `audit_event` commit or roll back
+ * together (AD-7).
+ */
+
+/** `super_admin` and the subject himself are the only §2.7 read exemptions. */
+async function isSelfRead(ctx: ScopeContext, personId: string): Promise<boolean> {
+  const { rows } = await appPool().query<{ person_id: string | null }>(
+    'SELECT person_id FROM user_account WHERE id = $1',
+    [ctx.principal.userAccountId],
+  )
+  return rows[0]?.person_id === personId
+}
+
+async function shouldAuditPersonRead(ctx: ScopeContext, personId: string): Promise<boolean> {
+  if (ctx.principal.roles.includes('super_admin')) return false
+  return !(await isSelfRead(ctx, personId))
+}
+
+async function auditPersonRead(ctx: ScopeContext, personId: string): Promise<void> {
+  await createAuditWriter().write({
+    actorId: ctx.principal.userAccountId,
+    actorRole: ctx.principal.roles[0] ?? null,
+    realm: ctx.principal.realm,
+    entityType: 'person',
+    entityId: personId,
+    action: 'read',
+    before: null,
+    after: null,
+    reason: null,
+    reasonCodeId: null,
+    ip: null,
+    station: null,
+    requestId: null,
+  })
+}
+
+const UPDATABLE_FIELDS: ReadonlyArray<keyof PersonPatch> = [
+  'name_ar',
+  'name_en',
+  'national_id',
+  'passport_no',
+  'nationality_id',
+  'hire_date',
+  'birth_date',
+  'gender',
+  'ss_registered_wage',
+  'ss_enrolled',
+  'ss_number',
+  'fingerprint_exempt',
+  'phone',
+  'notes',
+]
+
+function patchFrom(input: UpdatePersonInput): PersonPatch {
+  const patch: PersonPatch = {}
+  for (const field of UPDATABLE_FIELDS) {
+    const value = (input as Record<string, unknown>)[field]
+    if (value !== undefined) (patch as Record<string, unknown>)[field] = value
+  }
+  return patch
+}
+
+export class PgPersonService implements PersonService {
+  async list(query: PersonListQuery, ctx: ScopeContext): Promise<ListResult<PersonListRow>> {
+    return searchPersons(query, ctx)
+  }
+
+  async get(id: string, ctx: ScopeContext): Promise<PersonRow> {
+    const row = await readScopedPersonRowOrThrow(appPool(), id, ctx)
+    if (await shouldAuditPersonRead(ctx, id)) await auditPersonRead(ctx, id)
+    return project('person', mapPersonRow(row, false), ctx) as PersonRow
+  }
+
+  async byJobNumber(jobNumber: string, ctx: ScopeContext): Promise<PersonRow> {
+    const { rows } = await appPool().query<{ id: string }>(
+      'SELECT id FROM person WHERE master_job_number = $1',
+      [jobNumber],
+    )
+    const firstId = rows[0]?.id
+    if (!firstId) throw new Error(`person with master job number ${jobNumber} does not exist`)
+
+    // FOLLOWS `merged_into_person_id`, however many merges deep (FR-EMP-5): the number
+    // is on paper the client is still holding, so a merged job number is never a 404.
+    let id = firstId
+    let followed = false
+    for (let hops = 0; hops < 10; hops += 1) {
+      const row = await readPersonRowOrThrow(appPool(), id)
+      if (!row.merged_into_person_id) {
+        if (await shouldAuditPersonRead(ctx, id)) await auditPersonRead(ctx, id)
+        return project('person', mapPersonRow(row, followed), ctx) as PersonRow
+      }
+      id = row.merged_into_person_id
+      followed = true
+    }
+    throw new Error(`merge redirect chain from ${firstId} did not terminate`)
+  }
+
+  async create(input: CreatePersonInput, ctx: ScopeContext): Promise<PersonRow> {
+    if (input.national_id !== null) {
+      const candidateId = await findLiveNationalIdHolder(appPool(), input.national_id)
+      if (candidateId) {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.DuplicateNationalId,
+          status: 409,
+          messageAr: `الرقم الوطني ${input.national_id} مسجّل بالفعل لشخص آخر`,
+          messageEn: `national id ${input.national_id} is already live on another person`,
+          details: { national_id: input.national_id, candidate_person_id: candidateId },
+        })
+      }
+    }
+
+    return inTransaction(async (tx) => {
+      const id = ulid()
+      const masterJobNumber = await nextMasterJobNumber(tx)
+
+      await insertPerson(tx, {
+        id,
+        nameAr: input.name_ar,
+        nameEn: input.name_en,
+        nationalId: input.national_id,
+        passportNo: input.passport_no,
+        nationalityId: input.nationality_id,
+        hireDate: input.hire_date,
+        birthDate: input.birth_date,
+        gender: input.gender,
+        // Direct HR creation, same as an approved onboarding draft: a master job
+        // number is assigned and the person is on probation, never `draft` — a
+        // `draft` person has no job number yet (0103's own comment).
+        status: 'probation',
+        ssRegisteredWage: input.ss_registered_wage,
+        ssEnrolled: input.ss_enrolled,
+        ssNumber: input.ss_number,
+        fingerprintExempt: input.fingerprint_exempt,
+        phone: input.phone,
+        notes: input.notes,
+        masterJobNumber,
+        createdBy: ctx.principal.userAccountId,
+      })
+
+      // §2.2: written in the SAME transaction so the four chains are uniform from
+      // the first row.
+      await insertInternalReferenceIdentifier(tx, {
+        personId: id,
+        masterJobNumber,
+        validFrom: input.hire_date,
+        createdBy: ctx.principal.userAccountId,
+      })
+
+      const row = await readPersonRow(tx, id)
+      if (!row) throw new Error(`person ${id} vanished after create`)
+
+      await createAuditWriter().write({
+        actorId: ctx.principal.userAccountId,
+        actorRole: ctx.principal.roles[0] ?? null,
+        realm: ctx.principal.realm,
+        entityType: 'person',
+        entityId: id,
+        action: 'create',
+        before: null,
+        after: mapPersonRow(row, false),
+        reason: null,
+        reasonCodeId: null,
+        ip: null,
+        station: null,
+        requestId: null,
+      })
+
+      return project('person', mapPersonRow(row, false), ctx) as PersonRow
+    })
+  }
+
+  async update(id: string, input: UpdatePersonInput, ctx: ScopeContext): Promise<PersonRow> {
+    return inTransaction(async (tx) => {
+      const before = await readPersonRowOrThrow(tx, id)
+
+      if (input.national_id !== undefined && input.national_id !== null && input.national_id !== before.national_id) {
+        const candidateId = await findLiveNationalIdHolder(tx, input.national_id)
+        if (candidateId && candidateId !== id) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.DuplicateNationalId,
+            status: 409,
+            messageAr: `الرقم الوطني ${input.national_id} مسجّل بالفعل لشخص آخر`,
+            messageEn: `national id ${input.national_id} is already live on another person`,
+            details: { national_id: input.national_id, candidate_person_id: candidateId },
+          })
+        }
+      }
+
+      await updatePerson(tx, id, patchFrom(input))
+      const after = await readPersonRowOrThrow(tx, id)
+
+      await createAuditWriter().write({
+        actorId: ctx.principal.userAccountId,
+        actorRole: ctx.principal.roles[0] ?? null,
+        realm: ctx.principal.realm,
+        entityType: 'person',
+        entityId: id,
+        action: 'update',
+        before: mapPersonRow(before, false),
+        after: mapPersonRow(after, false),
+        reason: null,
+        reasonCodeId: null,
+        ip: null,
+        station: null,
+        requestId: null,
+      })
+
+      return project('person', mapPersonRow(after, false), ctx) as PersonRow
+    })
+  }
+
+  async archive(id: string, reason: string, ctx: ScopeContext): Promise<PersonRow> {
+    return inTransaction(async (tx) => {
+      const before = await readPersonRowOrThrow(tx, id)
+      await archivePerson(tx, id)
+      const after = await readPersonRowOrThrow(tx, id)
+
+      await createAuditWriter().write({
+        actorId: ctx.principal.userAccountId,
+        actorRole: ctx.principal.roles[0] ?? null,
+        realm: ctx.principal.realm,
+        entityType: 'person',
+        entityId: id,
+        action: 'archive',
+        before: mapPersonRow(before, false),
+        after: mapPersonRow(after, false),
+        reason,
+        reasonCodeId: null,
+        ip: null,
+        station: null,
+        requestId: null,
+      })
+
+      return project('person', mapPersonRow(after, false), ctx) as PersonRow
+    })
+  }
+}

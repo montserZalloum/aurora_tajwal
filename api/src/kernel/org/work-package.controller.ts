@@ -1,0 +1,55 @@
+import { Body, Controller, Get, Param, Post, Put, Query, Req } from '@nestjs/common'
+import {
+  createWorkPackageSchema,
+  updateWorkPackageSchema,
+  type CreateWorkPackageInput,
+  type UpdateWorkPackageInput,
+  type WorkPackageRow,
+  type WorkPackageStatus,
+} from '@tajwal/contracts'
+import type { HttpRequest } from '../../platform/http/http-request.js'
+import type { ListResponse } from '../../platform/http/pagination.js'
+import { RequirePermission } from '../../platform/http/permission.guard.js'
+import { zodBody } from '../../platform/http/validation.pipe.js'
+import { createWorkPackageService } from './index.js'
+import { notFoundOn404, writeContextFrom } from './support.js'
+
+/** `GET /work-packages?client=&contract=&status=` · `POST` · `PUT` (spec §4, FR-BIL-9). */
+@Controller('work-packages')
+export class WorkPackageController {
+  @RequirePermission('org.work_package.read')
+  @Get()
+  async list(@Query() query: Record<string, string>): Promise<ListResponse<WorkPackageRow>> {
+    const rows = await createWorkPackageService().list({
+      clientId: query['client'],
+      commercialContractId: query['contract'],
+      status: query['status'] as WorkPackageStatus | undefined,
+    })
+    return { rows, total_row_count: rows.length, totals: {} }
+  }
+
+  @RequirePermission('org.work_package.read')
+  @Get(':id')
+  async get(@Param('id') id: string): Promise<WorkPackageRow> {
+    return await notFoundOn404(() => createWorkPackageService().get(id))
+  }
+
+  @RequirePermission('org.work_package.create')
+  @Post()
+  async create(
+    @Body(zodBody(createWorkPackageSchema)) body: CreateWorkPackageInput,
+    @Req() req: HttpRequest,
+  ): Promise<WorkPackageRow> {
+    return await createWorkPackageService().create(body, writeContextFrom(req))
+  }
+
+  @RequirePermission('org.work_package.update')
+  @Put(':id')
+  async update(
+    @Param('id') id: string,
+    @Body(zodBody(updateWorkPackageSchema)) body: UpdateWorkPackageInput,
+    @Req() req: HttpRequest,
+  ): Promise<WorkPackageRow> {
+    return await notFoundOn404(() => createWorkPackageService().update(id, body, writeContextFrom(req)))
+  }
+}

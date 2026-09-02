@@ -56,6 +56,12 @@ Append one entry per fallback (ORCHESTRATION.md §3.2 step 4): `YYYY-MM-DD HH:MM
 
 All three lanes in flight at 14:35 hit the same account-wide window. Kimi K3 delivered T05, T07, T08 and T09 before it closed — the four hardest lanes of wave 1, including the resolver and the money value types.
 
+2026-09-02 18:58 · P1-T03, P1-T04, P1-T05 (all three lanes, one window) · matched text: "403 You've reached your **weekly (7-day)** usage limit. Your quota will reset when the current 7-day window ends." (matches `quota`, `usage limit`, `403`, `subscription`) · tree: CLEAN — all three read the repo and wrote nothing · fallback: sonnet-5 · sticky for session: YES.
+
+This is a different limit from phase 0's. Phase 0 hit the FIVE-HOUR window, which reset overnight — and it did: the re-probe at the start of this session succeeded, Kimi accepted all three briefs and began work. What it hit this time is the SEVEN-DAY window, which by definition cannot reset inside this session and will not reset inside the next one either. §3.2 step 5's re-probe exception ("the error text names a reset time that falls inside the session") therefore does not apply, and neither does step 6's "re-probe at the start of the next session" in any useful sense until the week turns.
+
+**Consequence the owner should weigh (PD-16, ORCHESTRATION §8):** the model policy makes Kimi K3 the primary implementer and Sonnet 5 the fallback. With the weekly window closed, ALL of phase 1's implementation — waves 1 and 2, sixteen tasks — runs on Sonnet 5 and costs Claude budget rather than Kimi quota. Kimi delivered four of phase 0's hardest lanes (T05, T07, T08, T09) and, so far, none of phase 1's. Nothing is blocked; this is a cost question, not a correctness one.
+
 ## Phase 0 gate evidence (gate.md §5)
 
 Commit: `c6c4d9e`. `pnpm gate` exits 0.

@@ -1,0 +1,230 @@
+import { DOMAIN_ERROR_CODES, DomainError, LOOKUP_ENTITY_BY_KIND, type LookupKind } from '@tajwal/contracts'
+import { ulid } from 'ulid'
+import { appPool } from '../../platform/db/pool.js'
+import type { WriteContext } from '../../platform/db/repository.js'
+import { inTransaction } from '../../platform/db/tx.js'
+import type {
+  LookupCreateByKind,
+  LookupListQuery,
+  LookupReference,
+  LookupReferenceRegistry,
+  LookupRowByKind,
+  LookupService,
+  LookupUpdateByKind,
+} from './index.js'
+import { dateOrNull, RowRepository } from './repository.js'
+
+/**
+ * `LookupService` and `LookupReferenceRegistry` (`kernel/lookups/index.ts`) over the
+ * six A-6 tables (migration 0102). One implementation, config-driven, for the reason
+ * the interface's own doc comment gives: the six differ by three or four columns and
+ * share every rule that matters — a seventh lookup is a row in `LOOKUP_CONFIG` below,
+ * never a seventh service.
+ */
+
+type LookupConfig = {
+  /** `LOOKUP_ENTITY_BY_KIND[kind]` — kept alongside the columns so both live in one place. */
+  table: string
+  /** Columns beyond `id` / `archived_at`, in the order the CREATE payload carries them. */
+  createColumns: readonly string[]
+}
+
+const LOOKUP_CONFIG: Record<LookupKind, LookupConfig> = {
+  nationalities: { table: LOOKUP_ENTITY_BY_KIND.nationalities, createColumns: ['code', 'name_ar', 'name_en'] },
+  'contract-types': {
+    table: LOOKUP_ENTITY_BY_KIND['contract-types'],
+    createColumns: ['code', 'name_ar', 'name_en'],
+  },
+  banks: { table: LOOKUP_ENTITY_BY_KIND.banks, createColumns: ['code', 'name_ar', 'name_en', 'swift'] },
+  'allowance-types': {
+    table: LOOKUP_ENTITY_BY_KIND['allowance-types'],
+    createColumns: ['code', 'name_ar', 'kind', 'taxable', 'prorated'],
+  },
+  'settlement-categories': {
+    table: LOOKUP_ENTITY_BY_KIND['settlement-categories'],
+    createColumns: ['code', 'name_ar', 'sign'],
+  },
+  'non-labor-kinds': { table: LOOKUP_ENTITY_BY_KIND['non-labor-kinds'], createColumns: ['code', 'name_ar'] },
+}
+
+function updateColumnsFor(kind: LookupKind): readonly string[] {
+  // `code` is never editable (index.ts's own note): the stable handle every export
+  // joins on, absent from every UPDATE schema on purpose.
+  return LOOKUP_CONFIG[kind].createColumns.filter((column) => column !== 'code')
+}
+
+function toRow<K extends LookupKind>(
+  kind: K,
+  raw: Record<string, unknown>,
+  usageCount: number,
+): LookupRowByKind[K] {
+  const row: Record<string, unknown> = { id: raw['id'] }
+  for (const column of LOOKUP_CONFIG[kind].createColumns) row[column] = raw[column]
+  row['archived_at'] = dateOrNull(raw['archived_at'])
+  row['usage_count'] = usageCount
+  return row as LookupRowByKind[K]
+}
+
+/**
+ * What a "use" of a lookup row is, in ONE place — the count on the archive dialog and
+ * the refusal `assertReferenceable` issues read the SAME list (index.ts's own note on
+ * why two lists would drift). `allowance-types`, `settlement-categories` and
+ * `non-labor-kinds` have no referencing table in this phase at all (0102's comment):
+ * an empty `forKind()` is a fact about the schedule, not a missing entry.
+ */
+const REFERENCES: readonly LookupReference[] = [
+  {
+    kind: 'nationalities',
+    table: 'person',
+    column: 'nationality_id',
+    // An archived person does not hold a nationality "in use" (index.ts's example).
+    liveWhere: 'archived_at IS NULL',
+  },
+  {
+    kind: 'contract-types',
+    table: 'employment_contract',
+    column: 'contract_type_id',
+    liveWhere: "status = 'active'",
+  },
+  {
+    kind: 'banks',
+    table: 'person_disbursement_profile',
+    column: 'bank_id',
+    // `person_disbursement_profile` is dated (`valid_from`/`valid_to`), but scoping
+    // "live" to as-of today would mean computing a business date here — CONVENTIONS
+    // §3 keeps that in ONE helper (platform/time.ts) and forbids it ad hoc. Every
+    // profile that ever named this bank counts, which is also the more conservative
+    // read for an archive decision: a bank paid through last quarter is still a bank
+    // an operator should see before retiring it.
+    liveWhere: null,
+  },
+]
+
+export class PgLookupReferenceRegistry implements LookupReferenceRegistry {
+  all(): readonly LookupReference[] {
+    return REFERENCES
+  }
+
+  forKind(kind: LookupKind): readonly LookupReference[] {
+    return REFERENCES.filter((reference) => reference.kind === kind)
+  }
+}
+
+async function usageCountsFor(kind: LookupKind, ids: readonly string[]): Promise<Map<string, number>> {
+  const counts = new Map<string, number>(ids.map((id) => [id, 0]))
+  if (ids.length === 0) return counts
+
+  const registry = new PgLookupReferenceRegistry()
+  for (const reference of registry.forKind(kind)) {
+    const where = reference.liveWhere
+      ? `${reference.column} = ANY($1) AND ${reference.liveWhere}`
+      : `${reference.column} = ANY($1)`
+    const { rows } = await appPool().query<{ col: string; count: string }>(
+      `SELECT ${reference.column} AS col, count(*)::text AS count
+         FROM ${reference.table} WHERE ${where} GROUP BY ${reference.column}`,
+      [ids],
+    )
+    for (const row of rows) {
+      counts.set(row.col, (counts.get(row.col) ?? 0) + Number(row.count))
+    }
+  }
+  return counts
+}
+
+export class PgLookupService implements LookupService {
+  async list<K extends LookupKind>(kind: K, query: LookupListQuery = {}): Promise<LookupRowByKind[K][]> {
+    const { table } = LOOKUP_CONFIG[kind]
+    const conditions: string[] = []
+    const values: unknown[] = []
+    if (!query.includeArchived) conditions.push('archived_at IS NULL')
+    if (query.q) {
+      values.push(`%${query.q}%`)
+      conditions.push(`(code ILIKE $${values.length} OR name_ar ILIKE $${values.length})`)
+    }
+    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
+    const { rows } = await appPool().query<Record<string, unknown>>(
+      `SELECT * FROM ${table} ${where} ORDER BY code`,
+      values,
+    )
+    const ids = rows.map((row) => row['id'] as string)
+    const counts = await usageCountsFor(kind, ids)
+    return rows.map((row) => toRow(kind, row, counts.get(row['id'] as string) ?? 0))
+  }
+
+  async get<K extends LookupKind>(kind: K, id: string): Promise<LookupRowByKind[K]> {
+    const { table } = LOOKUP_CONFIG[kind]
+    const { rows } = await appPool().query<Record<string, unknown>>(`SELECT * FROM ${table} WHERE id = $1`, [id])
+    const row = rows[0]
+    if (!row) throw new Error(`${table} ${id} not found`)
+    const counts = await usageCountsFor(kind, [id])
+    return toRow(kind, row, counts.get(id) ?? 0)
+  }
+
+  async create<K extends LookupKind>(
+    kind: K,
+    input: LookupCreateByKind[K],
+    ctx: WriteContext,
+  ): Promise<LookupRowByKind[K]> {
+    const { table, createColumns } = LOOKUP_CONFIG[kind]
+    const id = ulid()
+    return inTransaction(async () => {
+      const repo = new RowRepository(table)
+      const raw = await repo.insert(id, createColumns, input as Record<string, unknown>, ctx)
+      return toRow(kind, raw, 0)
+    })
+  }
+
+  async update<K extends LookupKind>(
+    kind: K,
+    id: string,
+    input: LookupUpdateByKind[K],
+    ctx: WriteContext,
+  ): Promise<LookupRowByKind[K]> {
+    const { table } = LOOKUP_CONFIG[kind]
+    return inTransaction(async () => {
+      const repo = new RowRepository(table)
+      const raw = await repo.update(id, updateColumnsFor(kind), input as Record<string, unknown>, ctx)
+      const counts = await usageCountsFor(kind, [id])
+      return toRow(kind, raw, counts.get(id) ?? 0)
+    })
+  }
+
+  async archive<K extends LookupKind>(
+    kind: K,
+    id: string,
+    input: { reason: string | null },
+    ctx: WriteContext,
+  ): Promise<LookupRowByKind[K]> {
+    const { table } = LOOKUP_CONFIG[kind]
+    return inTransaction(async () => {
+      const repo = new RowRepository(table)
+      const raw = await repo.archive(id, input.reason, ctx)
+      const counts = await usageCountsFor(kind, [id])
+      return toRow(kind, raw, counts.get(id) ?? 0)
+    })
+  }
+
+  /**
+   * The service half of "never free text" (§7-7): refuses a NEW reference to an
+   * archived row and keeps every existing one resolving (INV-10) — this method never
+   * touches the row, only reads whether it is archived.
+   */
+  async assertReferenceable(kind: LookupKind, ids: readonly string[]): Promise<void> {
+    if (ids.length === 0) return
+    const { table } = LOOKUP_CONFIG[kind]
+    const { rows } = await appPool().query<{ id: string }>(
+      `SELECT id FROM ${table} WHERE id = ANY($1) AND archived_at IS NOT NULL`,
+      [ids],
+    )
+    if (rows.length === 0) return
+
+    const archivedIds = rows.map((row) => row.id)
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ArchivedReference,
+      status: 409,
+      messageAr: 'لا يمكن الإشارة إلى قيمة مؤرشفة من القائمة — السجل موجود والمرجع الجديد مرفوض',
+      messageEn: `cannot create a new reference to an archived ${kind} row`,
+      details: { kind, ids: archivedIds },
+    })
+  }
+}

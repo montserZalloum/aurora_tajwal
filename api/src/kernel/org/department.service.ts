@@ -1,0 +1,214 @@
+import { ulid } from 'ulid'
+import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  type CloseDepartmentInput,
+  type CreateDepartmentInput,
+  type DepartmentRow,
+  type UpdateDepartmentInput,
+} from '@tajwal/contracts'
+import { Repository, type WriteContext } from '../../platform/db/repository.js'
+import { appPool } from '../../platform/db/pool.js'
+import { inTransaction } from '../../platform/db/tx.js'
+import { today } from '../../platform/time.js'
+import type { DepartmentListQuery, DepartmentService } from './index.js'
+import { findOverlappingDepartment, onlyRow, withOverlapMapped } from './support.js'
+
+/**
+ * `department` (PRD §3.2.1, migration 0101). Dated IN PLACE — `opened_on`/`closed_on`
+ * — never deleted (INV-10) and never reopened by editing the same row: `close()` sets
+ * `closed_on` and keeps it, and a department that comes back is `create()` again under
+ * the same `(site_id, code)`, which is exactly what the `department_no_overlap` EXCLUDE
+ * is shaped to allow (non-overlapping periods) and refuse (overlapping ones).
+ *
+ * `headcount` is computed here, never stored (index.ts): live `employment_contract`
+ * rows as of the same date the list or the single row was asked about.
+ */
+
+/** `asOf` for `headcount`: the caller's own date, or today (§4's "absent means today"). */
+function headcountAsOf(explicit?: string): string {
+  return explicit ?? today()
+}
+
+const HEADCOUNT_SUBQUERY = `(SELECT count(*)::int FROM employment_contract ec
+    WHERE ec.department_id = department.id
+      AND ec.effective_from <= $%d::date
+      AND (ec.effective_to IS NULL OR $%d::date < ec.effective_to)) AS headcount`
+
+function columnsWithHeadcount(placeholder: number): string {
+  return `id, legal_entity_id, site_id, code, name_ar, name_en,
+    opened_on::text AS opened_on, closed_on::text AS closed_on,
+    outside_base_contract, price_list_override_id, cost_centre,
+    created_by, created_at::text AS created_at,
+    ${HEADCOUNT_SUBQUERY.replaceAll('%d', String(placeholder))}`
+}
+
+class DepartmentRepository extends Repository<DepartmentRow> {
+  protected readonly table = 'department'
+
+  async create(input: CreateDepartmentInput, ctx: WriteContext): Promise<DepartmentRow> {
+    return this.writeAudited({ ...ctx, action: 'create' }, async (tx) =>
+      withOverlapMapped(
+        'department',
+        async () => {
+          const id = ulid()
+          // A brand-new row has no employment_contract pointing at it yet — any date
+          // reads back headcount 0 — so today() (headcountAsOf()'s default) is as good
+          // a reference as `opened_on`, and does not read as a future-dated headcount
+          // when `opened_on` happens to be later than today.
+          const asOf = headcountAsOf()
+          const { rows } = await tx.query<DepartmentRow>(
+            `INSERT INTO department
+               (id, site_id, code, name_ar, name_en, opened_on, outside_base_contract,
+                price_list_override_id, cost_centre, created_by)
+             VALUES ($1, $2, $3, $4, $5, $6::date, $7, $8, $9, $10)
+             RETURNING ${columnsWithHeadcount(11)}`,
+            [
+              id,
+              input.site_id,
+              input.code,
+              input.name_ar,
+              input.name_en,
+              input.opened_on,
+              input.outside_base_contract,
+              input.price_list_override_id,
+              input.cost_centre,
+              ctx.actorId,
+              asOf,
+            ],
+          )
+          return onlyRow(rows, 'department', id)
+        },
+        () =>
+          findOverlappingDepartment({
+            siteId: input.site_id,
+            code: input.code,
+            openedOn: input.opened_on,
+            closedOn: null,
+          }),
+      ),
+    )
+  }
+
+  async update(
+    id: string,
+    input: UpdateDepartmentInput,
+    ctx: WriteContext,
+    before: DepartmentRow,
+  ): Promise<DepartmentRow> {
+    return this.writeAudited({ ...ctx, action: 'update', before }, async (tx) =>
+      withOverlapMapped(
+        'department',
+        async () => {
+          const asOf = headcountAsOf()
+          const { rows } = await tx.query<DepartmentRow>(
+            `UPDATE department
+                SET site_id = $2, code = $3, name_ar = $4, name_en = $5, opened_on = $6::date,
+                    outside_base_contract = $7, price_list_override_id = $8, cost_centre = $9
+              WHERE id = $1
+              RETURNING ${columnsWithHeadcount(10)}`,
+            [
+              id,
+              input.site_id,
+              input.code,
+              input.name_ar,
+              input.name_en,
+              input.opened_on,
+              input.outside_base_contract,
+              input.price_list_override_id,
+              input.cost_centre,
+              asOf,
+            ],
+          )
+          return onlyRow(rows, 'department', id)
+        },
+        () =>
+          findOverlappingDepartment({
+            siteId: input.site_id,
+            code: input.code,
+            openedOn: input.opened_on,
+            closedOn: before.closed_on,
+            excludeId: id,
+          }),
+      ),
+    )
+  }
+
+  /**
+   * Sets `closed_on` and RETURNS THE ROW — nothing deleted, nothing that pointed at the
+   * department stops resolving (`org-crud-dated.spec.ts`'s leading assertion).
+   */
+  async close(id: string, input: CloseDepartmentInput, ctx: WriteContext, before: DepartmentRow): Promise<DepartmentRow> {
+    return this.writeAudited({ ...ctx, action: 'update', before }, async (tx) => {
+      const asOf = headcountAsOf()
+      const { rows } = await tx.query<DepartmentRow>(
+        `UPDATE department SET closed_on = $2::date WHERE id = $1 RETURNING ${columnsWithHeadcount(3)}`,
+        [id, input.closed_on, asOf],
+      )
+      return onlyRow(rows, 'department', id)
+    })
+  }
+}
+
+export class PgDepartmentService implements DepartmentService {
+  private readonly repo = new DepartmentRepository()
+
+  async list(query: DepartmentListQuery): Promise<DepartmentRow[]> {
+    const asOf = headcountAsOf(query.asOf)
+    if (query.includeClosed) {
+      const { rows } = await appPool().query<DepartmentRow>(
+        `SELECT ${columnsWithHeadcount(2)} FROM department WHERE site_id = $1 ORDER BY code, opened_on`,
+        [query.siteId, asOf],
+      )
+      return rows
+    }
+    const { rows } = await appPool().query<DepartmentRow>(
+      `SELECT ${columnsWithHeadcount(2)} FROM department
+        WHERE site_id = $1 AND opened_on <= $2::date AND (closed_on IS NULL OR $2::date < closed_on)
+        ORDER BY code`,
+      [query.siteId, asOf],
+    )
+    return rows
+  }
+
+  async get(id: string): Promise<DepartmentRow> {
+    const asOf = headcountAsOf()
+    const { rows } = await appPool().query<DepartmentRow>(
+      `SELECT ${columnsWithHeadcount(2)} FROM department WHERE id = $1`,
+      [id, asOf],
+    )
+    return onlyRow(rows, 'department', id)
+  }
+
+  async create(input: CreateDepartmentInput, ctx: WriteContext): Promise<DepartmentRow> {
+    return inTransaction(() => this.repo.create(input, ctx))
+  }
+
+  async update(id: string, input: UpdateDepartmentInput, ctx: WriteContext): Promise<DepartmentRow> {
+    const before = await this.get(id)
+    return inTransaction(() => this.repo.update(id, input, ctx, before))
+  }
+
+  async close(id: string, input: CloseDepartmentInput, ctx: WriteContext): Promise<DepartmentRow> {
+    if (!input.reason || input.reason.trim().length === 0) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.ReasonRequired,
+        status: 422,
+        messageAr: 'سبب إغلاق القسم إلزامي (§5.8)',
+        messageEn: `closing department ${id} is sensitive (§5.8) and requires a reason`,
+        details: { department_id: id },
+      })
+    }
+    const before = await this.get(id)
+    if (before.closed_on !== null) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.DatedRowStarted,
+        status: 409,
+        messageAr: `القسم ${id} مغلق بالفعل منذ ${before.closed_on}`,
+        messageEn: `department ${id} is already closed (closed_on ${before.closed_on})`,
+        details: { department_id: id, closed_on: before.closed_on },
+      })
+    }
+    return inTransaction(() => this.repo.close(id, input, { ...ctx, reason: input.reason }, before))
+  }
+}

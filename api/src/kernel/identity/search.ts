@@ -1,0 +1,213 @@
+import type { AttendanceType, PersonListRow } from '@tajwal/contracts'
+import { appPool } from '../../platform/db/pool.js'
+import { createAuditWriter } from '../audit/index.js'
+import { scoped, type ScopeContext } from '../iam/index.js'
+import type { ListResult, PersonListQuery } from './index.js'
+
+/**
+ * `GET /persons` — E-1's one search box (F3), case A5's own file.
+ *
+ * INV-8, made literal: `q` never JOINS on a name. It matches `master_job_number` by
+ * PREFIX, `national_id` EXACTLY and `name_ar`/`name_en` by CONTAINS — three clauses
+ * OR'ed together in the WHERE of a query whose only JOINs are on ids
+ * (`employment_contract.person_id`, `tag_membership.subject_ref`). سامي العموش is two
+ * men sharing one name string and nothing else; a name-keyed JOIN made one of them
+ * invisible to a total. This file's whole purpose is to make that shape impossible to
+ * write here again — `invariants/inv-08.spec.ts` scans this directory's SQL text for
+ * exactly the pattern this comment is warning against.
+ *
+ * Kept apart from `person.service.ts` so the one query this case is about is the one
+ * a reviewer can read in one file, start to finish.
+ */
+
+type PersonListDbRow = {
+  id: string
+  master_job_number: string | null
+  name_ar: string
+  status: PersonListRow['status']
+  merged_into_person_id: string | null
+  sites: string[]
+  attendance_types: AttendanceType[]
+  tags: string[]
+  total_row_count: string
+}
+
+function parseScopeRow(
+  raw: PersonListQuery['scope'],
+  ctx: ScopeContext,
+): { column: string; existsClause: (paramIndex: number, asOfIndex: number) => string } | undefined {
+  if (!raw) return undefined
+  // A narrowing INSIDE the caller's granted scopes, never a widening of them: a name
+  // the caller was not granted returns no rows rather than somebody else's (spec §4's
+  // own words for `?scope=`).
+  const granted = ctx.scopes.some((s) => s.kind === raw.kind && s.ref === raw.ref)
+  if (!granted) return { column: 'FALSE', existsClause: () => 'FALSE' }
+
+  if (raw.kind === 'legal_entity') {
+    return { column: 'legal_entity', existsClause: (i) => `p.legal_entity_id = $${i}` }
+  }
+  if (raw.kind === 'client') {
+    return {
+      column: 'client',
+      existsClause: (i, asOf) =>
+        `EXISTS (SELECT 1 FROM employment_contract ecs JOIN site ss ON ss.id = ecs.site_id
+                  WHERE ecs.person_id = p.id AND ss.client_id = $${i}
+                    AND ecs.effective_from <= $${asOf}::date
+                    AND (ecs.effective_to IS NULL OR $${asOf}::date < ecs.effective_to))`,
+    }
+  }
+  const column = { site: 'site_id', department: 'department_id', work_package: 'work_package_id' }[raw.kind]
+  return {
+    column: raw.kind,
+    existsClause: (i, asOf) =>
+      `EXISTS (SELECT 1 FROM employment_contract ecs
+                WHERE ecs.person_id = p.id AND ecs.${column} = $${i}
+                  AND ecs.effective_from <= $${asOf}::date
+                  AND (ecs.effective_to IS NULL OR $${asOf}::date < ecs.effective_to))`,
+  }
+}
+
+export async function searchPersons(
+  query: PersonListQuery,
+  ctx: ScopeContext,
+): Promise<ListResult<PersonListRow>> {
+  const values: unknown[] = [ctx.asOf]
+  const asOfIdx = 1
+  const conditions: string[] = []
+
+  // FR-EMP-8: a person field onboarding created and HR has not approved is not a
+  // member of the workforce E-1 lists by default.
+  if (!query.include_drafts) conditions.push("p.status <> 'draft'")
+
+  if (query.status) {
+    values.push(query.status)
+    conditions.push(`p.status = $${values.length}`)
+  }
+
+  if (query.q) {
+    values.push(query.q)
+    const i = values.length
+    // PREFIX on the job number, EXACT on the national id, CONTAINS on the name — three
+    // clauses, none of them a JOIN, all of them over rows already selected from `person`.
+    conditions.push(
+      `(p.master_job_number LIKE $${i} || '%' OR p.national_id = $${i} OR ` +
+        `p.name_ar ILIKE '%' || $${i} || '%' OR p.name_en ILIKE '%' || $${i} || '%')`,
+    )
+  }
+
+  if (query.site) {
+    values.push(query.site)
+    const i = values.length
+    conditions.push(
+      `EXISTS (SELECT 1 FROM employment_contract ecs
+                WHERE ecs.person_id = p.id AND ecs.site_id = $${i}
+                  AND ecs.effective_from <= $${asOfIdx}::date
+                  AND (ecs.effective_to IS NULL OR $${asOfIdx}::date < ecs.effective_to))`,
+    )
+  }
+
+  if (query.attendance_type) {
+    values.push(query.attendance_type)
+    const i = values.length
+    conditions.push(
+      `EXISTS (SELECT 1 FROM employment_contract ecs
+                WHERE ecs.person_id = p.id AND ecs.attendance_type = $${i}
+                  AND ecs.effective_from <= $${asOfIdx}::date
+                  AND (ecs.effective_to IS NULL OR $${asOfIdx}::date < ecs.effective_to))`,
+    )
+  }
+
+  if (query.tag) {
+    values.push(query.tag)
+    const i = values.length
+    conditions.push(
+      `EXISTS (SELECT 1 FROM tag_membership tms
+                JOIN employment_contract ecs ON ecs.id = tms.subject_ref
+                WHERE tms.subject_kind = 'contract' AND ecs.person_id = p.id
+                  AND tms.tag_id = $${i}
+                  AND tms.valid_from <= $${asOfIdx}::date
+                  AND (tms.valid_to IS NULL OR $${asOfIdx}::date < tms.valid_to))`,
+    )
+  }
+
+  const scopeNarrowing = parseScopeRow(query.scope, ctx)
+  if (scopeNarrowing) {
+    if (scopeNarrowing.column === 'FALSE') {
+      conditions.push('FALSE')
+    } else {
+      values.push(query.scope?.ref)
+      conditions.push(scopeNarrowing.existsClause(values.length, asOfIdx))
+    }
+  }
+
+  const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
+
+  const baseText = `
+    SELECT p.id, p.master_job_number, p.name_ar, p.status, p.merged_into_person_id,
+           COALESCE(array_agg(DISTINCT ec.site_id) FILTER (WHERE ec.id IS NOT NULL), ARRAY[]::text[]) AS sites,
+           COALESCE(array_agg(DISTINCT ec.attendance_type) FILTER (WHERE ec.id IS NOT NULL), ARRAY[]::text[]) AS attendance_types,
+           COALESCE(array_agg(DISTINCT t.code) FILTER (WHERE t.id IS NOT NULL), ARRAY[]::text[]) AS tags,
+           count(*) OVER () AS total_row_count
+      FROM person p
+      LEFT JOIN employment_contract ec
+        ON ec.person_id = p.id
+       AND ec.effective_from <= $${asOfIdx}::date
+       AND (ec.effective_to IS NULL OR $${asOfIdx}::date < ec.effective_to)
+      LEFT JOIN tag_membership tm
+        ON tm.subject_kind = 'contract' AND tm.subject_ref = ec.id
+       AND tm.valid_from <= $${asOfIdx}::date
+       AND (tm.valid_to IS NULL OR $${asOfIdx}::date < tm.valid_to)
+      LEFT JOIN tag t ON t.id = tm.tag_id
+      ${where}`
+
+  // The mandatory floor: a query built without a ScopeContext throws here by design
+  // (kernel/iam/index.ts). `?scope=` above only ever NARROWS inside what this already
+  // grants.
+  const scopedQuery = scoped({ text: baseText, values }, ctx, { legal_entity: 'p.legal_entity_id' })
+
+  const limitIdx = scopedQuery.values.length + 1
+  const offsetIdx = scopedQuery.values.length + 2
+  const finalText = `${scopedQuery.text}
+      GROUP BY p.id, p.master_job_number, p.name_ar, p.status, p.merged_into_person_id
+      ORDER BY p.master_job_number NULLS LAST, p.id
+      LIMIT $${limitIdx} OFFSET $${offsetIdx}`
+  const finalValues = [...scopedQuery.values, query.limit, query.offset]
+
+  const { rows } = await appPool().query<PersonListDbRow>(finalText, finalValues)
+
+  const listRows: PersonListRow[] = rows.map((row) => ({
+    id: row.id,
+    master_job_number: row.master_job_number,
+    name_ar: row.name_ar,
+    status: row.status,
+    sites: row.sites,
+    attendance_types: row.attendance_types,
+    tags: row.tags,
+    merged: row.merged_into_person_id !== null,
+  }))
+  const totalRowCount = rows.length > 0 ? Number(rows[0]?.total_row_count ?? '0') : 0
+
+  // §2.7: ONE event per REQUEST with the returned ids in `after`, never one per row —
+  // a list of 240 people is still a single read. `super_admin` is exempt, the same as
+  // every single-person read, or the role that can already see the whole estate would
+  // drown the reads anybody would investigate.
+  if (!ctx.principal.roles.includes('super_admin')) {
+    await createAuditWriter().write({
+      actorId: ctx.principal.userAccountId,
+      actorRole: ctx.principal.roles[0] ?? null,
+      realm: ctx.principal.realm,
+      entityType: 'person',
+      entityId: null,
+      action: 'read',
+      before: null,
+      after: { ids: listRows.map((row) => row.id) },
+      reason: null,
+      reasonCodeId: null,
+      ip: null,
+      station: null,
+      requestId: null,
+    })
+  }
+
+  return { rows: listRows, total_row_count: totalRowCount }
+}

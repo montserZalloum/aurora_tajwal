@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common'
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core'
 import { ConfigModule } from '@nestjs/config'
+import { IdentityModule } from './kernel/identity/identity.module.js'
 import { AuditController } from './kernel/audit/audit.controller.js'
 import { OverrideController } from './kernel/audit/override.controller.js'
 import { ReasonCodeController } from './kernel/audit/reason-code.controller.js'
@@ -12,6 +13,11 @@ import { RuleSetController } from './kernel/rules/rule-set.controller.js'
 import { RuleTemplateController } from './kernel/rules/rule-template.controller.js'
 import { SiteProfileController } from './kernel/rules/site-profile.controller.js'
 import { TagController } from './kernel/rules/tag.controller.js'
+import { ClientController } from './kernel/org/client.controller.js'
+import { CommercialContractController } from './kernel/org/commercial-contract.controller.js'
+import { SiteController } from './kernel/org/site.controller.js'
+import { DepartmentController } from './kernel/org/department.controller.js'
+import { WorkPackageController } from './kernel/org/work-package.controller.js'
 import { ErrorEnvelopeFilter } from './platform/http/error-envelope.filter.js'
 import { HealthController } from './platform/http/health.controller.js'
 import { IdempotencyInterceptor } from './platform/http/idempotency.interceptor.js'
@@ -37,7 +43,10 @@ import { EventsController } from './platform/sse.js'
  * catches whatever any of the above — or a handler — throws.
  */
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true })],
+  // P1-T05 ships its controllers as their own Nest module rather than adding them to the
+  // list below, so that three phase-1 lanes working in one tree never collide on this
+  // file. The orchestrator adds the import; the lane owns what is inside it.
+  imports: [ConfigModule.forRoot({ isGlobal: true }), IdentityModule],
   controllers: [
     HealthController,
     AuthController,
@@ -53,6 +62,11 @@ import { EventsController } from './platform/sse.js'
     TagController,
     SiteProfileController,
     DryRunReportController,
+    ClientController,
+    CommercialContractController,
+    SiteController,
+    DepartmentController,
+    WorkPackageController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: SessionGuard },

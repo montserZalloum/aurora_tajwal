@@ -294,21 +294,13 @@ export interface DefaultRateService {
 // ------------------------------------------------------------------ factories
 //
 // The gate specs call these; declaring them at all is what makes a failing test say
-// "P1-T04 has not run" instead of "module not found". P1-T04 replaces each body with the
-// service file it owns.
+// "P1-T04 has not run" instead of "module not found". P1-T04 (this task) replaces the
+// bodies with the service files it owns — landed in `lookups.factories.ts`, the same
+// split `kernel/rules/index.ts` uses for its own `*.factories.ts` files.
 
-export function createLookupService(): LookupService {
-  throw new Error('P1-T04 has not run: the lookups module is declared but not implemented')
-}
-
-export function createLookupReferenceRegistry(): LookupReferenceRegistry {
-  throw new Error('P1-T04 has not run: the lookups module is declared but not implemented')
-}
-
-export function createJobTitleService(): JobTitleService {
-  throw new Error('P1-T04 has not run: the lookups module is declared but not implemented')
-}
-
-export function createDefaultRateService(): DefaultRateService {
-  throw new Error('P1-T04 has not run: the lookups module is declared but not implemented')
-}
+export {
+  createLookupService,
+  createLookupReferenceRegistry,
+  createJobTitleService,
+  createDefaultRateService,
+} from './lookups.factories.js'

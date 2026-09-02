@@ -25,6 +25,8 @@ import type {
 import type { Tx } from '../../platform/db/tx.js'
 import type { ScopeContext, ScopeKind } from '../iam/index.js'
 import type { CohortSource } from '../rules/index.js'
+import { PgIdentifierService } from './identifier.service.js'
+import { PgPersonService } from './person.service.js'
 
 /**
  * kernel/identity — persons, the four identifier chains, employment contracts,
@@ -506,11 +508,11 @@ export interface MergeService {
 // edit each other's code.
 
 export function createPersonService(): PersonService {
-  throw new Error('P1-T05 has not run: persons are declared but not implemented')
+  return new PgPersonService()
 }
 
 export function createIdentifierService(): IdentifierService {
-  throw new Error('P1-T05 has not run: identifiers are declared but not implemented')
+  return new PgIdentifierService()
 }
 
 export function createContractService(): ContractService {

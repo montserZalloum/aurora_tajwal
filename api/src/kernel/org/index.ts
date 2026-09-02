@@ -313,32 +313,13 @@ export interface PriceListService {
 // ------------------------------------------------------------------ factories
 //
 // The gate specs call these; declaring them at all is what makes a failing test say
-// "P1-T03 has not run" instead of "module not found". Phase 0's rules module kept its
-// factories in per-lane `*.factories.ts` files so two lanes never edited one file; here
-// the phase plan already has P1-T03 and P1-T04 sharing `api/src/kernel/org/*` (the
-// entities and `price-list.*`), so the split would buy nothing but a file whose name
-// says nothing about what is in it. Each lane replaces its own factory line below and
-// puts the body in the service file it owns.
+// "P1-T03/P1-T04 has not run" instead of "module not found". Phase 0's rules module
+// kept its factories in per-lane `*.factories.ts` files so two lanes never edited one
+// file; P1-T03's five (the entities) now follow that precedent too — the bodies live in
+// `org.factories.ts` — so this file changes by exactly one re-export line per lane
+// rather than by the five throwing bodies P1-T04 also has to leave untouched.
 
-export function createClientService(): ClientService {
-  throw new Error('P1-T03 has not run: the org module is declared but not implemented')
-}
-
-export function createCommercialContractService(): CommercialContractService {
-  throw new Error('P1-T03 has not run: the org module is declared but not implemented')
-}
-
-export function createSiteService(): SiteService {
-  throw new Error('P1-T03 has not run: the org module is declared but not implemented')
-}
-
-export function createDepartmentService(): DepartmentService {
-  throw new Error('P1-T03 has not run: the org module is declared but not implemented')
-}
-
-export function createWorkPackageService(): WorkPackageService {
-  throw new Error('P1-T03 has not run: the org module is declared but not implemented')
-}
+export { createClientService, createCommercialContractService, createDepartmentService, createSiteService, createWorkPackageService } from './org.factories.js'
 
 export function createPriceListService(): PriceListService {
   throw new Error('P1-T04 has not run: price lists are declared but not implemented')
