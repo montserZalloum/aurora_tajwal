@@ -5,7 +5,7 @@
 | # | Phase | Status | Started | Gate run | Last commit | Notes |
 |---|---|---|---|---|---|---|
 | 0 | Foundation | **done** | 2026-09-02 | 2026-09-02 · c6c4d9e | c6c4d9e | DD-1 confirmed at kickoff: PD-1 shipped default (Node 24 · NestJS 11 · Drizzle · PostgreSQL 16) |
-| 1 | Org, identity, access | in progress (last green: P1-T11) | 2026-09-02 | | 4c935c3 | waves 0 and 1 done. Wave 2 (T08 merge, T10a onboarding, T10b mobilization, T10c site-profile apply) is the remaining backend; then the screens |
+| 1 | Org, identity, access | in progress (last green: P1-T10c) | 2026-09-02 | | 8a95ad2 | **the whole backend is done and `pnpm -C api test` is green: 61 files, 1,867 tests.** What is left is the screens — and the sixteen screen SPECS, which had never been written |
 | 2 | Rostering | not started | | | | س6 open — ships `split_at_handover` |
 | 3 | Attendance | not started | | | | needs BioTime credentials for the live pull only; the importer works on the export files in `docs/files-sent-from-them` |
 | 4 | Classification | not started | | | | |
@@ -56,6 +56,31 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 2026-09-02 23:55 · P1-T07 · opus-5 orchestrator + one implementer lane · a4bde1e · `resolve()` verbatim per PRD §3.5 and `ContractCohortSource`; 48/48. **And it was wired to nothing** — `createContractCohortSource()` had no caller in `api/src`, so all three production routes still enumerated `packages/seed-data`'s flat array and the check that GATES ACTIVATION examined a fixture. Rewired (PD-50) and the gate now asserts through the route
 2026-09-02 23:55 · P1-T09 · opus-5 orchestrator + one implementer lane · 1d72bdd · the client-rep lifecycle, A-13 user administration, delegations, the two pg-boss jobs; 30/30. Orchestrator added migration 0110 `withdrawn_at`: a grant the complete-set PUT no longer named stayed LIVE until midnight when it started today, and came into force on its start day when it was future-dated, while the endpoint reported success
 2026-09-02 23:55 · P1-T11 · opus-5 orchestrator + one implementer lane · d0e9298 · the whole phase-1 seed — org, lookups, price lists, 240 persons, the ten witnesses, duplicates, sightings, account links; 26/26. Orchestrator added the `data_scope` rows §6 step 8 asks for and the lane wrote none of: `scoped()` fails closed, so a clean seed left 261 persons that no seeded login could see, and manual gate §3.1 could not pass for any account. Migration 0109 gives `allowance_type.kind` its `deduction` member, because five of the customer's ten catalogue rows are استقطاعات
+
+2026-09-03 01:05 · P1-T08 · opus-5 orchestrator + one implementer lane · 2d35d65 · duplicate merge: the id-only scanner, the recomputed preview hash, the one-transaction execute, the redirect, nine movers; 21/21 + movers 5/5 + a05 9/9. Orchestrator made `Mover.personColumns` plural (PD-52) — `movers-registered.spec.ts` was asking for nine columns out of eight tables while asking for one mover per table, and no implementation could satisfy both — and added `MergeConflict` 409 (PD-55), because an unmergeable pair was reaching the operator as a raw constraint failure on the most dangerous write in the module
+2026-09-03 01:05 · P1-T10a · opus-5 orchestrator + one implementer lane · 0387b69 · field onboarding, documents, dated disbursement, the badge queue — **and the ObjectStore, which did not exist at all**: phase 0 shipped PD-2 and the `stored_object` table and zero TypeScript. 9/9 + draft-person-guard 6/6 + a07 7/7. Orchestrator landed the DATE type parser the lane proposed and measured (PD-53) and put the adapter back on phase 0's `TAJWAL_OBJECT_ROOT` (PD-57)
+2026-09-03 01:05 · P1-T10b · opus-5 orchestrator + one implementer lane · dc409c7 · bulk mobilization: the server-side preview, its hash, a commit that applies exactly that; 15/15 + a06 5/5. Orchestrator added `no_pay_rate` to the invalid-reason set (PD-54) so a row that cannot become a contract is refused in the PREVIEW rather than at commit, and rewrote a06's fourth case, which required something the schema forbids (PD-42, now recorded in gate.md)
+2026-09-03 01:05 · P1-T10c · opus-5 orchestrator + one implementer lane · 8a95ad2 · `site_profile.apply`: the `$PROFILE` rewrite, the successor draft, the guardrails still standing in front of it; 11/11. Orchestrator gave it its own permission (PD-56)
+
+## Wave 2 (3 Sep 2026) — and what the four lanes found
+
+Every one of the four reported something the plan had not seen, and three were real:
+
+- **`api/src/platform/object-store/` was empty.** Phase 0 shipped the decision and the ledger
+  table and no adapter; `onboarding.spec.ts`'s own header said so and nobody had read it. E-7
+  could not have stored a photograph.
+- **pg turns a DATE into a JS `Date` at local midnight**, so a `2031-01-01` expiry read in
+  Asia/Amman is `2030-12-31T21:00:00Z`. The lane found it, measured the one-line fix against
+  1,586 tests, and REVERTED it rather than change a file shared by three other running lanes
+  — then reported it. That is the behaviour the brief asked for and it is worth naming.
+- **`gate.md`'s A6 clause is not satisfiable**, which PD-42 had already recorded and the spec
+  file had gone on asserting anyway. A `merge_candidate` names two persons; there is only ever
+  one.
+- And `movers-registered.spec.ts` contained two assertions that could not both pass — found by
+  a lane that proved it rather than working around it.
+
+**`pnpm -C api test` is green: 61 files, 1,867 tests.** typecheck, lint, lint:money,
+`packages/contracts` (24) and `app` (172) are all green too.
 
 ## Wave 1 review (2 Sep 2026)
 
