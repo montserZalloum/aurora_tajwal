@@ -6,6 +6,7 @@ import { ContractModule } from './kernel/identity/contract.module.js'
 import { ResolveModule } from './kernel/identity/resolve.module.js'
 import { MergeModule } from './kernel/identity/merge/merge.module.js'
 import { OnboardingModule } from './kernel/identity/onboarding/onboarding.module.js'
+import { MobilizationModule } from './kernel/identity/onboarding/mobilization.module.js'
 import { LookupsModule } from './kernel/lookups/lookups.module.js'
 import { PriceListModule } from './kernel/org/price-list.module.js'
 import { IamPhase1Module } from './kernel/iam/iam-phase1.module.js'
@@ -57,7 +58,8 @@ import { EventsController } from './platform/sse.js'
   //   IdentityModule   P1-T05 persons · identifiers        ContractModule   P1-T06
   //   ResolveModule    P1-T07 resolve · sightings          MergeModule      P1-T08
   //   LookupsModule    P1-T04 A-6 catalogue · A-5 titles   PriceListModule  P1-T04
-  //   IamPhase1Module  P1-T09 A-13 · A-18 · delegations    OnboardingModule P1-T10
+  //   IamPhase1Module  P1-T09 A-13 · A-18 · delegations    OnboardingModule P1-T10a
+  //   MobilizationModule P1-T10b bulk mobilization
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     IdentityModule,
@@ -65,6 +67,7 @@ import { EventsController } from './platform/sse.js'
     ResolveModule,
     MergeModule,
     OnboardingModule,
+    MobilizationModule,
     LookupsModule,
     PriceListModule,
     IamPhase1Module,

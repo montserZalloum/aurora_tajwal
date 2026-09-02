@@ -483,44 +483,19 @@ export function siteProfileApply(
 
 // ------------------------------------------------------------------ factories
 //
-// The gate specs call these. Each body throws from the FACTORY rather than returning an
-// object of throwing methods, the way `kernel/rules` does. Parameters are `_`-prefixed
-// only because `noUnusedParameters` is on (tsconfig.base.json) and nothing reads them
-// yet; the names without the underscore are the contract, and the implementer drops the
-// underscore along with the throw.
+// Split across three per-lane files for the reason `kernel/org/org.factories.ts` and
+// `kernel/identity/contract.factories.ts` exist: this module's work is three tasks
+// (P1-T10a onboarding, documents, disbursement and sightings; P1-T10b bulk mobilization;
+// P1-T10c `site_profile.apply`), and three lanes editing one factory block in one working
+// tree is how a wave loses work. Each body still throws from the FACTORY rather than
+// returning an object of throwing methods, the way `kernel/rules` does, so a red test says
+// "P1-T10a has not run" and not "not a function".
 
-export function createOnboardingService(_deps: {
-  objects: ObjectStore
-  ocr: OcrAssist
-}): OnboardingService {
-  throw new Error('P1-T10 has not run: field onboarding is declared but not implemented')
-}
-
-/**
- * The stub provider: the fields the E-7 prototype shows, with confidences, and no network
- * call. It is the ONLY implementation phase 1 ships, and the interface above is what a
- * real provider will later satisfy.
- */
-export function createStubOcrAssist(): OcrAssist {
-  throw new Error('P1-T10 has not run: the OCR stub is declared but not implemented')
-}
-
-export function createMobilizationService(): MobilizationService {
-  throw new Error('P1-T10 has not run: bulk mobilization is declared but not implemented')
-}
-
-export function createDocumentService(_deps: { objects: ObjectStore }): DocumentService {
-  throw new Error('P1-T10 has not run: person documents are declared but not implemented')
-}
-
-export function createDisbursementService(): DisbursementService {
-  throw new Error(
-    'P1-T10 has not run: disbursement profiles are declared but not implemented',
-  )
-}
-
-export function createUnresolvedBadgeService(): UnresolvedBadgeService {
-  throw new Error(
-    'P1-T10 has not run: unresolved badge sightings are declared but not implemented',
-  )
-}
+export {
+  createDisbursementService,
+  createDocumentService,
+  createOnboardingService,
+  createStubOcrAssist,
+  createUnresolvedBadgeService,
+} from './onboarding.factories.js'
+export { createMobilizationService } from './mobilization.factories.js'
