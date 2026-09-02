@@ -2,6 +2,13 @@ import { Module } from '@nestjs/common'
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core'
 import { ConfigModule } from '@nestjs/config'
 import { IdentityModule } from './kernel/identity/identity.module.js'
+import { ContractModule } from './kernel/identity/contract.module.js'
+import { ResolveModule } from './kernel/identity/resolve.module.js'
+import { MergeModule } from './kernel/identity/merge/merge.module.js'
+import { OnboardingModule } from './kernel/identity/onboarding/onboarding.module.js'
+import { LookupsModule } from './kernel/lookups/lookups.module.js'
+import { PriceListModule } from './kernel/org/price-list.module.js'
+import { IamPhase1Module } from './kernel/iam/iam-phase1.module.js'
 import { AuditController } from './kernel/audit/audit.controller.js'
 import { OverrideController } from './kernel/audit/override.controller.js'
 import { ReasonCodeController } from './kernel/audit/reason-code.controller.js'
@@ -43,10 +50,25 @@ import { EventsController } from './platform/sse.js'
  * catches whatever any of the above — or a handler — throws.
  */
 @Module({
-  // P1-T05 ships its controllers as their own Nest module rather than adding them to the
-  // list below, so that three phase-1 lanes working in one tree never collide on this
-  // file. The orchestrator adds the import; the lane owns what is inside it.
-  imports: [ConfigModule.forRoot({ isGlobal: true }), IdentityModule],
+  // Each phase-1 lane ships its controllers as its OWN Nest module rather than adding them
+  // to the list below, so that lanes working in one tree never collide on this file. The
+  // orchestrator registers every lane's module here once, before the wave starts — empty
+  // to begin with — and the lane owns only what is inside its own module file.
+  //   IdentityModule   P1-T05 persons · identifiers        ContractModule   P1-T06
+  //   ResolveModule    P1-T07 resolve · sightings          MergeModule      P1-T08
+  //   LookupsModule    P1-T04 A-6 catalogue · A-5 titles   PriceListModule  P1-T04
+  //   IamPhase1Module  P1-T09 A-13 · A-18 · delegations    OnboardingModule P1-T10
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    IdentityModule,
+    ContractModule,
+    ResolveModule,
+    MergeModule,
+    OnboardingModule,
+    LookupsModule,
+    PriceListModule,
+    IamPhase1Module,
+  ],
   controllers: [
     HealthController,
     AuthController,

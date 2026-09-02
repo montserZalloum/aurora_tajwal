@@ -532,13 +532,26 @@ export async function seedLookupsFixture(
     { hourClass: 'overtime', unitRate: '3.7500' },
     { hourClass: 'rest_pay', unitRate: '5.0000' },
   ]
-  for (const item of priceItems) {
+  // `id` is explicit because migration 0108 replaced the business-key primary key with a
+  // surrogate one plus `archived_at`, so that removing a cell from the A-4 matrix archives
+  // it instead of needing a DELETE the app role does not have (INV-10). The fixture was
+  // written against 0102's shape and kept inserting without an id, which failed the NOT
+  // NULL added by 0108 — one fixture defect that reddened every spec that seeds a price
+  // list, in eleven different-looking ways (P1-FIX-03).
+  for (const [index, item] of priceItems.entries()) {
     await ownerPool().query(
       `INSERT INTO price_list_item
-         (price_list_id, billing_title_id, grade_id, hour_class, unit_rate, uom)
-       VALUES ($1, $2, $3, $4, $5::numeric, 'hour')
+         (id, price_list_id, billing_title_id, grade_id, hour_class, unit_rate, uom)
+       VALUES ($1, $2, $3, $4, $5, $6::numeric, 'hour')
        ON CONFLICT DO NOTHING`,
-      [priceListId, billingTitleId, gradeIds[2], item.hourClass, item.unitRate],
+      [
+        fixtureId('PLIT', n * 10 + index),
+        priceListId,
+        billingTitleId,
+        gradeIds[2],
+        item.hourClass,
+        item.unitRate,
+      ],
     )
   }
 

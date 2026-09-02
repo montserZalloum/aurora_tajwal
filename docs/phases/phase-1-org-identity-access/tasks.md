@@ -1,6 +1,6 @@
 # Phase 1 — tasks
 
-Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Kimi K3 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours (≤ 2 h each). Test paths are under `api/test/` unless stated.
+Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Sonnet 5 always, from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours (≤ 2 h each). Test paths are under `api/test/` unless stated.
 
 ## Wave 0 — orchestrator only
 
@@ -9,7 +9,7 @@ Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implem
 | P1-T01 | Migrations shape + contracts + seed skeleton | orchestrator | phase 0 gate green | `api/db/migrations/0101_org.sql` `0102_lookups.sql` `0103_identity.sql` `0104_person_adjacent.sql` (disbursement, documents, onboarding, mobilization, sightings, merge candidates) `0105_iam_completion.sql` (delegation, external_user_link, user_account FKs, contract `external_reverify_days`, `quotation_id`, `correction_policy`) `0106_triggers.sql` (draft-person contract guard, primary-contract partial index); `packages/contracts/src/{org,lookups,identity,onboarding,users}.ts` Zod schemas; `api/db/seed/p1/*.ts` skeleton with the witness ids | migrations apply on a fresh DB; `pnpm typecheck` green; the legal_entity migration lint passes for every new table |
 | P1-T02 | Failing tests | orchestrator | T01 | `cases/a/a01-four-id-chains.spec.ts` … `a10-structured-hire-dates.spec.ts`; `invariants/inv-08.spec.ts`; `gates/p1/two-concurrent-contracts.spec.ts`, `identity-resolution.spec.ts`, `merge.spec.ts`, `external-lifecycle.spec.ts`, `contract-cohort-source.spec.ts`, `audited-reads.spec.ts`, `scoped-external-rep.spec.ts`, `draft-person-guard.spec.ts`, `mobilization-preview.spec.ts`, `title-rate-not-in-money-path.spec.ts`, `movers-registered.spec.ts`, `profiles-complete-on-real-population.spec.ts`; `authz/matrix.ts` rows for this phase's entities and sensitive fields; `fixtures/p1/*` (witness persons, the 456-row batch, A8 memos) | every new test is red for the right reason; the matrix generator emits the new rows |
 
-## Wave 1 — backend fan-out (≤ 3 Kimi lanes + Sonnet for the rest)
+## Wave 1 — backend fan-out (Sonnet 5 lanes)
 
 | Id | Title | Owner | Depends | Files | Tests to make green | Notes for the brief |
 |---|---|---|---|---|---|---|
@@ -23,7 +23,7 @@ Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implem
 | P1-T10 | Field onboarding + bulk mobilization + `site_profile.apply` | implementer | T05, T06 | `api/src/kernel/identity/onboarding/*`, `mobilization/*`, `OcrAssist` interface + stub, `api/src/kernel/rules/site-profile.apply.ts` | `gates/p1/onboarding.spec.ts` (draft cannot hold a contract; approve assigns the job number), `mobilization-preview.spec.ts` (four outcomes, `PreviewStale` 409), `a06-shutdown-ghost-rows.spec.ts` (batch half: 452 + 4), `site-profile-apply.spec.ts` | preview computed server-side; matching by ids only; documents via ObjectStore |
 | P1-T11 | Seeds | implementer | T01 (schema) | `api/db/seed/p1/*` (org, lookups, persons, contracts, identifiers, disbursement, witnesses, duplicates, sightings, users/roles/scopes) | `gates/p1/seed-idempotent.spec.ts`, `seed-witnesses.spec.ts` (every witness resolvable by job number) | role mapping from spec §6 incl. the two extra roles; national ids blank for 28 % as in the seed; `unconfirmed` tags none in this phase |
 
-## Wave 2 — screens (after wave 1; ≤ 3 Kimi lanes + Sonnet)
+## Wave 2 — screens (after wave 1; Sonnet 5 lanes)
 
 | Id | Title | Owner | Depends | Files | Tests | Notes |
 |---|---|---|---|---|---|---|
