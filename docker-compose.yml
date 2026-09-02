@@ -1,0 +1,36 @@
+# Dev + test PostgreSQL 16 for Tajwal (CONVENTIONS.md §2).
+# Production runs on a single Hostinger VPS (DD-2); see docker-compose.prod.yml (P0-T18).
+services:
+  postgres:
+    image: postgres:16
+    container_name: tajwal-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tajwal}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tajwal}
+      POSTGRES_DB: ${POSTGRES_DB:-tajwal_dev}
+      # Business dates are computed in Asia/Amman by the application (platform/time.ts).
+      # The server session timezone stays UTC — CONVENTIONS.md §3.
+      TZ: UTC
+      PGTZ: UTC
+    command:
+      - postgres
+      - -c
+      - timezone=UTC
+      - -c
+      - max_connections=100
+      - -c
+      - shared_buffers=256MB
+    ports:
+      - '${POSTGRES_PORT:-5433}:5432'
+    volumes:
+      - tajwal-pgdata:/var/lib/postgresql/data
+      - ./scripts/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-tajwal} -d ${POSTGRES_DB:-tajwal_dev}']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  tajwal-pgdata:

@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "tsBuildInfoFile": "dist/.tsbuildinfo",
+
+    // PD-7: these files were moved verbatim from `app/src/data`, which compiles
+    // under the prototype's looser config. This package is fake demo data — no
+    // money code, no rules, nothing the invariants govern — so it keeps `strict`
+    // but not `noUncheckedIndexedAccess`. `api/` and `packages/contracts` keep it
+    // on: that is where Money, Hours and the classification buckets live.
+    "noUncheckedIndexedAccess": false
+  },
+  "include": ["src"],
+  "references": [{ "path": "../contracts" }]
+}

@@ -20,3 +20,16 @@ venv/
 # Claude local state
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
+
+# Workspace build output
+*.tsbuildinfo
+.turbo/
+api/dist/
+api/.tsbuild/
+packages/*/dist/
+
+# Local environment and runtime state
+.env
+.env.*
+!.env.example
+.data/

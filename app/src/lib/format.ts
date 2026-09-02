@@ -36,7 +36,9 @@ export const DAYS_AR = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 
 /** Weekday letter for a yyyy-MM-dd date, used by every calendar strip. */
 export const dayOfWeekAr = (iso: string) => DAYS_AR[new Date(iso + 'T00:00:00').getDay()]
 
-export const daysInMonth = (year: number, month1: number) => new Date(year, month1, 0).getDate()
-
-export const isoDay = (year: number, month1: number, day: number) =>
-  `${year}-${String(month1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+/**
+ * `daysInMonth` and `isoDay` moved to `packages/seed-data` in P0-T01 (PD-7) so the
+ * dataset package does not depend on `app`. Re-exported here; the public API of
+ * this module is unchanged.
+ */
+export { daysInMonth, isoDay } from '@tajwal/seed-data'

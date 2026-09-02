@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "oxc", "unicorn", "import"],
+  "categories": { "correctness": "error", "suspicious": "warn", "perf": "warn" },
+  "env": { "node": true, "es2024": true },
+  "ignorePatterns": ["**/dist/**", "**/node_modules/**", "app/**"],
+  "rules": {
+    "no-console": "off",
+    "typescript/no-explicit-any": "warn",
+
+    // NestJS modules are decorated classes with no members.
+    "typescript/no-extraneous-class": ["error", { "allowWithDecorator": true }],
+    // `import 'reflect-metadata'` is the documented Nest bootstrap.
+    "import/no-unassigned-import": "off",
+    // api/src/<layer>/<module>/index.ts is the module map of CONVENTIONS §1;
+    // a module's file stays a comment until its phase fills it in.
+    "unicorn/no-empty-file": "off",
+    // Polling a readiness probe is sequential on purpose.
+    "no-await-in-loop": "off"
+  }
+}

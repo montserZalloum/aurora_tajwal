@@ -1,0 +1,54 @@
+name: gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: tajwal
+          POSTGRES_PASSWORD: tajwal
+          POSTGRES_DB: tajwal_dev
+          TZ: UTC
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -U tajwal"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      DATABASE_URL: postgres://tajwal:tajwal@localhost:5433/tajwal_dev
+      TEST_DATABASE_URL: postgres://tajwal:tajwal@localhost:5433/tajwal_test
+      SESSION_SECRET: ci-session-secret-not-used-outside-ci
+      BUSINESS_TIMEZONE: Asia/Amman
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: create the test database
+        run: |
+          PGPASSWORD=tajwal psql -h localhost -p 5433 -U tajwal -d tajwal_dev \
+            -c "SELECT 'CREATE DATABASE tajwal_test' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname='tajwal_test')\gexec"
+
+      - run: pnpm db:migrate
+
+      - name: gate
+        run: pnpm gate

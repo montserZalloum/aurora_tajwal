@@ -1,0 +1,13 @@
+packages:
+  - 'api'
+  - 'app'
+  - 'packages/*'
+
+# Dependency install scripts we have decided about explicitly (pnpm 11 gates these).
+# argon2 compiles a native addon for password hashing (PD-3); @swc/core and esbuild
+# fetch their platform binary. @scarf/scarf is install telemetry — deliberately off.
+allowBuilds:
+  '@scarf/scarf': false
+  '@swc/core': true
+  argon2: true
+  esbuild: true

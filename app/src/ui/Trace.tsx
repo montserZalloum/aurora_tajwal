@@ -2,16 +2,14 @@ import { useState } from 'react'
 import { HelpCircle, ChevronLeft } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { Num } from './Num'
+import type { TraceStep } from '@tajwal/contracts'
 
-export type TraceStep = {
-  /** Which layer of the rules engine produced this (PRD §4.5). */
-  layer: 'مدخل' | 'استهداف' | 'أولوية' | 'قالب' | 'تجاوز' | 'ناتج'
-  label: string
-  detail?: React.ReactNode
-  value?: number
-  unit?: string
-  ruleRef?: string
-}
+/**
+ * The step shape moved to `@tajwal/contracts` in P0-T01 so the API's
+ * `resolution_trace.steps` and this renderer share one type (phase-0 spec §2.3).
+ * Re-exported here: pages keep importing `TraceStep` from `../../ui/Trace`.
+ */
+export type { TraceStep, TraceStepLayer } from '@tajwal/contracts'
 
 /**
  * G1 / PRD §4.5 — "لماذا هذا الرقم؟". Every payslip, billing and classification
