@@ -111,6 +111,7 @@ export const PERMISSIONS = [
   'rules.rule_template.read',
   'rules.rule_template.create',
   'rules.site_profile.read',
+  'rules.site_profile.apply',
   'rules.site_profile.clone',
   'rules.site_profile.update',
   'rules.trace.read',
@@ -292,6 +293,17 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
   },
   // Forking opens the draft you are about to write in — an authoring act, and the
   // first half of the authoring/activation split.
+  // Applying a shipped profile to a site forks the running system set and authors the
+  // profile's rules onto the draft, retargeted (§2.7, PD-32). Its own code rather than
+  // `rules.rule_set.fork`, because «configure this site from the Phosphate profile» is a
+  // different act from «open a draft», and A-11 is a different screen from A-9 — a role
+  // that may do one and not the other has to be expressible. Same holders as fork today;
+  // the point is that they can diverge without a code change.
+  'rules.site_profile.apply': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
   'rules.rule_set.fork': {
     super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
     department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
@@ -986,6 +998,7 @@ export function rolesAllowed(permission: PermissionCode): RoleCode[] {
  */
 export const RULE_AUTHORING_PERMISSIONS = [
   'rules.rule_set.fork',
+  'rules.site_profile.apply',
   'rules.rule.create',
   'rules.rule.update',
   'rules.rule.archive',
