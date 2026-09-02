@@ -11,11 +11,23 @@ import { dbConfig } from './config.js'
  * parses them. pg's default is already a string for NUMERIC, but the parser is set
  * explicitly here because a future pg release flipping that default would silently
  * put every amount through a JS float — the one thing INV-5 exists to prevent.
+ *
+ * DATE columns stay strings for the same shape of reason, and it is not hypothetical:
+ * pg's default turns a DATE into a JS `Date` at local midnight in the PROCESS's
+ * timezone, so `expires_on = 2031-01-01` read in Asia/Amman arrives as
+ * `2030-12-31T21:00:00.000Z` — a day earlier than the row says, in a codebase where a
+ * day is a unit of pay, a contract boundary and a badge's validity. CONVENTIONS §3 puts
+ * every business-date conversion in one helper (`platform/time.ts`) precisely so that no
+ * layer does it incidentally; a driver doing it on the way out of the database is that
+ * layer. Every repository already casts `::text`, which is belt beside these braces —
+ * this is what protects the read that forgets, and one did (P1-FIX-12).
  */
 const NUMERIC_OID = 1700
 const INT8_OID = 20
+const DATE_OID = 1082
 pg.types.setTypeParser(NUMERIC_OID, (value) => value)
 pg.types.setTypeParser(INT8_OID, (value) => value)
+pg.types.setTypeParser(DATE_OID, (value) => value)
 
 let pool: pg.Pool | undefined
 

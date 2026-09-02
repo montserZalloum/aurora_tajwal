@@ -1,3 +1,5 @@
+import { PgDisbursementService } from './disbursement.service.js'
+import { PgDocumentService } from './document.service.js'
 import type {
   DisbursementService,
   DocumentService,
@@ -6,14 +8,17 @@ import type {
   OnboardingService,
   UnresolvedBadgeService,
 } from './index.js'
+import { createStubOcr } from './onboarding.ocr.js'
+import { PgOnboardingService } from './onboarding.service.js'
+import { PgUnresolvedBadgeService } from './unresolved-badge.service.js'
 
 /** P1-T10a's factories. See `./index.ts`'s factory note for why they live here. */
 
-export function createOnboardingService(_deps: {
+export function createOnboardingService(deps: {
   objects: ObjectStore
   ocr: OcrAssist
 }): OnboardingService {
-  throw new Error('P1-T10a has not run: field onboarding is declared but not implemented')
+  return new PgOnboardingService(deps)
 }
 
 /**
@@ -22,19 +27,17 @@ export function createOnboardingService(_deps: {
  * what a real provider will later satisfy.
  */
 export function createStubOcrAssist(): OcrAssist {
-  throw new Error('P1-T10a has not run: the OCR stub is declared but not implemented')
+  return createStubOcr()
 }
 
-export function createDocumentService(_deps: { objects: ObjectStore }): DocumentService {
-  throw new Error('P1-T10a has not run: person documents are declared but not implemented')
+export function createDocumentService(deps: { objects: ObjectStore }): DocumentService {
+  return new PgDocumentService(deps)
 }
 
 export function createDisbursementService(): DisbursementService {
-  throw new Error('P1-T10a has not run: disbursement profiles are declared but not implemented')
+  return new PgDisbursementService()
 }
 
 export function createUnresolvedBadgeService(): UnresolvedBadgeService {
-  throw new Error(
-    'P1-T10a has not run: unresolved badge sightings are declared but not implemented',
-  )
+  return new PgUnresolvedBadgeService()
 }

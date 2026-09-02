@@ -1,0 +1,197 @@
+import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  type PersonDocument,
+  type UploadDocumentInput,
+} from '@tajwal/contracts'
+import { ulid } from 'ulid'
+import { appPool } from '../../../platform/db/pool.js'
+import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import type { DocumentService, ObjectStore, UploadedFile } from './index.js'
+import {
+  archiveDocument,
+  insertDocument,
+  listDocumentRows,
+  mapPersonDocument,
+  readDocumentRowOrThrow,
+  verifyDocument,
+} from './document.repository.js'
+import { auditAs } from './onboarding.audit.js'
+import { requireReason } from './onboarding.errors.js'
+
+/**
+ * `DocumentService` — the E-2 file's documents and the bytes behind them (P1-T10a,
+ * spec §1.3, §4 and §7; FR-EMP-8).
+ *
+ * The whole of this file is one sentence with two halves: **the bytes go to the
+ * ObjectStore and the ROW stores only the key**. A `person_document` carrying a
+ * photograph would be the database disk filling on the box the third meeting §5.5 sized,
+ * and it would take payroll down with it — which is why `gates/p1/onboarding.spec.ts`
+ * asserts the absence of a `bytea` column against `information_schema` rather than
+ * trusting anybody to remember.
+ *
+ * The ceiling and the type check live HERE, before the put, and not only in a multipart
+ * interceptor's options: E-7's upload, E-2's upload and any later importer all arrive
+ * through this function, and a limit configured on one route is a limit the second route
+ * does not have.
+ */
+
+/** Spec §7: image and PDF only. A client-declared type is a claim; this is the part's own header. */
+const ALLOWED_CONTENT_TYPE = /^(image\/[a-z0-9.+-]+|application\/pdf)$/i
+
+/** Spec §7: 10 MB. A tablet photograph is ~3 MB; a scan of a passport booklet is not 60. */
+export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024
+
+/** Everything this module puts on the volume goes in one bucket, named for what it is. */
+export const DOCUMENT_BUCKET = 'person-documents'
+
+/**
+ * The upload policy, refused BEFORE a single byte reaches the volume or the ledger.
+ * Ordering is the point: a size check after the put is a disk that fills anyway and a
+ * ledger row nothing points at.
+ */
+export function assertUploadable(file: UploadedFile): void {
+  const fields: Array<{ path: string; code: string; message_ar: string; message_en: string }> = []
+  if (file.bytes.byteLength > MAX_DOCUMENT_BYTES) {
+    fields.push({
+      path: 'file',
+      code: 'too_big',
+      message_ar: 'الحد الأقصى لحجم الوثيقة ١٠ ميغابايت',
+      message_en: `a document is at most ${MAX_DOCUMENT_BYTES} bytes; this one is ${file.bytes.byteLength}`,
+    })
+  }
+  if (!ALLOWED_CONTENT_TYPE.test(file.contentType)) {
+    fields.push({
+      path: 'file',
+      code: 'unsupported_type',
+      message_ar: 'يُقبل من الوثائق الصور وملفات PDF فقط',
+      message_en: `a document is an image or a PDF; this one is ${file.contentType}`,
+    })
+  }
+  if (fields.length === 0) return
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 422,
+    messageAr: 'الوثيقة غير مقبولة',
+    messageEn: fields.map((field) => field.message_en).join('; '),
+    details: { fields },
+  })
+}
+
+/**
+ * The single write path both upload endpoints use — `POST /persons/{id}/documents` and
+ * `POST /onboarding/{id}/documents`. E-7's row hangs off the draft's PERSON rather than
+ * off the draft, so the documents survive approval without being moved: the same
+ * photograph is still on the man's E-2 file two years later.
+ *
+ * The put happens INSIDE the transaction. `person_document.object_key` REFERENCES
+ * `stored_object(key)`, and the ledger row the adapter writes has to be visible to the
+ * insert that follows it; a rollback then leaves bytes on the volume that nothing points
+ * at, which is the harmless half of the pair.
+ */
+export async function writePersonDocument(
+  deps: { objects: ObjectStore },
+  personId: string,
+  input: UploadDocumentInput,
+  file: UploadedFile,
+  by: string,
+): Promise<PersonDocument> {
+  assertUploadable(file)
+
+  return inTransaction(async (tx: Tx) => {
+    const stored = await deps.objects.put({ bucket: DOCUMENT_BUCKET, file, uploadedBy: by })
+    const id = ulid()
+    await insertDocument(tx, {
+      id,
+      personId,
+      kind: input.kind,
+      objectKey: stored.key,
+      // The STORE's answer, not the caller's: the stored object is the fact.
+      contentType: stored.contentType,
+      uploadedBy: by,
+      expiresOn: input.expires_on,
+    })
+    const row = await readDocumentRowOrThrow(tx, id)
+    const document = mapPersonDocument(row)
+
+    await auditAs(tx, by, {
+      entityType: 'person_document',
+      entityId: id,
+      action: 'create',
+      before: null,
+      after: document,
+    })
+    return document
+  })
+}
+
+export class PgDocumentService implements DocumentService {
+  constructor(private readonly deps: { objects: ObjectStore }) {}
+
+  /**
+   * §7.3: reads of a person's documents are audited like every other person read — the
+   * list of what a man's file CONTAINS is itself information about him, whatever the
+   * bytes say.
+   */
+  async list(personId: string, by: string): Promise<PersonDocument[]> {
+    const rows = await listDocumentRows(appPool(), personId)
+    await auditAs(appPool(), by, {
+      entityType: 'person',
+      entityId: personId,
+      action: 'read',
+      before: null,
+      after: { documents: rows.map((row) => row.id) },
+    })
+    return rows.map(mapPersonDocument)
+  }
+
+  async upload(
+    personId: string,
+    input: UploadDocumentInput,
+    file: UploadedFile,
+    by: string,
+  ): Promise<PersonDocument> {
+    return writePersonDocument(this.deps, personId, input, file, by)
+  }
+
+  /** A human confirms the scan is what it claims to be. Nothing else sets `verified_at`. */
+  async verify(documentId: string, by: string): Promise<PersonDocument> {
+    return inTransaction(async (tx) => {
+      const before = mapPersonDocument(await readDocumentRowOrThrow(tx, documentId))
+      await verifyDocument(tx, documentId, by)
+      const after = mapPersonDocument(await readDocumentRowOrThrow(tx, documentId))
+      await auditAs(tx, by, {
+        entityType: 'person_document',
+        entityId: documentId,
+        action: 'update',
+        before,
+        after,
+      })
+      return after
+    })
+  }
+
+  /**
+   * INV-10: a superseded document is ARCHIVED and never deleted — the app role has no
+   * DELETE grant, and the scan that was replaced is still the evidence behind the
+   * identity that was accepted at the time. The reason is mandatory for the same reason
+   * a rejection's is: «تم» on a struck-through passport tells nobody why.
+   */
+  async archive(documentId: string, by: string, reason: string): Promise<PersonDocument> {
+    const given = requireReason('document.archive', reason, { document_id: documentId })
+    return inTransaction(async (tx) => {
+      const before = mapPersonDocument(await readDocumentRowOrThrow(tx, documentId))
+      await archiveDocument(tx, documentId)
+      const after = mapPersonDocument(await readDocumentRowOrThrow(tx, documentId))
+      await auditAs(tx, by, {
+        entityType: 'person_document',
+        entityId: documentId,
+        action: 'archive',
+        before,
+        after,
+        reason: given,
+      })
+      return after
+    })
+  }
+}

@@ -268,7 +268,13 @@ describe('E-7 · a document lands in the ObjectStore and in person_document', ()
       expires_on: string | null
       archived_at: string | null
     }>(
-      `SELECT person_id, kind, object_key, content_type, uploaded_by, expires_on, archived_at
+      // `expires_on::text` because the column is a DATE and node-pg hands a DATE back as a
+      // JS `Date` in the driver's own timezone — `2031-01-01` arrives as
+      // `2030-12-31T21:00:00.000Z` in Asia/Amman, a day earlier than the row says. Every
+      // other dated read in this suite already casts; this one did not, and it was
+      // asserting the driver's timezone rather than the document's expiry.
+      `SELECT person_id, kind, object_key, content_type, uploaded_by,
+              expires_on::text AS expires_on, archived_at
          FROM person_document WHERE id = $1`,
       [document.id],
     )
