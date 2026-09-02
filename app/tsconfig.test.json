@@ -1,0 +1,24 @@
+{
+  /*
+   * `app/test` was in NO tsconfig at all until P1-FIX-16, so `pnpm typecheck` — which the
+   * gate runs and which `tsc -b` drives from `tsconfig.json`'s references — never looked at
+   * a single line of it. `tsconfig.app.json` includes only `src`. The api workspace has no
+   * such hole (`api/tsconfig.json` covers `test`, which is why a type error in a spec there
+   * fails the gate), and the difference went unnoticed while `app/test` held five files.
+   * It now holds twenty-two and about a megabyte of TypeScript: the sixteen screen specs are
+   * the SPECIFICATION seven wiring lanes work to, and a specification the compiler has never
+   * read is one that can say something the types make impossible.
+   *
+   * Split from the app project rather than folded into it because the two have different
+   * globals — the specs are a jsdom+vitest environment with `node` types, the app is a
+   * browser bundle — and because `noUnusedLocals` over a test file is a different bargain
+   * from `noUnusedLocals` over a component.
+   */
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo",
+    "types": ["vite/client", "node"],
+    "composite": true
+  },
+  "include": ["test", "src"]
+}

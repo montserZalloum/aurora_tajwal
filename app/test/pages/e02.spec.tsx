@@ -1,0 +1,1291 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type {
+  DisbursementProfile,
+  EmploymentContractRow,
+  PersonDocument,
+  PersonIdentifierRow,
+  PersonRow,
+} from '@tajwal/contracts'
+import E02EmployeeFile from '../../src/pages/employee/E02EmployeeFile'
+import { FEATURED } from '../../src/data'
+import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+
+/**
+ * E-2 «ملف الموظف» against the real API (spec §5, the E-2 bullet).
+ *
+ * Automates gate.md §3 check 2 in full — *"E-2 for عتويل: two contracts listed with
+ * rates as monospace LTR strings; the SS wage is visible for HR. As a site supervisor
+ * the same file shows «•••» for the SS wage and the national id"* — and the E-2 half
+ * of check 10, *"set `person.national_id` to hidden for site supervisors → E-2 as the
+ * supervisor no longer shows the key at all"*. What is left for a human at the gate is
+ * confirming it against a running server with two real logins, not discovering whether
+ * masking survives the trip to the pixel.
+ *
+ * The screen is approved UI (PD-6): it is wired in place, never rewritten. Today it
+ * reads `FEATURED` and the module-level `INITIAL_DOCS` / `CANDIDATE_TAGS` constants in
+ * `E02EmployeeFile.tsx` — one invented man, حسن كامل المومني, job number 80010 — so
+ * every assertion below about API data fails. That is the point.
+ *
+ * Four things this file exists to pin down, because each of them is a way the file of a
+ * real person goes wrong quietly:
+ *
+ *   **A mask is the server's answer, not the client's decoration.** PD-26: a masked
+ *   field arrives as the literal `'•••'` with a sibling `_masked` map, and a HIDDEN
+ *   field's key is ABSENT. So the page renders exactly what arrived, has no path that
+ *   could un-mask it, and cannot tell "hidden from you" from "never recorded" — which is
+ *   deliberate. `A13Users.tsx` already invents its own `•••.•••` for an invisible amount;
+ *   E-2 doing the same would show a mask the server did not send, over a value the server
+ *   may not have masked.
+ *
+ *   **Tags belong to the CONTRACT.** PD-10 and PD-33, third meeting §5.4: the PRD's
+ *   `person.tags[]` column was deliberately not created. عتويل holds two contracts and
+ *   the rules that price them target the contract's tags — merging both sets onto the man
+ *   is how one contract's night-shift premium starts paying the other one.
+ *
+ *   **Money and rates are STRINGS.** `"1.2500"` and `"2.2500"` are عتويل's two live
+ *   hourly rates (case A2, س53). A round trip through `Number()` and the prototype's
+ *   three-decimal `fmtMoney` renders `"1.250"`, which looks right and is not what the
+ *   contract says.
+ *
+ *   **Every read of this file is an audit event.** CONVENTIONS §4 and spec §2.7: the
+ *   person, the contracts, the disbursement profile and the documents are all audited
+ *   reads. That has a UI consequence — a page that re-fetches the man on every tab click
+ *   writes audit rows no human caused, and the gate counts those rows.
+ *
+ * Two deliberate choices worth stating once:
+ *
+ *   `fetch` is stubbed with `vi.stubGlobal`, not msw. tasks.md suggests msw; msw is not
+ *   installed and `app/test/api-client.spec.ts`, `auth-boundary.spec.tsx` and the five p0
+ *   page specs already share a working fetch-stub pattern. One convention beats two.
+ *
+ *   Every mocked payload is the shape the server really sends, taken from the landed
+ *   controllers and the Zod schemas rather than invented — and typed against
+ *   `@tajwal/contracts` so the compiler says so: `PersonRow` from
+ *   `PersonController.get`, `PersonIdentifierRow[]` from `listIdentifiers` (a BARE
+ *   ARRAY — that endpoint has no envelope), `ListResponse<EmploymentContractRow>` from
+ *   `PersonContractController.forPerson`, the projected `DisbursementProfile` from
+ *   `DisbursementController.get` (which answers `null`, not 404, for a man with no
+ *   channel yet), and `PersonDocument[]` from `PersonDocumentController.list`.
+ *
+ * `GET /persons/{id}/contracts` is stubbed here although the task list names four
+ * endpoints: gate.md §3.2's first clause is about the two contracts and their rates, and
+ * PD-10's tags are joined onto the contract row. A spec that left it out could not
+ * automate the check it is named after. Site, department and job-title NAMES are not
+ * asserted — the contract row carries ids, and resolving them against the org lookups is
+ * E-3's brief, not this screen's.
+ */
+
+function screenDef(id: string): ScreenDef {
+  const found = SCREENS.find((entry) => entry.id === id)
+  if (!found) throw new Error(`${id} is missing from the screen registry`)
+  return found
+}
+
+const E2 = screenDef('E-2')
+
+// ── the fixture: عتويل علي سالم, case A2 ─────────────────────────────────────
+//
+// `api/db/seed/p1/witness-persons.ts` seeds him with master job number 82401, national
+// id 9990000002 and hire date 2026-05-01, holding two live Cementra «Other» contracts at
+// 1.2500 and 2.2500 hourly — two rows the source sheet claimed were both 2.25. gate.md
+// §3.2 opens his file twice, as HR and as a site supervisor, and asks whether the same
+// file says two different things about the same man. It has to.
+
+const ATWIL = '01PERSON000000000000ATWIL'
+const CONTRACT_A = '01CONTRACT0000000ATWIL001'
+const CONTRACT_B = '01CONTRACT0000000ATWIL002'
+const IDENT_JOB_NUMBER = '01IDENT00000000000ATWIL01'
+const IDENT_BADGE = '01IDENT00000000000ATWIL02'
+const IDENT_BIOTIME = '01IDENT00000000000ATWIL03'
+const PROFILE = '01DISBURSEMENT0000ATWIL01'
+const DOC_ID_SCAN = '01DOCUMENT00000000ATWIL01'
+const DOC_CONTRACT_SCAN = '01DOCUMENT00000000ATWIL02'
+const HR = '01USER0000000000000000001'
+
+const ATWIL_NAME = 'عتويل علي سالم'
+const ATWIL_JOB_NUMBER = '82401'
+const ATWIL_NATIONAL_ID = '9990000002'
+
+/**
+ * `GET /api/persons/{id}` as `hr` sees it — every maskable key present with its value.
+ *
+ * `ss_registered_wage` is a decimal string at `NUMERIC(18,4)`, so `"600.0000"` and not
+ * `600`: the four places are the column's, and a client that re-scales them has decided
+ * for itself how precisely the subscription wage was recorded.
+ */
+const atwilForHr: PersonRow = {
+  id: ATWIL,
+  legal_entity_id: 'TAJWAL',
+  master_job_number: ATWIL_JOB_NUMBER,
+  name_ar: ATWIL_NAME,
+  name_en: null,
+  national_id: ATWIL_NATIONAL_ID,
+  passport_no: null,
+  nationality_id: '01NATIONALITY000000000JOR',
+  hire_date: '2026-05-01',
+  birth_date: '1984-03-11',
+  gender: 'male',
+  status: 'active',
+  ss_registered_wage: '600.0000',
+  ss_enrolled: true,
+  ss_number: 'SS-82401',
+  fingerprint_exempt: false,
+  primary_contract_id: CONTRACT_A,
+  phone: '0790000002',
+  notes: null,
+  merged_into_person_id: null,
+  merged: false,
+  archived_at: null,
+  created_at: '2026-05-01T06:00:00.000Z',
+}
+
+/**
+ * The same man read by `site_supervisor` (spec §2.5's visibility matrix): the four
+ * sensitive keys come back as the literal `'•••'` with `_masked` naming them.
+ *
+ * The value is a sentinel and not `null` on purpose — a null would let the client say
+ * «لا يوجد رقم وطني» about a man whose national id is on file, and PD-26 exists because
+ * "you may not see this" and "this was never recorded" are different facts.
+ */
+const atwilForSupervisor: PersonRow = {
+  ...atwilForHr,
+  national_id: '•••',
+  passport_no: '•••',
+  birth_date: '•••',
+  ss_registered_wage: '•••',
+  _masked: {
+    national_id: true,
+    passport_no: true,
+    birth_date: true,
+    ss_registered_wage: true,
+  },
+}
+
+/**
+ * The same man again after gate.md §3.10 sets `person.national_id` to **hidden** for site
+ * supervisors: the key is gone from the JSON entirely and is named nowhere, `_masked`
+ * included. `project()` in `api/src/kernel/iam/index.ts` does exactly this — `continue`,
+ * no key, no marker — because mentioning a hidden field would confirm it exists.
+ */
+const atwilHiddenNationalId: PersonRow = {
+  ...atwilForSupervisor,
+  // A FRESH map, not the spread's shared reference: deleting a key out of the one
+  // `atwilForSupervisor` holds would quietly un-mask the national id for every other
+  // test in this file, and the two fixtures would stop being two fixtures.
+  _masked: { passport_no: true, birth_date: true, ss_registered_wage: true },
+}
+delete atwilHiddenNationalId.national_id
+
+/** The list envelope every list endpoint returns (CONVENTIONS §4, `ListResponse`). */
+function listOf<T>(rows: readonly T[]) {
+  return { rows, total_row_count: rows.length, totals: {} }
+}
+
+/**
+ * One live contract, exactly as `PersonContractController.forPerson` returns it. `tags`
+ * is joined from `tag_membership(subject_kind = 'contract')` at query time (PD-33) — it
+ * is not a column, and it is not on the person.
+ */
+function contractOf(overrides: Partial<EmploymentContractRow> & { id: string }): EmploymentContractRow {
+  return {
+    legal_entity_id: 'TAJWAL',
+    person_id: ATWIL,
+    site_id: '01SITE00000000000000CEM01',
+    department_id: '01DEPARTMENT000000CEM0004',
+    work_package_id: null,
+    job_title_id: '01JOBTITLE00000000000JT01',
+    grade_id: '01GRADE0000000000000GR01',
+    contract_type_id: '01CONTRACTTYPE0000000PERM',
+    attendance_type: 'شفتات',
+    effective_from: '2026-07-01',
+    effective_to: null,
+    pay_rate_kind: 'hourly',
+    pay_rate: '1.2500',
+    billing_title_id: null,
+    billing_rate: null,
+    overtime_eligible: true,
+    is_primary: false,
+    pay_model_override_id: null,
+    device_work_code: null,
+    supersedes_contract_id: null,
+    status: 'active',
+    closed_reason_code_id: null,
+    tags: [],
+    created_at: '2026-07-01T06:00:00.000Z',
+    ...overrides,
+  }
+}
+
+/**
+ * The two rows gate.md §3.2 asks a human to look at. Different titles at one site, which
+ * is legal and normal (FR-EMP-2); different rates, which is the case; and DIFFERENT TAG
+ * SETS, which is what makes the tags-per-contract assertion possible at all. «وردية
+ * ليلية» is true of one posting and not of the other, and a rule that pays a night
+ * premium targets the contract.
+ */
+const CONTRACT_TAGS = ['وردية ليلية', 'سكن مؤمن']
+
+const contractsForHr: EmploymentContractRow[] = [
+  contractOf({
+    id: CONTRACT_A,
+    pay_rate: '1.2500',
+    is_primary: true,
+    tags: ['وردية ليلية'],
+  }),
+  contractOf({
+    id: CONTRACT_B,
+    job_title_id: '01JOBTITLE00000000000JT02',
+    pay_rate: '2.2500',
+    tags: ['سكن مؤمن'],
+  }),
+]
+
+/** The same pair for a supervisory role: both rates masked (spec §2.5's field rows). */
+const contractsForSupervisor: EmploymentContractRow[] = contractsForHr.map((row) => ({
+  ...row,
+  pay_rate: '•••',
+  _masked: { pay_rate: true },
+}))
+
+/**
+ * `GET /api/persons/{id}/identifiers` — a BARE ARRAY, not an envelope
+ * (`PersonController.listIdentifiers` returns `PersonIdentifierRow[]`).
+ *
+ * Three chains, one row each per period (case A1): the internal reference that mirrors
+ * the master job number, a client badge scoped to a device serial, and a BioTime id
+ * scoped to a site. The two scopes are different columns because the two systems scope
+ * differently, and `valid_to: null` means still live — not "missing".
+ */
+const identifiersForAtwil: PersonIdentifierRow[] = [
+  {
+    id: IDENT_JOB_NUMBER,
+    person_id: ATWIL,
+    kind: 'internal_reference',
+    value: ATWIL_JOB_NUMBER,
+    scope_device_serial: null,
+    scope_site_id: null,
+    valid_from: '2026-05-01',
+    valid_to: null,
+    source: 'seed',
+    created_at: '2026-05-01T06:00:00.000Z',
+  },
+  {
+    id: IDENT_BADGE,
+    person_id: ATWIL,
+    kind: 'client_badge',
+    value: 'TB121',
+    scope_device_serial: 'CEM-DEV-01',
+    scope_site_id: null,
+    valid_from: '2026-05-01',
+    valid_to: '2026-07-01',
+    source: 'import',
+    created_at: '2026-05-01T06:00:00.000Z',
+  },
+  {
+    id: IDENT_BIOTIME,
+    person_id: ATWIL,
+    kind: 'biotime_id',
+    value: '12',
+    scope_device_serial: null,
+    scope_site_id: '01SITE00000000000000CEM01',
+    valid_from: '2026-07-01',
+    valid_to: null,
+    source: 'import',
+    created_at: '2026-07-01T06:00:00.000Z',
+  },
+]
+
+/** `GET /api/persons/{id}/disbursement` after `project()` — the bank channel, visible. */
+const disbursementForHr: DisbursementProfile = {
+  id: PROFILE,
+  person_id: ATWIL,
+  channel: 'bank',
+  bank_id: '01BANK000000000000000AHLI',
+  iban: 'JO94CBJO0010000000000131000302',
+  swift: 'CBJOJOAX',
+  account_name_en: 'ATWIL ALI SALEM',
+  exchange_house: null,
+  wallet_provider: null,
+  wallet_phone: null,
+  valid_from: '2026-05-01',
+  valid_to: null,
+}
+
+/**
+ * The projected shape a supervisory role gets. `_masked` is not on `DisbursementProfile`
+ * because it is not part of the row — `project()` adds it on the way out, per caller, so
+ * the read type is widened here exactly as far as the projector actually widens it.
+ */
+type ProjectedDisbursement = DisbursementProfile & {
+  _masked?: { iban?: true; wallet_phone?: true }
+}
+
+const disbursementForSupervisor: ProjectedDisbursement = {
+  ...disbursementForHr,
+  iban: '•••',
+  _masked: { iban: true },
+}
+
+/** `GET /api/persons/{id}/documents` — a bare array again, from `documents().list`. */
+const documentsForAtwil: PersonDocument[] = [
+  {
+    id: DOC_ID_SCAN,
+    person_id: ATWIL,
+    kind: 'id_passport',
+    object_key: 'person/01PERSON000000000000ATWIL/id-scan.jpg',
+    content_type: 'image/jpeg',
+    uploaded_by: HR,
+    uploaded_at: '2026-05-02T07:15:00.000Z',
+    verified_by: HR,
+    verified_at: '2026-05-03T08:00:00.000Z',
+    ocr_fields: null,
+    expires_on: '2031-05-01',
+    archived_at: null,
+  },
+  {
+    id: DOC_CONTRACT_SCAN,
+    person_id: ATWIL,
+    kind: 'contract_scan',
+    object_key: 'person/01PERSON000000000000ATWIL/contract.pdf',
+    content_type: 'application/pdf',
+    uploaded_by: HR,
+    uploaded_at: '2026-07-01T09:40:00.000Z',
+    verified_by: null,
+    verified_at: null,
+    ocr_fields: null,
+    expires_on: null,
+    archived_at: null,
+  },
+]
+
+/** `permission.guard.ts`'s refusal, envelope and Arabic message verbatim. */
+const PERMISSION_DENIED = {
+  code: 'PermissionDenied',
+  message_ar: 'ليست لديك صلاحية لهذا الإجراء',
+  message_en: 'this action requires one of: identity.person.read, portals.person.read',
+  details: { required: ['identity.person.read', 'portals.person.read'] },
+  trace_id: '01TRACE00000000000000E021',
+}
+
+// ── the fetch stub ──────────────────────────────────────────────────────────
+
+type Reply = { status?: number; body: unknown }
+type Route = {
+  method: string
+  path: RegExp
+  reply: Reply | ((match: RegExpExecArray, init: RequestInit) => Reply)
+}
+
+let routes: Route[] = []
+let calls: Array<{ method: string; url: string; init: RequestInit }> = []
+
+/** Later registrations win, so a test can override a default without unstubbing. */
+function serve(method: string, path: RegExp, reply: Route['reply']) {
+  routes.unshift({ method, path, reply })
+}
+
+let fetchMock: ReturnType<typeof vi.fn>
+
+beforeEach(() => {
+  routes = []
+  calls = []
+  fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
+    const url = String(input)
+    const method = (init.method ?? 'GET').toUpperCase()
+    calls.push({ method, url, init })
+
+    for (const route of routes) {
+      const match = route.path.exec(url)
+      if (!match || route.method !== method) continue
+      const { status = 200, body } = typeof route.reply === 'function' ? route.reply(match, init) : route.reply
+      // A response FACTORY, not a shared response: a body stream can be consumed
+      // once, and a real `fetch` hands back a fresh object per call
+      // (`app/test/api-client.spec.ts`). Two components reading the same query
+      // must not make the second one look broken.
+      return Promise.resolve(
+        new Response(JSON.stringify(body), {
+          status,
+          headers: { 'content-type': 'application/json' },
+        }),
+      )
+    }
+
+    // Nothing in this file answers that request. Returned as an envelope rather
+    // than thrown, so the failure shows up as an unhandled route in the message
+    // instead of being flattened into the client's generic NetworkError.
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          code: 'NoRouteInSpec',
+          message_ar: 'لا يوجد ردّ معرّف لهذا الطلب في هذا الاختبار',
+          message_en: `e02.spec.tsx has no route for ${method} ${url}`,
+        }),
+        { status: 501, headers: { 'content-type': 'application/json' } },
+      ),
+    )
+  })
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+const PERSON = new RegExp(`^/api/persons/${ATWIL}(\\?|$)`)
+const CONTRACTS = new RegExp(`^/api/persons/${ATWIL}/contracts(\\?|$)`)
+const IDENTIFIERS = new RegExp(`^/api/persons/${ATWIL}/identifiers(\\?|$)`)
+const DISBURSEMENT = new RegExp(`^/api/persons/${ATWIL}/disbursement(\\?|$)`)
+const DOCUMENTS = new RegExp(`^/api/persons/${ATWIL}/documents(\\?|$)`)
+
+/** The file as HR sees it: everything visible, both contracts live, a bank channel. */
+function serveAsHr() {
+  serve('GET', PERSON, { body: atwilForHr })
+  serve('GET', CONTRACTS, { body: listOf(contractsForHr) })
+  serve('GET', IDENTIFIERS, { body: identifiersForAtwil })
+  serve('GET', DISBURSEMENT, { body: disbursementForHr })
+  serve('GET', DOCUMENTS, { body: documentsForAtwil })
+}
+
+/** The same file as a site supervisor: the sensitive keys come back as `'•••'`. */
+function serveAsSupervisor() {
+  serveAsHr()
+  serve('GET', PERSON, { body: atwilForSupervisor })
+  serve('GET', CONTRACTS, { body: listOf(contractsForSupervisor) })
+  serve('GET', DISBURSEMENT, { body: disbursementForSupervisor })
+}
+
+/**
+ * The id reaches the page from the route. `src/nav/screens.ts` is not this task's file to
+ * edit and its `path` column is the flat `/employee/file`, so a wired E-1 row click can
+ * only carry the id as `?id=`; a later phase that gives the screen a `:id` segment must
+ * not break this spec either. Both are supplied and both resolve to the same person, so
+ * these tests constrain the DATA and not the plumbing that carries the id.
+ */
+function mount(personId: string = ATWIL) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[`${E2.path}/${personId}?id=${personId}`]}>
+        <Routes>
+          <Route path={`${E2.path}/:id`} element={<E02EmployeeFile screen={E2} />} />
+          <Route path={E2.path} element={<E02EmployeeFile screen={E2} />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+function callsTo(method: string, pattern: RegExp) {
+  return calls.filter((call) => call.method === method && pattern.test(call.url))
+}
+
+function headerOf(init: RequestInit, name: string): string | undefined {
+  return new Headers(init.headers as HeadersInit | undefined).get(name) ?? undefined
+}
+
+/**
+ * The value a control is showing: the selected option for a `Select`, `.value` otherwise.
+ * A form field's contents are not text nodes, so a leak that hides in an `<input value>`
+ * is invisible to `textContent` — and E-2 is a form.
+ */
+function controlText(el: Element): string {
+  if (el instanceof HTMLSelectElement) return el.selectedOptions[0]?.textContent ?? el.value
+  return (el as HTMLInputElement | HTMLTextAreaElement).value
+}
+
+/** Everything rendered on the page, form values included, whitespace-normalised. */
+function pageText(): string {
+  const controls = Array.from(document.querySelectorAll('input, textarea, select')).map(controlText)
+  return [document.body.textContent ?? '', ...controls].join(' ').replace(/\s+/g, ' ')
+}
+
+/** The same, for one row — a table cell in this design system is often a control. */
+function rowText(row: HTMLElement): string {
+  const controls = Array.from(row.querySelectorAll('input, textarea, select')).map(controlText)
+  return [row.textContent ?? '', ...controls].join(' ').replace(/\s+/g, ' ')
+}
+
+/**
+ * The five sections of the approved layout. Named by the words the prototype's own tab
+ * labels use, because PD-6 wires this screen in place — the labels are not the wiring
+ * lane's to rewrite, and a test that matched on an exact string would still be the wrong
+ * kind of brittle.
+ */
+const TABS = {
+  basic: /البيانات الأساسية/,
+  compliance: /الضمان|الامتثال/,
+  disbursement: /الصرف|المالية/,
+  identifiers: /معرّفات|الأجهزة/,
+  documents: /الوثائق|التاغات/,
+} as const
+
+function openTab(which: keyof typeof TABS) {
+  const [tab] = screen.queryAllByRole('button', { name: TABS[which] })
+  if (!tab) throw new Error(`E-2 has no «${which}» section to open`)
+  fireEvent.click(tab)
+}
+
+/**
+ * The wrapper of the field whose label matches, whatever primitive holds the value.
+ *
+ * A masked field SHOULD stop being an `<Input>` once it is wired — `ReadOnly` (DS-33) is
+ * what a value you may look at and not touch renders as. So these tests read the field
+ * through its label rather than through a control type, and stay true whichever of the
+ * two the wiring lane chooses.
+ */
+function fieldBox(label: RegExp): HTMLElement {
+  const found = Array.from(document.querySelectorAll('label')).find((node) =>
+    label.test((node.textContent ?? '').replace(/\s+/g, ' ')),
+  )
+  const box = found?.parentElement
+  if (!box) throw new Error(`E-2 shows no field labelled ${label} on the open section`)
+  return box
+}
+
+/** What a reader sees in that field: rendered text plus the value of any control in it. */
+function fieldText(label: RegExp): string {
+  return rowText(fieldBox(label)).trim()
+}
+
+/** Type into the first text control a field offers — how an operator edits it. */
+function typeInto(label: RegExp, value: string) {
+  const [input] = Array.from(
+    fieldBox(label).querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea'),
+  )
+  if (!input) throw new Error(`the field ${label} offers nothing to type into`)
+  fireEvent.change(input, { target: { value } })
+}
+
+/** Controls in that field an operator could actually type into and submit. */
+function editableControlsIn(label: RegExp): HTMLElement[] {
+  return Array.from(
+    fieldBox(label).querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+      'input, textarea, select',
+    ),
+  ).filter((el) => !el.disabled && !(el as HTMLInputElement).readOnly)
+}
+
+/**
+ * The contracts row carrying a given rate. Rows are located by the RATE rather than by
+ * an index because the two contracts differ by title id only — a number an accountant
+ * cannot point at — and the rate is what gate.md §3.2 asks a human to read off the row.
+ */
+function contractRow(rate: string): HTMLElement {
+  const row = screen.queryAllByRole('row').find((candidate) => rowText(candidate).includes(rate))
+  if (!row) {
+    throw new Error(
+      `E-2 shows no contract at ${rate} — the file is not reading GET /api/persons/{id}/contracts`,
+    )
+  }
+  return row
+}
+
+/**
+ * The identifier row carrying a given chain value (`TB121`, `12`, the job number).
+ *
+ * Matched EXACTLY — a control whose value is that string, or an element whose own text is
+ * that string — and never by substring, because the BioTime id `12` is a substring of the
+ * badge `TB121` on the row above it. That is not a quirk of this fixture: A1's whole point
+ * is that these are disjoint numbering spaces that look alike, and a lookup that answers
+ * with the wrong chain is the bug the screen exists to make visible.
+ */
+function identifierRow(value: string): HTMLElement {
+  const row = screen.queryAllByRole('row').find((candidate) => {
+    const controls = Array.from(candidate.querySelectorAll('input, textarea, select'))
+    if (controls.some((el) => controlText(el).trim() === value)) return true
+    return Array.from(candidate.querySelectorAll('*')).some(
+      (node) => (node.textContent ?? '').trim() === value,
+    )
+  })
+  if (!row) {
+    throw new Error(
+      `E-2 shows no identifier «${value}» — the chains are not coming from ` +
+        'GET /api/persons/{id}/identifiers',
+    )
+  }
+  return row
+}
+
+/**
+ * The kind a chain is presented AS — the selected option where the approved layout uses a
+ * `Select`, the row's own text otherwise. Reading the selection rather than the row is the
+ * difference between "the word appears somewhere in this row" and "this row is labelled
+ * that": every option of the prototype's kind select is in the DOM of every row.
+ */
+function identifierKindShown(row: HTMLElement): string {
+  const select = row.querySelector('select')
+  if (select) return select.selectedOptions[0]?.textContent ?? select.value
+  return row.textContent ?? ''
+}
+
+/**
+ * Hand the page a file however it asks for one. A file picker if there is one, the upload
+ * control otherwise, and a confirmation step if the approved layout adds one — so the
+ * assertions below are about the REQUEST that leaves, not about the shape of the dialogue.
+ */
+function uploadDocument(file: File) {
+  const picker = document.querySelector<HTMLInputElement>('input[type="file"]')
+  if (picker) {
+    Object.defineProperty(picker, 'files', {
+      configurable: true,
+      value: { 0: file, length: 1, item: (i: number) => (i === 0 ? file : null) },
+    })
+    fireEvent.change(picker)
+  } else {
+    const [control] = screen.queryAllByRole('button', { name: /رفع وثيقة|إضافة وثيقة/ })
+    if (control) fireEvent.click(control)
+  }
+  const [confirm] = screen.queryAllByRole('button', { name: /^(تأكيد|رفع)/ })
+  if (confirm) fireEvent.click(confirm)
+}
+
+/** Save whatever section is open. The approved layout has one primary action, Ctrl+S. */
+function save() {
+  const [button] = screen.queryAllByRole('button', { name: /حفظ/ })
+  if (button) fireEvent.click(button)
+}
+
+/** Wait until the man himself has arrived, so a test is not asserting on an empty frame. */
+async function waitForPerson() {
+  await waitFor(() =>
+    expect(
+      callsTo('GET', PERSON).length,
+      'E-2 never asked for GET /api/persons/{id} — it is still reading the FEATURED constant',
+    ).toBeGreaterThan(0),
+  )
+  await waitFor(() =>
+    expect(
+      screen.getAllByText(new RegExp(ATWIL_NAME)).length,
+      'the person the route names is not on screen',
+    ).toBeGreaterThan(0),
+  )
+}
+
+// ── the man himself (spec §5, §2.7) ─────────────────────────────────────────
+
+describe('the employee file comes from GET /api/persons/{id}', () => {
+  it('asks for the man the route names and shows his name, job number and hire date', async () => {
+    serveAsHr()
+    mount()
+
+    await waitFor(() =>
+      expect(
+        callsTo('GET', PERSON).length,
+        'E-2 sent no GET /api/persons/{id} — it opened a file without reading one',
+      ).toBeGreaterThan(0),
+    )
+
+    // Not decoration: the request IS the audit event (§2.7). A screen that renders a
+    // man's file from a cached list row has shown person-identifying data with nothing
+    // in `audit_event` to say who looked, which is the one thing §7.3 exists to prevent.
+    await waitFor(() => expect(screen.getAllByText(new RegExp(ATWIL_NAME)).length).toBeGreaterThan(0))
+
+    // The master job number is assigned once and never reused (§2.2); it is the number
+    // the payroll sheets, the memos and F3 all key on, so it is on the page as a code.
+    expect(pageText()).toContain(ATWIL_JOB_NUMBER)
+
+    // FR-MIG-2 / case A10: `hire_date` is NOT NULL precisely because end of service
+    // cannot be computed without it, and E-2 is where a human confirms it is right.
+    expect(fieldText(/تاريخ التعيين/)).toMatch(/2026-05-01|01\/05\/2026/)
+  })
+
+  it('has no trace of the prototype fixture left in it', async () => {
+    serveAsHr()
+    mount()
+    await waitForPerson()
+
+    // حسن كامل المومني, job number 80010, exists only in `FEATURED`. CONVENTIONS §6 is
+    // explicit that a wired screen DELETES its fake-data fallback rather than commenting
+    // it out, and this is why: a file that falls back on an invented man when a request
+    // fails puts one person's national id and insurance wage under another person's name.
+    expect(
+      screen.queryAllByText(FEATURED.name),
+      'the prototype employee is still being rendered — the screen is reading FEATURED',
+    ).toHaveLength(0)
+    expect(pageText(), 'the prototype job number is still on the page').not.toContain(FEATURED.jobNo)
+    if (FEATURED.nationalId) {
+      expect(pageText()).not.toContain(FEATURED.nationalId)
+    }
+    // `INITIAL_DOCS`'s three invented rows and `FEATURED.iban` go the same way.
+    expect(screen.queryAllByText('صورة شخصية حديثة')).toHaveLength(0)
+    expect(pageText()).not.toContain(FEATURED.iban)
+  })
+
+  it('does not re-read the man every time the operator changes section', async () => {
+    serveAsHr()
+    mount()
+    await waitForPerson()
+
+    const afterLoad = callsTo('GET', PERSON).length
+
+    // Each of these reads is an `audit_event(action = read, entity_type = person)` and
+    // the gate COUNTS them (§5, "the number of read audit events produced by the manual
+    // run"). Sections are tabs over one file, not five files: a `usePerson(id)` mounted
+    // inside each panel would write an audit row every time somebody glanced at the
+    // documents tab, and the trail would stop meaning "somebody opened this man's file".
+    openTab('identifiers')
+    await waitFor(() => expect(callsTo('GET', IDENTIFIERS).length).toBeGreaterThan(0))
+    openTab('documents')
+    await waitFor(() => expect(callsTo('GET', DOCUMENTS).length).toBeGreaterThan(0))
+    openTab('basic')
+
+    expect(
+      callsTo('GET', PERSON).length,
+      'moving between sections re-read the person — every one of those is an audit row nobody caused',
+    ).toBe(afterLoad)
+  })
+
+  it('shows the API\'s Arabic refusal when the read is denied, and no fallback data', async () => {
+    serve('GET', PERSON, { status: 403, body: PERMISSION_DENIED })
+    mount()
+
+    await waitFor(() =>
+      expect(
+        screen.queryAllByText(PERMISSION_DENIED.message_ar).length,
+        'the 403 came back and the operator was told nothing',
+      ).toBeGreaterThan(0),
+    )
+
+    // The dangerous failure is not the blank page, it is the friendly one: a file that
+    // renders `FEATURED` when the API refuses shows a man's insurance wage and national
+    // id to somebody the server just decided may not see them.
+    expect(screen.queryAllByText(FEATURED.name)).toHaveLength(0)
+    expect(pageText()).not.toContain(FEATURED.jobNo)
+  })
+})
+
+// ── field visibility is the server's answer (PD-26, gate.md §3.2 and §3.10) ──
+
+describe('masked and hidden fields', () => {
+  it('shows the SS registered wage to HR as the exact string the server sent', async () => {
+    serveAsHr()
+    mount()
+    await waitForPerson()
+    openTab('compliance')
+
+    // gate.md §3.2: *"the SS wage is visible for HR"*. `"600.0000"` is a NUMERIC(18,4)
+    // string (INV-5); the prototype's `insuranceWage.toFixed(3)` renders `"410.785"`, and
+    // a wired screen that keeps `toFixed` renders `"600.000"` — the same number at a
+    // scale the column did not record it at.
+    await waitFor(() => expect(fieldText(/راتب الاشتراك/)).toContain('600.0000'))
+    expect(
+      fieldText(/راتب الاشتراك/),
+      'the wage was re-scaled through a float — three places where the column recorded four',
+    ).not.toMatch(/600\.000(?!0)/)
+    expect(fieldText(/رقم الضمان/)).toContain('SS-82401')
+  })
+
+  it('renders «•••» for the SS wage and the national id exactly as the API sent them', async () => {
+    serveAsSupervisor()
+    mount()
+    await waitForPerson()
+
+    // gate.md §3.2, second half: *"As a site supervisor the same file shows «•••» for the
+    // SS wage and the national id"*. The value on the wire IS `'•••'` — one field, three
+    // U+2022 bullets, no length hint — so the screen's whole job is to put it on the page
+    // unchanged.
+    await waitFor(() => expect(fieldText(/الرقم الوطني/)).toContain('•••'))
+    openTab('compliance')
+    await waitFor(() => expect(fieldText(/راتب الاشتراك/)).toContain('•••'))
+
+    // Verbatim means verbatim. `A13Users.tsx` renders its own `•••.•••` for an amount the
+    // signed-in role may not see, and a second dialect of "hidden" is how a reader learns
+    // to read one of them as a number that happens to have three decimal places.
+    expect(
+      screen.queryAllByText('•••.•••'),
+      'the screen invented its own mask instead of showing the server\'s',
+    ).toHaveLength(0)
+    expect(pageText()).not.toContain('***')
+
+    // And the value itself is nowhere: the server never sent it, so nothing on this page
+    // can be holding it.
+    expect(pageText()).not.toContain(ATWIL_NATIONAL_ID)
+    expect(pageText()).not.toContain('600.0000')
+  })
+
+  it('offers no way to edit a masked field, and never sends the sentinel back', async () => {
+    serveAsSupervisor()
+    mount()
+    await waitForPerson()
+    openTab('compliance')
+    await waitFor(() => expect(fieldText(/راتب الاشتراك/)).toContain('•••'))
+
+    // The un-masking path nobody designs on purpose: `<Input value="•••">`. It is
+    // editable, it looks like the field it replaced, and saving the form writes the three
+    // bullets into `person.ss_registered_wage` — the subscription wage replaced by the
+    // mask that was standing in for it. DS-59's shape is the right one: a value you may
+    // look at and not touch is disabled or `ReadOnly`, not an enabled text box.
+    expect(
+      editableControlsIn(/راتب الاشتراك/),
+      'the masked wage sits in an editable control — the mask can be saved over the value',
+    ).toHaveLength(0)
+
+    save()
+
+    // Belt and braces, because the guarantee is about the REQUEST and not the widget: no
+    // body that leaves this page may carry the sentinel, however it got into one.
+    for (const call of calls.filter((entry) => entry.method !== 'GET')) {
+      expect(
+        String(call.init.body ?? ''),
+        `a ${call.method} to ${call.url} carries the masking sentinel back to the server`,
+      ).not.toContain('•••')
+    }
+  })
+
+  it('renders nothing at all for a hidden field, and never the word «undefined»', async () => {
+    serveAsSupervisor()
+    serve('GET', PERSON, { body: atwilHiddenNationalId })
+    mount()
+    await waitForPerson()
+
+    // gate.md §3.10: with `person.national_id` set to *hidden* for site supervisors, the
+    // key is ABSENT from the JSON. `row.national_id` is `undefined`, and the two ways a
+    // React screen renders that are both wrong — `String(undefined)` puts the word
+    // «undefined» where a national id belongs, and an unguarded `<Code>{value}</Code>`
+    // renders an empty code chip that reads as a value too small to see.
+    const identity = fieldText(/الرقم الوطني/)
+    expect(identity, 'an absent key rendered as the word undefined').not.toContain('undefined')
+    expect(identity).not.toContain('null')
+    expect(identity).not.toContain('NaN')
+    expect(pageText()).not.toContain('undefined')
+
+    // And no mask either. PD-26 is deliberate about this: a hidden field is named
+    // nowhere, `_masked` included, because «•••» would confirm the man has a national id
+    // on file — which is exactly the fact the hidden setting is withholding.
+    expect(
+      identity,
+      'a hidden field was rendered as masked — the page is claiming a value exists',
+    ).not.toContain('•••')
+
+    // The masked wage is still masked in the same response, so this is not a page that
+    // simply failed to load: one field is withheld one way and one the other.
+    openTab('compliance')
+    await waitFor(() => expect(fieldText(/راتب الاشتراك/)).toContain('•••'))
+  })
+})
+
+// ── the two contracts (gate.md §3.2, PD-10, PD-33, INV-5, INV-9) ────────────
+//
+// These four look for the contracts on the section the file OPENS on, and that is a
+// requirement rather than a convenience: gate.md §3.2 has a human open عتويل's file and
+// read two rates off it. A posting a reader has to go hunting for through a tab rail is
+// how a man's second contract stayed invisible in the source sheets for a year.
+
+describe('the contracts on the file', () => {
+  it('lists both live contracts with their rates as the exact strings the API sent', async () => {
+    serveAsHr()
+    mount()
+    await waitForPerson()
+
+    // gate.md §3.2's first clause, and case A2 (س53): عتويل holds two live contracts at
+    // 1.2500 and 2.2500 hourly. The source sheet said 2.25 for both, and only the dated
+    // rows can say which rate applied when — so the file has to show BOTH, distinctly.
+    const cheaper = await waitFor(() => contractRow('1.2500'))
+    const dearer = contractRow('2.2500')
+    expect(cheaper).not.toBe(dearer)
+
+    // DS-11 / DS-51: numbers stay monospace and LTR-isolated inside the Arabic page.
+    // `.num` is what carries that, whether it lands on the span or on the numeric cell.
+    const [rate] = within(cheaper).getAllByText('1.2500')
+    expect(rate?.closest('.num'), 'the rate is not rendering through .num').toBeTruthy()
+
+    // A round trip through `Number()` and the app's three-decimal `fmtMoney` renders
+    // "1.250"; through `toFixed(2)` it renders "1.25". Both look like a rate. Neither is
+    // the one the contract records, and the fourth place is where an hourly rate times a
+    // shutdown month's hours stops reconciling.
+    expect(screen.queryAllByText('1.25'), 'the rate was reformatted as a float').toHaveLength(0)
+    expect(screen.queryAllByText('1.250')).toHaveLength(0)
+    expect(screen.queryAllByText('2.25')).toHaveLength(0)
+  })
+
+  it('states the row count the server declared for the contracts, not the rows on screen', async () => {
+    serveAsHr()
+    mount()
+    await waitForPerson()
+    await waitFor(() => contractRow('1.2500'))
+
+    // INV-9. `PersonContractController.forPerson` sends `{rows, total_row_count, totals}`
+    // like every other list, and the count is the server's over the whole filtered set.
+    // Reading it off the envelope rather than off `rows.length` matters the day §2.7's
+    // scope predicate hides one of a man's postings from the reader: the footer must still
+    // state the number the server counted. Both count phrasings in the design system —
+    // `RowCount`'s «محسوب عن N …» and `DataTable`'s «الإجمالي عن N …» — are primitives
+    // this task may not edit, so one of them has to be fed the server's number.
+    expect(pageText(), 'the contracts card declares no row count').toMatch(
+      /(محسوب عن|الإجمالي عن) 2/,
+    )
+  })
+
+  it('shows each contract\'s tags on that contract, never merged onto the man', async () => {
+    serveAsHr()
+    mount()
+    await waitForPerson()
+
+    // PD-10 and PD-33, third meeting §5.4: the PRD's `person.tags[]` column was
+    // deliberately not created, and `tags` on the contract row is joined from
+    // `tag_membership(subject_kind = 'contract')` at query time. «وردية ليلية» is true of
+    // ONE of عتويل's two postings; a header chip that unions both sets tells the rules
+    // engine — and the reader — that the day posting is a night shift too.
+    const night = await waitFor(() => contractRow('1.2500'))
+    expect(within(night).getByText('وردية ليلية')).toBeTruthy()
+
+    const day = contractRow('2.2500')
+    expect(
+      within(day).queryAllByText('وردية ليلية'),
+      'a tag from the other contract is showing on this one',
+    ).toHaveLength(0)
+    expect(within(day).getByText('سكن مؤمن')).toBeTruthy()
+    expect(within(night).queryAllByText('سكن مؤمن')).toHaveLength(0)
+
+    // And the prototype's header chips are gone with the rest of `FEATURED`. `PersonRow`
+    // carries no `tags` field at all — the API has nothing to say about this man's own
+    // memberships — so «دائم» and «يوجد بصمة» on the person can only be the fixture
+    // talking. (Person-level tags remain legal for person-only tag kinds, spec §1.2;
+    // these two are not what the server sent about عتويل.)
+    for (const tag of FEATURED.tags.filter((name) => !CONTRACT_TAGS.includes(name))) {
+      expect(
+        screen.queryAllByText(tag),
+        `«${tag}» is still being shown on the man rather than on a contract`,
+      ).toHaveLength(0)
+    }
+  })
+
+  it('renders a masked rate as «•••» rather than dropping the contract', async () => {
+    serveAsSupervisor()
+    mount()
+    await waitForPerson()
+
+    // `employment_contract.pay_rate` has its own visibility row (spec §2.5): visible to
+    // hr and payroll, masked for the supervisory roles. A supervisor still needs to see
+    // that the man holds two postings — the failure to avoid is a rate column that goes
+    // blank and takes the row with it, because a screen that hides a contract it cannot
+    // price has told a site supervisor his man works one job.
+    await waitFor(() =>
+      expect(
+        screen.queryAllByRole('row').length,
+        'the contracts table is not on screen at all',
+      ).toBeGreaterThan(1),
+    )
+    expect(
+      screen.queryAllByText('•••').length,
+      'the masked rates are not on screen at all',
+    ).toBeGreaterThan(0)
+    expect(pageText(), 'a masked rate leaked its value').not.toContain('1.2500')
+
+    // Both postings are still listed and still counted.
+    expect(pageText()).toMatch(/(محسوب عن|الإجمالي عن) 2/)
+  })
+})
+
+// ── the identifier chains (case A1, FR-EMP-1) ───────────────────────────────
+
+describe('the identifier chains', () => {
+  it('renders one row per chain per period from the bare array the endpoint returns', async () => {
+    serveAsHr()
+    mount()
+    await waitForPerson()
+    openTab('identifiers')
+
+    await waitFor(() =>
+      expect(
+        callsTo('GET', IDENTIFIERS).length,
+        'E-2 never asked for the identifiers — the chains come from FEATURED.badges',
+      ).toBeGreaterThan(0),
+    )
+
+    // `PersonController.listIdentifiers` returns `PersonIdentifierRow[]` — a BARE ARRAY,
+    // not `{rows, total_row_count, totals}`. A client that reaches for `.rows` on it gets
+    // `undefined` and renders an empty table over a man who has three live chains.
+    const badge = await waitFor(() => identifierRow('TB121'))
+    expect(identifierRow('12')).not.toBe(badge)
+    expect(identifierRow(ATWIL_JOB_NUMBER)).toBeTruthy()
+
+    // A1: uniqueness holds only within `(kind, scope, period)`, so the scope is part of
+    // the identity of the row and not a decoration — TB121 means nothing without the
+    // device it was read on.
+    expect(rowText(badge), 'the badge is shown without the device it is scoped to').toContain(
+      'CEM-DEV-01',
+    )
+
+    // INV-9 again, for the card the prototype counts with `identifiers.length`.
+    expect(pageText(), 'the identifiers card counts something other than the API rows').toMatch(
+      /(محسوب عن|الإجمالي عن) 3/,
+    )
+  })
+
+  it('shows no expiry for an open-ended chain rather than inventing one', async () => {
+    serveAsHr()
+    mount()
+    await waitForPerson()
+    openTab('identifiers')
+
+    const live = await waitFor(() => identifierRow('12'))
+
+    // `valid_to: null` means the chain is still live. `fmtDate` throws on null and coerces
+    // a `new Date(null)` to 01/01/1970, so a screen that hands it through either takes the
+    // page down or prints a date this badge stopped being valid on — and a badge with a
+    // past expiry is one `resolve()` will not match, which is a quarantined punch a human
+    // then has to explain.
+    expect(rowText(live)).not.toContain('1970')
+    expect(
+      rowText(live),
+      'an open-ended identifier was given an expiry date',
+    ).not.toMatch(/1970-01-01|01\/01\/1970/)
+
+    // The badge that DID close says so — a closed window is a fact and an open one is a
+    // different fact, and a blank cell in both reads as missing data in both.
+    expect(rowText(identifierRow('TB121'))).toMatch(/2026-07-01|01\/07\/2026/)
+  })
+})
+
+// ── the disbursement profile (FR-EMP-9, spec §4) ────────────────────────────
+
+describe('the disbursement channel', () => {
+  it('renders the channel and the IBAN the server sent', async () => {
+    serveAsHr()
+    mount()
+    await waitForPerson()
+    openTab('disbursement')
+
+    await waitFor(() =>
+      expect(
+        callsTo('GET', DISBURSEMENT).length,
+        'E-2 never asked for the disbursement profile',
+      ).toBeGreaterThan(0),
+    )
+
+    // The IBAN is a Latin code and renders monospace LTR (DS-51) — the one string on this
+    // page a human retypes into a bank portal, so a digit reordered by RTL flow is a
+    // payment to somebody else.
+    await waitFor(() =>
+      expect(pageText(), 'the IBAN on file is not on screen').toContain(
+        'JO94CBJO0010000000000131000302',
+      ),
+    )
+    expect(pageText()).not.toContain(FEATURED.iban)
+  })
+
+  it('renders a masked IBAN as «•••» and leaves the account unreadable', async () => {
+    serveAsSupervisor()
+    mount()
+    await waitForPerson()
+    openTab('disbursement')
+
+    // `person_disbursement_profile.iban` and `.wallet_phone` are masked for the
+    // supervisory roles (spec §2.5). Masking is a SERVER concern that the UI reflects and
+    // never implements — so the assertion is that the page shows what arrived and holds
+    // nothing else.
+    await waitFor(() =>
+      expect(
+        screen.queryAllByText('•••').length,
+        'the masked IBAN is not on screen at all',
+      ).toBeGreaterThan(0),
+    )
+    expect(pageText(), 'the masked IBAN leaked').not.toContain('JO94CBJO0010000000000131000302')
+  })
+
+  it('treats a man with no channel yet as an empty state, not as an error or «undefined»', async () => {
+    serveAsHr()
+    serve('GET', DISBURSEMENT, { body: null })
+    mount()
+    await waitForPerson()
+    openTab('disbursement')
+
+    await waitFor(() => expect(callsTo('GET', DISBURSEMENT).length).toBeGreaterThan(0))
+
+    // `DisbursementController.get` answers `null` and deliberately not a 404: a man
+    // mobilized this morning has no channel yet, and that is a real state of a real file.
+    // The two failures it invites are rendering the word «undefined» into the IBAN field,
+    // and showing an error that says the man does not exist.
+    expect(pageText(), 'a null profile rendered as undefined').not.toContain('undefined')
+    expect(pageText()).not.toContain('null')
+    expect(screen.queryAllByText(PERMISSION_DENIED.message_ar)).toHaveLength(0)
+    // The prototype's `FEATURED.channel` («حوالة بنكية») must not stand in for the
+    // absent profile either.
+    expect(pageText()).not.toContain(FEATURED.iban)
+  })
+
+  it('saves a channel change as a dated successor, with an Idempotency-Key', async () => {
+    serveAsHr()
+    serve('PUT', DISBURSEMENT, { body: { ...disbursementForHr, valid_from: '2026-09-01' } })
+    mount()
+    await waitForPerson()
+    openTab('disbursement')
+    await waitFor(() => expect(callsTo('GET', DISBURSEMENT).length).toBeGreaterThan(0))
+
+    // Edited through the field's own label rather than «the first combobox on the page»,
+    // which is the account-status select in the summary card above the sections — a
+    // control that has nothing to do with how the man is paid.
+    typeInto(/الآيبان|IBAN/, 'JO94CBJO0010000000000131000399')
+    save()
+
+    const [put] = await waitFor(() => {
+      const requests = callsTo('PUT', DISBURSEMENT)
+      if (requests.length === 0) throw new Error('the disbursement change was never sent')
+      return requests
+    })
+
+    // CONVENTIONS §4: a double-click on a slow connection must not produce two profile
+    // rows to reconcile. The client adds the key; a mutation that bypasses it does not.
+    expect(headerOf(put?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
+
+    const body = JSON.parse(String(put?.init.body ?? '{}')) as Record<string, unknown>
+
+    // `PUT /persons/{id}/disbursement` creates a SUCCESSOR from `valid_from`, closing the
+    // predecessor at that same date so `[from, to)` leaves zero overlapping days — which
+    // is how phase 5 can read the profile that was live on a settlement date. Without
+    // `valid_from` the change has no date, and a channel change with no date is an edit
+    // of history.
+    expect(typeof body.valid_from, 'the successor carries no valid_from').toBe('string')
+    // And no `valid_to`: `upsertDisbursementProfileSchema` has no such field, because an
+    // operator who could set one could also leave a gap — and a gap is a settlement with
+    // no payment channel.
+    expect(body, 'the payload sets valid_to; the schema has no such field').not.toHaveProperty(
+      'valid_to',
+    )
+  })
+})
+
+// ── the documents (FR-EMP-8, spec §4, §7) ───────────────────────────────────
+
+describe('the documents', () => {
+  it('lists what the ObjectStore holds and states how many, not three invented rows', async () => {
+    serveAsHr()
+    mount()
+    await waitForPerson()
+    openTab('documents')
+
+    await waitFor(() =>
+      expect(
+        callsTo('GET', DOCUMENTS).length,
+        'E-2 never asked for the documents — the card is rendering INITIAL_DOCS',
+      ).toBeGreaterThan(0),
+    )
+
+    // Two documents on file, and the prototype's card says three. `person_document` stores
+    // the ObjectStore key and never the bytes (§7); what a reader needs off the row is the
+    // kind, the date it arrived and whether a human has verified it.
+    await waitFor(() => expect(pageText()).toMatch(/(محسوب عن|الإجمالي عن) 2/))
+    expect(pageText(), 'the invented document rows are still on screen').not.toContain(
+      'صورة شخصية حديثة',
+    )
+
+    // The storage key is internal — it names a path on a volume, and putting it in front
+    // of an HR clerk offers nothing and describes the file layout to anyone reading over
+    // her shoulder.
+    expect(pageText()).not.toContain('person/01PERSON000000000000ATWIL/id-scan.jpg')
+  })
+
+  it('uploads multipart to POST /persons/{id}/documents and re-reads the list', async () => {
+    serveAsHr()
+    const uploaded: PersonDocument = {
+      id: '01DOCUMENT00000000ATWIL03',
+      person_id: ATWIL,
+      kind: 'certificate',
+      object_key: 'person/01PERSON000000000000ATWIL/safety-certificate.pdf',
+      content_type: 'application/pdf',
+      uploaded_by: HR,
+      uploaded_at: '2026-09-03T10:00:00.000Z',
+      verified_by: null,
+      verified_at: null,
+      ocr_fields: null,
+      expires_on: null,
+      archived_at: null,
+    }
+    serve('POST', DOCUMENTS, { body: uploaded })
+    mount()
+    await waitForPerson()
+    openTab('documents')
+    await waitFor(() => expect(callsTo('GET', DOCUMENTS).length).toBeGreaterThan(0))
+
+    const readsBefore = callsTo('GET', DOCUMENTS).length
+    uploadDocument(new File(['scan'], 'safety-certificate.pdf', { type: 'application/pdf' }))
+
+    const [post] = await waitFor(() => {
+      const requests = callsTo('POST', DOCUMENTS)
+      if (requests.length === 0) {
+        throw new Error('the upload control sent nothing — it is still pushing a local row')
+      }
+      return requests
+    })
+
+    // The endpoint is multipart because the bytes go to the ObjectStore and the metadata
+    // to `person_document` in one call (`FileInterceptor('file')`). A JSON body cannot
+    // carry the file, and a base64 field in one would put a 10 MB scan through the
+    // database connection the row is written on.
+    expect(
+      post?.init.body instanceof FormData,
+      'the upload was sent as JSON — the file never left the browser',
+    ).toBe(true)
+    expect(headerOf(post?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
+
+    // The list is the server's, so the mutation invalidates it rather than splicing the
+    // response into local state — otherwise the file on screen and the file on the volume
+    // drift the moment anybody else uploads to the same man.
+    await waitFor(() =>
+      expect(
+        callsTo('GET', DOCUMENTS).length,
+        'the document list was not re-read after the upload',
+      ).toBeGreaterThan(readsBefore),
+    )
+  })
+})
+
+// ── the API's vocabulary is not the reader's (DS-50, §6.0(4)) ───────────────
+
+describe('closed sets render as Arabic', () => {
+  it('never puts an API enum in front of an Arabic reader', async () => {
+    serveAsHr()
+    mount()
+    await waitForPerson()
+
+    // Every closed set in `packages/contracts` is English at rest — `hourly`,
+    // `biotime_id`, `client_badge`, `id_passport`, `bank`, `active`. None of them is a
+    // word a payroll clerk in Amman reads, and none of them may reach the page. This is
+    // the same rule A-9's spec asserts for rule-set statuses; it is asserted per screen
+    // because each screen renders a different set.
+    // `pay_rate_kind` is the denomination of the rate beside it: 1.2500 what, per what.
+    // A rate with no unit is the ambiguity case A2 is about, printed.
+    const rate = await waitFor(() => contractRow('1.2500'))
+    expect(rowText(rate), 'the rate is shown without its denomination').toMatch(/ساعة/)
+
+    openTab('identifiers')
+    const badge = await waitFor(() => identifierRow('TB121'))
+
+    // The chain is labelled by what its kind MEANS, in the vocabulary the approved layout
+    // already uses («كود كرت العميل», «BioTime Device ID (ساعة البصمة)»). Read off the
+    // SELECTED option, not the row: every option of the prototype's kind select is in the
+    // DOM of every row, so "the words are in there somewhere" proves nothing.
+    expect(identifierKindShown(badge), 'the client badge is not labelled as one').toMatch(
+      /كرت العميل|Badge/,
+    )
+    expect(
+      identifierKindShown(identifierRow('12')),
+      'the BioTime chain is not labelled as one',
+    ).toMatch(/ساعة البصمة|BioTime/)
+
+    openTab('documents')
+    await waitFor(() => expect(callsTo('GET', DOCUMENTS).length).toBeGreaterThan(0))
+
+    const text = pageText()
+    for (const token of [
+      'biotime_id',
+      'client_badge',
+      'internal_reference',
+      'statement_serial',
+      'id_passport',
+      'contract_scan',
+      'pay_rate_kind',
+      'hourly',
+    ]) {
+      expect(text, `«${token}» is being shown to the user instead of its Arabic label`).not.toContain(
+        token,
+      )
+    }
+  })
+})

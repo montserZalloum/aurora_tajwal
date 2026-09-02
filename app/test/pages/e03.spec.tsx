@@ -1,0 +1,1190 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { EmploymentContractRow } from '@tajwal/contracts'
+import E03ContractLinking from '../../src/pages/employee/E03ContractLinking'
+import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+
+/**
+ * E-3 «ربط وإدارة العقود المتعددة» against the real API (spec §5).
+ *
+ * This screen is the reference implementation for `FR-EMP-2` — many concurrent
+ * contracts per person is the NORMAL case, not an exception — and the file automates
+ * gate.md §3 check 3 in full:
+ *
+ *   *"E-3 for زيد: add a third contract at the same site/department/title overlapping
+ *   the live one → inline 409 on the dates; change the department → saved with the
+ *   amber overlap warning; amend the rate with an effective date → two dated rows,
+ *   `[from, to)`."*
+ *
+ * Those are THREE separate refusals-or-permissions and the cases below keep them
+ * apart, because conflating any two of them is how the screen ends up wrong:
+ *
+ *   the 409 is a REFUSAL and renders inline on the date fields (a form-wide banner
+ *   makes the reviewer guess which of eleven inputs the server meant);
+ *
+ *   `warnings[]` is an ADVISORY and must not block the save (a screen that refuses a
+ *   cross-department overlap has re-implemented, in the browser, the rule the
+ *   database deliberately does not have — عتويل holds two contracts at one site with
+ *   different titles, A2, and زيد a شهري and a يوميات at two departments, A3);
+ *
+ *   the amendment is a CLOSE PLUS A SUCCESSOR and produces two dated rows sharing
+ *   zero days. A8's one undated memo was never split, so a man was paid the wrong
+ *   rate for a month; DD-9 pays the memo day at the OLD rate, which is why the form
+ *   derives `effective_from` as memo + 1 day and says so on screen.
+ *
+ * The screen is approved UI (PD-6): it is wired in place, never rewritten. Today it
+ * reads the module-level `EMPLOYEES` / `FEATURED` / `SITES` / `JOB_TITLES` constants
+ * through `src/data`, keeps its contracts in a `useState`, and refuses overlaps with
+ * its own `rangesOverlap()` before anything reaches the server — so every assertion
+ * below fails. That is the point.
+ *
+ * Written red in P1-T12's test half; made green by P1-T12 (`app/src/api/identity.ts`
+ * + `E03ContractLinking.tsx`).
+ *
+ * Two deliberate choices worth stating once:
+ *
+ *   `fetch` is stubbed with `vi.stubGlobal`, not msw. tasks.md suggests msw; msw is
+ *   not installed and `app/test/api-client.spec.ts`, `auth-boundary.spec.tsx` and the
+ *   five p0 page specs already share a working fetch-stub pattern. One convention
+ *   beats two.
+ *
+ *   Every mocked payload is the shape the server really sends, copied from the landed
+ *   code rather than invented: the list envelope from `PersonContractController.
+ *   forPerson`, the row from `EmploymentContractRow` (imported, so a field this file
+ *   makes up is a type error), `{contract, warnings}` and `{closed, successor,
+ *   warnings}` from `api/src/kernel/identity/index.ts`, and the 409 / 422 envelopes
+ *   verbatim from `contract.service.ts`. A spec that passes against a shape the server
+ *   never sends has proved nothing, and it sends the wiring lane off to write a client
+ *   for an API that does not exist.
+ */
+
+function screenDef(id: string): ScreenDef {
+  const found = SCREENS.find((entry) => entry.id === id)
+  if (!found) throw new Error(`${id} is missing from the screen registry`)
+  return found
+}
+
+const E3 = screenDef('E-3')
+
+// ── the fixture: زيد المشاقبة (case A3) ─────────────────────────────────────
+//
+// spec §6 seeds him with a شهري contract in التعبئة and a يوميات contract in
+// الشافطة, both live on the same day, in two files at once. Mixed attendance types
+// on one man is the normal case; a schema that forced one contract per person is
+// what made the customer's two source sheets impossible to reconcile.
+//
+// Ids are readable rather than realistic ULIDs on purpose: a failure message that
+// says «no row for 01CONTRACT…ZAIDSUCT» is one a human can act on.
+
+const ZAID = '01PERSON000000000000ZAID1'
+const CEM = 'ST-CEM'
+const PACKING = 'DP-CEM-PACK'
+const SUCTION = 'DP-CEM-SUCT'
+const JT_LABOURER = 'JT-01'
+const JT_OPERATOR = 'JT-06'
+
+const C_MONTHLY = '01CONTRACT00000ZAIDPACK1'
+const C_DAILY = '01CONTRACT00000ZAIDSUCT1'
+const C_PROBATION = '01CONTRACT00000ZAIDPROB1'
+const C_THIRD = '01CONTRACT0000ZAIDTHIRD1'
+const C_SUCCESSOR = '01CONTRACT00000ZAIDSUCC1'
+
+const RC_SETTLEMENT = '01REASONCODE0000000RC0701'
+const RC_CLOSURE = '01REASONCODE0000000RC0901'
+
+/**
+ * Rates are decimal STRINGS on the wire and stay strings to the pixel (INV-5,
+ * CONVENTIONS §6). `600.0000` is a monthly rate, `25.0000` a daily one; the
+ * amendment moves the daily one to `28.0000`. Nothing in this file calls `Number()`
+ * on any of them, and neither may the screen: a round trip through the app's
+ * three-decimal `fmtMoney` renders "25.000", which looks right and is not what the
+ * contract says.
+ */
+const MONTHLY_RATE = '600.0000'
+const MONTHLY_BILLING = '780.0000'
+const DAILY_RATE = '25.0000'
+const DAILY_BILLING = '34.5000'
+const AMENDED_DAILY_RATE = '28.0000'
+const PROBATION_RATE = '18.0000'
+
+/** A8, verbatim: the memo is dated 29-4 and the new rate starts the day after. */
+const MEMO_DATE = '2026-04-29'
+const NEW_RATE_FROM = '2026-04-30'
+
+/** PD-26. A masked field is this literal, never `null` (`api/src/kernel/iam/index.ts`). */
+const MASKED = '•••'
+
+/**
+ * `GET /persons/{id}/contracts?as_of=` rows, imported rather than restated so a field
+ * this file invents fails `tsc` instead of misleading the wiring lane.
+ */
+type ApiContractRow = EmploymentContractRow
+
+function contractRow(over: Partial<ApiContractRow> & { id: string }): ApiContractRow {
+  return {
+    legal_entity_id: 'TAJWAL',
+    person_id: ZAID,
+    site_id: CEM,
+    department_id: PACKING,
+    work_package_id: null,
+    job_title_id: JT_LABOURER,
+    grade_id: null,
+    contract_type_id: null,
+    attendance_type: 'شهري',
+    effective_from: '2026-01-01',
+    effective_to: null,
+    pay_rate_kind: 'monthly',
+    pay_rate: MONTHLY_RATE,
+    billing_title_id: null,
+    billing_rate: MONTHLY_BILLING,
+    overtime_eligible: false,
+    is_primary: false,
+    pay_model_override_id: null,
+    device_work_code: null,
+    supersedes_contract_id: null,
+    status: 'active',
+    closed_reason_code_id: null,
+    tags: [],
+    created_at: '2026-01-01T05:00:00.000Z',
+    ...over,
+  }
+}
+
+/** التعبئة, شهري, 600.0000/month. The primary — SS and advances come off this one. */
+const packing = contractRow({
+  id: C_MONTHLY,
+  department_id: PACKING,
+  job_title_id: JT_LABOURER,
+  attendance_type: 'شهري',
+  pay_rate_kind: 'monthly',
+  pay_rate: MONTHLY_RATE,
+  billing_rate: MONTHLY_BILLING,
+  overtime_eligible: false,
+  is_primary: true,
+  device_work_code: 'WC-PACK-01',
+})
+
+/** الشافطة, يوميات, 25.0000/day. The same man, the same day, a different post. */
+const suction = contractRow({
+  id: C_DAILY,
+  department_id: SUCTION,
+  job_title_id: JT_OPERATOR,
+  attendance_type: 'يوميات',
+  pay_rate_kind: 'daily',
+  pay_rate: DAILY_RATE,
+  billing_rate: DAILY_BILLING,
+  overtime_eligible: true,
+  tags: ['مؤهل للإضافي'],
+  device_work_code: 'WC-SUCT-07',
+})
+
+/**
+ * What he was on last December — closed the day the two live contracts opened, so
+ * `[from, to)` gives the year-start day to the new rows and not to this one. It
+ * exists so the as-of control has a different answer to show.
+ */
+const probation = contractRow({
+  id: C_PROBATION,
+  department_id: PACKING,
+  attendance_type: 'يوميات',
+  pay_rate_kind: 'daily',
+  pay_rate: PROBATION_RATE,
+  billing_rate: '24.0000',
+  effective_from: '2025-06-01',
+  effective_to: '2026-01-01',
+  status: 'ended',
+  is_primary: false,
+})
+
+/** The third contract of gate §3.3 — same site, DIFFERENT department, overlapping. */
+const third = contractRow({
+  id: C_THIRD,
+  department_id: 'DP-CEM-LAB',
+  job_title_id: JT_OPERATOR,
+  attendance_type: 'شفتات',
+  pay_rate_kind: 'hourly',
+  pay_rate: '2.2500',
+  billing_rate: '3.1000',
+  effective_from: '2026-05-01',
+  overtime_eligible: true,
+})
+
+/** The amendment's two rows, from ONE transaction (`ContractAmendResult`). */
+const closedDaily = contractRow({
+  ...suction,
+  effective_to: NEW_RATE_FROM,
+  status: 'ended',
+})
+const successorDaily = contractRow({
+  ...suction,
+  id: C_SUCCESSOR,
+  effective_from: NEW_RATE_FROM,
+  pay_rate: AMENDED_DAILY_RATE,
+  supersedes_contract_id: C_DAILY,
+})
+
+/** The list envelope every list endpoint returns (CONVENTIONS §4, `ListResponse`). */
+const listOf = <T,>(rows: readonly T[], totalRowCount = rows.length) => ({
+  rows,
+  total_row_count: totalRowCount,
+  totals: {},
+})
+
+/**
+ * `ContractWarning` / `ContractWriteResult` / `ContractAmendResult`
+ * (`api/src/kernel/identity/index.ts`). Declared here rather than imported because
+ * they live in `api/`, which `app/` may not reach; the shape is copied field for
+ * field and the Arabic is `warningsFor()`'s own.
+ */
+type ApiContractWarning = {
+  code: 'overlap_same_site' | 'overlap_other_site'
+  contract_id: string
+  site_id: string
+  message_ar: string
+}
+
+const SAME_SITE_WARNING: ApiContractWarning = {
+  code: 'overlap_same_site',
+  contract_id: C_MONTHLY,
+  site_id: CEM,
+  message_ar: 'يوجد عقد آخر ساري لنفس الشخص على نفس الموقع في نفس الفترة',
+}
+
+/**
+ * `samePostOverlap()`, envelope and Arabic verbatim. The code is `DatedRowStarted`
+ * because that is the member of the closed union this refusal maps onto, and
+ * `details.overlapping_contract_id` is the answer to «مع أي عقد؟» — the reviewer's
+ * question is never "does an overlap exist".
+ */
+const SAME_POST_OVERLAP = {
+  code: 'DatedRowStarted',
+  message_ar: 'يوجد عقد آخر لنفس الشخص على نفس الموقع والقسم والمسمى في نفس الفترة',
+  message_en:
+    'a contract for the same person, site, department and job title already covers ' +
+    'part of this period',
+  details: { overlapping_contract_id: C_MONTHLY },
+  trace_id: '01TRACE000000000000000E31',
+}
+
+/** `amend()`'s refusal of A8's undated memo — `validationFailed`, field path and all. */
+const UNDATED_AMENDMENT = {
+  code: 'ValidationFailed',
+  message_ar: 'فشل التحقق من صحة الطلب',
+  message_en: 'amend requires effective_from: the first day at the new value',
+  details: {
+    fields: [
+      {
+        path: 'effective_from',
+        code: 'required',
+        message_ar: 'تاريخ سريان التعديل مطلوب',
+        message_en: 'an amendment must carry the first day at the new value',
+      },
+    ],
+  },
+  trace_id: '01TRACE000000000000000E32',
+}
+
+/** `GET /api/reason-codes` (`kernel/audit/reason-code.controller.ts`). */
+const REASON_CODES = [
+  {
+    id: RC_SETTLEMENT,
+    domain: 'settlement',
+    code: 'RC-07',
+    name_ar: 'تسوية فرق شهر سابق',
+    name_en: null,
+    requires_note: true,
+    requires_approval: false,
+    created_at: '2026-01-01T00:00:00.000Z',
+    retired_at: null,
+  },
+  {
+    id: RC_CLOSURE,
+    domain: 'closure',
+    code: 'RC-09',
+    name_ar: 'إعادة فتح كشف مقفل',
+    name_en: null,
+    requires_note: true,
+    requires_approval: false,
+    created_at: '2026-01-01T00:00:00.000Z',
+    retired_at: null,
+  },
+]
+
+const REASON_CODE_IDS = REASON_CODES.map((row) => row.id)
+
+// ── the fetch stub ──────────────────────────────────────────────────────────
+
+type Reply = { status?: number; body: unknown }
+type Route = {
+  method: string
+  path: RegExp
+  reply: Reply | ((match: RegExpExecArray, init: RequestInit) => Reply)
+}
+
+let routes: Route[] = []
+let calls: Array<{ method: string; url: string; init: RequestInit }> = []
+
+/** Later registrations win, so a test can override a default without unstubbing. */
+function serve(method: string, path: RegExp, reply: Route['reply']) {
+  routes.unshift({ method, path, reply })
+}
+
+let fetchMock: ReturnType<typeof vi.fn>
+
+beforeEach(() => {
+  routes = []
+  calls = []
+  fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
+    const url = String(input)
+    const method = (init.method ?? 'GET').toUpperCase()
+    calls.push({ method, url, init })
+
+    for (const route of routes) {
+      const match = route.path.exec(url)
+      if (!match || route.method !== method) continue
+      const { status = 200, body } =
+        typeof route.reply === 'function' ? route.reply(match, init) : route.reply
+      // A response FACTORY, not a shared response: a body stream can be consumed
+      // once, and a real `fetch` hands back a fresh object per call
+      // (`app/test/api-client.spec.ts`). Two components reading the same query must
+      // not make the second one look broken.
+      return Promise.resolve(
+        new Response(JSON.stringify(body), {
+          status,
+          headers: { 'content-type': 'application/json' },
+        }),
+      )
+    }
+
+    // Nothing in this file answers that request. Returned as an envelope rather than
+    // thrown, so the failure shows up as an unhandled route in the message instead of
+    // being flattened into the client's generic NetworkError.
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          code: 'NoRouteInSpec',
+          message_ar: 'لا يوجد ردّ معرّف لهذا الطلب في هذا الاختبار',
+          message_en: `e03.spec.tsx has no route for ${method} ${url}`,
+        }),
+        { status: 501, headers: { 'content-type': 'application/json' } },
+      ),
+    )
+  })
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+// ── routes ──────────────────────────────────────────────────────────────────
+
+const CONTRACTS_PATH = /^\/api\/persons\/[^/]+\/contracts(\?|$)/
+
+/**
+ * The seeded starting state: زيد's two live contracts and the closed reason
+ * vocabulary, answered for WHATEVER person id the screen asks about.
+ *
+ * Deliberately permissive on the id: how E-3 learns which man it is showing (a route
+ * param from E-1's row click, a picker, a person passed down) is the wiring lane's
+ * choice, and only one case below has an opinion about it. Every other case is about
+ * contracts, and pinning the id here would make them all fail for the wrong reason.
+ */
+function serveSeededState() {
+  serve('GET', CONTRACTS_PATH, { body: listOf([packing, suction]) })
+  serve('GET', /^\/api\/reason-codes(\?|$)/, { body: listOf(REASON_CODES) })
+}
+
+function mount(search = '') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[`${E3.path}${search}`]}>
+        <E03ContractLinking screen={E3} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+// ── helpers ─────────────────────────────────────────────────────────────────
+
+const isoToday = () => {
+  const now = new Date()
+  const pad = (v: number) => String(v).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+function callsTo(method: string, pattern: RegExp) {
+  return calls.filter((call) => call.method === method && pattern.test(call.url))
+}
+
+function headerOf(init: RequestInit, name: string): string | undefined {
+  return new Headers(init.headers as HeadersInit | undefined).get(name) ?? undefined
+}
+
+function queryOf(url: string): URLSearchParams {
+  const mark = url.indexOf('?')
+  return new URLSearchParams(mark === -1 ? '' : url.slice(mark + 1))
+}
+
+function bodyOf(call: { init: RequestInit } | undefined): Record<string, unknown> {
+  return JSON.parse(String(call?.init.body ?? '{}')) as Record<string, unknown>
+}
+
+/**
+ * The table row for a contract, located by the contract id — the thing an accountant
+ * points at when he asks which posting a day of work was paid under. A row that is
+ * not there throws with the reason rather than returning `undefined` and letting the
+ * failure surface four assertions later as "cannot read property of undefined".
+ */
+function row(contractId: string): HTMLElement {
+  const found = screen
+    .getAllByRole('row')
+    .find((candidate) => (candidate.textContent ?? '').includes(contractId))
+  if (!found) {
+    throw new Error(
+      `E-3 shows no row for contract ${contractId} — the table is not reading ` +
+        'GET /api/persons/{id}/contracts',
+    )
+  }
+  return found
+}
+
+/**
+ * The form control carrying a label. `Field` renders its `<label>` as a SIBLING of the
+ * input rather than wrapping it, and the toolbar's `Control` uses a `<span>`, so
+ * `getByLabelText` alone only finds controls the wiring lane bound explicitly. The
+ * fallbacks make this helper work either way, which keeps the failures below about the
+ * rule under test instead of about how a label was attached.
+ */
+function control(label: string | RegExp): HTMLElement {
+  const direct = screen.queryAllByLabelText(label)
+  if (direct.length > 0) return direct[0] as HTMLElement
+
+  const matches = (text: string) =>
+    typeof label === 'string' ? text.includes(label) : label.test(text)
+
+  for (const tag of ['label', 'span'] as const) {
+    for (const node of Array.from(document.querySelectorAll(tag))) {
+      if (!matches(node.textContent ?? '')) continue
+      const field = node.parentElement?.querySelector('input, select, textarea')
+      if (field) return field as HTMLElement
+    }
+  }
+  throw new Error(`E-3 has no form control labelled ${String(label)}`)
+}
+
+function setControl(label: string | RegExp, value: string) {
+  fireEvent.change(control(label), { target: { value } })
+}
+
+function clickButton(name: RegExp) {
+  const [button] = screen.queryAllByRole('button', { name })
+  if (!button) throw new Error(`E-3 has no button matching ${String(name)}`)
+  fireEvent.click(button)
+}
+
+/** The «إضافة عقد جديد» dialogue of gate §3.3's first two clauses. */
+function openAdd() {
+  clickButton(/إضافة عقد/)
+}
+
+/**
+ * The amendment dialogue for one contract. There is deliberately no
+ * `PUT /contracts/{id}`: a rate change is `amend` — dated, close plus successor — and
+ * the absence of the verb is the refusal (A9, س59). The row's edit action must open
+ * THAT, not an in-place editor.
+ */
+function openAmend(contractId: string) {
+  const [button] = within(row(contractId)).queryAllByRole('button', { name: /تعديل/ })
+  if (!button) throw new Error(`the row for ${contractId} offers no amendment action`)
+  fireEvent.click(button)
+}
+
+function openClose(contractId: string) {
+  const [button] = within(row(contractId)).queryAllByRole('button', { name: /إنهاء|إغلاق/ })
+  if (!button) throw new Error(`the row for ${contractId} offers no close action`)
+  fireEvent.click(button)
+}
+
+/** Fill the add-contract form with a posting that overlaps زيد's live شهري row. */
+function fillThirdContract({ department }: { department: string }) {
+  setControl(/^الموقع/, CEM)
+  setControl(/القسم/, department)
+  setControl(/المسمى/, JT_OPERATOR)
+  setControl(/نوع الدوام/, 'شفتات')
+  setControl(/ريت أجر الموظف/, '2.2500')
+  setControl(/ريت الفوترة/, '3.1000')
+  setControl(/ساري من تاريخ/, '2026-05-01')
+}
+
+/** Wait until the two seeded rows are on screen. */
+async function seededRows() {
+  await waitFor(() => {
+    expect(
+      callsTo('GET', CONTRACTS_PATH).length,
+      'E-3 never asked GET /api/persons/{id}/contracts — it is still reading the ' +
+        'module-level EMPLOYEES fixture through src/data',
+    ).toBeGreaterThan(0)
+  })
+  await waitFor(() => row(C_MONTHLY))
+}
+
+// ── the list (spec §2.2, §5 · INV-9) ────────────────────────────────────────
+
+describe('the contract list comes from GET /api/persons/{id}/contracts', () => {
+  it('asks the server for this person\'s contracts, as of a date', async () => {
+    serveSeededState()
+    mount(`?person=${ZAID}`)
+
+    await seededRows()
+    const [first] = callsTo('GET', CONTRACTS_PATH)
+
+    // The endpoint answers "every contract live on THIS date". Sending no `as_of` at
+    // all leaves the server to assume today, which is right until somebody reopens
+    // May — and then the screen has no way to ask the question it exists to answer.
+    expect(
+      queryOf(first?.url ?? '').get('as_of'),
+      'the first read carries no as_of; E-3 can never show a closed month',
+    ).toBe(isoToday())
+
+    // Which man is being shown comes from the route, not from a module-level
+    // `FEATURED`. E-1's row click is what puts him there (spec §5), and a screen that
+    // ignores it shows one person's contracts under another person's name.
+    expect(first?.url).toContain(`/api/persons/${ZAID}/contracts`)
+  })
+
+  it('re-asks the server when the as-of date changes, and shows that day\'s answer', async () => {
+    serveSeededState()
+    serve('GET', CONTRACTS_PATH, (match) => {
+      const asOf = queryOf(match.input).get('as_of')
+      return { body: listOf(asOf === '2025-12-31' ? [probation] : [packing, suction]) }
+    })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    setControl(/كما في تاريخ/, '2025-12-31')
+
+    // The point of the control. `[effective_from, effective_to)` means the probation
+    // row is live on 31/12/2025 and the two current rows are not; a screen that
+    // filters the rows it already has can only ever narrow today's answer, and it
+    // would show an empty table for a month the man was certainly paid for.
+    await waitFor(() =>
+      expect(
+        callsTo('GET', CONTRACTS_PATH).some((c) => queryOf(c.url).get('as_of') === '2025-12-31'),
+        'changing the as-of date did not re-ask the server',
+      ).toBe(true),
+    )
+    await waitFor(() => row(C_PROBATION))
+    expect(screen.getAllByText(PROBATION_RATE).length).toBeGreaterThan(0)
+    expect(screen.queryAllByText(MONTHLY_RATE)).toHaveLength(0)
+  })
+
+  it('renders both concurrent contracts, each with its own type and rate, and marks the primary the server named', async () => {
+    serveSeededState()
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    // FR-EMP-2 and the PRD's own P1 gate sentence: a person with two concurrent
+    // contracts is representable. زيد is شهري in one department and يوميات in
+    // another ON THE SAME DAY, and the two rates belong to their own rows — the
+    // customer's sheets could not say this, which is why the man appeared twice and
+    // reconciled to nobody.
+    const monthly = row(C_MONTHLY)
+    expect(within(monthly).getByText('شهري')).toBeTruthy()
+    expect(within(monthly).getAllByText(MONTHLY_RATE).length).toBeGreaterThan(0)
+
+    const daily = row(C_DAILY)
+    expect(within(daily).getByText('يوميات')).toBeTruthy()
+    expect(within(daily).getAllByText(DAILY_RATE).length).toBeGreaterThan(0)
+
+    // `is_primary` is the server's answer, mirrored by `person.primary_contract_id`,
+    // and phase 5's SS allocation and advance instalments come off THAT contract
+    // exclusively (PRD-INV-20). A screen that decides for itself — first row, oldest
+    // row, highest rate — deducts from a contract nobody chose.
+    const [primaryToggle] = within(monthly).queryAllByRole('button', { name: /أساسي/ })
+    expect(primaryToggle, 'the primary marker is not on the row the server flagged').toBeTruthy()
+    expect(primaryToggle?.getAttribute('aria-pressed')).toBe('true')
+    const [otherToggle] = within(daily).queryAllByRole('button', { name: /أساسي/ })
+    expect(otherToggle?.getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('has no trace of the prototype fixture left in it', async () => {
+    serveSeededState()
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    // The prototype's contract ids are `CNT-<jobNo>-<n>`, minted by `nextContractId`
+    // in the page itself; the server's are opaque row ids. CONVENTIONS §6 is explicit
+    // that a wired screen DELETES its fake-data fallback rather than commenting it
+    // out, and this is why: a contract that exists only in the browser can be starred,
+    // amended and billed, and then not exist.
+    expect(
+      screen.queryAllByText(/^CNT-\d+-\d+$/),
+      'prototype contract ids are still being rendered — the screen is reading src/data',
+    ).toHaveLength(0)
+    expect(screen.getAllByRole('row').length).toBeGreaterThan(1)
+  })
+
+  it('states the row count the server computed, not the number of rows on screen', async () => {
+    // spec §2.7: a scoped reader sees only the contracts inside his scope, and
+    // `total_row_count` stays honest about the whole filtered set anyway — E-3 shows
+    // the difference as a «خارج نطاقك» placeholder rather than quietly reporting two.
+    serveSeededState()
+    serve('GET', CONTRACTS_PATH, { body: listOf([packing, suction], 3) })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    // INV-9. Both count phrasings in the design system — `RowCount`'s «محسوب عن N …»
+    // and `DataTable`'s footer «الإجمالي عن N …» — are primitives this task may not
+    // edit, so one of them must be fed the server's number. A total that does not say
+    // what it counted is how 42,368 JOD went missing behind a SUBTOTAL over a
+    // filtered range (case L2).
+    const text = (document.body.textContent ?? '').replace(/\s+/g, ' ')
+    expect(text, 'the footer counts the rows it rendered, not the set it was told about').toMatch(
+      /(محسوب عن|الإجمالي عن) 3/,
+    )
+    expect(text).not.toMatch(/(محسوب عن|الإجمالي عن) 2/)
+  })
+
+  it('renders every rate as the exact string the server sent, monospace and LTR', async () => {
+    serveSeededState()
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    // Money is a string from the database to the pixel (INV-5, CONVENTIONS §6). A
+    // round trip through `Number()` and the app's three-decimal `fmtMoney` renders
+    // "25.000" and "600.000" — both look right, neither is what the contract says,
+    // and four-decimal rates are exactly where عتويل's 1.2500 and 2.2500 live (A2).
+    const [rate] = screen.getAllByText(DAILY_RATE)
+    expect(screen.queryAllByText('25.000'), 'the rate was reformatted as a float').toHaveLength(0)
+    expect(screen.queryAllByText('600.000')).toHaveLength(0)
+    expect(screen.getAllByText(MONTHLY_BILLING).length).toBeGreaterThan(0)
+
+    // DS-11 / DS-51: numbers stay monospace and LTR-isolated inside the Arabic page.
+    // `.num` is what carries that, whether it lands on the span or on the numeric
+    // cell around it.
+    expect(rate?.closest('.num'), 'the rate is not rendering through .num').toBeTruthy()
+  })
+
+  it('renders a masked rate as «•••» and offers nothing that could un-mask it', async () => {
+    // PD-26 / spec §2.5: both rates are maskable, and a site supervisor reading
+    // زيد's file gets the mask rather than the number. Field visibility is projection
+    // filtering SERVER-SIDE (CONVENTIONS §4) — the value never left the server, so
+    // there is nothing for the client to reveal, and any control that offers to
+    // reveal it is a promise the system cannot keep.
+    serveSeededState()
+    serve('GET', CONTRACTS_PATH, {
+      body: listOf([
+        { ...packing, pay_rate: MASKED, _masked: { pay_rate: true } } as ApiContractRow,
+        suction,
+      ]),
+    })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    const monthly = row(C_MONTHLY)
+    expect(
+      within(monthly).getAllByText(MASKED).length,
+      'the masked rate is not rendered as the API sent it',
+    ).toBeGreaterThan(0)
+    // Not «0.0000», not «—», not the real number from some other read.
+    expect(within(monthly).queryAllByText(MONTHLY_RATE)).toHaveLength(0)
+    expect(
+      screen.queryAllByRole('button', { name: /إظهار|كشف|عرض الأجر/ }),
+      'the page offers to un-mask a value it does not have',
+    ).toHaveLength(0)
+    // The other contract's rate is untouched: masking is per field per row, not a
+    // page-wide mode.
+    expect(within(row(C_DAILY)).getAllByText(DAILY_RATE).length).toBeGreaterThan(0)
+  })
+
+  it('leaves a hidden rate blank rather than inventing a value for it', async () => {
+    // The other half of PD-26: a HIDDEN field's key is absent entirely, and it is
+    // named nowhere — mentioning it would confirm it exists. So the row arrives with
+    // no `billing_rate` key at all.
+    const withoutBillingRate: ApiContractRow = { ...packing }
+    delete withoutBillingRate.billing_rate
+    serveSeededState()
+    serve('GET', CONTRACTS_PATH, { body: listOf([withoutBillingRate, suction]) })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    const monthly = row(C_MONTHLY)
+    // `undefined` through `Number()` is `NaN`; through `??  0` it is a billing rate of
+    // zero, which reads as "we bill the client nothing for this man" — a sentence the
+    // API never said. An empty cell is the only honest render of a value the reader
+    // was not given.
+    expect(within(monthly).queryAllByText(/^0\.0{3,4}$/)).toHaveLength(0)
+    expect(within(monthly).queryAllByText(/NaN/)).toHaveLength(0)
+    expect(within(monthly).queryAllByText(MASKED)).toHaveLength(0)
+  })
+})
+
+// ── adding a third contract (gate.md §3 check 3, first and second clauses) ──
+
+describe('adding a third contract', () => {
+  it('posts it to POST /api/persons/{id}/contracts with an Idempotency-Key and rates as strings', async () => {
+    serveSeededState()
+    serve('POST', CONTRACTS_PATH, { body: { contract: third, warnings: [] } })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openAdd()
+    fillThirdContract({ department: 'DP-CEM-LAB' })
+    clickButton(/تثبيت/)
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', CONTRACTS_PATH)
+      if (posts.length === 0) throw new Error('the add-contract form sent nothing')
+      return posts
+    })
+    expect(post?.url).toBe(`/api/persons/${ZAID}/contracts`)
+    // A double-click on a slow connection must not put the man on two contracts he
+    // was hired for once (CONVENTIONS §4).
+    expect(headerOf(post?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
+
+    const body = bodyOf(post)
+    // `createContractSchema`: `pay_rate` is `positiveMoneyString`, a decimal STRING.
+    // A JS number here is 2.25 on the wire, and 2.25 and 2.2500 are the same value
+    // until somebody asks how many places were agreed (A2's rate-authority conflict).
+    expect(typeof body.pay_rate, 'the rate was sent as a number').toBe('string')
+    expect(body.pay_rate).toBe('2.2500')
+    expect(typeof body.billing_rate).toBe('string')
+    // Mandatory on the contract and never a tag (PD-10, third meeting §5.4).
+    expect(body.attendance_type).toBe('شفتات')
+    expect(body.effective_from).toBe('2026-05-01')
+    expect(body.site_id).toBe(CEM)
+  })
+
+  it('asks the server instead of refusing the overlap itself', async () => {
+    serveSeededState()
+    serve('POST', CONTRACTS_PATH, { body: { contract: third, warnings: [SAME_SITE_WARNING] } })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openAdd()
+    // The same site as the live شهري row, a different department, dates that overlap
+    // it. `employment_contract_no_same_post_overlap` keys on (person, site,
+    // department, TITLE) — this one is legal, and it is the second clause of gate
+    // §3.3. The prototype's own `rangesOverlap()` refuses it on (site, department)
+    // alone, in the browser, before anything is asked.
+    fillThirdContract({ department: 'DP-CEM-LAB' })
+    clickButton(/تثبيت/)
+
+    await waitFor(() =>
+      expect(
+        callsTo('POST', CONTRACTS_PATH).length,
+        'the form refused the overlap locally — E-3 is enforcing a rule the database ' +
+          'deliberately does not have, and A2/A3 are both unsaveable through this screen',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  it('renders the server\'s 409 inline on the date fields and names the contract it collides with', async () => {
+    serveSeededState()
+    serve('POST', CONTRACTS_PATH, { status: 409, body: SAME_POST_OVERLAP })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openAdd()
+    // Same site, same department, same title, overlapping dates — the one shape the
+    // exclusion constraint refuses, and gate §3.3's first clause.
+    fillThirdContract({ department: PACKING })
+    setControl(/المسمى/, JT_LABOURER)
+    clickButton(/تثبيت/)
+
+    // The dates are what is wrong. A form-wide «تعذّر الحفظ» leaves the reviewer to
+    // work out which of eleven inputs the server meant, and the answer is never the
+    // rate or the OT flag — it is always the period.
+    const from = await waitFor(() => {
+      const field = control(/ساري من تاريخ/)
+      expect(field.getAttribute('aria-invalid')).toBe('true')
+      return field
+    })
+    const describedBy = from.getAttribute('aria-describedby')
+    expect(describedBy, 'the invalid date input points at no explanation').toBeTruthy()
+    expect((document.getElementById(describedBy ?? '')?.textContent ?? '').trim().length)
+      .toBeGreaterThan(0)
+
+    // The server's own Arabic, verbatim: the client cannot know which of the four
+    // key columns collided, and «حدث خطأ» throws away the only usable half of the reply.
+    expect(screen.getAllByText(SAME_POST_OVERLAP.message_ar).length).toBeGreaterThan(0)
+    // «مع أي عقد؟» is the reviewer's next question and `details` carries the answer.
+    expect((document.body.textContent ?? '')).toContain(C_MONTHLY)
+
+    // The refusal replaces nothing. Losing the form means retyping seven fields;
+    // losing the list means losing the row the new contract collided with.
+    expect(control(/ريت أجر الموظف/)).toBeTruthy()
+    expect(row(C_MONTHLY)).toBeTruthy()
+    expect(row(C_DAILY)).toBeTruthy()
+  })
+
+  it('renders warnings[] as an amber advisory and saves anyway', async () => {
+    serveSeededState()
+    let saved = false
+    serve('GET', CONTRACTS_PATH, () => ({
+      body: listOf(saved ? [packing, suction, third] : [packing, suction]),
+    }))
+    serve('POST', CONTRACTS_PATH, () => {
+      saved = true
+      return { body: { contract: third, warnings: [SAME_SITE_WARNING] } }
+    })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openAdd()
+    fillThirdContract({ department: 'DP-CEM-LAB' })
+    clickButton(/تثبيت/)
+
+    // The server's own sentence, which the client could not have written: it names
+    // the OTHER contract and the site, because «مع أي عقد؟» is the question.
+    const advisory = await screen.findByText(SAME_SITE_WARNING.message_ar)
+    expect((document.body.textContent ?? '')).toContain(SAME_SITE_WARNING.contract_id)
+
+    // Amber (advisory), never red (refusal). The whole difference between the two
+    // clauses of gate §3.3 is that this one SAVED, and a save dressed as a failure
+    // sends the reviewer back to undo something that was correct.
+    expect(
+      advisory.closest('.bg-amber-50'),
+      'the overlap advisory is not rendered in the amber tone',
+    ).toBeTruthy()
+    expect(advisory.closest('.bg-red-50'), 'a legal overlap is being shown as an error').toBeNull()
+
+    // And it really saved: the third contract is in the list, from a re-read of the
+    // server rather than spliced into local state.
+    await waitFor(() => row(C_THIRD))
+  })
+
+  it('shows no overlap advisory when the server sent none, however the dates look', async () => {
+    serveSeededState()
+    // Dates that overlap زيد's live rows, and `warnings: []` — because the row it
+    // would have warned about is `ended`, or outside the reader's scope, or any of
+    // the other things the server knows and the browser does not.
+    serve('POST', CONTRACTS_PATH, { body: { contract: third, warnings: [] } })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openAdd()
+    fillThirdContract({ department: 'DP-CEM-LAB' })
+    clickButton(/تثبيت/)
+
+    await waitFor(() => expect(callsTo('POST', CONTRACTS_PATH).length).toBeGreaterThan(0))
+
+    // This is the case that tells a screen reading `warnings[]` apart from one that
+    // kept the prototype's `rangesOverlap()` and merely stopped blocking on it. A
+    // warning the client invents is a warning nobody can act on: there is no other
+    // contract to go and look at, and the next real one gets ignored with it.
+    expect(
+      screen.queryAllByText(SAME_SITE_WARNING.message_ar),
+      'the screen manufactured an overlap warning the server did not send',
+    ).toHaveLength(0)
+    expect(
+      screen.queryAllByText(/تعارض|تزامن عقود/),
+      'the prototype\'s locally-computed overlap banner is still on the page',
+    ).toHaveLength(0)
+  })
+})
+
+// ── amending a rate (gate.md §3 check 3, third clause · A8 · DD-9) ──────────
+
+describe('amending a rate', () => {
+  it('derives the first day at the new rate from the memo date as memo + 1 day', async () => {
+    serveSeededState()
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openAmend(C_DAILY)
+    setControl(/تاريخ المذكرة/, MEMO_DATE)
+
+    // DD-9's shipped default: the memo day is paid at the OLD rate, so «فني سقايل من
+    // 29-4» means the new value starts on the 30th. The API takes an unambiguous
+    // `effective_from` (the FIRST DAY AT THE NEW VALUE) precisely so this convention
+    // lives in one place — the form — and a confirmed DD-9 answer changes the default
+    // here rather than the meaning of the field (spec §2.2).
+    await waitFor(() =>
+      expect(
+        (control(/أول يوم|تاريخ السريان/) as HTMLInputElement).value,
+        `memo ${MEMO_DATE} must propose ${NEW_RATE_FROM}, not the memo day itself`,
+      ).toBe(NEW_RATE_FROM),
+    )
+  })
+
+  it('says on the form why the day after the memo is the first day at the new value', async () => {
+    serveSeededState()
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openAmend(C_DAILY)
+    setControl(/تاريخ المذكرة/, MEMO_DATE)
+
+    // spec §2.2 asks the form to SHOW the convention, and A8 is why: the twin rows in
+    // the source system split cleanly and the effective day was still paid at the old
+    // rate, so anybody reading a date here has to be told which side of it the money
+    // falls on. A derived date with no explanation is a number the operator will
+    // "correct" back to the memo day.
+    const text = (document.body.textContent ?? '').replace(/\s+/g, ' ')
+    expect(text, 'the form derives a date it never explains (DD-9)').toMatch(
+      /(القيمة|الأجر|الريت|السعر)\s*القديم/,
+    )
+  })
+
+  it('posts effective_from, the one changed field, a reason and an Idempotency-Key', async () => {
+    serveSeededState()
+    serve('POST', new RegExp(`^/api/contracts/${C_DAILY}/amend$`), {
+      body: { closed: closedDaily, successor: successorDaily, warnings: [] },
+    })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openAmend(C_DAILY)
+    setControl(/تاريخ المذكرة/, MEMO_DATE)
+    setControl(/ريت أجر الموظف/, AMENDED_DAILY_RATE)
+    setControl(/السبب/, 'مذكرة رفع أجر يومي مؤرخة 29-4')
+    clickButton(/اعتماد التعديل|حفظ التعديل|تثبيت التعديل/)
+
+    const [amend] = await waitFor(() => {
+      const posts = callsTo('POST', /\/amend$/)
+      if (posts.length === 0) throw new Error('the amendment sent nothing')
+      return posts
+    })
+    expect(amend?.url).toBe(`/api/contracts/${C_DAILY}/amend`)
+    expect(headerOf(amend?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
+
+    const body = bodyOf(amend)
+    expect(body.effective_from).toBe(NEW_RATE_FROM)
+
+    const changes = (body.changes ?? {}) as Record<string, unknown>
+    expect(changes.pay_rate, 'the new rate is not in `changes`').toBe(AMENDED_DAILY_RATE)
+    expect(typeof changes.pay_rate, 'the new rate was sent as a number').toBe('string')
+    // `contractChangesSchema` is a `strictObject().partial()`: `site_id` is not
+    // amendable at all (a move to another site is a close plus a new contract,
+    // because the overlap key is scoped per site) and an unrecognised key is a 422
+    // rather than a silent strip — a stripped key is an amendment the user believes
+    // he made and the successor row does not carry.
+    expect(changes).not.toHaveProperty('site_id')
+
+    // spec §7 lists a contract amendment among the sensitive operations, and
+    // `identity.contract.amend` is in SENSITIVE_PERMISSIONS. A blank string would
+    // satisfy the schema and put an empty line in the audit trail where the answer to
+    // "why was this man's rate changed in April?" is supposed to be.
+    expect(typeof body.reason).toBe('string')
+    expect(String(body.reason).trim().length).toBeGreaterThan(0)
+  })
+
+  it('sends nothing when the amendment carries no reason', async () => {
+    serveSeededState()
+    serve('POST', new RegExp(`^/api/contracts/${C_DAILY}/amend$`), {
+      body: { closed: closedDaily, successor: successorDaily, warnings: [] },
+    })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openAmend(C_DAILY)
+    setControl(/تاريخ المذكرة/, MEMO_DATE)
+    setControl(/ريت أجر الموظف/, AMENDED_DAILY_RATE)
+    setControl(/السبب/, '   ')
+    clickButton(/اعتماد التعديل|حفظ التعديل|تثبيت التعديل/)
+
+    // PD-44. The server answers `ReasonRequired` either way, but a form that ships the
+    // request has already walked the user through a decision the system was never
+    // going to accept — and the same form is the only place the reason can still be
+    // typed without starting over.
+    await waitFor(() =>
+      expect(
+        control(/السبب/).getAttribute('aria-invalid'),
+        'the reason field is not marked as the thing that is missing',
+      ).toBe('true'),
+    )
+    expect(
+      callsTo('POST', /\/amend$/),
+      'an amendment with a blank reason left the browser',
+    ).toHaveLength(0)
+  })
+
+  it('binds the server\'s 422 to the effective-date field when the amendment is undated', async () => {
+    serveSeededState()
+    serve('POST', new RegExp(`^/api/contracts/${C_DAILY}/amend$`), {
+      status: 422,
+      body: UNDATED_AMENDMENT,
+    })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openAmend(C_DAILY)
+    setControl(/ريت أجر الموظف/, AMENDED_DAILY_RATE)
+    setControl(/السبب/, 'مذكرة بلا تاريخ — بانتظار التوثيق')
+    setControl(/أول يوم|تاريخ السريان/, '')
+    clickButton(/اعتماد التعديل|حفظ التعديل|تثبيت التعديل/)
+
+    // A8's one undated memo: never split in the source system, so a rate change
+    // applied silently to the whole month. The API refuses it, and
+    // `details.fields[].path` is a dotted path into the payload precisely so a form
+    // can bind the refusal without parsing prose (`packages/contracts/src/errors.ts`).
+    await waitFor(() =>
+      expect(
+        control(/أول يوم|تاريخ السريان/).getAttribute('aria-invalid'),
+        'the 422 named `effective_from` and the field was not marked',
+      ).toBe('true'),
+    )
+    expect(
+      screen.getAllByText(UNDATED_AMENDMENT.details.fields[0]!.message_ar).length,
+    ).toBeGreaterThan(0)
+    // Not a silent split at today's date, and not an in-place edit: the daily row is
+    // still on screen at the rate it was.
+    expect(within(row(C_DAILY)).getAllByText(DAILY_RATE).length).toBeGreaterThan(0)
+  })
+
+  it('renders the closed row and its successor sharing zero days', async () => {
+    serveSeededState()
+    let amended = false
+    serve('GET', CONTRACTS_PATH, () => ({
+      body: listOf(amended ? [packing, successorDaily] : [packing, suction]),
+    }))
+    serve('POST', new RegExp(`^/api/contracts/${C_DAILY}/amend$`), () => {
+      amended = true
+      return { body: { closed: closedDaily, successor: successorDaily, warnings: [] } }
+    })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openAmend(C_DAILY)
+    setControl(/تاريخ المذكرة/, MEMO_DATE)
+    setControl(/ريت أجر الموظف/, AMENDED_DAILY_RATE)
+    setControl(/السبب/, 'مذكرة رفع أجر يومي مؤرخة 29-4')
+    clickButton(/اعتماد التعديل|حفظ التعديل|تثبيت التعديل/)
+
+    // gate §3.3's third clause, on the values the screen was actually handed.
+    // `ContractAmendResult` returns BOTH rows from one transaction for exactly this
+    // reason — so E-3 can render the split without a second read, which an
+    // as-of-today re-read could not give it: the predecessor is not live today.
+    const successor = await waitFor(() => row(C_SUCCESSOR))
+    expect(within(successor).getAllByText(AMENDED_DAILY_RATE).length).toBeGreaterThan(0)
+
+    // The predecessor is still named, and still at the rate it was. April was worked
+    // and paid at 25; a screen that shows only the successor has answered "what is he
+    // on now" in place of "what was he paid for the month in question".
+    const text = document.body.textContent ?? ''
+    expect(text, 'the amended-away contract is no longer identified').toContain(C_DAILY)
+    expect(text, 'the amended-away rate has disappeared from the screen').toContain(DAILY_RATE)
+
+    // `[from, to)`: the predecessor closes AT 30/04 and the successor opens ON 30/04,
+    // so 04-29 resolves the old rate, 04-30 the new, and the two rows share zero days.
+    // The screen's own date convention is `fmtDate` — dd/MM/yyyy — as every other
+    // dated cell on it renders.
+    expect(text, 'the boundary date the two rows share is not on screen').toContain('30/04/2026')
+    expect(within(successor).getAllByText(/30\/04\/2026/).length).toBeGreaterThan(0)
+  })
+})
+
+// ── the primary contract, and closing one (PRD-INV-20 · INV-10 · PD-39) ─────
+
+describe('the primary contract and closing one', () => {
+  it('moves the primary through POST /contracts/{id}/set-primary and re-reads the list', async () => {
+    serveSeededState()
+    let moved = false
+    serve('GET', CONTRACTS_PATH, () => ({
+      body: listOf(
+        moved
+          ? [{ ...packing, is_primary: false }, { ...suction, is_primary: true }]
+          : [packing, suction],
+      ),
+    }))
+    serve('POST', new RegExp(`^/api/contracts/${C_DAILY}/set-primary$`), () => {
+      moved = true
+      return { body: { ...suction, is_primary: true } }
+    })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    const [star] = within(row(C_DAILY)).queryAllByRole('button', { name: /أساسي/ })
+    expect(star, 'the row offers no way to make this contract the primary one').toBeTruthy()
+    fireEvent.click(star!)
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /\/set-primary$/)
+      if (posts.length === 0) throw new Error('the primary toggle sent nothing')
+      return posts
+    })
+    expect(post?.url).toBe(`/api/contracts/${C_DAILY}/set-primary`)
+    expect(headerOf(post?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
+
+    // `employment_contract_one_primary` allows exactly one, and `person.
+    // primary_contract_id` mirrors it. The list is the source of truth, so the
+    // mutation invalidates it rather than flipping a local `useState` — otherwise the
+    // star on screen and the contract phase 5 deducts social security from are two
+    // different answers to the same question.
+    await waitFor(() =>
+      expect(
+        within(row(C_DAILY)).queryAllByRole('button', { name: /أساسي/ })[0]
+          ?.getAttribute('aria-pressed'),
+      ).toBe('true'),
+    )
+    expect(
+      within(row(C_MONTHLY)).queryAllByRole('button', { name: /أساسي/ })[0]
+        ?.getAttribute('aria-pressed'),
+      'two contracts are showing as primary at once',
+    ).toBe('false')
+  })
+
+  it('closes a contract with a dated effective_to and a reason CODE, and deletes nothing', async () => {
+    serveSeededState()
+    serve('POST', new RegExp(`^/api/contracts/${C_DAILY}/close$`), {
+      body: { ...suction, effective_to: '2026-07-01', status: 'ended', closed_reason_code_id: RC_CLOSURE },
+    })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openClose(C_DAILY)
+    setControl(/تاريخ الإغلاق|أول يوم/, '2026-07-01')
+    setControl(/السبب/, RC_CLOSURE)
+    clickButton(/تأكيد/)
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /\/close$/)
+      if (posts.length === 0) throw new Error('the close dialogue sent nothing')
+      return posts
+    })
+    expect(post?.url).toBe(`/api/contracts/${C_DAILY}/close`)
+    expect(headerOf(post?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
+
+    const body = bodyOf(post)
+    // PD-39: `effective_to` is the FIRST DAY THE CONTRACT IS NOT LIVE. A7's «gone by
+    // July» is 2026-07-01 and not 2026-06-30 — the two read the same in English and
+    // differ by a day of the man's June pay in a half-open schema.
+    expect(body.effective_to).toBe('2026-07-01')
+    // The reason is a `reason_code` row and not free text, so offboarding reasons stay
+    // countable across two hundred exceptions (INV-8, migration 0004's own comment).
+    expect(
+      REASON_CODE_IDS,
+      'the close sent free text where a reason code belongs',
+    ).toContain(body.reason_code_id)
+
+    // INV-10: no hard delete anywhere. The application role has no DELETE grant on
+    // business tables, and a screen whose "end contract" button issues one is a
+    // screen that will one day appear to work against a database that refuses.
+    expect(
+      calls.filter((call) => call.method === 'DELETE'),
+      'E-3 issued a DELETE; a closed contract is a dated row, not a missing one',
+    ).toHaveLength(0)
+  })
+})
