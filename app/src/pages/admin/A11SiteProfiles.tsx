@@ -1,227 +1,326 @@
-import { useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import {
-  Layers, CopyPlus, Building2, Percent, ShieldCheck,
-  ReceiptText, CalendarClock, CheckCircle2, Info,
+  QueryClient, QueryClientContext, useMutation, useQuery,
+  type UseMutationResult, type UseQueryResult,
+} from '@tanstack/react-query'
+import { useForm } from 'react-hook-form'
+import type { FieldValues, UseFormRegister } from 'react-hook-form'
+import {
+  Layers, CopyPlus, ShieldCheck, CalendarClock, CheckCircle2, Info, AlertTriangle,
+  SlidersHorizontal, Lock,
 } from 'lucide-react'
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
-import { DataTable } from '../../ui/DataTable'
-import type { Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag, StatusDot } from '../../ui/Badge'
-import type { Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Modal } from '../../ui/Modal'
 import { Field, Input, Textarea, Stat } from '../../ui/Field'
 import type { ScreenDef } from '../../nav/screens'
-import { SITES } from '../../data'
+import { fmtDate } from '../../lib/format'
+import { api, type ApiError } from '../../api/client'
+import { useRuleSet, useRuleTemplates } from '../../api/rules'
+import type { ListResponse, RuleRow, TemplateRow } from '../../api/rules'
+import { ParamsForm } from './rule-editor/ParamsForm'
+import { defaultsFromSchema } from './rule-editor/paramSchema'
+import { KIND_LABEL_AR } from './rule-editor/vocab'
 
-// ── module-level fake data — deterministic, no Math.random() ────────────────
+/**
+ * A-11 — site profiles (spec §1.4, §5; guardrail 4). Wired to `GET /site-profiles`
+ * and `POST /site-profiles/{id}/clone`. A profile IS a `rule_set` of
+ * `kind = 'site_profile'` (spec §1.4), so its parameters are read through the SAME
+ * rule-set/rule-template hooks A-9 and A-10 use (`../../api/rules`, landed) — no
+ * second copy of that shape here.
+ *
+ * There is no dedicated `app/src/api/site-profiles.ts` module: the two endpoints
+ * this screen needs (list, clone) are small enough that the task brief scoped this
+ * file alone as the place to wire them, so the query/mutation hooks below are
+ * page-local rather than a shared module. They still follow `rules.ts`'s
+ * provider-less-render contract exactly (`useAmbientClient` below) — `render.test.tsx`
+ * mounts this screen with no `<QueryClientProvider>`, and TanStack Query v5 throws
+ * at render without one.
+ *
+ * The parameter viewer (the "المعاملات" button) is A-10's OWN generated form —
+ * `./rule-editor/ParamsForm`, imported unchanged (spec §5: "parameters editor (same
+ * generated form)"). It is rendered `disabled` here: A-11 only shows what a profile
+ * currently carries, the edit path is cloning into a draft and opening it in A-10.
+ */
 
-type ProfileKey = 'شهري ثابت' | 'شفتات دوّارة' | 'يوميات' | 'مقطوع'
+// ── the provider-less render-smoke-test escape hatch (mirrors ../../api/rules) ─
 
-type SiteProfile = {
-  key: ProfileKey
-  label: string
-  tone: Tone
-  payModel: string
-  attendanceType: string
-  nominalHours: string
-  restDayTreatment: string
-  otTemplate: string
-  matloubDerivation: string
-  ssAggregation: string
-  billingFace: string
-  witness: string
+const FALLBACK_QUERY_CLIENT = new QueryClient({
+  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+})
+
+function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
+  const ctx = useContext(QueryClientContext)
+  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
 }
 
-const PROFILES: SiteProfile[] = [
-  {
-    key: 'شهري ثابت', label: 'شهري ثابت', tone: 'blue', payModel: 'monthly',
-    attendanceType: 'شهري', nominalHours: '8 س/يوم — نمط 208 ساعة شهرياً',
-    restDayTreatment: 'توزيع أسبوعي (سبت–خميس) موزون بالأيام المتاحة — سمنترا: حد أدنى 3 أيام/أسبوع',
-    otTemplate: 'مضاعف 1.25× قياسي — يتطلب تفويض مسجَّل',
-    matloubDerivation: 'راتب ÷ (8×أيام الشهر) × (أساسي + راحة + عطلة) — يُحتسب ولا يُخزَّن',
-    ssAggregation: 'اشتراك دائم من أول شهر — لا يشترط 16 يوم تغطية',
-    billingFace: 'حسب التصنيف اليومي (from_classification)',
-    witness: 'الشاهد: E1 وليد — 600 ← 599 د.أ، موثّق حياً من الكوربص',
-  },
-  {
-    key: 'شفتات دوّارة', label: 'شفتات دوّارة', tone: 'emerald', payModel: 'shifts',
-    attendanceType: 'شفتات', nominalHours: '12 س/شفت — مقام علاوة قابل للتخصيص (premium_denominator)',
-    restDayTreatment: 'مضاعف يوم راحة 1.5× (صُحِّح من 1.25× الخاطئ في A-9 v7)',
-    otTemplate: 'مضاعف أو سعر ثابت حسب الموقع — يتطلب تفويض فوق سقف الفترة',
-    matloubDerivation: 'أساسي × (راتب ÷ المطلوب) — العلاوات على مقام العلاوة لا مقام الأساسي',
-    ssAggregation: 'تجميع أيام التغطية عبر كل الكشوف — إشعار عند تجاوز 24 يوماً (كشفان بالشهر)',
-    billingFace: 'حسب التصنيف اليومي — إلا AMCO المفوترة بوقت الخروج',
-    witness: 'الشاهد: مشروع الغاز، الفوسفات — الشيدية',
-  },
-  {
-    key: 'يوميات', label: 'يوميات', tone: 'amber', payModel: 'daily_wage',
-    attendanceType: 'يوميات', nominalHours: 'مقام يوم مُختار: 8 / 12 / 16 ساعة',
-    restDayTreatment: 'مضاعف 1.0× — لا علاوة راحة إضافية في النموذج القياسي',
-    otTemplate: 'ست صيغ رُصدت بالكوربص — من مضاعف قياسي إلى سعر شخصي ÷ 12',
-    matloubDerivation: '(الأساسي ÷ مقام اليوم) × السعر — rate_source مُختار لكل موقع',
-    ssAggregation: 'قانونية بعتبة 16 يوماً — دون ذلك لا اشتراك هذا الشهر',
-    billingFace: 'حسب التصنيف اليومي (from_classification)',
-    witness: 'الشاهد: 6 صيغ — الشيدية/الفوسفات/الغاز، سمنترا، الجولدن، الشت داون',
-  },
-  {
-    key: 'مقطوع', label: 'مقطوع', tone: 'purple', payModel: 'lump_sum / flat_cycle',
-    attendanceType: 'مقطوع', nominalHours: 'يوم قياسي مُعلَن (standard_day_hours) — 12 س افتراضياً',
-    restDayTreatment: 'لا علاوات — البصمة توثيقية فقط، لكن التصنيف يستمر (BR-20) لمنع انهيار BR-1',
-    otTemplate: 'بلا علاوة إضافي — أجر ثابت طوال الخدمة، أو ساعات×سعر÷يوم قياسي',
-    matloubDerivation: 'غير مُشتق — مبلغ مقطوع، أو تناسب بشرط بلوغ عتبة الساعات (threshold_hours)',
-    ssAggregation: 'غير مشترك غالباً — يتبع حالة العقد الموسمي',
-    billingFace: 'حسب التصنيف — 74,850 ساعة إضافي بسعر عادي رُصدت أول مرة عبر BR-20',
-    witness: 'الشاهد: التضامن (all_or_prorate)، الشت داون — 456 صفاً',
-  },
-]
+// ── shapes (`site-profile.controller.ts` — snake_case, straight off the SELECT) ─
 
-const COMPARE_ROWS: { label: string; refId: string; get: (p: SiteProfile) => string }[] = [
-  { label: 'نوع الدوام', refId: '§4.1', get: (p) => p.attendanceType },
-  { label: 'قالب الأجر (الطبقة 3)', refId: '§4.3', get: (p) => p.payModel },
-  { label: 'الساعات الاسمية / مقام اليوم', refId: 'BR-3', get: (p) => p.nominalHours },
-  { label: 'معاملة يوم الراحة', refId: 'BR-6a', get: (p) => p.restDayTreatment },
-  { label: 'قالب الإضافي', refId: 'BR-21', get: (p) => p.otTemplate },
-  { label: 'اشتقاق المطلوب', refId: 'FR-ROS-3b', get: (p) => p.matloubDerivation },
-  { label: 'تجميع الضمان الاجتماعي', refId: 'BR-9a', get: (p) => p.ssAggregation },
-  { label: 'وجه الفوترة', refId: 'FR-BIL-6', get: (p) => p.billingFace },
-]
+export type SiteProfileRow = {
+  id: string
+  code: string
+  name_ar: string
+  description: string | null
+  rule_set_id: string
+  cloned_from_id: string | null
+  created_at: string
+}
 
-type ClonedDraft = { id: string; name: string; source: ProfileKey; note: string; at: string }
+const SITE_PROFILES_KEY = ['site-profiles', 'list'] as const
 
-function sitesUsing(key: ProfileKey) { return SITES.filter((s) => s.profile === key) }
-function headcountOf(key: ProfileKey) { return sitesUsing(key).reduce((a, s) => a + s.headcount, 0) }
+function useSiteProfiles(): UseQueryResult<ListResponse<SiteProfileRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: SITE_PROFILES_KEY,
+      queryFn: () => api.get<ListResponse<SiteProfileRow>>('/site-profiles'),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+/** `POST /site-profiles/{id}/clone` — guardrail 4: clone is the primary way a new
+ *  site is configured, never forty empty fields. Server truth after the write
+ *  (invalidate, never splice the response into local state — CONVENTIONS §6): the
+ *  server may adjust the code or name the browser proposed. */
+function useCloneSiteProfile(): UseMutationResult<
+  SiteProfileRow,
+  ApiError,
+  { id: string; name_ar: string; description?: string }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, name_ar, description }: { id: string; name_ar: string; description?: string }) =>
+        api.post<SiteProfileRow>(`/site-profiles/${id}/clone`, {
+          name_ar,
+          ...(description ? { description } : {}),
+        }),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: SITE_PROFILES_KEY })
+      },
+    },
+    client,
+  )
+}
+
+// ── one rule's parameters, read-only, via A-10's generated form ────────────────
+
+/**
+ * `useForm` here is local to the viewer, not a save path: A-11 never posts a
+ * parameter change (that happens on a clone, in A-10). `defaultValues` seeds every
+ * property the template declares (guardrail 1) and is then overridden by whatever
+ * this specific rule actually stores, so a parameter the rule left at the
+ * template's default still shows that default rather than a blank field.
+ */
+function ProfileRuleParams({ rule, template }: { rule: RuleRow; template: TemplateRow | undefined }) {
+  const { register, formState: { errors } } = useForm<{ parameters: Record<string, unknown> }>({
+    defaultValues: { parameters: { ...defaultsFromSchema(template?.parameterSchema), ...rule.parameters } },
+  })
+  return (
+    <div className="border border-slate-200 rounded p-2.5 space-y-2">
+      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+        <RefTag>{rule.kind}</RefTag>
+        <span className="text-slate-400 font-normal">{KIND_LABEL_AR[rule.kind] ?? rule.kind} — {template?.code ?? rule.templateId}</span>
+      </div>
+      <ParamsForm
+        template={template}
+        disabled
+        // The widening to FieldValues happens here, once and visibly: the fields
+        // are generated from a schema that arrives at runtime, so this form's own
+        // path union cannot describe them.
+        register={register as unknown as UseFormRegister<FieldValues>}
+        errors={(errors.parameters as Record<string, { message?: string } | undefined>) ?? {}}
+      />
+    </div>
+  )
+}
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [cloneFor, setCloneFor] = useState<SiteProfile | null>(null)
+  const profilesQuery = useSiteProfiles()
+  const rows = useMemo(() => profilesQuery.data?.rows ?? [], [profilesQuery.data])
+  const totalRowCount = profilesQuery.data?.total_row_count ?? rows.length
+  const originalCount = rows.filter((p) => !p.cloned_from_id).length
+  const clonedCount = rows.filter((p) => p.cloned_from_id).length
+  const mostRecent = rows.reduce<SiteProfileRow | undefined>(
+    (latest, p) => (!latest || p.created_at > latest.created_at ? p : latest),
+    undefined,
+  )
+
+  const clone = useCloneSiteProfile()
+
+  const [cloneFor, setCloneFor] = useState<SiteProfileRow | null>(null)
   const [draftName, setDraftName] = useState('')
   const [draftNote, setDraftNote] = useState('')
-  const [clonedDrafts, setClonedDrafts] = useState<ClonedDraft[]>([])
-  const [justCloned, setJustCloned] = useState<string | null>(null)
+  const [justCloned, setJustCloned] = useState<SiteProfileRow | null>(null)
 
-  function openClone(p: SiteProfile) {
+  const [paramsFor, setParamsFor] = useState<SiteProfileRow | null>(null)
+  const ruleSetQuery = useRuleSet(paramsFor?.rule_set_id)
+  const templatesQuery = useRuleTemplates()
+
+  function openClone(p: SiteProfileRow) {
     setCloneFor(p)
-    setDraftName(`${p.label} — نسخة معدَّلة`)
+    setDraftName(`${p.name_ar} — نسخة معدَّلة`)
     setDraftNote('')
   }
 
   function confirmClone() {
     if (!cloneFor || !draftName.trim()) return
-    const d: ClonedDraft = { id: `SPD-${clonedDrafts.length + 1}`, name: draftName.trim(), source: cloneFor.key, note: draftNote.trim(), at: '2026-08-26' }
-    setClonedDrafts((prev) => [d, ...prev])
-    setJustCloned(d.id)
-    setCloneFor(null)
-    window.setTimeout(() => setJustCloned((cur) => (cur === d.id ? null : cur)), 4500)
+    clone.mutate(
+      { id: cloneFor.id, name_ar: draftName.trim(), description: draftNote.trim() || undefined },
+      {
+        onSuccess: (created) => {
+          setCloneFor(null)
+          setJustCloned(created)
+        },
+      },
+    )
   }
 
-  const compareCols: Col<typeof COMPARE_ROWS[number]>[] = [
-    { key: 'label', header: 'الإعداد', sticky: true, width: '190px', render: (r) => <span className="flex items-center gap-1.5 font-bold text-slate-700">{r.label}<RefTag>{r.refId}</RefTag></span> },
-    ...PROFILES.map((p) => ({
-      key: p.key,
-      header: <span className="flex items-center gap-1"><StatusDot tone={p.tone} />{p.label}</span>,
-      render: (r: typeof COMPARE_ROWS[number]) => <span className="text-[11px] leading-snug text-slate-600">{r.get(p)}</span>,
-      width: '22%',
-    })),
-  ]
-
-  const draftCols: Col<ClonedDraft>[] = [
-    { key: 'id', header: 'المعرّف', render: (d) => <Code className="font-bold">{d.id}</Code> },
-    { key: 'name', header: 'اسم المسودة', render: (d) => <span className="font-semibold">{d.name}</span> },
-    { key: 'source', header: 'مستنسخ من', render: (d) => <Badge tone={PROFILES.find((p) => p.key === d.source)?.tone ?? 'slate'}>{d.source}</Badge> },
-    { key: 'note', header: 'ملاحظة', render: (d) => d.note || <span className="text-slate-300">—</span> },
-    { key: 'at', header: 'أُنشئت', render: (d) => <Code>{d.at}</Code> },
-    { key: 'status', header: 'الحالة', render: () => <Badge tone="amber">مسوّدة — بحاجة لمحرّر A-10</Badge> },
-  ]
-
   return (
-    <Page screen={screen} icon={<Layers className="w-4 h-4" />}>
+    <Page
+      screen={screen}
+      icon={<Layers className="w-4 h-4" />}
+      actions={
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" icon={<Lock className="w-3.5 h-3.5" />} disabled aria-describedby="a11-apply-hint">
+            تطبيق على موقع
+          </Button>
+          <span id="a11-apply-hint" className="text-[10px] text-slate-500 max-w-[220px] leading-snug">
+            يتطلب جدول المواقع (site) — يتوفر في المرحلة 1
+          </span>
+        </div>
+      }
+    >
+      {profilesQuery.isError && (
+        <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="لم يتم تحميل قائمة البروفايلات">
+          {profilesQuery.error.messageAr || profilesQuery.error.messageEn}
+        </Callout>
+      )}
+
+      {clone.isError && (
+        <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر الاستنساخ">
+          {clone.error.messageAr || clone.error.messageEn}
+        </Callout>
+      )}
+
       {justCloned && (
         <Callout tone="emerald" icon={<CheckCircle2 className="w-4 h-4" />} title="تم إنشاء المسودة">
-          استُنسخت المسودة {clonedDrafts.find((d) => d.id === justCloned)?.name} بكل إعدادات البروفايل المصدر. أكمل تخصيصها من محرّر القواعد (A-10).
+          استُنسخت المسودة {justCloned.name_ar} بكل قواعد البروفايل المصدر. أكمل تخصيصها من محرّر القواعد (A-10).
         </Callout>
       )}
 
       <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3">
-        <KpiCard label="بروفايلات جاهزة" value={<Num value={PROFILES.length} kind="int" bold />} icon={<Layers className="w-5 h-5" />} tone="blue" context="شهري ثابت · شفتات دوّارة · يوميات · مقطوع" />
-        <KpiCard label="المواقع المُهيّأة" value={<span><Num value={SITES.length} kind="int" bold /> / <Num value={SITES.length} kind="int" /></span>} icon={<Building2 className="w-5 h-5" />} tone="emerald" context="كل موقع نشط يحمل بروفايلاً واحداً" />
-        <KpiCard label="أكبر بروفايل بالقوى العاملة" value={<Num value={Math.max(...PROFILES.map((p) => headcountOf(p.key)))} kind="int" bold />} icon={<Percent className="w-5 h-5" />} tone="amber" context="مقطوع — الشت داون + الغاز" />
-        <KpiCard label="مسودات مستنسخة هذه الجلسة" value={<Num value={clonedDrafts.length} kind="int" bold />} icon={<CopyPlus className="w-5 h-5" />} tone="purple" context="عبر «استنساخ وتعديل»" />
+        <KpiCard label="بروفايلات جاهزة" value={<Num value={totalRowCount} kind="int" bold />} icon={<Layers className="w-5 h-5" />} tone="blue" context="الفوسفات · الصيانة · الذهبي · الشت داون" />
+        <KpiCard label="بروفايلات أصلية" value={<Num value={originalCount} kind="int" bold />} icon={<ShieldCheck className="w-5 h-5" />} tone="emerald" context="مصدرها البذرة (seed)، بلا استنساخ" />
+        <KpiCard label="نسخ مستنسخة" value={<Num value={clonedCount} kind="int" bold />} icon={<CopyPlus className="w-5 h-5" />} tone="purple" context="عبر «استنساخ» — لكل نسخة معرّف جديد" />
+        <KpiCard
+          label="آخر بروفايل أُنشئ"
+          value={mostRecent ? <Code>{fmtDate(mostRecent.created_at)}</Code> : '—'}
+          icon={<CalendarClock className="w-5 h-5" />}
+          tone="amber"
+          context="تاريخ إنشاء أحدث سجل في الكتالوج"
+        />
       </div>
 
       <Callout className="shrink-0" tone="blue" icon={<ShieldCheck className="w-4 h-4" />} title="الضمانة الرابعة — أربعة بروفايلات جاهزة بدل أربعين حقلاً فارغاً" right={<RefTag>§4.4 G4</RefTag>}>
-        موقع جديد يُهيَّأ باختيار أقرب بروفايل ثم تعديله، لا بتعبئة أربعين حقلاً من الصفر. البروفايلات الأربعة تغطي كل أنواع الدوام المرصودة في العقود التجارية الحالية.
+        موقع جديد يُهيَّأ باستنساخ أقرب بروفايل ثم تعديله من محرّر القواعد، لا بتعبئة أربعين حقلاً من الصفر. الاستنساخ هو الإجراء الأساسي هنا، وليس مجرد اختصار. كل بروفايل في هذا الكتالوج — الأصلي والمستنسخ — يبقى مسوّدة لا تُفعَّل مباشرة؛ التفعيل يمر عبر تفريعه إلى مجموعة قواعد نشطة (A-9).
       </Callout>
 
-      <div className="shrink-0 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-        {PROFILES.map((p) => (
-          <Card
-            key={p.key}
-            title={<span className="flex items-center gap-1.5"><StatusDot tone={p.tone} />{p.label}</span>}
-            refId={p.payModel}
-            actions={<Button variant="secondary" icon={<CopyPlus className="w-3.5 h-3.5" />} onClick={() => openClone(p)}>استنساخ وتعديل</Button>}
-            footer={
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="flex items-center gap-1 flex-wrap">
-                  {sitesUsing(p.key).map((s) => <Badge key={s.id} tone={s.tone}>{s.name}</Badge>)}
-                </span>
-                <span className="text-[10px] text-slate-500">إجمالي <Num value={headcountOf(p.key)} kind="int" bold /> موظفاً</span>
+      {profilesQuery.isPending ? (
+        <Callout className="shrink-0" tone="slate" title="جارٍ تحميل البروفايلات…">—</Callout>
+      ) : (
+        <div className="shrink-0 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+          {rows.map((p) => (
+            <Card
+              key={p.id}
+              title={<span className="flex items-center gap-1.5"><StatusDot tone="blue" />{p.name_ar}</span>}
+              refId={p.code}
+              actions={
+                <div className="flex items-center gap-1.5">
+                  <Button variant="secondary" icon={<SlidersHorizontal className="w-3.5 h-3.5" />} onClick={() => setParamsFor(p)}>المعاملات</Button>
+                  <Button variant="secondary" icon={<CopyPlus className="w-3.5 h-3.5" />} onClick={() => openClone(p)}>استنساخ</Button>
+                </div>
+              }
+              footer={
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <Badge tone="amber">لم يُفعَّل</Badge>
+                  {p.cloned_from_id ? (
+                    <span className="text-[10px] text-slate-500">مستنسخ من <Code>{p.cloned_from_id}</Code></span>
+                  ) : (
+                    <span className="text-[10px] text-slate-400">بروفايل أصلي</span>
+                  )}
+                  <span className="text-[10px] text-slate-400">أُنشئ <Code>{fmtDate(p.created_at)}</Code></span>
+                </div>
+              }
+            >
+              <div className="space-y-2 text-[11px]">
+                <p className="text-slate-600 leading-relaxed">{p.description || <span className="text-slate-300">بلا وصف</span>}</p>
+                <Stat label="مجموعة القواعد" value={<Code>{p.rule_set_id}</Code>} />
               </div>
-            }
-          >
-            <div className="space-y-2 text-[11px]">
-              <Stat label="نوع الدوام" value={p.attendanceType} />
-              <Stat label="الساعات الاسمية" value={<span className="leading-snug block">{p.nominalHours}</span>} />
-              <Stat label="معاملة يوم الراحة" value={<span className="leading-snug block">{p.restDayTreatment}</span>} />
-              <Stat label="قالب الإضافي" value={<span className="leading-snug block">{p.otTemplate}</span>} />
-              <Stat label="اشتقاق المطلوب" value={<span className="leading-snug block">{p.matloubDerivation}</span>} />
-              <Stat label="تجميع الضمان الاجتماعي" value={<span className="leading-snug block">{p.ssAggregation}</span>} />
-              <Stat label="وجه الفوترة" value={<span className="leading-snug block">{p.billingFace}</span>} />
-              <p className="text-[10px] text-slate-400 pt-1 border-t border-slate-100 flex items-start gap-1"><Info className="w-3 h-3 shrink-0 mt-0.5" />{p.witness}</p>
-            </div>
-          </Card>
-        ))}
-      </div>
-
-      <Card className="shrink-0" title={<span className="flex items-center gap-1.5"><CalendarClock className="w-3.5 h-3.5" />مقارنة البروفايلات الأربعة</span>} refId="§4.4 G4" dense>
-        <DataTable
-          cols={compareCols}
-          rows={COMPARE_ROWS}
-          rowKey={(r) => r.label}
-          footer
-          countLabel="إعداد"
-        />
-      </Card>
-
-      {clonedDrafts.length > 0 && (
-        <Card title={<span className="flex items-center gap-1.5"><ReceiptText className="w-3.5 h-3.5" />مسودات مستنسخة هذه الجلسة</span>} dense>
-          <DataTable cols={draftCols} rows={clonedDrafts} rowKey={(d) => d.id} footer countLabel="مسودة" />
-        </Card>
+            </Card>
+          ))}
+        </div>
       )}
 
       <Modal
         open={!!cloneFor}
         onClose={() => setCloneFor(null)}
-        title={`استنساخ وتعديل — ${cloneFor?.label ?? ''}`}
+        title={`استنساخ — ${cloneFor?.name_ar ?? ''}`}
         icon={<CopyPlus className="w-4 h-4" />}
         refId="§4.4 G4"
         footer={
           <>
             <Button variant="secondary" onClick={() => setCloneFor(null)}>إلغاء</Button>
-            <Button variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={confirmClone} disabled={!draftName.trim()}>إنشاء المسودة</Button>
+            <Button variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={confirmClone} disabled={!draftName.trim() || clone.isPending}>
+              {clone.isPending ? 'جارٍ الإنشاء…' : 'إنشاء المسودة'}
+            </Button>
           </>
         }
       >
-        <Callout tone="slate" title="ينسخ الاستنساخ كل الإعدادات السبعة">
-          نوع الدوام، الساعات الاسمية، معاملة يوم الراحة، قالب الإضافي، اشتقاق المطلوب، تجميع الضمان، ووجه الفوترة — تُنقل كلها كنقطة بداية، وتُفتح للتعديل في محرّر القواعد (A-10) بدل تعبئتها من الصفر.
+        <Callout tone="slate" title="ينسخ الاستنساخ كل قواعد البروفايل المصدر">
+          مجموعة القواعد كاملة تُنسخ إلى مسودة جديدة، تُفتح للتعديل في محرّر القواعد (A-10) بدل تعبئتها من الصفر.
         </Callout>
         <Field label="اسم المسودة" required>
-          <Input value={draftName} onChange={(e) => setDraftName(e.target.value)} placeholder="مثال: يوميات — عقد موسمي مخصّص" />
+          <Input aria-label="اسم المسودة" value={draftName} onChange={(e) => setDraftName(e.target.value)} placeholder="مثال: يوميات — عقد موسمي مخصّص" />
         </Field>
-        <Field label="ملاحظة (اختياري)" hint="تُحفظ في سجل التعديل عند إنشاء المسودة">
+        <Field label="ملاحظة (اختياري)" hint="تُحفظ مع المسودة عند إنشائها">
           <Textarea value={draftNote} onChange={(e) => setDraftNote(e.target.value)} placeholder="سبب الاستنساخ أو الفرق المقصود عن البروفايل الأصل…" />
         </Field>
+      </Modal>
+
+      <Modal
+        open={!!paramsFor}
+        onClose={() => setParamsFor(null)}
+        title={`المعاملات — ${paramsFor?.name_ar ?? ''}`}
+        icon={<SlidersHorizontal className="w-4 h-4" />}
+        refId="spec §5"
+        width="max-w-3xl"
+        footer={<Button variant="secondary" onClick={() => setParamsFor(null)}>إغلاق</Button>}
+      >
+        <p className="text-[11px] text-slate-500 flex items-start gap-1"><Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />قيَم للاطلاع فقط — التعديل يتم على نسخة مستنسخة عبر محرّر القواعد (A-10).</p>
+        {ruleSetQuery.isError ? (
+          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل مجموعة القواعد">
+            {ruleSetQuery.error.messageAr || ruleSetQuery.error.messageEn}
+          </Callout>
+        ) : templatesQuery.isError ? (
+          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل قوالب الاحتساب">
+            {templatesQuery.error.messageAr || templatesQuery.error.messageEn}
+          </Callout>
+        ) : ruleSetQuery.isPending || templatesQuery.isPending ? (
+          <Callout tone="slate" title="جارٍ تحميل مجموعة القواعد…">—</Callout>
+        ) : ruleSetQuery.data && ruleSetQuery.data.rules.length === 0 ? (
+          <Callout tone="slate" title="لا توجد قواعد على هذا البروفايل بعد">—</Callout>
+        ) : (
+          ruleSetQuery.data?.rules.map((rule) => {
+            const template = templatesQuery.data?.rows.find((t) => t.id === rule.templateId)
+            return <ProfileRuleParams key={rule.id} rule={rule} template={template} />
+          })
+        )}
       </Modal>
     </Page>
   )
