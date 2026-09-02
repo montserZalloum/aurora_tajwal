@@ -23,8 +23,46 @@ import type { HttpRequest } from './http-request.js'
  */
 export const SESSION_COOKIE = 'tajwal_session'
 
-export function sessionSecret(): string {
-  return process.env.SESSION_SECRET ?? 'tajwal-dev-session-secret'
+/** The value the fallback uses, so a test can assert production never returns it. */
+export const DEV_SESSION_SECRET = 'tajwal-dev-session-secret'
+
+/** A signing key shorter than this is not a key, whatever the environment. */
+const MIN_SECRET_LENGTH = 32
+
+/**
+ * The key every session cookie is signed with.
+ *
+ * Outside development this is REQUIRED, the same way DATABASE_URL is required — a
+ * fallback here is worse than a missing variable, because a missing variable stops
+ * the process and a fallback ships. This one is a literal in a source file: if
+ * SESSION_SECRET were ever absent in production, every cookie in the system would be
+ * signed with a value anyone who can read the repository can forge, and nothing
+ * anywhere would say so. The application would come up, log people in, and be wrong.
+ *
+ * Development and test keep the fallback, because a dev machine that will not boot
+ * without a secret is a dev machine nobody sets up.
+ */
+export function sessionSecret(env: NodeJS.ProcessEnv = process.env): string {
+  const secret = env.SESSION_SECRET
+  const isProduction = env.NODE_ENV === 'production'
+
+  if (!secret) {
+    if (isProduction) {
+      throw new Error(
+        'SESSION_SECRET is required in production: without it every session cookie ' +
+          'would be signed with a value committed to this repository.',
+      )
+    }
+    return DEV_SESSION_SECRET
+  }
+
+  if (isProduction && (secret === DEV_SESSION_SECRET || secret.length < MIN_SECRET_LENGTH)) {
+    throw new Error(
+      `SESSION_SECRET is not usable in production: it must be at least ${MIN_SECRET_LENGTH} ` +
+        'characters and must not be the development value.',
+    )
+  }
+  return secret
 }
 
 /**

@@ -21,7 +21,9 @@
     "test": "pnpm -C packages/contracts test && pnpm -C api test && pnpm -C app test",
     "gate": "pnpm typecheck && pnpm lint && pnpm lint:money && pnpm test",
     "gate:phase": "node scripts/gate-phase.mjs",
-    "perf": "pnpm -C api perf"
+    "perf": "pnpm -C api perf",
+    "ops:backup": "bash ops/backup.sh",
+    "ops:restore": "bash ops/restore.sh"
   },
   "devDependencies": {
     "@tajwal/contracts": "workspace:*",

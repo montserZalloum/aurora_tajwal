@@ -39,6 +39,69 @@
  * job" and becomes "move rows out of a table nobody has ever moved rows out of",
  * discovered at whatever hour a write first fails.
  */
+import pg from 'pg'
+import { dbConfig } from '../db/config.js'
+
+/** The two tables migration 0007 partitions monthly. Phase 3 adds `punch_event`. */
+const PARTITIONED_TABLES = ['audit_event', 'resolution_trace'] as const
+
+/** How far ahead of the current month the job keeps the runway (spec §7, migration 0007). */
+const RUNWAY_MONTHS_AHEAD = 12
+
+/** The `YYYY_MM` suffix migration 0007's `format('%s_%s', …)` produces, in UTC. */
+function monthSuffix(offset: number, now: Date = new Date()): string {
+  const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1))
+  return `${month.getUTCFullYear()}_${String(month.getUTCMonth() + 1).padStart(2, '0')}`
+}
+
+/** The partitions currently attached to `table`, as their catalog names. */
+async function partitionsOf(client: pg.Client, table: string): Promise<Set<string>> {
+  const { rows } = await client.query<{ name: string }>(
+    `SELECT c.relname AS name
+       FROM pg_inherits i
+       JOIN pg_class c ON c.oid = i.inhrelid
+       JOIN pg_class p ON p.oid = i.inhparent
+      WHERE p.relname = $1`,
+    [table],
+  )
+  return new Set(rows.map((r) => r.name))
+}
+
+/**
+ * For both partitioned tables, ensures every month from the current one through
+ * `RUNWAY_MONTHS_AHEAD` months ahead has a partition, and reports which ones it had
+ * to create. All DDL runs through migration 0007's `ensure_month_partitions` /
+ * `create_month_partition` — already idempotent — so this function only adds the
+ * before/after introspection an operator's report needs; it issues no `CREATE TABLE`
+ * of its own.
+ *
+ * Connects as the database owner (`dbConfig().ownerUrl`), the same connection
+ * migrations use: creating a partition is DDL, and the application role has no such
+ * grant (migration 0002, INV-10).
+ */
 export async function runPartitionMaintenance(): Promise<{ created: string[] }> {
-  throw new Error('runPartitionMaintenance() is implemented by P0-T18')
+  const client = new pg.Client({ connectionString: dbConfig().ownerUrl })
+  await client.connect()
+  try {
+    const created: string[] = []
+    for (const table of PARTITIONED_TABLES) {
+      const expected: string[] = []
+      for (let offset = 0; offset <= RUNWAY_MONTHS_AHEAD; offset++) {
+        expected.push(`${table}_${monthSuffix(offset)}`)
+      }
+
+      const before = await partitionsOf(client, table)
+      await client.query('SELECT ensure_month_partitions($1, 0, $2)', [
+        table,
+        RUNWAY_MONTHS_AHEAD,
+      ])
+
+      for (const name of expected) {
+        if (!before.has(name)) created.push(name)
+      }
+    }
+    return { created }
+  } finally {
+    await client.end()
+  }
 }

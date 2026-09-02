@@ -1,0 +1,164 @@
+# docker-compose.prod.yml — the production topology docker-compose.yml's own
+# header promises (P0-T18). Everything here follows from DD-2 / third meeting
+# §1.1 §5.5: ONE Hostinger VPS, 16 GB RAM, one 320 GB SPINNING HDD, Germany,
+# application and database on the same box, no second machine to fail over to,
+# no managed Postgres, no managed backup service. This file is the whole
+# production deployment.
+#
+# What this file does NOT yet give you, and why (see docs/ops/threat-model.md and
+# docs/ops/capacity.md for the full accounting — this is not the place to pretend
+# otherwise):
+#   - No TLS. `ops/nginx.conf` terminates plain HTTP; certificates are an operator
+#     step (Let's Encrypt / Hostinger) not scripted here.
+#   - No `api/Dockerfile` exists in this tree yet (no phase-0 task creates one —
+#     see docs/phases/phase-0-foundation/tasks.md). `build: ./api` below WILL FAIL
+#     until one lands; this file documents the target topology, including the
+#     image tag operations will build and push, and it is not yet a turnkey deploy.
+#   - The `tajwal-pgdata` and `tajwal-attachments` volumes below are two Docker
+#     named volumes, which — unless the operator points each at its OWN partition
+#     or LVM volume via `docker volume create --opt device=...` — live on the SAME
+#     320 GB filesystem. Two named volumes are a namespacing convenience, not a
+#     capacity firewall: a full attachments volume can still starve Postgres of
+#     disk space on this single-HDD box. Real separation (third meeting §5.5)
+#     needs a second partition, not just a second Docker volume name.
+#   - No off-box backup transport is started by this file. `ops/backup.sh` must be
+#     invoked by a host crontab (see the sample at the bottom of this file), because
+#     nothing in this compose stack runs it on a schedule.
+#
+# Bring-up: `docker compose -f docker-compose.prod.yml up -d`. Env vars come from
+# `.env.production` on the VPS (never committed — copy `.env.example`, fill in
+# production secrets, generate SESSION_SECRET fresh, set a real APP_DATABASE_PASSWORD).
+#
+# Deliberately NOT using `${VAR}` interpolation for secrets in this file. Compose
+# substitutes `${VAR}` from the shell environment or a `.env` file it reads from
+# the CURRENT DIRECTORY at parse time — a different mechanism from `env_file:`,
+# which only injects a file's contents into a container's runtime environment and
+# is never consulted for `${VAR}` substitution. Mixing the two is how a
+# production compose file quietly runs with an empty password: this repo already
+# has a dev `.env` at the root, so `${POSTGRES_PASSWORD}` would silently resolve
+# to the DEV password (or nothing) instead of failing loudly if this file relied
+# on it. So every secret below travels through `env_file: .env.production` only,
+# and `.env.production` must contain complete, ready-to-use values — a full
+# `DATABASE_URL=postgres://...`, not parts for this file to assemble — exactly the
+# shape `api/src/platform/db/config.ts` already expects (`required('DATABASE_URL')`).
+# The one exception is POSTGRES_USER in the healthcheck below: not a secret, and
+# Postgres's own image already reads POSTGRES_USER/POSTGRES_PASSWORD/POSTGRES_DB
+# from `env_file:` directly, so nothing here needs to restate them.
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: tajwal-postgres
+    restart: unless-stopped
+    # Supplies POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB — read directly by
+    # the postgres image's own entrypoint, no interpolation needed here.
+    env_file: .env.production
+    environment:
+      # Business dates are computed in Asia/Amman by the application
+      # (platform/time.ts). The server session timezone stays UTC.
+      TZ: UTC
+      PGTZ: UTC
+    command:
+      - postgres
+      - -c
+      - timezone=UTC
+      # 16 GB total RAM, shared with the api container, nginx and the OS page
+      # cache. shared_buffers at ~25% of total RAM is the standard starting
+      # point; effective_cache_size is an estimate of what the OS will cache on
+      # top of that, not a further reservation.
+      - -c
+      - shared_buffers=4GB
+      - -c
+      - effective_cache_size=8GB
+      - -c
+      - maintenance_work_mem=512MB
+      - -c
+      - work_mem=32MB
+      # ~30 staff concurrently, ~60 at close (PRD §7.1) plus pg-boss and the
+      # migration/backup CLIs — 60 keeps headroom without over-committing
+      # connection memory on a 16 GB box.
+      - -c
+      - max_connections=60
+      # HDD, not SSD (DD-2): keep random_page_cost at the spinning-disk default
+      # rather than the SSD-tuned 1.1 a copy-pasted tuning guide would suggest.
+      - -c
+      - random_page_cost=4
+    volumes:
+      # Data-disk volume. Point this at its own partition/LVM device before
+      # relying on it — see the header comment above.
+      - tajwal-pgdata:/var/lib/postgresql/data
+    # Not published to the host or the internet: only the api container talks to
+    # Postgres, over the compose network. nginx is the only internet-facing
+    # surface (docs/ops/threat-model.md).
+    expose:
+      - '5432'
+    mem_limit: 6g
+    healthcheck:
+      # Not a secret — POSTGRES_USER defaults to `tajwal` (.env.example's own
+      # default); `${...}` here is safe to fall back to the shell/dev `.env`
+      # because there is nothing sensitive in it.
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-tajwal}']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    # api/Dockerfile does not exist yet in this tree — see the header comment.
+    build:
+      context: ./api
+    image: ${TAJWAL_API_IMAGE:-tajwal-api:latest}
+    container_name: tajwal-api
+    restart: unless-stopped
+    # Supplies DATABASE_URL (already pointed at `postgres:5432` inside this
+    # compose network), APP_DATABASE_ROLE, APP_DATABASE_PASSWORD, SESSION_SECRET
+    # and the rest of api/.env.example's contract — see the header comment on why
+    # this file does not reconstruct any of them via `${VAR}`.
+    env_file: .env.production
+    environment:
+      # Static, not sourced from .env.production: this compose file always runs
+      # the api in production mode regardless of what an operator's env file says.
+      NODE_ENV: production
+      # Attachments volume, SEPARATE from the database's disk (third meeting
+      # §5.5) — a mount point inside the container, backed by the
+      # tajwal-attachments volume below, not by tajwal-pgdata. Overrides whatever
+      # host-relative path .env.production carries, because inside this
+      # container only this path is mounted.
+      TAJWAL_OBJECT_ROOT: /data/objects
+    volumes:
+      - tajwal-attachments:/data/objects
+    depends_on:
+      postgres:
+        condition: service_healthy
+    expose:
+      - '3000'
+    mem_limit: 3g
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: tajwal-nginx
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      # TLS is not configured (see header comment); 443 is not published until
+      # certificates exist and this file is updated alongside them.
+    volumes:
+      - ./ops/nginx.conf:/etc/nginx/nginx.conf:ro
+      # The app's Vite build output, built by CI and dropped here before
+      # `docker compose up` — this file does not build app/ itself.
+      - ./app/dist:/usr/share/nginx/html:ro
+    depends_on:
+      - api
+    mem_limit: 256m
+
+volumes:
+  tajwal-pgdata:
+  tajwal-attachments:
+
+# Sample host crontab (crontab -e on the VPS; NOT installed by this file):
+#
+#   # Nightly backup, 02:30 Asia/Amman (23:30 UTC) — off business hours (PRD §7.6).
+#   30 23 * * * cd /srv/tajwal && BACKUP_OFFSITE_TARGET=<off-box target> ops/backup.sh >> /var/log/tajwal-backup.log 2>&1
+#
+# The partition-maintenance job itself is scheduled inside the application via
+# pg-boss (api/src/platform/jobs/partition-maintenance.schedule.ts), not cron —
+# it needs the app's database connection and error handling, not a shell.
