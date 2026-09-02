@@ -1,8 +1,13 @@
 import { DOMAIN_ERROR_CODES, DomainError, SCOPE_LEVELS } from '@tajwal/contracts'
 import { describe, expect, it } from 'vitest'
-import { createActivationService } from '../../../src/kernel/rules/index.js'
+import {
+  createActivationService,
+  createRuleSetService,
+} from '../../../src/kernel/rules/index.js'
 import {
   activateSeededRuleSet,
+  attachCompletenessReport,
+  attachDryRunReport,
   fixtureId,
   seedDraftRuleSet,
   seedTemplates,
@@ -340,5 +345,76 @@ describe('phase-0 gate · activation guardrails', () => {
     expect(successor.is_dated, 'a refused draft was never dated').toBe(false)
 
     expect(await activeSystemSetCount()).toBe('1')
+  })
+})
+
+describe('phase-0 gate · the stale-report guard fires from a REAL edit', () => {
+  /**
+   * The guardrail that nearly was not one.
+   *
+   * Activation compares a report's version_hash against the set's. That comparison
+   * is only a guard if an ordinary edit MOVES the set's hash — and for a while it
+   * did not: fork() stored a hash and saveRule() left it alone, so the check could
+   * only ever fail when a test rewrote the column by hand. You could dry-run a
+   * draft, change a pay model through the real service, and activate on the report
+   * that described the old one. The guard was there, it was green, and it was dead.
+   *
+   * So this case deliberately avoids raw SQL: it edits through saveRule(), which is
+   * what the rule editor calls, and asserts the refusal comes out the other end.
+   */
+  it('refuses activation after a rule is changed through saveRule()', async () => {
+    const templates = await seedTemplates()
+    const payModel = templates.get('pay_model')!
+    const ruleId = fixtureId('RULESTALEEDIT', 1)
+
+    const { id: setId } = await seedDraftRuleSet({
+      id: fixtureId('SETSTALEEDIT', 1),
+      name: 'edited after its dry run',
+      rules: [
+        {
+          id: ruleId,
+          kind: 'pay_model',
+          targeting: target('legal_entity', 'eq', 'TAJWAL'),
+          scopeLevel: SCOPE_LEVELS.system,
+          priority: 0,
+          templateId: payModel.id,
+          parameters: { enabled: true, salary: '600.0000', denominator_hours_per_day: 8 },
+        },
+      ],
+    })
+
+    const rules = createRuleSetService()
+    // Bind both reports to the hash the set has RIGHT NOW, so nothing is stale yet.
+    const hashBeforeTheEdit = await rules.versionHash(setId)
+    await attachDryRunReport(setId, { versionHash: hashBeforeTheEdit })
+    await attachCompletenessReport(setId, { versionHash: hashBeforeTheEdit, errorCount: 0 })
+
+    // The edit a payroll manager would actually make: a different salary.
+    await rules.saveRule(setId, {
+      id: ruleId,
+      kind: 'pay_model',
+      targeting: target('legal_entity', 'eq', 'TAJWAL'),
+      priority: 0,
+      scopeLevel: SCOPE_LEVELS.system,
+      templateId: payModel.id,
+      parameters: { enabled: true, salary: '900.0000', denominator_hours_per_day: 8 },
+    })
+
+    const hashAfterTheEdit = await rules.versionHash(setId)
+    expect(hashAfterTheEdit, 'an edit must change the set hash').not.toBe(hashBeforeTheEdit)
+
+    const { rows } = await ownerPool().query<{ version_hash: string }>(
+      'SELECT version_hash FROM rule_set WHERE id = $1',
+      [setId],
+    )
+    expect(
+      rows[0]?.version_hash,
+      'and it must change the STORED hash, which is what activation compares against',
+    ).toBe(hashAfterTheEdit)
+
+    await expect(
+      createActivationService().activate(setId, 'someone-else', 'ship it'),
+      'the reports now describe a set that no longer exists',
+    ).rejects.toMatchObject({ code: DOMAIN_ERROR_CODES.DryRunRequired })
   })
 })

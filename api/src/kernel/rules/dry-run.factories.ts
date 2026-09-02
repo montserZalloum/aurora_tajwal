@@ -1,19 +1,24 @@
+import { createPgActivationService } from './dry-run/activation.service.js'
+import { createPgDryRunner } from './dry-run/dry-runner.js'
+import { createMonthlyPayEvaluator } from './dry-run/monthly-evaluator.js'
 import type { ActivationService, CohortSource, DryRunEvaluator, DryRunner } from './index.js'
 
-/** The dry run, the monthly evaluator and activation. Bodies land in P0-T13. */
+/**
+ * The dry run, the monthly evaluator and activation (P0-T13). Each factory here is a
+ * thin binding onto its implementation in `./dry-run/*` — kept separate so a rebuild
+ * of the evaluator or the runner never touches the names the other lanes' specs
+ * import from `index.js`.
+ */
 
-export function createDryRunner(_deps: {
-  evaluator: DryRunEvaluator
-  cohorts: CohortSource
-}): DryRunner {
-  throw new Error('createDryRunner() is implemented by P0-T13')
+export function createDryRunner(deps: { evaluator: DryRunEvaluator; cohorts: CohortSource }): DryRunner {
+  return createPgDryRunner(deps)
 }
 
 /** The one evaluator phase 0 implements: pay_model.monthly (spec §2.6). */
 export function createMonthlyEvaluator(): DryRunEvaluator {
-  throw new Error('createMonthlyEvaluator() is implemented by P0-T13')
+  return createMonthlyPayEvaluator()
 }
 
 export function createActivationService(): ActivationService {
-  throw new Error('createActivationService() is implemented by P0-T13')
+  return createPgActivationService()
 }

@@ -1,0 +1,274 @@
+import { DOMAIN_ERROR_CODES, DomainError } from '@tajwal/contracts'
+import { createAuditWriter } from '../../audit/index.js'
+import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { today } from '../../../platform/time.js'
+import type { ActivationService, RuleSetRow, RuleSetStatus } from '../index.js'
+
+/**
+ * Activation (spec §2.5, PRD §4.4 guardrails 2–3, PRD §7.3): the moment a rule set
+ * stops being a document and becomes money. Everything before it is reversible;
+ * nothing after it is, because a payroll run snapshots the set it resolved against.
+ *
+ * The guardrails, in the order the gate pins them:
+ *
+ *   1. DryRunRequired      — a COMPLETE dry-run report bound to the set's CURRENT
+ *                            version hash. A report from before the last edit is
+ *                            worse than none: it looks like diligence while
+ *                            describing rules that no longer exist.
+ *   2. CompletenessErrors  — a zero-error completeness report for the same hash
+ *                            (and WarningsUnacknowledged while a warning is
+ *                            unacknowledged — a warning nobody has to answer for is
+ *                            a warning nobody reads).
+ *   3. AuthorActivatorSame — segregation of duties, checked LAST: the author may
+ *                            not activate when a second STAFF account exists. A
+ *                            one-person install must still run its own payroll,
+ *                            and a portal login is not a second pair of eyes — the
+ *                            count is over staff accounts only.
+ *
+ * The hash binding is the STORED `rule_set.version_hash` column — the value the
+ * dry-run report was written against — because that is the value activation can
+ * compare a report to. (`RuleSetService.versionHash()` computes live over the
+ * rules for fork(); activation cannot recompute it against a report that was
+ * bound when the report was written.)
+ *
+ * The switch-over is ONE transaction: the previously active system set is marked
+ * `superseded` naming its successor, and the draft becomes `active` and dated, or
+ * neither happens. The partial unique index `rule_set_one_active_system` admits at
+ * most one active system set per legal entity, so the supersede runs FIRST — a
+ * failure part-way leaves neither set changed.
+ */
+
+// DATE comes back as text explicitly (rule-set.service.ts does the same): pg's
+// default parser hands back a JS Date at UTC midnight; a business date is a string.
+const SET_COLUMNS = `id, legal_entity_id, name, kind, status, version, version_hash,
+  effective_from::text AS effective_from, forked_from_id, superseded_by, created_by,
+  activated_by, dry_run_report_id, completeness_report_id`
+
+type RuleSetDbRow = {
+  id: string
+  legal_entity_id: string
+  name: string
+  kind: 'system' | 'site_profile'
+  status: RuleSetStatus
+  version: number
+  version_hash: string | null
+  effective_from: string | null
+  forked_from_id: string | null
+  superseded_by: string | null
+  created_by: string
+  activated_by: string | null
+  dry_run_report_id: string | null
+  completeness_report_id: string | null
+}
+
+function mapRuleSet(row: RuleSetDbRow): RuleSetRow {
+  return {
+    id: row.id,
+    legalEntityId: row.legal_entity_id,
+    name: row.name,
+    kind: row.kind,
+    status: row.status,
+    version: row.version,
+    versionHash: row.version_hash,
+    effectiveFrom: row.effective_from,
+    forkedFromId: row.forked_from_id,
+    supersededBy: row.superseded_by,
+    createdBy: row.created_by,
+    activatedBy: row.activated_by,
+    dryRunReportId: row.dry_run_report_id,
+    completenessReportId: row.completeness_report_id,
+  }
+}
+
+export function createPgActivationService(): ActivationService {
+  return {
+    async activate(ruleSetId: string, by: string, reason: string): Promise<RuleSetRow> {
+      return inTransaction(async (tx) => {
+        // FOR UPDATE: two concurrent activations of the same draft serialise here,
+        // and the second one reads the status the first committed.
+        const { rows } = await tx.query<RuleSetDbRow>(
+          `SELECT ${SET_COLUMNS} FROM rule_set WHERE id = $1 FOR UPDATE`,
+          [ruleSetId],
+        )
+        const row = rows[0]
+        if (!row) throw new Error(`rule set ${ruleSetId} does not exist`)
+        const set = mapRuleSet(row)
+
+        if (set.status !== 'draft' && set.status !== 'dry_run_ready') {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.RuleSetFrozen,
+            status: 409,
+            messageAr: `مجموعة القواعد ${set.status} — لا يمكن اعتماد إلا مسودة`,
+            messageEn: `rule set is ${set.status}, not a draft — only a draft can be activated (INV-15)`,
+            details: { ruleSetId, status: set.status },
+          })
+        }
+
+        // Guardrail 3a — the dry run, bound to the CURRENT stored hash.
+        const dryRun = set.dryRunReportId
+          ? await loadReport(tx, 'dry_run_report', set.dryRunReportId)
+          : undefined
+        if (
+          !dryRun ||
+          dryRun.rule_set_id !== ruleSetId ||
+          dryRun.status !== 'complete' ||
+          dryRun.version_hash !== set.versionHash
+        ) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.DryRunRequired,
+            status: 409,
+            messageAr: 'التشغيل التجريبي مطلوب قبل الاعتماد — لا يوجد تقرير مكتمل لهذه النسخة',
+            messageEn:
+              'a complete dry-run report bound to the current version hash is required ' +
+              'before activation — a report from before the last edit describes rules ' +
+              'that no longer exist',
+            details: {
+              ruleSetId,
+              versionHash: set.versionHash,
+              dryRunReportId: set.dryRunReportId,
+              reportVersionHash: dryRun?.version_hash ?? null,
+            },
+          })
+        }
+
+        // Guardrail 3b — the completeness report, same hash, zero errors.
+        const completeness = set.completenessReportId
+          ? await loadReport(tx, 'completeness_report', set.completenessReportId)
+          : undefined
+        if (
+          !completeness ||
+          completeness.rule_set_id !== ruleSetId ||
+          completeness.version_hash !== set.versionHash ||
+          completeness.error_count !== 0
+        ) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.CompletenessErrors,
+            status: 409,
+            messageAr: 'تقرير الاكتمال الحالي غير موجود أو ما زال يحتوي على أخطاء',
+            messageEn:
+              'activation requires a zero-error completeness report bound to the ' +
+              'current version hash',
+            details: {
+              ruleSetId,
+              versionHash: set.versionHash,
+              completenessReportId: set.completenessReportId,
+              errorCount: completeness?.error_count ?? null,
+            },
+          })
+        }
+        const acknowledged = Array.isArray(completeness.acknowledged_warnings)
+          ? completeness.acknowledged_warnings.length
+          : 0
+        if (completeness.warning_count > acknowledged) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.WarningsUnacknowledged,
+            status: 409,
+            messageAr: 'توجد تحذيرات في تقرير الاكتمال لم تُعتمد بعد',
+            messageEn:
+              'completeness warnings remain unacknowledged — a warning nobody has to ' +
+              'answer for is a warning nobody reads',
+            details: { ruleSetId, warningCount: completeness.warning_count, acknowledged },
+          })
+        }
+
+        // Segregation of duties (PRD §7.3), LAST: a refusal here must leave both
+        // sets untouched, so nothing above this line may write.
+        if (by === set.createdBy) {
+          const { rows: staffRows } = await tx.query<{ n: number }>(
+            `SELECT count(*)::int AS n FROM user_account WHERE realm = 'staff'`,
+          )
+          if ((staffRows[0]?.n ?? 0) > 1) {
+            throw new DomainError({
+              code: DOMAIN_ERROR_CODES.AuthorActivatorSame,
+              status: 409,
+              messageAr: 'لا يمكن للمؤلف اعتماد مجموعته بنفسه عند وجود حساب موظف آخر',
+              messageEn:
+                'the author may not activate their own rule set while another staff ' +
+                'account exists (PRD §7.3 rule authoring vs rule activation)',
+              details: { ruleSetId, by, createdBy: set.createdBy },
+            })
+          }
+        }
+
+        // The supersede runs FIRST: rule_set_one_active_system admits one active
+        // system set per legal entity, so the new one cannot go live before the
+        // old one leaves. Both halves commit or neither does.
+        if (set.kind === 'system') {
+          await tx.query(
+            `UPDATE rule_set
+                SET status = 'superseded', superseded_by = $2
+              WHERE legal_entity_id = $1 AND kind = 'system' AND status = 'active' AND id <> $2`,
+            [set.legalEntityId, ruleSetId],
+          )
+        }
+
+        const effectiveFrom = today()
+        await tx.query(
+          `UPDATE rule_set
+              SET status = 'active', effective_from = $2::date,
+                  activated_by = $3, activated_at = now()
+            WHERE id = $1`,
+          [ruleSetId, effectiveFrom, by],
+        )
+
+        // Sensitive and audited (spec §2.5): the reason travels with the event, in
+        // the same transaction as the change it justifies.
+        const { rows: accountRows } = await tx.query<{ realm: 'staff' | 'external' }>(
+          'SELECT realm FROM user_account WHERE id = $1',
+          [by],
+        )
+        await createAuditWriter().write({
+          actorId: by,
+          actorRole: null,
+          realm: accountRows[0]?.realm ?? null,
+          entityType: 'rule_set',
+          entityId: ruleSetId,
+          action: 'activate',
+          before: { status: set.status },
+          after: { status: 'active', effective_from: effectiveFrom, activated_by: by },
+          reason,
+          reasonCodeId: null,
+          ip: null,
+          station: null,
+          requestId: null,
+        })
+
+        const { rows: activatedRows } = await tx.query<RuleSetDbRow>(
+          `SELECT ${SET_COLUMNS} FROM rule_set WHERE id = $1`,
+          [ruleSetId],
+        )
+        const activated = activatedRows[0]
+        if (!activated) throw new Error(`rule set ${ruleSetId} vanished during activation`)
+        return mapRuleSet(activated)
+      })
+    },
+  }
+}
+
+type ReportRow = {
+  rule_set_id: string
+  version_hash: string
+  status: string
+  error_count: number
+  warning_count: number
+  acknowledged_warnings: unknown
+}
+
+/** The dry-run and completeness reports share the columns the guardrails read. */
+async function loadReport(
+  tx: Tx,
+  table: 'dry_run_report' | 'completeness_report',
+  id: string,
+): Promise<ReportRow | undefined> {
+  const columns =
+    table === 'dry_run_report'
+      ? `rule_set_id, version_hash, status,
+         0 AS error_count, 0 AS warning_count, '[]'::jsonb AS acknowledged_warnings`
+      : `rule_set_id, version_hash, 'complete' AS status,
+         error_count, warning_count, acknowledged_warnings`
+  const { rows } = await tx.query<ReportRow>(
+    `SELECT ${columns} FROM ${table} WHERE id = $1`,
+    [id],
+  )
+  return rows[0]
+}

@@ -114,6 +114,22 @@ function canonical(value: unknown): string {
  * parameters. Rule ids are excluded: they carry no semantics, and including them
  * would make a byte-faithful fork look like a different rule set.
  */
+/**
+ * The set's live rules, read through whichever connection is passed. Taking the
+ * queryable rather than reaching for the pool matters inside a transaction: the
+ * hash has to be computed over the rows this transaction just wrote, and a separate
+ * pool connection cannot see them until it commits.
+ */
+async function rulesIn(queryable: Pick<Tx, 'query'>, ruleSetId: string): Promise<RuleRow[]> {
+  const { rows } = await queryable.query<RuleDbRow>(
+    `SELECT ${RULE_COLUMNS} FROM rule
+      WHERE rule_set_id = $1 AND archived_at IS NULL
+      ORDER BY sort_order, id`,
+    [ruleSetId],
+  )
+  return rows.map(mapRule)
+}
+
 function hashRules(rules: readonly RuleRow[]): string {
   const content = rules
     .map((rule) =>
@@ -142,13 +158,7 @@ async function readSet(queryable: Pick<Tx, 'query'>, id: string): Promise<RuleSe
 
 export class PgRuleSetService implements RuleSetService {
   private async rulesOf(ruleSetId: string): Promise<RuleRow[]> {
-    const { rows } = await appPool().query<RuleDbRow>(
-      `SELECT ${RULE_COLUMNS} FROM rule
-        WHERE rule_set_id = $1 AND archived_at IS NULL
-        ORDER BY sort_order, id`,
-      [ruleSetId],
-    )
-    return rows.map(mapRule)
+    return rulesIn(appPool(), ruleSetId)
   }
 
   async get(id: string): Promise<RuleSetRow & { rules: RuleRow[] }> {
@@ -424,6 +434,20 @@ export class PgRuleSetService implements RuleSetService {
       const { rows } = await tx.query<RuleDbRow>(`SELECT ${RULE_COLUMNS} FROM rule WHERE id = $1`, [id])
       const saved = rows[0]
       if (!saved) throw new Error(`rule ${id} vanished after save`)
+
+      // The edit moves the set's stored version hash, in the same transaction.
+      //
+      // Guardrail 3 is "you may not activate against a report that predates the last
+      // edit", and it is enforced by comparing a report's version_hash to the set's.
+      // If an edit left the stored hash where fork() put it, that comparison could
+      // never fail from an actual edit — you could dry-run a draft, change a pay
+      // model, and activate on the report that described the old one. The guard
+      // would still be there, and it would still be green, and it would be dead.
+      await tx.query('UPDATE rule_set SET version_hash = $2 WHERE id = $1', [
+        ruleSetId,
+        hashRules(await rulesIn(tx, ruleSetId)),
+      ])
+
       return mapRule(saved)
     })
   }
