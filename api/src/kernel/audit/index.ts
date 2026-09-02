@@ -1,3 +1,8 @@
+import { DOMAIN_ERROR_CODES, DomainError } from '@tajwal/contracts'
+import { ulid } from 'ulid'
+import { appPool } from '../../platform/db/pool.js'
+import { inTransaction, type Tx } from '../../platform/db/tx.js'
+
 /**
  * kernel/audit — the audit spine, reason codes, and the override / exceptions-ledger
  * split (PRD §3.2.8, third meeting §5.2; spec §2.7).
@@ -118,10 +123,356 @@ export type ExceptionLedgerEntry = {
 }
 
 // ------------------------------------------------------------------ factories
+
+type AuditRow = {
+  id: string
+  at: Date | string
+  actor_id: string | null
+  actor_role: string | null
+  realm: 'staff' | 'external' | null
+  entity_type: string
+  entity_id: string | null
+  action: AuditAction
+  before: Record<string, unknown> | null
+  after: Record<string, unknown> | null
+  reason: string | null
+  reason_code_id: string | null
+  ip: string | null
+  station: string | null
+  request_id: string | null
+}
+
+function mapAuditRow(row: AuditRow): AuditEvent {
+  return {
+    id: row.id,
+    at: row.at instanceof Date ? row.at.toISOString() : String(row.at),
+    actorId: row.actor_id,
+    actorRole: row.actor_role,
+    realm: row.realm,
+    entityType: row.entity_type,
+    entityId: row.entity_id,
+    action: row.action,
+    before: row.before,
+    after: row.after,
+    reason: row.reason,
+    reasonCodeId: row.reason_code_id,
+    ip: row.ip,
+    station: row.station,
+    requestId: row.request_id,
+  }
+}
+
+/** Builds the WHERE clause for `query()` — every clause is optional and additive. */
+function buildAuditFilter(filter: {
+  entityType?: string
+  entityId?: string
+  actorId?: string
+  from?: string
+  to?: string
+}): { where: string; values: unknown[] } {
+  const conditions: string[] = []
+  const values: unknown[] = []
+  if (filter.entityType) {
+    values.push(filter.entityType)
+    conditions.push(`entity_type = $${values.length}`)
+  }
+  if (filter.entityId) {
+    values.push(filter.entityId)
+    conditions.push(`entity_id = $${values.length}`)
+  }
+  if (filter.actorId) {
+    values.push(filter.actorId)
+    conditions.push(`actor_id = $${values.length}`)
+  }
+  if (filter.from) {
+    values.push(filter.from)
+    conditions.push(`at >= $${values.length}`)
+  }
+  if (filter.to) {
+    values.push(filter.to)
+    conditions.push(`at < $${values.length}`)
+  }
+  return { where: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '', values }
+}
+
+/**
+ * `permission.is_sensitive`, looked up by the event's own `entity_type` and
+ * `action` — `WHERE entity = entity_type AND action = action` (spec §2.7, the
+ * audit-spine gate's own docstring). The module the event does not carry is not
+ * part of the lookup, so `bool_or` covers the case where more than one module's
+ * permission shares an (entity, action) pair: any of them flagging it sensitive
+ * is enough to demand a reason.
+ */
+async function isSensitive(tx: Tx, entityType: string, action: AuditAction): Promise<boolean> {
+  const { rows } = await tx.query<{ is_sensitive: boolean }>(
+    `SELECT COALESCE(bool_or(is_sensitive), false) AS is_sensitive
+       FROM permission
+      WHERE entity = $1 AND action = $2`,
+    [entityType, action],
+  )
+  return rows[0]?.is_sensitive ?? false
+}
+
 export function createAuditWriter(): AuditWriter {
-  throw new Error('createAuditWriter() is implemented by P0-T06')
+  return {
+    async write(event) {
+      // INV-8 / BR-16: whitespace is not a reason. A form that submits a space
+      // satisfies a NOT NULL check and satisfies nobody who reads the row later.
+      const reason = event.reason && event.reason.trim() !== '' ? event.reason : null
+
+      // Runs in the caller's ambient transaction if one is open (Repository.
+      // writeAudited joins it via AsyncLocalStorage), or opens its own single-
+      // statement transaction otherwise — which is exactly what every gate spec
+      // here does, calling the writer directly with no request in flight.
+      return inTransaction(async (tx) => {
+        if (await isSensitive(tx, event.entityType, event.action)) {
+          if (!reason) {
+            throw new DomainError({
+              code: DOMAIN_ERROR_CODES.ReasonRequired,
+              status: 422,
+              messageAr: `السبب مطلوب لإجراء حساس: ${event.entityType}.${event.action}`,
+              messageEn:
+                `reason is required for the sensitive action ${event.entityType}.${event.action} ` +
+                '(BR-16) — nothing was recorded',
+              details: { entityType: event.entityType, action: event.action },
+            })
+          }
+        }
+
+        const id = ulid()
+        await tx.query(
+          `INSERT INTO audit_event
+             (id, actor_id, actor_role, realm, entity_type, entity_id, action,
+              before, after, reason, reason_code_id, ip, station, request_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10, $11, $12::inet, $13, $14)`,
+          [
+            id,
+            event.actorId,
+            event.actorRole,
+            event.realm,
+            event.entityType,
+            event.entityId,
+            event.action,
+            event.before === null ? null : JSON.stringify(event.before),
+            event.after === null ? null : JSON.stringify(event.after),
+            reason,
+            event.reasonCodeId,
+            event.ip,
+            event.station,
+            event.requestId,
+          ],
+        )
+        return id
+      })
+    },
+
+    async query(filter) {
+      const { where, values } = buildAuditFilter(filter)
+      const limit = filter.limit ?? 50
+      const offset = filter.offset ?? 0
+      const pool = appPool()
+
+      // total_row_count is computed over the whole filtered set, not the page
+      // (CONVENTIONS §4 / INV-9) — a separate COUNT(*), run alongside the page.
+      const [{ rows: countRows }, { rows }] = await Promise.all([
+        pool.query<{ count: string }>(`SELECT COUNT(*)::text AS count FROM audit_event ${where}`, values),
+        pool.query<AuditRow>(
+          `SELECT id, at, actor_id, actor_role, realm, entity_type, entity_id, action,
+                  before, after, reason, reason_code_id, host(ip) AS ip, station, request_id
+             FROM audit_event
+             ${where}
+            ORDER BY at DESC, id DESC
+            LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+          [...values, limit, offset],
+        ),
+      ])
+
+      return {
+        rows: rows.map(mapAuditRow),
+        total_row_count: Number(countRows[0]?.count ?? 0),
+      }
+    },
+  }
+}
+
+type OverrideDbRow = {
+  id: string
+  subject_ref: Record<string, unknown>
+  computed_value: unknown
+  applied_value: unknown
+  money_effect: string | null
+  reason_code_id: string
+  note: string | null
+  status: OverrideStatus
+  proposed_by: string
+  approved_by: string | null
+}
+
+/** The columns `Override` needs — `RETURNING` this list keeps every branch in sync. */
+const OVERRIDE_COLUMNS =
+  'id, subject_ref, computed_value, applied_value, money_effect, reason_code_id, note, ' +
+  'status, proposed_by, approved_by'
+
+function mapOverride(row: OverrideDbRow): Override {
+  return {
+    id: row.id,
+    subjectRef: row.subject_ref,
+    computedValue: row.computed_value,
+    appliedValue: row.applied_value,
+    moneyEffect: row.money_effect,
+    reasonCodeId: row.reason_code_id,
+    note: row.note,
+    status: row.status,
+    proposedBy: row.proposed_by,
+    approvedBy: row.approved_by,
+  }
+}
+
+/**
+ * The state machine lives twice on purpose: migration 0004's CHECK constraints make
+ * the illegal states unreachable no matter who writes the row, and the `WHERE
+ * status = '…'` guards here turn "the database refused" into a clear error at the
+ * call that caused it, before the CHECK even has to fire.
+ */
+/**
+ * Approving or rejecting an override is a SENSITIVE action, and `override` has no
+ * column to put its reason in — deliberately: `reason_code_id` belongs to the
+ * proposal, and the approver's reason is a different fact about a different moment.
+ * Its home is the audit spine, which is what the audit spine is for.
+ *
+ * So the reason is required here (ReasonRequired, 422, the same refusal any other
+ * sensitive action gets) and recorded as an `audit_event` in the SAME transaction
+ * as the status change. Accepting the argument and dropping it — which is what an
+ * unused parameter amounts to — would mean "override.approve is sensitive" was true
+ * of the permission check and false of the record.
+ */
+async function transition(
+  id: string,
+  by: string,
+  reason: string,
+  step: { action: 'approve' | 'reject'; from: string; sql: string },
+): Promise<Override> {
+  if (!reason || !reason.trim()) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ReasonRequired,
+      status: 422,
+      messageAr: 'سبب القرار مطلوب',
+      messageEn: `override.${step.action} is a sensitive action and requires a reason`,
+      details: { override_id: id, action: step.action },
+    })
+  }
+  return inTransaction(async (tx) => {
+    const { rows } = await tx.query<OverrideDbRow>(step.sql, [id, by])
+    const row = rows[0]
+    if (!row) {
+      throw new Error(`override ${id} cannot be ${step.action}d: not found, or not ${step.from}`)
+    }
+    const before = { status: step.from }
+    await createAuditWriter().write({
+      actorId: by,
+      actorRole: null,
+      realm: 'staff',
+      entityType: 'override',
+      entityId: id,
+      action: step.action,
+      before,
+      after: { status: row.status },
+      reason,
+      reasonCodeId: row.reason_code_id,
+      ip: null,
+      station: null,
+      requestId: null,
+    })
+    return mapOverride(row)
+  })
 }
 
 export function createOverrideService(): OverrideService {
-  throw new Error('createOverrideService() is implemented by P0-T06')
+  return {
+    async propose(input) {
+      const id = ulid()
+      return inTransaction(async (tx) => {
+        const { rows } = await tx.query<OverrideDbRow>(
+          `INSERT INTO "override"
+             (id, subject_ref, computed_value, applied_value, money_effect,
+              reason_code_id, note, proposed_by)
+           VALUES ($1, $2::jsonb, $3::jsonb, $4::jsonb, $5, $6, $7, $8)
+           RETURNING ${OVERRIDE_COLUMNS}`,
+          [
+            id,
+            JSON.stringify(input.subjectRef),
+            JSON.stringify(input.computedValue),
+            JSON.stringify(input.appliedValue),
+            input.moneyEffect,
+            input.reasonCodeId,
+            input.note ?? null,
+            input.proposedBy,
+          ],
+        )
+        const row = rows[0]
+        if (!row) throw new Error(`override ${id} was not created`)
+        return mapOverride(row)
+      })
+    },
+
+    async approve(id, by, reason) {
+      return transition(id, by, reason, {
+        action: 'approve',
+        from: 'proposed',
+        sql: `UPDATE "override"
+                 SET status = 'approved', approved_by = $2, approved_at = now()
+               WHERE id = $1 AND status = 'proposed'
+               RETURNING ${OVERRIDE_COLUMNS}`,
+      })
+    },
+
+    async reject(id, by, reason) {
+      return transition(id, by, reason, {
+        action: 'reject',
+        from: 'proposed',
+        sql: `UPDATE "override"
+                 SET status = 'rejected', rejected_by = $2, rejected_at = now()
+               WHERE id = $1 AND status = 'proposed'
+               RETURNING ${OVERRIDE_COLUMNS}`,
+      })
+    },
+
+    async apply(id, by) {
+      return inTransaction(async (tx) => {
+        // The override row has no `applied_by` column — BR-16 only asks it to
+        // remember who APPROVED, forever (even voided). Who actually ran apply()
+        // (phase 5: often a payroll job, not the approver) is carried to the
+        // `override_to_ledger` trigger through this transaction-local setting;
+        // migration 0009's trigger falls back to `approved_by` if it is unset,
+        // which is what a direct SQL transition (bypassing this service) does.
+        await tx.query('SELECT set_config($1, $2, true)', ['tajwal.ledger_actor_id', by])
+        const { rows } = await tx.query<OverrideDbRow>(
+          `UPDATE "override"
+              SET status = 'applied', applied_at = now()
+            WHERE id = $1 AND status = 'approved'
+            RETURNING ${OVERRIDE_COLUMNS}`,
+          [id],
+        )
+        const row = rows[0]
+        if (!row) throw new Error(`override ${id} cannot be applied: not found, or not approved`)
+        return mapOverride(row)
+      })
+    },
+
+    async void(id, by, reasonCodeId) {
+      return inTransaction(async (tx) => {
+        await tx.query('SELECT set_config($1, $2, true)', ['tajwal.ledger_actor_id', by])
+        const { rows } = await tx.query<OverrideDbRow>(
+          `UPDATE "override"
+              SET status = 'void', voided_by = $2, voided_at = now(), void_reason_code_id = $3
+            WHERE id = $1 AND status = 'applied'
+            RETURNING ${OVERRIDE_COLUMNS}`,
+          [id, by, reasonCodeId],
+        )
+        const row = rows[0]
+        if (!row) throw new Error(`override ${id} cannot be voided: not found, or not applied`)
+        return mapOverride(row)
+      })
+    },
+  }
 }

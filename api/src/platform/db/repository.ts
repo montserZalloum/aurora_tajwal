@@ -1,3 +1,5 @@
+import type { AuditAction } from '../../kernel/audit/index.js'
+import { createAuditWriter } from '../../kernel/audit/index.js'
 import { requireTx, type Tx } from './tx.js'
 
 /**
@@ -29,6 +31,23 @@ export type WriteContext = {
   reason?: string
   ip?: string
   station?: string
+  /**
+   * The rest of what kernel/audit needs to write a complete `audit_event`
+   * alongside the write (spec §2.7) — optional additions to the original P0-T04
+   * shape, so every caller built against the first seven fields keeps compiling.
+   *
+   * `action` defaults to `'update'`, the common case for a repository write; a
+   * caller whose write is a create or an archive says so explicitly, because the
+   * audit trail is wrong the moment two things it cannot tell apart share a
+   * default. `entityId` defaults to the written row's own `id` column when that
+   * is a string. `before` has no default: the base has no way to know a row's
+   * prior state on its own, so a caller that wants it captured reads it before
+   * calling `writeAudited` and passes it through here — exactly what
+   * audit-spine.spec.ts does by hand for the case this method exists to cover.
+   */
+  action?: AuditAction
+  entityId?: string | null
+  before?: Record<string, unknown> | null
 }
 
 export abstract class Repository<Row extends EntityRow> {
@@ -41,8 +60,36 @@ export abstract class Repository<Row extends EntityRow> {
   /**
    * P0-T06 implements: capture `before`, apply the change, capture `after`, insert
    * the audit_event, return the row. P0-T07 wraps the query in `scoped()`.
+   *
+   * `apply` runs on the transaction already in scope (`this.tx()` throws if there
+   * is none — the write joins the request's transaction, it does not open its
+   * own). The audit write goes through `createAuditWriter()`, which joins that
+   * SAME ambient transaction (platform/db/tx.ts's AsyncLocalStorage is shared
+   * with kernel/audit), so the row and its audit_event commit or roll back
+   * together — the "impossible to forget" guarantee this file exists for.
    */
-  protected async writeAudited(_ctx: WriteContext, _apply: (tx: Tx) => Promise<Row>): Promise<Row> {
-    throw new Error('Repository.writeAudited is implemented by P0-T06 (audit spine)')
+  protected async writeAudited(ctx: WriteContext, apply: (tx: Tx) => Promise<Row>): Promise<Row> {
+    const tx = this.tx()
+    const row = await apply(tx)
+    const rowId = row['id']
+    const entityId = ctx.entityId !== undefined ? ctx.entityId : typeof rowId === 'string' ? rowId : null
+
+    await createAuditWriter().write({
+      actorId: ctx.actorId,
+      actorRole: ctx.actorRole,
+      realm: ctx.realm,
+      entityType: this.table,
+      entityId,
+      action: ctx.action ?? 'update',
+      before: ctx.before ?? null,
+      after: row,
+      reason: ctx.reason ?? null,
+      reasonCodeId: null,
+      ip: ctx.ip ?? null,
+      station: ctx.station ?? null,
+      requestId: ctx.requestId,
+    })
+
+    return row
   }
 }
