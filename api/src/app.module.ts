@@ -6,6 +6,7 @@ import { OverrideController } from './kernel/audit/override.controller.js'
 import { ReasonCodeController } from './kernel/audit/reason-code.controller.js'
 import { UserController } from './kernel/iam/user.controller.js'
 import { DryRunReportController } from './kernel/rules/dry-run-report.controller.js'
+import { CompletenessReportController } from './kernel/rules/completeness-report.controller.js'
 import { RuleSetController } from './kernel/rules/rule-set.controller.js'
 import { RuleTemplateController } from './kernel/rules/rule-template.controller.js'
 import { SiteProfileController } from './kernel/rules/site-profile.controller.js'
@@ -43,6 +44,7 @@ import { EventsController } from './platform/sse.js'
     AuditController,
     OverrideController,
     UserController,
+    CompletenessReportController,
     RuleSetController,
     RuleTemplateController,
     TagController,

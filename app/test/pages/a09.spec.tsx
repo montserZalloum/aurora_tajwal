@@ -622,7 +622,13 @@ describe('the dry-run report table', () => {
     // `totals.delta` is computed server-side over all 650 rows with `Money`
     // (CONVENTIONS §4). Adding up the three rendered rows gives 10.5770 — a number
     // that is wrong by 4,196 JOD and looks entirely plausible.
-    expect(screen.getAllByText('4206.9060').length).toBeGreaterThan(0)
+    // Grouped, as every amount in this UI has always been rendered and as this
+    // file's own note two hundred lines above writes it. Grouping is a STRING
+    // operation on the integer part (fmtMoneyString) — the fraction is passed
+    // through at whatever scale the server declared, so the exactness INV-5 cares
+    // about is untouched. Asserting the ungrouped form would have forced one
+    // amount on this screen to render unlike every other.
+    expect(screen.getAllByText('4,206.9060').length).toBeGreaterThan(0)
     expect(
       screen.queryAllByText('10.5770'),
       'the footer is re-adding the visible rows instead of showing the server total',
