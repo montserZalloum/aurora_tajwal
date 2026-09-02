@@ -1,0 +1,59 @@
+# Phase 4 — exit gate
+
+## 1. PRD §9 gate, verbatim
+
+> Case group **D** green; `INV-1` green; عتويل's 496 h produces 0 contract-OT **and** the correct person-day statutory overtime; a PH-crossing night reproduces both `bucket_source` computations and records the choice
+
+## 2. Automated — `pnpm gate:phase 4` (plus `pnpm gate` green)
+
+| Test file | Proves |
+|---|---|
+| `api/test/invariants/inv-01.spec.ts` | a direct `INSERT`/`UPDATE` of a `day_classification` whose buckets do not sum to `actual_seconds` raises the `CHECK`; one whose authorised + unauthorised ≠ overtime raises; a second row for the same `attendance_record_id` raises `UNIQUE`; in code, a `ClassificationSource` returning non-summing buckets throws `ContinuityViolation` before any write (PRD §8.1: the violation is attempted, not merely absent) |
+| `api/test/cases/d/d1-shidiya-daily-336h.spec.ts` | Ahmad Akram's July grid (pattern K, JPMC unit) classifies to Σ basic **240 h** and Σ overtime **96 h** with every day summing; the pay figures (516 / 494.25) are asserted in phase 5, not here |
+| `api/test/cases/d/d2-multi-contract-496h.spec.ts` | النجار (Cementra-other May) and عتويل (two contracts): per-contract overtime **0** on each row; `person_day_classification.total = 16 h` per day, `statutory_overtime = 8 h` per day, **248 h** for the month, `concurrency_check_kind = day_sum_only` |
+| `api/test/cases/d/d3-jpmc-deleted-ot-link.spec.ts` | the 7 monthly rows classify to **385.5 h** of overtime in total (the hours the file dropped); قصي's day grid yields 6 h overtime + 27 h rest-day and nothing in this module can produce the file's hand-typed 27/0; the corpus's `AR = FALSE` rows are unrepresentable |
+| `api/test/cases/d/d4-personal-flat-day-rate.spec.ts` | احمد غنيمه resolves a person-scope `ot_rule` (`same_rate`) over the site's rule; `resolved_multipliers.ot.rule_id` is the person rule, the trace says `scope=person(…) > scope=site(…)`; his buckets are the ordinary identity |
+| `api/test/cases/d/d5-personal-rest-multiplier.spec.ts` | طه حسن and عبد العظيم resolve `rest_day_multiplier = 1.5` at person scope over the shifts profile's 1.25; their colleagues on the same pattern resolve 1.25; the trace names the winner |
+| `api/test/cases/d/d6-premium-denominator-inversion.spec.ts` | a shifts profile with `premium_denominator = 248` and basic on المطلوب (156 / 144) fails the completeness check with `denominator_inversion` naming the cohort; the plan default passes; the daily-wage flat 1 JD/h below basic 1.75 yields a warning requiring acknowledgement, and activation succeeds after it (`INV-16` as narrowed in PRD §3.3) |
+| `api/test/cases/d/d7-type-semantics-per-site.spec.ts` | the same day grid classified under `attendance_type = شفتات` and `= يوميات` yields identical buckets; the Phosphate profile maps both types to the same rules — type semantics are configuration, not code |
+| `api/test/gates/p4/identity-br1.spec.ts` | the four branches of §2.2 (work day, rest day, PH day worked, PH day unworked ⇒ `ph_allowance_seconds`), `A = 0` on a work day writes an all-zero row, an unassigned day with no standard day is rest-day work, `out_of_roster` records are classified and flagged, attendance type is never read |
+| `api/test/gates/p4/standard-day-br20.spec.ts` | the 40-row shutdown slice with no assignments and `standard_day_hours = 12`: a 14 h day ⇒ basic 12 h, overtime 2 h, `standard_day_applied = true`; with the parameter null the same day is 14 h rest-day work; the profile's completeness warning fires for the مقطوع cohort without the parameter |
+| `api/test/gates/p4/ph-crossing-night-bucket-source.spec.ts` | the authored night (A = 14 h, R = 12 h, 6 h inside the PH): stored first pass basic 12 / overtime 2; `overtime_first` ⇒ **8 / 0 / 6**, `basic_first` ⇒ **6 / 2 / 6**, both sum to 14; a `midnight_ph_choice` item carries both distributions and the weighted-hours delta; deciding `basic_first` with a reason writes `midnight_ph_decision`, reclassifies to 6 / 2 / 6, sets `midnight_split_source`, closes the item, and the audit event carries the decision; deciding without a reason is 422; the item is opened even when the decision equals the default; both orientations of the crossing |
+| `api/test/gates/p4/midnight-decision-audit.spec.ts` | `midnight_ph_decision` rejects `UPDATE` and `DELETE` for the application role; a second decision on the same record needs a new queue item and supersedes by a new row |
+| `api/test/gates/p4/authorised-split.spec.ts` | no cover ⇒ authorised 0 / unauthorised = overtime and an `unauthorised_overtime` item; a department cover with a 10 h ceiling over three days of 4 h overtime ⇒ 4 / 4 / 2 authorised in entry-date order and the third day queued; revoking the cover reclassifies to 0 authorised; `not_required` on a department (the toggle) ⇒ all authorised and the choice listed in the run summary; the two halves always sum to overtime |
+| `api/test/gates/p4/authorisation-gate-from.spec.ts` | a record dated before `ot_authorization_gate_from` is fully authorised with `policy_note = gate_off_before_effective_date`; the same record one day after the date needs cover (PD-13) |
+| `api/test/gates/p4/atwil-496h.spec.ts` | the gate's named case end to end through the runner (not the pure function): two contracts, 31 days, 8 h each ⇒ 0 contract-OT on 62 rows **and** 31 person-day rows with 8 h statutory overtime each |
+| `api/test/gates/p4/person-day-layer.spec.ts` | one row per (person, date) regardless of contract count; `over_16h` false at exactly 16 h and true at 16 h 1 s; `over_24h` at 24 h 1 s; timed rows with an overlap ⇒ `time_overlap` and an `attribution_ambiguous` item; phase-3 `over_16h_person_day` items are closed when the total drops below 16 h and opened when it rises |
+| `api/test/gates/p4/continuity-guard-all-sources.spec.ts` | a fake `ClassificationSource` registered under a phase-7 key returning non-summing buckets is rejected by the guard; a summing one passes through the second and third passes unchanged in shape; `day_classification.classification_source` records the key |
+| `api/test/gates/p4/reclassify-triggers-idempotent.spec.ts` | re-running with unchanged inputs writes nothing and creates no trace (`input_hash`); an attendance adjustment, a flip touching the date, a holiday-recognition change, an authorisation revoke and a midnight decision each trigger exactly the affected records with the right `trigger_kind`; a `NeverLocked` → locked hook makes the run report `locked_skipped` without writing |
+| `api/test/gates/p4/run-halts.spec.ts` | a seeded ambiguity for one cohort halts only that cohort's subjects; the run finishes with `halts[]` naming both rule ids; the API returns them in the phase-0 envelope |
+| `api/test/gates/p4/multiplier-person-scope.spec.ts` | all four kinds resolve for every seeded cohort; a person-scope rule wins for its person only; `resolved_multipliers` carries `rule_id`, scope and `because` and never a JOD value |
+| `api/test/gates/p4/trace-shape.spec.ts` | the classification trace has the step kinds of `spec.md` §2.10 in order; `from` strings name the source rows (`attendance_record#…`, `pattern_day` / `transition_day_override#…`, `overtime_authorization#…`); `GET /traces/{id}` returns it; the frontend adapter maps every kind onto a `TraceStep.layer` |
+| `api/test/gates/p4/summary-row-count.spec.ts` | `/classification/summary` totals equal the sum over all rows of the scope regardless of pagination; `total_row_count` stated; authorised and unauthorised overtime reported separately (`INV-9`) |
+| `api/test/gates/p4/api-decide.spec.ts` · `api-run.spec.ts` | decide: 422 without reason, 409 on a closed item, audited as sensitive; run: `Idempotency-Key` replay returns the same `run_id`; SSE progress events arrive; the summary lists halts, opened and closed items |
+| `api/test/gates/p4/dependency-law.spec.ts` | the import rule fails on a test file importing `api/src/money/*` from the classification module; `packages/contracts/src/classification` exports no `Money` type |
+| `app/test/pages/t07-classification-kinds.spec.tsx` · `t01-totals.spec.tsx` · `t04-split.spec.tsx` · `app/test/api/traces-classification.spec.ts` | the renderers, the totals binding, the split columns, the adapter — against msw with the OpenAPI examples |
+
+## 3. Manual — in the running app (seeded May 2026 Cementra main and July 2026 JPMC)
+
+1. `POST /classification/run` for the Cementra main department, 2026-05 (via the T-1 toolbar action added in phase 3, or the API): progress on the status bar; the summary shows 0 halts and the count of `unauthorised_overtime` items opened (the 2,586 OT hours have no authorisations in history — with the gate-from date set after May 2026 they are all authorised and the summary says `gate_off_before_effective_date`; with it set before, they queue. Do both and record both counts).
+2. T-1 for that department: the totals row shows actual · المطلوب · basic · OT (authorised / unauthorised) · rest · holiday with the row count in the footer; a night-shift cell shows the crossing marker; the cell tooltip opens the trace and every step renders through `WhyThisNumber` without a raw number in Arabic text (DS-11).
+3. T-7: the authored PH-crossing night (seeded) appears under `midnight_ph_choice` with two columns, the default marked, the weighted-hours delta, and a note that JOD pricing arrives with payroll; decide `basic_first` with a reason; the item closes; the cell in T-1 now shows holiday 6 h and the audit endpoint lists the decision with actor and reason.
+4. T-7: an `unauthorised_overtime` item shows the hours, the cover searched, and a link to A-17; grant a retroactive authorisation covering it there; the item closes on the next run and the split in T-1 moves to authorised.
+5. T-4 for عتويل (seeded with two contracts): two contract rows with 0 overtime each and a person-day line with 8 h statutory overtime per day and "day-sum check only" for Cementra.
+6. A-12 on a clone of the Shutdown profile with `standard_day_hours` cleared: the completeness report warns for the مقطوع cohort with a fix link to the parameter.
+7. A-12 on a clone of the Phosphate profile with `premium_denominator = 248`: `denominator_inversion` error naming the shifts cohort (D6).
+8. Change a rounding parameter in a draft and activate it: a whole-population run starts (`trigger_kind = rule_activation`) and the summary reports changed vs unchanged records.
+
+## 4. Performance (PRD §7.1, plan budgets)
+
+| Target | Dataset | Budget | How |
+|---|---|---|---|
+| Single-record reclassification (the grid edit path) | any seeded department | < 300 ms end to end, measured at the phase-3 `PUT /attendance/{id}` | `api/test/perf/classification.perf.ts` (`@perf`) |
+| Department-month run | shutdown department 456 × 31 = 14,136 records | < 20 s | same file |
+| Person-day pass | same | included | same file |
+| Summary query | same | < 600 ms | same file |
+
+## 5. Evidence to record in `STATUS.md`
+
+Test counts per group (`cases/d`, `gates/p4`, invariants, app), the four perf lines with the dataset, the two run summaries from manual check 1 (gate-from before and after May 2026), the commit hash of the gate run, the statement that the PH-crossing case is **authored** (no corpus instance) and D6 is a configuration-time assertion (pricing arithmetic lands in phase 5), and any `unconfirmed` parameter touched (none expected; DD-17 ships `overtime_first`).

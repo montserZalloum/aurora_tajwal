@@ -1,0 +1,100 @@
+# Phase 3 — exit gate
+
+## 1. PRD §9 gate, verbatim
+
+> Case group **C** green; pairing ≥99% against `Transaction_July`; `INV-7`, `INV-18`, **`INV-21`** green; a week of offline capture **including a stale-reference day** syncs losslessly; **the T-1 performance budget met at 456 × 31**
+
+Also required by PRD §9 for this phase's deliverables: the FILO importer has its verification unit (R11), and the T-1 grid is built per §6.4.1.
+
+## 2. Automated — `pnpm gate:phase 3` (plus `pnpm gate` green)
+
+### Case group C (`api/test/cases/c/`)
+
+| Test file | Proves |
+|---|---|
+| `c1-cleaning-parameters.spec.ts` | importing `transaction-july.json` yields 798 check-ins and 762 check-outs; with defaults (3 min, 5 min) the cleaning report lists **49** same-state duplicates collapsed and **13** noise pairs discarded; **172** unpaired events under naive pairing are queued, not dropped; every action has a `cleaning_action` row |
+| `c2-noise-pair.spec.ts` | TEJ465 `16:51 → 16:52` (FILO) becomes two `discarded_noise` events and no pair; the batch report itemises it |
+| `c3-midnight-month-crossing.spec.ts` | **260** pairs cross midnight; **9** cross July→August; ناجح `31-07 17:44 → 01-08 06:00` is one pair with `entry_date = 2026-07-31`, exact `duration_seconds = 44160`, `crosses_midnight = true` |
+| `c4-filo-night-split.spec.ts` | the 112 in-only and 100 out-only FILO rows re-pair across the day boundary into the pairs of `filo-aug.json`; TB140 Fri 19:34 in + Sat 07:51 out → one pair on Friday |
+| `c5-24h-loops.spec.ts` | الزغول / البياري continuous loops produce `over_20h_span` items and a `over_24h_person_day` flag; no crediting rule is applied silently — the record stays at the exact seconds |
+| `c6-same-state-same-outcome.spec.ts` | an in-with-no-out on day 1 and on day 30 both produce an `unpaired_punch` item with the roster's suggested out-time; neither is credited 12 h nor 0 h automatically |
+| `c7-rounding-is-a-choice.spec.ts` | `11h22m` → `11.5` under `nearest_half` and `11.25` under `nearest_quarter`; `5h40m` → `5.75` under quarter; rounding is symmetric (`nearest`), `always_up` does not exist in the schema; `applied_at = per_day` rounds each day, `per_month_total` leaves the day exact |
+| `c8-attendance-truth-hierarchy.spec.ts` | Tadamon: a punch-backed record wins over a template grid; 33 of 36 rows with zero punches produce **no** records (INV-7, blank ≠ 0); the three «يوجد بصمه» employees resolve through Phosphate's devices (`FR-ATT-13`) |
+| `c9-foreign-contractors.spec.ts` | FILO badges under `Contractors - Tejwal Housekeeping` / `TOPKEY` / `BMD` that resolve to no person → `foreign_candidate` items, bulk-clearable per device + period, retained; a badge that resolves to a live person is **resolved** and raises `department_string_mismatch` (INV-8, INV-18) |
+| `c10-checkout-time-kept.spec.ts` | AMCO-style rows keep the exact check-out clock on the pair for phase 7's `by_checkout_time` source; the tenth-of-hour paper notation (`6.3` meaning 15:30) is rejected by the CSV validator with a named error |
+
+### Group L import validators (`api/test/cases/l/`)
+
+| Test file | Proves |
+|---|---|
+| `l1-headers-lie.spec.ts` | the CSV upload validator binds columns by declared semantics, never by header text; a header/semantics mismatch is a batch error |
+| `l2-filtered-totals.spec.ts` | a batch summary counts every row of the file, hidden/filtered rows included; `row_count` equals the physical row count |
+| `l5-off-by-one-dates.spec.ts` | a day-31 column labelled `2026-05-01` is rejected; dates are validated against the batch window |
+| `l8-parser-tolerance.spec.ts` | broken text dates (`19-4--2026`), NBSP pollution, a person's name inside a code column — parsed or rejected with a named error, never silently dropped |
+| `l9-units-ambiguity.spec.ts` | a bare `24` in an hours column with no unit declaration is a validation error, not 24 hours |
+
+### Invariants
+
+| Test file | Proves |
+|---|---|
+| `api/test/invariants/inv-07.spec.ts` | no record = no row; a recorded zero is a row with `payable_seconds = 0`; the grid renders blank vs `0` distinctly; a count predicate over `entry_date` existence ignores the numeric value |
+| `api/test/invariants/inv-18.spec.ts` | an unknown badge is quarantined with a queue item and never auto-creates a person; an ambiguous badge likewise; quarantined events are retained after clearing |
+| `api/test/invariants/inv-21.spec.ts` | `INSERT overtime_authorization` without `document_key` raises; the API returns 422 without a file; the object exists before the row within one transaction (a failed store leaves no row) |
+| `api/test/invariants/inv-09-grid-totals.spec.ts` | every grid total is computed over the full department regardless of page or filter and states `total_row_count`; a filtered request returns the same column totals with the filter's row count stated |
+
+### Gate scenarios (`api/test/gates/p3/`)
+
+| Test file | Proves |
+|---|---|
+| `pairing-rate.spec.ts` | **≥ 99 %**: importing `transaction-july.json` with the Phosphate July roster (phase 2 fixtures) and roster-aware pairing, the person-days derived from pairs match `phosphate-july-cells.json` in ≥ 99 % of the cells matched by the verification unit (99.6 % observed); the auto-pair rate without human review is recorded |
+| `filo-verification-unit.spec.ts` | the TypeScript importer reproduces `filo-aug.json` pair for pair (the unit's output), and the unit script exits 0 against the raw `.xls` |
+| `resolution-entry-date.spec.ts` | a 06:00 out-punch whose badge validity ended at midnight pairs with its 17:44 in-punch; a badge reassigned on the 1st does not attribute a 31st→1st shift to the new holder |
+| `no-silent-cleaning.spec.ts` | no `punch_event` leaves `cleaning_state = kept` without a `cleaning_action` row naming it |
+| `attribution-chain.spec.ts` | work code → contract; roster window («سلامة عامة صباحي» vs «مسائي») → contract; single active contract → contract; otherwise `attribution_ambiguous` with the fallback **offered**, not applied |
+| `grace-vs-discretion.spec.ts` | 14 min late → grace adjustment, no lateness flag, `payable_seconds = device_seconds`; a 45 min discretion needs a reason code; 1 h 30 above the 1.0 h ceiling → 422 unless attached to an approved override |
+| `person-day-alerts.spec.ts` | two contracts 8 h + 9 h on one day → `over_16h_person_day`; 12 h + 13 h → `over_24h_person_day` critical; no row-level alert fires on either 8 h row |
+| `geographic-implausibility.spec.ts` | Shidiya then Attarat 41 min apart with a 148 min minimum → item with both records; Qatrana adjacency inside the minimum → no item; a site without geo → not evaluated |
+| `manual-from-to.spec.ts` | `POST /attendance/manual` with `18:00 → 06:00` creates a manual pair crossing midnight on the in-day with exact seconds and `source_flag = يدوي`; a totals-only site stores `times_unknown` and the concurrency check reports day-sum mode |
+| `paste-diff-applies-nothing.spec.ts` | a 456 × 31 paste returns a diff with `same / change / locked_conflict / invalid` rows and **zero writes**; applying writes only the `change` rows, each with an adjustment carrying the paste reason |
+| `suggested-fill-12h.spec.ts` | a 12 h shift contract suggests 12, an 8 h one 8, a rest day nothing; accepting writes `source_flag = مقترح` and `suggested_seconds` |
+| `out-of-roster.spec.ts` | a record on a rest day is `out_of_roster = true`, captured, visible, not accepted until a supervisor accepts it; a roster change flips the flag without a manual refresh |
+| `queue-sla-escalation.spec.ts` | an item created at T gets `due_at = T + 48 h` and the role from `queue_sla`; the hourly job escalates it at T + 48 h + 1; `blocks_close` is true for `unauthorised_overtime`, false for `unpaired_punch` by default |
+| `queue-actions.spec.ts` | assign/defer/escalate/resolve are audited; resolving with the wrong `resolution_kind` for the kind → 422; one open item per subject |
+| `authorisation-document-required.spec.ts` · `per-department-policy.spec.ts` · `gate-from-date.spec.ts` | (see INV-21); department A `required`, B `required_above_threshold(2 h)`, C `not_required` resolve as configured and `not_required` appears on the completeness report; with `ot_authorization_gate_from = 2026-09-01`, a July record resolves `not_required` with trace reason `pre_gate_date`, a September one `required` |
+| `import-biotime-idempotent.spec.ts` | the same file twice → one batch; an overlapping re-pull inserts only new natural keys; an unknown device serial fails the batch loudly; the source file is in the object store |
+| `device-pull-and-silence.spec.ts` | a pull with no credentials records `skipped_no_credentials` and raises a device alert after `silent_hours`; a successful pull clears it |
+| `travel-matrix-symmetric.spec.ts` | `PUT` on (A,B) is readable as (B,A); computed defaults from `site.geo`; audited |
+| `sync-replay-idempotent.spec.ts` · `sync-conflict-never-lww.spec.ts` · `stale-reference-revalidation.spec.ts` · `offline-week.spec.ts` | replaying a command twice applies once; a central edit after the slice → the command is queued as `sync_conflict`, not applied; a record captured against a stale slice is re-validated and disagreements queued; **the seven-day script** (restart on day 4, stale day 5 with degraded suggestions and `source_flag = يدوي`, conflict on day 6) syncs with every capture accounted for in receipts — zero lost, zero silently overwritten |
+
+### Frontend (`app/test/`)
+
+`pages/t01…t14`, `a15`, `a17`, `a20` against msw with OpenAPI examples; `pwa/outbox-survives-restart`, `pwa/degrade-not-refuse`.
+
+## 3. Manual — in the running app (`pnpm db:up && pnpm db:migrate && pnpm db:seed && pnpm dev`)
+
+1. T-5: upload `Transaction_July_2026.xlsx` against the seeded Phosphate devices; progress arrives over SSE; the cleaning report shows 49 duplicates, 13 noise pairs, the quarantine tab; upload it again → «مكرّر», no new batch.
+2. T-5: upload `FILO_20260815-101013.xls`; the report shows the re-paired night shifts; T-7 shows `foreign_candidate` items for the Tejwal Housekeeping badges with bulk clear.
+3. T-6: open ناجح 2026-07-31; the LTR 24 h timeline shows in 17:44 → out 06:00 next day, exact seconds, one pair on 31 July.
+4. T-1, shutdown department, current month (456 rows): first paint under budget; F2 on a cell → from-to editor; `Enter` moves down, `Tab` along the day axis, `Esc` reverts; `Ctrl+D` fills the suggested value down; the corner mark and the dashed underline appear after an adjustment; a blank cell and a `0` cell are visibly different; totals footer states the row count; a night shift shows its crossing marker once.
+5. T-1: paste a 3 × 5 block copied from Excel → the diff dialog lists `تغيير`/`مطابق`/`تعارض — مقفل`; cancel → nothing changed; confirm → only the changed cells.
+6. T-2 on a tablet width: suggested fill pre-loaded; an out-of-roster row is violet and needs the supervisor's positive acceptance; sign the sheet → DS-59 lock; T-9 prints with both signature blocks (client pending).
+7. T-7 «إجراءات تحت التحقق»: the kind rail counts match the API; an overdue item shows its due date and escalation role; assign, defer with reason, resolve.
+8. A-17: create an authorisation without a document → the form refuses; with a PDF → row created; revoke; the outstanding list is empty for a department set to `not_required` in A-10.
+9. A-20: edit Shidiya↔Attarat minutes; the mirrored cell updates; T-7 shows a `geographic_implausibility` item for the seeded pair.
+10. T-12: the GAS device is silent; the alert shows silent-since; a manual pull on a device without credentials reports it honestly.
+11. T-10/T-11 on a tablet (or DevTools offline): capture a day offline, kill and reopen the app → the outbox still holds it; force the reference age past 7 days → suggestions grey out with their age, capture still works; go online → sync; T-11 shows zero outbox depth and the conflict (if any) in the queue.
+12. T-13 and T-14: JPMC rest-day shifts and Tadamon 260 vs 310 appear as reference mismatches; T-14 department mode shows roster vs actual rows with the day axis LTR; employee mode shows two facing rows per contract.
+
+## 4. Performance (PRD §7.1, `pnpm perf` on the seeded dataset)
+
+| Target | Dataset | Budget | Test |
+|---|---|---|---|
+| Monthly grid first paint | 456 × 31 = 14,136 cells | < 1.5 s | `api/test/perf/grid.perf.ts` + Playwright T-1 timing |
+| Monthly grid first paint | 40 × 31 | < 600 ms | same |
+| Cell edit → persisted | any | < 300 ms | `perf/cell-edit.perf.ts` |
+| Paste 456 × 31 → confirm-diff | validated | < 3 s | `perf/paste.perf.ts` |
+| Import one BioTime month | ~80k punches incl. cleaning and pairing | < 3 min | `perf/import.perf.ts` |
+
+## 5. Evidence to record in `STATUS.md`
+
+Test counts per group (C, L, invariants, gates, app); the pairing rate and the auto-pair rate from `pairing-rate.spec.ts`; the FILO unit's report path; the five timings of §4 with the dataset sizes; the offline-week receipt summary (captured / applied / conflicts); the **evidence ladder** (which sites have machine evidence: Phosphate and Attarat yes; Cementra, JPMC/Shadeeh, AMCO none; Tadamon template-generated); the commit hash of the gate run; any `unconfirmed` parameter (rounding granularity DD-16 stays `unconfirmed` until the customer confirms).

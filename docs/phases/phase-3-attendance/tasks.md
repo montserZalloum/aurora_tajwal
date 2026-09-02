@@ -1,0 +1,57 @@
+# Phase 3 — tasks
+
+Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Kimi K3 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours; keep every brief ≤ 2 h. Six lanes fan out in wave 1 (importer · cleaning/queues · grid API · authorisation · devices · sync server); UI lanes fan out in wave 2.
+
+## Wave 0 — orchestrator only
+
+| Id | Title | Owner | Depends | Files | Done when |
+|---|---|---|---|---|---|
+| P3-T01 | Corpus fixtures | orchestrator | phase 2 gate | `verification-scripts/08-filo/filo_20260815.py` (the new FILO unit, exit 0/1, report beside it), `api/test/fixtures/corpus/extract.py`, `transaction-july.json`, `filo-aug.json`, `phosphate-july-cells.json`, `tadamon-site-vs-salary.json` | the FILO unit reproduces 112 in-only / 100 out-only / 1 both-sided rows and joins the night shifts; the JSON carries the pathology counts of spec §6; run in the venv, JSON committed |
+| P3-T02 | Schema + contracts | orchestrator | T01 | migrations `0300_attendance_ingestion.sql` (import_batch, punch_event partitioned, cleaning_action, punch_pair), `0301_attendance_record.sql` (+ trigger for `out_of_roster`, adjustment), `0302_review_queue.sql`, `0303_overtime_authorization.sql` (+ `legal_entity.ot_authorization_gate_from`), `0304_devices_travel.sql`, `0305_daily_sheet_sync.sql`, grants; `packages/contracts/src/attendance/*.ts` (punch, pair, record, grid payload, queue item, authorisation, sync command Zod schemas) | migrations apply; `INV-10`/append-only grants extended; contracts typecheck |
+| P3-T03 | Failing tests | orchestrator | T02 | `api/test/cases/c/c1-…c10-*.spec.ts`, `api/test/cases/l/l1,l2,l5,l8,l9-*.spec.ts` (import validators), `api/test/invariants/inv-07.spec.ts`, `inv-18.spec.ts`, `inv-21.spec.ts`, `inv-09-grid-totals.spec.ts`, `api/test/gates/p3/*.spec.ts` (the files named in `gate.md` §2), `api/test/perf/{grid,cell-edit,paste,import}.perf.ts`, `app/test/pages/t01…t14, a15, a17, a20.spec.tsx` | every test red for the right reason; fixtures loaded by a shared helper |
+| P3-T04 | Rule kinds + seeds | orchestrator | T02 | `packages/contracts/src/rules/templates/{rounding,grace_policy,ot_authorization,queue_sla}.ts` (final schemas), seed values in the four profiles + system set (per spec §3), `api/db/seed/attendance.ts` (devices, alert rule, travel matrix, batches, queue_sla, generated month) | `pnpm db:seed` idempotent; profiles still pass completeness |
+
+## Wave 1 — fan out (≤ 3 Kimi lanes + Sonnet for the rest)
+
+| Id | Title | Owner | Depends | Files | Tests to make green | Notes for the brief |
+|---|---|---|---|---|---|---|
+| P3-T05 | BioTime export importer + evidence + `PunchSource` | implementer | T03 | `api/src/operations/attendance/ingestion/biotime-export.parser.ts`, `import.service.ts`, `punch-source.ts` (+ `BioTimeApi` stub), object-store write | `gates/p3/import-biotime-idempotent.spec.ts`, `c1-cleaning-parameters.spec.ts` (parse counts), `l8-parser-tolerance.spec.ts` | port `analysis/scripts/biotime_analysis.py`'s parsing; site from `device.serial`; unknown serial fails the batch; descending order sorted |
+| P3-T06 | FILO importer + night re-pairing | implementer | T03 | `ingestion/filo-xls.parser.ts` (BIFF via a pure-JS xls reader — list the dependency), `filo-repair.ts` | `gates/p3/filo-verification-unit.spec.ts`, `c2-noise-pair.spec.ts`, `c4-filo-night-split.spec.ts`, `c9-foreign-contractors.spec.ts` | out-only at D joins in-only at D−1 when in > out; TEJ465 is noise; department string is evidence |
+| P3-T07 | Identity resolution + cleaning + pairing + cleaning report | implementer | T03 | `resolution.service.ts` (§2.4 on entry_date), `cleaning/*.ts` (rules, `cleaning_action`), `pairing.service.ts` (§2.6) | `gates/p3/resolution-entry-date.spec.ts`, `c1`, `c3-midnight-month-crossing.spec.ts`, `c5-24h-loops.spec.ts`, `c6-same-state-same-outcome.spec.ts`, `inv-18.spec.ts`, `gates/p3/no-silent-cleaning.spec.ts` | exact seconds; 20 h window; roster-aware via phase 2's shift windows; every action a row |
+| P3-T08 | Attribution + record upsert + payable layer + alerts | implementer | T03, T04 | `attribution.service.ts` (FR-EMP-15), `record.service.ts`, `payable.service.ts` (§2.8, trace), `alerts.service.ts` (§2.9 person-day, geographic) | `gates/p3/attribution-chain.spec.ts`, `c7-rounding-is-a-choice.spec.ts`, `gates/p3/grace-vs-discretion.spec.ts`, `gates/p3/person-day-alerts.spec.ts`, `gates/p3/geographic-implausibility.spec.ts`, `inv-07.spec.ts` | rounding symmetric only; grace adds no hours; discretion ceiling → 422 without override; blank ≠ 0 |
+| P3-T09 | Review queue service + SLA/escalation job + API | implementer | T03, T04 | `queues/queue.service.ts`, `queues/escalation.job.ts`, controller | `gates/p3/queue-sla-escalation.spec.ts`, `gates/p3/queue-actions.spec.ts` | `due_at`/`blocks_close` from `queue_sla`; one open item per subject; resolution kinds per kind |
+| P3-T10 | Overtime authorisation + coverage + gate-from | implementer | T03, T04 | `authorisation/*.ts` (multipart, object store first, coverage function, policy resolution), controller | `inv-21.spec.ts`, `gates/p3/authorisation-document-required.spec.ts`, `gates/p3/gate-from-date.spec.ts`, `gates/p3/per-department-policy.spec.ts` | document stored before the row in one tx; `requested_by ≠ authorised_by`; `not_required` reported |
+| P3-T11 | Grid API + manual from-to + paste diff + suggest + person-month + T-13/T-14 queries | implementer | T03, T04 | `grid/grid.service.ts` (server-side totals with row counts), `manual-entry.service.ts`, `paste.service.ts`, `suggest.service.ts`, `person-month.service.ts`, `comparison.service.ts` | `inv-09-grid-totals.spec.ts`, `gates/p3/manual-from-to.spec.ts`, `gates/p3/paste-diff-applies-nothing.spec.ts`, `gates/p3/suggested-fill-12h.spec.ts`, `gates/p3/out-of-roster.spec.ts`, `c8-attendance-truth-hierarchy.spec.ts` | rows are contracts grouped by person; hours as strings or null; paste returns a diff and writes nothing |
+| P3-T12 | Devices, pulls, health, travel matrix, metrics | implementer | T03, T04 | `devices/*.ts` (cron per device, `device_pull`, alerts), `travel-matrix.service.ts`, `metrics.controller.ts` | `gates/p3/device-pull-and-silence.spec.ts`, `gates/p3/travel-matrix-symmetric.spec.ts` | no credentials → `skipped_no_credentials` + alert; silent-since from last success |
+| P3-T13 | Sync server side | implementer | T03 | `surfaces/sync/*.ts` (reference slice, outbox replay, receipts, conflict → queue, stale re-validation) | `gates/p3/sync-replay-idempotent.spec.ts`, `gates/p3/sync-conflict-never-lww.spec.ts`, `gates/p3/stale-reference-revalidation.spec.ts` | server authoritative; version check; receipts per key |
+
+## Wave 2 — screens (after wave 1; T-1 first)
+
+| Id | Title | Owner | Depends | Files | Tests | Notes |
+|---|---|---|---|---|---|---|
+| P3-T14 | Wire T-1 | implementer | T11 | `app/src/api/attendance.ts`, `T01MonthlyGrid.tsx` (virtualizer, editor from-to, paste diff, Ctrl+D, totals from payload, locked days) | `app/test/pages/t01.spec.tsx`, Playwright timing | keep the keyboard model and density; delete the local `overrides` map and client-side totals |
+| P3-T15 | Wire T-2, T-3, T-8, T-9 (touch) + sign-off | implementer | T11 | `T02DailySheet.tsx`, `T03WeeklySheet.tsx`, `T08Adjustments.tsx`, `T09SignedSheet.tsx`, `app/src/api/sheets.ts` | `t02,t03,t08,t09.spec.tsx` | 44 px targets; suggested fill pre-loaded; out-of-roster distinct; DS-59 after signing |
+| P3-T16 | Wire T-4, T-5, T-6 | implementer | T05, T07, T11 | `T04EmployeeMonth.tsx`, `T05ImportConsole.tsx`, `T06PunchInspector.tsx` | `t04,t05,t06.spec.tsx` | import progress via SSE; manual pairing with reason |
+| P3-T17 | Wire T-7 «إجراءات تحت التحقق», T-12, T-13, T-14 (new) | implementer | T09, T11, T12 | `T07ReviewQueues.tsx`, `T12DeviceHealth.tsx`, `T13RosterMismatch.tsx`, new `T14RosterVsActual.tsx`, `screens.ts` row + T-7 title | `t07,t12,t13,t14.spec.tsx` | candidates render when present; day axis LTR on T-13/T-14 |
+| P3-T18 | Wire A-15, A-17, A-20 | implementer | T10, T12 | `A15Devices.tsx`, `A17OtAuthorisations.tsx`, `A20TravelMatrix.tsx`, `app/src/api/{devices,authorisations}.ts` | `a15,a17,a20.spec.tsx` | A-17's document field required in the Zod schema; symmetric matrix edits |
+| P3-T19 | PWA: T-10, T-11 | implementer | T13 | `app/src/pwa/*` (service worker, Dexie `cache` + `outbox`, replay loop, online detection), `T10OfflineCapture.tsx`, `T11SyncStatus.tsx`, `docs/ops/tablet-provisioning.md` | `app/test/pwa/outbox-survives-restart.spec.ts`, `app/test/pwa/degrade-not-refuse.spec.ts`, `gates/p3/offline-week.spec.ts` (end to end with T13) | outbox written first, synced first; cache disposable; age shown; refresh offered while online |
+
+## Wave 3 — performance and ops
+
+| Id | Title | Owner | Depends | Files | Tests | Notes |
+|---|---|---|---|---|---|---|
+| P3-T20 | Seeded 456 × 31 dataset + budget tests green | implementer | T14, T05, T07 | `api/test/perf/seed-attendance.ts`, index/plan tuning under `api/db/migrations/0306_attendance_indexes.sql` | `perf/grid`, `cell-edit`, `paste`, `import` | measure, then tune; record the numbers |
+| P3-T21 | Runbook 2 draft + evidence ladder note | implementer | T12 | `docs/ops/runbooks/02-device-dark-across-month-boundary.md`, `docs/ops/attendance-evidence-ladder.md` | — | backfill path, overlap re-pull, manual fallback with the right `source_flag`; which sites have machine evidence |
+
+## Gate
+
+| Id | Title | Owner | Depends | Done when |
+|---|---|---|---|---|
+| P3-T22 | Run `gate.md`, record, hand off | orchestrator | all | every automated item green, the pairing rate recorded, the offline week executed, the budgets recorded, manual checks done, `STATUS.md` updated with the handoff paragraph and the evidence ladder |
+
+## Notes on sequencing
+
+- T05, T06, T07 share `punch_event`; they are separate lanes because T02 fixed the schema. T07 must land before T08 (records need pairs); T09 before T17; T13 before T19.
+- T14 (T-1) is the longest UI task; start it the moment T11 lands and keep the other UI lanes behind it.
+- The perf dataset (T20) is generated, never committed; the gate runs it on the orchestrator's machine and records the timings.
+- Do not let an implementer touch a migration another lane depends on; migrations are wave 0 unless a task's file list names one (T20's index migration is the only exception).
