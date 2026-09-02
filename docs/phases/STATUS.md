@@ -5,7 +5,7 @@
 | # | Phase | Status | Started | Gate run | Last commit | Notes |
 |---|---|---|---|---|---|---|
 | 0 | Foundation | **done** | 2026-09-02 | 2026-09-02 · c6c4d9e | c6c4d9e | DD-1 confirmed at kickoff: PD-1 shipped default (Node 24 · NestJS 11 · Drizzle · PostgreSQL 16) |
-| 1 | Org, identity, access | in progress (last green: P1-T01) | 2026-09-02 | | 1a874a1 | phase-0 gate re-run green before starting |
+| 1 | Org, identity, access | in progress (last green: P1-T02) | 2026-09-02 | | 0ce0d52 | wave 0 done; wave 1 (T03–T11) not dispatched |
 | 2 | Rostering | not started | | | | س6 open — ships `split_at_handover` |
 | 3 | Attendance | not started | | | | needs BioTime credentials for the live pull only; the importer works on the export files in `docs/files-sent-from-them` |
 | 4 | Classification | not started | | | | |
@@ -41,6 +41,9 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 2026-09-02 16:30 · P0-T19 · opus-5 (orchestrator did it directly) · c6c4d9e · ran gate.md. Found and fixed: the auth endpoints did not exist at all, loadEnv() resolved a different path from the build than from source, main.ts never loaded .env, and a ZodError became a 500 instead of a 422
 
 2026-09-02 17:30 · P1-T01 · opus-5 (orchestrator did it directly, 6-agent workflow drafted the contract modules) · 1a874a1 · migrations 0101–0106, the six contract modules, the phase-1 seed frame, `fingerprint_exempt` as a targeting attribute, and the authorisation matrix extended by 2 roles / ~60 permissions / 5 sensitive fields. `pnpm gate` 1714 tests green (was 826). Orchestrator review changed three things: `amendContractSchema.reason` became required (§7 makes amendment reason-mandatory and the permission is sensitive, so the refusal belongs at the validation pipe, not the write path); `employment_contract.tags[]` was dropped in favour of the existing `tag_membership`; and `seedUser()` stopped inferring `is_sensitive` from the action verb, which was right for phase 0's two codes only by coincidence of their names
+
+2026-09-02 18:05 · P1-T02 · opus-5 (orchestrator; a 4-agent workflow drafted the module skeletons and fixtures, a 10-agent workflow drafted the specs) · 2d4000d + ac70ef9 · the phase-1 kernel module public APIs with throwing bodies, `api/test/fixtures/p1` (2,249 lines, a builder per case-A witness), and the 30 failing spec files: `cases/a/a01..a10`, `invariants/inv-08`, and 18 files under `gates/p1`. 1,841 tests total — 1,626 passing, 215 red by design, zero phase-0 files failing. Migration 0107 (three audit actions, the invitation moved to `user_account`) and six domain error codes were added because writing the signatures proved they were missing. PD-33..PD-44 recorded
+2026-09-02 18:55 · P1-FIX-01 · opus-5 (orchestrator did it directly) · 0ce0d52 · the permission guard. `gates/p1/scoped-external-rep.spec.ts` found that NO controller had ever checked a permission: `SessionGuard` was the only APP_GUARD and it only authenticates, so all 24 phase-0 endpoints answered any authenticated session of either realm — an external client rep could read `GET /api/users` and enumerate every staff account. `can()` was implemented and matrix-tested 1,196 ways and called by nothing. Second APP_GUARD added, failing closed, with all 24 endpoints annotated
 
 ## Kimi quota log
 
