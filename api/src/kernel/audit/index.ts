@@ -26,6 +26,10 @@ export type AuditAction =
   | 'void'
   | 'export'
   | 'import'
+  /** Phase 1 (migration 0107). Three things this system does that phase 0 had no word for. */
+  | 'merge'
+  | 'suspend'
+  | 'deactivate'
 
 export type AuditEvent = {
   id: string

@@ -1,1 +1,547 @@
-// kernel/identity — persons, contracts, identifiers, merge. Phase 1 (P0 ships only `tag`, in kernel/rules).
+import type {
+  AmendContractInput,
+  AttendanceType,
+  CloseContractInput,
+  CreateContractInput,
+  CreateIdentifierInput,
+  CreatePersonInput,
+  EmploymentContractRow,
+  MergeCandidateRow,
+  MergeCandidateStatus,
+  MergeExecuteInput,
+  MergeMatchSignal,
+  MergeMoverPreview,
+  MergePreviewInput,
+  MergePreviewResult,
+  PersonIdentifierRow,
+  PersonListRow,
+  PersonRow,
+  PersonStatus,
+  ResolveResult,
+  SetPrimaryContractInput,
+  UpdateIdentifierValidityInput,
+  UpdatePersonInput,
+} from '@tajwal/contracts'
+import type { Tx } from '../../platform/db/tx.js'
+import type { ScopeContext, ScopeKind } from '../iam/index.js'
+import type { CohortSource } from '../rules/index.js'
+
+/**
+ * kernel/identity — persons, the four identifier chains, employment contracts,
+ * resolution and merge (PRD §3.2.2 and §3.5, spec §1.2 and §2.1–§2.3, migration
+ * `api/db/migrations/0103_identity.sql`).
+ *
+ * A person is not a row in a payroll sheet. He is one master job number with four
+ * parallel identifier chains (case A1: حسام is 82308 internally, TB121 on the Attarat
+ * device, BioTime 12 at Maintenance), as many concurrent contracts as the work needs
+ * (A2, A3), and a history that survives being merged with his own duplicate (A5, A6).
+ * 0103 closes each of those with a constraint; the shapes below exist so that no method
+ * can be written which needs the constraint to be looser than it is.
+ *
+ * Four of them carry the phase:
+ *
+ *   **The search joins on ids and never on a name.** `PersonListQuery.q` matches a job
+ *   number by PREFIX, a national id EXACTLY and a name by CONTAINS — and the name is a
+ *   FILTER over rows already joined on ids, never a join key (INV-8). A5 is why: سامي
+ *   العموش is two men with one identical name string, and a name-keyed join showed one of
+ *   them while الدوام read the other man's hours. `q = 'سامي العموش'` returns BOTH, with
+ *   `total_row_count = 2`.
+ *
+ *   **A duplicate is evidence, not a verdict.** `PersonService.create()` answers 409
+ *   `DuplicateNationalId` carrying the id of the person already holding it, and merges
+ *   nothing (0103's header, INV-8's spirit: a machine may present evidence and may not
+ *   reach a verdict). The merge itself is `MergeService`, with a preview a human read.
+ *
+ *   **A rate change is a new row.** `ContractService` has `amend` and `close` and
+ *   deliberately no `update`: A8's one undated memo was never split and a man was paid the
+ *   wrong rate for a month, and A9's hand-written 20 against a contract rate of 40 is an
+ *   `override` with a reason and an approver (kernel/audit), never an edit. The absence of
+ *   the method is the refusal.
+ *
+ *   **Validity is evaluated on the entry date, not on `punched_at`.** See
+ *   `IdentityResolver.resolve` — the reason is written out there, because it is the one
+ *   place in this file where the obvious implementation is the wrong one.
+ *
+ * Money and rates are decimal STRINGS everywhere (INV-5); every payload type is imported
+ * from '@tajwal/contracts' rather than restated, so the DDL, the schema and the service
+ * cannot drift apart field by field.
+ *
+ * Signatures fixed here; bodies land in P1-T05 (persons, identifiers, audited reads,
+ * search), P1-T06 (employment contracts), P1-T07 (resolution and `ContractCohortSource`)
+ * and P1-T08 (merge). Field onboarding and bulk mobilization are the same module's
+ * `onboarding/` and `mobilization/` subtrees (P1-T10) and are declared there.
+ */
+
+/**
+ * The service-layer list shape. It keeps the HTTP name `total_row_count` — unlike
+ * `DryRunReport.rowCount` (PD-30) — because `AuditWriter.query()` already returns it under
+ * that name, and because the promise the name makes is the one this layer has to keep: the
+ * count spans the whole filtered set WITHIN the caller's scope and never the page
+ * (CONVENTIONS §4, INV-9). `scoped-external-rep.spec.ts` asserts exactly that: a rep scoped
+ * to CL-02 gets CL-02's count, not the estate's.
+ */
+export type ListResult<T> = { rows: T[]; total_row_count: number }
+
+// ------------------------------------------------------------------ P1-T05
+
+export type PersonListQuery = {
+  /**
+   * E-1's one search box (F3). Three matches, each of them on an id, plus the name as a
+   * narrowing filter: job number by PREFIX (`823` finds 82308 — the F3 flow types digits
+   * as it reads them off a sheet), national id EXACTLY (a partial national id is evidence
+   * of nothing), name by CONTAINS. The JOIN is on ids; the name only narrows rows already
+   * joined (INV-8, A5).
+   */
+  q?: string
+  /**
+   * The endpoint table's `?scope=` — a narrowing INSIDE the caller's granted scopes, never
+   * a widening of them. `scoped()` still appends the mandatory predicate from the
+   * `ScopeContext`, so a rep who names a client he was not granted gets no rows rather
+   * than somebody else's.
+   */
+  scope?: { kind: ScopeKind; ref: string }
+  /** A person is visible at a site when any LIVE contract of his is there (A3, A4). */
+  site?: string
+  attendance_type?: AttendanceType
+  status?: PersonStatus
+  /** Contract-level membership (`tag_membership(subject_kind = 'contract')`, PD-10). */
+  tag?: string
+  /**
+   * Drafts are excluded by default (FR-EMP-8): a person field onboarding created and HR
+   * has not approved is not yet a member of the workforce E-1 lists, and 0106's trigger
+   * refuses him a contract until he is.
+   */
+  include_drafts?: boolean
+  limit: number
+  offset: number
+}
+
+/**
+ * The `details` of the 409 `DuplicateNationalId`. It names the LIVE holder so E-1's form
+ * can offer «هل هو نفس الشخص؟» with a link to his file and a route into E-5 — which is the
+ * whole difference between refusing a duplicate and hiding one. P1-T05 adds the code
+ * itself to `DOMAIN_ERROR_CODES`; the shape is fixed here so the form can bind it today.
+ */
+export type DuplicateNationalIdDetails = {
+  national_id: string
+  /** The person `person_national_id_live` already covers. Offered, never merged. */
+  candidate_person_id: string
+}
+
+export interface PersonService {
+  /**
+   * E-1. One `audit_event(action = read, entity_type = person)` per REQUEST with the
+   * returned ids in `after` (§2.7) — a list of people is a read of person data however
+   * many rows it happens to return, and one event per row would make the log unreadable
+   * exactly where it matters.
+   */
+  list(query: PersonListQuery, ctx: ScopeContext): Promise<ListResult<PersonListRow>>
+  /**
+   * Audited for every actor who is not the person himself and not `super_admin` (§2.7,
+   * `audited-reads.spec.ts`), and projected through `ctx.fieldVisibility` BEFORE the row
+   * leaves the service: a national id a supervisor may not see never reaches the
+   * serialiser, let alone the client (PD-26).
+   */
+  get(id: string, ctx: ScopeContext): Promise<PersonRow>
+  /**
+   * E-1's F3 lookup by master job number. FOLLOWS `person.merged_into_person_id` — however
+   * many merges deep — and sets `merged: true` on the row it lands on, which is what puts
+   * the «مدموج» badge on the survivor's file (FR-EMP-5, 0103). A merged job number is
+   * never a 404: the number is on paper the client is still holding.
+   */
+  byJobNumber(jobNumber: string, ctx: ScopeContext): Promise<PersonRow>
+  /**
+   * 409 `DuplicateNationalId` with `DuplicateNationalIdDetails` when the national id is
+   * live on somebody else — never an auto-merge and never a quiet second row.
+   *
+   * The master job number is assigned HERE for a direct HR creation (and by
+   * `POST /onboarding/{id}/approve` for a promoted draft), never reused and never edited;
+   * the matching `internal_reference` identifier is written in the SAME transaction, so
+   * the four chains are uniform from the first row (§2.2).
+   */
+  create(input: CreatePersonInput, ctx: ScopeContext): Promise<PersonRow>
+  /** `hire_date` may be CORRECTED but never cleared — A10's whole point (FR-MIG-2). */
+  update(id: string, input: UpdatePersonInput, ctx: ScopeContext): Promise<PersonRow>
+  /**
+   * `status = 'archived'` with `archived_at`; the row stays (INV-10). Archiving is also
+   * what frees a national id for the survivor, because `person_national_id_live` excludes
+   * archived rows — which is why a merge archives rather than deletes. `reason` lands on
+   * the audit event: an archived man is somebody who stopped appearing in every list.
+   */
+  archive(id: string, reason: string, ctx: ScopeContext): Promise<PersonRow>
+}
+
+export interface IdentifierService {
+  /** One row per chain per PERIOD — never one per person (A1, E-4). */
+  listFor(personId: string, ctx: ScopeContext): Promise<PersonIdentifierRow[]>
+  /**
+   * 409 from `person_identifier_one_live_owner` on a live duplicate within the same
+   * `(kind, value, scope, period)` — and only that far. The same badge digits on a
+   * DIFFERENT device may belong to somebody else, which is how the client's hardware
+   * works and not a constraint gap (A1).
+   */
+  create(
+    personId: string,
+    input: CreateIdentifierInput,
+    ctx: ScopeContext,
+  ): Promise<PersonIdentifierRow>
+  /**
+   * VALIDITY ONLY. A badge's kind, value or scope are never edited: changing them in place
+   * would rewrite history for every punch already resolved through this row. Reassigning a
+   * badge is closing this row and opening a new one — which is precisely what lets the
+   * previous holder's 07-31 → 08-01 night shift keep resolving to him.
+   */
+  updateValidity(
+    id: string,
+    input: UpdateIdentifierValidityInput,
+    ctx: ScopeContext,
+  ): Promise<PersonIdentifierRow>
+}
+
+// ------------------------------------------------------------------ P1-T06
+
+/**
+ * Overlaps that are LEGAL and therefore reported rather than refused. A same
+ * (site, department, title) overlap is not in this set: that one is a data-entry error and
+ * comes back as a 409 from `employment_contract_no_same_post_overlap`, never as a warning.
+ */
+export const CONTRACT_WARNING_CODES = ['overlap_same_site', 'overlap_other_site'] as const
+export type ContractWarningCode = (typeof CONTRACT_WARNING_CODES)[number]
+
+/**
+ * E-3's amber `Callout`. It names the OTHER contract rather than saying "an overlap
+ * exists", because the reviewer's question is always «مع أي عقد؟» — عتويل holds two at one
+ * site with different titles (A2) and زيد a شهري and a يوميات at two sites on the same day
+ * (A3), and both are the normal case (FR-EMP-2).
+ */
+export type ContractWarning = {
+  code: ContractWarningCode
+  contract_id: string
+  site_id: string
+  message_ar: string
+}
+
+/** A contract write and what it wants a human to look at. Warnings never block a save. */
+export type ContractWriteResult = {
+  contract: EmploymentContractRow
+  warnings: readonly ContractWarning[]
+}
+
+/**
+ * Case A8, both rows, from ONE transaction. `closed` carries
+ * `effective_to = successor.effective_from`, so `[from, to)` leaves the two rows zero
+ * overlapping days: memo 2026-04-29 ⇒ `effective_from = 2026-04-30`, 04-29 resolves the
+ * old rate and 04-30 the new (DD-9's shipped default pays the memo day at the OLD rate).
+ * Returning both is what lets E-3 render the timeline without a second read, and what lets
+ * the gate assert "0 overlapping days" on the values it was actually handed.
+ */
+export type ContractAmendResult = {
+  closed: EmploymentContractRow
+  successor: EmploymentContractRow
+  warnings: readonly ContractWarning[]
+}
+
+export type ContractListQuery = {
+  person_id?: string
+  site_id?: string
+  department_id?: string
+  work_package_id?: string
+  /** Live on this date, `[effective_from, effective_to)`. Defaults to today. */
+  as_of?: string
+  limit: number
+  offset: number
+}
+
+/**
+ * There is deliberately NO `update()`. A title, grade or rate change is `amend` — dated,
+ * close plus successor — and a one-off deviation from the contract's rate is an `override`
+ * in kernel/audit, with a computed value, an applied value, a reason code and an approver
+ * (A9: نورالدين's 40/day paid at 20). An in-place `PUT` of `pay_rate` would be the
+ * spreadsheet again, and this interface has no verb for it.
+ */
+export interface ContractService {
+  /**
+   * `GET /persons/{id}/contracts?as_of=`. Every contract live on the date, with its site,
+   * department, title, grade, attendance type, rates, OT eligibility and contract tags
+   * joined from `tag_membership` at query time. `asOf` defaults to today.
+   */
+  forPerson(
+    personId: string,
+    asOf: string | undefined,
+    ctx: ScopeContext,
+  ): Promise<EmploymentContractRow[]>
+  /** The same rows read from the org side — a site's or a department's live headcount (A3). */
+  list(query: ContractListQuery, ctx: ScopeContext): Promise<ListResult<EmploymentContractRow>>
+  /**
+   * Many concurrent contracts per person is the NORMAL case (FR-EMP-2). Only a same
+   * (site, department, title) overlap is refused, and by the EXCLUDE constraint rather
+   * than by a service check, so a path that forgets to look still cannot insert it; the
+   * 409 carries the overlapping row's id. 0106's trigger refuses a `draft` person outright.
+   */
+  create(
+    personId: string,
+    input: CreateContractInput,
+    ctx: ScopeContext,
+  ): Promise<ContractWriteResult>
+  /**
+   * Close + successor in ONE transaction (FR-EMP-6, A8). `input.effective_from` is REQUIRED
+   * and is the FIRST DAY AT THE NEW RATE — 422 without it, never a silent split at today's
+   * date. `input.reason` is mandatory: §7 lists a contract amendment among the sensitive
+   * operations. An `effective_from` before the row's own `effective_from` is refused here;
+   * the closed-accounting-period floor arrives with phase 5.
+   */
+  amend(
+    contractId: string,
+    input: AmendContractInput,
+    ctx: ScopeContext,
+  ): Promise<ContractAmendResult>
+  /**
+   * `effective_to` is the first day the contract is NOT live, the same half-open `[from,
+   * to)` as everywhere. The reason is a `reason_code` row and not free text, so offboarding
+   * reasons stay countable.
+   */
+  close(
+    contractId: string,
+    input: CloseContractInput,
+    ctx: ScopeContext,
+  ): Promise<EmploymentContractRow>
+  /**
+   * Moves `is_primary` and the `person.primary_contract_id` mirror together, under
+   * `employment_contract_one_primary`. Audited (§2.2): phase 5's `ss_allocation` falls back
+   * on this choice when the primary is inactive in a month, so "who moved it" is a
+   * question that gets asked about money later.
+   */
+  setPrimary(
+    contractId: string,
+    input: SetPrimaryContractInput,
+    ctx: ScopeContext,
+  ): Promise<EmploymentContractRow>
+}
+
+// ------------------------------------------------------------------ P1-T07
+
+/**
+ * BR-5's provisional entry date, as a callback the CALLER supplies: given the punch, the
+ * business date (Asia/Amman, `yyyy-MM-dd`) of the pending in-punch of the same shift, or
+ * `undefined` when no in-punch is pending — in which case the punch's own local date is the
+ * entry date.
+ *
+ * A callback rather than a query because the pairing state is phase 3's (it does not exist
+ * yet, and when it does it belongs to the importer, not here); `POST /identity/resolve`
+ * hands over the body's `pending_in_entry_date`, and this phase's tests supply it directly.
+ * The resolver's own signature does not change when phase 3 lands.
+ */
+export type PendingInPunchLookup = (punch: {
+  device_serial: string
+  raw_badge: string
+  punched_at: string
+}) => Promise<string | undefined>
+
+export type ResolverDeps = { pendingInPunch: PendingInPunchLookup }
+
+export interface IdentityResolver {
+  /**
+   * PRD §3.5 / spec §2.1, behaviour verbatim. Candidates are `person_identifier` rows of
+   * kind `client_badge` or `biotime_id` whose `value` is the raw badge and whose scope
+   * matches the device or the site; exactly one resolves (following
+   * `person.merged_into_person_id`, so a merged man's old badge still resolves — to the
+   * survivor), none quarantines as `unknown_badge`, and two or more quarantine as
+   * `ambiguous_badge` naming EVERY candidate. Neither quarantine ever creates a person
+   * (§7-13), and neither reads a name or a client-department string (INV-8): a department
+   * string is evidence into a queue, never a status.
+   *
+   * `site_id` is a parameter because a BioTime export carries no site identity at all —
+   * only the device serial. Until phase 3 creates `device`, the caller passes the site it
+   * registered the device under; the signature is the same afterwards (§2.1's PLAN note).
+   *
+   * **Validity is evaluated on the ENTRY DATE, not on `punched_at`.** Two real punches say
+   * why: the 06:00 out-punch of a night shift whose badge validity expires at that midnight
+   * must still resolve, because the man entered the day before and one shift cannot have
+   * two owners; and a badge reassigned on the 1st must NOT capture the previous holder's
+   * 07-31 → 08-01 shift, because the shift belongs to the day it started. Evaluating on
+   * `punched_at` gets both of those wrong, and both look like ordinary rows afterwards.
+   */
+  resolve(
+    deviceSerial: string,
+    siteId: string,
+    rawBadge: string,
+    punchedAt: string,
+  ): Promise<ResolveResult>
+}
+
+// ------------------------------------------------------------------ P1-T08
+
+/**
+ * §2.3's weights, as decimal STRINGS: `score` is `NUMERIC(5, 2)` at rest and a string on the
+ * wire, and a float that has already lost precision cannot be recovered. The score is the
+ * sum of the weights of `matched_on` and of NOTHING else — a name may be computed and shown
+ * beside the pair for a human to look at, and may never enter `matched_on` or the score
+ * (INV-8, A5; `merge_candidate_matched_on_is_evidence` refuses it at the schema).
+ */
+export const MERGE_SIGNAL_WEIGHTS: Readonly<Record<MergeMatchSignal, string>> = {
+  national_id: '0.60',
+  passport_no: '0.50',
+  identifier_value: '0.40',
+  birth_date_phone: '0.30',
+}
+
+/** At or above ⇒ `pending` (a human is asked); below ⇒ `weak` (it waits in the list). */
+export const MERGE_CANDIDATE_THRESHOLD = '0.70'
+
+export type MergeCandidateQuery = {
+  status?: MergeCandidateStatus
+  limit: number
+  offset: number
+}
+
+/**
+ * What a scan did, not merely what it found. `scanned` is reported so an empty result reads
+ * as «لا يوجد تطابق» rather than as a job that never ran — A6's 456 rows against 452 real
+ * men is the case where the difference matters.
+ */
+export type MergeScanReport = {
+  scanned: number
+  created: number
+  updated: number
+  rows: readonly MergeCandidateRow[]
+}
+
+/**
+ * One mover's half of the preview: `MergeMoverPreview`'s `{entity, count, sample}` plus the
+ * rows that cannot simply be repointed. Two live identifiers with the same
+ * `(kind, value, scope)` are the standing example: the merged man's is CLOSED at the merge
+ * date, never dropped, because a dropped identifier is a punch that stops resolving.
+ */
+export type MoverPreview = MergeMoverPreview & {
+  conflicts: readonly { reason: string; sample: readonly string[] }[]
+}
+
+/**
+ * One table's worth of "history moves, nothing is lost" (FR-EMP-5). A phase that adds a
+ * table with a `person_id` column registers one of these; `gates/p1/movers-registered.spec.ts`
+ * diffs the registry against `information_schema.columns` and fails that phase's OWN gate
+ * when it forgets — months before a merge quietly leaves rows pointing at an archived man.
+ */
+export interface Mover {
+  /** The name E-5 shows and the key under which `person_merge.moved` records the count. */
+  readonly entity: string
+  /**
+   * Declared as DATA rather than hidden inside `move()`, because the gate reads it: the
+   * registry is the list of covered tables, and a second hand-written list could only ever
+   * drift from it.
+   */
+  readonly table: string
+  /** The column carrying the person key — `person_id` on all of this phase's tables. */
+  readonly personColumn: string
+  /** What WOULD move: a count, a sample of ids so a reviewer sees rows, and the conflicts. */
+  preview(mergedPersonId: string, survivorPersonId: string): Promise<MoverPreview>
+  /**
+   * Moves the rows and returns how many. The `Tx` is a parameter rather than something
+   * fetched from the ambient transaction, so a mover cannot be run outside the merge's one
+   * transaction; the same transaction writes `person_merge.moved`, which is why the record
+   * cannot disagree with the result (0103).
+   */
+  move(mergedPersonId: string, survivorPersonId: string, tx: Tx): Promise<number>
+}
+
+/**
+ * How a phase registers a mover: its own module calls `moverRegistry().register(...)` at
+ * import time, and `api/src/kernel/identity/merge/movers.ts` imports that module — one
+ * import site, so "is it registered?" is answered by reading one file. Phase 1 registers
+ * identifiers, contracts, tag memberships, documents, disbursement profiles, onboarding
+ * drafts and `user_account.person_id`; later phases add attendance, classification,
+ * payslips, advances and leave.
+ */
+export interface MoverRegistry {
+  /**
+   * Refuses a second mover for the same table: two movers over one table would move the
+   * rows twice and record two different counts for the same move.
+   */
+  register(mover: Mover): void
+  all(): readonly Mover[]
+  /** The `(table, column)` pairs claimed, for the gate's diff against the catalog. */
+  covered(): readonly { table: string; column: string }[]
+}
+
+/** The `person_merge` row a merge leaves, with both files as they now stand. */
+export type MergeResult = {
+  id: string
+  survivor: PersonRow
+  /** Now `status = 'archived'` with `merged_into_person_id` pointing at the survivor. */
+  merged: PersonRow
+  /** Per mover entity, how many rows moved — the JSONB written in the same transaction. */
+  moved: Readonly<Record<string, number>>
+}
+
+export interface MergeService {
+  candidates(query: MergeCandidateQuery, ctx: ScopeContext): Promise<ListResult<MergeCandidateRow>>
+  /** Rescores the live population and upserts one candidate per unordered pair. */
+  scan(ctx: ScopeContext): Promise<MergeScanReport>
+  /**
+   * Mandatory before an execute, and the reason E-5 exists: per registered `Mover`, what
+   * would move, with counts and a sample, plus the conflicts. Its `preview_hash` is what
+   * `execute` carries back.
+   */
+  preview(input: MergePreviewInput, ctx: ScopeContext): Promise<MergePreviewResult>
+  /**
+   * ONE transaction: every `Mover.move()`, the merged row's `status = 'archived'` and
+   * `merged_into_person_id`, the `person_merge` row with `moved`, and
+   * `audit_event(action = merge)`. `input.reason_code_id` is mandatory (§5.8;
+   * `person_merge.reason_code_id` is NOT NULL), and `input.preview_hash` is required: an
+   * execute without one is a 409, and one whose hash no longer matches the recomputed
+   * preview is a 409 too. Nobody merges two files having seen a picture of a third.
+   */
+  execute(input: MergeExecuteInput, ctx: ScopeContext): Promise<MergeResult>
+  /** `status = 'dismissed'` with the reviewer and the reason. The row is kept (INV-10). */
+  dismiss(candidateId: string, reason: string, ctx: ScopeContext): Promise<MergeCandidateRow>
+}
+
+// ------------------------------------------------------------------ factories
+//
+// The gate specs call these today and get a throw naming the task that owes them a body —
+// which is what makes a red test say "P1-T06 has not run" rather than "module not found".
+// Each implementer replaces its own factory's body with a delegation to the files its task
+// owns (P1-T05: `person.*`, `identifier.*`, `search.ts`; P1-T06: `contract.*`; P1-T07:
+// `resolve.ts`, `cohort-source.ts`; P1-T08: `merge/*`), so four lanes running at once never
+// edit each other's code.
+
+export function createPersonService(): PersonService {
+  throw new Error('P1-T05 has not run: persons are declared but not implemented')
+}
+
+export function createIdentifierService(): IdentifierService {
+  throw new Error('P1-T05 has not run: identifiers are declared but not implemented')
+}
+
+export function createContractService(): ContractService {
+  throw new Error('P1-T06 has not run: employment contracts are declared but not implemented')
+}
+
+export function createIdentityResolver(_deps: ResolverDeps): IdentityResolver {
+  throw new Error('P1-T07 has not run: identity resolution is declared but not implemented')
+}
+
+/**
+ * REPLACES phase 0's `SeedCohortSource` as the registered `CohortSource` (spec §2.6): the
+ * distinct vectors over live `employment_contract` ⋈ `person` ⋈ `site` ⋈ `commercial_contract`
+ * for the period, reduced to equivalence classes by the FULL vector.
+ *
+ * `person_id` and `fingerprint_exempt` are IN that vector, and that is the entire point of
+ * the replacement (PRD §4.6, third meeting §5.3). The previous vendor's check enumerated
+ * the four attributes that were convenient and never saw a person-scope rule or an exempt
+ * cohort at all — so it certified a set complete while a man was excluded by name from the
+ * one rule that covered him. Drafts and archived persons are out; the seed source stays
+ * for phase 0's own tests.
+ */
+export function createContractCohortSource(): CohortSource {
+  throw new Error('P1-T07 has not run: the contract cohort source is declared but not implemented')
+}
+
+export function createMergeService(): MergeService {
+  throw new Error('P1-T08 has not run: merge is declared but not implemented')
+}
+
+/** The process-wide registry every `Mover` registers into at import time. */
+export function moverRegistry(): MoverRegistry {
+  throw new Error('P1-T08 has not run: the mover registry is declared but not implemented')
+}

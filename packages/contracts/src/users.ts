@@ -58,6 +58,7 @@ import {
   dateString,
   id,
   nameAr,
+  nameEn,
   reasonText,
   validitySchema,
   type Validity,
@@ -432,6 +433,33 @@ export const userRoleRowSchema = z.object({
   ...validitySchema.shape,
 })
 export type UserRoleRow = z.infer<typeof userRoleRowSchema>
+
+/**
+ * A role, as A-13's matrix tab lists them (`GET /roles`).
+ *
+ * `code` is the identity — PD-29 fixes that `Principal.roles` carries CODES, not ids,
+ * because a trace or an audit row naming `payroll_accountant` is worth more than one
+ * naming a ULID. `realm` is here because it is the FIRST authorisation dimension and not
+ * a label on the role: a staff permission is refused to an external session before the
+ * role is consulted at all, so a UI that lets an admin drag `external_client_rep` onto a
+ * staff account is offering something the server will always refuse.
+ *
+ * `is_system` marks the seeded roles. They are not editable: the authorisation matrix is
+ * the source of `role`, `permission` and `role_permission` (api/db/seed/access-control.ts),
+ * so a role edited at runtime would be silently reverted by the next `pnpm db:seed`.
+ */
+export const roleRowSchema = z.object({
+  id,
+  code: z.string().min(1).max(60),
+  name_ar: nameAr,
+  name_en: nameEn,
+  realm: z.enum(REALMS),
+  is_system: z.boolean(),
+  description: z.string().max(500).nullable().default(null),
+  /** How many live accounts hold it — A-13 shows it so an unused role is visible as one. */
+  user_count: z.int().nonnegative(),
+})
+export type RoleRow = z.infer<typeof roleRowSchema>
 
 /**
  * A row of `GET /users` (A-13). Carries no `password_hash`, `failed_login_count` or

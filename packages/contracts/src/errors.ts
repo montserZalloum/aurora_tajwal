@@ -47,6 +47,57 @@ export const DOMAIN_ERROR_CODES = {
   AccountLocked: 'AccountLocked',
   /** The session row is revoked or expired. 401. */
   SessionInvalid: 'SessionInvalid',
+
+  // ---------------------------------------------------------------- phase 1
+  //
+  // Every one of these is a refusal a gate row asserts on by CODE, so they belong in
+  // the union rather than in each module's own string constant: `DomainError`'s
+  // constructor takes a `DomainErrorCode`, and a code outside it can only be thrown by
+  // casting — which is how two modules end up spelling one refusal two ways.
+
+  /**
+   * `POST /persons` with a national id a live person already holds. 409, carrying the
+   * existing person's id in `details.candidate_person_id`.
+   *
+   * It OFFERS a merge candidate and never merges: two records sharing a national id are
+   * evidence, and a machine may present evidence and may not reach a verdict (INV-8).
+   * Case A5 is the other half of the same rule — two men with the identical NAME and
+   * different national ids are two men, and nothing may propose joining them.
+   */
+  DuplicateNationalId: 'DuplicateNationalId',
+  /**
+   * A bulk commit whose preview hash no longer matches what the server would compute.
+   * 409 (CONVENTIONS §4: no bulk change without a preview).
+   *
+   * The operator approved 452 new people and 4 duplicates; if the population moved
+   * underneath that screen, applying it anyway would create something nobody looked at.
+   * A bulk action that applies something other than what was previewed is worse than one
+   * that fails.
+   */
+  PreviewStale: 'PreviewStale',
+  /** A user editing their own roles, scopes or field visibility. 409 (spec §2.5). */
+  SelfGrant: 'SelfGrant',
+  /**
+   * An in-place edit of a dated row whose validity has already begun. 409.
+   *
+   * A commercial contract that has started, an ACTIVE price list, an employment contract
+   * whose rate is being changed without an effective date (case A8's undated memo, case
+   * A9's hand-written 20 against a contract that says 40). The answer is always the same
+   * shape — a successor row, a clone, or an override — and never a mutation of the row
+   * the last invoice was raised under.
+   */
+  DatedRowStarted: 'DatedRowStarted',
+  /** A new reference to an archived lookup row. 409 — the row stays, the reference does not. */
+  ArchivedReference: 'ArchivedReference',
+  /**
+   * `resolve()` found more than one live identifier for a badge. 409, with every
+   * candidate identifier id in `details`.
+   *
+   * Badge numbers are unique only within `(kind, scope, period)`, so a client badge and a
+   * BioTime id can carry the same digits on one device. The punch is quarantined rather
+   * than attributed to whichever row sorted first.
+   */
+  AmbiguousBadge: 'AmbiguousBadge',
 } as const
 
 /**
