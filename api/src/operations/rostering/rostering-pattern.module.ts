@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common'
+import { PatternController } from './pattern.controller.js'
 
 /**
  * P2-T05 — GET/POST/PUT /patterns · GET/PUT /patterns/{id}/days · GET /patterns/duplicates · POST /patterns/{id}/mark-duplicate-of/{other}
@@ -9,5 +10,5 @@ import { Module } from '@nestjs/common'
  * working tree is how a wave loses work. The lane owns only this module's own
  * `controllers` array and the files it imports.
  */
-@Module({ controllers: [] })
+@Module({ controllers: [PatternController] })
 export class RosteringPatternModule {}

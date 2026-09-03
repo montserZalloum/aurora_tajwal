@@ -1,0 +1,346 @@
+import { ulid } from 'ulid'
+import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  type CreatePatternInput,
+  type DuplicateCandidate,
+  type ListPatternsQuery,
+  type PatternDayRow,
+  type PatternRow,
+  type PutPatternDaysInput,
+  type SliceInput,
+} from '@tajwal/contracts'
+import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
+import { appPool } from '../../platform/db/pool.js'
+import { Repository, type WriteContext } from '../../platform/db/repository.js'
+import { inTransaction } from '../../platform/db/tx.js'
+import { findDuplicateCandidates } from './dedup.js'
+import type { ListResult, PatternService } from './index.js'
+import {
+  PATTERN_SCOPE_COLUMNS,
+  monthWindow,
+  periodStartOf,
+  readPatternRowOrThrow,
+  readScopedPatternRowOrThrow,
+} from './pattern-support.js'
+
+/**
+ * `roster_pattern` and `pattern_day` (BR-14, PD-84, PD-85, FR-ROS-9, phase-2 spec §1.2,
+ * §2.7, migrations 0200 and 0202). Shape copied from `kernel/org/department.{service,
+ * controller}.ts` + `platform/db/repository.ts`: a `Repository` subclass for the audited
+ * writes, a plain service class for reads and orchestration, one factory in
+ * `pattern.factories.ts`.
+ *
+ * **BR-14 is enforced twice, deliberately.** `pattern-support.ts`'s
+ * `parseListPatternsQuery` refuses a `GET /patterns` with no `period` before this file
+ * ever runs a query (`422 PatternScopeRequired`) — and `roster_pattern_identity_live`
+ * (migration 0200/0202) refuses a duplicate `(legal_entity, site, department, code,
+ * period_kind, period_start)` row before `create()`/`update()` ever commit one. Neither
+ * mechanism trusts the other: an API-level check with no matching constraint is a promise
+ * the database does not keep, and a constraint with no API-level check is a 500 the caller
+ * cannot act on.
+ *
+ * **Every list column is CTX-scoped** (`scoped()`, `PATTERN_SCOPE_COLUMNS`) — the
+ * mandatory data-scope predicate CONVENTIONS §4 requires on every operations read — on
+ * top of, and separate from, the `site`/`department`/`period` QUERY filters BR-14 asks
+ * for. The two are not the same thing: a context that grants no scope narrows to zero
+ * rows (`scoped()` fails closed); a query with no `site` simply does not filter on it.
+ */
+
+// ------------------------------------------------------------------- the LIST query
+//
+// Aggregates `period_seconds`/`work_days`/`rest_days`/`boundary_split_days` over the
+// QUERIED month window — never the pattern's whole `period_start`…`period_end` — because a
+// yearly plan and a monthly slice can legally share a `period_start` (PD-84) and a list
+// answering one query month has to report that month's own numbers for each of them.
+
+const LIST_COLUMNS = `
+  rp.id, rp.legal_entity_id, rp.scope_site_id, rp.scope_department_id, rp.code,
+  rp.name_ar, rp.name_en, rp.period_kind,
+  rp.period_start::text AS period_start, rp.period_end::text AS period_end,
+  rp.generated_from_cycle_id, rp.generator_version, rp.crew_offset,
+  rp.sliced_from_pattern_id, rp.authored, rp.person_id, rp.dedup_of_pattern_id,
+  COALESCE(agg.period_seconds, 0)::int AS period_seconds,
+  COALESCE(agg.work_days, 0)::int AS work_days,
+  COALESCE(agg.rest_days, 0)::int AS rest_days,
+  COALESCE(agg.boundary_split_days, 0)::int AS boundary_split_days,
+  rp.retired_at::text AS retired_at, rp.created_by, rp.created_at::text AS created_at
+`
+
+const LIST_AGGREGATE_JOIN = `
+  LEFT JOIN LATERAL (
+    SELECT SUM(pd.seconds)::int AS period_seconds,
+           COUNT(*) FILTER (WHERE pd.day_kind = 'work')::int AS work_days,
+           COUNT(*) FILTER (WHERE pd.day_kind = 'rest')::int AS rest_days,
+           COUNT(*) FILTER (WHERE pd.boundary_split)::int AS boundary_split_days
+      FROM pattern_day pd
+     WHERE pd.roster_pattern_id = rp.id AND pd.date >= $2::date AND pd.date < $3::date
+  ) agg ON true
+`
+
+class PatternRepository extends Repository<PatternRow> {
+  protected readonly table = 'roster_pattern'
+
+  async create(input: CreatePatternInput, ctx: WriteContext): Promise<PatternRow> {
+    return this.writeAudited({ ...ctx, action: 'create' }, async (tx) => {
+      const id = ulid()
+      await tx.query(
+        `INSERT INTO roster_pattern
+           (id, scope_site_id, scope_department_id, code, name_ar, name_en, period_kind,
+            period_start, period_end, person_id, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::date, $9::date, $10, $11)`,
+        [
+          id,
+          input.scope_site_id,
+          input.scope_department_id,
+          input.code,
+          input.name_ar,
+          input.name_en,
+          input.period_kind,
+          input.period_start,
+          input.period_end,
+          input.person_id,
+          ctx.actorId,
+        ],
+      )
+      return await readPatternRowOrThrow(tx, id)
+    })
+  }
+
+  async update(id: string, input: CreatePatternInput, ctx: WriteContext, before: PatternRow): Promise<PatternRow> {
+    return this.writeAudited({ ...ctx, action: 'update', before }, async (tx) => {
+      await tx.query(
+        `UPDATE roster_pattern
+            SET scope_site_id = $2, scope_department_id = $3, code = $4, name_ar = $5,
+                name_en = $6, period_kind = $7, period_start = $8::date, period_end = $9::date,
+                person_id = $10
+          WHERE id = $1`,
+        [
+          id,
+          input.scope_site_id,
+          input.scope_department_id,
+          input.code,
+          input.name_ar,
+          input.name_en,
+          input.period_kind,
+          input.period_start,
+          input.period_end,
+          input.person_id,
+        ],
+      )
+      return await readPatternRowOrThrow(tx, id)
+    })
+  }
+
+  /**
+   * FR-ROS-9: sets ONE column and moves nothing else. No assignment is touched — the
+   * finder proposes, a person decides, and this write is the note, not a merge.
+   */
+  async markDuplicateOf(
+    id: string,
+    otherId: string,
+    ctx: WriteContext,
+    before: PatternRow,
+  ): Promise<PatternRow> {
+    return this.writeAudited({ ...ctx, action: 'update', before }, async (tx) => {
+      await tx.query('UPDATE roster_pattern SET dedup_of_pattern_id = $2 WHERE id = $1', [id, otherId])
+      return await readPatternRowOrThrow(tx, id)
+    })
+  }
+
+  /** Authored patterns only — the service's caller already refused a generated one. */
+  async putDays(
+    id: string,
+    input: PutPatternDaysInput,
+    ctx: WriteContext,
+    before: PatternRow,
+  ): Promise<PatternRow> {
+    return this.writeAudited({ ...ctx, action: 'update', before }, async (tx) => {
+      await tx.query(
+        `INSERT INTO pattern_day (roster_pattern_id, date, day_kind, seconds, shift_type_id)
+         SELECT $1, d.date::date, d.day_kind, d.seconds::int, d.shift_type_id
+           FROM jsonb_to_recordset($2::jsonb)
+                AS d(date text, day_kind text, seconds int, shift_type_id text)
+         ON CONFLICT (roster_pattern_id, date) DO UPDATE
+            SET day_kind = EXCLUDED.day_kind, seconds = EXCLUDED.seconds,
+                shift_type_id = EXCLUDED.shift_type_id, boundary_split = false, boundary_role = NULL`,
+        [
+          id,
+          JSON.stringify(
+            input.days.map((day) => ({
+              date: day.date,
+              day_kind: day.day_kind,
+              seconds: day.seconds,
+              shift_type_id: day.shift_type_id,
+            })),
+          ),
+        ],
+      )
+      return await readPatternRowOrThrow(tx, id)
+    })
+  }
+}
+
+export class PgPatternService implements PatternService {
+  private readonly repo = new PatternRepository()
+
+  /** BR-14: `query.period` is already validated mandatory by `parseListPatternsQuery`. */
+  async list(ctx: ScopeContext, query: ListPatternsQuery): Promise<ListResult<PatternRow>> {
+    const periodStart = periodStartOf(query.period)
+    const { start, end } = monthWindow(query.period)
+
+    const base = scoped(
+      {
+        text: `SELECT ${LIST_COLUMNS}
+                 FROM roster_pattern rp
+                 ${LIST_AGGREGATE_JOIN}
+                WHERE rp.period_start = $1::date
+                  AND ($4::text IS NULL OR rp.scope_site_id = $4)
+                  AND ($5::text IS NULL OR rp.scope_department_id = $5)
+                  AND ($6::text IS NULL OR rp.person_id = $6)
+                  AND (rp.retired_at IS NULL OR $7::boolean)`,
+        values: [
+          periodStart,
+          start,
+          end,
+          query.site ?? null,
+          query.department ?? null,
+          query.person ?? null,
+          query.include_retired,
+        ],
+      },
+      ctx,
+      PATTERN_SCOPE_COLUMNS,
+    )
+    const { rows } = await appPool().query<PatternRow>(
+      `${base.text} ORDER BY rp.scope_site_id, rp.code, rp.period_start`,
+      base.values,
+    )
+    // INV-9: the aggregate states its own row count; there is no pagination on this list
+    // (`listPatternsQuerySchema` carries no limit/offset), so the count is simply the rows.
+    return { rows, total_row_count: rows.length, totals: {} }
+  }
+
+  async get(id: string, ctx: ScopeContext): Promise<PatternRow> {
+    return await readScopedPatternRowOrThrow(id, ctx)
+  }
+
+  async create(input: CreatePatternInput, ctx: WriteContext): Promise<PatternRow> {
+    return await inTransaction(() => this.repo.create(input, ctx))
+  }
+
+  async update(id: string, input: CreatePatternInput, ctx: WriteContext): Promise<PatternRow> {
+    const before = await readPatternRowOrThrow(appPool(), id)
+    return await inTransaction(() => this.repo.update(id, input, ctx, before))
+  }
+
+  async days(
+    id: string,
+    ctx: ScopeContext,
+    range?: { from?: string; to?: string },
+  ): Promise<PatternDayRow[]> {
+    // 404s (and scopes) the same way `get()` does — a range over a pattern outside the
+    // caller's scope is not a smaller answer, it is no answer.
+    await readScopedPatternRowOrThrow(id, ctx)
+
+    const conditions = ['roster_pattern_id = $1']
+    const values: unknown[] = [id]
+    if (range?.from) {
+      values.push(range.from)
+      conditions.push(`date >= $${values.length}::date`)
+    }
+    if (range?.to) {
+      values.push(range.to)
+      conditions.push(`date < $${values.length}::date`)
+    }
+    const { rows } = await appPool().query<PatternDayRow>(
+      `SELECT roster_pattern_id, date::text AS date, day_kind, seconds,
+              shift_type_id, boundary_split, boundary_role
+         FROM pattern_day
+        WHERE ${conditions.join(' AND ')}
+        ORDER BY date`,
+      values,
+    )
+    return rows
+  }
+
+  /** Authored patterns only — a generated pattern's days are `409 GeneratedPattern`. */
+  async putDays(id: string, input: PutPatternDaysInput, ctx: WriteContext): Promise<PatternDayRow[]> {
+    const before = await readPatternRowOrThrow(appPool(), id)
+    if (!before.authored) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.GeneratedPattern,
+        status: 409,
+        messageAr: `النمط ${id} مولَّد من دورة ولا يمكن تعديل أيامه مباشرة`,
+        messageEn:
+          `pattern ${id} is generated from a cycle; editing its days would let it disagree ` +
+          'with the cycle that produced it — regenerate, or author a pattern of your own ' +
+          '(409 GeneratedPattern)',
+        details: { pattern_id: id },
+      })
+    }
+    return await inTransaction(async (tx) => {
+      await this.repo.putDays(id, input, ctx, before)
+      const { rows } = await tx.query<PatternDayRow>(
+        `SELECT roster_pattern_id, date::text AS date, day_kind, seconds,
+                shift_type_id, boundary_split, boundary_role
+           FROM pattern_day
+          WHERE roster_pattern_id = $1
+          ORDER BY date`,
+        [id],
+      )
+      return rows
+    })
+  }
+
+  /**
+   * Owned by P2-T04 (`index.ts`'s `sliceYearlyPlan`, and the `rostering-generator.module.ts`
+   * controller that calls it): both are patterns with BR-14 identity, and the generator is
+   * what turns a yearly plan into its monthly slices. This interface method exists because
+   * `PatternService` declares it; it is not reachable from any route this module registers
+   * (`POST /patterns/{id}/slices` is T04's route, not this controller's).
+   */
+  async slices(_id: string, _input: SliceInput, _ctx: WriteContext): Promise<PatternRow[]> {
+    throw new Error(
+      'PatternService.slices is not implemented yet — P2-T04 owns it (rostering-generator.module.ts)',
+    )
+  }
+
+  /** FR-ROS-9: the finder. Read-only — see `dedup.ts`. */
+  async duplicates(
+    ctx: ScopeContext,
+    query: { site?: string; period: string },
+  ): Promise<DuplicateCandidate[]> {
+    return await findDuplicateCandidates(ctx, query)
+  }
+
+  /**
+   * FR-ROS-9's write half: sets `dedup_of_pattern_id` and nothing else. No code in
+   * `DomainErrorCode` names "a pattern marked a duplicate of itself" — the CHECK
+   * `roster_pattern_not_its_own_duplicate` (migration 0200) is the real refusal, and this
+   * pre-check exists only so the answer is the one error envelope instead of a bubbled-up
+   * `23514`.
+   */
+  async markDuplicateOf(id: string, otherId: string, ctx: WriteContext): Promise<PatternRow> {
+    if (id === otherId) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.ValidationFailed,
+        status: 422,
+        messageAr: 'لا يمكن تعليم النمط كنسخة عن نفسه',
+        messageEn: `pattern ${id} cannot be marked a duplicate of itself — a duplicate of one is a cycle of one`,
+        details: {
+          fields: [
+            {
+              path: 'other',
+              code: 'self_reference',
+              message_en: 'a pattern cannot be marked a duplicate of itself',
+              message_ar: 'لا يمكن تعليم النمط كنسخة عن نفسه',
+            },
+          ],
+        },
+      })
+    }
+    const before = await readPatternRowOrThrow(appPool(), id)
+    return await inTransaction(() => this.repo.markDuplicateOf(id, otherId, ctx, before))
+  }
+}
