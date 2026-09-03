@@ -10,6 +10,7 @@ import { seedSystemRuleSet } from './system-rule-set.js'
 import { seedSiteProfiles } from './site-profiles.js'
 import { closeOwnerPool } from './owner-pool.js'
 import { seedPhase1 } from './p1/index.js'
+import { seedPhase2 } from './p2/index.js'
 
 loadEnv()
 
@@ -101,6 +102,14 @@ export async function seedAll(): Promise<void> {
   // writes points at legal_entity, role or site_profile — and it is idempotent, so
   // `gates/p1/seed-idempotent.spec.ts` calling it again after `seedAll()` is a no-op.
   await seedPhase1()
+
+  // 13. the phase-2 rostering load (P2-T11): shift types, cycles, the eight Phosphate
+  // yearly plans and their monthly slices, the authored and personal patterns, the 2026
+  // holiday calendar with its per-client recognition, the special-period windows, one
+  // assignment segment per contract with ~30 % gaining a second THROUGH THE FLIP SERVICE,
+  // and the client's declared roster. It comes last for the same reason phase 1's half
+  // does: every table it writes points at something phase 1 loaded.
+  await seedPhase2()
 }
 
 const entry = process.argv[1]

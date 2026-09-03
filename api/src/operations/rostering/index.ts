@@ -43,6 +43,7 @@ import type { Tx } from '../../platform/db/tx.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { generatePatternsFromCycle } from './generator/yearly-plan.js'
 import { sliceYearlyPlanFromPattern } from './generator/slices.js'
+import type { RowIdSource } from './row-ids.js'
 
 /**
  * operations/rostering — the module's PUBLIC API (PRD §2.3, CONVENTIONS §1).
@@ -276,6 +277,8 @@ export type GenerateRequest = {
   crewOffsets: readonly number[]
   patternCodes: readonly string[]
   generatorVersion?: number
+  /** Where new pattern ids come from. `pnpm db:seed` only (PD-100); HTTP omits it. */
+  ids?: RowIdSource
 }
 
 /**
@@ -296,6 +299,7 @@ export async function generateFromCycle(request: GenerateRequest): Promise<Gener
     crewOffsets: request.crewOffsets,
     patternCodes: request.patternCodes,
     generatorVersion: request.generatorVersion,
+    ids: request.ids,
   })
 }
 
@@ -303,6 +307,8 @@ export async function generateFromCycle(request: GenerateRequest): Promise<Gener
 export async function sliceYearlyPlan(request: {
   patternId: string
   months: readonly string[]
+  /** Where new slice ids come from. `pnpm db:seed` only (PD-100); HTTP omits it. */
+  ids?: RowIdSource
 }): Promise<PatternRow[]> {
   return sliceYearlyPlanFromPattern(request)
 }
