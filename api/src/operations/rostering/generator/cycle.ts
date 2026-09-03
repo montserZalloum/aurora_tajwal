@@ -193,3 +193,25 @@ export function expandCycle(options: ExpandCycleOptions): GeneratedDay[] {
   }
   return days
 }
+
+/**
+ * spec §2.1's last pseudocode line: "apply holiday_calendar: a date that is a holiday
+ * becomes (date, public_holiday, the same seconds)" — the step `expandCycle` above does
+ * not do, because it has no calendar to consult (`generator/yearly-plan.ts` loads
+ * `holiday`/`holiday_calendar` for the range and passes the resulting date set in here).
+ *
+ * PD-66, exactly: a holiday converts a `work` day only. `seconds`, `shift_type_id` and the
+ * boundary flags never move — only `day_kind` — the same predicate
+ * `calendar-support.ts#convertPatternDaysToHoliday` applies to the retroactive path, so a
+ * day generated straight into an already-populated calendar and a day converted after the
+ * fact land in the identical shape.
+ */
+export function applyHolidayCalendar(
+  days: readonly GeneratedDay[],
+  holidayDates: ReadonlySet<string>,
+): GeneratedDay[] {
+  if (holidayDates.size === 0) return [...days]
+  return days.map((day) =>
+    day.day_kind === 'work' && holidayDates.has(day.date) ? { ...day, day_kind: 'public_holiday' } : day,
+  )
+}

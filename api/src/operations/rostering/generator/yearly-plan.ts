@@ -3,7 +3,7 @@ import type { GenerateSummary } from '@tajwal/contracts'
 import type { Tx } from '../../../platform/db/tx.js'
 import { inTransaction } from '../../../platform/db/tx.js'
 import type { ShiftWindow } from './boundary.js'
-import { expandCycle, type CycleSegmentInput, type GeneratedDay } from './cycle.js'
+import { applyHolidayCalendar, expandCycle, type CycleSegmentInput, type GeneratedDay } from './cycle.js'
 
 /**
  * `POST /cycles/{id}/generate` — the DB orchestration around `generator/cycle.ts`'s pure
@@ -93,6 +93,28 @@ async function loadShifts(tx: Tx, sequence: readonly CycleSegmentInput[]): Promi
     if (!shifts.has(id)) throw new Error(`shift_type ${id} referenced by the cycle does not exist`)
   }
   return shifts
+}
+
+/**
+ * spec §2.1's last pseudocode line, and the DB half `cycle.ts#applyHolidayCalendar` (the
+ * pure half) needs: every non-archived holiday date in `[from, to]` for `legalEntityId`,
+ * ONE query for the whole range regardless of how many crew offsets are being generated in
+ * this call — never per day, never per crew.
+ *
+ * `archived_at IS NULL` is the whole of "archived holidays must not convert anything"
+ * (`INV-10`, `holiday.service.ts#archive`): an archived row simply is not in the set.
+ */
+async function loadHolidayDates(tx: Tx, legalEntityId: string, from: string, to: string): Promise<Set<string>> {
+  const { rows } = await tx.query<{ date: string }>(
+    `SELECT to_char(h.date, 'YYYY-MM-DD') AS date
+       FROM holiday h
+       JOIN holiday_calendar hc ON hc.id = h.calendar_id
+      WHERE hc.legal_entity_id = $1
+        AND h.archived_at IS NULL
+        AND h.date BETWEEN $2::date AND $3::date`,
+    [legalEntityId, from, to],
+  )
+  return new Set(rows.map((row) => row.date))
 }
 
 type ExistingPattern = { id: string; generator_version: number | null }
@@ -250,6 +272,9 @@ export async function generatePatternsFromCycle(request: GeneratePatternsRequest
     const cycle = await loadCycle(tx, request.cycleId)
     const shifts = await loadShifts(tx, cycle.shift_sequence)
     const generatorVersion = request.generatorVersion ?? GENERATOR_VERSION
+    // One query for the whole range, shared by every crew offset below — not per day, not
+    // per crew (spec §2.1's last pseudocode line; PD-66).
+    const holidayDates = await loadHolidayDates(tx, cycle.legal_entity_id, request.from, request.to)
 
     let unchanged = true
     const patterns: Summary[] = []
@@ -258,15 +283,18 @@ export async function generatePatternsFromCycle(request: GeneratePatternsRequest
       const code = request.patternCodes[index]
       if (code === undefined) throw new Error('pattern_codes must have one entry per crew_offsets entry')
 
-      const days = expandCycle({
-        anchorDate: cycle.anchor_date,
-        cycleLengthDays: cycle.cycle_length_days,
-        sequence: cycle.shift_sequence,
-        crewOffset,
-        shifts,
-        from: request.from,
-        to: request.to,
-      })
+      const days = applyHolidayCalendar(
+        expandCycle({
+          anchorDate: cycle.anchor_date,
+          cycleLengthDays: cycle.cycle_length_days,
+          sequence: cycle.shift_sequence,
+          crewOffset,
+          shifts,
+          from: request.from,
+          to: request.to,
+        }),
+        holidayDates,
+      )
 
       const existing = await findLivePattern(tx, cycle, code, request.periodKind, request.from)
 
