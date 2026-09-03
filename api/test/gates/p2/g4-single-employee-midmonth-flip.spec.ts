@@ -306,6 +306,28 @@ async function flipThrough(
 
 // ------------------------------------------------------------- reading back
 
+/**
+ * `GET /required-hours` answers in the list envelope `{ rows, total_row_count, totals }` —
+ * CONVENTIONS §4 and INV-9, and what `ProjectionService.requiredHours()` declares
+ * (`Promise<ListResult<RequiredHoursResponse>>`). A query naming one contract answers with
+ * one row; the envelope is what lets the same endpoint answer for a department without a
+ * second shape.
+ *
+ * PD-94 recorded this against `inv-22.spec.ts` and `projection-reads-override-first.spec.ts`.
+ * THIS FILE AND `transition-rules.spec.ts` WERE TWO MORE, and both were missed — on 3 Sep
+ * they were still red on a `/required-hours` that returned 404, and the difference between
+ * «no route» and «wrong shape» is invisible from a 404. It surfaced the moment P2-T10 made
+ * the flip work: THE HEADLINE CASE OF THE PHASE GATE died on `undefined.seconds` with the
+ * implementation entirely correct (P2-FIX-02).
+ */
+function requiredRowOf(response: Response): RequiredHoursResponse {
+  const body = response.body as { rows: RequiredHoursResponse[]; total_row_count: number }
+  expect(body.total_row_count, 'one contract, one row — counted over the whole filtered set').toBe(1)
+  const row = body.rows[0]
+  expect(row, 'no المطلوب row came back for the flipped contract').toBeDefined()
+  return row!
+}
+
 async function countOf(sql: string, params: readonly unknown[] = []): Promise<number> {
   const { rows } = await ownerPool().query<{ count: string }>(sql, [...params])
   return Number(rows[0]?.count ?? '0')
@@ -815,7 +837,7 @@ describe('G4 · THE HEADLINE — the transition day\'s outgoing hours appear in 
       `/api/required-hours?contract=${world.contractId}&period=${PERIOD}`,
     )
     expect(response.status, response.text).toBeLessThan(300)
-    const body = response.body as RequiredHoursResponse
+    const body = requiredRowOf(response)
 
     expect(
       body.required.seconds,
@@ -939,7 +961,7 @@ describe('G4 · the same confirm twice is one flip', () => {
     )
     expect(response.status, response.text).toBeLessThan(300)
     expect(
-      (response.body as RequiredHoursResponse).required.seconds,
+      requiredRowOf(response).required.seconds,
       'and المطلوب is still 174 h — a replayed flip that added the transition day twice ' +
         'would read 180 and nobody would know which month was wrong',
     ).toBe(JUNE_AFTER_THE_FLIP)

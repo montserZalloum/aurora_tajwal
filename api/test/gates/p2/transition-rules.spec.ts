@@ -551,16 +551,39 @@ function expectHalvesSum(stored: StoredOverride): void {
   ).toBe(stored.seconds)
 }
 
+/**
+ * Both projection endpoints answer in the list envelope `{ rows, total_row_count, totals }`
+ * — CONVENTIONS §4 and INV-9, and what `ProjectionService.requiredHours()` /
+ * `.rosterHours()` declare (`Promise<ListResult<…>>`). A query naming one contract answers
+ * with one row; the envelope is what lets the same endpoint answer for a department
+ * without a second shape.
+ *
+ * PD-94 recorded this against `inv-22.spec.ts` and `projection-reads-override-first.spec.ts`
+ * — the two files the T09 lane found reading the body flat. THIS FILE WAS A THIRD, and it
+ * was missed, because on 3 Sep it was still red on a `/required-hours` that returned 404 and
+ * the difference between «no route» and «wrong shape» is invisible from a 404. It surfaced
+ * the moment P2-T10 made the flip work: four cases died on `undefined.find` and
+ * `undefined.seconds` inside these two helpers, with the implementation entirely correct.
+ * Corrected here in the same shape `required-hours-faces.spec.ts` already uses (P2-FIX-02).
+ */
 async function requiredOn(agent: Agent, contractId: string): Promise<RequiredHoursResponse> {
   const response = await agent.get(`/api/required-hours?contract=${contractId}&period=${PERIOD}`)
   expect(response.status, response.text).toBe(200)
-  return response.body as RequiredHoursResponse
+  const body = response.body as { rows: RequiredHoursResponse[]; total_row_count: number }
+  expect(body.total_row_count, 'one contract, one row — counted over the whole filtered set').toBe(1)
+  const row = body.rows[0]
+  expect(row, `no المطلوب row for ${contractId} in ${PERIOD}`).toBeDefined()
+  return row!
 }
 
 async function rosterOn(agent: Agent, contractId: string): Promise<RosterHoursResponse> {
   const response = await agent.get(`/api/roster-hours?contract=${contractId}&period=${PERIOD}`)
   expect(response.status, response.text).toBe(200)
-  return response.body as RosterHoursResponse
+  const body = response.body as { rows: RosterHoursResponse[]; total_row_count: number }
+  expect(body.total_row_count, 'one contract, one row — counted over the whole filtered set').toBe(1)
+  const row = body.rows[0]
+  expect(row, `no roster_hours row for ${contractId} in ${PERIOD}`).toBeDefined()
+  return row!
 }
 
 function entryOn(breakdown: readonly BreakdownEntry[], date: string): BreakdownEntry {
