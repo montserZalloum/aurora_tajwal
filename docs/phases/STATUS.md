@@ -137,6 +137,26 @@ fallback rung, taken because the previous session's Sonnet lanes stalled mid-imp
 on these same briefs and phase 1 is the identity and authorisation kernel that phases 2–8
 build their scope predicates on. Kimi K3 has delivered none of phase 1.
 
+2026-09-03 11:36 · P2-T04, P2-T05, P2-T06 (all three lanes, one window) · matched text: "403 You've reached your **weekly (7-day)** usage limit. Your quota will reset when the current 7-day window ends." (matches `quota`, `usage limit`, `403`, `subscription`) · tree: CLEAN — all three relays failed at authentication and touched zero files (`result.json` → `touchedFiles: []`, `status: "failed"`) · fallback: sonnet-5 · sticky for session: YES.
+
+The preflight passed — `kimi --version` 0.38.0, `kimi doctor` valid, `default_effort = "max"`
+on both K3 aliases — which is worth recording because it means the preflight cannot detect
+this failure. Kimi's config is correct and its binary works; the account's weekly window is
+closed. §2.2 checks the configuration, and quota is not configuration.
+
+The weekly window that closed on 2 Sep has still not turned, so §3.2 step 5's re-probe
+exception does not apply and phase 2's remaining lanes (T07, T08 and everything in waves 2
+and 3) went straight to Sonnet 5 without a probe — the sticky rule, applied at the top of
+the wave rather than task by task. **Kimi K3 has now delivered none of phase 1 and none of
+phase 2.** Phase 0's four lanes remain the only work it has done on this project.
+
+One thing this session does differently from the last: the previous session recorded that
+its Sonnet lanes «stalled mid-implementation on these same briefs» and ran phase 1's lanes
+on Opus 5 instead. Phase 2's lanes start on Sonnet 5 as PD-16's fallback rung specifies,
+and the orchestrator reviews every diff against the tests before anything lands — if a lane
+stalls or returns work that does not hold up, the orchestrator takes that task directly
+rather than re-dispatching it down the same rung.
+
 ## Phase 0 gate evidence (gate.md §5)
 
 Commit: `c6c4d9e`. `pnpm gate` exits 0.
