@@ -235,6 +235,21 @@ Questions only the owner can answer, with the exact question and what is blocked
 
 (none — nothing in phase 0 was blocked on a decision only the owner could make)
 
+**Q-P2-1 · What should `PUT /assignments` do when the date equals the standing segment's own start?**
+Found in review of P2-T06, not by a test — no test and no line of `spec.md` covers it. The
+segment cannot be split there: shrinking it to its own start makes an empty range and
+migration 0200's `pattern_assignment_valid_range CHECK (valid_from < valid_to)` refuses it,
+so the request came back `500` rather than in the error envelope. It is reachable from R-5 by
+dragging a boundary onto the day the segment begins, or by re-assigning a contract on the
+same day its current segment started — correcting a mistake the same day it was made.
+Shipped behaviour is now an explicit `409 AssignmentOverlap` naming the standing segment
+(PD-90). The alternative the owner may prefer is REPLACE-IN-PLACE: change the standing
+segment's pattern and keep one row, which is what someone correcting a same-day mistake
+probably means. That is a data-model question — replace-in-place loses the fact that the
+first pattern was ever assigned, and this project's other tables all keep it — so it is not
+being decided in a lane. Nothing is blocked: the refusal is honest and the tests are green
+either way.
+
 ## Carried forward (not blockers, but do not lose them)
 
 1. **`api/Dockerfile` does not exist.** `docker-compose.prod.yml`'s `build: ./api` fails until it lands. No phase-0 task owned it.
