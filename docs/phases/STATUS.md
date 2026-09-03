@@ -5,7 +5,7 @@
 | # | Phase | Status | Started | Gate run | Last commit | Notes |
 |---|---|---|---|---|---|---|
 | 0 | Foundation | **done** | 2026-09-02 | 2026-09-02 · c6c4d9e | c6c4d9e | DD-1 confirmed at kickoff: PD-1 shipped default (Node 24 · NestJS 11 · Drizzle · PostgreSQL 16) |
-| 1 | Org, identity, access | in progress (last green: P1-T10c) | 2026-09-02 | | 8a95ad2 | **the whole backend is done and `pnpm -C api test` is green: 61 files, 1,867 tests.** What is left is the screens — and the sixteen screen SPECS, which had never been written |
+| 1 | Org, identity, access | **done** | 2026-09-02 | 2026-09-03 · e9f8a6b | e9f8a6b | `gate.md` green: automated (api 1,870/62 files, app 511/24 files, contracts 24, matrix 1,090 cells) and all twelve §3 items walked against the running server. Evidence in `gate.md` §6 |
 | 2 | Rostering | not started | | | | س6 open — ships `split_at_handover` |
 | 3 | Attendance | not started | | | | needs BioTime credentials for the live pull only; the importer works on the export files in `docs/files-sent-from-them` |
 | 4 | Classification | not started | | | | |
@@ -61,6 +61,7 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 2026-09-03 01:05 · P1-T10a · opus-5 orchestrator + one implementer lane · 0387b69 · field onboarding, documents, dated disbursement, the badge queue — **and the ObjectStore, which did not exist at all**: phase 0 shipped PD-2 and the `stored_object` table and zero TypeScript. 9/9 + draft-person-guard 6/6 + a07 7/7. Orchestrator landed the DATE type parser the lane proposed and measured (PD-53) and put the adapter back on phase 0's `TAJWAL_OBJECT_ROOT` (PD-57)
 2026-09-03 01:05 · P1-T10b · opus-5 orchestrator + one implementer lane · dc409c7 · bulk mobilization: the server-side preview, its hash, a commit that applies exactly that; 15/15 + a06 5/5. Orchestrator added `no_pay_rate` to the invalid-reason set (PD-54) so a row that cannot become a contract is refused in the PREVIEW rather than at commit, and rewrote a06's fourth case, which required something the schema forbids (PD-42, now recorded in gate.md)
 2026-09-03 01:05 · P1-T10c · opus-5 orchestrator + one implementer lane · 8a95ad2 · `site_profile.apply`: the `$PROFILE` rewrite, the successor draft, the guardrails still standing in front of it; 11/11. Orchestrator gave it its own permission (PD-56)
+2026-09-03 05:25 · P1-T19 · opus-5 (orchestrator did it directly) · <this commit> · ran `gate.md`. Automated green (api 1,870/62 files, app 511/24, contracts 24/24, matrix 1,090 cells) and all twelve §3 items walked against the running server over a real database, cookies from `POST /auth/login`. Nothing needed a code change — every refusal was the right refusal. Evidence in `gate.md` §6 and STATUS «Phase 1 gate evidence»; phase 1 set to **done**, handoff to phase 2 written
 
 ## Wave 2 (3 Sep 2026) — and what the four lanes found
 
@@ -163,13 +164,55 @@ Commit: `c6c4d9e`. `pnpm gate` exits 0.
 
 **§3 manual checklist** — items 1 and 9 were exercised against the running server and the real database (login 201 with an HttpOnly signed cookie, `/auth/me` returning realm `staff` with `payroll_accountant` and 21 permissions, `/rule-sets` returning `total_row_count` 5, `/auth/me` 401 immediately after logout; and the restore above). Items 2–8 are covered by the five screen specs at component level with a stubbed fetch, which is strong evidence but is NOT the same as a person clicking through the built app. **A human should still walk items 2–8 before the phase is shown to the customer.**
 
+## Phase 1 gate evidence (gate.md §5)
+
+Run 3 Sep 2026 at `e9f8a6b`. Full record, including every status code the walk produced, is
+`docs/phases/phase-1-org-identity-access/gate.md` §6.
+
+**Suites.** `pnpm gate` green: typecheck, lint (0 errors), `lint:money`, contracts 24/24,
+**api 1,870 tests across 62 files**, **app 511 tests across 24 files**. `pnpm gate:phase 1` green.
+
+**Tests per group.** Group A **81** — A1 8, A2 12, A3 7, A4 6, A5 9, A6 5, A7 7, A8 13, A9 8,
+A10 6. `invariants/` **52** — INV-5 18, INV-8 16, INV-10 10, INV-15 8. `gates/p1` **240** across
+20 files (largest: `external-lifecycle` 30, `merge` 21, `scoped-external-rep` 17, `seed-witnesses`
+16, `identity-resolution` 15, `mobilization-preview` 15). `gates/p0` **283** (still green — the
+cohort rewiring and the reason-code superset were the two it needed). `authz/` **1,206** —
+`matrix.spec.ts` 1,202 plus 4 coverage cases. `platform/` **8**.
+
+**Matrix rows asserted: 1,090** — 10 roles × 109 permissions, every cell written out in
+`api/test/authz/matrix.ts`. The ten roles are the PRD's eight plus the two this phase seeded:
+**`internal_auditor`** and **`data_entry`**.
+
+**§4 timings** (recorded, not gated — no PRD §7.1 budget names this phase). `GET /persons` first
+page, 50 of 281: **6–20 ms** against a «< 600 ms locally» expectation. Completeness check over
+`ContractCohortSource`: **21–27 ms** for **302 cohorts, 0 errors, 0 warnings**, against phase 0's
+5 s. Both measured on the real server over the seeded dev database, after the walk had grown
+the population by 20.
+
+**Read audit events from the manual walk: 9** (`action='read'`, `entity_type='person'`), within
+83 audit events for the whole walk — 48 `create`, 16 `update`, 9 `read`, 4 `login`, 2
+`login_failed`, and one each of `import`, `approve`, `suspend`, `apply`.
+
+**INV-17 deviation (PD-14).** PRD §9 gates `INV-17` («every advance voucher carries a person
+key» — `NOT NULL` + FK on `advance`) in phase 1. `advance` is created in **phase 5**, so
+`INV-17` is asserted there and phase 5's `gate.md` lists `inv-17.spec.ts`. This gate does not
+claim it, and §1 of `gate.md` says so verbatim.
+
+**What the walk itself found.** Nothing that needed a code change — every refusal was the right
+refusal. Three are worth naming because a walk is the only thing that could have produced them:
+`rules.site_profile.apply` is held by `hr` and `payroll_accountant` while `rules.rule_set.activate`
+is held by `project_manager` and `super_admin`, so applying a profile and activating the result
+are genuinely two pairs of eyes; a **renewal** of a commercial contract suspends nobody, and only
+ending a client's last live contract cascades; and setting a field to *hidden* takes effect on a
+session that is already open, with no re-login, because the visibility matrix is read per request.
+
 ## Open blockers
 
 Questions only the owner can answer, with the exact question and what is blocked. Everything else continues.
 
 (none — nothing in phase 0 was blocked on a decision only the owner could make)
 
-## Carried into phase 1 (not blockers, but do not lose them)
+## Carried forward (not blockers, but do not lose them)
 
 1. **`api/Dockerfile` does not exist.** `docker-compose.prod.yml`'s `build: ./api` fails until it lands. No phase-0 task owned it.
 2. **The dry run is synchronous.** spec §4 describes it as a pg-boss job whose report arrives over SSE; the landed controller answers inline. Fine at seed scale, wrong at 650 employees × a real payroll. Reconcile before A-9 is demonstrated on a large dataset.
@@ -180,11 +223,67 @@ Questions only the owner can answer, with the exact question and what is blocked
 7. **PD-32** — a site profile's rules carry `$PROFILE` as `site not_in ['$PROFILE']`, not the `eq` spec §1.4's wording implies. Phase 1's `apply(profile, site)` must find them by the TOKEN.
 8. **`TemplateRegistry.retire()` is a no-op on the unpinned path** — `rule_template` has no retirement column and the app role cannot write the table. The refusal half is implemented and tested. Runtime withdrawal needs a migration and a column-level grant.
 
+Added by phase 1 (the nine below survived the gate; none is reachable damage today, all are real):
+
+9. **`contracts.forPerson` and `listIdentifiersFor` scope on `legal_entity` only.** Spec §2.7's «خارج نطاقك» placeholder count on E-3 has no implementation, and the identifier list would need the person predicate the day a `portals.*` identifier read exists.
+10. **`ContractService.list()` — the department/site headcount — is not audited.** §2.7 enumerates the person read paths and does not name it; it does return person ids. Worth a ruling before phase 3 builds on it.
+11. **The commercial contract behind a cohort is picked `LIMIT 1`** when a client has two versions live in one period, so the earlier version never enters `missing_correction_policy`'s denominator. The walk made two-live-in-a-period ordinary on CL-01, so this is now easy to reproduce.
+12. **`POST /identity/resolve` has no HTTP test** — the service is covered fifteen ways, the route only by the app booting with `ResolveModule` in it. `wired-routes-exist.spec.ts` proves the path is *registered*, not that it answers.
+13. **`reverify()` does not un-suspend a lapsed account** and nothing in phase 1 moves one back to `active`. §5.8 describes the lapse and never the recovery. The walk left CL03-REP2 suspended and there is no endpoint that would revive them.
+14. **The client's delegated admin cannot reach `offboard` over HTTP** — the service admits them and the gate proves it, but `iam.external.offboard` is a staff code and `permissionRealm()` derives the realm from the module (PD-34). §5.8's «the client offboards its own person» needs a `portals.*` code with a matrix row.
+15. **`PriceListItemsDiffResponse` lives in the controller**, not in `packages/contracts`.
+16. **A submitted onboarding draft is still editable** through `PUT /onboarding/{id}` — HR can correct a draft between submit and approve, which is probably right and is nowhere written down. `identity.onboarding.create` guards it, so a field engineer can edit a draft they already submitted.
+17. **The GitNexus index is stale.** `detect_changes()` returned nothing all through phases 0 and 1 and cannot see a single phase-1 file. Run `node .gitnexus/run.cjs analyze` before relying on it.
+
 ## Handoff notes
 
 One paragraph per finished phase: what the next phase inherits, deviations from `spec.md` and why, parameters left `unconfirmed`.
 
 **Phase 0 → phase 1.** Phase 1 inherits a running system with an empty business. The migration runner refuses a merged migration that has been edited, and numbers migrations per phase, so phase 1 starts at `0100`. `Repository.writeAudited()` is the single write path and already joins the request transaction and writes its `audit_event`; `scoped()` throws `MissingScopeContext` rather than answering an unscoped query, and `project()` applies field visibility server-side with a missing row meaning VISIBLE (PD-25), guarded by an authorisation matrix that fails when a sensitive field has no explicit row. The rules engine resolves against the SYSTEM set only, halts on a tie naming both rules, and its targeting compiler produces one predicate twice — in memory and in SQL — with a property test holding the two together across 14 trees and 1,000 subjects; PD-22 and PD-23 are where they would otherwise diverge and both are settled. `CohortSource` is the seam phase 1 replaces: swap `SeedCohortSource` for one backed by `employment_contract` and the completeness check starts seeing real people, which is the whole point of third meeting §5.3. `app/src/api/rules.ts` is the reference data module, and its one non-obvious property is deliberate — every hook survives being rendered with no `QueryClientProvider`, because `render.test.tsx` mounts all 81 screens bare and TanStack Query throws at render without a client.
+
+**Phase 1 → phase 2.** Phase 2 inherits a populated business and, more importantly, the
+seams it has to stand on. `employment_contract` is the spine: half-open `[effective_from,
+effective_to)`, one row per (person, site, department, title) period, enforced by a gist
+`EXCLUDE` that returns 409 `DatedRowStarted` rather than letting two rows cover one day, and
+amended through `POST /contracts/{id}/amend` which closes the predecessor and opens a successor
+carrying `supersedes_contract_id` — never by an `UPDATE` of the dates. Rostering keys on
+contracts, so `ContractCohortSource` is already the rules engine's population and the
+completeness check already runs over 302 real cohorts in 27 ms; phase 2 adds rows to that
+population and should not need to touch the source. Identity is settled and phase 2 should not
+re-derive it: `resolve(kind, value, scope, asOf)` is the only way from a badge to a person,
+`person_identifier` is dated and scoped, and INV-8 has a static test that fails the build on a
+name-keyed join. Access is settled too: `scoped()` fails closed per dimension, `project()`
+applies field visibility server-side with `hidden` meaning the key is absent and `masked` meaning
+`•••` plus a `_masked` sibling (PD-26), and the matrix states all 1,090 cells explicitly — a new
+phase-2 permission with no row fails `permission-coverage.spec.ts` rather than defaulting open.
+Every write goes through `Repository.writeAudited()`, which joins the request transaction; there
+is no second write path and phase 2 should not create one.
+
+Deviations phase 1 recorded rather than left in the code, all as PD entries: **PD-42** — case A6's
+last clause («the scanner then lists the four as `pending`») is not satisfiable, because a
+`merge_candidate` names two persons, `person_national_id_live` makes a national id unique across
+live persons, and commit deliberately creates nobody for the four; the queue the four arrive in is
+the batch's own uncommitted rows, and the spec asserts that instead, plus that the scanner still
+proposes a genuine live-vs-archived pair so «proposes nothing» cannot be satisfied by a scanner
+that has stopped working. **PD-52** — a mover registers plural person columns, because eight
+tables carry nine of them. **PD-53** — the pg DATE parser is set globally to return the string, so
+a `DATE` column crosses the boundary as `'2026-09-01'` and never as a `Date` in the server's
+timezone. **PD-56** — `rules.site_profile.apply` is its own permission rather than borrowed from
+`rules.rule_set.fork`. And the sixteen screen specs T12–T18 named did not exist when wave 3
+started; they were written first, and the route gate (`gates/p1/wired-routes-exist.spec.ts`) that
+was written alongside them found **eight** client hooks calling routes no controller served.
+
+The lesson phase 1 adds to phase 0's three is the same lesson in a fifth costume: **a control that
+is present, green and dead**. It happened six times. `can()` was matrix-tested 1,196 ways and
+called by no controller. The completeness report was wired to `createSeedCohortSource()` and so
+reported perfect health over fixtures while the real population went unchecked. `useRoles()` and
+seven sibling hooks pointed at routes that answered 404 against a real server, so three surfaces of
+A-13 were correct in tests that stub `fetch` and empty in the running app. Every one was found by
+running the thing rather than by testing it, which is why `wired-routes-exist.spec.ts` now reads
+`app/src/api/*.ts` as text, extracts every call path, and matches it against the Express layer stack
+of an initialised Nest app — with an anti-tautology guard so it cannot pass by finding nothing —
+and why `gate.md` §3 makes somebody start the server and log in.
+
 
 Deviations from `spec.md`, all recorded as PD entries rather than left in the code: `MoneyScale` is `2 | 3 | 4` so PD-17's invoice scale needs no second truncation function; migration `0008_platform.sql` was added because CONVENTIONS §3 wants one concern per migration, which moved the override trigger to `0009`; a site profile's placeholder is `not_in` rather than `eq` (PD-32); and the masked-field marker is a map rather than a list (PD-26, corrected to match the shipped contract rather than the other way round).
 
@@ -192,58 +291,35 @@ Parameters left `unconfirmed` in the seed, each against the DD that owns it: DD-
 
 Three defects are worth carrying forward as lessons rather than as items, because each was found by a different means and none by the thing that should have found it. The shipped `ot_rule` template defaulted `premium_denominator` ABOVE `basic_denominator`, so a rule set on pure defaults tripped BR-3 and could never be activated — the first thing anyone did with the engine would have been to hit an error the engine created; it came from a test fixture and was mirrored faithfully into the real template. `saveRule()` never moved `rule_set.version_hash`, so activation's stale-report guard could only fail when a test rewrote the column by hand — the guard was present, green, and dead. And the auth endpoints did not exist at all: two lanes each deferred the controller to the other, every auth test called the service directly, 826 tests passed, and nobody could log in. That last one was found by starting the server and trying.
 
-## Where the next session resumes (phase 1, wave 2 review · then the screens)
+## Where the next session resumes (phase 2 — rostering)
 
-**Wave 2 was dispatched at the end of this session**: P1-T08 (merge), P1-T10a (onboarding,
-documents, disbursement, unresolved badges), P1-T10b (bulk mobilization) and P1-T10c
-(`site_profile.apply`). If its work is in the tree uncommitted, review it the way wave 1 was
-reviewed — the lane reports are the claim, `pnpm -C api test` is the fact — and land one
-commit per task. After wave 2 the whole backend of phase 1 is done and `api` should be green.
+**Phase 1 is done.** `gate.md` is green end to end: every automated item, and all twelve §3
+items walked against a real server over a real database, recorded in `gate.md` §6. Nothing in
+phase 1 is blocked on a decision only the owner can make.
 
-**The screens are wave 3, and they are BLOCKED ON TESTS THAT DO NOT EXIST.** `tasks.md` rows
-T12–T18 name `app/test/pages/a01.spec.tsx … e08.spec.tsx` as the tests each lane makes green,
-and gate.md §2's last row requires all sixteen. **None of them has been written.** `app/test/pages/`
-holds only a09–a12 and a16, from phase 0. Wave 0's "failing tests" task (P1-T02) wrote the
-thirty API specs and never the sixteen screen specs, and nothing has noticed until now
-because no screen lane has run. ORCHESTRATION §1 is explicit that the orchestrator writes the
-tests before any brief, so the next session's FIRST job is those sixteen files — the phase-0
-precedent is P0-T04b, where a 13-agent workflow drafted the specs and the orchestrator
-reviewed and landed them. `app/test/pages/a09.spec.tsx` (36 KB) is the shape to copy: msw
-over the OpenAPI examples, `total_row_count` in the footer, masked values rendered verbatim,
-and every hook surviving a render with no `QueryClientProvider` (`render.test.tsx` mounts all
-81 screens bare).
+**Open the phase-2 folder and run its preflight.** `docs/phases/phase-2-rostering/README.md`,
+then `spec.md`, `tasks.md`, `gate.md`. Before any brief: re-run phase 1's gate
+(`pnpm gate && pnpm gate:phase 1`) so phase 2 starts from a known-green tree, and reset the dev
+database (`pnpm db:reset && pnpm db:migrate && pnpm db:seed`) — the phase-1 walk deliberately
+mutated it (20 mobilization persons, 2 onboarding drafts, three commercial-contract versions on
+CL-03, one suspended external rep, `CEM-D05` closed).
 
-**Then the seven screen lanes** (T12–T18) can run in parallel: they touch `app/` only, need
-no database, and `app/src/api/rules.ts` is the reference module they copy.
+**س6 is the open question phase 2 ships against** — `split_at_handover`. It is a `DD`, not a
+blocker: the plan's default ships and is tagged `unconfirmed` like the other ten.
 
-**Carried into wave 2 and beyond, from the wave-1 review and the lane reports:**
+**Migrations start at `0200`.** Phase 1 used `0100`–`0110` (`0109_allowance_type_deduction.sql`
+and `0110_grant_withdrawal.sql` were the last two). Never edit a merged migration — the runner
+refuses one whose hash has moved.
 
-1. **`contracts.forPerson` and `listIdentifiersFor` still scope on `legal_entity` only.**
-   Spec §2.7's «خارج نطاقك» placeholder count on E-3 has no implementation, and the
-   identifier list would need the person predicate the day a `portals.*` identifier read
-   exists. Neither is reachable today; both are real.
-2. **`ContractService.list()` — the department/site headcount — is not audited.** §2.7
-   enumerates the person read paths and does not name it, so the lane left it; it does return
-   person ids. Worth a ruling before phase 3 builds on it.
-3. **The commercial contract behind a cohort is picked `LIMIT 1`** when a client has two
-   contract versions live in one period, so the earlier version never appears in
-   `missing_correction_policy`'s denominator. Successor rows make two-live-in-a-period normal.
-4. **`POST /identity/resolve` has no HTTP test** — the service is covered fifteen ways, the
-   route is proven only by the app booting with `ResolveModule` in it. Phase 0's lesson was
-   that the auth endpoints did not exist at all behind 826 passing tests.
-5. **`reverify()` does not un-suspend a lapsed account**, and nothing in phase 1 can move one
-   back to `active`. §5.8 describes the lapse and never the recovery, so the lane refused to
-   invent it. Today the only way back is a DBA.
-6. **The client's delegated admin cannot reach `offboard` over HTTP.** The service admits
-   them and the gate proves it, but `iam.external.offboard` is a staff code and
-   `permissionRealm()` derives the realm from the module (PD-34), so no external session can
-   satisfy it. §5.8's «the client offboards its own person» needs a `portals.*` code with a
-   matrix row.
-7. **`PriceListItemsDiffResponse` lives in the controller**, not in `packages/contracts`, so
-   A-4's client will have to restate it when T12 wires the screen.
-8. **Everything phase 0 carried forward is still carried** (`api/Dockerfile`, the synchronous
-   dry run, the a11y FAILs, the two production volumes on one filesystem, the 2029 capacity
-   re-check, `TemplateRegistry.retire()`), except the two this session closed: the invented
-   screen permission codes and the matrix-generator clause.
-9. **The GitNexus index is stale** — `detect_changes()` has returned nothing all session and
-   cannot see a single phase-1 file. Run `node .gitnexus/run.cjs analyze` before relying on it.
+**What phase 2 should copy rather than reinvent.** The orchestration pattern that worked in this
+phase: per-lane test databases (`tajwal_test_l1`…`l8` via `TEST_DATABASE_URL`), a per-lane empty
+Nest module registered in `app.module.ts` and a per-lane factory file so lanes never collide in
+the same file, briefs that point at files rather than pasting them, and foreground test runs with
+a structured-schema report. And the two artefacts that earned their place:
+`api/test/gates/p1/wired-routes-exist.spec.ts` — extend it, do not fork it, when phase 2 adds
+client hooks — and `gate.md` §3, which is the only thing in this repo that has ever caught a
+control that was present, green and dead.
+
+**Before the first commit of phase 2:** `node .gitnexus/run.cjs analyze`. The index has been
+stale since phase 0 and `detect_changes()` cannot see a single phase-1 file, so the CLAUDE.md
+pre-commit check is currently answering from nothing.

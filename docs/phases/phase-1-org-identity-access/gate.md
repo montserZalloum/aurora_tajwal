@@ -66,3 +66,68 @@ No PRD §7.1 budget names this phase. Record, without gating: `GET /persons` fir
 ## 5. Evidence to record in `STATUS.md`
 
 Test counts per group (A1–A10, invariants, gates/p1, matrix rows asserted), the two timings from §4, the number of read audit events produced by the manual run, the commit hash of the gate run, the INV-17 deviation line, and the two extra roles seeded (`internal_auditor`, `data_entry`).
+
+---
+
+## 6. Walk record — 3 Sep 2026, `e9f8a6b`
+
+Walked against the real server (`pnpm -C api start`, `http://localhost:3000/api`) over a freshly
+reset, migrated and seeded `tajwal_dev`, with cookies obtained from `POST /auth/login` — not
+against a stub. Every refusal below is a status code the server actually returned.
+
+### §3 — all twelve items green
+
+| # | Item | Evidence |
+|---|---|---|
+| 1 | E-1 + F3 | `total_row_count` 261; `82308` → حسام الزغبي; a merged job number redirects to the survivor |
+| 2 | E-2 masking | HR reads `national_id` raw; site supervisor gets `•••` + `_masked`; عتويل's May pair `['1.2500','2.2500']`; 5 read audit events |
+| 3 | E-3 amend | same site/dept/title → **409 `DatedRowStarted`** naming the overlapping contract; department changed → **201** with two amber `overlap_same_site` warnings; amend at `2026-09-01` → `[2026-06-01, 2026-09-01)` @ `27.0000` and `[2026-09-01, ∞)` @ `31.5000`, successor carrying `supersedes_contract_id` |
+| 4 | E-4 sightings | 5 open; mapping `7741` on `JPMC-DEV-02` removes it from *open* and adds the identifier |
+| 5 | E-5 merge | 11 candidates; preview lists what moves; execute returns `moved` counts; the merged number redirects |
+| 6 | E-8 mobilization | 20 pasted rows → preview **19 `new_person` + 1 `duplicate_candidate`** (row 20: same `national_id`, name spelled differently, `candidate_person_id` set); stale hash → **422 `PreviewStale`**; commit → 19 persons all `probation`, 19 contracts, all on the chosen work package, `شفتات`, `24.5000`, from `2026-09-15`; row 20 wrote nothing; re-commit → `PreviewStale` "already committed" |
+| 7 | E-7 onboarding | create → upload (multipart, `id_passport`) → `/ocr` returns 4 suggestions all `accepted:false` **and writes no person column**; engineer confirms via `PUT`; approve before submit → **422**; site supervisor approve → **403**; HR approve → job number **88180**, person `probation`, document survived; the person then receives a contract. The DB trigger `employment_contract_rejects_draft_person` refuses a contract on a still-draft person (exercised directly) |
+| 8 | A-2 close / A-1 successor | close with no reason → **422 `ReasonRequired`**; with a reason → **201**, `CEM-D05` retained with `closed_on`, audit event carries the reason; successor with no changed field → **422** ("a version of nothing"); successor at `2026-10-01` → `/versions` shows both, `external_reverify_days` 90 → 120 |
+| 9 | A-4 price list | three edited cells → diff modal lists exactly three; active list locked; *clone* works |
+| 10 | A-13 roles + fields | grant with no reason → **422**; dated grant → `internal_auditor` `[2026-10-01, 2026-12-31)`, **not** effective today; editing one's own roles → **409 `SelfGrant`**; `person.national_id` → *hidden* for `site_supervisor` → the key is **absent** from the supervisor's E-2 body and gone from `_masked` (PD-26), takes effect on the live session with no re-login, HR unaffected; restored to *masked* afterwards |
+| 11 | A-18 external rep | external invite without `client_id` → **422**; invite → `invited`, token stored **hashed** (a `SELECT` on the raw token matches 0 rows); wrong token → **401**; accept → `active`, `reverify_due_at` **90 days out**, token spent (replay → 401); the rep logs in, sees 32 persons (vs HR's 261) with `national_id` absent, `GET /users` → **403**; reverify moves the clock; in-place back-dating of a started contract → **409 `DatedRowStarted`**; a **renewal** (successor still live) suspends **nobody**; ending the last live contract → the rep is `suspended` in the same transaction, audit `suspend` with reason «انتهاء العقد التجاري CNT-2026-033», their live cookie → **401** and login → **401** |
+| 12 | A-11 apply Phosphate → JPMC | blank reason → **422 `ReasonRequired`**, nothing written; apply → **201**, successor draft v2 forked from the active v1, **24 retargeted rules** at `scope_level 3` targeting `site = JPMC` beside the 24 inherited legal-entity rules; the draft appears in A-9; A-12 over the real population → **302 cohorts, 0 errors, 0 warnings**; activation refused twice for two different right reasons — **403** for `payroll_accountant` (no `rules.rule_set.activate`: the four-eyes split) and **409 `DryRunRequired`** for `super_admin` (the guard) |
+
+### §4 — performance, recorded not gated
+
+| Measurement | Result | Budget |
+|---|---|---|
+| `GET /persons` first page (50 of 281) | **6–20 ms** | «< 600 ms locally» |
+| Completeness check over `ContractCohortSource` (302 cohorts) | **21–27 ms**, 0 errors, 0 warnings | under phase 0's 5 s |
+
+### §5 — evidence
+
+**Gate run commit:** `e9f8a6b`. **Suites:** `pnpm gate` green — typecheck, lint (0 errors), `lint:money`,
+contracts 24/24, **api 1,870/1,870 across 62 files**, **app 511/511 across 24 files**.
+
+| Group | Tests | | Group | Tests |
+|---|---|---|---|---|
+| A1 | 8 | | A6 | 5 |
+| A2 | 12 | | A7 | 7 |
+| A3 | 7 | | A8 | 13 |
+| A4 | 6 | | A9 | 8 |
+| A5 | 9 | | A10 | 6 |
+| **Group A total** | **81** | | | |
+| `invariants/` (INV-5 18, INV-8 16, INV-10 10, INV-15 8) | 52 | | `gates/p1` (20 files) | 240 |
+| `authz/` (matrix 1,202 + coverage 4) | 1,206 | | `gates/p0` | 283 |
+| `platform/` | 8 | | | |
+
+**Matrix rows asserted:** **1,090** — 10 roles × 109 permissions, every cell stated explicitly in
+`api/test/authz/matrix.ts` and asserted through 1,202 cases. The ten roles include the two seeded
+beyond the PRD's eight: **`internal_auditor`** and **`data_entry`**.
+
+**Read audit events from the manual walk:** **9** (`action='read'`, `entity_type='person'`), inside 83
+audit events total for the walk (48 `create`, 16 `update`, 9 `read`, 4 `login`, 2 `login_failed`,
+1 each of `import`, `approve`, `suspend`, `apply`).
+
+**INV-17 deviation:** as recorded in §1 — `INV-17` is asserted in **phase 5**, where `advance` is
+created (PD-14). This gate does not claim it.
+
+**State left behind:** the walk mutated `tajwal_dev` (20 mobilization persons, 2 onboarding drafts,
+3 commercial-contract versions on CL-03, one suspended external rep, `CEM-D05` closed). `pnpm
+db:reset && pnpm db:migrate && pnpm db:seed` restores the seeded population. `tajwal_test` is
+untouched — the suite truncates per test.

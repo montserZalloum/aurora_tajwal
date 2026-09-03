@@ -39,7 +39,7 @@ Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implem
 
 | Id | Title | Owner | Depends | Done when |
 |---|---|---|---|---|
-| P1-T19 | Run `gate.md`, record, hand off | orchestrator | all | every automated item green incl. the full authz matrix; every manual item checked in the running app; `STATUS.md` updated with the handoff paragraph naming the INV-17 deviation |
+| P1-T19 | Run `gate.md`, record, hand off | orchestrator | all | **DONE 2026-09-03.** Every automated item green (api 1,870/62 files, app 511/24, contracts 24/24, authz matrix 1,090 cells); all twelve §3 items walked against the running server over a real database; `gate.md` §6 holds the record and `STATUS.md` the handoff paragraph naming the INV-17 deviation (PD-14) |
 
 ## Notes on sequencing
 
