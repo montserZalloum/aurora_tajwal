@@ -1,1 +1,301 @@
-// operations/rostering — shift types, cycles, patterns, assignments, flips, projections. Phase 2.
+import type {
+  AssignmentRow,
+  CloseAssignmentInput,
+  CreateCycleInput,
+  CreateHolidayCalendarInput,
+  CreateHolidayInput,
+  CreatePatternInput,
+  CreateShiftTypeInput,
+  CreateSpecialPeriodInput,
+  CycleRow,
+  DeclarationImportPreview,
+  DeclarationRow,
+  DuplicateCandidate,
+  FlipEventRow,
+  FlipPreviewInput,
+  FlipPreviewReport,
+  GenerateInput,
+  GenerateSummary,
+  HolidayCalendarRow,
+  HolidayRow,
+  ImportDeclarationInput,
+  Hours,
+  ListPatternsQuery,
+  PatternDayRow,
+  PatternRow,
+  PutAssignmentInput,
+  PutAssignmentResult,
+  PutHolidayRecognitionInput,
+  PutPatternDaysInput,
+  RequiredHoursQuery,
+  RequiredHoursResponse,
+  RosterHoursQuery,
+  RosterHoursResponse,
+  ShiftTypeRow,
+  SliceInput,
+  SpecialPeriodRow,
+  TransitionDayRow,
+  VarianceQuery,
+  VarianceRow,
+} from '@tajwal/contracts'
+import type { ScopeContext } from '../../kernel/iam/index.js'
+import type { Tx } from '../../platform/db/tx.js'
+import type { WriteContext } from '../../platform/db/repository.js'
+
+/**
+ * operations/rostering — the module's PUBLIC API (PRD §2.3, CONVENTIONS §1).
+ *
+ * Shift types · cycles and the generator · patterns · dated assignment segments · flips
+ * and their transition days · holidays · special periods · the client's declared roster ·
+ * and the two projections. Everything another module may call goes through this file;
+ * nothing outside `operations/rostering/` imports one of its internals.
+ *
+ * WHY THE SIGNATURES ARE HERE BEFORE THE IMPLEMENTATIONS. The orchestrator writes the
+ * contracts and the failing tests; the lanes make the tests green (ORCHESTRATION §1).
+ * Phase 1's tests-red commit set the standard the hard way — «every one red, none of them
+ * red because it fails to compile» — so the interfaces and the factory signatures land
+ * with the specs, and each factory below throws until its task replaces it. A stub that
+ * THROWS is the opposite of the failure this project keeps hitting: a control that is
+ * present, green and doing nothing.
+ *
+ * Three interfaces here are not stubs and never will be. `AbsenceSource`,
+ * `ApprovalReopenSource` and `PayImpactEvaluator` are the seams to phases 3, 6 and 5, and
+ * their phase-2 implementations are HONEST NO-OPS: they return nothing and they SAY SO, by
+ * name, in every response that carries them. An empty re-open list reads as «nothing will
+ * re-open»; an empty list beside `source: 'NoApprovals'` reads as «nothing can be known
+ * yet», which is the true statement and the one R-6 shows the person confirming the flip.
+ */
+
+// ------------------------------------------------------------------ the seams
+
+/**
+ * FR-ROS-4, case E10 — «المطلوب 168 → 160 around the Eid block».
+ *
+ * A man who was absent beside a public holiday is not short the hours the holiday
+ * demanded of nobody, so المطلوب is reduced. Absences exist from phase 3; until then this
+ * returns zero and the projection response names the source that returned it.
+ */
+export interface AbsenceSource {
+  readonly name: string
+  phAdjacentReduction(employmentContractId: string, period: string): Promise<Hours>
+}
+
+/**
+ * PRD §5.2.2 — «every touched approved day re-enters approval at its first station».
+ *
+ * The flip preview lists the days that will re-open; the confirm re-opens them. Approvals
+ * exist from phases 3 and 6. Phase 2 ships the interface, calls it with the real contract
+ * and range, and reports what it returned.
+ */
+export interface ApprovalReopenSource {
+  readonly name: string
+  touchedApprovedDays(
+    employmentContractId: string,
+    from: string,
+  ): Promise<ReadonlyArray<{ employment_contract_id: string; date: string; station: string }>>
+  reopen(employmentContractId: string, from: string, flipEventId: string): Promise<number>
+}
+
+/**
+ * FR-ROS-6's pay impact, INDICATIVE until phase 5 (spec §8).
+ *
+ * PRD §5.2.2 asks for «instant recalculation of pay impact» and means the exact number.
+ * Phase 2 cannot produce it — the pay models arrive in phase 5 and phase 0 implements one
+ * template — so this returns the phase-0 `DryRunEvaluator`'s answer where a template
+ * exists and `not_computed` where none does. «Not computed» and «no change» are
+ * structurally different answers, and a screen that conflates them tells somebody a flip
+ * is free.
+ */
+export interface PayImpactEvaluator {
+  readonly name: string
+  indicative(
+    employmentContractId: string,
+    periods: readonly string[],
+    before: { rosterPatternId: string },
+    after: { rosterPatternId: string },
+  ): Promise<
+    ReadonlyArray<{
+      employment_contract_id: string
+      period: string
+      status: 'indicative' | 'not_computed'
+      amount_before: string | null
+      amount_after: string | null
+      delta: string | null
+      reason: string | null
+    }>
+  >
+}
+
+/** Phase 2's absence source: there are no absences yet, and it says which source said so. */
+export const NoAbsences: AbsenceSource = {
+  name: 'NoAbsences',
+  async phAdjacentReduction(): Promise<Hours> {
+    const { Hours: HoursValue } = await import('@tajwal/contracts')
+    return HoursValue.zero()
+  },
+}
+
+/** Phase 2's approval source: nothing to re-open, and the name is part of the answer. */
+export const NoApprovals: ApprovalReopenSource = {
+  name: 'NoApprovals',
+  async touchedApprovedDays() {
+    return []
+  },
+  async reopen() {
+    return 0
+  },
+}
+
+// -------------------------------------------------------------- service surfaces
+
+export type ListResult<T> = { rows: T[]; total_row_count: number; totals: Record<string, unknown> }
+
+export interface ShiftTypeService {
+  list(ctx: ScopeContext, query: { site?: string; include_retired?: boolean }): Promise<ListResult<ShiftTypeRow>>
+  get(id: string, ctx: ScopeContext): Promise<ShiftTypeRow>
+  create(input: CreateShiftTypeInput, ctx: WriteContext): Promise<ShiftTypeRow>
+  update(id: string, input: CreateShiftTypeInput, ctx: WriteContext): Promise<ShiftTypeRow>
+  retire(id: string, ctx: WriteContext): Promise<ShiftTypeRow>
+}
+
+export interface CycleService {
+  list(ctx: ScopeContext, query: { site?: string; department?: string }): Promise<ListResult<CycleRow>>
+  get(id: string, ctx: ScopeContext): Promise<CycleRow>
+  create(input: CreateCycleInput, ctx: WriteContext): Promise<CycleRow>
+  update(id: string, input: CreateCycleInput, ctx: WriteContext): Promise<CycleRow>
+  /** Idempotent per (cycle, range, generator_version, crew_offset); returns its summary first. */
+  generate(id: string, input: GenerateInput, ctx: WriteContext): Promise<GenerateSummary>
+}
+
+export interface PatternService {
+  /** BR-14: `period` is mandatory, and a bare code is `422 PatternScopeRequired`. */
+  list(ctx: ScopeContext, query: ListPatternsQuery): Promise<ListResult<PatternRow>>
+  get(id: string, ctx: ScopeContext): Promise<PatternRow>
+  create(input: CreatePatternInput, ctx: WriteContext): Promise<PatternRow>
+  update(id: string, input: CreatePatternInput, ctx: WriteContext): Promise<PatternRow>
+  days(id: string, ctx: ScopeContext, range?: { from?: string; to?: string }): Promise<PatternDayRow[]>
+  /** Authored patterns only — a generated pattern's days are `409 GeneratedPattern`. */
+  putDays(id: string, input: PutPatternDaysInput, ctx: WriteContext): Promise<PatternDayRow[]>
+  slices(id: string, input: SliceInput, ctx: WriteContext): Promise<PatternRow[]>
+  duplicates(ctx: ScopeContext, query: { site?: string; period: string }): Promise<DuplicateCandidate[]>
+  markDuplicateOf(id: string, otherId: string, ctx: WriteContext): Promise<PatternRow>
+}
+
+export interface AssignmentService {
+  list(ctx: ScopeContext, query: Record<string, string | undefined>): Promise<ListResult<AssignmentRow>>
+  /** A date inside an existing segment SPLITS it and returns both (R-5's drag). */
+  put(input: PutAssignmentInput, ctx: WriteContext): Promise<PutAssignmentResult>
+  close(id: string, input: CloseAssignmentInput, ctx: WriteContext): Promise<AssignmentRow>
+}
+
+export interface FlipService {
+  preview(input: FlipPreviewInput, ctx: WriteContext): Promise<FlipPreviewReport>
+  confirm(previewId: string, reason: string, ctx: WriteContext): Promise<FlipEventRow>
+  list(ctx: ScopeContext, query: Record<string, string | undefined>): Promise<ListResult<FlipEventRow>>
+  get(id: string, ctx: ScopeContext): Promise<FlipEventRow>
+}
+
+/**
+ * READ ONLY, and the absence of a write method is the API-level half of PRD-INV-2.
+ *
+ * There is no `put`, no `set`, and no method anywhere in this module that takes a
+ * `RequiredHours` or a `RosterHours` as an argument. `inv-02-no-write-path.spec.ts` scans
+ * for exactly that and attempts the database write besides.
+ */
+export interface ProjectionService {
+  requiredHours(ctx: ScopeContext, query: RequiredHoursQuery): Promise<ListResult<RequiredHoursResponse>>
+  rosterHours(ctx: ScopeContext, query: RosterHoursQuery): Promise<ListResult<RosterHoursResponse>>
+  transitionDays(ctx: ScopeContext, query: Record<string, string | undefined>): Promise<ListResult<TransitionDayRow>>
+}
+
+export interface SpecialPeriodService {
+  list(ctx: ScopeContext, query: Record<string, string | undefined>): Promise<ListResult<SpecialPeriodRow>>
+  create(input: CreateSpecialPeriodInput, ctx: WriteContext): Promise<SpecialPeriodRow>
+  update(id: string, input: CreateSpecialPeriodInput, ctx: WriteContext): Promise<SpecialPeriodRow>
+}
+
+export interface HolidayService {
+  calendars(ctx: ScopeContext, year?: number): Promise<ListResult<HolidayCalendarRow>>
+  createCalendar(input: CreateHolidayCalendarInput, ctx: WriteContext): Promise<HolidayCalendarRow>
+  list(ctx: ScopeContext, query: Record<string, string | undefined>): Promise<ListResult<HolidayRow>>
+  create(input: CreateHolidayInput, ctx: WriteContext): Promise<HolidayRow>
+  update(id: string, input: CreateHolidayInput, ctx: WriteContext): Promise<HolidayRow>
+  /** FR-FRI-11's second level: the per-client BILLING recognition, one row per contract. */
+  setRecognition(id: string, input: PutHolidayRecognitionInput, ctx: WriteContext): Promise<HolidayRow>
+  /**
+   * Archival, never deletion (INV-10) — and the reason it is on this interface at all:
+   * `gate.md` §2 requires «removing it (archival) restores», so a holiday entered in error
+   * has to be able to stop converting pattern days without the calendar losing the fact
+   * that somebody once thought it was a holiday. `POST /holidays/{id}/archive`.
+   */
+  archive(id: string, ctx: WriteContext): Promise<HolidayRow>
+}
+
+export interface DeclarationService {
+  /** Parses and returns the diff and the unmapped codes; writes only with `confirm`. */
+  import(input: ImportDeclarationInput, confirm: boolean, ctx: WriteContext): Promise<DeclarationImportPreview>
+  list(ctx: ScopeContext, query: Record<string, string | undefined>): Promise<ListResult<DeclarationRow>>
+  setMapping(id: string, mappedPatternId: string | null, ctx: WriteContext): Promise<DeclarationRow>
+  /** Heads and seconds. The priced column is phase 7 and this response has no field for it. */
+  variance(ctx: ScopeContext, query: VarianceQuery): Promise<ListResult<VarianceRow>>
+}
+
+// --------------------------------------------------------------- free functions
+
+/** What a refresh is asked to recompute. Contracts × periods, both explicit. */
+export type RefreshScope = {
+  contractIds: readonly string[]
+  periods: readonly string[]
+  /** FR-ROS-4's reduction per contract, in seconds. Empty until phase 3 (`NoAbsences`). */
+  absenceReductionSeconds?: Readonly<Record<string, number>>
+}
+
+/**
+ * Recomputes `rostering_projection` for a scope, INSIDE the caller's transaction.
+ *
+ * The transaction handle is a parameter and not an ambient lookup because PRD-INV-2's
+ * second mechanism is that the refresh runs inside the payroll run's own snapshot — that
+ * is what makes a stale المطلوب unable to reach money — and a function that could open its
+ * own transaction would satisfy every test of the first mechanism and defeat this one.
+ * Called with no transaction in scope it throws `TransactionRequired` (500).
+ *
+ * Returns the number of `(contract, period, face)` rows written.
+ */
+export async function refreshRosteringProjection(tx: Tx, scope: RefreshScope): Promise<number> {
+  return notImplemented('refreshRosteringProjection', 'P2-T09', { tx, scope })
+}
+
+export type GenerateRequest = {
+  cycleId: string
+  from: string
+  to: string
+  periodKind: 'yearly_plan' | 'monthly_slice' | 'date_range'
+  crewOffsets: readonly number[]
+  patternCodes: readonly string[]
+  generatorVersion?: number
+}
+
+/** FR-ROS-3a. One generated `roster_pattern` per crew offset, plus its `pattern_day` rows. */
+export async function generateFromCycle(request: GenerateRequest): Promise<GenerateSummary> {
+  return notImplemented('generateFromCycle', 'P2-T04', request)
+}
+
+/** Cuts monthly slices out of a yearly plan. Both are patterns with BR-14 identity. */
+export async function sliceYearlyPlan(request: {
+  patternId: string
+  months: readonly string[]
+}): Promise<PatternRow[]> {
+  return notImplemented('sliceYearlyPlan', 'P2-T04', request)
+}
+
+/**
+ * The one place a phase-2 signature that has no body yet says so.
+ *
+ * It THROWS rather than returning a plausible empty value, and it names the task that owes
+ * the implementation. The alternative — a body that returns `[]` or `0` — is how a control
+ * comes to be present, green and dead, which is the defect phase 1 found six times and
+ * wrote its whole handoff about.
+ */
+function notImplemented(what: string, task: string, _arguments: unknown): never {
+  throw new Error(`${what} is not implemented yet — ${task} owes it (operations/rostering/index.ts)`)
+}

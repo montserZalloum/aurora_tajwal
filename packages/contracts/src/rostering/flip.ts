@@ -43,7 +43,18 @@ export type FlipPreviewInput = z.infer<typeof flipPreviewSchema>
 
 export const confirmFlipSchema = z.object({
   preview_id: id,
-  reason: reasonText,
+  /**
+   * A PLAIN string here, not `reasonText`, and that is deliberate (PD-44, PD-72).
+   *
+   * `rostering.flip.confirm` is a sensitive permission, so a confirm with no reason must
+   * come back as `422 ReasonRequired` — «a sensitive action attempted without a reason»,
+   * which is the code `errors.ts` assigns to exactly this shape and which `createAuditWriter`
+   * raises. `reasonText` is `z.string().min(3)`, so an empty reason would die in the
+   * validation pipe as `ValidationFailed` instead, one layer too early and under the wrong
+   * name — and PD-44 exists because that choice had to be made once rather than per endpoint.
+   * The length floor still applies: the service checks it after the permission does.
+   */
+  reason: z.string().max(1000),
 })
 export type ConfirmFlipInput = z.infer<typeof confirmFlipSchema>
 

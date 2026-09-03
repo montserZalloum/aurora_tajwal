@@ -60,6 +60,24 @@ The corpus fixture `api/test/fixtures/p2/phosphate-roster-2026.json` is produced
 | `api/test/gates/p2/seed-idempotent.spec.ts` · `seed-phosphate-plan-matches-fixture.spec.ts` | `pnpm db:seed` twice → identical counts; the seeded Phosphate yearly plan equals the fixture cell for cell; every `unconfirmed` tag present (holidays, س7 windows) |
 | `app/test/pages/*.spec.tsx` · `app/test/r07-has-no-mutations.spec.ts` | the twelve wired pages against msw with OpenAPI examples; R-7 imports no mutation hook and renders no button that posts |
 
+## 2a. Corrections to §2, found by writing the tests (P2-T03)
+
+Thirty specs were written against §2 before any implementation existed. Nine of its clauses do not describe this repository or this corpus, and every one is recorded with its evidence in `../DECISIONS.md`. The specs assert the CORRECTED versions and say so in their own headers; the rows below are left as they were written so the change is visible rather than silent.
+
+| §2 row | What it says | What is asserted instead, and why |
+|---|---|---|
+| `inv-02-no-write-path` | «the OpenAPI document has no `PUT`/`POST`/`PATCH`/`DELETE` under …» | **There is no OpenAPI document.** `openapi.controller.ts` returns a stub whose `paths` is `{}` and `SwaggerModule` is called nowhere, so the clause is vacuously true and would stay green beside a `PUT /api/required-hours`. Asserted against the REAL EXPRESS ROUTER, the mechanism `gates/p1/wired-routes-exist.spec.ts` established — plus a tripwire that fails the day the document becomes real, so the check can be added back ALONGSIDE it |
+| `inv-02-no-write-path` | «a reflection scan of `api/src`» | A **source** scan. TypeScript types are erased at runtime; there is nothing to reflect on |
+| `inv-22`, `flip-preview-stale` | «`StalePreview`» | The code is `PreviewStale` (PD-82) — phase 1 defined it for exactly this refusal |
+| `b7` | «Eid al-Adha 2026-05-27 block of 4» | **One contiguous SIX-day block, 2026-05-25…30**, marked `PH` in every PH-marking pattern of every May workbook. `HOLIDAYS_2026` covers five of the six — 2026-05-26 has no entry at all — and neither can produce `FR-FRI-7`'s 48 h Eid lump, which is six eight-hour days |
+| `b7` | «two recognition conventions» | **Three.** PH-marked (Maint, Cementra, Cementra Other, GAS); plain rest with no PH (Golden's `M`); and holiday-blind — every daily-wage pattern, including Golden's `S1`, whose guard worked 16 h on each of 25–30 May. The phase-2 model makes the internal effect binding on all of them, which diverges from Golden and is carried forward as a phase-4/5 risk |
+| `b8` | «M2…M5 (one non-Friday rest day)» | **M3 is not.** It rests on alternate Friday+Saturday PAIRS (10–11 and 24–25 July) and works three of July's five Fridays. All four still total 27 d / 216 h, which is why the error survived — in `gate.md`, in `requirements.md` line 488 and in `spec.md` §6 |
+| `b4` | «Sabreen's personal roster at Golden» (via `requirements.md`) | **It does not exist.** Golden's pattern block is `M`/`K`/`S1`/`S2` and صابرين is on the shared `M` with nine others. What is individual about her is a per-person deviation plus a leave plug, not a pattern. The spec asserts `person_id IS NULL` on all four Golden patterns instead |
+| `b5` | «GAS2 … from 1 June» | **The corpus does not date the re-assignment.** SALARY rows 91–105 are fifteen rows of hard constants with no month, no dates and no day grid; «June 2026» is an inference the analysis marks INFERRED, and one verification doc reads the block in the opposite direction. `144 h` is a MAY slice. May's four numbers are asserted from the corpus; June is asserted STRUCTURALLY — which pattern each day came from, and that the two segments meet with no gap and no overlap |
+| `g4` | «June المطلوب = walk without the override + 21,600» | The outgoing half is 21,600 s and the **full difference is 43,200 s**: confirm gives the 14th to the NEW segment and A2 rests that day, so a segment-only walk loses BOTH halves (162 h against 174 h). Both numbers are asserted, and the outgoing 21,600 is named in the day's breakdown — PD-71 |
+
+`§4`'s third budget also needs its command corrected: `pnpm perf -- p2` matches nothing (`pnpm perf` is `vitest run --config vitest.perf.config.ts` with no filter plumbing). A bare `pnpm perf` picks the file up by its `.perf.ts` suffix, which is the actual mechanism — the `@perf` tag CONVENTIONS §5 mentions appears in no test file in this repository.
+
 ## 3. Manual — in the running app (`pnpm db:up && pnpm db:migrate && pnpm db:seed && pnpm dev`)
 
 1. **R-4**: open Phosphate A1; day 1 is leftmost and days ascend rightwards while the page, sidebar and the name column stay RTL; boundary Sundays show as half-cells reading `6`; the month strip reads 168 · 168 · 198 · 192 · 198 · 168 · 168 · 186 · 192 · 204 · 174 · 168 for 2026.

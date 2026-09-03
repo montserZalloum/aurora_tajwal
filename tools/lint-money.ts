@@ -576,6 +576,18 @@ const DEFAULT_TARGETS = [
   'api/db/migrations',
   'packages/contracts/src',
   'packages/seed-data/src',
+  // Added in P2-T03. `app/src` is where المطلوب and roster_hours meet a screen —
+  // `useRequiredHours` and `useRosterHours` (phase-2 spec §5) — and it is the last place a
+  // reader can still confuse them. It was outside the linter's reach while the gate row
+  // called this "a repo-wide grep", which is the gap between what a control MEANS and what
+  // it MEASURES that this project keeps finding.
+  //
+  // `api/test` stays out, deliberately. A spec that asserts about a forbidden column name
+  // has to write it down — `inv-02-ci-grep.spec.ts` does, `api/test/authz/matrix.ts` does
+  // in prose, and the gate names `api/test/perf/matloob-recompute.perf.ts` by a filename
+  // that is itself one of the words. Linting the tests would make the assertion illegal to
+  // write, which is a rule that has eaten its own control.
+  'app/src',
 ]
 
 /**

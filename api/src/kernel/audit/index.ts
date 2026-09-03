@@ -30,6 +30,16 @@ export type AuditAction =
   | 'merge'
   | 'suspend'
   | 'deactivate'
+  /**
+   * Phase 2 (migration 0202). «قلب الروستر» — a flip closes one roster segment and opens
+   * another for everybody in scope, writes a transition day both projections then read
+   * FIRST, and re-opens every approved day it touched. FR-ROS-6 makes it forward-only
+   * precisely because none of that can be undone by editing anything; the correction is
+   * another flip. Recording it as an `update` would leave the most consequential act in
+   * the rostering module indistinguishable from a corrected spelling, which is word for
+   * word why 0107 added `merge`.
+   */
+  | 'flip'
 
 export type AuditEvent = {
   id: string

@@ -20,7 +20,14 @@ if (!folder) {
 }
 
 console.log(`\n=== automated: api/test/gates/p${phase} ===\n`)
-execFileSync('pnpm', ['-C', 'api', 'test', '--', `test/gates/p${phase}`], {
+// `pnpm -C api test -- <path>` does NOT filter. `test` is `vitest run`, so pnpm hands the
+// path across the `--` and vitest 4 treats it as a passthrough argument rather than as a
+// file filter: the command runs the ENTIRE suite and prints a header claiming it ran one
+// directory. Phase 1's gate never noticed, because the whole suite was green and the wrong
+// thing passing looks exactly like the right thing passing (P2-T03).
+//
+// `pnpm exec vitest run <path>` reaches vitest's own argv, where a bare path IS the filter.
+execFileSync('pnpm', ['-C', 'api', 'exec', 'vitest', 'run', `test/gates/p${phase}`], {
   cwd: root,
   stdio: 'inherit',
 })
