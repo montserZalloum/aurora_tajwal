@@ -6,7 +6,7 @@
 |---|---|---|---|---|---|---|
 | 0 | Foundation | **done** | 2026-09-02 | 2026-09-02 · c6c4d9e | c6c4d9e | DD-1 confirmed at kickoff: PD-1 shipped default (Node 24 · NestJS 11 · Drizzle · PostgreSQL 16) |
 | 1 | Org, identity, access | **done** | 2026-09-02 | 2026-09-03 · e9f8a6b | 2ba3cb4 | `gate.md` green: automated (api 1,870/62 files, app 511/24 files, contracts 24, matrix 1,090 cells) and all twelve §3 items walked against the running server. Evidence in `gate.md` §6 |
-| 2 | Rostering | in progress (last green: P2-T11-2) | 2026-09-03 | | 14baddd | س6 open — ships `split_at_handover`. Waves 0–2 and the seed landed; T10's own gate was red on arrival and is fixed (P2-FIX-02, migration 0207). Wave 3's thirteen specs are written red. **api green: 93 files, 2,512 tests, 0 failures.** Remaining: T12–T14 wiring · T15 gate. Q-P2-1 open; two shift types missing from the catalogue |
+| 2 | Rostering | **done** | 2026-09-03 | 2026-09-03 · 73088e4 | 73088e4 | `gate.md` green: automated (api **95 files, 2,522 tests**, app 37/726, contracts 41, `gate:phase 2` 16/174, perf **673 / 59 / 21 ms** against 2,000 / 3,000 / 1,000) and all eleven §3 items walked against the running server — **three of them corrected in `gate.md` §3a**, which is the manual checklist finally getting the treatment §2a gave the automated table (PD-104). Evidence in `gate.md` §6 and *Phase 2 gate evidence*. س6 ships `split_at_handover`, tagged. The gate found and fixed two defects of its own: P2-FIX-05 (a flaky app spec that made `pnpm gate` green one run in four) and P2-FIX-06 (PD-103). Q-P2-1 open; two shift types still missing from the catalogue (carried-forward item 18) |
 | 3 | Attendance | not started | | | | needs BioTime credentials for the live pull only; the importer works on the export files in `docs/files-sent-from-them` |
 | 4 | Classification | not started | | | | |
 | 5 | Payroll | not started | | | | needs the corpus fixtures (venv + openpyxl, see phase-5/gate.md) |
@@ -69,7 +69,7 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 2026-09-03 12:01 · P2-T03b · opus-5 (orchestrator did it directly) · 49becf5 · seven lane Nest modules registered EMPTY in app.module.ts and seven `*.factories.ts` behind barrel re-export lines written once, so five parallel lanes never touch a shared file; each unimplemented factory throws `owedBy(service, task)`. lint:money rejected the projection factory at the rostering root for naming `required_hours` in a comment — INV-2's CI grep catching its own author
 2026-09-03 12:01 · P2-T06 · sonnet-5 (Kimi quota) · 6faa0e9 · dated assignment segments; overlap refused by the EXCLUDE and translated, never pre-checked. REVIEW FOUND: a PUT on the segment's own first day shrank it to an empty range and returned a raw 500 — now 409 (PD-90, open question Q-P2-1), with a regression test proved by watching it fail. inv-03 8/8; split 14/17, three reds are T09's `/required-hours`
 2026-09-03 12:01 · P2-T05 · sonnet-5 (Kimi quota) · 59903ca · pattern registry, BR-14 identity, dedup finder comparing DAY ROWS not monthly totals. dedup-finder 14/14; b1+b2 48 passed / 13 failed, every failure a T09 `/required-hours` 404
-2026-09-03 12:01 · P2-T07 · sonnet-5 (Kimi quota) · f9c2692 · holidays, per-client recognition, archival, special-period windows; `special-period.ts` is a pure function so T09's walk imports the face precedence rather than copying it. Money reviewed line by line: `Hours.scale()` for ratios, `fromDecimalHours()` for explicit values, no raw duration arithmetic. 28 passed / 19 failed, all nineteen T09 projection 404s
+2026-09-03 12:01 · P2-T07 · sonnet-5 (Kimi quota) · f9c2692 · holidays, per-client recognition, archival, special-period windows; `special-period.ts` is a pure function meant to be the one place the face precedence lives. **Corrected by P2-T15's audit: T09's walk does not import it and never did** — the precedence is reimplemented in `0204`/`0207`'s SQL, which declares itself that file's «SQL twin». The two agree branch for branch (re-read line by line at the gate) and nothing would catch them drifting; carried-forward item 22. Money reviewed line by line: `Hours.scale()` for ratios, `fromDecimalHours()` for explicit values, no raw duration arithmetic. 28 passed / 19 failed, all nineteen T09 projection 404s
 2026-09-03 12:01 · P2-T08 · sonnet-5 (Kimi quota) · d984868 · declaration import with its preview, mapping, heads/seconds variance with no `priced` field. THE LANE FOUND A CONTRADICTION BETWEEN TWO ORCHESTRATOR SPECS on the sign of `head_gap` and reported it rather than choosing; the gate file wins because its `seconds_gap` constants are provably declared-minus-roster (PD-91). b6 13/13; variance 24 passed / 3 failed, all three T09 `/roster-hours` 404s
 
 2026-09-03 13:05 · P2-T04 · sonnet-5 (Kimi quota) · dd25362 · shift types, cycles, `POST /cycles/{id}/generate`, `POST /patterns/{id}/slices`. The 403-day plan regenerates cell for cell against the customer's own Roster sheet: 3,224 cells, eight crews, A1 = 168/168/198/192/198/168/168/186/192/204/174/168, 58 six-hour Sundays for A1 and B1 and none for A2/B2. THE LANE FOUND A DEFECT IN THE ORCHESTRATOR'S OWN CONTRACT: `boundarySplit()` collapsed the two window edges into one reading, so a handover at a window's END credited the ARRIVING crew — invisible to every check on the sum (`outgoing + incoming = nominal` holds either way) and therefore invisible to all 3,224 corpus cells, because Phosphate's evening handover sits on the window's START where the two readings coincide. PD-69 routes the flip's `split_at_handover` through the same function, so this was the hours-vanish-at-a-flip failure that `transition_day_override` exists to prevent, sitting inside the thing meant to prevent it. Fixed at the root (PD-92), verified by watching the old implementation fail the strengthened test. Migration 0203 adds `cycle_definition.name_en` (PD-93) — declared in the contracts, asserted by 0202's comment, and never a real column, so a POSTed English name was validated and silently discarded. generator-handover-split 10/10, generate-idempotent 10/10, b3 8/8; 51 passed / 7 failed, every failure a T09 projection 404
@@ -84,6 +84,12 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 2026-09-03 15:55 · P2-T11-1 · sonnet-5 · c6c2e06 · shift types, cycles, the eight yearly plans through the GENERATOR and A1's twelve slices through the slicer, the authored and personal patterns, the A3≡A1 pair. **`seed-phosphate-plan-matches-fixture.spec.ts` 7/7** — 3,224 cells against the customer's own Roster sheet. The fix was one character of data and it was invisible twice over: `SH-D12`'s `handover: '06:00'` sits on the window's own start, so the boundary day never splits and A1's year reads 168·168·204·192·204 — every month plausible, every month wrong; and `@tajwal/seed-data` reaches the api through its BUILT `dist/`, so the correction changed nothing until `pnpm -C packages/seed-data build`. The lane died on a 529 before its verification loop, so the orchestrator ran it. TWO THINGS THE LANE REFUSED TO INVENT and both are real gaps: GAS1/GAS2 and Golden S1/S2 need a GAS-scoped 12 h shift and a 16 h shift that `SHIFT_TYPES` does not carry, and BR-20's «declared 12-hour day» has no column on `cycle_definition`. PD-101 is the orchestrator's: spec §6 wants the seeded flip dated 2026-06-16 THROUGH THE FLIP SERVICE and PD-79 refuses a backdated flip, both asserted by different gate specs — `assertForwardOnly` now takes an optional DATE (not a clock), because the seed is reconstructing a decision rather than making one
 2026-09-03 16:10 · P2-T12…T14 (tests, red) · opus-5 (orchestrator; a 26-agent workflow drafted and adversarially critiqued the thirteen files) · ed9210a · `app/test/pages/{a08,r01…r11}.spec.tsx` + `app/test/r07-has-no-mutations.spec.ts`. **209 red across 13 files, 0 import or syntax errors, the 24 pre-existing app files still green at 517 passing.** The critics killed four real defects the authors had shipped — a helper counting `DataTable`'s own totals row as a holiday, so three golden counts were reachable only by deleting the INV-9 footer from an approved screen; a fallback detector listing names A-8 renders only in a `title=` attribute, so it returned zero against the exact screen it exists to catch; a `toMatch` whose second alternative was guaranteed by a control the same test demanded three lines earlier; and a switch-presser that clicked the `Toggle`'s outer span AND its knob, toggling it on and straight back off. **TEN OF THE TWELVE PHASE-2 SCREENS WERE GATED ON A PERMISSION THAT EXISTS NOWHERE** — phase 0's carried-forward item 3 coming due, found independently by six different spec authors, none of whom could fix it from a test file. `can()` fails closed, so each of those screens was hidden from EVERYBODY including the roles the matrix grants it to, and the failure was indistinguishable from a deliberate decision. All twelve corrected; `api/test/authz/screen-permissions.spec.ts` now fails in BOTH directions — on a landed phase's wrong code, and on a later phase landing its permissions without correcting its screens — verified by reverting R-7 and watching three of its four cases name the screen. The other ~30 findings are in «What writing the thirteen screen specs found»
 2026-09-03 17:05 · P2-T11-2 · sonnet-5 · 14baddd · the 2026 holiday calendar one row per DAY with its 83 recognition rows, the five special-period windows, one open-ended segment per contract (297) and eleven second segments created THROUGH THE FLIP SERVICE with their eleven `transition_day_override` rows, and the Cementra declaration. **Since verified together and clean: 93 files, 2,512 tests, 0 failures.** (The red runs during this task were two vitest invocations racing on one database — see «One test database, one vitest at a time».) The lane worked out from first principles which of the eight crews can produce a genuine 6+6 split on 2026-06-16 (`daysBetween('2026-01-04','2026-06-16') = 163`; B1 at `156 mod 14 = 2` and B3 at `142 mod 28 = 2` are the only two working a MORNING shift that day) and gave the resting crews an explicit `enforced_rest` override, because `split_at_handover` reads `pattern_day` and would throw on a rest day. It also reported that the ~30 % is of JPMC's own population, not the estate: no other site's authored pattern spans 2026-06-16 at all. ORCHESTRATOR FOUND AND FIXED (PD-102): the first version of `drainAssignmentRefreshBacklog` computed a «meaningful» slice and marked the rest consumed, and it was measured before being replaced — **7,705 queue rows pending, 0 consumed, 22 projection rows**. The marking never took effect, so the backlog grew by the whole population every seed: P2-T09b's 32,605 ms failure returning by another door. `projections/read.ts` calls `refreshProjection` BEFORE it selects — every read refreshes — so the seed has no obligation to warm the cache at all. Now it marks the queue consumed and computes nothing: **2.0 s fresh, 1.2 s repeat, queue pending 0**. Also stripped the lane's leftover `console.time` instrumentation
+
+2026-09-03 19:40 · P2-T12a · opus-5 (orchestrator did it directly) · e2ca6f3 · `app/src/api/rostering.ts` — the wave's shared data layer written BEFORE the fan-out (ORCHESTRATION §2.3), so three wiring lanes never touch one file: 45 hooks over the twenty-six phase-2 routes, the list envelope unwrapped once, and `TransitionDayRule` re-exported so a page never reaches past this module into `@tajwal/contracts`
+2026-09-03 20:15 · P2-T12 · P2-T13 · P2-T14 · opus-5 orchestrator + three implementer lanes · 67854ad · **A-8 and R-1…R-11 read live data. app: 37 files, 726 tests, 0 failures; `render.test.tsx` 81/81.** Not one of the twelve still imports `packages/seed-data` or `app/src/data`, and every fabricated stand-in went with them — the `i % 3` version histories, R-1's invented «consumed by» card, R-3's fake merge counts, R-8's `HOUR_RATE`-priced gap — each removal named and required by its own spec's header. **THE REVIEWERS EARNED THEIR PASS TWICE.** Two dead controls: A-8's «أرشفة» and R-1's «سحب من الخدمة» each called their mutation and surfaced no error anywhere on the page, which is the failure this project has now produced eight times. And **a no-op typecheck in the orchestrator's own brief**: all three lanes were told to verify with `tsc -p tsconfig.json --noEmit`, and `app/tsconfig.json` carries `"files": []` with three project references, so that command compiles NOTHING and exits 0 on any input. `tsc -b` — what `pnpm typecheck` actually runs — found five errors the lanes could not see. **P2-FIX-04**: four specs were waiting on the wrong signal and all four looked like page defects — `r04.spec.tsx` was 2/13 because `openA1()` waited for the REQUEST to have been sent, which the `fetch` stub records before its promise settles; `r09.spec.tsx` put a `waitFor` around an ABSENCE, which is satisfied on the first tick while the table still reads «جارٍ التحميل…». T13's reviewer settled it the only way that settles it: patched a THROWAWAY copy, watched nine of eleven failures turn green, deleted the copy
+2026-09-03 22:25 · P2-FIX-05 · sonnet-5 · 7f88119 · **`pnpm gate` was green once and red three times in the next four runs, and the gate found it by being run five times instead of once.** `app/test/pages/e06.spec.tsx` — a phase-1 file — was flaky under the full 37-file parallel run and green 5/5 alone, so nothing had ever seen it: `waitForAccountRequest()` waits for a request the `fetch` stub records BEFORE its promise settles, and `flush()` then awaited exactly two microtasks. Under load that captured a still-loading DOM, and «loading» and «empty» came out as the same render. **This is P2-FIX-04's own lesson, five weeks old, in a file it never reached.** Fixed at the three helpers — each now waits on the one string only its own settled state renders — with no assertion weakened and no timeout raised. Ten consecutive full-suite runs green for the lane, three more for the orchestrator. The lane's survey found the same shape in `e02` (×2) and `e03`, where every downstream assertion is NEGATIVE, so those pass vacuously rather than flaking — the reason repeated runs caught only this one
+2026-09-03 22:50 · P2-FIX-06 · sonnet-5 (orchestrator wrote the failing spec) · 73088e4 · **the guard for a defect that could not fail today.** `RefreshScope.absenceReductionSeconds` is `Record<employment_contract_id, seconds>` with no period in the key, while `periods` may hold several and 0207's walk subtracts that one number from every (period, face) row it emits — so a two-period refresh carrying June's absence takes June's hours off July as well. Every landed assertion passes whichever way the key is shaped, because `NoAbsences` returns zero for everyone; it becomes real the day phase 3 supplies a source that returns a number, and lands in phase 5's pay. **Found by asking the gate audit's critic what would be wrong in a way no landed assertion could see** — the same shape as PD-92 and PD-99, both of which were right in aggregate and wrong in every part. Ships as a REFUSAL (`RefreshScopeInvalid`, PD-103), not as the re-key: the per-(contract, period) key belongs to phase 3, and what phase 2 owes is that phase 3 meets an error rather than a wrong number. Keyed on non-**zero**, not non-**empty** — `read.ts` sends an all-zero map on every interactive read — with two spec cases whose only job is to catch that mistake. The lane surveyed every caller: none passes a non-zero multi-period scope today, and it reported one more the brief had not asked about — `drainRefreshQueue` hands the full cross-product of contracts × periods to one refresh rather than pairing them, which is where the same defect resurfaces the day phase 3 wires the drain path
+2026-09-03 23:10 · P2-T15 · opus-5 (orchestrator did it directly; an 8-lane adversarially-verified audit alongside) · 73088e4 (the tree the gate ran against; this record is the commit that follows it) · ran `gate.md`. **Automated green** — `pnpm gate` exit 0 (api 95 files/2,522 tests, app 37/726, contracts 41), `pnpm gate:phase 2` 16/174, and the three performance budgets re-measured on a clean database: **673 ms / 59 ms / 21 ms** against 2,000 / 3,000 / 1,000. **All eleven §3 items walked against a real server over a real database** — and three of them ask for something the running system does not produce, which is now `gate.md` §3a, the manual checklist finally getting the treatment §2a gave the automated table (PD-104). PRD-INV-22 measured on live data: المطلوب and `roster_hours` differ by EXACTLY the PH days' seconds, 30.0 h over three days in March and 72.0 h over six in May. The audit raised 12 findings and an adversarial verifier refuted 6; the six that survived are carried-forward items 22–29, and the critic's own two are 21 and 30. Two defects found by the gate itself and fixed before it closed: P2-FIX-05 and P2-FIX-06 above. Evidence in `gate.md` §6 and *Phase 2 gate evidence*; phase 2 set to **done**, handoff to phase 3 written
 
 ## Wave 2 (3 Sep 2026) — and what the four lanes found
 
@@ -457,6 +463,110 @@ are genuinely two pairs of eyes; a **renewal** of a commercial contract suspends
 ending a client's last live contract cascades; and setting a field to *hidden* takes effect on a
 session that is already open, with no re-login, because the visibility matrix is read per request.
 
+## Phase 2 gate evidence (gate.md §5)
+
+**Gate run commit:** `73088e4` (P2-T15, 3 Sep 2026). `pnpm gate` exits 0 — `typecheck`, `lint`
+(0 errors), `lint:money` clean, then the three suites. `pnpm gate:phase 2` exits 0: **16 files,
+174 tests**.
+
+| Suite | Files | Tests |
+|---|---|---|
+| `packages/contracts` | 2 | **41** |
+| `api` | **95** | **2,522** |
+| `app` | 37 | **726** |
+
+**Per group, counted by vitest rather than by grep** (`--reporter=json`, one run, whole suite):
+
+| Group | Files | Tests | | Group | Files | Tests |
+|---|---|---|---|---|---|---|
+| `invariants/` | 10 | **103** | | `gates/p0` | 25 | 285 |
+| `gates/p2` | 16 | **174** | | `gates/p1` | 20 | 240 |
+| `cases/b` (B1–B9) | 9 | **156** | | `cases/a` (A1–A10) | 10 | 81 |
+| `authz/` (matrix 1,462 + coverage 4 + screen-permissions 4) | 3 | 1,470 | | `platform/`, `fixtures/p2` | 2 | 13 |
+
+`invariants/` per file: `inv-02-ci-grep` 7 · `inv-02-no-write-path` 9 · `inv-02-refresh-requires-tx`
+8 · **`inv-02-absence-reduction-scope` 5 (new, P2-FIX-06)** · `inv-03` 8 · `inv-05` 21 · `inv-08` 16
+· `inv-10` 10 · `inv-15` 8 · `inv-22` 11.
+
+`gates/p2` per file: `assignment-split-and-open-ended` 17 · `special-period-window` 17 ·
+`dedup-finder` 14 · `roster-variance-hours` 14 · `holiday-change-regenerates-day-kind` 13 ·
+`g4-single-employee-midmonth-flip` 12 · `flip-forward-only-and-role` 11 · `generate-idempotent` 10 ·
+`generator-handover-split` 10 · `projection-ph-difference` 10 · `flip-preview-stale` 9 ·
+`transition-rules` 9 · `projection-reads-override-first` 7 · `required-hours-faces` 7 ·
+`seed-idempotent` 7 · `seed-phosphate-plan-matches-fixture` 7.
+
+`cases/b` per file: b1 32 · b2 15 · b3 8 · b4 22 · b5 17 · b6 13 · b7 19 · b8 14 · b9 16.
+
+**The twelve wired screens** (`app/test/pages/`): a08 19 · r01 19 · r02 18 · r03 18 · r04 13 · r05 14
+· r06 21 · r07 17 · r08 17 · r09 17 · r10 16 · r11 18 = **207**, plus `r07-has-no-mutations` 8 =
+**215 across 13 files**. `render.test.tsx` mounts all **81** screens bare and green.
+
+**Performance (gate.md §4), measured this session on a clean database.** The three numbers are
+`console.log`ged and the default reporter hides them — read with
+`pnpm -C api exec vitest run --config vitest.perf.config.ts --reporter=verbose`:
+
+| Measurement | Result | Budget |
+|---|---|---|
+| المطلوب recompute, **456 contracts × 2026-08** | **673 ms** | < 2,000 ms |
+| 403-day plan generation, **8 crews** | **59 ms** | < 3,000 ms |
+| Monthly slices for a year, one yearly plan | **21 ms** | < 1,000 ms |
+
+Each has its denominator asserted before its timing — 912 projection rows, 3,224 `pattern_day`
+cells, 12 slices — because a refresh that got fast by computing less has not got fast. The
+regeneration path is NOT in these numbers; carried-forward item 26.
+
+**The corpus fixture.** `shasum -a 256 api/test/fixtures/p2/phosphate-roster-2026.json` →
+`02e74e4a8c9b7acf0018c8f44865f5e6e9ebbe077de91ce93f987a12cd1d6f80`, recomputed at the gate and
+identical to `PHOSPHATE_FIXTURE_SHA256` (`api/test/fixtures/p2/index.ts:135`), which lives in a
+different file and is asserted first and alone in `b3`. Added in **`e56a049`** (P2-T02) and never
+modified since. It records its own source: `Phosphate_Salary_7_2026.xlsx`, sheet `Roster`, workbook
+sha256 `0dd9cbc1…`, range 2026-01-01 → 2027-02-07, 403 days, 58 Sundays. **b3 is the only file in
+case group B whose goldens are hash-pinned** — a future «fix» to any other case-B constant is a doc
+diff, not a test failure.
+
+**The G4 note, in the words §5 asks for:** *re-approval hook called; approvals exist from phase 3/6.*
+`g4`'s `ApprovalReopenSource` double is called with the contract and the range from the effective
+date; the live preview walked in `gate.md` §6 returns `reopen_days: []` with
+`reopen_source: "NoApprovals"`. That sentence is §1's «acceptance note», which existed nowhere in the
+repository until now — §1 was the only place the phrase appeared.
+
+**`unconfirmed` tags left in the seed,** measured against `tajwal_dev`: `holiday_calendar` **1 of 1**
+(the whole 2026 calendar — «أنا ما حدّدت العطل بالسنة», third meeting §9); `holiday` **15 of 15**;
+`special_period_adjustment` **1 of 5** (the Shutdown SM-03 window, س7 — the other four are the two
+confirmed Ramadan mappings and the two re-expressed SPECIAL_MONTHS rows). Neither hedge maps to a
+numbered DD; both belong to the third meeting's open questions.
+
+**Migrations phase 2 added:** `0200` the twelve rostering tables · `0201` the projections and their
+refresh queue · `0202` `flip_preview` · `0203` `cycle_definition.name_en` (declared in the contracts
+and never a real column) · `0204` the walk as one set-oriented SQL pass · `0205` the queue's
+`consumed_at` (PD-96) · `0206` `idempotency_key.released` (PD-97) · `0207` the transition day drawn
+as the split it is (PD-99). `0205`–`0207` are all fixes landed inside the phase.
+
+**Authorisation.** 26 `rostering.*` permissions, **every one held by at least one role** (checked
+against `role_permission` on a fresh seed, not against the matrix file). The twelve screens gate on
+eleven of them; `screen-permissions.spec.ts` fails in both directions.
+
+**The gate audit.** Eight read-only lanes over §2 clause by clause, the client–server seam and the
+"present, green and dead" class, each lane's findings then handed to an adversarial verifier
+instructed to refute: **12 raised, 6 confirmed, 6 refuted.** None `blocks-gate`. A completeness
+critic on top found the one thing no lane had looked at — that §5 and §1's acceptance note did not
+exist — and the absence-reduction seam that became P2-FIX-06. All of it is in *Carried forward*,
+items 21–30.
+
+**Two defects the gate itself found, both fixed before it closed.** **P2-FIX-05:** `pnpm gate` was
+green on its first run and RED on three of the next four — `app/test/pages/e06.spec.tsx` waited on
+`waitForAccountRequest()`, which the `fetch` stub satisfies before its promise settles, then ticked
+twice; under 37 files in parallel that caught a loading render where a settled one was expected.
+Five runs of the file alone were green every time, which is why nobody had seen it. **This is
+P2-FIX-04's own lesson** — *waiting for a request is not waiting for a render* — in a phase-1 file it
+never reached. Ten consecutive full-suite runs green after the fix. **P2-FIX-06:** carried-forward
+item 21 / PD-103.
+
+**State left behind:** the walk mutated `tajwal_dev`; `gate.md` §6's last paragraph lists exactly
+what, and `pnpm db:reset && pnpm db:migrate && pnpm db:seed` restores it. `tajwal_test` was never
+touched by the walk.
+
+
 ## Open blockers
 
 Questions only the owner can answer, with the exact question and what is blocked. Everything else continues.
@@ -522,6 +632,98 @@ Added by phase 2 (found by the lanes, all real, none blocking):
     breaks nothing today — but a re-seed accumulates preview rows rather than reusing them,
     and the table has a TTL nothing prunes. Worth a look when phase 6 touches the flip.
 
+Added by P2-T15's gate audit (eight read-only lanes, adversarially verified — 12 raised, **6
+confirmed**, 6 refuted; none `blocks-gate`). Two more came out of the §3 walk itself:
+
+21. **The absence-reduction seam is keyed by contract, and the projection it feeds is keyed by
+    (contract, period, face).** `RefreshScope.absenceReductionSeconds` is
+    `Record<employment_contract_id, seconds>` with no period in the key, while the same scope carries
+    `periods: string[]`; `0207`'s walk subtracts that one number from every row it emits.
+    `absenceReductionsFor(source, contractIds, period)` takes the period and the scope drops it. **The
+    guard landed as P2-FIX-06** — a non-zero reduction over more than one period is now refused with
+    `RefreshScopeInvalid` — but the guard is a refusal, not the fix. **Phase 3 owns the re-key**, and
+    it is the phase that first has a non-zero number to put in it. Two questions phase 3 must also
+    settle while it is in there: whether the reduction belongs on the BILLING face at all (0207
+    subtracts it from both), and that `roster_hours` correctly never sees it. **And there is a
+    second place the same shape is waiting.** `drainRefreshQueue` does not pair its queue rows: it
+    de-duplicates the outstanding rows' `employment_contract_id`s and their `period`s SEPARATELY and
+    hands the full cross-product to one `refreshProjection` call. That is harmless today — it never
+    populates `absenceReductionSeconds` at all, so P2-FIX-06's guard is vacuous over it — and it is
+    the first place the defect resurfaces the day a real `AbsenceSource` is wired into the drain
+    path.
+
+22. **`special-period.ts` has no callers.** Its five exports are imported by nothing in `api/src`,
+    `api/test`, `app/src` or `packages/contracts`; the live face precedence is `0204`/`0207`'s SQL,
+    which declares itself that file's «SQL twin» rather than reimplementing it silently. The
+    orchestrator re-read both sides during the gate and they agree branch for branch — payroll takes
+    the window's own pair, a row-level `billing_*` override wins over the contract setting,
+    `bill_original` yields no adjustment, otherwise the window's pair; ratio truncates toward zero on
+    both sides and `explicit_hours` is whole-second at the edge (PD-95). **What is missing is
+    anything that would notice them drifting apart.** This file's own P2-T07 task-log line says «T09's
+    walk imports the face precedence rather than copying it» — that was never true and is corrected
+    below. Either delete the orphaned exports or give them the unit test that makes the file a real
+    source of truth.
+
+23. **Four phase-2 write routes are reachable from no screen and exercised by no test at any layer:**
+    `POST /patterns`, `PUT /patterns/{id}`, `PUT /patterns/{id}/days`, `POST`/`PUT /holidays/{id}`.
+    The only green over them is `wired-routes-exist.spec.ts`'s router-registration check. If phase 2
+    intends manual pattern authoring and holiday correction to be reachable from the app, they need a
+    screen; if not, say so in `gate.md` the way PD-77 records the other prose-vs-contract gaps. Ten of
+    `app/src/api/rostering.ts`'s 45 hooks have no importing page, four of them mutations.
+
+24. **The seed writes a `declared_shift_code` the API refuses.** `api/db/seed/p2/declarations.ts:66`
+    stores `'12*2'` in the code column; `POST /client-roster-declarations/import` validates that
+    column with `common.ts`'s `code` (no `*`) and returns **422**. `duty_string` is the column that
+    takes `12*2`. Nothing on the read, mapping or variance path is affected, but the demo database
+    holds a line the endpoint could not have produced, and a re-import of that department would land
+    a SECOND row rather than update the first — `UNIQUE (commercial_contract_id, department_id,
+    period, declared_shift_code)` keys on the code. Decide which side moves: a `declaredShiftCode`
+    validator that admits the duty-expression shape, or a seed that files `12*2` as a duty string.
+
+25. **`inv-02-ci-grep.spec.ts` does not pin `lint:money`'s target list.** `app/src` was added to
+    `DEFAULT_TARGETS` by P2-T03 (PD-78) and `pnpm lint:money` does walk it today — INV-2 mechanism 3
+    is live, not dead. But `DEFAULT_TARGETS` is not exported, no spec asserts its contents, and
+    `app/src` currently contains none of the forbidden words, so **deleting that entry turns nothing
+    red**. The projection allowlist is pinned only by accident (a factory comment happens to name all
+    four words). And no `.tsx` file is scanned at all, which is the surface PD-78 was written for.
+
+26. **The perf suite's generate budget is measured only on the branch that never drains.** The 3 s
+    case always creates fresh patterns, so `drainRefreshQueue` stays outside the timed region. The
+    REGENERATION path — the one R-2's synchronous dialog takes on an existing plan — was measured
+    once at **4,151 ms against the same 3,000 ms budget** and that number lives in a source comment
+    (`generator/yearly-plan.ts:317`), not in `gate.md` §4 or here. Either add a timed regeneration
+    case or state in §4 that the budget is a first-generation budget with a one-time queue toll
+    (PD-96).
+
+27. **`compensation_allowance_rule_id` (FR-PAY-14) is plumbed through five layers and is never once
+    given a value.** Request schema, preview hash, `flip_preview`, `flip_event`, the report, and
+    `R06Flip.tsx:148` — every occurrence in every test, in the seed and on the only screen that posts
+    a flip is the literal `null`. A confirm that dropped the column on the way through would be green
+    everywhere. One case posting a non-null id and reading it back off `GET /flips/{id}` closes it;
+    otherwise phase 5 owns the round trip.
+
+28. **R-10 builds its department filter from its own filtered result.** `R10Variance.tsx:68-70`
+    derives `departmentOptions` from `rows`, which is the server-filtered response, so choosing a
+    department leaves the select holding «كل الأقسام» and that one department; during the refetch
+    `rows` is `[]` and the controlled value matches no option at all. Reaching a second department
+    costs one extra selection rather than being impossible, so this is a rough edge and not a dead
+    control — the fix is to build the options from `useDepartments()`, which R-9 already uses.
+
+29. **The duplicate finder's «cell» is `(date, day_kind, seconds)`,** not the whole `pattern_day` row
+    `spec.md` §315 names — `shift_type_id` and `boundary_role` are out of it. No false positive exists
+    in the corpus (the finder's own signature over `tajwal_dev` yields exactly the one A1/A3 pair, and
+    it is identical on all five columns), and the narrowing is deliberate in `dedup-finder.spec.ts`'s
+    fixture. It needs one sentence in `dedup.ts`'s header saying so, or a widened signature — R-3
+    tells a person two rosters are the same.
+
+30. **Phase 3's two stated dependencies on phase 2 do not exist.** `phase-3-attendance/spec.md:86-88`
+    expects phase 2 to «emit an event on assignment/override/holiday» that refreshes
+    `attendance_record.out_of_roster`. Phase 2 emits no event: the five triggers write
+    `rostering_projection_refresh_queue`, and `drainRefreshQueue` marks what it read `consumed_at` —
+    **one nullable column, so whichever module drains first hides the row from the other.** And the
+    rostering module exposes nothing at day grain, so phase 3's `suggest(contract, date)` would be a
+    fourth implementation of the override-first precedence. Both are named in the handoff below.
+
 ## Handoff notes
 
 One paragraph per finished phase: what the next phase inherits, deviations from `spec.md` and why, parameters left `unconfirmed`.
@@ -578,35 +780,115 @@ Parameters left `unconfirmed` in the seed, each against the DD that owns it: DD-
 
 Three defects are worth carrying forward as lessons rather than as items, because each was found by a different means and none by the thing that should have found it. The shipped `ot_rule` template defaulted `premium_denominator` ABOVE `basic_denominator`, so a rule set on pure defaults tripped BR-3 and could never be activated — the first thing anyone did with the engine would have been to hit an error the engine created; it came from a test fixture and was mirrored faithfully into the real template. `saveRule()` never moved `rule_set.version_hash`, so activation's stale-report guard could only fail when a test rewrote the column by hand — the guard was present, green, and dead. And the auth endpoints did not exist at all: two lanes each deferred the controller to the other, every auth test called the service directly, 826 tests passed, and nobody could log in. That last one was found by starting the server and trying.
 
-## Where the next session resumes (phase 2 — rostering)
+**Phase 2 → phase 3.** Phase 3 inherits a roster it must not re-derive and three seams written for
+it by name. **`pattern_day` is the roster**, one row per (pattern, date) carrying `day_kind`,
+`seconds`, `shift_type_id`, `boundary_split` and `boundary_role` — the attendance grid's «suggested
+fill» reads it through the covering `pattern_assignment` segment, never through a pattern code.
+**المطلوب and `roster_hours` are `GET`-only by construction and they are not the same number**: the
+first excludes public holidays, the second includes them at the day's own pattern seconds, they are
+distinct branded types on `Hours`, and `lint:money` refuses a cast into either outside the mint file
+(PRD-INV-22). The gate measured the difference on live data and it is exactly the PH days' seconds —
+30.0 h over three days in March, 72.0 h over six in May. **Read the override FIRST.** A
+`transition_day_override` row is a stored fact the flip wrote and nothing else may write (0200's
+`transition_day_override_only_by_flip` trigger); `0207`'s walk reads it before the segment's
+`pattern_day` on every date, and `projection-reads-override-first.spec.ts` fails if the order is
+swapped. An 18-hour `double_shift` day carries `over_16h` in the flip preview for FR-ATT-9 to raise
+and never blocks.
 
-**Phase 1 is done.** `gate.md` is green end to end: every automated item, and all twelve §3
-items walked against a real server over a real database, recorded in `gate.md` §6. Nothing in
-phase 1 is blocked on a decision only the owner can make.
+**The three seams, and what each one owes.** `AbsenceSource.phAdjacentReduction(contract, period)` —
+phase 3 replaces `NoAbsences`, and FR-ROS-4 / case E10's «168 → 160 around the Eid block» becomes
+real the moment it does. **Read carried-forward item 21 before wiring it**: the scope that carries
+the reduction to the walk is keyed by contract alone while the walk emits one row per (contract,
+period, face), so a two-period refresh would take June's absence off July as well. P2-FIX-06 makes
+that a refusal (`RefreshScopeInvalid`) rather than a wrong number; **re-keying it per period is phase
+3's, and it is the first thing phase 3 should do in this module.** `ApprovalReopenSource` — phase 2
+calls `touched_approved_days(contract, from_date…)` on every preview and gets `[]` back with
+`reopen_source: "NoApprovals"` in the response; phase 6 executes the re-open, phase 3 supplies the
+approvals. `PayImpactEvaluator` — the flip's money delta is `indicative` and phase 5 makes it exact;
+note that on a freshly seeded database it answers `not_computed`, because the seed activates the
+system rule set through the real path and that stamps `effective_from = today()` (gate.md §3a).
 
-**Open the phase-2 folder and run its preflight.** `docs/phases/phase-2-rostering/README.md`,
-then `spec.md`, `tasks.md`, `gate.md`. Before any brief: re-run phase 1's gate
-(`pnpm gate && pnpm gate:phase 1`) so phase 2 starts from a known-green tree, and reset the dev
-database (`pnpm db:reset && pnpm db:migrate && pnpm db:seed`) — the phase-1 walk deliberately
-mutated it (20 mobilization persons, 2 onboarding drafts, three commercial-contract versions on
-CL-03, one suspended external rep, `CEM-D05` closed).
+**Two things phase 3's own spec assumes and phase 2 did not build**, both in carried-forward item 30
+and both worth settling before phase 3 opens rather than during it. `phase-3-attendance/spec.md`
+expects phase 2 to «emit an event on assignment/override/holiday» to refresh
+`attendance_record.out_of_roster`; phase 2 emits none. What exists is
+`rostering_projection_refresh_queue`, filled by five triggers and drained by `drainRefreshQueue`,
+which marks rows `consumed_at` — **one nullable column, one consumer.** A second consumer needs its
+own cursor or its own trigger set; two modules sharing `consumed_at` means whichever drains first
+hides the row from the other. And the module exposes nothing at day grain, so a `suggest(contract,
+date)` written inside phase 3 would be the fourth implementation of the override-first precedence
+(the SQL walk, `special-period.ts`, the flip's own resolution, and it). If phase 3 needs one, phase 2
+should export `rosterDay(contract, date)` rather than let it be re-derived.
 
-**س6 is the open question phase 2 ships against** — `split_at_handover`. It is a `DD`, not a
-blocker: the plan's default ships and is tagged `unconfirmed` like the other ten.
+**What phase 2 got right and phase 3 should copy rather than reinvent.** The single walk: one
+set-oriented SQL function, no TypeScript twin to drift — `projections/walk.ts` holds only the literal
+`INSERT` text, on purpose, because `0201`'s guard trigger fires on the statement and
+`inv-02-refresh-requires-tx.spec.ts` counts it by that text. The refresh takes the caller's
+transaction as a PARAMETER and never opens one, which is what lets phase 5 recompute inside its own
+snapshot. Reads refresh before they select (`projections/read.ts`, PD-102), so an absent projection
+row means «not computed yet» and never a wrong number — that is why the seed can mark the whole queue
+consumed and compute nothing, and why `pnpm db:seed` is 2.0 s fresh rather than 20. And every refusal
+this phase added names its row: `409 AssignmentOverlap` carries the conflicting segment, `422
+PatternScopeRequired` says why a bare pattern code is not a key, `409 PreviewStale` carries the hash
+that moved.
 
-**Migrations start at `0200`.** Phase 1 used `0100`–`0110` (`0109_allowance_type_deduction.sql`
-and `0110_grant_withdrawal.sql` were the last two). Never edit a merged migration — the runner
-refuses one whose hash has moved.
+**The lesson phase 2 adds, and it is not a new one.** Both of this phase's worst defects were
+invisible to every check on the sum. `boundarySplit()` collapsed a window's two edges into one
+reading, so a handover at a window's END credited the ARRIVING crew — and `outgoing + incoming =
+nominal` holds either way, which is why all 3,224 corpus cells passed over it (PD-92). `0204`
+hard-coded `breakdown[].boundary_split` false on the override path, and المطلوب was never wrong —
+what was lost was the ability to say WHY the day is twelve hours (PD-99). Neither was found by a test
+of the total; the first was found by an implementer lane reading the orchestrator's own contract, the
+second by a positive control whose comment named the trap it was written against. **A quantity can be
+right in aggregate and wrong in every part.** Carried-forward item 21 is the same shape waiting for
+phase 3, and it was found by asking that exact question of this gate.
 
-**What phase 2 should copy rather than reinvent.** The orchestration pattern that worked in this
-phase: per-lane test databases (`tajwal_test_l1`…`l8` via `TEST_DATABASE_URL`), a per-lane empty
-Nest module registered in `app.module.ts` and a per-lane factory file so lanes never collide in
-the same file, briefs that point at files rather than pasting them, and foreground test runs with
-a structured-schema report. And the two artefacts that earned their place:
-`api/test/gates/p1/wired-routes-exist.spec.ts` — extend it, do not fork it, when phase 2 adds
-client hooks — and `gate.md` §3, which is the only thing in this repo that has ever caught a
-control that was present, green and dead.
+## Where the next session resumes (phase 3 — attendance)
 
-**Before the first commit of phase 2:** `node .gitnexus/run.cjs analyze`. The index has been
-stale since phase 0 and `detect_changes()` cannot see a single phase-1 file, so the CLAUDE.md
-pre-commit check is currently answering from nothing.
+**Phase 2 is done.** `gate.md` is green end to end: every automated item, `pnpm gate:phase 2`, the
+three performance budgets re-measured, and the eleven §3 items walked against a real server over a
+real database — with three of them corrected in `gate.md` §3a, because they asked for something the
+running system does not produce. The evidence is in `gate.md` §6 and in *Phase 2 gate evidence*
+above. Nothing in phase 2 is blocked on a decision only the owner can make.
+
+**Open the phase-3 folder and run its preflight.** `docs/phases/phase-3-attendance/README.md`, then
+`spec.md`, `tasks.md`, `gate.md`. Before any brief: re-run phase 2's gate (`pnpm gate && pnpm
+gate:phase 2`) so phase 3 starts from a known-green tree, and reset the dev database (`pnpm db:reset
+&& pnpm db:migrate && pnpm db:seed`) — the P2-T15 walk deliberately mutated it, and `gate.md` §6's
+last paragraph lists exactly what it left behind.
+
+**Settle two things before the first brief, not during it** (carried-forward item 30, and the handoff
+paragraph above says why each matters). First: `attendance_record.out_of_roster` is written in
+phase-3's spec as being refreshed by «an event phase 2 emits», and **phase 2 emits no event.** What
+exists is `rostering_projection_refresh_queue` with a single `consumed_at` column — one consumer.
+Decide whether the queue grows a per-consumer cursor or phase 3 gets its own triggers; do not let two
+modules share one column. Second: decide whether phase 3 needs a day-grain
+`rosterDay(contract, date)` from the rostering module, or it will write a fourth implementation of
+the override-first precedence.
+
+**And do carried-forward item 21 first.** `RefreshScope.absenceReductionSeconds` is keyed by contract
+while the walk emits one row per (contract, period, face). P2-FIX-06 turned that into a refusal so
+phase 3 meets an error rather than a wrong number, but the re-key is phase 3's, and phase 3 is the
+phase that first has a non-zero reduction to put in it. `AbsenceSource` is the seam; `NoAbsences` is
+the no-op it replaces.
+
+**Migrations start at `0300`.** Phase 2 used `0200`–`0207` (`0206_idempotency_released.sql` and
+`0207_transition_day_boundary_split.sql` were the last two, and `0205`/`0206`/`0207` are all fixes
+landed inside the phase). Never edit a merged migration — the runner refuses one whose hash has
+moved.
+
+**What phase 3 should copy rather than reinvent.** Everything in phase 1's list still holds, plus
+three phase 2 added. **Write the shared surface before the fan-out** — P2-T03b and P2-T11a exist for
+exactly that, and skipping it is the reliable way to lose a wave. **One vitest at a time against
+`tajwal_test`** — the section above records what an hour of chasing that cost, and it is not a
+harness flaw. **A positive control beside every constant**: PD-99 was found by a test whose own
+comment predicted it («a `boundary_split` hard-coded false would pass there and fail here»), and
+PD-92 by a lane reading the orchestrator's contract rather than its output. Both defects were right
+in aggregate and wrong in every part.
+
+**One thing outside the phase plan, so it is not lost.** The **fourth meeting** (commit `2179568`,
+3 Sep 2026) is a different system: the Golden Triangle / Aqaba logistics scope — gate-to-invoice for
+general cargo, per-shipment dynamic pricing, the 54-field البيان الجمركي, and a decision to build
+multi-company instances with separate databases. It landed as transcript, summary and two PDFs with
+**no `requirements.md` or `docs/PRD.md` reconciliation**, and that reconciliation is somebody's next
+step. It does not block phase 3.

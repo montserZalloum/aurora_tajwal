@@ -20,6 +20,14 @@ The corpus fixture `api/test/fixtures/p2/phosphate-roster-2026.json` is produced
 | `api/test/invariants/inv-03.spec.ts` | inserting a second segment overlapping an existing one for the same contract raises the `EXCLUDE` violation; the API returns `409 AssignmentOverlap` with the conflicting segment; an open-ended segment (`valid_to NULL`) blocks every later start; adjacent segments (`[1st, 16th)` + `[16th, ∞)`) are accepted |
 | `api/test/invariants/inv-22.spec.ts` | `RequiredHours` and `RosterHours` are distinct branded types (assigning one to the other fails `pnpm typecheck` in a fixture and `lint:money`); for a July 2026 monthly pattern with one PH the two endpoints differ by exactly the PH day's pattern seconds; the projection row stores both and the API never returns one under the other's key |
 
+**One file the gate added to itself.** `api/test/invariants/inv-02-absence-reduction-scope.spec.ts`
+(5 cases) was written during the P2-T15 gate run and is required from here on: a `RefreshScope`
+carrying a NON-ZERO absence reduction across more than one period is refused
+(`RefreshScopeInvalid`), a zero one is not, and a single-period reduction comes off that month and no
+other. It exists because `absenceReductionSeconds` is keyed by contract while the walk emits one row
+per (contract, period, face) — nothing in this repository could see the difference, because
+`NoAbsences` returns zero for everyone. PD-103, `STATUS.md` carried-forward item 21.
+
 ### Generator and the 403-day plan
 
 | Test file | Proves |
@@ -92,6 +100,30 @@ Thirty specs were written against §2 before any implementation existed. Nine of
 10. **A-8**: toggle a client's recognition of one holiday; R-7 for that client's employee on the billing face changes; the payroll face does not.
 11. **R-9 / R-10**: import the Maint-style sample; unmapped codes are listed before confirm; R-10 shows 24 declared vs 39 employed for that department, priced column disabled.
 
+## 3a. Corrections to §3, found by walking it (P2-T15)
+
+`§2a` did this for the automated table before any implementation existed: thirty specs were written
+against §2 and nine of its clauses turned out not to describe this repository or this corpus.
+**Nobody had done the same for §3.** Walking it against a real server over a freshly seeded
+`tajwal_dev` found four more, all of the same kind — a manual check that asks a person to see
+something the running system does not produce. The rows below are left as they were written so the
+change is visible rather than silent, and every «measured» number came out of an HTTP response or a
+read-only `SELECT`, never out of a test.
+
+| §3 item | What it says | What the running system does, and why |
+|---|---|---|
+| **6** (R-6) | «the indicative pay delta marked «تقديري»» | R-6 shows **«غير محتسب»** with the reason «no active system rule set — the exact figure arrives in phase 5». `ActivationService.activate()` stamps `effective_from = today()` (`kernel/rules/dry-run/activation.service.ts:205`) and the seed activates through that same real path, so the demo database's system rule set is effective from **the day it was seeded**; `flip/pay-impact.ts` resolves the set at the period's FIRST day, and a flip previewed in the month of seeding therefore resolves to no active set. Nothing is broken: `R06Flip.tsx:308-320` renders both branches honestly, and `g4-single-employee-midmonth-flip.spec.ts:699` accepts `indicative` **or** `not_computed` on purpose. It is the item's wording that assumes a number. **A walker who wants to see the «تقديري» branch must preview a flip in a period beginning on or after the seed date.** |
+| **10** (A-8) | «toggle a client's recognition of one holiday; R-7 for that client's employee on the billing face changes; the payroll face does not» | **Neither face changes**, and that is correct. Recognition is a per-client BILLING option that phase 7 prices; the projection's billing face is the SPECIAL-PERIOD face (`commercial_contract.special_period_billing_face`), and `client_holiday_recognition` is joined nowhere in `0207`'s walk. `holiday.service.ts:24-33` says so in its own header: the internal payroll effect is binding for every live pattern «whatever any client thinks of the day». Measured: toggling `CNT-2025-204`'s recognition of 2026-05-27 to `recognised=false, billing_treatment=not_billed` left one JPMC contract's May 2026 at **126.0 h on both faces with the same `inputs_hash` on each, before and after**. The observable the item should ask for is the recognition row and A-8's matrix, not a number on R-7. |
+| **11** (R-9/R-10) | «R-10 shows 24 declared vs 39 employed for that department» | The seeded Cementra «الإنتاج» department reads **declared 53 / employed 0** for 2026-08. 53 because R-10 aggregates a department's four declared lines (24 + 15 + 8 + 6) while the «24» is one line's own headcount; **0** because Cementra's `CEM-D8-A` carries `pattern_day` rows for **January 2026 only** while the declaration is filed for August, so the employed side — which joins segments to `pattern_day` day by day — finds nothing. «24 vs 39» is a property of `b6`'s own isolated fixture and of the corpus, never of the demo database, and the seed's docstring already says the gap is deliberate. R-10 also defaults its period control to today's month (`R10Variance.tsx:52-58`), where that department has no declaration at all and no row appears — the walker must set 2026-08 by hand. |
+| **11** (R-9) | «import the Maint-style sample» — `gate.md` §2's `b6` row: «D/N/OFF calendar + `"12*2"`, `"6*1"`» | `"12*2"` is a **duty string**, not a shift code, and the endpoint enforces the difference: `declared_shift_code` is validated by `common.ts`'s `code` (`/^[A-Za-z0-9][A-Za-z0-9._-]*$/`, no `*`) and `duty_string` by `declaration.ts:20`'s `dutyString` (`/^\d{1,2}(\.\d)?\*\d{1,2}$/`). Posting `declared_shift_code: "12*2"` returns **422 `ValidationFailed`**. The seed nevertheless stores exactly that row, because it writes SQL directly (`api/db/seed/p2/declarations.ts:66`) — so the demo database holds a declaration line the API could not have produced. Carried forward as a real item; nothing on the read, mapping or variance path is affected. |
+
+Two more §3 details worth fixing in place rather than in a row of their own: item 2's «set a copy of
+the morning shift's handover» needs no copy — the live hint is `boundarySplit()` from
+`@tajwal/contracts`, the SAME function the generator calls (PD-92), so it moves with the form's own
+fields; and `pnpm perf`'s three numbers are printed with `console.log`, which vitest's default
+reporter swallows — **`pnpm -C api exec vitest run --config vitest.perf.config.ts --reporter=verbose`
+is what shows them**, and §4 should say so or the next session will think the file measures nothing.
+
 ## 4. Performance (PRD §7.1)
 
 | Target | Dataset | Budget | How |
@@ -100,6 +132,78 @@ Thirty specs were written against §2 before any implementation existed. Nine of
 | 403-day plan generation, 8 crews | Phosphate cycle | < 3 s | same file |
 | Monthly slices for a year, one yearly plan | Phosphate A1 | < 1 s | same file |
 
+**How to see the numbers.** The file `console.log`s all three and vitest's DEFAULT reporter swallows
+them, so a bare `pnpm perf` prints only «Tests 6 passed» and looks like it measured nothing. Use
+`pnpm -C api exec vitest run --config vitest.perf.config.ts --reporter=verbose`. (§2a already
+corrects this section's other command: `pnpm perf -- p2` matches nothing, and the `@perf` tag
+CONVENTIONS §5 mentions appears in no test file in this repository.) The generate budget is measured
+on FIRST generation only — the regeneration path R-2's dialog takes was measured once at 4,151 ms
+against the same 3,000 ms budget (`generator/yearly-plan.ts:317`, PD-96); `STATUS.md` carried-forward
+item 26.
+
 ## 5. Evidence to record in `STATUS.md`
 
 Test counts per group (invariants, generator, cases B1–B9, projections/flip, app); the three timings above; the fixture sha256 and the commit that added it; the G4 note ("re-approval hook called; approvals exist from phase 3/6"); the `unconfirmed` tags left in the seed (holiday calendar, س7 windows); the commit hash of the gate run.
+
+## 6. Walk record — 3 Sep 2026 (P2-T15)
+
+Walked against the real server (`pnpm -C api dev`, `http://localhost:3000/api`) over a freshly
+`db:reset` + `db:migrate` + `db:seed`ed `tajwal_dev`, with cookies from `POST /auth/login`
+(`{"login":"U-152","password":…,"realm":"staff"}`; `U-140` for the flip, `U-133` for the refusals).
+Every number below is one the server actually returned or one a read-only `SELECT` actually found —
+**not one an in-process fixture produced.** That distinction is the whole value of §3 and it earned
+its keep again: three of the eleven items turned out to ask for something the running system does
+not produce, and they are §3a's rows.
+
+### §3 — nine of eleven green as written, three corrected (§3a), the UI residue named
+
+| # | Item | Evidence |
+|---|---|---|
+| 1 | R-4 A1 | `GET /patterns/{A1 yearly}/days` returns **403 rows**; grouped by month, 2026 reads **168 · 168 · 198 · 192 · 198 · 168 · 168 · 186 · 192 · 204 · 174 · 168** — PRD §9's vector, off the seeded database. **58** six-hour days, **every one a Sunday**, **58** carrying `boundary_split`. All eight crews walked the same way: A1 58, B1 58, A2 **0**, B2 **0**, A3 30, A4 28, B3 29, B4 29; B1 = 204 in Jan/Jul/Dec and 168 in Apr/Sep/Oct. `period_seconds` on the yearly plan is period-relative (`pattern.service.ts:52-56`, PD-84), so `GET /patterns?site=JPMC&period=2026-01` reads A1 = 168 h and B1 = 204 h directly |
+| 2 | R-1 hint | `boundarySplit()` from `@tajwal/contracts` — the one function `generator/boundary.ts:55` also calls — over the four cases §3 and §2 name: `06:00–18:00 @ 12:00` → 21600 + 21600 `splits:true`; `@ 10:00` → **14400 + 28800** (the «4 + 8» hint); `@ 06:00` (edge) → 0 + 43200 `splits:false` → R-1's «تحويل كامل» (`R01ShiftTypes.tsx:110`); `18:00–06:00 @ 18:00` → whole; `handover NULL` → never splits. **One implementation, screen and generator** |
+| 3 | R-2 generate | `POST /cycles/{CEM-6X1}/generate` for 2026-08 → **201** with the per-month المطلوب **777,600 s = 216 h** in the response body, before anything is closed — that is what the dialog shows — plus 27 work days / 4 rest / 0 boundary splits. Re-posted: **`unchanged: true`, same `roster_pattern_id`**. `GET /patterns?site=CEM&period=2026-08` then lists it `monthly_slice 2026-08-01 → 2026-08-31 · generated · 216 h` |
+| 4 | R-3 duplicates | `GET /patterns/duplicates?site=JPMC&period=2026-01` → **one row, `A3 ≡ A1`** (both authored, department `JPMC-D03`, 31 days, `assignment_count 0`). `POST /patterns/{A3}/mark-duplicate-of/{A1}` → 200, `dedup_of_pattern_id` set, **`pattern_assignment` 297 before and 297 after** |
+| 5 | R-5 split + 409 | `PUT /assignments` at 2026-10-16 inside an open-ended B3 segment → **200 with BOTH segments**: `B3 [2016-08-01, 2026-10-16)` closed exclusive and `B4 [2026-10-16, ∞)` open-ended. A straddling `[2026-09-01, 2026-11-01)` → **409 `AssignmentOverlap`**, message naming «B4 (#01M1M93K…, 2026-10-16 → ∞)» in both languages plus `details.conflicting_segment`, and **nothing moved** |
+| 6 | R-6 flip | One JPMC contract on A1, `split_at_handover`, effective **Sunday 2026-09-06** — a day A1 already works as a 6-hour boundary Sunday. Preview → **201**: `cutover_moment "12:00"`, transition day `outgoing 21600 + incoming 21600 = 43200`, `over_16h false`, Δالمطلوب `691200 → 734400` and Δ`roster_hours` the same, `reopen_days []` with `reopen_source "NoApprovals"`, `inputs_hash`, `expires_at`. Refusals both right: empty reason → **422 `ReasonRequired`** («إجراء حساس (PD-44)»), HR → **403 `PermissionDenied`** naming `rostering.flip.preview, rostering.flip.confirm`. Confirm → **201**, `authorised_role project_manager`, the whole `preview_report` stored on the event. Pay delta: see §3a |
+| 7 | R-11 | `GET /transition-days?contract=…&period=2026-09` → the row: date, `A1 → A2`, `21600 + 21600`, `rule_applied split_at_handover`, `flip_event_id`, `cutover_moment "12:00"`. Segments after confirm: `A1 [2024-07-01, 2026-09-06)` and `A2 [2026-09-06, ∞)` carrying the flip id. **Only `GET` is routed** on `/transition-days` — there is no edit control to hide |
+| 8 | R-7 | Both quantities for 2026-09: المطلوب **204.0 h**, `roster_hours` **204.0 h**, `employed_days 30`, `absence_source "NoAbsences"`, reduction 0. The override day is in the breakdown as `{"source":"override","day_kind":"work","boundary_split":true,"required_seconds":43200}` — **PD-99's fix, end to end over HTTP on real data**. R-7 renders «٦ + ٦ = ١٢» by asking `GET /transition-days` for the month (`R07Matloub.tsx:61-67`), because the breakdown carries the flag and not the halves. Face switch: see item 9 |
+| 9 | R-8 window across two months | The seeded Ramadan window `2026-02-18 → 2026-03-20` at ratio 0.75 on A1, read through `/required-hours` for one contract: **February payroll 154.5 h** with 5 days carrying the window — `43200 → 32400` (12 h → 9 h) and the boundary Sundays `21600 → 16200` (6 h → 4.5 h) — and **March payroll 133.5 h** with 13. On `face=billing` **both months read 168.0 h**, every day back to 43200/21600, because that window's `billing_adjust_value` is the ratio `1.0000`. **Only special-period days move between the faces** |
+| 10 | A-8 recognition | Corrected — §3a |
+| 11 | R-9 / R-10 | Import preview (no `confirm`) → **201**, `written: false`, **unmapped codes listed first** (`D`, `N`, `OFF`), `declared_headcount_total 38`, and **0 rows in `client_roster_declaration`**. `?confirm=true` → `written: true`, **3 rows**. `GET /roster-variance?period=2026-09&department=…` → **declared 38 vs employed 18**, `head_gap +20`, `seconds_gap +24,710,400`, `unmapped_codes ["D","N","OFF"]`, an INV-9 `totals` footer, and **no `priced` field**. The seeded department's own numbers are §3a's row |
+
+**PRD-INV-22, measured rather than asserted.** المطلوب and `roster_hours` for the same contract
+differ by **exactly** the sum of the public-holiday days' own pattern seconds, and المطلوب
+contributes **0** on every one of them: March 2026 → 133.5 h vs 163.5 h, difference **30.0 h** over
+**3** PH days summing 30.0 h; May 2026 → 126.0 h vs 198.0 h, difference **72.0 h** over **6** PH days
+summing 72.0 h (the corpus's six-day Eid block, §2a's own correction).
+
+**What the walk could NOT settle, stated so nobody reads more into it than is there.** This
+repository has no browser automation — no Playwright, no Puppeteer — so five §3 claims are visual and
+remain a human's to confirm: R-4's day axis running LTR inside the RTL page and its boundary Sundays
+drawn as half-cells (§3.1); R-5's drag of a segment boundary as a gesture rather than as the `PUT` it
+sends (§3.5); R-6's ≥ 44 px touch targets on a tablet viewport (§3.6); and «no edit control exists»
+on R-7 and R-11 as a rendered fact (§3.7, §3.8) — the API half of that one IS settled, both routes
+being `GET`-only, and `app/test/r07-has-no-mutations.spec.ts` holds the import half. Everything else
+above is the server's own answer. The thirteen `app/test/pages/*.spec.tsx` files assert the screen
+halves against a stubbed `fetch`, which is the right thing for them to do and is not the same
+statement.
+
+**Audit alongside the walk.** Eight read-only lanes audited §2 clause by clause, the client–server
+seam and the "present, green and dead" class, and an adversarial verifier culled them: **12 findings
+raised, 6 confirmed, 6 refuted**, none `blocks-gate`. What survived is in `STATUS.md` → *Carried
+forward*, items 21–26. The completeness critic's own finding — that §5's evidence record did not
+exist and §1's «acceptance note» appears nowhere in the repository but in §1 itself — is what this
+section and `STATUS.md`'s *Phase 2 gate evidence* answer. **§1's acceptance note, in the words §5
+asks for: «re-approval hook called; approvals exist from phase 3/6»** — `g4`'s
+`ApprovalReopenSource` double is called with the contract and the range from the effective date, and
+the live preview returns `reopen_days: []` with `reopen_source: "NoApprovals"`, which is that
+sentence as an HTTP response.
+
+**State left behind.** The walk mutated `tajwal_dev`: one segment split (B3 closed at 2026-10-16, B4
+opened), one flip confirmed on 2026-09-06 with its `transition_day_override`, `A3` marked a duplicate
+of `A1`, one generated `CEM-6X1-AUG` slice, `CNT-2025-204`'s recognition of 2026-05-27 set to
+`false`/`not_billed`, and three declaration rows for `2026-09`. Thirteen business `audit_event` rows
+carry all of it (2 `pattern_assignment` updates + 2 creates, 1 `roster_pattern` create + 1 update, 1
+`client_roster_declaration` import, 1 `holiday` update, 1 `flip_event` create, 4 logins) — every
+write through `Repository.writeAudited()`, no second path. `pnpm db:reset && pnpm db:migrate &&
+pnpm db:seed` restores the seeded population. **`tajwal_test` was never touched by the walk.**
