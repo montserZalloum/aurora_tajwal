@@ -5,7 +5,7 @@
 | # | Phase | Status | Started | Gate run | Last commit | Notes |
 |---|---|---|---|---|---|---|
 | 0 | Foundation | **done** | 2026-09-02 | 2026-09-02 · c6c4d9e | c6c4d9e | DD-1 confirmed at kickoff: PD-1 shipped default (Node 24 · NestJS 11 · Drizzle · PostgreSQL 16) |
-| 1 | Org, identity, access | **done** | 2026-09-02 | 2026-09-03 · e9f8a6b | e9f8a6b | `gate.md` green: automated (api 1,870/62 files, app 511/24 files, contracts 24, matrix 1,090 cells) and all twelve §3 items walked against the running server. Evidence in `gate.md` §6 |
+| 1 | Org, identity, access | **done** | 2026-09-02 | 2026-09-03 · e9f8a6b | 2ba3cb4 | `gate.md` green: automated (api 1,870/62 files, app 511/24 files, contracts 24, matrix 1,090 cells) and all twelve §3 items walked against the running server. Evidence in `gate.md` §6 |
 | 2 | Rostering | not started | | | | س6 open — ships `split_at_handover` |
 | 3 | Attendance | not started | | | | needs BioTime credentials for the live pull only; the importer works on the export files in `docs/files-sent-from-them` |
 | 4 | Classification | not started | | | | |
@@ -61,7 +61,7 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 2026-09-03 01:05 · P1-T10a · opus-5 orchestrator + one implementer lane · 0387b69 · field onboarding, documents, dated disbursement, the badge queue — **and the ObjectStore, which did not exist at all**: phase 0 shipped PD-2 and the `stored_object` table and zero TypeScript. 9/9 + draft-person-guard 6/6 + a07 7/7. Orchestrator landed the DATE type parser the lane proposed and measured (PD-53) and put the adapter back on phase 0's `TAJWAL_OBJECT_ROOT` (PD-57)
 2026-09-03 01:05 · P1-T10b · opus-5 orchestrator + one implementer lane · dc409c7 · bulk mobilization: the server-side preview, its hash, a commit that applies exactly that; 15/15 + a06 5/5. Orchestrator added `no_pay_rate` to the invalid-reason set (PD-54) so a row that cannot become a contract is refused in the PREVIEW rather than at commit, and rewrote a06's fourth case, which required something the schema forbids (PD-42, now recorded in gate.md)
 2026-09-03 01:05 · P1-T10c · opus-5 orchestrator + one implementer lane · 8a95ad2 · `site_profile.apply`: the `$PROFILE` rewrite, the successor draft, the guardrails still standing in front of it; 11/11. Orchestrator gave it its own permission (PD-56)
-2026-09-03 05:25 · P1-T19 · opus-5 (orchestrator did it directly) · <this commit> · ran `gate.md`. Automated green (api 1,870/62 files, app 511/24, contracts 24/24, matrix 1,090 cells) and all twelve §3 items walked against the running server over a real database, cookies from `POST /auth/login`. Nothing needed a code change — every refusal was the right refusal. Evidence in `gate.md` §6 and STATUS «Phase 1 gate evidence»; phase 1 set to **done**, handoff to phase 2 written
+2026-09-03 05:25 · P1-T19 · opus-5 (orchestrator did it directly) · 2ba3cb4 · ran `gate.md`. Automated green (api 1,870/62 files, app 511/24, contracts 24/24, matrix 1,090 cells) and all twelve §3 items walked against the running server over a real database, cookies from `POST /auth/login`. Nothing needed a code change — every refusal was the right refusal. Evidence in `gate.md` §6 and STATUS «Phase 1 gate evidence»; phase 1 set to **done**, handoff to phase 2 written
 
 ## Wave 2 (3 Sep 2026) — and what the four lanes found
 
