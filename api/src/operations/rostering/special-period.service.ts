@@ -1,0 +1,183 @@
+import { ulid } from 'ulid'
+import type { CreateSpecialPeriodInput, SpecialPeriodRow } from '@tajwal/contracts'
+import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
+import { appPool } from '../../platform/db/pool.js'
+import { Repository, type WriteContext } from '../../platform/db/repository.js'
+import { inTransaction } from '../../platform/db/tx.js'
+import { onlyRow, withSpecialPeriodOverlapMapped, type Queryable } from './calendar-support.js'
+import type { ListResult, SpecialPeriodService } from './index.js'
+
+/**
+ * `special_period_adjustment` (FR-ROS-5a, BR-17, PD-9; phase-2 spec §1.4, §2.5; migration
+ * 0200/0202; gate.md §2, §2a).
+ *
+ * A WINDOW, NOT A MONTH (PD-9). `[valid_from, valid_to)`, half-open like every other
+ * dated table (PD-64) — Ramadan 2026 is `[2026-02-18, 2026-03-20)` and covers 19 March.
+ * A window may start and end mid-month and cross a month boundary; `periods_touched`
+ * (this file's own addition to the row, `months_in_range()`, migration 0201) is R-8's
+ * month strip and the reason a `special_month_adjustment(month)` row could never have
+ * represented one Ramadan spanning two different hour regimes in the SAME month.
+ *
+ * AT MOST ONE PER DAY, BY A TRIGGER (PD-83). The table's own EXCLUDE does not make an
+ * all-patterns window (`roster_pattern_id IS NULL`) collide with a per-pattern one over
+ * the same days — `special_period_at_most_one_per_day()` (migration 0202) does, and
+ * both it and the EXCLUDE raise `23P01`, which `withSpecialPeriodOverlapMapped`
+ * (`calendar-support.ts`) translates into ONE `409 SpecialPeriodOverlap` naming the
+ * conflicting window.
+ *
+ * The payroll/billing face RESOLUTION itself (FR-ROS-5a(c), PD-62) lives in
+ * `special-period.ts`'s `applySpecialPeriod` — a pure function this service does not
+ * need and does not import, because nothing this file's own endpoints do (create,
+ * update, list) ever applies a window to a day. That is the projection walk's job
+ * (P2-T09, `GET /required-hours`); this file only stores and lists the windows the walk
+ * will read.
+ */
+
+const SPECIAL_PERIOD_COLUMNS = `
+  spa.id, spa.legal_entity_id, spa.scope_kind, spa.scope_ref,
+  spa.valid_from::text AS valid_from, spa.valid_to::text AS valid_to,
+  spa.roster_pattern_id, rp.code AS roster_pattern_code,
+  spa.adjust_kind, spa.adjust_value::text AS adjust_value,
+  spa.billing_adjust_kind, spa.billing_adjust_value::text AS billing_adjust_value,
+  spa.name_ar, spa.reason, spa.unconfirmed,
+  COALESCE(
+    (SELECT array_agg(m ORDER BY m) FROM months_in_range(spa.valid_from, spa.valid_to - 1) AS m),
+    '{}'
+  ) AS periods_touched,
+  spa.created_by, spa.created_at::text AS created_at, spa.archived_at::text AS archived_at`
+
+async function readSpecialPeriodRow(queryable: Queryable, id: string): Promise<SpecialPeriodRow> {
+  const { rows } = await queryable.query<SpecialPeriodRow>(
+    `SELECT ${SPECIAL_PERIOD_COLUMNS}
+       FROM special_period_adjustment spa
+       LEFT JOIN roster_pattern rp ON rp.id = spa.roster_pattern_id
+      WHERE spa.id = $1`,
+    [id],
+  )
+  return onlyRow(rows, 'special period', id)
+}
+
+class SpecialPeriodRepository extends Repository<SpecialPeriodRow> {
+  protected readonly table = 'special_period_adjustment'
+
+  async create(input: CreateSpecialPeriodInput, ctx: WriteContext): Promise<SpecialPeriodRow> {
+    return this.writeAudited({ ...ctx, action: 'create' }, async (tx) =>
+      withSpecialPeriodOverlapMapped(
+        async () => {
+          const id = ulid()
+          await tx.query(
+            `INSERT INTO special_period_adjustment
+               (id, scope_kind, scope_ref, valid_from, valid_to, roster_pattern_id, adjust_kind,
+                adjust_value, billing_adjust_kind, billing_adjust_value, name_ar, reason,
+                unconfirmed, created_by)
+             VALUES ($1, $2, $3, $4::date, $5::date, $6, $7, $8::numeric, $9, $10::numeric, $11,
+                     $12, $13, $14)`,
+            [
+              id,
+              input.scope_kind,
+              input.scope_ref,
+              input.valid_from,
+              input.valid_to,
+              input.roster_pattern_id,
+              input.adjust_kind,
+              input.adjust_value,
+              input.billing_adjust_kind,
+              input.billing_adjust_value,
+              input.name_ar,
+              input.reason,
+              input.unconfirmed,
+              ctx.actorId,
+            ],
+          )
+          return await readSpecialPeriodRow(tx, id)
+        },
+        {
+          scopeKind: input.scope_kind,
+          scopeRef: input.scope_ref,
+          rosterPatternId: input.roster_pattern_id,
+          validFrom: input.valid_from,
+          validTo: input.valid_to,
+        },
+      ),
+    )
+  }
+
+  async update(
+    id: string,
+    input: CreateSpecialPeriodInput,
+    ctx: WriteContext,
+    before: SpecialPeriodRow,
+  ): Promise<SpecialPeriodRow> {
+    return this.writeAudited({ ...ctx, action: 'update', before }, async (tx) =>
+      withSpecialPeriodOverlapMapped(
+        async () => {
+          await tx.query(
+            `UPDATE special_period_adjustment
+                SET scope_kind = $2, scope_ref = $3, valid_from = $4::date, valid_to = $5::date,
+                    roster_pattern_id = $6, adjust_kind = $7, adjust_value = $8::numeric,
+                    billing_adjust_kind = $9, billing_adjust_value = $10::numeric,
+                    name_ar = $11, reason = $12, unconfirmed = $13
+              WHERE id = $1`,
+            [
+              id,
+              input.scope_kind,
+              input.scope_ref,
+              input.valid_from,
+              input.valid_to,
+              input.roster_pattern_id,
+              input.adjust_kind,
+              input.adjust_value,
+              input.billing_adjust_kind,
+              input.billing_adjust_value,
+              input.name_ar,
+              input.reason,
+              input.unconfirmed,
+            ],
+          )
+          return await readSpecialPeriodRow(tx, id)
+        },
+        {
+          scopeKind: input.scope_kind,
+          scopeRef: input.scope_ref,
+          rosterPatternId: input.roster_pattern_id,
+          validFrom: input.valid_from,
+          validTo: input.valid_to,
+          excludeId: id,
+        },
+      ),
+    )
+  }
+}
+
+export class PgSpecialPeriodService implements SpecialPeriodService {
+  private readonly repo = new SpecialPeriodRepository()
+
+  async list(
+    ctx: ScopeContext,
+    query: Record<string, string | undefined>,
+  ): Promise<ListResult<SpecialPeriodRow>> {
+    const base = {
+      text: `SELECT ${SPECIAL_PERIOD_COLUMNS}
+               FROM special_period_adjustment spa
+               LEFT JOIN roster_pattern rp ON rp.id = spa.roster_pattern_id
+              WHERE ($1::text IS NULL OR spa.id = $1)
+                AND ($2::text IS NULL OR spa.scope_ref = $2)`,
+      values: [query['id'] ?? null, query['scope_ref'] ?? null],
+    }
+    const scopedQuery = scoped(base, ctx, { legal_entity: 'spa.legal_entity_id' })
+    const { rows } = await appPool().query<SpecialPeriodRow>(
+      `${scopedQuery.text} ORDER BY spa.valid_from DESC, spa.id`,
+      scopedQuery.values,
+    )
+    return { rows, total_row_count: rows.length, totals: {} }
+  }
+
+  async create(input: CreateSpecialPeriodInput, ctx: WriteContext): Promise<SpecialPeriodRow> {
+    return inTransaction(() => this.repo.create(input, ctx))
+  }
+
+  async update(id: string, input: CreateSpecialPeriodInput, ctx: WriteContext): Promise<SpecialPeriodRow> {
+    const before = await readSpecialPeriodRow(appPool(), id)
+    return inTransaction(() => this.repo.update(id, input, ctx, before))
+  }
+}
