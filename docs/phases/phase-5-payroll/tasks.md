@@ -1,6 +1,6 @@
 # Phase 5 — tasks
 
-Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Sonnet 5 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours (≤ 2 h each). **Every task that touches a `Money` computation is reviewed line by line by the orchestrator** (`ORCHESTRATION.md` §1, fourth row) — that is most of this phase.
+Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Sonnet 5 (PD-98; the orchestrator takes the task back per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours (≤ 2 h each). **Every task that touches a `Money` computation is reviewed line by line by the orchestrator** (`ORCHESTRATION.md` §1, fourth row) — that is most of this phase.
 
 ## Wave 0 — orchestrator only
 
@@ -65,6 +65,6 @@ Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implem
 ## Notes on sequencing
 
 - T06 and T07 share the evaluator's line-building code; T06 lands first, T07 extends. T10 depends on the run's person-level pass (T05) — serialize T05 → T10 if the lanes collide.
-- The corpus extraction (T24, T25) needs only T04 and can run **in parallel with wave 1** — start it early; it is the longest lane and it is Python, which Sonnet 5 handles well.
+- The corpus extraction (T24, T25) needs only T04 and can run **in parallel with wave 1** — start it early; it is the longest lane and it is Python.
 - Bucket (d) burn-down (T27) is iterative: expect several `P5-FIX-nn` commits; each must name the unit, the cell class, and the rule it corrected. A fix that changes a golden number in a case test is wrong by definition — the golden numbers are the corpus.
 - Do not let an implementer edit `expected-deltas.json` or any `exceptions.json`: those are evidence, owned by the orchestrator.

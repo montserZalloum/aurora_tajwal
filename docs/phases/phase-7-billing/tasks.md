@@ -1,6 +1,6 @@
 # Phase 7 — tasks
 
-Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Sonnet 5 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours (≤ 2 h each). Money code (pricing, truncation, corrections, profitability sums) is reviewed line by line by the orchestrator whoever wrote it.
+Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Sonnet 5 (PD-98; the orchestrator takes the task back per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours (≤ 2 h each). Money code (pricing, truncation, corrections, profitability sums) is reviewed line by line by the orchestrator whoever wrote it.
 
 ## Wave 0 — orchestrator only
 

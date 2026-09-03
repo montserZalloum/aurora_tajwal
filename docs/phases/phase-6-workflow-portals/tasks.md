@@ -1,6 +1,6 @@
 # Phase 6 — tasks
 
-Owner `orchestrator` = Opus 5, the orchestrator, directly. Owner `implementer` = Sonnet 5 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours (≤ 2 h each). This phase runs in parallel with phase 5: the two tasks marked **needs phase 5** are last and are skipped-with-a-note if phase 5 is not done (`STATUS.md` → *Open blockers*).
+Owner `orchestrator` = Opus 5, the orchestrator, directly. Owner `implementer` = Sonnet 5 (PD-98; the orchestrator takes the task back per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours (≤ 2 h each). This phase runs in parallel with phase 5: the two tasks marked **needs phase 5** are last and are skipped-with-a-note if phase 5 is not done (`STATUS.md` → *Open blockers*).
 
 ## Wave 0 — orchestrator only
 
