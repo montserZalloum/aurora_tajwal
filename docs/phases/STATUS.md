@@ -82,6 +82,7 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 2026-09-03 15:20 · P2-FIX-02 · opus-5 (orchestrator did it directly) · acf7aff · P2-T10 landed WITHOUT RUNNING ITS OWN GATE. Six of the tree's nineteen reds were its file and G4's, and they were two different defects. (a) PD-94 again, twice more: `transition-rules.spec.ts` and `g4-single-employee-midmonth-flip.spec.ts` read the projection body FLAT instead of unwrapping the list envelope — missed on 3 Sep because they were still red on a `/required-hours` that returned 404, and the difference between «no route» and «wrong shape» is invisible from a 404. THE HEADLINE CASE OF THE PHASE GATE — «the transition day's outgoing hours appear in المطلوب» — was failing with the implementation entirely correct. (b) A real one, migration 0207: 0204 hard-coded `breakdown[].boundary_split` FALSE on the override path, so the one day in a man's month that IS two crews' halves reached R-4 and R-7 as an ordinary whole day. المطلوب was never wrong; what was lost is the ability to SAY WHY the day is twelve hours. The rule NAME cannot be the test — `split_at_handover` gives 21,600 + 21,600 inside the window and 0 + 43,200 at its edge — so it reads the two halves the flip stored (PD-99). Found by the positive control whose own comment predicted it: «a `boundary_split` hard-coded false would pass there and fail here»
 2026-09-03 15:25 · P2-T11a + P2-T11b · opus-5 (orchestrator did it directly) · 65dc31b + bf41243 · the seed's shared surface, written before the fan-out (ORCHESTRATION §2.3). `RowIdSource` (PD-100): spec §6 makes the seed run the REAL generator and the REAL flip service, both of which mint `ulid()`, while `seed-idempotent`'s third case truncates the database and demands every id back — and a seed-side idempotency key cannot work, because `truncateAll()` empties `idempotency_key` too. Threaded through three write paths, optional at each, defaulting to ULIDs. Then `api/db/seed/p2/`: `keys.ts`, `index.ts` in its dependency order, six loader files one lane each. THE STUBS ARE NO-OPS THAT SAY SO ON STDERR, NOT THROWS — the first attempt threw, and `seedAll()` is what phases 0 and 1's own seed gates call, so 28 tests in three finished files went red for a task that had not started
 2026-09-03 15:55 · P2-T11-1 · sonnet-5 · c6c2e06 · shift types, cycles, the eight yearly plans through the GENERATOR and A1's twelve slices through the slicer, the authored and personal patterns, the A3≡A1 pair. **`seed-phosphate-plan-matches-fixture.spec.ts` 7/7** — 3,224 cells against the customer's own Roster sheet. The fix was one character of data and it was invisible twice over: `SH-D12`'s `handover: '06:00'` sits on the window's own start, so the boundary day never splits and A1's year reads 168·168·204·192·204 — every month plausible, every month wrong; and `@tajwal/seed-data` reaches the api through its BUILT `dist/`, so the correction changed nothing until `pnpm -C packages/seed-data build`. The lane died on a 529 before its verification loop, so the orchestrator ran it. TWO THINGS THE LANE REFUSED TO INVENT and both are real gaps: GAS1/GAS2 and Golden S1/S2 need a GAS-scoped 12 h shift and a 16 h shift that `SHIFT_TYPES` does not carry, and BR-20's «declared 12-hour day» has no column on `cycle_definition`. PD-101 is the orchestrator's: spec §6 wants the seeded flip dated 2026-06-16 THROUGH THE FLIP SERVICE and PD-79 refuses a backdated flip, both asserted by different gate specs — `assertForwardOnly` now takes an optional DATE (not a clock), because the seed is reconstructing a decision rather than making one
+2026-09-03 16:10 · P2-T12…T14 (tests, red) · opus-5 (orchestrator; a 26-agent workflow drafted and adversarially critiqued the thirteen files) · ed9210a · `app/test/pages/{a08,r01…r11}.spec.tsx` + `app/test/r07-has-no-mutations.spec.ts`. **209 red across 13 files, 0 import or syntax errors, the 24 pre-existing app files still green at 517 passing.** The critics killed four real defects the authors had shipped — a helper counting `DataTable`'s own totals row as a holiday, so three golden counts were reachable only by deleting the INV-9 footer from an approved screen; a fallback detector listing names A-8 renders only in a `title=` attribute, so it returned zero against the exact screen it exists to catch; a `toMatch` whose second alternative was guaranteed by a control the same test demanded three lines earlier; and a switch-presser that clicked the `Toggle`'s outer span AND its knob, toggling it on and straight back off. **TEN OF THE TWELVE PHASE-2 SCREENS WERE GATED ON A PERMISSION THAT EXISTS NOWHERE** — phase 0's carried-forward item 3 coming due, found independently by six different spec authors, none of whom could fix it from a test file. `can()` fails closed, so each of those screens was hidden from EVERYBODY including the roles the matrix grants it to, and the failure was indistinguishable from a deliberate decision. All twelve corrected; `api/test/authz/screen-permissions.spec.ts` now fails in BOTH directions — on a landed phase's wrong code, and on a later phase landing its permissions without correcting its screens — verified by reverting R-7 and watching three of its four cases name the screen. The other ~30 findings are in «What writing the thirteen screen specs found»
 
 ## Wave 2 (3 Sep 2026) — and what the four lanes found
 
@@ -177,6 +178,148 @@ on Opus 5 instead. Phase 2's lanes start on Sonnet 5 as PD-16's fallback rung sp
 and the orchestrator reviews every diff against the tests before anything lands — if a lane
 stalls or returns work that does not hold up, the orchestrator takes that task directly
 rather than re-dispatching it down the same rung.
+
+## What writing the thirteen screen specs found (3 Sep 2026)
+
+Twenty-six agents — one author and one adversarial critic per file — wrote `app/test/pages/{a08,r01…r11}.spec.tsx`
+and `app/test/r07-has-no-mutations.spec.ts` against the LANDED api. None of the findings below
+was fixable from inside a test file; every one was reported rather than worked around, which is
+what the brief asked for. **Ten of them were found independently by more than one author**, which
+is the strongest signal in the list.
+
+Fixed in the same commit (`ed9210a`): the ten screen permission codes. Everything else is open
+and belongs in T12/T13/T14's briefs or in the gate.
+
+### The one that is a control failing on the screen it was written for
+
+- **`Segmented touch` renders `min-h-[40px]`** (`app/src/ui/Tabs.tsx:81`), four pixels under
+  DS-54's 44. R-6 is the phase's ONLY `device: 'touch'` screen and uses `Segmented touch` for both
+  the scope and the transition rule, so `gate.md` §3.6's «≥ 44 px targets» is false on the screen
+  the clause was written for. `Button touch` (`min-h-[44px]`) and `IconButton touch` (`w-11 h-11`)
+  are correct — it is one primitive, one character. `app/src/ui/` is DO-NOT-EDIT (PD-6), so this
+  needs the owner's word before the R-6 lane runs.
+
+### Validation that is not there (a 500 where the envelope promises a 422)
+
+- **`TransitionDayController.list` applies no query schema.** `listTransitionDaysQuerySchema` is
+  exported and used nowhere, while its sibling `ProjectionController` validates with
+  `@Query(zodBody(...))`. A malformed `period` reaches `read.ts`, is interpolated as
+  `${period}-01` and cast `::date` — a Postgres error, so a 500 instead of a 422, and unknown
+  filters are silently dropped.
+- **`PatternController.duplicates` validates nothing.** `query['period'] ?? ''` bypasses
+  `periodString`, so `2026-13` reaches `periodStartOf` → `$1::date` → 500; `department` and
+  `include_retired` are dropped though the list endpoint beside it accepts them.
+- **One BR-14 refusal, two codes.** `GET /patterns` answers `422 PatternScopeRequired`;
+  `GET /patterns/duplicates` answers `422 ValidationFailed` with a different Arabic message. A UI
+  branching on `code` has to know both.
+
+### Round trips that cannot round trip
+
+- **`GET /shift-types` returns `HH:MM:SS`; `updateShiftTypeSchema`'s `timeString` accepts `HH:MM`
+  only.** Read a shift type, change its name, PUT it back — 422 on a field nobody touched.
+- **`PgShiftTypeService.list` appends `site_id = $1` with no `OR site_id IS NULL`**, so the
+  every-site catalogue entries migration 0200's own comment describes are invisible the moment
+  R-1 filters by site.
+- **Nothing maps `23505` on `shift_type_code_live` to a 409** though `calendar-support.ts` has the
+  pattern; **`ShiftTypeRepository.create` returns a literal `0 AS usage_count`**; and **a 24-hour
+  window** is CHECKed in 0200 and branched in `boundarySplit` but refused by
+  `createShiftTypeSchema.superRefine`, and would compute `nominal_seconds = 0` in `create`.
+
+### The projections, and what R-7 cannot say
+
+- **`rosterHoursQuerySchema` has no `face` field** while `requiredHoursQuerySchema` does, and
+  Zod's non-strict object SILENTLY STRIPS it — so `gate.md` §3 check 8's «switching the face»
+  moves المطلوب and can never move `roster_hours`. A lane that sends `face` to both gets no 422
+  and watches one number sit still.
+- **Neither projection query schema accepts `site`** (silently stripped), **neither response
+  carries a name or job number** — so R-7 must join `GET /persons`, which has no id-batch filter —
+  and **`read.ts` returns `totals: {}`** for both, so INV-9's totals are empty on the two endpoints
+  the phase is named for.
+- **`GET /transition-days` carries no name or job number either**, while the approved R-11 layout
+  has an «الموظف» column. `read.ts` already joins `employment_contract`; `p.name_ar,
+  p.master_job_number` is one line.
+- **`spec.md` line 294 describes `breakdown` with a `seconds` field**; the landed contract has
+  `required_seconds` AND `roster_seconds` (PRD-INV-22 is the whole point) and
+  `special_period: {id, name_ar, adjust_kind, adjust_value, face}`. The spec must follow the
+  contract, or the R-7 lane invents `seconds`.
+- **`spec.md` §5's R-7 row against `gate.md` §3.8.** §3.8 asks the breakdown for «6 + 6» and the
+  outgoing/incoming pattern; after migration 0207 `boundary_split` says the day IS two crews'
+  halves but never which two or how big — those live only on `TransitionDayRow`. Either §5's R-7
+  row names `/transition-days`, or §3.8 relaxes to «this day is split». One of the two is wrong.
+
+### Filters and columns the screens need and the API does not have
+
+- **`listPatternsQuerySchema` has no `period_kind`**, so R-4 must filter yearly plans in the
+  browser; and **no `cycle`**, so R-2's «الأنماط المستخدِمة لهذه الدورة» card has no endpoint at
+  all. Either add the filters or drop the card — a decision, not a wiring task.
+- **`PatternRow` carries no member or assignment count**, so R-3's «إجمالي الأعضاء المُصرَّح بهم»
+  cannot be wired to anything.
+- **`findDuplicateCandidates` has no `dedup_of_pattern_id` filter**, so the finder keeps proposing
+  a pair somebody has already marked. Whether the drawer should settle after a mark is decided by
+  neither `spec.md` §2.7 nor `gate.md` §3.4.
+- **`varianceQuerySchema` and `VarianceRow` have no site dimension**, so R-10's «الفروقات مجمَّعة
+  حسب الموقع» card is not buildable from this endpoint (the department→site join is INV-8's), and
+  nothing gives R-10 a period control.
+- **`raw_source` is write-only** — neither `DeclarationRow` nor `DeclarationImportPreview['rows']`
+  returns it — so nothing in phase 2 can render a D/N/OFF grid.
+- **There is no bare `GET /commercial-contracts`**, so A-8's recognition matrix costs one call per
+  client.
+- **`special_period_adjustment.archived_at` has no route that sets it**; spec §4 ships GET/POST/PUT.
+- **`PgHolidayService.list()` has no `archived_at IS NULL` filter** while `calendars()`'s
+  `holiday_count` excludes archived, so the two disagree; and `holiday_one_per_date` plus
+  `findExistingHoliday()` together make an archived date impossible to re-enter.
+
+### Shapes and labels that contradict each other
+
+- **`DataTable`'s footer prints «الإجمالي عن {rows.length}» over the rows it was handed.** A wired
+  screen that feeds `col.total` from the server's `totals` prints the whole-set figures under a
+  label saying they were computed over the page. Affects R-3, R-5, R-9, R-10 and R-11 alike.
+  `app/src/ui/` is DO-NOT-EDIT: either `DataTable` gains a `totalRowCount` prop or paged screens
+  stop using its footer.
+- **`R06Flip.tsx:39` offers «تقسيم 6/6» · «ساعات كاملة لليوم الداخل» · «ساعات كاملة لليوم الخارج»**
+  against `TRANSITION_DAY_RULES = double_shift | enforced_rest | split_at_handover`. Two offered
+  values name nothing the enum contains and two enum values have no control anywhere in the app.
+  R-2 and R-4 render the same seed strings, so the gap is phase-wide.
+- **`flip.ts`'s `cutover_moment` comment says «midnight for `enforced_rest` and `double_shift`»**;
+  `computeTransitionDay` returns `null` for both. The comment is the wrong half of the pair, and a
+  `null` rendered as `00:00` would be a cut-over the operator was never shown.
+- **`preview.ts` computes exactly one month** (`periodOf(input.effective_from)`), while spec §5's
+  R-6 row and README §6 promise Δالمطلوب and Δ`roster_hours` PER MONTH — and a mid-month flip
+  changes every later month.
+- **R-11's «أيام الانقسام 6/6» tile contradicts migration 0207**: 0207 counts any day two crews
+  worked, which includes a `double_shift` 12 + 6. One line of the spec or the label settles it.
+- **`RecognitionWarning` is exported from nowhere.** `HolidayController.list` widens it to
+  `unknown[]`, and the shape is now hand-copied in three places. It belongs in
+  `packages/contracts`.
+- **`gate.md` §2's app row is stale twice over**: «the twelve wired pages against **msw** with
+  **OpenAPI examples**» — msw is not installed (phase 1 established `vi.stubGlobal` instead) and
+  there is no OpenAPI document (`openapi.controller.ts` serves `paths: {}`, recorded in §2a) — and
+  it says R-7 «renders no button that posts» where `spec.md` §5 says a test «greps the page». Only
+  the grep is verifiable.
+- **`gate.md` §3.3's Cementra 6×1 cannot legally carry a `boundary_day`** — segment two starts on
+  day six, and both `createCycleSchema`'s refinement and `cycle_boundaries_aligned()` refuse it —
+  so §2's «58/58 boundary Sundays» is a property of 7-on/7-off only.
+- **`spec.md` §4's generate row** (`period_kind: yearly_plan | monthly_slice`, no `pattern_codes`)
+  contradicts the landed `generateSchema`, where `pattern_codes` is required.
+- **`spec.md` §5's R-4 «per-month المطلوب»** is `roster_hours`, not المطلوب (PRD-INV-22).
+- **`b6` and `spec.md` §2.7 write «mapping `"12*2"` → …» as if `12*2` were the CODE**, while
+  `code`'s regex in `packages/contracts/src/common.ts` forbids `*`. Landed, `D`/`N` are the codes
+  and `12*2` is the duty string — so the unmapped set is `N` and `OFF`, not `6*1`.
+- **`spec.md` §4 annotates the declaration import `(multipart)`** while `DeclarationController.import`
+  is `@Body(zodBody(importDeclarationSchema))` with no `FileInterceptor` anywhere, and
+  `declaration.ts`'s comment describes a parser that does not exist. One of the two documents has
+  to move; the spec assumes browser-side parsing.
+- **A-8's landing year is specified nowhere.** The fixture seeds 2026/2027/2028 and
+  `HolidayCalendarController.list` orders `year DESC`, so a wiring that opens on the newest
+  calendar opens on an empty 2028. Correct today by accident; rots on 2027-01-01.
+
+### Two that are decisions, not defects
+
+- **R-9's «نسبة التطابق» and «الفروقات بين إعلان العميل والإسناد الداخلي» cards** have no data
+  behind them and the spec deletes them by assertion. Removing surface from an approved screen is a
+  PD-6 change and wants a decision record.
+- **Where R-9's `(contract, department)` scope comes from** is named by neither `spec.md` §5 nor
+  README §6. The spec makes it reachable, not specified.
 
 ## Implementer log (from PD-98, 3 Sep 2026)
 
