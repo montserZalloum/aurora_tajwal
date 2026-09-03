@@ -38,6 +38,47 @@ function requireHandle(tx: Tx): Tx {
 }
 
 /**
+ * `RefreshScope.absenceReductionSeconds` may not carry a non-zero reduction across more
+ * than one period (P2-FIX-06). The map is `Record<employment_contract_id, seconds>` with
+ * no period in the key, while `periods` may hold several; 0207's walk subtracts one number
+ * from every period — and both faces — it emits, so a two-period refresh carrying a real
+ * reduction would take one month's hours off a month nobody was absent in.
+ *
+ * NON-ZERO, NOT NON-EMPTY. `read.ts` calls `absenceReductionsFor(NoAbsences, …)` on every
+ * interactive read, which returns one entry PER CONTRACT valued zero, and `drainRefreshQueue`
+ * hands several periods to one call. Both are legal — a zero is period-independent by
+ * definition — so this counts non-zero entries, never keys. This is a caller bug, like
+ * `requireHandle()`'s refusal above, and still has to reach the error envelope as a code an
+ * operator can search for. The real fix — a per-(contract, period) key — belongs to phase 3,
+ * the first phase with a non-zero number to put in one.
+ */
+function requireSinglePeriodReduction(
+  periods: readonly string[],
+  absenceReductionSeconds: Readonly<Record<string, number>>,
+): void {
+  if (periods.length <= 1) return
+
+  const nonZeroContractIds = Object.entries(absenceReductionSeconds)
+    .filter(([, seconds]) => seconds !== 0)
+    .map(([contractId]) => contractId)
+  if (nonZeroContractIds.length === 0) return
+
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.RefreshScopeInvalid,
+    status: 500,
+    messageAr:
+      'لا يجوز أن يمتد تخفيض غياب غير صفري لعقد التوظيف عبر أكثر من فترة واحدة ضمن نطاق ' +
+      'تحديث واحد',
+    messageEn:
+      `refreshProjection(tx, scope) was asked to refresh ${periods.length} periods while ` +
+      'absenceReductionSeconds carried a non-zero reduction for employment_contract_id(s) ' +
+      `${nonZeroContractIds.join(', ')} — a non-zero reduction is a (contract, period) fact ` +
+      'and may not straddle more than one period in the same scope (P2-FIX-06)',
+    details: { periods: [...periods], nonZeroContractIds },
+  })
+}
+
+/**
  * Writes `rostering_projection` for every `(contract, period)` in `scope`, both faces, in
  * ONE statement (`WALK_INSERT_SQL`) issued on `tx` — the property
  * `inv-02-refresh-requires-tx.spec.ts`'s last case counts directly, by intercepting
@@ -58,6 +99,7 @@ export async function refreshProjection(tx: Tx, scope: RefreshScope): Promise<nu
   if (contractIds.length === 0 || periods.length === 0) return 0
 
   const absenceReductionSeconds = scope.absenceReductionSeconds ?? {}
+  requireSinglePeriodReduction(periods, absenceReductionSeconds)
 
   await handle.query(setRefreshFlagSql(true))
   try {

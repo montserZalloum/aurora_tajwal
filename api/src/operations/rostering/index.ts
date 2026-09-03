@@ -245,7 +245,17 @@ export interface DeclarationService {
 
 // --------------------------------------------------------------- free functions
 
-/** What a refresh is asked to recompute. Contracts × periods, both explicit. */
+/**
+ * What a refresh is asked to recompute. Contracts × periods, both explicit.
+ *
+ * `absenceReductionSeconds` is single-period BY CONSTRUCTION — `Record<employment_contract_id,
+ * seconds>` carries no period, even though `periods` may hold several — because phase 2 has
+ * no source that returns anything but zero (P2-FIX-06). `refreshProjection` refuses a scope
+ * whose reduction is non-zero across more than one period rather than let 0207's walk apply
+ * one month's number to every period. Phase 3, the first phase with a real number to put in
+ * it, is expected to re-key this to a per-(contract, period) map; this type does not change
+ * until then.
+ */
 export type RefreshScope = {
   contractIds: readonly string[]
   periods: readonly string[]

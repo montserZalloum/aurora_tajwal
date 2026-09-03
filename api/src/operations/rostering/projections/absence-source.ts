@@ -25,6 +25,11 @@ export { NoAbsences }
  * `NoAbsences`, which returns `Hours.zero()` for everyone — this still calls it per
  * contract (rather than skipping the call) so the seam is exercised end to end, and so a
  * future real source is called exactly the way `refresh.ts` will call it.
+ *
+ * The map this returns is good for `period` and no other — pass it into a `RefreshScope`
+ * whose `periods` names anything else and, once a real source makes it non-zero,
+ * `refreshProjection` refuses the scope rather than apply it to a month it was never
+ * computed for (P2-FIX-06).
  */
 export async function absenceReductionsFor(
   source: AbsenceSource,

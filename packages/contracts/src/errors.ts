@@ -197,6 +197,19 @@ export const DOMAIN_ERROR_CODES = {
    * every test of the first mechanism and defeat the second.
    */
   TransactionRequired: 'TransactionRequired',
+  /**
+   * A `RefreshScope` whose `absenceReductionSeconds` carries a non-zero reduction across
+   * more than one `periods` entry. 500 — a caller bug, surfaced loudly, exactly like
+   * `TransactionRequired` beside it.
+   *
+   * `absenceReductionSeconds` is `Record<employment_contract_id, seconds>` with no period
+   * in the key (P2-FIX-06), while `RefreshScope.periods` may hold several; 0207's walk
+   * subtracts one number from every period and both faces it emits. A ZERO is
+   * period-independent by definition and stays legal — `read.ts` and `drainRefreshQueue`
+   * both send those every call — only a real, non-zero reduction spanning more than one
+   * period is refused, because the real per-(contract, period) key belongs to phase 3.
+   */
+  RefreshScopeInvalid: 'RefreshScopeInvalid',
 } as const
 
 /**
