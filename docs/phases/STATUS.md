@@ -6,7 +6,7 @@
 |---|---|---|---|---|---|---|
 | 0 | Foundation | **done** | 2026-09-02 | 2026-09-02 · c6c4d9e | c6c4d9e | DD-1 confirmed at kickoff: PD-1 shipped default (Node 24 · NestJS 11 · Drizzle · PostgreSQL 16) |
 | 1 | Org, identity, access | **done** | 2026-09-02 | 2026-09-03 · e9f8a6b | 2ba3cb4 | `gate.md` green: automated (api 1,870/62 files, app 511/24 files, contracts 24, matrix 1,090 cells) and all twelve §3 items walked against the running server. Evidence in `gate.md` §6 |
-| 2 | Rostering | in progress (last green: P2-T11-2) | 2026-09-03 | | 14baddd | س6 open — ships `split_at_handover`. Waves 0–2 and the seed landed; T10's own gate was red on arrival and is fixed (P2-FIX-02, migration 0207). Wave 3's thirteen specs are written red. Remaining: T12–T14 wiring · T15 gate, whose FIRST task is the harness (see «The harness»). Q-P2-1 open; two shift types missing from the catalogue |
+| 2 | Rostering | in progress (last green: P2-T11-2) | 2026-09-03 | | 14baddd | س6 open — ships `split_at_handover`. Waves 0–2 and the seed landed; T10's own gate was red on arrival and is fixed (P2-FIX-02, migration 0207). Wave 3's thirteen specs are written red. **api green: 93 files, 2,512 tests, 0 failures.** Remaining: T12–T14 wiring · T15 gate. Q-P2-1 open; two shift types missing from the catalogue |
 | 3 | Attendance | not started | | | | needs BioTime credentials for the live pull only; the importer works on the export files in `docs/files-sent-from-them` |
 | 4 | Classification | not started | | | | |
 | 5 | Payroll | not started | | | | needs the corpus fixtures (venv + openpyxl, see phase-5/gate.md) |
@@ -83,7 +83,7 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 2026-09-03 15:25 · P2-T11a + P2-T11b · opus-5 (orchestrator did it directly) · 65dc31b + bf41243 · the seed's shared surface, written before the fan-out (ORCHESTRATION §2.3). `RowIdSource` (PD-100): spec §6 makes the seed run the REAL generator and the REAL flip service, both of which mint `ulid()`, while `seed-idempotent`'s third case truncates the database and demands every id back — and a seed-side idempotency key cannot work, because `truncateAll()` empties `idempotency_key` too. Threaded through three write paths, optional at each, defaulting to ULIDs. Then `api/db/seed/p2/`: `keys.ts`, `index.ts` in its dependency order, six loader files one lane each. THE STUBS ARE NO-OPS THAT SAY SO ON STDERR, NOT THROWS — the first attempt threw, and `seedAll()` is what phases 0 and 1's own seed gates call, so 28 tests in three finished files went red for a task that had not started
 2026-09-03 15:55 · P2-T11-1 · sonnet-5 · c6c2e06 · shift types, cycles, the eight yearly plans through the GENERATOR and A1's twelve slices through the slicer, the authored and personal patterns, the A3≡A1 pair. **`seed-phosphate-plan-matches-fixture.spec.ts` 7/7** — 3,224 cells against the customer's own Roster sheet. The fix was one character of data and it was invisible twice over: `SH-D12`'s `handover: '06:00'` sits on the window's own start, so the boundary day never splits and A1's year reads 168·168·204·192·204 — every month plausible, every month wrong; and `@tajwal/seed-data` reaches the api through its BUILT `dist/`, so the correction changed nothing until `pnpm -C packages/seed-data build`. The lane died on a 529 before its verification loop, so the orchestrator ran it. TWO THINGS THE LANE REFUSED TO INVENT and both are real gaps: GAS1/GAS2 and Golden S1/S2 need a GAS-scoped 12 h shift and a 16 h shift that `SHIFT_TYPES` does not carry, and BR-20's «declared 12-hour day» has no column on `cycle_definition`. PD-101 is the orchestrator's: spec §6 wants the seeded flip dated 2026-06-16 THROUGH THE FLIP SERVICE and PD-79 refuses a backdated flip, both asserted by different gate specs — `assertForwardOnly` now takes an optional DATE (not a clock), because the seed is reconstructing a decision rather than making one
 2026-09-03 16:10 · P2-T12…T14 (tests, red) · opus-5 (orchestrator; a 26-agent workflow drafted and adversarially critiqued the thirteen files) · ed9210a · `app/test/pages/{a08,r01…r11}.spec.tsx` + `app/test/r07-has-no-mutations.spec.ts`. **209 red across 13 files, 0 import or syntax errors, the 24 pre-existing app files still green at 517 passing.** The critics killed four real defects the authors had shipped — a helper counting `DataTable`'s own totals row as a holiday, so three golden counts were reachable only by deleting the INV-9 footer from an approved screen; a fallback detector listing names A-8 renders only in a `title=` attribute, so it returned zero against the exact screen it exists to catch; a `toMatch` whose second alternative was guaranteed by a control the same test demanded three lines earlier; and a switch-presser that clicked the `Toggle`'s outer span AND its knob, toggling it on and straight back off. **TEN OF THE TWELVE PHASE-2 SCREENS WERE GATED ON A PERMISSION THAT EXISTS NOWHERE** — phase 0's carried-forward item 3 coming due, found independently by six different spec authors, none of whom could fix it from a test file. `can()` fails closed, so each of those screens was hidden from EVERYBODY including the roles the matrix grants it to, and the failure was indistinguishable from a deliberate decision. All twelve corrected; `api/test/authz/screen-permissions.spec.ts` now fails in BOTH directions — on a landed phase's wrong code, and on a later phase landing its permissions without correcting its screens — verified by reverting R-7 and watching three of its four cases name the screen. The other ~30 findings are in «What writing the thirteen screen specs found»
-2026-09-03 17:05 · P2-T11-2 · sonnet-5 · 14baddd · the 2026 holiday calendar one row per DAY with its 83 recognition rows, the five special-period windows, one open-ended segment per contract (297) and eleven second segments created THROUGH THE FLIP SERVICE with their eleven `transition_day_override` rows, and the Cementra declaration. **`seed-idempotent` 7/7, `seed-phosphate-plan-matches-fixture` still 7/7, `gates/p1/seed-idempotent` 10/10 — each run in its OWN vitest invocation, because a shared one is not currently trustworthy (see «The harness»).** The lane worked out from first principles which of the eight crews can produce a genuine 6+6 split on 2026-06-16 (`daysBetween('2026-01-04','2026-06-16') = 163`; B1 at `156 mod 14 = 2` and B3 at `142 mod 28 = 2` are the only two working a MORNING shift that day) and gave the resting crews an explicit `enforced_rest` override, because `split_at_handover` reads `pattern_day` and would throw on a rest day. It also reported that the ~30 % is of JPMC's own population, not the estate: no other site's authored pattern spans 2026-06-16 at all. ORCHESTRATOR FOUND AND FIXED (PD-102): the first version of `drainAssignmentRefreshBacklog` computed a «meaningful» slice and marked the rest consumed, and it was measured before being replaced — **7,705 queue rows pending, 0 consumed, 22 projection rows**. The marking never took effect, so the backlog grew by the whole population every seed: P2-T09b's 32,605 ms failure returning by another door. `projections/read.ts` calls `refreshProjection` BEFORE it selects — every read refreshes — so the seed has no obligation to warm the cache at all. Now it marks the queue consumed and computes nothing: **2.0 s fresh, 1.2 s repeat, queue pending 0**. Also stripped the lane's leftover `console.time` instrumentation
+2026-09-03 17:05 · P2-T11-2 · sonnet-5 · 14baddd · the 2026 holiday calendar one row per DAY with its 83 recognition rows, the five special-period windows, one open-ended segment per contract (297) and eleven second segments created THROUGH THE FLIP SERVICE with their eleven `transition_day_override` rows, and the Cementra declaration. **Since verified together and clean: 93 files, 2,512 tests, 0 failures.** (The red runs during this task were two vitest invocations racing on one database — see «One test database, one vitest at a time».) The lane worked out from first principles which of the eight crews can produce a genuine 6+6 split on 2026-06-16 (`daysBetween('2026-01-04','2026-06-16') = 163`; B1 at `156 mod 14 = 2` and B3 at `142 mod 28 = 2` are the only two working a MORNING shift that day) and gave the resting crews an explicit `enforced_rest` override, because `split_at_handover` reads `pattern_day` and would throw on a rest day. It also reported that the ~30 % is of JPMC's own population, not the estate: no other site's authored pattern spans 2026-06-16 at all. ORCHESTRATOR FOUND AND FIXED (PD-102): the first version of `drainAssignmentRefreshBacklog` computed a «meaningful» slice and marked the rest consumed, and it was measured before being replaced — **7,705 queue rows pending, 0 consumed, 22 projection rows**. The marking never took effect, so the backlog grew by the whole population every seed: P2-T09b's 32,605 ms failure returning by another door. `projections/read.ts` calls `refreshProjection` BEFORE it selects — every read refreshes — so the seed has no obligation to warm the cache at all. Now it marks the queue consumed and computes nothing: **2.0 s fresh, 1.2 s repeat, queue pending 0**. Also stripped the lane's leftover `console.time` instrumentation
 
 ## Wave 2 (3 Sep 2026) — and what the four lanes found
 
@@ -322,21 +322,19 @@ and belongs in T12/T13/T14's briefs or in the gate.
 - **Where R-9's `(contract, department)` scope comes from** is named by neither `spec.md` §5 nor
   README §6. The spec makes it reachable, not specified.
 
-## The harness: seed-heavy spec files interfere with each other (3 Sep 2026, NOT DIAGNOSED)
+## One test database, one vitest at a time (3 Sep 2026)
 
-**The symptom, reproduced many times.** Every seed gate passes when its file is the ONLY one
-in the vitest invocation, and fails when it shares a run with another seed-heavy file:
+**The api suite is green.** `pnpm -C api exec vitest run test/gates test/invariants test/cases
+test/authz test/platform`, with nothing else running: **93 files, 2,512 tests, 0 failures.**
 
-| Run | Result |
-|---|---|
-| `gates/p2/seed-idempotent.spec.ts` alone | **7/7** |
-| `gates/p2/seed-phosphate-plan-matches-fixture.spec.ts` alone | **7/7** |
-| `gates/p1/seed-idempotent.spec.ts` alone | **10/10** |
-| `gates/p0` + `gates/p1` + `gates/p2` + `invariants` + `cases` together | p0 13/13 red, p1 7/10 red |
-| `gates/p0/seed-idempotent` + `gates/p2/seed-idempotent` together | 4 red |
+That number is here because getting it cost an hour, and the reason is worth writing down
+plainly so the next session does not pay it again.
 
-**The failures are never assertions.** They are always database errors that only a
-half-applied seed can produce, and they move around between runs:
+**What happened.** Two vitest invocations were running against `tajwal_test` at the same time —
+an implementer lane verifying its own work, and the orchestrator verifying the same work. The
+harness truncates every business table in a `beforeEach` (`test/setup.ts`), so one process's
+`TRUNCATE` lands inside the other's `seedAll()`. The failures are never assertions; they are
+whatever the half-applied seed happens to violate next, and they move between runs:
 
 ```
 insert or update on table "role_permission" violates foreign key constraint
@@ -347,50 +345,35 @@ conflicting key value violates exclusion constraint "user_role_no_overlap"
 deadlock detected                              ← inside truncateAll's TRUNCATE
 ```
 
-The first one is the most informative: `role_permission` cannot reference a `permission` row
-that does not exist unless something removed it BETWEEN `seedPermissions()` and
-`seedRolePermissions()`, two consecutive awaits in `seedAll()`. The only thing in the harness
-that removes it is `truncateAll()`.
+The first is the tell: `role_permission` cannot reference a `permission` row that does not
+exist unless something removed it between two consecutive awaits in `seedAll()`.
 
-**What changed, and what did not.** `api/vitest.config.ts` has set `fileParallelism: false`
-since phase 0, and phase 1's gate ran 20 files green under it — so whatever this is, it is
-LATENT and phase 2 did not introduce it. What phase 2 changed is the DURATION of `seedAll()`:
-about 2 s before this phase, and **17–20 s** on a from-scratch database now (the generator's
-3,224 `pattern_day` cells, 297 assignment segments and eleven real flips through the flip
-service). If the mechanism is a window, phase 2 widened it from 2 s to 20 s. Phase 5's seed
-will be larger again.
+Four runs of one file reported 13, 6, 3 and 4 failures. **Every one was this.** An earlier
+version of this section called it a latent harness flaw and told P2-T15 to fix it first; that
+was wrong and is retracted. `api/vitest.config.ts`'s `fileParallelism: false` does its job.
+`pnpm gate` in ONE process is a trustworthy signal.
 
-**NOT DIAGNOSED, and deliberately not guessed at.** The obvious candidate — two vitest
-workers seeding one database concurrently — is exactly what `fileParallelism: false` exists to
-prevent, and the experiment that would have confirmed or refuted it (forcing a single fork)
-could not be run: from roughly 16:50 every foreground `vitest run` in this session began
-returning a non-zero exit with NO OUTPUT AT ALL — not the test summary, not an error, and not
-even an `echo` chained after it, with the redirect target left empty at 0 bytes. `vitest
---version` worked throughout; PostgreSQL was healthy with no stuck sessions and no ungranted
-locks; ~4.7 GB of memory was free and swap was empty. One earlier whole-surface run exited
-**137** (SIGKILL) after printing only its header. So the tooling failure and the interference
-could not be told apart, and the mechanism is left open rather than asserted.
+**Three rules, each learned the expensive way:**
 
-**Two things a later session must not repeat, both learned the expensive way:**
+1. **One vitest at a time against `tajwal_test`.** If an implementer lane is verifying, do not
+   verify alongside it — wait, or point one of them at a different `TEST_DATABASE_URL`. Phase 1
+   already established the mechanism for that (`tajwal_test_l1`…`l8`), and about twenty of those
+   databases are still on the server.
+2. **Never run `pnpm db:reset` while any vitest is alive.**
+   `api/src/platform/db/reset.cli.ts` reads `TEST_DATABASE_URL` as well as `DATABASE_URL` and
+   drops BOTH databases `WITH (FORCE)`, terminating every open connection. Doing it once, to
+   time the seed, produced `database "tajwal_test" does not exist` in the middle of a run.
+3. **A SIGKILLed run poisons the next one.** Its backends can still hold locks and the next
+   run's `TRUNCATE` deadlocks against them. Before believing a red run, check
+   `SELECT count(*) FROM pg_stat_activity WHERE datname = 'tajwal_test'`.
 
-1. **Never run `pnpm db:reset` while any vitest is alive.** `api/src/platform/db/reset.cli.ts`
-   reads `TEST_DATABASE_URL` as well as `DATABASE_URL` and drops BOTH databases
-   `WITH (FORCE)`, which terminates every open connection. Doing it once, to time the seed,
-   produced four consecutive runs of the same file reporting 13, 6, 3 and 4 failures and a
-   `database "tajwal_test" does not exist` mid-run — and cost an hour of chasing a defect in
-   a lane's code that was not there.
-2. **A SIGKILLed run poisons the next one.** Its backends can still hold locks, and the next
-   run's `TRUNCATE` deadlocks against them. Check
-   `SELECT count(*) FROM pg_stat_activity WHERE datname = 'tajwal_test'` before believing a
-   red run.
-
-**What P2-T15 must therefore do before it records anything.** Run each seed gate in its own
-vitest invocation, or fix this first. `pnpm gate` in one process is not currently a
-trustworthy signal, and neither is `pnpm gate:phase`. Phase 1's own notes already record the
-mechanism this project used when it needed isolation — per-lane databases
-`tajwal_test_l1…l8` through `TEST_DATABASE_URL` — and about twenty of them are still on the
-server; whether the answer is that, an advisory lock around `truncateAll()` plus the test
-body, or `poolOptions.forks.singleFork`, is the first decision of that task.
+**One thing phase 2 did change, and it is real.** `seedAll()` went from about 2 s to **17–20 s**
+on a from-scratch database while T11-2 was being written — the generator's 3,224 `pattern_day`
+cells, 297 assignment segments and eleven real flips. PD-102 brought it back to **2.0 s fresh,
+1.2 s repeat** by stopping the seed warming a cache that every read refreshes anyway. It matters
+because the harness truncates and reseeds PER TEST: at 20 s a seed, phase 0's thirteen-case seed
+gate alone would spend four minutes seeding. Phase 5's seed will be larger again, and the same
+discipline applies — measure `pnpm db:seed` when it grows.
 
 ## Implementer log (from PD-98, 3 Sep 2026)
 
