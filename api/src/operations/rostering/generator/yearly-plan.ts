@@ -1,7 +1,7 @@
-import { ulid } from 'ulid'
 import type { GenerateSummary } from '@tajwal/contracts'
 import type { Tx } from '../../../platform/db/tx.js'
 import { inTransaction } from '../../../platform/db/tx.js'
+import { UlidRowIds, type RowIdSource } from '../row-ids.js'
 import type { ShiftWindow } from './boundary.js'
 import { applyHolidayCalendar, expandCycle, type CycleSegmentInput, type GeneratedDay } from './cycle.js'
 import { drainRefreshQueue } from '../projections/drain.js'
@@ -42,6 +42,11 @@ export type GeneratePatternsRequest = {
   patternCodes: readonly string[]
   /** Internal escape hatch for staging a version bump; the HTTP contract has no field for it. */
   generatorVersion?: number
+  /**
+   * Where new `roster_pattern` ids come from. Omitted everywhere except `pnpm db:seed`,
+   * which passes a derived source so a from-scratch re-seed reproduces every id (PD-100).
+   */
+  ids?: RowIdSource
 }
 
 type CycleRow = {
@@ -150,8 +155,24 @@ async function insertPattern(
   tx: Tx,
   cycle: CycleRow,
   args: { code: string; periodKind: string; periodStart: string; periodEnd: string; crewOffset: number; generatorVersion: number },
+  ids: RowIdSource,
 ): Promise<string> {
-  const id = ulid()
+  // The key is the pattern's own BR-14 identity plus the generator version that produced
+  // it — the same tuple `findLivePattern` looks it up by, extended by the one column a
+  // bumped version retires the old row over. A derived source therefore reproduces the id
+  // a from-scratch re-seed had before (PD-100); `UlidRowIds` ignores it.
+  const id = ids.newId(
+    'roster_pattern',
+    [
+      cycle.legal_entity_id,
+      cycle.scope_site_id,
+      cycle.scope_department_id ?? '',
+      args.code,
+      args.periodKind,
+      args.periodStart,
+      String(args.generatorVersion),
+    ].join(':'),
+  )
   await tx.query(
     `INSERT INTO roster_pattern
        (id, legal_entity_id, scope_site_id, scope_department_id, code, name_ar,
@@ -270,6 +291,7 @@ function summarize(rosterPatternId: string, code: string, crewOffset: number, da
 /** `generateFromCycle` (`operations/rostering/index.ts`) and `CycleService.generate` both call this. */
 export async function generatePatternsFromCycle(request: GeneratePatternsRequest): Promise<GenerateSummary> {
   return inTransaction(async (tx) => {
+    const ids = request.ids ?? UlidRowIds
     const cycle = await loadCycle(tx, request.cycleId)
     const shifts = await loadShifts(tx, cycle.shift_sequence)
     const generatorVersion = request.generatorVersion ?? GENERATOR_VERSION
@@ -282,7 +304,7 @@ export async function generatePatternsFromCycle(request: GeneratePatternsRequest
     // shape that can possibly have a live `pattern_assignment` pointing at it yet, and
     // therefore the only shape whose `pattern_day` upsert below could enqueue anything
     // `rostering_enqueue_from_pattern_day` (0201) would find a contract for. A pattern this
-    // call just `insertPattern()`-ed (fresh `ulid()`, `created = true` below — first-ever
+    // call just `insertPattern()`-ed (a fresh id, `created = true` below — first-ever
     // generation OR the fresh row a generator_version bump replaces its retired
     // predecessor with) cannot be assigned to anybody: nothing could have referenced an id
     // that did not exist before this transaction. Tracked so the drain after the loop is
@@ -338,14 +360,19 @@ export async function generatePatternsFromCycle(request: GeneratePatternsRequest
           // deleted — its pattern_day rows are not touched by this call at all.
           await tx.query('UPDATE roster_pattern SET retired_at = now() WHERE id = $1', [existing.id])
         }
-        patternId = await insertPattern(tx, cycle, {
-          code,
-          periodKind: request.periodKind,
-          periodStart: request.from,
-          periodEnd: request.to,
-          crewOffset,
-          generatorVersion,
-        })
+        patternId = await insertPattern(
+          tx,
+          cycle,
+          {
+            code,
+            periodKind: request.periodKind,
+            periodStart: request.from,
+            periodEnd: request.to,
+            crewOffset,
+            generatorVersion,
+          },
+          ids,
+        )
         created = true
       }
 

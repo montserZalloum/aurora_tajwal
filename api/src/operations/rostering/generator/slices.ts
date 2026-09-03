@@ -1,7 +1,7 @@
-import { ulid } from 'ulid'
 import type { PatternRow } from '@tajwal/contracts'
 import type { Tx } from '../../../platform/db/tx.js'
 import { inTransaction } from '../../../platform/db/tx.js'
+import { UlidRowIds, type RowIdSource } from '../row-ids.js'
 import type { GeneratedDay } from './cycle.js'
 
 /**
@@ -88,8 +88,21 @@ async function insertSlice(
   yearly: YearlyPatternRow,
   periodStart: string,
   periodEnd: string,
+  ids: RowIdSource,
 ): Promise<string> {
-  const id = ulid()
+  // The key is the slice's own BR-14 identity — the tuple `findLiveSlice` looks it up by —
+  // so a derived source reproduces the id a from-scratch re-seed had before (PD-100).
+  const id = ids.newId(
+    'roster_pattern',
+    [
+      yearly.legal_entity_id,
+      yearly.scope_site_id,
+      yearly.scope_department_id ?? '',
+      yearly.code,
+      'monthly_slice',
+      periodStart,
+    ].join(':'),
+  )
   await tx.query(
     `INSERT INTO roster_pattern
        (id, legal_entity_id, scope_site_id, scope_department_id, code, name_ar, name_en,
@@ -178,8 +191,14 @@ async function readSliceRow(tx: Tx, id: string): Promise<PatternRow> {
 export async function sliceYearlyPlanFromPattern(request: {
   patternId: string
   months: readonly string[]
+  /**
+   * Where new slice ids come from. Omitted everywhere except `pnpm db:seed`, which passes a
+   * derived source so a from-scratch re-seed reproduces every id (PD-100).
+   */
+  ids?: RowIdSource
 }): Promise<PatternRow[]> {
   return inTransaction(async (tx) => {
+    const ids = request.ids ?? UlidRowIds
     const yearly = await loadYearlyPattern(tx, request.patternId)
     const results: PatternRow[] = []
 
@@ -189,7 +208,7 @@ export async function sliceYearlyPlanFromPattern(request: {
       const days = await daysOfMonth(tx, yearly.id, periodStart, periodEnd)
 
       let sliceId = await findLiveSlice(tx, yearly, periodStart)
-      sliceId ??= await insertSlice(tx, yearly, periodStart, periodEnd)
+      sliceId ??= await insertSlice(tx, yearly, periodStart, periodEnd, ids)
 
       await upsertDays(tx, sliceId, days)
       results.push(await readSliceRow(tx, sliceId))

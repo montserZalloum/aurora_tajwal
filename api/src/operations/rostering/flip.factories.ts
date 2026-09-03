@@ -7,6 +7,7 @@ import { createApprovalReopenSource } from './flip/approval-reopen-source.js'
 import { createPayImpactEvaluator } from './flip/pay-impact.js'
 import { previewFlip } from './flip/preview.js'
 import type { FlipService, ListResult } from './index.js'
+import type { RowIdSource } from './row-ids.js'
 
 /** P2-T10 owns this file: the flip preview, the confirm and the transition-day rules. */
 
@@ -20,8 +21,18 @@ const FLIP_EVENT_COLUMNS = `
 
 const SCOPE_COLUMNS = { legal_entity: 'legal_entity_id' } as const
 
-export function createFlipService(): FlipService {
-  const deps = { approvals: createApprovalReopenSource(), payImpact: createPayImpactEvaluator() }
+/**
+ * `overrides.ids` is passed by `pnpm db:seed` and by nothing else: spec §6 has the seed
+ * open its second assignment segments THROUGH THIS SERVICE, and a seed's ids have to be
+ * reproducible from scratch (PD-100, `row-ids.ts`). Every HTTP caller omits it and gets
+ * ULIDs.
+ */
+export function createFlipService(overrides?: { ids?: RowIdSource }): FlipService {
+  const deps = {
+    approvals: createApprovalReopenSource(),
+    payImpact: createPayImpactEvaluator(),
+    ...(overrides?.ids ? { ids: overrides.ids } : {}),
+  }
 
   return {
     async preview(input, ctx: WriteContext) {

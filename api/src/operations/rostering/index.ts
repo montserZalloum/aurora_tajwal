@@ -321,3 +321,6 @@ export { createHolidayService, createSpecialPeriodService } from './calendar.fac
 export { createDeclarationService } from './declaration.factories.js'
 export { createProjectionService } from './projections/projection.factories.js'
 export { createFlipService } from './flip.factories.js'
+
+/** The id seam (PD-100). Declared in its own file so the write paths can import it. */
+export { UlidRowIds, type RowIdSource } from './row-ids.js'

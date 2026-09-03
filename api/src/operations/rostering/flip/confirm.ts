@@ -1,4 +1,3 @@
-import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
@@ -12,6 +11,7 @@ import { Repository, type WriteContext } from '../../../platform/db/repository.j
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { ApprovalReopenSource, PayImpactEvaluator } from '../index.js'
 import { refreshRosteringProjection } from '../index.js'
+import { UlidRowIds, type RowIdSource } from '../row-ids.js'
 import { computeFlipPreview, periodOf } from './preview.js'
 import { setFlipConfirmFlag } from './transition.js'
 
@@ -125,6 +125,7 @@ class ConfirmAssignmentRepository extends Repository<Record<string, unknown>> {
     patternId: string
     effectiveFrom: string
     flipEventId: string
+    ids: RowIdSource
     ctx: WriteContext
   }): Promise<void> {
     await this.writeAudited({ ...args.ctx, action: 'create' }, async (tx) => {
@@ -135,7 +136,9 @@ class ConfirmAssignmentRepository extends Repository<Record<string, unknown>> {
          VALUES ($1, $2, $3, $4, $5, $6::date, NULL, $7, $8, $9)
          RETURNING *`,
         [
-          ulid(),
+          // (contract, first day) is the segment's own identity: `pattern_assignment`'s
+          // EXCLUDE already refuses a second segment covering that day for that contract.
+          args.ids.newId('pattern_assignment', `${args.contractId}:${args.effectiveFrom}`),
           args.personId,
           args.contractId,
           args.departmentId,
@@ -228,6 +231,12 @@ async function contractDepartment(tx: Tx, contractId: string): Promise<ContractD
 export type ConfirmDeps = {
   approvals: ApprovalReopenSource
   payImpact: PayImpactEvaluator
+  /**
+   * Where the three rows a confirm writes get their ids. Omitted everywhere except
+   * `pnpm db:seed`, which passes a derived source so a from-scratch re-seed reproduces
+   * every `flip_event`, `pattern_assignment` and `transition_day_override` id (PD-100).
+   */
+  ids?: RowIdSource
 }
 
 export async function confirmFlip(
@@ -272,7 +281,15 @@ export async function confirmFlip(
   }
 
   const report = stored.report
-  const flipEventId = ulid()
+  const ids = deps.ids ?? UlidRowIds
+  // A flip is identified by what it decided: this scope, on this date, onto this pattern.
+  // A second, genuinely different flip of the same scope on the same day onto the same
+  // pattern is not a thing the seed does; under a derived source it would collide on the
+  // primary key and say so, which is the honest failure (PD-100).
+  const flipEventId = ids.newId(
+    'flip_event',
+    `${report.scope_kind}:${report.scope_ref}:${report.effective_from}:${report.new_pattern_id}`,
+  )
 
   return inTransaction(async (tx) => {
     const assignments = new ConfirmAssignmentRepository()
@@ -314,6 +331,7 @@ export async function confirmFlip(
         patternId: report.new_pattern_id,
         effectiveFrom: report.effective_from,
         flipEventId,
+        ids,
         ctx,
       })
 
@@ -325,7 +343,9 @@ export async function confirmFlip(
             flip_event_id)
          VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8, $9, $10, $11)`,
         [
-          ulid(),
+          // `transition_day_override` is UNIQUE (employment_contract_id, date) — the row's
+          // own identity, so the key is that pair and nothing else.
+          ids.newId('transition_day_override', `${day.employment_contract_id}:${day.date}`),
           day.employment_contract_id,
           day.date,
           day.seconds,
