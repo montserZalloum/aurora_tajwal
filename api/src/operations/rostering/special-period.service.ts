@@ -6,6 +6,7 @@ import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { inTransaction } from '../../platform/db/tx.js'
 import { onlyRow, withSpecialPeriodOverlapMapped, type Queryable } from './calendar-support.js'
 import type { ListResult, SpecialPeriodService } from './index.js'
+import { drainRefreshQueue } from './projections/drain.js'
 
 /**
  * `special_period_adjustment` (FR-ROS-5a, BR-17, PD-9; phase-2 spec §1.4, §2.5; migration
@@ -89,6 +90,10 @@ class SpecialPeriodRepository extends Repository<SpecialPeriodRow> {
               ctx.actorId,
             ],
           )
+          // spec §2.4: 0201's trigger enqueues `(contract, period)` for every assignment
+          // whose pattern falls inside this window's scope — drain on this tx before the
+          // request returns, same as the holiday path.
+          await drainRefreshQueue(tx)
           return await readSpecialPeriodRow(tx, id)
         },
         {
@@ -134,6 +139,7 @@ class SpecialPeriodRepository extends Repository<SpecialPeriodRow> {
               input.unconfirmed,
             ],
           )
+          await drainRefreshQueue(tx)
           return await readSpecialPeriodRow(tx, id)
         },
         {

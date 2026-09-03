@@ -18,6 +18,7 @@ import {
   type Queryable,
 } from './calendar-support.js'
 import type { HolidayService, ListResult } from './index.js'
+import { drainRefreshQueue } from './projections/drain.js'
 
 /**
  * `holiday_calendar` / `holiday` / `client_holiday_recognition` (BR-22, FR-FRI-11;
@@ -164,6 +165,12 @@ class HolidayRepository extends Repository<HolidayRow> {
           // the response is of patterns actually converted — never of patterns whose
           // period merely contains the date.
           await convertPatternDaysToHoliday(tx, legalEntityId, input.date)
+          // spec §2.4: the interactive path awaits its own refresh. The conversion above
+          // dirtied `pattern_day`, which 0201's trigger enqueued as
+          // `(contract, period)` pairs for every contract assigned to an affected pattern
+          // on that date — drain them on THIS tx before the request returns, or the caller
+          // gets 200 with the stored المطلوب still holding the old number.
+          await drainRefreshQueue(tx)
           return await readHolidayRow(tx, id)
         },
         async () => findExistingHoliday(input.calendar_id, input.date),
@@ -207,6 +214,10 @@ class HolidayRepository extends Repository<HolidayRow> {
             ],
           )
           await convertPatternDaysToHoliday(tx, legalEntityId, input.date)
+          // spec §2.4: both the revert (old date) and the conversion (new date) above
+          // dirty `pattern_day`, so one drain after both — same tx — catches whichever
+          // (or both) actually moved a day's kind.
+          await drainRefreshQueue(tx)
           return await readHolidayRow(tx, id)
         },
         async () => findExistingHoliday(input.calendar_id, input.date),
@@ -258,6 +269,9 @@ class HolidayRepository extends Repository<HolidayRow> {
         id,
       ])
       await revertPatternDaysFromHoliday(tx, legalEntityId, before.date)
+      // spec §2.4: archival reverts pattern_day just as surely as create/update convert
+      // it, so it dirties the same queue rows and owes the same drain.
+      await drainRefreshQueue(tx)
       return await readHolidayRow(tx, id)
     })
   }

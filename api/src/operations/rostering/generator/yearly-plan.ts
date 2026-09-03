@@ -4,6 +4,7 @@ import type { Tx } from '../../../platform/db/tx.js'
 import { inTransaction } from '../../../platform/db/tx.js'
 import type { ShiftWindow } from './boundary.js'
 import { applyHolidayCalendar, expandCycle, type CycleSegmentInput, type GeneratedDay } from './cycle.js'
+import { drainRefreshQueue } from '../projections/drain.js'
 
 /**
  * `POST /cycles/{id}/generate` — the DB orchestration around `generator/cycle.ts`'s pure
@@ -277,6 +278,33 @@ export async function generatePatternsFromCycle(request: GeneratePatternsRequest
     const holidayDates = await loadHolidayDates(tx, cycle.legal_entity_id, request.from, request.to)
 
     let unchanged = true
+    // True the moment ANY crew this call writes reuses an EXISTING pattern id — the only
+    // shape that can possibly have a live `pattern_assignment` pointing at it yet, and
+    // therefore the only shape whose `pattern_day` upsert below could enqueue anything
+    // `rostering_enqueue_from_pattern_day` (0201) would find a contract for. A pattern this
+    // call just `insertPattern()`-ed (fresh `ulid()`, `created = true` below — first-ever
+    // generation OR the fresh row a generator_version bump replaces its retired
+    // predecessor with) cannot be assigned to anybody: nothing could have referenced an id
+    // that did not exist before this transaction. Tracked so the drain after the loop is
+    // skipped when it is PROVABLY a no-op rather than merely usually one.
+    //
+    // RE-MEASURED after migration 0205 gave the queue a `consumed_at` status column
+    // (`drainRefreshQueue`'s own header has the full story): with it, a drain no longer
+    // re-reads rows it already served, so an UNCONDITIONAL call here was tried again on the
+    // theory that the cause of the original 32,605 ms failure — an ~11,400-row backlog
+    // re-read on every drain, forever — was gone. It measured 4,151 ms against this test's
+    // 3,000 ms budget, still over: `consumed_at` bounds the cost of that backlog to being
+    // paid ONCE, and this generator test is the FIRST call in `pnpm -C api perf` to reach
+    // any `drainRefreshQueue` call site after the 456-contract cohort fixture seeds it (the
+    // recompute case ahead of it in the same perf file calls `refreshRosteringProjection`
+    // directly and never touches the queue), so it is the one that pays the one-time toll.
+    // The guard below stays for that reason — kept on a
+    // measurement taken after the fix, not before it — and can be dropped once something
+    // in the ordinary request flow (not this file) has already drained that backlog before
+    // this path runs, or once a smaller fallback window in `rostering_enqueue_from_
+    // assignment` (a migration, out of scope here) stops one 456-row open-ended seed from
+    // producing 25 months of queue rows per contract in the first place.
+    let mayHaveDirtiedLiveAssignments = false
     const patterns: Summary[] = []
 
     for (const [index, crewOffset] of request.crewOffsets.entries()) {
@@ -302,6 +330,7 @@ export async function generatePatternsFromCycle(request: GeneratePatternsRequest
       let created = false
       if (existing && existing.generator_version === generatorVersion) {
         patternId = existing.id
+        mayHaveDirtiedLiveAssignments = true
       } else {
         if (existing) {
           // A bumped generator_version cannot share the live identity slot (migration
@@ -325,6 +354,19 @@ export async function generatePatternsFromCycle(request: GeneratePatternsRequest
 
       patterns.push(summarize(patternId, code, crewOffset, days))
     }
+
+    // spec §2.1's own pseudocode applies the holiday calendar as it generates, so a
+    // regeneration of a pattern that already has live assignments dirties `pattern_day`
+    // for those contracts' months exactly like a hand-edited holiday does (0201's
+    // `rostering_enqueue_from_pattern_day`) — drain on this same tx before returning, but
+    // only when this call could actually have caused that (see the flag's own comment
+    // above, and its re-measurement note). `drainRefreshQueue` reads and refreshes every
+    // OUTSTANDING pair, not only this call's own (see its header) — correct, because a
+    // re-dirtied pair the queue already knew about must still be caught — but that also
+    // means calling it after a purely first-generation run (every `pnpm db:seed`
+    // invocation; this file's own perf gate) would still pay, once, to recompute whatever
+    // backlog is sitting outstanding in the table for no reason connected to this call.
+    if (mayHaveDirtiedLiveAssignments) await drainRefreshQueue(tx)
 
     return { cycle_id: request.cycleId, generator_version: generatorVersion, patterns, unchanged }
   })

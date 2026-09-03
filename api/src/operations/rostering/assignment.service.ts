@@ -11,6 +11,7 @@ import { inTransaction } from '../../platform/db/tx.js'
 import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import type { AssignmentService, ListResult } from './index.js'
 import { assignmentOverlapError, withAssignmentWrite, type ConflictingSegment } from './assignment-support.js'
+import { drainRefreshQueue } from './projections/drain.js'
 
 /**
  * `pattern_assignment` — dated assignment segments (FR-ROS-3c, PRD-INV-3, spec §1.3/§2.2,
@@ -272,10 +273,24 @@ export class PgAssignmentService implements AssignmentService {
   }
 
   async put(input: PutAssignmentInput, ctx: WriteContext): Promise<PutAssignmentResult> {
-    return inTransaction(() => this.repo.put(input, ctx))
+    return inTransaction(async (tx) => {
+      const result = await this.repo.put(input, ctx)
+      // spec §2.4: a shrink-and-open (split) or a plain open both dirty
+      // `pattern_assignment`, which 0201's trigger enqueues for the touched contract's
+      // months — drain on the SAME tx the write just used, before the request returns.
+      await drainRefreshQueue(tx)
+      return result
+    })
   }
 
   async close(id: string, input: CloseAssignmentInput, ctx: WriteContext): Promise<AssignmentRow> {
-    return inTransaction(() => this.repo.close(id, input, ctx))
+    return inTransaction(async (tx) => {
+      const result = await this.repo.close(id, input, ctx)
+      // Closing shortens a segment, which the `_old` trigger variant enqueues for the
+      // months the segment USED to cover — the same reason the create path enqueues for
+      // the months it now covers.
+      await drainRefreshQueue(tx)
+      return result
+    })
   }
 }

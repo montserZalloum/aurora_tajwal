@@ -45,7 +45,7 @@ type StoredKeyRow = {
   response_status: number | null
   response_body: unknown
   request_hash: string
-  state: 'in_flight' | 'complete'
+  state: 'in_flight' | 'complete' | 'released'
 }
 
 /** Key-sorted JSON so two structurally-equal bodies hash identically. */
@@ -92,8 +92,28 @@ async function claim(args: ClaimArgs): Promise<'won' | StoredKeyRow> {
 
   const existing = await fetchRow(args.key, args.actorId)
   // The conflict just proved a row exists; a missing read here is a lost race
-  // against a same-tick DELETE (release()) rather than a real absence.
+  // against a same-tick write rather than a real absence.
   if (!existing) return claim(args)
+
+  // A RELEASED row is a claim whose handler threw: the key is free again, and the
+  // caller in front of us is the genuine retry it was released for. Take it over in
+  // one statement, guarded on the state we read, so two retries racing produce one
+  // winner and one ordinary conflict rather than two handlers running (P2-FIX-01).
+  if (existing.state === 'released') {
+    const { rows: taken } = await appPool().query<{ key: string }>(
+      `UPDATE idempotency_key
+          SET state = 'in_flight', method = $3, path = $4, request_hash = $5,
+              trace_id = $6, response_status = NULL, response_body = NULL,
+              completed_at = NULL, created_at = now()
+        WHERE key = $1 AND actor_id = $2 AND state = 'released'
+        RETURNING key`,
+      [args.key, args.actorId, args.method, args.path, args.hash, args.traceId],
+    )
+    if (taken.length > 0) return 'won'
+    const afterRace = await fetchRow(args.key, args.actorId)
+    return afterRace ?? claim(args)
+  }
+
   return existing
 }
 
@@ -121,12 +141,30 @@ async function markComplete(key: string, actorId: string, status: number, body: 
   )
 }
 
-/** The winner's handler failed: the claim is released so a genuine retry is not stuck forever. */
+/**
+ * The winner's handler failed: the claim is released so a genuine retry is not stuck.
+ *
+ * A STATE, never a DELETE (migration 0206, P2-FIX-01). This function used to issue
+ * `DELETE FROM idempotency_key`, which the application role has no grant for anywhere
+ * (INV-10) — so the delete threw, its rejection REPLACED the handler's own error, and every
+ * domain refusal raised under an `Idempotency-Key` reached the caller as
+ * `500 permission denied for table idempotency_key`. It had never run in a test: phase 0's
+ * suite covers the success path and the key conflict, and a key conflict is raised before
+ * the handler runs.
+ *
+ * It is also `void` on purpose. Releasing the claim is bookkeeping; the caller is owed the
+ * error the HANDLER raised, and a failure to tidy up must never become the answer they get.
+ */
 async function release(key: string, actorId: string): Promise<void> {
-  await appPool().query(
-    "DELETE FROM idempotency_key WHERE key = $1 AND actor_id = $2 AND state = 'in_flight'",
-    [key, actorId],
-  )
+  try {
+    await appPool().query(
+      "UPDATE idempotency_key SET state = 'released' WHERE key = $1 AND actor_id = $2 AND state = 'in_flight'",
+      [key, actorId],
+    )
+  } catch {
+    // Swallowed deliberately — see above. The claim stays `in_flight` and expires on its
+    // own rather than standing in front of the error the caller actually needs to read.
+  }
 }
 
 function conflictError(key: string): DomainError {

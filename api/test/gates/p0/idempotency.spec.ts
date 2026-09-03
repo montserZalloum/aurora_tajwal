@@ -203,3 +203,93 @@ describe('phase-0 gate · Idempotency-Key', () => {
     }
   })
 })
+
+// ============ the failing handler, which nothing above ever runs (P2-FIX-01)
+
+/**
+ * `release()` — the interceptor's error path — had never been executed by a test.
+ *
+ * Every case above is a success path or a key conflict, and a key conflict is raised
+ * BEFORE the handler runs, so the `catchError` branch that calls `release()` was
+ * unreachable from this file. It is reachable from production on the first domain error
+ * any caller hits while sending an `Idempotency-Key`.
+ *
+ * What it did there: `release()` issued `DELETE FROM idempotency_key`, the application role
+ * has no DELETE grant on any table (INV-10, deliberately blanket), so the DELETE itself
+ * threw — and because the rejection replaced the original error, the caller received a 500
+ * `permission denied for table idempotency_key` in place of the 4xx the handler actually
+ * raised. A control that is present, never exercised, and wrong in the direction that hides
+ * the cause.
+ *
+ * Found by P2-T10's lane, which could not edit the platform and routed around it in its own
+ * controller instead — the workaround is removed with this fix.
+ */
+describe('phase-0 gate · Idempotency-Key, when the handler fails', () => {
+  let app!: TestApp
+  let agent!: Agent
+
+  beforeEach(async () => {
+    app = await createTestApp()
+    agent = (await app.asStaff()).agent
+  })
+
+  afterEach(async () => {
+    await app?.close()
+  })
+
+  it("returns the handler's own error, not the release path's", async () => {
+    const code = `REL-${Date.now().toString(36).toUpperCase()}`
+    const body = { domain: 'payroll', code, name_ar: 'سبب تجريبي' }
+
+    const first = await postReasonCode(agent, `key-rel-1-${code}`, body)
+    expect(first.status, first.text).toBe(201)
+
+    // A DIFFERENT key, so the interceptor claims it, runs the handler, and the handler
+    // fails on the duplicate. That is the only route to `release()`.
+    const second = await postReasonCode(agent, `key-rel-2-${code}`, body)
+    const envelope = second.body as ErrorEnvelope
+
+    // The property under test is WHOSE error comes back, not which status it carries.
+    // `POST /reason-codes` not translating its own unique violation into a domain 409 is a
+    // separate, pre-existing gap in that controller — this case is about the interceptor
+    // replacing whatever the handler raised with a permission error of its own.
+    expect(
+      envelope.message_en,
+      'the caller is owed the handler\'s failure, not the interceptor\'s bookkeeping',
+    ).toContain('reason_code')
+    expect(
+      envelope.message_en,
+      'and never `permission denied for table idempotency_key` — release() must not speak',
+    ).not.toContain('idempotency_key')
+  })
+
+  it('leaves the key re-usable after the failure, which is what releasing it is for', async () => {
+    const code = `RETRY-${Date.now().toString(36).toUpperCase()}`
+    const key = `key-retry-${code}`
+    const taken = `${code}-TAKEN`
+
+    expect(
+      (await postReasonCode(agent, `${key}-seed`, { domain: 'payroll', code: taken, name_ar: 'سبب' }))
+        .status,
+    ).toBe(201)
+
+    // The body VALIDATES, so the handler runs and fails inside it — the only route to
+    // `release()`. (That this particular controller answers an untranslated unique
+    // violation with a 500 is a separate, pre-existing gap; it is not this case's subject.)
+    await postReasonCode(agent, key, { domain: 'payroll', code: taken, name_ar: 'سبب' })
+
+    const afterFailure = await storedKeys(key)
+    expect(
+      afterFailure[0]?.state,
+      'the claim is RELEASED, not left in_flight — a stuck claim makes every retry wait on ' +
+        'waitForComplete and then time out, and it is not deleted because the app role has ' +
+        'no DELETE grant anywhere (INV-10, migration 0206)',
+    ).toBe('released')
+
+    // The SAME key, now with a body that works: a released claim lets the genuine retry
+    // through, and it is the retry that produces the row.
+    const retried = await postReasonCode(agent, key, { domain: 'payroll', code, name_ar: 'سبب تجريبي' })
+    expect(retried.status, retried.text).toBe(201)
+    expect(await reasonCodeCount(code), 'and the retry created exactly one').toBe(1)
+  })
+})
