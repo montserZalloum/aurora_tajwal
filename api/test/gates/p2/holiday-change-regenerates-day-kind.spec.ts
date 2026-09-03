@@ -3,10 +3,12 @@ import type { Agent } from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   JULY,
+  PHOSPHATE_ANCHOR,
   requiredSecondsOf,
   rosterSecondsOf,
   seedAssignmentFixture,
   seedHolidayFixture,
+  seedCycleFixture,
   seedOrgFixture,
   seedPatternFixture,
   seedShiftTypesFixture,
@@ -633,5 +635,115 @@ describe('phase-2 gate · a holiday change moves the day KIND and nothing else',
       after?.roster_seconds,
       'and the stored roster_hours did not move, in the same row, in the same refresh',
     ).toBe(BASELINE_SECONDS)
+  })
+})
+
+// ============ generation applies the calendar that is already there (spec §2.1)
+
+/**
+ * The other half of the same rule, and the half nothing was asserting.
+ *
+ * Everything above is about a holiday arriving AFTER the days exist: the calendar changes,
+ * `day_kind` follows, `seconds` do not move. spec §2.1's generator pseudocode states the
+ * mirror case as its final step — «apply holiday_calendar: a date that is a holiday becomes
+ * (date, public_holiday, the same seconds)» — for the days that are generated INTO a year
+ * whose holidays are already on file.
+ *
+ * P2-T04's lane reported that it had not implemented that step, reasoning that the
+ * retroactive mechanism above owned it. It does not, and the gap is not symmetrical: the
+ * conversion runs when a HOLIDAY is created, and nothing runs when a PATTERN is. So a plan
+ * generated into a year whose calendar is already populated comes out with every day
+ * `work`, and no later event repairs it.
+ *
+ * That is an ordering trap rather than a visible failure, which is what makes it worth a
+ * test: `pnpm db:seed` (P2-T11) loads holidays and generates the Phosphate plan in whatever
+ * order the seed happens to run them, and one of the two orders silently produces a year
+ * with no public holidays in it at all. Nothing in the corpus fixture would notice — it
+ * carries seconds, and PD-66 leaves seconds alone.
+ */
+describe('phase-2 gate · generating into a year whose holidays already exist', () => {
+  let app: TestApp
+  let agent: Agent
+  let cycleId: string
+  let calendarId: string
+
+  const RANGE_FROM = '2026-01-04'
+  const RANGE_TO = '2026-01-25'
+  /** A Wednesday INSIDE the A-crew's first morning block: a `work` day before the holiday. */
+  const WORKING_HOLIDAY = '2026-01-07'
+  /** Inside the A crew's rest week — `rest` before, and `rest` after (PD-66). */
+  const RESTING_HOLIDAY = '2026-01-14'
+
+  beforeAll(async () => {
+    app = await createTestApp()
+  })
+
+  afterAll(async () => {
+    await app?.close()
+  })
+
+  beforeEach(async () => {
+    const org = await seedOrgFixture()
+    const shifts = await seedShiftTypesFixture({ siteId: org.siteId })
+    const cycles = await seedCycleFixture({ siteId: org.siteId, shifts, anchorDate: PHOSPHATE_ANCHOR })
+    cycleId = cycles.fixedMorningId
+    // The calendar is populated BEFORE anything is generated — the order this test exists for.
+    const calendar = await seedHolidayFixture({
+      dates: [WORKING_HOLIDAY, RESTING_HOLIDAY],
+      unconfirmed: false,
+    })
+    calendarId = calendar.calendarId
+    ;({ agent } = await app.asStaff())
+  })
+
+  it('marks the working day public_holiday and leaves its seconds alone', async () => {
+    expect(calendarId, 'the calendar was seeded before the generate call').toBeTruthy()
+
+    const response = await agent
+      .post(`/api/cycles/${cycleId}/generate`)
+      .send({
+        from: RANGE_FROM,
+        to: RANGE_TO,
+        period_kind: 'date_range',
+        crew_offsets: [0],
+        pattern_codes: ['A1-PH-TEST'],
+      })
+    expect(response.status, response.text).toBe(201)
+
+    const patternId = (response.body as { patterns: Array<{ roster_pattern_id: string }> })
+      .patterns[0]?.roster_pattern_id
+    expect(patternId, 'one crew offset was asked for and one pattern came back').toBeTruthy()
+
+    const working = await patternDayOn(patternId as string, WORKING_HOLIDAY)
+    expect(
+      working?.day_kind,
+      'spec §2.1: a date that is a holiday becomes public_holiday AT GENERATION, not only on change',
+    ).toBe('public_holiday')
+    expect(
+      working?.seconds,
+      'and it CARRIES ITS HOURS — the hours the pattern would have demanded (PRD-INV-22)',
+    ).toBe(43_200)
+  })
+
+  it('leaves a rest day resting — PD-66 holds at generation too', async () => {
+    const response = await agent
+      .post(`/api/cycles/${cycleId}/generate`)
+      .send({
+        from: RANGE_FROM,
+        to: RANGE_TO,
+        period_kind: 'date_range',
+        crew_offsets: [0],
+        pattern_codes: ['A1-PH-TEST'],
+      })
+    expect(response.status, response.text).toBe(201)
+    const patternId = (response.body as { patterns: Array<{ roster_pattern_id: string }> })
+      .patterns[0]?.roster_pattern_id
+
+    const resting = await patternDayOn(patternId as string, RESTING_HOLIDAY)
+    expect(
+      resting?.day_kind,
+      'a holiday converts a WORK day only: the pattern demanded nothing of this one',
+    ).toBe('rest')
+    expect(resting?.seconds, 'and it stays empty').toBe(0)
   })
 })
