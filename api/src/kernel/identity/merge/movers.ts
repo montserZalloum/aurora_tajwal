@@ -228,6 +228,31 @@ const PHASE_1_MOVERS: readonly Mover[] = [
   }),
 ]
 
+/**
+ * Phase 2's movers (P2-T01). Two rostering tables key on a person and both must follow him.
+ *
+ * They are declared HERE rather than in `operations/rostering` for two reasons that pull the
+ * same way. The arrow: `operations` depends on `identity`, never the reverse, so this file
+ * importing a rostering module would invert the one dependency rule CONVENTIONS §1 states
+ * outright. And the property this file's own docstring is protecting — «is it registered?» is
+ * answered by reading one file — survives only while the answer is in one file; a registry
+ * assembled from imports scattered across nine phases is a registry whose gaps are invisible
+ * until `movers-registered.spec.ts` finds them, which is a year of merges too late (PD-68).
+ *
+ * `pattern_assignment.person_id` is a segment of somebody's roster; `roster_pattern.person_id`
+ * is a pattern NAMED AFTER HIM — Phosphate's «KK/ناجح» and «F/طاعي» (case B4). A merge that
+ * left either behind would archive the man while his roster went on pointing at the archived
+ * file, which is A6 again with different tables.
+ *
+ * `rostering_projection` is deliberately absent, and absent by DESIGN rather than by omission:
+ * it carries no person column at all (0201, PD-67). It is a cache of a pure function of the
+ * two tables above, so moving the man moves the inputs and the next refresh is simply right.
+ */
+const PHASE_2_MOVERS: readonly Mover[] = [
+  tableMover({ entity: 'roster_assignments', table: 'pattern_assignment', personColumn: 'person_id' }),
+  tableMover({ entity: 'personal_patterns', table: 'roster_pattern', personColumn: 'person_id' }),
+]
+
 class InMemoryMoverRegistry implements MoverRegistry {
   /** Keyed by table, which is what makes the second registration for one table a throw. */
   private readonly movers = new Map<string, Mover>()
@@ -269,6 +294,7 @@ class InMemoryMoverRegistry implements MoverRegistry {
  */
 const REGISTRY = new InMemoryMoverRegistry()
 for (const mover of PHASE_1_MOVERS) REGISTRY.register(mover)
+for (const mover of PHASE_2_MOVERS) REGISTRY.register(mover)
 
 export function registry(): MoverRegistry {
   return REGISTRY

@@ -147,7 +147,7 @@ describe('INV-10 · append-only tables cannot be updated', () => {
 })
 
 describe('INV-10 · and no routine that reaches past it', () => {
-  it('defines no SECURITY DEFINER function in the public schema', async () => {
+  it('defines no SECURITY DEFINER function in any schema this database owns', async () => {
     // The two layers above assert a PRIVILEGE: `has_table_privilege(app_role, t, 'DELETE')`
     // is false, and a DELETE issued as the app role raises 42501. A SECURITY DEFINER
     // function defeats both without touching either. It runs as its OWNER — the migration
@@ -166,16 +166,26 @@ describe('INV-10 · and no routine that reaches past it', () => {
     // invites the next person to find the next gap: this schema has no legitimate use for
     // privilege escalation, and if one ever arrives it should arrive as a deliberate edit
     // to this list with a written reason, reviewed as the security change it is.
-    const { rows } = await ownerPool().query<{ name: string; owner: string }>(
-      `SELECT p.proname AS name, pg_get_userbyid(p.proowner) AS owner
+    // Widened from `nspname = 'public'` to every schema but the catalogues (P2-T01).
+    // Phase 2's spec asked for a `rostering.flip_confirm()` SECURITY DEFINER to hold the
+    // only INSERT privilege on `transition_day_override`, and a `rostering` schema would
+    // have passed the narrower query without the invariant being any more true — the same
+    // shape of gap this test was written about, one schema qualifier to the left. Phase 2
+    // took the 0009 route instead (a transaction-local setting plus a BEFORE INSERT
+    // trigger, PD-65), so the list is still empty, and now it is empty everywhere.
+    const { rows } = await ownerPool().query<{ schema: string; name: string; owner: string }>(
+      `SELECT n.nspname AS schema, p.proname AS name, pg_get_userbyid(p.proowner) AS owner
          FROM pg_proc p
          JOIN pg_namespace n ON n.oid = p.pronamespace
-        WHERE n.nspname = 'public' AND p.prosecdef
-        ORDER BY p.proname`,
+        WHERE p.prosecdef
+          AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+          AND n.nspname NOT LIKE 'pg_toast%'
+          AND n.nspname NOT LIKE 'pg_temp%'
+        ORDER BY n.nspname, p.proname`,
     )
 
     expect(
-      rows.map((r) => `${r.name} (owner ${r.owner})`),
+      rows.map((r) => `${r.schema}.${r.name} (owner ${r.owner})`),
       'a SECURITY DEFINER routine runs with its owner privileges and can do what the app ' +
         'role is forbidden — including the DELETE the two specs above prove is refused',
     ).toEqual([])
