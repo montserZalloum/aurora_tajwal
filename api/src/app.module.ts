@@ -7,6 +7,13 @@ import { ResolveModule } from './kernel/identity/resolve.module.js'
 import { MergeModule } from './kernel/identity/merge/merge.module.js'
 import { OnboardingModule } from './kernel/identity/onboarding/onboarding.module.js'
 import { MobilizationModule } from './kernel/identity/onboarding/mobilization.module.js'
+import { RosteringGeneratorModule } from './operations/rostering/rostering-generator.module.js'
+import { RosteringPatternModule } from './operations/rostering/rostering-pattern.module.js'
+import { RosteringAssignmentModule } from './operations/rostering/rostering-assignment.module.js'
+import { RosteringCalendarModule } from './operations/rostering/rostering-calendar.module.js'
+import { RosteringDeclarationModule } from './operations/rostering/rostering-declaration.module.js'
+import { RosteringProjectionModule } from './operations/rostering/rostering-projection.module.js'
+import { RosteringFlipModule } from './operations/rostering/rostering-flip.module.js'
 import { LookupsModule } from './kernel/lookups/lookups.module.js'
 import { PriceListModule } from './kernel/org/price-list.module.js'
 import { IamPhase1Module } from './kernel/iam/iam-phase1.module.js'
@@ -60,6 +67,16 @@ import { EventsController } from './platform/sse.js'
   //   LookupsModule    P1-T04 A-6 catalogue · A-5 titles   PriceListModule  P1-T04
   //   IamPhase1Module  P1-T09 A-13 · A-18 · delegations    OnboardingModule P1-T10a
   //   MobilizationModule P1-T10b bulk mobilization
+  //
+  //   Phase 2 registers its seven lane modules here EMPTY, before wave 1 starts, so that
+  //   five lanes running at once never touch this file at all:
+  //   RosteringGeneratorModule   P2-T04 shift types · cycles · generate · slices
+  //   RosteringPatternModule     P2-T05 patterns · days · duplicates
+  //   RosteringAssignmentModule  P2-T06 dated assignment segments
+  //   RosteringCalendarModule    P2-T07 holidays · recognition · special periods
+  //   RosteringDeclarationModule P2-T08 client declaration · mapping · variance
+  //   RosteringProjectionModule  P2-T09 required-hours · roster-hours · transition-days
+  //   RosteringFlipModule        P2-T10 flip preview · confirm · events
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     IdentityModule,
@@ -71,6 +88,13 @@ import { EventsController } from './platform/sse.js'
     LookupsModule,
     PriceListModule,
     IamPhase1Module,
+    RosteringGeneratorModule,
+    RosteringPatternModule,
+    RosteringAssignmentModule,
+    RosteringCalendarModule,
+    RosteringDeclarationModule,
+    RosteringProjectionModule,
+    RosteringFlipModule,
   ],
   controllers: [
     HealthController,

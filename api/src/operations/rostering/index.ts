@@ -299,3 +299,18 @@ export async function sliceYearlyPlan(request: {
 function notImplemented(what: string, task: string, _arguments: unknown): never {
   throw new Error(`${what} is not implemented yet — ${task} owes it (operations/rostering/index.ts)`)
 }
+
+// ------------------------------------------------------------------- the factories
+//
+// One factories file per lane, re-exported here once by the orchestrator before the wave
+// starts (`kernel/org/org.factories.ts` is phase 1's precedent). A controller imports its
+// service factory from THIS file; the lane replaces only the body of its own
+// `*.factories.ts`. Nothing in a wave has a reason to edit this barrel.
+
+export { createShiftTypeService, createCycleService } from './generator.factories.js'
+export { createPatternService } from './pattern.factories.js'
+export { createAssignmentService } from './assignment.factories.js'
+export { createHolidayService, createSpecialPeriodService } from './calendar.factories.js'
+export { createDeclarationService } from './declaration.factories.js'
+export { createProjectionService } from './projections/projection.factories.js'
+export { createFlipService } from './flip.factories.js'
