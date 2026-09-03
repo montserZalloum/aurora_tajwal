@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common'
+import { FlipController } from './flip.controller.js'
 
 /**
  * P2-T10 — POST /flips?preview=true · POST /flips · GET /flips · GET /flips/{id}
@@ -9,5 +10,5 @@ import { Module } from '@nestjs/common'
  * working tree is how a wave loses work. The lane owns only this module's own
  * `controllers` array and the files it imports.
  */
-@Module({ controllers: [] })
+@Module({ controllers: [FlipController] })
 export class RosteringFlipModule {}

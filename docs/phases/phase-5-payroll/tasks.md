@@ -1,6 +1,6 @@
 # Phase 5 — tasks
 
-Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Kimi K3 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours (≤ 2 h each). **Every task that touches a `Money` computation is reviewed line by line by the orchestrator** (`ORCHESTRATION.md` §1, fourth row) — that is most of this phase.
+Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Sonnet 5 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours (≤ 2 h each). **Every task that touches a `Money` computation is reviewed line by line by the orchestrator** (`ORCHESTRATION.md` §1, fourth row) — that is most of this phase.
 
 ## Wave 0 — orchestrator only
 
@@ -11,7 +11,7 @@ Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implem
 | P5-T03 | Failing tests: invariants, case groups E–J, gate specs | orchestrator | T02 | `api/test/invariants/inv-{04,06,11,12,13,14,16,17,20}.spec.ts`, `api/test/cases/{e,f,g,h,i,j}/*.spec.ts` (one file per case, golden numbers from `requirements.md` §10 and the analysis files, **never from the implementation**), `api/test/gates/p5/*.spec.ts`, fixtures under `api/test/fixtures/p5/` | every file exists and is red for the right reason; case ids and requirement lines in `describe` |
 | P5-T04 | Corpus harness skeleton | orchestrator | T02 | `tools/corpus/setup.sh`, `tools/corpus/extract.py` (CLI, fixture writer, money-as-string enforcement), `api/test/corpus/harness.ts` (load, seed, configure, overrides, run, diff, bucket, report), `api/test/corpus/expected-deltas.json` (the ten rows as data), `api/test/gates/p5/corpus-05-maint.spec.ts` (smoke: loads a hand-written 3-row fixture, expects bucket (d) empty) | the venv builds; the smoke test runs end to end and fails on the (still missing) engine |
 
-## Wave 1 — engine core (fan out: ≤ 3 Kimi lanes + Sonnet)
+## Wave 1 — engine core (fan out: Sonnet 5 lanes)
 
 | Id | Title | Owner | Depends | Files | Tests to make green | Notes for the brief |
 |---|---|---|---|---|---|---|
@@ -65,6 +65,6 @@ Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implem
 ## Notes on sequencing
 
 - T06 and T07 share the evaluator's line-building code; T06 lands first, T07 extends. T10 depends on the run's person-level pass (T05) — serialize T05 → T10 if the lanes collide.
-- The corpus extraction (T24, T25) needs only T04 and can run **in parallel with wave 1** — start it early; it is the longest lane and it is Python, which Kimi handles well.
+- The corpus extraction (T24, T25) needs only T04 and can run **in parallel with wave 1** — start it early; it is the longest lane and it is Python, which Sonnet 5 handles well.
 - Bucket (d) burn-down (T27) is iterative: expect several `P5-FIX-nn` commits; each must name the unit, the cell class, and the rule it corrected. A fix that changes a golden number in a case test is wrong by definition — the golden numbers are the corpus.
 - Do not let an implementer edit `expected-deltas.json` or any `exceptions.json`: those are evidence, owned by the orchestrator.

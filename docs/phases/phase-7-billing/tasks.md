@@ -1,6 +1,6 @@
 # Phase 7 — tasks
 
-Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Kimi K3 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours (≤ 2 h each). Money code (pricing, truncation, corrections, profitability sums) is reviewed line by line by the orchestrator whoever wrote it.
+Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Sonnet 5 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours (≤ 2 h each). Money code (pricing, truncation, corrections, profitability sums) is reviewed line by line by the orchestrator whoever wrote it.
 
 ## Wave 0 — orchestrator only
 
@@ -11,7 +11,7 @@ Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implem
 | P7-T03 | Fixtures extraction | orchestrator | — | `tools/fixtures/p7/extract.py` (venv + `openpyxl`, reads `docs/files-sent-from-them/*`), committed JSON under `api/test/fixtures/p7/` per `spec.md` §6 | AMCO golden totals (2,071 / 1,759 / 12,485.5 vs 12,484.9), Maint Sheet1 rows and client plan, GAS/Cementra and JPMC Sheet1 rows, K6 entries present and checksummed |
 | P7-T04 | Failing tests | orchestrator | T01–T03 | `api/test/cases/k/k1…k6-*.spec.ts`, `api/test/invariants/inv-19.spec.ts`, `api/test/gates/p7/*.spec.ts` (list in `gate.md` §2), `api/test/authz/matrix.ts` billing rows (+ external-realm denials), `api/test/perf/profitability.perf.ts`, `app/test/pages/b0{1..7}.spec.tsx` skeletons | every new test is red for the right reason; the matrix generator runs |
 
-## Wave 1 — fan out (≤ 3 Kimi lanes + Sonnet for the rest)
+## Wave 1 — fan out (Sonnet 5 lanes)
 
 | Id | Title | Owner | Depends | Files | Tests to make green | Notes for the brief |
 |---|---|---|---|---|---|---|
@@ -47,7 +47,7 @@ Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implem
 
 ## Notes on sequencing
 
-- T05, T06, T07, T08 are independent once T02 and T04 exist; keep three Kimi lanes on T05–T07 and give T08 to Sonnet.
+- T05, T06, T07, T08 are independent once T02 and T04 exist; keep three Sonnet 5 lanes on T05–T07 and T08.
 - T09 needs all three of T05–T07 landed; do not start it on a partial pricing engine — the "priced twice" test is meaningless without the real chain.
 - T12 can run any time after T05 and is a good filler task while T09 is in review.
 - Wave 3 may start B-3 and B-7 (T13's B-3 half, T16's B-7 half) as soon as T07 and T08 land, if lanes are idle.

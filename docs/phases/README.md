@@ -2,7 +2,7 @@
 
 This folder is the build plan for making Tajwal functional: the PostgreSQL 16 schema, the API, the engines, and the wiring of the existing 81-screen React prototype in `app/` to real data.
 
-Each phase is **one implementation session**: an **Opus 5** orchestrator plans, writes the contracts and the failing tests, dispatches implementation to **Kimi K3 at max effort**, falls back to **Sonnet 5** when Kimi runs out of quota, verifies everything itself, and commits. The model policy and the session protocol are in [`ORCHESTRATION.md`](ORCHESTRATION.md). Repo-wide rules every implementer must follow are in [`CONVENTIONS.md`](CONVENTIONS.md). Recorded decisions and shipped defaults are in [`DECISIONS.md`](DECISIONS.md). Progress lives in [`STATUS.md`](STATUS.md).
+Each phase is **one implementation session**: an **Opus 5** orchestrator plans, writes the contracts and the failing tests, dispatches implementation to **Sonnet 5**, verifies everything itself, and commits. The model policy and the session protocol are in [`ORCHESTRATION.md`](ORCHESTRATION.md). Repo-wide rules every implementer must follow are in [`CONVENTIONS.md`](CONVENTIONS.md). Recorded decisions and shipped defaults are in [`DECISIONS.md`](DECISIONS.md). Progress lives in [`STATUS.md`](STATUS.md).
 
 Phase numbers match the PRD's own phase ids (`docs/PRD.md` §9), so `screens.md`'s *Phase* column and the PRD's exit-gate table map onto these folders one to one.
 
@@ -10,7 +10,7 @@ Phase numbers match the PRD's own phase ids (`docs/PRD.md` §9), so `screens.md`
 
 Paste this as the first message of the new session (it contains the explicit opt-in for multi-agent workflows):
 
-> Read `docs/phases/README.md`, `docs/phases/ORCHESTRATION.md`, `docs/phases/CONVENTIONS.md`, `docs/phases/DECISIONS.md` and `docs/phases/STATUS.md`. Then open the folder of the first phase whose status is not `done` and read all five of its files. Run the preflight in ORCHESTRATION.md and re-run the previous phase's gate before starting. Execute the phase: tests first, Kimi K3 at max effort for implementation, Sonnet 5 fallback on quota failure; you, the orchestrator running on Opus 5, verify and commit per task. You may use a workflow (multi-agent orchestration, up to 15 agents) for the fan-out waves in `tasks.md`. Do not stop until `gate.md` is green or you are blocked on a decision only I can make. Update `STATUS.md` before you finish.
+> Read `docs/phases/README.md`, `docs/phases/ORCHESTRATION.md`, `docs/phases/CONVENTIONS.md`, `docs/phases/DECISIONS.md` and `docs/phases/STATUS.md`. Then open the folder of the first phase whose status is not `done` and read all five of its files. Run the preflight in ORCHESTRATION.md and re-run the previous phase's gate before starting. Execute the phase: tests first, Sonnet 5 for implementation; you, the orchestrator running on Opus 5, verify and commit per task. You may use a workflow (multi-agent orchestration, up to 15 agents) for the fan-out waves in `tasks.md`. Do not stop until `gate.md` is green or you are blocked on a decision only I can make. Update `STATUS.md` before you finish.
 
 ## Phases
 

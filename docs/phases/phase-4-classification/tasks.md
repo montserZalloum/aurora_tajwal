@@ -1,6 +1,6 @@
 # Phase 4 — tasks
 
-Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Kimi K3 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours (≤ 2 h each). Every brief restates: the dependency law (no import from `api/src/money/*`), seconds everywhere, no `Money` in this module, the continuity guard before every persist.
+Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Sonnet 5 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours (≤ 2 h each). Every brief restates: the dependency law (no import from `api/src/money/*`), seconds everywhere, no `Money` in this module, the continuity guard before every persist.
 
 ## Wave 0 — orchestrator only
 
@@ -10,7 +10,7 @@ Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implem
 | P4-T02 | Schema + contracts | orchestrator | T01 | migrations `0400_day_classification.sql`, `0401_person_day_classification.sql`, `0402_midnight_ph_decision_and_runs.sql` (per `spec.md` §1, both `CHECK`s, `UNIQUE`, grants), `packages/contracts/src/classification/{buckets,day-input,source,trace-steps,api}.ts` (Zod), `api/src/operations/classification/index.ts` (public API surface, throwing stubs), the `classification_source` template row in the seed | migrations apply; `pnpm gate` green with stubs; the import rule rejects a test import of `money/*` from this module |
 | P4-T03 | Failing tests | orchestrator | T02 | `api/test/invariants/inv-01.spec.ts`, `api/test/cases/d/d1-…d7-*.spec.ts`, `api/test/gates/p4/*.spec.ts` (names in `gate.md` §2), `api/test/perf/classification.perf.ts` (`@perf`), `app/test/pages/t07-classification-kinds.spec.tsx`, `app/test/api/traces-classification.spec.ts` | every test is red for the right reason (stub throws), none for a missing fixture |
 
-## Wave 1 — fan out (≤ 3 Kimi lanes + Sonnet for the rest)
+## Wave 1 — fan out (Sonnet 5 lanes)
 
 | Id | Title | Owner | Depends | Files | Tests to make green | Notes for the brief |
 |---|---|---|---|---|---|---|
@@ -43,6 +43,6 @@ Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implem
 
 ## Notes on sequencing
 
-- T04–T07 are independent pure modules once the contracts exist; keep three Kimi lanes on T04, T05, T06 and give T07 to Sonnet if the lanes are full.
+- T04–T07 are independent pure modules once the contracts exist; keep three Sonnet 5 lanes on T04, T05, T06 and T07 if the lanes are full.
 - T09 is the integration point; do not start it before T04–T07 have landed, and serialize T08 → T09 if the person-day reconciliation touches the runner's queue reconciliation code.
 - No task in this phase adds a migration after T02. If one is needed, it is a wave-0 fix by the orchestrator (`P4-FIX-nn`).

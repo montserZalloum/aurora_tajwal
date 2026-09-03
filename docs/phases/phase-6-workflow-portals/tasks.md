@@ -1,6 +1,6 @@
 # Phase 6 — tasks
 
-Owner `orchestrator` = Opus 5, the orchestrator, directly. Owner `implementer` = Kimi K3 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours (≤ 2 h each). This phase runs in parallel with phase 5: the two tasks marked **needs phase 5** are last and are skipped-with-a-note if phase 5 is not done (`STATUS.md` → *Open blockers*).
+Owner `orchestrator` = Opus 5, the orchestrator, directly. Owner `implementer` = Sonnet 5 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours (≤ 2 h each). This phase runs in parallel with phase 5: the two tasks marked **needs phase 5** are last and are skipped-with-a-note if phase 5 is not done (`STATUS.md` → *Open blockers*).
 
 ## Wave 0 — orchestrator only
 
@@ -9,7 +9,7 @@ Owner `orchestrator` = Opus 5, the orchestrator, directly. Owner `implementer` =
 | P6-T01 | Migrations shape + contracts | orchestrator | phase 4 gate | `api/db/migrations/06xx_approval_chains.sql` (chain, station, action, batch, view receipt, client_approval — DDL, grants, `EXCLUDE`s, append-only on action/batch), `06xx_attendance_workflow_columns.sql` (`current_station_since`, `escalated_at`, `payroll_eligible`, index), `06xx_delegation_behaviour.sql` (`EXCLUDE`, same-realm trigger), `06xx_external_lifecycle.sql` (`invitation_token`, `external_user_link` columns, `commercial_contract.reverification_days`), `06xx_close_policy.sql`, `06xx_notifications.sql` (partitioned), roles `external_client_admin` / `employee_self_service` + permissions `workflow.*`, `portal.*`, `iam.delegation.*`, `payroll.period.propose_close|approve_close|reopen|override_close`; `packages/contracts/src/workflow/*.ts` (chain, station, action, batch request/response, flags, client approval, notification, close policy, portal DTOs) | migrations apply on a fresh DB after phases 0–4; `pnpm typecheck` green; nothing behaves yet |
 | P6-T02 | Authored Group M tests + matrix rows + fixtures | orchestrator | T01 | `api/test/cases/m/m1…m12-*.spec.ts` (red), `api/test/invariants/inv-14-portal.spec.ts`, `api/test/authz/matrix.ts` rows at portal scope (every external role × every staff permission = deny; client rep × other client's scope = deny; `person.national_id` masked/hidden per role; delegate vs segregation), `api/test/fixtures/p6/{chains,external-users,delegations,shutdown-batch,notifications}.ts`, `api/test/perf/portal-sheet.perf.ts`, `batch-14136.perf.ts` | every M test red for the right reason; the 14,136 fixture builds in < 5 s; matrix suite red only on the new rows |
 
-## Wave 1 — fan out (≤ 3 Kimi lanes + Sonnet for the rest)
+## Wave 1 — fan out (Sonnet 5 lanes)
 
 | Id | Title | Owner | Depends | Files | Tests to make green | Notes for the brief |
 |---|---|---|---|---|---|---|

@@ -1,6 +1,6 @@
 # Phase 2 — tasks
 
-Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Kimi K3 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are ≤ 2 implementer hours; split rather than stretch.
+Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Sonnet 5 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are ≤ 2 implementer hours; split rather than stretch.
 
 ## Wave 0 — orchestrator only
 
@@ -10,7 +10,7 @@ Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implem
 | P2-T02 | Contracts | orchestrator | T01 | `packages/contracts/src/rostering/*.ts`: Zod for shift type, cycle (sequence), pattern, pattern day, assignment (put/split/close), flip preview + confirm, special period, holiday + recognition, declaration import + mapping, variance; branded `RequiredHours` / `RosterHours` on `Hours`; `lint:money` rule for INV-22 | `pnpm typecheck` green; the INV-22 lint fixture fails |
 | P2-T03 | Fixtures + failing tests | orchestrator | T02 | `api/test/fixtures/p2/extract_roster.py` + `phosphate-roster-2026.json` (+ sha256 in the test), `api/test/gates/p2/*.spec.ts` (every file named in `gate.md` §2), `api/test/cases/b/b1…b9-*.spec.ts`, `api/test/invariants/inv-02-*.spec.ts` (three files), `inv-03.spec.ts`, `inv-22.spec.ts`, `api/test/perf/matloob-recompute.perf.ts`, `api/test/fixtures/p2/perf-shutdown-456.ts` | every test exists and is red for the right reason; the fixture's A1 monthly table reads 168/168/198/192/198/168/168/186/192/204/174/168 |
 
-## Wave 1 — fan out (≤ 3 Kimi lanes + Sonnet for the rest; T04/T05/T06/T07 are independent)
+## Wave 1 — fan out (Sonnet 5 lanes; T04/T05/T06/T07 are independent)
 
 | Id | Title | Owner | Depends | Files | Tests to make green | Notes for the brief |
 |---|---|---|---|---|---|---|

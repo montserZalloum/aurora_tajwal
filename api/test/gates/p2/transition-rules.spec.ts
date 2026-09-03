@@ -1,4 +1,4 @@
-import { transitionDayParameters } from '@tajwal/contracts'
+import { SCOPE_LEVELS, transitionDayParameters } from '@tajwal/contracts'
 import type {
   BreakdownEntry,
   FlipEventRow,
@@ -13,7 +13,13 @@ import type {
 import type { Agent, Response } from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { today } from '../../../src/platform/time.js'
-import { fixtureId } from '../../fixtures/p0/index.js'
+import {
+  activateSeededRuleSet,
+  fixtureId,
+  seedDraftRuleSet,
+  seedTemplates,
+  target,
+} from '../../fixtures/p0/index.js'
 import {
   PHOSPHATE_BOUNDARY_DAY,
   PLAN_FROM,
@@ -1037,33 +1043,91 @@ describe('phase-2 gate · the three transition-day rules (FR-ROS-6b, PD-69, PD-7
     ).toEqual([[EFFECTIVE_FROM, 'enforced_rest', 0]])
   })
 
-  it('cannot yet be asked about the rules-engine level, and pins exactly why', () => {
-    // Spec §3's table gives `transition_day` three options and says the flip's per-event
-    // choice overrides «the resolved default». The two levels above are asserted; the middle
-    // one — a rule resolved through the engine — is not reachable today, and this is the
-    // reason rather than a comment claiming one.
-    const accepted = transitionDayParameters.safeParse({
-      enabled: true,
-      strategy: 'split_at_handover',
-    })
+  it('the widened template lets a `transition_day` RULE supply the middle precedence level', async () => {
+    // THE TRIPWIRE FIRED. This test used to assert that `transitionDayParameters` refused
+    // `double_shift` and `enforced_rest` — true only while the enum held one member, and
+    // its own text said so: «When P2-T04 widens this enum THIS TEST FAILS — and whoever
+    // widens it writes the level the case above is missing». PD-81 widened it to all three
+    // rules, so the refusal below is what changed, and this is that missing level, written.
+    const accepted = transitionDayParameters.safeParse({ enabled: true, strategy: 'double_shift' })
     expect(
       accepted.success,
-      'the template does accept the one strategy it knows — the control, without which the ' +
-        'two refusals below would also be produced by a template that rejects everything',
+      'the template now accepts every rule this kind ships in phase 2 (PD-81) — a rule ' +
+        'whose parameter can only say what the code already does by default configures ' +
+        'nothing, which is exactly what the one-member enum did',
     ).toBe(true)
 
-    for (const rule of ['double_shift', 'enforced_rest'] as const) {
-      const refused = transitionDayParameters.safeParse({ enabled: true, strategy: rule })
-      expect(
-        refused.success,
-        `\`transition_day\` rules cannot express ${rule}: the template's strategy enum has ` +
-          'ONE member, so the rules engine can supply only what the schema already defaults ' +
-          'to and the middle precedence level is indistinguishable from no rule at all. ' +
-          'When P2-T04 widens this enum THIS TEST FAILS — and whoever widens it writes the ' +
-          'level the case above is missing, which is the only reason to state the gap as an ' +
-          'assertion instead of a comment',
-      ).toBe(false)
+    // The premise: a `transition_day` RULE, resolved through kernel/rules for the outgoing
+    // contract's own vector, at SITE scope — targeting the same site `world.defaulted` and
+    // `world.overridden` already stand on, so a third contract on the SAME cycle-generated
+    // pair inherits it without a fixture change.
+    const { rows: patternScope } = await ownerPool().query<{
+      scope_site_id: string
+      scope_department_id: string | null
+    }>('SELECT scope_site_id, scope_department_id FROM roster_pattern WHERE id = $1', [
+      world.defaulted.outgoing.id,
+    ])
+    const scope = patternScope[0]
+    if (!scope) throw new Error('world.defaulted.outgoing has no roster_pattern row')
+
+    const templates = await seedTemplates()
+    const transitionTemplate = templates.get('transition_day')
+    if (!transitionTemplate) throw new Error('seedTemplates() seeded no transition_day template')
+
+    const { id: ruleSetId } = await seedDraftRuleSet({
+      rules: [
+        {
+          kind: 'transition_day',
+          targeting: target('site', 'eq', scope.scope_site_id),
+          scopeLevel: SCOPE_LEVELS.site,
+          templateId: transitionTemplate.id,
+          parameters: { enabled: true, strategy: 'double_shift' },
+        },
+      ],
+    })
+    await activateSeededRuleSet(ruleSetId, { effectiveFrom: '2020-01-01' })
+
+    // A THIRD contract on `world.defaulted`'s own outgoing/incoming pair. The cycle behind
+    // them still says `enforced_rest` (unmoved from the precedence case above) — so a rule
+    // applied here that is neither `enforced_rest` nor the schema's own `split_at_handover`
+    // default can only have come from the rule just seeded.
+    const engineContract = await seedContractFixture({
+      n: 60,
+      siteId: scope.scope_site_id,
+      departmentId: scope.scope_department_id,
+    })
+    await seedAssignmentFixture({
+      n: 60,
+      employmentContractId: engineContract.id,
+      rosterPatternId: world.defaulted.outgoing.id,
+    })
+    const engineWorld: CaseWorld = {
+      contractId: engineContract.id,
+      personId: engineContract.personId,
+      outgoing: world.defaulted.outgoing,
+      incoming: world.defaulted.incoming,
     }
+
+    // The flip names no rule — exactly `world.defaulted`'s own request shape (level 1
+    // silent). Only levels 2 and 3 can answer, and they now disagree: the cycle still says
+    // `enforced_rest`, the engine rule says `double_shift`.
+    const resolved = await flip(world.agent, engineWorld, null)
+    expect(
+      [resolved.day.rule_applied, resolved.day.day_kind, resolved.day.seconds],
+      'the `transition_day` RULE (site-scoped, `strategy: double_shift`) outranks the ' +
+        "cycle's own `enforced_rest` — the level spec §3 names between the per-event " +
+        "override and the cycle default, reachable now that the template's strategy enum " +
+        'says more than the schema default',
+    ).toEqual(['double_shift', 'work', DOUBLE_SHIFT_SECONDS])
+    expect(
+      resolved.event.transition_day_rule_applied,
+      'and the event records WHICH level answered, the same as it does for the per-event ' +
+        'override above — a resolution nobody can see after the fact is not a resolution',
+    ).toBe('double_shift')
+    expect(
+      [resolved.stored.rule_applied, resolved.stored.seconds],
+      'the stored row carries it too',
+    ).toEqual(['double_shift', DOUBLE_SHIFT_SECONDS])
   })
 
   it('refuses a transition day whose halves do not sum to its seconds', async () => {

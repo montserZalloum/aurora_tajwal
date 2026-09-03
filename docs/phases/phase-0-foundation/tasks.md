@@ -1,6 +1,6 @@
 # Phase 0 — tasks
 
-Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Kimi K3 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours.
+Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Sonnet 5 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours.
 
 ## Wave 0 — orchestrator only (nothing fans out before this lands)
 
@@ -11,7 +11,7 @@ Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implem
 | P0-T03 | Money/Hours contracts + failing tests | orchestrator | T01 | `packages/contracts/src/money.ts` (types only, throwing bodies), `packages/contracts/test/money.spec.ts`, `tools/lint-money.ts` (skeleton + fixtures), `api/test/invariants/inv-05.spec.ts` | tests exist and are red for the right reasons |
 | P0-T04 | Kernel schema shape + failing gate tests | orchestrator | T02 | migrations `0004_audit.sql` `0005_iam.sql` `0006_rules.sql` `0007_partitions.sql` (DDL only, per spec §1), `api/test/invariants/inv-10.spec.ts`, `inv-15.spec.ts`, `api/test/gates/p0/*.spec.ts` (the five gate scenarios + monthly golden + partitions + idempotency + scope-context + field-visibility), `api/test/authz/matrix.ts` (P0 rows), `api/test/fixtures/p0/*` | migrations apply; every gate test is red; the matrix generator runs |
 
-## Wave 1 — fan out (≤ 3 Kimi lanes + Sonnet for the rest)
+## Wave 1 — fan out (Sonnet 5 lanes)
 
 | Id | Title | Owner | Depends | Files | Tests to make green | Notes for the brief |
 |---|---|---|---|---|---|---|
@@ -48,6 +48,6 @@ Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implem
 
 ## Notes on sequencing
 
-- T05 can start the moment T03 lands (it does not need the DB). T11 needs only T01. Use them to keep Kimi busy while T04 is being written.
+- T05 can start the moment T03 lands (it does not need the DB). T11 needs only T01. Use them to keep Sonnet 5 busy while T04 is being written.
 - T12 and T13 share `resolver.ts`; they are separate lanes only because T09 is landed first. If T09 slips, serialize T12 → T13.
 - Do not let an implementer touch a migration another lane depends on; migrations are wave 0 unless a task's file list names one.

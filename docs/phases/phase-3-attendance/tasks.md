@@ -1,6 +1,6 @@
 # Phase 3 — tasks
 
-Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Kimi K3 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours; keep every brief ≤ 2 h. Six lanes fan out in wave 1 (importer · cleaning/queues · grid API · authorisation · devices · sync server); UI lanes fan out in wave 2.
+Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Sonnet 5 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours; keep every brief ≤ 2 h. Six lanes fan out in wave 1 (importer · cleaning/queues · grid API · authorisation · devices · sync server); UI lanes fan out in wave 2.
 
 ## Wave 0 — orchestrator only
 
@@ -11,7 +11,7 @@ Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implem
 | P3-T03 | Failing tests | orchestrator | T02 | `api/test/cases/c/c1-…c10-*.spec.ts`, `api/test/cases/l/l1,l2,l5,l8,l9-*.spec.ts` (import validators), `api/test/invariants/inv-07.spec.ts`, `inv-18.spec.ts`, `inv-21.spec.ts`, `inv-09-grid-totals.spec.ts`, `api/test/gates/p3/*.spec.ts` (the files named in `gate.md` §2), `api/test/perf/{grid,cell-edit,paste,import}.perf.ts`, `app/test/pages/t01…t14, a15, a17, a20.spec.tsx` | every test red for the right reason; fixtures loaded by a shared helper |
 | P3-T04 | Rule kinds + seeds | orchestrator | T02 | `packages/contracts/src/rules/templates/{rounding,grace_policy,ot_authorization,queue_sla}.ts` (final schemas), seed values in the four profiles + system set (per spec §3), `api/db/seed/attendance.ts` (devices, alert rule, travel matrix, batches, queue_sla, generated month) | `pnpm db:seed` idempotent; profiles still pass completeness |
 
-## Wave 1 — fan out (≤ 3 Kimi lanes + Sonnet for the rest)
+## Wave 1 — fan out (Sonnet 5 lanes)
 
 | Id | Title | Owner | Depends | Files | Tests to make green | Notes for the brief |
 |---|---|---|---|---|---|---|

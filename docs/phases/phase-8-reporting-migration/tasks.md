@@ -1,6 +1,6 @@
 # Phase 8 — tasks
 
-Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Kimi K3 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours (≤ 2 h each).
+Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implementer` = Sonnet 5 at max effort (Sonnet 5 fallback per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours (≤ 2 h each).
 
 ## Wave 0 — orchestrator only
 
@@ -9,7 +9,7 @@ Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implem
 | P8-T01 | Schema shape + failing gate tests | orchestrator | phase 7 gate green | migrations `NNNN_p8_migration.sql` (batch, plan + CHECKs, installment, control total, `person.ss_enrolled_on`, `override.source_ref`, `advance.opening_balance_plan_id`, `advance_installment.migration_posted`), `NNNN_p8_reporting.sql` (semantic_field, report_template, client_template_binding, report_run, report_run_row partitioned, report_schedule), read-model view stubs; `api/test/gates/p8/*.spec.ts` (all of gate §2), `api/test/cases/l/l01…l10-*.spec.ts`, `api/test/fixtures/p8/*` (batch, control totals, register, EOS person, bidi fixtures, L sheets generator) | migrations apply on a fresh DB; every new test is red for the right reason |
 | P8-T02 | Contracts + semantic catalog | orchestrator | T01 | `packages/contracts/src/reporting/{definition,semantic}.ts` (FilterTree extension of the targeting grammar, template definition, run/totals shapes), `packages/contracts/src/migration/{plan,control-total}.ts` (per-kind Zod with the same rules as the CHECKs), `api/db/seed/semantic-fields.ts` (the exposed field list with visibility bindings — a security surface, so the orchestrator decides it), `reason-codes.migration.ts` | contracts compile; the seed list reviewed against `field_visibility` |
 
-## Wave 1 — fan out (≤ 3 Kimi lanes + Sonnet for the rest)
+## Wave 1 — fan out (Sonnet 5 lanes)
 
 | Id | Title | Owner | Depends | Files | Tests to make green | Notes for the brief |
 |---|---|---|---|---|---|---|
@@ -51,7 +51,7 @@ Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implem
 
 ## Notes on sequencing
 
-- T03 and T05 are independent; T06 and T07 need only their parents. Keep three Kimi lanes on T03/T05/T07 while T04 waits for T03.
+- T03 and T05 are independent; T06 and T07 need only their parents. Keep three Sonnet 5 lanes on T03/T05/T07 while T04 waits for T03.
 - T09 and T10 share the export interface defined in T08; they are separate lanes once T08 lands.
 - T11 touches phase 5/7 read models only through views created in T03; if a view is missing, add it in T03's lane, not in T11.
 - The E-9 wiring (T16) is the largest screen task; if it exceeds 2 h, split it: T16a plans/cards/verify, T16b paste/diff, T16c reconciliation/post.

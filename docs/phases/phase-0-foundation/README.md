@@ -12,7 +12,7 @@ PRD phase **P0** (`docs/PRD.md` §9). Modules (§2.3): kernel `rules`, `audit`, 
 
 - **DD-1 (stack)** — recorded as PD-1 in `DECISIONS.md`: Node 24 + TypeScript + NestJS 11 + Drizzle + PostgreSQL 16. The session's first message is the place to override it; after task P0-T01 lands it is expensive to change.
 - **DD-2 (hosting)** — closed: one Hostinger VPS (16 GB RAM, 320 GB HDD, Germany), app + DB on one box. This phase writes the capacity note and the backup/restore procedure for that box (third meeting §5.5).
-- Local tools present on this machine: Node 24, pnpm, Docker 29, `psql` 16.13. Kimi CLI 0.38.0 with K3 at max effort (`ORCHESTRATION.md` §2).
+- Local tools present on this machine: Node 24, pnpm, Docker 29, `psql` 16.13. Sonnet 5 CLI 0.38.0 with K3 at max effort (`ORCHESTRATION.md` §2).
 - No customer deliverable gates this phase.
 
 ## 4. Scope
