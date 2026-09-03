@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { dateString, id, nameAr, reasonText } from '../common.js'
+import { Hours } from '../money.js'
 
 /**
  * Special periods (FR-ROS-5a, BR-17, PD-9; phase-2 spec §1.4 and §2.5).
@@ -78,6 +79,39 @@ export const createSpecialPeriodSchema = z
         message: 'a ratio of zero is an enforced rest, which is a roster change, not an adjustment',
         path: ['adjust_value'],
       })
+    }
+
+    // AN `explicit_hours` VALUE MUST BE A WHOLE NUMBER OF SECONDS (PD-95).
+    //
+    // `adjustValue` allows four decimal places because the column is NUMERIC(10,4), and
+    // four decimal places of an HOUR is 0.36 s — finer than the unit the whole schema
+    // stores durations in. `Hours.fromDecimalHours` refuses such a value outright, on the
+    // stated ground that «a fractional second is a unit error somewhere upstream»; the
+    // projection's SQL, computing the same rule, was rounding it silently. Two
+    // implementations of one rule that disagree, and the API accepted the input that
+    // separated them: `explicit_hours = "6.5001"` parsed, stored, projected as 23,400 s,
+    // and threw a RangeError the moment any TypeScript caller touched the same window.
+    //
+    // The refusal belongs at the edge, and it is enforced BY THE VERY FUNCTION whose
+    // contract it protects — so the check cannot drift away from the behaviour it stands
+    // for. A ratio needs no such rule: it is truncated toward zero by `Hours.scale()` and
+    // by the SQL alike, which is a defined answer rather than a disagreement.
+    for (const [kind, value, path] of [
+      [window.adjust_kind, window.adjust_value, 'adjust_value'],
+      [window.billing_adjust_kind, window.billing_adjust_value, 'billing_adjust_value'],
+    ] as const) {
+      if (kind !== 'explicit_hours' || value === null) continue
+      try {
+        Hours.fromDecimalHours(value)
+      } catch {
+        ctx.addIssue({
+          code: 'custom',
+          message:
+            `explicit_hours must be a whole number of seconds: ${value} h is not ` +
+            '(durations are integer seconds — CONVENTIONS §3)',
+          path: [path],
+        })
+      }
     }
   })
 export type CreateSpecialPeriodInput = z.infer<typeof createSpecialPeriodSchema>

@@ -327,6 +327,26 @@ type ProjectionResponse = {
   breakdown?: readonly unknown[]
 }
 
+/**
+ * The list envelope, unwrapped.
+ *
+ * CONVENTIONS §4 and INV-9 make EVERY list/total response `{ rows, total_row_count, totals }`,
+ * and `ProjectionService` declares `Promise<ListResult<…>>` for both endpoints — so one row
+ * comes back inside `rows`, not at the top level. This file and
+ * `gates/p2/projection-reads-override-first.spec.ts` were written reading `response.body`
+ * flat; `gates/p2/required-hours-faces.spec.ts` was written against the envelope and was
+ * corrected during P2-T03. P2-T09's lane hit the disagreement, implemented the envelope —
+ * the binding convention, the interface's own signature, and the precedent every other
+ * query-filtered GET in this repository follows — and reported the two files rather than
+ * bending the response to them. It was right (PD-94).
+ */
+function projectionRow(response: { body: unknown }): ProjectionResponse {
+  const body = response.body as { rows?: ProjectionResponse[] }
+  const row = body.rows?.[0]
+  if (!row) throw new Error(`no projection row in ${JSON.stringify(response.body)}`)
+  return row
+}
+
 type World = { contractId: string; patternId: string; days: DaySpec[] }
 
 /**
@@ -429,7 +449,7 @@ describe('INV-22 · July 2026, one public holiday, two numbers', () => {
     )
     expect(response.status, response.text).toBe(200)
 
-    const body = response.body as ProjectionResponse
+    const body = projectionRow(response)
     expect(
       body.required?.seconds,
       'المطلوب is 25 work days at 8 h — a public holiday demands nothing of the employee',
@@ -443,7 +463,7 @@ describe('INV-22 · July 2026, one public holiday, two numbers', () => {
     )
     expect(response.status, response.text).toBe(200)
 
-    const body = response.body as ProjectionResponse
+    const body = projectionRow(response)
     expect(
       body.roster?.seconds,
       'what the PATTERN demanded is 26 days at 8 h — the holiday at the hours it would have wanted',
@@ -464,8 +484,8 @@ describe('INV-22 · July 2026, one public holiday, two numbers', () => {
     expect(required.status, required.text).toBe(200)
     expect(roster.status, roster.text).toBe(200)
 
-    const requiredSeconds = (required.body as ProjectionResponse).required?.seconds
-    const rosterSeconds = (roster.body as ProjectionResponse).roster?.seconds
+    const requiredSeconds = projectionRow(required).required?.seconds
+    const rosterSeconds = projectionRow(roster).roster?.seconds
 
     expect(
       typeof requiredSeconds === 'number' && typeof rosterSeconds === 'number',
@@ -494,8 +514,8 @@ describe('INV-22 · July 2026, one public holiday, two numbers', () => {
     expect(required.status, required.text).toBe(200)
     expect(roster.status, roster.text).toBe(200)
 
-    const requiredKeys = Object.keys(required.body as ProjectionResponse)
-    const rosterKeys = Object.keys(roster.body as ProjectionResponse)
+    const requiredKeys = Object.keys(projectionRow(required))
+    const rosterKeys = Object.keys(projectionRow(roster))
 
     expect(requiredKeys, '/required-hours answers under `required`').toContain('required')
     expect(
@@ -508,11 +528,11 @@ describe('INV-22 · July 2026, one public holiday, two numbers', () => {
     // …and the number under each key is that key's own quantity. Returning the right key
     // with the other walk's total is the exact shape of the v1.0 conflation.
     expect(
-      (required.body as ProjectionResponse).required?.seconds,
+      projectionRow(required).required?.seconds,
       '`required` must never hold the PH-inclusive total',
     ).not.toBe(ROSTER_SECONDS)
     expect(
-      (roster.body as ProjectionResponse).roster?.seconds,
+      projectionRow(roster).roster?.seconds,
       '`roster` must never hold المطلوب',
     ).not.toBe(REQUIRED_SECONDS)
   })

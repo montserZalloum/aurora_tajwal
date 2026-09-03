@@ -74,6 +74,49 @@ describe('shift windows — the handover moment generates the boundary day (FR-R
     ).toEqual({ outgoing_seconds: 0, incoming_seconds: 12 * 3600, splits: false })
   })
 
+  it('refuses an explicit_hours value that is not a whole number of seconds', () => {
+    // PD-95. `adjust_value` carries four decimal places because the column is
+    // NUMERIC(10,4) — and four decimal places of an HOUR is 0.36 s, finer than the unit
+    // this schema stores durations in. `Hours.fromDecimalHours` refuses such a value
+    // («a fractional second is a unit error somewhere upstream»); the projection's SQL,
+    // computing the same rule, was rounding it silently. The API accepted the input that
+    // separated them, so one window could be 23,400 s to the projection and a thrown
+    // RangeError to every TypeScript caller of the same row.
+    const window = {
+      scope_kind: 'site' as const,
+      scope_ref: 'STE0000000000000000000001',
+      valid_from: '2026-02-18',
+      valid_to: '2026-03-20',
+      name_ar: 'نافذة تجريبية',
+    }
+    expect(
+      createSpecialPeriodSchema.safeParse({
+        ...window,
+        adjust_kind: 'explicit_hours',
+        adjust_value: '6.5001',
+      }).success,
+      '6.5001 h is 23,400.36 s — refused at the edge, not rounded downstream',
+    ).toBe(false)
+
+    expect(
+      createSpecialPeriodSchema.safeParse({
+        ...window,
+        adjust_kind: 'explicit_hours',
+        adjust_value: '6.0000',
+      }).success,
+      'and the س7 residue itself still parses: 8 h becomes 6 h exactly',
+    ).toBe(true)
+
+    expect(
+      createSpecialPeriodSchema.safeParse({
+        ...window,
+        adjust_kind: 'ratio',
+        adjust_value: '0.7500',
+      }).success,
+      'a RATIO needs no such rule — it truncates toward zero in both implementations',
+    ).toBe(true)
+  })
+
   it('gives 4 + 8 at 10:00 with no code path of its own', () => {
     // The requirement, not an example: a site that moves its handover needs a
     // configuration change and not a data migration (FR-ROS-1).

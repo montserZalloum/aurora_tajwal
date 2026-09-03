@@ -1,5 +1,5 @@
 import { ownerPool } from '../../setup.js'
-import { seedOrgFixture } from '../p1/index.js'
+import { seedLookupsFixture, seedOrgFixture } from '../p1/index.js'
 import { corpusMonth, seedPatternFixture, seedShiftTypesFixture } from './index.js'
 
 /**
@@ -53,18 +53,22 @@ export async function seedPerfCohort(): Promise<PerfCohort> {
   const assignmentIds = Array.from({ length: PERF_HEADCOUNT }, (_, i) => `PERFASGN${String(i).padStart(17, '0')}`)
   const jobNumbers = Array.from({ length: PERF_HEADCOUNT }, (_, i) => String(700_000 + i))
 
-  const { rows: titleRows } = await ownerPool().query<{ id: string }>(
-    'SELECT id FROM job_title ORDER BY id LIMIT 1',
-  )
-  const jobTitleId = titleRows[0]?.id
-  if (!jobTitleId) throw new Error('seedPerfCohort: seedOrgFixture left no job title')
+  // `job_title` is `seedLookupsFixture`'s to seed, not `seedOrgFixture`'s — this file
+  // queried for one and threw a message blaming the wrong fixture, so `pnpm perf` failed in
+  // `beforeAll` and took all three of the file's budgets with it, including the two
+  // generator ones that have nothing to do with the cohort. Found by P2-T09's lane.
+  const lookups = await seedLookupsFixture()
+  const jobTitleId = lookups.jobTitleIds[0]
 
   await ownerPool().query(
-    `INSERT INTO person (id, master_job_number, name_ar, status, created_by)
-     SELECT p.id, p.job_no, 'عامل شت داون ' || p.job_no, 'active', 'perf'
+    // `hire_date` is NOT NULL on `person`; omitting it made every row of this INSERT
+     // fail. PERF_FROM is the cohort's own month, which is also when a shutdown crew is
+     // mobilised — the shutdown IS the hire event for most of these 456.
+    `INSERT INTO person (id, master_job_number, name_ar, status, hire_date, created_by)
+     SELECT p.id, p.job_no, 'عامل شت داون ' || p.job_no, 'active', $3::date, 'perf'
        FROM unnest($1::text[], $2::text[]) AS p(id, job_no)
      ON CONFLICT (id) DO NOTHING`,
-    [personIds, jobNumbers],
+    [personIds, jobNumbers, PERF_FROM],
   )
 
   await ownerPool().query(

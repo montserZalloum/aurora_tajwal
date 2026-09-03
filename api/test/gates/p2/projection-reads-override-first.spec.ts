@@ -325,14 +325,21 @@ async function requiredHours(): Promise<RequiredHoursResponse> {
     `/api/required-hours?contract=${world.contractId}&period=${PERIOD}&face=payroll`,
   )
   expect(response.status, response.text).toBe(200)
-  return response.body as RequiredHoursResponse
+  // CONVENTIONS §4/INV-9: the list envelope, one row inside `rows` (PD-94).
+  const body = response.body as { rows?: RequiredHoursResponse[] }
+  const row = body.rows?.[0]
+  if (!row) throw new Error(`no required-hours row in ${JSON.stringify(response.body)}`)
+  return row
 }
 
 async function rosterHours(): Promise<RosterHoursResponse> {
   const { agent } = await app.asStaff()
   const response = await agent.get(`/api/roster-hours?contract=${world.contractId}&period=${PERIOD}`)
   expect(response.status, response.text).toBe(200)
-  return response.body as RosterHoursResponse
+  const body = response.body as { rows?: RosterHoursResponse[] }
+  const row = body.rows?.[0]
+  if (!row) throw new Error(`no roster-hours row in ${JSON.stringify(response.body)}`)
+  return row
 }
 
 describe('phase-2 gate · the override-first walk · the world the order is observable in', () => {

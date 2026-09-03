@@ -264,7 +264,8 @@ export type RefreshScope = {
  * Returns the number of `(contract, period, face)` rows written.
  */
 export async function refreshRosteringProjection(tx: Tx, scope: RefreshScope): Promise<number> {
-  return notImplemented('refreshRosteringProjection', 'P2-T09', { tx, scope })
+  const { refreshProjection } = await import('./projections/refresh.js')
+  return await refreshProjection(tx, scope)
 }
 
 export type GenerateRequest = {
@@ -304,18 +305,6 @@ export async function sliceYearlyPlan(request: {
   months: readonly string[]
 }): Promise<PatternRow[]> {
   return sliceYearlyPlanFromPattern(request)
-}
-
-/**
- * The one place a phase-2 signature that has no body yet says so.
- *
- * It THROWS rather than returning a plausible empty value, and it names the task that owes
- * the implementation. The alternative — a body that returns `[]` or `0` — is how a control
- * comes to be present, green and dead, which is the defect phase 1 found six times and
- * wrote its whole handoff about.
- */
-function notImplemented(what: string, task: string, _arguments: unknown): never {
-  throw new Error(`${what} is not implemented yet — ${task} owes it (operations/rostering/index.ts)`)
 }
 
 // ------------------------------------------------------------------- the factories
