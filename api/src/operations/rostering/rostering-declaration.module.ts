@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common'
+import { DeclarationController } from './declaration.controller.js'
+import { VarianceController } from './variance.controller.js'
 
 /**
  * P2-T08 — POST /client-roster-declarations/import · GET /client-roster-declarations · PUT /client-roster-declarations/{id}/mapping · GET /roster-variance
@@ -9,5 +11,5 @@ import { Module } from '@nestjs/common'
  * working tree is how a wave loses work. The lane owns only this module's own
  * `controllers` array and the files it imports.
  */
-@Module({ controllers: [] })
+@Module({ controllers: [DeclarationController, VarianceController] })
 export class RosteringDeclarationModule {}

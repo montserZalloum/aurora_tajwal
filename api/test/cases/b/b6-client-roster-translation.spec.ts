@@ -101,8 +101,23 @@ const DECLARED_HEADS = 24
 /** The employment side: 39 men in the department, every one of them on a monthly agreement. */
 const EMPLOYED_HEADS = 39
 
-/** 39 − 24. NOT an error to be closed — the men the client did not buy shift coverage for. */
-const HEAD_GAP = EMPLOYED_HEADS - DECLARED_HEADS
+/**
+ * DECLARED minus EMPLOYED — `24 − 39 = −15`, and the sign is the point.
+ *
+ * This constant read `EMPLOYED_HEADS - DECLARED_HEADS` until P2-T08 landed and the two
+ * specs contradicted each other. `gates/p2/roster-variance-hours.spec.ts` owns the shape
+ * of this response and fixes the orientation in three independently-derived scenarios —
+ * `PACKING_SECONDS_GAP = 8,481,600 − 2,880,000` and `MAINT_SECONDS_GAP = 0 − 1,209,600`
+ * are both DECLARED minus the roster side — so `head_gap` running the other way would put
+ * two opposite conventions in one response. The corpus numbers here are 24 and 39; the gap
+ * was arithmetic of this file's own, and it was the half that was wrong (PD-91).
+ *
+ * NOT an error to be closed either way — the men the client did not buy shift coverage
+ * for. Negative here because the client declared fewer than the department employs, which
+ * is BR-24's whole point: a coverage commitment and an employment agreement are different
+ * promises, and the gap between them is the margin.
+ */
+const HEAD_GAP = DECLARED_HEADS - EMPLOYED_HEADS
 
 /** «12 hours, two shifts», exactly as the client's sheet writes it. */
 const DUTY_12X2 = '12*2'
@@ -526,8 +541,9 @@ describe('B6 · the client declares 24 of 39 on 12×2 and payroll computes all 3
   it('rests on three corpus numbers, and states the formula that turns 24 into 8,928 h', async () => {
     expect(
       [DECLARED_HEADS, EMPLOYED_HEADS, HEAD_GAP],
-      'requirements.md 486: the client declares 24 of the 39 men employed in the department',
-    ).toEqual([24, 39, 15])
+      'requirements.md 486: the client declares 24 of the 39 men employed in the department; ' +
+        'the gap is DECLARED minus EMPLOYED and is negative here (PD-91)',
+    ).toEqual([24, 39, -15])
 
     expect(daysInMonth(PERIOD), 'May 2026 has 31 days, and the formula multiplies by them').toBe(
       DAYS_IN_PERIOD,

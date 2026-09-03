@@ -1,0 +1,360 @@
+import type {
+  DeclarationImportPreview,
+  DeclarationRow,
+  ImportDeclarationInput,
+  VarianceQuery,
+  VarianceRow,
+} from '@tajwal/contracts'
+import { ulid } from 'ulid'
+import { createAuditWriter } from '../../kernel/audit/index.js'
+import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
+import { appPool } from '../../platform/db/pool.js'
+import { Repository, type WriteContext } from '../../platform/db/repository.js'
+import { inTransaction, type Tx } from '../../platform/db/tx.js'
+import { pageOf } from '../../platform/http/pagination.js'
+import {
+  DECLARATION_SCOPE_COLUMNS,
+  onlyRow,
+} from './declaration-support.js'
+import type { DeclarationService, ListResult } from './index.js'
+import { readVariance } from './variance.js'
+
+/**
+ * `client_roster_declaration` (BR-24, FR-ROS-8; spec §1.4, §2.7; migration 0200) — the
+ * client's own plan, imported, listed and mapped, plus the variance
+ * (`variance.ts` owns the walk over `pattern_assignment`/`pattern_day` the variance also
+ * needs; kept apart for the reason that file's own header gives).
+ *
+ * THE PREVIEW-BEFORE-BULK LAW (CONVENTIONS §4). `import()` always parses and returns the
+ * diff; only `confirm=true` writes. The dedup key is `client_roster_declaration_one_per_code`
+ * — `(commercial_contract_id, department_id, period, declared_shift_code)` — never the
+ * `import_batch_ref`, so an operator can re-upload the SAME file after fixing a mapping
+ * and the importer answers `unchanged` rather than doubling the rows (R-9's flow).
+ *
+ * MAPPING IS A POLICY, NEVER AN INFERENCE (س62). A new declaration row always starts
+ * `mapped_pattern_id = NULL`; only `setMapping()` (a human, through `PUT …/mapping`) ever
+ * sets it, and re-importing the same code never moves a mapping already made.
+ */
+
+type Queryable = Pick<Tx, 'query'>
+
+type DeclarationDbRow = {
+  id: string
+  legal_entity_id: string
+  commercial_contract_id: string
+  department_id: string
+  period: string
+  declared_shift_code: string
+  duty_string: string | null
+  declared_headcount: number
+  mapped_pattern_id: string | null
+  import_batch_ref: string | null
+  imported_at: string
+  imported_by: string | null
+}
+
+const DECLARATION_COLUMNS = `
+  id, legal_entity_id, commercial_contract_id, department_id, period, declared_shift_code,
+  duty_string, declared_headcount, mapped_pattern_id, import_batch_ref,
+  imported_at::text AS imported_at, imported_by
+`
+
+async function readDeclarationDbRow(
+  queryable: Queryable,
+  id: string,
+): Promise<DeclarationDbRow | undefined> {
+  const { rows } = await queryable.query<DeclarationDbRow>(
+    `SELECT ${DECLARATION_COLUMNS} FROM client_roster_declaration WHERE id = $1`,
+    [id],
+  )
+  return rows[0]
+}
+
+async function findExistingDeclaration(
+  queryable: Queryable,
+  args: { commercialContractId: string; departmentId: string; period: string; code: string },
+): Promise<DeclarationDbRow | undefined> {
+  const { rows } = await queryable.query<DeclarationDbRow>(
+    `SELECT ${DECLARATION_COLUMNS}
+       FROM client_roster_declaration
+      WHERE commercial_contract_id = $1 AND department_id = $2 AND period = $3
+        AND declared_shift_code = $4`,
+    [args.commercialContractId, args.departmentId, args.period, args.code],
+  )
+  return rows[0]
+}
+
+/** `roster_pattern.code` for every mapped pattern id in one round trip. */
+async function patternCodeMap(
+  queryable: Queryable,
+  ids: readonly (string | null)[],
+): Promise<Map<string, string>> {
+  const distinct = [...new Set(ids.filter((id): id is string => id !== null))]
+  if (distinct.length === 0) return new Map()
+  const { rows } = await queryable.query<{ id: string; code: string }>(
+    'SELECT id, code FROM roster_pattern WHERE id = ANY($1)',
+    [distinct],
+  )
+  return new Map(rows.map((row) => [row.id, row.code]))
+}
+
+function toDeclarationRow(row: DeclarationDbRow, patternCode: string | null): DeclarationRow {
+  return { ...row, mapped_pattern_code: patternCode }
+}
+
+class DeclarationRepository extends Repository<DeclarationDbRow> {
+  protected readonly table = 'client_roster_declaration'
+
+  /** The only write path onto `mapped_pattern_id` — never the import (spec §2.7, س62). */
+  async setMapping(
+    id: string,
+    mappedPatternId: string | null,
+    ctx: WriteContext,
+    before: DeclarationDbRow,
+  ): Promise<DeclarationDbRow> {
+    return this.writeAudited({ ...ctx, action: 'update', before }, async (tx) => {
+      const { rows } = await tx.query<DeclarationDbRow>(
+        `UPDATE client_roster_declaration SET mapped_pattern_id = $2
+          WHERE id = $1
+        RETURNING ${DECLARATION_COLUMNS}`,
+        [id, mappedPatternId],
+      )
+      return onlyRow(rows, 'client_roster_declaration', id)
+    })
+  }
+}
+
+/** One input row's shape, named once rather than re-derived at every call site below. */
+type DeclarationInputRow = ImportDeclarationInput['rows'][number]
+
+type RowChange = 'added' | 'changed' | 'unchanged'
+
+/** True when nothing an operator typed actually moved — `raw_source` is evidence, not the fact. */
+function unchangedAgainst(existing: DeclarationDbRow, row: DeclarationInputRow): boolean {
+  return existing.duty_string === row.duty_string && existing.declared_headcount === row.declared_headcount
+}
+
+export class PgDeclarationService implements DeclarationService {
+  private readonly repo = new DeclarationRepository()
+
+  /**
+   * PARSES AND RETURNS THE DIFF BEFORE ANYTHING IS WRITTEN — `confirm=true` is the only
+   * call that writes (CONVENTIONS §4, PD-77 binds to `importDeclarationSchema` over
+   * spec §4's prose). Every row's `mapped_pattern_id` comes from whatever declaration
+   * already stands for that (contract, department, period, code); the import itself never
+   * sets one, and an unmapped code is REPORTED, never guessed (spec §2.7).
+   */
+  async import(
+    input: ImportDeclarationInput,
+    confirm: boolean,
+    ctx: WriteContext,
+  ): Promise<DeclarationImportPreview> {
+    return inTransaction(async (tx) => {
+      const changes: RowChange[] = []
+      const existingByRow: Array<DeclarationDbRow | undefined> = []
+
+      for (const row of input.rows) {
+        const existing = await findExistingDeclaration(tx, {
+          commercialContractId: input.commercial_contract_id,
+          departmentId: input.department_id,
+          period: input.period,
+          code: row.declared_shift_code,
+        })
+        existingByRow.push(existing)
+        if (!existing) changes.push('added')
+        else changes.push(unchangedAgainst(existing, row) ? 'unchanged' : 'changed')
+      }
+
+      const patternIds = existingByRow.map((existing) => existing?.mapped_pattern_id ?? null)
+      const codes = await patternCodeMap(tx, patternIds)
+
+      const previewRows = input.rows.map((row, index) => {
+        const existing = existingByRow[index]
+        const mappedPatternId = existing?.mapped_pattern_id ?? null
+        return {
+          declared_shift_code: row.declared_shift_code,
+          duty_string: row.duty_string,
+          declared_headcount: row.declared_headcount,
+          mapped_pattern_id: mappedPatternId,
+          mapped_pattern_code: mappedPatternId ? (codes.get(mappedPatternId) ?? null) : null,
+          change: changes[index] ?? 'added',
+        }
+      })
+
+      let wroteAnything = false
+      if (confirm) {
+        for (const [index, row] of input.rows.entries()) {
+          const change = changes[index]
+          const existing = existingByRow[index]
+          if (change === 'added') {
+            await tx.query(
+              `INSERT INTO client_roster_declaration
+                 (id, commercial_contract_id, department_id, period, declared_shift_code,
+                  duty_string, declared_headcount, raw_source, import_batch_ref, imported_by)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10)`,
+              [
+                ulid(),
+                input.commercial_contract_id,
+                input.department_id,
+                input.period,
+                row.declared_shift_code,
+                row.duty_string,
+                row.declared_headcount,
+                JSON.stringify(row.raw_source),
+                input.import_batch_ref,
+                ctx.actorId,
+              ],
+            )
+            wroteAnything = true
+          } else if (change === 'changed' && existing) {
+            await tx.query(
+              `UPDATE client_roster_declaration
+                  SET duty_string = $2, declared_headcount = $3, raw_source = $4::jsonb,
+                      import_batch_ref = $5, imported_at = now(), imported_by = $6
+                WHERE id = $1`,
+              [
+                existing.id,
+                row.duty_string,
+                row.declared_headcount,
+                JSON.stringify(row.raw_source),
+                input.import_batch_ref,
+                ctx.actorId,
+              ],
+            )
+            wroteAnything = true
+          }
+        }
+
+        // ONE event for the batch, not one per row (the same choice
+        // `mobilization.service.ts`'s commit makes, for the same reason): up to 2,000 rows
+        // saying «import» would bury the per-row detail the preview already carries.
+        if (wroteAnything) {
+          await createAuditWriter().write({
+            actorId: ctx.actorId,
+            actorRole: ctx.actorRole,
+            realm: ctx.realm,
+            entityType: 'client_roster_declaration',
+            entityId: null,
+            action: 'import',
+            before: null,
+            after: {
+              commercial_contract_id: input.commercial_contract_id,
+              department_id: input.department_id,
+              period: input.period,
+              import_batch_ref: input.import_batch_ref,
+              rows: previewRows.map((row) => ({
+                declared_shift_code: row.declared_shift_code,
+                change: row.change,
+              })),
+            },
+            reason: ctx.reason ?? null,
+            reasonCodeId: null,
+            ip: ctx.ip ?? null,
+            station: ctx.station ?? null,
+            requestId: ctx.requestId,
+          })
+        }
+      }
+
+      return {
+        commercial_contract_id: input.commercial_contract_id,
+        department_id: input.department_id,
+        period: input.period,
+        unmapped_codes: previewRows
+          .filter((row) => row.mapped_pattern_id === null)
+          .map((row) => ({
+            declared_shift_code: row.declared_shift_code,
+            duty_string: row.duty_string,
+            declared_headcount: row.declared_headcount,
+          })),
+        rows: previewRows,
+        declared_headcount_total: input.rows.reduce((sum, row) => sum + row.declared_headcount, 0),
+        written: confirm,
+      }
+    })
+  }
+
+  async list(
+    ctx: ScopeContext,
+    query: Record<string, string | undefined>,
+  ): Promise<ListResult<DeclarationRow>> {
+    const conditions: string[] = []
+    const values: unknown[] = []
+    if (query['department'] !== undefined) {
+      values.push(query['department'])
+      conditions.push(`cd.department_id = $${values.length}`)
+    }
+    if (query['period'] !== undefined) {
+      values.push(query['period'])
+      conditions.push(`cd.period = $${values.length}`)
+    }
+    if (query['contract'] !== undefined) {
+      values.push(query['contract'])
+      conditions.push(`cd.commercial_contract_id = $${values.length}`)
+    }
+
+    const base = {
+      text: `SELECT cd.id, cd.legal_entity_id, cd.commercial_contract_id, cd.department_id,
+                    cd.period, cd.declared_shift_code, cd.duty_string, cd.declared_headcount,
+                    cd.mapped_pattern_id, rp.code AS mapped_pattern_code, cd.import_batch_ref,
+                    cd.imported_at::text AS imported_at, cd.imported_by,
+                    count(*) OVER ()::text AS total_row_count
+               FROM client_roster_declaration cd
+               LEFT JOIN roster_pattern rp ON rp.id = cd.mapped_pattern_id
+              ${conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''}`,
+      values,
+    }
+    const scopedQuery = scoped(base, ctx, DECLARATION_SCOPE_COLUMNS)
+    const { limit, offset } = pageOf({ limit: query['limit'], offset: query['offset'] })
+    const limitIdx = scopedQuery.values.length + 1
+    const offsetIdx = scopedQuery.values.length + 2
+
+    type ListedRow = DeclarationDbRow & { mapped_pattern_code: string | null; total_row_count: string }
+    const { rows } = await appPool().query<ListedRow>(
+      `${scopedQuery.text}
+        ORDER BY cd.declared_shift_code
+        LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+      [...scopedQuery.values, limit, offset],
+    )
+
+    return {
+      // Named field by field, never a spread of the raw row — `total_row_count` rides
+      // along in the SQL result (the `count(*) OVER ()` window column) and must not leak
+      // into each row's own JSON (INV-9: it is the envelope's field, not the row's).
+      rows: rows.map((row) => ({
+        id: row.id,
+        legal_entity_id: row.legal_entity_id,
+        commercial_contract_id: row.commercial_contract_id,
+        department_id: row.department_id,
+        period: row.period,
+        declared_shift_code: row.declared_shift_code,
+        duty_string: row.duty_string,
+        declared_headcount: row.declared_headcount,
+        mapped_pattern_id: row.mapped_pattern_id,
+        mapped_pattern_code: row.mapped_pattern_code,
+        import_batch_ref: row.import_batch_ref,
+        imported_at: row.imported_at,
+        imported_by: row.imported_by,
+      })),
+      total_row_count: rows.length > 0 ? Number(rows[0]?.total_row_count ?? '0') : 0,
+      totals: {},
+    }
+  }
+
+  async setMapping(
+    id: string,
+    mappedPatternId: string | null,
+    ctx: WriteContext,
+  ): Promise<DeclarationRow> {
+    const before = await readDeclarationDbRow(appPool(), id)
+    if (!before) throw new Error(`client_roster_declaration ${id} does not exist`)
+
+    const after = await inTransaction(() => this.repo.setMapping(id, mappedPatternId, ctx, before))
+    const codes = await patternCodeMap(appPool(), [after.mapped_pattern_id])
+    return toDeclarationRow(after, after.mapped_pattern_id ? (codes.get(after.mapped_pattern_id) ?? null) : null)
+  }
+
+  async variance(ctx: ScopeContext, query: VarianceQuery): Promise<ListResult<VarianceRow>> {
+    return readVariance(ctx, query)
+  }
+}
