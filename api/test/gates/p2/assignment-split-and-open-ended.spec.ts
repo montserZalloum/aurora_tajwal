@@ -1093,3 +1093,78 @@ describe('phase-2 gate · closing at a date inside another segment', () => {
     ).toBe(SPLIT_JUNE_SECONDS)
   })
 })
+
+// ================================ the split that has no answer (PD-90, Q-P2-1)
+
+/**
+ * A `PUT` whose `valid_from` is the standing segment's OWN first day.
+ *
+ * Not in `gate.md`, not in `spec.md` §2.2, and not in any of the twenty-one cases above —
+ * which is exactly why it is here. It was found by reading P2-T06's diff, not by a test,
+ * and what it did was return `500 InternalServerError`: `findCoveringSegment` matches on
+ * `valid_from <= date`, so the segment's own first day counts as "covering"; the shrink
+ * then sets that segment's `valid_to` to its own `valid_from`; and migration 0200's
+ * `pattern_assignment_valid_range CHECK (valid_to IS NULL OR valid_from < valid_to)` refuses
+ * the empty range with SQLSTATE 23514 — a code nothing translated.
+ *
+ * It is reachable from R-5 by dragging a boundary onto the day the segment begins, and from
+ * the desk by re-assigning a contract on the same day its current segment started, which is
+ * what correcting a same-day mistake looks like.
+ *
+ * The shipped answer is `409 AssignmentOverlap` (PD-90): the requested segment overlaps the
+ * standing one exactly, and the standing one cannot be shortened to nothing. Whether the
+ * owner would rather have REPLACE-IN-PLACE is `Q-P2-1` in `STATUS.md` — a data-model
+ * question, because replacing silently discards the fact that the first pattern was ever
+ * assigned. This block defends the behaviour that ships either way: the request is refused
+ * IN THE ENVELOPE, and nothing moves.
+ */
+describe('phase-2 gate · a PUT on the standing segment’s own first day', () => {
+  let app: TestApp
+  let world: World
+  let agent: Agent
+
+  beforeAll(async () => {
+    app = await createTestApp()
+  })
+
+  afterAll(async () => {
+    await app?.close()
+  })
+
+  beforeEach(async () => {
+    world = await buildWorld()
+    agent = (await app.asStaff()).agent
+  })
+
+  it('is refused as an overlap — never a 500, and never an empty range', async () => {
+    const before = await segmentsOf(world.contractId)
+    expect(before, 'one open-ended segment, standing from the 1st').toEqual([
+      {
+        id: world.standingId,
+        roster_pattern_id: world.a1Id,
+        department_id: world.departmentId,
+        valid_from: JUNE_FROM,
+        valid_to: null,
+      },
+    ])
+
+    const response = await agent
+      .put('/api/assignments')
+      .send({ ...splitRequest(world, world.b1Id), valid_from: JUNE_FROM })
+
+    expect(
+      response.status,
+      'the envelope, not the constraint: a 500 here is the CHECK reaching the caller raw',
+    ).toBe(409)
+    expect((response.body as { code: string }).code).toBe(DOMAIN_ERROR_CODES.AssignmentOverlap)
+    expect(
+      (response.body as { details: AssignmentOverlapDetails }).details.conflicting_segment.id,
+      'naming the segment that is standing there — the one it was asked to split at its own start',
+    ).toBe(world.standingId)
+
+    expect(
+      await segmentsOf(world.contractId),
+      'and nothing moved: no empty range, no second row, no shortened first row',
+    ).toEqual(before)
+  })
+})
