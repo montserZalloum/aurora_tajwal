@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Maskable } from '@tajwal/contracts'
@@ -608,12 +608,46 @@ async function waitForAccountRequest(personId: string = PERSON) {
   )
 }
 
-/** Let a settled query paint, so a render can be captured at a known point. */
-async function flush() {
-  await act(async () => {
-    await Promise.resolve()
-    await Promise.resolve()
-  })
+/**
+ * Wait for the request AND for its answer to have painted. `waitForAccountRequest()`
+ * alone only proves the request went OUT — the `fetch` stub records a call before its
+ * promise settles (`beforeEach` above), so the very next line can still be reading a
+ * still-loading DOM. A fixed two-microtask `flush()` used to stand in for this and was
+ * enough on an idle machine but not under the full 37-file suite, where three different
+ * cases in this file caught a loading render where a settled one was expected
+ * (P2-FIX-05 — the same defect P2-FIX-04 fixed in `r04.spec.tsx`'s `selectPlan` and
+ * `r09.spec.tsx`, commit 67854ad). The fix is the same one landed there: wait on
+ * something only the SETTLED state renders, never on a fixed number of ticks. Each of
+ * the three helpers below waits on the one string that only its own state produces —
+ * the loading marker, the phase-5 empty note, or the API's own failure message — so a
+ * case built on it is reading the render it asked for, not whichever one happened to be
+ * on screen when the ticks ran out.
+ */
+async function waitForLoadingState(personId: string = PERSON) {
+  await waitForAccountRequest(personId)
+  await waitFor(() =>
+    expect(saysItIsLoading(), 'nothing on E-6 says the account has not arrived yet').toBe(true),
+  )
+}
+
+/** The phase-5 note is the one string only a SETTLED, empty response renders — never the
+ *  loading state (`LOADING_TEXT`) and never the failed state (`FAILED`). */
+async function waitForEmptyState(personId: string = PERSON) {
+  await waitForAccountRequest(personId)
+  await waitFor(() =>
+    expect(pageText(), 'no section says its data arrives in phase 5 yet').toMatch(PHASE_FIVE_NOTE),
+  )
+}
+
+/** The server's own message is the one string only a SETTLED failure renders. */
+async function waitForFailedState(personId: string = PERSON) {
+  await waitForAccountRequest(personId)
+  await waitFor(() =>
+    expect(
+      pageText(),
+      "the request failed and the API's message never painted",
+    ).toContain(ACCOUNT_UNAVAILABLE.message_ar),
+  )
 }
 
 const pageText = () => (document.body.textContent ?? '').replace(/\s+/g, ' ').trim()
@@ -758,8 +792,7 @@ describe('the account E-6 asks for', () => {
     serveAccount({ [PERSON]: { body: EMPTY_ACCOUNT } })
     mount()
 
-    await waitForAccountRequest()
-    await flush()
+    await waitForEmptyState()
 
     // The API said this man's ledgers are empty. Every string below is one the page
     // can only produce by still running `buildOldAdvances` / `buildSchedule` /
@@ -781,8 +814,7 @@ describe('loading, empty and failed are three different answers', () => {
     serve('GET', ACCOUNT_ROUTE, { pending: true })
     mount()
 
-    await waitForAccountRequest()
-    await flush()
+    await waitForLoadingState()
 
     const text = pageText()
     // The landed vocabulary from the p0 screens: «جارٍ التحميل…» in the table's
@@ -803,8 +835,7 @@ describe('loading, empty and failed are three different answers', () => {
     serveAccount({ [PERSON]: { body: EMPTY_ACCOUNT } })
     mount()
 
-    await waitForAccountRequest()
-    await flush()
+    await waitForEmptyState()
 
     // spec §5, E-6: *every section renders its `EmptyState` with the phase-5 note*.
     // Every section, not one banner at the top of the page: the reader of the leave
@@ -873,8 +904,7 @@ describe('loading, empty and failed are three different answers', () => {
     servePersonList()
     serve('GET', ACCOUNT_ROUTE, { pending: true })
     mount()
-    await waitForAccountRequest()
-    await flush()
+    await waitForLoadingState()
     const whileLoading = pageText()
     cleanup()
 
@@ -883,8 +913,7 @@ describe('loading, empty and failed are three different answers', () => {
     servePersonList()
     serveAccount({ [PERSON]: { body: EMPTY_ACCOUNT } })
     mount()
-    await waitForAccountRequest()
-    await flush()
+    await waitForEmptyState()
     const whenEmpty = pageText()
     cleanup()
 
@@ -893,8 +922,7 @@ describe('loading, empty and failed are three different answers', () => {
     servePersonList()
     serveAccount({ [PERSON]: { status: 503, body: ACCOUNT_UNAVAILABLE } })
     mount()
-    await waitForAccountRequest()
-    await flush()
+    await waitForFailedState()
     const whenBroken = pageText()
 
     expect(whileLoading, 'a loading account and an empty account are the same render').not.toBe(
@@ -917,8 +945,7 @@ describe('an empty account still states what it counted', () => {
     serveAccount({ [PERSON]: { body: EMPTY_ACCOUNT } })
     mount()
 
-    await waitForAccountRequest()
-    await flush()
+    await waitForEmptyState()
 
     // INV-9 and spec §5's «RowCount 0», together. `DataTable`'s own footer counts
     // the rows it drew and disappears entirely when there are none — that is the
@@ -942,8 +969,7 @@ describe('an empty account still states what it counted', () => {
     serveAccount({ [PERSON]: { body: EMPTY_ACCOUNT } })
     mount()
 
-    await waitForAccountRequest()
-    await flush()
+    await waitForEmptyState()
 
     // A zero balance is a fact and «—» is not: the first says the man owes nothing,
     // the second says the screen does not know. And the scale is the server's — the
@@ -972,8 +998,7 @@ describe('an empty account still states what it counted', () => {
     serveAccount({ [PERSON]: { body: EMPTY_ACCOUNT } })
     mount()
 
-    await waitForAccountRequest()
-    await flush()
+    await waitForEmptyState()
 
     // spec §4 puts `as_of` in the response for this reason. A balance is a claim
     // about a moment, and the prototype's own `anniversaryRange(hireDate, today =
