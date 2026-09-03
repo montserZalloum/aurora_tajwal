@@ -87,24 +87,48 @@ function minutesOf(hhmm: string): number {
  * «06:00–18:00 @ 12:00 ⇒ 6 + 6» and «تحويل كامل», and the generator applies.
  *
  * The OUTGOING crew works from the window's start to the handover; the INCOMING crew
- * works from the handover to the window's end. A handover on either edge means the
- * incoming crew takes the whole shift and the outgoing crew gets nothing that day —
- * which is why Phosphate's evening patterns A2 and B2 have zero six-hour days all year
- * while the morning patterns A1 and B1 have all 58.
+ * works from the handover to the window's end.
+ *
+ * THE TWO EDGES ARE MIRROR IMAGES, NOT THE SAME CASE (PD-92). This function's first
+ * version collapsed them: a handover on EITHER edge returned «the incoming crew takes the
+ * whole shift». That is right at the window's OWN START — 06:00 on a 06:00–18:00 shift,
+ * where the arriving crew was always going to work the whole thing, and which is why
+ * Phosphate's evening patterns A2 and B2 have zero six-hour days all year while A1 and B1
+ * have all 58 — and exactly backwards at the window's OWN END, where nobody arrives inside
+ * the window at all and the whole day belongs to the crew already working it. The
+ * difference is invisible to any check on the TOTAL, because both answers preserve
+ * `outgoing + incoming = nominal`; it is only visible in WHICH CREW IS CREDITED. That is
+ * what makes it dangerous: it survives the closure the whole 403-day plan is validated by,
+ * and it would have handed a flip's transition day to the wrong pattern — the precise
+ * failure PD-69 and PD-71 exist to prevent.
+ *
+ * A 24-HOUR WINDOW is the other case a naive `offsetSeconds` gets wrong: `window_end`
+ * equal to `window_start` reads as zero elapsed, where migration 0200's
+ * `shift_type_nominal_matches_window` CHECK says 86,400. The schema anticipates the shift;
+ * so does this.
  */
 export function boundarySplit(shift: {
   window_start: string
   window_end: string
   handover_moment: string | null
 }): { outgoing_seconds: number; incoming_seconds: number; splits: boolean } {
-  const nominal = offsetSeconds(shift.window_start, shift.window_end)
+  // The 24-hour window, exactly as `shift_type_nominal_matches_window` states it (0200).
+  const nominal =
+    shift.window_end === shift.window_start ? 86_400 : offsetSeconds(shift.window_start, shift.window_end)
+
+  // No handover: nobody hands anything over, so the crew working the window works all of
+  // it. Modelled as the incoming side because that is the crew the day BEGINS with.
   if (shift.handover_moment === null) {
     return { outgoing_seconds: 0, incoming_seconds: nominal, splits: false }
   }
+
   const outgoing = offsetSeconds(shift.window_start, shift.handover_moment)
-  if (outgoing === 0 || outgoing >= nominal) {
-    return { outgoing_seconds: 0, incoming_seconds: nominal, splits: false }
-  }
+
+  // The window's own START: nothing is left behind, the arriving crew takes the whole day.
+  if (outgoing <= 0) return { outgoing_seconds: 0, incoming_seconds: nominal, splits: false }
+  // The window's own END: nobody arrives inside it, the leaving crew keeps the whole day.
+  if (outgoing >= nominal) return { outgoing_seconds: nominal, incoming_seconds: 0, splits: false }
+
   return { outgoing_seconds: outgoing, incoming_seconds: nominal - outgoing, splits: true }
 }
 

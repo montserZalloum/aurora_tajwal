@@ -41,6 +41,8 @@ import type {
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import type { Tx } from '../../platform/db/tx.js'
 import type { WriteContext } from '../../platform/db/repository.js'
+import { generatePatternsFromCycle } from './generator/yearly-plan.js'
+import { sliceYearlyPlanFromPattern } from './generator/slices.js'
 
 /**
  * operations/rostering — the module's PUBLIC API (PRD §2.3, CONVENTIONS §1).
@@ -275,9 +277,25 @@ export type GenerateRequest = {
   generatorVersion?: number
 }
 
-/** FR-ROS-3a. One generated `roster_pattern` per crew offset, plus its `pattern_day` rows. */
+/**
+ * FR-ROS-3a. One generated `roster_pattern` per crew offset, plus its `pattern_day` rows.
+ *
+ * The pure boundary-day arithmetic lives in `generator/boundary.ts` (PD-69), the pure
+ * cycle-to-days expansion in `generator/cycle.ts` (PD-73's corrected shape), and the DB
+ * orchestration — idempotent identity, the set-oriented upsert, the summary — in
+ * `generator/yearly-plan.ts`, which this and `CycleService.generate()` both call so that
+ * `pnpm db:seed` and the HTTP path run the exact same generator.
+ */
 export async function generateFromCycle(request: GenerateRequest): Promise<GenerateSummary> {
-  return notImplemented('generateFromCycle', 'P2-T04', request)
+  return generatePatternsFromCycle({
+    cycleId: request.cycleId,
+    from: request.from,
+    to: request.to,
+    periodKind: request.periodKind,
+    crewOffsets: request.crewOffsets,
+    patternCodes: request.patternCodes,
+    generatorVersion: request.generatorVersion,
+  })
 }
 
 /** Cuts monthly slices out of a yearly plan. Both are patterns with BR-14 identity. */
@@ -285,7 +303,7 @@ export async function sliceYearlyPlan(request: {
   patternId: string
   months: readonly string[]
 }): Promise<PatternRow[]> {
-  return notImplemented('sliceYearlyPlan', 'P2-T04', request)
+  return sliceYearlyPlanFromPattern(request)
 }
 
 /**

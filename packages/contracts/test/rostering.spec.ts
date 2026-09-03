@@ -43,6 +43,31 @@ describe('shift windows — the handover moment generates the boundary day (FR-R
       'Phosphate evening: the incoming crew takes the whole 12 h, so A2 has no six-hour days',
     ).toEqual({ outgoing_seconds: 0, incoming_seconds: 12 * 3600, splits: false })
 
+    // THE OTHER EDGE IS THE MIRROR IMAGE, NOT THE SAME CASE (PD-92). Found by P2-T04's
+    // lane against `gates/p2/generator-handover-split.spec.ts`, whose thirteen-row table
+    // reads `['06:00', 0, 43_200]` and `['18:00', 43_200, 0]`. The first version of
+    // `boundarySplit` answered "incoming takes it all" to BOTH, and the closure assertion
+    // below could never see it: 0 + 43,200 and 43,200 + 0 are the same total. A flip
+    // resolving `split_at_handover` on such a shift would have credited the transition day
+    // to the pattern the man was arriving on instead of the one he was leaving — which is
+    // the exact hours-vanish-at-a-flip failure PD-69/PD-71 are written against.
+    expect(
+      boundarySplit({ window_start: '06:00', window_end: '18:00', handover_moment: '18:00' }),
+      "handed over as its own window closes: nobody arrives inside it, so the LEAVING crew keeps all 12 h",
+    ).toEqual({ outgoing_seconds: 12 * 3600, incoming_seconds: 0, splits: false })
+
+    expect(
+      boundarySplit({ window_start: '06:00', window_end: '18:00', handover_moment: '06:00' }),
+      'and handed over as it opens: the ARRIVING crew takes all 12 h — the mirror of the line above',
+    ).toEqual({ outgoing_seconds: 0, incoming_seconds: 12 * 3600, splits: false })
+
+    // A 24-hour window: `window_end === window_start` reads as zero elapsed through
+    // `offsetSeconds` alone, where migration 0200's CHECK says 86,400 (PD-92).
+    expect(
+      boundarySplit({ window_start: '06:00', window_end: '06:00', handover_moment: '18:00' }),
+      'a 24-hour window is 86,400 s, and 18:00 splits it 12 + 12',
+    ).toEqual({ outgoing_seconds: 12 * 3600, incoming_seconds: 12 * 3600, splits: true })
+
     expect(
       boundarySplit({ window_start: '06:00', window_end: '18:00', handover_moment: null }),
       'a shift with no handover never splits',
