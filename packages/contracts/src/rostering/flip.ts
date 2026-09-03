@@ -1,0 +1,188 @@
+import { z } from 'zod'
+import { dateString, id, periodString, reasonText, timeString } from '../common.js'
+import { TRANSITION_DAY_RULES, type TransitionDayRule } from './cycle.js'
+import type { DayKind } from './pattern.js'
+
+/**
+ * The flip (FR-ROS-6, 6a, 6b; phase-2 spec §1.3 and §2.3; goal G4).
+ *
+ * «قلب الروستر يجب أن يصبح حدثاً غير حدث» — the roster flip is meant to be a non-event.
+ * It became one by being previewed before it is confirmed, and the preview is the answer
+ * to the question the customer actually asked and the prototype did not answer (س6, third
+ * meeting §5.6): «وين بوقفه ووين بخليه؟» — where does the cut fall?
+ *
+ * So the preview carries the CUT-OVER MOMENT (a date and a time), the transition day per
+ * contract with its two halves spelled out, Δالمطلوب and Δ`roster_hours` per month, an
+ * INDICATIVE pay delta, and the list of approved days that will re-open. Confirm posts the
+ * preview's id, and the event stores the report the actor saw — because in six months,
+ * when somebody asks why that month was short, the answer has to be the picture that was
+ * on the screen and not a recomputation of a world that has moved.
+ *
+ * Three refusals are part of the contract: `409 BackdatedFlip` (forward-only from the edit
+ * day, Asia/Amman), `403 PermissionDenied` for an actor without the CONFIGURED flip role,
+ * and `409 PreviewStale` when the inputs hash has moved — a holiday inserted between
+ * preview and confirm changes المطلوب, and applying something other than what was
+ * previewed is worse than failing.
+ */
+
+export const FLIP_SCOPE_KINDS = ['site', 'department', 'contract'] as const
+export type FlipScopeKind = (typeof FLIP_SCOPE_KINDS)[number]
+
+export const flipPreviewSchema = z.object({
+  scope_kind: z.enum(FLIP_SCOPE_KINDS),
+  scope_ref: id,
+  effective_from: dateString,
+  new_pattern_id: id,
+  /** Omitted = the cycle's own `transition_day_rule`. The event records which was applied. */
+  transition_day_rule: z.enum(TRANSITION_DAY_RULES).nullable().default(null),
+  reason: reasonText,
+  /** FR-PAY-14, off by default. Phase 5 grants it; phase 2 records that it was chosen. */
+  compensation_allowance_rule_id: id.nullable().default(null),
+})
+export type FlipPreviewInput = z.infer<typeof flipPreviewSchema>
+
+export const confirmFlipSchema = z.object({
+  preview_id: id,
+  reason: reasonText,
+})
+export type ConfirmFlipInput = z.infer<typeof confirmFlipSchema>
+
+/** What the transition day becomes for one contract, under the rule that was resolved. */
+export type TransitionDayPreview = {
+  employment_contract_id: string
+  person_id: string
+  date: string
+  rule_applied: TransitionDayRule
+  day_kind: DayKind
+  /** The 6 + 6. They sum to `seconds`, and the database CHECKs that they do. */
+  outgoing_seconds: number
+  incoming_seconds: number
+  seconds: number
+  outgoing_pattern_id: string | null
+  outgoing_pattern_code: string | null
+  incoming_pattern_id: string
+  incoming_pattern_code: string
+  /**
+   * FR-ATT-9: a `double_shift` day is eighteen hours and raises the >16 h alert in phase 3.
+   * It does NOT block — the flip is a decision somebody with the authority made, and an
+   * alert that blocks it is an alert that gets worked around.
+   */
+  over_16h: boolean
+}
+
+/** Per contract and month, what the flip does to the two quantities. Both exact today. */
+export type FlipHoursDelta = {
+  employment_contract_id: string
+  period: string
+  required_seconds_before: number
+  required_seconds_after: number
+  roster_seconds_before: number
+  roster_seconds_after: number
+}
+
+/**
+ * The money half, and it is labelled INDICATIVE on purpose («تقديري» on R-6).
+ *
+ * PRD §5.2.2 asks for "instant recalculation of pay impact" and means the exact number.
+ * Phase 2 cannot produce it: the pay models arrive in phase 5, and phase 0 implements
+ * exactly one template (`pay_model.monthly`). So the hours deltas above are exact NOW, and
+ * this is the phase-0 `DryRunEvaluator`'s answer where a template exists. Where it does
+ * not, `status` is `not_computed` — which is a structurally different answer from a delta
+ * of zero, and conflating the two is how a screen tells somebody a flip is free.
+ */
+export type FlipPayImpact = {
+  employment_contract_id: string
+  period: string
+  status: 'indicative' | 'not_computed'
+  /** Decimal STRINGS (INV-5), null when `not_computed`. */
+  amount_before: string | null
+  amount_after: string | null
+  delta: string | null
+  reason: string | null
+}
+
+export type FlipPreviewReport = {
+  preview_id: string
+  scope_kind: FlipScopeKind
+  scope_ref: string
+  effective_from: string
+  new_pattern_id: string
+  new_pattern_code: string
+  transition_day_rule_applied: TransitionDayRule
+  /**
+   * س6's answer, and the reason this field exists at all: the exact moment the roster
+   * turns over. The incoming shift's handover for `split_at_handover`; midnight for
+   * `enforced_rest` and `double_shift`, which have no handover to stand on.
+   */
+  cutover_moment: string | null
+  affected_contract_ids: readonly string[]
+  transition_days: readonly TransitionDayPreview[]
+  hours_deltas: readonly FlipHoursDelta[]
+  pay_impact: readonly FlipPayImpact[]
+  /**
+   * Every approved day the flip touches re-enters approval at its first station. Approvals
+   * exist from phases 3 and 6; until then this is empty and `source` says so out loud, so
+   * an empty list cannot be read as "nothing will re-open".
+   */
+  reopen_days: readonly { employment_contract_id: string; date: string; station: string }[]
+  reopen_source: string
+  /** What confirm compares against. A holiday inserted after this was taken invalidates it. */
+  inputs_hash: string
+  expires_at: string
+}
+
+export type FlipEventRow = {
+  id: string
+  legal_entity_id: string
+  actor_id: string
+  authorised_role: string
+  decided_at: string
+  effective_from: string
+  scope_kind: FlipScopeKind
+  scope_ref: string
+  new_pattern_id: string
+  transition_day_rule_applied: TransitionDayRule
+  reason: string
+  cutover_moment: string | null
+  preview_report: FlipPreviewReport
+  affected_contract_ids: readonly string[]
+  compensation_allowance_rule_id: string | null
+  created_at: string
+}
+
+export const listFlipsQuerySchema = z.object({
+  scope_kind: z.enum(FLIP_SCOPE_KINDS).optional(),
+  scope_ref: id.optional(),
+  period: periodString.optional(),
+})
+export type ListFlipsQuery = z.infer<typeof listFlipsQuerySchema>
+
+/** R-11 renders these. Generated by the flip, read-only, and there is no endpoint that writes one. */
+export type TransitionDayRow = {
+  id: string
+  employment_contract_id: string
+  person_id: string
+  date: string
+  seconds: number
+  day_kind: DayKind
+  rule_applied: TransitionDayRule
+  outgoing_pattern_id: string | null
+  outgoing_pattern_code: string | null
+  incoming_pattern_id: string
+  incoming_pattern_code: string
+  outgoing_seconds: number
+  incoming_seconds: number
+  flip_event_id: string
+  cutover_moment: string | null
+  created_at: string
+}
+
+export const listTransitionDaysQuerySchema = z.object({
+  contract: id.optional(),
+  department: id.optional(),
+  period: periodString.optional(),
+})
+export type ListTransitionDaysQuery = z.infer<typeof listTransitionDaysQuerySchema>
+
+/** Re-exported so a caller wiring R-6 does not have to know the moment lives on the cycle. */
+export const cutoverMomentSchema = timeString.nullable()

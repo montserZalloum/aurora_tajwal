@@ -273,6 +273,33 @@ export class Hours {
     return this.seconds < 0
   }
 
+  /**
+   * Scales a duration by a ratio, truncating toward zero to whole seconds.
+   *
+   * The one arithmetic a special period needs (FR-ROS-5a, phase 2): a Ramadan window
+   * at ×0.75 turns a twelve-hour day into nine and an eight-hour day into six, which
+   * are the only two mappings the corpus confirms. It lives here rather than in the
+   * rostering module for the reason `truncate()` does — a duration that gets shortened
+   * in one place gets shortened one way, and `seconds * 0.75` on the raw number is the
+   * escape INV-5 exists to close (`.seconds` is a plain integer and `lint:money` cannot
+   * see through it).
+   *
+   * Toward zero, never rounding: the same direction as `truncate()` and as the
+   * customer's own TRUNC. A ratio that does not divide evenly loses the fraction of a
+   * second rather than gaining one.
+   */
+  scale(ratio: string | DecimalValue): Hours {
+    const scaled = new Dec(this.seconds).mul(toDec(ratio))
+    if (!scaled.isFinite()) {
+      throw new RangeError('Hours.scale: the ratio must produce a finite duration')
+    }
+    const whole = scaled.toDecimalPlaces(0, Decimal.ROUND_DOWN)
+    if (whole.abs().greaterThan(Number.MAX_SAFE_INTEGER)) {
+      throw new RangeError('Hours.scale: exceeds the safe integer range')
+    }
+    return new Hours(whole.toNumber())
+  }
+
   /** A Decimal, not a number — this feeds rate × hours. */
   toDecimalHours(): DecimalValue {
     return new Dec(this.seconds).div(3600)

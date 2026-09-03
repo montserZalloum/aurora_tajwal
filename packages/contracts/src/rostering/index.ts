@@ -1,0 +1,159 @@
+/**
+ * Rostering contracts (phase 2) — shift types, cycles and the generator, patterns and
+ * their days, dated assignment segments, the flip, special periods, holidays, the client's
+ * declared roster, and the two projections.
+ *
+ * One barrel, re-exported wholesale from the package root the way `rules/templates` is,
+ * because the root barrel is hand-maintained and a file that is not listed in it is
+ * invisible to every consumer without a compile error to say so.
+ *
+ * Nothing in here writes a projection. `projection.ts` has no create or update schema at
+ * all, and that absence is the API-level half of PRD-INV-2.
+ */
+
+export {
+  boundarySplit,
+  createShiftTypeSchema,
+  offsetSeconds,
+  updateShiftTypeSchema,
+} from './shift-type.js'
+export type { CreateShiftTypeInput, ShiftTypeRow, UpdateShiftTypeInput } from './shift-type.js'
+
+export {
+  TRANSITION_DAY_RULES,
+  createCycleSchema,
+  cycleSegmentSchema,
+  generateSchema,
+  updateCycleSchema,
+} from './cycle.js'
+export type {
+  CreateCycleInput,
+  CycleRow,
+  CycleSegment,
+  GenerateInput,
+  GenerateSummary,
+  TransitionDayRule,
+  UpdateCycleInput,
+} from './cycle.js'
+
+export {
+  BOUNDARY_ROLES,
+  DAY_KINDS,
+  PERIOD_KINDS,
+  createPatternSchema,
+  listPatternsQuerySchema,
+  markDuplicateSchema,
+  putPatternDaysSchema,
+  sliceSchema,
+  updatePatternSchema,
+} from './pattern.js'
+export type {
+  BoundaryRole,
+  CreatePatternInput,
+  DayKind,
+  DuplicateCandidate,
+  ListPatternsQuery,
+  MarkDuplicateInput,
+  PatternDayRow,
+  PatternRow,
+  PeriodKind,
+  PutPatternDaysInput,
+  SliceInput,
+  UpdatePatternInput,
+} from './pattern.js'
+
+export {
+  closeAssignmentSchema,
+  listAssignmentsQuerySchema,
+  putAssignmentSchema,
+} from './assignment.js'
+export type {
+  AssignmentOverlapDetails,
+  AssignmentRow,
+  CloseAssignmentInput,
+  ListAssignmentsQuery,
+  PutAssignmentInput,
+  PutAssignmentResult,
+} from './assignment.js'
+
+export {
+  FLIP_SCOPE_KINDS,
+  confirmFlipSchema,
+  cutoverMomentSchema,
+  flipPreviewSchema,
+  listFlipsQuerySchema,
+  listTransitionDaysQuerySchema,
+} from './flip.js'
+export type {
+  ConfirmFlipInput,
+  FlipEventRow,
+  FlipHoursDelta,
+  FlipPayImpact,
+  FlipPreviewInput,
+  FlipPreviewReport,
+  FlipScopeKind,
+  ListFlipsQuery,
+  ListTransitionDaysQuery,
+  TransitionDayPreview,
+  TransitionDayRow,
+} from './flip.js'
+
+export {
+  ADJUST_KINDS,
+  SPECIAL_PERIOD_SCOPE_KINDS,
+  adjustValue,
+  createSpecialPeriodSchema,
+  updateSpecialPeriodSchema,
+} from './special-period.js'
+export type {
+  AdjustKind,
+  CreateSpecialPeriodInput,
+  SpecialPeriodOverlapDetails,
+  SpecialPeriodRow,
+  SpecialPeriodScopeKind,
+  UpdateSpecialPeriodInput,
+} from './special-period.js'
+
+export {
+  BILLING_TREATMENTS,
+  createHolidayCalendarSchema,
+  createHolidaySchema,
+  putHolidayRecognitionSchema,
+  updateHolidaySchema,
+} from './holiday.js'
+export type {
+  BillingTreatment,
+  CreateHolidayCalendarInput,
+  CreateHolidayInput,
+  HolidayCalendarRow,
+  HolidayRow,
+  PutHolidayRecognitionInput,
+  UpdateHolidayInput,
+} from './holiday.js'
+
+export {
+  dutyString,
+  importDeclarationSchema,
+  putDeclarationMappingSchema,
+  varianceQuerySchema,
+} from './declaration.js'
+export type {
+  DeclarationImportPreview,
+  DeclarationRow,
+  ImportDeclarationInput,
+  PutDeclarationMappingInput,
+  VarianceQuery,
+  VarianceRow,
+} from './declaration.js'
+
+export { requiredHoursQuerySchema, rosterHoursQuerySchema } from './projection.js'
+export type {
+  BreakdownEntry,
+  RequiredHoursQuery,
+  RequiredHoursResponse,
+  RosterHoursQuery,
+  RosterHoursResponse,
+} from './projection.js'
+
+export { asRequiredHours, asRosterHours, unbrand } from './hours.js'
+export type { RequiredHours, RosterHours } from './hours.js'

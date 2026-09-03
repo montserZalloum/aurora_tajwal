@@ -121,6 +121,82 @@ export const DOMAIN_ERROR_CODES = {
    * than attributed to whichever row sorted first.
    */
   AmbiguousBadge: 'AmbiguousBadge',
+
+  // ---------------------------------------------------------------- phase 2
+  //
+  // Rostering's refusals. Each is asserted by CODE in a gate row, so each belongs in the
+  // union rather than in the module's own string constant — `DomainError`'s constructor
+  // takes a `DomainErrorCode` and a code outside it can only be thrown by casting, which
+  // is how two lanes come to spell one refusal two ways (PD-40's reasoning, applied again).
+  //
+  // Note what is NOT here. The flip's stale preview is `PreviewStale`, which phase 1
+  // already defines for exactly this shape of refusal; `gate.md` writes it «StalePreview»
+  // and one spelling of one refusal is worth more than matching a document's word order.
+
+  /**
+   * Two assignment segments claiming the same contract on the same day. 409, naming the
+   * segment that is standing there (`details.conflicting_segment`).
+   *
+   * PRD-INV-3 is enforced by an EXCLUDE constraint, so the refusal is real before the API
+   * sees it; this code is what turns a `23P01` into something R-5 can draw. The message
+   * has to name the OTHER segment, because "overlap" on its own tells a user their drag
+   * failed and not what it collided with — and an open-ended segment, which is the
+   * default, silently blocks every later start until somebody closes it.
+   */
+  AssignmentOverlap: 'AssignmentOverlap',
+  /**
+   * An edit to the days of a GENERATED pattern. 409.
+   *
+   * A generated year is 403 rows derived from a cycle. Editing one is how a plan comes to
+   * disagree with the cycle that produced it, silently, in a month nobody is looking at —
+   * and the honest alternatives are both cheap: regenerate the cycle, or author a pattern
+   * of your own and assign it.
+   */
+  GeneratedPattern: 'GeneratedPattern',
+  /**
+   * A pattern lookup by bare code, with no site and no period. 422.
+   *
+   * BR-14 makes identity `(code, site/department, period)` and the corpus says why: `M` is
+   * 200 h at GAS and 168 h at Cementra in the same May 2026, and `KK` is 248 h in May and
+   * 208 h in July at one Cementra department. A query without a period does not return the
+   * wrong pattern — it returns A pattern, and nothing downstream can tell which.
+   */
+  PatternScopeRequired: 'PatternScopeRequired',
+  /**
+   * A flip effective before today, in Asia/Amman. 409.
+   *
+   * FR-ROS-6 is forward-only from the edit day. A backdated flip rewrites months that have
+   * been approved, invoiced and paid — and the mechanism for changing those exists and is
+   * called an override, precisely so that the change is visible as a decision rather than
+   * as a roster that was always like that.
+   */
+  BackdatedFlip: 'BackdatedFlip',
+  /**
+   * Two special-period windows over the same scope, pattern and days. 409.
+   *
+   * `apply_special_period` resolves AT MOST ONE window per day (spec §2.4), and the
+   * EXCLUDE constraint is what makes "at most one" true rather than "the first one the
+   * planner happened to return".
+   */
+  SpecialPeriodOverlap: 'SpecialPeriodOverlap',
+  /**
+   * A personal pattern assigned to somebody other than the person it names. 409.
+   *
+   * Case B4: Phosphate's `KK` is «ناجح» and `F` is «طاعي» — patterns named after the men
+   * who work them. Assigning one to a second person does not merely mislabel a roster; it
+   * makes the pattern's name false for one of the two, and the name is how anybody finds it.
+   */
+  PersonalPatternMismatch: 'PersonalPatternMismatch',
+  /**
+   * `refresh_rostering_projection()` called with no transaction in scope. 500 — a bug,
+   * surfaced loudly, exactly like `MissingScopeContext`.
+   *
+   * PRD-INV-2's second mechanism is that the refresh runs INSIDE the payroll run's own
+   * transaction rather than asynchronously beside it, which is what makes a stale المطلوب
+   * unable to reach money. A refresh that quietly opened its own transaction would satisfy
+   * every test of the first mechanism and defeat the second.
+   */
+  TransactionRequired: 'TransactionRequired',
 } as const
 
 /**

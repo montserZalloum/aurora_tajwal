@@ -132,11 +132,14 @@ export {
   SS_MIN_DAYS,
   dateString,
   moneyString,
+  periodString,
   positiveMoneyString,
   reasonText,
+  secondsObject,
+  timeString,
   validitySchema,
 } from './common.js'
-export type { AttendanceType, PayRateKind, Validity } from './common.js'
+export type { AttendanceType, PayRateKind, SecondsObject, Validity } from './common.js'
 
 export {
   CLIENT_STATUSES,
@@ -464,3 +467,22 @@ export type {
   UserStatus,
   UsersQuery,
 } from './users.js'
+
+// ------------------------------------------------------------------ phase 2
+//
+// Rostering (phase-2 spec §1 and §2): shift types with a handover moment, cycle
+// definitions and the generator, patterns whose identity is (code, site/department,
+// period), dated assignment segments, the flip and its transition day, special periods as
+// dated windows, holidays on two levels, the client's declared roster, and the two
+// projections.
+//
+// `rostering/index.ts` is re-exported wholesale, the way `rules/templates` is, because the
+// surface is one module in the PRD's own terms and splitting it across eleven blocks here
+// would only make the next phase's addition harder to see.
+//
+// Note what is NOT here: any schema that WRITES a projection. `RequiredHours` and
+// `RosterHours` are distinct branded types on `Hours`, they are minted in exactly two
+// functions, and `/required-hours`, `/roster-hours` and `/transition-days` are GET-only
+// (PRD-INV-2, PRD-INV-22).
+
+export * from './rostering/index.js'

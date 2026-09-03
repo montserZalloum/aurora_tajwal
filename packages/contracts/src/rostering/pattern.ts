@@ -1,0 +1,156 @@
+import { z } from 'zod'
+import { code, dateString, id, nameAr, nameEn, periodString } from '../common.js'
+
+/**
+ * Roster patterns and their days (BR-14, FR-ROS-9, phase-2 spec §1.2 and §2.7).
+ *
+ * **A pattern code is not a key.** BR-14 makes identity `(code, site/department, period)`,
+ * and the corpus is unambiguous about what it costs to get that wrong:
+ *
+ *   `M`  = 200 h at GAS and 168 h at Cementra and Maint, in the SAME May 2026
+ *   `K`  = 8 h × 31 = 248 at JPMC and 12 h × 27 = 324 at Golden
+ *   `KK` = 31 days / 248 h in May and 26 days / 208 h in July, at the same Cementra
+ *          department with substantially the same crew
+ *
+ * That last one is why `period` is MANDATORY on the list query rather than merely
+ * available: a screen that lists patterns without a period is a screen that will show one
+ * of the two `KK`s and call it the pattern. The API answers `422 PatternScopeRequired`.
+ *
+ * A generated pattern's days are READ-ONLY (`409 GeneratedPattern`). Editing a day of a
+ * generated year is how a plan comes to disagree with the cycle that produced it, and the
+ * fix — regenerate, or author a pattern of your own — is always available.
+ */
+
+export const PERIOD_KINDS = ['monthly_slice', 'date_range', 'yearly_plan'] as const
+export type PeriodKind = (typeof PERIOD_KINDS)[number]
+
+export const DAY_KINDS = ['work', 'rest', 'public_holiday'] as const
+export type DayKind = (typeof DAY_KINDS)[number]
+
+/** Which half of a boundary day this is: the crew arriving, the crew leaving, or one crew doing both. */
+export const BOUNDARY_ROLES = ['incoming', 'outgoing', 'both'] as const
+export type BoundaryRole = (typeof BOUNDARY_ROLES)[number]
+
+export const createPatternSchema = z
+  .object({
+    scope_site_id: id,
+    scope_department_id: id.nullable().default(null),
+    code,
+    name_ar: nameAr,
+    name_en: nameEn,
+    period_kind: z.enum(PERIOD_KINDS),
+    period_start: dateString,
+    period_end: dateString,
+    /**
+     * A PERSONAL pattern (case B4). Phosphate July's `KK` is «ناجح» — 22 days × 12 h =
+     * 264 h — and `F` is «طاعي», 228 h with six-hour days on the 5th and the 19th. Both
+     * are named after the man who works them, and both are assignable only to him.
+     */
+    person_id: id.nullable().default(null),
+  })
+  .superRefine((pattern, ctx) => {
+    if (pattern.period_end < pattern.period_start) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'period_end must not precede period_start',
+        path: ['period_end'],
+      })
+    }
+  })
+export type CreatePatternInput = z.infer<typeof createPatternSchema>
+
+export const updatePatternSchema = createPatternSchema
+export type UpdatePatternInput = z.infer<typeof updatePatternSchema>
+
+/** BR-14 in the query string: `period` is required, and a bare code is refused. */
+export const listPatternsQuerySchema = z.object({
+  site: id.optional(),
+  department: id.optional(),
+  period: periodString,
+  person: id.optional(),
+  include_retired: z.boolean().default(false),
+})
+export type ListPatternsQuery = z.infer<typeof listPatternsQuerySchema>
+
+/** `PUT /patterns/{id}/days` — authored patterns only. */
+export const putPatternDaysSchema = z.object({
+  days: z
+    .array(
+      z.object({
+        date: dateString,
+        day_kind: z.enum(DAY_KINDS),
+        seconds: z.int().min(0).max(86_400),
+        shift_type_id: id.nullable().default(null),
+      }),
+    )
+    .min(1)
+    .max(500),
+})
+export type PutPatternDaysInput = z.infer<typeof putPatternDaysSchema>
+
+/** `POST /patterns/{id}/slices` — monthly slices cut from a yearly plan. */
+export const sliceSchema = z.object({
+  months: z.array(periodString).min(1).max(24),
+})
+export type SliceInput = z.infer<typeof sliceSchema>
+
+export type PatternDayRow = {
+  roster_pattern_id: string
+  date: string
+  day_kind: DayKind
+  seconds: number
+  shift_type_id: string | null
+  boundary_split: boolean
+  boundary_role: BoundaryRole | null
+}
+
+export type PatternRow = {
+  id: string
+  legal_entity_id: string
+  scope_site_id: string
+  scope_department_id: string | null
+  code: string
+  name_ar: string
+  name_en: string | null
+  period_kind: PeriodKind
+  period_start: string
+  period_end: string
+  generated_from_cycle_id: string | null
+  generator_version: number | null
+  crew_offset: number | null
+  sliced_from_pattern_id: string | null
+  /** GENERATED in the database from `generated_from_cycle_id IS NULL`; never posted. */
+  authored: boolean
+  person_id: string | null
+  dedup_of_pattern_id: string | null
+  /** Σ of the pattern's own days inside the queried period — the number BR-14 is about. */
+  period_seconds: number
+  work_days: number
+  rest_days: number
+  boundary_split_days: number
+  retired_at: string | null
+  created_by: string | null
+  created_at: string
+}
+
+/**
+ * FR-ROS-9. Two patterns in the same scope and period whose days are identical cell for
+ * cell — `M ≡ MHD4`, `MHD1 ≡ MHD12`. R-3 lists them with a *mark as duplicate of* action;
+ * NOTHING IS MERGED and no assignment is rewritten, because a duplicate is a note for a
+ * human and a merge is a decision about who works what.
+ */
+export type DuplicateCandidate = {
+  roster_pattern_id: string
+  code: string
+  duplicate_of_pattern_id: string
+  duplicate_of_code: string
+  period_start: string
+  day_count: number
+  /** Assignments that would be affected IF anybody merged. Shown so nobody does it blind. */
+  assignment_count: number
+}
+
+export const markDuplicateSchema = z.object({
+  reason: z.string().min(3).max(1000).nullable().default(null),
+})
+export type MarkDuplicateInput = z.infer<typeof markDuplicateSchema>

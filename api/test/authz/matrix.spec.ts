@@ -285,6 +285,11 @@ describe('the authorisation matrix is well formed', () => {
     // access: a merge and a department close cannot be undone, a contract amendment
     // changes what somebody is paid, and the three grant actions plus external
     // offboarding change what an account can reach.
+    //
+    // Phase 2 adds one. Confirming a flip closes one roster segment and opens another for
+    // everybody in scope, writes a transition day that both projections then read FIRST,
+    // and re-opens every approved day it touched. FR-ROS-6 makes it forward-only precisely
+    // because it cannot be undone by editing anything — the correction is another flip.
     expect(SENSITIVE_PERMISSIONS.toSorted()).toEqual([
       'audit.override.approve',
       'iam.external.offboard',
@@ -294,6 +299,7 @@ describe('the authorisation matrix is well formed', () => {
       'identity.contract.amend',
       'identity.merge.execute',
       'org.department.close',
+      'rostering.flip.confirm',
       'rules.rule_set.activate',
     ])
   })

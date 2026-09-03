@@ -19,6 +19,30 @@ import { z } from 'zod'
 export const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a date as yyyy-MM-dd')
 
 /**
+ * An accounting period, `yyyy-MM`. The unit almost every number in this system is
+ * reported in — a payroll run, a projection row, a client's declared roster, an invoice.
+ * The rules engine already uses the same shape as its narrowest targeting scope
+ * (`rules/scope.ts`), and phase 2 is the first place it crosses the wire as a field.
+ */
+export const periodString = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'a period as yyyy-MM')
+
+/**
+ * A wall-clock moment, `HH:mm`, in the site's own day — a shift window's start or end, or
+ * the handover moment that splits a boundary day (FR-ROS-3a). No seconds: no shift in the
+ * corpus turns over at 12:00:30, and a field that accepts one invites a handover that
+ * cannot be typed back in.
+ */
+export const timeString = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'a time as HH:mm')
+
+/**
+ * A duration on the wire. Durations are INTEGER SECONDS everywhere (CONVENTIONS §3,
+ * PRD-INV-5) and cross the wire as `{ seconds }` rather than as decimal hours, so no
+ * client can re-derive them wrongly — `Hours.toJSON()` produces exactly this shape.
+ */
+export const secondsObject = z.object({ seconds: z.int() })
+export type SecondsObject = z.infer<typeof secondsObject>
+
+/**
  * A validity range, half-open `[from, to)`, `to: null` = open-ended — the same
  * convention as `daterange(valid_from, valid_to, '[)')` in every dated table and as
  * PD-23 fixed it for targeting. A closed upper bound is how two "current" rows both

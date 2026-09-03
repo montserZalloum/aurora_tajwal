@@ -59,6 +59,13 @@ const BAD_FIXTURES: ReadonlyArray<[file: string, rule: string]> = [
   ['parse-float.ts', 'money-rounding'],
   ['float-column.sql', 'migration-float'],
   ['projection-column.sql', 'projection-column'],
+  // Phase 2's branded durations (PRD-INV-22, P2-T02). The second one is the reason the
+  // first is not enough: `RequiredHours` is `Hours & { …brand }`, an INTERSECTION, and
+  // until `isMoneyType` learned to walk one, `a + b` on two of them reported nothing at
+  // all — the brands would have switched INV-5 off for the whole rostering module while
+  // reading as extra safety.
+  ['hours-brand-cast.ts', 'hours-brand-cast'],
+  ['branded-hours-arithmetic.ts', 'money-arithmetic'],
 ]
 
 describe('INV-5 · lint:money catches every escape from the value types', () => {
@@ -84,6 +91,20 @@ describe('INV-5 · lint:money catches every escape from the value types', () => 
     const { code, findings } = await lint([`${FIXTURES}/ok/projections/roster-hours.ts`])
     expect(code).toBe(1)
     expect(findings.map((f) => f.rule)).toContain('projection-column')
+  })
+
+  it('exempts the brand mint file by PATH, not by the rule being absent (INV-22)', async () => {
+    // The same file that lints clean as the mint file trips twice when the exemption is
+    // pointed somewhere else. Without this, a rule that had quietly stopped matching would
+    // look exactly like a rule that was being obeyed.
+    const mint = 'packages/contracts/src/rostering/hours.ts'
+    const clean = await lint([mint])
+    expect(clean.findings, 'the mint file is where the brands are minted').toEqual([])
+    expect(clean.code).toBe(0)
+
+    const elsewhere = await lint([mint, `--hours-mint-file=${FIXTURES}/ok/hours-brands.ts`])
+    expect(elsewhere.code).toBe(1)
+    expect(elsewhere.findings.map((f) => f.rule)).toEqual(['hours-brand-cast', 'hours-brand-cast'])
   })
 
   it('exits 2 rather than 0 when the linter itself cannot run', async () => {

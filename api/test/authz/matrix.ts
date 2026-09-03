@@ -229,6 +229,43 @@ export const PERMISSIONS = [
   // id HIDDEN. That read therefore needs a code the external realm can hold, and
   // `GET /persons` accepts either this or `identity.person.read`.
   'portals.person.read',
+  // rostering — phase-2 spec §4. Shift types, cycles and the generator, patterns,
+  // dated assignment segments, the flip, special periods, holidays, the client's
+  // declared roster, and the two GET-only projections.
+  //
+  // `rostering.projection.read` covers BOTH `/required-hours` and `/roster-hours`, and
+  // it is deliberately not called `rostering.required_hours.read`: the words
+  // `required_hours`, `matloob`, `target_hours` and `mandatory_hours` are refused in code
+  // position anywhere outside the projection namespace (INV-2, `lint:money`), and a
+  // permission code is a string that lives in a controller decorator.
+  //
+  // There is no write code for either projection, and that absence is the point (PRD-INV-2).
+  'rostering.shift_type.read',
+  'rostering.shift_type.write',
+  'rostering.shift_type.retire',
+  'rostering.cycle.read',
+  'rostering.cycle.write',
+  'rostering.cycle.generate',
+  'rostering.pattern.read',
+  'rostering.pattern.write',
+  'rostering.pattern.mark_duplicate',
+  'rostering.assignment.read',
+  'rostering.assignment.write',
+  'rostering.assignment.close',
+  'rostering.flip.read',
+  'rostering.flip.preview',
+  'rostering.flip.confirm',
+  'rostering.projection.read',
+  'rostering.transition_day.read',
+  'rostering.special_period.read',
+  'rostering.special_period.write',
+  'rostering.holiday.read',
+  'rostering.holiday.write',
+  'rostering.holiday.set_recognition',
+  'rostering.declaration.read',
+  'rostering.declaration.import',
+  'rostering.declaration.set_mapping',
+  'rostering.variance.read',
 ] as const
 
 export type PermissionCode = (typeof PERMISSIONS)[number]
@@ -254,6 +291,12 @@ export const SENSITIVE_PERMISSIONS = [
   'iam.users.set_scope',
   'iam.role.set_field_visibility',
   'iam.external.offboard',
+  // Phase 2. Confirming a flip closes one roster segment and opens another for everybody
+  // in scope, writes a transition day that both projections then read FIRST, and re-opens
+  // every approved day it touched. FR-ROS-6 makes it forward-only precisely because it
+  // cannot be undone by editing anything — the correction is another flip — and a change
+  // of that shape with no reason recorded is one nobody can explain in the month it lands in.
+  'rostering.flip.confirm',
 ] as const satisfies readonly PermissionCode[]
 
 export type PermissionExpectation = 'allow' | 'deny'
@@ -961,6 +1004,185 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
     super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: D, external_client_rep: A,
     internal_auditor: D, data_entry: D,
+  },
+
+  // ---------------------------------------------------------------- rostering
+  //
+  // Every rostering code is denied to `external_client_rep`, and not as a judgement:
+  // `permissionRealm()` derives the realm from a code's MODULE and
+  // `EXTERNAL_PERMISSION_MODULES` is `{ 'portals' }`, so an external session could not
+  // satisfy a `rostering.*` code however this table were written. Stating it as a deny
+  // keeps the row honest rather than leaving it to a mechanism two files away.
+  //
+  // READS are wide. المطلوب is the number every operational screen in phases 3 to 5 is
+  // measured against — the attendance grid's target column, the completion check, the
+  // absence calculation — and a supervisor who cannot see what the roster demands cannot
+  // do the job the roster exists for. `data_entry` captures identity data and decides none
+  // of it (PD-36), so it reads nothing here.
+  'rostering.shift_type.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  // A shift type is estate configuration: its window and handover moment GENERATE the
+  // boundary day, so moving a handover from 12:00 to 10:00 turns every 6 + 6 in the year
+  // into a 4 + 8. That is a decision about a site's operating model, not about a roster.
+  'rostering.shift_type.write': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'rostering.shift_type.retire': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'rostering.cycle.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  'rostering.cycle.write': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // Generating a yearly plan writes 403 days per crew. It is separated from `cycle.write`
+  // because editing a cycle is a proposal and generating from it is what makes the proposal
+  // real for everybody assigned to the patterns it produces.
+  'rostering.cycle.generate': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'rostering.pattern.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  'rostering.pattern.write': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // Marking `A3 ≡ A1` changes no assignment and merges nothing (FR-ROS-9) — it is a note
+  // one person leaves for the next. Same holders as pattern authoring, because the note is
+  // only worth anything from somebody who could have authored either.
+  'rostering.pattern.mark_duplicate': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'rostering.assignment.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  // Putting a man on a pattern is the daily act on site — R-5's drag — so the supervisor
+  // has it. What stops it reaching another site is the data scope, not this row.
+  'rostering.assignment.write': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'rostering.assignment.close': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'rostering.flip.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  // Previewing writes nothing and is how anybody understands a proposal before arguing
+  // about it. Splitting preview from confirm is the whole reason «قلب الروستر» can become
+  // a non-event: the people who have to live with the flip can see it first.
+  'rostering.flip.preview': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  // THE CONFIGURED FLIP AUTHORITY. spec §2.3 says the authorising role is configured and
+  // not hard-coded, and this row IS that configuration: the service checks the permission,
+  // the seed writes `role_permission` from this table, and moving the A changes who may
+  // flip without a line of code. `project_manager` is the shipped default.
+  // Sensitive: it demands a reason (see SENSITIVE_PERMISSIONS above).
+  'rostering.flip.confirm': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // المطلوب and roster_hours. READ ONLY — there is no `rostering.projection.write` in this
+  // list and there never will be, because there is no endpoint for one to guard (PRD-INV-2).
+  'rostering.projection.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  // Generated by the flip, read by both projections FIRST, and shown on R-11 read-only.
+  'rostering.transition_day.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  'rostering.special_period.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  // A window at ×0.75 changes what every affected man owes for a month, on the payroll
+  // face and possibly not on the billing one. It sits with the people who answer for both.
+  'rostering.special_period.write': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'rostering.holiday.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  // The annual calendar is an HR act (A-8), and the internal payroll effect of a holiday
+  // is binding on every site at once — which is exactly why a site manager does not have it.
+  'rostering.holiday.write': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // Whether a CLIENT recognises a holiday is a commercial-contract option (FR-FRI-11),
+  // not an HR one — case B7 is Golden and Maint disagreeing about the same six days.
+  'rostering.holiday.set_recognition': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'rostering.declaration.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  // Loading the client's own D/N/OFF file is data capture, which is what `data_entry` is
+  // for (PD-36) — and the import writes nothing until somebody confirms the preview, so
+  // the clerk who loads it is not the person who accepts it.
+  'rostering.declaration.import': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: A,
+  },
+  // Mapping `"12*2"` onto an internal pattern is a judgement about what the client bought,
+  // and it is the judgement the whole variance report rests on. Not the clerk's.
+  'rostering.declaration.set_mapping': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // Declared heads and hours against employed heads and hours. The gap is the margin
+  // (BR-24), so the commercial side reads it as well as the operational one.
+  'rostering.variance.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: A, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
   },
 }
 

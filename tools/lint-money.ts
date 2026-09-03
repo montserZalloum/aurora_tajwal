@@ -37,6 +37,7 @@ export const LINT_RULES = [
   'money-rounding',
   'migration-float',
   'projection-column',
+  'hours-brand-cast',
 ] as const
 
 export type LintRule = (typeof LINT_RULES)[number]
@@ -57,12 +58,37 @@ export type LintOptions = {
   projectionDirs?: readonly string[]
   /** Where the money value types themselves are defined; exempt from money-to-number. */
   contractsDir?: string
+  /**
+   * Files allowed to assert a value INTO `RequiredHours` / `RosterHours`. A file, not a
+   * directory: minting a brand is a two-function surface and it should be possible to
+   * read every one of them in one sitting.
+   */
+  hoursBrandMintFiles?: readonly string[]
 }
 
 export const DEFAULT_PROJECTION_DIRS = ['api/src/operations/rostering/projections'] as const
 
 /** The types whose values may never meet a float. */
 export const MONEY_TYPES = ['Money', 'Hours', 'Decimal'] as const
+
+/**
+ * PRD-INV-22: the two branded durations. المطلوب excludes public holidays and carries the
+ * PH-adjacent absence reduction; `RosterHours` includes them and carries neither. For
+ * Cementra's `M` in May 2026 they differ by forty hours, and every one of those hours is
+ * either owed or not owed depending on which of the two words the reader had in mind.
+ *
+ * TypeScript already refuses the assignment — that is what the brands are for — so the
+ * only way to make it is a TYPE ASSERTION, and that is what this rule catches. A compile
+ * error stops the accident; this stops the workaround.
+ */
+export const HOURS_BRANDS = ['RequiredHours', 'RosterHours'] as const
+
+/**
+ * The one file where a brand may be minted. `asRequiredHours` and `asRosterHours` take a
+ * bare `Hours` — the result of a walk — and NAME it, which is the whole control: nothing
+ * downstream can produce either without saying which walk it did.
+ */
+export const HOURS_BRAND_MINT_FILES = ['packages/contracts/src/rostering/hours.ts'] as const
 
 /** INV-2: names that would re-introduce a stored required-hours column. */
 export const FORBIDDEN_COLUMN_NAMES = [
@@ -155,9 +181,19 @@ function typeNameOf(type: ts.Type): string | undefined {
  * however the variable happened to be named.
  */
 function isMoneyType(type: ts.Type): boolean {
-  if (type.isUnion()) return type.types.some(isMoneyType)
+  // Unions AND intersections. The intersection half arrived with phase 2's branded
+  // durations: `Hours & { readonly [brand]: 'RequiredHours' }` has no symbol of its own, so
+  // before this line every rule in this file was blind to المطلوب — `a + b` on two
+  // RequiredHours reported nothing, and the brands would have silently switched INV-5 off
+  // for the whole rostering module while looking like extra safety.
+  if (type.isUnionOrIntersection()) return type.types.some(isMoneyType)
   const names = [type.getSymbol()?.getName(), type.aliasSymbol?.getName()]
   return names.some((name) => name !== undefined && MONEY_TYPE_NAMES.includes(name))
+}
+
+/** The written type of an `as`/`<T>` assertion, as source text — `RequiredHours`, `Hours`, … */
+function assertedTypeName(typeNode: ts.TypeNode, sourceFile: ts.SourceFile): string {
+  return typeNode.getText(sourceFile).trim()
 }
 
 type TsRuleContext = {
@@ -165,6 +201,8 @@ type TsRuleContext = {
   sourceFile: ts.SourceFile
   display: string
   exemptToNumber: boolean
+  /** True in the one file where `asRequiredHours` / `asRosterHours` mint the brands. */
+  mintsHoursBrands: boolean
   findings: Finding[]
 }
 
@@ -193,6 +231,24 @@ function checkBinaryExpression(ctx: TsRuleContext, node: ts.BinaryExpression): v
     'money-arithmetic',
     `bare \`${node.operatorToken.getText(ctx.sourceFile)}\` on ${typeNameOf(moneyType) ?? 'a money value'} — ` +
       'use the value-type methods (.add/.sub/.mul/.div) so no float ever forms (INV-5)',
+  )
+}
+
+function checkTypeAssertion(
+  ctx: TsRuleContext,
+  node: ts.AsExpression | ts.TypeAssertion,
+): void {
+  if (ctx.mintsHoursBrands) return
+  const written = assertedTypeName(node.type, ctx.sourceFile)
+  const brand = HOURS_BRANDS.find((name) => written === name)
+  if (!brand) return
+  report(
+    ctx,
+    node,
+    'hours-brand-cast',
+    `\`as ${brand}\` asserts a duration into المطلوب or roster_hours without doing the walk ` +
+      'that earns the name — mint it through asRequiredHours()/asRosterHours() in ' +
+      'packages/contracts/src/rostering/hours.ts (PRD-INV-22)',
   )
 }
 
@@ -285,7 +341,7 @@ function checkCallExpression(ctx: TsRuleContext, node: ts.CallExpression): void 
  */
 function lintTypeScriptFiles(
   files: readonly string[],
-  context: { cwd: string; contractsDir: string },
+  context: { cwd: string; contractsDir: string; mintFiles: readonly string[] },
 ): Finding[] {
   const absoluteFiles = files.map((f) => path.resolve(context.cwd, f))
   const displayByAbsolute = new Map(absoluteFiles.map((abs, i) => [abs, files[i] ?? abs]))
@@ -332,11 +388,15 @@ function lintTypeScriptFiles(
       sourceFile,
       display: displayByAbsolute.get(absolute) ?? absolute,
       exemptToNumber: isUnder(context.contractsDir, absolute),
+      mintsHoursBrands: context.mintFiles.includes(absolute),
       findings,
     }
     const visit = (node: ts.Node): void => {
       if (ts.isBinaryExpression(node)) checkBinaryExpression(ctx, node)
       else if (ts.isCallExpression(node)) checkCallExpression(ctx, node)
+      else if (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) {
+        checkTypeAssertion(ctx, node)
+      }
       ts.forEachChild(node, visit)
     }
     visit(sourceFile)
@@ -475,6 +535,9 @@ export async function lintMoney(
     path.resolve(cwd, dir),
   )
   const contractsDir = path.resolve(cwd, options.contractsDir ?? 'packages/contracts')
+  const mintFiles = (options.hoursBrandMintFiles ?? HOURS_BRAND_MINT_FILES).map((file) =>
+    path.resolve(cwd, file),
+  )
 
   const tsFiles: string[] = []
   const sqlFiles: string[] = []
@@ -487,7 +550,7 @@ export async function lintMoney(
 
   const findings: Finding[] = []
   if (tsFiles.length > 0) {
-    findings.push(...lintTypeScriptFiles(tsFiles, { cwd, contractsDir }))
+    findings.push(...lintTypeScriptFiles(tsFiles, { cwd, contractsDir, mintFiles }))
     for (const file of tsFiles) {
       const absolute = path.resolve(cwd, file)
       if (projectionDirs.some((dir) => isUnder(dir, absolute))) continue
@@ -518,7 +581,7 @@ const DEFAULT_TARGETS = [
 /**
  * CLI contract, relied on by `api/test/invariants/inv-05.spec.ts`:
  *
- *   node tools/lint-money.ts [--json] [--projection-dir=<path>]... [paths...]
+ *   node tools/lint-money.ts [--json] [--projection-dir=<path>]... [--hours-mint-file=<path>]... [paths...]
  *
  * Exit 0 clean, 1 with findings, 2 if the linter itself could not run — a broken
  * linter must never read as a clean repository.
@@ -526,24 +589,31 @@ const DEFAULT_TARGETS = [
 export function parseArgv(argv: readonly string[]): {
   json: boolean
   projectionDirs: string[]
+  hoursBrandMintFiles: string[]
   paths: string[]
 } {
   const json = argv.includes('--json')
   const projectionDirs = argv
     .filter((a) => a.startsWith('--projection-dir='))
     .map((a) => a.slice('--projection-dir='.length))
+  // Overridable so `inv-05` can prove the exemption is a PATH rule rather than the rule
+  // being absent — the same control the projection namespace already carries.
+  const hoursBrandMintFiles = argv
+    .filter((a) => a.startsWith('--hours-mint-file='))
+    .map((a) => a.slice('--hours-mint-file='.length))
   const paths = argv.filter((a) => !a.startsWith('-'))
-  return { json, projectionDirs, paths }
+  return { json, projectionDirs, hoursBrandMintFiles, paths }
 }
 
 const invokedDirectly =
   process.argv[1] !== undefined && import.meta.url === `file://${process.argv[1]}`
 
 if (invokedDirectly) {
-  const { json, projectionDirs, paths } = parseArgv(process.argv.slice(2))
+  const { json, projectionDirs, hoursBrandMintFiles, paths } = parseArgv(process.argv.slice(2))
   try {
     const findings = await lintMoney(paths.length > 0 ? paths : DEFAULT_TARGETS, {
       projectionDirs: projectionDirs.length > 0 ? projectionDirs : undefined,
+      hoursBrandMintFiles: hoursBrandMintFiles.length > 0 ? hoursBrandMintFiles : undefined,
     })
     if (json) console.log(JSON.stringify(findings, null, 2))
     if (findings.length > 0) {
