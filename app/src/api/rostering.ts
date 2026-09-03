@@ -1,0 +1,1238 @@
+import { useContext } from 'react'
+import {
+  QueryClient,
+  QueryClientContext,
+  useMutation,
+  useQuery,
+  type UseMutationResult,
+  type UseQueryResult,
+} from '@tanstack/react-query'
+import {
+  ADJUST_KINDS,
+  BILLING_TREATMENTS,
+  BOUNDARY_ROLES,
+  DAY_KINDS,
+  FLIP_SCOPE_KINDS,
+  PERIOD_KINDS,
+  SPECIAL_PERIOD_SCOPE_KINDS,
+  TRANSITION_DAY_RULES,
+  type AdjustKind,
+  type AssignmentOverlapDetails,
+  type AssignmentRow,
+  type BillingTreatment,
+  type BoundaryRole,
+  type BreakdownEntry,
+  type CloseAssignmentInput,
+  type ConfirmFlipInput,
+  type CreateCycleInput,
+  type CreateHolidayCalendarInput,
+  type CreateHolidayInput,
+  type CreatePatternInput,
+  type CreateShiftTypeInput,
+  type CreateSpecialPeriodInput,
+  type CycleRow,
+  type CycleSegment,
+  type DayKind,
+  type DeclarationImportPreview,
+  type DeclarationRow,
+  type DuplicateCandidate,
+  type FlipEventRow,
+  type FlipHoursDelta,
+  type FlipPayImpact,
+  type FlipPreviewInput,
+  type FlipPreviewReport,
+  type FlipScopeKind,
+  type GenerateInput,
+  type GenerateSummary,
+  type HolidayCalendarRow,
+  type HolidayRow,
+  type ImportDeclarationInput,
+  type ListAssignmentsQuery,
+  type ListFlipsQuery,
+  type ListPatternsQuery,
+  type ListTransitionDaysQuery,
+  type MarkDuplicateInput,
+  type PatternDayRow,
+  type PatternRow,
+  type PeriodKind,
+  type PutAssignmentInput,
+  type PutAssignmentResult,
+  type PutDeclarationMappingInput,
+  type PutHolidayRecognitionInput,
+  type PutPatternDaysInput,
+  type RequiredHoursQuery,
+  type RequiredHoursResponse,
+  type RosterHoursQuery,
+  type RosterHoursResponse,
+  type ShiftTypeRow,
+  type SliceInput,
+  type SpecialPeriodOverlapDetails,
+  type SpecialPeriodRow,
+  type SpecialPeriodScopeKind,
+  type TransitionDayPreview,
+  type TransitionDayRow,
+  type UpdateCycleInput,
+  type UpdateHolidayInput,
+  type UpdatePatternInput,
+  type UpdateShiftTypeInput,
+  type UpdateSpecialPeriodInput,
+  type VarianceQuery,
+  type VarianceRow,
+} from '@tajwal/contracts'
+import { api, type ApiError } from './client'
+
+/**
+ * Hooks over `operations/rostering` — shift types, cycles and the generator, patterns and
+ * their days, dated assignment segments, the flip, holidays, special periods, the client's
+ * declared roster and its variance, and the two read-only projections (spec §4 and §5;
+ * R-1 … R-11, A-8).
+ *
+ * Same shape as `./rules.ts`, THE REFERENCE MODULE. Two conventions from there are
+ * load-bearing enough to repeat here rather than only at the call sites:
+ *
+ *   **Money and decimal values stay STRINGS end to end.** The API sends "576.9230";
+ *   nothing in this file (or a caller) runs `Number()` / `parseFloat()` over one (INV-5,
+ *   CONVENTIONS §6). `special_period.adjust_value` and `billing_adjust_value` are the
+ *   decimal strings here — `Hours` durations (INTEGER SECONDS, `{ seconds }`) are not
+ *   money and stay plain numbers, exactly as `packages/contracts` types them.
+ *
+ *   **Every hook survives being called with NO `<QueryClientProvider>` above it.**
+ *   `app/test/render.test.tsx` mounts all 81 screens bare, so a wired screen must not
+ *   crash. `useAmbientClient()` below is copied from `./rules.ts` verbatim — an explicit
+ *   client is passed as the second argument to `useQuery`/`useMutation`, and every query
+ *   is gated on `enabled: hasProvider` so a bare mount fires no fetch.
+ *
+ * Three things this module additionally exists to hold down:
+ *
+ *   **PRD-INV-2.** `/required-hours`, `/roster-hours` and `/transition-days` are GET-ONLY
+ *   BY CONSTRUCTION — there is no mutation hook for any of the three anywhere below, and
+ *   no function in this file takes a `RequiredHoursResponse`/`RosterHoursResponse` as an
+ *   argument. `app/test/r07-has-no-mutations.spec.ts` scans this file's source for exactly
+ *   that. المطلوب and `roster_hours` are DIFFERENT QUANTITIES (see `useRequiredHours` and
+ *   `useRosterHours` below) and the API answers each under a different key from a
+ *   different endpoint — never derive one from the other client-side.
+ *
+ *   **The list envelope is `{ rows, total_row_count, totals }` EVERYWHERE** (CONVENTIONS
+ *   §4, INV-9) — including the three projections above, which answer ONE ROW PER
+ *   CONTRACT-AND-PERIOD inside that envelope, never a bare object. The one exception on
+ *   this whole surface is `POST /patterns/{id}/slices`, which answers a BARE ARRAY
+ *   (`PatternSliceController.slices` returns `Promise<PatternRow[]>`) — see
+ *   `useSlicePattern` for why, and do not unwrap `.rows` off it.
+ *
+ *   **Neither projection response carries a name or a job number, and there is no
+ *   id-batch read for persons on this surface.** Joining a projection row or an
+ *   assignment to a person's display name is the wiring lane's job, against whatever
+ *   `GET /persons` (out of this module) actually offers — this file does not invent a
+ *   batch endpoint that does not exist.
+ */
+
+// ── the provider-less render-smoke-test escape hatch (mirrors ./rules.ts) ────
+
+const FALLBACK_QUERY_CLIENT = new QueryClient({
+  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+})
+
+function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
+  const ctx = useContext(QueryClientContext)
+  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
+}
+
+// ── shapes (CONVENTIONS §4 envelope; rows are the contracts' own row types) ──
+
+export type ListResponse<T> = { rows: T[]; total_row_count: number; totals: Record<string, unknown> }
+
+/** Re-exported so a caller wiring a screen does not also have to import `@tajwal/contracts`. */
+export {
+  ADJUST_KINDS,
+  BILLING_TREATMENTS,
+  BOUNDARY_ROLES,
+  DAY_KINDS,
+  FLIP_SCOPE_KINDS,
+  PERIOD_KINDS,
+  SPECIAL_PERIOD_SCOPE_KINDS,
+  TRANSITION_DAY_RULES,
+}
+export type {
+  AdjustKind,
+  AssignmentOverlapDetails,
+  AssignmentRow,
+  BillingTreatment,
+  BoundaryRole,
+  BreakdownEntry,
+  CloseAssignmentInput,
+  ConfirmFlipInput,
+  CreateCycleInput,
+  CreateHolidayCalendarInput,
+  CreateHolidayInput,
+  CreatePatternInput,
+  CreateShiftTypeInput,
+  CreateSpecialPeriodInput,
+  CycleRow,
+  CycleSegment,
+  DayKind,
+  DeclarationImportPreview,
+  DeclarationRow,
+  DuplicateCandidate,
+  FlipEventRow,
+  FlipHoursDelta,
+  FlipPayImpact,
+  FlipPreviewInput,
+  FlipPreviewReport,
+  FlipScopeKind,
+  GenerateInput,
+  GenerateSummary,
+  HolidayCalendarRow,
+  HolidayRow,
+  ImportDeclarationInput,
+  ListAssignmentsQuery,
+  ListFlipsQuery,
+  ListPatternsQuery,
+  ListTransitionDaysQuery,
+  MarkDuplicateInput,
+  PatternDayRow,
+  PatternRow,
+  PeriodKind,
+  PutAssignmentInput,
+  PutAssignmentResult,
+  PutDeclarationMappingInput,
+  PutHolidayRecognitionInput,
+  PutPatternDaysInput,
+  RequiredHoursQuery,
+  RequiredHoursResponse,
+  RosterHoursQuery,
+  RosterHoursResponse,
+  ShiftTypeRow,
+  SliceInput,
+  SpecialPeriodOverlapDetails,
+  SpecialPeriodRow,
+  SpecialPeriodScopeKind,
+  TransitionDayPreview,
+  TransitionDayRow,
+  UpdateCycleInput,
+  UpdateHolidayInput,
+  UpdatePatternInput,
+  UpdateShiftTypeInput,
+  UpdateSpecialPeriodInput,
+  VarianceQuery,
+  VarianceRow,
+}
+
+/** One warning per (holiday, commercial contract) with no `client_holiday_recognition`
+ *  row (`PgHolidayService.list`'s own `RecognitionWarning`, not exported by the contracts
+ *  package). Riding on `GET /holidays`'s envelope — case B7's "warns about nobody who
+ *  answered" is what this carries. */
+export type HolidayRecognitionWarning = {
+  code: 'HolidayRecognitionMissing'
+  holiday_id: string
+  date: string
+  commercial_contract_id: string
+  rule_kind: 'billing_recognition'
+  resolved_recognised: boolean
+  decision: 'DD-8'
+}
+
+export type ShiftTypeListParams = { site?: string; includeRetired?: boolean }
+export type CycleListParams = { site?: string; department?: string }
+
+/**
+ * BR-14 in the type: `period` has no `?` because a bare code is not a key, and the API
+ * refuses a period-less query with `422 PatternScopeRequired`.
+ *
+ * `period_kind` and `cycle` are CLIENT-SIDE ONLY. `listPatternsQuerySchema` filters on
+ * `site`, `department`, `period`, `person` and `include_retired` and NOTHING ELSE — R-4's
+ * yearly-plan list and R-2's "patterns generated from this cycle" both need one of these
+ * two, and the server has neither today. Sending either on the query string would not
+ * even 422: Zod silently strips unknown keys, so the request would look like it worked
+ * and return every period-matching pattern regardless. `usePatterns` filters `rows` after
+ * the fetch instead, and never puts either on the wire.
+ */
+export type PatternListParams = Omit<ListPatternsQuery, 'include_retired'> & {
+  include_retired?: boolean
+  period_kind?: PeriodKind
+  cycle?: string
+}
+export type PatternDuplicatesParams = { site?: string; period: string }
+export type PatternDaysParams = { from?: string; to?: string }
+export type HolidayListParams = { id?: string; year?: number; calendarId?: string }
+export type SpecialPeriodListParams = { id?: string; scopeRef?: string }
+export type DeclarationListParams = {
+  department?: string
+  period?: string
+  contract?: string
+  limit?: number
+  offset?: number
+}
+export type RosterVarianceParams = VarianceQuery & { limit?: number; offset?: number }
+
+/**
+ * `face` carries `.default('payroll')` in `requiredHoursQuerySchema`, which makes it a
+ * REQUIRED key on the contracts package's own `RequiredHoursQuery` (the server's parsed,
+ * post-default shape) — this widens it back to optional for a caller that wants the
+ * server's own default rather than typing `'payroll'` at every call site.
+ */
+export type RequiredHoursParams = Omit<RequiredHoursQuery, 'face'> & { face?: RequiredHoursQuery['face'] }
+
+// ── query keys ────────────────────────────────────────────────────────────
+
+const KEYS = {
+  shiftTypes: (params?: ShiftTypeListParams) => ['rostering', 'shift-types', 'list', params ?? {}] as const,
+  shiftTypesAll: () => ['rostering', 'shift-types'] as const,
+  shiftType: (id: string | undefined) => ['rostering', 'shift-types', 'detail', id] as const,
+
+  cycles: (params?: CycleListParams) => ['rostering', 'cycles', 'list', params ?? {}] as const,
+  cyclesAll: () => ['rostering', 'cycles'] as const,
+  cycle: (id: string | undefined) => ['rostering', 'cycles', 'detail', id] as const,
+
+  patterns: (params: PatternListParams) => ['rostering', 'patterns', 'list', params] as const,
+  patternsAll: () => ['rostering', 'patterns'] as const,
+  patternDuplicates: (params: PatternDuplicatesParams) =>
+    ['rostering', 'patterns', 'duplicates', params] as const,
+  pattern: (id: string | undefined) => ['rostering', 'patterns', 'detail', id] as const,
+  patternDays: (id: string | undefined, params?: PatternDaysParams) =>
+    ['rostering', 'patterns', 'days', id, params ?? {}] as const,
+
+  assignments: (params?: ListAssignmentsQuery) => ['rostering', 'assignments', 'list', params ?? {}] as const,
+  assignmentsAll: () => ['rostering', 'assignments'] as const,
+
+  flips: (params?: ListFlipsQuery) => ['rostering', 'flips', 'list', params ?? {}] as const,
+  flipsAll: () => ['rostering', 'flips'] as const,
+  flip: (id: string | undefined) => ['rostering', 'flips', 'detail', id] as const,
+
+  holidayCalendars: (year: number | undefined) => ['rostering', 'holiday-calendars', 'list', year ?? null] as const,
+  holidayCalendarsAll: () => ['rostering', 'holiday-calendars'] as const,
+
+  holidays: (params?: HolidayListParams) => ['rostering', 'holidays', 'list', params ?? {}] as const,
+  holidaysAll: () => ['rostering', 'holidays'] as const,
+  holiday: (id: string | undefined) => ['rostering', 'holidays', 'detail', id] as const,
+
+  specialPeriods: (params?: SpecialPeriodListParams) =>
+    ['rostering', 'special-periods', 'list', params ?? {}] as const,
+  specialPeriodsAll: () => ['rostering', 'special-periods'] as const,
+  specialPeriod: (id: string | undefined) => ['rostering', 'special-periods', 'detail', id] as const,
+
+  declarations: (params?: DeclarationListParams) =>
+    ['rostering', 'client-roster-declarations', 'list', params ?? {}] as const,
+  declarationsAll: () => ['rostering', 'client-roster-declarations'] as const,
+
+  rosterVariance: (params: RosterVarianceParams) => ['rostering', 'roster-variance', 'list', params] as const,
+  rosterVarianceAll: () => ['rostering', 'roster-variance'] as const,
+
+  requiredHours: (params: RequiredHoursParams) => ['rostering', 'required-hours', 'list', params] as const,
+  requiredHoursAll: () => ['rostering', 'required-hours'] as const,
+
+  rosterHours: (params: RosterHoursQuery) => ['rostering', 'roster-hours', 'list', params] as const,
+  rosterHoursAll: () => ['rostering', 'roster-hours'] as const,
+
+  transitionDays: (params?: ListTransitionDaysQuery) =>
+    ['rostering', 'transition-days', 'list', params ?? {}] as const,
+  transitionDaysAll: () => ['rostering', 'transition-days'] as const,
+}
+
+function qs(pairs: Array<[string, string | undefined]>): string {
+  const search = new URLSearchParams()
+  for (const [key, value] of pairs) if (value !== undefined && value !== '') search.set(key, value)
+  const query = search.toString()
+  return query ? `?${query}` : ''
+}
+
+// ── shift types (R-1) ────────────────────────────────────────────────────
+
+/**
+ * `GET /shift-types` answers `window_start` / `window_end` / `handover_moment` as
+ * `HH:MM:SS` (`ShiftTypeController`'s `::text` cast on a Postgres `time` column), while
+ * `createShiftTypeSchema` — which IS `updateShiftTypeSchema` — accepts only `HH:MM`
+ * (`timeString`, `packages/contracts/src/common.ts`). A row read straight off the list and
+ * handed back to `useUpdateShiftType` unchanged therefore 422s on a field nobody touched.
+ * Normalised HERE, on the way out of every read, so a `ShiftTypeRow` from this module
+ * always already holds a value its own `PUT` will accept.
+ */
+function trimSeconds(value: string): string
+function trimSeconds(value: string | null): string | null
+function trimSeconds(value: string | null): string | null {
+  return value === null ? null : value.slice(0, 5)
+}
+
+function normaliseShiftType(row: ShiftTypeRow): ShiftTypeRow {
+  return {
+    ...row,
+    window_start: trimSeconds(row.window_start),
+    window_end: trimSeconds(row.window_end),
+    handover_moment: trimSeconds(row.handover_moment),
+  }
+}
+
+export function useShiftTypes(params?: ShiftTypeListParams): UseQueryResult<ListResponse<ShiftTypeRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([
+    ['site', params?.site],
+    ['include_retired', params?.includeRetired ? 'true' : undefined],
+  ])
+  return useQuery(
+    {
+      queryKey: KEYS.shiftTypes(params),
+      queryFn: async () => {
+        const data = await api.get<ListResponse<ShiftTypeRow>>(`/shift-types${query}`)
+        return { ...data, rows: data.rows.map(normaliseShiftType) }
+      },
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+export function useShiftType(id: string | undefined): UseQueryResult<ShiftTypeRow, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.shiftType(id),
+      queryFn: async () => normaliseShiftType(await api.get<ShiftTypeRow>(`/shift-types/${id}`)),
+      enabled: hasProvider && !!id,
+    },
+    client,
+  )
+}
+
+export function useCreateShiftType(): UseMutationResult<ShiftTypeRow, ApiError, CreateShiftTypeInput> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: CreateShiftTypeInput) => api.post<ShiftTypeRow>('/shift-types', body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.shiftTypesAll() })
+      },
+    },
+    client,
+  )
+}
+
+/** `PUT /shift-types/{id}` — a full-body replacement, like every other `PUT` in this package. */
+export function useUpdateShiftType(): UseMutationResult<
+  ShiftTypeRow,
+  ApiError,
+  { id: string; body: UpdateShiftTypeInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: UpdateShiftTypeInput }) =>
+        api.put<ShiftTypeRow>(`/shift-types/${id}`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.shiftTypesAll() })
+      },
+    },
+    client,
+  )
+}
+
+/** `POST /shift-types/{id}/retire` — archival, never a delete (INV-10). */
+export function useRetireShiftType(): UseMutationResult<ShiftTypeRow, ApiError, string> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (id: string) => api.post<ShiftTypeRow>(`/shift-types/${id}/retire`),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.shiftTypesAll() })
+      },
+    },
+    client,
+  )
+}
+
+// ── cycles and the generator (R-2) ───────────────────────────────────────
+
+export function useCycles(params?: CycleListParams): UseQueryResult<ListResponse<CycleRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([
+    ['site', params?.site],
+    ['department', params?.department],
+  ])
+  return useQuery(
+    {
+      queryKey: KEYS.cycles(params),
+      queryFn: () => api.get<ListResponse<CycleRow>>(`/cycles${query}`),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+export function useCycle(id: string | undefined): UseQueryResult<CycleRow, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.cycle(id),
+      queryFn: () => api.get<CycleRow>(`/cycles/${id}`),
+      enabled: hasProvider && !!id,
+    },
+    client,
+  )
+}
+
+export function useCreateCycle(): UseMutationResult<CycleRow, ApiError, CreateCycleInput> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: CreateCycleInput) => api.post<CycleRow>('/cycles', body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.cyclesAll() })
+      },
+    },
+    client,
+  )
+}
+
+export function useUpdateCycle(): UseMutationResult<CycleRow, ApiError, { id: string; body: UpdateCycleInput }> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: UpdateCycleInput }) =>
+        api.put<CycleRow>(`/cycles/${id}`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.cyclesAll() })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /cycles/{id}/generate` — CONVENTIONS §4's "no bulk change without a preview",
+ * satisfied by the response BEING the preview: `GenerateSummary` carries the per-pattern,
+ * per-month المطلوب the dialog shows before it closes, and `unchanged` says whether a
+ * re-run of the same request found the plan already there. Generating creates or updates
+ * `roster_pattern` rows, so every pattern query is invalidated on success.
+ */
+export function useGenerateCycle(): UseMutationResult<
+  GenerateSummary,
+  ApiError,
+  { id: string; body: GenerateInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: GenerateInput }) =>
+        api.post<GenerateSummary>(`/cycles/${id}/generate`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
+        // The generated year's days feed straight into المطلوب and `roster_hours` for any
+        // contract already assigned onto one of its patterns.
+        void client.invalidateQueries({ queryKey: KEYS.requiredHoursAll() })
+        void client.invalidateQueries({ queryKey: KEYS.rosterHoursAll() })
+      },
+    },
+    client,
+  )
+}
+
+// ── patterns and their days (R-3, R-4) ───────────────────────────────────
+
+export function usePatterns(params: PatternListParams): UseQueryResult<ListResponse<PatternRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([
+    ['site', params.site],
+    ['department', params.department],
+    ['period', params.period],
+    ['person', params.person],
+    ['include_retired', params.include_retired ? 'true' : undefined],
+  ])
+  return useQuery(
+    {
+      queryKey: KEYS.patterns(params),
+      queryFn: async () => {
+        const data = await api.get<ListResponse<PatternRow>>(`/patterns${query}`)
+        if (params.period_kind === undefined && params.cycle === undefined) return data
+        const rows = data.rows.filter(
+          (row) =>
+            (params.period_kind === undefined || row.period_kind === params.period_kind) &&
+            (params.cycle === undefined || row.generated_from_cycle_id === params.cycle),
+        )
+        return { ...data, rows, total_row_count: rows.length }
+      },
+      enabled: hasProvider && !!params.period,
+    },
+    client,
+  )
+}
+
+/** `GET /patterns/duplicates?site=&period=` — FR-ROS-9. `period` is required the same way
+ *  it is on the list (`findDuplicateCandidates`, `dedup.ts`). */
+export function usePatternDuplicates(
+  params: PatternDuplicatesParams,
+): UseQueryResult<ListResponse<DuplicateCandidate>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([
+    ['site', params.site],
+    ['period', params.period],
+  ])
+  return useQuery(
+    {
+      queryKey: KEYS.patternDuplicates(params),
+      queryFn: () => api.get<ListResponse<DuplicateCandidate>>(`/patterns/duplicates${query}`),
+      enabled: hasProvider && !!params.period,
+    },
+    client,
+  )
+}
+
+export function usePattern(id: string | undefined): UseQueryResult<PatternRow, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.pattern(id),
+      queryFn: () => api.get<PatternRow>(`/patterns/${id}`),
+      enabled: hasProvider && !!id,
+    },
+    client,
+  )
+}
+
+/** `GET /patterns/{id}/days?from=&to=` — half-open `[from, to)`, both optional. */
+export function usePatternDays(
+  id: string | undefined,
+  params: PatternDaysParams = {},
+): UseQueryResult<ListResponse<PatternDayRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([
+    ['from', params.from],
+    ['to', params.to],
+  ])
+  return useQuery(
+    {
+      queryKey: KEYS.patternDays(id, params),
+      queryFn: () => api.get<ListResponse<PatternDayRow>>(`/patterns/${id}/days${query}`),
+      enabled: hasProvider && !!id,
+    },
+    client,
+  )
+}
+
+export function useCreatePattern(): UseMutationResult<PatternRow, ApiError, CreatePatternInput> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: CreatePatternInput) => api.post<PatternRow>('/patterns', body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
+      },
+    },
+    client,
+  )
+}
+
+export function useUpdatePattern(): UseMutationResult<
+  PatternRow,
+  ApiError,
+  { id: string; body: UpdatePatternInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: UpdatePatternInput }) =>
+        api.put<PatternRow>(`/patterns/${id}`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
+      },
+    },
+    client,
+  )
+}
+
+/** `PUT /patterns/{id}/days` — authored patterns only; a generated pattern's days answer
+ *  `409 GeneratedPattern`. Rewriting a day's `day_kind`/`seconds` changes what its date
+ *  contributes to المطلوب and `roster_hours` for any contract assigned onto it. */
+export function usePutPatternDays(): UseMutationResult<
+  ListResponse<PatternDayRow>,
+  ApiError,
+  { id: string; body: PutPatternDaysInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: PutPatternDaysInput }) =>
+        api.put<ListResponse<PatternDayRow>>(`/patterns/${id}/days`, body),
+      onSuccess: (_data, { id }) => {
+        void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
+        void client.invalidateQueries({ queryKey: KEYS.patternDays(id) })
+        void client.invalidateQueries({ queryKey: KEYS.requiredHoursAll() })
+        void client.invalidateQueries({ queryKey: KEYS.rosterHoursAll() })
+      },
+    },
+    client,
+  )
+}
+
+/** `POST /patterns/{id}/mark-duplicate-of/{other}` — sets `dedup_of_pattern_id` and moves
+ *  nothing else: no assignment is rewritten (FR-ROS-9). */
+export function useMarkPatternDuplicate(): UseMutationResult<
+  PatternRow,
+  ApiError,
+  { id: string; otherId: string; reason?: string | null }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, otherId, reason }: { id: string; otherId: string; reason?: string | null }) =>
+        api.post<PatternRow>(`/patterns/${id}/mark-duplicate-of/${otherId}`, { reason: reason ?? null }),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /patterns/{id}/slices` — the ONE write on this whole surface that answers a BARE
+ * ARRAY (`PatternSliceController.slices` returns `Promise<PatternRow[]>`, not the
+ * `{rows, total_row_count, totals}` envelope every read and every other write on this
+ * module uses). A caller that unwraps `.rows` off this response gets `undefined`.
+ */
+export function useSlicePattern(): UseMutationResult<PatternRow[], ApiError, { id: string; body: SliceInput }> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: SliceInput }) =>
+        api.post<PatternRow[]>(`/patterns/${id}/slices`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
+      },
+    },
+    client,
+  )
+}
+
+// ── assignments (R-5) ────────────────────────────────────────────────────
+
+export function useAssignments(
+  params?: ListAssignmentsQuery,
+): UseQueryResult<ListResponse<AssignmentRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([
+    ['contract', params?.contract],
+    ['person', params?.person],
+    ['department', params?.department],
+    ['period', params?.period],
+  ])
+  return useQuery(
+    {
+      queryKey: KEYS.assignments(params),
+      queryFn: () => api.get<ListResponse<AssignmentRow>>(`/assignments${query}`),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+/**
+ * `PUT /assignments` — no id in the path: a `valid_from` inside a standing segment SPLITS
+ * it (R-5's drag), and the result carries BOTH segments plus `outcome`. `409
+ * AssignmentOverlap` on a colliding range, translated from the database's own `EXCLUDE`.
+ */
+export function usePutAssignment(): UseMutationResult<PutAssignmentResult, ApiError, PutAssignmentInput> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: PutAssignmentInput) => api.put<PutAssignmentResult>('/assignments', body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.assignmentsAll() })
+        void client.invalidateQueries({ queryKey: KEYS.requiredHoursAll() })
+        void client.invalidateQueries({ queryKey: KEYS.rosterHoursAll() })
+      },
+    },
+    client,
+  )
+}
+
+/** `POST /assignments/{id}/close` — sets `valid_to` and keeps the row (INV-10). */
+export function useCloseAssignment(): UseMutationResult<
+  AssignmentRow,
+  ApiError,
+  { id: string; body: CloseAssignmentInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: CloseAssignmentInput }) =>
+        api.post<AssignmentRow>(`/assignments/${id}/close`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.assignmentsAll() })
+        void client.invalidateQueries({ queryKey: KEYS.requiredHoursAll() })
+        void client.invalidateQueries({ queryKey: KEYS.rosterHoursAll() })
+      },
+    },
+    client,
+  )
+}
+
+// ── the flip (R-6) ────────────────────────────────────────────────────────
+
+/**
+ * `POST /flips?preview=true` and `POST /flips` are ONE ROUTE on the same verb —
+ * `FlipController.post` dispatches on the `preview` query flag, because Nest routes on
+ * path and verb and never on the query string. Two hooks here, one path: `usePreviewFlip`
+ * always carries `?preview=true` and writes nothing (rolled back server-side in a scratch
+ * connection), so it invalidates nothing; `useConfirmFlip` carries neither the flag nor
+ * anything the preview already decided — just `{preview_id, reason}` — and it is the one
+ * mutation on this whole surface that changes assignments, transition days AND both
+ * projections in one step.
+ *
+ * Error codes worth knowing on the way back through `ApiError.code`: `409 BackdatedFlip`
+ * (forward-only from today, Asia/Amman) on the preview, and `409 PreviewStale` — not
+ * `StalePreview` — on a confirm whose inputs hash has moved since the preview was taken.
+ */
+export function usePreviewFlip(): UseMutationResult<FlipPreviewReport, ApiError, FlipPreviewInput> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: FlipPreviewInput) => api.post<FlipPreviewReport>('/flips?preview=true', body),
+    },
+    client,
+  )
+}
+
+export function useConfirmFlip(): UseMutationResult<FlipEventRow, ApiError, ConfirmFlipInput> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: ConfirmFlipInput) => api.post<FlipEventRow>('/flips', body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.flipsAll() })
+        void client.invalidateQueries({ queryKey: KEYS.assignmentsAll() })
+        void client.invalidateQueries({ queryKey: KEYS.transitionDaysAll() })
+        void client.invalidateQueries({ queryKey: KEYS.requiredHoursAll() })
+        void client.invalidateQueries({ queryKey: KEYS.rosterHoursAll() })
+      },
+    },
+    client,
+  )
+}
+
+export function useFlips(params?: ListFlipsQuery): UseQueryResult<ListResponse<FlipEventRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([
+    ['scope_kind', params?.scope_kind],
+    ['scope_ref', params?.scope_ref],
+    ['period', params?.period],
+  ])
+  return useQuery(
+    {
+      queryKey: KEYS.flips(params),
+      queryFn: () => api.get<ListResponse<FlipEventRow>>(`/flips${query}`),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+export function useFlip(id: string | undefined): UseQueryResult<FlipEventRow, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.flip(id),
+      queryFn: () => api.get<FlipEventRow>(`/flips/${id}`),
+      enabled: hasProvider && !!id,
+    },
+    client,
+  )
+}
+
+// ── holidays (A-8) ────────────────────────────────────────────────────────
+
+export function useHolidayCalendars(year?: number): UseQueryResult<ListResponse<HolidayCalendarRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([['year', year === undefined ? undefined : String(year)]])
+  return useQuery(
+    {
+      queryKey: KEYS.holidayCalendars(year),
+      queryFn: () => api.get<ListResponse<HolidayCalendarRow>>(`/holiday-calendars${query}`),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+export function useCreateHolidayCalendar(): UseMutationResult<
+  HolidayCalendarRow,
+  ApiError,
+  CreateHolidayCalendarInput
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: CreateHolidayCalendarInput) => api.post<HolidayCalendarRow>('/holiday-calendars', body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.holidayCalendarsAll() })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `GET /holidays?id=&year=&calendar_id=` — the envelope PLUS `warnings`
+ * (`HolidayRecognitionWarning[]`), a field `HolidayController.list` widens onto the plain
+ * list envelope for case B7's "warns about nobody who answered". Riding on THIS read
+ * rather than a second endpoint because the warning is a property of the holidays being
+ * shown, not of a separate resource.
+ */
+export function useHolidays(
+  params?: HolidayListParams,
+): UseQueryResult<ListResponse<HolidayRow> & { warnings: HolidayRecognitionWarning[] }, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([
+    ['id', params?.id],
+    ['year', params?.year === undefined ? undefined : String(params.year)],
+    ['calendar_id', params?.calendarId],
+  ])
+  return useQuery(
+    {
+      queryKey: KEYS.holidays(params),
+      queryFn: () =>
+        api.get<ListResponse<HolidayRow> & { warnings: HolidayRecognitionWarning[] }>(`/holidays${query}`),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+export function useHoliday(id: string | undefined): UseQueryResult<HolidayRow, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.holiday(id),
+      queryFn: () => api.get<HolidayRow>(`/holidays/${id}`),
+      enabled: hasProvider && !!id,
+    },
+    client,
+  )
+}
+
+/** `POST /holidays` — PD-66: a holiday change touches `day_kind` and nothing else, on
+ *  every pattern day it converts, which is why it also invalidates the two projections. */
+export function useCreateHoliday(): UseMutationResult<HolidayRow, ApiError, CreateHolidayInput> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: CreateHolidayInput) => api.post<HolidayRow>('/holidays', body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.holidaysAll() })
+        void client.invalidateQueries({ queryKey: KEYS.holidayCalendarsAll() })
+        void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
+        void client.invalidateQueries({ queryKey: KEYS.requiredHoursAll() })
+        void client.invalidateQueries({ queryKey: KEYS.rosterHoursAll() })
+      },
+    },
+    client,
+  )
+}
+
+export function useUpdateHoliday(): UseMutationResult<
+  HolidayRow,
+  ApiError,
+  { id: string; body: UpdateHolidayInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: UpdateHolidayInput }) =>
+        api.put<HolidayRow>(`/holidays/${id}`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.holidaysAll() })
+        void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
+        void client.invalidateQueries({ queryKey: KEYS.requiredHoursAll() })
+        void client.invalidateQueries({ queryKey: KEYS.rosterHoursAll() })
+      },
+    },
+    client,
+  )
+}
+
+/** `PUT /holidays/{id}/recognition` — the A-8 matrix, one row per contract. Billing
+ *  recognition, never `day_kind`, so only the billing face of المطلوب moves. */
+export function useSetHolidayRecognition(): UseMutationResult<
+  HolidayRow,
+  ApiError,
+  { id: string; body: PutHolidayRecognitionInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: PutHolidayRecognitionInput }) =>
+        api.put<HolidayRow>(`/holidays/${id}/recognition`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.holidaysAll() })
+        void client.invalidateQueries({ queryKey: KEYS.requiredHoursAll() })
+      },
+    },
+    client,
+  )
+}
+
+/** `POST /holidays/{id}/archive` — PD-86: archival, never deletion (INV-10); reverts the
+ *  same pattern days a create converted back to `work`. */
+export function useArchiveHoliday(): UseMutationResult<HolidayRow, ApiError, string> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (id: string) => api.post<HolidayRow>(`/holidays/${id}/archive`),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.holidaysAll() })
+        void client.invalidateQueries({ queryKey: KEYS.holidayCalendarsAll() })
+        void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
+        void client.invalidateQueries({ queryKey: KEYS.requiredHoursAll() })
+        void client.invalidateQueries({ queryKey: KEYS.rosterHoursAll() })
+      },
+    },
+    client,
+  )
+}
+
+// ── special periods (R-8) ────────────────────────────────────────────────
+
+/** `GET /special-periods?id=&scope_ref=` — `PgSpecialPeriodService.list` filters on
+ *  exactly these two; anything else on the query string is silently ignored server-side. */
+export function useSpecialPeriods(
+  params?: SpecialPeriodListParams,
+): UseQueryResult<ListResponse<SpecialPeriodRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([
+    ['id', params?.id],
+    ['scope_ref', params?.scopeRef],
+  ])
+  return useQuery(
+    {
+      queryKey: KEYS.specialPeriods(params),
+      queryFn: () => api.get<ListResponse<SpecialPeriodRow>>(`/special-periods${query}`),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+export function useSpecialPeriod(id: string | undefined): UseQueryResult<SpecialPeriodRow, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.specialPeriod(id),
+      queryFn: () => api.get<SpecialPeriodRow>(`/special-periods/${id}`),
+      enabled: hasProvider && !!id,
+    },
+    client,
+  )
+}
+
+export function useCreateSpecialPeriod(): UseMutationResult<SpecialPeriodRow, ApiError, CreateSpecialPeriodInput> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: CreateSpecialPeriodInput) => api.post<SpecialPeriodRow>('/special-periods', body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.specialPeriodsAll() })
+        void client.invalidateQueries({ queryKey: KEYS.requiredHoursAll() })
+        void client.invalidateQueries({ queryKey: KEYS.rosterHoursAll() })
+      },
+    },
+    client,
+  )
+}
+
+export function useUpdateSpecialPeriod(): UseMutationResult<
+  SpecialPeriodRow,
+  ApiError,
+  { id: string; body: UpdateSpecialPeriodInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: UpdateSpecialPeriodInput }) =>
+        api.put<SpecialPeriodRow>(`/special-periods/${id}`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.specialPeriodsAll() })
+        void client.invalidateQueries({ queryKey: KEYS.requiredHoursAll() })
+        void client.invalidateQueries({ queryKey: KEYS.rosterHoursAll() })
+      },
+    },
+    client,
+  )
+}
+
+// ── the client's declared roster and its variance (R-9, R-10) ───────────
+
+/**
+ * `POST /client-roster-declarations/import[?confirm=true]` — CONVENTIONS §4's
+ * preview-before-bulk law. The first call (`confirm: false`, the default here) always
+ * PARSES and returns the diff plus the unmapped codes and WRITES NOTHING; a second call
+ * with `confirm: true` is the one that writes, and only that call invalidates the list.
+ * One hook with an explicit flag, matching how `r09.spec.tsx` drives the screen: the same
+ * `body` posted twice, `confirm` the only thing that differs between the two calls.
+ */
+export function useImportDeclaration(): UseMutationResult<
+  DeclarationImportPreview,
+  ApiError,
+  { body: ImportDeclarationInput; confirm: boolean }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ body, confirm }: { body: ImportDeclarationInput; confirm: boolean }) =>
+        api.post<DeclarationImportPreview>(
+          `/client-roster-declarations/import${confirm ? '?confirm=true' : ''}`,
+          body,
+        ),
+      onSuccess: (_preview, { confirm }) => {
+        if (!confirm) return
+        void client.invalidateQueries({ queryKey: KEYS.declarationsAll() })
+        void client.invalidateQueries({ queryKey: KEYS.rosterVarianceAll() })
+      },
+    },
+    client,
+  )
+}
+
+export function useDeclarations(
+  params?: DeclarationListParams,
+): UseQueryResult<ListResponse<DeclarationRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([
+    ['department', params?.department],
+    ['period', params?.period],
+    ['contract', params?.contract],
+    ['limit', params?.limit === undefined ? undefined : String(params.limit)],
+    ['offset', params?.offset === undefined ? undefined : String(params.offset)],
+  ])
+  return useQuery(
+    {
+      queryKey: KEYS.declarations(params),
+      queryFn: () => api.get<ListResponse<DeclarationRow>>(`/client-roster-declarations${query}`),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+/** `PUT /client-roster-declarations/{id}/mapping` — الترجمة سياسة (س62): mapped by a
+ *  human, through this route alone. */
+export function useSetDeclarationMapping(): UseMutationResult<
+  DeclarationRow,
+  ApiError,
+  { id: string; body: PutDeclarationMappingInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: PutDeclarationMappingInput }) =>
+        api.put<DeclarationRow>(`/client-roster-declarations/${id}/mapping`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.declarationsAll() })
+        void client.invalidateQueries({ queryKey: KEYS.rosterVarianceAll() })
+      },
+    },
+    client,
+  )
+}
+
+/** `GET /roster-variance?period=&department=&contract=` — heads and SECONDS, no
+ *  `priced` field (phase 7). `period` is mandatory; the server 422s without it. */
+export function useRosterVariance(
+  params: RosterVarianceParams,
+): UseQueryResult<ListResponse<VarianceRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([
+    ['period', params.period],
+    ['department', params.department],
+    ['contract', params.contract],
+    ['limit', params.limit === undefined ? undefined : String(params.limit)],
+    ['offset', params.offset === undefined ? undefined : String(params.offset)],
+  ])
+  return useQuery(
+    {
+      queryKey: KEYS.rosterVariance(params),
+      queryFn: () => api.get<ListResponse<VarianceRow>>(`/roster-variance${query}`),
+      enabled: hasProvider && !!params.period,
+    },
+    client,
+  )
+}
+
+// ── the two projections and transition days (R-7, R-11) — GET ONLY ──────
+//
+// PRD-INV-2. Nothing below this line accepts a `RequiredHoursResponse` or a
+// `RosterHoursResponse` as a parameter, and no mutation hook anywhere in this file is
+// named for either quantity or for transition days — `app/test/r07-has-no-mutations.spec.ts`
+// scans this file's source for exactly that tripwire. المطلوب and `roster_hours` are
+// DIFFERENT QUANTITIES (`RequiredHours`/`RosterHours`, `packages/contracts/src/rostering/
+// hours.ts`): one excludes public holidays and carries the PH-adjacent absence reduction,
+// the other includes them and carries neither, and the API answers each under its own key
+// from its own endpoint. Both answer the LIST ENVELOPE, one row per (employment contract,
+// period) — never a bare object, and never one row per day: the per-day trace is each
+// row's own `breakdown`.
+
+/** `GET /required-hours?person=&contract=&department=&period=&face=` — المطلوب. `face`
+ *  defaults to `payroll` server-side when omitted. */
+export function useRequiredHours(
+  params: RequiredHoursParams,
+): UseQueryResult<ListResponse<RequiredHoursResponse>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([
+    ['person', params.person],
+    ['contract', params.contract],
+    ['department', params.department],
+    ['period', params.period],
+    ['face', params.face],
+  ])
+  return useQuery(
+    {
+      queryKey: KEYS.requiredHours(params),
+      queryFn: () => api.get<ListResponse<RequiredHoursResponse>>(`/required-hours${query}`),
+      enabled: hasProvider && !!params.period,
+    },
+    client,
+  )
+}
+
+/**
+ * `GET /roster-hours?person=&contract=&department=&period=` — what the PATTERN demanded,
+ * public-holiday-inclusive, no absence concession (BR-6a). `rosterHoursQuerySchema` has NO
+ * `face` field, and Zod silently strips unknown query keys rather than refusing them — so
+ * this hook offers no `face` argument at all, to keep a caller from believing one exists.
+ */
+export function useRosterHours(
+  params: RosterHoursQuery,
+): UseQueryResult<ListResponse<RosterHoursResponse>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([
+    ['person', params.person],
+    ['contract', params.contract],
+    ['department', params.department],
+    ['period', params.period],
+  ])
+  return useQuery(
+    {
+      queryKey: KEYS.rosterHours(params),
+      queryFn: () => api.get<ListResponse<RosterHoursResponse>>(`/roster-hours${query}`),
+      enabled: hasProvider && !!params.period,
+    },
+    client,
+  )
+}
+
+/** `GET /transition-days?contract=&department=&period=` — generated by the flip alone,
+ *  read-only, and there is no endpoint that writes one (R-11). */
+export function useTransitionDays(
+  params?: ListTransitionDaysQuery,
+): UseQueryResult<ListResponse<TransitionDayRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([
+    ['contract', params?.contract],
+    ['department', params?.department],
+    ['period', params?.period],
+  ])
+  return useQuery(
+    {
+      queryKey: KEYS.transitionDays(params),
+      queryFn: () => api.get<ListResponse<TransitionDayRow>>(`/transition-days${query}`),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
