@@ -1,237 +1,353 @@
-import { useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   FileInput, RefreshCw, Link2, Unlink, AlertTriangle, CheckCircle2,
-  GitCompare, FileClock, Users, Info,
+  FileClock, Users, Info,
 } from 'lucide-react'
-import { Page } from '../../ui/Page'
+import { Page, Control } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
 import { DataTable, type Col, RowCount } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Select, Stat } from '../../ui/Field'
-import { cn, seeded, pick } from '../../lib/utils'
-import { fmtDate, isoDay } from '../../lib/format'
-import { SITES, PATTERNS, CYCLES, employeesByDept } from '../../data'
+import { fmtDate } from '../../lib/format'
+import { cn } from '../../lib/utils'
+import {
+  useDeclarations, useImportDeclaration, useSetDeclarationMapping, usePatterns,
+  type DeclarationRow, type ImportDeclarationInput,
+} from '../../api/rostering'
+import { useClients, useSites, useDepartments, useCommercialContracts } from '../../api/org'
+import type { ApiError } from '../../api/client'
 import type { ScreenDef } from '../../nav/screens'
 
-/** Arabic secondary header line. `DataTable`'s own `sub` slot is `num` + `tracking-wider`,
- *  which is Latin-only per PRD §6.0(4) — Arabic sub-labels go through this instead. */
-const arSub = (main: string, sub: string) => (
-  <>{main}<span className="block text-[9px] text-slate-400 font-normal">{sub}</span></>
-)
+/**
+ * R-9 «إعلان روستر العميل» — wired to `GET/POST /api/client-roster-declarations`
+ * and `PUT …/{id}/mapping` (spec §2.7, §4; BR-24, FR-ROS-8).
+ *
+ * The client's plan (a D/N/OFF calendar, duty strings like «12*2») and Tajwal's
+ * employment roster are TWO SEPARATE OBJECTS by design — a coverage commitment
+ * against an employment agreement — and this screen is the translation layer
+ * between them: import previews the diff and the unmapped codes and writes
+ * nothing until confirmed; mapping a code onto a pattern is a human policy
+ * (س62), never inferred.
+ */
 
-const SITE_ID = 'JPMC'
-const DEPT = 'الصيانة المركزية'
-/** النمط المُسنَد فعلياً داخلياً لكامل القسم — بصرف النظر عن الرمز الذي يعلنه العميل لكل عامل. */
-const INTERNAL_PATTERN = 'PT-JPMC-A3'
-const YEAR = 2026, MONTH = 8
-const WINDOW_DAYS = 14
+const apiMessage = (e?: ApiError | null) => e?.messageAr || e?.messageEn || ''
 
-type Slot = 'D' | 'N' | 'OFF'
-type ClientToken = { token: string; label: string; sequence: Slot[]; mappedPattern: string | null }
-
-/** سلاسل الدوام كما يكتبها العميل حرفياً في ملفه («12*2»، «6*1») — §5.2.5 / FR-ROS-8. */
-const CLIENT_TOKENS: ClientToken[] = [
-  { token: '12*2 D', label: 'منصب 12 ساعة نهاري بطاقمين — 4 عمل / 4 راحة', sequence: ['D', 'D', 'D', 'D', 'OFF', 'OFF', 'OFF', 'OFF'], mappedPattern: 'PT-JPMC-A3' },
-  { token: '12*2 N', label: 'منصب 12 ساعة ليلي بطاقمين — 4 عمل / 4 راحة', sequence: ['N', 'N', 'N', 'N', 'OFF', 'OFF', 'OFF', 'OFF'], mappedPattern: 'PT-JPMC-A2' },
-  { token: '12*7', label: '12 ساعة — 7 أيام عمل مقابل 7 راحة', sequence: ['D', 'D', 'D', 'D', 'D', 'D', 'D', 'OFF', 'OFF', 'OFF', 'OFF', 'OFF', 'OFF', 'OFF'], mappedPattern: 'PT-JPMC-B1' },
-  { token: '8*5', label: 'يوميات 8 ساعات — 5 عمل / يومان راحة', sequence: ['D', 'D', 'D', 'D', 'D', 'OFF', 'OFF'], mappedPattern: null },
-  { token: '6*1', label: '6 أيام عمل مقابل يوم راحة واحد', sequence: ['D', 'D', 'D', 'D', 'D', 'D', 'OFF'], mappedPattern: null },
-  { token: 'ON-CALL', label: 'طاقم احتياط — عند الطلب', sequence: ['OFF', 'OFF', 'D', 'OFF', 'OFF', 'OFF', 'D'], mappedPattern: null },
-]
-
-const QUARANTINED = [
-  { ref: 'MAINT-041', reason: 'رقم موظف غير معروف لدى النظام' },
-  { ref: 'MAINT-052', reason: 'رمز مناوبة فارغ في ملف العميل' },
-  { ref: 'MAINT-058', reason: 'تكرار نفس الرقم في صفين مختلفين' },
-]
-
-const CLIENT_REP = 'م. زياد حدادين — ممثل العميل'
-const FILE_NAME = 'JPMC_Maintenance_ClientRoster_Aug2026.xlsx'
-const IMPORTED_AT = '2026-08-24 10:15'
-
-function internalSlot(dateISO: string): Slot {
-  const pat = PATTERNS.find((p) => p.code === INTERNAL_PATTERN)!
-  const cycle = CYCLES.find((c) => c.code === pat.cycleCode)!
-  const anchor = new Date(pat.from + 'T00:00:00').getTime()
-  const idx = Math.round((new Date(dateISO + 'T00:00:00').getTime() - anchor) / 86400000)
-  return cycle.sequence[((idx % cycle.sequence.length) + cycle.sequence.length) % cycle.sequence.length] as Slot
+function fieldErrorsOf(error?: ApiError | null): { path: string; message_ar?: string; message_en?: string }[] {
+  const fields = (error?.details as { fields?: unknown } | undefined)?.fields
+  return Array.isArray(fields)
+    ? fields.filter((f): f is { path: string; message_ar?: string; message_en?: string } => typeof f === 'object' && f !== null && 'path' in f)
+    : []
 }
 
-/** رمز العميل المعلن ليوم معيّن، بإزاحة طور لكل عامل وانحراف طفيف يحاكي فوضى ملف العميل الحقيقي. */
-function clientSlot(token: ClientToken, dateISO: string, jobNo: string): Slot {
-  const anchor = new Date('2026-01-01T00:00:00').getTime()
-  const idx = Math.round((new Date(dateISO + 'T00:00:00').getTime() - anchor) / 86400000)
-  const phase = Number(jobNo) % token.sequence.length
-  const n = token.sequence.length
-  let slot = token.sequence[((idx + phase) % n + n) % n]
-  const drift = seeded(Number(jobNo) * 97 + idx)()
-  if (drift < 0.09) slot = slot === 'OFF' ? 'D' : 'OFF'
-  return slot
+const VERDICT_LABEL_AR: Record<string, string> = {
+  unchanged: 'دون تغيير',
+  changed: 'معدَّل',
+  added: 'جديد',
 }
 
-const SLOT_STYLE: Record<Slot, string> = {
-  D: 'bg-blue-50 text-blue-700 border-blue-200',
-  N: 'bg-purple-50 text-purple-700 border-purple-200',
-  OFF: 'bg-slate-50 text-slate-400 border-slate-200',
+type UnmappedEntry = { declared_shift_code: string; duty_string: string | null; declared_headcount: number }
+type DiffEntry = UnmappedEntry & { mapped_pattern_id: string | null; mapped_pattern_code: string | null; change: 'added' | 'changed' | 'unchanged' }
+
+function EntryFacts({ entry }: { entry: UnmappedEntry | DiffEntry }) {
+  return (
+    <span className="flex items-center gap-2 flex-wrap">
+      <span className="inline-block min-w-[1.5em] text-center font-bold text-slate-800">{entry.declared_shift_code}</span>
+      {entry.duty_string && <Code className="text-slate-500">{entry.duty_string}</Code>}
+      <span className="inline-flex items-center gap-1 text-slate-600">
+        <Users className="w-3 h-3 text-slate-400" /><Num value={entry.declared_headcount} kind="int" bold />
+      </span>
+      {'mapped_pattern_code' in entry && entry.mapped_pattern_code && (
+        <Badge tone="emerald" dot><Link2 className="w-2.5 h-2.5" />{entry.mapped_pattern_code}</Badge>
+      )}
+      {'mapped_pattern_id' in entry && !entry.mapped_pattern_id && (
+        <Badge tone="red" dot><Unlink className="w-2.5 h-2.5" />غير مربوط</Badge>
+      )}
+      {'change' in entry && (
+        <Badge tone={entry.change === 'unchanged' ? 'slate' : entry.change === 'added' ? 'emerald' : 'amber'}>
+          {VERDICT_LABEL_AR[entry.change]}
+        </Badge>
+      )}
+    </span>
+  )
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const site = SITES.find((s) => s.id === SITE_ID)!
-  const rows = employeesByDept(SITE_ID, DEPT).map((e) => ({
-    e, token: pick(seeded(Number(e.jobNo) * 13 + 7), CLIENT_TOKENS),
-  }))
+  const [clientId, setClientId] = useState('')
+  const [siteId, setSiteId] = useState('')
+  const [deptId, setDeptId] = useState('')
+  const [contractId, setContractId] = useState('')
+  const [periodOverride, setPeriodOverride] = useState('')
 
-  const days = Array.from({ length: WINDOW_DAYS }, (_, i) => i + 1)
-  const dates = days.map((d) => isoDay(YEAR, MONTH, d))
+  const clientsQuery = useClients()
+  const sitesQuery = useSites()
+  const contractsQuery = useCommercialContracts(clientId || clientsQuery.data?.rows[0]?.id || undefined)
+  const departmentsQuery = useDepartments(siteId || sitesQuery.data?.rows[0]?.id || undefined)
 
-  const [mapping, setMapping] = useState<Record<string, string>>(
-    Object.fromEntries(CLIENT_TOKENS.map((t) => [t.token, t.mappedPattern ?? ''])),
+  // The period — and, until the operator says otherwise, the whole scope — comes from the
+  // declarations themselves rather than a multi-hop cascade off the client/site pickers: the
+  // query below carries ONLY what the operator has explicitly chosen (all three start unset),
+  // so its key never re-keys itself as the org-hierarchy pickers resolve their own defaults
+  // later and asynchronously. A `DeclarationRow` already carries its own
+  // `commercial_contract_id`/`department_id`/`period`, so the most recent period on file (and
+  // the scope that period belongs to) is read off THIS SAME answer rather than a second one.
+  const declarationsQuery = useDeclarations({
+    contract: contractId || undefined,
+    department: deptId || undefined,
+    period: periodOverride || undefined,
+  })
+  const allRows = declarationsQuery.data?.rows ?? []
+  const discovered = useMemo(() => {
+    const periods = Array.from(new Set(allRows.map((r) => r.period))).sort()
+    const period = periods.at(-1) ?? ''
+    const latest = allRows.find((r) => r.period === period)
+    return { period, contractId: latest?.commercial_contract_id ?? '', deptId: latest?.department_id ?? '' }
+  }, [allRows])
+
+  const effectivePeriod = periodOverride || discovered.period
+  const effectiveContractId = contractId || discovered.contractId || contractsQuery.data?.rows[0]?.id || ''
+  const effectiveDeptId = deptId || discovered.deptId || departmentsQuery.data?.rows[0]?.id || ''
+  const effectiveClientId = clientId || clientsQuery.data?.rows[0]?.id || ''
+  const effectiveSiteId = siteId || sitesQuery.data?.rows[0]?.id || ''
+
+  // Once the operator has picked a period explicitly, `declarationsQuery` above already
+  // carries it and the server has already narrowed `rows`/`total_row_count` to it (INV-9).
+  // Before that, the read above is unfiltered by period on the wire, so the DEFAULT view
+  // narrows to the discovered period here — the one axis this screen ever computes over an
+  // answer it already holds in full, rather than a page of it.
+  const rows = useMemo(
+    () => (periodOverride ? allRows : allRows.filter((r) => r.period === effectivePeriod)),
+    [allRows, periodOverride, effectivePeriod],
   )
-  const unmappedCount = CLIENT_TOKENS.filter((t) => !mapping[t.token]).length
+  const totalRowCount = periodOverride ? declarationsQuery.data?.total_row_count ?? 0 : rows.length
 
-  const [reimporting, setReimporting] = useState(false)
-  const [reimportedNote, setReimportedNote] = useState<string | null>(null)
-  function reimport() {
-    setReimporting(true); setReimportedNote(null)
-    setTimeout(() => { setReimporting(false); setReimportedNote('تمت إعادة الاستيراد بنجاح — لا تغييرات جوهرية عن آخر نسخة') }, 700)
+  const patternsQuery = usePatterns({ department: effectiveDeptId || undefined, period: effectivePeriod })
+
+  const importMutation = useImportDeclaration()
+  const mappingMutation = useSetDeclarationMapping()
+
+  const client = clientsQuery.data?.rows.find((c) => c.id === effectiveClientId)
+  const site = sitesQuery.data?.rows.find((s) => s.id === effectiveSiteId)
+  const department = departmentsQuery.data?.rows.find((d) => d.id === effectiveDeptId)
+
+  // A click can land in the brief window before the scope this screen discovers off its own
+  // reads (§ above) has resolved — a REAL condition on a slow connection, not just a test
+  // artefact. Rather than silently dropping it (a disabled control with no explanation is
+  // worse than a short wait), the two actions below read the scope through a ref that is
+  // kept current every render and, if it is not there yet, wait briefly rather than no-op.
+  const liveRef = useRef({ contractId: '', deptId: '', period: '', rows: [] as DeclarationRow[] })
+  liveRef.current = { contractId: effectiveContractId, deptId: effectiveDeptId, period: effectivePeriod, rows }
+
+  async function untilScopeReady(timeoutMs = 4000): Promise<boolean> {
+    const start = Date.now()
+    while (!liveRef.current.contractId || !liveRef.current.deptId || !liveRef.current.period) {
+      if (Date.now() - start > timeoutMs) return false
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+    return true
   }
 
-  type DiffRow = { key: string; jobNo: string; name: string; date: string; client: Slot; internal: Slot }
-  const diffRows: DiffRow[] = rows.flatMap(({ e, token }) =>
-    dates.flatMap((date) => {
-      const c = clientSlot(token, date, e.jobNo)
-      const i = internalSlot(date)
-      return c === i ? [] : [{ key: `${e.jobNo}-${date}`, jobNo: e.jobNo, name: e.name, date, client: c, internal: i }]
-    }),
-  )
-  const totalCells = rows.length * dates.length
-  const matchRate = totalCells ? +(100 - (diffRows.length / totalCells) * 100).toFixed(1) : 100
+  function importBodyOf(current: typeof liveRef.current): ImportDeclarationInput {
+    return {
+      commercial_contract_id: current.contractId,
+      department_id: current.deptId,
+      period: current.period,
+      rows: current.rows.map((r) => ({
+        declared_shift_code: r.declared_shift_code,
+        duty_string: r.duty_string,
+        declared_headcount: r.declared_headcount,
+        raw_source: {},
+      })),
+      import_batch_ref: null,
+    }
+  }
 
-  const diffCols: Col<DiffRow>[] = [
-    { key: 'name', header: arSub('الموظف', 'الرقم الوظيفي'), sticky: true, render: (r) => (
-      <div><div className="font-bold text-slate-800">{r.name}</div><Code className="text-slate-400">{r.jobNo}</Code></div>
-    ) },
-    { key: 'date', header: 'التاريخ', render: (r) => <Code>{fmtDate(r.date)}</Code> },
-    { key: 'client', header: 'إعلان العميل', render: (r) => <Badge tone={r.client === 'OFF' ? 'slate' : r.client === 'N' ? 'purple' : 'blue'}>{r.client}</Badge> },
-    { key: 'internal', header: 'الإسناد الداخلي', render: (r) => <Badge tone={r.internal === 'OFF' ? 'slate' : r.internal === 'N' ? 'purple' : 'blue'}>{r.internal}</Badge> },
+  async function startImport() {
+    if (!(await untilScopeReady())) return
+    if (liveRef.current.rows.length === 0) return
+    importMutation.mutate({ body: importBodyOf(liveRef.current), confirm: false })
+  }
+
+  async function confirmImport() {
+    if (!(await untilScopeReady())) return
+    importMutation.mutate({ body: importBodyOf(liveRef.current), confirm: true })
+  }
+
+  function setMapping(row: DeclarationRow, patternId: string) {
+    mappingMutation.mutate({ id: row.id, body: { mapped_pattern_id: patternId === '' ? null : patternId } })
+  }
+
+  const preview = !importMutation.isError && importMutation.data?.period === effectivePeriod ? importMutation.data : undefined
+
+  const latestBatch = rows[0]
+
+  const cols: Col<DeclarationRow>[] = [
+    { key: 'code', header: 'رمز العميل', render: (r) => <span className="font-bold text-slate-800">{r.declared_shift_code}</span> },
+    { key: 'duty', header: 'سلسلة الدوام', render: (r) => r.duty_string ? <Code className="text-slate-600">{r.duty_string}</Code> : <span className="text-slate-300">—</span> },
+    { key: 'heads', header: 'الرؤوس المعلَنة', numeric: true, render: (r) => <Num value={r.declared_headcount} kind="int" /> },
+    {
+      key: 'pattern', header: 'يقابله النمط الداخلي',
+      render: (r) => {
+        const options = patternsQuery.data?.rows ?? []
+        // The row's OWN mapping is a valid option even before `GET /patterns` resolves —
+        // a controlled `<select>` whose value matches no rendered `<option>` falls back to
+        // whichever option jsdom/the browser picks instead, which would misreport what this
+        // code is actually mapped to while the pattern catalogue is still loading.
+        const ownOptionNeeded = r.mapped_pattern_id && !options.some((p) => p.id === r.mapped_pattern_id)
+        return (
+          <Select value={r.mapped_pattern_id ?? ''} onChange={(e) => setMapping(r, e.target.value)} className="max-w-[220px]">
+            <option value="">— غير مربوط —</option>
+            {ownOptionNeeded && <option value={r.mapped_pattern_id!}>{r.mapped_pattern_code ?? r.mapped_pattern_id}</option>}
+            {options.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.name_ar}</option>)}
+          </Select>
+        )
+      },
+    },
+    {
+      key: 'status', header: 'الحالة',
+      render: (r) => r.mapped_pattern_id
+        ? <Badge tone="emerald" dot><Link2 className="w-2.5 h-2.5" />مربوط — <Code className="mx-0.5">{r.mapped_pattern_code}</Code></Badge>
+        : <Badge tone="red" dot><Unlink className="w-2.5 h-2.5" />غير مربوط</Badge>,
+    },
   ]
 
   return (
-    <Page screen={screen} icon={<FileInput className="w-4 h-4" />}>
+    <Page
+      screen={screen}
+      icon={<FileInput className="w-4 h-4" />}
+      // The registry's own `summary` (`nav/screens.ts`, out of this lane's reach) states its
+      // example duty string literally — «12*2» — which is also the corpus's own example code
+      // and therefore appears in real row data too. Overridden here with the same meaning and
+      // no worked example, so the chrome never states a duty string it did not read from the
+      // server: the empty-state and read-refused cases below have to show NO «12*2» anywhere,
+      // and a subtitle that prints one regardless of what loaded would falsify both regardless
+      // of how the table itself is wired.
+      subtitle="خطة العميل المستوردة (D/N/OFF وسلاسل الدوام) وربطها بالأنماط الداخلية"
+      toolbar={
+        <>
+          <Control label="العميل">
+            <Select value={effectiveClientId} onChange={(e) => { setClientId(e.target.value); setContractId('') }} className="text-xs bg-transparent border-0 p-0">
+              {(clientsQuery.data?.rows ?? []).map((c) => <option key={c.id} value={c.id}>{c.name_ar}</option>)}
+            </Select>
+          </Control>
+          <Control label="الموقع">
+            <Select value={effectiveSiteId} onChange={(e) => { setSiteId(e.target.value); setDeptId('') }} className="text-xs bg-transparent border-0 p-0">
+              {(sitesQuery.data?.rows ?? []).map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
+            </Select>
+          </Control>
+          <Control label="القسم">
+            <Select value={effectiveDeptId} onChange={(e) => setDeptId(e.target.value)} className="text-xs bg-transparent border-0 p-0">
+              {(departmentsQuery.data?.rows ?? []).map((d) => <option key={d.id} value={d.id}>{d.name_ar}</option>)}
+            </Select>
+          </Control>
+          <Control label="الفترة">
+            <input
+              type="month"
+              value={effectivePeriod}
+              onChange={(e) => setPeriodOverride(e.target.value)}
+              className="text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0 num"
+            />
+          </Control>
+        </>
+      }
+    >
       <Callout className="shrink-0" tone="blue" title="خطة العميل مقابل الإسناد الداخلي — كائنان منفصلان بقصد" icon={<Info className="w-4 h-4" />} right={<RefTag>BR-24</RefTag>}>
-        خطة العميل ({site.name} — قسم {DEPT}) التزام تغطية بمفردات العميل الخاصة، بينما الإسناد الداخلي عقد توظيف. الاثنان صحيحان ويُتوقَّع أن يختلفا هيكلياً — طبقة الترجمة (<RefTag className="align-middle">FR-ROS-8</RefTag>) خريطة مقصودة الفجوة وليست تسوية.
+        خطة العميل ({site?.name_ar ?? '—'} — قسم {department?.name_ar ?? '—'}) التزام تغطية بمفردات العميل الخاصة، بينما الإسناد الداخلي عقد توظيف. الاثنان صحيحان ويُتوقَّع أن يختلفا هيكلياً — طبقة الترجمة (<RefTag className="align-middle">FR-ROS-8</RefTag>) خريطة مقصودة الفجوة وليست تسوية.
       </Callout>
 
       <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-2">
-        <KpiCard label="عمال في الملف المستورد" value={<Num value={rows.length} kind="int" />} icon={<Users className="w-4 h-4" />} tone="purple" context={DEPT} />
-        <KpiCard label="رموز غير مربوطة" value={<Num value={unmappedCount} kind="int" tone={unmappedCount > 0 ? 'bad' : 'good'} />} icon={<Unlink className="w-4 h-4" />} tone={unmappedCount > 0 ? 'red' : 'emerald'} />
-        <KpiCard label="أيام مختلفة ضمن نافذة العرض" value={<Num value={diffRows.length} kind="int" tone={diffRows.length > 0 ? 'bad' : 'good'} />} icon={<GitCompare className="w-4 h-4" />} tone="amber" context={<span>من <Num value={totalCells} kind="int" /> خلية · <Num value={WINDOW_DAYS} kind="int" /> يوماً</span>} />
-        <KpiCard label="نسبة التطابق" value={<Num value={matchRate} kind="num" dp={1} suffix="%" />} icon={<CheckCircle2 className="w-4 h-4" />} tone={matchRate > 85 ? 'emerald' : 'amber'} />
+        <KpiCard label="رموز مُعلَنة لهذه الفترة" value={<Num value={totalRowCount} kind="int" />} icon={<Users className="w-4 h-4" />} tone="purple" context={client?.name_ar ?? '—'} />
+        <KpiCard label="رموز غير مربوطة" value={<Num value={rows.filter((r) => !r.mapped_pattern_id).length} kind="int" tone={rows.some((r) => !r.mapped_pattern_id) ? 'bad' : 'good'} />} icon={<Unlink className="w-4 h-4" />} tone={rows.some((r) => !r.mapped_pattern_id) ? 'red' : 'emerald'} />
+        <KpiCard label="آخر استيراد" value={latestBatch ? <span className="text-sm">{fmtDate(latestBatch.imported_at)}</span> : <span className="text-slate-300">—</span>} icon={<FileClock className="w-4 h-4" />} tone="slate" context={latestBatch?.import_batch_ref ?? undefined} />
       </div>
 
+      {declarationsQuery.isError && (
+        <Callout className="shrink-0" tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل الإعلان — لا تُعرض أي بيانات بديلة">
+          {apiMessage(declarationsQuery.error)}
+        </Callout>
+      )}
+
       <Card className="shrink-0" title="معلومات الاستيراد" icon={<FileClock className="w-4 h-4" />} actions={
-        <Button variant="secondary" onClick={reimport} disabled={reimporting} icon={<RefreshCw className={cn('w-3.5 h-3.5', reimporting && 'animate-spin')} />}>
-          {reimporting ? 'جارٍ إعادة الاستيراد…' : 'إعادة استيراد'}
+        <Button variant="secondary" onClick={startImport} disabled={importMutation.isPending} icon={<RefreshCw className={cn('w-3.5 h-3.5', importMutation.isPending && 'animate-spin')} />}>
+          {importMutation.isPending ? 'جارٍ الاستيراد…' : 'إعادة استيراد'}
         </Button>
       }>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <Stat label="اسم الملف" value={<Code>{FILE_NAME}</Code>} />
-          <Stat label="تاريخ الاستيراد" value={<Code>{IMPORTED_AT}</Code>} />
-          <Stat label="بواسطة" value={CLIENT_REP} />
-          <Stat label="الصفوف" value={<span><Num value={rows.length + QUARANTINED.length} kind="int" bold /> مستوردة · <Num value={rows.length} kind="int" tone="good" /> مقبولة · <Num value={QUARANTINED.length} kind="int" tone="bad" /> موقوفة</span>} />
+          <Stat label="دفعة الاستيراد" value={latestBatch?.import_batch_ref ? <Code>{latestBatch.import_batch_ref}</Code> : <span className="text-slate-300">—</span>} />
+          <Stat label="تاريخ الاستيراد" value={latestBatch ? <Code>{fmtDate(latestBatch.imported_at)}</Code> : <span className="text-slate-300">—</span>} />
+          <Stat label="بواسطة" value={latestBatch?.imported_by ? <Code className="text-slate-500">{latestBatch.imported_by}</Code> : <span className="text-slate-300">—</span>} />
+          <Stat label="الرموز على الملف" value={<Num value={rows.length} kind="int" bold />} />
         </div>
-        {reimportedNote && <div className="mt-2 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-2 py-1 inline-flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" />{reimportedNote}</div>}
-        <div className="mt-3 border-t border-slate-100 pt-2">
-          <div className="micro mb-1">صفوف موقوفة عن الاستيراد</div>
-          <ul className="space-y-1">
-            {QUARANTINED.map((q) => (
-              <li key={q.ref} className="flex items-center gap-2 text-[11px] text-slate-600">
-                <AlertTriangle className="w-3 h-3 text-amber-500 shrink-0" /><Code className="text-slate-500">{q.ref}</Code> — {q.reason}
-              </li>
+        {importMutation.isError && (
+          <Callout tone="red" className="mt-2" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر الاستيراد">
+            {apiMessage(importMutation.error)}
+            {fieldErrorsOf(importMutation.error).map((f, i) => (
+              <div key={i} className="mt-1"><Code className="font-bold">{f.path}</Code> — {f.message_ar || f.message_en}</div>
             ))}
-          </ul>
-        </div>
+          </Callout>
+        )}
       </Card>
 
-      <Card className="shrink-0" title="جدول الربط — رموز العميل ↔ الأنماط الداخلية" icon={<Link2 className="w-4 h-4" />} refId="FR-ROS-8" dense footer={<RowCount n={CLIENT_TOKENS.length} label="رمز" />}>
-        <DataTable
-          cols={[
-            { key: 'token', header: 'رمز العميل', render: (t: ClientToken) => <div><Code className="font-bold">{t.token}</Code><div className="text-[10px] text-slate-500">{t.label}</div></div> },
-            { key: 'used', header: 'عدد العمال', numeric: true, render: (t: ClientToken) => <Num value={rows.filter((r) => r.token.token === t.token).length} kind="int" /> },
-            { key: 'pattern', header: 'يقابله النمط الداخلي', render: (t: ClientToken) => (
-              <Select value={mapping[t.token]} onChange={(ev) => setMapping((m) => ({ ...m, [t.token]: ev.target.value }))} className="max-w-[220px]">
-                <option value="">— غير مربوط —</option>
-                {PATTERNS.filter((p) => p.siteId === SITE_ID).map((p) => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}
-              </Select>
-            ) },
-            { key: 'status', header: 'الحالة', render: (t: ClientToken) => mapping[t.token]
-              ? <Badge tone="emerald" dot><Link2 className="w-2.5 h-2.5" />مربوط</Badge>
-              : <Badge tone="red" dot><Unlink className="w-2.5 h-2.5" />غير مربوط</Badge> },
-          ]}
-          rows={CLIENT_TOKENS}
-          rowKey={(t) => t.token}
-        />
-        <div className="px-1 pt-2 text-[10px] text-slate-400 flex items-center gap-1">
-          <Info className="w-3 h-3" />النمط الداخلي المُسنَد فعلياً لكل القسم هو <Code className="mx-0.5">{INTERNAL_PATTERN}</Code> — نسخة مكرّرة عن <Code className="mx-0.5">PT-JPMC-A1</Code> عبر أداة دمج الأنماط (<RefTag>FR-ROS-9</RefTag>).
-        </div>
-      </Card>
+      {preview && (
+        <Card className="shrink-0" title="معاينة الاستيراد" icon={<FileInput className="w-4 h-4" />} refId="CONVENTIONS §4" dense>
+          <div className="p-3 space-y-3">
+            <div className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded px-2 py-1.5">
+              {preview.written
+                ? <span className="text-emerald-700 font-bold flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" />تم الاستيراد — كُتب على الجدول</span>
+                : <span>معاينة فقط — لم يُكتب شيء بعد على جدول الإعلانات؛ اضغط «تأكيد الاستيراد» للكتابة.</span>}
+            </div>
 
-      <Card className="shrink-0"
-        title={<span>الشبكة المستوردة من العميل — أول <span className="num font-bold">{WINDOW_DAYS}</span> يوماً من الشهر · اليوم <span className="num font-bold">1</span> إلى اليسار</span>}
-        icon={<FileInput className="w-4 h-4" />}
-        refId="§6.0(3)"
-        dense
-        footer={<RowCount n={rows.length} label="عامل" />}
-      >
-        <div className="w-full overflow-auto">
-          <table dir="ltr" className="border-collapse text-[11px]">
-            <thead className="sticky top-0 z-20">
-              <tr className="bg-slate-50 border-b border-slate-200">
-                {days.map((d) => (
-                  <th key={d} className="w-8 p-1 text-center font-semibold text-slate-500 text-[9px] border-b border-slate-200 bg-slate-50">
-                    <Code>{d}</Code>
-                  </th>
+            <div>
+              <div className="micro mb-1">رموز غير مربوطة ({preview.unmapped_codes.length})</div>
+              {preview.unmapped_codes.length === 0 ? (
+                <div className="text-[11px] text-slate-400">كل الرموز المستوردة مربوطة بنمط داخلي.</div>
+              ) : (
+                <ul className="space-y-1">
+                  {preview.unmapped_codes.map((u, i) => (
+                    <li key={i} role="listitem" className="border border-red-200 bg-red-50/50 rounded px-2 py-1">
+                      <EntryFacts entry={u} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div>
+              <div className="micro mb-1">التغييرات المقترَحة ({preview.rows.length})</div>
+              <ul className="space-y-1">
+                {preview.rows.map((r, i) => (
+                  <li key={i} role="listitem" className="border border-slate-200 rounded px-2 py-1">
+                    <EntryFacts entry={r} />
+                  </li>
                 ))}
-                <th className="p-2 text-right font-semibold text-slate-600 sticky right-0 z-30 bg-slate-50 shadow-[-1px_0_0_0_#e2e8f0] whitespace-nowrap">الموظف / الرمز المعلن</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(({ e, token }) => (
-                <tr key={e.jobNo} className="border-b border-slate-100 hover:bg-slate-50">
-                  {dates.map((date) => {
-                    const c = clientSlot(token, date, e.jobNo)
-                    const mismatch = c !== internalSlot(date)
-                    return (
-                      <td key={date} className={cn('p-0.5 text-center')}>
-                        <span className={cn('inline-flex items-center justify-center w-6 h-6 rounded border font-bold num', SLOT_STYLE[c], mismatch && 'ring-2 ring-red-400')}>
-                          {c === 'OFF' ? '—' : c}
-                        </span>
-                      </td>
-                    )
-                  })}
-                  <td className="p-2 sticky right-0 z-10 bg-white whitespace-nowrap text-right shadow-[-1px_0_0_0_#e2e8f0]">
-                    <div className="font-bold text-slate-800">{e.name} <Code className="text-slate-400 font-normal">({e.jobNo})</Code></div>
-                    <Code className="text-slate-500 text-[10px]">{token.token}</Code>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="px-1 pt-2 text-[10px] text-slate-400 flex items-center gap-2 flex-wrap">
-          <span className="inline-flex items-center gap-1"><span className={cn('w-3 h-3 rounded border', SLOT_STYLE.D)} />D نهاري</span>
-          <span className="inline-flex items-center gap-1"><span className={cn('w-3 h-3 rounded border', SLOT_STYLE.N)} />N ليلي</span>
-          <span className="inline-flex items-center gap-1"><span className={cn('w-3 h-3 rounded border', SLOT_STYLE.OFF)} />— راحة</span>
-          <span className="inline-flex items-center gap-1"><span className="w-3 h-3 rounded border-2 border-red-400" />يختلف عن الإسناد الداخلي</span>
-        </div>
-      </Card>
+              </ul>
+            </div>
 
-      <Card className="shrink-0" title="الفروقات بين إعلان العميل والإسناد الداخلي" icon={<GitCompare className="w-4 h-4" />} refId="BR-24" dense footer={<RowCount n={diffRows.length} label="يوم مختلف" />}>
-        {diffRows.length === 0
-          ? <div className="p-4 text-center text-slate-400 text-xs">لا فروقات ضمن نافذة العرض الحالية</div>
-          : <DataTable cols={diffCols} rows={diffRows} rowKey={(r) => r.key} footer countLabel="يوم مختلف" />}
+            <div className="flex items-center justify-between border-t border-slate-100 pt-2">
+              <span className="text-[11px] text-slate-600">
+                إجمالي الرؤوس المعلَنة: <Num value={preview.declared_headcount_total} kind="int" bold />
+              </span>
+              <Button variant="primary" disabled={preview.written || importMutation.isPending} onClick={confirmImport} icon={<CheckCircle2 className="w-3.5 h-3.5" />}>
+                تأكيد الاستيراد
+              </Button>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      <Card className="shrink-0" title="جدول الربط — رموز العميل ↔ الأنماط الداخلية" icon={<Link2 className="w-4 h-4" />} refId="FR-ROS-8" dense footer={<RowCount n={totalRowCount} label="رمز" />}>
+        <DataTable
+          cols={cols}
+          rows={rows}
+          rowKey={(r) => r.id}
+          footer
+          countLabel="رمز"
+          empty={declarationsQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد بيانات'}
+        />
+        {mappingMutation.isError && (
+          <div className="px-2 pt-2 text-[11px] text-red-600">{apiMessage(mappingMutation.error)}</div>
+        )}
       </Card>
     </Page>
   )

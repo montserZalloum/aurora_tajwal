@@ -1087,13 +1087,17 @@ describe('the declaration list comes from GET /client-roster-declarations', () =
     // screen for most of a month. Showing six tokens and a fourteen-day grid over it does
     // not merely mislead — it invites somebody to map a code the client never declared, and
     // the mapping is the judgement the whole variance report rests on.
+    // WAIT FOR THE EMPTY STATE ITSELF, not for the absence of the fixture. A `waitFor` on an
+    // ABSENCE is satisfied on the first tick — while the table still reads «جارٍ التحميل…» —
+    // so it proves nothing about readiness and the assertion below fired against a loading
+    // screen. The absence check is kept, after, where it is a real statement (P2-FIX-04).
     await waitFor(() =>
-      expect(
-        screen.queryAllByText(/12\*2/),
-        'the server declared nothing and the screen showed its fixture anyway',
-      ).toHaveLength(0),
+      expect(pageText()).toMatch(/لا توجد بيانات|لا يوجد إعلان|لم يُستورد|لا توجد رموز/),
     )
-    expect(pageText()).toMatch(/لا توجد بيانات|لا يوجد إعلان|لم يُستورد|لا توجد رموز/)
+    expect(
+      screen.queryAllByText(/12\*2/),
+      'the server declared nothing and the screen showed its fixture anyway',
+    ).toHaveLength(0)
   })
 
   it('shows the API’s Arabic message when the read is refused, and no fixture behind it', async () => {
@@ -1366,8 +1370,15 @@ describe('mapping a code is a policy, never an inference', () => {
     mount()
     await waitFor(() => expect(screen.getAllByText(/12\*2/).length).toBeGreaterThan(0))
 
-    const select = mappingSelect(/6\*1/)
-    fireEvent.change(select, { target: { value: optionValue(select, /MHD4/) } })
+    // The pattern OPTIONS come from a second query (`GET /patterns`); waiting for the
+    // declarations to paint says nothing about whether it has resolved. Re-queried inside the
+    // wait rather than captured before it, because the select re-renders when the options
+    // arrive and a reference taken earlier goes stale (P2-FIX-04).
+    const chosen = await waitFor(() => {
+      const candidate = mappingSelect(/6\*1/)
+      return { select: candidate, value: optionValue(candidate, /MHD4/) }
+    })
+    fireEvent.change(chosen.select, { target: { value: chosen.value } })
 
     const [put] = await waitFor(() => {
       const requests = callsTo('PUT', MAPPING)

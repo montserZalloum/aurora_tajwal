@@ -1,121 +1,289 @@
-import { useState } from 'react'
-import { CalendarDays, AlertTriangle, CalendarRange } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { ulid } from 'ulid'
+import { CalendarDays, AlertTriangle, CalendarRange, Plus, Archive, CalendarPlus, Layers } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
-import { HOLIDAYS_2026, CLIENTS, type Holiday } from '../../data'
+import { Button } from '../../ui/Button'
+import { Field, Input, Checkbox } from '../../ui/Field'
+import { Modal } from '../../ui/Modal'
 import { fmtDate, dayOfWeekAr, MONTHS_AR, daysInMonth, isoDay } from '../../lib/format'
 import { cn } from '../../lib/utils'
+import {
+  BILLING_TREATMENTS,
+  useHolidayCalendars,
+  useCreateHolidayCalendar,
+  useHolidays,
+  useCreateHoliday,
+  useArchiveHoliday,
+  useSetHolidayRecognition,
+} from '../../api/rostering'
+import type { BillingTreatment, HolidayRow } from '../../api/rostering'
+import { useClients, useCommercialContractsOfClients } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
 
-// ── Screen-local fake data (A-8) ─────────────────────────────────────────────
+/**
+ * A-8 «تقويم العطل الرسمية» — wired to `app/src/api/rostering.ts` (P2-T12; phase-2 spec
+ * §1.4, §2.6, §4, §5; BR-22, FR-FRI-11, case B7; gate.md §3.10).
+ *
+ * A holiday is DATA, one row per DAY — a six-day Eid block is six rows sharing a
+ * `block_id`. The internal payroll effect is BINDING for every client; the per-client
+ * BILLING recognition is a contract option and lives in this screen's matrix, keyed on
+ * the CONTRACT (not the client — `client_holiday_recognition`'s key is
+ * `(commercial_contract_id, holiday_id)`). A contract that never answered is a GAP,
+ * reported through `warnings[]` and resolved through DD-8's shipped default — never
+ * filled in silently. Removal is archival (INV-10): the row stays, marked «مؤرشفة».
+ */
 
-/** Expand each holiday's block into its individual calendar dates, for the month-overview tint. */
-function expandDates(h: Holiday): string[] {
-  const out: string[] = []
-  const d = new Date(h.date + 'T00:00:00')
-  for (let i = 0; i < h.days; i++) out.push(new Date(d.getTime() + i * 86400000).toISOString().slice(0, 10))
-  return out
+const TREATMENT_LABELS: Record<BillingTreatment, string> = {
+  as_worked: 'تحتسب كيوم عمل',
+  as_holiday: 'تحتسب كعطلة',
+  not_billed: 'لا تفوتر',
 }
 
-const HOLIDAY_BY_DATE = new Map<string, Holiday>()
-for (const h of HOLIDAYS_2026) for (const date of expandDates(h)) HOLIDAY_BY_DATE.set(date, h)
+function addDays(iso: string, n: number): string {
+  const d = new Date(`${iso}T00:00:00`)
+  d.setDate(d.getDate() + n)
+  const p = (v: number) => String(v).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
 
-const YEARS = [2025, 2026, 2027] as const
+type NewHolidayForm = { date: string; name: string; days: string }
+const emptyHolidayForm: NewHolidayForm = { date: '', name: '', days: '1' }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [year, setYear] = useState<number>(2026)
-  const [recognition, setRecognition] = useState<Record<string, boolean>>(() => {
-    const init: Record<string, boolean> = {}
-    for (const h of HOLIDAYS_2026) for (const c of CLIENTS) init[`${h.date}|${c.id}`] = h.recognisedBy.includes(c.id)
-    return init
+  const [year, setYear] = useState(2026)
+
+  const calendarsQuery = useHolidayCalendars()
+  const calendars = calendarsQuery.data?.rows ?? []
+  const calendar = calendars.find((c) => c.year === year)
+  const yearOptions = useMemo(
+    () => [...new Set(calendars.map((c) => c.year))].sort((a, b) => b - a),
+    [calendars],
+  )
+  const newYear = calendars.length ? Math.max(...calendars.map((c) => c.year)) + 1 : year + 1
+
+  const holidaysQuery = useHolidays({ year })
+  const rows = holidaysQuery.data?.rows ?? []
+  const warnings = holidaysQuery.data?.warnings ?? []
+  const liveRows = useMemo(() => rows.filter((h) => h.archived_at === null), [rows])
+  const warnedPairs = useMemo(
+    () => new Set(warnings.map((w) => `${w.holiday_id}|${w.commercial_contract_id}`)),
+    [warnings],
+  )
+
+  const clientsQuery = useClients()
+  const clients = clientsQuery.data?.rows ?? []
+  const clientIds = useMemo(() => clients.map((c) => c.id), [clients])
+  const { byId: contractsById } = useCommercialContractsOfClients(clientIds)
+  const contracts = useMemo(() => [...contractsById.values()], [contractsById])
+  const clientOfContract = (clientId: string) => clients.find((c) => c.id === clientId)
+
+  const createCalendar = useCreateHolidayCalendar()
+  const createHoliday = useCreateHoliday()
+  const archiveHoliday = useArchiveHoliday()
+  const setRecognition = useSetHolidayRecognition()
+
+  const holidayByDate = useMemo(() => {
+    const map = new Map<string, HolidayRow>()
+    for (const h of liveRows) map.set(h.date, h)
+    return map
+  }, [liveRows])
+
+  const holidayGroups = useMemo(() => {
+    const seen = new Set<string>()
+    for (const h of liveRows) seen.add(h.block_id ?? h.id)
+    return seen.size
+  }, [liveRows])
+
+  const totalDays = calendar?.holiday_count ?? 0
+  const affectedTotal = liveRows.reduce((s, h) => s + h.affected_pattern_count, 0)
+
+  const contractRates = contracts.map((contract) => {
+    const client = clientOfContract(contract.client_id)
+    const answered = liveRows.filter((h) =>
+      h.recognitions.some((r) => r.commercial_contract_id === contract.id && r.recognised),
+    ).length
+    const pct = liveRows.length ? Math.round((answered / liveRows.length) * 100) : 0
+    return { contract, client, answered, pct }
   })
 
-  const holidays = year === 2026 ? HOLIDAYS_2026 : []
+  // ── dialogs ──────────────────────────────────────────────────────────────
+  const [newCalendarOpen, setNewCalendarOpen] = useState(false)
+  const [newCalendarYear, setNewCalendarYear] = useState('')
+  const [newCalendarUnconfirmed, setNewCalendarUnconfirmed] = useState(true)
 
-  function toggleRecognition(date: string, clientId: string) {
-    setRecognition((prev) => ({ ...prev, [`${date}|${clientId}`]: !prev[`${date}|${clientId}`] }))
+  const [newHolidayOpen, setNewHolidayOpen] = useState(false)
+  const [holidayForm, setHolidayForm] = useState<NewHolidayForm>(emptyHolidayForm)
+
+  function openNewCalendar() {
+    setNewCalendarYear(String(newYear))
+    setNewCalendarUnconfirmed(true)
+    setNewCalendarOpen(true)
   }
 
-  /** Header shortcut — check/uncheck a whole client column at once. */
-  function toggleColumn(clientId: string) {
-    setRecognition((prev) => {
-      const checked = holidays.filter((h) => prev[`${h.date}|${clientId}`]).length
-      const setTo = checked < holidays.length
-      const next = { ...prev }
-      for (const h of holidays) next[`${h.date}|${clientId}`] = setTo
-      return next
+  function submitNewCalendar() {
+    const parsedYear = Number.parseInt(newCalendarYear, 10)
+    if (!Number.isFinite(parsedYear)) return
+    createCalendar.mutate(
+      { year: parsedYear, unconfirmed: newCalendarUnconfirmed },
+      { onSuccess: (created) => { setYear(created.year); setNewCalendarOpen(false) } },
+    )
+  }
+
+  function openNewHoliday() {
+    setHolidayForm(emptyHolidayForm)
+    setNewHolidayOpen(true)
+  }
+
+  async function submitNewHoliday() {
+    if (!calendar || !holidayForm.date || !holidayForm.name.trim()) return
+    const length = Math.max(1, Number.parseInt(holidayForm.days, 10) || 1)
+    const blockId = length > 1 ? ulid() : null
+    try {
+      for (let i = 0; i < length; i += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        await createHoliday.mutateAsync({
+          calendar_id: calendar.id,
+          date: addDays(holidayForm.date, i),
+          name_ar: holidayForm.name.trim(),
+          block_id: blockId,
+          length_days: length,
+          day_index: i + 1,
+          unconfirmed: false,
+        })
+      }
+      setNewHolidayOpen(false)
+    } catch {
+      // the failing mutation's own .error is rendered below the form
+    }
+  }
+
+  function toggleRecognition(holiday: HolidayRow, contractId: string, entry: HolidayRow['recognitions'][number]) {
+    setRecognition.mutate({
+      id: holiday.id,
+      body: {
+        recognitions: [
+          { commercial_contract_id: contractId, recognised: !entry.recognised, billing_treatment: entry.billing_treatment },
+        ],
+      },
     })
   }
 
-  const totalDays = holidays.reduce((s, h) => s + h.days, 0)
-  const blockCount = holidays.filter((h) => h.block).length
-  const recognisedCells = holidays.reduce(
-    (s, h) => s + CLIENTS.filter((c) => recognition[`${h.date}|${c.id}`]).length, 0,
-  )
-  const avgRecognition = holidays.length
-    ? Math.round((recognisedCells / (holidays.length * CLIENTS.length)) * 100)
-    : 0
+  function changeTreatment(
+    holiday: HolidayRow,
+    contractId: string,
+    entry: HolidayRow['recognitions'][number],
+    treatment: BillingTreatment,
+  ) {
+    setRecognition.mutate({
+      id: holiday.id,
+      body: {
+        recognitions: [{ commercial_contract_id: contractId, recognised: entry.recognised, billing_treatment: treatment }],
+      },
+    })
+  }
 
-  /** Live per-client recognition rate — recomputed from `recognition` state, so matrix edits move it. */
-  const clientRates = CLIENTS.map((c) => {
-    const recognised = holidays.filter((h) => recognition[`${h.date}|${c.id}`]).length
-    const pct = holidays.length ? Math.round((recognised / holidays.length) * 100) : 0
-    const diverges = c.recognisesHolidays === false && recognised > 0
-    return { client: c, recognised, pct, diverges }
-  })
+  // ── columns ──────────────────────────────────────────────────────────────
 
-  const listCols: Col<Holiday>[] = [
+  const listCols: Col<HolidayRow>[] = [
     { key: 'date', header: 'التاريخ', width: '96px', render: (h) => <span className="num font-bold">{fmtDate(h.date)}</span> },
     { key: 'dow', header: 'اليوم', width: '64px', render: (h) => dayOfWeekAr(h.date) },
-    { key: 'name', header: 'الاسم', render: (h) => <span className="font-bold text-slate-800">{h.name}</span> },
-    { key: 'block', header: 'البلوك', render: (h) => (h.block ? <Badge tone="purple">{h.block}</Badge> : <span className="text-slate-300">—</span>) },
-    { key: 'days', header: 'الطول', numeric: true, render: (h) => <Num value={h.days} kind="int" suffix=" يوم" bold /> },
     {
-      key: 'rec', header: 'الاعتراف', numeric: true, render: (h) => {
-        const n = CLIENTS.filter((c) => recognition[`${h.date}|${c.id}`]).length
-        return <span className="num"><Num value={n} kind="int" tone={n === CLIENTS.length ? 'good' : n === 0 ? 'bad' : 'auto'} bold />/<Num value={CLIENTS.length} kind="int" tone="muted" /></span>
-      },
+      key: 'name', header: 'الاسم',
+      render: (h) => (
+        <div>
+          <div className="font-bold text-slate-800">{h.name_ar}</div>
+          {h.block_id && (
+            <div className="text-[10px] text-slate-400">
+              اليوم <span className="num">{h.day_index}</span> من <span className="num">{h.length_days}</span> · <Code>{h.block_id}</Code>
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'affected', header: 'أنماط متأثرة', numeric: true, width: '90px',
+      render: (h) => <Num value={h.affected_pattern_count} kind="int" bold />,
+    },
+    {
+      key: 'flags', header: 'الحالة', width: '150px',
+      render: (h) => (
+        <div className="flex flex-wrap gap-1">
+          {h.unconfirmed && <Badge tone="amber">غير مؤكدة</Badge>}
+          {h.archived_at && <Badge tone="slate">مؤرشفة</Badge>}
+          {!h.unconfirmed && !h.archived_at && <span className="text-slate-300">—</span>}
+        </div>
+      ),
+    },
+    {
+      key: 'act', header: '', width: '90px', align: 'center',
+      render: (h) =>
+        h.archived_at ? null : (
+          <Button variant="ghost" icon={<Archive className="w-3 h-3" />} onClick={() => archiveHoliday.mutate(h.id)}>
+            أرشفة
+          </Button>
+        ),
     },
   ]
 
-  const matrixCols: Col<Holiday>[] = [
+  const matrixCols: Col<HolidayRow>[] = [
     {
       key: 'name', header: 'العطلة', sticky: true, width: '190px',
       render: (h) => (
         <div>
-          <div className="font-bold text-slate-800">{h.name}{h.block && <Badge tone="purple" className="mr-1.5 align-middle">{h.block}</Badge>}</div>
-          <div className="text-[10px] text-slate-400 num">{fmtDate(h.date)} · {h.days} يوم</div>
+          <div className="font-bold text-slate-800">
+            {h.name_ar}
+            {h.block_id && <Badge tone="purple" className="mr-1.5 align-middle">{h.block_id}</Badge>}
+          </div>
+          <div className="text-[10px] text-slate-400 num">{fmtDate(h.date)}</div>
         </div>
       ),
     },
-    ...CLIENTS.map((c): Col<Holiday> => ({
-      key: c.id,
-      header: (
-        <button
-          type="button"
-          onClick={() => toggleColumn(c.id)}
-          title={`${c.name} — الإعداد الافتراضي: ${c.recognisesHolidays ? 'يعترف' : 'لا يعترف'} — اضغط لتحديد/إلغاء العمود بالكامل`}
-          className="flex flex-col items-center gap-0.5 hover:text-blue-600 cursor-pointer"
-        >
-          <span>{c.id}</span>
-          <span className={cn('w-1 h-1 rounded-full', c.recognisesHolidays ? 'bg-emerald-400' : 'bg-slate-300')} />
-        </button>
-      ),
-      sub: c.nameEn,
-      align: 'center',
-      render: (h) => (
-        <input
-          type="checkbox"
-          checked={recognition[`${h.date}|${c.id}`] ?? false}
-          onChange={() => toggleRecognition(h.date, c.id)}
-          className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-1 focus:ring-blue-500 cursor-pointer"
-          title={`${c.name} — ${recognition[`${h.date}|${c.id}`] ? 'معتمدة' : 'غير معتمدة'}`}
-        />
-      ),
-    })),
+    ...contracts.map((contract): Col<HolidayRow> => {
+      const client = clientOfContract(contract.client_id)
+      return {
+        key: contract.id,
+        header: (
+          <div className="flex flex-col items-center gap-0.5">
+            <Code>{contract.code}</Code>
+            <span className="text-[9px] text-slate-400 font-normal">{client?.name_ar ?? contract.client_id}</span>
+          </div>
+        ),
+        align: 'center',
+        render: (h) => {
+          const entry = h.recognitions.find((r) => r.commercial_contract_id === contract.id)
+          if (entry) {
+            return (
+              <div className="flex flex-col items-center gap-1">
+                <input
+                  type="checkbox"
+                  checked={entry.recognised}
+                  onChange={() => toggleRecognition(h, contract.id, entry)}
+                  className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-1 focus:ring-blue-500 cursor-pointer"
+                  title={`${client?.name_ar ?? contract.code} — ${entry.recognised ? 'معترف' : 'غير معترف'}`}
+                />
+                <select
+                  value={entry.billing_treatment}
+                  onChange={(e) => changeTreatment(h, contract.id, entry, e.target.value as BillingTreatment)}
+                  className="text-[9px] border border-slate-200 rounded px-0.5 py-0.5 bg-white cursor-pointer"
+                >
+                  {BILLING_TREATMENTS.map((t) => (
+                    <option key={t} value={t}>{TREATMENT_LABELS[t]}</option>
+                  ))}
+                </select>
+              </div>
+            )
+          }
+          if (warnedPairs.has(`${h.id}|${contract.id}`)) {
+            return <Badge tone="amber">غير محدد</Badge>
+          }
+          return <span className="text-slate-300">—</span>
+        },
+      }
+    }),
   ]
 
   return (
@@ -123,29 +291,47 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       screen={screen}
       icon={<CalendarDays className="w-4 h-4" />}
       scroll
+      actions={
+        <>
+          <Button variant="secondary" icon={<CalendarPlus className="w-3.5 h-3.5" />} onClick={openNewCalendar}>
+            تقويم سنة جديدة
+          </Button>
+          <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openNewHoliday} disabled={!calendar}>
+            عطلة جديدة
+          </Button>
+        </>
+      }
       toolbar={
-        <Control label="السنة">
-          <ControlSelect value={year} onChange={(e) => setYear(+e.target.value)}>
-            {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
-          </ControlSelect>
-        </Control>
+        <>
+          <Control label="السنة">
+            <ControlSelect value={year} onChange={(e) => setYear(Number(e.target.value))}>
+              {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
+            </ControlSelect>
+          </Control>
+          {calendar?.unconfirmed && <Badge tone="amber" dot>تقويم غير مؤكد</Badge>}
+          {holidaysQuery.isFetching && <span className="text-[10px] text-slate-400">جارٍ التحميل…</span>}
+        </>
       }
     >
-      {holidays.length === 0 ? (
+      {holidaysQuery.isError ? (
+        <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل تقويم العطل">
+          {holidaysQuery.error.messageAr || holidaysQuery.error.messageEn}
+        </Callout>
+      ) : rows.length === 0 ? (
         <Card className="flex-1 flex">
           <EmptyState
             icon={<CalendarRange className="w-5 h-5" />}
             title={<span>لا توجد بيانات عطل رسمية لعام <Num value={year} kind="int" /></span>}
-            hint={<span>التقويم محمَّل حاليًا لعام <span className="num">2026</span> فقط. اختر <span className="num">2026</span> من أعلى لعرض العطل والمصفوفة.</span>}
+            hint={holidaysQuery.isPending ? 'جارٍ التحميل…' : 'لم يُدخَل أي عطلة لهذه السنة بعد — أضف تقويماً أو عطلة من الأعلى.'}
           />
         </Card>
       ) : (
         <>
           <div className="grid grid-cols-4 gap-3 shrink-0">
-            <KpiCard label="عدد العطل الرسمية" value={<Num value={holidays.length} kind="int" />} icon={<CalendarDays className="w-4 h-4" />} tone="blue" context={<span>سنة <Num value={year} kind="int" /></span>} />
-            <KpiCard label="إجمالي أيام العطل" value={<Num value={totalDays} kind="int" />} icon={<CalendarRange className="w-4 h-4" />} tone="amber" context="عبر كل البلوكات" />
-            <KpiCard label="عطل ضمن بلوك" value={<Num value={blockCount} kind="int" />} icon={<CalendarDays className="w-4 h-4" />} tone="purple" context="عيد الفطر وعيد الأضحى" />
-            <KpiCard label="متوسط الاعتراف بين العملاء" value={<Num value={avgRecognition} kind="int" suffix="%" />} icon={<CalendarDays className="w-4 h-4" />} tone="emerald" context={<span>عبر <Num value={CLIENTS.length} kind="int" /> عملاء</span>} />
+            <KpiCard label="عدد العطل الرسمية" value={<Num value={holidayGroups} kind="int" />} icon={<CalendarDays className="w-4 h-4" />} tone="blue" context={<span>سنة <Num value={year} kind="int" /></span>} />
+            <KpiCard label="إجمالي أيام العطل" value={<Num value={totalDays} kind="int" />} icon={<CalendarRange className="w-4 h-4" />} tone="amber" context="محسوبة من الخادم، تستثني المؤرشف" />
+            <KpiCard label="فجوات اعتراف غير محسومة" value={<Num value={warnings.length} kind="int" tone={warnings.length ? 'bad' : 'good'} />} icon={<AlertTriangle className="w-4 h-4" />} tone={warnings.length ? 'amber' : 'slate'} context={<span>تُحسم افتراضياً حسب <RefTag>DD-8</RefTag></span>} />
+            <KpiCard label="إجمالي الأنماط المتأثرة" value={<Num value={affectedTotal} kind="int" />} icon={<Layers className="w-4 h-4" />} tone="purple" context="عبر أيام العطل الحيّة" />
           </div>
 
           <Card title="نظرة عامة — التقويم السنوي" refId="BR-22" dense bodyClass="p-3">
@@ -159,11 +345,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <div dir="ltr" className="flex flex-wrap gap-[3px] justify-start">
                       {Array.from({ length: dim }, (_, i) => i + 1).map((d) => {
                         const date = isoDay(year, m, d)
-                        const h = HOLIDAY_BY_DATE.get(date)
+                        const h = holidayByDate.get(date)
                         return (
                           <div
                             key={d}
-                            title={h ? `${h.name} — ${fmtDate(date)}` : fmtDate(date)}
+                            title={h ? `${h.name_ar} — ${fmtDate(date)}` : fmtDate(date)}
                             className={cn(
                               'w-5 h-5 flex items-center justify-center rounded text-[9px] num',
                               h ? 'bg-amber-300 text-amber-900 font-bold ring-1 ring-amber-500' : 'bg-white text-slate-400 border border-slate-100',
@@ -180,28 +366,45 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
           </Card>
 
-          <Card title="قائمة العطل الرسمية" refId="FR-FRI-11" dense footer={<RowCount n={holidays.length} label="عطلة" />}>
-            <DataTable cols={listCols} rows={holidays} rowKey={(h) => h.date} footer countLabel="عطلة" />
+          <Card title="قائمة العطل الرسمية" refId="FR-FRI-11" dense footer={<RowCount n={rows.length} label="عطلة" />}>
+            <DataTable cols={listCols} rows={rows} rowKey={(h) => h.id} footer countLabel="عطلة" />
           </Card>
+
+          {archiveHoliday.isError && (
+            <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّرت الأرشفة" className="shrink-0">
+              {archiveHoliday.error.messageAr || archiveHoliday.error.messageEn}
+            </Callout>
+          )}
 
           <Card
-            title="مصفوفة الاعتراف بالعطلة لكل عميل"
-            refId="BR-22"
+            title="مصفوفة الاعتراف بالعطلة لكل عقد تجاري"
+            refId="FR-FRI-11"
             dense
-            footer={<span className="text-[11px] text-slate-500">عطلة مدفوعة لعميل واحد قد لا تكون مدفوعة لآخر — الصح هو ما يقرّه العقد التجاري، لا التقويم الوطني وحده. اضغط رمز العميل أعلى العمود لتحديد/إلغاء العمود كاملًا. <RowCount n={holidays.length} label="عطلة" className="mr-1" /></span>}
+            footer={
+              <div className="space-y-1 text-[11px] text-slate-500">
+                <div>الأثر الداخلي في الرواتب <b>ملزم</b> لكل عميل بغض النظر عن هذا الجدول؛ هذا العمود هو <b>الفوترة</b> فقط.</div>
+                <div>الخلية «غير محدد» تعني عدم وجود إجابة من العميل — تُحسم افتراضياً حسب <RefTag>DD-8</RefTag> بأن العطلة <b>معترف</b> بها حتى يُقرَّر غير ذلك تجارياً.</div>
+                <RowCount n={liveRows.length} label="عطلة" />
+              </div>
+            }
           >
-            <DataTable cols={matrixCols} rows={holidays} rowKey={(h) => h.date} />
+            <DataTable cols={matrixCols} rows={liveRows} rowKey={(h) => h.id} />
           </Card>
 
-          <Card title="نسبة الاعتراف الفعلية حسب العميل" refId="BR-22" dense bodyClass="p-3">
+          {setRecognition.isError && (
+            <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر حفظ الاعتراف" className="shrink-0">
+              {setRecognition.error.messageAr || setRecognition.error.messageEn}
+            </Callout>
+          )}
+
+          <Card title="نسبة الاعتراف الفعلية حسب العقد" refId="BR-22" dense bodyClass="p-3">
             <div className="grid grid-cols-3 md:grid-cols-7 gap-2">
-              {clientRates.map(({ client: c, recognised, pct, diverges }) => (
-                <div key={c.id} className="border border-slate-200 rounded p-2 text-center bg-white">
-                  <div className="text-[10px] font-bold text-slate-700 truncate">{c.id}</div>
-                  <div className="text-[9px] text-slate-400 truncate mb-1">{c.nameEn}</div>
+              {contractRates.map(({ contract, client, answered, pct }) => (
+                <div key={contract.id} className="border border-slate-200 rounded p-2 text-center bg-white">
+                  <div className="text-[10px] font-bold text-slate-700 truncate"><Code>{contract.code}</Code></div>
+                  <div className="text-[9px] text-slate-400 truncate mb-1">{client?.name_ar ?? '—'}</div>
                   <Num value={pct} kind="int" suffix="%" bold className={cn('text-sm', pct === 100 ? 'text-emerald-600' : pct === 0 ? 'text-red-500' : 'text-slate-700')} />
-                  <div className="text-[9px] text-slate-400 mt-0.5"><Num value={recognised} kind="int" />/<Num value={holidays.length} kind="int" tone="muted" /> عطلة</div>
-                  {diverges && <Badge tone="amber" className="mt-1">استثناء عن الافتراضي</Badge>}
+                  <div className="text-[9px] text-slate-400 mt-0.5"><Num value={answered} kind="int" />/<Num value={liveRows.length} kind="int" tone="muted" /> عطلة</div>
                 </div>
               ))}
             </div>
@@ -215,12 +418,71 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           >
             حادثة الجولدن (أيار <span className="num">2026</span>): وقع يوم الجمعة <span className="num">29</span> داخل بلوك عيد الفطر، فصُرف <b>مرتين</b> — مرة ضمن بدل الأسبوع المقطوع
             (<Num value={48} kind="int" suffix=" ساعة" />) ومرة أخرى ضمن سلوت الوردية <Code>F5</Code> — بإجمالي <Num value={64} kind="int" suffix=" ساعة" bold className="text-amber-900" /> مُضاعَفة
-            على <Num value={8} kind="int" suffix=" أشخاص" bold className="text-amber-900" /> (≈ <Num value={142.740} kind="money" bold className="text-amber-900" /> د.أ). الحل البنيوي: عندما تقع الجمعة داخل نطاق عطلة رسمية
+            على <Num value={8} kind="int" suffix=" أشخاص" bold className="text-amber-900" /> (≈ <Num value={'142.740'} kind="money" bold className="text-amber-900" /> د.أ). الحل البنيوي: عندما تقع الجمعة داخل نطاق عطلة رسمية
             تُصرف عبر بدل العطلة فقط وتخرج من عدّاد أيام الأسبوع — فلا يمكن أن تُحتسب مرتين للموظف الشهري (BR-6a). هذا الضمان
             لا يغطي العمالة اليومية أو المقطوعة، حيث يبقى الضامن تفرّد السجل الواحد لكل صنف احتساب (PRD-INV-4).
           </Callout>
         </>
       )}
+
+      {/* ── new calendar ─────────────────────────────────────────────────── */}
+      <Modal
+        open={newCalendarOpen}
+        onClose={() => setNewCalendarOpen(false)}
+        title="تقويم سنة جديدة"
+        icon={<CalendarPlus className="w-4 h-4" />}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setNewCalendarOpen(false)}>إلغاء</Button>
+            <Button variant="primary" onClick={submitNewCalendar} disabled={createCalendar.isPending}>حفظ</Button>
+          </>
+        }
+      >
+        {createCalendar.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر إنشاء التقويم">
+            {createCalendar.error.messageAr || createCalendar.error.messageEn}
+          </Callout>
+        )}
+        <Field label="السنة" required>
+          <Input type="number" numeric value={newCalendarYear} onChange={(e) => setNewCalendarYear(e.target.value)} />
+        </Field>
+        <Checkbox
+          checked={newCalendarUnconfirmed}
+          onChange={(e) => setNewCalendarUnconfirmed(e.target.checked)}
+          label="غير مؤكد — لم يحدّد العميل عطل هذه السنة بعد"
+        />
+      </Modal>
+
+      {/* ── new holiday (block-of-N as N rows) ──────────────────────────────── */}
+      <Modal
+        open={newHolidayOpen}
+        onClose={() => setNewHolidayOpen(false)}
+        title="عطلة جديدة"
+        icon={<Plus className="w-4 h-4" />}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setNewHolidayOpen(false)}>إلغاء</Button>
+            <Button variant="primary" onClick={submitNewHoliday} disabled={createHoliday.isPending}>حفظ</Button>
+          </>
+        }
+      >
+        {createHoliday.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر إنشاء العطلة">
+            {createHoliday.error.messageAr || createHoliday.error.messageEn}
+          </Callout>
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="التاريخ" required>
+            <Input type="date" numeric value={holidayForm.date} onChange={(e) => setHolidayForm((f) => ({ ...f, date: e.target.value }))} />
+          </Field>
+          <Field label="عدد الأيام" required hint="أكثر من يوم واحد ينشئ بلوكاً — سطر لكل يوم">
+            <Input type="number" numeric min={1} value={holidayForm.days} onChange={(e) => setHolidayForm((f) => ({ ...f, days: e.target.value }))} />
+          </Field>
+          <Field label="الاسم" required className="col-span-2">
+            <Input value={holidayForm.name} onChange={(e) => setHolidayForm((f) => ({ ...f, name: e.target.value }))} />
+          </Field>
+        </div>
+      </Modal>
     </Page>
   )
 }

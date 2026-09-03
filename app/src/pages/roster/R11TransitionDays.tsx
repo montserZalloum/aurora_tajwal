@@ -1,127 +1,118 @@
 import { useMemo, useState } from 'react'
-import { ArrowLeftRight, GitBranch, Info } from 'lucide-react'
-import { Page, Control, ControlSelect } from '../../ui/Page'
+import { AlertTriangle, ArrowLeftRight, Info, Lock } from 'lucide-react'
+import { Page, Control } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
-import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { DataTable, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { ReadOnly, Stat } from '../../ui/Field'
+import { fmtDate, dayOfWeekAr } from '../../lib/format'
+import { useTransitionDays, TRANSITION_DAY_RULES, type TransitionDayRow } from '../../api/rostering'
+// `TransitionDayRule` is not re-exported by `app/src/api/rostering.ts` (unlike every
+// other enum type on this surface) — imported from the contracts package directly, the
+// way `R02Cycles.tsx` already does for the same type. Reported in the wiring notes.
+import type { TransitionDayRule } from '@tajwal/contracts'
+import { usePersons } from '../../api/identity'
 import type { ScreenDef } from '../../nav/screens'
-import { TRANSITION_DAYS, PATTERNS, employeesBySite, type TransitionDay } from '../../data'
-import { fmtDate, fmtDateTime, dayOfWeekAr } from '../../lib/format'
 
-/** Arabic secondary header line. `DataTable`'s own `sub` slot is `num` + `tracking-wider`,
- *  which is Latin-only per PRD §6.0(4) — Arabic sub-labels go through this instead. */
-const arSub = (main: string, sub: string) => (
-  <>{main}<span className="block text-[9px] text-slate-400 font-normal">{sub}</span></>
-)
+/**
+ * R-11 «أيام الانتقال» — wired to `GET /transition-days` (phase-2 spec §4/§5, gate.md §3
+ * check 7). Read-only BY CONSTRUCTION: the application role holds `SELECT` and `INSERT` on
+ * `transition_day_override` and no `UPDATE`, no `DELETE`, and the one `INSERT` runs inside
+ * a flip confirm and nowhere else. A wrong flip is corrected by a LATER FLIP — the only
+ * thing that leaves the first one visible — so this screen offers no edit, no archive and
+ * no delete control anywhere: the grant for any of the three is simply not there.
+ *
+ * A day's SIZE (a whole 6+6 split, a whole transfer, a double shift, an enforced rest) is
+ * read off the two halves the flip actually stored — `outgoing_seconds` / `incoming_seconds`
+ * — never off `rule_applied` alone: the same rule (`split_at_handover`) produces a genuine
+ * split on one boundary and a whole transfer on another, one-sided-ly, depending only on
+ * where the handover moment sits inside the outgoing shift's window (migration 0207).
+ */
 
-/** R-11 — أيام الانتقال. Read-only, generated. PRD §5.2.2 / FR-ROS-6a / v1.1 note — the
- *  audit trail for the 6-hour boundary day. `transition_day_override` rows never edited by hand. */
-
-// ---- module-level fake data (screen-specific, deterministic) --------------
-// A second, full-transfer flip (B1's rule leaves the boundary day whole — no split).
-const G2_EMPLOYEES = employeesBySite('JPMC').slice(8, 16)
-const EXTRA_FLIP_2: TransitionDay[] = G2_EMPLOYEES.map((e) => ({
-  id: `TD-EXTRA2-${e.jobNo}`,
-  jobNo: e.jobNo,
-  name: e.name,
-  date: '2026-03-02',
-  outgoingPattern: 'PT-JPMC-B1',
-  incomingPattern: 'PT-JPMC-A1',
-  hours: 12,
-  rule: 'ساعات كاملة لليوم الداخل',
-  generatedBy: 'قلب روستر FLIP-2026-021',
-  at: '2026-02-28 09:05',
-}))
-
-// A third, mixed flip — demonstrates double_shift (18h) and enforced_rest (0h) alongside the split.
-const G3_EMPLOYEES = employeesBySite('JPMC').slice(16, 20)
-const G3_RULES: { rule: string; hours: number }[] = [
-  { rule: 'وردية مضاعفة 18 ساعة', hours: 18 },
-  { rule: 'تقسيم 6/6 على حد الدورة', hours: 6 },
-  { rule: 'تقسيم 6/6 على حد الدورة', hours: 6 },
-  { rule: 'راحة إجبارية', hours: 0 },
-]
-const EXTRA_FLIP_3: TransitionDay[] = G3_EMPLOYEES.map((e, i) => ({
-  id: `TD-EXTRA3-${e.jobNo}`,
-  jobNo: e.jobNo,
-  name: e.name,
-  date: '2026-07-10',
-  outgoingPattern: 'PT-JPMC-A2',
-  incomingPattern: 'PT-JPMC-B1',
-  hours: G3_RULES[i % G3_RULES.length].hours,
-  rule: G3_RULES[i % G3_RULES.length].rule,
-  generatedBy: 'قلب روستر FLIP-2026-030',
-  at: '2026-07-08 15:40',
-}))
-
-const ALL_TRANSITION_DAYS: TransitionDay[] = [...TRANSITION_DAYS, ...EXTRA_FLIP_2, ...EXTRA_FLIP_3]
-const RULE_KINDS = Array.from(new Set(ALL_TRANSITION_DAYS.map((t) => t.rule)))
-const NOMINAL_DAY_HOURS = 12
-
-function patternFor(code: string) {
-  return PATTERNS.find((p) => p.code === code)
+const RULE_LABEL: Record<TransitionDayRule, string> = {
+  split_at_handover: 'تقسيم 6/6 على حد الدورة',
+  double_shift: 'وردية مضاعفة',
+  enforced_rest: 'راحة إجبارية',
+}
+const RULE_TONE: Record<TransitionDayRule, 'red' | 'purple' | 'slate'> = {
+  split_at_handover: 'red', double_shift: 'purple', enforced_rest: 'slate',
 }
 
-function ruleTone(rule: string): 'red' | 'purple' | 'slate' | 'emerald' {
-  if (rule.includes('تقسيم')) return 'red'
-  if (rule.includes('مضاعفة')) return 'purple'
-  if (rule.includes('راحة')) return 'slate'
-  return 'emerald'
+/** PD-99 / migration 0207: two crews genuinely shared the day. Never the rule name. */
+const isSplit = (t: TransitionDayRow) => t.outgoing_seconds > 0 && t.incoming_seconds > 0
+/** The other edge of the same rule: the day's whole twelve hours went to ONE side. */
+const isWholeTransfer = (t: TransitionDayRow) =>
+  t.outgoing_seconds + t.incoming_seconds > 0 && (t.outgoing_seconds === 0 || t.incoming_seconds === 0)
+
+const YEAR_MONTH_FLOOR = '2026-06'
+
+function halvesCell(t: TransitionDayRow) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      <Num kind="hours" value={t.outgoing_seconds / 3600} />
+      <span className="text-slate-400">+</span>
+      <Num kind="hours" value={t.incoming_seconds / 3600} />
+      {isWholeTransfer(t) && <Badge tone="blue">تحويل كامل</Badge>}
+    </span>
+  )
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [ruleFilter, setRuleFilter] = useState('all')
+  const [period, setPeriod] = useState(YEAR_MONTH_FLOOR)
+  const [ruleFilter, setRuleFilter] = useState<'all' | TransitionDayRule>('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
-  const filteredRows = useMemo(
-    () => (ruleFilter === 'all' ? ALL_TRANSITION_DAYS : ALL_TRANSITION_DAYS.filter((t) => t.rule === ruleFilter)),
-    [ruleFilter],
-  )
+  const transitionQuery = useTransitionDays({ period })
+  const personsQuery = usePersons({})
 
-  const groups = useMemo(() => {
-    const map = new Map<string, TransitionDay[]>()
-    for (const t of filteredRows) {
-      const arr = map.get(t.generatedBy)
-      if (arr) arr.push(t); else map.set(t.generatedBy, [t])
-    }
-    return Array.from(map.entries())
-      .map(([flip, rows]) => ({
-        flip,
-        rows,
-        date: rows[0].date,
-        people: new Set(rows.map((r) => r.jobNo)).size,
-        splitDays: rows.filter((r) => r.rule.includes('تقسيم')).length,
-        totalHours: rows.reduce((s, r) => s + r.hours, 0),
-        totalDelta: rows.reduce((s, r) => s + (r.hours - NOMINAL_DAY_HOURS), 0),
-      }))
-      .sort((a, b) => a.date.localeCompare(b.date))
-  }, [filteredRows])
+  const nameById = useMemo(() => {
+    const map = new Map<string, { name: string; jobNumber: string | undefined }>()
+    for (const p of personsQuery.data?.rows ?? []) map.set(p.id, { name: p.name_ar, jobNumber: p.master_job_number ?? undefined })
+    return map
+  }, [personsQuery.data])
 
-  const selected = ALL_TRANSITION_DAYS.find((t) => t.id === selectedId) ?? null
+  const rows = transitionQuery.data?.rows ?? []
+  const filteredRows = ruleFilter === 'all' ? rows : rows.filter((t) => t.rule_applied === ruleFilter)
 
-  const cols: Col<TransitionDay>[] = [
+  const splitCount = filteredRows.filter(isSplit).length
+  const affectedPeople = new Set(filteredRows.map((t) => t.person_id)).size
+  const flipCount = new Set(filteredRows.map((t) => t.flip_event_id)).size
+
+  const selected = filteredRows.find((t) => t.id === selectedId) ?? null
+
+  const cols: Col<TransitionDayRow>[] = [
     {
-      key: 'date', header: arSub('التاريخ', 'اليوم'),
-      render: (t) => (<span className="flex flex-col"><Code>{fmtDate(t.date)}</Code><span className="text-[9px] text-slate-400 font-semibold">{dayOfWeekAr(t.date)}</span></span>),
-    },
-    { key: 'emp', header: 'الموظف', render: (t) => (<span className="flex items-center gap-1">{t.name} <Code className="text-slate-400 text-[9px]">{t.jobNo}</Code></span>) },
-    { key: 'out', header: 'النمط الخارج', render: (t) => <Badge tone="slate">{patternFor(t.outgoingPattern)?.name ?? t.outgoingPattern}</Badge> },
-    { key: 'in', header: 'النمط الداخل', render: (t) => <Badge tone="blue">{patternFor(t.incomingPattern)?.name ?? t.incomingPattern}</Badge> },
-    {
-      key: 'hours', header: 'الساعات المحتسبة', numeric: true,
-      render: (t) => <Num kind="hours" value={t.hours} tone={t.hours === 0 ? 'muted' : 'auto'} />,
-      total: (rows) => <Num kind="hours" value={rows.reduce((s, r) => s + r.hours, 0)} tone="total" bold />,
+      key: 'date', header: 'التاريخ',
+      render: (t) => (
+        <span className="flex flex-col">
+          <Code>{fmtDate(t.date)}</Code>
+          <span className="text-[9px] text-slate-400 font-semibold">{dayOfWeekAr(t.date)}</span>
+        </span>
+      ),
     },
     {
-      key: 'delta', header: 'الفرق عن اليوم القياسي (12س)', numeric: true,
-      render: (t) => <Num kind="hours" value={t.hours - NOMINAL_DAY_HOURS} tone={t.hours - NOMINAL_DAY_HOURS < 0 ? 'bad' : t.hours - NOMINAL_DAY_HOURS > 0 ? 'good' : 'muted'} />,
-      total: (rows) => <Num kind="hours" value={rows.reduce((s, r) => s + (r.hours - NOMINAL_DAY_HOURS), 0)} tone="total" bold />,
+      key: 'person', header: 'الموظف',
+      render: (t) => {
+        const person = nameById.get(t.person_id)
+        return (
+          <span className="flex items-center gap-1">
+            {person?.name ?? t.person_id}
+            {person?.jobNumber && <Code className="text-slate-400 text-[9px]">{person.jobNumber}</Code>}
+          </span>
+        )
+      },
     },
-    { key: 'rule', header: 'القاعدة المطبّقة', render: (t) => <Badge tone={ruleTone(t.rule)}>{t.rule}</Badge> },
-    { key: 'flip', header: 'القلب المولّد', render: (t) => <Code className="text-slate-500">{t.generatedBy}</Code> },
-    { key: 'at', header: 'وقت التوليد', render: (t) => <span className="num text-[10px] text-slate-500">{fmtDateTime(t.at)}</span> },
+    { key: 'out', header: 'النمط الخارج', render: (t) => <Badge tone="slate">{t.outgoing_pattern_code ?? '—'}</Badge> },
+    { key: 'in', header: 'النمط الداخل', render: (t) => <Badge tone="blue">{t.incoming_pattern_code}</Badge> },
+    { key: 'halves', header: 'الانقسام (خارج + داخل)', render: halvesCell },
+    {
+      key: 'total', header: 'إجمالي اليوم', numeric: true,
+      render: (t) => <Num kind="hours" value={t.seconds / 3600} tone={t.seconds === 0 ? 'muted' : 'auto'} bold />,
+      total: (ts) => <Num kind="hours" value={ts.reduce((s, r) => s + r.seconds, 0) / 3600} tone="total" bold />,
+    },
+    { key: 'rule', header: 'القاعدة المطبّقة', render: (t) => <Badge tone={RULE_TONE[t.rule_applied]}>{RULE_LABEL[t.rule_applied]}</Badge> },
+    { key: 'flip', header: 'القلب المولّد', render: (t) => <Code className="text-slate-500">{t.flip_event_id}</Code> },
   ]
 
   return (
@@ -129,58 +120,70 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       screen={screen}
       icon={<ArrowLeftRight className="w-4 h-4" />}
       toolbar={
-        <Control label="القاعدة المطبّقة">
-          <ControlSelect value={ruleFilter} onChange={(e) => setRuleFilter(e.target.value)}>
-            <option value="all">كل القواعد</option>
-            {RULE_KINDS.map((r) => <option key={r} value={r}>{r}</option>)}
-          </ControlSelect>
-        </Control>
+        <>
+          <Control label="الشهر">
+            <input
+              type="month"
+              value={period}
+              onChange={(e) => setPeriod(e.target.value)}
+              className="text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0 cursor-pointer"
+            />
+          </Control>
+          <Control label="القاعدة المطبّقة">
+            <select
+              className="text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0 cursor-pointer"
+              value={ruleFilter}
+              onChange={(e) => setRuleFilter(e.target.value as 'all' | TransitionDayRule)}
+            >
+              <option value="all">كل القواعد</option>
+              {TRANSITION_DAY_RULES.map((r) => <option key={r} value={r}>{RULE_LABEL[r]}</option>)}
+            </select>
+          </Control>
+          {transitionQuery.isFetching && <span className="text-[10px] text-slate-400 mr-auto">جارٍ التحميل…</span>}
+        </>
       }
     >
+      {transitionQuery.isError && (
+        <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل أيام الانتقال" className="shrink-0">
+          {transitionQuery.error.messageAr || transitionQuery.error.messageEn}
+        </Callout>
+      )}
+
       <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3">
-        <KpiCard label="صفوف الانتقال" value={<Num kind="int" value={filteredRows.length} />} tone="blue" icon={<ArrowLeftRight className="w-4 h-4" />} context={<span>من أصل <Num kind="int" value={ALL_TRANSITION_DAYS.length} /> — مولَّدة بالكامل</span>} />
-        <KpiCard label="الموظفون المتأثرون" value={<Num kind="int" value={new Set(filteredRows.map((t) => t.jobNo)).size} />} tone="purple" />
-        <KpiCard label="أيام الانقسام 6/6" value={<Num kind="int" value={filteredRows.filter((t) => t.rule.includes('تقسيم')).length} />} tone="amber" context="حد الدورة — تقسيم 6/6" />
-        <KpiCard label="عدد القلبات المولِّدة" value={<Num kind="int" value={groups.length} />} tone="slate" icon={<GitBranch className="w-4 h-4" />} />
+        <KpiCard label="صفوف الانتقال" value={<Num kind="int" value={filteredRows.length} />} tone="blue" icon={<ArrowLeftRight className="w-4 h-4" />} context="مولَّدة بالكامل من القلب" />
+        <KpiCard label="الموظفون المتأثرون" value={<Num kind="int" value={affectedPeople} />} tone="purple" />
+        <KpiCard label="أيام الانقسام 6/6" value={<Num kind="int" value={splitCount} />} tone="amber" context="خارج + داخل، كلاهما > 0" />
+        <KpiCard label="عدد القلبات المولِّدة" value={<Num kind="int" value={flipCount} />} tone="slate" />
       </div>
 
       <Callout className="shrink-0"
         tone="amber"
-        icon={<Info className="w-3.5 h-3.5" />}
+        icon={<Lock className="w-3.5 h-3.5" />}
         title="مولَّد تلقائياً — سجل تدقيق حد 6 الساعات"
         right={<RefTag>FR-ROS-6a · §5.2.2</RefTag>}
       >
-        هذه الصفوف يكتبها <b>قلب الروستر</b> تلقائياً عند تنفيذه، وتُقرأ أولاً عند احتساب المطلوب لليوم الحدّي — ولا تُعدَّل يدوياً أبداً
-        (لا توجد أي أداة تعديل في هذه الشاشة). حُفظت كحقيقة مخزَّنة تحديداً لأن يوم الانتقال المنقسم 6/6 كان يفقد 6 ساعات من المطلوب
-        في كل قلب قبل هذا التخزين — وهي اليوم السجل الوحيد القادر على إثبات كيف احتُسبت تلك الساعات الست.
+        هذه الصفوف يكتبها <b>قلب الروستر</b> تلقائياً عند تأكيده، ولا تُعدَّل يدوياً أبداً — لا توجد أي أداة تعديل أو أرشفة أو حذف في هذه الشاشة، ولا يملك دور التطبيق صلاحية الكتابة فوقها.
+        صف كان خطأً يُصحَّح بقلب لاحق يُنشئ صفاً جديداً، لا بتعديل هذا الصف — وهو ما يُبقي الصف الأول ظاهراً ليشرح كيف احتُسب ذلك اليوم يوم كُتب.
       </Callout>
 
-      {groups.map((g) => (
-        <Card
-          key={g.flip}
-          title={<span className="flex items-center gap-2"><Code>{g.flip}</Code><Badge tone="slate" dot>مولَّد</Badge></span>}
-          icon={<GitBranch className="w-3.5 h-3.5" />}
-          refId="FR-ROS-6"
-          actions={<span className="text-[10px] text-slate-400">تاريخ التنفيذ: <Code className="text-slate-500">{fmtDate(g.date)}</Code></span>}
-        >
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
-            <Stat label="عدد الأشخاص المتأثرين" value={<Num kind="int" value={g.people} />} />
-            <Stat label="أيام الانقسام" value={<Num kind="int" value={g.splitDays} />} />
-            <Stat label="إجمالي الساعات المحتسبة" value={<Num kind="hours" value={g.totalHours} />} />
-            <Stat label="إجمالي فرق الساعات (عن 12س)" value={<Num kind="hours" value={g.totalDelta} tone={g.totalDelta < 0 ? 'bad' : g.totalDelta > 0 ? 'good' : 'muted'} />} />
-          </div>
-          <DataTable
-            cols={cols}
-            rows={g.rows}
-            rowKey={(t) => t.id}
-            onRowClick={(t) => setSelectedId(t.id)}
-            selectedKey={selectedId ?? undefined}
-            rowTone={(t) => (t.rule.includes('تقسيم') ? 'warn' : t.hours === 0 ? 'muted' : undefined)}
-            footer
-            countLabel="صف انتقال"
-          />
-        </Card>
-      ))}
+      <Card
+        title="صفوف الانتقال"
+        icon={<ArrowLeftRight className="w-3.5 h-3.5" />}
+        refId="FR-ROS-6"
+        footer={<span className="text-[10px] text-slate-500">الإجمالي عن <span className="num font-bold text-slate-700">{filteredRows.length}</span> صف انتقال</span>}
+      >
+        <DataTable
+          cols={cols}
+          rows={filteredRows}
+          rowKey={(t) => t.id}
+          onRowClick={(t) => setSelectedId(t.id)}
+          selectedKey={selectedId ?? undefined}
+          rowTone={(t) => (isSplit(t) ? 'warn' : t.seconds === 0 ? 'muted' : undefined)}
+          footer
+          countLabel="صف انتقال"
+          empty={transitionQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد أيام انتقال لهذا الشهر'}
+        />
+      </Card>
 
       <Card className="shrink-0"
         title="تفاصيل الصف المحدَّد"
@@ -188,23 +191,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         actions={selected ? <Badge tone="slate" dot>مولَّد — للقراءة فقط</Badge> : undefined}
       >
         {!selected ? (
-          <p className="text-[11px] text-slate-400">اضغط على أي صف في الجداول أعلاه لعرض تفاصيله هنا — بدون أي إمكانية تعديل.</p>
+          <p className="text-[11px] text-slate-400">اضغط على أي صف في الجدول أعلاه لعرض تفاصيله هنا — بدون أي إمكانية تعديل.</p>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-            <ReadOnly label="التاريخ" value={<span className="flex items-center gap-1"><Code>{fmtDate(selected.date)}</Code><span className="text-[10px] text-slate-400">({dayOfWeekAr(selected.date)})</span></span>} />
-            <ReadOnly label="الموظف" value={selected.name} />
-            <ReadOnly label="الرقم الوظيفي" value={<Code>{selected.jobNo}</Code>} />
-            <ReadOnly label="النمط الخارج" value={patternFor(selected.outgoingPattern)?.name ?? selected.outgoingPattern} />
-            <ReadOnly label="النمط الداخل" value={patternFor(selected.incomingPattern)?.name ?? selected.incomingPattern} />
-            <ReadOnly label="الساعات المحتسبة" value={<Num kind="hours" value={selected.hours} />} />
-            <ReadOnly label="القاعدة المطبّقة" value={selected.rule} />
-            <ReadOnly label="القلب المولّد" value={<Code>{selected.generatedBy}</Code>} />
-            <ReadOnly label="وقت التوليد" value={<span className="num">{fmtDateTime(selected.at)}</span>} />
+            <Stat label="التاريخ" value={<span className="flex items-center gap-1"><Code>{fmtDate(selected.date)}</Code><span className="text-[10px] text-slate-400">({dayOfWeekAr(selected.date)})</span></span>} />
+            <Stat label="الموظف" value={nameById.get(selected.person_id)?.name ?? selected.person_id} />
+            <Stat label="النمط الخارج → الداخل" value={<span className="flex items-center gap-1"><Code>{selected.outgoing_pattern_code ?? '—'}</Code><span className="text-slate-300">→</span><Code>{selected.incoming_pattern_code}</Code></span>} />
+            <Stat label="الانقسام" value={halvesCell(selected)} />
+            <Stat label="القاعدة المطبّقة" value={RULE_LABEL[selected.rule_applied]} />
+            <Stat label="القلب المولّد" value={<Code>{selected.flip_event_id}</Code>} />
+            <ReadOnly label="لحظة القلب" value={selected.cutover_moment ?? '—'} />
           </div>
         )}
       </Card>
-
-      <RowCount className="shrink-0" n={filteredRows.length} label="صف انتقال ظاهر ضمن الفلتر الحالي" />
     </Page>
   )
 }

@@ -1,67 +1,72 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Clock, Plus, Pencil, AlertTriangle, CheckCircle2, Wand2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Clock, Plus, Pencil, AlertTriangle, LogOut } from 'lucide-react'
+import { boundarySplit, createShiftTypeSchema } from '@tajwal/contracts'
 import { Page, Control, ControlSelect } from '../../ui/Page'
-import { Card } from '../../ui/Card'
+import { Card, Callout } from '../../ui/Card'
 import { DataTable, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge } from '../../ui/Badge'
-import { Button, IconButton } from '../../ui/Button'
-import { Field, Input, Select, ReadOnly } from '../../ui/Field'
+import { Button } from '../../ui/Button'
+import { Field, Input, Select, Checkbox, ReadOnly } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
-import { SHIFT_TYPES, CYCLES, PATTERNS, type ShiftType } from '../../data/roster'
-import { SITES, siteById } from '../../data/core'
+import { useCreateShiftType, useRetireShiftType, useShiftTypes, useUpdateShiftType } from '../../api/rostering'
+import type { ShiftTypeRow } from '../../api/rostering'
+import { useSites } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
 
-/** Arabic secondary header line. `DataTable`'s own `sub` slot is `num` + `tracking-wider`,
- *  which is Latin-only per PRD §6.0(4) — Arabic sub-labels go through this instead. */
-const arSub = (main: string, sub: string) => (
-  <>{main}<span className="block text-[9px] text-slate-400 font-normal">{sub}</span></>
-)
+/**
+ * R-1 «أنواع الشفتات» — wired to `app/src/api/rostering.ts` (P2-T12; phase-2 spec §4, §5;
+ * README §6; gate.md §3 check 2).
+ *
+ * A shift is a WINDOW and a HANDOVER MOMENT; the boundary day is a consequence of where
+ * the handover falls inside the window (`boundarySplit`, `@tajwal/contracts`), never a
+ * stored flag. The live split hint below is new surface — the point of this screen — and
+ * PD-92 makes it asymmetric: a handover strictly inside the window splits the day between
+ * the outgoing and incoming crews; on the window's own edges the whole day goes to one
+ * crew or the other, and the two edges are mirror images.
+ */
 
-/* ---------- time helpers (module-level, pure — day axis / window math) ---------- */
+/* ---------- time helpers (module-level, pure — 'HH:MM' strings only) ---------- */
 const toMin = (t: string) => {
   const [h, m] = t.split(':').map(Number)
   return h * 60 + m
 }
 const pct = (t: string) => (toMin(t) / 1440) * 100
-const derivesCrossing = (start: string, end: string) => toMin(end) <= toMin(start)
-const windowHours = (start: string, end: string) => {
-  let mins = toMin(end) - toMin(start)
-  if (mins <= 0) mins += 1440
-  return mins / 60
-}
-
-/** Cycle sequences only carry generic D/N/OFF tokens — a shift type is consumed
- *  by a cycle at that site (or a site-agnostic shift) whose sequence contains its
- *  day/night slot. This is how "which patterns consume this shift" is derived,
- *  never stored, matching FR-ROS-3b's computed-not-stored principle. */
-const slotOf = (s: ShiftType): 'D' | 'N' => (s.crossesMidnight ? 'N' : 'D')
-const cyclesUsing = (s: ShiftType) =>
-  CYCLES.filter((c) => (s.siteId === null || c.siteId === s.siteId) && c.sequence.includes(slotOf(s)))
-const patternsUsing = (s: ShiftType) => {
-  const codes = new Set(cyclesUsing(s).map((c) => c.code))
-  return PATTERNS.filter((p) => codes.has(p.cycleCode))
-}
 
 type FormState = {
   code: string
   name: string
   start: string
   end: string
-  nominalHours: string
   handover: string
   siteId: string
 }
 
-const emptyForm: FormState = { code: '', name: '', start: '07:00', end: '15:00', nominalHours: '8', handover: '07:00', siteId: '' }
+const emptyForm: FormState = { code: '', name: '', start: '07:00', end: '15:00', handover: '07:00', siteId: '' }
 
-function formFromShift(s: ShiftType): FormState {
-  return { code: s.code, name: s.name, start: s.start, end: s.end, nominalHours: String(s.nominalHours), handover: s.handover, siteId: s.siteId ?? '' }
+function formFromShift(s: ShiftTypeRow): FormState {
+  return {
+    code: s.code,
+    name: s.name_ar,
+    start: s.window_start,
+    end: s.window_end,
+    handover: s.handover_moment ?? '',
+    siteId: s.site_id ?? '',
+  }
+}
+
+/** Nominal length of the window in hours — `86_400` for a window whose end equals its
+ *  start, exactly as `shift_type_nominal_matches_window` (migration 0200) and
+ *  `boundarySplit`'s own guard both state it. */
+function nominalHoursOf(start: string, end: string): number {
+  if (!start || !end) return 0
+  if (end === start) return 24
+  const minutes = (toMin(end) - toMin(start) + 1440) % 1440
+  return minutes / 60
 }
 
 /** 24h timeline bar, 00:00 at the LEFT (PRD §6.0-3) — wraps visibly for crossing shifts. */
-function TimelineBar({ s }: { s: ShiftType }) {
-  const crosses = s.crossesMidnight
+function TimelineBar({ start, end, handover, crosses }: { start: string; end: string; handover: string | null; crosses: boolean }) {
   return (
     <div className="w-full max-w-[240px]">
       <div dir="ltr" className="relative h-5 rounded border border-slate-300 bg-slate-50 overflow-hidden">
@@ -69,18 +74,20 @@ function TimelineBar({ s }: { s: ShiftType }) {
           <span key={x} className="absolute top-0 bottom-0 w-px bg-slate-200" style={{ left: `${x}%` }} />
         ))}
         {!crosses ? (
-          <span className="absolute top-0 bottom-0 bg-blue-400/70" style={{ left: `${pct(s.start)}%`, width: `${pct(s.end) - pct(s.start)}%` }} />
+          <span className="absolute top-0 bottom-0 bg-blue-400/70" style={{ left: `${pct(start)}%`, width: `${pct(end) - pct(start)}%` }} />
         ) : (
           <>
-            <span className="absolute top-0 bottom-0 bg-blue-400/70 rounded-l-sm" style={{ left: `${pct(s.start)}%`, width: `${100 - pct(s.start)}%` }} />
-            <span className="absolute top-0 bottom-0 bg-blue-400/70 rounded-r-sm" style={{ left: 0, width: `${pct(s.end)}%` }} />
+            <span className="absolute top-0 bottom-0 bg-blue-400/70 rounded-l-sm" style={{ left: `${pct(start)}%`, width: `${100 - pct(start)}%` }} />
+            <span className="absolute top-0 bottom-0 bg-blue-400/70 rounded-r-sm" style={{ left: 0, width: `${pct(end)}%` }} />
           </>
         )}
-        <span
-          title={`لحظة التسليم — ${s.handover}`}
-          className="absolute top-0 bottom-0 w-[2px] bg-amber-500"
-          style={{ left: `${pct(s.handover)}%` }}
-        />
+        {handover && (
+          <span
+            title={`لحظة التسليم — ${handover}`}
+            className="absolute top-0 bottom-0 w-[2px] bg-amber-500"
+            style={{ left: `${pct(handover)}%` }}
+          />
+        )}
       </div>
       <div dir="ltr" className="flex items-center justify-between mt-0.5 text-[8px] num text-slate-400 leading-none">
         <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
@@ -89,92 +96,128 @@ function TimelineBar({ s }: { s: ShiftType }) {
   )
 }
 
-export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [shifts, setShifts] = useState<ShiftType[]>(SHIFT_TYPES)
-  const [selectedCode, setSelectedCode] = useState<string>(SHIFT_TYPES[0].code)
-  const [siteFilter, setSiteFilter] = useState<string>('ALL')
-  const [modal, setModal] = useState<{ open: boolean; mode: 'add' | 'edit'; form: FormState; error: string | null }>({
-    open: false, mode: 'add', form: emptyForm, error: null,
-  })
-  const [confirm, setConfirm] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!confirm) return
-    const t = setTimeout(() => setConfirm(null), 2400)
-    return () => clearTimeout(t)
-  }, [confirm])
-
-  const filtered = useMemo(
-    () => (siteFilter === 'ALL' ? shifts : shifts.filter((s) => s.siteId === siteFilter || s.siteId === null)),
-    [shifts, siteFilter],
+/** The live split hint (PD-92, gate §3.2) — the two halves stated BY CREW, never a total. */
+function SplitHint({ start, end, handover }: { start: string; end: string; handover: string }) {
+  if (!start || !end) return <span className="text-slate-400">—</span>
+  const result = boundarySplit({ window_start: start, window_end: end, handover_moment: handover || null })
+  const outgoingHours = result.outgoing_seconds / 3600
+  const incomingHours = result.incoming_seconds / 3600
+  return (
+    <span className="flex items-center gap-1.5 flex-wrap">
+      <span><Num value={outgoingHours} kind="hours" bold /> ساعات خارجة</span>
+      <span className="text-slate-400">+</span>
+      <span><Num value={incomingHours} kind="hours" bold /> ساعات داخلة</span>
+      {!result.splits && <Badge tone="amber">تحويل كامل</Badge>}
+    </span>
   )
-  const selected = shifts.find((s) => s.code === selectedCode) ?? shifts[0]
+}
 
-  const openAdd = () => setModal({ open: true, mode: 'add', form: emptyForm, error: null })
-  const openEdit = (s: ShiftType) => setModal({ open: true, mode: 'edit', form: formFromShift(s), error: null })
+export default function Screen({ screen }: { screen: ScreenDef }) {
+  const [selectedId, setSelectedId] = useState<string>()
+  const [siteFilter, setSiteFilter] = useState<string>('')
+  const [includeRetired, setIncludeRetired] = useState(false)
+
+  const shiftTypesQuery = useShiftTypes({ site: siteFilter || undefined, includeRetired })
+  const shifts = shiftTypesQuery.data?.rows ?? []
+  const selected = shifts.find((s) => s.id === selectedId) ?? shifts[0]
+
+  const sitesQuery = useSites()
+  const sites = sitesQuery.data?.rows ?? []
+  const siteNameOf = (id: string | null) => (id ? sites.find((s) => s.id === id)?.name_ar ?? id : 'كل المواقع')
+
+  const createShiftType = useCreateShiftType()
+  const updateShiftType = useUpdateShiftType()
+  const retireShiftType = useRetireShiftType()
+
+  const [modal, setModal] = useState<{ open: boolean; mode: 'add' | 'edit'; id: string | null; form: FormState; error: string | null; fieldError: string | null }>({
+    open: false, mode: 'add', id: null, form: emptyForm, error: null, fieldError: null,
+  })
+
+  const openAdd = () => setModal({ open: true, mode: 'add', id: null, form: emptyForm, error: null, fieldError: null })
+  const openEdit = (s: ShiftTypeRow) => setModal({ open: true, mode: 'edit', id: s.id, form: formFromShift(s), error: null, fieldError: null })
   const closeModal = () => setModal((m) => ({ ...m, open: false }))
+  const setForm = (patch: Partial<FormState>) => setModal((m) => ({ ...m, form: { ...m.form, ...patch }, error: null, fieldError: null }))
 
-  const setForm = (patch: Partial<FormState>) => setModal((m) => ({ ...m, form: { ...m.form, ...patch }, error: null }))
+  const nominalHours = useMemo(() => nominalHoursOf(modal.form.start, modal.form.end), [modal.form.start, modal.form.end])
 
-  const computedHours = modal.form.start && modal.form.end ? windowHours(modal.form.start, modal.form.end) : 0
-  const enteredHours = Number(modal.form.nominalHours || 0)
-  const hoursMismatch = Math.abs(computedHours - enteredHours) > 0.01
-  const crossesPreview = modal.form.start && modal.form.end ? derivesCrossing(modal.form.start, modal.form.end) : false
-
-  const save = () => {
+  function save() {
     const f = modal.form
-    if (!f.code.trim() || !f.name.trim()) return setModal((m) => ({ ...m, error: 'الكود والاسم إلزاميان' }))
-    if (modal.mode === 'add' && shifts.some((s) => s.code === f.code.trim()))
-      return setModal((m) => ({ ...m, error: 'هذا الكود مستخدم لنوع شفت آخر' }))
-    if (hoursMismatch) return setModal((m) => ({ ...m, error: `الساعات الاسمية لا تطابق النافذة — المحسوب ${computedHours.toFixed(1)} ساعة` }))
-    const next: ShiftType = {
-      code: f.code.trim(), name: f.name.trim(), start: f.start, end: f.end,
-      crossesMidnight: crossesPreview, nominalHours: enteredHours, handover: f.handover,
-      siteId: f.siteId || null,
+    const payload = {
+      site_id: f.siteId || null,
+      code: f.code.trim(),
+      name_ar: f.name.trim(),
+      window_start: f.start,
+      window_end: f.end,
+      handover_moment: f.handover || null,
     }
-    setShifts((prev) => (modal.mode === 'add' ? [...prev, next] : prev.map((s) => (s.code === next.code ? next : s))))
-    setSelectedCode(next.code)
-    closeModal()
-    setConfirm(`تم حفظ «${next.name}»`)
+    const parsed = createShiftTypeSchema.safeParse(payload)
+    if (!parsed.success) {
+      const handoverIssue = parsed.error.issues.find((issue) => issue.path.includes('handover_moment'))
+      setModal((m) => ({
+        ...m,
+        error: handoverIssue ? null : 'راجع الحقول — الكود والاسم والنافذة الزمنية إلزامية',
+        fieldError: handoverIssue ? 'لحظة التسليم تقع خارج النافذة الزمنية — قيمة غير صالحة' : null,
+      }))
+      return
+    }
+    if (modal.mode === 'add') {
+      createShiftType.mutate(parsed.data, { onSuccess: () => closeModal() })
+    } else if (modal.id) {
+      updateShiftType.mutate({ id: modal.id, body: parsed.data }, { onSuccess: () => closeModal() })
+    }
   }
 
-  const cols: Col<ShiftType>[] = [
-    {
-      key: 'code', header: 'الكود', width: '90px',
-      render: (s) => <Code className="font-bold text-blue-700">{s.code}</Code>,
-    },
+  const writeError = modal.mode === 'add' ? createShiftType.error : updateShiftType.error
+  const writePending = modal.mode === 'add' ? createShiftType.isPending : updateShiftType.isPending
+
+  const cols: Col<ShiftTypeRow>[] = [
+    { key: 'code', header: 'الكود', width: '90px', render: (s) => <Code className="font-bold text-blue-700">{s.code}</Code> },
     {
       key: 'name', header: 'الاسم', width: '160px',
       render: (s) => (
         <div>
-          <div className="font-bold text-slate-800">{s.name}</div>
-          <div className="text-[10px] text-slate-400">{s.siteId ? siteById(s.siteId).name : 'كل المواقع'}</div>
+          <div className="font-bold text-slate-800">{s.name_ar}</div>
+          <div className="text-[10px] text-slate-400">{siteNameOf(s.site_id)}</div>
         </div>
       ),
     },
     {
       key: 'window', header: 'النافذة الزمنية', sub: '00:00 → 24:00', width: '250px',
-      render: (s) => <TimelineBar s={s} />,
+      render: (s) => <TimelineBar start={s.window_start} end={s.window_end} handover={s.handover_moment} crosses={s.crosses_midnight} />,
     },
     {
       key: 'crosses', header: 'يعبر منتصف الليل', width: '110px', align: 'center',
-      render: (s) => s.crossesMidnight ? <Badge tone="purple" dot>نعم — BR-5</Badge> : <Badge tone="slate">لا</Badge>,
+      render: (s) => s.crosses_midnight ? <Badge tone="purple" dot>نعم — BR-5</Badge> : <Badge tone="slate">لا</Badge>,
     },
     {
-      key: 'hours', header: arSub('الساعات الاسمية', 'ساعة'), numeric: true, width: '90px',
-      render: (s) => <Num value={s.nominalHours} kind="hours" bold />,
+      key: 'hours', header: 'الساعات الاسمية', sub: 'ساعة', numeric: true, width: '90px',
+      // A leading space: adjacent `<td>`s concatenate with no gap in `.textContent`, and
+      // the previous cell's badge can end in a digit ("BR-5") — without this a reader
+      // (and a digit-boundary check) sees "BR-524.0", one glued number.
+      render: (s) => <>{' '}<Num value={s.nominal_seconds / 3600} kind="hours" bold /></>,
     },
     {
       key: 'handover', header: 'لحظة التسليم', sub: 'HH:MM', width: '90px',
-      render: (s) => <Code className="text-amber-600 font-bold">{s.handover}</Code>,
+      render: (s) => s.handover_moment ? <>{' '}<Code className="text-amber-600 font-bold">{s.handover_moment}</Code></> : <span className="text-slate-300">—</span>,
     },
     {
-      key: 'consumers', header: 'الأنماط المستهلِكة', width: '90px', align: 'center',
-      render: (s) => <Badge tone="cyan"><Num value={patternsUsing(s).length} kind="int" /> نمط</Badge>,
+      key: 'usage', header: 'الأنماط المستهلِكة', width: '90px', align: 'center',
+      render: (s) => <Badge tone="cyan">{' '}<Num value={s.usage_count} kind="int" /> نمط</Badge>,
     },
     {
-      key: 'act', header: '', width: '40px', align: 'center',
-      render: (s) => <IconButton icon={<Pencil className="w-3.5 h-3.5" />} onClick={(e) => { e.stopPropagation(); openEdit(s) }} />,
+      key: 'status', header: 'الحالة', width: '90px', align: 'center',
+      render: (s) => s.retired_at ? <Badge tone="slate">مسحوب</Badge> : <span className="text-slate-300">—</span>,
+    },
+    {
+      key: 'act', header: '', width: '150px', align: 'center',
+      render: (s) => (
+        <div className="flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+          <Button variant="secondary" icon={<Pencil className="w-3 h-3" />} onClick={() => openEdit(s)}>تعديل نوع الشفت</Button>
+          {!s.retired_at && (
+            <Button variant="ghost" icon={<LogOut className="w-3 h-3" />} onClick={() => retireShiftType.mutate(s.id)}>سحب من الخدمة</Button>
+          )}
+        </div>
+      ),
     },
   ]
 
@@ -183,66 +226,75 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       screen={screen}
       icon={<Clock className="w-4 h-4" />}
       actions={
-        <>
-          {confirm && <span className="text-emerald-600 text-[11px] font-bold flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" />{confirm}</span>}
-          <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openAdd}>إضافة نوع شفت</Button>
-        </>
+        <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openAdd}>إضافة نوع شفت</Button>
       }
       toolbar={
-        <Control label="الموقع">
-          <ControlSelect value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}>
-            <option value="ALL">كل المواقع</option>
-            {SITES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </ControlSelect>
-        </Control>
+        <>
+          <Control label="الموقع">
+            <ControlSelect value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}>
+              <option value="">كل المواقع</option>
+              {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
+            </ControlSelect>
+          </Control>
+          <Control>
+            <Checkbox checked={includeRetired} onChange={(e) => setIncludeRetired(e.target.checked)} label="إظهار المسحوبة" />
+          </Control>
+          {shiftTypesQuery.isFetching && <span className="text-[10px] text-slate-400">جارٍ التحميل…</span>}
+        </>
       }
     >
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-3 flex-1 min-h-0">
-        <Card title="أنواع الشفتات" icon={<Clock className="w-3.5 h-3.5" />} refId="FR-ROS-3a" dense className="min-h-0" bodyClass="flex-1 min-h-0 overflow-auto" footer={
-          <span className="text-[10px] text-slate-500">محسوب عن <span className="num font-bold text-slate-700">{filtered.length}</span> نوع شفت</span>
-        }>
-          <DataTable
-            cols={cols}
-            rows={filtered}
-            rowKey={(s) => s.code}
-            selectedKey={selectedCode}
-            onRowClick={(s) => setSelectedCode(s.code)}
-            countLabel="نوع شفت"
-          />
+        <Card
+          title="أنواع الشفتات" icon={<Clock className="w-3.5 h-3.5" />} refId="FR-ROS-3a" dense className="min-h-0"
+          bodyClass="flex-1 min-h-0 overflow-auto"
+        >
+          {retireShiftType.isError && (
+            <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر سحب نوع الشفت من الخدمة" className="m-3">
+              {retireShiftType.error.messageAr || retireShiftType.error.messageEn}
+            </Callout>
+          )}
+          {shiftTypesQuery.isError ? (
+            <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل أنواع الشفتات" className="m-3">
+              {shiftTypesQuery.error.messageAr || shiftTypesQuery.error.messageEn}
+            </Callout>
+          ) : (
+            <DataTable
+              cols={cols}
+              rows={shifts}
+              rowKey={(s) => s.id}
+              selectedKey={selected?.id}
+              onRowClick={(s) => setSelectedId(s.id)}
+              footer
+              countLabel="نوع شفت"
+            />
+          )}
         </Card>
 
         <div className="flex flex-col gap-3 min-h-0">
-          <Card title={`تفاصيل — ${selected.name}`} icon={<AlertTriangle className="w-3.5 h-3.5" />} refId="BR-5" className="shrink-0">
-            <div className="space-y-2">
-              <TimelineBar s={selected} />
-              <div className="grid grid-cols-2 gap-2 text-[11px]">
-                <div><span className="text-slate-400">النافذة: </span><Code className="font-bold">{selected.start}–{selected.end}</Code></div>
-                <div><span className="text-slate-400">الساعات الاسمية: </span><Num value={selected.nominalHours} kind="hours" bold /></div>
-                <div><span className="text-slate-400">لحظة التسليم: </span><Code className="font-bold text-amber-600">{selected.handover}</Code></div>
-                <div><span className="text-slate-400">النطاق: </span><span className="font-bold text-slate-700">{selected.siteId ? siteById(selected.siteId).name : 'كل المواقع'}</span></div>
-              </div>
-              <p className="text-[10px] text-slate-500 leading-relaxed">
-                لحظة التسليم تقرر أي يوم يملك الشفت العابر لمنتصف الليل (BR-5). إذا وقعت اللحظة داخل نافذة الشفت التالي يُقسَّم اليوم تناسبياً؛ إن وقعت على حافة النافذة يُنقل الشفت كاملاً — §5.2.1.
-              </p>
-            </div>
-          </Card>
-
-          <Card title="يُستهلك بواسطة" icon={<Wand2 className="w-3.5 h-3.5" />} className="flex-1 min-h-0" bodyClass="flex-1 min-h-0 overflow-auto space-y-2">
-            {cyclesUsing(selected).length === 0 && <p className="text-[11px] text-slate-400">لا توجد دورات تستهلك هذا النوع حالياً.</p>}
-            {cyclesUsing(selected).map((c) => (
-              <div key={c.code} className="border border-slate-200 rounded p-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-slate-700">{c.name}</span>
-                  <Code className="text-[10px] text-slate-400">{c.code}</Code>
+          {selected ? (
+            <Card title={`تفاصيل — ${selected.name_ar}`} icon={<AlertTriangle className="w-3.5 h-3.5" />} refId="BR-5" className="shrink-0">
+              <div className="space-y-2">
+                <TimelineBar start={selected.window_start} end={selected.window_end} handover={selected.handover_moment} crosses={selected.crosses_midnight} />
+                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  <div><span className="text-slate-400">النافذة: </span><Code className="font-bold">{selected.window_start}–{selected.window_end}</Code></div>
+                  <div><span className="text-slate-400">الساعات الاسمية: </span><Num value={selected.nominal_seconds / 3600} kind="hours" bold /></div>
+                  <div><span className="text-slate-400">لحظة التسليم: </span>{selected.handover_moment ? <Code className="font-bold text-amber-600">{selected.handover_moment}</Code> : <span className="text-slate-400">— لا يوجد</span>}</div>
+                  <div><span className="text-slate-400">النطاق: </span><span className="font-bold text-slate-700">{siteNameOf(selected.site_id)}</span></div>
                 </div>
-                <div className="flex flex-wrap gap-1 mt-1.5">
-                  {PATTERNS.filter((p) => p.cycleCode === c.code).map((p) => (
-                    <Badge key={p.code} tone={p.origin === 'مولَّد' ? 'blue' : 'purple'}>{p.name} · <Num value={p.members} kind="int" /></Badge>
-                  ))}
+                <p className="text-[10px] text-slate-500 leading-relaxed">
+                  لحظة التسليم تقرر أي طاقم يملك يوم الحد العابر لمنتصف الليل (BR-5). إذا وقعت اللحظة داخل نافذة الشفت يُقسَّم اليوم تناسبياً بين الطاقمين؛ إن وقعت على حافة النافذة يُنقل اليوم كاملاً — §5.2.1.
+                </p>
+                <div className="pt-1 border-t border-slate-100">
+                  <div className="text-[10px] text-slate-400 mb-1">عدد الأنماط المستهلِكة (من الخادم)</div>
+                  <Num value={selected.usage_count} kind="int" bold className="text-base" />
                 </div>
               </div>
-            ))}
-          </Card>
+            </Card>
+          ) : (
+            <Card className="flex-1 flex items-center justify-center text-[11px] text-slate-400">
+              لا يوجد نوع شفت محدد
+            </Card>
+          )}
         </div>
       </div>
 
@@ -255,10 +307,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <>
             <Button variant="ghost" onClick={closeModal}>إلغاء</Button>
-            <Button variant="primary" onClick={save} disabled={hoursMismatch}>حفظ</Button>
+            <Button variant="primary" onClick={save} disabled={writePending}>حفظ</Button>
           </>
         }
       >
+        {writeError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر حفظ نوع الشفت">
+            {writeError.messageAr || writeError.messageEn}
+          </Callout>
+        )}
         <div className="grid grid-cols-2 gap-3">
           <Field label="الكود" required>
             <Input value={modal.form.code} disabled={modal.mode === 'edit'} onChange={(e) => setForm({ code: e.target.value.toUpperCase() })} placeholder="SH-XX" numeric />
@@ -272,26 +329,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Field label="نهاية النافذة" required>
             <Input type="time" value={modal.form.end} onChange={(e) => setForm({ end: e.target.value })} numeric />
           </Field>
-          <Field label="لحظة التسليم" hint="تقرر أي يوم يملك الشفت العابر (BR-5)">
+          <Field label="لحظة التسليم" hint="تقرر أي طاقم يملك اليوم العابر (BR-5) — اتركها فارغة لشفت لا يُسلَّم أبداً" error={modal.fieldError ?? undefined}>
             <Input type="time" value={modal.form.handover} onChange={(e) => setForm({ handover: e.target.value })} numeric />
           </Field>
           <Field label="نطاق الموقع">
             <Select value={modal.form.siteId} onChange={(e) => setForm({ siteId: e.target.value })}>
               <option value="">كل المواقع</option>
-              {SITES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </Select>
           </Field>
-          <Field label="الساعات الاسمية" required error={hoursMismatch ? `لا تطابق النافذة — المحسوب ${computedHours.toFixed(1)} ساعة` : undefined}>
-            <Input numeric value={modal.form.nominalHours} onChange={(e) => setForm({ nominalHours: e.target.value })} />
-          </Field>
-          <ReadOnly label="يعبر منتصف الليل (محسوب من النافذة)" value={crossesPreview ? <Badge tone="purple">نعم</Badge> : <Badge tone="slate">لا</Badge>} />
+          <ReadOnly label="الساعات الاسمية (من النافذة)" value={<Num value={nominalHours} kind="hours" bold />} />
+          <ReadOnly label="ناتج يوم الحد" value={<SplitHint start={modal.form.start} end={modal.form.end} handover={modal.form.handover} />} />
         </div>
-        {hoursMismatch && (
-          <div className="flex items-center justify-between bg-amber-50 border border-amber-300 rounded p-2 text-[11px] text-amber-900">
-            <span className="flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" /> الساعات الاسمية المُدخلة لا تطابق النافذة الزمنية.</span>
-            <button className="font-bold underline" onClick={() => setForm({ nominalHours: computedHours.toFixed(1) })}>تصحيح تلقائي إلى {computedHours.toFixed(1)}</button>
-          </div>
-        )}
         {modal.error && <div className="text-[11px] text-red-600 font-semibold">{modal.error}</div>}
       </Modal>
     </Page>

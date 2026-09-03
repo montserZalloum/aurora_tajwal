@@ -1,60 +1,70 @@
 import { useMemo, useState } from 'react'
-import { GanttChartSquare, AlertTriangle, Split, Users } from 'lucide-react'
+import { GanttChartSquare, AlertTriangle, Split, XCircle, Users, Info } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
-import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
-import { Badge } from '../../ui/Badge'
+import { Badge, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Field, Select, Stat } from '../../ui/Field'
 import { Drawer } from '../../ui/Modal'
 import type { ScreenDef } from '../../nav/screens'
-import { ASSIGNMENTS, PATTERNS, CYCLES, USERS, siteById, type Assignment, type Tone } from '../../data'
+import { useAssignments, usePutAssignment, useCloseAssignment, usePatterns, type AssignmentRow } from '../../api/rostering'
+import type { ApiError } from '../../api/client'
+import { usePersons, type PersonListRow } from '../../api/identity'
+import { useSites, type SiteRow } from '../../api/org'
 import { fmtDate, daysInMonth, isoDay, MONTHS_AR } from '../../lib/format'
 import { cn } from '../../lib/utils'
 
-/** R-5 — خط زمن الإسنادات. PRD §5.2.2 (dated segments), PRD-INV-3 (no overlap per contract). */
+/**
+ * `SiteRow.tone` is nullable TEXT on the wire; `Badge`'s `tone` is the closed `Tone` union
+ * (`app/src/ui/Badge.tsx`). NARROWED rather than cast: a cast would let an unrecognised tone
+ * reach `TONES[tone]`, which returns `undefined` and renders a badge with NO colour classes at
+ * all — a silently unstyled element instead of a type error. `app/src/ui/` is DO-NOT-EDIT
+ * (PD-6), so the narrowing belongs here.
+ */
+const BADGE_TONES = new Set<Tone>([
+  'slate', 'blue', 'emerald', 'red', 'amber', 'purple', 'orange', 'cyan', 'pink',
+])
 
-const YEAR = 2026
-
-// ---- module-level fake data (screen-specific, deterministic) --------------
-
-/** One deliberately unresolved conflict, so the conflict-detection UI has something to show. */
-const conflictBase = ASSIGNMENTS[0]
-const conflictAltPattern =
-  PATTERNS.find((p) => p.siteId === conflictBase.siteId && p.code !== conflictBase.patternCode) ??
-  PATTERNS.find((p) => p.siteId === conflictBase.siteId)!
-
-const CONFLICT_DEMO: Assignment = {
-  id: 'ASG-CONFLICT-DEMO',
-  jobNo: conflictBase.jobNo,
-  name: conflictBase.name,
-  siteId: conflictBase.siteId,
-  patternCode: conflictAltPattern.code,
-  from: '2026-03-01',
-  to: '2026-05-15',
-  reason: 'إسناد مزدوج — لم يُغلق المقطع السابق قبل فتح إسناد جديد لنفس الموظف',
+function badgeTone(value: string | null | undefined): Tone {
+  return value !== null && value !== undefined && BADGE_TONES.has(value as Tone) ? (value as Tone) : 'slate'
 }
 
-const ALL_ASSIGNMENTS: Assignment[] = [...ASSIGNMENTS, CONFLICT_DEMO]
 
-const TONE_CYCLE: Tone[] = ['blue', 'emerald', 'amber', 'purple', 'orange', 'cyan', 'pink', 'slate']
-const PATTERN_TONE: Record<string, Tone> = {}
-PATTERNS.forEach((p, i) => { PATTERN_TONE[p.code] = TONE_CYCLE[i % TONE_CYCLE.length] })
+/**
+ * R-5 «خط زمن الإسنادات» — wired to `GET/PUT /api/assignments` and
+ * `POST /api/assignments/{id}/close` (spec §2.2, §4, §5; gate.md §3.5).
+ *
+ * The screen is one idea: an employee's month is THE SUM OF HIS SEGMENTS, and a
+ * segment is `[valid_from, valid_to)` — open-ended until somebody closes it.
+ * `PRD-INV-3` (no two segments of one contract may cover the same day) is an
+ * `EXCLUDE USING gist` in the database, translated into `409 AssignmentOverlap`
+ * naming the conflicting segment — and it is NEVER pre-checked here. A drag always
+ * sends the write; the server decides; the strip is redrawn only from what it read
+ * back, never from a local guess.
+ *
+ * Overlap detection is therefore not a feature of THIS screen: there is no
+ * client-side conflict table and no client-side "تعارضات مكتشفة" count, because
+ * building one would mean re-implementing the `EXCLUDE` in the browser — the
+ * defect this file exists to remove.
+ */
 
-const BAR_BG: Record<Tone, string> = {
-  blue: 'bg-blue-500', emerald: 'bg-emerald-500', amber: 'bg-amber-500', purple: 'bg-purple-500',
-  orange: 'bg-orange-500', cyan: 'bg-cyan-500', pink: 'bg-pink-500', slate: 'bg-slate-500', red: 'bg-red-500',
+const apiMessage = (e?: ApiError | null) => e?.messageAr || e?.messageEn || ''
+
+const YEAR = new Date().getFullYear()
+const yearStart = (y: number) => Date.UTC(y, 0, 1)
+const YEAR_DAYS = Math.round((yearStart(YEAR + 1) - yearStart(YEAR)) / 86400000)
+
+const OPEN_LABEL = 'مفتوح'
+
+/** Every bar's accessible name: pattern code, `valid_from`, then `valid_to` or «مفتوح». */
+function segmentLabel(seg: AssignmentRow) {
+  return `${seg.pattern_code} — ${fmtDate(seg.valid_from)} → ${seg.valid_to ? fmtDate(seg.valid_to) : OPEN_LABEL}`
 }
-
-type ConflictPair = { a: Assignment; b: Assignment }
-
-// ---- pure helpers -----------------------------------------------------------
 
 function dayIndexOfYear(iso: string) {
   const d = new Date(iso + 'T00:00:00')
-  const start = new Date(YEAR, 0, 1)
-  return Math.round((d.getTime() - start.getTime()) / 86400000) + 1
+  return Math.round((d.getTime() - new Date(YEAR, 0, 1).getTime()) / 86400000) + 1
 }
 
 function addDays(iso: string, delta: number) {
@@ -63,103 +73,96 @@ function addDays(iso: string, delta: number) {
   return d.toISOString().slice(0, 10)
 }
 
-function segRange(seg: Assignment): [number, number] {
-  return [dayIndexOfYear(seg.from), seg.to ? dayIndexOfYear(seg.to) : 365]
-}
-
-/** Inverse of `dayIndexOfYear` — used to turn a click position on the strip into a date. */
 function isoFromDayIndex(dayIdx: number) {
   return new Date(Date.UTC(YEAR, 0, 1) + (dayIdx - 1) * 86400000).toISOString().slice(0, 10)
 }
 
+/** An open segment is clipped at the year's own end for LAYOUT ONLY — never for its name. */
+function segRange(seg: AssignmentRow): [number, number] {
+  return [dayIndexOfYear(seg.valid_from), seg.valid_to ? dayIndexOfYear(seg.valid_to) : YEAR_DAYS]
+}
+
+type ContractGroup = { contractId: string; personId: string; departmentId: string | null; segments: AssignmentRow[] }
+
 /** Greedy interval-lane packing — any two time-overlapping segments land in different lanes. */
-function layoutLanes(segs: Assignment[]) {
+function layoutLanes(segs: AssignmentRow[]) {
   const OPEN = '9999-12-31'
-  const sorted = [...segs].sort((a, b) => a.from.localeCompare(b.from))
+  const sorted = [...segs].sort((a, b) => a.valid_from.localeCompare(b.valid_from))
   const laneEnd: string[] = []
-  const placement: { seg: Assignment; lane: number }[] = []
+  const placement: { seg: AssignmentRow; lane: number }[] = []
   for (const seg of sorted) {
-    let lane = laneEnd.findIndex((end) => seg.from > end)
-    if (lane === -1) { lane = laneEnd.length; laneEnd.push(seg.to ?? OPEN) } else { laneEnd[lane] = seg.to ?? OPEN }
+    let lane = laneEnd.findIndex((end) => seg.valid_from > end)
+    if (lane === -1) { lane = laneEnd.length; laneEnd.push(seg.valid_to ?? OPEN) } else { laneEnd[lane] = seg.valid_to ?? OPEN }
     placement.push({ seg, lane })
   }
   return { placement, laneCount: Math.max(1, laneEnd.length) }
 }
 
-function hashStr(s: string) {
+const BAR_TONES = ['bg-blue-500', 'bg-emerald-500', 'bg-amber-500', 'bg-purple-500', 'bg-orange-500', 'bg-cyan-500', 'bg-pink-500', 'bg-slate-500']
+function barToneFor(code: string) {
   let h = 0
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0
-  return h
-}
-
-/** Deterministic "who assigned it" — not modelled on Assignment, so derived per screen. */
-function assignedByFor(id: string) {
-  return USERS[hashStr(id) % USERS.length]
-}
-
-function patternFor(code: string) {
-  return PATTERNS.find((p) => p.code === code)
-}
-function cycleFor(code: string) {
-  const p = patternFor(code)
-  return p ? CYCLES.find((c) => c.code === p.cycleCode) : undefined
+  for (let i = 0; i < code.length; i++) h = (h * 31 + code.charCodeAt(i)) >>> 0
+  return BAR_TONES[h % BAR_TONES.length]
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [assignments, setAssignments] = useState<Assignment[]>(ALL_ASSIGNMENTS)
-  const [filterSite, setFilterSite] = useState('all')
+  const assignmentsQuery = useAssignments()
+  const personsQuery = usePersons()
+  const sitesQuery = useSites()
+
+  const rows = useMemo(() => assignmentsQuery.data?.rows ?? [], [assignmentsQuery.data])
+  const totalRowCount = assignmentsQuery.data?.total_row_count ?? 0
+
+  const personById = useMemo(() => {
+    const m = new Map<string, PersonListRow>()
+    for (const p of personsQuery.data?.rows ?? []) m.set(p.id, p)
+    return m
+  }, [personsQuery.data])
+
+  const siteById = useMemo(() => {
+    const m = new Map<string, SiteRow>()
+    for (const s of sitesQuery.data?.rows ?? []) m.set(s.id, s)
+    return m
+  }, [sitesQuery.data])
+
   const [filterPattern, setFilterPattern] = useState('all')
   const [zoomMonth, setZoomMonth] = useState('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [splitDate, setSplitDate] = useState('')
-  const [splitPattern, setSplitPattern] = useState('')
-  const [justSplit, setJustSplit] = useState(false)
+  const [splitPatternId, setSplitPatternId] = useState('')
+  const [closeDate, setCloseDate] = useState('')
 
-  const selectedSeg = assignments.find((a) => a.id === selectedId) ?? null
+  const putMutation = usePutAssignment()
+  const closeMutation = useCloseAssignment()
 
-  function openSegment(seg: Assignment, prefillSplit = '') {
-    setSelectedId(seg.id)
-    setSplitDate(prefillSplit)
-    setSplitPattern(seg.patternCode)
-  }
-
-  const conflicts = useMemo<ConflictPair[]>(() => {
-    const byJob = new Map<string, Assignment[]>()
-    for (const a of assignments) {
-      const arr = byJob.get(a.jobNo)
-      if (arr) arr.push(a); else byJob.set(a.jobNo, [a])
-    }
-    const out: ConflictPair[] = []
-    for (const segs of byJob.values()) {
-      const sorted = [...segs].sort((x, y) => x.from.localeCompare(y.from))
-      for (let i = 0; i < sorted.length; i++) {
-        for (let j = i + 1; j < sorted.length; j++) {
-          const A = sorted[i], B = sorted[j]
-          const aEnd = A.to ?? '9999-12-31'
-          if (B.from <= aEnd) out.push({ a: A, b: B })
-        }
+  const contracts = useMemo<ContractGroup[]>(() => {
+    const byContract = new Map<string, ContractGroup>()
+    for (const row of rows) {
+      let g = byContract.get(row.employment_contract_id)
+      if (!g) {
+        g = { contractId: row.employment_contract_id, personId: row.person_id, departmentId: row.department_id, segments: [] }
+        byContract.set(row.employment_contract_id, g)
       }
+      g.segments.push(row)
     }
-    return out
-  }, [assignments])
-  const conflictIds = useMemo(() => new Set(conflicts.flatMap((c) => [c.a.id, c.b.id])), [conflicts])
+    return Array.from(byContract.values()).sort((a, b) => {
+      const an = personById.get(a.personId)?.master_job_number ?? a.personId
+      const bn = personById.get(b.personId)?.master_job_number ?? b.personId
+      return an.localeCompare(bn)
+    })
+  }, [rows, personById])
 
-  const conflictForSelected = selectedSeg ? conflicts.find((c) => c.a.id === selectedSeg.id || c.b.id === selectedSeg.id) : undefined
-  const otherOfConflict =
-    conflictForSelected && selectedSeg ? (conflictForSelected.a.id === selectedSeg.id ? conflictForSelected.b : conflictForSelected.a) : undefined
-  const overlapFrom = conflictForSelected ? (conflictForSelected.b.from > conflictForSelected.a.from ? conflictForSelected.b.from : conflictForSelected.a.from) : undefined
-  const overlapTo = conflictForSelected
-    ? (conflictForSelected.a.to && (!conflictForSelected.b.to || conflictForSelected.a.to < conflictForSelected.b.to) ? conflictForSelected.a.to : conflictForSelected.b.to)
-    : undefined
+  const distinctPersonCount = useMemo(() => new Set(rows.map((r) => r.person_id)).size, [rows])
 
-  const siteOptions = useMemo(() => Array.from(new Set(assignments.map((a) => a.siteId))).map((id) => siteById(id)), [assignments])
-  const patternOptions = useMemo(() => {
-    const codes = new Set(assignments.filter((a) => filterSite === 'all' || a.siteId === filterSite).map((a) => a.patternCode))
-    return PATTERNS.filter((p) => codes.has(p.code))
-  }, [assignments, filterSite])
+  const patternOptions = useMemo(() => Array.from(new Set(rows.map((r) => r.pattern_code))).sort(), [rows])
+
+  const filteredContracts = useMemo(
+    () => (filterPattern === 'all' ? contracts : contracts.filter((c) => c.segments.some((s) => s.pattern_code === filterPattern))),
+    [contracts, filterPattern],
+  )
 
   const domain = useMemo(() => {
-    if (zoomMonth === 'all') return { start: 1, end: 365 }
+    if (zoomMonth === 'all') return { start: 1, end: YEAR_DAYS }
     const m = Number(zoomMonth)
     return { start: dayIndexOfYear(isoDay(YEAR, m, 1)), end: dayIndexOfYear(isoDay(YEAR, m, daysInMonth(YEAR, m))) }
   }, [zoomMonth])
@@ -169,7 +172,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (zoomMonth === 'all') {
       return Array.from({ length: 12 }, (_, i) => {
         const m = i + 1
-        return { dayIdx: dayIndexOfYear(isoDay(YEAR, m, 1)), label: MONTHS_AR[m - 1].slice(0, 4) }
+        return { dayIdx: dayIndexOfYear(isoDay(YEAR, m, 1)), label: MONTHS_AR[m - 1]!.slice(0, 4) }
       })
     }
     const m = Number(zoomMonth)
@@ -178,24 +181,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return days.map((d) => ({ dayIdx: dayIndexOfYear(isoDay(YEAR, m, d)), label: String(d) }))
   }, [zoomMonth])
 
-  const rows = useMemo(() => {
-    const byJob = new Map<string, { jobNo: string; name: string; siteId: string; segments: Assignment[] }>()
-    for (const a of assignments) {
-      let g = byJob.get(a.jobNo)
-      if (!g) { g = { jobNo: a.jobNo, name: a.name, siteId: a.siteId, segments: [] }; byJob.set(a.jobNo, g) }
-      g.segments.push(a)
-    }
-    let list = Array.from(byJob.values())
-    if (filterSite !== 'all') list = list.filter((r) => r.siteId === filterSite)
-    if (filterPattern !== 'all') list = list.filter((r) => r.segments.some((s) => s.patternCode === filterPattern))
-    list.sort((a, b) => a.jobNo.localeCompare(b.jobNo))
-    return list
-  }, [assignments, filterSite, filterPattern])
-
   const renderedRows = useMemo(() => {
-    return rows
-      .map((r) => {
-        const { placement, laneCount } = layoutLanes(r.segments)
+    return filteredContracts
+      .map((group) => {
+        const { placement, laneCount } = layoutLanes(group.segments)
         const visible = placement
           .map((p) => {
             const [segFrom, segTo] = segRange(p.seg)
@@ -205,65 +194,72 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             return { ...p, clippedFrom, clippedTo }
           })
           .filter((x): x is NonNullable<typeof x> => x !== null)
-        return { ...r, laneCount, visible }
+        return { ...group, laneCount, visible }
       })
       .filter((r) => r.visible.length > 0)
-  }, [rows, domain])
+  }, [filteredContracts, domain])
 
-  const legendPatterns = useMemo(() => {
-    const present = new Set(assignments.map((a) => a.patternCode))
-    return PATTERNS.filter((p) => present.has(p.code) && (filterSite === 'all' || p.siteId === filterSite))
-  }, [assignments, filterSite])
+  const selectedSeg = selectedId ? rows.find((a) => a.id === selectedId) ?? null : null
 
-  /** Click position on the strip → the date under the pointer, the stand-in for drag-to-split. */
-  function splitDateAtPointer(ev: React.MouseEvent<HTMLButtonElement>, seg: Assignment) {
+  function openSegment(seg: AssignmentRow) {
+    setSelectedId(seg.id)
+    setSplitDate('')
+    setSplitPatternId('')
+    setCloseDate('')
+    putMutation.reset()
+    closeMutation.reset()
+  }
+
+  /** Click position on the strip → the date under the pointer. jsdom has no layout, so this
+   *  degrades to an empty pre-fill there — the real drag belongs to the manual walk. */
+  function splitDateAtPointer(ev: React.MouseEvent<HTMLButtonElement>): string {
     const host = ev.currentTarget.parentElement
     if (!host) return ''
     const rect = host.getBoundingClientRect()
     if (!rect.width) return ''
     const ratio = (ev.clientX - rect.left) / rect.width
     const span = domain.end - domain.start + 1
-    const dayIdx = Math.min(365, Math.max(1, Math.round(domain.start + ratio * span)))
-    const iso = isoFromDayIndex(dayIdx)
-    return iso > seg.from && (!seg.to || iso <= seg.to) ? iso : ''
+    const dayIdx = Math.min(YEAR_DAYS, Math.max(1, Math.round(domain.start + ratio * span)))
+    return isoFromDayIndex(dayIdx)
   }
 
-  const canSplit = !!selectedSeg && !!splitDate && splitDate > selectedSeg.from && (!selectedSeg.to || splitDate <= selectedSeg.to)
+  // `period` for the split panel's pattern picker: `GET /patterns` filters exactly on
+  // `rp.period_start`, so the yearly plan this contract sits on is only reachable through
+  // January of the standing segment's own year — there is no "patterns live on date X" shape
+  // to ask for instead.
+  const splitPeriod = selectedSeg ? `${selectedSeg.valid_from.slice(0, 4)}-01` : ''
+  const splitPatternsQuery = usePatterns({
+    period: splitPeriod,
+    department: selectedSeg?.department_id ?? undefined,
+  })
+
+  // The second half of a split defaults to the segment's OWN pattern — a drag that only
+  // moves the boundary, without necessarily choosing a new pattern too. The operator may
+  // still pick a different one; `splitPatternId` then carries that explicit choice.
+  const ownPatternId = selectedSeg
+    ? splitPatternsQuery.data?.rows.find((p) => p.code === selectedSeg.pattern_code)?.id ?? ''
+    : ''
+  const effectiveSplitPatternId = splitPatternId || ownPatternId
 
   function doSplit() {
-    if (!selectedSeg || !canSplit) return
-    const dayBefore = addDays(splitDate, -1)
-    const newId = `${selectedSeg.id}-SPLIT-${splitDate}`
-    setAssignments((prev) => {
-      const idx = prev.findIndex((a) => a.id === selectedSeg.id)
-      if (idx < 0) return prev
-      const original = prev[idx]
-      const firstHalf: Assignment = { ...original, to: dayBefore }
-      const secondHalf: Assignment = { ...original, id: newId, from: splitDate, patternCode: splitPattern, reason: `تقسيم مقطع — بتاريخ ${fmtDate(splitDate)}` }
-      const next = [...prev]
-      next.splice(idx, 1, firstHalf, secondHalf)
-      return next
+    if (!selectedSeg || !splitDate || !effectiveSplitPatternId) return
+    putMutation.mutate({
+      employment_contract_id: selectedSeg.employment_contract_id,
+      department_id: selectedSeg.department_id,
+      roster_pattern_id: effectiveSplitPatternId,
+      valid_from: splitDate,
+      valid_to: null,
+      reason: null,
     })
-    setSelectedId(newId)
-    setSplitDate('')
-    setJustSplit(true)
-    setTimeout(() => setJustSplit(false), 1500)
   }
 
-  const conflictCols: Col<ConflictPair>[] = [
-    { key: 'emp', header: 'الموظف', render: (c) => (<span className="flex items-center gap-1">{c.a.name} <Code className="text-slate-400">{c.a.jobNo}</Code></span>) },
-    { key: 'segA', header: 'المقطع الأول', render: (c) => (<span>{patternFor(c.a.patternCode)?.name} <span className="text-slate-400 text-[9px] num">({fmtDate(c.a.from)}–{c.a.to ? fmtDate(c.a.to) : 'مفتوح'})</span></span>) },
-    { key: 'segB', header: 'المقطع الثاني', render: (c) => (<span>{patternFor(c.b.patternCode)?.name} <span className="text-slate-400 text-[9px] num">({fmtDate(c.b.from)}–{c.b.to ? fmtDate(c.b.to) : 'مفتوح'})</span></span>) },
-    {
-      key: 'overlap', header: 'الفترة المتداخلة',
-      render: (c) => {
-        const from = c.b.from > c.a.from ? c.b.from : c.a.from
-        const to = c.a.to && (!c.b.to || c.a.to < c.b.to) ? c.a.to : c.b.to
-        return <Badge tone="red" dot>{fmtDate(from)}–{to ? fmtDate(to) : 'مفتوح'}</Badge>
-      },
-    },
-    { key: 'action', header: '', width: '70px', render: (c) => <Button variant="secondary" onClick={(e) => { e.stopPropagation(); openSegment(c.a) }}>فتح</Button> },
-  ]
+  function doClose() {
+    if (!selectedSeg || !closeDate) return
+    closeMutation.mutate({ id: selectedSeg.id, body: { valid_to: closeDate, reason: null } })
+  }
+
+  const selectedPerson = selectedSeg ? personById.get(selectedSeg.person_id) : undefined
+  const selectedSite = selectedPerson?.sites[0] ? siteById.get(selectedPerson.sites[0]) : undefined
 
   return (
     <Page
@@ -271,16 +267,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<GanttChartSquare className="w-4 h-4" />}
       toolbar={
         <>
-          <Control label="الموقع">
-            <ControlSelect value={filterSite} onChange={(e) => { setFilterSite(e.target.value); setFilterPattern('all') }}>
-              <option value="all">كل المواقع</option>
-              {siteOptions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </ControlSelect>
-          </Control>
           <Control label="النمط">
             <ControlSelect value={filterPattern} onChange={(e) => setFilterPattern(e.target.value)}>
               <option value="all">كل الأنماط</option>
-              {patternOptions.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
+              {patternOptions.map((code) => <option key={code} value={code}>{code}</option>)}
             </ControlSelect>
           </Control>
           <Control label="التكبير الشهري">
@@ -292,33 +282,31 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </>
       }
     >
+      {assignmentsQuery.isError && (
+        <Callout className="shrink-0" tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل خط الزمن — لا تُعرض أي بيانات بديلة">
+          {apiMessage(assignmentsQuery.error)}
+        </Callout>
+      )}
+
       <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3">
-        <KpiCard label="موظفون معروضون" value={<Num kind="int" value={renderedRows.length} />} tone="blue" icon={<Users className="w-4 h-4" />} context={<span>من أصل <Num kind="int" value={rows.length} /> مطابقين للفلتر</span>} />
-        <KpiCard label="مقاطع الإسناد" value={<Num kind="int" value={assignments.length} />} tone="slate" context="عبر كل الموظفين المسندين" />
-        <KpiCard label="تعارضات مكتشفة" value={<Num kind="int" value={conflicts.length} tone={conflicts.length ? 'bad' : 'good'} />} tone={conflicts.length ? 'red' : 'emerald'} context="مقاطع متداخلة زمنياً لنفس الموظف" />
-        <KpiCard label="المدى الزمني المعروض" value={<span className="text-base">{zoomMonth === 'all' ? <>سنة <span className="num">{YEAR}</span></> : MONTHS_AR[Number(zoomMonth) - 1]}</span>} tone="purple" context={<Code>{YEAR}</Code>} />
+        <KpiCard label="مقاطع الإسناد" value={<Num kind="int" value={totalRowCount} />} tone="slate" context="عدَّه الخادم على كامل المجموعة — INV-9" />
+        <KpiCard label="موظفون معروضون" value={<Num kind="int" value={distinctPersonCount} />} tone="blue" icon={<Users className="w-4 h-4" />} context="عدد الموظفين الذين لهم مقطع إسناد" />
+        <KpiCard label="عقود ضمن العرض" value={<Num kind="int" value={renderedRows.length} />} tone="purple" context="ضمن الفلتر والتكبير الحاليين" />
+        <KpiCard label="المدى الزمني المعروض" value={<span className="text-base">{zoomMonth === 'all' ? <>سنة <span className="num">{YEAR}</span></> : MONTHS_AR[Number(zoomMonth) - 1]}</span>} tone="amber" />
       </div>
 
-      {conflicts.length > 0 ? (
-        <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title={<span><Num kind="int" value={conflicts.length} bold /> تعارض إسناد مكتشف — يمنع الاعتماد</span>}>
-          مقطعان لنفس الموظف يغطيان تاريخاً واحداً في آنٍ معاً — ما لا يجوز حسب <b>PRD-INV-3</b> (المقاطع غير متداخلة لكل عقد).
-          افتح المقطع من الجدول أسفل الصفحة أو من الشريط الزمني (لون أحمر) واستخدم «تقسيم المقطع» لتصحيح أحد الطرفين.
-        </Callout>
-      ) : (
-        <Callout tone="emerald" title="لا تعارضات إسناد حالياً">كل مقاطع الإسناد المعروضة أعلاه غير متداخلة زمنياً لكل موظف.</Callout>
-      )}
+      <Callout className="shrink-0" tone="slate" icon={<Info className="w-3.5 h-3.5" />} title="التعارض يُحسم عند الخادم فقط">
+        عدم تداخل مقطعين لنفس العقد (<b>PRD-INV-3</b>) مضمون بقيد <Code>EXCLUDE</Code> في قاعدة البيانات؛ لا تُفحص هذه الشاشة أي تعارض محلياً. كل سحب يُرسَل كطلب حقيقي، ورفض الخادم (٤٠٩) يُعرض هنا كما وصل، دون أي حركة في الشريط.
+      </Callout>
 
       <Card className="shrink-0" title="خط الزمن — مقاطع الإسناد" icon={<GanttChartSquare className="w-3.5 h-3.5" />} refId="FR-ROS-3c">
         <div className="flex flex-wrap items-center gap-3 mb-2 text-[10px] text-slate-600">
-          {legendPatterns.map((p) => (
-            <span key={p.code} className="flex items-center gap-1">
-              <span className={cn('w-2.5 h-2.5 rounded-sm inline-block', BAR_BG[PATTERN_TONE[p.code]])} />
-              {p.name}
+          {patternOptions.map((code) => (
+            <span key={code} className="flex items-center gap-1">
+              <span className={cn('w-2.5 h-2.5 rounded-sm inline-block', barToneFor(code))} />
+              {code}
             </span>
           ))}
-          <span className="flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-sm inline-block bg-red-500" /> تعارض إسنادات
-          </span>
           <span className="text-slate-400 mr-auto">محور الأيام من اليسار إلى اليمين (كانون الثاني يساراً) وعمود الأسماء يميناً — §6.0(3)</span>
         </div>
 
@@ -332,83 +320,74 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </div>
 
         <div className="space-y-1 max-h-[480px] overflow-y-auto pr-1">
-          {renderedRows.map((row) => (
-            <div key={row.jobNo} className="flex items-stretch gap-2 border-b border-slate-100 py-1">
-              <div className="w-40 shrink-0">
-                <div className="text-[11px] font-bold text-slate-800 truncate flex items-center gap-1 justify-end">
-                  {row.laneCount > 1 && <AlertTriangle className="w-3 h-3 text-red-500 shrink-0" />}
-                  <span className="truncate">{row.name}</span>
+          {renderedRows.map((group) => {
+            const person = personById.get(group.personId)
+            const site = person?.sites[0] ? siteById.get(person.sites[0]) : undefined
+            return (
+              <div key={group.contractId} className="flex items-stretch gap-2 border-b border-slate-100 py-1">
+                <div className="w-40 shrink-0">
+                  <div className="text-[11px] font-bold text-slate-800 truncate text-right">
+                    {person?.name_ar ?? group.personId}
+                  </div>
+                  <div className="flex items-center gap-1 justify-end mt-0.5">
+                    {site && <Badge tone={badgeTone(site.tone)}>{site.name_ar}</Badge>}
+                    <Code className="text-[9px] text-slate-400">{person?.master_job_number ?? ''}</Code>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1 justify-end mt-0.5">
-                  <Badge tone={siteById(row.siteId).tone}>{siteById(row.siteId).name}</Badge>
-                  <Code className="text-[9px] text-slate-400">{row.jobNo}</Code>
+                <div className="flex-1 relative" style={{ height: `${group.laneCount * 22 + 4}px` }} dir="ltr">
+                  <div className="absolute inset-0 bg-slate-50 rounded border border-slate-100" />
+                  {group.visible.map(({ seg, lane, clippedFrom, clippedTo }) => {
+                    const leftPct = leftPctFor(clippedFrom)
+                    const widthPct = ((clippedTo - clippedFrom + 1) / (domain.end - domain.start + 1)) * 100
+                    const label = segmentLabel(seg)
+                    return (
+                      <button
+                        key={seg.id}
+                        type="button"
+                        aria-label={label}
+                        title={label}
+                        onClick={(ev) => {
+                          openSegment(seg)
+                          const pointed = splitDateAtPointer(ev)
+                          if (pointed) setSplitDate(pointed)
+                        }}
+                        className={cn(
+                          'absolute rounded flex items-center justify-center text-[9px] font-bold text-white px-1 overflow-hidden transition',
+                          barToneFor(seg.pattern_code),
+                          selectedId === seg.id && 'ring-2 ring-offset-1 ring-blue-700',
+                        )}
+                        style={{ left: `${leftPct}%`, width: `${widthPct}%`, top: `${lane * 22 + 2}px`, height: '18px' }}
+                      >
+                        <span className="truncate num">{seg.pattern_code}</span>
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
-              <div className="flex-1 relative" style={{ height: `${row.laneCount * 22 + 4}px` }} dir="ltr">
-                <div className="absolute inset-0 bg-slate-50 rounded border border-slate-100" />
-                {row.visible.map(({ seg, lane, clippedFrom, clippedTo }) => {
-                  const leftPct = leftPctFor(clippedFrom)
-                  const widthPct = ((clippedTo - clippedFrom + 1) / (domain.end - domain.start + 1)) * 100
-                  const isConflict = conflictIds.has(seg.id)
-                  return (
-                    <button
-                      key={seg.id}
-                      title={`${patternFor(seg.patternCode)?.name ?? seg.patternCode} — ${fmtDate(seg.from)} → ${seg.to ? fmtDate(seg.to) : 'مفتوح'}${isConflict ? ' — تعارض' : ''} — اضغط عند نقطة القص لفتح لوحة التقسيم عندها`}
-                      onClick={(ev) => openSegment(seg, splitDateAtPointer(ev, seg))}
-                      className={cn(
-                        'absolute rounded flex items-center justify-center gap-0.5 text-[9px] font-bold text-white px-1 overflow-hidden transition',
-                        isConflict ? 'bg-red-500 ring-2 ring-red-600' : BAR_BG[PATTERN_TONE[seg.patternCode] ?? 'slate'],
-                        selectedId === seg.id && 'ring-2 ring-offset-1 ring-blue-700',
-                      )}
-                      style={{ left: `${leftPct}%`, width: `${widthPct}%`, top: `${lane * 22 + 2}px`, height: '18px' }}
-                    >
-                      <span className="truncate num">{seg.patternCode.replace('PT-', '')}</span>
-                      {isConflict && <AlertTriangle className="w-3 h-3 shrink-0" />}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          ))}
-          {renderedRows.length === 0 && (
-            <EmptyState icon={<GanttChartSquare className="w-5 h-5" />} title="لا إسنادات ضمن هذا الفلتر/التكبير" hint="جرّب توسيع الموقع أو النمط أو الرجوع إلى السنة كاملة." />
+            )
+          })}
+          {renderedRows.length === 0 && !assignmentsQuery.isError && (
+            <EmptyState
+              icon={<GanttChartSquare className="w-5 h-5" />}
+              title={assignmentsQuery.isPending ? 'جارٍ التحميل…' : 'لا إسنادات ضمن هذا الفلتر/التكبير'}
+              hint={assignmentsQuery.isPending ? undefined : 'جرّب توسيع النمط أو الرجوع إلى السنة كاملة.'}
+            />
           )}
         </div>
-        <div className="mt-2 pt-2 border-t border-slate-100">
-          <RowCount n={renderedRows.length} label="موظف معروض" />
-        </div>
       </Card>
 
-      <Card className="shrink-0" title="جدول التعارضات" icon={<AlertTriangle className="w-3.5 h-3.5" />} refId="PRD-INV-3">
-        {conflicts.length === 0 ? (
-          <EmptyState icon={<AlertTriangle className="w-5 h-5" />} title="لا تعارضات مكتشفة" hint="كل مقاطع الإسناد الحالية غير متداخلة زمنياً لكل موظف." />
-        ) : (
-          <DataTable cols={conflictCols} rows={conflicts} rowKey={(c, i) => `${c.a.id}-${c.b.id}-${i}`} onRowClick={(c) => openSegment(c.a)} footer countLabel="تعارض" />
-        )}
-      </Card>
-
-      <Drawer open={!!selectedSeg} onClose={() => setSelectedId(null)} title={selectedSeg ? `مقطع الإسناد — ${selectedSeg.name}` : ''} icon={<GanttChartSquare className="w-4 h-4" />}>
+      <Drawer open={!!selectedSeg} onClose={() => setSelectedId(null)} title={selectedSeg ? `مقطع الإسناد — ${selectedPerson?.name_ar ?? ''}` : ''} icon={<GanttChartSquare className="w-4 h-4" />}>
         {selectedSeg && (
           <>
             <div className="grid grid-cols-2 gap-2">
-              <Stat label="الموظف" value={<>{selectedSeg.name} <Code className="text-slate-400">{selectedSeg.jobNo}</Code></>} />
-              <Stat label="الموقع" value={<Badge tone={siteById(selectedSeg.siteId).tone}>{siteById(selectedSeg.siteId).name}</Badge>} />
-              <Stat label="النمط" value={patternFor(selectedSeg.patternCode)?.name ?? selectedSeg.patternCode} />
-              <Stat label="الدورة" value={<Code>{cycleFor(selectedSeg.patternCode)?.code ?? '—'}</Code>} />
-              <Stat label="من" value={<Code>{fmtDate(selectedSeg.from)}</Code>} />
-              <Stat label="إلى" value={selectedSeg.to ? <Code>{fmtDate(selectedSeg.to)}</Code> : <Badge tone="emerald">مفتوح</Badge>} />
-              <Stat className="col-span-2" label="سبب الإسناد" value={selectedSeg.reason} />
-              <Stat label="أسنده" value={assignedByFor(selectedSeg.id).name} />
-              <Stat label="دوره" value={assignedByFor(selectedSeg.id).role} />
+              <Stat label="الموظف" value={<>{selectedPerson?.name_ar ?? selectedSeg.person_id} <Code className="text-slate-400">{selectedPerson?.master_job_number ?? ''}</Code></>} />
+              <Stat label="الموقع" value={selectedSite ? <Badge tone={badgeTone(selectedSite.tone)}>{selectedSite.name_ar}</Badge> : '—'} />
+              <Stat label="النمط" value={<Code className="font-bold">{selectedSeg.pattern_code}</Code>} />
+              <Stat label="القسم" value={<Code className="text-slate-400">{selectedSeg.department_id ?? '—'}</Code>} />
+              <Stat label="من" value={<Code>{fmtDate(selectedSeg.valid_from)}</Code>} />
+              <Stat label="إلى" value={selectedSeg.valid_to ? <Code>{fmtDate(selectedSeg.valid_to)}</Code> : <Badge tone="emerald">مفتوح</Badge>} />
+              <Stat className="col-span-2" label="سبب الإسناد" value={selectedSeg.reason ?? '—'} />
             </div>
-
-            {conflictForSelected && otherOfConflict && (
-              <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعارض إسناد مكتشف">
-                يتداخل هذا المقطع مع نمط <b>{patternFor(otherOfConflict.patternCode)?.name}</b> ضمن الفترة{' '}
-                <span className="font-bold"><span className="num">{overlapFrom ? fmtDate(overlapFrom) : ''}</span>–{overlapTo ? <span className="num">{fmtDate(overlapTo)}</span> : 'مفتوح'}</span>.
-                استخدم «تقسيم المقطع» أدناه لقصّ أحد الطرفين عند حدّ التاريخ الصحيح.
-              </Callout>
-            )}
 
             <div className="border-t border-slate-200 pt-2 space-y-2">
               <div className="text-xs font-bold flex items-center gap-1.5"><Split className="w-3.5 h-3.5 text-blue-600" /> تقسيم المقطع</div>
@@ -416,22 +395,51 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <input
                   type="date"
                   className="fld fld-num"
-                  min={addDays(selectedSeg.from, 1)}
-                  max={selectedSeg.to ?? undefined}
+                  min={addDays(selectedSeg.valid_from, 1)}
+                  max={selectedSeg.valid_to ?? undefined}
                   value={splitDate}
                   onChange={(e) => setSplitDate(e.target.value)}
                 />
               </Field>
               <Field label="نمط المقطع الثاني">
-                <Select value={splitPattern} onChange={(e) => setSplitPattern(e.target.value)}>
-                  {PATTERNS.filter((p) => p.siteId === selectedSeg.siteId).map((p) => (
-                    <option key={p.code} value={p.code}>{p.name}</option>
+                <Select value={effectiveSplitPatternId} onChange={(e) => setSplitPatternId(e.target.value)}>
+                  <option value="">— اختر نمطاً —</option>
+                  {(splitPatternsQuery.data?.rows ?? []).map((p) => (
+                    <option key={p.id} value={p.id}>{p.code} — {p.name_ar}</option>
                   ))}
                 </Select>
               </Field>
-              <Button variant="primary" icon={<Split className="w-3.5 h-3.5" />} disabled={!canSplit} onClick={doSplit} className="w-full justify-center">
-                {justSplit ? 'تمّ التقسيم ✓' : 'تقسيم المقطع'}
+              <Button variant="primary" icon={<Split className="w-3.5 h-3.5" />} disabled={!splitDate || !effectiveSplitPatternId || putMutation.isPending} onClick={doSplit} className="w-full justify-center">
+                تقسيم المقطع
               </Button>
+              {putMutation.isError && (
+                <div className="text-[11px] text-red-600 bg-red-50 border border-red-200 rounded px-2 py-1.5 flex items-start gap-1.5">
+                  <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <span>{apiMessage(putMutation.error)}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="border-t border-slate-200 pt-2 space-y-2">
+              <div className="text-xs font-bold flex items-center gap-1.5"><XCircle className="w-3.5 h-3.5 text-red-600" /> إغلاق المقطع</div>
+              <Field label="تاريخ الإغلاق" refId="INV-10" hint="حصري — آخر يوم مغطّى هو اليوم السابق لهذا التاريخ.">
+                <input
+                  type="date"
+                  className="fld fld-num"
+                  min={addDays(selectedSeg.valid_from, 1)}
+                  value={closeDate}
+                  onChange={(e) => setCloseDate(e.target.value)}
+                />
+              </Field>
+              <Button variant="danger" icon={<XCircle className="w-3.5 h-3.5" />} disabled={!closeDate || closeMutation.isPending} onClick={doClose} className="w-full justify-center">
+                إغلاق المقطع
+              </Button>
+              {closeMutation.isError && (
+                <div className="text-[11px] text-red-600 bg-red-50 border border-red-200 rounded px-2 py-1.5 flex items-start gap-1.5">
+                  <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <span>{apiMessage(closeMutation.error)}</span>
+                </div>
+              )}
             </div>
           </>
         )}

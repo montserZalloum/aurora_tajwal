@@ -684,29 +684,55 @@ function planRows(): HTMLElement[] {
  * is there and keeps the mechanic out of the cases, which are statements about behaviour.
  */
 async function selectPlan(plan: PatternRow) {
-  const row = planRows().find((candidate) => (candidate.textContent ?? '').includes(plan.name_ar))
-  if (row) {
-    fireEvent.click(row)
+  // WAIT for the plan to be REACHABLE before acting on it, and this is the whole reason:
+  // `openA1()` waits only for the list REQUEST to have been sent, and the `fetch` stub records
+  // the call BEFORE its promise settles — so the very first `await` after `mount()` resolves
+  // while the screen is still on its loading state. Reading the DOM synchronously there found
+  // neither a row nor a select and raised the «R-4 offers no way to load this plan» message
+  // below against a screen that had simply not painted yet, which reads as a page defect and
+  // is not one. Every other landed page spec waits here (`a01.spec.tsx`'s `selectClient`,
+  // `r05.spec.tsx`'s `timelineLoaded`, `r07.spec.tsx`'s `openEmployeeMonth`); this file was
+  // the outlier. Found by P2-T13's reviewer, which proved it by patching a throwaway copy of
+  // this file and watching nine of the eleven failures turn green (P2-FIX-04).
+  type Target =
+    | { kind: 'row'; el: HTMLElement }
+    | { kind: 'select'; el: HTMLElement; value: string }
+
+  let target: Target
+  try {
+    target = await waitFor((): Target => {
+      const row = planRows().find((candidate) => (candidate.textContent ?? '').includes(plan.name_ar))
+      if (row) return { kind: 'row', el: row }
+
+      const select = screen
+        .queryAllByRole('combobox')
+        .find((candidate) =>
+          within(candidate)
+            .queryAllByRole('option')
+            .some((option) => (option.textContent ?? '').includes(plan.name_ar)),
+        )
+      if (!select) throw new Error('not reachable yet')
+
+      const option = within(select)
+        .getAllByRole('option')
+        .find((candidate) => (candidate.textContent ?? '').includes(plan.name_ar)) as
+        | HTMLOptionElement
+        | undefined
+      return { kind: 'select', el: select, value: option?.value ?? plan.id }
+    })
+  } catch {
+    // The real failure the helper exists to report, preserved verbatim — it now means «still
+    // not there after the wait» rather than «not there on the first tick».
+    throw new Error(
+      `R-4 offers no way to load «${plan.name_ar}» (${plan.code}) — neither the أنماط card ` +
+        'nor the النمط select names it, so the picker is still reading PATTERNS from packages/seed-data',
+    )
+  }
+
+  if (target.kind === 'row') {
+    fireEvent.click(target.el)
   } else {
-    const select = screen
-      .queryAllByRole('combobox')
-      .find((candidate) =>
-        within(candidate)
-          .queryAllByRole('option')
-          .some((option) => (option.textContent ?? '').includes(plan.name_ar)),
-      )
-    if (!select) {
-      throw new Error(
-        `R-4 offers no way to load «${plan.name_ar}» (${plan.code}) — neither the أنماط card ` +
-          'nor the النمط select names it, so the picker is still reading PATTERNS from packages/seed-data',
-      )
-    }
-    const option = within(select)
-      .getAllByRole('option')
-      .find((candidate) => (candidate.textContent ?? '').includes(plan.name_ar)) as
-      | HTMLOptionElement
-      | undefined
-    fireEvent.change(select, { target: { value: option?.value ?? plan.id } })
+    fireEvent.change(target.el, { target: { value: target.value } })
   }
 
   await waitFor(() =>
@@ -714,6 +740,19 @@ async function selectPlan(plan: PatternRow) {
       dayCallsFor(plan.id).length,
       `loading «${plan.name_ar}» sent no GET /api/patterns/${plan.id}/days — the strip is still ` +
         'reading yearlyPlanDays() from packages/seed-data',
+    ).toBeGreaterThan(0),
+  )
+
+  // And then wait for the RESPONSE to have painted. The assertion above proves the request
+  // WENT OUT; every case below reads DOM that only exists once it came back, and the `fetch`
+  // stub records a call before its promise settles. Without this, a case reads the strip, the
+  // day cells or the toolbar's «الشرائح» button one tick too early and reports «the slice
+  // action sent nothing» or «expected 0 to be 403» — both of which read as page defects and
+  // are not (P2-FIX-04).
+  await waitFor(() =>
+    expect(
+      dayCells().length,
+      `«${plan.name_ar}» requested its days but painted none — the full-plan strip is empty`,
     ).toBeGreaterThan(0),
   )
 }
@@ -1142,12 +1181,17 @@ describe('the month strip states the hours of each month of the plan', () => {
       .filter((index) => index >= 0)
     expect(differing.length, 'the corpus makes A1 and A2 identical month by month').toBeGreaterThan(0)
 
-    A2.monthly_hours_2026.forEach((hours, index) => {
-      const period = `2026-${String(index + 1).padStart(2, '0')}`
-      expect(
-        monthStripHours(period),
-        `${monthLabel(period)} 2026 on A2 should read ${hours} h`,
-      ).toContain(String(hours))
+    // Wrapped in `waitFor` because switching plans REPAINTS the strip: `selectPlan` waits for
+    // A2's days to be requested and for the strip to be non-empty, but the strip it sees may
+    // still be A1's for one tick. The assertion is unchanged — it is the wait that is new.
+    await waitFor(() => {
+      A2.monthly_hours_2026.forEach((hours, index) => {
+        const period = `2026-${String(index + 1).padStart(2, '0')}`
+        expect(
+          monthStripHours(period),
+          `${monthLabel(period)} 2026 on A2 should read ${hours} h`,
+        ).toContain(String(hours))
+      })
     })
 
     // The paired half of the control: in the months where the two crews differ, A1's

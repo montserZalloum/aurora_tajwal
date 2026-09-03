@@ -71,6 +71,7 @@ import {
   type SpecialPeriodScopeKind,
   type TransitionDayPreview,
   type TransitionDayRow,
+  type TransitionDayRule,
   type UpdateCycleInput,
   type UpdateHolidayInput,
   type UpdatePatternInput,
@@ -207,6 +208,13 @@ export type {
   SpecialPeriodRow,
   SpecialPeriodScopeKind,
   TransitionDayPreview,
+  // The union behind `TRANSITION_DAY_RULES`. Re-exported because two screens type a control's
+  // value with it (R-2's rule picker, R-6's per-flip override) and a page reaching past this
+  // module straight into `@tajwal/contracts` is the coupling this file exists to prevent —
+  // CONVENTIONS §1's «one public surface» read on the app side. Found by `tsc -b`, which is
+  // what `pnpm typecheck` runs; `tsc -p tsconfig.json --noEmit` cannot see it, because
+  // `app/tsconfig.json` carries `"files": []` and exits 0 on anything.
+  TransitionDayRule,
   TransitionDayRow,
   UpdateCycleInput,
   UpdateHolidayInput,
