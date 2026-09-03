@@ -63,8 +63,23 @@ export class BackdatedFlip extends DomainError {
   }
 }
 
-export function assertForwardOnly(effectiveFrom: string): void {
-  const todayValue = today()
+/**
+ * PD-79, and PD-101 for its one exception.
+ *
+ * `asOf` defaults to the clock and every HTTP caller leaves it there — a flip a person
+ * requests today may not be dated yesterday, because the days between have already been
+ * approved and paid against the roster that was in force. `pnpm db:seed` is the one caller
+ * that passes it, and it passes a DATE, not a clock: the seed is not making a decision, it
+ * is RECONSTRUCTING one the demo database is supposed to already contain (spec §6's second
+ * segment from 2026-06-16, so R-11 opens on real transition days and R-7 shows a past month
+ * with one in it). A seeded flip dated from `today()` would move every time somebody
+ * re-seeded, and «idempotent means IDENTICAL» is the property `p2/keys.ts` exists to hold.
+ *
+ * It is a date and not a `() => Date` deliberately: a clock seam would let any caller drift
+ * the guard silently, while a date makes the exception a value somebody had to write down.
+ */
+export function assertForwardOnly(effectiveFrom: string, asOf?: string): void {
+  const todayValue = asOf ?? today()
   if (effectiveFrom < todayValue) throw new BackdatedFlip(effectiveFrom, todayValue)
 }
 
@@ -400,6 +415,12 @@ export type FlipComputationInput = {
 export type FlipComputationDeps = {
   approvals: ApprovalReopenSource
   payImpact: PayImpactEvaluator
+  /**
+   * The date the forward-only guard compares against (PD-101). Omitted by every HTTP
+   * caller, which gets `today()` in Asia/Amman. `pnpm db:seed` passes the date it is
+   * reconstructing a past decision from — see `assertForwardOnly`.
+   */
+  asOf?: string
 }
 
 /**
@@ -524,7 +545,7 @@ export async function previewFlip(
   ctx: WriteContext,
   deps: FlipComputationDeps,
 ): Promise<FlipPreviewReport> {
-  assertForwardOnly(input.effective_from)
+  assertForwardOnly(input.effective_from, deps.asOf)
 
   const { computation, hash } = await computeFlipPreview(input, deps)
 

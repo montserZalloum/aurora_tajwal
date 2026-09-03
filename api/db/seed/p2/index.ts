@@ -1,5 +1,5 @@
 import { loadAssignments } from './assignments.js'
-import { loadCalendar } from './calendar.js'
+import { loadCalendar, loadSpecialPeriods } from './calendar.js'
 import { loadCycles } from './cycles.js'
 import { loadDeclarations } from './declarations.js'
 import { loadPatterns } from './patterns.js'
@@ -34,8 +34,13 @@ import { loadShiftTypes } from './shift-types.js'
  *                         patterns for every other site's departments, the two personal
  *                         patterns (`KK/ناجح`, `F/طاعي`, case B4) and the `A3 ≡ A1`
  *                         duplicate pair the dedup finder is for.
- *   5. special periods  — part of `loadCalendar`, but they name a pattern, so the windows
- *                         are written in a second pass AFTER step 4 (see that file).
+ *   5. special periods  — the SECOND half of `calendar.ts`, and a separate step because a
+ *                         window names a `roster_pattern_id` and its س7 flag is decided by
+ *                         that pattern's own day length: it cannot be written before step 4
+ *                         has created the patterns, and it must not be written after step 6
+ *                         either, because `refreshRosteringProjection` runs inside the
+ *                         flip's transaction and would compute a المطلوب the window has not
+ *                         been applied to yet.
  *   6. assignments      — one open-ended segment per seed contract from its hire date, and
  *                         ~30 % gaining a second from 2026-06-16 THROUGH THE FLIP SERVICE.
  *   7. declarations     — what the client says it is buying, beside what it employs.
@@ -55,6 +60,7 @@ export async function seedPhase2(): Promise<void> {
   await loadCycles()
   await loadCalendar()
   await loadPatterns()
+  await loadSpecialPeriods()
   await loadAssignments()
   await loadDeclarations()
 }

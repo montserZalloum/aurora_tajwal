@@ -13,3 +13,15 @@
 export async function loadCalendar(): Promise<void> {
   console.warn('[seed] loadCalendar — not implemented yet (P2-T11-2 owes it, spec §6)')
 }
+
+/**
+ * The special-period WINDOWS (FR-ROS-5a, BR-17, PD-9) — the second half of this file, run
+ * as its own step because a window names a `roster_pattern_id` and cannot be written
+ * before `loadPatterns()` has created one.
+ *
+ * NOT IMPLEMENTED — P2-T11-2 owes it (spec §6). No-op with a warning, for the reason the
+ * loader above gives.
+ */
+export async function loadSpecialPeriods(): Promise<void> {
+  console.warn('[seed] loadSpecialPeriods — not implemented yet (P2-T11-2 owes it, spec §6)')
+}

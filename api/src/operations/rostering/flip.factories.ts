@@ -22,16 +22,19 @@ const FLIP_EVENT_COLUMNS = `
 const SCOPE_COLUMNS = { legal_entity: 'legal_entity_id' } as const
 
 /**
- * `overrides.ids` is passed by `pnpm db:seed` and by nothing else: spec §6 has the seed
- * open its second assignment segments THROUGH THIS SERVICE, and a seed's ids have to be
- * reproducible from scratch (PD-100, `row-ids.ts`). Every HTTP caller omits it and gets
- * ULIDs.
+ * `overrides` is passed by `pnpm db:seed` and by nothing else. Spec §6 has the seed open its
+ * second assignment segments THROUGH THIS SERVICE, which needs two things no HTTP caller
+ * does: ids that are reproducible from scratch (`ids`, PD-100) and a forward-only guard
+ * that compares against the date being reconstructed rather than the clock (`asOf`, PD-101 —
+ * the seeded flip is dated 2026-06-16 and the demo machine's clock is not). Every HTTP
+ * caller omits both and gets ULIDs and `today()`.
  */
-export function createFlipService(overrides?: { ids?: RowIdSource }): FlipService {
+export function createFlipService(overrides?: { ids?: RowIdSource; asOf?: string }): FlipService {
   const deps = {
     approvals: createApprovalReopenSource(),
     payImpact: createPayImpactEvaluator(),
     ...(overrides?.ids ? { ids: overrides.ids } : {}),
+    ...(overrides?.asOf ? { asOf: overrides.asOf } : {}),
   }
 
   return {
