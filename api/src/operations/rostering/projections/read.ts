@@ -10,7 +10,7 @@ import { appPool } from '../../../platform/db/pool.js'
 import { withTransaction } from '../../../platform/db/tx.js'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import type { ListResult, RefreshScope } from '../index.js'
-import { absenceReductionsFor, NoAbsences } from './absence-source.js'
+import { absenceReductionKey, absenceReductionsFor, NoAbsences } from './absence-source.js'
 import { refreshProjection } from './refresh.js'
 
 /**
@@ -119,7 +119,7 @@ export async function requiredHours(
   const contractIds = contracts.map((c) => c.id)
   const personOf = new Map(contracts.map((c) => [c.id, c.person_id]))
 
-  const reductions = await absenceReductionsFor(NoAbsences, contractIds, query.period)
+  const reductions = await absenceReductionsFor(NoAbsences, contractIds, [query.period])
   const rows = await refreshThenRead(contractIds, query.period, query.face, reductions)
 
   const responses: RequiredHoursResponse[] = rows.map((row) => ({
@@ -129,7 +129,9 @@ export async function requiredHours(
     face: row.face,
     required: { seconds: row.required_seconds },
     employed_days: row.employed_days,
-    absence_reduction: { seconds: reductions[row.employment_contract_id] ?? 0 },
+    absence_reduction: {
+      seconds: reductions[absenceReductionKey(row.employment_contract_id, row.period)] ?? 0,
+    },
     absence_source: NoAbsences.name,
     breakdown: row.breakdown,
     computed_at: row.computed_at,
@@ -155,7 +157,7 @@ export async function rosterHours(
   // of the man, always the payroll walk — a client's billing preference is never a term of
   // BR-6a's rest proration. The refresh still materialises both faces (one set-oriented
   // pass); this reads only the payroll-face row.
-  const reductions = await absenceReductionsFor(NoAbsences, contractIds, query.period)
+  const reductions = await absenceReductionsFor(NoAbsences, contractIds, [query.period])
   const rows = await refreshThenRead(contractIds, query.period, 'payroll', reductions)
 
   const responses: RosterHoursResponse[] = rows.map((row) => ({

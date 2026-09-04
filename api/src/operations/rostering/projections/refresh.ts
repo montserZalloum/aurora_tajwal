@@ -1,6 +1,7 @@
 import { DOMAIN_ERROR_CODES, DomainError } from '@tajwal/contracts'
 import type { Tx } from '../../../platform/db/tx.js'
 import type { RefreshScope } from '../index.js'
+import { parseAbsenceReductionKey } from './absence-source.js'
 import { WALK_INSERT_SQL, setRefreshFlagSql, walkParams } from './walk.js'
 
 /**
@@ -38,43 +39,50 @@ function requireHandle(tx: Tx): Tx {
 }
 
 /**
- * `RefreshScope.absenceReductionSeconds` may not carry a non-zero reduction across more
- * than one period (P2-FIX-06). The map is `Record<employment_contract_id, seconds>` with
- * no period in the key, while `periods` may hold several; 0207's walk subtracts one number
- * from every period — and both faces — it emits, so a two-period refresh carrying a real
- * reduction would take one month's hours off a month nobody was absent in.
+ * Every non-zero reduction key must be `<employment_contract_id>:<period>` and must name a
+ * period the scope is actually refreshing (P3-T00c, migration 0297).
  *
- * NON-ZERO, NOT NON-EMPTY. `read.ts` calls `absenceReductionsFor(NoAbsences, …)` on every
- * interactive read, which returns one entry PER CONTRACT valued zero, and `drainRefreshQueue`
- * hands several periods to one call. Both are legal — a zero is period-independent by
- * definition — so this counts non-zero entries, never keys. This is a caller bug, like
- * `requireHandle()`'s refusal above, and still has to reach the error envelope as a code an
- * operator can search for. The real fix — a per-(contract, period) key — belongs to phase 3,
- * the first phase with a non-zero number to put in one.
+ * WHAT THIS GUARD USED TO BE, and why it is not deleted. P2-FIX-06 refused a scope whose
+ * reduction was non-zero across more than one period, because the map was keyed by contract
+ * alone while the walk emits one row per (contract, **period**, face) — one month's hours
+ * came off every month in the scope. 0297 re-keys the map and that class of error is now
+ * unrepresentable. **The refusal is not thereby unnecessary; it moved.** A caller building
+ * the key by hand instead of through `absenceReductionKey()` produces a key the SQL will
+ * silently miss — `->>` on an absent key is NULL, `COALESCE` makes it zero, and the
+ * reduction vanishes with no error anywhere. That is the same failure the old guard existed
+ * to make loud, arriving through the door the fix opened.
+ *
+ * NON-ZERO, NOT NON-EMPTY, for the reason P2-FIX-06 gave: `read.ts` calls
+ * `absenceReductionsFor(NoAbsences, …)` on every interactive read, which returns one entry
+ * per (contract, period) valued zero. A zero is period-independent by definition and a
+ * non-empty test would refuse the whole system.
  */
-function requireSinglePeriodReduction(
+function requireWellFormedReductionKeys(
   periods: readonly string[],
   absenceReductionSeconds: Readonly<Record<string, number>>,
 ): void {
-  if (periods.length <= 1) return
-
-  const nonZeroContractIds = Object.entries(absenceReductionSeconds)
+  const inScope = new Set(periods)
+  const badKeys = Object.entries(absenceReductionSeconds)
     .filter(([, seconds]) => seconds !== 0)
-    .map(([contractId]) => contractId)
-  if (nonZeroContractIds.length === 0) return
+    .map(([key]) => key)
+    .filter((key) => {
+      const parsed = parseAbsenceReductionKey(key)
+      return parsed === null || !inScope.has(parsed.period)
+    })
+  if (badKeys.length === 0) return
 
   throw new DomainError({
     code: DOMAIN_ERROR_CODES.RefreshScopeInvalid,
     status: 500,
     messageAr:
-      'لا يجوز أن يمتد تخفيض غياب غير صفري لعقد التوظيف عبر أكثر من فترة واحدة ضمن نطاق ' +
-      'تحديث واحد',
+      'مفتاح تخفيض الغياب يجب أن يكون «معرّف العقد:الفترة» وأن يسمّي فترة ضمن نطاق التحديث',
     messageEn:
-      `refreshProjection(tx, scope) was asked to refresh ${periods.length} periods while ` +
-      'absenceReductionSeconds carried a non-zero reduction for employment_contract_id(s) ' +
-      `${nonZeroContractIds.join(', ')} — a non-zero reduction is a (contract, period) fact ` +
-      'and may not straddle more than one period in the same scope (P2-FIX-06)',
-    details: { periods: [...periods], nonZeroContractIds },
+      'refreshProjection(tx, scope) was given absenceReductionSeconds key(s) ' +
+      `${badKeys.join(', ')} that are not <employment_contract_id>:<period>, or that name a ` +
+      `period outside the scope's own [${periods.join(', ')}] — a reduction is a ` +
+      '(contract, period) fact and a key the walk cannot find is a reduction that silently ' +
+      'does not apply (P3-T00c; build keys with absenceReductionKey())',
+    details: { periods: [...periods], badKeys },
   })
 }
 
@@ -99,7 +107,7 @@ export async function refreshProjection(tx: Tx, scope: RefreshScope): Promise<nu
   if (contractIds.length === 0 || periods.length === 0) return 0
 
   const absenceReductionSeconds = scope.absenceReductionSeconds ?? {}
-  requireSinglePeriodReduction(periods, absenceReductionSeconds)
+  requireWellFormedReductionKeys(periods, absenceReductionSeconds)
 
   await handle.query(setRefreshFlagSql(true))
   try {

@@ -248,18 +248,28 @@ export interface DeclarationService {
 /**
  * What a refresh is asked to recompute. Contracts × periods, both explicit.
  *
- * `absenceReductionSeconds` is single-period BY CONSTRUCTION — `Record<employment_contract_id,
- * seconds>` carries no period, even though `periods` may hold several — because phase 2 has
- * no source that returns anything but zero (P2-FIX-06). `refreshProjection` refuses a scope
- * whose reduction is non-zero across more than one period rather than let 0207's walk apply
- * one month's number to every period. Phase 3, the first phase with a real number to put in
- * it, is expected to re-key this to a per-(contract, period) map; this type does not change
- * until then.
+ * `absenceReductionSeconds` is keyed `<employment_contract_id>:<period>` (P3-T00c, migration
+ * 0297). It was keyed by contract alone, which carried no period even though `periods` may
+ * hold several, and 0207's walk subtracted that one number from every (contract, period,
+ * face) row it emitted — one month's hours off a month nobody was absent in. Nothing was
+ * wrong while `NoAbsences` returned zero for everyone, which is exactly why it survived a
+ * phase: every landed assertion passed whichever way the key was shaped. P2-FIX-06 made it
+ * a refusal so phase 3 would meet an error rather than a wrong number; this is the fix that
+ * refusal was holding the place for.
+ *
+ * BUILD THE KEY WITH `absenceReductionKey()` (`projections/absence-source.ts`), never by
+ * hand. A key the SQL cannot find is a reduction that silently does not apply — `->>` on an
+ * absent key is NULL and `COALESCE` makes it zero — so `refreshProjection` refuses a
+ * malformed or out-of-scope key rather than let it vanish.
  */
 export type RefreshScope = {
   contractIds: readonly string[]
   periods: readonly string[]
-  /** FR-ROS-4's reduction per contract, in seconds. Empty until phase 3 (`NoAbsences`). */
+  /**
+   * FR-ROS-4's reduction per (contract, period), in seconds, keyed
+   * `<employment_contract_id>:<period>`. All-zero until phase 3 wires a real
+   * `AbsenceSource` in place of `NoAbsences`.
+   */
   absenceReductionSeconds?: Readonly<Record<string, number>>
 }
 
@@ -278,6 +288,44 @@ export async function refreshRosteringProjection(tx: Tx, scope: RefreshScope): P
   const { refreshProjection } = await import('./projections/refresh.js')
   return await refreshProjection(tx, scope)
 }
+
+/**
+ * THE ROSTER AT DAY GRAIN (PD-118, migration 0299) — phase 3's four callers, one answer.
+ *
+ * `refreshRosteringProjection` above is the MONTH. Suggested fill, `out_of_roster`,
+ * roster-aware pairing and T-13/T-14 all need the DAY, and phase 2's handoff named what
+ * happens if this module does not offer one: phase 3 writes a fourth implementation of the
+ * override-first precedence, and carried-forward item 22 is already the record of two
+ * implementations of it agreeing today with nothing to notice them parting.
+ *
+ * So these are not a reimplementation. `rostering_day()` is `rostering_projection_walk()`
+ * with its own `breakdown` array expanded — the same statement, read one row narrower.
+ */
+export { absenceReductionKey, parseAbsenceReductionKey } from './projections/absence-source.js'
+
+export {
+  isOutOfRoster,
+  rosterDay,
+  rosterDays,
+  suggestedSeconds,
+  suggestedSecondsFor,
+} from './projections/roster-day.js'
+export type { RosterDay, RosterDaySource } from './projections/roster-day.js'
+
+/**
+ * The refresh queue's consumer registry (PD-118's sibling, PD-117, migration 0298).
+ *
+ * Exported from this module rather than reached for directly because the queue is
+ * rostering's table: the attendance module drains it for its OWN consumer — a stale
+ * `out_of_roster` is dirtied by exactly the events a stale projection is — and it does so
+ * through this surface so that neither module reimplements the anti-join.
+ */
+export {
+  REFRESH_CONSUMERS,
+  markRefreshConsumed,
+  outstandingRefreshPairs,
+} from './projections/drain.js'
+export type { RefreshConsumer, RefreshPair } from './projections/drain.js'
 
 export type GenerateRequest = {
   cycleId: string
