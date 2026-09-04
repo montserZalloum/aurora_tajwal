@@ -266,6 +266,32 @@ export const PERMISSIONS = [
   'rostering.declaration.import',
   'rostering.declaration.set_mapping',
   'rostering.variance.read',
+
+  // attendance — spec §4 attendance, punches, imports, review-queue, overtime
+  // authorisations, devices, travel matrix, daily sheets and sync. Phase 3 (PD-164).
+  //
+  // WHY THESE LAND IN P3-T03a, BEFORE A SINGLE CONTROLLER EXISTS. Today a 404 precedes any
+  // permission check, so every phase-3 spec is red for the right reason without them. The day
+  // P3-T05 registers `ImportsController` with `@RequirePermission('attendance.import.run')`,
+  // every L and C spec flips to **403** — a wrong-reason red that reads as an authorisation
+  // defect — and no lane can fix it, because this file, `matrix.spec.ts` and
+  // `screen-permissions.spec.ts` are shared and three lanes editing them concurrently is what
+  // ORCHESTRATION §2.3 exists to prevent. STATUS.md:85 records the phase-2 version of exactly
+  // this: ten of the twelve phase-2 screens gated on a permission that existed nowhere, found
+  // independently by six spec authors, none of whom could fix it from a test file.
+  'attendance.attendance_record.read',
+  'attendance.attendance_record.manage',
+  'attendance.adjustment.create',
+  'attendance.punch.manage',
+  'attendance.import.run',
+  'attendance.queue.manage',
+  'attendance.ot_authorisation.manage',
+  'attendance.device.manage',
+  'attendance.device_health.read',
+  'attendance.travel_matrix.manage',
+  'attendance.roster_mismatch.read',
+  'attendance.signed_sheet.read',
+  'attendance.sync_status.read',
 ] as const
 
 export type PermissionCode = (typeof PERMISSIONS)[number]
@@ -1182,6 +1208,135 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
   'rostering.variance.read': {
     super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
     department_head: A, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+
+  // ---------------------------------------------------------------- attendance
+  //
+  // Every attendance code is denied to `external_client_rep` for the same mechanical reason
+  // the rostering block gives: `permissionRealm()` derives the realm from a code's MODULE and
+  // `EXTERNAL_PERMISSION_MODULES` is `{ 'portals' }`, so an external session could not satisfy
+  // an `attendance.*` code however this table were written. That includes T-9, the signed
+  // daily sheet — the client's own signature is on it, and the client's VIEW of it is a
+  // `portals.*` code in phase 6, not this one.
+  //
+  // `data_entry` holds NONE of them, which is a decision and not an omission. PD-36 scopes the
+  // role to identity data — persons, identifiers, mobilization rows — and attendance is
+  // operational evidence about what happened on a site. The one plausible exception is
+  // `import.run`, and it is denied too: an import attributes 1,560 punches to a site and a
+  // person, and the queue it fills is a supervisor's to clear.
+  //
+  // `internal_auditor` holds every `.read` and no write, which is the whole point of the role:
+  // it can answer "who changed this and why" without being able to change it.
+
+  // The grid, the department sheets and the single-employee month are what every operational
+  // question in phases 3 to 5 is asked against, so the read is as wide as `rostering`'s.
+  // `payroll_accountant` reads it because attendance is the input to a payroll run and an
+  // accountant who cannot see the hours cannot reconcile the run against them.
+  'attendance.attendance_record.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  // T-1, T-2, T-3 and T-10 — the monthly grid, the department's daily and weekly sheets, and
+  // the offline capture on a supervisor's tablet. `site_supervisor` MUST hold this: T-10 is
+  // the Shidiya case this phase's offline half exists for, and a supervisor who cannot write
+  // a day is back on paper. `hr` and `payroll_accountant` are denied, and that is the
+  // segregation that matters here — hours are captured by the people who witnessed them, and
+  // read by the people who pay for them.
+  'attendance.attendance_record.manage': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // T-8. An adjustment MOVES THE PAYABLE NUMBER away from what the machine said — `grace` by a
+  // rule, `correction` with a reason, `discretion` against a ceiling. It is deliberately NOT
+  // held by `site_supervisor`, who holds `attendance_record.manage`: the man who captures the
+  // hours is not the man who may raise them at his own discretion, and that separation is the
+  // only thing standing between «تعديل» and an unreviewable habit.
+  'attendance.adjustment.create': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: A, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // T-6, the punch inspector: raw punches for a person-day and the pairing decisions over
+  // them. Site-local evidence work — the supervisor who was there knows which of two check-ins
+  // was the real one — so `department_head`, who may never have been on the site, is denied.
+  'attendance.punch.manage': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // T-5. An import writes a month of evidence and decides the site every punch is attributed
+  // to (PD-141: the device wins over the request). It is never destructive — a batch is
+  // reversed by a compensating batch, never deleted (§5.3.7) — but it is not a clerical act.
+  'attendance.import.run': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // T-7. Assign, defer, escalate, resolve. Wide among the people who can actually resolve an
+  // exception, because a queue nobody can clear is a queue that stops the close: two of the
+  // twenty kinds carry `blocks_close` (PRD §4.3).
+  'attendance.queue.manage': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // A-17. `overtime_authorization_segregation` (0303:80) refuses `requested_by = authorised_by`
+  // in the DATABASE, so this code is held by more than one role on purpose — a department head
+  // asks and a site or project manager authorises. `site_supervisor` is denied: authorising
+  // overtime for one's own crew is the request and the approval in one hand.
+  'attendance.ot_authorisation.manage': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: A, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // A-15. Enrolment, serial-to-site binding, credentials, poll intervals — estate
+  // infrastructure, and the credentials half is why it is narrow.
+  'attendance.device.manage': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // T-12. The read side of the same estate: last successful pull, punches in 24 h, alerts.
+  // `site_supervisor` holds it because "the reader is dead" is a fact he needs before he
+  // starts capturing by hand, not after.
+  'attendance.device_health.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  // A-20. A travel-matrix cell is a pair of sites, so it is inherently cross-site and
+  // `site_manager` — whose scope is one site — is denied. It feeds the geographic
+  // implausibility check, so an edited cell changes which concurrency findings ever fire.
+  'attendance.travel_matrix.manage': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // T-13. The three-way comparison of assigned pattern, roster and actual. A read, and wide
+  // for the same reason `attendance_record.read` is: it is how everybody downstream finds out
+  // that the plan and the month disagree.
+  'attendance.roster_mismatch.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  // T-9. The generated sheet with both signature blocks — the document the client signs and
+  // the evidence an invoice is defended with, so everyone who answers for the month can read
+  // it. The client's own view of it is phase 6's `portals.*`, per the realm note above.
+  'attendance.signed_sheet.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  // T-11. Outbox depth, last successful sync, reference-slice age. Operational health for the
+  // people running tablets in the field; `internal_auditor` reads it because "the capture sat
+  // unsent for three days" is part of answering when something was recorded.
+  'attendance.sync_status.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
     internal_auditor: A, data_entry: D,
   },
 }

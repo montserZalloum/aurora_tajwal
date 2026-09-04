@@ -2454,13 +2454,13 @@
  ],
  "presence_differences": [
   {
-   "biotime_id": 19,
-   "day": 15,
-   "kind": "D"
-  },
-  {
    "biotime_id": 24,
    "day": 30,
+   "kind": "B"
+  },
+  {
+   "biotime_id": 25,
+   "day": 26,
    "kind": "B"
   },
   {

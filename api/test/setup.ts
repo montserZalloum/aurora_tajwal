@@ -12,7 +12,12 @@ import { closePool } from '../src/platform/db/pool.js'
  * fake database cannot prove any of them (PD-5).
  *
  * Migrations are applied once per run (guarded by the runner's advisory lock, so
- * parallel files do not race), and every table is truncated before each test file.
+ * parallel files do not race), and every table is truncated before each TEST — see the
+ * `beforeEach` at the foot of this file, not a `beforeAll`. This header said «before each test
+ * file» for three phases and was wrong (PD-147); the grain decides how a heavy spec is
+ * structured, because `beforeAll` runs BEFORE the first `beforeEach` and its data is truncated
+ * out from under the first `it()`. A spec importing 1,560 corpus punches once and asserting
+ * several things therefore uses ONE `it()`, and says so in its own header.
  * Truncation runs as the owner: the app role has no TRUNCATE grant, which is the
  * point of migration 0002.
  */

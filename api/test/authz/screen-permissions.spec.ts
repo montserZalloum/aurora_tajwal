@@ -49,7 +49,7 @@ import { PERMISSIONS } from './matrix.js'
 const SCREENS_TS = fileURLToPath(new URL('../../../app/src/nav/screens.ts', import.meta.url))
 
 /** Phases whose permission surface exists in `matrix.ts` today. */
-const LANDED_PHASES = new Set(['P0', 'P1', 'P2'])
+const LANDED_PHASES = new Set(['P0', 'P1', 'P2', 'P3'])
 
 /**
  * Codes on screens of phases that have not been built. Asserted EXACTLY, so landing a
@@ -59,20 +59,6 @@ const LANDED_PHASES = new Set(['P0', 'P1', 'P2'])
  * pass: a code on a LANDED phase's screen belongs in `matrix.ts` or is simply wrong.
  */
 const KNOWN_UNBACKED: readonly string[] = [
-  // phase 3 — attendance
-  'attendance.adjustment.create',
-  'attendance.attendance_record.manage',
-  'attendance.attendance_record.read',
-  'attendance.device.manage',
-  'attendance.device_health.read',
-  'attendance.import.run',
-  'attendance.ot_authorisation.manage',
-  'attendance.punch.manage',
-  'attendance.queue.manage',
-  'attendance.roster_mismatch.read',
-  'attendance.signed_sheet.read',
-  'attendance.sync_status.read',
-  'attendance.travel_matrix.manage',
   // phase 5 — payroll (A-7 «أنواع الإجازات» is P5’s too)
   'disbursement.payment_instruction.manage',
   'org.leave_type.manage',
@@ -150,9 +136,12 @@ describe('every screen is gated on a permission that exists', () => {
     ).toEqual([])
   })
 
-  it('every P0, P1 and P2 screen names a permission the matrix actually grants', () => {
+  it('every P0, P1, P2 and P3 screen names a permission the matrix actually grants', () => {
     const landed = screens.filter((screen) => LANDED_PHASES.has(screen.phase))
-    expect(landed.length, 'the three landed phases own 32 of the 81 screens').toBe(32)
+    expect(landed.length, 'the four landed phases own 48 of the 81 screens — P3 added its ' +
+      'sixteen (A-15, A-17, A-20 and T-1…T-13) when P3-T03a landed the attendance permission ' +
+      'catalogue. There is no T-14: its component belongs to P3-T17, and a registry row without ' +
+      'a component fails render.test.tsx, which no count can fix (PD-144)').toBe(48)
 
     // `can()` fails closed, so a code no role holds hides the screen from EVERYBODY —
     // including the roles the matrix grants it to — and the failure is indistinguishable

@@ -22153,6 +22153,8 @@
  ],
  "expected": {
   "rows": 1708,
+  "header_rows": 37,
+  "blank_rows": 72,
   "blocks": 37,
   "punches": 1560,
   "check_in": 798,

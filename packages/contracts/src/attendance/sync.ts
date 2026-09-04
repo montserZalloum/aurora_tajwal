@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { dateString, id, secondsObject } from '../common.js'
+import { dateString, id } from '../common.js'
 import type { AttendanceType, SecondsObject } from '../common.js'
 import { adjustRecordSchema, manualEntrySchema } from './record.js'
 import type { GridTotals, SuggestedFillRow } from './grid.js'
@@ -454,30 +454,29 @@ export const syncCommandSchema = z.discriminatedUnion('kind', [
     kind: z.literal('manual_entry'),
     captured_at: instantString,
     reference_slice_id: id,
-    payload: manualEntrySchema,
     /**
-     * What the DEVICE'S CACHED SLICE suggested for this day (`SliceRosterDay`). It rides
-     * with the command because §2.15's «re-validated against the authoritative roster»
-     * needs TWO numbers: on replay the server re-walks `suggest(contract, entry_date)` and
-     * raises `stale_reference_disagreement` when the walk disagrees with what the
-     * supervisor was actually shown. A re-walk with nothing to compare against agrees with
-     * itself every time, which is the failure dressed as a pass.
+     * `suggested_seconds` and `accepted_suggestion` USED TO RIDE HERE, beside the payload.
+     * PD-140 moved them INSIDE `manualEntrySchema`, because the online create path needed
+     * exactly the same two facts and there was nowhere to put them: `POST /attendance/manual`
+     * could not express «the supervisor accepted the suggestion» at all, and `'مقترح'` was
+     * therefore unreachable except through this offline envelope — a desktop screen routed
+     * through the PWA's surface, which is backwards (R-23).
      *
-     * WRAPPED, though the slice handed it over bare. `SuggestedFillRow.suggested_seconds`
-     * is a raw integer — the grid's one documented exception — and every duration that
-     * crosses the wire in a REQUEST is `{ seconds }` (CONVENTIONS §3, INV-5), including
-     * `attendance_record.suggested_seconds` as `record.ts` mirrors it. The device wraps the
-     * integer it cached; it does not convert it, and there is nothing here to round.
+     * They are NOT declared in both places. Two statements of one number let the server
+     * choose which one the operator meant, which is the hazard `adjustRecordSchema`'s own
+     * superRefine refuses in words one file away. The rationale that used to live here still
+     * holds and now sits on the payload's fields: §2.15's «re-validated against the
+     * authoritative roster» needs TWO numbers — what the device's cached slice SHOWED, and
+     * what a fresh `suggest(contract, entry_date)` walk answers on replay — because a
+     * re-walk with nothing to compare against agrees with itself every time, which is the
+     * failure dressed as a pass.
+     *
+     * The wrapping note also still holds: `SuggestedFillRow.suggested_seconds` is a raw
+     * integer (the grid's one documented exception) while every duration crossing the wire
+     * in a REQUEST is `{ seconds }` (CONVENTIONS §3, INV-5). The device wraps the integer
+     * it cached; it does not convert it, and there is nothing here to round.
      */
-    suggested_seconds: secondsObject.nullable().default(null),
-    /**
-     * True when the supervisor accepted «المقترح» unchanged. The server maps it to
-     * `source_flag = 'مقترح'` — UNLESS the slice was stale, in which case the record is
-     * `'يدوي'` regardless. The device does not get to assert its own freshness; that is
-     * the server-authoritative rule applied to the one field a stale device would get
-     * wrong, and FR-ATT-11's underline is what a reader sees it through.
-     */
-    accepted_suggestion: z.boolean().default(false),
+    payload: manualEntrySchema,
   }),
   z.strictObject({
     idempotency_key: idempotencyKey,

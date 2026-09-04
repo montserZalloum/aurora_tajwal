@@ -685,6 +685,221 @@ export async function seedAssignmentFixture(
   }
 }
 
+// ------------------------------------------------------------------ roster cover
+//
+// PD-137. Phase 3's records need a roster before they mean anything, and the reason is
+// not documentation: `0301_attendance_record.sql:289-297` is an AFTER INSERT/UPDATE
+// STATEMENT trigger that sets `out_of_roster` from `rostering_day()` for every row a
+// statement writes, and `PayableOutOfRosterGate` (`contracts/src/attendance/record.ts:547-566`)
+// withholds the WHOLE day's payable seconds while `out_of_roster` is true and
+// `out_of_roster_accepted_by` is NULL. So a record seeded without a roster does not fail
+// — it silently lands `payable_seconds = 0`, and the likeliest reading of that zero is
+// that the spec's expectation was wrong. Eight phase-3 specs are required to build their
+// cover through this builder for exactly that reason.
+
+/** The one thing every hours-per-day here must be: a shift type whose nominal seconds match. */
+const COVER_SHIFT_BY_HOURS: Readonly<Record<number, keyof ShiftTypesFixture>> = {
+  8: 'officeId',
+  12: 'dailyId',
+  16: 'guardId',
+}
+
+/**
+ * A short, deterministic, base32-safe tag. Hex is `0-9a-f`, and uppercased that is inside
+ * the alphabet `fixtureId` keeps, so nothing collapses to `'0'` on the way through.
+ */
+function coverTag(...parts: readonly string[]): string {
+  return createHash('sha256').update(parts.join('|')).digest('hex').slice(0, 8).toUpperCase()
+}
+
+export type RosterCoverFixture = {
+  shiftTypeId: string
+  patternId: string
+  assignmentIds: string[]
+}
+
+export type SeedRosterCoverOptions = {
+  contractIds: readonly string[]
+  /** `yyyy-MM`. The cover is exactly this month — see the segment's half-open range below. */
+  period: string
+  /** Per WORK day. 8 by default; 12 for the suggested-fill case; 16 is the guard shift. */
+  hours?: number
+  /** ISO weekdays that are rest. EMPTY by default — the whole month is covered. */
+  restWeekdays?: readonly number[]
+  /** Defaults to the contracts' own site, which they all have to share. */
+  siteId?: string
+}
+
+/**
+ * A roster the given contracts are actually on for a month — shift type, pattern, days,
+ * and one dated segment per contract.
+ *
+ * It composes the builders above rather than writing SQL of its own:
+ * `seedShiftTypesFixture`, `weekdayMonth` + `seedPatternFixture` (which writes the
+ * `pattern_day` rows through `seedPatternDays` in one statement), and
+ * `seedAssignmentFixture` per contract.
+ *
+ * **The constraints it satisfies:**
+ *
+ *   · `pattern_assignment_no_overlap` (`0200:375-379`) is an EXCLUDE on
+ *     `(employment_contract_id, daterange(valid_from, valid_to, '[)'))`, so the segment is
+ *     the month HALF-OPEN — `[period-01, next month-01)` — not open-ended. Two calls for
+ *     two consecutive months therefore compose, where two open-ended segments would raise
+ *     `23P01`. Calling it twice with the same arguments is free: the ids below are pure
+ *     functions of the arguments and every INSERT beneath is `ON CONFLICT (id) DO NOTHING`.
+ *     Calling it twice for one contract and month with DIFFERENT hours raises `23P01`,
+ *     which is the honest answer — one contract cannot be on two rosters at once.
+ *   · The assignment's `department_id` is the contract's own; migration 0200's trigger
+ *     refuses any other value, and `seedAssignmentFixture` reads it from the contract.
+ *   · `roster_pattern.scope_site_id` is NOT NULL (`0200:218`), so the contracts must
+ *     share a site or the caller must name one. A pattern is scoped to ONE site (BR-14),
+ *     and quietly filing a Shidiya contract against an Attarat pattern is the kind of
+ *     wrong-scope fixture that only surfaces two layers away.
+ *   · `roster_pattern_identity_live` (`0200:243-245`) keys on
+ *     `(legal_entity_id, site, department, code, period_start)`, so the code carries the
+ *     hours and the rest days: two covers of one month at one site that differ only in
+ *     their shape would otherwise collide on it.
+ *   · `roster_pattern_generation_complete` (`0200:237-239`) makes
+ *     `generated_from_cycle_id`, `generator_version` and `crew_offset` all-or-nothing,
+ *     and `authored` is `GENERATED ALWAYS AS (generated_from_cycle_id IS NULL)`. This
+ *     pattern is AUTHORED — its days come from `weekdayMonth`, not from the generator —
+ *     so it names no cycle. See the note below.
+ *   · `pattern_day_rest_is_empty` and `pattern_day_seconds_sane` (`0200:280-282`) —
+ *     `weekdayMonth` gives every work day `hours * 3600` and every rest day 0, so both
+ *     hold for any `hours` in 1…24; the throw below is narrower than that and says why.
+ *
+ * **`restWeekdays` is empty by default, deliberately.** Every other roster in this file
+ * rests Fridays, and a Friday-resting default here would put a record seeded on a Friday
+ * back in exactly the hole PD-137 exists to keep specs out of — intermittently, on one
+ * day in seven, which is worse than never covering at all. A cover covers.
+ *
+ * **`hours` is 8, 12 or 16 and nothing else.** Nothing compares `pattern_day.seconds` to
+ * its `shift_type.nominal_seconds`, so a mismatched pair would be accepted by the
+ * database and would simply be a lie on the row — the pattern demanding ten hours under
+ * a shift type called «نهاري ٨ ساعات». The three values are the seeded types that match
+ * (`seedShiftTypesFixture` above); a fourth means adding a shift type there first.
+ *
+ * **It does not seed a cycle.** `seedCycleFixture` is the one phase-2 builder in this
+ * area that is not composed here: `rostering_day()` walks `pattern_assignment` →
+ * `roster_pattern` → `pattern_day` and never reads `cycle_definition`, and naming a cycle
+ * on an authored pattern would trip the generation CHECK above unless a
+ * `generator_version` and `crew_offset` were invented to go with it — which would then
+ * claim, through the generated `authored` column, that these days came from a generator
+ * that never ran. A spec that needs a generated pattern builds it from
+ * `seedCycleFixture` directly.
+ *
+ * **The last statement is a check, not a seed.** It asks `rostering_day()` — the same
+ * function the trigger asks — whether every contract now has at least one work day in the
+ * period, and throws naming the contract if one does not. A silent zero is the failure
+ * mode this builder exists to prevent, and a builder that could return one while looking
+ * successful would just move the silence one layer up.
+ */
+export async function seedRosterCoverFixture(
+  options: SeedRosterCoverOptions,
+): Promise<RosterCoverFixture> {
+  const contractIds = [...new Set(options.contractIds)]
+  if (contractIds.length === 0) throw new Error('seedRosterCoverFixture: no contracts to cover')
+
+  const hours = options.hours ?? 8
+  const shiftKey = COVER_SHIFT_BY_HOURS[hours]
+  if (!shiftKey) {
+    throw new Error(
+      `seedRosterCoverFixture: hours must be one of ${Object.keys(COVER_SHIFT_BY_HOURS).join(', ')} ` +
+        `— ${hours} has no shift type whose nominal_seconds match, and a pattern day under a ` +
+        'shift type of another length is a row that lies. Add the shift type to ' +
+        'seedShiftTypesFixture first.',
+    )
+  }
+
+  const { rows: contracts } = await ownerPool().query<{ id: string; site_id: string }>(
+    'SELECT id, site_id FROM employment_contract WHERE id = ANY($1::text[])',
+    [contractIds],
+  )
+  if (contracts.length !== contractIds.length) {
+    const found = new Set(contracts.map((row) => row.id))
+    throw new Error(
+      `seedRosterCoverFixture: no employment_contract ${contractIds.filter((id) => !found.has(id)).join(', ')}`,
+    )
+  }
+  const sites = new Set(contracts.map((row) => row.site_id))
+  if (options.siteId === undefined && sites.size > 1) {
+    throw new Error(
+      `seedRosterCoverFixture: the contracts span ${sites.size} sites and a roster_pattern is ` +
+        'scoped to one — name the site, or build a cover per site',
+    )
+  }
+  const siteId = options.siteId ?? contracts[0]!.site_id
+
+  const restWeekdays = options.restWeekdays ?? []
+  const restLabel = restWeekdays.length === 0 ? 'NONE' : [...restWeekdays].toSorted().join('')
+  const shifts = await seedShiftTypesFixture()
+  const shiftTypeId = shifts[shiftKey]
+
+  const pattern = await seedPatternFixture({
+    id: fixtureId(`RCP${coverTag(siteId, options.period, String(hours), restLabel)}`, 1),
+    code: `RC-${options.period}-${hours}H-${restLabel}`,
+    nameAr: `تغطية ${options.period}`,
+    siteId,
+    days: weekdayMonth(options.period, { hours, restWeekdays, shiftTypeId }),
+  })
+
+  const periodStart = dateOf(options.period, 1)
+  const periodEnd = dateOf(options.period, daysInMonth(options.period))
+  const assignmentIds: string[] = []
+  for (const contractId of contractIds) {
+    const assignment = await seedAssignmentFixture({
+      // `siteId` belongs in this tag for the same reason it is in the pattern's tag one line
+      // above: without it, two covers for one contract and period differing only in SITE
+      // resolve to the same fixture id, and the second call's assignment silently keeps
+      // pointing at the FIRST call's pattern.
+      id: fixtureId(`RCA${coverTag(contractId, siteId, options.period, String(hours), restLabel)}`, 1),
+      employmentContractId: contractId,
+      rosterPatternId: pattern.id,
+      validFrom: periodStart,
+      validTo: nextPeriodStart(options.period),
+      reason: `تغطية دوام ${options.period}`,
+    })
+    assignmentIds.push(assignment.id)
+  }
+
+  const { rows: covered } = await ownerPool().query<{ employment_contract_id: string }>(
+    `SELECT DISTINCT employment_contract_id
+       FROM rostering_day($1::text[], $2::date, $3::date)
+      WHERE day_kind = 'work'`,
+    [contractIds, periodStart, periodEnd],
+  )
+  const withCover = new Set(covered.map((row) => row.employment_contract_id))
+  const uncovered = contractIds.filter((id) => !withCover.has(id))
+  if (uncovered.length > 0) {
+    throw new Error(
+      `seedRosterCoverFixture: ${uncovered.join(', ')} still has no work day in ${options.period} ` +
+        '— rostering_day() sees no cover, so the out_of_roster trigger will flag every record ' +
+        'and the payable gate will withhold the whole day (PD-137). Check the contract is ' +
+        'effective in this period.',
+    )
+  }
+
+  // WHAT THIS CHECK IS, EXACTLY: a FLOOR, not a guarantee. It proves each contract has at
+  // least ONE work day somewhere in the period, which catches the real failure — a contract
+  // not effective in this period at all, the shape P3-FIX-02 found in six of the eight sites.
+  // It does NOT prove cover on any particular date, and it cannot: the helper does not know
+  // which dates the caller will write records for. 0301:265-272's trigger evaluates cover PER
+  // DATE (`r.date = c.entry_date`), so with a non-empty `restWeekdays` a record dated on a rest
+  // day is still `out_of_roster = true` — by design, since that is the case
+  // `out-of-roster.spec.ts` exists for. A spec that needs a record IN roster dates it on a
+  // work day.
+  return { shiftTypeId, patternId: pattern.id, assignmentIds }
+}
+
+/** The first day of the month after `period` — the half-open upper bound of one month. */
+function nextPeriodStart(period: string): string {
+  const [year, month] = period.split('-').map(Number)
+  if (!year || !month) throw new Error(`seedRosterCoverFixture: ${period} is not a yyyy-MM period`)
+  return month === 12
+    ? `${year + 1}-01-01`
+    : `${year}-${String(month + 1).padStart(2, '0')}-01`
+}
+
 // --------------------------------------------------------------------- holidays
 
 export type HolidayFixture = {

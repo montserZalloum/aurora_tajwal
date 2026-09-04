@@ -92,8 +92,19 @@ ID_RE = re.compile(r"\[(\d+)\]\s*$")
 # «9.5% من بصمات الشهر خارج أي مناوبة سليمة». Reading this workbook with a
 # regex that matches all 37 headers reproduces that unit's four numbers exactly,
 # and its 706 shifts and 32 over-16-hour spans besides. Recorded as PD-105.
+#
+# `rows` is the sheet's PHYSICAL height and `punches` is what parses; the gap
+# between them is 148, and so — infuriatingly — is `unpaired_naive`. They are
+# unrelated numbers and an author who lands on the wrong one finds it corroborated
+# by the other. `header_rows` and `blank_rows` were computed here from the first
+# commit and thrown away; emitting them gives 1,708 a written derivation and the
+# closing identity below refuses to let the two 148s be confused again (PD-130):
+#
+#   1708 = 1 title + 1 «From … To …» window line + 37 section headers
+#        + 37 column headers + 72 blanks + 1560 punches
 TX_EXPECTED = {
-    "rows": 1708, "blocks": 37, "punches": 1560,
+    "rows": 1708, "header_rows": 37, "blank_rows": 72,
+    "blocks": 37, "punches": 1560,
     "check_in": 798, "check_out": 762,
     "window_start": "2026-07-01", "window_end": "2026-08-01",
     # the cleaning-parameter pathologies, at the PRD's default parameters
@@ -140,22 +151,40 @@ FINGERPRINT_ROWS = {
     68: ("tadamon", 12),
 }
 
-# The four documented presence differences on Phosphate, and the 35 on Tadamon.
-# `pairing-rate.spec.ts` asserts the RATE these produce; they live here so the
-# TypeScript side reads them from the corpus rather than from a comment.
-PRESENCE_DIFFS = [
+# The four presence differences on Phosphate. `presence_differences()` COMPUTES
+# them from the two arrays this script writes and checks them against this list;
+# the list itself is never written. `pairing-rate.spec.ts` asserts the rate they
+# produce — 4 in 1,054 cells (34 ids × 31 days), 99.62 %.
+#
+# THE PREVIOUS VALUE WAS WRONG IN TWO PLACES AND THE TWO ERRORS CANCELLED. It was
+# a verbatim copy of `EXPECTED_PRESENCE`'s phosphate half from
+# `verification-scripts/07/transaction-fingerprint/Transaction_July_2026.py` and
+# had never been run against the arrays it sits next to:
+#
+#   (19, 15, "D") is FALSE. The sheet says 12 hours and the device HAS day 15 —
+#                 a lone 18:11 check-out (row 338) with no check-in before it.
+#   (25, 26, "B") was MISSING. The sheet says 0 and the device HAS day 26 — the
+#                 second of two check-outs at 07:35 and 07:36 (rows 415, 416).
+#
+# Both are the same divergence, in opposite directions. `presence_by_biotime_day`
+# below credits an ORPHAN CHECK-OUT to its own day — a punch is presence — while
+# the verification unit builds `present` from shift entry days, orphan-ins and
+# stray-ins and drops orphan-outs entirely. Neither definition is a defect; they
+# answer different questions. This fixture ships the arrays, so the fixture's own
+# arrays are what its `presence_differences` has to describe (PD-129).
+#
+# The count stayed 4 through both errors, which is exactly how this survived
+# `fixtures.spec.ts`'s `toHaveLength(4)`. That assertion is now a `toEqual`.
+#
+# The unit's other 35 entries (ids 8, 65 and 68, the Tadamon half) were filtered
+# out at the write site and never reached any JSON. They are not reproduced here:
+# they belong to a grid that is a template rather than a record — see the tadamon
+# note at the bottom of this file — and `verification-scripts/07` remains their
+# home and the thing that audits them.
+PHOSPHATE_PRESENCE_DIFFS = [
     # (biotime_id, day, kind)  kind: "D" = the sheet says worked, no punch
     #                                "B" = a punch exists, the sheet says zero
-    (19, 15, "D"), (24, 30, "B"), (32, 27, "D"), (35, 26, "D"),
-    (8, 9, "D"),
-    (65, 5, "D"), (65, 6, "D"), (65, 7, "D"), (65, 8, "D"), (65, 9, "D"),
-    (65, 11, "D"), (65, 14, "D"), (65, 15, "D"), (65, 16, "D"), (65, 19, "D"),
-    (65, 20, "D"), (65, 21, "D"), (65, 22, "D"), (65, 23, "D"), (65, 25, "D"),
-    (65, 3, "B"), (65, 17, "B"), (65, 31, "B"),
-    (68, 1, "D"), (68, 2, "D"), (68, 4, "D"), (68, 12, "D"), (68, 13, "D"),
-    (68, 14, "D"), (68, 15, "D"), (68, 16, "D"), (68, 18, "D"), (68, 26, "D"),
-    (68, 27, "D"), (68, 28, "D"), (68, 29, "D"), (68, 30, "D"),
-    (68, 10, "B"), (68, 24, "B"),
+    (24, 30, "B"), (25, 26, "B"), (32, 27, "D"), (35, 26, "D"),
 ]
 PHOSPHATE_UNCOVERED_ROWS = [8, 13, 16, 22, 27, 40]   # no fingerprint at all
 TADAMON_COVERED_ROWS = [10, 12, 26]                  # the three «يوجد بصمه»
@@ -274,6 +303,13 @@ def read_transaction(path: pathlib.Path) -> dict:
     check("transaction rows", max_row, TX_EXPECTED["rows"])
     check("employee blocks", len(employees), TX_EXPECTED["blocks"])
     check("punch rows", len(punches), TX_EXPECTED["punches"])
+    check("column-header rows", header_rows, TX_EXPECTED["header_rows"])
+    check("blank spacer rows", blank_rows, TX_EXPECTED["blank_rows"])
+    # Every physical row is one of six things, and nothing is left over. This is
+    # the identity that makes `rows` a derivation instead of an assertion — and
+    # the only thing standing between a reader and the OTHER 148 (PD-130).
+    check("physical rows accounted for",
+          2 + len(employees) + header_rows + blank_rows + len(punches), max_row)
     check("window start", window.get("start"), TX_EXPECTED["window_start"])
     check("window end", window.get("end"), TX_EXPECTED["window_end"])
     states = collections.Counter(p["punch_state"] for p in punches)
@@ -493,6 +529,47 @@ def worked_days(row: dict) -> list[int]:
     return out
 
 
+def presence_differences(presence: dict[str, list[int]], rows: list[dict],
+                         id_to_row: dict[str, int]) -> list[dict]:
+    """The `الدوام` grid against the fingerprint, cell by cell — COMPUTED.
+
+    The two inputs are the two arrays this script writes into the fixtures a few
+    lines below: `presence_by_biotime_day` and the grid's own `days`. Nothing is
+    copied from anywhere, so the number a spec reads and the derivation that
+    produced it cannot come apart — which is what happened to the constant this
+    replaced (PD-129, and the long note on PHOSPHATE_PRESENCE_DIFFS).
+
+    The join is through `row["index"]` — the workbook's OWN row number, which is
+    what `biotime_id_to_row` holds — and never through array position. The rows
+    are not stored in index order and the two orders differ.
+
+    «Worked» is `worked_days()`, this file's single definition of «a non-zero
+    numeric cell». A blank and a `0` make the same claim in these workbooks and
+    the fixture keeps both, but for the presence comparison they are one thing.
+    """
+    by_index = {r["index"]: r for r in rows}
+    out: list[dict] = []
+    for bid in sorted(id_to_row, key=int):
+        row = by_index.get(id_to_row[bid])
+        if row is None:
+            fail(f"presence: id {bid} maps to row {id_to_row[bid]}, not an employee row")
+            continue
+        device = set(presence.get(bid, []))
+        sheet = set(worked_days(row))
+        for day in sorted(sheet - device):
+            out.append({"biotime_id": int(bid), "day": day, "kind": "D"})
+        for day in sorted(device - sheet):
+            out.append({"biotime_id": int(bid), "day": day, "kind": "B"})
+    out.sort(key=lambda d: (d["biotime_id"], d["day"]))
+    check("phosphate presence differences",
+          [(d["biotime_id"], d["day"], d["kind"]) for d in out],
+          PHOSPHATE_PRESENCE_DIFFS)
+    # The denominator `pairing-rate.spec.ts` divides by, derived rather than
+    # asserted: every mapped id contributes every day of the month.
+    check("phosphate presence cells", len(id_to_row) * DOWAM_DAYS, 1054)
+    return out
+
+
 # ══════════════════════════════════════════════════════════════ writers
 def write(path: pathlib.Path, payload: dict) -> None:
     with path.open("w", encoding="utf-8") as f:
@@ -533,7 +610,8 @@ def main() -> int:
                       sorted(tx["employees"], key=lambda k: int(k))],
         "punches": tx["punches"],
         "expected": {**{k: TX_EXPECTED[k] for k in
-                        ("rows", "blocks", "punches", "check_in", "check_out")},
+                        ("rows", "header_rows", "blank_rows", "blocks",
+                         "punches", "check_in", "check_out")},
                      **counts,
                      "oldest_plausible": oldest},
         "presence_by_biotime_day": presence,
@@ -558,10 +636,7 @@ def main() -> int:
         "rows": [{**r, "worked_days": worked_days(r)} for r in ph_rows],
         "biotime_id_to_row": ph_map,
         "rows_without_fingerprint": PHOSPHATE_UNCOVERED_ROWS,
-        "presence_differences": [
-            {"biotime_id": b, "day": d, "kind": k}
-            for (b, d, k) in PRESENCE_DIFFS
-            if FINGERPRINT_ROWS.get(b, ("", 0))[0] == "phosphate"],
+        "presence_differences": presence_differences(presence, ph_rows, ph_map),
         "note": (
             "Attendance DAYS only. The fingerprint settles presence, never hours: "
             "one day in this sheet is rounded to the half hour and the next to the "

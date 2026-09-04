@@ -103,6 +103,8 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 
 2026-09-04 15:15 · P3-T04 (landed) · opus-5 (orchestrator) · 50a8d52 · **the work above was written by the previous session and never committed.** This session's preflight found it uncommitted in the working tree — ~4,100 new lines across nine `api/db/seed/p3/*.ts` and two gate specs, plus 675 lines of diff. Re-verified before landing: `pnpm db:reset && pnpm db:seed` clean and idempotent, `detect_changes()` low risk / 0 affected processes, and `pnpm gate` green on this exact tree (contracts 41, api **101 files / 2,589 tests**, app 37/726). One out-of-brief change was reverted rather than landed — an analysis lane had re-run the FILO verification unit, rewriting its committed report's header path
 
+2026-09-04 19:45 · P3-T03a · opus-5 orchestrator (the rulings, the permission matrix, every fix) + eight implementer lanes and eight Opus reviewers across three workflows · 2625082 · **T03 was blocked on rulings its own plan documents contradicted each other on, so T03 is split: T03a is the shared surface, T03b writes the 62 specs.** The 44-finding contradiction ledger was re-verified against the tree by nine lanes and adversarially critiqued by nine more — 18 agents, ~1,070 tool calls, zero writes. **Not one finding was overturned: 13 upheld, 31 amended in detail — but NINE of the ledger's own recommended resolutions did not survive verification.** Landed: PD-128…PD-164 (37 rulings), nineteen new `gate.md` §2a rows and a new §3a, `spec.md` §2.6's pseudocode rewritten, `tasks.md` gaining a T03a/T03b split and six re-assignments, the contracts corrections, the corpus regenerated through `extract.py`, nineteen fixture helpers across `p0/p1/p2/p3/corpus`, the module surface (barrel + 9 factories + 6 empty modules), and the thirteen attendance permission codes with their 130 matrix rows. Gate green **twice consecutively**: contracts 41, api **101 files / 2,723 tests**, app 37/726
+
 ## P3-T04's four seed lanes (4 Sep 2026) — and what reviewing them found
 
 Four Sonnet lanes wrote one seed loader each against the landed migrations; four Opus critics
@@ -1029,6 +1031,34 @@ Added by this session (4 Sep 2026), landing P3-T04 and running the gate twice.
     Not a blocker for phase 3, and a blocker for anyone who needs `pnpm gate` to mean something on a
     single run: **a red on a phase-0/1/2 file is suspect until re-run.**
 
+**46. The client was told «ستة عشر» review-queue kinds, and PD-146 rules twenty.**
+`docs/answers/2026-09-01-review-queues.md:9` carries a `مثبت` (confirmed) answer sourced to
+`app/src/nav/screens.ts (T-7)`, the exact string PD-146 changes. **T03a deliberately did NOT edit
+that file** — correcting an answer already given to a client is the owner's call and its timing is a
+relationship decision, not a spec commit's side effect. The technical position is settled: `enums.ts`
+declares twenty, `queue.ts:668` and `:709-710` say the rail draws all twenty in `QUEUE_KINDS` order
+with five greyed by `detector_shipped: false`, and `packages/seed-data`'s prototype array — read by
+**six** pages, not one — must grow from seventeen to twenty in P3-T17. **Owner: decide whether and
+how the client is told.**
+
+**47. Both `docs/handoffs/` files were deleted from the working tree during this session, and the
+cause was never established.** They were found as ` D` in `git status` at the start of the first
+implementation wave, restored from `HEAD`, and a guard was left running for the rest of the session —
+which never fired again. **No subagent ran a destructive command**: a regex sweep for `rm`, `git
+clean`, `git checkout`, `git restore`, `git stash`, `shutil`, `os.remove`, `unlink` and `mv` across
+every agent transcript of every workflow returned nothing, and all four lanes of that wave
+independently found the files already missing and fell back to `git show HEAD:`. Recorded because it
+is unexplained, not because it is believed to be a lane's doing — the files are committed, so the
+blast radius was one restore, but a session that had not checked `git status --porcelain` before
+committing would have landed the deletion. **`ORCHESTRATION.md` §3.1's rule earned its keep twice in
+two sessions.**
+
+**48. `pnpm gate` ran green TWICE consecutively on the T03a tree**, with identical counts (contracts
+41, api 101 files / 2,723 tests, app 37/726). That is evidence about this tree, not a refutation of
+carried-forward 45: the owner parked 45 for this session, and two greens do not disprove a flake that
+the previous session measured at roughly one red in two to three runs. **The standing rule holds — a
+red on a phase-0/1/2 file is a re-run candidate before it is a regression.**
+
 ## Handoff notes
 
 One paragraph per finished phase: what the next phase inherits, deviations from `spec.md` and why, parameters left `unconfirmed`.
@@ -1149,6 +1179,22 @@ right in aggregate and wrong in every part.** Carried-forward item 21 is the sam
 phase 3, and it was found by asking that exact question of this gate.
 
 ## Where the next session resumes (phase 3 — attendance, wave 0 and T04 done)
+
+> **P3-T03a HAS LANDED. The next task is P3-T03b — the 62 spec files, twelve waves, three lanes at
+> a time.** Read `docs/phases/DECISIONS.md` PD-128…PD-164 first: they are the rulings every brief
+> must carry, and nine of them REVERSE what
+> `docs/handoffs/2026-09-04-p3-t03a-shared-surface.md` §C recommends. **Where that document and a PD
+> disagree, the PD wins** — it was written after eighteen agents re-verified all 44 of its findings
+> against the tree. The file list and the wave order in its §D still stand, minus `t14` (P3-T17) and
+> half of `c10` (phase 7), and `tasks.md`'s new §P3-T03a records every re-assignment.
+>
+> **What T03a already wrote, so no spec lane writes it again:** nineteen fixture helpers across
+> `p0/p1/p2/p3/corpus` (so no spec-writing lane touches a fixture file at all), the attendance
+> barrel with nine throwing factories, six empty Nest modules, and the thirteen attendance
+> permission codes. A spec's red must be a 404 on a route nothing serves or an explicit
+> `not implemented yet — P3-Tnn` throw — **never a fixture error**.
+>
+> The two documents below remain the record of how this task came to exist.
 
 > **START WITH `docs/handoffs/2026-09-04-session-handoff.md`.** It carries this session's three
 > outcomes — T04 found unlanded and landed as `50a8d52`; the gate running red-green-red on one

@@ -176,8 +176,11 @@ device_alert(id, device_id, kind, raised_at, cleared_at NULL, notified_role_id)
 travel_time_matrix(site_a_id, site_b_id, minimum_minutes int NOT NULL, source,
                    PRIMARY KEY (site_a_id, site_b_id), CHECK (site_a_id < site_b_id))
     -- A-20 / FR-ATT-5. Symmetric by construction (ordered pair). Sites absent from the
-    -- matrix or without site.geo do not participate (§5.3.5). Seed from site.geo great-circle
-    -- distance ÷ 70 km/h, editable; source ∈ {computed, edited}.
+    -- matrix or without site.geo do not participate (§5.3.5). Seeded from site.geo as
+    -- haversine × ROAD_FACTOR 1.35 ÷ AVG_ROAD_SPEED_KMH 65 (PD-123, PD-150), editable;
+    -- source ∈ {computed, edited}. The ÷ 70 km/h great-circle form in 0304's COMMENT is the
+    -- earlier one and is NOT what the estate carries: Shidiya↔Sahab is 270 min under the
+    -- seeded formula, which is spec §6's own figure. No spec takes a number from this prose.
 
 daily_sheet(id, legal_entity_id, site_id, department_id, sheet_date, template_id NULL, status,
             supervisor_signed_by NULL, supervisor_signed_at NULL,
@@ -262,10 +265,10 @@ Parameters resolve through the rules engine (`grace_policy` carries the windows;
 
 | Rule | Default | Observed (C1) | Behaviour | `cleaning_action` |
 |---|---|---|---|---|
-| Same-state duplicates within a window | 3 min | 49 | later punch `cleaning_state = collapsed_duplicate` | `collapsed` |
+| Same-state duplicates within a window | 3 min | **48** in the file, of which **45** can be collapsed (PD-128) | later punch `cleaning_state = collapsed_duplicate` | `collapsed` |
 | Sub-minute in/out noise pairs | 5 min | 13 (TEJ465 16:51→16:52, C2) | both `discarded_noise` | `discarded` |
-| Orphan punches | — | 172 unpaired of 1,560 (~11 %) | **review queue with aging. Never dropped.** | `queued` |
-| Over-long spans | > 20 h | up to 20.7 h | pair created, flagged; never auto-closed | `flagged` |
+| Orphan punches | — | **148** unpaired of 1,560 (~9.5 %) — 12 orphan-in + 56 orphan-out + 80 stray-in (PD-105) | **review queue with aging. Never dropped.** | `queued` |
+| Over-long spans | > 20 h | **13 spans over 20 h, up to 25.87 h** — eleven of them biotime_id 32 (PD-136) | pair created, flagged; never auto-closed | `flagged` |
 | Roster-aware pairing | oldest pending in ≤ 20 h | 99.6 % validated | auto-pair; residue queued | `paired` |
 | Punch-state alternation | — | 1,318 correct vs 14 breaches | monitored, `punch_state_breach` item | `monitored` |
 
@@ -275,20 +278,36 @@ Every action is a row; a test asserts no punch leaves `kept` without one. C6 (ع
 
 ```
 pair(person, punches sorted by punched_at, roster):
-    pending := null
+    pending := []                      # a LIST, not one slot — see PD-134
     for p in punches (cleaning_state = kept):
         if p.state = check_in:
-            if pending and (p.punched_at − pending.punched_at) ≤ 20h and roster expects an out before p:
-                close pending with no out → queue(unpaired_punch, suggested_out = roster window end)
-            pending := p
+            pending.append(p)          # never overwrite: §2.5 says a punch is never dropped
         else:  # check_out
-            if pending is null: queue(orphan_out); continue
-            if p.punched_at − pending.punched_at > 20h: pair + flag(over_20h_span)
-            pair(in = pending, out = p, entry_date = amman_date(pending.punched_at),
-                 duration_seconds = exact difference, method = state_machine | roster_window)
-            pending := null
-    if pending: queue(unpaired_punch)
+            if pending is empty: queue(orphan_out); continue
+            ok := [q in pending where (p.punched_at − q.punched_at) ≤ 20h]
+            if ok is empty:            # every candidate is too old to close
+                pair(in = pending[0], out = p, …) + flag(over_20h_span)
+                displaced := pending[1:]
+            else:
+                pair(in = ok[0], out = p, entry_date = amman_date(ok[0].punched_at),
+                     duration_seconds = exact difference, method = state_machine | roster_window)
+                displaced := every q in pending strictly before ok[0]
+            for q in displaced: queue(stray_in, suggested_out = roster window end)
+            pending := []
+    for q in pending: queue(unpaired_punch)
 ```
+
+**This block was rewritten under PD-134 and the reason is worth keeping.** It previously held a
+single `pending` slot overwritten unconditionally on every new check-in, which contradicted §2.5's
+«never dropped» in the same document — and not theoretically: on the July corpus that branch
+**deletes nine specific punches** regardless of roster (id 11 row 68, id 12 row 129, id 19 row 327,
+id 24 rows 356/384/409, id 32 row 652, id 34 row 734, id 65 row 1556). §2.5's own table above
+already said «oldest pending in ≤ 20 h», which is what `extract.py:372-395` implements and what the
+block now says; only the code was wrong. Two consequences for anyone asserting against it: the
+**shift count is invariant** between a one-slot and a list machine — both give 706, because a
+check-out pairs iff at least one unconsumed check-in precedes it — so the two rules can only ever
+disagree about **which day** a shift lands on (263 naive vs 265 oldest-plausible) and how the 148
+residue **decomposes** (12 + 56 + 80 under this rule; a one-slot machine has no concept of a stray).
 
 `roster_window` is used when Punch State alone is untrustworthy (analysis §7.2 inference 2): the pending-in's expected shift window from phase 2's `pattern_day` and `shift_type` decides whether a same-state punch is a duplicate or a new shift. A shift crossing midnight is one pair on its entry day (260 in July; 9 across July→August, e.g. ناجح 31-07 17:44 → 01-08 06:00 → 31 July). `confidence` ∈ {machine, roster_assisted, manual}.
 
@@ -411,7 +430,7 @@ Envelope, idempotency, trace ids, pagination as `CONVENTIONS.md` §4. All under 
 |---|---|---|
 | `POST /imports` | multipart `{file, source_kind, device_id?, site_id?}` → `import_batch` + `job_id` | checksum duplicate → 200 with `result: duplicate`; cleaning runs as a job with SSE progress |
 | `GET /imports?site=&status=` · `GET /imports/{id}` · `GET /imports/{id}/cleaning-report` · `POST /imports/{id}/rerun` | | the report = `cleaning_action` rows grouped by rule + quarantined punches |
-| `GET /punches?person=&date=` · `GET /punches/unresolved?device=&period=` · `POST /punches/pair` | `{in_event_id, out_event_id, reason_code_id, note}` | manual pairing → `pairing_method = manual`, `cleaning_action(manual_pair)` |
+| `GET /punches?person=&date=` · `GET /punches/unresolved?device=&period=` · `POST /punches/pair` | `{in_event_id, out_event_id, reason_code_id, note}` → `pairing_method = 'manual_pair'` (PD-135; `'manual'` is refused by `punch_pair_manual_has_no_events` when either event id is present) | manual pairing → `pairing_method = manual`, `cleaning_action(manual_pair)` |
 | `GET /attendance/grid?department=&period=` | → `{groups: [{person, alerts, totals, rows: [{contract, cells: [{day, hours, kind, source, adjusted, crosses_midnight, locked, out_of_roster, record_id}], totals}]}], column_totals, total_row_count, locked_days}` | the T-1 payload; hours are strings with 1 dp or `null` |
 | `POST /attendance/manual` | `{contract_id, entry_date, in_at, out_at, reason_code_id?, note?}` → record | PD-12; 409 if a record exists (use `PUT`) |
 | `PUT /attendance/{id}` | `{kind, to_seconds | in_at/out_at, reason_code_id, note}` → record + adjustment | reason required; ceiling check; 422 above ceiling without an override |
@@ -420,14 +439,16 @@ Envelope, idempotency, trace ids, pagination as `CONVENTIONS.md` §4. All under 
 | `POST /attendance/{id}/accept-out-of-roster` | `{reason_code_id?}` | supervisor permission |
 | `GET /attendance/person-month?person=&period=` | → per-contract strips + person-day totals + alerts | T-4 |
 | `GET /attendance/roster-vs-actual?department=&period=` · `?person=&period=` | → T-14 payload | |
-| `GET /attendance/mismatch?scope=&period=&tolerance=` | → T-13 rows | |
+| `GET /api/attendance/mismatch?period=&site=&department=&person=&contract=&tolerance_seconds=&mismatch_only=` | → T-13 rows | **Take the shape from `mismatchQuerySchema` (`grid.ts:684-700`), never from this row's earlier prose: it is a `strictObject` with no `scope` and no `tolerance`, and `tolerance_seconds` is integer SECONDS while T-13's slider is in hours. PD-159** |
+| `GET /api/overtime-authorizations/policy-report?period=` | → `OtPolicyReportResponse` (`authorisation.ts:649-685`) | Added under PD-145 — the type was fully declared and no row returned it, so `per-department-policy`'s «`not_required` appears on the completeness report» was unwritable as HTTP |
+| `GET /api/attendance/{id}` | → one record with its history | Added under PD-145. **The shape is still open**: this path appears nowhere in `packages/contracts` — no query schema, no response type, no history type — so `t08` names the missing endpoint in its own header rather than inventing a shape a wiring lane must then guess at |
 | `GET /review-queue?kind=&age=&overdue=&assigned=&site=&department=` · `GET /review-queue/{id}` | → items with `evidence`, `candidates`, `due_at`, `blocks_close` | |
 | `POST /review-queue/{id}/assign` · `/defer` · `/escalate` · `/resolve` | `{assignee}` · `{until, reason_code_id}` · `{}` · `{resolution_kind, resolution_ref, reason_code_id?, note?}` | audited; resolve validates `resolution_kind` per kind |
 | `POST /overtime-authorizations` | multipart `{document, scope_kind, scope_ref, department_id, from_date, to_date, hours_ceiling?, reason_code_id, requested_by}` → row | **document REQUIRED** (422 without it, and the schema would reject it anyway) |
 | `GET /overtime-authorizations?scope=&period=` · `POST /overtime-authorizations/{id}/revoke` · `GET /overtime/unauthorised?scope=&period=` | | |
 | `GET /devices` · `POST /devices` · `PUT /devices/{id}` · `GET /devices/health` · `POST /devices/{id}/pull` · `GET/PUT /devices/alert-rules` | | pull → `device_pull`; no credentials → `skipped_no_credentials` |
 | `GET /travel-matrix` · `PUT /travel-matrix` | `[{site_a, site_b, minimum_minutes}]` → matrix | symmetric; audited |
-| `GET /daily-sheets?department=&date=` · `GET /daily-sheets/{id}/print` · `POST /daily-sheets/{id}/sign` | | supervisor signature here; client in phase 6 |
+| `GET /api/daily-sheets?department=&date=` · `GET /api/daily-sheets/{id}/print` · `POST /api/daily-sheets/{id}/sign` | | supervisor signature here; client in phase 6. **Assigned to P3-T13 with `SyncModule` under PD-145** — the three routes were in no task's file list, and `0305` is one migration. Note the verbs: printing is a GET, signing is a **POST** |
 | `GET /sync/reference-data?site=&department=&as_of=` | → slice + `generated_at` | returns its own age |
 | `POST /sync/outbox` | `{device_client_id, commands: [{idempotency_key, kind, payload, captured_at, reference_slice_id}]}` → `[{idempotency_key, result, record_id?, conflict_item_id?}]` | idempotent per key; conflicts queued |
 | `GET /sync/status?device_client_id=` | → receipts, last sync | |
@@ -454,7 +475,7 @@ Hooks live in `app/src/api/attendance.ts`, `devices.ts`, `authorisations.ts`, `s
 ## 6. Seeds and fixtures
 
 - **Corpus fixtures** (extracted once by Python in the venv, committed as JSON under `api/test/fixtures/corpus/`): `transaction-july.json` (every punch row of `Transaction_July_2026.xlsx` with the section-header employee id, department, device serial; plus the expected pathology counts: 798/762, 172, 49, 13, 260, 9); `filo-aug.json` (the 213 FILO rows and the reconstructed night pairs from the new unit); `phosphate-july-cells.json` (the daily attendance cells of `Phosphate_Salary_7_2026.xlsx` for the 36 BioTime employees, from `verification-scripts/07/transaction-fingerprint/`); `tadamon-site-vs-salary.json` (C8). The extraction script lives in `verification-scripts/08-filo/` and `api/test/fixtures/corpus/extract.py`; the JSON is the test input, the xlsx never is (CI has no openpyxl).
-- **Corpus identities** for the gate: the tests create their own `person` + `person_identifier(kind = biotime_id, scope = device)` rows for the 36 BioTime IDs and the 120 FILO badges from the fixtures (the seed population is fictional and must not be linked to real names); the Attarat device and the two Phosphate devices are created by the test with their real serials.
+- **Corpus identities** for the gate: the tests create their own `person` + `person_identifier(kind = biotime_id, scope = **site**)` rows (PD-133 — both Phosphate readers are one installation at one site, and 17 of the 37 ids punch on both, so device scope quarantines 156 punches) for the **37** BioTime IDs (PD-131; `gate.md:93` — 34 of them map to Phosphate salary rows, which is a different count) and the 120 FILO badges from the fixtures (the seed population is fictional and must not be linked to real names); the Attarat device and the two Phosphate devices are created by the test with their real serials.
 - **Seed additions** (`packages/seed-data` → `api/db/seed`): `device` from `DEVICES` (ten devices with sites, models, poll minutes), `device_alert_rule` (silent 6 h → operations), `travel_time_matrix` computed from `site.geo` for the eight seed sites (Shidiya ≈ 270 min from Amman-side sites, Attarat ≈ 135), `import_batch` history from `IMPORT_BATCHES`, `queue_sla` values aligned to PRD §4.3 (48 h, department head; `blocks_close` true only for `unauthorised_overtime` and `negative_rest_gap` — the prototype's other `true`s are dropped), a generated month of punches and records for every seed contract (deterministic, `seeded()`), a few authorisations with a placeholder PDF document, ten open items per queue kind.
 - **Performance dataset**: `api/test/perf/seed-attendance.ts` generates the shutdown department at 456 contracts × 31 days (≈ 14,136 records, ≈ 30k punches) plus a three-year `punch_event` history (~2.9M rows) for the partition and import budgets; not committed.
 - **Offline fixtures**: a recorded reference slice, a seven-day outbox script (day 4 = app restart, day 5 = stale slice past the window, day 6 = a central edit that conflicts).

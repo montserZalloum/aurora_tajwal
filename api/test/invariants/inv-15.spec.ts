@@ -19,7 +19,7 @@ import { ownerPool } from '../setup.js'
  * once fork() exists; here we prove the database refuses the edit at all.
  */
 
-const RESTRICT_VIOLATION = '2F004' // raise_exception maps to P0001 unless ERRCODE is set
+const RESTRICT_VIOLATION = '23001' // restrict_violation, as inv-02-no-write-path.spec.ts:224 has it
 
 async function seedActiveSet(): Promise<{ setId: string; ruleId: string; templateId: string }> {
   const setId = '01RULESETACTIVE00000000001'

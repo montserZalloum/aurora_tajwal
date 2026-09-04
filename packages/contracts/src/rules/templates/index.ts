@@ -82,8 +82,13 @@ export { restDayMultiplierParameters } from './rest_day_multiplier.js'
 export type { RestDayMultiplierParameters } from './rest_day_multiplier.js'
 export { restProrationParameters } from './rest_proration.js'
 export type { RestProrationParameters } from './rest_proration.js'
-export { roundingParameters, ROUNDING_STEP_SECONDS } from './rounding.js'
-export type { RoundingParameters, RoundingGranularity } from './rounding.js'
+export {
+  roundingParameters,
+  ROUNDING_GRANULARITIES,
+  ROUNDING_APPLIED_AT,
+  ROUNDING_STEP_SECONDS,
+} from './rounding.js'
+export type { RoundingParameters, RoundingGranularity, RoundingAppliedAt } from './rounding.js'
 export { ssAllocationParameters } from './ss_allocation.js'
 export type { SsAllocationParameters } from './ss_allocation.js'
 export { ssPolicyParameters } from './ss_policy.js'

@@ -47,7 +47,7 @@ Module boundaries follow PRD §2.3 **exactly**: each module exposes one `index.t
 | Sessions / cache | Postgres (no Redis on the single-VPS deployment) |
 | Object storage | `ObjectStore` interface; local-volume adapter now (attachments on a volume separate from the DB disk), S3-compatible adapter later |
 | Auth | local identity provider, argon2 password hashes, signed cookie sessions, two realms (`staff`, `external`); MFA hook reserved |
-| Tests | Vitest everywhere; API tests run against a real Postgres (`tajwal_test`), migrations applied once per run, tables truncated per file |
+| Tests | Vitest everywhere; API tests run against a real Postgres (`tajwal_test`), migrations applied once per run, **tables truncated per TEST** (`api/test/setup.ts`'s `beforeEach` — this row said «per file» until PD-147 corrected it, and the grain decides how a heavy corpus spec is structured: `beforeAll` data is truncated out from under the first `it()`) |
 | Lint | oxlint (already in `app/`) + `lint:money` (a TypeScript-AST check banning bare arithmetic and `round`/`toFixed` on `Money`/`Hours`) + a CI grep for forbidden column names (`INV-2`) |
 | Frontend data | TanStack Query v5, React Hook Form, Zod; a typed `api` client in `app/src/api/` generated from `packages/contracts` |
 | PDF / Excel | Playwright (headless Chromium) / ExcelJS — phase 8 |

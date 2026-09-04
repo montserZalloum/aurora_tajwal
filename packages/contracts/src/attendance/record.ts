@@ -213,6 +213,38 @@ export type AttendanceAdjustmentRow = {
  * binding: manual entry is FROM-TO, like BioTime, never total hours. A supervisor who can
  * only type «11.5» has already made the rounding decision, off the record, in his head.
  *
+ * TWO WAYS TO SAY THE SAME THING, AND EXACTLY ONE PER CALL — the shape `adjustRecordSchema`
+ * already uses sixty lines below, and deliberately NOT a discriminated union, so this file
+ * teaches one pattern for «a total, or a clock, never both» rather than two:
+ *   · `in_at` + `out_at` — the from-to entry. The default, and the only shape a day with
+ *     punches behind it may ever use.
+ *   · `seconds` — the payable total, for the two kinds of day that have NO clock times to
+ *     type at all.
+ * PD-140 settles PD-126's internal disagreement in favour of the second path, and the
+ * second path does not weaken the first. The two days are:
+ *   · a totals-only site (spec §8, Cementra): the sheet records a day sum and there is no
+ *     in-time and no out-time anywhere behind it. §2.12's paste of a bare number onto a
+ *     blank day is the same act arriving from the grid.
+ *   · «المقترح» accepted unchanged (§2.10): the roster suggests a NUMBER OF HOURS, not a
+ *     pair of instants — the seeded مقترح row is `device_seconds 0`, `manual_in_at NULL`,
+ *     `punch_pair_id NULL`. With `in_at`/`out_at` required, accepting a suggestion forces
+ *     the caller to INVENT two times, which is PD-12's off-the-record rounding decision
+ *     arriving from the other side.
+ *
+ * WHAT THIS SCHEMA CANNOT CHECK ABOUT THE TOTALS PATH, AND WHO CHECKS IT INSTEAD (P3-T11).
+ * Not «is the body well-formed» — that is below — but «is this DAY allowed to have no
+ * times». `attendance_record.times_unknown` is a READ field in this package and a request
+ * field nowhere — `AttendanceRecordRow`, `PersonDayContribution` and `PersonMonthDayCell`
+ * here, plus `grid.ts`, `sync.ts` and `device.ts`; a Zod schema sees a request body and can
+ * no more see that column than it can see the database.
+ * So a `seconds` body for a site that is not totals-only is a SERVICE-level 422, and the
+ * refinement below answers only the question a body can answer: either `seconds` or
+ * `in_at`/`out_at`, never both, never neither. The same task owes the other half:
+ * `0301:105-106` (`attendance_record_times_unknown_has_no_times`) forbids a totals-only
+ * row a `punch_pair` while spec §2.11 makes the synthesised `punch_pair(method = manual)`
+ * mandatory for from-to, so the totals path is a SECOND service write path that creates no
+ * pair — not a branch inside the first one.
+ *
  * `in_at` / `out_at` ARE CLOCK TIMES (`HH:mm`), not instants, and that is a deliberate
  * reading of §4's `{contract_id, entry_date, in_at, out_at}`:
  *   1. `entry_date` is already in the payload. If the times were instants the date would be
@@ -239,6 +271,7 @@ export type AttendanceAdjustmentRow = {
  *     because the caller's next move is `PUT /attendance/{id}` and it needs the id.
  *   · whether the contract is active on `entry_date`, and whether the date is inside a
  *     closed period.
+ *   · whether the site records totals rather than times — the 422 above, owed by P3-T11.
  * The endpoint takes `Idempotency-Key` like every mutating endpoint (CONVENTIONS §4); the
  * offline outbox replays this exact payload as a `manual_entry` command.
  */
@@ -246,8 +279,33 @@ export const manualEntrySchema = z
   .strictObject({
     contract_id: id,
     entry_date: dateString,
-    in_at: timeString,
-    out_at: timeString,
+    /** The from-to path. Both or neither — the refinement below is what makes «both» bind. */
+    in_at: timeString.optional(),
+    out_at: timeString.optional(),
+    /**
+     * The totals path, as `{ seconds }` — the same shape as `adjustRecordSchema.to_seconds`
+     * and as every other duration in this module, for the same reason: a bare integer is the
+     * one shape a caller holding an `Hours` cannot send, and what it reaches for instead is
+     * decimal hours in a JS number. ≤ 24 h, checked in the refinement rather than by a local
+     * copy of `secondsObject` carrying its own bounds.
+     */
+    seconds: secondsObject.optional(),
+    /**
+     * True when the supervisor accepted «المقترح» unchanged (§2.10). The server maps it to
+     * `source_flag = 'مقترح'` — UNLESS the reference the client was shown was stale, in
+     * which case the record is `'يدوي'` regardless; the client does not get to assert its
+     * own freshness. Same rule and same wording as the offline envelope's copy
+     * (`sync.ts`), which rode outside the payload only because the payload had no room
+     * for it until now.
+     */
+    accepted_suggestion: z.boolean().default(false),
+    /**
+     * What the client was SHOWN by `suggest(contract, entry_date)`, so the server can
+     * re-walk the roster and disagree out loud. A re-walk with nothing to compare against
+     * agrees with itself every time, which is the failure dressed as a pass — §2.15's
+     * `stale_reference_disagreement` needs two numbers, not one.
+     */
+    suggested_seconds: secondsObject.nullable().default(null),
     /**
      * Optional here and mandatory on `PUT`: creating a record that did not exist is not the
      * same act as changing a number somebody already signed. §5.8's reason discipline binds
@@ -257,7 +315,46 @@ export const manualEntrySchema = z
     note: reasonText.nullable().default(null),
   })
   .superRefine((entry, ctx) => {
-    if (entry.out_at === entry.in_at) {
+    const hasTotal = entry.seconds !== undefined
+    const hasIn = entry.in_at !== undefined
+    const hasOut = entry.out_at !== undefined
+
+    if (hasIn !== hasOut) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'a from-to entry needs both in_at and out_at — PD-12 has no half-entry',
+        path: [hasIn ? 'out_at' : 'in_at'],
+      })
+    }
+    if (hasTotal && (hasIn || hasOut)) {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          'send either seconds or in_at/out_at, never both — two statements of one day let the ' +
+          'server choose which one the supervisor meant',
+        path: ['seconds'],
+      })
+    }
+    if (!hasTotal && !hasIn && !hasOut) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'nothing to record: send in_at and out_at, or seconds',
+        path: ['in_at'],
+      })
+    }
+    if (entry.seconds !== undefined) {
+      const { seconds } = entry.seconds
+      if (seconds < 0 || seconds > 86_400) {
+        ctx.addIssue({
+          code: 'custom',
+          message:
+            'seconds must be between 0 and 86400 seconds — a day cannot pay more than a day, ' +
+            'and §2.12 validates a pasted cell the same way',
+          path: ['seconds', 'seconds'],
+        })
+      }
+    }
+    if (hasIn && hasOut && entry.out_at === entry.in_at) {
       ctx.addIssue({
         code: 'custom',
         message:
@@ -463,9 +560,13 @@ export type AcceptOutOfRosterInput = z.infer<typeof acceptOutOfRosterSchema>
  * `granularity` and `applied_at` are the RULE TEMPLATE's own types rather than a second
  * copy of the vocabulary. `rounding` is a rule kind, its parameter schema is
  * `rules/templates/rounding.ts`, and the trace can only ever report a value that a rule
- * could hold — so when phase 3 widens that template (`rules/templates/rounding.ts` admits
- * one granularity and one `applied_at` today, while spec §3 requires four and two; nothing
- * in that file says so yet) this type widens with it and nothing here needs editing.
+ * could hold — so this type widened for free when P3-T04 widened that template from one
+ * granularity and one `applied_at` to spec §3's four and two (`exact_minutes`,
+ * `nearest_quarter`, `nearest_half`, `nearest_hour`; `per_day`, `per_month_total`). Not one
+ * line here was edited to make that happen, which is the whole argument for indexing into
+ * `RoundingParameters` rather than restating the vocabulary: the values live in ONE file,
+ * and `ROUNDING_GRANULARITIES` / `ROUNDING_APPLIED_AT` carry the same two lists as VALUES
+ * for the layers that have to enumerate them.
  *
  * `applied` is the load-bearing field. `applied_at = per_month_total` means the DAY STAYS
  * EXACT and phase 5 rounds the month sum instead; over 26 days the two readings diverge by

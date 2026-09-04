@@ -765,7 +765,9 @@ export type GeographicCheckOutcome =
  * `Transaction_July`»), as a decimal STRING for the same reason money is one: the gate
  * asserts `rate >= target`, and a float that prints `0.98999999` fails a comparison that
  * should pass. The July corpus is the baseline this is measured against — 798 in, 762
- * out, 172 unpaired before cleaning.
+ * out, 148 unpaired before cleaning. That last figure is
+ * `TRANSACTION_JULY.expected.unpaired_naive`; it read 172 here until PD-131 corrected it,
+ * and the fixture is the source of it, never this line.
  */
 export const PAIRED_RATE_TARGET = '0.9900'
 

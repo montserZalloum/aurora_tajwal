@@ -26,6 +26,53 @@ they must run before `0300`.
 
 The file list is wider than the row above named, and each addition has a reason rather than a preference: **`p3/` instead of one `attendance.ts`** because the load is five independent concerns and phases 1 and 2 both already split theirs that way; **the site coordinates** because `site.geo_lat`/`geo_lng` had never been filled and «computed defaults from `site.geo`» had nothing to compute from (PD-123); **two gate specs** because P3-T04 is the task that makes both claims true and a test written in T03 would be a test written after the fact.
 
+### P3-T03a — the shared surface, and what it re-assigns (4 Sep 2026)
+
+**T03 is split.** `P3-T03a` is one orchestrator commit that lands the rulings, the fixtures, the
+module surface and the permission catalogue **before** any spec-writing lane starts; `P3-T03b`
+then writes the spec files, three lanes at a time. `ORCHESTRATION.md` §2.3 and `app.module.ts:60-79`
+both say why, and `P1-FIX-03` and `P2-T03b` are what it exists for.
+
+The T03 row above says «~45 failing specs». **The real number is 62**, and the row's own file list
+is wrong in two places. Both were found by a thirteen-agent analysis and confirmed by eighteen more
+that re-verified every finding against the tree (PD-128…PD-164):
+
+| Moves | From | To | Ruling |
+|---|---|---|---|
+| `app/test/pages/t14.spec.tsx` | P3-T03 | **P3-T17**, which already owns `T14RosterVsActual.tsx`, the `screens.ts` row and the T-7 title | PD-144 — there is no T-14 component, every page spec imports its component directly, and importing a missing file breaks `pnpm typecheck`. There is no way to write a compiling red spec |
+| `c10-checkout-time-kept.spec.ts`, check-out-clock half | P3-T03 | **phase 7**, beside `by_checkout_time` (`README.md:45`) | PD-142 — no AMCO corpus fixture and no CSV parser exist |
+| `c10`, CSV-validator half | P3-T03 | **P3-T05** | PD-142 — the notation check needs no corpus and is what `buildCsvUploadFixture` exists for |
+| `l1`, `l2`, `l5`, `l9` — «tests to make green» | nobody | **P3-T05**, together with `ingestion/csv-upload.parser.ts` | PD-142 — `tasks.md` named only `l8`, so four specs would have been written red with no lane obliged to green them |
+| `GET /api/daily-sheets`, `/{id}/sign`, `/{id}/print` | nobody | **P3-T13**, with `SyncModule` | PD-145 — three §4 routes in no task's file list; `0305` is one migration |
+| `app/test/pwa/outbox-survives-restart.spec.ts`, `degrade-not-refuse.spec.ts` | — | already **P3-T19** (`tasks.md:19`) | recorded so nobody adds them to T03 |
+
+**Rulings that widen an existing lane's brief rather than moving a file:**
+
+- **P3-T05** additionally owns `physical_rows` on `ImportBatchRow`/`CleaningSummary` (PD-130) and the
+  device-wins rule when a `csv_upload` names a device and a site that disagree (PD-141).
+- **P3-T07** must not be briefed before `spec.md` §2.6's rewritten pseudocode is read: the old block
+  kept one `pending` slot and silently dropped nine specific corpus punches (PD-134).
+- **P3-T09** owns the deferral ruling — the escalation job excludes `deferred` and a deferral does not
+  move `due_at` (PD-155, closing carried-forward 34).
+- **P3-T11** owns the second manual write path: a totals-only record creates **no** `punch_pair`
+  (`0301:105-106`) while `spec.md:338` makes the synthesised pair mandatory for from-to, so the totals
+  variant PD-140 adds to `manualEntrySchema` needs a service path of its own, plus a §2.11 amendment.
+  It also owns `drainAttendanceOutOfRoster` (PD-150).
+- **P3-T12** owns two seed fixes: the two-alert loop at `estate.ts:262-272` becomes one alert
+  (PD-154), and `estate.ts:325`'s sentence names the wrong site pair — it claims its figure
+  reproduces «Sahab↔Attarat 270 min» when Attarat↔Sahab is 99 and Shidiya↔Sahab is 270 (PD-150).
+- **P3-T17** owns three string corrections plus a data change: `screens.ts:107`'s «ستة عشر»,
+  `T07ReviewQueues.tsx:197`'s «17» and its rail comment, and — the part that is not a string —
+  the **17-entry `QUEUE_KINDS` array in `packages/seed-data`, read by six pages**, which must gain
+  three entries to reach twenty (PD-146). `tasks.md:50` scopes T17 as «`screens.ts` row + T-7 title»;
+  that cell is widened here, or the fix has no owner.
+
+| Id | Title | Owner | Depends | Files | Done when |
+|---|---|---|---|---|---|
+| P3-T03a | Shared surface: rulings, fixtures, module surface, permissions | orchestrator | T02, T04 | `docs/phases/DECISIONS.md` (PD-128…PD-164), `phase-3-attendance/{gate.md,spec.md,tasks.md}`, `api/test/fixtures/{p0,p1,p2,p3,corpus}/*`, `api/test/fixtures/p3/{attendance-records,sync}.ts`, `api/src/operations/attendance/{index.ts,not-implemented.ts,*.factories.ts}`, `api/src/surfaces/sync/*`, `api/src/app.module.ts`, `packages/contracts/src/attendance/{punch,record,device,queue,authorisation}.ts`, `rules/templates/index.ts`, `contracts/src/index.ts`, `api/test/fixtures/corpus/extract.py` + regenerated JSON, `api/test/authz/{matrix.ts,screen-permissions.spec.ts}`, `api/test/invariants/inv-15.spec.ts` | `pnpm gate` green on an unchanged test count; no spec file written; every ruling in `DECISIONS.md` with its evidence |
+| P3-T03b | The 62 failing specs, 12 waves, 3 lanes at a time | implementer | T03a | the 62 files listed in `docs/handoffs/2026-09-04-p3-t03a-shared-surface.md` §D | every file **red, COMPILING, and red for the right reason** — a 404 on a route nothing serves, or an explicit `not implemented yet — P3-Tnn` throw. **Never a fixture error** |
+
+
 ## Wave 1 — fan out (Sonnet 5 lanes)
 
 | Id | Title | Owner | Depends | Files | Tests to make green | Notes for the brief |

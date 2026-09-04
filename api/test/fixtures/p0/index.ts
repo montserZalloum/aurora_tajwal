@@ -8,6 +8,7 @@ import {
   type TargetingOp,
 } from '@tajwal/contracts'
 import argon2 from 'argon2'
+import { placeholderSha256, placeholderSizeBytes } from '../../../db/seed/p3/placeholders.js'
 import { ownerPool } from '../../setup.js'
 import { SENSITIVE_PERMISSIONS } from '../../authz/matrix.js'
 
@@ -372,15 +373,28 @@ export async function seedUser(options: SeedUserOptions = {}): Promise<{
 export async function seedReasonCode(
   options: { domain?: string; code?: string; requiresNote?: boolean } = {},
 ): Promise<string> {
-  const id = fixtureId(`RSN${(options.code ?? 'ADJ').replaceAll('_', '')}`, 1)
+  // THE DOMAIN IS IN THE ID BECAUSE IT IS IN THE CONFLICT TARGET. `reason_code`'s natural key
+  // is `(domain, code)`, and this INSERT's `ON CONFLICT` says so — but the PRIMARY KEY used to
+  // be derived from the CODE alone. So `{domain:'attendance', code:'ADJ'}` and phase 0's own
+  // `{domain:'payroll', code:'ADJ'}` (gates/p0/override-ledger.spec.ts:132) were two different
+  // rows competing for one id: the second INSERT does not match the conflict target, proceeds,
+  // and raises 23505 on the primary key instead — a fixture error, which is the one failure
+  // mode P3-T03 is forbidden to produce. Phase 3 walks straight into it: every adjustment,
+  // deferral and overtime authorisation reaches for a reason code, and `attendance` is a new
+  // domain over codes phase 0 already used. Found by the P3-T03a fixture review.
+  const domain = options.domain ?? 'payroll'
+  const id = fixtureId(
+    `RSN${domain.replaceAll('_', '')}${(options.code ?? 'ADJ').replaceAll('_', '')}`,
+    1,
+  )
   await ownerPool().query(
     `INSERT INTO reason_code (id, domain, code, name_ar, requires_note)
      VALUES ($1, $2, $3, $3, $4) ON CONFLICT (domain, code) DO NOTHING`,
-    [id, options.domain ?? 'payroll', options.code ?? 'ADJ', options.requiresNote ?? true],
+    [id, domain, options.code ?? 'ADJ', options.requiresNote ?? true],
   )
   const { rows } = await ownerPool().query<{ id: string }>(
     'SELECT id FROM reason_code WHERE domain = $1 AND code = $2',
-    [options.domain ?? 'payroll', options.code ?? 'ADJ'],
+    [domain, options.code ?? 'ADJ'],
   )
   return rows[0]?.id ?? id
 }
@@ -498,4 +512,117 @@ export async function attachCompletenessReport(
     ],
   )
   return id
+}
+
+// --------------------------------------------------------------- stored objects
+//
+// `stored_object` is migration 0008's, so the builder lives here even though its
+// heaviest callers are phase 3's — an import batch's source file, an overtime
+// authorisation's PDF. It was written twice before this existed: inline inside p1's
+// `seedDocumentFixture`, which could not be reused because it also writes a
+// `person_document` and therefore a `person`; and again inside
+// `gates/p1/onboarding.spec.ts`'s fake ObjectStore, which hashes REAL bytes and is
+// therefore a different thing wearing the same SQL (left alone deliberately — it is a
+// landed green test, and its digest is the property it asserts).
+
+export type StoredObjectFixture = {
+  key: string
+  bucket: string
+  sha256: string
+  sizeBytes: number
+}
+
+export type SeedStoredObjectOptions = {
+  /** The PRIMARY KEY — a storage PATH the object store would go and look for, not an id. */
+  key?: string
+  bucket?: string
+  contentType?: string
+  /** The one nullable column on the table. Left NULL rather than invented. */
+  originalName?: string | null
+  uploadedBy?: string
+  sizeBytes?: number
+}
+
+/**
+ * One `stored_object` row — the ledger entry saying a file is out on the volume (PD-2:
+ * no MinIO on a single VPS, so `ObjectStore` writes to a disk separate from the
+ * database's and this table is what records that it did).
+ *
+ * **The constraints it satisfies**, all from `0008_platform.sql:43-53`:
+ *
+ *   · `key` is the PRIMARY KEY, and it is a storage PATH rather than an opaque id (the
+ *     same reading `db/seed/p3/keys.ts:70-75` takes). The INSERT is
+ *     `ON CONFLICT (key) DO NOTHING`, so a second call for one key is free and the two
+ *     callers agree about what that key holds.
+ *   · `bucket`, `sha256`, `size_bytes`, `content_type` and `uploaded_by` are all NOT
+ *     NULL; `original_name` is the only nullable one.
+ *   · `size_bytes` is `BIGINT NOT NULL CHECK (size_bytes >= 0)` — the table's one CHECK.
+ *     A caller passing a negative size gets `23514`, which is a fixture error and is
+ *     therefore the caller's to fix, not something to be clamped away here.
+ *   · `legal_entity_id` is NOT NULL `DEFAULT default_legal_entity_id()`, and is left to
+ *     that default. The function is `SELECT id FROM legal_entity WHERE is_default`
+ *     (`0003_legal_entity.sql:33-35`) — the same row `p1`'s `defaultLegalEntityId()`
+ *     reads, so naming the column explicitly would only be a second way to say it.
+ *
+ * The digest comes from `db/seed/p3/placeholders.ts` rather than from a third scheme of
+ * its own: a real hash function over a FABRICATED identity string, never real bytes and
+ * never `Math.random()`, so it is identical on every run. The
+ * `tajwal-fixture:stored-object:` prefix is this family's own, which is what keeps it out
+ * of the import and overtime-authorisation placeholders' digest space. `sizeBytes` goes
+ * through the same module's `placeholderSizeBytes`; a fixture object has no unit to be
+ * marginal in, so the marginal cost is 0 and the base is the 1024 `seedDocumentFixture`
+ * has written since it was authored — the extraction moves no number.
+ *
+ * The row is read back rather than echoed from the arguments. With `DO NOTHING` an
+ * echoed return would describe a row the database may not hold — a caller reusing a key
+ * would be handed the digest it asked for and the database would hold the first
+ * caller's. `size_bytes` is BIGINT, so it arrives as a STRING (`platform/db/pool.ts:29`
+ * sets an INT8 type parser) and is converted here.
+ */
+let seededStoredObjects = 0
+
+export async function seedStoredObjectFixture(
+  options: SeedStoredObjectOptions = {},
+): Promise<StoredObjectFixture> {
+  const bucket = options.bucket ?? 'fixture-objects'
+  seededStoredObjects += 1
+  // The default key is UNIQUE PER CALL, following `seedUserFixture`'s `seededUsers`
+  // counter (line 288). A constant default plus `ON CONFLICT (key) DO NOTHING` means two
+  // callers that differ only in `contentType` or `sizeBytes` silently share ONE row, and
+  // the second is handed the first's values by the read-back below — which is precisely
+  // the case `inv-21` and `authorisation-document-required` need, since an authorisation
+  // and its revocation are two documents in one test. `stored_object.key` is the PRIMARY
+  // KEY (0008:44), so the collision is silent rather than loud.
+  const key = options.key ?? `${bucket}/fixture-object-${String(seededStoredObjects).padStart(4, '0')}`
+  const sizeBytes = options.sizeBytes ?? placeholderSizeBytes(1024, 0, 0)
+
+  await ownerPool().query(
+    `INSERT INTO stored_object
+       (key, bucket, sha256, size_bytes, content_type, original_name, uploaded_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     ON CONFLICT (key) DO NOTHING`,
+    [
+      key,
+      bucket,
+      placeholderSha256(`tajwal-fixture:stored-object:${bucket}:${key}`),
+      sizeBytes,
+      options.contentType ?? 'application/pdf',
+      options.originalName ?? null,
+      options.uploadedBy ?? 'fixture',
+    ],
+  )
+
+  const { rows } = await ownerPool().query<{
+    bucket: string
+    sha256: string
+    size_bytes: string
+  }>('SELECT bucket, sha256, size_bytes FROM stored_object WHERE key = $1', [key])
+  const stored = rows[0]
+  if (!stored) throw new Error(`seedStoredObjectFixture: no stored_object row for key ${key}`)
+  return {
+    key,
+    bucket: stored.bucket,
+    sha256: stored.sha256,
+    sizeBytes: Number(stored.size_bytes),
+  }
 }

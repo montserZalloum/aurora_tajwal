@@ -14,6 +14,12 @@ import { RosteringCalendarModule } from './operations/rostering/rostering-calend
 import { RosteringDeclarationModule } from './operations/rostering/rostering-declaration.module.js'
 import { RosteringProjectionModule } from './operations/rostering/rostering-projection.module.js'
 import { RosteringFlipModule } from './operations/rostering/rostering-flip.module.js'
+import { AttendanceImportModule } from './operations/attendance/attendance-import.module.js'
+import { AttendanceQueueModule } from './operations/attendance/attendance-queue.module.js'
+import { AttendanceAuthorisationModule } from './operations/attendance/attendance-authorisation.module.js'
+import { AttendanceGridModule } from './operations/attendance/attendance-grid.module.js'
+import { AttendanceDeviceModule } from './operations/attendance/attendance-device.module.js'
+import { SyncModule } from './surfaces/sync/sync.module.js'
 import { LookupsModule } from './kernel/lookups/lookups.module.js'
 import { PriceListModule } from './kernel/org/price-list.module.js'
 import { IamPhase1Module } from './kernel/iam/iam-phase1.module.js'
@@ -77,6 +83,18 @@ import { EventsController } from './platform/sse.js'
   //   RosteringDeclarationModule P2-T08 client declaration · mapping · variance
   //   RosteringProjectionModule  P2-T09 required-hours · roster-hours · transition-days
   //   RosteringFlipModule        P2-T10 flip preview · confirm · events
+  //
+  //   Phase 3 registers SIX modules here EMPTY, before wave 1 starts, for the same reason.
+  //   An empty module registers no controller and therefore no route, so every phase-3 path
+  //   still answers 404 in the real error envelope — which is the correct red for the
+  //   fifty-one spec files that assert against HTTP, and what makes registering them now
+  //   safe. T06, T07 and T08 get no module: they own no HTTP surface of their own.
+  //   AttendanceImportModule        P3-T05 imports · cleaning report · punches
+  //   AttendanceQueueModule         P3-T09 «إجراءات تحت التحقق» and its SLA actions
+  //   AttendanceAuthorisationModule P3-T10 overtime authorisation · policy report
+  //   AttendanceGridModule          P3-T11 T-1 grid · manual entry · paste · المقترح
+  //   AttendanceDeviceModule        P3-T12 devices · pulls · health · travel matrix
+  //   SyncModule                    P3-T13 reference slice · outbox · daily sheets (PD-145)
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     IdentityModule,
@@ -95,6 +113,12 @@ import { EventsController } from './platform/sse.js'
     RosteringDeclarationModule,
     RosteringProjectionModule,
     RosteringFlipModule,
+    AttendanceImportModule,
+    AttendanceQueueModule,
+    AttendanceAuthorisationModule,
+    AttendanceGridModule,
+    AttendanceDeviceModule,
+    SyncModule,
   ],
   controllers: [
     HealthController,

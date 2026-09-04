@@ -616,8 +616,19 @@ export interface OvertimeCoverageReader {
  *
  * A configuration type and not a form: phase 3 ships NO endpoint that sets this date. The
  * write lands with phase 5's `PUT /payroll/settings`, and until then the value arrives by
- * migration or seed — TAJWAL's is NULL, the corpus legal entity's is `2026-08-01` so the
- * parallel-run months evaluate with the gate off.
+ * migration or seed.
+ *
+ * THERE IS ONE LEGAL ENTITY, AND THE SEED SWITCHES ITS GATE ON. This block said «TAJWAL's is
+ * NULL, the corpus legal entity's is 2026-08-01 so the parallel-run months evaluate with the
+ * gate off», and that was wrong twice (PD-158). There is no «corpus legal entity» to hold a
+ * second date: migration 0003 created the one `legal_entity` row and a second is
+ * structurally impossible (`legal_entity_one_default`). And the seed UPDATEs TAJWAL'S OWN
+ * row to `2026-08-01` (`loadAttendanceSettings()`, PD-125), which switches the gate ON for
+ * August — the seeded month, every seeded punch and record, and the month T-1 opens on.
+ * NULL is the pre-go-live DEFAULT, not the seeded state. A spec that assumes either value
+ * instead of setting it is nondeterministic on file order — `setup.ts` preserves
+ * `legal_entity` from truncation and therefore never restores a column — which is what
+ * PD-148's set-run-restore helper exists for.
  *
  * `set_by`/`set_at` are read from the `audit_event`, not from columns 0303 declares: moving
  * this date is the moment 2,971 corpus hours stop being exempt, and «audited» has to mean
@@ -643,8 +654,14 @@ export type OtAuthorizationGateConfig = {
  * would be the system arguing with its owner. But a control switched off in one department
  * and on in twelve is exactly the fact that disappears between one activation and the next
  * audit, so it appears on the report every time, with the hours it let through beside it.
- * gate.md §8 checks this from the other end: A-17's outstanding list is empty for a
- * department set to `not_required` in A-10.
+ * `gate.md:111` (§3's manual item 8) checks this from the other end: A-17's outstanding list
+ * is empty for a department set to `not_required` in A-10. (Phase-3 `gate.md` has no §8; the
+ * earlier citation to one was wrong.)
+ *
+ * PD-145: this type is returned by `GET /api/overtime-authorizations/policy-report?period=`,
+ * which was added to `spec.md` §4 in P3-T03a. It had no row there — the type was fully
+ * declared and nothing produced it, which made `per-department-policy.spec.ts`'s
+ * «`not_required` appears on the completeness report» unwritable as HTTP.
  */
 export type OtPolicyNotRequiredFinding = {
   severity: 'warning'

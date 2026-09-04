@@ -103,9 +103,18 @@ export type SubjectRefByQueueKind = {
    *  that is the granularity the supervisor classifies at. */
   attribution_ambiguous: { person_id: string; entry_date: string }
   /** §2.4. The badge is the subject, not each punch behind it — E-4 sorts a badge queue by
-   *  `punch_count`, and 40 punches from one unknown badge are ONE mapping decision. Scoped
-   *  by device and period because a badge is only unique within a device's own numbering
-   *  (`person_identifier(kind = biotime_id, scope = device)`, phase 1). */
+   *  `punch_count`, and 40 punches from one unknown badge are ONE mapping decision.
+   *
+   *  `device_serial` here records WHERE THE SIGHTING HAPPENED. It is NOT the identifier's
+   *  scope, and the distinction is load-bearing: **PD-133 rules `biotime_id` scoped to the
+   *  SITE and `client_badge` scoped to the DEVICE.** BioTime numbering is per-installation,
+   *  and both Phosphate readers are one installation at one site — 1,404 punches on
+   *  `BRMC225360022`, 156 on `BRMC220860113`, and 17 of the 37 ids punch on BOTH. A resolver
+   *  scoping `biotime_id` to the device quarantines those 156 punches — 10 % of the month —
+   *  as `unknown_badge`, and `pairing-rate.spec.ts` then cannot reach its ≥ 99 % gate for a
+   *  reason that has nothing to do with pairing. (This comment previously said the opposite;
+   *  `api/src/kernel/identity/resolve.ts:99` already filters `scope_device_serial OR
+   *  scope_site_id`, so the ruling costs no code.) */
   unknown_badge: { raw_badge: string; device_serial: string; period: string }
   /** §2.4: the same badge resolving to several people across periods. Same subject shape as
    *  `unknown_badge`, different quarantine reason (`resolution_reason`, §1.2) — do not

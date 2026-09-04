@@ -23,14 +23,16 @@ import type {
  * seconds. Nothing in this file rounds; rounding is station D and lives in the payable
  * layer (0301), because the raw record is potential court evidence (FR-ATT-14, AD-3).
  *
- * THE THING THIS MODULE EXISTS TO PREVENT IS SILENT CLEANING. C1 counted 49 duplicate
- * punches and 13 one-minute pairs in one month, and C6 is the same in-with-no-out
- * credited 12 h on day 1 and 0 h on day 30 — not because two rules disagreed but because
- * two people did, and nothing wrote down which. So the cleaning report is not a summary
- * beside the work: `CleaningActionRow` is one row per thing the engine did, naming the
- * rule and THE PARAMETER VALUE IT USED, and `CleaningSummary` is only the count of those
- * rows. A number in the summary that no action row accounts for is a bug, and the totals
- * here are shaped so that a test can say so (INV-9).
+ * THE THING THIS MODULE EXISTS TO PREVENT IS SILENT CLEANING. C1 counted 48 same-state
+ * adjacencies inside the 3-minute window and 13 one-minute noise pairs in one month — of
+ * those 48, three are byte-identical rows the natural key refuses outright, so 45 are
+ * collapsible (PD-128) — and C6 is the same in-with-no-out credited 12 h on day 1 and 0 h
+ * on day 30, not because two rules disagreed but because two people did, and nothing wrote
+ * down which. So the cleaning report is not a summary beside the work:
+ * `CleaningActionRow` is one row per thing the engine did, naming the rule and THE
+ * PARAMETER VALUE IT USED, and `CleaningSummary` is only the count of those rows. A
+ * number in the summary that no action row accounts for is a bug, and the totals here are
+ * shaped so that a test can say so (INV-9).
  *
  * Durations are integer seconds (CONVENTIONS §3, INV-5). Row types name the DDL column
  * (`duration_seconds: number`), the way `BreakdownEntry.required_seconds` does; aggregates
@@ -183,12 +185,25 @@ export const rerunImportSchema = z.strictObject({
 })
 export type RerunImportInput = z.infer<typeof rerunImportSchema>
 
-/** Every column of `import_batch` (0300), with the DDL's nullability. */
+/**
+ * Every column of `import_batch` (0300), with the DDL's nullability — plus ONE field that
+ * is not a column yet. `physical_rows` is PD-130's third count and has no `import_batch`
+ * column behind it today; the migration that adds it is deferred to P3-T05's brief or an
+ * `0307`, and until then a repository fills it from the parser's own tally. It sits here
+ * rather than in a second type because a console that has to fetch two shapes to state one
+ * file's size is a console that will end up stating only one of them.
+ */
 export type ImportBatchRow = {
   id: string
   legal_entity_id: string
   source_kind: ImportSourceKind
-  /** `stored_object.object_key`. Null for a pull, which has no file of its own. */
+  /**
+   * `stored_object.key` — the object store's PRIMARY KEY (0008:44), and NOT `object_key`,
+   * which is `person_document`'s column (0104:70) and does not exist on `stored_object` at
+   * all. The FK in 0300 references `stored_object(key)`; a loader that writes the other
+   * name gets a column error, and a reader who believes this comment goes looking for it.
+   * Null for a pull, which has no file of its own.
+   */
   source_file_key: string | null
   source_file_name: string | null
   device_id: string | null
@@ -203,12 +218,42 @@ export type ImportBatchRow = {
    */
   window_start: string | null
   window_end: string | null
-  /** Rows the parser read. NOT the number of punches inserted — see `CleaningSummary`. */
+  /**
+   * Rows the parser READ — `CleaningSummary.parsed_rows`, 1,560 on the July corpus, and the
+   * number the identity at `CleaningSummary` is written on. It is neither the punches that
+   * landed (`inserted_count`) nor the lines in the file (`physical_rows`).
+   */
   row_count: number
+  /**
+   * PD-130's third count: LINES IN THE FILE, 1,708 on the July corpus. `gate.md:31`'s «a
+   * batch summary counts every row of the file, hidden and filtered rows included» is
+   * asking for THIS number, while `row_count` is what keeps `CleaningSummary`'s identity
+   * closed — naming them apart is what lets both be true of one batch at once. The gap is
+   * 1 title + 1 window line + 37 section headers + 37 column-header rows + 72 blanks.
+   *
+   * NEVER CONFLATE THAT GAP WITH THE UNPAIRED COUNT. 1,708 − 1,560 = 148, and 148 is ALSO
+   * `TRANSACTION_JULY.expected.unpaired_naive` — a different fact about a different thing.
+   * An author who lands on `rows_rejected === 148` has found a number that looks
+   * corroborated by two sources and is corroborated by neither.
+   */
+  physical_rows: number
+  /**
+   * New natural keys actually written (0300:64) — `CleaningSummary.punch_events_inserted`.
+   * For an overlapping re-pull this is far below `row_count`, which is the whole reason the
+   * DDL stopped keeping it inside `cleaning_report` JSONB where nothing could query it.
+   */
+  inserted_count: number
   quarantined_count: number
   status: ImportStatus
-  /** sha256 of the bytes. UNIQUE in the DDL, which is the whole of §5.3.7's idempotency. */
-  checksum: string
+  /**
+   * sha256 of the bytes, and NULLABLE. The UNIQUE is per legal entity and partial on
+   * `checksum IS NOT NULL` (0300:110-112), which is the whole of §5.3.7's idempotency; the
+   * null case is `biotime_pull`, which has no file to hash — and two quiet pulls returning
+   * identical bytes must record «0 new punches», not crash on a constraint.
+   * `import_batch_file_has_checksum` is what stops «nullable» becoming «optional» for an
+   * upload, and it is the database saying so rather than this type.
+   */
+  checksum: string | null
   /**
    * `{}` until the cleaning job writes it, which is why every field is optional here. A
    * console that renders a missing count as `0` has told the operator that nothing was
@@ -376,7 +421,23 @@ export type PunchEventRow = {
    */
   id: string
   punched_at: string
+  /**
+   * CONVENTIONS §3's «every scoped table carries the reserved «الشركة» dimension», NOT NULL
+   * since 0300:145-146. Reaching the scope through `import_batch.site_id` was the
+   * alternative and does not work: that column is nullable, so a punch could have had no
+   * reachable scope at all and §4's mandatory scope predicate nothing to bind to. This is a
+   * column, so the predicate is available — and therefore owed.
+   */
+  legal_entity_id: string
   import_batch_id: string
+  /**
+   * Which row of the source file produced this punch (0300:149-150), «so an L8 parse warning
+   * can point at the punch it made rather than at the file». Nullable: a `biotime_pull` has
+   * no file and no row numbers. Without it, `ImportWarning.row_no` names a line nobody can
+   * join back to a punch, and «recorded, never dropped» is only half a sentence — the half a
+   * response shape cannot check.
+   */
+  source_row_no: number | null
   device_serial: string
   device_name: string | null
   raw_badge: string
@@ -473,13 +534,15 @@ export const HUMAN_RESOLUTION_STATUSES = [
 export const unresolvedPunchesQuerySchema = z.strictObject({
   device: id.optional(),
   /**
-   * REPORTED — this filter has no column behind it. `punch_event` carries neither
-   * `site_id` nor `legal_entity_id` (against CONVENTIONS §3's "every scoped table"), so
-   * `?site=` can only be answered by joining `import_batch.site_id`, which is NULLABLE.
-   * A csv_upload that named a device instead of a site therefore produces punches that a
-   * site-filtered queue cannot see at all — an unresolved punch that no filter reaches is
-   * the aging signal below silently reading zero. The repository must decide whether a
-   * NULL-site batch is excluded or an error, and say which; do not let it default.
+   * REPORTED — this filter has no `site_id` column behind it. `punch_event` DOES carry
+   * `legal_entity_id` (0300:145-146, NOT NULL), so CONVENTIONS §3's mandatory scope
+   * predicate has a column here and is owed rather than excused; what the table has no
+   * column for is the SITE. So `?site=` can only be answered by joining
+   * `import_batch.site_id`, which is NULLABLE. A csv_upload that named a device instead of
+   * a site therefore produces punches that a site-filtered queue cannot see at all — an
+   * unresolved punch that no filter reaches is the aging signal below silently reading
+   * zero. The repository must decide whether a NULL-site batch is excluded or an error,
+   * and say which; do not let it default.
    */
   site: id.optional(),
   period: periodString,
@@ -577,9 +640,14 @@ export type QuarantinedPunch = {
 
 /**
  * The counts. Named after what they ARE and not after the July corpus, because the corpus
- * numbers (49, 13, 172, 1,318 vs 14) are what these fields should EQUAL in the gate's
- * replay, and a field called `duplicates_49` is a field nobody can assert against next
- * month.
+ * numbers (48 same-state adjacencies of which 45 are collapsible, 13 noise pairs, 148
+ * unpaired, 1,318 vs 14) are what these fields should EQUAL in the gate's replay, and a
+ * field called `duplicates_48` is a field nobody can assert against next month.
+ *
+ * QUOTE THOSE FROM `TRANSACTION_JULY.expected`, NEVER FROM THIS COMMENT (PD-131). They sat
+ * here as «49, 13, 172» for a phase while `enums.ts:122`, one file away, already said 148 —
+ * a doc comment is precisely the artifact that goes stale without failing anything, and
+ * this one sits directly above the type `c1` asserts against.
  *
  * The identity the gate checks (INV-9, "aggregates account for the full set"):
  *   `punch_events_inserted = kept + duplicates_collapsed + noise_punches_discarded`
@@ -598,8 +666,24 @@ export type QuarantinedPunch = {
  * A summary that does not close where it is supposed to close is a summary hiding a punch.
  */
 export type CleaningSummary = {
-  /** Rows the parser read out of the file. Mirrors `import_batch.row_count`. */
+  /**
+   * Rows the parser read out of the file. Mirrors `import_batch.row_count`, 1,560 on the
+   * July corpus, and the number the second identity above is written on.
+   */
   parsed_rows: number
+  /**
+   * PD-130's third count: LINES IN THE FILE, 1,708 on the July corpus — 1 title + 1 window
+   * line + 37 section headers + 37 column-header rows + 72 blanks sitting above the 1,560
+   * the parser kept. `gate.md:31` asks for THIS number («every row of the file, hidden and
+   * filtered rows included»); `parsed_rows` is what keeps the identity closed. Both are
+   * true of one file, which is why they are two fields.
+   *
+   * NEVER CONFLATE THE GAP WITH THE UNPAIRED COUNT: 1,708 − 1,560 = 148, and 148 is also
+   * `TRANSACTION_JULY.expected.unpaired_naive`. Two unrelated facts wearing one number —
+   * an author who asserts `rows_rejected === 148` finds it apparently corroborated twice
+   * and has proved nothing about either.
+   */
+  physical_rows: number
   /** Rows no `PunchRow` could be made from at all — an L5 failure, not an L8 warning. */
   rows_rejected: number
   /** New natural keys. For a re-pull of an overlapping window this is far below `parsed_rows`. */
@@ -729,7 +813,7 @@ export type PunchPairRow = {
  * inferred.
  *
  * §4 writes the body as `{in_event_id, out_event_id, reason_code_id, note}`, which covers
- * only the case where both punches exist. The commoner case in the corpus (172 unpaired of
+ * only the case where both punches exist. The commoner case in the corpus (148 unpaired of
  * 1,560) has no out punch at all, so `out_at` closes the pair with a typed time instead —
  * exactly one of the two, and the refinement below is what makes "exactly" mean something.
  *
@@ -739,17 +823,29 @@ export type PunchPairRow = {
  * carrying it in the body would make this one index hit. Reported rather than added,
  * because §4 pins this body.
  *
- * BLOCKING — THIS SCHEMA ACCEPTS A REQUEST 0300 CANNOT STORE, and it is not a bug in the
- * schema. §4 says manual pairing writes `pairing_method = 'manual'`; 0300's
- * `punch_pair_manual_has_no_events` CHECK says a `'manual'` pair must have
- * `in_event_id IS NULL AND out_event_id IS NULL`, because PD-108 gave `manual` to PD-12's
- * from-to entry, which has no punches behind it. A repair that names an existing in-punch
- * satisfies neither branch and the INSERT is refused. `PAIRING_METHODS` has no value for
- * "a human paired two existing events", so the fix is a new value in `enums.ts` and its
- * migration (`manual_repair`), or a narrowed CHECK — not a cast at this boundary. Do not
- * work around it by writing `suggested`: that word means «المقترح» accepted (§2.10) and
- * would put an automated fill and a supervisor's deliberate act under one name, which is
- * the C6 confusion again.
+ * THE METHOD THIS ENDPOINT WRITES IS `manual_pair`, AND IT ALREADY EXISTS (PD-135). This
+ * block used to carry a BLOCKING note saying `PAIRING_METHODS` had no value for "a human
+ * paired two existing events" and that the fix was a new value `manual_repair`. That was
+ * never true: `enums.ts:129-138` lists eight values including `manual_pair`, and
+ * `git log -S manual_pair` puts it in the same commit that wrote the note. It was born
+ * stale rather than made stale, which is the only kind of stale a reader cannot date.
+ *
+ * What 0300 refuses is narrower than the note claimed. `punch_pair_manual_has_no_events`
+ * (0300:354-355) binds `pairing_method = 'manual'` and nothing else — a `'manual'` pair
+ * must have `in_event_id IS NULL AND out_event_id IS NULL`, because PD-108 gave `manual` to
+ * PD-12's from-to entry, which has no punches behind it. A repair that names two real
+ * events writes `manual_pair`, which 0300:325-329's CHECK list admits and no constraint
+ * conditions on its event ids. Do not work around anything by writing `suggested`: that
+ * word means «المقترح» accepted (§2.10) and would put an automated fill and a supervisor's
+ * deliberate act under one name, which is the C6 confusion again.
+ *
+ * KNOWN GAP, carried forward rather than closed here: A REPAIR WITH EXACTLY ONE REAL EVENT
+ * HAS NO VALID METHOD UNDER EITHER DEFINITION. The schema below accepts `in_event_id` with
+ * a typed `out_at` and a NULL `out_event_id` — and that non-NULL `in_event_id` makes
+ * `'manual'` illegal by the CHECK, while both definitions of `manual_pair`
+ * (`enums.ts:121-123` and 0300's own comment above the column) read «a supervisor joins two
+ * REAL events», which this is not. It is also the shape the corpus needs most — the
+ * commoner unpaired case named above is precisely an in with no out to point at.
  */
 export const manualPairSchema = z
   .strictObject({

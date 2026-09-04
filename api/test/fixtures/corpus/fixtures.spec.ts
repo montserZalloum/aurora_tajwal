@@ -10,12 +10,16 @@ import {
   TB140_NIGHT,
   TEJ465_NOISE,
   TRANSACTION_JULY,
+  TRANSACTION_JULY_NATURAL_KEY_COLLISIONS,
   TRANSACTION_JULY_SHA256,
   ammanInstant,
   employeeOf,
+  filoPairsBy,
   filoRowsOf,
+  presenceDifferences,
   punchesOf,
   salaryCell,
+  tadamonSiteCell,
 } from './index.js'
 
 /**
@@ -33,14 +37,18 @@ import {
  */
 describe('phase-3 corpus fixtures', () => {
   it('loads all four at their committed checksums', () => {
+    // transaction-july and phosphate-july-cells moved once, under PD-129/PD-130,
+    // and the regeneration that moved them changed nothing else: the transaction
+    // diff is two added keys and the phosphate diff is one dropped entry and one
+    // added one. filo-aug and tadamon-site-vs-salary are untouched.
     expect(TRANSACTION_JULY_SHA256).toBe(
-      '65e3b3332af81e552b7c3ba25d781a6443ff35ec5ef1f5949b31ce246f91e264',
+      '5d594690d6bc1916bc8c9900bc098ec981018f53668bf200d8ce6f6f6e552143',
     )
     expect(FILO_AUG_SHA256).toBe(
       '7344b4dbd168c6932e919187ac53d848fe9d4f6f76531038fa68335f86db7945',
     )
     expect(PHOSPHATE_JULY_CELLS_SHA256).toBe(
-      '65847cbd88b1bb79162492e3a91b1aba1924d7e9cb6239db5d407ed134dd8afc',
+      '4245c6ac986e58903402b4a9e9138620d9c4b13996841bcfac3543546aabd3ce',
     )
     expect(TADAMON_SITE_VS_SALARY_SHA256).toBe(
       '1a76ca42b0de8da03ef65aff2f58c55a40af5e0073871166e5d93c4411f92292',
@@ -57,6 +65,46 @@ describe('phase-3 corpus fixtures', () => {
       // to nobody, which is the shape L1 refuses.
       const known = new Set(TRANSACTION_JULY.employees.map((e) => e.biotime_id))
       expect(TRANSACTION_JULY.punches.every((p) => known.has(p.biotime_id))).toBe(true)
+    })
+
+    it('derives its 1,708 physical rows, so they cannot be confused with 148 unpaired', () => {
+      const e = TRANSACTION_JULY.expected
+      expect(e.header_rows).toBe(37)
+      expect(e.blank_rows).toBe(72)
+      // 1 title + 1 window line + 37 section headers + 37 column headers +
+      // 72 blanks + 1,560 punches. The gap between `rows` and `punches` is 148
+      // and so is `unpaired_naive`; they are unrelated, and the only defence
+      // against an author landing on the wrong one is this identity (PD-130).
+      expect(2 + e.blocks + e.header_rows + e.blank_rows + e.punches).toBe(e.rows)
+      // A COINCIDENCE, asserted so that it is written down somewhere rather than
+      // discovered: the row gap and the unpaired residue are both 148 and have
+      // nothing to do with each other. `rows_rejected === 148` is the wrong
+      // answer that looks corroborated. If this line ever goes red, one of the
+      // two moved — read the diff, do not "fix" the other one to match.
+      expect(e.rows - e.punches).toBe(148)
+      expect(e.unpaired_naive).toBe(148)
+    })
+
+    it('holds exactly three natural-key collisions, and 650/651 is not one of them', () => {
+      // `0300`'s UNIQUE is (device_serial, raw_badge, punched_at, punch_state).
+      const seen = new Map<string, number[]>()
+      for (const p of TRANSACTION_JULY.punches) {
+        const key = [p.serial, p.biotime_id, p.date, p.time, p.punch_state].join('|')
+        seen.set(key, [...(seen.get(key) ?? []), p.row])
+      }
+      // `punches` is in file-row order and a Map keeps insertion order, so this
+      // comes out ordered by first row without a sort.
+      const collisions = [...seen.values()].filter((rows) => rows.length > 1)
+      expect(collisions).toEqual(TRANSACTION_JULY_NATURAL_KEY_COLLISIONS.map((c) => [...c.rows]))
+      // So the file's 1,560 rows are 1,557 punch_events and 3 refusals.
+      expect(TRANSACTION_JULY.punches.length - collisions.length).toBe(1557)
+      // The near-miss. Same device, same badge, same minute, opposite states —
+      // the natural key separates them and both rows land.
+      const near = TRANSACTION_JULY.punches.filter((p) => p.row === 650 || p.row === 651)
+      expect(near.map((p) => [p.biotime_id, p.date, p.time, p.punch_state])).toEqual([
+        ['32', '2026-07-21', '17:15', 'Check In'],
+        ['32', '2026-07-21', '17:15', 'Check Out'],
+      ])
     })
 
     it('declares the window that reaches into August, and every date sits inside it', () => {
@@ -141,10 +189,14 @@ describe('phase-3 corpus fixtures', () => {
     })
 
     it('re-pairs fifteen night shifts across the day boundary and loses no row', () => {
-      const night = FILO_AUG.pairs.filter((p) => p.method === 'filo_night_repair')
-      const sameDay = FILO_AUG.pairs.filter((p) => p.method === 'filo_row')
+      const night = filoPairsBy('filo_night_repair')
+      const sameDay = filoPairsBy('filo_row')
       expect(night).toHaveLength(15)
       expect(sameDay).toHaveLength(1)
+      // Sixteen pairs, fifteen night repairs. The sixteenth is TEJ465's noise
+      // pair, so «16 night pairs» would count device noise as a repaired shift.
+      expect(FILO_AUG.pairs).toHaveLength(16)
+      expect(sameDay[0]?.badge).toBe(TEJ465_NOISE.badge)
       expect(FILO_AUG.unpaired_in).toHaveLength(97)
       expect(FILO_AUG.orphan_out).toHaveLength(85)
       expect(2 * night.length + sameDay.length + 97 + 85).toBe(213)
@@ -168,6 +220,10 @@ describe('phase-3 corpus fixtures', () => {
       })
       // 19:34 → 07:51 across midnight = 12 h 17 min, to the second.
       expect(pair?.duration_seconds).toBe(((24 - 19) * 60 - 34 + 7 * 60 + 51) * 60)
+      // …and the constant carries the CORPUS's number, not that arithmetic, so a
+      // spec importing TB140_NIGHT.duration_seconds imports the fixture's answer
+      // the way NAJEH_MONTH_CROSSING's 44,160 already works.
+      expect(TB140_NIGHT.duration_seconds).toBe(pair?.duration_seconds)
     })
 
     it('holds TEJ465 as a one-minute noise pair the device itself scored 00:00', () => {
@@ -192,9 +248,32 @@ describe('phase-3 corpus fixtures', () => {
       expect(PHOSPHATE_JULY_CELLS.rows).toHaveLength(40)
       expect(Object.keys(PHOSPHATE_JULY_CELLS.biotime_id_to_row)).toHaveLength(34)
       expect(PHOSPHATE_JULY_CELLS.rows_without_fingerprint).toEqual([8, 13, 16, 22, 27, 40])
-      // Four documented presence differences over ~1,054 attendance cells is the
-      // 99.6 % the pairing-rate gate measures against.
-      expect(PHOSPHATE_JULY_CELLS.presence_differences).toHaveLength(4)
+    })
+
+    it('names which four cells differ, and recomputes them rather than trusting them', () => {
+      // A `toHaveLength(4)` stood here and it is why this fixture shipped two
+      // wrong entries for a month: `{19,15,D}` was false and `{25,26,B}` was
+      // missing, the errors cancelled, and the length never moved. Name them
+      // (PD-129). Four differences over 1,054 cells — 34 ids × 31 days — is the
+      // 99.62 % the pairing-rate gate measures against.
+      expect(PHOSPHATE_JULY_CELLS.presence_differences).toEqual([
+        { biotime_id: 24, day: 30, kind: 'B' },
+        { biotime_id: 25, day: 26, kind: 'B' },
+        { biotime_id: 32, day: 27, kind: 'D' },
+        { biotime_id: 35, day: 26, kind: 'D' },
+      ])
+      expect(Object.keys(PHOSPHATE_JULY_CELLS.biotime_id_to_row).length * 31).toBe(1054)
+      // The stored value and its derivation, side by side. `extract.py` computes
+      // what it writes and this recomputes it from the same two arrays, so the
+      // pair cannot silently come apart the way the constant did.
+      expect(presenceDifferences()).toEqual(PHOSPHATE_JULY_CELLS.presence_differences)
+      // The two entries that moved, from the corpus rather than from the ledger:
+      // id 19 HAS day 15 (a lone 18:11 check-out) and the sheet says 12, so they
+      // agree; id 25 HAS day 26 and the sheet says 0, so they do not.
+      expect(TRANSACTION_JULY.presence_by_biotime_day['19']).toContain(15)
+      expect(salaryCell(PHOSPHATE_JULY_CELLS, 19, 15)).toBe(12)
+      expect(TRANSACTION_JULY.presence_by_biotime_day['25']).toContain(26)
+      expect(salaryCell(PHOSPHATE_JULY_CELLS, 25, 26)).toBe(0)
     })
 
     it('keeps a blank cell and a written zero apart, which the workbook does not', () => {
@@ -239,6 +318,39 @@ describe('phase-3 corpus fixtures', () => {
       // between «not covered here» and «covered, and zero».
       expect(salaryCell(PHOSPHATE_JULY_CELLS, 8, 1)).toBeUndefined()
       expect(salaryCell(TADAMON_SITE_VS_SALARY, 58, 1)).toBeUndefined()
+    })
+
+    it('reaches the 142 blank cells, which live in exactly one of the three arrays', () => {
+      // The census INV-7 turns on. `salaryCell` reads a `الدوام` grid and can
+      // never return `null`: neither grid holds an empty day cell. Every blank
+      // in this corpus is in SITE's employee block, which holds no zero at all.
+      const census = (days: ReadonlyArray<number | string | null>) => ({
+        blank: days.filter((d) => d === null).length,
+        zero: days.filter((d) => d === 0).length,
+      })
+      const tally = (rows: ReadonlyArray<{ days: ReadonlyArray<number | string | null> }>) =>
+        rows.reduce(
+          (acc, r) => {
+            const c = census(r.days)
+            return { blank: acc.blank + c.blank, zero: acc.zero + c.zero }
+          },
+          { blank: 0, zero: 0 },
+        )
+      expect(tally(PHOSPHATE_JULY_CELLS.rows)).toEqual({ blank: 0, zero: 516 })
+      expect(tally(TADAMON_SITE_VS_SALARY.rows)).toEqual({ blank: 0, zero: 111 })
+      expect(tally(TADAMON_SITE_VS_SALARY.site_employees)).toEqual({ blank: 142, zero: 0 })
+      // Keyed by SITE's ROW, never by `index`: `index` 9 sits on rows 32 and 51.
+      const nine = TADAMON_SITE_VS_SALARY.site_employees.filter((e) => e.index === 9)
+      expect(nine.map((e) => e.row)).toEqual([32, 51])
+      // The three fully-blank rows are the three «يوجد بصمه» employees — the
+      // template declines to fill the days it knows the fingerprint owns.
+      const allBlank = TADAMON_SITE_VS_SALARY.site_employees
+        .filter((e) => e.days.every((d) => d === null))
+        .map((e) => e.row)
+      expect(allBlank).toEqual(TADAMON_SITE_VS_SALARY.site_fingerprint_markers.map((m) => m.row))
+      expect(tadamonSiteCell(51, 1)).toBeNull()
+      expect(tadamonSiteCell(32, 1)).toEqual(expect.any(Number))
+      expect(tadamonSiteCell(9, 1)).toBeUndefined() // a row number, not an index
     })
   })
 })

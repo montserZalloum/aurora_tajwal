@@ -49,6 +49,7 @@ import {
   seedFieldVisibility,
   seedReasonCode,
   seedSession,
+  seedStoredObjectFixture,
   seedUser,
 } from '../p0/index.js'
 
@@ -342,6 +343,94 @@ export async function seedOrgFixture(options: SeedOrgOptions = {}): Promise<OrgF
     workPackageId,
     validFrom,
   }
+}
+
+export type SeedSiteGeoOptions = {
+  /** `site.code` is UNIQUE, so it is this builder's identity and it is required. */
+  code: string
+  clientId?: string
+  nameAr?: string
+  /** Omitted or null = the site has no coordinates. Both or neither — never one. */
+  lat?: number | null
+  lng?: number | null
+}
+
+/**
+ * A site that carries coordinates — or deliberately does not.
+ *
+ * `site.geo_lat`/`geo_lng` have existed since `0101_org.sql:113-114` and no fixture has
+ * ever written them: `seedOrgFixture`'s site INSERT above lists
+ * `(id, legal_entity_id, client_id, code, name_ar, name_en, created_by)` and nothing
+ * else. Phase 3's geographic-implausibility check needs three sites — an implausible
+ * pair, a plausible pair, and one WITHOUT geo, which is the `site_missing_geo` arm of
+ * `GeographicCheckResult`'s `not_evaluated` reason union — so «no coordinates» is a
+ * state this has to be able to build, not an omission.
+ *
+ * **The constraints it satisfies:**
+ *
+ *   · `code` is UNIQUE (`0101:108`), so it is the conflict target. Calling this with a
+ *     code `seedOrgFixture` already wrote ATTACHES geo to that site and returns its id,
+ *     rather than raising — which is the common case, since the org builder makes the
+ *     site every other phase-1 builder hangs off. Only the two geo columns are updated:
+ *     a caller naming a code that exists asked for coordinates, not for a rename.
+ *   · `client_id` is NOT NULL REFERENCES `client(id)` (`0101:107`); when the caller does
+ *     not name one this seeds the default org and uses its client, the way
+ *     `seedCycleFixture` does in p2.
+ *   · `legal_entity_id` and `timezone` are left to their defaults (`0101:106, 115`).
+ *   · `geo_lat`/`geo_lng` are `NUMERIC(9, 6)` and not floats — INV-5's schema scan
+ *     rejects every floating-point column in this database without asking what it
+ *     measures. The `number` this takes is written as a six-decimal STRING so the value
+ *     stored is exactly the value the caller can predict; a magnitude of 1000 or more
+ *     overflows the precision and raises `22003`, which is the whole reason a
+ *     coordinate is not a `point`. A READ comes back as a string too (`platform/db/pool.ts:28`
+ *     sets a NUMERIC type parser), so a spec asserts `'31.234567'`, never `31.234567`.
+ *   · **Half a coordinate is not a point.** `packages/contracts/src/org.ts:131-145`'s
+ *     `refineGeoPair` refuses a latitude without a longitude on every site payload, so a
+ *     fixture that could build one would be building a site the API cannot — and the
+ *     check would read it as `site_missing_geo` anyway, which is the answer the caller
+ *     could have got honestly by passing neither. It throws instead.
+ *
+ * The id is derived from the code (`fixtureId`, which uppercases and collapses I, L, O
+ * and U to `'0'`), so two codes differing only in those four letters collide on the
+ * primary key and raise `23505` — loudly, from a conflict target that is not `code`,
+ * which is the failure a silent `DO NOTHING` would have hidden behind the wrong site id.
+ */
+export async function seedSiteGeoFixture(options: SeedSiteGeoOptions): Promise<{ id: string }> {
+  const hasLat = options.lat !== undefined && options.lat !== null
+  const hasLng = options.lng !== undefined && options.lng !== null
+  if (hasLat !== hasLng) {
+    throw new Error(
+      `seedSiteGeoFixture(${options.code}): geo_lat and geo_lng are set together or left ` +
+        'out together (contracts/src/org.ts refineGeoPair) — a site with one of them is ' +
+        'not a site the API can create, and reads as site_missing_geo regardless',
+    )
+  }
+
+  const org = options.clientId === undefined ? await seedOrgFixture() : undefined
+  const clientId = given(options.clientId, org?.clientId, 'client')
+  const id = fixtureId(`STEG${options.code}`, 1)
+
+  const { rows } = await ownerPool().query<{ id: string }>(
+    `INSERT INTO site (id, legal_entity_id, client_id, code, name_ar, name_en, geo_lat, geo_lng, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9)
+     ON CONFLICT (code) DO UPDATE
+        SET geo_lat = EXCLUDED.geo_lat, geo_lng = EXCLUDED.geo_lng
+     RETURNING id`,
+    [
+      id,
+      await defaultLegalEntityId(),
+      clientId,
+      options.code,
+      options.nameAr ?? `موقع ${options.code}`,
+      options.code,
+      options.lat == null ? null : options.lat.toFixed(6),
+      options.lng == null ? null : options.lng.toFixed(6),
+      FIXTURE_ACTOR,
+    ],
+  )
+  const seeded = rows[0]
+  if (!seeded) throw new Error(`seedSiteGeoFixture: no site row for code ${options.code}`)
+  return { id: seeded.id }
 }
 
 // -------------------------------------------------------------------- lookups
@@ -998,22 +1087,20 @@ export async function seedDocumentFixture(
   const objectKey = options.objectKey ?? `p1-fixture/document-${String(n).padStart(4, '0')}`
   const contentType = options.contentType ?? 'application/pdf'
   const uploadedBy = options.uploadedBy ?? FIXTURE_ACTOR
-  const legalEntityId = await defaultLegalEntityId()
 
-  await ownerPool().query(
-    `INSERT INTO stored_object
-       (key, bucket, sha256, size_bytes, content_type, original_name, uploaded_by, legal_entity_id)
-     VALUES ($1, 'person-documents', $2, 1024, $3, $4, $5, $6)
-     ON CONFLICT (key) DO NOTHING`,
-    [
-      objectKey,
-      createHash('sha256').update(objectKey).digest('hex'),
-      contentType,
-      `${kind}.pdf`,
-      uploadedBy,
-      legalEntityId,
-    ],
-  )
+  // The `stored_object` half is p0's builder now — the table is migration 0008's and this
+  // was one of its two inline copies. Two changes come with the extraction and neither is
+  // asserted anywhere: `legal_entity_id` is left to its column default, which resolves
+  // through `default_legal_entity_id()` to the row `defaultLegalEntityId()` reads; and the
+  // digest is `placeholderSha256` over a qualified identity string rather than a bare
+  // sha256 of the key. `size_bytes` is still 1024.
+  await seedStoredObjectFixture({
+    key: objectKey,
+    bucket: 'person-documents',
+    contentType,
+    originalName: `${kind}.pdf`,
+    uploadedBy,
+  })
 
   await ownerPool().query(
     `INSERT INTO person_document
