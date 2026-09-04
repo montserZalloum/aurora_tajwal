@@ -46,6 +46,8 @@ Also required by PRD §9 for this phase's deliverables: the FILO importer has it
 
 | Test file | Proves |
 |---|---|
+| `refresh-queue-consumers.spec.ts` | **(new, P3-T00a)** the assignment enqueue trigger fills the queue and BOTH consumers see all of it; a projection drain leaves the attendance consumer everything it had (the case that could not pass before `0298`); each consumer's mark is its own and a second mark does not move the first `consumed_at`; an unregistered consumer name is refused by the foreign key; a rolled-back drain leaves its pairs outstanding; `0205`'s `consumed_at` column is gone |
+| `roster-day-grain.spec.ts` | **(new, P3-T00b)** `rostering_day()` returns one row per employed date; a work day carries its seconds and a rest day says which it is; a date the segment covers but the pattern does not carries a NULL `day_kind`, and a date outside employment yields NO ROW; `out_of_roster` is true on rest, on a public holiday, and outside employment; suggested fill is the shift's own hours and **NULL** on rest and PH; the transition-day override is read FIRST; **and the conformance case — every field of every day equals `/required-hours`' own breakdown, which is what makes «it is the walk, not a fourth copy of the precedence» checkable rather than asserted** |
 | `pairing-rate.spec.ts` | **≥ 99 %**: importing `transaction-july.json` with the Phosphate July roster (phase 2 fixtures) and roster-aware pairing, the person-days derived from pairs match `phosphate-july-cells.json` in ≥ 99 % of the cells matched by the verification unit (99.6 % observed); the auto-pair rate without human review is recorded |
 | `filo-verification-unit.spec.ts` | the TypeScript importer reproduces `filo-aug.json` pair for pair (the unit's output), and the unit script exits 0 against the raw `.xls` |
 | `resolution-entry-date.spec.ts` | a 06:00 out-punch whose badge validity ended at midnight pairs with its 17:44 in-punch; a badge reassigned on the 1st does not attribute a 31st→1st shift to the new holder |
@@ -69,6 +71,21 @@ Also required by PRD §9 for this phase's deliverables: the FILO importer has it
 ### Frontend (`app/test/`)
 
 `pages/t01…t14`, `a15`, `a17`, `a20` against msw with OpenAPI examples; `pwa/outbox-survives-restart`, `pwa/degrade-not-refuse`.
+
+## 2a. Corrections to §2, found by writing the fixtures (P3-T01)
+
+Phase 2 grew a `§2a` because thirty specs were written against `§2` before any implementation
+existed and nine of its clauses did not describe this repository. The same convention applies
+here: **the rows above are left as they were written, and the correction sits beside them, so
+the change is visible rather than silent.** This section grows as the phase proceeds.
+
+| §2 row | What it says | What is asserted instead, and why |
+|---|---|---|
+| `c1-cleaning-parameters`, and `requirements.md` §10's C1 row, which carries the same three numbers | «the cleaning report lists **49** same-state duplicates collapsed» | **48.** `analysis/excel-07-analysis.md` §7.2's three pathology counts all come from `analysis/scripts/biotime_analysis.py`, whose section-header regex requires `Position: [`. Row 140 writes `Position: Position[1]` — employee **[13]** طه حسن المصري — so the match fails, `cur` keeps employee [12], and [13]'s punches are appended to [12]'s stream. Two people's shifts interleaved manufacture same-state adjacencies that do not exist. PD-105 |
+| `c1-cleaning-parameters` | «**172** unpaired events under naive pairing are queued» | **148**, and it is not merely the other script's answer: it is **12 orphan-in + 56 orphan-out + 80 stray-in**, the decomposition the AUDITED unit `verification-scripts/07/transaction-fingerprint/` pins as `EXPECTED_PAIRING` and reports as «9.5% من بصمات الشهر خارج أي مناوبة سليمة». A parse that matches all 37 headers reproduces that unit's four numbers exactly, and its 706 shifts and 32 over-16-hour spans besides. PD-105 |
+| `c3-midnight-month-crossing` | «**260** pairs cross midnight» | **263** under the naive state machine and **265** under spec §2.6's rule (close against the OLDEST pending check-in within the 20 h window). The two disagree because a forgotten check-out leaves an in-punch pending across a day boundary, and which in-punch the next check-out consumes decides which DAY the shift lands on — which is BR-5, and BR-5 is money. `transaction-july.json` carries both counts under named rules and **every assertion names its rule**; one that did not would be asserting nothing. PD-119 |
+| `c3`, and §6's fixture note | «the **36** BioTime employees» | **37.** The export has 37 section headers and 37 distinct BioTime ids — 34 Phosphate rows plus the three «يوجد بصمه» employees settled on Tadamon's sheet (ids 8, 65, 68). The audited unit already pins `EXP_BLOCKS = 37`; the PRD and the analysis document both say 36. FR-ATT-13 is the reason the three exist: the source is per EMPLOYEE, not per site |
+| `c1` | «importing `transaction-july.json` yields 798 check-ins and 762 check-outs» | **Stands, verified.** So do the 13 noise pairs ≤ 5 min and the 9 July→August crossings, under both pairing rules. The four counts that reproduce and the three that do not are separated here on purpose: the file is not untrustworthy, one parser was |
 
 ## 3. Manual — in the running app (`pnpm db:up && pnpm db:migrate && pnpm db:seed && pnpm dev`)
 

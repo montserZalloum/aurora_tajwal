@@ -1,0 +1,842 @@
+import { z } from 'zod'
+import type { AttendanceType, SecondsObject } from '../common.js'
+import { dateString, id, periodString, reasonText, secondsObject, timeString } from '../common.js'
+import type { RoundingParameters } from '../rules/templates/rounding.js'
+import { adjustmentKind } from './enums.js'
+import type {
+  AdjustmentKind,
+  AttendanceDayKind,
+  AttendanceStatus,
+  QueueKind,
+  QueueSeverity,
+  SourceFlag,
+} from './enums.js'
+
+/**
+ * The attendance record, its adjustments, and the payable layer (0301; spec §1.2, §2.7–§2.11).
+ *
+ * THIS MODULE HAS TWO NUMBERS AND THEY ARE NOT THE SAME NUMBER.
+ *
+ *   `device_seconds`   what the machine said. Exact, never rounded, never adjusted. It is
+ *                      the evidence a labour inspector, a client dispute or a court would
+ *                      be shown (FR-ATT-14, AD-3), and nothing in this file may change it.
+ *   `payable_seconds`  a FUNCTION: `device_seconds` → the resolved `rounding` rule →
+ *                      Σ adjustments in `at` order. Recomputed whenever an input moves,
+ *                      written only by the payable layer (0301's `attendance_payable_only_
+ *                      by_layer()` trigger refuses anything else), and never edited.
+ *
+ * Case C7 is why the separation is structural rather than a convention: one statement
+ * carries 11h22m→11.5 on one row and 5h40m→6 on the next, which is not a rounding rule, it
+ * is two people's arithmetic. Once the two layers are one column nobody can say afterwards
+ * which of those a given «11.5» was, and «11.5» is what gets paid.
+ *
+ * PRD-INV-7 runs through every response type below. NO ROW = no record; a row with
+ * `payable_seconds = 0` is a RECORDED zero-hour day. On the wire that is `null` versus
+ * `{ seconds: 0 }` (and `hours: null` versus `"0.0"`), and every count predicate reads row
+ * existence and day kind, never the number.
+ *
+ * Durations cross the wire as `{ seconds }` (`secondsObject`, CONVENTIONS §3) and NEVER as
+ * decimal hours in a JS number — a client that receives 11.5 and multiplies by a rate has
+ * already lost the 22 minutes. The display strings on the T-4 strip are the one exception
+ * and they say so where they are declared.
+ */
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ *  GRACE IS NOT DISCRETION. This is the money code of this module.
+ * ─────────────────────────────────────────────────────────────────────────────
+ *
+ * The customer's current practice conflates them — a 15-minute lateness forgiven and a
+ * project manager's 45-minute gift both end up as a slightly larger number in a cell with
+ * nothing beside it — and FR-ATT-14 exists because that conflation is unauditable. The
+ * four `ADJUSTMENT_KINDS` split it four ways, and the two that matter differ on every axis:
+ *
+ *   GRACE (`kind = 'grace'`)
+ *     · WHO      nobody. It is applied by the payable layer from the resolved `grace_policy`
+ *                rule. No actor, no approval, no screen.
+ *     · WHAT     the day carries no lateness flag and no lateness deduction when
+ *                `in_at ≤ shift_window_start + lateness_grace_minutes`.
+ *     · HOURS    NONE. `from_seconds = to_seconds`, enforced by 0301's
+ *                `attendance_adjustment_grace_adds_nothing` CHECK. Grace does not pay a man
+ *                for time he was not there; it declines to punish him for 12 minutes.
+ *     · WHY A ROW AT ALL — so the trace can show that it applied. A rule that fires
+ *                invisibly and a rule that never fired look identical in a dispute.
+ *     · CEILING  the policy's own `daily_cap_minutes`. Not BR-16's ceiling.
+ *     · MARK     none. The T-1 corner mark renders for `kind ≠ 'grace'` only (§2.8), because
+ *                a mark on every late morning is a mark that means nothing.
+ *
+ *   DISCRETION (`kind = 'discretion'`)
+ *     · WHO      a human, named in `actor_id`, under BR-16.
+ *     · WHAT     hours that the device did not record are made payable anyway — the PM's
+ *                0.5–1 h, `first_day_back_allowance` with its own reason code.
+ *     · HOURS    YES, and that is the entire difference. `to_seconds > from_seconds` moves
+ *                money.
+ *     · REASON   `reason_code_id` AND `note`, both NOT NULL by CHECK
+ *                (`attendance_adjustment_discretion_has_reason`). A reason code alone is a
+ *                dropdown a tired supervisor picks the first entry of; the note is the
+ *                sentence somebody has to write and later defend. `adjustRecordSchema`
+ *                refuses the payload without either, so the refusal reaches the form field
+ *                rather than arriving as a database constraint error.
+ *     · CEILING  the resolved `discretion_ceiling_hours`. Above it the write is 422 unless
+ *                an approved `override` is attached (`override_id`) — «unless» is only
+ *                checkable because the column exists.
+ *     · MARK     the corner mark, and a row in the payable trace with the actor's name.
+ *
+ * `correction` fixes a capture error (wrong side, wrong minute) and `repair` records a
+ * manual pairing; both carry a reason code by CHECK and both move hours, so both mark.
+ *
+ * A machine may not write a `discretion` and a human may not write a `grace`. The second
+ * half is why `adjustRecordSchema.kind` excludes `'grace'`: a human act that adds no hours
+ * and carries no reason is not a fact about the day, it is a way to make a discretionary
+ * gift look automatic.
+ */
+
+// ───────────────────────────────────────────────────────────────── the row
+
+/**
+ * `attendance_record`, column for column (0301). One row per
+ * (person, contract, entry day) — FR-ATT-5's four keys, three of them in the UNIQUE and
+ * the site travelling with the contract.
+ *
+ * The field names are the COLUMN names on purpose: this type is the thing a reviewer diffs
+ * against the migration, and a wire name that drifts from its column is how a `payable`
+ * ends up carrying `device` for one endpoint. Durations still arrive wrapped —
+ * `device_seconds: { seconds: 40230 }` — because the wrapper is the unit and the suffix is
+ * the column, and `Hours.toJSON()` produces exactly that shape.
+ */
+export type AttendanceRecordRow = {
+  id: string
+  legal_entity_id: string
+  person_id: string
+  employment_contract_id: string
+  site_id: string
+  department_id: string | null
+  work_package_id: string | null
+  /** BR-5: the day the shift STARTED, in Asia/Amman, across midnight and across month end. */
+  entry_date: string
+
+  /** Σ of the entry day's pairs. Two pairs on one day sum. Never rounded, never adjusted. */
+  device_seconds: SecondsObject
+  /** The answer. `PayableTrace` is how a person sees where it came from. */
+  payable_seconds: SecondsObject
+  /** FR-ATT-11, a STORED Arabic value; T-1's underline styles key on it. */
+  source_flag: SourceFlag
+
+  /** FR-BIL-4. A record can be real and still not billed to the client. */
+  billable: boolean
+  cost_charged_to_department_id: string | null
+
+  /** v1.1 FR-ATT-6: no `work` day of this contract's roster covers this date. */
+  out_of_roster: boolean
+  /**
+   * §5.3.8(1)'s POSITIVE decision, and the reason two columns exist where a boolean would
+   * have fitted: «captured, visible, and not yet accepted» is a third state, and a single
+   * flag cannot tell it from «accepted». Until these are set the record is evidence and not
+   * payable hours — see `PayableOutOfRosterGate`, which is where that sentence is enforced.
+   */
+  out_of_roster_accepted_by: string | null
+  out_of_roster_accepted_at: string | null
+
+  /**
+   * What the roster suggested (§2.10). Kept after the value is edited, so T-1 can draw the
+   * corner mark and T-14 can show suggested-versus-actual without re-walking phase 2.
+   */
+  suggested_seconds: SecondsObject | null
+
+  punch_pair_id: string | null
+  /**
+   * PD-12 / third meeting §2.1: manual entry is FROM-TO like BioTime, never total hours.
+   * `TIMESTAMPTZ` here and `HH:mm` on the way in — see `manualEntrySchema` for why the
+   * client sends a clock and the server composes the instant.
+   */
+  manual_in_at: string | null
+  manual_out_at: string | null
+  /** Spec §8: a totals-only site (Cementra) records a day sum with no clock times. */
+  times_unknown: boolean
+
+  /** §7.2. Typed on a tablet on Tuesday, taken by the server on Friday: both facts, one row. */
+  captured_at: string
+  synced_at: string | null
+  captured_offline: boolean
+  reference_slice_id: string | null
+  /** The slice was older than `staleness_window_days`; capture degraded, it did not refuse. */
+  stale_reference: boolean
+
+  /** Phase 3 writes `captured` and `supervisor_signed`; phase 6 owns the rest of the chain. */
+  status: AttendanceStatus
+  current_station_id: string | null
+  /**
+   * §2.15's optimistic concurrency, bumped by 0301's trigger and not by any writer (PD-111).
+   * An offline command captured against an older version is NOT applied; it queues a
+   * `sync_conflict` holding both versions. Never last-writer-wins on money-bearing data.
+   */
+  version: number
+  trace_id: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+/**
+ * `attendance_adjustment`, column for column (0301). Append-only for the application role:
+ * an adjustment that was wrong is corrected by ANOTHER adjustment, which is also the only
+ * thing that leaves the first one visible.
+ *
+ * `from_seconds` is not what the client asked for — it is the running base the payable
+ * layer had reached when this adjustment was applied. A client that could set it could
+ * rewrite the chain behind an earlier row.
+ */
+export type AttendanceAdjustmentRow = {
+  id: string
+  attendance_record_id: string
+  kind: AdjustmentKind
+  from_seconds: SecondsObject
+  to_seconds: SecondsObject
+  /** NULL only for `grace`, whose reason is its rule; the CHECKs require it for the rest. */
+  reason_code_id: string | null
+  /** NOT NULL for `discretion` by CHECK. See the grace-vs-discretion block above. */
+  note: string | null
+  /** BR-16: the approved override a discretion above the ceiling hangs off. */
+  override_id: string | null
+  /** Which `grace_policy` / `rounding` rule produced an automatic one (§4.5). */
+  rule_id: string | null
+  trace_id: string | null
+  actor_id: string | null
+  approved_by: string | null
+  at: string
+}
+
+// ───────────────────────────────────────────────────────────── manual entry
+
+/**
+ * `POST /attendance/manual` — PD-12, third meeting §2.1. The customer's correction is
+ * binding: manual entry is FROM-TO, like BioTime, never total hours. A supervisor who can
+ * only type «11.5» has already made the rounding decision, off the record, in his head.
+ *
+ * `in_at` / `out_at` ARE CLOCK TIMES (`HH:mm`), not instants, and that is a deliberate
+ * reading of §4's `{contract_id, entry_date, in_at, out_at}`:
+ *   1. `entry_date` is already in the payload. If the times were instants the date would be
+ *      derivable from them, and two sources for one fact is one of them being wrong.
+ *   2. CONVENTIONS §3: business dates are computed in Asia/Amman by ONE helper
+ *      (`platform/time.ts`), never ad hoc. A client that composes a `timestamptz` is doing
+ *      the conversion ad hoc, on a tablet whose own clock is the thing under suspicion.
+ *   3. It is what the humans type. T-1's F2 editor and §2.12's paste both parse `06:00-18:00`.
+ * The server composes `manual_in_at` / `manual_out_at` in Amman and stores the instants.
+ *
+ * WHAT THE SCHEMA CAN ENCODE ABOUT MIDNIGHT: `out_at < in_at` on the clock is LEGAL and
+ * means the shift crossed midnight — 18:00 → 06:00 is an eighteen-hundred start and a
+ * six-o'clock finish the next morning. The entry day STAYS THE IN-DAY (BR-5), the record is
+ * one row on `entry_date`, and phase 4's BR-5a split appears in the tooltip and the trace,
+ * never as a second row. So the schema refuses only `out_at === in_at`, which is either a
+ * zero-length shift or an exact twenty-four hours and is not a thing anybody means to type.
+ *
+ * WHAT IT CANNOT, and where the refusal therefore lives:
+ *   · the span ceiling — `max_span_hours` (20) is a resolved `grace_policy` parameter, so a
+ *     20 h 42 m entry is accepted here, written, and raises `over_20h_span` in the queue.
+ *     Flagged, never auto-closed (§2.5).
+ *   · a record already existing on (person, contract, entry_date) — 409 with
+ *     `AttendanceRecordExistsDetails`, because the UNIQUE key is the only honest judge, and
+ *     because the caller's next move is `PUT /attendance/{id}` and it needs the id.
+ *   · whether the contract is active on `entry_date`, and whether the date is inside a
+ *     closed period.
+ * The endpoint takes `Idempotency-Key` like every mutating endpoint (CONVENTIONS §4); the
+ * offline outbox replays this exact payload as a `manual_entry` command.
+ */
+export const manualEntrySchema = z
+  .strictObject({
+    contract_id: id,
+    entry_date: dateString,
+    in_at: timeString,
+    out_at: timeString,
+    /**
+     * Optional here and mandatory on `PUT`: creating a record that did not exist is not the
+     * same act as changing a number somebody already signed. §5.8's reason discipline binds
+     * the second.
+     */
+    reason_code_id: id.nullable().default(null),
+    note: reasonText.nullable().default(null),
+  })
+  .superRefine((entry, ctx) => {
+    if (entry.out_at === entry.in_at) {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          'out_at must differ from in_at — an earlier out_at is a shift that crossed midnight, ' +
+          'an equal one is neither a zero-length shift nor a 24-hour one',
+        path: ['out_at'],
+      })
+    }
+  })
+export type ManualEntryInput = z.infer<typeof manualEntrySchema>
+
+/** The `409` body when `POST /attendance/manual` lands on an existing (person, contract, day). */
+export type AttendanceRecordExistsDetails = {
+  attendance_record_id: string
+  person_id: string
+  employment_contract_id: string
+  entry_date: string
+  /** So the caller's follow-up `PUT` can send it back as `expected_version` unchanged. */
+  version: number
+  payable_seconds: SecondsObject
+}
+
+// ────────────────────────────────────────────────────────────── adjustment
+
+/**
+ * `PUT /attendance/{id}` — the adjustment path. A record that EXISTS is never overwritten;
+ * it acquires a row in `attendance_adjustment` and the payable layer recomputes. The
+ * prototype's F2 editor conflates the two paths (it always writes «يدوي» + adjusted,
+ * whether or not a record existed); the split is `POST /attendance/manual` when there is no
+ * record and this when there is.
+ *
+ * TWO WAYS TO SAY THE SAME THING, AND EXACTLY ONE PER CALL:
+ *   · `to_seconds` — the payable target. What T-1's numeric cell edit and §2.12's paste of
+ *     a bare number produce.
+ *   · `in_at` + `out_at` — a from-to correction. What the F2 editor produces when the
+ *     supervisor retypes the clock, and what a paste of `06:00-18:00` produces.
+ * Sending both would let the server pick, and a server that picks is a server whose answer
+ * cannot be predicted from the request.
+ *
+ * `kind` EXCLUDES `'grace'`. Grace is what the `grace_policy` rule does, not what a person
+ * does; see the block at the top of this file. The three that remain all move hours and all
+ * carry a reason code by CHECK, which is why `reason_code_id` is required here and optional
+ * on `manualEntrySchema`.
+ *
+ * THE CEILING IS NOT CHECKABLE HERE and must not be faked with a constant. BR-16's
+ * `discretion_ceiling_hours` is resolved per scope from `grace_policy`, and the comparison
+ * is against `to_seconds − device_seconds`, a number this payload does not carry. The API
+ * returns 422 with `DiscretionCeilingExceededDetails` unless `override_id` names an
+ * approved override — and the reason `override_id` is a field at all is that «refused
+ * unless attached to an override» has to be attachable in the same request that is being
+ * refused, or the operator has no way to answer the refusal.
+ */
+export const adjustRecordSchema = z
+  .strictObject({
+    kind: adjustmentKind.exclude(['grace']),
+    /**
+     * The payable target, as `{ seconds }` — the same shape as every other duration in this
+     * module, as `Hours.toJSON()`, and as the `requested_to_seconds` the 422 below echoes
+     * back. A bare integer here is the one shape a caller holding an `Hours` cannot send,
+     * and what it reaches for instead is decimal hours in a JS number.
+     * ≤ 24 h — a day cannot pay more than a day, and §2.12 validates pasted cells the same
+     * way — checked in the refinement below rather than by a local copy of `secondsObject`
+     * carrying its own bounds, because a second definition of the unit is how two modules
+     * come to disagree about what a second is.
+     */
+    to_seconds: secondsObject.optional(),
+    /** Clock times, same reading as `manualEntrySchema`; `out_at < in_at` still means midnight. */
+    in_at: timeString.optional(),
+    out_at: timeString.optional(),
+    reason_code_id: id,
+    /**
+     * Mandatory for `discretion` (the CHECK, and the refinement below so React Hook Form
+     * shows it on the field). `reasonText`'s 3-character floor is the same floor merges and
+     * offboarding use: «mandatory» has to mean more than a non-empty string or it becomes «.».
+     */
+    note: reasonText.nullable().default(null),
+    override_id: id.nullable().default(null),
+    /**
+     * §2.15's optimistic concurrency, and NOT OPTIONAL. «T-1's inline edit round-trips
+     * within seconds of its own read» describes the collision window, not a reason to skip
+     * the comparison: an adjustment that carries no version gives the server nothing to
+     * compare against, so it applies — last-writer-wins on money-bearing data, the one
+     * outcome §2.15 names and forbids, and the outcome the record comment above says this
+     * system never has.
+     *
+     * Every caller already holds the number. `GridCell.version` ships it on all 14,136
+     * cells for exactly this (`./grid.js`), `AttendanceRecordExistsDetails` carries it on
+     * the 409, and an outbox command captured it with the slice. When it does not match
+     * `attendance_record.version` the write is refused and a `sync_conflict` holds both
+     * versions rather than one silently winning.
+     */
+    expected_version: z.int().min(1),
+  })
+  .superRefine((adjustment, ctx) => {
+    const hasTarget = adjustment.to_seconds !== undefined
+    const hasIn = adjustment.in_at !== undefined
+    const hasOut = adjustment.out_at !== undefined
+
+    if (hasIn !== hasOut) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'a from-to correction needs both in_at and out_at — PD-12 has no half-entry',
+        path: [hasIn ? 'out_at' : 'in_at'],
+      })
+    }
+    if (hasTarget && (hasIn || hasOut)) {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          'send either to_seconds or in_at/out_at, never both — two statements of one number ' +
+          'let the server choose which one the operator meant',
+        path: ['to_seconds'],
+      })
+    }
+    if (!hasTarget && !hasIn && !hasOut) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'nothing to adjust: send to_seconds, or in_at and out_at',
+        path: ['to_seconds'],
+      })
+    }
+    if (adjustment.to_seconds !== undefined) {
+      const { seconds } = adjustment.to_seconds
+      if (seconds < 0 || seconds > 86_400) {
+        ctx.addIssue({
+          code: 'custom',
+          message:
+            'to_seconds must be between 0 and 86400 seconds — a day cannot pay more than a day, ' +
+            'and §2.12 validates a pasted cell the same way',
+          path: ['to_seconds', 'seconds'],
+        })
+      }
+    }
+    if (hasIn && hasOut && adjustment.in_at === adjustment.out_at) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'out_at must differ from in_at — an earlier out_at means the shift crossed midnight',
+        path: ['out_at'],
+      })
+    }
+    if (adjustment.kind === 'discretion' && adjustment.note === null) {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          'a discretion needs a note as well as a reason code (BR-16) — the code is a dropdown, ' +
+          'the note is the sentence somebody has to defend',
+        path: ['note'],
+      })
+    }
+  })
+export type AdjustRecordInput = z.infer<typeof adjustRecordSchema>
+
+/**
+ * The `422` body when a discretion exceeds BR-16's ceiling with no override attached.
+ *
+ * It names the ceiling AND the rule that produced it, because the operator's next question
+ * is always «says who», and because a 422 that only says «too much» is a 422 the operator
+ * answers by typing a smaller number until it stops complaining — which is the ceiling
+ * being enforced against the wrong person.
+ */
+export type DiscretionCeilingExceededDetails = {
+  attendance_record_id: string
+  kind: AdjustmentKind
+  device_seconds: SecondsObject
+  requested_to_seconds: SecondsObject
+  /** `to_seconds − device_seconds`: what BR-16 actually measures. */
+  excess_seconds: SecondsObject
+  ceiling_seconds: SecondsObject
+  ceiling_rule_id: string | null
+  /** The `grace_policy` parameter verbatim, as the decimal string the rule holds ("1.0"). */
+  discretion_ceiling_hours: string
+}
+
+// ──────────────────────────────────────────────────────── out-of-roster gate
+
+/**
+ * `POST /attendance/{id}/accept-out-of-roster` — §5.3.8(1), the half of FR-ATT-6 that v1.0
+ * implemented none of.
+ *
+ * An out-of-roster record is CAPTURED and CLASSIFIED — suppressing it would be exactly the
+ * `IFERROR`-silent-zero disease of §5.8 — but «it does not become payable hours until a
+ * station accepts it». This endpoint is that station, and the payload is nearly empty
+ * because the decision IS the payload: a supervisor's identity and the moment, both taken
+ * from the session and the clock, land in `out_of_roster_accepted_by/at`.
+ *
+ * It is a POSITIVE decision, not a default: the record sits in violet-50 on T-1 and T-2
+ * until someone acts. There is deliberately no `un-accept` here — reversing payable hours a
+ * supervisor already granted is a `correction` adjustment with a reason, visible in the
+ * trace, not a flag quietly going back to false. Replays are idempotent by
+ * `Idempotency-Key`: accepting an accepted record returns the stored response.
+ */
+export const acceptOutOfRosterSchema = z.strictObject({
+  reason_code_id: id.nullable().default(null),
+  note: reasonText.nullable().default(null),
+})
+export type AcceptOutOfRosterInput = z.infer<typeof acceptOutOfRosterSchema>
+
+// ────────────────────────────────────────────────────────── the payable layer
+
+/**
+ * Step 2 of the trace: which `rounding` rule resolved and what it did.
+ *
+ * `granularity` and `applied_at` are the RULE TEMPLATE's own types rather than a second
+ * copy of the vocabulary. `rounding` is a rule kind, its parameter schema is
+ * `rules/templates/rounding.ts`, and the trace can only ever report a value that a rule
+ * could hold — so when phase 3 widens that template (`rules/templates/rounding.ts` admits
+ * one granularity and one `applied_at` today, while spec §3 requires four and two; nothing
+ * in that file says so yet) this type widens with it and nothing here needs editing.
+ *
+ * `applied` is the load-bearing field. `applied_at = per_month_total` means the DAY STAYS
+ * EXACT and phase 5 rounds the month sum instead; over 26 days the two readings diverge by
+ * up to ±3.25 h, so «the day was not rounded» is a fact the trace must state rather than a
+ * silence the reader has to interpret. `per_day` is the default because it matches the
+ * artifact a supervisor signs.
+ *
+ * `delta` is SIGNED. Rounding here is symmetric by construction — PRD §5.3.4, and §2.8
+ * makes `always_up` / `always_down` unrepresentable rather than merely forbidden — so a
+ * month of deltas should sum to something near zero, and a trace that only ever shows
+ * positive deltas is evidence the rule is not the rule it claims to be.
+ */
+export type PayableRoundingStep = {
+  rule_id: string | null
+  rule_set_version_id: string | null
+  granularity: RoundingParameters['granularity']
+  applied_at: RoundingParameters['applied_at']
+  applied: boolean
+  from: SecondsObject
+  to: SecondsObject
+  delta: SecondsObject
+}
+
+/**
+ * Step 3 of the trace: one adjustment, in the order it was applied.
+ *
+ * `running_seconds` is what the base became AFTER this row. It exists so the reader never
+ * has to add anything: «الجهاز قال 11:22 · تدوير ربع ساعة ‎−7د · سماح ‎0 · تقدير ‎+30د ·
+ * المدفوع 11:45» reads top to bottom, and any client that recomputed the running total
+ * would be a second implementation of the payable layer.
+ *
+ * `delta` is `to_seconds − from_seconds` and is ALWAYS ZERO for `grace`, by the CHECK. That
+ * zero is the whole distinction rendered: the reader sees that the rule fired and sees that
+ * it added nothing.
+ *
+ * `ceiling` and `above_ceiling` are recorded AS THEY WERE when the adjustment was written.
+ * BR-16's ceiling is a rule parameter and rule parameters move; an old discretion re-judged
+ * against today's ceiling would show a supervisor as having exceeded a limit that did not
+ * exist when he decided.
+ */
+export type PayableAdjustmentStep = {
+  attendance_adjustment_id: string
+  /** 1-based position in `at` order — the order the layer applied them in, not a sort hint. */
+  ordinal: number
+  kind: AdjustmentKind
+  from_seconds: SecondsObject
+  to_seconds: SecondsObject
+  delta: SecondsObject
+  running_seconds: SecondsObject
+  reason_code_id: string | null
+  /** Denormalised so the trace renders without a lookup round-trip per row. */
+  reason_code_ar: string | null
+  note: string | null
+  rule_id: string | null
+  override_id: string | null
+  actor_id: string | null
+  actor_name_ar: string | null
+  approved_by: string | null
+  at: string
+  ceiling: SecondsObject | null
+  above_ceiling: boolean
+}
+
+/**
+ * Step 4: §5.3.8(1)'s acceptance gate, stated as a step even when it withholds nothing.
+ *
+ * `withheld_seconds` is what an unaccepted out-of-roster day does NOT contribute to payable
+ * hours. It is zero unless `out_of_roster && accepted_by === null`, and when it is not zero
+ * `payable_seconds` below is smaller than the adjustment chain's last `running_seconds` by
+ * exactly this much — which is the only way a reader can tell a withheld day from a short one.
+ *
+ * The step is here because §2.8's `payable(record)` pseudocode never reads acceptance:
+ * `base` goes through rounding and the adjustments and is returned. Taken literally, an
+ * unaccepted out-of-roster record carries full payable hours into phase 4, and the half of
+ * FR-ATT-6 the spec claims to implement has no enforcement point at all. Making the gate a
+ * named field with its own number means an implementation that skips it produces a trace
+ * that visibly contradicts itself.
+ */
+export type PayableOutOfRosterGate = {
+  out_of_roster: boolean
+  accepted_by: string | null
+  accepted_at: string | null
+  withheld_seconds: SecondsObject
+}
+
+/**
+ * «لماذا هذا الرقم؟» for one attendance record: device seconds, then the rounding rule,
+ * then every adjustment in order, then the answer. Read top to bottom by a supervisor who
+ * is being asked why a man was paid 12 hours when the sheet says 11:22.
+ *
+ * Every quantity is integer seconds. Nothing here is decimal hours: the trace is the one
+ * place where the exact number and the paid number sit beside each other, and a display
+ * rounding in the middle of that comparison would hide the very thing being compared. The
+ * client formats with the contracts' formatter, from `{ seconds }`, once.
+ *
+ * `trace_id` is not optional. CONVENTIONS §4: every money-producing response carries one,
+ * and this response IS the money.
+ */
+export type PayableTrace = {
+  attendance_record_id: string
+  person_id: string
+  employment_contract_id: string
+  entry_date: string
+
+  /** Step 1. What the machine said. `AttendanceRecordRow.device_seconds`, unchanged. */
+  device_seconds: SecondsObject
+  /** Step 2. */
+  rounding: PayableRoundingStep
+  /** Step 3, in `at` order. Empty is a legitimate answer and renders as a row saying so. */
+  adjustments: readonly PayableAdjustmentStep[]
+  /** Step 4. */
+  out_of_roster_gate: PayableOutOfRosterGate
+  /** Step 5. What reaches phase 4, phase 5 and the invoice. */
+  payable_seconds: SecondsObject
+
+  /**
+   * Which activated rule set the `rounding` and `grace_policy` resolutions came from
+   * (INV-15: activated sets are immutable, so this pins the answer for good).
+   */
+  rule_set_version_id: string | null
+  /** True while a pair is still open or a station has not signed — the number can still move. */
+  provisional: boolean
+  computed_at: string
+  trace_id: string
+}
+
+/**
+ * What `POST /attendance/manual`, `PUT /attendance/{id}` and
+ * `POST /attendance/{id}/accept-out-of-roster` return.
+ *
+ * §4's row says «record + adjustment». The trace rides along because the number changed and
+ * the caller is a screen that has to explain it: a client that gets a new `payable_seconds`
+ * with no reason attached will either show it bare or re-derive the reason, and re-deriving
+ * it is a second implementation of §2.8. `adjustment` is null on the create and accept
+ * paths, where nothing was adjusted.
+ */
+export type AttendanceWriteResult = {
+  record: AttendanceRecordRow
+  adjustment: AttendanceAdjustmentRow | null
+  payable: PayableTrace
+  trace_id: string
+}
+
+// ─────────────────────────────────────────────────────── the person's day
+
+/**
+ * The two person-day alert kinds, taken from `QUEUE_KINDS` rather than restated. Every
+ * alert below also exists as a `review_queue_item` of the same kind; this type is the
+ * screen's view of it, and `Extract` is what stops the two lists drifting.
+ */
+export type PersonDayAlertKind = Extract<QueueKind, 'over_16h_person_day' | 'over_24h_person_day'>
+
+/** One record's share of a person-day total — §5.4.5's «two records side by side». */
+export type PersonDayContribution = {
+  attendance_record_id: string
+  employment_contract_id: string
+  department_id: string | null
+  department_name_ar: string | null
+  site_id: string
+  site_name_ar: string
+  payable_seconds: SecondsObject
+  /** Null on a totals-only row; their absence is why the check below degraded. */
+  in_at: string | null
+  out_at: string | null
+  times_unknown: boolean
+}
+
+/**
+ * FR-ATT-9, §5.3.5, §5.4.5 — and the alert v1.0 could not have raised.
+ *
+ * IT IS COMPUTED ON THE PERSON'S DAY, ACROSS ALL CONTRACTS AND STATEMENTS, NOT ON THE ROW.
+ * عتويل works 16-hour days on one contract and never trips a row-level check; the man who
+ * appears on two Cementra statements for the same Tuesday does, and only a sum across
+ * contracts can see him. This extends validation §7-3 from cross-statement to cross-contract.
+ * (In phase 3 a «statement» reaches the database as `attendance_record` rows with
+ * `times_unknown = true`, so the sum over records IS the sum over contracts and statements.)
+ *
+ *   > 16 h → `over_16h_person_day`, an ALERT AND NEVER A BLOCK. The client's reality
+ *            genuinely includes 18 h and 22 h days; a system that refused them would be
+ *            refusing the truth, and the operator would go around it.
+ *   > 24 h → `over_24h_person_day`, a hard flag at `severity = 'critical'`. Twenty-five
+ *            hours in a day did not happen; something upstream is wrong.
+ *
+ * `degraded_to_day_sum` is §5.4.5's honesty requirement made into a field. Concurrency
+ * detection REQUIRES time-stamped attendance; on a totals-only site the check falls back to
+ * `Σ hours ≤ 24` and the UI must say which check ran — «a check that silently does less is
+ * worse than one that refuses».
+ */
+export type PersonDayAlert = {
+  person_id: string
+  entry_date: string
+  kind: PersonDayAlertKind
+  severity: QueueSeverity
+  /** Σ `payable_seconds` over every record of this person on this entry day. */
+  total_seconds: SecondsObject
+  /** 16 h or 24 h in seconds — carried so the client never hard-codes 57 600. */
+  threshold_seconds: SecondsObject
+  /**
+   * From the resolved `queue_sla` rule. Both kinds default to `false`: §5.3.8 reserves
+   * close-blocking for `unauthorised_overtime` (and phase 5's `negative_rest_gap`), and
+   * PRD §5.3.5 is explicit that even the 24 h flag is a flag and not a refusal.
+   */
+  blocks_close: boolean
+  degraded_to_day_sum: boolean
+  /** Every record that contributed, so the alert can be judged without another request. */
+  contributions: readonly PersonDayContribution[]
+  review_queue_item_id: string | null
+}
+
+// ───────────────────────────────────────────────── T-4, the person's month
+
+/**
+ * One day of one contract's strip on T-4.
+ *
+ * `hours` AND `payable_seconds` are the same fact at two precisions and both are here on
+ * purpose: `hours` is the ONLY one the cell renders (the same string T-1's grid renders,
+ * through the same `<Num>`, so two screens showing one day can never disagree), and
+ * `payable_seconds` is what the drawer, the tooltip and any roll-up read, so nothing
+ * accumulates a display rounding thirty-one times.
+ *
+ * INV-7 lives in the nullability: `hours === null` and `payable_seconds === null` mean NO
+ * RECORD; `"0.0"` and `{ seconds: 0 }` mean a recorded zero-hour day. Blank and zero are
+ * different answers to «did this man work?» and the grid draws them differently.
+ *
+ * `day_kind` is the TINT and `out_of_roster` is the FACT, and they are separate fields
+ * because a day can be both «عمل» by the roster's reckoning and out of roster by this
+ * contract's — the prototype made them mutually exclusive and could then not render an
+ * out-of-roster day that was also a Friday. Phase 4's `day_classification` owns `day_kind`
+ * the moment it lands; phase 3 derives it from the roster day and this record.
+ */
+export type PersonMonthDayCell = {
+  /** 1-based day of the month. The strip's axis is LTR (PRD §6.0(3)) even though the page is RTL. */
+  day: number
+  date: string
+  attendance_record_id: string | null
+  payable_seconds: SecondsObject | null
+  /** As `hoursString`: one decimal place, or null for no record. */
+  hours: string | null
+  day_kind: AttendanceDayKind
+  source: SourceFlag | null
+  /** True when any adjustment of kind ≠ grace exists (§2.8) — the corner mark. */
+  adjusted: boolean
+  /**
+   * The shift ran past midnight; it still renders ONCE, on its entry day, with a crossing
+   * marker. BR-5a's split into two calendar days is phase 4's and appears in the tooltip.
+   */
+  crosses_midnight: boolean
+  out_of_roster: boolean
+  /** False while the record is evidence and not yet payable hours (§5.3.8(1)). */
+  out_of_roster_accepted: boolean
+  /** No clock times behind this number; the concurrency check degraded for this day. */
+  times_unknown: boolean
+  /** Closed period (phase 5). The client reads `locked_days` for the header and this per cell. */
+  locked: boolean
+  /** What the roster suggested (§2.10), kept even after the value was edited. */
+  suggested_seconds: SecondsObject | null
+}
+
+/**
+ * Totals for one contract's month, or (on the response root) for the person's whole month.
+ *
+ * `basic`, `ot_authorised`, `ot_unauthorised`, `rest` and `holiday` are PHASE 4'S and are
+ * `null` until it lands — rendered as «—», NEVER as 0 (§2.12). A zero there would be a
+ * claim that the man worked no overtime, which is a different statement from «this system
+ * cannot classify yet», and the second one is true.
+ *
+ * `required` is المطلوب, COPIED from phase 2's `/required-hours` projection and never
+ * recomputed here: it is GET-only, it is not stored on any row, and INV-2 forbids the column
+ * names it used to be stored under. `null` means no assignment segment covers the period —
+ * a real answer (`BreakdownEntry.source = 'none'`) and not a zero.
+ */
+export type PersonMonthTotals = {
+  /** Σ `device_seconds`: what the machines said, before anything was applied. */
+  device: SecondsObject
+  /** Σ `payable_seconds`: «فعلي» on the screen, and the number phase 5 prices. */
+  payable: SecondsObject
+  required: SecondsObject | null
+  basic: SecondsObject | null
+  ot_authorised: SecondsObject | null
+  ot_unauthorised: SecondsObject | null
+  rest: SecondsObject | null
+  holiday: SecondsObject | null
+  /** Days with a record at all — INV-7's count predicate, row existence and not the number. */
+  recorded_days: number
+  /** Of those, days recorded as zero. Reported separately because they are not absences. */
+  zero_days: number
+  out_of_roster_days: number
+  /** The supervisor's outstanding decisions (§5.3.8(1)); these hours are withheld today. */
+  unaccepted_out_of_roster_days: number
+  /** Days carrying any adjustment of kind ≠ grace. */
+  adjusted_days: number
+}
+
+/**
+ * One contract's calendar strip. T-4 is §6.4.1's «a row is a contract» turned around: the
+ * person is fixed and each of his contracts gets a strip, because «multi-contract is the
+ * normal case, not an edge case» (§5.1) and a screen that shows one contract at a time
+ * cannot show the thing that is wrong.
+ */
+export type PersonMonthContractStrip = {
+  employment_contract_id: string
+  job_title_ar: string
+  department_id: string | null
+  department_name_ar: string | null
+  site_id: string
+  site_name_ar: string
+  attendance_type: AttendanceType
+  /** From the contract's dated validity: days of this period the man was employed on it. */
+  employed_days: number
+  /** Exactly `days_in_month` entries, day 1 first, including days with no record. */
+  cells: readonly PersonMonthDayCell[]
+  totals: PersonMonthTotals
+}
+
+/**
+ * The person's own strip: one entry per day of the month, summed across every contract.
+ *
+ * This is the row a single contract can never draw. `claimant_contract_count` is what makes
+ * the >16 h and >24 h alerts legible — three contracts claiming the same Tuesday is a
+ * different problem from one contract claiming twenty-six hours, and the number says which.
+ */
+export type PersonDayTotal = {
+  day: number
+  date: string
+  /** Σ across contracts. `null` when NO contract has a record that day (INV-7). */
+  payable_seconds: SecondsObject | null
+  /** As `hoursString`, or null. */
+  hours: string | null
+  /** Contracts with a record of more than zero seconds — never counts a recorded zero. */
+  claimant_contract_count: number
+  record_count: number
+  /** The worse of the day's alerts, when there is one. */
+  alert: PersonDayAlertKind | null
+}
+
+export const personMonthQuerySchema = z.object({
+  person: id,
+  period: periodString,
+})
+export type PersonMonthQuery = z.infer<typeof personMonthQuerySchema>
+
+/**
+ * `GET /attendance/person-month?person=&period=` → T-4.
+ *
+ * INV-9: `rows` is the list (one per contract), `total_row_count` is counted server-side
+ * over the FULL set, and `totals` is computed over that same full set — never over a page,
+ * and never by the client. `person_days` and `alerts` are not paginated lists but derived
+ * series of fixed length (`days_in_month`) and of whatever the detectors found, which is why
+ * they sit beside `rows` rather than each carrying their own count.
+ *
+ * `totals` at the root is the PERSON'S month across contracts, in the same shape as a
+ * strip's. It is deliberately not the sum a client would get by adding the strips: a
+ * person-day that breached 24 h is still counted once here, and `recorded_days` at the root
+ * counts DAYS, not (contract, day) pairs.
+ */
+export type PersonMonthResponse = {
+  person_id: string
+  person_name_ar: string
+  /** The number a supervisor searches by; `PersonRow` carries the rest of the identity. */
+  job_no: string | null
+  period: string
+  days_in_month: number
+
+  rows: readonly PersonMonthContractStrip[]
+  total_row_count: number
+  totals: PersonMonthTotals
+
+  person_days: readonly PersonDayTotal[]
+  /** Every person-day alert in the period, with its contributing records attached. */
+  alerts: readonly PersonDayAlert[]
+  /** Days of the period inside a closed payroll period (phase 5). Empty until it lands. */
+  locked_days: readonly number[]
+  trace_id?: string
+}

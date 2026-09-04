@@ -1,0 +1,490 @@
+import { z } from 'zod'
+
+/**
+ * Every closed vocabulary phase 3 uses, in one file, written ONCE.
+ *
+ * Each list below is the exact set its migration's `CHECK (col IN (…))` allows
+ * (CONVENTIONS §3: enum-like columns are TEXT with a CHECK, so a new value is a
+ * migration and not a redeploy). They live here rather than beside each schema
+ * because eight contract modules, twenty services and seventeen screens read the
+ * same words, and a second copy of `punch_state` is a second chance to write
+ * `'checkin'`.
+ *
+ * THE ARABIC ONES ARE NOT LABELS. `SOURCE_FLAGS` and `DAY_KINDS` are stored
+ * values — `attendance_record.source_flag` is `'آلي'` in the database, and the
+ * grid's underline styles key on it (`SOURCE_UNDERLINE`,
+ * packages/seed-data/src/attendance.ts). Translating them at the edge would mean
+ * two vocabularies for one column, and the screens already speak this one.
+ */
+
+// ─────────────────────────────────────────────────────────── ingestion
+
+/** `import_batch.source_kind` (0300). The six entry methods of PRD §5.3, minus the
+ *  two the sync surface owns — an offline capture arrives as a command, not a file. */
+export const IMPORT_SOURCE_KINDS = [
+  'biotime_export',
+  'biotime_pull',
+  'filo_xls',
+  'csv_upload',
+  'manual',
+] as const
+export type ImportSourceKind = (typeof IMPORT_SOURCE_KINDS)[number]
+
+/**
+ * `superseded` is a status because `superseded_by_batch_id` was a column with no state
+ * behind it: §5.3.7 reverses a batch with a COMPENSATING batch and never a delete, and a
+ * reversed batch that still reads `completed` is one T-5's console cannot filter out of the
+ * list of what landed.
+ */
+export const IMPORT_STATUSES = [
+  'received',
+  'parsing',
+  'cleaning',
+  'completed',
+  'completed_with_warnings',
+  'failed',
+  'superseded',
+] as const
+export type ImportStatus = (typeof IMPORT_STATUSES)[number]
+
+/**
+ * The device's own word for which way a man went through the door.
+ *
+ * Stored snake_case; the BioTime export writes `Check In` / `Check Out` and the
+ * parser normalises. It is NOT trustworthy on its own — analysis §7.2's second
+ * inference, and the reason `roster_window` pairing exists — but it is evidence,
+ * and 1,318 of 1,332 consecutive pairs in the July corpus alternate correctly.
+ */
+export const PUNCH_STATES = ['check_in', 'check_out'] as const
+export type PunchState = (typeof PUNCH_STATES)[number]
+
+/**
+ * §3.5 and INV-18. `foreign_candidate` is a QUARANTINE, not a verdict: v1.0 made
+ * it terminal by matching a client department string, and a Tajwal employee whose
+ * department was typed differently left payroll in silence.
+ */
+export const RESOLUTION_STATUSES = [
+  'unresolved',
+  'resolved',
+  'quarantined',
+  'foreign_candidate',
+] as const
+export type ResolutionStatus = (typeof RESOLUTION_STATUSES)[number]
+
+export const RESOLUTION_REASONS = [
+  'unknown_badge',
+  'ambiguous_badge',
+  'no_device',
+  'matched_identifier',
+  'department_string_mismatch',
+] as const
+export type ResolutionReason = (typeof RESOLUTION_REASONS)[number]
+
+/**
+ * §2.5. A punch is NEVER deleted by cleaning; its state moves and a
+ * `cleaning_action` row names the rule and the parameter that moved it.
+ */
+export const CLEANING_STATES = ['kept', 'collapsed_duplicate', 'discarded_noise'] as const
+export type CleaningState = (typeof CLEANING_STATES)[number]
+
+/** §2.5's rule table, plus the two repairs that are not rules but are actions. */
+export const CLEANING_RULES = [
+  'same_state_duplicate',
+  'noise_pair',
+  'orphan',
+  'over_20h_span',
+  'roster_aware_pair',
+  'punch_state_breach',
+  'filo_night_repair',
+  'manual_pair',
+] as const
+export type CleaningRule = (typeof CLEANING_RULES)[number]
+
+export const CLEANING_ACTIONS = [
+  'collapsed',
+  'discarded',
+  'queued',
+  'flagged',
+  'paired',
+  'monitored',
+] as const
+export type CleaningActionKind = (typeof CLEANING_ACTIONS)[number]
+
+/**
+ * How a pair came to exist. `suggested` is «المقترح» accepted; `offline` is a capture
+ * replayed from a tablet's outbox.
+ *
+ * `manual` and `manual_pair` are two different human acts and were one value until the
+ * contracts were written against the schema.
+ *
+ * `manual` is PD-12's from-to ENTRY: a supervisor types 18:00 → 06:00 and there are no punch
+ * events behind it at all. `manual_pair` is §4's `POST /punches/pair`: a supervisor joins two
+ * REAL events the state machine could not — 148 of the July corpus's 1,560 punches sit
+ * outside any sound shift and this is how they are repaired.
+ *
+ * With one value the endpoint was unsatisfiable: `punch_pair_manual_has_no_events` demands
+ * NULL event ids on a `manual` pair, and pairing two events is the whole point of the other
+ * one. `cleaning_action.rule` already told them apart; `pairing_method` did not.
+ */
+export const PAIRING_METHODS = [
+  'state_machine',
+  'roster_window',
+  'filo_row',
+  'filo_night_repair',
+  'manual',
+  'manual_pair',
+  'suggested',
+  'offline',
+] as const
+export type PairingMethod = (typeof PAIRING_METHODS)[number]
+
+export const PAIR_CONFIDENCES = ['machine', 'roster_assisted', 'manual'] as const
+export type PairConfidence = (typeof PAIR_CONFIDENCES)[number]
+
+// ───────────────────────────────────────────────────── record and layers
+
+/**
+ * FR-ATT-11, and these are STORED VALUES, not display strings. The grid's
+ * underline encodes them: solid آلي · dashed يدوي · dotted مقترح · double مرحّل.
+ */
+export const SOURCE_FLAGS = ['آلي', 'يدوي', 'مقترح', 'مرحّل'] as const
+export type SourceFlag = (typeof SOURCE_FLAGS)[number]
+
+/**
+ * The tint a grid cell carries. Owned by phase 4's `day_classification` from the
+ * moment it lands; phase 3 derives it from the roster day and the record's own
+ * `out_of_roster`, and returns it on the cell so the client never re-derives.
+ */
+export const ATTENDANCE_DAY_KINDS = [
+  'عمل',
+  'راحة',
+  'جمعة',
+  'عطلة رسمية',
+  'غياب',
+  'إجازة معتمدة',
+  'خارج الروستر',
+] as const
+export type AttendanceDayKind = (typeof ATTENDANCE_DAY_KINDS)[number]
+
+/**
+ * FR-ATT-14, and the distinction the customer's current practice does not make.
+ * `grace` is AUTOMATIC, rule-based and adds no hours (its `from_seconds` equals
+ * its `to_seconds`, by CHECK). `discretion` is a human act under BR-16 with a
+ * reason, a note and a ceiling.
+ */
+export const ADJUSTMENT_KINDS = ['grace', 'discretion', 'correction', 'repair'] as const
+export type AdjustmentKind = (typeof ADJUSTMENT_KINDS)[number]
+
+/** §1.2. Phase 3 uses the first two; phase 6 owns the chain and the stations. */
+export const ATTENDANCE_STATUSES = [
+  'captured',
+  'supervisor_signed',
+  'client_approved',
+  'hr_approved',
+  'payroll_intake',
+  'rejected',
+] as const
+export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number]
+
+// ──────────────────────────────────────────────────────── review queue
+
+/**
+ * Twenty kinds: PRD §3.2.4's seventeen plus the three §7.2 and §3.5 describe and
+ * the list lacked. Eleven detectors ship in phase 3; `midnight_ph_choice`,
+ * `unauthorised_overtime` and `cross_statement_duplicate` are phase 4's, and
+ * `negative_rest_gap` and `advance_recovery` are phase 5's — all five reuse this
+ * table, this API and this screen.
+ */
+export const QUEUE_KINDS = [
+  'unpaired_punch',
+  'orphan_out',
+  'over_20h_span',
+  'over_16h_person_day',
+  'over_24h_person_day',
+  'attribution_ambiguous',
+  'unknown_badge',
+  'ambiguous_badge',
+  'foreign_candidate',
+  'department_string_mismatch',
+  'roster_mismatch',
+  'punch_state_breach',
+  'geographic_implausibility',
+  'sync_conflict',
+  'stale_reference_disagreement',
+  'midnight_ph_choice',
+  'unauthorised_overtime',
+  'cross_statement_duplicate',
+  'negative_rest_gap',
+  'advance_recovery',
+] as const
+export type QueueKind = (typeof QUEUE_KINDS)[number]
+
+/**
+ * The FIFTEEN this phase's detectors raise. The rest arrive with their phase.
+ *
+ * Fifteen, not eleven, and the count is worth stating because three documents say eleven
+ * over lists of thirteen, fifteen and fifteen: spec §2.13's own table, migration 0302's
+ * header comment, and this constant's first draft. The eleven is a stale number from before
+ * §7.2's and §3.5's three kinds were added and before `ambiguous_badge` was split out of
+ * `unknown_badge`. Anything downstream that quotes a count — T-7's «عبر 17 نوع طابور
+ * مراجعة» KPI, the kind rail's own comment — is quoting one of the wrong ones.
+ */
+export const PHASE_3_QUEUE_KINDS = [
+  'unpaired_punch',
+  'orphan_out',
+  'over_20h_span',
+  'over_16h_person_day',
+  'over_24h_person_day',
+  'attribution_ambiguous',
+  'unknown_badge',
+  'ambiguous_badge',
+  'foreign_candidate',
+  'department_string_mismatch',
+  'roster_mismatch',
+  'punch_state_breach',
+  'geographic_implausibility',
+  'sync_conflict',
+  'stale_reference_disagreement',
+] as const satisfies readonly QueueKind[]
+
+export const QUEUE_STATUSES = ['open', 'deferred', 'escalated', 'resolved'] as const
+export type QueueStatus = (typeof QUEUE_STATUSES)[number]
+
+export const QUEUE_SEVERITIES = ['info', 'normal', 'high', 'critical'] as const
+export type QueueSeverity = (typeof QUEUE_SEVERITIES)[number]
+
+/**
+ * How an item was settled. Spec §1.3 gives six by example and stops; `gate.md`
+ * requires that resolving with the WRONG kind for the queue kind returns 422, so
+ * the full mapping has to exist somewhere and this is it (PD-116).
+ *
+ * `RESOLUTION_KINDS_BY_QUEUE_KIND` below is that mapping — the thing the 422 is
+ * checked against. It is deliberately a table and not a `switch`: a person adding
+ * a queue kind in phase 4 must add its resolutions in the same edit, and a
+ * `satisfies Record<QueueKind, …>` makes forgetting a compile error.
+ */
+export const RESOLUTION_KINDS = [
+  /** the punch was paired with another, by hand; `resolution_ref` = the punch_pair id */
+  'paired',
+  /** the punch was noise and is discarded — the row survives with a cleaning_state */
+  'discarded',
+  /** a foreign candidate really is another contractor's; retained, cleared in bulk */
+  'accepted_foreign',
+  /** a foreign candidate belongs to the origin site and is sent back */
+  'returned',
+  /** the ambiguity was settled by naming a contract; `resolution_ref` = its id */
+  'assigned_contract',
+  /** a badge was mapped to a person; `resolution_ref` = the person_identifier id */
+  'mapped_identifier',
+  /** the finding is true, seen, and needs no data change */
+  'acknowledged',
+  /** the record was corrected; `resolution_ref` = the attendance_adjustment id */
+  'corrected',
+  /** phase 4's priced choice; `resolution_ref` = the selected candidate */
+  'candidate_chosen',
+  /** an authorisation now covers the hours; `resolution_ref` = its id */
+  'authorisation_attached',
+  /** the hours stay unauthorised, as a decision; «ممكن أرفضها أو ممكن أقبلها» */
+  'accepted_unauthorised',
+  /** a sync conflict resolved in favour of the value already on the server */
+  'server_version_kept',
+  /** a sync conflict resolved in favour of the offline capture, re-applied */
+  'offline_version_applied',
+] as const
+export type ResolutionKind = (typeof RESOLUTION_KINDS)[number]
+
+/**
+ * PD-116. Which resolutions each kind admits. `resolve` returns 422 with both the
+ * kind and the admissible list in `details` when a caller sends anything else —
+ * a resolution vocabulary that is merely documented is a vocabulary the first
+ * integration widens.
+ */
+export const RESOLUTION_KINDS_BY_QUEUE_KIND = {
+  unpaired_punch: ['paired', 'discarded'],
+  orphan_out: ['paired', 'discarded'],
+  over_20h_span: ['acknowledged', 'corrected'],
+  over_16h_person_day: ['acknowledged', 'corrected'],
+  over_24h_person_day: ['acknowledged', 'corrected'],
+  attribution_ambiguous: ['assigned_contract'],
+  unknown_badge: ['mapped_identifier', 'discarded'],
+  ambiguous_badge: ['mapped_identifier', 'discarded'],
+  foreign_candidate: ['accepted_foreign', 'returned'],
+  department_string_mismatch: ['acknowledged', 'corrected'],
+  roster_mismatch: ['acknowledged', 'corrected'],
+  punch_state_breach: ['discarded', 'acknowledged'],
+  geographic_implausibility: ['acknowledged', 'corrected'],
+  sync_conflict: ['server_version_kept', 'offline_version_applied'],
+  stale_reference_disagreement: ['acknowledged', 'corrected'],
+  midnight_ph_choice: ['candidate_chosen'],
+  unauthorised_overtime: ['authorisation_attached', 'accepted_unauthorised'],
+  cross_statement_duplicate: ['acknowledged', 'discarded'],
+  negative_rest_gap: ['acknowledged', 'corrected'],
+  advance_recovery: ['acknowledged', 'corrected'],
+} as const satisfies Record<QueueKind, readonly ResolutionKind[]>
+
+// ───────────────────────────────────────────────── overtime authorisation
+
+export const OT_SCOPE_KINDS = [
+  'person_day',
+  'person_period',
+  'contract_period',
+  'department_period',
+  'work_package',
+] as const
+export type OtScopeKind = (typeof OT_SCOPE_KINDS)[number]
+
+export const OT_AUTHORIZATION_STATUSES = ['authorised', 'revoked', 'expired'] as const
+export type OtAuthorizationStatus = (typeof OT_AUTHORIZATION_STATUSES)[number]
+
+/**
+ * Third meeting §1.2's per-department toggle. «أي واحد بطلع نص ساعة زيادة بصير
+ * بده إضافة، بصير معقّدة» is `required_above_threshold`; `not_required` is a
+ * legacy choice that the completeness report REPORTS rather than hides.
+ */
+export const OT_POLICY_MODES = ['required', 'required_above_threshold', 'not_required'] as const
+export type OtPolicyMode = (typeof OT_POLICY_MODES)[number]
+
+/**
+ * Why a coverage decision came out the way it did. `pre_gate_date` is PD-13's
+ * exemption and the reason a parallel-run month reconciles instead of refusing
+ * 2,971 hours the customer actually paid.
+ */
+export const OT_COVERAGE_REASONS = [
+  'pre_gate_date',
+  'department_not_required',
+  'below_threshold',
+  'authorised',
+  'ceiling_exhausted',
+  'no_authorisation',
+  'contract_not_eligible',
+] as const
+export type OtCoverageReason = (typeof OT_COVERAGE_REASONS)[number]
+
+// ────────────────────────────────────────────────── devices and travel
+
+export const BADGE_SOURCES = ['device', 'hr_system', 'manual_upload'] as const
+export type BadgeSource = (typeof BADGE_SOURCES)[number]
+
+export const DEVICE_CONNECTIONS = ['pull', 'export_file', 'client_device', 'none'] as const
+export type DeviceConnection = (typeof DEVICE_CONNECTIONS)[number]
+
+/**
+ * `skipped_no_credentials` is a first-class outcome, not an error dressed up.
+ * BioTime credentials are pending (PRD §11.3), and a pull that recorded a
+ * successful zero would be the same row a working device at a quiet site writes.
+ */
+export const DEVICE_PULL_STATUSES = [
+  'running',
+  'succeeded',
+  'failed',
+  'skipped_no_credentials',
+] as const
+export type DevicePullStatus = (typeof DEVICE_PULL_STATUSES)[number]
+
+export const DEVICE_ALERT_KINDS = [
+  'silent',
+  'pull_failed',
+  'no_credentials',
+  'clock_drift',
+] as const
+export type DeviceAlertKind = (typeof DEVICE_ALERT_KINDS)[number]
+
+export const TRAVEL_MATRIX_SOURCES = ['computed', 'edited'] as const
+export type TravelMatrixSource = (typeof TRAVEL_MATRIX_SOURCES)[number]
+
+// ────────────────────────────────────────────── sheets and offline sync
+
+export const DAILY_SHEET_STATUSES = [
+  'open',
+  'supervisor_signed',
+  'client_signed',
+  'locked',
+] as const
+export type DailySheetStatus = (typeof DAILY_SHEET_STATUSES)[number]
+
+/**
+ * The three commands a tablet may hold. PRD §7.2 names exactly these — attendance
+ * records, adjustments, supervisor sign-off — and the prototype's fourth
+ * («بصمة يدوية») has no server command behind it and is not one.
+ */
+export const SYNC_COMMAND_KINDS = ['manual_entry', 'adjustment', 'sheet_sign'] as const
+export type SyncCommandKind = (typeof SYNC_COMMAND_KINDS)[number]
+
+export const SYNC_RESULTS = ['applied', 'duplicate', 'conflict_queued', 'rejected'] as const
+export type SyncResult = (typeof SYNC_RESULTS)[number]
+
+// ────────────────────────────────────────────────────────── the grid
+
+/**
+ * §2.12's paste diff. `applies nothing` is the first call's contract, so every
+ * row arrives with one of these and the apply step writes only the `change` ones.
+ */
+export const PASTE_ROW_STATUSES = ['same', 'change', 'locked_conflict', 'invalid'] as const
+export type PasteRowStatus = (typeof PASTE_ROW_STATUSES)[number]
+
+/** Their Arabic renderings, which T-1's diff dialog already uses (`DIFF_TONE`). */
+export const PASTE_ROW_STATUS_LABELS = {
+  same: 'مطابق',
+  change: 'تغيير',
+  locked_conflict: 'تعارض — مقفل',
+  invalid: 'قيمة غير صالحة',
+} as const satisfies Record<PasteRowStatus, string>
+
+// ─────────────────────────────────────────────────────── zod primitives
+
+export const importSourceKind = z.enum(IMPORT_SOURCE_KINDS)
+export const importStatus = z.enum(IMPORT_STATUSES)
+export const punchState = z.enum(PUNCH_STATES)
+export const resolutionStatus = z.enum(RESOLUTION_STATUSES)
+export const resolutionReason = z.enum(RESOLUTION_REASONS)
+export const cleaningState = z.enum(CLEANING_STATES)
+export const cleaningRule = z.enum(CLEANING_RULES)
+export const cleaningActionKind = z.enum(CLEANING_ACTIONS)
+export const pairingMethod = z.enum(PAIRING_METHODS)
+export const pairConfidence = z.enum(PAIR_CONFIDENCES)
+export const sourceFlag = z.enum(SOURCE_FLAGS)
+export const attendanceDayKind = z.enum(ATTENDANCE_DAY_KINDS)
+export const adjustmentKind = z.enum(ADJUSTMENT_KINDS)
+export const attendanceStatus = z.enum(ATTENDANCE_STATUSES)
+export const queueKind = z.enum(QUEUE_KINDS)
+export const queueStatus = z.enum(QUEUE_STATUSES)
+export const queueSeverity = z.enum(QUEUE_SEVERITIES)
+export const resolutionKind = z.enum(RESOLUTION_KINDS)
+export const otScopeKind = z.enum(OT_SCOPE_KINDS)
+export const otAuthorizationStatus = z.enum(OT_AUTHORIZATION_STATUSES)
+export const otPolicyMode = z.enum(OT_POLICY_MODES)
+export const otCoverageReason = z.enum(OT_COVERAGE_REASONS)
+export const badgeSource = z.enum(BADGE_SOURCES)
+export const deviceConnection = z.enum(DEVICE_CONNECTIONS)
+export const devicePullStatus = z.enum(DEVICE_PULL_STATUSES)
+export const deviceAlertKind = z.enum(DEVICE_ALERT_KINDS)
+export const travelMatrixSource = z.enum(TRAVEL_MATRIX_SOURCES)
+export const dailySheetStatus = z.enum(DAILY_SHEET_STATUSES)
+export const syncCommandKind = z.enum(SYNC_COMMAND_KINDS)
+export const syncResult = z.enum(SYNC_RESULTS)
+export const pasteRowStatus = z.enum(PASTE_ROW_STATUSES)
+
+/**
+ * An hours value on the wire, as a STRING with one decimal place or `null`.
+ *
+ * The grid renders «11.5» and «0.0» and a BLANK, and those are three different
+ * facts (INV-7). Durations are integer seconds everywhere else in this system
+ * (`secondsObject`); the grid is the one payload that carries the display
+ * quantity too, because 14,136 cells × a client-side conversion is 14,136 chances
+ * to re-derive it differently from the totals footer above it.
+ */
+export const hoursString = z
+  .string()
+  .regex(/^\d+(\.\d)?$/, 'hours as a string with at most one decimal place, e.g. "11.5"')
+
+/**
+ * A wall-clock instant on the wire, ISO-8601 with an offset. Business dates are
+ * Asia/Amman and computed in `platform/time.ts`; this is the shape a punch, a
+ * capture and a signature cross the wire in.
+ */
+export const instantString = z
+  .string()
+  .regex(
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?([.]\d+)?(Z|[+-]\d{2}:\d{2})$/,
+    'an ISO-8601 instant with an offset',
+  )

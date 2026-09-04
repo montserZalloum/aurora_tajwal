@@ -44,6 +44,7 @@
  * belongs to a later phase's rule parameters, not to this reference data.
  */
 
+import { loadDevices } from '../p3/devices.js'
 import { loadLookups } from './lookups.js'
 import { loadMergeCandidates, loadBadgeSightings } from './merge-and-sightings.js'
 import { loadOrg } from './org.js'
@@ -116,6 +117,13 @@ export async function seedPhase1ReasonCodes(): Promise<void> {
  */
 export async function seedPhase1(): Promise<void> {
   await seedOrg()
+  // `device` (phase 3, migration 0304) sits HERE and not in phase 3's own loader, because
+  // `person_identifier.scope_device_serial` gained its foreign key in 0304 (PD-115) and
+  // `seedPersons()` below writes identifiers scoped to `ATR-DEV-01` and its siblings. The
+  // devices point at sites, so they cannot come before `seedOrg()`; the identifiers point
+  // at the devices, so they cannot come after `seedPersons()`. On a fresh database, any
+  // other order fails the seed outright — which is how this line came to exist.
+  await loadDevices()
   await seedLookups()
   await seedPriceLists()
   await seedPersons()

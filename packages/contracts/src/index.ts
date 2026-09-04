@@ -486,3 +486,23 @@ export type {
 // (PRD-INV-2, PRD-INV-22).
 
 export * from './rostering/index.js'
+
+// ------------------------------------------------------------------ phase 3
+//
+// Attendance (phase-3 spec §1 and §2): the two real punch exports and their cleaning, the
+// pair with its EXACT seconds and its entry day, the record with what the machine said and
+// what is payable, the T-1 grid at 456 × 31, the twenty-kind review queue with a due date
+// and an escalation, overtime authorisation and the document that makes it exist, the
+// device registry that gives a punch its site, and the offline outbox.
+//
+// Re-exported wholesale for `rostering`'s reason: the surface is one module in the PRD's
+// own terms, and eight blocks here would only make phase 4's addition harder to see.
+//
+// Note what is NOT here, and what it costs to get it wrong. Nothing rounds: `punch_pair`
+// carries a duration the database CHECKs against the two instants, and the ONE rounding in
+// this phase is `payable_seconds`, which a trigger refuses to let anything but the payable
+// layer move (PD-110). Nothing prices: the classification buckets and the
+// authorised/unauthorised split are phase 4's, and the grid's row totals carry them as NULL
+// so a screen renders «—» rather than a zero somebody could believe.
+
+export * from './attendance/index.js'

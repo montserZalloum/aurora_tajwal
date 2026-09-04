@@ -253,6 +253,43 @@ const PHASE_2_MOVERS: readonly Mover[] = [
   tableMover({ entity: 'personal_patterns', table: 'roster_pattern', personColumn: 'person_id' }),
 ]
 
+/**
+ * Phase 3's movers (P3-T02). Four attendance tables key on a person and all four follow him.
+ *
+ * Declared here for the two reasons the phase-2 block gives, which have not changed: the
+ * arrow (`operations` depends on `identity`, never the reverse) and the property that «is it
+ * registered?» is answered by reading one file. `movers-registered.spec.ts` found all four
+ * within minutes of migration 0300 landing, which is exactly what it is for and the second
+ * time it has done that job (phase 2's own handoff records the first).
+ *
+ * `punch_event` is APPEND-ONLY and still moves, and that is not a contradiction. PD-107's
+ * column grant admits `person_id` precisely because resolution runs after the insert — the
+ * punch's own facts (its instant, its badge, its device) are immutable and WHO IT BELONGS TO
+ * is a conclusion, revisable when two files turn out to be one man. A punch left pointing at
+ * an archived person is a day of work that disappears from his file, which is A6 with a
+ * partition under it.
+ *
+ * `attendance_record` cannot collide on its `UNIQUE (person_id, employment_contract_id,
+ * entry_date)` during a merge, and it is worth writing down why rather than discovering it:
+ * a contract belongs to exactly one person, so the two men being merged hold DISJOINT
+ * contracts, and after both contracts move to the survivor the records still differ in their
+ * contract. The unique key would only bite if two persons could share a contract, which is
+ * the thing `employment_contract.person_id` makes impossible.
+ *
+ * `attendance_adjustment`, `cleaning_action`, `import_batch`, `device_pull` and the sync
+ * tables carry no person column at all — they key on a record, a batch or a device. And
+ * `overtime_authorization.scope_ref` CAN hold a person id under `scope_kind = 'person_day'`
+ * or `'person_period'`; it is NOT moved, deliberately, and is listed in the gate's own
+ * NOT_MOVED with its reason: an authorisation is a signed document about a named man on a
+ * named day, and rewriting whom it authorises would change what somebody signed.
+ */
+const PHASE_3_MOVERS: readonly Mover[] = [
+  tableMover({ entity: 'attendance_records', table: 'attendance_record', personColumn: 'person_id' }),
+  tableMover({ entity: 'punch_events', table: 'punch_event', personColumn: 'person_id' }),
+  tableMover({ entity: 'punch_pairs', table: 'punch_pair', personColumn: 'person_id' }),
+  tableMover({ entity: 'review_queue_items', table: 'review_queue_item', personColumn: 'person_id' }),
+]
+
 class InMemoryMoverRegistry implements MoverRegistry {
   /** Keyed by table, which is what makes the second registration for one table a throw. */
   private readonly movers = new Map<string, Mover>()
@@ -295,6 +332,7 @@ class InMemoryMoverRegistry implements MoverRegistry {
 const REGISTRY = new InMemoryMoverRegistry()
 for (const mover of PHASE_1_MOVERS) REGISTRY.register(mover)
 for (const mover of PHASE_2_MOVERS) REGISTRY.register(mover)
+for (const mover of PHASE_3_MOVERS) REGISTRY.register(mover)
 
 export function registry(): MoverRegistry {
   return REGISTRY

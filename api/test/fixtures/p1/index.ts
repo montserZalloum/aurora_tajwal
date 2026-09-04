@@ -42,6 +42,7 @@ import {
 } from '../../../db/seed/p1/witnesses.js'
 import { allowedPermissions, fieldRowsFor } from '../../authz/matrix.js'
 import { ownerPool } from '../../setup.js'
+import { ensureDeviceFixture } from '../p3/index.js'
 import type { TestApp } from '../../support/app.js'
 import {
   fixtureId,
@@ -859,6 +860,17 @@ export async function seedIdentifierFixture(
   const scopeDeviceSerial =
     options.scopeDeviceSerial === undefined ? SIGHTING_DEVICE_SERIAL : options.scopeDeviceSerial
   const scopeSiteId = options.scopeSiteId ?? null
+
+  // `person_identifier.scope_device_serial` gained its foreign key to `device` in migration
+  // 0304 (PD-115) — phase 1 wrote the intent into that column's own comment and left the key
+  // out because `device` did not exist. It does now, and `setup.ts` truncates every table
+  // before each file, so the device has to be here before the badge that names it. Called
+  // HERE rather than by this function's twenty callers: a helper every caller must remember
+  // is a helper somebody forgets, and the forgetting shows up as a phase-1 case failing for
+  // a phase-3 reason.
+  if (scopeDeviceSerial !== null) {
+    await ensureDeviceFixture(scopeDeviceSerial, { siteId: scopeSiteId ?? undefined })
+  }
 
   await ownerPool().query(
     `INSERT INTO person_identifier

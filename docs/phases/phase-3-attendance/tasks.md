@@ -4,8 +4,19 @@ Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implem
 
 ## Wave 0 — orchestrator only
 
+**P3-T00a/b/c are new**, added at the start of this phase. Phase 2's handoff named them as
+«settle two things before the first brief, not during it» plus carried-forward item 21, and they
+are prerequisites in the literal sense: `0301`'s `out_of_roster` trigger cannot be written before
+`0299` exists, and a lane writing suggested fill without `rosterDay` writes the fourth copy of the
+override-first precedence. They use the **phase-2 migration range** (`0298`, `0299`) because the
+rostering module is phase 2's and CONVENTIONS §3 puts a fix in its owner's range — and because
+they must run before `0300`.
+
 | Id | Title | Owner | Depends | Files | Done when |
 |---|---|---|---|---|---|
+| P3-T00a | Refresh queue gains a consumer dimension (PD-117) | orchestrator | phase 2 gate | migration `0298_rostering_refresh_consumers.sql`, `api/src/operations/rostering/projections/drain.ts`, `index.ts` signature, its callers | `drainRefreshQueue(tx, consumer)` reads the anti-join; 0205's marks carried forward under `rostering_projection`; `consumed_at` dropped; phase-2 suite still green |
+| P3-T00b | Day-grain roster read (PD-118) | orchestrator | T00a | migration `0299_rostering_day_grain.sql`, `api/src/operations/rostering/projections/roster-day.ts`, `index.ts` | `rostering_day()` expands the walk's own breakdown; `rostering_out_of_roster()` and `rostering_suggested_seconds()` derive from it; a test asserts it agrees with `required-hours` cell for cell |
+| P3-T00c | Re-key `absenceReductionSeconds` per (contract, period) (carried-forward 21) | orchestrator | T00b | `api/src/operations/rostering/index.ts` (`RefreshScope`), `projections/{refresh,walk,absence-source,drain}.ts`, migration for the walk's `p_absence_reductions` shape | the map is keyed `contract:period`; `RefreshScopeInvalid` becomes unreachable and is removed with its guard; `inv-02-absence-reduction-scope.spec.ts` rewritten to assert the new key; `drainRefreshQueue` pairs its queue rows instead of cross-producting them |
 | P3-T01 | Corpus fixtures | orchestrator | phase 2 gate | `verification-scripts/08-filo/filo_20260815.py` (the new FILO unit, exit 0/1, report beside it), `api/test/fixtures/corpus/extract.py`, `transaction-july.json`, `filo-aug.json`, `phosphate-july-cells.json`, `tadamon-site-vs-salary.json` | the FILO unit reproduces 112 in-only / 100 out-only / 1 both-sided rows and joins the night shifts; the JSON carries the pathology counts of spec §6; run in the venv, JSON committed |
 | P3-T02 | Schema + contracts | orchestrator | T01 | migrations `0300_attendance_ingestion.sql` (import_batch, punch_event partitioned, cleaning_action, punch_pair), `0301_attendance_record.sql` (+ trigger for `out_of_roster`, adjustment), `0302_review_queue.sql`, `0303_overtime_authorization.sql` (+ `legal_entity.ot_authorization_gate_from`), `0304_devices_travel.sql`, `0305_daily_sheet_sync.sql`, grants; `packages/contracts/src/attendance/*.ts` (punch, pair, record, grid payload, queue item, authorisation, sync command Zod schemas) | migrations apply; `INV-10`/append-only grants extended; contracts typecheck |
 | P3-T03 | Failing tests | orchestrator | T02 | `api/test/cases/c/c1-…c10-*.spec.ts`, `api/test/cases/l/l1,l2,l5,l8,l9-*.spec.ts` (import validators), `api/test/invariants/inv-07.spec.ts`, `inv-18.spec.ts`, `inv-21.spec.ts`, `inv-09-grid-totals.spec.ts`, `api/test/gates/p3/*.spec.ts` (the files named in `gate.md` §2), `api/test/perf/{grid,cell-edit,paste,import}.perf.ts`, `app/test/pages/t01…t14, a15, a17, a20.spec.tsx` | every test red for the right reason; fixtures loaded by a shared helper |
