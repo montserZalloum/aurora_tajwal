@@ -681,6 +681,22 @@ first pattern was ever assigned, and this project's other tables all keep it —
 being decided in a lane. Nothing is blocked: the refusal is honest and the tests are green
 either way.
 
+**Q-P3-1 · Is `c10-checkout-time-kept.spec.ts` deferred to phase 7, or does phase 3 commission a
+fifth corpus extraction for it?** Raised by the P3-T03a analysis (ruling R-13, `docs/handoffs/`).
+The case cannot be written in phase 3 as things stand: `api/test/fixtures/corpus/` holds only the
+four JSON files `spec.md:456` names and **there is no AMCO fixture**; no CSV parser exists; no
+task's «tests to make green» column claims the file; and **no document states the decoding rule**
+for the paper notation `6.3` meaning 15:30 — read as decimal hours it is 6 h 18 m, so the gate row's
+own example cannot be evaluated. `phase-3-attendance/README.md:45` already assigns AMCO's
+check-out-time source to **phase 7**, beside `by_checkout_time`. Writing it now yields either a
+vacuous test or invented numbers, and CONVENTIONS §5 forbids both («golden numbers come from the
+corpus, never from the implementation»). The alternative is a fifth extraction from the committed
+AMCO workbook, mirroring P3-T01 — roughly 3 h of orchestrator work for one spec file. **This is the
+owner's call because it drops a PRD case-bank case from phase 3's exit gate**, which is a scope
+decision rather than a technical one. Nothing else is blocked: the other 62 spec files proceed
+either way, and the FILO importer already keeps the check-out clock (`0300`), so phase 7 inherits
+what it needs whichever way this goes.
+
 ## Carried forward (not blockers, but do not lose them)
 
 1. **`api/Dockerfile` does not exist.** `docker-compose.prod.yml`'s `build: ./api` fails until it lands. No phase-0 task owned it.
@@ -996,9 +1012,22 @@ Added by this session (4 Sep 2026), landing P3-T04 and running the gate twice.
     `audit_event` inside the request. A connection left `idle in transaction` by an earlier error path
     would produce exactly this signature — a lock wait inside one request, intermittent, invisible to
     the file that leaked it. **This is P2-FIX-05's lesson in a new file**: that flake was found only by
-    running the gate five times instead of once, and it was fixed rather than tolerated. Two full runs
-    here are 1 red / 1 green. Not a blocker for phase 3, and a blocker for anyone who needs `pnpm gate`
-    to mean something on a single run.
+    running the gate five times instead of once, and it was fixed rather than tolerated. **A third
+    run then came back red on a DIFFERENT file with a DIFFERENT failure mode** —
+    `gates/p2/flip-forward-only-and-role.spec.ts` answered **401 where 422 was expected, in 365 ms**,
+    and it too passes alone (11/11 in 5.2 s). So the suite is red-green-red across three runs of one
+    unchanged tree, in two places, one hanging and one mis-authenticating. **And run 3's response body
+    was not this application's**: it read
+    `{"type":"error","error":{"type":"authentication_error","message":"Invalid authentication"},"request_id":null}`,
+    while `authentication_error` and `Invalid authentication` appear NOWHERE in `api/src` or
+    `packages/` and this app's 401 is `error-envelope.filter.ts:22`'s `message_ar:
+    'غير مصرّح بالدخول'`. That is the envelope shape the local LLM endpoints on this machine emit —
+    `curl 127.0.0.1:11434` (ollama, listening) returns it. **A request from the test suite reached
+    something that is not the application under test**, and the mechanism was NOT established: no
+    proxy variables are set (`HTTP_PROXY`, `ANTHROPIC_*`, `NODE_USE_ENV_PROXY` all unset), Node is
+    v24.15.0, and supertest binds `nest.getHttpServer()` over a real TCP socket to an ephemeral port.
+    Not a blocker for phase 3, and a blocker for anyone who needs `pnpm gate` to mean something on a
+    single run: **a red on a phase-0/1/2 file is suspect until re-run.**
 
 ## Handoff notes
 
@@ -1120,6 +1149,16 @@ right in aggregate and wrong in every part.** Carried-forward item 21 is the sam
 phase 3, and it was found by asking that exact question of this gate.
 
 ## Where the next session resumes (phase 3 — attendance, wave 0 and T04 done)
+
+> **START WITH `docs/handoffs/2026-09-04-session-handoff.md`.** It carries this session's three
+> outcomes — T04 found unlanded and landed as `50a8d52`; the gate running red-green-red on one
+> unchanged tree (carried-forward 45); and a thirteen-agent analysis finding that **T03 as
+> `tasks.md` scopes it cannot be executed** — 44 findings, 26 of them blocking, five re-verified by
+> hand. The analysis is persisted in full beside it as
+> `docs/handoffs/2026-09-04-p3-t03a-shared-surface.md`: the fixture module, the module surface, the
+> contradiction ledger and a 62-file / 12-wave plan. **T03a — the shared surface — comes before any
+> spec-writing fan-out.** The section below is wave 0's own record and remains accurate.
+
 
 **`pnpm gate` is green.** Contracts 2 files / 41 tests, api **101 files** (the two new phase-3
 gate specs), app 37 / 726. Typecheck, lint (0 errors) and `lint:money` clean. `pnpm db:reset &&
