@@ -8,7 +8,7 @@ import {
   type TargetingSubject,
 } from '@tajwal/contracts'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { seedAll } from '../../../db/seed/index.js'
+import { seedThrough } from '../../../db/seed/index.js'
 import { createContractCohortSource } from '../../../src/kernel/identity/index.js'
 import {
   PROFILE_SITE_TOKEN,
@@ -202,7 +202,10 @@ async function sitesFromTheSeed(): Promise<{ jpmc: string; other: string } | und
 }
 
 async function buildWorld(): Promise<World> {
-  await seedAll()
+  // Phase 1 only (P3-FIX-03): `seedAll()` now loads a full generated attendance month, and
+  // this file reads no phase-2 or -3 table. `seedThrough` runs the same seed in the same order and
+  // stops after the phase this gate is responsible for.
+  await seedThrough('p1')
 
   const { rows: profileRows } = await ownerPool().query<{ rule_set_id: string }>(
     'SELECT rule_set_id FROM site_profile WHERE code = $1',

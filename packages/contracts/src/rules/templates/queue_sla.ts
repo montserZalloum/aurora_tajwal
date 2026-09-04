@@ -1,47 +1,141 @@
 import { z } from 'zod'
+import { QUEUE_KINDS, type QueueKind } from '../../attendance/enums.js'
 import { templateEnabled } from './common.js'
 
 /**
  * Queue SLAs, per review-queue kind (PRD §4.3, third meeting §1.3, phase-3 spec §2.13).
  *
- * WIDENED IN PHASE 3: `blocks_close` was missing, and it is the parameter with money
- * behind it. PRD §4.3 is explicit — «48 h, department head, `blocks_close = false`
- * except `unauthorised_overtime` and `negative_rest_gap`» — and phase 5's accounting
- * close reads it. Without it here, the close has no configurable answer to «what stops
- * a month closing» and the nine `true`s the prototype ships would have become the
- * shipped behaviour by default.
+ * ## The kind cannot be targeted, and P3-T02 said it could
  *
- * The seed goes from NINE blocking kinds to TWO, and one of the two is a kind the
- * prototype does NOT block on (`negative_rest_gap`, PD-120). Spec §6's phrasing —
- * «the prototype's other `true`s are dropped» — hides that second half: it is a flip,
- * not a subtraction, and it is a visible behavioural change in P-1 and P-11 where the
- * close gate goes from nine reasons to two.
+ * This file's own header, written in wave 0, said the queue kind is selected «through the
+ * rules engine's own targeting (`review_queue_kind` as a targeting attribute)». There is no
+ * such attribute. `TARGETING_ATTRS` is fourteen names and the set is CLOSED by design — a
+ * condition on anything else is a 422 at save time — and every one of the fourteen is a
+ * property of a PERSON or their contract, because that is what the resolver resolves for and
+ * what `toSql()` compiles a cohort query against. A queue kind is not a property of an
+ * employee, so adding it would put a dimension in the subject vector that the population
+ * query has no column for.
  *
- * `hours` → `due_after_hours` and `escalate_to` → `escalates_to_role`, renamed to the
- * names PRD §4.3 and spec §3 both use — and because `hours` beside `blocks_close` in a
- * merged parameter blob reads as «how many hours does this block for».
+ * Left alone, the consequence was not a compile error but a WRONG NUMBER: one `queue_sla`
+ * rule would resolve for a cohort and carry one `blocks_close`, so all twenty kinds would
+ * share it. PRD §4.3 needs eighteen `false` and two `true`, and `queue-sla-escalation.spec.ts`
+ * asserts exactly that split («`blocks_close` is true for `unauthorised_overtime`, false for
+ * `unpaired_punch` by default»). Uniform `false` closes a month over unauthorised overtime;
+ * uniform `true` stops every month on an unpaired punch. PD-122.
  *
- * A rule of this kind targets ONE queue kind through the rules engine's own targeting
- * (`review_queue_kind` as a targeting attribute); the kind is not a parameter here,
- * for the same reason a site is not.
+ * ## So the kind is a PARAMETER dimension, not a targeting one
+ *
+ * One rule resolves per cohort — which is what `review_queue_item.queue_sla_rule_id`
+ * (a single FK) already assumed — and it carries the whole §4.3 table:
+ *
+ *   - the three scalars are the answer for EVERY kind, and 48 h / department head / false
+ *     is the answer for eighteen of the twenty;
+ *   - `by_kind` names only the kinds that differ.
+ *
+ * Written the other way round — an exhaustive `Record<QueueKind, …>` — every rule would carry
+ * sixty values of which fifty-four are identical, in five rule sets, and A-10 would render a
+ * table whose rows are indistinguishable. This repo has already deleted one parameter for
+ * being configuration that can only mislead (`grace_policy.daily_cap_minutes`), and a
+ * default restated twenty times is the same defect with better spelling.
+ *
+ * The cost is that `by_kind` is REPLACED, not merged, when a site profile overrides it —
+ * rule parameters merge as flat JSON, one level deep (spec §2.2). That is stated here and
+ * asserted in the seed's own gate, and it is the right trade: the alternative is a deep merge
+ * nothing else in the engine does, where a profile could no longer say «here, nothing blocks
+ * the close» without deleting keys it cannot see.
+ *
+ * `resolveQueueSla()` below is the ONE place the fallback is applied. The escalation job, the
+ * detector that stamps `due_at`, phase 5's close gate and T-7's kind rail all read it, so a
+ * kind's answer cannot differ between the screen that shows it and the job that acts on it.
+ *
+ * ## Renames kept from wave 0
+ *
+ * `hours` → `due_after_hours` and `escalate_to` → `escalates_to_role`, the names PRD §4.3 and
+ * spec §3 both use — and because `hours` beside `blocks_close` in a merged parameter blob
+ * reads as «how many hours does this block for».
+ *
+ * The seed goes from NINE blocking kinds to TWO, and one of the two is a kind the prototype
+ * does NOT block on (`negative_rest_gap`, PD-120). Spec §6's phrasing — «the prototype's other
+ * `true`s are dropped» — hides that second half: it is a flip, not a subtraction, and it is a
+ * visible behavioural change in P-1 and P-11 where the close gate goes from nine reasons to two.
  */
-export const queueSlaParameters = z.strictObject({
-  enabled: templateEnabled,
-  /** From detection to `due_at`. 48 h is PRD §4.3's default for every kind. */
-  due_after_hours: z.int().min(1).max(720).default(48),
-  /** The role an overdue item escalates to. «department head» is the default for all. */
-  escalates_to_role: z.string().default('department_head'),
-  /**
-   * Whether an unresolved item of this kind stops the accounting period closing.
-   * FALSE for eighteen of the twenty kinds. The two exceptions are money that has not
-   * been decided: overtime nobody authorised, and a rest gap that came out negative.
-   */
-  blocks_close: z.boolean().default(false),
-})
-export type QueueSlaParameters = z.infer<typeof queueSlaParameters>
 
-/** PRD §4.3's two exceptions, as a value the seed and the tests both read. */
+/**
+ * What one kind may say differently. Every field is OPTIONAL and an absent field means «the
+ * rule's own scalar», so an override says only what it changes — an entry of `{}` is legal and
+ * means «this kind is ordinary», which is worth being able to write down explicitly.
+ */
+export const queueSlaKindOverride = z.strictObject({
+  due_after_hours: z.int().min(1).max(720).optional(),
+  escalates_to_role: z.string().min(1).optional(),
+  blocks_close: z.boolean().optional(),
+})
+export type QueueSlaKindOverride = z.infer<typeof queueSlaKindOverride>
+
+/** PRD §4.3's two exceptions, as a value the seed, the resolver and the tests all read. */
 export const QUEUE_KINDS_BLOCKING_CLOSE = [
   'unauthorised_overtime',
   'negative_rest_gap',
-] as const
+] as const satisfies readonly QueueKind[]
+
+/**
+ * The shipped table: eighteen kinds ordinary, two blocking. Written as a function rather than
+ * a literal so `QUEUE_KINDS_BLOCKING_CLOSE` is the single source of the split — a new blocking
+ * kind is one line, in one place, and the default and the assertion cannot disagree.
+ */
+function defaultByKind(): Record<string, QueueSlaKindOverride> {
+  return Object.fromEntries(
+    QUEUE_KINDS_BLOCKING_CLOSE.map((kind) => [kind, { blocks_close: true }]),
+  )
+}
+
+export const queueSlaParameters = z.strictObject({
+  enabled: templateEnabled,
+  /** From detection to `due_at`, for any kind `by_kind` does not name. PRD §4.3's 48 h. */
+  due_after_hours: z.int().min(1).max(720).default(48),
+  /** The role an overdue item escalates to. «department head» is PRD §4.3's default for all. */
+  escalates_to_role: z.string().min(1).default('department_head'),
+  /**
+   * Whether an unresolved item stops the accounting period closing — the DEFAULT for a kind
+   * `by_kind` does not name, and `false` is the only safe default: a kind nobody has thought
+   * about should not silently hold a month open.
+   */
+  blocks_close: z.boolean().default(false),
+  /**
+   * Per-kind exceptions to the three above. Replaced wholesale on override (see the header);
+   * an absent kind is not «no SLA», it is the scalars, so every one of the twenty kinds always
+   * resolves — which is what spec §3's «every queue kind has one» asks for, made structural
+   * rather than checked.
+   */
+  // A GETTER, not a literal: `.default(value)` hands every parse the same object, and the
+  // seed writes this blob into five rule sets. One caller mutating its map would move the
+  // default under the other four.
+  by_kind: z.partialRecord(z.enum(QUEUE_KINDS), queueSlaKindOverride).default(() => defaultByKind()),
+})
+export type QueueSlaParameters = z.infer<typeof queueSlaParameters>
+
+/** One kind's answer, with the fallback already applied — never nullable, never partial. */
+export type ResolvedQueueSla = {
+  due_after_hours: number
+  escalates_to_role: string
+  blocks_close: boolean
+}
+
+/**
+ * The kind's answer from a resolved `queue_sla` rule's merged parameters.
+ *
+ * Takes the already-merged parameter blob (the rule's own values over its template's defaults,
+ * exactly what `mergedParameters()` and the resolver hand out), so it has no opinion about
+ * rule resolution and can be called from a test, a job, a controller or the seed.
+ */
+export function resolveQueueSla(
+  parameters: QueueSlaParameters,
+  kind: QueueKind,
+): ResolvedQueueSla {
+  const override = parameters.by_kind[kind] ?? {}
+  return {
+    due_after_hours: override.due_after_hours ?? parameters.due_after_hours,
+    escalates_to_role: override.escalates_to_role ?? parameters.escalates_to_role,
+    blocks_close: override.blocks_close ?? parameters.blocks_close,
+  }
+}

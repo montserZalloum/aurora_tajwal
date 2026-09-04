@@ -141,6 +141,13 @@ on FIRST generation only — the regeneration path R-2's dialog takes was measur
 against the same 3,000 ms budget (`generator/yearly-plan.ts:317`, PD-96); `STATUS.md` carried-forward
 item 26.
 
+**The 3 Sep 2026 measurements (673 / 59 / 21 ms) are superseded as a baseline.** They were taken
+before P3-FIX-02 (PD-124), when the six non-Phosphate site patterns covered January only and
+`rostering_day()` returned NULL for 208 of 286 contracts in آب 2026 — the very month the
+456-contract recompute walks. The budgets may still hold with room to spare, but a baseline taken
+against a roster that mostly did not exist cannot catch a later regression. Re-run on the corrected
+seed before citing them; `STATUS.md` carried-forward item 44.
+
 ## 5. Evidence to record in `STATUS.md`
 
 Test counts per group (invariants, generator, cases B1–B9, projections/flip, app); the three timings above; the fixture sha256 and the commit that added it; the G4 note ("re-approval hook called; approvals exist from phase 3/6"); the `unconfirmed` tags left in the seed (holiday calendar, س7 windows); the commit hash of the gate run.

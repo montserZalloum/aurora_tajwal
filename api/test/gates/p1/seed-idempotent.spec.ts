@@ -15,7 +15,7 @@ import {
   WORK_PACKAGES,
 } from '@tajwal/seed-data'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { seedAll } from '../../../db/seed/index.js'
+import { seedThrough } from '../../../db/seed/index.js'
 import { seedPhase1 } from '../../../db/seed/p1/index.js'
 import { A1_JOB_NUMBER } from '../../../db/seed/p1/witnesses.js'
 import { searchPersons } from '../../../src/kernel/identity/search.js'
@@ -158,7 +158,14 @@ const REGISTER_AS_OF = '2026-08-26'
  * where that has to be caught.
  */
 async function runSeed(): Promise<void> {
-  await seedAll()
+  // **Seeded through phase 1 only (P3-FIX-03).** `seedAll()` grew a phase-3 step that loads a
+  // full generated month; nine gate specs call the seed in a `beforeEach`, so each of them was
+  // paying for every later phase once per case. This file reads phase-0 and phase-1 tables
+  // exclusively. The narrowing DOES reach one assertion: the `businessTables()` comparison
+  // below now sees `0 === 0` for phases 2 and 3, whose idempotency is owned by
+  // `gates/p2/seed-idempotent.spec.ts` and `gates/p3/seed-idempotent.spec.ts`. Every
+  // `REQUIRED_PHASE1_TABLES` floor still applies, so this file's own half cannot go vacuous.
+  await seedThrough('p1')
   await seedPhase1()
 }
 

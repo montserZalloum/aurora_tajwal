@@ -16,12 +16,14 @@ import { FLIP_SEGMENT_START, SEED_ACTOR, assignmentId, authoredPatternId, seedRo
  * — the cycle default every `cycle_definition` row in this seed carries — re-derives the
  * OUTGOING pattern's shift on the flip date and reads `pattern_day` for it
  * (`flip/transition.ts#computeTransitionDay`): a pattern with no row on that date, or a
- * `rest` row, makes it THROW rather than silently produce a zero. Every non-Phosphate
- * authored pattern (`patterns.ts`'s `SITE_AUTHORED_PATTERNS`) covers exactly one month —
- * January 2026 for six sites, August 2026 for Shutdown — and none of them has a row on
- * 2026-06-16 at all. Only the eight Phosphate yearly plans (`PLAN_FROM`…`PLAN_TO`) span that
- * date, so only JPMC contracts can be flipped through the real `split_at_handover` rule
- * without an explicit override, and giving every OTHER contract an `enforced_rest` override
+ * `rest` row, makes it THROW rather than silently produce a zero. **P3-FIX-02 changed the
+ * premise of this paragraph and not its conclusion.** The six non-Phosphate site patterns now
+ * span 2026-01-01 → 2026-12-31 (Shutdown 2026-08-01 → 2026-12-31), so they DO have a row on
+ * 2026-06-16 — the one-month coverage this header used to cite left six sites with no roster
+ * at all in the demo month, which is what phase 3's seeded month found. What still holds is
+ * the reason the flip population is JPMC-only: **each of those sites owns exactly one authored
+ * pattern**, so a flip there would move a contract onto the roster it is already on, and
+ * giving every OTHER contract an `enforced_rest` override
  * just to reach a literal "~30 % of every contract" would flip them onto a pattern that
  * cannot represent anything different from what they already have (each of those sites owns
  * exactly one authored pattern) — a flip that changes nothing is not what spec §6 asks for.

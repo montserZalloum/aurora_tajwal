@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { seedAll } from '../../../db/seed/index.js'
+import { seedThrough } from '../../../db/seed/index.js'
 import { seedPhase1 } from '../../../db/seed/p1/index.js'
 import {
   A1_ATTARAT_DEVICE,
@@ -129,7 +129,10 @@ async function resolveByJobNumber(jobNumber: string): Promise<string[]> {
 
 /** One `pnpm db:seed`, phase 0 then phase 1 — see the note about the wiring above. */
 async function runSeed(): Promise<void> {
-  await seedAll()
+  // Phase 1 only (P3-FIX-03): `seedAll()` now loads a full generated attendance month, and
+  // this file reads no phase-2 or -3 table. `seedThrough` runs the same seed in the same order and
+  // stops after the phase this gate is responsible for.
+  await seedThrough('p1')
   await seedPhase1()
 }
 

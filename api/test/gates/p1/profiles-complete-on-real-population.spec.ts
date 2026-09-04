@@ -1,7 +1,7 @@
 import { SCOPE_LEVELS, type Targeting, type TargetingSubject } from '@tajwal/contracts'
 import { EMPLOYEES } from '@tajwal/seed-data'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { seedAll } from '../../../db/seed/index.js'
+import { seedThrough } from '../../../db/seed/index.js'
 import { createContractCohortSource } from '../../../src/kernel/identity/index.js'
 import { PROFILE_SITE_TOKEN } from '../../../src/kernel/identity/onboarding/index.js'
 import {
@@ -132,7 +132,10 @@ async function countOf(table: 'person' | 'employment_contract' | 'site'): Promis
 
 describe('phase-1 gate · the shipped configuration over the real population', () => {
   beforeEach(async () => {
-    await seedAll()
+    // Phase 1 only (P3-FIX-03): `seedAll()` now loads a full generated attendance month, and
+    // this file reads no phase-2 or -3 table. `seedThrough` runs the same seed in the same order and
+    // stops after the phase this gate is responsible for.
+    await seedThrough('p1')
   })
 
   it('runs over the seeded population, not over an empty one', async () => {

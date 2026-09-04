@@ -78,6 +78,14 @@ function everySerial(): Array<{ serial: string; siteCode: string; model: string;
   return out
 }
 
+/**
+ * When the estate was enrolled — the start of the seeded year, in Asia/Amman, one instant for
+ * all of them. The corpus does not say when each terminal was installed and inventing a
+ * different date per device would be inventing evidence; what matters is that it is DERIVED and
+ * not read from the clock (see the INSERT below).
+ */
+const DEVICE_ENROLLED_AT = '2026-01-01T00:00:00+03:00'
+
 /** The one device in the estate that is not ours to poll: Attarat's, whose export is FILO. */
 const CLIENT_DEVICE_SERIALS = new Set(['ATR-DEV-01'])
 
@@ -86,8 +94,15 @@ export async function loadDevices(): Promise<void> {
     await ownerPool().query(
       `INSERT INTO device
          (id, serial, name, model, site_id, location, badge_source, connection,
-          poll_minutes, has_credentials, notes, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, 'device', $7, $8, false, $9, 'seed')
+          poll_minutes, has_credentials, enrolled_at, notes, created_by)
+       -- enrolled_at is WRITTEN, not left to its DEFAULT now(). It was the one clock read
+       -- that survived this file, and it is a column a person reads: T-12 shows «مسجَّل منذ»,
+       -- and silent_since on a device that has never succeeded is measured from it. A DEFAULT
+       -- would make db:reset + db:seed in March and in September produce two different
+       -- estates — which the from-scratch case of gates/p3/seed-idempotent.spec.ts compares
+       -- instants precisely to catch. Found by P3-T04's adversarial pass over the sibling
+       -- loader that had been told to avoid exactly this.
+       VALUES ($1, $2, $3, $4, $5, $6, 'device', $7, $8, false, $10::timestamptz, $9, 'seed')
        ON CONFLICT (serial) DO UPDATE SET
          name         = EXCLUDED.name,
          model        = EXCLUDED.model,
@@ -95,6 +110,7 @@ export async function loadDevices(): Promise<void> {
          location     = EXCLUDED.location,
          connection   = EXCLUDED.connection,
          poll_minutes = EXCLUDED.poll_minutes,
+         enrolled_at  = EXCLUDED.enrolled_at,
          notes        = EXCLUDED.notes`,
       [
         deviceId(device.serial),
@@ -106,6 +122,7 @@ export async function loadDevices(): Promise<void> {
         CLIENT_DEVICE_SERIALS.has(device.serial) ? 'client_device' : 'pull',
         60,
         `firmware ${device.firmware}`,
+        DEVICE_ENROLLED_AT,
       ],
     )
   }

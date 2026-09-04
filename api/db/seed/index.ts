@@ -11,6 +11,7 @@ import { seedSiteProfiles } from './site-profiles.js'
 import { closeOwnerPool } from './owner-pool.js'
 import { seedPhase1 } from './p1/index.js'
 import { seedPhase2 } from './p2/index.js'
+import { seedPhase3 } from './p3/index.js'
 
 loadEnv()
 
@@ -63,7 +64,40 @@ loadEnv()
  * ids, because a completeness report's `fix_link` carries a rule id and a developer's
  * bookmark should survive a re-seed.
  */
-export async function seedAll(): Promise<void> {
+/** The four phases the seed loads, in the order it loads them. */
+export const SEED_PHASES = ['p0', 'p1', 'p2', 'p3'] as const
+export type SeedPhase = (typeof SEED_PHASES)[number]
+
+/**
+ * Seed the database THROUGH `phase`, and no further.
+ *
+ * **Why this exists.** `seedAll()` grew a fourteenth step in P3-T04 — a full generated month
+ * of ~6,000 attendance records, 9,540 punch events, 5,897 pairs, 162 queue items — and
+ * `seedAll()` is called by nine gate specs, every one of them in a `beforeEach`, which is to
+ * say ONCE PER CASE. A `gates/p0` idempotency check was paying for a phase-3 month it never
+ * looks at. Measured: the api suite went from **931 s at P3-T02 to 1,336–1,551 s**, and the
+ * two files that failed in those runs (`cases/b/b8-rest-day-diversity` and
+ * `invariants/inv-05`) failed on the 30 s per-test budget rather than on any assertion —
+ * process-heavy tests tipped over by a longer, busier suite. The budget is not the defect and
+ * was not raised; the unnecessary work is, and this is where it is removed.
+ *
+ * Each phase's loaders depend on the ones before — phase 2 points at phase 1's contracts,
+ * phase 3's `attendance_record` insert trigger walks phase 2's roster — so this is a
+ * PREFIX, never a selection. `seedThrough('p2')` runs the phase-0 core, then phase 1, then
+ * phase 2.
+ *
+ * **A gate under `gates/pN` seeds through `pN`.** That is deliberate and it narrows two
+ * assertions, which is recorded here rather than left to be discovered: `gates/p0` and
+ * `gates/p1`'s `seed-idempotent.spec.ts` each compare a re-seed against itself over
+ * `businessTables()` — EVERY table in the schema — so seeded through their own phase, the
+ * later phases' entries become `0 === 0` and stop proving anything. That coverage is not
+ * lost: `gates/p2/seed-idempotent.spec.ts` and `gates/p3/seed-idempotent.spec.ts` exist and
+ * own their own phases, and every one of the four files floors its own phase's tables with a
+ * `> 0` assertion so its own half can never go vacuous. **The rule that keeps this honest is
+ * that every phase has such a gate; a phase that lands without one silently loses its
+ * idempotency check here.**
+ */
+export async function seedThrough(phase: SeedPhase): Promise<void> {
   // 1. legal_entity
   await seedLegalEntity()
 
@@ -96,12 +130,16 @@ export async function seedAll(): Promise<void> {
   // authorisation matrix is complete before the data exists (spec §1.3).
   await seedFieldVisibility()
 
+  if (phase === 'p0') return
+
   // 12. the phase-1 business load (P1-T11): the org, the catalogue, the price lists,
   // the 240 persons with their chains and contracts, the corpus witnesses, the merge
   // and badge queues, and the account links. It comes LAST because every table it
   // writes points at legal_entity, role or site_profile — and it is idempotent, so
   // `gates/p1/seed-idempotent.spec.ts` calling it again after `seedAll()` is a no-op.
   await seedPhase1()
+
+  if (phase === 'p1') return
 
   // 13. the phase-2 rostering load (P2-T11): shift types, cycles, the eight Phosphate
   // yearly plans and their monthly slices, the authored and personal patterns, the 2026
@@ -110,6 +148,26 @@ export async function seedAll(): Promise<void> {
   // and the client's declared roster. It comes last for the same reason phase 1's half
   // does: every table it writes points at something phase 1 loaded.
   await seedPhase2()
+
+  if (phase === 'p2') return
+
+  // 14. the phase-3 attendance load (P3-T04): the estate's alert rule, pulls and alerts, the
+  // 28-pair travel matrix computed from the coordinates this task filled in, the two sync
+  // clients, T-5's import history, ONE GENERATED MONTH of punches → pairs → records for every
+  // seeded contract, ten open items per queue kind resolving their SLA from the `queue_sla`
+  // rule, and a few overtime authorisations with their placeholder documents. Last, because
+  // every table it writes points at something phases 1 and 2 loaded — and because
+  // `attendance_record`'s insert trigger walks the roster, which must exist first.
+  await seedPhase3()
+}
+
+/**
+ * The whole seed, every phase. What `pnpm db:seed` runs, and what a gate that genuinely needs
+ * the complete database asks for. Prefer `seedThrough(phase)` in a spec: it is the same seed
+ * with the phases that spec does not read left out.
+ */
+export async function seedAll(): Promise<void> {
+  await seedThrough('p3')
 }
 
 const entry = process.argv[1]

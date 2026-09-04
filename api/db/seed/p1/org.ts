@@ -68,6 +68,19 @@ export function departmentCode(site: string, index: number): string {
   return `${site}-D${String(index + 1).padStart(2, '0')}`
 }
 
+/** `SITES[].departments` names a department by POSITION; the derived code above depends on
+ *  that position, so this is the one place a (site, Arabic name) pair becomes a department
+ *  id — the same lookup `p1/persons.ts`'s own `departmentByName` map performs. Moved here
+ *  (P3-FIX) from `p3/queue.ts`, which had no business being the module every OTHER phase-3
+ *  loader reached into for an unrelated org lookup. */
+export function departmentIdFor(site: string, name: string): string {
+  const row = SITES.find((s) => s.id === site)
+  if (!row) throw new Error(`departmentIdFor: unknown site "${site}"`)
+  const index = row.departments.indexOf(name)
+  if (index < 0) throw new Error(`departmentIdFor: department "${name}" not found at ${site}`)
+  return departmentId(site, departmentCode(site, index))
+}
+
 /** The Cementra departments the corpus's forensic notes name and `SITES` does not carry. */
 export const CEM_PACKING = 'CEM-PACK'
 export const CEM_SUCTION = 'CEM-SUCT'
@@ -136,10 +149,14 @@ async function seedSites(): Promise<void> {
     const profile = PROFILE_BY_SITE[site.id]
     await pool.query(
       `INSERT INTO site
-         (id, legal_entity_id, client_id, code, name_ar, name_en, geo_label, profile_id,
-          tone, created_by)
-       VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5, $6, $7, $8, $9)
-       ON CONFLICT DO NOTHING`,
+         (id, legal_entity_id, client_id, code, name_ar, name_en, geo_label,
+          geo_lat, geo_lng, profile_id, tone, created_by)
+       VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       -- The coordinates are the ONE column pair this upserts, and it upserts them because
+       -- they arrived in P3-T04 on a database that already had its eight sites: a plain
+       -- DO NOTHING would have left every existing install with the NULL geo that made the
+       -- travel matrix uncomputable in the first place. Everything else is still first-write.
+       ON CONFLICT (id) DO UPDATE SET geo_lat = EXCLUDED.geo_lat, geo_lng = EXCLUDED.geo_lng`,
       [
         siteId(site.id),
         clientId(site.client),
@@ -147,6 +164,8 @@ async function seedSites(): Promise<void> {
         site.name,
         site.nameEn,
         site.geo,
+        site.lat,
+        site.lng,
         profile ? siteProfileId(profile) : null,
         site.tone,
         SEED_ACTOR,

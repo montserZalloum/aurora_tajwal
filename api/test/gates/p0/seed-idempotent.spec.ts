@@ -1,7 +1,7 @@
 import { RULE_KINDS } from '@tajwal/contracts'
 import { REASON_CODES, TAGS, USERS } from '@tajwal/seed-data'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { seedAll } from '../../../db/seed/index.js'
+import { seedThrough } from '../../../db/seed/index.js'
 import { PERMISSION_MATRIX, ROLES, allowedPermissions } from '../../authz/matrix.js'
 import { businessTables, ownerPool } from '../../setup.js'
 
@@ -104,9 +104,16 @@ async function idFingerprint(): Promise<Record<string, string[]>> {
 
 describe('phase-0 gate · pnpm db:seed is idempotent', () => {
   it('leaves identical row counts when it runs twice', async () => {
-    await seedAll()
+    // **Seeded through this file's OWN phase, not the whole seed (P3-FIX-03).** `rowCounts()`
+    // walks `businessTables()` — every table in the schema — and compares a re-seed against
+    // ITSELF, so the later phases' entries are now `0 === 0` and this case no longer
+    // incidentally proves their idempotency. That is deliberate and the coverage is not lost:
+    // `gates/p1`, `gates/p2` and `gates/p3` each own their own phase's seed-idempotency gate.
+    // The floor below keeps this file's own half honest — a seed that inserted nothing would
+    // satisfy the equality and fail the `toBeGreaterThan(0)` loop.
+    await seedThrough('p0')
     const first = await rowCounts()
-    await seedAll()
+    await seedThrough('p0')
     const second = await rowCounts()
 
     expect(second).toEqual(first)
@@ -119,9 +126,9 @@ describe('phase-0 gate · pnpm db:seed is idempotent', () => {
   })
 
   it('reuses every id it created rather than replacing the rows', async () => {
-    await seedAll()
+    await seedThrough('p0')
     const before = await idFingerprint()
-    await seedAll()
+    await seedThrough('p0')
     const after = await idFingerprint()
 
     // Deterministic ids are the whole point: a fix_link, a bookmark, a saved deep
@@ -132,7 +139,7 @@ describe('phase-0 gate · pnpm db:seed is idempotent', () => {
 
 describe('phase-0 gate · what the seed loads (spec §6)', () => {
   beforeEach(async () => {
-    await seedAll()
+    await seedThrough('p0')
   })
 
   it('leaves exactly one legal entity — the reserved «الشركة» dimension', async () => {

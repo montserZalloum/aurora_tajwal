@@ -15,19 +15,32 @@ export type Site = {
   tone: Tone
   headcount: number
   geo: string
+  /**
+   * WGS-84 decimal degrees for the place `geo` names — added in P3-T04.
+   *
+   * `site.geo_lat` / `site.geo_lng` have existed since `0101_org.sql` and nothing had ever
+   * filled them, so «computed defaults from `site.geo`» (phase-3 gate §2,
+   * `travel-matrix-symmetric.spec.ts`) had no coordinates to compute from and
+   * `geographic-implausibility.spec.ts`'s «a site without geo → not evaluated» was the only
+   * branch the seeded estate could reach — on ALL EIGHT sites. These are the real published
+   * coordinates of the real places, to four decimals (~11 m), which is far finer than a
+   * travel-time floor needs and coarse enough not to pretend to be a gate position.
+   */
+  lat: number
+  lng: number
   departments: string[]
 }
 
 /** DS-53 — site colour is the row-group identity across roster and sheet screens. */
 export const SITES: Site[] = [
-  { id: 'CEM',  name: 'سمنترا',                 nameEn: 'Cementra',        client: 'CL-01', profile: 'شهري ثابت',        tone: 'blue',    headcount: 148, geo: 'الرشادية — الطفيلة', departments: ['الإنتاج', 'الصيانة الميكانيكية', 'الصيانة الكهربائية', 'المختبر', 'الخدمات المساندة'] },
-  { id: 'JPMC', name: 'الفوسفات — الشيدية',      nameEn: 'JPMC Shadeeh',    client: 'CL-02', profile: 'شفتات دوّارة',      tone: 'emerald', headcount: 212, geo: 'الشيدية — معان',      departments: ['التعدين — شفت A', 'التعدين — شفت B', 'الصيانة المركزية', 'السلامة العامة', 'الخدمات الفندقية'] },
-  { id: 'GLD',  name: 'المثلث الذهبي',           nameEn: 'Golden Triangle', client: 'CL-03', profile: 'يوميات',            tone: 'amber',   headcount: 94,  geo: 'العقبة',              departments: ['المستودعات', 'المناولة', 'النقل الداخلي'] },
-  { id: 'GAS',  name: 'مشروع الغاز',             nameEn: 'GAS Project',     client: 'CL-04', profile: 'مقطوع',             tone: 'purple',  headcount: 61,  geo: 'الريشة — الأزرق',     departments: ['التشغيل', 'الصيانة', 'الأمن الصناعي'] },
-  { id: 'TAD',  name: 'التضامن',                 nameEn: 'Tadamon',         client: 'CL-05', profile: 'شهري ثابت',        tone: 'cyan',    headcount: 76,  geo: 'سحاب — عمّان',        departments: ['خط الإنتاج 1', 'خط الإنتاج 2', 'الجودة'] },
-  { id: 'AMCO', name: 'AMCO — الخدمات الفندقية', nameEn: 'AMCO Housekeeping', client: 'CL-06', profile: 'يوميات',          tone: 'orange',  headcount: 88,  geo: 'العقبة',              departments: ['الخدمات الفندقية', 'المغاسل', 'الإعاشة'] },
-  { id: 'ATR',  name: 'العطارات',                nameEn: 'Attarat',         client: 'CL-07', profile: 'شفتات دوّارة',      tone: 'pink',    headcount: 47,  geo: 'العطارات — الكرك',    departments: ['التشغيل', 'الصيانة'] },
-  { id: 'SHD',  name: 'الشت داون (حشد موسمي)',   nameEn: 'Shutdown Surge',  client: 'CL-01', profile: 'مقطوع',             tone: 'red',     headcount: 456, geo: 'الرشادية — الطفيلة', departments: ['السقالات', 'الحراريات', 'اللحام', 'التنظيف الصناعي', 'الإشراف'] },
+  { id: 'CEM',  name: 'سمنترا',                 nameEn: 'Cementra',        client: 'CL-01', profile: 'شهري ثابت',        tone: 'blue',    headcount: 148, geo: 'الرشادية — الطفيلة', lat: 30.7161, lng: 35.7503, departments: ['الإنتاج', 'الصيانة الميكانيكية', 'الصيانة الكهربائية', 'المختبر', 'الخدمات المساندة'] },
+  { id: 'JPMC', name: 'الفوسفات — الشيدية',      nameEn: 'JPMC Shadeeh',    client: 'CL-02', profile: 'شفتات دوّارة',      tone: 'emerald', headcount: 212, geo: 'الشيدية — معان',      lat: 29.9333, lng: 36.2333, departments: ['التعدين — شفت A', 'التعدين — شفت B', 'الصيانة المركزية', 'السلامة العامة', 'الخدمات الفندقية'] },
+  { id: 'GLD',  name: 'المثلث الذهبي',           nameEn: 'Golden Triangle', client: 'CL-03', profile: 'يوميات',            tone: 'amber',   headcount: 94,  geo: 'العقبة',              lat: 29.5321, lng: 35.0063, departments: ['المستودعات', 'المناولة', 'النقل الداخلي'] },
+  { id: 'GAS',  name: 'مشروع الغاز',             nameEn: 'GAS Project',     client: 'CL-04', profile: 'مقطوع',             tone: 'purple',  headcount: 61,  geo: 'الريشة — الأزرق',     lat: 32.05, lng: 38.6167, departments: ['التشغيل', 'الصيانة', 'الأمن الصناعي'] },
+  { id: 'TAD',  name: 'التضامن',                 nameEn: 'Tadamon',         client: 'CL-05', profile: 'شهري ثابت',        tone: 'cyan',    headcount: 76,  geo: 'سحاب — عمّان',        lat: 31.87, lng: 36.0, departments: ['خط الإنتاج 1', 'خط الإنتاج 2', 'الجودة'] },
+  { id: 'AMCO', name: 'AMCO — الخدمات الفندقية', nameEn: 'AMCO Housekeeping', client: 'CL-06', profile: 'يوميات',          tone: 'orange',  headcount: 88,  geo: 'العقبة',              lat: 29.5497, lng: 35.0198, departments: ['الخدمات الفندقية', 'المغاسل', 'الإعاشة'] },
+  { id: 'ATR',  name: 'العطارات',                nameEn: 'Attarat',         client: 'CL-07', profile: 'شفتات دوّارة',      tone: 'pink',    headcount: 47,  geo: 'العطارات — الكرك',    lat: 31.25, lng: 36.4167, departments: ['التشغيل', 'الصيانة'] },
+  { id: 'SHD',  name: 'الشت داون (حشد موسمي)',   nameEn: 'Shutdown Surge',  client: 'CL-01', profile: 'مقطوع',             tone: 'red',     headcount: 456, geo: 'الرشادية — الطفيلة', lat: 30.7204, lng: 35.7554, departments: ['السقالات', 'الحراريات', 'اللحام', 'التنظيف الصناعي', 'الإشراف'] },
 ]
 
 export const siteById = (id: string) => SITES.find((s) => s.id === id) ?? SITES[0]

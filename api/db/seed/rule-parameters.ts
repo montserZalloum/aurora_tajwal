@@ -86,7 +86,16 @@ const DD_NOTE: Partial<Record<RuleKind, string>> = {
     'shipped default accrual_window=per_contract_year.',
   rounding:
     'unconfirmed — DD-16: time-rounding granularity is open with customer payroll; shipped ' +
-    'default granularity=nearest_quarter, applied_at=per_day.',
+    'default granularity=nearest_quarter, applied_at=per_day. Phase 3 widened the template ' +
+    'from one granularity to four and from one applied_at to two, so the choice DD-16 ' +
+    'describes is now expressible; symmetric only — there is no always_up.',
+  ot_authorization:
+    'unconfirmed — third meeting §1.2: the customer called a blanket authorisation ' +
+    'requirement unworkable («أي واحد بطلع نص ساعة زيادة بصير بده إضافة، بصير معقّدة») and ' +
+    'phase-3 spec §3 nevertheless names `required` as the default. The two disagree, and the ' +
+    'seed ships the spec\'s value rather than inventing a threshold nobody has agreed. ' +
+    'Whoever confirms it is choosing between `required` and ' +
+    '`required_above_threshold` with a real threshold_hours_per_period.',
   midnight_ph:
     'unconfirmed — DD-17: the midnight/PH bucket_source is open with customer payroll; shipped ' +
     'default bucket_source=overtime_first, plus the mandatory per-occurrence choice at run time.',

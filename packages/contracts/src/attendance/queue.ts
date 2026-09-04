@@ -632,10 +632,11 @@ export type ReviewQueueKindRailEntry = {
   open_count: number
   /** Of those, past `due_at`. */
   overdue_count: number
-  /** The `queue_sla` parameter, in HOURS, as the rule itself is written (`queueSlaParameters
-   *  .hours`, default 48). Not a wire duration — it is a rule parameter A-19 types, and
-   *  rewriting it as seconds here would mean the number on the SLA editor and the number in
-   *  the payload differ. */
+  /** The `queue_sla` answer for THIS kind, in HOURS — `resolveQueueSla(parameters, kind)
+   *  .due_after_hours`, i.e. the rule's `by_kind[kind].due_after_hours` if it names one and
+   *  its `due_after_hours` scalar otherwise (default 48). Not a wire duration: it is a rule
+   *  parameter A-19 types, and rewriting it as seconds here would mean the number on the SLA
+   *  editor and the number in the payload differ. */
   due_after_hours: number | null
   escalates_to_role_id: string | null
   escalates_to_role_name_ar: string | null

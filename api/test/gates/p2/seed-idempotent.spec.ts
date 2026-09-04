@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { seedAll } from '../../../db/seed/index.js'
+import { seedThrough } from '../../../db/seed/index.js'
 import { RAMADAN_FROM, RAMADAN_TO } from '../../fixtures/p2/index.js'
 import { ownerPool, truncateAll } from '../../setup.js'
 
@@ -120,7 +120,10 @@ const PHOSPHATE_EVENING = 'SH-N12'
 
 /** One `pnpm db:seed`. */
 async function runSeed(): Promise<void> {
-  await seedAll()
+  // Phase 2 only (P3-FIX-03): `seedAll()` now loads a full generated attendance month, and
+  // this file reads no phase-3 table. `seedThrough` runs the same seed in the same order and
+  // stops after the phase this gate is responsible for.
+  await seedThrough('p2')
 }
 
 async function rowCounts(): Promise<Record<string, number>> {

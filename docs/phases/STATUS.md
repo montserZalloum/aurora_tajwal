@@ -6,8 +6,8 @@
 |---|---|---|---|---|---|---|
 | 0 | Foundation | **done** | 2026-09-02 | 2026-09-02 · c6c4d9e | c6c4d9e | DD-1 confirmed at kickoff: PD-1 shipped default (Node 24 · NestJS 11 · Drizzle · PostgreSQL 16) |
 | 1 | Org, identity, access | **done** | 2026-09-02 | 2026-09-03 · e9f8a6b | 2ba3cb4 | `gate.md` green: automated (api 1,870/62 files, app 511/24 files, contracts 24, matrix 1,090 cells) and all twelve §3 items walked against the running server. Evidence in `gate.md` §6 |
-| 2 | Rostering | **done** | 2026-09-03 | 2026-09-03 · 73088e4 | 73088e4 | `gate.md` green: automated (api **95 files, 2,522 tests**, app 37/726, contracts 41, `gate:phase 2` 16/174, perf **673 / 59 / 21 ms** against 2,000 / 3,000 / 1,000) and all eleven §3 items walked against the running server — **three of them corrected in `gate.md` §3a**, which is the manual checklist finally getting the treatment §2a gave the automated table (PD-104). Evidence in `gate.md` §6 and *Phase 2 gate evidence*. س6 ships `split_at_handover`, tagged. The gate found and fixed two defects of its own: P2-FIX-05 (a flaky app spec that made `pnpm gate` green one run in four) and P2-FIX-06 (PD-103). Q-P2-1 open; two shift types still missing from the catalogue (carried-forward item 18) |
-| 3 | Attendance | **in progress** | 2026-09-04 | | 8839538 | wave 0: T00a/b/c + T01 + T02 landed, `pnpm gate` green (api **99 files, 2,567 tests**, app 37/726, contracts 41). T03 (the failing specs) and T04 (rule seeds) next, then wave 1. Needs BioTime credentials for the live pull only; the importer works on the export files in `docs/files-sent-from-them` |
+| 2 | Rostering | **done** | 2026-09-03 | 2026-09-03 · 73088e4 | 73088e4 | `gate.md` green: automated (api **95 files, 2,522 tests**, app 37/726, contracts 41, `gate:phase 2` 16/174, perf **673 / 59 / 21 ms** against 2,000 / 3,000 / 1,000 — **superseded as a baseline 4 Sep 2026, carried-forward item 44**: measured before P3-FIX-02, when six of the eight sites had no roster in the month the recompute walks) and all eleven §3 items walked against the running server — **three of them corrected in `gate.md` §3a**, which is the manual checklist finally getting the treatment §2a gave the automated table (PD-104). Evidence in `gate.md` §6 and *Phase 2 gate evidence*. س6 ships `split_at_handover`, tagged. The gate found and fixed two defects of its own: P2-FIX-05 (a flaky app spec that made `pnpm gate` green one run in four) and P2-FIX-06 (PD-103). Q-P2-1 open; two shift types still missing from the catalogue (carried-forward item 18) |
+| 3 | Attendance | **in progress** | 2026-09-04 | | see task log | wave 0 (T00a/b/c + T01 + T02) and **T04 + P3-FIX-02** landed. T04 ran BEFORE T03 deliberately (the four widened templates carry parameters nothing seeded). `pnpm db:seed` now loads the estate, the 28-pair travel matrix, T-5's import history, **one generated month** (6,067 records over 251 contracts), 162 queue items resolving their SLA from the real rule, and eight authorisations. T03 (the failing specs) next, then wave 1. Needs BioTime credentials for the live pull only; the importer works on the export files in `docs/files-sent-from-them` |
 | 4 | Classification | not started | | | | |
 | 5 | Payroll | not started | | | | needs the corpus fixtures (venv + openpyxl, see phase-5/gate.md) |
 | 6 | Workflow & portals | not started | | | | may run in parallel with 5 |
@@ -97,6 +97,78 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 2026-09-04 09:15 · P3-FIX-01 · opus-5 (orchestrator did it directly) · 31f28d1 · **INV-10's append-only half was bypassable on all three append-only tables and had been since phase 0.** `UPDATE audit_event` is refused; `UPDATE audit_event_2026_07` was ALLOWED — Postgres checks privileges on the table a statement NAMES, and a partition is a table whose ACL comes from 0002's default privileges. `inv-10.spec.ts` could not see it: it reads `businessTables()`, whose query excludes partitions deliberately, and the one place that exclusion is wrong is the one place the privilege lives. Migration 0306 REPLAYS the parent's own ACL — table grants and column grants — so `punch_event`'s six-column UPDATE reaches its partitions as six columns and `audit_event`'s nothing reaches them as nothing. Reading the parent's ACL rather than `current_setting('tajwal.app_role')` is the second bug it nearly shipped: that setting exists only in the migration runner's session, so the maintenance job would have raised «unrecognized configuration parameter» on the first of a month. `inv-10-partitions.spec.ts`, 7 cases, demonstrated before it was fixed
 2026-09-04 09:00 · P3-T01 · opus-5 (orchestrator did it directly) · 1a326d6 · the corpus fixtures, the new FILO verification unit (`verification-scripts/08-filo/`, exit 0, six-of-six sabotage cases through byte surgery on the BIFF string table — there is no XML and openpyxl cannot open the file), and **three of `gate.md` §2's numbers corrected**: 49 duplicates → 48, 172 unpaired → 148, 260 midnight crossings → 263. All three come from `analysis/scripts/biotime_analysis.py`, whose header regex requires `Position: [` while row 140 writes `Position: Position[1]` — employee **[13]** — so his 43 punches were appended to [12]'s stream and two men's shifts interleaved. 148 is the audited unit's own 12 + 56 + 80. The export has **37** employees, not 36. The sabotage test found a defect in the unit before it found one in the file. PD-105, PD-119
 2026-09-04 09:45 · P3-T02 · opus-5 (orchestrator wrote the schema, the enums and the barrel; a 14-agent workflow drafted and adversarially reviewed the eight contract modules) · 8839538 · migrations 0300–0305 (fourteen tables) and `packages/contracts/src/attendance/` (eight modules, ~2,600 lines). **The critics came back with more defects in the DDL than in the contracts**, and twelve are fixed here — `POST /punches/pair` was impossible under the CHECK (`manual` is PD-12's from-to entry and has no events; `manual_pair` is now its own value); accepting an out-of-roster day made the roster refresh RAISE and kill a statement-level batch; `payable_seconds` in the version bump would have turned every offline tablet's queue into `sync_conflict` on the first rounding-rule activation; `crosses_midnight` read the session zone (UTC) so every 00:00–03:00 Amman ending was mis-flagged — Postgres refused the generated column for exactly that reason; `checksum NOT NULL UNIQUE` would have CRASHED the second pull of a quiet device. **And all four rule templates were too narrow to express this phase's own rules**: `rounding` had one granularity so C7's «the customer must choose» had nothing to choose; `grace_policy` was missing `discretion_ceiling_hours`, so §4's 422 had no threshold behind it. `movers-registered.spec.ts` and the new `person_identifier → device` foreign key both bit within minutes, which is what they are for. `pnpm gate` green: contracts 41, api **99 files / 2,567 tests**, app 37/726
+
+## P3-T04's four seed lanes (4 Sep 2026) — and what reviewing them found
+
+Four Sonnet lanes wrote one seed loader each against the landed migrations; four Opus critics
+then read each loader back against those same migrations, its sibling loaders and the corpus.
+**Every one of the four was found to contradict something, and two of the contradictions were
+blockers the drafting agent could not see about itself.** The pattern is worth keeping: writing
+the consumer of a schema against the schema catches a lot, and having a second agent read the
+consumer against the schema catches the rest.
+
+- **`payable_seconds` was written without the rounding rule that governs it.**
+  `insertAttendanceRecords` opens PD-110's guard — declaring, in SQL, that this transaction IS
+  the payable layer — and then wrote `payable_seconds = duration_seconds` verbatim. The system
+  rule set v1 is seeded ACTIVE with a `rounding` rule on `nearest_quarter` / `per_day`, i.e. a
+  900-second step. So every non-zero payable value in the demo month was a number the rule that
+  governs it could not have produced, written by the code that had just claimed to be that
+  rule's engine. Fixed: the seed reads the active rule and rounds symmetrically; 100 % of 5,892
+  non-zero values are now multiples of 900, and `device_seconds` stays exact.
+- **Forty-two queue items named punch rows that do not exist.** `queue.ts` derived each subject's
+  `punch_event_id` from a timestamp it formatted as `2026-08-02T05:00:00+03:00`, while
+  `month.ts` — three steps earlier in the same `seedPhase3()` — derived the real ids from the
+  same instant written `2026-08-02T04:00:00.000Z`. Same instant, different string, different
+  sha256. The general fix is the one that removes the class: **the queue reads its subjects back
+  out of the database** rather than re-deriving them, so a subject cannot fail to exist and its
+  evidence is taken from the row it points at instead of from arithmetic.
+- **A `DO UPDATE` would have broken the idempotency it was added to protect.** The review asked
+  for `ON CONFLICT … DO UPDATE` in place of `DO NOTHING`, which is right. `review_queue_item`
+  also carries a `BEFORE UPDATE` trigger (`review_queue_item_touch`, 0302) that stamps
+  `updated_at := now()` on ANY update regardless of the SET list — so a plain `DO UPDATE` would
+  have re-stamped a fresh wall clock on all 162 rows every re-seed. Neither the drafter nor the
+  critic saw it; the fixing agent found it while verifying, and guarded the update with
+  `IS DISTINCT FROM` so an unchanged re-seed never enters the branch. **No reviewer had
+  mentioned the trigger. Verifying the fix is what found it.**
+- **A يدوي record carried no `punch_pair`, and a comment asserted that was correct.** PD-12 and
+  PD-108 both say the opposite in as many words — a manual from-to entry SYNTHESISES a pair with
+  `pairing_method = manual`, «without it the entry-day rule and night/day split break». 1,127
+  manual pairs now exist, with NULL event ids and exact durations, which is the shape 0300's
+  CHECKs were written for.
+- **One person, two sites, one full shift each, most days of the month.** About 8 % of seeded
+  employees hold a second contract at a different site and both contracts have rosters, so the
+  generator was manufacturing the exact `geographic_implausibility` and `over_16h_person_day`
+  the detectors exist to find. A secondary contract is now seeded only on days its holder's
+  primary is not working; zero people have records at two sites on one date.
+- **Punches on a device the corpus says had gone dark.** GAS-DEV-01 is «صامت» from 2026-08-24 in
+  `DEVICES`, has a failed batch, and raises a `silent` alert — and the month kept punching on it
+  through the 31st. Those days now fall to يدوي, which is also the true story: a silent device is
+  *why* a supervisor types the hours, and `gate.md` §3 item 10 walks exactly that.
+- **The punch id was three columns and the natural key is four.** `punchEventId(device, badge,
+  punchedAt)` omitted `punch_state`, so an in-punch and an out-punch on one badge in the same
+  minute collided on `(id, punched_at)` and one was silently swallowed by `ON CONFLICT DO
+  NOTHING`. The windows genuinely overlap around 06:35 in this generator.
+- **Two numbers in the drafts were simply wrong, and are now measured rather than asserted.**
+  The month's stated source mix was «آلي ≈ 80.5 %, يدوي 12 %» — but contracts with no usable
+  badge and fingerprint-exempt contracts are 100 % manual on every work day, on top of the
+  per-day draw. Measured against the seeded database on 4 Sep 2026: **آلي 78.6 % (4,770) ·
+  يدوي 18.6 % (1,127) · مقترح 2.8 % (170)** of 6,067 records. The header now quotes the query.
+- **Reported, not resolved:** no seeded `punch_pair` actually clears 20 hours, because every
+  shift is roster-shaped (8–12 h). `over_20h_span`'s ten items therefore describe REAL pairs
+  correctly and are not real examples of the condition. Said so in the loader rather than
+  inventing a duration the row does not have.
+- **And the eight month batches claimed to be successful BioTime pulls** in an estate where
+  every device has `has_credentials = false` and every seeded `device_pull` is
+  `skipped_no_credentials`. They are `csv_upload` now, with placeholder objects — which is what
+  an estate with no credentials actually receives.
+
+**`pnpm db:reset && pnpm db:seed` is idempotent in the strong sense** — same ids AND same
+instants after a re-run and after a reset. That is what phase 3 newly made possible to get
+wrong: phases 0–2 seeded reference data whose values are static, and this phase seeds a month of
+TIME. Three clock reads were found and removed (`device.enrolled_at`, `stored_object.uploaded_at`
+and the trigger above), and `gates/p3/seed-idempotent.spec.ts` compares the instants, not only
+the ids, precisely because a `now()` in a seeded window is invisible until the demo is a day
+older.
 
 ## Wave 2 (3 Sep 2026) — and what the four lanes found
 
@@ -522,6 +594,15 @@ Each has its denominator asserted before its timing — 912 projection rows, 3,2
 cells, 12 slices — because a refresh that got fast by computing less has not got fast. The
 regeneration path is NOT in these numbers; carried-forward item 26.
 
+**SUPERSEDED AS A BASELINE, 4 Sep 2026 (carried-forward item 44).** These three were measured on
+a tree whose six non-Phosphate site patterns covered January only, so `rostering_day()` returned
+NULL for **208 of 286 contracts** and the 456-contract آب recompute walked a roster that did not
+exist for most of the estate. P3-FIX-02 took `pattern_day` from 217 authored rows to 2,343 and
+made six more sites' walks real. The denominators above are exactly what changed — 912 projection
+rows is a count taken against the same wrong data — so the numbers are kept here as the record of
+what was run, and are NOT to be cited as the current baseline until `pnpm perf` is re-run on the
+corrected seed.
+
 **The corpus fixture.** `shasum -a 256 api/test/fixtures/p2/phosphate-roster-2026.json` →
 `02e74e4a8c9b7acf0018c8f44865f5e6e9ebbe077de91ce93f987a12cd1d6f80`, recomputed at the gate and
 identical to `PHOSPHATE_FIXTURE_SHA256` (`api/test/fixtures/p2/index.ts:135`), which lives in a
@@ -737,24 +818,29 @@ eight contract modules against the landed DDL; twelve DDL defects were fixed in 
 before they merged (see the P3-T02 log line). These are what the same pass raised and this wave
 did NOT fix. Three of them block a wave-1 or wave-2 lane and are marked **BLOCKS**.
 
-31. **BLOCKS P3-T11's paste apply. Spec §2.12 contradicts §2.11.** §2.12 says apply writes each
-    change row «as a manual entry or adjustment»; §2.11 and PD-12 say manual entry is from-to,
-    never total hours. A numeric block cell (`"11.5"`) on a day with NO record has no `in_at`
-    and no `out_at` — and numeric totals are exactly what the customer's supervisor
-    spreadsheets hold. Three answers exist (fabricate the times from the assigned shift window;
-    allow a totals-only entry as `times_unknown`; mark such rows `invalid` and gut the feature)
-    and the spec picks none. `grid.ts`'s diff row carries `parsed_in_at`/`parsed_out_at` so the
-    decision is visible rather than assumed. **Recommendation: fabricate from the roster window
-    and record `source_flag = يدوي` with the paste as the reason — the supervisor is asserting
-    hours against a known shift, and a totals-only record on a timed site would silently
-    disable the concurrency and geographic checks.**
-32. **BLOCKS P3-T19. T-10 captures TOTAL HOURS and `manual_entry` is from-to.** The offline
-    screen cannot emit the command it exists to emit: `CaptureRow` is
-    `{suggested: number, hours: number}` with no in/out anywhere, and spec §5's T-10 bullet says
-    only «renders from local stores». The harder corollary: a totals-only site such as Cementra
-    cannot use offline capture at all today. Either T-10 is rebuilt to capture from-to, or
-    `manualEntrySchema` gains a totals path gated on `times_unknown` (§8 already blesses
-    totals-only per site profile and 0301 has the column and its CHECK).
+31. **CLOSED by PD-126 — the owner's decision, 4 Sep 2026.** Spec §2.12 said apply writes each
+    change row «as a manual entry or adjustment» while §2.11 and PD-12 say manual entry is
+    from-to, never total hours; a numeric block cell (`"11.5"`) on a day with NO record has no
+    `in_at` and no `out_at`, and numeric totals are exactly what the customer's supervisor
+    spreadsheets hold. **Answer: the row is written as a `times_unknown` record.** From-to is
+    this phase's normal and preferred representation and `times_unknown` is kept for records
+    that genuinely cannot supply one — which a pasted total is. **The recommendation recorded
+    here until now was to FABRICATE the times from the roster window, and it is withdrawn:**
+    invented in/out times on a record nobody timed would silently re-arm the concurrency and
+    geographic checks against fabricated evidence, which is worse than a check that reports it
+    is running on the day-sum. `grid.ts`'s diff row keeps `parsed_in_at`/`parsed_out_at`, both
+    null on such a row, so the decision stays visible rather than assumed.
+32. **CLOSED by PD-126 — and the site-mode half is refused.** T-10's `CaptureRow` is
+    `{suggested: number, hours: number}` with no in/out anywhere, so the offline screen could
+    not emit the command it exists to emit. **Answer: T-10 is rebuilt toward from-to, and
+    `manualEntrySchema` gains a totals path gated on the RECORD's own `times_unknown` — not on
+    any site flag.** The «totals-only site such as Cementra cannot use offline capture at all»
+    corollary dissolves with the site mode: capture mode is not a property of a site here.
+    §8's «totals-only mode per site profile» is a deviation note, not a requirement, and it
+    could not have been built as written — **Cementra carries no `site_profile`**; five of the
+    eight sites carry none and one of the four profiles has no sites. `0301` already has the
+    column and its CHECK, so nothing new is built. `gate.md` §2a carries the correction to
+    `manual-from-to.spec.ts`'s «a totals-only site» clause.
 33. **BLOCKS P3-T13/T19's conflict detection. The reference slice carries no records and no
     versions.** §7.2's slice is employees · contracts · roster slice · suggested fill · reason
     codes · leave state — no attendance records. Yet §2.15 detects a conflict «by
@@ -815,6 +901,75 @@ did NOT fix. Three of them block a wave-1 or wave-2 lane and are marked **BLOCKS
     `daily_sheet.template_id` references a `daily_sheet_template` table that does not exist in
     any phase · CONVENTIONS §4 says «pagination as CONVENTIONS §4» and defines no pagination
     convention, so every list contract in the repo invents its own.
+
+Added by P3-T04 (4 Sep 2026), which seeded a month of attendance and therefore became the
+first thing in this repository to look at the demo month.
+
+40. **CLOSED by P3-FIX-02, and it had blocked T-13, T-14 and half of the phase-3 demo.** In
+    آب 2026 — the month `CURRENT_PERIOD` names and T-1 opens on — six of the eight sites had
+    NO ROSTER AT ALL. `rostering_day()` returned a NULL `day_kind` for **208 of 286 contracts**
+    across August, because the six non-Phosphate site patterns (`CEM-D8-A`, `GLD-D8-A`,
+    `GAS-D8-A`, `TAD-D8-A`, `AMCO-HK-A`, `ATR-D8-A`) were **January-2026 monthly slices** — 31
+    days each — while the assignments pointing at them are open-ended. Only Shutdown's pattern
+    (August) and the eight Phosphate yearly plans (`2026-01-01 → 2027-02-07`) covered the demo
+    month. المطلوب was undefined for those contracts, T-13's three-way comparison and T-14's
+    roster-vs-actual had nothing to compare on six sites, and every attendance record captured
+    there came out `out_of_roster = true` — correctly, which is exactly what made it invisible.
+    The fact was already WRITTEN DOWN: `p2/assignments.ts`'s header states «every non-Phosphate
+    authored pattern covers exactly one month» and uses it to justify scoping the flip
+    population to JPMC. Nobody followed it through to the month the application opens on, and
+    phase 2's gate could not — its cases target the Phosphate plans and the January window.
+    **The fix** extends the six to `2026-01-01 → 2026-12-31` (Shutdown keeps its August start:
+    it is a seasonal surge and a January roster would be a claim about a crew that did not
+    exist) and moves their `period_kind` from `monthly_slice` to `date_range`, which is what
+    they always were — a site's standing roster, not a cut from a yearly plan. `period_start`
+    does not move, because `authoredPatternId()` derives the pattern id from it and every
+    assignment, special-period window and client declaration already points at those ids.
+    **Result**: 281 contracts now have work days in August and no date anywhere in the month
+    comes back with a NULL `day_kind`. P3-T04's generated month went from 96 contracts / 1,554
+    records to **251 / 6,067** — every one of the 240 `EMPLOYEES` primary contracts the roster
+    gives a work day, which is what `seed-idempotent.spec.ts` asserts. (Not 286: the twelve
+    `p1/witnesses.ts` case-study contracts are deliberately excluded, and a SECONDARY contract
+    is seeded only on days its holder's primary is not working, so one person is never seeded
+    at two sites on one date.) Phase 2's own suite stayed green (25 files, 330 tests).
+41. **The prototype's import history and its user list disagree about who could have uploaded a
+    file.** `IMPORT_BATCHES`' `IMP-2026-0810` credits «هبة القضاة» with an SHD upload on
+    2026-08-26; `USERS`' `U-160` is the same person, `موقوف`, scoped to «الجولدن + AMCO», last
+    seen 2026-08-18. The seed keeps the corpus's attribution and records the conflict rather
+    than picking a different actor, but a suspended account writing an import eight days after
+    its last sign-in is either a permissions hole the prototype does not model or a corpus
+    typo, and only the customer can say which.
+42. **Two device-health gaps the model cannot express, which are carried-forward 37 in the
+    flesh.** Now that the estate is seeded: (a) `ATR-DEV-01` is a `client_device` and will never
+    write a `device_pull`, so `silent_since` — defined by `0304` as «now minus the last
+    succeeded finish» — grows from enrolment forever on a device that is behaving exactly as
+    designed; (b) `has_credentials = false` raises both `no_credentials` and `silent` for one
+    condition, so T-12 shows two alerts for one fact on every device in the estate. The seed
+    tells the true story (no device has ever succeeded, so every polled device is silent) and
+    the duplication is visible in it, which is the point.
+43. **`0304`'s own `COMMENT ON TABLE travel_time_matrix` and spec §1.3 name a travel formula
+    that cannot produce spec §6's stated number.** They say great-circle ÷ 70 km/h with no road
+    factor, which gives Shidiya↔Sahab ≈ **186 min**; spec §6 says «Shidiya ≈ 270 min from
+    Amman-side sites», and the seeded formula (haversine × 1.35 ÷ 65 km/h, PD-123) gives exactly
+    270. So the document that describes the seeding and the document that states its result
+    disagree, and the seed follows the RESULT. A migration is never edited once merged
+    (CONVENTIONS §3), so correcting the comment means a `COMMENT ON` in a later migration —
+    small, and worth doing when phase 3 next opens the range. Spec §1.3's sentence should move
+    at the same time.
+44. **Phase 2's three performance budgets were measured on data that was wrong, and they must
+    be re-baselined before anyone trusts them again.** `gate.md` §4 and the phase-2 row record
+    **673 ms / 59 ms / 21 ms** against 2,000 / 3,000 / 1,000, measured 3 Sep 2026 on a clean
+    database — one whose six non-Phosphate site patterns covered January only, so
+    `rostering_day()` returned NULL for **208 of 286 contracts** and the المطلوب recompute
+    walked a roster that did not exist for most of the estate. The headline number is «456
+    contracts × 2026-08», which is precisely the month and the population P3-FIX-02 changed:
+    the walk now does real work for six more sites and 2,343 `pattern_day` rows instead of 217.
+    The budgets may well still hold — 673 ms against 2,000 ms has room — but **the recorded
+    numbers no longer measure what their labels say**, and a later regression would be hidden by
+    a baseline taken against near-empty work. `pnpm perf` on a freshly reset, migrated and
+    seeded database, with the phase-2 gate row and `phase-2-rostering/gate.md` §4 both updated
+    to say which tree the numbers came from. Not a blocker for phase 3; a blocker for anyone
+    citing 673 ms.
 
 ## Handoff notes
 
@@ -935,27 +1090,26 @@ second by a positive control whose comment named the trap it was written against
 right in aggregate and wrong in every part.** Carried-forward item 21 is the same shape waiting for
 phase 3, and it was found by asking that exact question of this gate.
 
-## Where the next session resumes (phase 3 — attendance, wave 0 done)
+## Where the next session resumes (phase 3 — attendance, wave 0 and T04 done)
 
-**`pnpm gate` is green on `8839538`**: contracts 2 files / 41 tests, api **99 files / 2,567
-tests**, app 37 / 726. That is phase 2's whole suite still passing under a re-keyed absence
-reduction, a per-consumer refresh queue and a repaired partition ACL, plus phase 3's four new
-files. Typecheck, lint (0 errors) and `lint:money` all clean.
+**`pnpm gate` is green.** Contracts 2 files / 41 tests, api **101 files** (the two new phase-3
+gate specs), app 37 / 726. Typecheck, lint (0 errors) and `lint:money` clean. `pnpm db:reset &&
+pnpm db:seed` runs clean and is idempotent in the strong sense — same ids AND same instants
+after a re-run and after a reset, which is what `gates/p3/seed-idempotent.spec.ts` exists to
+prove now that the seed writes a month of TIME rather than only reference data.
 
-**One deviation from `ORCHESTRATION.md` §6, recorded rather than hidden.** Step 3 says re-run
-the previous phase's gate before any brief. It was attempted three times and each attempt was
-spoiled: the first by two vitest runs racing on `tajwal_test` (the exact failure the «One test
-database, one vitest at a time» section documents — `pnpm -C api test -- <path>` does NOT filter
-to that path, it runs the whole suite, so the preflight command in §2.1 is itself a second
-runner), the second by the phase-3 migrations having already been applied to the test database
-before they were parked, and the third by source edits landing mid-run. The baseline was
-therefore established the other way round: the tree was clean at session start, `STATUS.md`
-records phase 2's gate green at `3f3197e`, and the FIRST full run over the combined state is
-green — so nothing phase 2 owned went red. **The §2.1 preflight command is wrong and should be
-`pnpm -C api exec vitest run <path>`.**
+**One deviation from `ORCHESTRATION.md` §6, recorded rather than hidden** (from wave 0, kept
+here because the correction it produced is still load-bearing). Step 3 says re-run the previous
+phase's gate before any brief. It was attempted three times and each attempt was spoiled: the
+first by two vitest runs racing on `tajwal_test` (the exact failure the «One test database, one
+vitest at a time» section documents — `pnpm -C api test -- <path>` does NOT filter to that path,
+it runs the whole suite, so the preflight command in §2.1 is itself a second runner), the second
+by the phase-3 migrations having already been applied to the test database before they were
+parked, and the third by source edits landing mid-run. **The §2.1 preflight command is wrong and
+should be `pnpm -C api exec vitest run <path>`.**
 
-**What is done.** Wave 0's four orchestrator tasks plus the three prerequisites the handoff
-deferred here, and one fix that reaches back to phase 0:
+**What is done.** Wave 0's four orchestrator tasks, the three prerequisites the handoff deferred
+here, P3-T04, and two fixes that reach back into earlier phases:
 
 - **P3-T00a/b/c** — the two things «to settle before the first brief» and carried-forward
   item 21. The refresh queue has a consumer dimension (PD-117); `rostering_day()` is the walk
@@ -967,32 +1121,65 @@ deferred here, and one fix that reaches back to phase 0:
   three corrected numbers (48 / 148 / 263, and 37 employees not 36).
 - **P3-T02** — fourteen tables in six migrations, eight contract modules, the four rule
   templates widened until they can express this phase's own rules.
+- **P3-FIX-02** — six of the eight sites had NO ROSTER in آب 2026, the month `CURRENT_PERIOD`
+  names and T-1 opens on: the non-Phosphate authored patterns were January-only slices under
+  open-ended assignments, so `rostering_day()` answered NULL for 208 of 286 contracts. Extended
+  to the year (PD-124). Carried-forward 40, closed. Phase 2's own suite stayed green.
+- **P3-T04** — the four templates final, the five rule sets seeded, and `api/db/seed/p3/`:
+  the estate and its alerts, the 28-pair travel matrix computed from coordinates this task also
+  had to seed (`site.geo_lat`/`geo_lng` had never been filled — PD-123), T-5's import history,
+  **one generated month** of punches → pairs → records, 162 review-queue items resolving their
+  SLA from the real `queue_sla` rule, and eight overtime authorisations with their documents.
+  Two new gate specs, `queue-sla-per-kind` and `seed-idempotent`.
 
-**What is next, in order.** `tasks.md` is the plan and it is unchanged apart from the three
-T00 rows this session added.
+**What T04 found that was not on anybody's list.** `queue_sla` claimed the queue kind was chosen
+by a targeting attribute (`review_queue_kind`) that does not exist and cannot, because
+`TARGETING_ATTRS` is closed and every member is a property of a PERSON — so all twenty kinds
+would have shared one `blocks_close` against PRD §4.3's eighteen-and-two (PD-122). The overtime
+gate was seeded one month AFTER the seeded data, so step 1 of `seedPhase3()` switched off what
+step 9 demonstrated (PD-125). And the adversarial pass over the four seed lanes returned two
+more blockers the drafts could not see about themselves: `payable_seconds` written without
+applying the ACTIVE `rounding` rule by a transaction that had just declared itself the payable
+layer, and 42 queue items naming punch rows that do not exist because the queue loader derived
+ids from an offset-form timestamp while `month.ts` — three steps earlier in the same seed —
+used the UTC form. The fix for the second is the general one: **the queue reads its subjects
+back out of the database instead of re-deriving them.**
 
-1. **P3-T04 before P3-T03**, and that is a deliberate swap from `tasks.md`'s order. The four
-   rule templates now have parameters nothing seeds — `discretion_ceiling_hours`,
-   `blocks_close`, `mode`, the four rounding granularities — and roughly a third of T03's specs
-   assert behaviour that resolves through them. Writing those specs first means writing them
-   against defaults that do not exist yet.
-2. **P3-T03**, the ~45 failing specs. Phase 2's standard holds: red, but COMPILING, and red for
+**What is next, in order.** `tasks.md` is the plan; T04's row now names the files it actually
+delivered and why the list is wider than it was written.
+
+1. **P3-T03**, the ~45 failing specs. Phase 2's standard holds: red, but COMPILING, and red for
    the right reason — «a 404 on a route nothing serves, or a `not implemented yet — P3-Tnn`
    throw», never a fixture error. That needs the module surface first (`operations/attendance/
    index.ts` is still one comment line), which is T03's own P2-T03b moment.
-3. **Then wave 1**, nine Sonnet lanes, three at a time. Write the shared surface before the
+2. **Then wave 1**, nine Sonnet lanes, three at a time. Write the shared surface before the
    fan-out — P2-T03b and P2-T11a exist for exactly that, and skipping it is the reliable way
    to lose a wave.
 
-**Read carried-forward items 31–39 before briefing T11, T13 or T19.** Three of them BLOCK a
-lane and need a decision, not a discovery: the paste apply contradicts PD-12, T-10 captures
-total hours while `manual_entry` is from-to, and the reference slice carries no record versions
-for conflict detection to compare against. Item 31 carries a recommendation; the other two do
-not, because both have a cheaper answer and a more correct one and the choice is real.
+**Read carried-forward items 31–43 before briefing T11, T13 or T19.** Item **33 is already
+answered** and its wording here is stale: `sync.ts` carries `SliceRosterDay.version` and makes
+`expected_version` required, so an offline adjustment has the number it needs. Items **31 and 32
+are one decision, not two**, and half of it is already settled by `gate.md` — the
+`manual-from-to.spec.ts` row requires a totals-only path («a totals-only site stores
+`times_unknown` and the concurrency check reports day-sum mode»). What is open is **where the
+«this site records totals, not times» flag lives**: nothing decides `times_unknown` today.
+Recommended: `site.records_times_from DATE` (NULL = totals-only forever), the same shape this
+phase already chose for the same class of question in `legal_entity.ot_authorization_gate_from`
+(PD-13) — one column in `0307`, and Cementra's device rollout becomes a one-row UPDATE. The
+alternative is a 25th rule kind (`attendance_capture_mode`), which buys per-department targeting
+and a trace and costs `RULE_KINDS` 24 → 25 plus `gates/p0/rule-validation.spec.ts:143`, which
+asserts the list is closed at 24 on purpose. **Neither answer fabricates times**, and the
+earlier recommendation on item 31 to synthesise in/out from the roster window is WITHDRAWN: it
+invents evidence nobody asserted, and the concurrency and geographic checks would then run on
+invented numbers.
 
 **And one thing this session's own method is worth keeping.** The fourteen-agent contract pass
-returned more defects in the DDL than in the contracts it was writing — twelve, fixed before
-the migrations merged, of which four would have reached production as silent wrong numbers
-(a UTC midnight, a false sync conflict on every tablet, a crashed pull, an impossible endpoint).
-Writing the consumer of a schema against the schema is a stronger check than reading the schema.
-
+returned more defects in the DDL than in the contracts it was writing — twelve, fixed before the
+migrations merged, of which four would have reached production as silent wrong numbers. T04's
+four-lane pass repeated it at a different layer: every one of the four seed loaders was written
+by an agent that had read the migrations, and every one of them was then found by a second agent
+to contradict either a migration, a sibling loader, or the corpus — including a `DO UPDATE` that
+would have re-stamped `updated_at` on 162 rows every re-seed through a trigger nobody had
+mentioned. **Writing the consumer of a schema against the schema is a stronger check than
+reading the schema; having a second agent read the consumer against the schema is stronger
+still.**

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { seedAll } from '../../../db/seed/index.js'
+import { seedThrough } from '../../../db/seed/index.js'
 import {
   PHOSPHATE,
   PHOSPHATE_ANCHOR,
@@ -398,7 +398,10 @@ describe('phase-2 gate · the seeded Phosphate yearly plan equals the fixture ce
 
   describe('after `pnpm db:seed`', () => {
     beforeEach(async () => {
-      await seedAll()
+      // Phase 2 only (P3-FIX-03): `seedAll()` now loads a full generated attendance month, and
+      // this file reads no phase-3 table. `seedThrough` runs the same seed in the same order and
+      // stops after the phase this gate is responsible for.
+      await seedThrough('p2')
     })
 
     it('builds eight yearly plans, one per crew, over the whole 403-day range', async () => {

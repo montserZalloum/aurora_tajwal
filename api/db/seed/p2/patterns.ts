@@ -193,7 +193,11 @@ async function insertAuthoredPattern(row: {
        (id, legal_entity_id, scope_site_id, scope_department_id, code, name_ar,
         period_kind, period_start, period_end, person_id, created_by)
      VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5, $6, $7::date, $8::date, $9, $10)
-     ON CONFLICT (id) DO NOTHING`,
+     -- P3-FIX-02 repairs the WINDOW on an install that already has these patterns: a bare
+     -- DO NOTHING would leave every existing database with the one-month coverage that made
+     -- six sites roster-less in the demo month. Nothing else about the row is touched.
+     ON CONFLICT (id) DO UPDATE SET period_kind = EXCLUDED.period_kind,
+                                    period_end  = EXCLUDED.period_end`,
     [
       row.id,
       row.siteRowId,
@@ -245,26 +249,56 @@ type SiteAuthoredSpec = {
   shiftSite: string | null
   nominalSeconds: number
   periodStart: string
+  /** P3-FIX-02: the LAST day the pattern covers. Was implicitly the end of `periodStart`'s
+   *  own month, which is what left six sites with no roster in the demo month. */
+  periodEnd: string
   restWeekdays: readonly number[]
 }
 
+/**
+ * P3-FIX-02 — THESE COVER THE YEAR, and until phase 3 seeded a month of attendance they
+ * covered ONE MONTH each.
+ *
+ * Every one of them was a `monthly_slice` starting 2026-01-01 (2026-08-01 for Shutdown), so
+ * `pattern_day` held thirty-one rows per pattern and nothing else. The assignments that point
+ * at them are OPEN-ENDED — one segment per contract from its hire date, no `valid_to`
+ * (`assignments.ts`) — so from February onwards `rostering_day()` answered `day_kind = NULL`
+ * for every contract at six of the eight sites: «the segment covers this date and the pattern
+ * does not». In آب 2026, the month `CURRENT_PERIOD` names and T-1 opens on, that was **208 of
+ * 286 contracts**. المطلوب was undefined for them, T-13's three-way comparison and T-14's
+ * roster-vs-actual had nothing to compare, and every attendance record captured there came out
+ * `out_of_roster = true` — correctly, which is what made it invisible.
+ *
+ * The fact was already written down: `assignments.ts`'s header states «every non-Phosphate
+ * authored pattern covers exactly one month — January 2026 for six sites, August 2026 for
+ * Shutdown» and uses it to justify scoping the flip population to JPMC. Nobody followed it
+ * through to the month the application opens on, and phase 2's gate could not: its cases
+ * target the Phosphate plans and the January window.
+ *
+ * `period_kind` moves from `monthly_slice` to **`date_range`**, which is what these have always
+ * been — a site's standing roster, not a cut from a yearly plan. `period_start` does NOT move,
+ * because `authoredPatternId()` derives the id from it and every `pattern_assignment`,
+ * `special_period_adjustment` and `client_roster_declaration` already points at those ids.
+ *
+ * Shutdown keeps its **August** start. It is a seasonal surge («حشد موسمي»), and a roster that
+ * began in January would be a claim about a crew that did not exist.
+ */
 const SITE_AUTHORED_PATTERNS: readonly SiteAuthoredSpec[] = [
-  { site: 'CEM', deptIndex: 0, code: 'CEM-D8-A', shiftCode: 'SH-D8', shiftSite: null, nominalSeconds: 8 * 3600, periodStart: '2026-01-01', restWeekdays: [5] },
-  { site: 'GLD', deptIndex: 0, code: 'GLD-D8-A', shiftCode: 'SH-D8', shiftSite: null, nominalSeconds: 8 * 3600, periodStart: '2026-01-01', restWeekdays: [5] },
-  { site: 'GAS', deptIndex: 0, code: 'GAS-D8-A', shiftCode: 'SH-D8', shiftSite: null, nominalSeconds: 8 * 3600, periodStart: '2026-01-01', restWeekdays: [5] },
-  { site: 'TAD', deptIndex: 0, code: 'TAD-D8-A', shiftCode: 'SH-D8', shiftSite: null, nominalSeconds: 8 * 3600, periodStart: '2026-01-01', restWeekdays: [5] },
-  { site: 'AMCO', deptIndex: 0, code: 'AMCO-HK-A', shiftCode: 'SH-HK', shiftSite: 'AMCO', nominalSeconds: 8 * 3600, periodStart: '2026-01-01', restWeekdays: [5] },
-  { site: 'ATR', deptIndex: 0, code: 'ATR-D8-A', shiftCode: 'SH-D8', shiftSite: null, nominalSeconds: 8 * 3600, periodStart: '2026-01-01', restWeekdays: [5] },
+  { site: 'CEM', deptIndex: 0, code: 'CEM-D8-A', shiftCode: 'SH-D8', shiftSite: null, nominalSeconds: 8 * 3600, periodStart: '2026-01-01', periodEnd: '2026-12-31', restWeekdays: [5] },
+  { site: 'GLD', deptIndex: 0, code: 'GLD-D8-A', shiftCode: 'SH-D8', shiftSite: null, nominalSeconds: 8 * 3600, periodStart: '2026-01-01', periodEnd: '2026-12-31', restWeekdays: [5] },
+  { site: 'GAS', deptIndex: 0, code: 'GAS-D8-A', shiftCode: 'SH-D8', shiftSite: null, nominalSeconds: 8 * 3600, periodStart: '2026-01-01', periodEnd: '2026-12-31', restWeekdays: [5] },
+  { site: 'TAD', deptIndex: 0, code: 'TAD-D8-A', shiftCode: 'SH-D8', shiftSite: null, nominalSeconds: 8 * 3600, periodStart: '2026-01-01', periodEnd: '2026-12-31', restWeekdays: [5] },
+  { site: 'AMCO', deptIndex: 0, code: 'AMCO-HK-A', shiftCode: 'SH-HK', shiftSite: 'AMCO', nominalSeconds: 8 * 3600, periodStart: '2026-01-01', periodEnd: '2026-12-31', restWeekdays: [5] },
+  { site: 'ATR', deptIndex: 0, code: 'ATR-D8-A', shiftCode: 'SH-D8', shiftSite: null, nominalSeconds: 8 * 3600, periodStart: '2026-01-01', periodEnd: '2026-12-31', restWeekdays: [5] },
   // SHD: continuous, no weekly rest (spec §6's "7×0") — and the pattern
   // `gates/p2/seed-idempotent.spec.ts`'s س7 case needs at a length outside 12h/8h.
-  { site: 'SHD', deptIndex: 0, code: 'SHD-D10-A', shiftCode: 'SH-D10', shiftSite: 'SHD', nominalSeconds: 10 * 3600, periodStart: '2026-08-01', restWeekdays: [] },
+  { site: 'SHD', deptIndex: 0, code: 'SHD-D10-A', shiftCode: 'SH-D10', shiftSite: 'SHD', nominalSeconds: 10 * 3600, periodStart: '2026-08-01', periodEnd: '2026-12-31', restWeekdays: [] },
 ]
 
 async function loadSiteAuthoredPatterns(): Promise<void> {
   for (const spec of SITE_AUTHORED_PATTERNS) {
     const site = siteById(spec.site)
     const deptCode = departmentCode(spec.site, spec.deptIndex)
-    const periodEnd = lastDayOfMonth(spec.periodStart.slice(0, 7))
     const id = authoredPatternId(spec.site, deptCode, spec.code, spec.periodStart)
 
     await insertAuthoredPattern({
@@ -273,15 +307,15 @@ async function loadSiteAuthoredPatterns(): Promise<void> {
       departmentRowId: departmentId(spec.site, deptCode),
       code: spec.code,
       nameAr: `${site.name} — ${spec.code}`,
-      periodKind: 'monthly_slice',
+      periodKind: 'date_range',
       periodStart: spec.periodStart,
-      periodEnd,
+      periodEnd: spec.periodEnd,
     })
 
     const shiftId = shiftTypeId(spec.shiftCode, spec.shiftSite)
     await insertPatternDays(
       id,
-      weeklyRestMonth(spec.periodStart, periodEnd, shiftId, spec.nominalSeconds, spec.restWeekdays),
+      weeklyRestMonth(spec.periodStart, spec.periodEnd, shiftId, spec.nominalSeconds, spec.restWeekdays),
     )
   }
 }
