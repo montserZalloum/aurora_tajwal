@@ -265,9 +265,10 @@ async function flipCandidate(
 // ----------------------------------------------------------- the refresh backlog
 
 /**
- * Marks `rostering_projection_refresh_queue` consumed before this loader returns, and
- * computes nothing — the queue's own `consumed_at` (P2-T09b, PD-96), used as the status
- * column CONVENTIONS §3 prescribes rather than as a work log.
+ * Marks `rostering_projection_refresh_queue` consumed — for EVERY registered consumer
+ * (0298, PD-117) — before this loader returns, and computes nothing. A consumption row is
+ * the status record CONVENTIONS §3 prescribes, used as a status column rather than as a
+ * work log.
  *
  * WHY THIS LOADER DRAINS ITS OWN BACKLOG, RATHER THAN LEAVING IT FOR THE NEXT CALLER TO
  * FIND. Every open-ended `pattern_assignment` this loader writes enqueues up to 24 months
@@ -321,17 +322,27 @@ async function flipCandidate(
  */
 async function drainAssignmentRefreshBacklog(): Promise<void> {
   await inTransaction(async (tx) => {
-    // ONE statement, no computation. `consumed_at` says «a refresh was asked for and
+    // ONE statement, no computation. A consumption row says «a refresh was asked for and
     // served», and for a seed the honest service is «nothing to serve»: the pairs this
     // marks are periods the walk would write nothing for, and the few that do carry data
     // are recomputed by the very next read (see the header). `now()` rather than a fixed
     // instant because this column is TRANSACTION TIME, not validity time (CONVENTIONS §3),
     // and it is not part of any row's identity — `gates/p2/seed-idempotent.spec.ts`
     // fingerprints primary keys, and this table has none of its own in that set.
+    // 0298 (PD-117) moved «consumed» off the queue row and onto
+    // `rostering_refresh_consumption`, one row per (pair, consumer), because there is more
+    // than one reader from phase 3 on. The seed's honest service is «nothing to serve» for
+    // EVERY registered consumer, not only the projection: an attendance record's own insert
+    // trigger sets its `out_of_roster` from the roster as it stands, and the seed writes its
+    // records after its assignments — so the attendance consumer has nothing outstanding
+    // here either. Marking only the projection would leave the whole backlog outstanding for
+    // attendance and reintroduce, one consumer over, the growth this function exists to stop.
     await tx.query(
-      `UPDATE rostering_projection_refresh_queue
-          SET consumed_at = now()
-        WHERE consumed_at IS NULL`,
+      `INSERT INTO rostering_refresh_consumption (employment_contract_id, period, consumer)
+       SELECT q.employment_contract_id, q.period, c.name
+         FROM rostering_projection_refresh_queue q
+         CROSS JOIN rostering_refresh_consumer c
+       ON CONFLICT DO NOTHING`,
     )
   })
 }

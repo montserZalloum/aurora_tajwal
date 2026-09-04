@@ -3,6 +3,80 @@ import type { RefreshScope } from '../index.js'
 import { refreshProjection } from './refresh.js'
 
 /**
+ * WHO IS DRAINING (0298, PD-117). The queue is a fan-out from phase 3 on:
+ * `attendance_record.out_of_roster` goes stale on exactly the (contract, period) pairs the
+ * five enqueue triggers already write, and phase 4's classification will be the third
+ * reader. 0205's single `consumed_at` could only serve one of them — whichever drained
+ * first hid the row from the others, silently, because a stale projection and a stale
+ * `out_of_roster` fail in different places weeks apart.
+ *
+ * So «outstanding» is now outstanding FOR A CONSUMER, and the two halves below are exported
+ * on purpose: the attendance module drains the same queue for its own consumer and does
+ * something entirely different with the pairs. Its drain is not a projection refresh, so it
+ * cannot reuse `drainRefreshQueue` — but it must not reimplement the anti-join either.
+ */
+export const REFRESH_CONSUMERS = {
+  rosteringProjection: 'rostering_projection',
+  attendanceOutOfRoster: 'attendance_out_of_roster',
+} as const
+export type RefreshConsumer = (typeof REFRESH_CONSUMERS)[keyof typeof REFRESH_CONSUMERS]
+
+export type RefreshPair = { employment_contract_id: string; period: string }
+
+/**
+ * The (contract, period) pairs this consumer has not yet finished with.
+ *
+ * An ANTI-JOIN against `rostering_refresh_consumption`, not a flag on the queue row: the
+ * queue row is one fact («this pair got dirty») and how many readers have dealt with it is
+ * a different fact with a different cardinality. `rostering_refresh_consumer` is a registry
+ * with a foreign key, so a typo in a consumer name is an error at the first drain rather
+ * than a consumer that appears to have nothing outstanding forever.
+ */
+export async function outstandingRefreshPairs(
+  tx: Tx,
+  consumer: RefreshConsumer,
+): Promise<RefreshPair[]> {
+  const { rows } = await tx.query<RefreshPair>(
+    `SELECT q.employment_contract_id, q.period
+       FROM rostering_projection_refresh_queue q
+      WHERE NOT EXISTS (
+              SELECT 1
+                FROM rostering_refresh_consumption c
+               WHERE c.employment_contract_id = q.employment_contract_id
+                 AND c.period = q.period
+                 AND c.consumer = $1
+            )`,
+    [consumer],
+  )
+  return rows
+}
+
+/**
+ * Records that this consumer is finished with exactly these pairs.
+ *
+ * `ON CONFLICT DO NOTHING` rather than an upsert: a second mark is not new information, and
+ * the FIRST `consumed_at` is the one somebody debugging a stale number wants to read. Still
+ * a status row and never a DELETE — the app role has no DELETE grant anywhere (INV-10).
+ */
+export async function markRefreshConsumed(
+  tx: Tx,
+  consumer: RefreshConsumer,
+  pairs: readonly RefreshPair[],
+): Promise<void> {
+  if (pairs.length === 0) return
+  await tx.query(
+    `INSERT INTO rostering_refresh_consumption (employment_contract_id, period, consumer)
+     SELECT * FROM unnest($1::text[], $2::text[], $3::text[])
+     ON CONFLICT DO NOTHING`,
+    [
+      pairs.map((pair) => pair.employment_contract_id),
+      pairs.map((pair) => pair.period),
+      pairs.map(() => consumer),
+    ],
+  )
+}
+
+/**
  * `drainRefreshQueue(tx)` — spec §2.4's «the interactive path awaits it», in full. P2-T09b.
  *
  * Migration 0201 ships `rostering_projection_refresh_queue` and five statement-level AFTER
@@ -20,7 +94,8 @@ import { refreshProjection } from './refresh.js'
  * rolls back its refresh AND leaves its rows outstanding for the next attempt, and this is a
  * NO-OP (one cheap indexed `SELECT`, nothing else) once nothing is left outstanding.
  *
- * "CONSUMED", NOT "DELETED" (migration `0205_refresh_queue_consumed.sql`, orchestrator's
+ * "CONSUMED", NOT "DELETED" (migration `0205_refresh_queue_consumed.sql`, and per CONSUMER
+ * from `0298_rostering_refresh_consumers.sql` — see WHO IS DRAINING below; orchestrator's
  * call after this file's own first-version finding). The first version of this function
  * tried to `DELETE` the rows it read and could not: the API connects as `tajwal_app`
  * (`platform/db/pool.ts#appPool`), and migration `0002_roles_and_grants.sql` (INV-10, "no
@@ -81,11 +156,7 @@ import { refreshProjection } from './refresh.js'
  * queue.
  */
 export async function drainRefreshQueue(tx: Tx): Promise<number> {
-  const { rows } = await tx.query<{ employment_contract_id: string; period: string }>(
-    `SELECT employment_contract_id, period
-       FROM rostering_projection_refresh_queue
-      WHERE consumed_at IS NULL`,
-  )
+  const rows = await outstandingRefreshPairs(tx, REFRESH_CONSUMERS.rosteringProjection)
   if (rows.length === 0) return 0
 
   const scope: RefreshScope = {
@@ -95,20 +166,12 @@ export async function drainRefreshQueue(tx: Tx): Promise<number> {
   const written = await refreshProjection(tx, scope)
 
   // Marks exactly the rows this drain just read and refreshed — not "whatever is still
-  // outstanding when the UPDATE runs" — so a row a concurrent enqueue adds between the
+  // outstanding when the mark runs" — so a row a concurrent enqueue adds between the
   // SELECT and here (there is none from `refreshProjection` itself; see RECURSION above)
   // stays outstanding for the next drain rather than being marked consumed unread. A
-  // rolled-back write rolls this UPDATE back too, on the same `tx`, so its rows stay
+  // rolled-back write rolls this INSERT back too, on the same `tx`, so its rows stay
   // outstanding for the next attempt instead of being silently marked served.
-  await tx.query(
-    `UPDATE rostering_projection_refresh_queue
-        SET consumed_at = now()
-      WHERE consumed_at IS NULL
-        AND (employment_contract_id, period) IN (
-          SELECT * FROM unnest($1::text[], $2::text[])
-        )`,
-    [rows.map((row) => row.employment_contract_id), rows.map((row) => row.period)],
-  )
+  await markRefreshConsumed(tx, REFRESH_CONSUMERS.rosteringProjection, rows)
 
   return written
 }

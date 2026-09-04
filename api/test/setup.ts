@@ -49,7 +49,7 @@ export function appRolePool(): pg.Pool {
  * resolve. It is reference data owned by the migration, not state owned by a test.
  * Everything seeded by `pnpm db:seed` is fair game and gets truncated.
  */
-const PRESERVED = new Set(['legal_entity'])
+const PRESERVED = new Set(['legal_entity', 'rostering_refresh_consumer'])
 
 /** Every table the migrations created, excluding the runner's own bookkeeping. */
 export async function businessTables(): Promise<string[]> {
@@ -74,6 +74,14 @@ export async function businessTables(): Promise<string[]> {
  * ON CONFLICT DO NOTHING the migration uses, so it is a no-op on a healthy database.
  */
 export async function ensureReferenceData(): Promise<void> {
+  await ownerPool().query(
+    `INSERT INTO rostering_refresh_consumer (name, description) VALUES
+       ('rostering_projection',
+        'operations/rostering — recomputes rostering_projection for the pair (P2-T09b).'),
+       ('attendance_out_of_roster',
+        'operations/attendance — refreshes attendance_record.out_of_roster for the pair.')
+     ON CONFLICT (name) DO NOTHING`,
+  )
   await ownerPool().query(
     `INSERT INTO legal_entity (id, code, name_ar, name_en, is_default)
      VALUES ('00000000000000000000000000', 'TAJWAL', 'تجوال', 'Tajwal', true)
