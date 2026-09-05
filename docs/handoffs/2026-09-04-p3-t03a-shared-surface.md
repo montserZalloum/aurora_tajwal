@@ -958,7 +958,7 @@ What the corpus *does* show: 49 on 2026-07-29 = 43,140 + 43,320 = **86,460 s**; 
 
 **Fact [VERIFIED]:** `api/package.json` has no `exceljs`, `xlsx` or BIFF dependency; CONVENTIONS §2 puts ExcelJS in **phase 8**; `tasks.md:34` leaves the xls reader to P3-T06's brief. One survey lane proposed `buildImportFileFixture(kind: 'biotime_export'|'filo_xls'|'csv_upload')` returning a Buffer — **two of three kinds are unbuildable in T03**, and every spec on them is red at the *fixture*.
 
-**Recommended resolution:** **every L fixture is a text `csv_upload`.** `gate.md:30` says "the CSV upload validator" in its own words, and `spec.md:226` says csv_upload's column contract **is** the BioTime one (the ten `TX_COLS` at `extract.py:66-67`) — so a CSV can carry a lying header (l1), extra physical rows (l2), a row-2 declared window (l5), NBSP/broken-date/name-in-code-column corruption (l8) and an undeclared numeric column (l9), all buildable today with a heredoc. `l8`'s BioTime half additionally asserts against the parser entry point behind `owedBy('BioTimeExportFile','P3-T05')`. **Cost:** one builder helper (`buildCsvUploadFixture`, below), one `gate.md` §2a row. **No dependency.**
+**Recommended resolution:** **every L fixture is a text `csv_upload`.** `gate.md:30` says "the CSV upload validator" in its own words, and `spec.md:229` says csv_upload's column contract **is** the BioTime one (the ten `TX_COLS` at `extract.py:66-67`) — so a CSV can carry a lying header (l1), extra physical rows (l2), a row-2 declared window (l5), NBSP/broken-date/name-in-code-column corruption (l8) and an undeclared numeric column (l9), all buildable today with a heredoc. `l8`'s BioTime half additionally asserts against the parser entry point behind `owedBy('BioTimeExportFile','P3-T05')`. **Cost:** one builder helper (`buildCsvUploadFixture`, below), one `gate.md` §2a row. **No dependency.**
 
 ```ts
 export function buildCsvUploadFixture(rows: readonly Partial<BioTimePunch>[], options?: {
@@ -978,7 +978,7 @@ Callers: l1, l2, l5, l8, l9, c10 (if R-13 keeps it), import-biotime-idempotent (
 
 **Recommended resolution (two parts):**
 - **`c10`: DEFER.** Add a `gate.md` §2a row saying phase 3 will not have it, the way PD-126 did for manual-from-to's totals-only site, and move it to phase 7 beside `by_checkout_time`. Writing it now produces a vacuous test or invented numbers. *(Alternative, more expensive: commission a fifth extraction from the committed AMCO workbook, mirroring P3-T01 — ~3 h of orchestrator work for one spec file. Not recommended.)*
-- **`l1`, `l2`, `l5`, `l9`: assign to P3-T05.** `CsvUpload` is one of `punch.ts:355`'s four `PunchSource` implementations and `spec.md:226` gives it BioTime's column contract; add `ingestion/csv-upload.parser.ts` to T05's file list and the four files to its "Tests to make green" column. Otherwise four specs are written red with **no lane obliged to make them green**, and they stay red past the phase's "done".
+- **`l1`, `l2`, `l5`, `l9`: assign to P3-T05.** `CsvUpload` is one of `punch.ts:355`'s four `PunchSource` implementations and `spec.md:229` gives it BioTime's column contract; add `ingestion/csv-upload.parser.ts` to T05's file list and the four files to its "Tests to make green" column. Otherwise four specs are written red with **no lane obliged to make them green**, and they stay red past the phase's "done".
 
 **Cost:** one `gate.md` §2a row, one `tasks.md` edit, one PD. **Removes 1 file from the T03 list (61 → after t14, 62 total writable).**
 
@@ -1134,7 +1134,7 @@ Also for the same two files: `putTravelMatrixSchema`'s `superRefine` (`device.ts
 
 ### R-31 · **RO** · `createImportSchema` for `csv_upload` requires **at least one**, not exactly one
 
-`punch.ts:127-132` raises only when **both** `device_id` and `site_id` are absent — a request carrying both is **accepted**. (Contrast `manualPairSchema` at `punch.ts:766-772`, which *does* enforce exactly-one and says so.) A spec asserting 422 for a csv_upload naming both fails against a correct implementation. The at-least-one reading also matters to l1: an author who believes both are forbidden never exercises the branch where a named device and a named site **disagree**, which is where site attribution actually goes wrong (`0300:117-120`).
+`punch.ts:127-132` raises only when **both** `device_id` and `site_id` are absent — a request carrying both is **accepted**. (Contrast `manualPairSchema` at `punch.ts:850-869`, which *does* enforce exactly-one and says so.) A spec asserting 422 for a csv_upload naming both fails against a correct implementation. The at-least-one reading also matters to l1: an author who believes both are forbidden never exercises the branch where a named device and a named site **disagree**, which is where site attribution actually goes wrong (`0300:117-120`).
 
 ---
 
@@ -1152,7 +1152,7 @@ Also for the same two files: `putTravelMatrixSchema`'s `superRefine` (`device.ts
 
 `punch.ts:335-345`: *"BOTH BOUNDS ARE INCLUSIVE, which is the one range in this codebase that is not half-open."* `TRANSACTION_JULY.window = {start:'2026-07-01', end:'2026-08-01'}` and **[VERIFIED HERE] 40 punches are dated 2026-08-01** — including ناجح's 06:00 out-punch, the phase's signature pair. The first synthetic case an l5 author reaches for — "a July file containing an August punch" — is a case the corpus proves must be **ACCEPTED**. An out-of-window fixture must be dated 2026-08-02 or later, and the 1-August punches are the negative control.
 
-Related, and it settles l5's source: `punch.ts:349` says `declared_window` is *"null for FILO and CSV, which declare nothing"* — but **`FILO_AUG` carries `{from:'2026-08-14', to:'2026-08-15'}`** (verified), derived from its rows, which `punch.ts:198-204` says must **never** be the comparison basis. Under R-12, l5 is a `csv_upload` whose **row 2** declares a window (spec.md:226 gives csv_upload the BioTime contract, whose declaration is row 2) — buildable today, no contract change, no library. Note also `TRANSACTION_JULY.window` is `{start,end}` while `PunchSourceWindow` is `{from,to}`: map, never spread.
+Related, and it settles l5's source: `punch.ts:349` says `declared_window` is *"null for FILO and CSV, which declare nothing"* — but **`FILO_AUG` carries `{from:'2026-08-14', to:'2026-08-15'}`** (verified), derived from its rows, which `punch.ts:198-204` says must **never** be the comparison basis. Under R-12, l5 is a `csv_upload` whose **row 2** declares a window (spec.md:229 gives csv_upload the BioTime contract, whose declaration is row 2) — buildable today, no contract change, no library. Note also `TRANSACTION_JULY.window` is `{start,end}` while `PunchSourceWindow` is `{from,to}`: map, never spread.
 
 ---
 
@@ -1242,7 +1242,7 @@ CONVENTIONS §7:104 forbids committing files from `docs/files-sent-from-them`; `
 
 ### R-44 · **RO** · `gate.md:66`'s "overlapping re-pull" cannot happen in this phase, and its two halves are two different mechanisms
 
-`BioTimeApi` is a permanent stub that is *"never a fake success"* (`spec.md:226`) and `api/db/seed/p3/devices.ts:20` says `has_credentials` is **false for every seeded device, deliberately**. Calling `POST /devices/{id}/pull` twice returns `skipped_no_credentials` twice and proves nothing about natural-key idempotency. Exercise it through the **file** path. And note: `0300:110-112`'s checksum UNIQUE makes the **same** file the duplicate case while an **overlapping** file has a different checksum — the two halves of the row are two mechanisms and must not be conflated. "Unknown device serial" means a punch **row's** embedded Serial Number caught by `punch_event_device_serial_fk` (`0304:84-86`, whose COMMENT says *"the foreign key is what makes «loudly» unavoidable"*), **not** the request's `device_id` — `createImportSchema` requires `device_id` for `biotime_export`. `import_batch_failed_has_reason` (`0300:95`) gives the spec something loud to assert on.
+`BioTimeApi` is a permanent stub that is *"never a fake success"* (`spec.md:229`) and `api/db/seed/p3/devices.ts:20` says `has_credentials` is **false for every seeded device, deliberately**. Calling `POST /devices/{id}/pull` twice returns `skipped_no_credentials` twice and proves nothing about natural-key idempotency. Exercise it through the **file** path. And note: `0300:110-112`'s checksum UNIQUE makes the **same** file the duplicate case while an **overlapping** file has a different checksum — the two halves of the row are two mechanisms and must not be conflated. "Unknown device serial" means a punch **row's** embedded Serial Number caught by `punch_event_device_serial_fk` (`0304:84-86`, whose COMMENT says *"the foreign key is what makes «loudly» unavoidable"*), **not** the request's `device_id` — `createImportSchema` requires `device_id` for `biotime_export`. `import_batch_failed_has_reason` (`0300:95`) gives the spec something loud to assert on.
 
 ---
 
