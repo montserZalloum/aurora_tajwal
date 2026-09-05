@@ -1,0 +1,586 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CLIENTS, SITES } from '@tajwal/seed-data'
+import type {
+  DailySheetListRow,
+  DailySheetPrintRow,
+  DailySheetPrintView,
+  DailySheetRow,
+  DailySheetSignature,
+  ListDailySheetsResponse,
+} from '@tajwal/contracts'
+import T09SignedSheet from '../../src/pages/attendance/T09SignedSheet'
+import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { fmtDate } from '../../src/lib/format'
+
+/**
+ * T-9 «الكشف اليومي الموقَّع، مطبوعاً» — the signed artefact, not the signing act
+ * (gate.md:138; docs/screens.md:107; spec.md:470; PD-145, DECISIONS.md:338).
+ *
+ * ## What this file is really guarding, and why it is red
+ *
+ * `T09SignedSheet.tsx` (345 lines, verified) is a LANDED PROTOTYPE, unwired. Both
+ * signature blocks it renders come from two `useState(false)` booleans
+ * (`supSigned`/`clientSigned`, T09SignedSheet.tsx:121,125) that start false on every
+ * mount and move only when THIS SAME BROWSER SESSION clicks «توقيع الآن» and types a
+ * name into the in-page modal (`confirmSign()`, T09SignedSheet.tsx:157-161). The table
+ * above them is `buildSheetRows()` (T09SignedSheet.tsx:64-84), read straight from
+ * `packages/seed-data` (CONVENTIONS §6's fallback), and `fetch` is never called at all.
+ *
+ * P3-T15 (tasks.md:95 — "Wire T-2, T-3, T-8, T-9 (touch) + sign-off") owns the wiring:
+ * a `GET /daily-sheets/{id}/print` view replacing both. Every assertion below is
+ * written against that FUTURE response — `DailySheetPrintView` (sync.ts:899-931) — so
+ * it fails today for the prototype's real reason (no fetch is ever sent; the two
+ * blocks read local click state that starts unsigned) and turns green untouched the
+ * day P3-T15 lands, without asserting the prototype's current fetch-free behaviour as
+ * if that were the target.
+ *
+ * gate.md §3 item 6's own list ends on this screen's one clause: **"T-9 prints with
+ * both signature blocks (client pending)."** That parenthetical is the whole subject.
+ * `sync.ts:155-157`'s doc comment on `DailySheetRow` says exactly why the client
+ * columns exist in phase 3 at all even though phase 6 is what fills them: **"T-9 has
+ * to render the second signature block as PENDING rather than as absent, because a
+ * printed sheet with one signature block reads as a sheet that needs one signature."**
+ * `sync.ts:893-897` restates it on `DailySheetPrintView` itself: **"BOTH SIGNATURE
+ * BLOCKS ARE ALWAYS PRESENT, and throughout phase 3 the client one always has
+ * `signed_at: null`."** Three things follow, and this file asserts all three:
+ *
+ *   1. Both blocks render.
+ *   2. The pending client block is VISIBLY pending — dashed, "بانتظار التوقيع" —
+ *      never blank, never absent, never the same appearance as a signed block.
+ *   3. The supervisor's block carries WHO signed and WHEN, from the server's own
+ *      `DailySheetSignature` (sync.ts:877-883), not from local click state.
+ *
+ * A printed, physically-signed sheet is also complete without interaction — no
+ * hover-only content, no collapsed section, no "show more" — because nobody can
+ * click a piece of paper. This file's last test asserts every fetched row renders
+ * with nothing clicked between mount and the assertion.
+ *
+ * ## A brief citation this file does NOT repeat: spec.md §2.11 is not about T-9
+ *
+ * The task brief that produced this file named "spec.md sections 2.11 and 5" for
+ * T-9. §2.11 (spec.md:357-359) is "Manual from-to entry" — third meeting §2.1, the
+ * from/to shape of `POST /attendance/manual` — and says nothing about a signed
+ * sheet or its print view; it is a stale/wrong citation and is not used here. The
+ * two real sources are **spec.md:470** (§5, quoted above) and the DDL sketch at
+ * **spec.md:185-191** (§1.3), whose own comment reads "FR-ATT-7 (T-2, T-9). Client
+ * signature lands in phase 6 (portal). The print view is generated per client
+ * template; PDF rendering is phase 8." Recorded here per this brief's own
+ * instruction to verify and report every line reference rather than carry a stale
+ * one forward silently.
+ *
+ * ## R-24 — the contract wins over spec §4/§5's prose, and every path starts `/api`
+ *
+ * `DailySheetPrintView` (`sync.ts:899-931`) is the only shape used below: `sheet`
+ * (`DailySheetRow`, `sync.ts:159-177`), `template: {id, name_ar} | null` (asserted
+ * `null` throughout phase 3 — no `daily_sheet_template` table exists in any phase;
+ * P3-T03a's handoff §B.4 says so and `sync.ts:901`'s own comment agrees), `client` /
+ * `site` / `department` as `{id, name_ar}`, `rows: DailySheetPrintRow[]`
+ * (`sync.ts:833-870`), `totals: GridTotals & {...}` and `signatures: {supervisor,
+ * client}` (`DailySheetSignature`, `sync.ts:877-883`). None of it is invented here.
+ * `DailySheetPrintRow`'s own comment (`sync.ts:829-831`) says the prototype's
+ * browser-computed `basic`/`ot`/`holiday` columns are DELETED once this payload
+ * arrives ("a printed number the client invented is a number somebody will be asked
+ * to defend in front of the client") — which is why this file never asserts on
+ * those columns' VALUES, only on the two rows' identifying text (see the boundary
+ * below). Every request below targets `/api/daily-sheets...` (CONVENTIONS §4).
+ *
+ * ## What "in a new tab" (spec.md:470) does and does not commit this file to
+ *
+ * spec.md:470 says T-9 opens "in a new tab." No document names the mechanism —
+ * `window.open` on this same registered route, a dedicated print-only route, or
+ * something else — and PD-145's own rule is to name a missing shape rather than
+ * invent one a wiring lane must then guess at. This file commits to neither: it
+ * mounts the ONE component that exists at the ONE registered path (`/attendance/
+ * signed-sheet`, screens.ts:109) and asserts only that IT, eventually, asks the
+ * server for the print view and renders what comes back — never when relative to a
+ * click, and never through which literal browser tab.
+ *
+ * ## msw / the fetch stub (PD-164, DECISIONS.md:372; T03a handoff §A.6)
+ *
+ * `msw` is in no `package.json`. `fetch` is stubbed with `vi.stubGlobal`, exactly as
+ * the landed page specs already do (`a09.spec.tsx`, `a12.spec.tsx`, `t02.spec.tsx`).
+ * `T09SignedSheet.tsx` is imported directly; `app/src/api/sheets.ts` is P3-T15's file
+ * and does not exist yet — importing it would break `pnpm typecheck` (handoff §B.4).
+ * The list route (`GET /api/daily-sheets`) is served defensively, in case the
+ * wiring resolves an id through it before asking for `/print` — but nothing below
+ * asserts on that call directly, because no document names whether T-9 goes through
+ * it at all (see "in a new tab" above); only `/{id}/print` is named as this screen's
+ * own (task brief; PD-145, DECISIONS.md:338).
+ *
+ * ## Golden numbers
+ *
+ * `CLIENTS`/`SITES` from `@tajwal/seed-data` supply the DEFAULT client/site/
+ * department the prototype itself opens on (`CL-02` / JPMC / its first department —
+ * T09SignedSheet.tsx:21-22,117-118) so the mocked response describes the same
+ * (site, department, date) the screen actually shows without any control being
+ * touched. Every OTHER value in the mocked `DailySheetPrintView` below — the sheet
+ * id, the supervisor's name and signed instant, the two print rows' names and job
+ * numbers — is an OPAQUE FIXTURE VALUE for the mocked response, the same convention
+ * `a09.spec.tsx`'s `01RULESET...` ids and `t02.spec.tsx`'s `SUGGESTED_HOURS =
+ * '10.75'` use: not a business number, chosen only so its appearance on screen can
+ * be explained by nothing except this file's mock being read. The supervisor's name
+ * (`أمل الزيود`) is additionally verified absent from `packages/seed-data` and from
+ * `USERS`'s fallback (`م. خلدون المجالي`, T09SignedSheet.tsx:122) — the one name the
+ * prototype could produce on its own for this default (site, department) pair,
+ * since no seeded user has both `role: 'مشرف موقع'` and `site: 'الفوسفات — الشيدية'`
+ * (`packages/seed-data/src/core.ts:196-203`) — so its appearance can only be
+ * explained by the mocked fetch actually being read, never by the local fallback.
+ *
+ * ## The boundary — what this file does not re-prove
+ *
+ * `t02.spec.tsx` (landed, wave 10) owns the SIGNING ACT and the DS-59 lock it
+ * produces — `POST /daily-sheets/{id}/sign`, the Idempotency-Key, and the "مقفل"
+ * badge appearing only once the server confirms it. This file starts from a sheet
+ * that is ALREADY signed by the supervisor with the client still pending — the
+ * business state gate.md:138 names — and asserts only how the PRINT VIEW represents
+ * that state; it never opens T-9's own sign modal and never asserts a POST. `t01`
+ * owns the T-1 grid's own INV-7 blank-vs-zero rendering of a payable cell; this file
+ * never asserts on `DailySheetPrintRow.hours`/`basic`/etc.'s VALUES, only that a
+ * row's identifying text (`name_ar`, `job_no`) came from the server. Exactly which
+ * columns the wired table shows is left open on purpose — see `sync.ts:829-831`
+ * above — because the prototype's own `basic`/`ot`/`holiday` computation is deleted
+ * by the same payload this file mocks, and asserting a specific replacement column
+ * set would be inventing a shape nothing names. This file does not assert the exact
+ * query T-9 sends to resolve a sheet id (no document names one — see "in a new tab"
+ * above), and it never calls `window.print` or asserts on it (a browser API jsdom
+ * does not implement meaningfully; DS-59/the lock itself belongs to `t02`).
+ */
+
+function screenDef(id: string): ScreenDef {
+  const found = SCREENS.find((entry) => entry.id === id)
+  if (!found) throw new Error(`${id} is missing from the screen registry`)
+  return found
+}
+
+const T9 = screenDef('T-9')
+
+// A generic guard whose narrowing lives in the RETURN TYPE (`T`, not `T | undefined`), so it
+// survives into every function body below — unlike the equivalent `if (!x) throw` block this
+// replaced, whose narrowing TypeScript forgets the moment `x` is read inside a function
+// declared further down the file (TS18048, caught only by `tsc -b`, never by vitest's
+// type-stripping transpile). A plain generic function is erasable, so `erasableSyntaxOnly`
+// (app/tsconfig.app.json) does not object to it.
+function required<T>(value: T | undefined, message: string): T {
+  if (value === undefined) throw new Error(message)
+  return value
+}
+
+// ── the default (client, site, department, date) the prototype itself opens on ─────────────
+// T09SignedSheet.tsx:21 (DEFAULT_CLIENT_ID) and :24-26,117 (`siteForClient`: the site whose
+// OWN `client` field matches the selected client id — never a hand-typed site id) and :118
+// (dept = site.departments[0]) — computed here from the same seed-data module the component
+// reads, via the SAME derivation the component itself uses, so a future change to
+// CLIENTS/SITES cannot silently leave this file describing a (site, department) pair the
+// screen no longer defaults to.
+const JPMC_CLIENT = required(
+  CLIENTS.find((c) => c.id === 'CL-02'),
+  't09.spec.tsx expected CL-02 in packages/seed-data — T09SignedSheet.tsx:21\'s own default ' +
+    'client id no longer resolves; this fixture needs a different client',
+)
+const JPMC_SITE = required(
+  SITES.find((s) => s.client === JPMC_CLIENT.id),
+  `t09.spec.tsx expected a site with client ${JPMC_CLIENT.id} in packages/seed-data — ` +
+    'T09SignedSheet.tsx:24-26\'s own siteForClient(...) would fall back to SITES[0] instead; ' +
+    'this fixture needs a different client/site',
+)
+const DEFAULT_DEPARTMENT = required(
+  JPMC_SITE.departments[0],
+  `${JPMC_SITE.id} (packages/seed-data) has no departments — T09SignedSheet.tsx:118 would crash too`,
+)
+const SHEET_DATE = '2026-08-18' // T09SignedSheet.tsx:22
+
+// ── the fixture: a sheet already signed by the supervisor, client pending ──────────────────
+// (opaque values for the mocked response — see "Golden numbers" above).
+
+const SHEET_ID = 'DS-PRINT-TEST-1'
+const SUPERVISOR_NAME_AR = 'أمل الزيود'
+// NEVER asserted below (only reaches the mock body) — it happens to be byte-identical to the
+// prototype's own hardcoded `supTitle` default (T09SignedSheet.tsx:123). Harmless today, but
+// a future assertion against this constant would be reachable by two mechanisms at once and
+// would need a different, seed-data-absent value the way SUPERVISOR_NAME_AR already is.
+const SUPERVISOR_TITLE_AR = 'مشرف موقع — تجوال'
+/** Three days after the sheet's own date, at NOON UTC — deliberately NOT equal to
+ *  `SHEET_DATE`, so a rendering that merely echoes the sheet's date (T09SignedSheet.tsx:97's
+ *  current behaviour, `fmtDate(date)` where `date` is the SHEET date, not a signature's own
+ *  `signed_at`) is distinguishable from one that reads `DailySheetSignature.signed_at`. Noon
+ *  UTC and a 3-day gap (not a same-day offset) make the local CALENDAR DATE that `fmtDate`
+ *  reads (lib/format.ts:34-39 uses `Date#getDate()`, i.e. the RUNNER's local time zone) land
+ *  on 2026-08-21 for every zone from UTC-12 to UTC+14 — so this guard cannot go vacuous by
+ *  coincidentally re-agreeing with `SHEET_DATE` on a CI runner outside +03:00. */
+const SUPERVISOR_SIGNED_AT = '2026-08-21T12:00:00Z'
+
+const supervisorSignature: DailySheetSignature = {
+  party: 'supervisor',
+  signed_by: 'USER-TEST-SUPERVISOR-1',
+  signed_by_name_ar: SUPERVISOR_NAME_AR,
+  signed_by_title_ar: SUPERVISOR_TITLE_AR,
+  signed_at: SUPERVISOR_SIGNED_AT,
+}
+
+/** sync.ts:893-897 — throughout phase 3 the client signature is ALWAYS pending; phase 6 is
+ *  the portal that fills it. `signed_at === null` IS the pending state (sync.ts:872-876) —
+ *  there is no third "pending" literal to check against. */
+const clientSignaturePending: DailySheetSignature = {
+  party: 'client',
+  signed_by: null,
+  signed_by_name_ar: null,
+  signed_by_title_ar: null,
+  signed_at: null,
+}
+
+/** Two rows, opaque fixture identities (see "Golden numbers"). `basic`/`ot_authorised`/
+ *  `ot_unauthorised`/`rest`/`holiday` are phase 4's and null until it lands (sync.ts:817-818) —
+ *  this file never reads them (see the boundary above). One row crosses midnight and carries
+ *  an adjustment mark so a future reader can see the shape admits both without this file
+ *  asserting anything about how they render (that is a `t01`-shaped question, not `t09`'s). */
+const PRINT_ROWS: readonly DailySheetPrintRow[] = [
+  {
+    employment_contract_id: 'CNT-PRINT-TEST-1',
+    person_id: 'PERSON-PRINT-TEST-1',
+    job_no: 'PRN-01',
+    name_ar: 'رشا الحوامدة',
+    job_title_ar: 'عامل تعدين',
+    kind: 'عمل',
+    hours: '8.0',
+    basic: null,
+    ot_authorised: null,
+    ot_unauthorised: null,
+    rest: null,
+    holiday: null,
+    in_at: '06:02',
+    out_at: '14:05',
+    crosses_midnight: false,
+    source: 'آلي',
+    adjusted: false,
+    out_of_roster: false,
+    stale_reference: false,
+    note: null,
+    record_id: 'REC-PRINT-TEST-1',
+  },
+  {
+    employment_contract_id: 'CNT-PRINT-TEST-2',
+    person_id: 'PERSON-PRINT-TEST-2',
+    job_no: 'PRN-02',
+    name_ar: 'هيثم الروسان',
+    job_title_ar: 'مشغّل معدات',
+    kind: 'عمل',
+    hours: '12.0',
+    basic: null,
+    ot_authorised: null,
+    ot_unauthorised: null,
+    rest: null,
+    holiday: null,
+    in_at: '18:01',
+    out_at: '06:03',
+    crosses_midnight: true,
+    source: 'يدوي',
+    adjusted: true,
+    out_of_roster: false,
+    stale_reference: false,
+    note: null,
+    record_id: 'REC-PRINT-TEST-2',
+  },
+]
+
+const PRINT_TOTALS: DailySheetPrintView['totals'] = {
+  actual: '20.0', // 8.0 + 12.0, a display string (CONVENTIONS §6 — money/hours are strings)
+  matloub: null,
+  basic: null,
+  ot_authorised: null,
+  ot_unauthorised: null,
+  rest: null,
+  holiday: null,
+  headcount_present: PRINT_ROWS.length,
+  absent_count: 0,
+  exception_count: 0,
+}
+
+function buildSheetRow(id: string): DailySheetRow {
+  return {
+    id,
+    legal_entity_id: 'TAJWAL',
+    site_id: JPMC_SITE.id,
+    department_id: DEFAULT_DEPARTMENT,
+    sheet_date: SHEET_DATE,
+    template_id: null, // sync.ts:901,165-167; no daily_sheet_template table in any phase
+    status: 'supervisor_signed',
+    supervisor_signed_by: supervisorSignature.signed_by,
+    supervisor_signed_at: supervisorSignature.signed_at,
+    client_signed_by: null,
+    client_signed_at: null,
+    document_key: null,
+    note: null,
+    created_at: '2026-08-18T05:00:00+03:00',
+    updated_at: SUPERVISOR_SIGNED_AT,
+  }
+}
+
+/** Served defensively — see the msw/fetch-stub note above for why nothing asserts on it. */
+function buildListResponse(id: string): ListDailySheetsResponse {
+  const row: DailySheetListRow = {
+    ...buildSheetRow(id),
+    department_name_ar: DEFAULT_DEPARTMENT,
+    site_name_ar: JPMC_SITE.name,
+    headcount: PRINT_ROWS.length,
+    actual: { seconds: 72_000 }, // 20h — CONVENTIONS §3: durations are integer seconds
+    exception_count: 0,
+    open_queue_item_count: 0,
+    signed_offline: false,
+  }
+  return {
+    rows: [row],
+    total_row_count: 1,
+    totals: {
+      by_status: { open: 0, supervisor_signed: 1, client_signed: 0, locked: 0 },
+      headcount: PRINT_ROWS.length,
+      actual: { seconds: 72_000 },
+      exception_count: 0,
+    },
+  }
+}
+
+function buildPrintView(id: string): DailySheetPrintView {
+  return {
+    sheet: buildSheetRow(id),
+    template: null, // asserted null throughout phase 3 — see the R-24 note above
+    client: { id: JPMC_CLIENT.id, name_ar: JPMC_CLIENT.name },
+    site: { id: JPMC_SITE.id, name_ar: JPMC_SITE.name },
+    department: { id: DEFAULT_DEPARTMENT, name_ar: DEFAULT_DEPARTMENT },
+    rows: PRINT_ROWS,
+    total_row_count: PRINT_ROWS.length,
+    totals: PRINT_TOTALS,
+    signatures: { supervisor: supervisorSignature, client: clientSignaturePending },
+    generated_at: '2026-08-19T08:11:00+03:00',
+  }
+}
+
+// ── the fetch stub (PD-164 / T03a handoff §A.6 — no msw, built here, matching a09/a12/t02) ──
+
+type Reply = { status?: number; body: unknown }
+type Route = {
+  method: string
+  path: RegExp
+  reply: Reply | ((match: RegExpExecArray) => Reply)
+}
+
+let routes: Route[] = []
+let calls: Array<{ method: string; url: string }> = []
+let fetchMock: ReturnType<typeof vi.fn>
+
+/** Later registrations win, so one test can override a default without unstubbing. */
+function serve(method: string, path: RegExp, reply: Route['reply']) {
+  routes.unshift({ method, path, reply })
+}
+
+function callsTo(method: string, pattern: RegExp) {
+  return calls.filter((call) => call.method === method && pattern.test(call.url))
+}
+
+beforeEach(() => {
+  routes = []
+  calls = []
+  fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
+    const url = String(input)
+    const method = (init.method ?? 'GET').toUpperCase()
+    calls.push({ method, url })
+
+    for (const route of routes) {
+      const match = route.path.exec(url)
+      if (!match || route.method !== method) continue
+      const { status = 200, body } = typeof route.reply === 'function' ? route.reply(match) : route.reply
+      // A response FACTORY, not a shared Response object — a body stream can be consumed
+      // once (`app/test/api-client.spec.ts`), and the print route is meant to be readable
+      // on every render, not only the first.
+      return Promise.resolve(
+        new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }),
+      )
+    }
+
+    // Nothing in this test answers that request — surfaced as an envelope in the failure
+    // message rather than thrown, exactly as a09.spec.tsx's/t02.spec.tsx's fallback does.
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          code: 'NoRouteInSpec',
+          message_ar: 'لا يوجد ردّ معرّف لهذا الطلب في هذا الاختبار',
+          message_en: `t09.spec.tsx has no route for ${method} ${url}`,
+        }),
+        { status: 501, headers: { 'content-type': 'application/json' } },
+      ),
+    )
+  })
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+function mount() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[T9.path]}>
+        <T09SignedSheet screen={T9} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+/** This screen's own endpoint (task brief; PD-145, DECISIONS.md:338) — see the "in a new
+ *  tab" note above for why no exact query string is asserted. */
+const PRINT_PATTERN = /^\/api\/daily-sheets\/([^/?]+)\/print(?:\?.*)?$/
+const LIST_PATTERN = /^\/api\/daily-sheets(?:\?.*)?$/
+
+function serveSignedSheet() {
+  serve('GET', LIST_PATTERN, { body: buildListResponse(SHEET_ID) })
+  serve('GET', PRINT_PATTERN, (match) => ({ body: buildPrintView(match[1] ?? SHEET_ID) }))
+}
+
+async function waitForPrintRequest() {
+  return (
+    await waitFor(() => {
+      const printCalls = callsTo('GET', PRINT_PATTERN)
+      if (printCalls.length === 0) {
+        throw new Error(
+          'T-9 never asked GET /api/daily-sheets/{id}/print (spec.md:470; PD-145, ' +
+            'DECISIONS.md:338) — T09SignedSheet.tsx still builds the sheet from ' +
+            'buildSheetRows() over packages/seed-data (T09SignedSheet.tsx:64-84,143), and ' +
+            'both signature blocks read local booleans that start false and move only on a ' +
+            'click inside this same session (T09SignedSheet.tsx:121,125,157-161)',
+        )
+      }
+      return printCalls
+    })
+  )[0]!
+}
+
+/** The wrapping styled block for a signature heading (T09SignedSheet.tsx:86-112's
+ *  `SignatureBlock`: the heading `<div>` is the sole content of the styled outer `<div>`). */
+function blockFor(heading: string): HTMLElement {
+  const el = screen.getByText(heading).parentElement
+  if (!el) throw new Error(`the "${heading}" heading has no wrapping signature block`)
+  return el
+}
+
+// ── 1. the fetch itself (spec.md:470; PD-145) ───────────────────────────────────────────────
+
+describe('T-9 fetches the printed sheet from the server, never recomputes it locally', () => {
+  it('asks GET /api/daily-sheets/{id}/print for a DailySheetPrintView (sync.ts:899-931)', async () => {
+    serveSignedSheet()
+    mount()
+    await waitForPrintRequest()
+  })
+})
+
+// ── 2. both signature blocks, from the server (gate.md:138; sync.ts:155-157,893-897) ───────
+
+describe('T-9 prints both signature blocks from DailySheetPrintView.signatures, never from local click state', () => {
+  it('shows the supervisor block already signed — who and when — from the server, before any click', async () => {
+    serveSignedSheet()
+    mount()
+    await waitForPrintRequest()
+
+    // The name is an opaque fixture value verified absent from packages/seed-data and from
+    // the prototype's own fallback (see "Golden numbers" above) — its only possible source
+    // is the mocked response. `confirmSign()` (T09SignedSheet.tsx:157-161), the ONLY other
+    // path that ever sets a signed name, has not been called by anything in this test.
+    await waitFor(() => {
+      if (screen.queryAllByText(SUPERVISOR_NAME_AR).length === 0) {
+        throw new Error(
+          `the supervisor block never shows the server's own signatory ("${SUPERVISOR_NAME_AR}") ` +
+            '— T09SignedSheet.tsx renders supName/supTitle from local state that starts ' +
+            'unsigned (T09SignedSheet.tsx:121-123) and is never read from a fetched print view',
+        )
+      }
+    })
+
+    const block = blockFor('تجوال — المشرف المسؤول')
+    // T09SignedSheet.tsx:90 — signed vs unsigned is a real style switch, not only a text
+    // difference: unsigned carries 'border-slate-300 border-dashed'; signed does not.
+    expect(
+      block.className,
+      'the supervisor block still carries the UNSIGNED dashed style even though the ' +
+        'server reports it signed',
+    ).not.toMatch(/border-dashed/)
+    expect(
+      within(block).queryAllByText(SUPERVISOR_NAME_AR),
+      'the supervisor name does not render inside the supervisor block itself',
+    ).not.toHaveLength(0)
+
+    // gate.md:138 — "both signature blocks": WHO signed is only half of it; WHEN matters as
+    // much. `fmtDate` is the app's own formatter (lib/format.ts:34-39) — calling it here
+    // computes the expected string rather than hand-typing a format that could drift, the
+    // same discipline t02.spec.tsx applies to buildGridRows().
+    const expectedDate = fmtDate(SUPERVISOR_SIGNED_AT)
+    expect(
+      within(block).queryAllByText(expectedDate),
+      `the supervisor's signed date ("${expectedDate}", from DailySheetSignature.signed_at, ` +
+        "sync.ts:877-883) never renders inside the supervisor block — SignatureBlock's date " +
+        "line (T09SignedSheet.tsx:97) prints the SHEET's own date, never a signature's own " +
+        '`signed_at`, until the fetched payload replaces it',
+    ).not.toHaveLength(0)
+  })
+
+  it('shows the client block distinctly PENDING — not blank, not absent, not the same appearance as the signed block', async () => {
+    serveSignedSheet()
+    mount()
+    await waitForPrintRequest()
+
+    // Read the print view AFTER the fetch has actually been consumed (the supervisor name
+    // appearing is the proof, per the test above), so a coincidental "both start unsigned"
+    // default is not mistaken for the server-driven state under test.
+    await waitFor(() => {
+      if (screen.queryAllByText(SUPERVISOR_NAME_AR).length === 0) {
+        throw new Error('the print view has not rendered yet — see the previous test for why')
+      }
+    })
+
+    const block = blockFor('العميل — المفوَّض بالاعتماد')
+    // sync.ts:893-897 — "renders PENDING — the dashed rule, «بانتظار التوقيع»" — not blank,
+    // not absent, and not styled like the (now-signed) supervisor block above.
+    expect(
+      block.className,
+      'the client block does not read as pending (no dashed border) even though ' +
+        'DailySheetSignature.signed_at is null for it',
+    ).toMatch(/border-dashed/)
+    expect(
+      within(block).queryAllByText('بانتظار التوقيع'),
+      'the client block is blank rather than visibly marked pending',
+    ).not.toHaveLength(0)
+    // And it must carry NO signed-at line at all — the one thing that WOULD make it
+    // indistinguishable from a signed block if it leaked in by accident.
+    expect(
+      within(block).queryAllByText(/تاريخ التوقيع/),
+      'the pending client block carries a "تاريخ التوقيع" line — it must have none',
+    ).toHaveLength(0)
+  })
+})
+
+// ── 3. print completeness — every fetched row, no interaction (a printed page has no "show more") ──
+
+describe('T-9 prints every fetched row at once, with nothing clicked between mount and the page', () => {
+  it('renders every row of the fetched DailySheetPrintView', async () => {
+    serveSignedSheet()
+    mount()
+    await waitForPrintRequest()
+
+    for (const row of PRINT_ROWS) {
+      await waitFor(() => {
+        if (screen.queryAllByText(row.name_ar).length === 0) {
+          throw new Error(
+            `row "${row.name_ar}" (job #${row.job_no}) from the fetched print view never ` +
+              'renders — T09SignedSheet.tsx still builds its table from buildSheetRows() ' +
+              "over packages/seed-data (T09SignedSheet.tsx:64-84,143), not from the server's " +
+              'own `rows`',
+          )
+        }
+      })
+    }
+  })
+})
