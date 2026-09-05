@@ -1,0 +1,1025 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { buildGridRows } from '@tajwal/seed-data'
+import {
+  Hours,
+  PASTE_ROW_STATUS_LABELS,
+  type GridCell,
+  type GridColumnTotal,
+  type GridContractRow,
+  type GridPersonGroup,
+  type GridResponse,
+  type GridTotals,
+  type PasteApplyResult,
+  type PasteDiffPreview,
+  type PasteDiffRow,
+} from '@tajwal/contracts'
+import T01MonthlyGrid from '../../src/pages/attendance/T01MonthlyGrid'
+import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+
+/**
+ * T-1 «شبكة الدوام الشهرية» wired to the real API (spec §2.12, PRD §6.4.1). Owner of the
+ * wiring: P3-T14 (`tasks.md`, wave 2) — the longest UI task in the phase. This file is
+ * what it makes green.
+ *
+ * ## What is red, and why it is the sanctioned kind
+ *
+ * `T01MonthlyGrid.tsx` is a LANDED prototype (CONVENTIONS §6:98): until it is wired it
+ * keeps reading `packages/seed-data` through `buildGridRows` (`../../src/data/attendance`
+ * → `app/src/data/attendance.ts:1` → `@tajwal/seed-data`), and it makes **zero** network
+ * calls today — there is no `fetch`, no `useQuery`, no `useEffect` anywhere in the file
+ * (verified by reading it end to end before writing a line here). Every assertion below is
+ * written against the WIRED behaviour — the request the component must send and the payload
+ * it must render — so every one of them fails today for the same root cause (the component
+ * never asks the server anything) and turns green the day `useGrid`/`useAdjust`/
+ * `usePasteDiff` land, with no edit to this file. This is category (c) of the brief's three
+ * sanctioned reds: an assertion against behaviour the landed component does not yet render,
+ * with the component itself importing and mounting cleanly — confirmed by every test below
+ * reaching real DOM output (a `<Page>` shell, a toolbar, an empty-but-real grid) rather than
+ * throwing on import or on render.
+ *
+ * ## The three rules every screen spec in this phase follows (PD-164, `DECISIONS.md:372`)
+ *
+ * 1. **msw is in no `package.json`.** `gate.md:75`'s "against msw with OpenAPI examples" is
+ *    corrected at `gate.md:125` — every screen spec builds its own `vi.stubGlobal('fetch', …)`
+ *    in-file, exactly as `a08.spec.tsx:72` and `r01.spec.tsx:112` state (both lines re-read
+ *    while writing this file; neither has moved) and as the 33 landed page specs already do.
+ *    No `app/test/support/fetch.ts` is written.
+ * 2. **The PAGE component is imported directly** (`T01MonthlyGrid.tsx`, 871 lines, read whole
+ *    before writing a line here). `app/src/api/attendance.ts` does not exist — P3-T14 creates
+ *    it — and importing it would break `pnpm typecheck`.
+ * 3. Every payload below is shaped from the Zod types in `@tajwal/contracts`
+ *    (`packages/contracts/src/attendance/grid.ts`), never from `spec.md` §4's prose table
+ *    (ruling R-24, settled as **PD-159**, `DECISIONS.md:367`): `GridResponse` carries
+ *    `groups`, never `rows` (`grid.ts:399`) — CONVENTIONS §4's one shaped, deliberate
+ *    exception, because a row is a CONTRACT grouped under a PERSON (`grid.ts:299`,
+ *    `spec.md:363`) — and every request path below starts `/api` (CONVENTIONS §4:72).
+ *
+ * ## R-14 / PD-143 (`DECISIONS.md:336`) — the two locks are not the same lock
+ *
+ * The CELL lock is a signed `daily_sheet` (migration `0305`) and **is** phase-3's; the
+ * COLUMN lock (`GridResponse.locked_days`, `grid.ts:398`) has **no phase-3 source** — no
+ * migration in this repo has a payroll-period or period-closure table. Every payload built
+ * below sends `locked_days: []`; this file renders a column lock from NOTHING but an empty
+ * array, and separately renders one contract-day's OWN cell lock (day 27, a record inside a
+ * signed sheet) to prove the two are independent, per `grid.ts:172-179`'s own comment. No
+ * assertion here claims a server computes `locked_days` — only that the client stops
+ * overriding it with its own hard-coded rule (`T01MonthlyGrid.tsx:283`,
+ * `columnLocked = day <= 10 && month === 8`, true for every August regardless of payload).
+ *
+ * ## PD-153 (`DECISIONS.md:351`) — `exceptions_only`'s scope statement, exact
+ *
+ * `gridQuerySchema.exceptions_only` (`grid.ts:93-99`) narrows the ROWS by five predicates.
+ * Four are phase-3's: out-of-roster days and absences (columns already on `GridCell`),
+ * adjustments (`GridCell.adjusted`), and the person-day alerts (`GridPersonGroup.alerts`,
+ * §2.9) — the last of which is P3-T08's DETECTOR OUTPUT and cannot be produced by reading a
+ * column. Exactly ONE has no phase-3 source: `ot_unauthorised` is phase 4's classification
+ * split. `total_row_count` narrows with the filter (`grid.ts:401-406`); `totals` never does
+ * (`grid.ts:97-98`: "Filtering narrows the ROWS; it never narrows the totals") — that half is
+ * `inv-09-grid-totals.spec.ts`'s proof (landed wave 1) and is not re-proved here. This file's
+ * one job on the point: confirm the checkbox asks the SERVER (`exceptions_only=true` on the
+ * query) instead of continuing to filter the
+ * already-fetched groups in the client's own `filteredGroups` memo
+ * (`T01MonthlyGrid.tsx:309-316`).
+ *
+ * ## Boundary against the specs that have already landed
+ *
+ * `inv-07.spec.ts` owns the blank-vs-zero INVARIANT; this file owns the RENDERING of it on
+ * this one screen. `inv-09-grid-totals.spec.ts` owns the filter-proof-totals invariant across
+ * the whole department; this file only checks the client reads the server's numbers instead
+ * of re-deriving them. `paste-diff-applies-nothing.spec.ts` (gate, P3-T11 per `tasks.md:86`)
+ * proves the 456×31 paste at full scale; this file's paste fixture is a single row × 3 days —
+ * enough to prove the DAY-AXIS wiring (a position-anchored POST, a server-rendered diff,
+ * apply-only-on-confirm) — **not** the MULTI-ROW position matching a wider block exercises.
+ * `pasteSchema`'s own comment calls `block[r][c]`'s "r rows below the anchor" "the whole
+ * safety of position matching" (`grid.ts:441-447`, continuing to `:453`), and a one-row block
+ * proves none of that half — it is `paste-diff-applies-nothing.spec.ts`'s job at 456 rows, not
+ * this file's at 1. `suggested-fill-12h.spec.ts` owns the roster-walk suggestion; Ctrl+D is
+ * therefore not exercised here (T01MonthlyGrid.tsx:421's `applySuggested` still invents a
+ * nominal 8/12h locally rather than reading `GridCell.suggested_hours`, which is a real gap,
+ * but re-proving the roster walk on top of it would duplicate that file's job). Enter/Tab/Esc
+ * — the rest of gate.md:136's keyboard model — get their own `describe` below: F2, Tab and
+ * Enter already move focus in pure local state (`handleCellKeyDown`, T01MonthlyGrid.tsx:
+ * 443-454) and Esc already discards a draft without committing (`onEditorKeyDown`, :403-407),
+ * so those assertions guard the AXIS CONVENTION against a wiring regression rather than
+ * reporting something missing today. `t07`'s review-queue kind count (PD-146) and the twenty
+ * queue kinds are that screen's concern, not this one's.
+ *
+ * ## Why a native `paste` event, not the toolbar's "محاكاة لصق من Excel" button
+ *
+ * That button (`T01MonthlyGrid.tsx:581`, wired to `openPasteSim`, `:476-519`) is an explicit
+ * DEMO: it invents a diff with `seeded()` pseudo-randomness and never touches the network.
+ * §2.12 and PRD §6.4.1:2164 both describe the real interaction as pasting a copied Excel
+ * block — a native clipboard paste anchored at the focused cell — so that is what is fired
+ * below (`fireEvent.paste`). There is no `onPaste` anywhere in the component today (grepped
+ * before writing this file), so this is presently a no-op — the sanctioned kind of red.
+ *
+ * ## House style
+ *
+ * Follows `a09.spec.tsx` and `a12.spec.tsx` (read whole before writing a line here): a
+ * `serve`/`calls`/`fetchMock` stub built in-file, payloads shaped from the real contracts, a
+ * comment above every non-obvious assertion naming the file:line it comes from, and every day
+ * cell paired with a NEIGHBOUR that must NOT show the same trait, so a test cannot pass by a
+ * component that marks every cell alike.
+ */
+
+function screenDef(id: string): ScreenDef {
+  const found = SCREENS.find((entry) => entry.id === id)
+  if (!found) throw new Error(`${id} is missing from the screen registry`)
+  return found
+}
+
+const T1 = screenDef('T-1')
+
+// ── identity: distinctly synthetic, never colliding with packages/seed-data's own
+// generated population (verified below, not assumed) ────────────────────────────
+
+const SITE_ID = 'JPMC'
+/** A real JPMC department string (`packages/seed-data/src/core.ts:37`) — the toolbar's
+ *  department `<select>` only offers real ones, so the fixture must use one too. */
+const DEPARTMENT_NAME = 'الصيانة المركزية'
+const PERIOD = '2026-08' // CURRENT_PERIOD (`core.ts:226`) — the default month is already August
+const DEPARTMENT_ID = '01DEPARTMENT0000JPMCMAINT1'
+const CONTRACT_ID = '01CONTRACT0000000T01STUB01'
+const PERSON_ID = '01PERSON00000000T01STUB001'
+const JOB_NO = 'T01-STUB-01'
+const PERSON_NAME = 'اختبار الشبكة الشهرية'
+const JOB_TITLE = 'فني اختبار T01'
+/** The department-wide scale this payload declares — illustrative, like a09's 650-row dry
+ *  run (`a09.spec.tsx:271`), not a corpus number CONVENTIONS §5 would forbid inventing. */
+const TOTAL_ROW_COUNT = 447
+
+// ── the grid payload, shaped from grid.ts's real types (PD-159) ─────────────────
+
+function dateOf(day: number): string {
+  return `2026-08-${String(day).padStart(2, '0')}`
+}
+
+/** `GridTotals` (`grid.ts:266-297`): basic/OT/rest/holiday are phase 4's and stay `null`
+ *  "until it lands — rendered as «—», never as 0" (`grid.ts:256`, `spec.md:365`). */
+const PENDING_CLASSIFICATION = {
+  basic: null,
+  ot_authorised: null,
+  ot_unauthorised: null,
+  rest: null,
+  holiday: null,
+} satisfies Pick<GridTotals, 'basic' | 'ot_authorised' | 'ot_unauthorised' | 'rest' | 'holiday'>
+
+/** `GridCell` (`grid.ts:119-239`), every field given a harmless default so each day's
+ *  fixture below only states what makes that day the day it is. */
+const BASE_CELL: Omit<GridCell, 'day' | 'date'> = {
+  hours: null,
+  kind: 'عمل',
+  adjusted: false,
+  source: null,
+  crosses_midnight: false,
+  locked: false,
+  out_of_roster: false,
+  out_of_roster_accepted_at: null,
+  record_id: null,
+  version: null,
+  suggested_hours: null,
+  times_unknown: false,
+  midnight_split: null,
+  note: null,
+}
+
+function cell(day: number, overrides: Partial<GridCell> = {}): GridCell {
+  return { ...BASE_CELL, day, date: dateOf(day), ...overrides }
+}
+
+/**
+ * One contract's month, dense (`grid.ts:115-117` — "index 0 = day 1 … a sparse array would
+ * silently shift a man's month by a day"), with the eight days this file's tests need:
+ *
+ *   5  — no record at all (INV-7's blank)
+ *   6  — a recorded zero, `source آلي` (INV-7's "0.0", not the same fact as day 5)
+ *   10 — an adjustment, `source يدوي` (the corner mark + dashed underline)
+ *   11 — day 10's untouched neighbour (`source آلي`, not adjusted — the negative control)
+ *   12 — a plain existing record (the F2-commit write-path target)
+ *   20 — a night shift crossing midnight (BR-5's marker, once)
+ *   21 — day 20's next day (must NOT repeat the shift — BR-5's negative control)
+ *   25–27 — the paste target (25 changes, 26 matches, 27 sits behind a signed daily_sheet)
+ */
+const CELL_OVERRIDES: Record<number, Partial<GridCell>> = {
+  6: { hours: '0.0', kind: 'غياب', source: 'آلي', record_id: 'RECORD-DAY-6', version: 1 },
+  10: {
+    hours: '9.5',
+    kind: 'عمل',
+    source: 'يدوي',
+    adjusted: true,
+    record_id: 'RECORD-DAY-10',
+    version: 3,
+    note: 'تعديل يدوي — تصحيح ساعة الدخول',
+  },
+  11: { hours: '8.0', kind: 'عمل', source: 'آلي', record_id: 'RECORD-DAY-11', version: 1 },
+  12: { hours: '8.0', kind: 'عمل', source: 'آلي', record_id: 'RECORD-DAY-12', version: 1 },
+  20: {
+    hours: '12.0',
+    kind: 'عمل',
+    source: 'آلي',
+    crosses_midnight: true,
+    record_id: 'RECORD-DAY-20',
+    version: 1,
+  },
+  25: { hours: '8.0', kind: 'عمل', source: 'آلي', record_id: 'RECORD-DAY-25', version: 1 },
+  26: { hours: '8.0', kind: 'عمل', source: 'آلي', record_id: 'RECORD-DAY-26', version: 1 },
+  27: {
+    hours: '8.0',
+    kind: 'عمل',
+    source: 'آلي',
+    locked: true,
+    record_id: 'RECORD-DAY-27',
+    version: 1,
+    note: 'السجل ضمن كشف موقّع (0305) — يتطلب فتح الفترة قبل التعديل',
+  },
+}
+
+const CELLS: readonly GridCell[] = Array.from({ length: 31 }, (_, i) => cell(i + 1, CELL_OVERRIDES[i + 1]))
+
+function rowTotals(): GridTotals {
+  return { actual: '61.5', matloub: '248.0', ...PENDING_CLASSIFICATION }
+}
+
+function departmentTotals(): GridTotals {
+  return { actual: '12480.7', matloub: '13320.0', ...PENDING_CLASSIFICATION }
+}
+
+function buildRow(overrides: Partial<GridContractRow> = {}): GridContractRow {
+  return {
+    employment_contract_id: CONTRACT_ID,
+    site_id: SITE_ID,
+    department_id: DEPARTMENT_ID,
+    department_name_ar: DEPARTMENT_NAME,
+    job_title_ar: JOB_TITLE,
+    attendance_type: 'شفتات',
+    pattern_code: 'PAT-TEST-12H',
+    cells: CELLS,
+    totals: rowTotals(),
+    ...overrides,
+  }
+}
+
+function buildGroup(overrides: Partial<GridPersonGroup> = {}): GridPersonGroup {
+  return {
+    person_id: PERSON_ID,
+    job_no: JOB_NO,
+    name_ar: PERSON_NAME,
+    site_id: SITE_ID,
+    contract_count: 1,
+    alerts: [],
+    totals: rowTotals(),
+    rows: [buildRow()],
+    ...overrides,
+  }
+}
+
+const COLUMN_TOTALS: readonly GridColumnTotal[] = Array.from({ length: 31 }, (_, i) => ({
+  day: i + 1,
+  date: dateOf(i + 1),
+  hours: '612.5',
+  headcount: 402,
+  // Echoes locked_days (`grid.ts:377`), which this file always sends empty — PD-143.
+  locked: false,
+}))
+
+/** `GridResponse` (`grid.ts:386-412`) — `GET /api/attendance/grid`. */
+function buildGridResponse(overrides: Partial<GridResponse> = {}): GridResponse {
+  return {
+    department_id: DEPARTMENT_ID,
+    department_name_ar: DEPARTMENT_NAME,
+    period: PERIOD,
+    days_in_month: 31,
+    locked_days: [], // R-14/PD-143 — no phase-3 source; never non-empty in this file
+    groups: [buildGroup()],
+    column_totals: COLUMN_TOTALS,
+    total_row_count: TOTAL_ROW_COUNT,
+    total_person_count: TOTAL_ROW_COUNT,
+    groups_with_alerts: 0,
+    totals: departmentTotals(),
+    generated_at: '2026-08-15T06:00:00.000Z',
+    trace_id: '01TRACE0000000000T01STUB01',
+    ...overrides,
+  }
+}
+
+// ── the paste payloads (`grid.ts:429-587`), single row × 3 days — the wiring, not the
+// 456×31 scale `paste-diff-applies-nothing.spec.ts` already owns ──────────────────
+
+const DIFF_ID = '01DIFF00000000000T01STUB01'
+
+function buildPasteDiff(): PasteDiffPreview {
+  const rows: PasteDiffRow[] = [
+    {
+      employment_contract_id: CONTRACT_ID,
+      person_name_ar: PERSON_NAME,
+      job_no: JOB_NO,
+      day: 25,
+      date: dateOf(25),
+      raw: '9',
+      before: '8.0',
+      after: '9.0',
+      status: 'change',
+      note: 'قيمة مختلفة عن السجل الحالي في النظام — من استجابة الخادم',
+      record_id: 'RECORD-DAY-25',
+      parsed_in_at: null,
+      parsed_out_at: null,
+    },
+    {
+      employment_contract_id: CONTRACT_ID,
+      person_name_ar: PERSON_NAME,
+      job_no: JOB_NO,
+      day: 26,
+      date: dateOf(26),
+      raw: '8',
+      before: '8.0',
+      after: '8.0',
+      status: 'same',
+      note: null,
+      record_id: 'RECORD-DAY-26',
+      parsed_in_at: null,
+      parsed_out_at: null,
+    },
+    {
+      employment_contract_id: CONTRACT_ID,
+      person_name_ar: PERSON_NAME,
+      job_no: JOB_NO,
+      day: 27,
+      date: dateOf(27),
+      raw: '7',
+      before: '8.0',
+      after: null,
+      status: 'locked_conflict',
+      note: 'السجل ضمن كشف موقّع (0305) — يتطلب فتح الفترة قبل التطبيق',
+      record_id: 'RECORD-DAY-27',
+      parsed_in_at: null,
+      parsed_out_at: null,
+    },
+  ]
+  return {
+    diff_id: DIFF_ID,
+    department_id: DEPARTMENT_ID,
+    period: PERIOD,
+    anchor: { employment_contract_id: CONTRACT_ID, day: 25 },
+    rows,
+    total_row_count: 3,
+    totals: { same: 1, change: 1, locked_conflict: 1, invalid: 0 },
+    expires_at: '2026-08-15T06:20:00.000Z',
+    written: false,
+  }
+}
+
+function buildApplyResult(): PasteApplyResult {
+  return {
+    diff_id: DIFF_ID,
+    rows: [
+      {
+        employment_contract_id: CONTRACT_ID,
+        day: 25,
+        date: dateOf(25),
+        record_id: 'RECORD-DAY-25',
+        before: '8.0',
+        after: '9.0',
+        created: false,
+      },
+    ],
+    total_row_count: 1,
+    totals: { same: 1, change: 1, locked_conflict: 1, invalid: 0 },
+    trace_id: '01TRACE0000000000T01STUB02',
+  }
+}
+
+// ── the fetch stub (PD-164) — built in-file, as a08.spec.tsx:72 / r01.spec.tsx:112 /
+// a09.spec.tsx:286-344 do; no shared support file is written ────────────────────────
+
+type Reply = { status?: number; body: unknown }
+type Route = {
+  method: string
+  path: RegExp
+  reply: Reply | ((match: RegExpExecArray, init: RequestInit) => Reply)
+}
+
+let routes: Route[] = []
+let calls: Array<{ method: string; url: string; init: RequestInit }> = []
+
+function serve(method: string, path: RegExp, reply: Route['reply']) {
+  routes.unshift({ method, path, reply })
+}
+
+let fetchMock: ReturnType<typeof vi.fn>
+
+beforeEach(() => {
+  routes = []
+  calls = []
+  fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
+    const url = String(input)
+    const method = (init.method ?? 'GET').toUpperCase()
+    calls.push({ method, url, init })
+
+    for (const route of routes) {
+      const match = route.path.exec(url)
+      if (!match || route.method !== method) continue
+      const { status = 200, body } = typeof route.reply === 'function' ? route.reply(match, init) : route.reply
+      // A fresh Response per call (a09.spec.tsx:317-320) — a body stream is read once.
+      return Promise.resolve(
+        new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }),
+      )
+    }
+
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          code: 'NoRouteInSpec',
+          message_ar: 'لا يوجد ردّ معرّف لهذا الطلب في هذا الاختبار',
+          message_en: `t01.spec.tsx has no route for ${method} ${url}`,
+        }),
+        { status: 501, headers: { 'content-type': 'application/json' } },
+      ),
+    )
+  })
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+function mount() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[T1.path]}>
+        <T01MonthlyGrid screen={T1} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+function callsTo(method: string, pattern: RegExp) {
+  return calls.filter((call) => call.method === method && pattern.test(call.url))
+}
+
+function headerOf(init: RequestInit | null | undefined, name: string): string | undefined {
+  return new Headers((init?.headers as HeadersInit | undefined) ?? {}).get(name) ?? undefined
+}
+
+/**
+ * Pick an option out of one of the toolbar's `ControlSelect`s by its visible label — the
+ * pattern `a03.spec.tsx:406-420` establishes, because none of `Control`'s labels are wired
+ * to their `<select>` via `htmlFor`/`aria-labelledby` (`Page.tsx:62-78`), so `getByLabelText`
+ * cannot find them.
+ */
+function chooseOption(label: string) {
+  const option = screen
+    .getAllByRole('option')
+    .find((candidate) => (candidate.textContent ?? '').trim() === label) as HTMLOptionElement | undefined
+  if (!option) throw new Error(`no toolbar control offers «${label}»`)
+  const select = option.closest('select')
+  if (!select) throw new Error(`«${label}» is not inside a select`)
+  fireEvent.change(select, { target: { value: option.value } })
+}
+
+/**
+ * The row for one contract, found by its own id rather than by position. `<Code>{row.
+ * contractId}</Code>` (`T01MonthlyGrid.tsx:760`) sits inside the row's name column, which
+ * has no `dir` of its own — the nearest ancestor carrying `dir="ltr"` is the row `<div>`
+ * itself (`T01MonthlyGrid.tsx:729`), the mechanism the file's own top comment describes
+ * (`T01MonthlyGrid.tsx:27-32`: "we wrap only this grid's scroll region … and rely on
+ * physical DOM order"). The day-header row and the group-header row carry their own
+ * `dir="ltr"` too, but neither is an ANCESTOR of a contract row's `<Code>`, so `.closest`
+ * cannot cross into them.
+ */
+function contractRowEl(contractId: string): HTMLElement {
+  // `queryByText` first, THEN throw — `getByText` throws RTL's own generic "Unable to find
+  // an element with the text" first and a full DOM dump, which is what every one of this
+  // file's other ten tests used to read instead of the sentence below (a diagnostic gap a
+  // critic caught: the custom message was dead code). This is the pattern the rest of the
+  // file's `waitFor` guards already use (e.g. the department-fetch guard above).
+  const code = screen.queryByText(contractId)
+  if (!code) {
+    throw new Error(`no element renders the text "${contractId}" — T-1 did not render this contract at all`)
+  }
+  const row = code.closest<HTMLElement>('[dir="ltr"]')
+  if (!row) {
+    throw new Error(
+      `no LTR-wrapped row contains contract ${contractId} — T-1 did not render this contract at all`,
+    )
+  }
+  return row
+}
+
+/**
+ * The day cells of one row, in day order. `cells` is dense and position-indexed
+ * (`grid.ts:115-117`), and every `DayCellView` carries a `tabIndex` whether or not it is
+ * locked (`T01MonthlyGrid.tsx:212`, `tabIndex={locked ? -1 : 0}`) — the row's totals block
+ * and name column carry none — so this is a stable way to address "day N" without depending
+ * on the exact wording of the cell's tooltip.
+ */
+function dayCellsOf(rowEl: HTMLElement): HTMLElement[] {
+  return Array.from(rowEl.querySelectorAll<HTMLElement>('[tabindex]'))
+}
+
+function dayCellEl(rowEl: HTMLElement, day: number): HTMLElement {
+  const cells = dayCellsOf(rowEl)
+  const found = cells[day - 1]
+  if (!found) {
+    throw new Error(`row carries ${cells.length} day cells, none at index ${day - 1} (day ${day})`)
+  }
+  return found
+}
+
+// ── the grid: read from the server, not from packages/seed-data ─────────────────────
+
+describe('the grid is read from GET /api/attendance/grid — never derived from packages/seed-data', () => {
+  it('sends no request while «كل الأقسام» is selected, then asks for the chosen department and period and renders the server\'s row in place of one computed from buildGridRows', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
+    mount()
+
+    // grid.ts:79-83 — "ONE DEPARTMENT AT A TIME, deliberately … the prototype's «القسم =
+    // الكل» option therefore has no server behind it". The default state must stay
+    // unrequestable, not merely unrequested-so-far.
+    expect(
+      callsTo('GET', /^\/api\/attendance\/grid/),
+      'a request fired before any department was chosen, for a selection the schema has no server behaviour for',
+    ).toHaveLength(0)
+
+    // What the UNWIRED prototype renders for this exact department/period, computed (not
+    // hand-copied) so this list cannot go stale against packages/seed-data's own generator.
+    // Verified once while writing this file: buildGridRows('JPMC','الصيانة المركزية',2026,8)
+    // returns 4 rows / 4 distinct names, deterministically (`seeded()`, rand.ts:10-17, is a
+    // fixed-seed xorshift — no clock, no external entropy).
+    const seedNames = [...new Set(buildGridRows(SITE_ID, DEPARTMENT_NAME, 2026, 8).map((r) => r.name))]
+    expect(seedNames.length, 'fixture assumption: buildGridRows has at least one row here').toBeGreaterThan(0)
+
+    chooseOption(DEPARTMENT_NAME)
+
+    const [call] = await waitFor(
+      () => {
+        const gridCalls = callsTo('GET', /^\/api\/attendance\/grid/)
+        if (gridCalls.length === 0) {
+          throw new Error(
+            'choosing a department sent no GET /api/attendance/grid — T-1 is still building its ' +
+              'grid from buildGridRows() (T01MonthlyGrid.tsx:285) instead of asking the server',
+          )
+        }
+        return gridCalls
+      },
+      { timeout: 500 },
+    )
+
+    const url = new URL(call.url, 'http://t01.test')
+    // CONVENTIONS §4:72 — every path starts /api; gridQuerySchema (grid.ts:90-101).
+    expect(url.pathname).toBe('/api/attendance/grid')
+    expect(url.searchParams.get('period'), 'gridQuerySchema.period is the selected month').toBe(PERIOD)
+    expect(url.searchParams.get('department'), 'gridQuerySchema.department is a required field').toBeTruthy()
+
+    await waitFor(() => expect(screen.getAllByText(JOB_TITLE).length).toBeGreaterThan(0), { timeout: 500 })
+    expect(screen.getAllByText(CONTRACT_ID).length).toBeGreaterThan(0)
+
+    // CONVENTIONS §6:98 — once wired, the seed-data fallback is DELETED, not commented out.
+    for (const name of seedNames) {
+      expect(
+        screen.queryAllByText(name),
+        `packages/seed-data's own "${name}" is still on screen once a department is chosen`,
+      ).toHaveLength(0)
+    }
+  })
+})
+
+// ── INV-7 at the pixel level ──────────────────────────────────────────────────────
+
+describe('INV-7 at the pixel level — a blank cell and a recorded zero are different facts (inv-07.spec.ts owns the invariant; this file owns the rendering)', () => {
+  it('renders nothing for day 5 (no record) and the visible "0.0" for day 6 (a recorded zero)', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
+    mount()
+    chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+
+    const blank = dayCellEl(row, 5)
+    const zero = dayCellEl(row, 6)
+    // GridCell.hours (grid.ts:119-133): `null` is no record; a blank cell renders no text.
+    expect(blank.textContent, 'day 5 has GridCell.hours === null — it must render no value text').toBe('')
+    // A recorded zero renders its own string, grey per T01MonthlyGrid.tsx:233 — never blank.
+    expect(zero.textContent, 'day 6 has GridCell.hours === "0.0" — it must render the string').toBe('0.0')
+  })
+})
+
+// ── the manual-edit marks ─────────────────────────────────────────────────────────
+
+describe('the manual-edit marks: a corner triangle and a dashed underline, only on the adjusted cell (DS-57, design-guidelines.md:101)', () => {
+  it('draws both marks on day 10 (adjusted, source يدوي) and neither on day 11 (source آلي, not adjusted)', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
+    mount()
+    chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+
+    const adjusted = dayCellEl(row, 10)
+    const plain = dayCellEl(row, 11)
+    // T01MonthlyGrid.tsx:227-229 — the corner mark renders only `{cell.adjusted && …}`, an
+    // absolutely-positioned triangle whose classes include `border-t-amber-600`.
+    // SOURCE_UNDERLINE['يدوي'] (packages/seed-data/src/attendance.ts:144) is
+    // 'border-b border-dashed border-blue-500'.
+    expect(adjusted.className, 'day 10 (يدوي) must carry the dashed underline').toContain('border-dashed')
+    expect(adjusted.querySelector('.border-t-amber-600'), 'day 10 needs the corner mark').toBeTruthy()
+    expect(plain.className, 'day 11 (آلي, not adjusted) must not be dashed').not.toContain('border-dashed')
+    expect(plain.querySelector('.border-t-amber-600'), 'day 11 was not adjusted — no corner mark').toBeFalsy()
+  })
+})
+
+// ── totals: INV-9's count, and phase 4's columns rendered as «—», never 0 ───────────
+
+describe('totals state their row count and hold phase 4\'s columns open, never silently 0 (INV-9, spec.md:365, grid.ts:256)', () => {
+  it('states 447 in the footer, the department aggregate on the KPI, and «—» for basic/OT/rest/holiday', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
+    mount()
+    chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+
+    // RowCount (DataTable.tsx:176-181) renders "محسوب عن N عقد" — today N is
+    // allFilteredRows.length (T01MonthlyGrid.tsx:776); it must become total_row_count.
+    const bodyText = (document.body.textContent ?? '').replace(/\s+/g, ' ')
+    expect(bodyText, 'the footer must state GridResponse.total_row_count (447)').toMatch(/محسوب عن\s*447\s*عقد/)
+
+    // The «إجمالي الساعات الفعلية» KPI (T01MonthlyGrid.tsx:604-607) reads the client's own
+    // totalActualAll memo (:337-340) today; it must read GridResponse.totals.actual (grid.ts:408).
+    expect(
+      screen.getAllByText('12480.7').length,
+      'the KPI must show the server\'s department-wide totals.actual, not a client re-sum',
+    ).toBeGreaterThan(0)
+
+    // grid.ts:256 — "SIX OF THE SEVEN ARE NULLABLE, AND THE UI RENDERS «—», NEVER 0."
+    // EXACTLY five of this row's seven totals columns (TOTALS_COLS, T01MonthlyGrid.tsx:72-80)
+    // are null (basic/ot_authorised/ot_unauthorised/rest/holiday) — asserted as an equality,
+    // not a floor, so a component that renders «—» for all SEVEN (the opposite of grid.ts:
+    // 256's point — see below) cannot pass by over-shooting.
+    expect(
+      within(row).getAllByText('—').length,
+      'phase-4 totals are null until it lands and must render «—», never a computed 0',
+    ).toBe(5)
+    // The row's own TWO non-null totals must render their real values, not just be silent
+    // about the five that are «—» — rowTotals() above (actual '61.5', matloub '248.0').
+    expect(within(row).getByText('61.5'), 'row totals.actual must render its own value').toBeTruthy()
+    expect(within(row).getByText('248.0'), 'row totals.matloub must render its own value').toBeTruthy()
+  })
+})
+
+// ── BR-5: a night shift renders once ────────────────────────────────────────────────
+
+describe('a night shift crosses midnight and renders once, on its entry day (BR-5, PRD.md:2168)', () => {
+  it('shows the crossing marker and the hours on day 20, and repeats neither on day 21', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
+    mount()
+    chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+
+    const entryDay = dayCellEl(row, 20)
+    const nextDay = dayCellEl(row, 21)
+    expect(entryDay.textContent, 'day 20 (the entry day) must show the shift\'s own hours').toContain('12.0')
+    // MoonStar (T01MonthlyGrid.tsx:230) renders only `{cell.crossesMidnight && …}`.
+    expect(entryDay.querySelector('svg'), 'day 20 needs the crescent crossing marker').toBeTruthy()
+    expect(nextDay.textContent, 'BR-5 — one physical night is one cell; day 21 must not repeat it').not.toContain(
+      '12.0',
+    )
+    expect(nextDay.querySelector('svg'), 'day 21 must carry no crossing marker of its own').toBeFalsy()
+  })
+})
+
+// ── R-14 / PD-143: the two locks are independent ────────────────────────────────────
+
+describe('the column lock has no phase-3 source (R-14/PD-143, DECISIONS.md:336) — locked_days stays empty, the cell lock does not', () => {
+  it('keeps day 5 open (server locked_days is empty) yet locks day 27 (its record sits behind a signed daily_sheet)', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse({ locked_days: [] }) })
+    mount()
+    chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+
+    const day5 = dayCellEl(row, 5)
+    const day27 = dayCellEl(row, 27)
+    // T01MonthlyGrid.tsx:283 — columnLocked(day) = day <= 10 && month === 8 marks day 5
+    // locked in EVERY August regardless of the payload. The server's empty locked_days
+    // must win, or every August ships a phantom column lock with no phase-3 source.
+    expect(day5.getAttribute('tabindex'), 'day 5 must stay editable — locked_days is empty').toBe('0')
+    // grid.ts:172-179 — a cell can be locked in an OPEN column (day 27 is not in 1-10).
+    // GridCell.locked=true here comes from the record's own signed sheet, independent of
+    // any column state.
+    expect(day27.getAttribute('tabindex'), 'day 27\'s own cell lock must hold regardless of the column').toBe('-1')
+  })
+})
+
+// ── PD-153: exceptions_only narrows server-side ─────────────────────────────────────
+
+describe('exceptions_only narrows the rows server-side, not the client\'s own memo (PD-153, DECISIONS.md:351)', () => {
+  it('re-asks the server with exceptions_only=true when «الاستثناءات فقط» is switched on', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
+    mount()
+    chooseOption(DEPARTMENT_NAME)
+    await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+    const before = callsTo('GET', /^\/api\/attendance\/grid/).length
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'الاستثناءات فقط' }))
+
+    await waitFor(
+      () => {
+        const found = callsTo('GET', /^\/api\/attendance\/grid/)
+          .slice(before)
+          .some((c) => new URL(c.url, 'http://t01.test').searchParams.get('exceptions_only') === 'true')
+        if (!found) {
+          throw new Error(
+            'switching on «الاستثناءات فقط» sent no GET carrying exceptions_only=true — ' +
+              'T01MonthlyGrid.tsx:309-316 still filters the already-fetched groups locally ' +
+              '(filteredGroups) instead of asking gridQuerySchema.exceptions_only to narrow the rows',
+          )
+        }
+      },
+      { timeout: 500 },
+    )
+  })
+})
+
+// ── committing an edit writes through the server ────────────────────────────────────
+
+describe('a committed edit writes through the server, never client state alone (spec §2.11; grid.ts:26-31 — "a write INVALIDATES AND REFETCHES")', () => {
+  it('PUTs the adjustment to /api/attendance/{record_id} carrying the version the cell held', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
+    let putBody: Record<string, unknown> | null = null
+    let putInit: RequestInit | null = null
+    serve('PUT', /^\/api\/attendance\/RECORD-DAY-12$/, (_match, init) => {
+      putBody = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
+      putInit = init
+      return { body: buildGridResponse() }
+    })
+    mount()
+    chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+
+    fireEvent.keyDown(dayCellEl(row, 12), { key: 'F2' })
+    const hoursInput = await waitFor(() => screen.getByRole('spinbutton'), { timeout: 500 })
+    fireEvent.change(hoursInput, { target: { value: '9' } })
+    fireEvent.keyDown(hoursInput, { key: 'Enter' })
+
+    await waitFor(
+      () => {
+        if (!putBody) {
+          throw new Error(
+            'committing the F2 editor made no PUT /api/attendance/{id} — the edit only reached ' +
+              'client state (setOverrides, T01MonthlyGrid.tsx:386-390)',
+          )
+        }
+      },
+      { timeout: 500 },
+    )
+    // adjustRecordSchema.expected_version (record.ts:449) is REQUIRED, not optional — the
+    // caller must send back the version GridCell.version carried it in on (grid.ts:202-214).
+    expect(putBody!.expected_version, 'expected_version must equal the cell\'s own version').toBe(1)
+    expect(headerOf(putInit, 'Idempotency-Key'), 'CONVENTIONS §4:73 — every mutating endpoint takes one').toBeTruthy()
+
+    // `adjustRecordSchema` is a `strictObject` (record.ts:410-450): a body carrying only
+    // `expected_version` — which the two assertions above alone could not tell apart from
+    // one carrying every required field — is refused outright, not merely incomplete. Every
+    // sibling field the schema REQUIRES gets its own assertion here.
+    //
+    // `kind` (record.ts:412, `adjustmentKind.exclude(['grace'])`) — 'grace' is what the
+    // `grace_policy` RULE does, never what a human act like this one does (record.ts:397-400).
+    expect(typeof putBody!.kind, 'adjustRecordSchema.kind is required (record.ts:412)').toBe('string')
+    expect(putBody!.kind, "kind must not be 'grace' — record.ts:412 excludes it").not.toBe('grace')
+    // `reason_code_id` (record.ts:427) is NOT nullable here (unlike `manualEntrySchema`'s),
+    // because all three remaining kinds carry a reason code by CHECK (record.ts:398-400).
+    expect(typeof putBody!.reason_code_id, 'adjustRecordSchema.reason_code_id is required (record.ts:427)').toBe(
+      'string',
+    )
+    expect((putBody!.reason_code_id as string).length, 'the `id` schema is z.string().min(1) (common.ts:72)').toBeGreaterThan(0)
+    // EXACTLY ONE of `to_seconds` / (`in_at`+`out_at`) — the superRefine at record.ts:451-478
+    // 422s on both or on neither. Gate.md:136 calls the F2 editor a FROM-TO editor, but the
+    // LANDED prototype's popover has one bare "الساعات المعتمدة" hours field and no clock
+    // inputs at all (T01MonthlyGrid.tsx:810-811) — record.ts:385 itself notes "the prototype's
+    // F2 editor conflates the two paths" — so the numeric edit this test drives is the
+    // `to_seconds` path (record.ts:390-391), never `in_at`/`out_at`; a real from-to UI is a
+    // gap for P3-T14 to close, not something this test can drive today. `Hours` (never raw
+    // arithmetic, CONVENTIONS's money rule) converts the '9' typed above the same way
+    // `secondsObject` (common.ts:42) requires it shaped: `{ seconds }`.
+    expect(putBody!.to_seconds, 'the hours field commits through to_seconds, record.ts:390/423').toEqual({
+      seconds: Hours.fromDecimalHours('9').seconds,
+    })
+    expect(putBody!.in_at, 'to_seconds and in_at/out_at are mutually exclusive (record.ts:463-471)').toBeUndefined()
+    expect(putBody!.out_at, 'to_seconds and in_at/out_at are mutually exclusive (record.ts:463-471)').toBeUndefined()
+  })
+})
+
+// ── the keyboard model: gate.md:136's «Enter moves down, Tab along the day axis, Esc
+// reverts» — the clause a rewrite most often loses ─────────────────────────────────
+
+describe('the keyboard model — Tab walks the DAY axis, Enter walks the CONTRACT-ROW axis, Esc reverts (gate.md:136)', () => {
+  it('Tab from day 12 focuses day 13 (not day 11), and Enter from day 12 focuses day 12 of the NEXT contract row', async () => {
+    // A SECOND row, distinct from the shared CONTRACT_ID/PERSON_ID fixture, exists only so
+    // "down" (the row axis) is distinguishable from "right" (the day axis) at all — with one
+    // row on screen the two directions would look identical. This is the same DOM shape the
+    // rest of the file already exercises (`contractRowEl`'s doc comment, above): TODAY's
+    // prototype already renders one `dir="ltr"` row per contract for however many
+    // `buildGridRows` returns; only the DATA is unwired, not the markup.
+    const SECOND_CONTRACT_ID = '01CONTRACT0000000T01STUB02'
+    const secondGroup = buildGroup({
+      person_id: '01PERSON00000000T01STUB002',
+      job_no: 'T01-STUB-02',
+      name_ar: 'اختبار الشبكة الشهرية — الصف الثاني',
+      rows: [buildRow({ employment_contract_id: SECOND_CONTRACT_ID })],
+    })
+    serve('GET', /^\/api\/attendance\/grid/, {
+      body: buildGridResponse({
+        groups: [buildGroup(), secondGroup],
+        total_row_count: 2,
+        total_person_count: 2,
+      }),
+    })
+    mount()
+    chooseOption(DEPARTMENT_NAME)
+    const firstRow = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+
+    // handleCellKeyDown (T01MonthlyGrid.tsx:448) — "Tab walks the day axis (§6.4.1) — inside
+    // the LTR grid region «right» is the next day." A Tab that instead lands on day 11 (the
+    // RTL reading direction bleeding into the LTR day axis) is exactly the regression
+    // gate.md:136 and this file's own house style (RTL/LTR are design law) exist to catch.
+    fireEvent.keyDown(dayCellEl(firstRow, 12), { key: 'Tab' })
+    expect(
+      document.activeElement,
+      'Tab from day 12 must focus day 13 (the DAY axis) — not day 11',
+    ).toBe(dayCellEl(firstRow, 13))
+
+    // handleCellKeyDown (:446) — a bare Enter on a (non-editing) cell moves focus DOWN, i.e.
+    // the same day of the NEXT contract row — the other axis entirely from Tab's.
+    fireEvent.keyDown(dayCellEl(firstRow, 12), { key: 'Enter' })
+    const secondRow = await waitFor(() => contractRowEl(SECOND_CONTRACT_ID), { timeout: 500 })
+    expect(
+      document.activeElement,
+      'Enter from day 12 must focus day 12 of the NEXT contract row (the ROW axis) — not day 13',
+    ).toBe(dayCellEl(secondRow, 12))
+  })
+
+  it('Esc reverts an in-progress edit: no PUT is sent and day 12 keeps its original 8.0, not the discarded 9', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
+    let putCount = 0
+    serve('PUT', /^\/api\/attendance\/RECORD-DAY-12$/, () => {
+      putCount += 1
+      return { body: buildGridResponse() }
+    })
+    mount()
+    chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+
+    fireEvent.keyDown(dayCellEl(row, 12), { key: 'F2' })
+    const hoursInput = await waitFor(() => screen.getByRole('spinbutton'), { timeout: 500 })
+    fireEvent.change(hoursInput, { target: { value: '9' } })
+    // onEditorKeyDown (T01MonthlyGrid.tsx:406) — Escape calls `closeEditor(false)`: no
+    // `commitEditor()`, so the draft "9" is discarded rather than written to `overrides`.
+    fireEvent.keyDown(hoursInput, { key: 'Escape' })
+
+    await waitFor(() => expect(screen.queryByRole('spinbutton'), 'Esc must close the editor').toBeNull(), {
+      timeout: 500,
+    })
+    expect(putCount, "Esc must never write — gate.md:136's «Esc reverts»").toBe(0)
+    expect(
+      dayCellEl(row, 12).textContent,
+      "day 12's own fixture value is 8.0 (CELL_OVERRIDES, day 12) — Esc must restore it, never keep the discarded 9",
+    ).toBe('8.0')
+  })
+})
+
+// ── paste from Excel: matched by position, applies nothing until confirmed ─────────
+
+describe('paste from Excel: matched by position, applies nothing until confirmed (spec §2.12:367, PRD.md:2164)', () => {
+  it('posts the pasted block to POST /api/attendance/paste and renders the server\'s diff — not the client\'s own simulated one', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
+    let postedBody: Record<string, unknown> | null = null
+    serve('POST', /^\/api\/attendance\/paste$/, (_match, init) => {
+      postedBody = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
+      return { body: buildPasteDiff() }
+    })
+    mount()
+    chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+
+    fireEvent.paste(dayCellEl(row, 25), { clipboardData: { getData: () => '9\t8\t7' } })
+
+    await waitFor(
+      () => {
+        if (!postedBody) {
+          throw new Error(
+            'pasting into the grid made no POST /api/attendance/paste — T-1\'s only paste ' +
+              'affordance today is the local «محاكاة لصق من Excel» demo button ' +
+              '(T01MonthlyGrid.tsx:476-519, openPasteSim), which never reaches the network',
+          )
+        }
+      },
+      { timeout: 500 },
+    )
+    // pasteAnchorSchema (grid.ts:429-434) and pasteSchema (grid.ts:436-459).
+    expect(postedBody!.anchor).toEqual({ employment_contract_id: CONTRACT_ID, day: 25 })
+    expect((postedBody!.block as string[][] | undefined)?.[0]).toEqual(['9', '8', '7'])
+    expect(postedBody!.period).toBe(PERIOD)
+
+    // PASTE_ROW_STATUS_LABELS (enums.ts:426-431) — the real vocabulary, not a re-typed copy.
+    await waitFor(
+      () => expect(screen.getAllByText(PASTE_ROW_STATUS_LABELS.change).length).toBeGreaterThan(0),
+      { timeout: 500 },
+    )
+    expect(screen.getAllByText(PASTE_ROW_STATUS_LABELS.same).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(PASTE_ROW_STATUS_LABELS.locked_conflict).length).toBeGreaterThan(0)
+  })
+
+  it('writes nothing before the diff is confirmed, and cancel leaves the grid exactly as it was', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
+    const diff = buildPasteDiff()
+    let postedBody: Record<string, unknown> | null = null
+    serve('POST', /^\/api\/attendance\/paste$/, (_match, init) => {
+      postedBody = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
+      return { body: diff }
+    })
+    let applyCount = 0
+    serve('POST', /^\/api\/attendance\/paste\/[^/]+\/apply$/, () => {
+      applyCount += 1
+      return { body: buildApplyResult() }
+    })
+    mount()
+    chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+    fireEvent.paste(dayCellEl(row, 25), { clipboardData: { getData: () => '9\t8\t7' } })
+
+    // The diff on screen must be the SERVER's, not the client's own local demo
+    // («محاكاة لصق من Excel», `openPasteSim`, T01MonthlyGrid.tsx:476-519): that demo never
+    // touches the network and GUARANTEES at least one 'تغيير' row on its own (:508-514), so
+    // the label/applyCount assertions below, taken alone, cannot tell the two apart — a
+    // `onPaste = openPasteSim` wiring would satisfy every one of them. The POST itself, and
+    // day 27's own note naming the migration behind ITS lock, are what can: openPasteSim's
+    // own locked-day note is always the generic «اليوم ضمن نطاق شهر مقفل» (T01MonthlyGrid.tsx:
+    // 502) and never mentions a signed sheet or `0305`, so that exact sentence can only have
+    // come from `buildPasteDiff()`'s server fixture (this file, day 27).
+    await waitFor(
+      () => {
+        if (!postedBody) {
+          throw new Error(
+            'pasting into the grid made no POST /api/attendance/paste — everything below could ' +
+              'otherwise pass against the client\'s own local paste simulation instead of the server',
+          )
+        }
+      },
+      { timeout: 500 },
+    )
+    expect(
+      screen.getByText(diff.rows[2].note as string),
+      'day 27\'s note is server-only text (0305) — openPasteSim cannot produce this sentence',
+    ).toBeTruthy()
+    await waitFor(
+      () => expect(screen.getAllByText(PASTE_ROW_STATUS_LABELS.change).length).toBeGreaterThan(0),
+      { timeout: 500 },
+    )
+
+    // PasteDiffPreview.written is `false` (grid.ts:532) — the preview call writes nothing.
+    expect(applyCount, 'the first call must be a preview, not a write').toBe(0)
+
+    fireEvent.click(screen.getByRole('button', { name: /^إلغاء/ }))
+    expect(applyCount, 'cancel must not write either').toBe(0)
+    expect(
+      screen.queryAllByText(PASTE_ROW_STATUS_LABELS.change),
+      'cancel must close the diff, not merely stop applying it',
+    ).toHaveLength(0)
+  })
+
+  it('confirm applies only the change rows through POST /api/attendance/paste/{diff_id}/apply, with an Idempotency-Key and the previewed count', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
+    serve('POST', /^\/api\/attendance\/paste$/, { body: buildPasteDiff() })
+    let applyBody: Record<string, unknown> | null = null
+    let applyInit: RequestInit | null = null
+    serve('POST', new RegExp(`^/api/attendance/paste/${DIFF_ID}/apply$`), (_match, init) => {
+      applyBody = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
+      applyInit = init
+      return { body: buildApplyResult() }
+    })
+    mount()
+    chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+    fireEvent.paste(dayCellEl(row, 25), { clipboardData: { getData: () => '9\t8\t7' } })
+    await waitFor(
+      () => expect(screen.getAllByText(PASTE_ROW_STATUS_LABELS.change).length).toBeGreaterThan(0),
+      { timeout: 500 },
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /^تطبيق/ }))
+
+    await waitFor(
+      () => {
+        if (!applyBody) {
+          throw new Error('confirming the diff made no POST to /api/attendance/paste/{diff_id}/apply')
+        }
+      },
+      { timeout: 500 },
+    )
+    // applyPasteSchema (grid.ts:557-566): expected_change_count and reason_code_id are
+    // both mandatory — "no bulk change without a preview" (CONVENTIONS §4:76).
+    expect(applyBody!.expected_change_count, 'must equal the change rows the diff previewed (1)').toBe(1)
+    expect(typeof applyBody!.reason_code_id, 'a reason code is mandatory on apply').toBe('string')
+    expect(headerOf(applyInit, 'Idempotency-Key')).toBeTruthy()
+  })
+})

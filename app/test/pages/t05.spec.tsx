@@ -1,0 +1,875 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type {
+  CleaningReportResponse,
+  CleaningSummary,
+  ImportBatchListResponse,
+  ImportBatchRow,
+  ImportResult,
+  PunchEventRow,
+  QuarantinedPunch,
+} from '@tajwal/contracts'
+import T05ImportConsole from '../../src/pages/attendance/T05ImportConsole'
+import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+
+/**
+ * T-5 «وحدة استيراد البصمة» (import console) wired to the real API (spec.md §2.2, §2.3, §5;
+ * screens.md:103). Owner of the wiring: **P3-T16** (`tasks.md:96` — "Wire T-4, T-5, T-6 …
+ * import progress via SSE; manual pairing with reason"). This file is what it makes green.
+ *
+ * ## What is red, and why it is the sanctioned kind
+ *
+ * `T05ImportConsole.tsx` is a LANDED prototype (CONVENTIONS §6:98, all 261 lines read end to
+ * end before writing a line here). It reads `IMPORT_BATCHES`/`DEVICES` from
+ * `app/src/data/attendance.ts:2` → `@tajwal/seed-data`, fabricates its "cleaning report"
+ * locally in `buildReportFor` (`T05ImportConsole.tsx:43-80`) with a seeded PRNG, and
+ * `submitUpload` (`:122-138`) invents row/accept/quarantine/duplicate COUNTS from
+ * `batches.length` — it never reads a file. There is no `fetch`, no `EventSource`, and no
+ * `<input type="file">` anywhere in the file (grepped, not assumed). Every assertion below is
+ * written against the WIRED behaviour spec.md:466 names (`useImports`, "upload → job progress
+ * via `/events`", "cleaning report tabs … from the report endpoint") — the request the
+ * console must send and the payload it must render — so every one of them fails today for the
+ * same root cause (the console never asks the server anything) and turns green the day
+ * `useImports`/`useImportUpload` land, with no edit to this file. This is category (c) of the
+ * brief's three sanctioned reds; the first `describe` block below confirms the component
+ * still mounts and renders without throwing, which is what makes it category (c) rather than
+ * a fixture failure.
+ *
+ * ## The three rules every screen spec in this phase follows (PD-164, `DECISIONS.md:372`)
+ *
+ * 1. **msw is in no `package.json`.** `gate.md:75`'s "against msw with OpenAPI examples" is
+ *    corrected at `gate.md:125` — every screen spec builds its own `vi.stubGlobal('fetch', …)`
+ *    in-file, as `a08.spec.tsx:72` / `r01.spec.tsx:112` state and 33 landed page specs (plus
+ *    this wave's own `t01.spec.tsx`) already do. No `app/test/support/fetch.ts` is written.
+ * 2. **The PAGE component is imported directly.** `app/src/api/attendance.ts` does not exist
+ *    — P3-T16 creates it — and importing it would break `pnpm typecheck` (`a08.spec.tsx:77-79`).
+ * 3. **The contract wins.** Every payload below is shaped from the real types in
+ *    `packages/contracts/src/attendance/punch.ts` (`ImportBatchRow`, `CleaningSummary`,
+ *    `ImportBatchListResponse`, `CleaningReportResponse`, `QuarantinedPunch`, `PunchEventRow`,
+ *    `ImportResult` — imported `type`-only below, never hand-typed), never from `spec.md` §4's
+ *    prose (ruling R-24 / PD-159, `DECISIONS.md:367`), and every path starts `/api`
+ *    (CONVENTIONS §4:72). T03a WIDENED these types (PD-130 `DECISIONS.md:308`, PD-141
+ *    `DECISIONS.md:329`): `physical_rows`, `inserted_count` and `legal_entity_id` are read
+ *    off the imported types below, not invented — `punch.ts:239,686` (`physical_rows`),
+ *    `:245` (`inserted_count`), `:431` (`legal_entity_id`). PD-141's own text
+ *    (`DECISIONS.md:329`) warns "a T05 lane will read [a stale comment at `punch.ts:475-479`]
+ *    as licence to skip CONVENTIONS §3's scope predicate" — RE-CHECKED while writing this file
+ *    and the citation has moved: `punch.ts:475-479` today is `listPunchesQuerySchema`'s doc
+ *    comment about `date` meaning the entry day, and grepping the whole file for the false
+ *    claim PD-141 quotes ("carries neither … nor `legal_entity_id`") finds nothing — it looks
+ *    already corrected, not merely moved, but reported here rather than assumed. Either way
+ *    it is not relevant to this file: the scope predicate binds a repository QUERY, and this
+ *    file mocks the HTTP boundary, not a query.
+ *
+ * ## THE NUMBERS: 48 in the file, 45 collapsed, 3 already present — never 49 (PD-128)
+ *
+ * `spec.md:268`'s own table already carries the correction: "48 in the file, of which 45 can
+ * be collapsed (PD-128)". `gate.md:100` traces the stale **49** to a parser whose
+ * section-header regex missed employee [13] (طه حسن المصري) and interleaved two people's
+ * punch streams — two people's shifts, not one file's truth. `gate.md:110`
+ * (`DECISIONS.md:306`, PD-128) closes the identity the fixture-writing lanes (c1) will assert
+ * server-side: `0300`'s natural key on `(device_serial, raw_badge, punched_at, punch_state)`
+ * refuses the second of exactly three byte-identical rows, so **45** is `duplicates_collapsed`
+ * and those three are `punch_events_already_present` — reported, never folded into the
+ * collapse count. `gate.md:156` (§3a, correcting the manual walk `gate.md:133`) is what this
+ * file is for: "the report reads **45** collapsed while the file's own count is 48. The 13
+ * noise pairs stand." So this file asserts **45**, not 48 and not 49, on the one place the
+ * LANDED layout already has a number to correct — `T05ImportConsole.tsx:239`'s `RowCount`
+ * under the existing "التكرارات المطوية" tab, which today reads `selected.duplicates` (a
+ * locally fabricated count) and must read `CleaningSummary.duplicates_collapsed`
+ * (`punch.ts:695`) instead. It does NOT invent a screen location for the other two corrected
+ * numbers: `noise_pairs_discarded` (13, unchanged — `gate.md:156`'s "the 13 noise pairs
+ * stand") and `punch_events_already_present` (3, PD-128) have no existing tile, tab or label
+ * anywhere in the 261-line landed file, and inventing one here would brief P3-T16 with a UI
+ * decision this file does not own. Both numbers are still carried, correctly, on this file's
+ * `CleaningSummary` fixtures (`JULY_CLEANING_SUMMARY` below) so the payload this file feeds
+ * the console is exactly what the server will send — only the RENDERING assertion is
+ * deliberately narrower than the correction.
+ *
+ * ## Boundary against the specs that already own these mechanisms
+ *
+ * `c1-cleaning-parameters.spec.ts` (`api/test/cases/c/`, landed) owns the closed identity
+ * `1560 = 1557 + 3` and the exact 45/13/148 counts against the real ingest path; this file
+ * only checks the console RENDERS what that path reports, with a small, self-consistent,
+ * clearly-labelled fixture rather than the corpus. `c2-noise-pair.spec.ts` and
+ * `c4-filo-night-split.spec.ts` (landed) own the FILO re-pairing mechanism itself — this file
+ * only checks the console shows the resulting `CleaningSummary.filo_night_repairs` count.
+ * `import-biotime-idempotent.spec.ts` (landed, `gate.md:66`, corrected fourfold at
+ * `gate.md:121` / PD-157 `DECISIONS.md:360`) owns the checksum-UNIQUE mechanism itself
+ * (`0300:110-112`) and the other three idempotency paths (natural key, device-serial FK,
+ * object store); this file owns only the OPERATOR'S EXPERIENCE of the checksum path — the
+ * "same file twice" describe block below never asserts a natural key, a device serial or the
+ * object store. `no-silent-cleaning.spec.ts` owns "no punch leaves `kept` without a
+ * `cleaning_action` row" — not re-proven here. `c9-foreign-contractors.spec.ts` owns the exact
+ * corpus count of FILO `foreign_candidate` badges; this file's one quarantined-punch fixture
+ * is illustrative (a made-up `TEJ999`, in the badge family `spec.md:238` documents —
+ * `TB###`/`TEJ###` — never a corpus row), used only to prove the quarantine tab renders the
+ * SERVER's queue rather than the console's own random rows. `t07.spec.tsx` owns the
+ * review-queue kind rail (PD-146); T-5's OWN quarantine tab (`screens.md:103`) is a batch's
+ * unresolved punches, a different list from T-7's queue.
+ *
+ * ## The SSE fake — the first of its kind in this tree (grepped: no landed spec anywhere
+ * under `app/test` stubs `EventSource`)
+ *
+ * CONVENTIONS §4:82: "SSE (`/api/events`) for job progress (payroll runs, imports) and
+ * notifications." `api/src/platform/sse.ts` already ships the TRANSPORT (`GET /api/events`,
+ * a heartbeat, behind the session) — its own header says "the producers land with the jobs
+ * they report on (phase 3+)" — but no `packages/contracts` schema exists yet for an import's
+ * PROGRESS EVENT payload (grepped `progress`/`job_id`/`SseEvent` across the package; the only
+ * hits are `ImportResult.job_id` itself). So, following PD-145's own precedent for a
+ * not-yet-shaped surface (`GET /attendance/{id}`, `DECISIONS.md:338`) — name what is missing
+ * rather than invent a shape a wiring lane must then guess at — this file asserts only the
+ * MECHANISM `gate.md:133` and CONVENTIONS §4:82 both name: an `EventSource` opened against
+ * `/api/events` for the job the accepted upload returned, never a poll and never a spinner
+ * with nothing behind it. It does not assert a message schema. `FakeEventSource` below is a
+ * plain, file-local class (no `app/test/support/*` file, per PD-164/A.6) stubbed onto
+ * `globalThis.EventSource` the same way `fetch` is stubbed — a deliberate, documented choice
+ * exactly like a09/a12/t01's fetch-stub note, made explicit here because there is no
+ * precedent yet to point at.
+ *
+ * ## The trap this file does not fall into
+ *
+ * Every "must show the corrected number" assertion below checks that the number IS present
+ * (a positive assertion) plus, where the OLD wrong number is a value this file never supplies
+ * anywhere in its own fixtures (49 is nowhere in `JULY_CLEANING_SUMMARY`), that the stale one
+ * is ABSENT. Where a correct future render could legitimately show a number this file also
+ * uses for something else unrelated (`FILO_CLEANING_SUMMARY.pairs_created` is honestly **16**
+ * — 15 night repairs + TEJ465's noise pair, `fixtures.spec.ts:198` — the same digits as "the
+ * wrong repair count"), this file asserts only the correct 15 and does NOT assert 16's
+ * absence, because 16 legitimately belongs to a DIFFERENT, correct field and such a test could
+ * never go green under a correct implementation. Deleting the negative check rather than
+ * keeping a plausible-looking but self-contradictory one is the point of this paragraph.
+ */
+
+function screenDef(id: string): ScreenDef {
+  const found = SCREENS.find((entry) => entry.id === id)
+  if (!found) throw new Error(`${id} is missing from the screen registry`)
+  return found
+}
+
+const T5 = screenDef('T-5')
+
+// ── identity: distinctly synthetic, never colliding with packages/seed-data's own
+// IMP-2026-08xx batches (`packages/seed-data/src/attendance.ts:293-299`) ────────────
+
+const JULY_BATCH_ID = '01IMPORT00000000000JULY01'
+const JULY_JOB_ID = '01JOB000000000000000JULY1'
+const JULY_CHECKSUM = 'sha256:transaction-july-2026-fixture'
+// One of the two real Phosphate BRMC readers — `BRMC225360022`/`BRMC220860113`,
+// PD-133 (DECISIONS.md:316) — an opaque device id stands in for the real serial here.
+const JULY_DEVICE_ID = '01DEVICE0000000000PHOSAM1'
+
+const FILO_BATCH_ID = '01IMPORT00000000000FILO01'
+const FILO_DEVICE_ID = '01DEVICE0000000000ATARAT1' // the Attarat device/site (spec.md:238)
+
+const IMPORTED_BY = '01USER000000000000000HR01'
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+// ── the payloads, shaped from punch.ts's real types (rule R-24 / PD-159) ────────────
+
+/** Every field an `ImportBatchRow` needs, defaulted harmlessly (mirrors `t01.spec.tsx`'s
+ *  `BASE_CELL` — a caller only states what makes ITS batch the batch it is). */
+function importBatchRow(
+  overrides: Partial<ImportBatchRow> & Pick<ImportBatchRow, 'id' | 'source_kind'>,
+): ImportBatchRow {
+  return {
+    legal_entity_id: 'TAJWAL',
+    source_file_key: null,
+    source_file_name: null,
+    device_id: null,
+    site_id: null,
+    imported_by: IMPORTED_BY,
+    imported_at: '2026-08-01T06:10:00+03:00',
+    window_start: null,
+    window_end: null,
+    row_count: 0,
+    physical_rows: 0,
+    inserted_count: 0,
+    quarantined_count: 0,
+    status: 'received',
+    checksum: null,
+    cleaning_report: {},
+    warnings: [],
+    error: null,
+    job_id: null,
+    superseded_by_batch_id: null,
+    ...overrides,
+  }
+}
+
+/**
+ * The July BioTime batch — `Transaction_July_2026.xlsx` (spec.md §2.2), already landed
+ * (`status: 'completed'`) so the "cleaning report" and "same file again" tests can select it
+ * straight off the list, the way `a09.spec.tsx`'s `serveSeededState` seeds v1 already active.
+ */
+function julyBatch(overrides: Partial<ImportBatchRow> = {}): ImportBatchRow {
+  return importBatchRow({
+    id: JULY_BATCH_ID,
+    source_kind: 'biotime_export',
+    source_file_key: `imports/${JULY_BATCH_ID}/Transaction_July_2026.xlsx`, // spec.md:227, AD-3
+    source_file_name: 'Transaction_July_2026.xlsx',
+    device_id: JULY_DEVICE_ID,
+    imported_at: '2026-08-01T06:10:00+03:00',
+    window_start: '2026-07-01',
+    window_end: '2026-08-01', // BOTH bounds inclusive (PD-161) — 2026-08-01 is IN the window
+    row_count: 1560, // parsed_rows — punch.ts:222,670 ("1,560 on the July corpus"); PD-128
+    physical_rows: 1708, // PD-130, punch.ts:239,686
+    inserted_count: 1557, // PD-128 — "the database can hold 1,557"
+    quarantined_count: 0,
+    status: 'completed',
+    checksum: JULY_CHECKSUM,
+    cleaning_report: JULY_CLEANING_SUMMARY,
+    ...overrides,
+  })
+}
+
+/** The FILO batch — `FILO_20260815-101013.xls` off the Attarat device (spec.md §2.3). */
+function filoBatch(overrides: Partial<ImportBatchRow> = {}): ImportBatchRow {
+  return importBatchRow({
+    id: FILO_BATCH_ID,
+    source_kind: 'filo_xls',
+    source_file_key: `imports/${FILO_BATCH_ID}/FILO_20260815-101013.xls`,
+    source_file_name: 'FILO_20260815-101013.xls',
+    device_id: FILO_DEVICE_ID,
+    imported_at: '2026-08-15T10:10:13+03:00',
+    window_start: '2026-08-01',
+    window_end: '2026-08-15',
+    row_count: 213, // FILO_AUG.counts.rows — fixtures.spec.ts:180-188
+    physical_rows: 213, // FILO's flat sheet has no header-block gap like BioTime's; not asserted here
+    inserted_count: 214, // 112 in-only + 100 out-only + 1 both-sided × 2 — punch.ts:661
+    quarantined_count: 1,
+    status: 'completed_with_warnings',
+    checksum: 'sha256:filo-20260815-fixture',
+    cleaning_report: FILO_CLEANING_SUMMARY,
+    ...overrides,
+  })
+}
+
+/**
+ * The July batch's full `CleaningSummary` (`punch.ts:668-714`). Every field the type
+ * requires is present so `JULY_REPORT.totals` below (a FULL `CleaningSummary`, unlike
+ * `ImportBatchRow.cleaning_report`'s `Partial`) type-checks against the real contract.
+ *
+ * ASSERTED by this file (see the "THE NUMBERS" section above): `duplicates_collapsed` (45).
+ * CARRIED for shape-completeness and cross-checked against a named source, but not asserted
+ * on screen — the doc header above says why for each: `punch_events_already_present` (3) and
+ * `noise_pairs_discarded` (13) have no existing screen location; the rest belong to other
+ * landed or owed specs, named per field below.
+ */
+const JULY_CLEANING_SUMMARY: CleaningSummary = {
+  parsed_rows: 1560, // PD-128
+  physical_rows: 1708, // PD-130
+  // 1560 = 1557 (inserted) + 3 (already present) + 0 — the closed identity PD-128 states
+  // as "1560 = 1557 + 3"; L8 never drops a punch as unparseable (spec.md:230), so 0 here.
+  rows_rejected: 0,
+  punch_events_inserted: 1557, // PD-128
+  punch_events_already_present: 3, // PD-128 — not asserted on screen; no existing tile carries it
+  // 1557 = kept + 45 + 26, the identity punch.ts:653 states — kept = 1557 - 45 - 26.
+  kept: 1486,
+  duplicates_collapsed: 45, // ASSERTED — PD-128, replaces the stale 49
+  noise_punches_discarded: 26, // 13 pairs × 2 punches (punch.ts:697) — not asserted on screen
+  noise_pairs_discarded: 13, // gate.md:156 — "the 13 noise pairs stand"; not asserted on screen
+  // c1-cleaning-parameters.spec.ts owns the exact residue under the real pairing rule;
+  // these three are filler for shape-completeness only, not asserted by this file.
+  pairs_created: 706, // PD-134's shift count under §2.6 (oldest-pending) — DECISIONS.md:317
+  unpaired_punches_queued: 92, // 148 (gate.md:101) − 56 (orphan_outs_queued below) — not asserted
+  orphan_outs_queued: 56, // PD-134 — "orphan_out = 56 ARE reachable under §2.6"
+  over_20h_spans_flagged: 13, // PD-136, DECISIONS.md:319 (c5's number) — not asserted here
+  punch_state_breaches_monitored: 14, // spec.md:273 — "1,318 correct vs 14 breaches"
+  filo_night_repairs: 0, // this batch is BioTime, not FILO
+  punches_quarantined: 0, // Phosphate's 37 ids resolve through device-site scope (PD-133)
+  foreign_candidates: 0,
+  department_string_mismatches: 0,
+  parse_warnings: 0,
+}
+
+/**
+ * The FILO batch's full `CleaningSummary`. ASSERTED: `filo_night_repairs` (15). All the
+ * night/noise numbers below are cross-checked against `api/test/fixtures/corpus/
+ * fixtures.spec.ts:191-206,229-234` (re-read while writing this file, current as of P3-T03a —
+ * `sed -n` confirms `expect(night).toHaveLength(15)` at :194 and the TEJ465 60-second noise
+ * pair at :229-234; the handoff's `fixtures.spec.ts:147,177-178` citations have moved and are
+ * NOT used here).
+ */
+const FILO_CLEANING_SUMMARY: CleaningSummary = {
+  parsed_rows: 213, // fixtures.spec.ts:180-188 — FILO_AUG.counts.rows
+  physical_rows: 213, // not independently documented for FILO's flat sheet; not asserted
+  rows_rejected: 0,
+  punch_events_inserted: 214, // 112 in-only + 100 out-only + 1 both-sided × 2 — punch.ts:661
+  punch_events_already_present: 0,
+  // 214 = kept + 0 (no same-state duplicates in FILO) + 2 (TEJ465's noise pair, 2 punches).
+  kept: 212,
+  duplicates_collapsed: 0,
+  noise_punches_discarded: 2, // TEJ465's pair, both punches — fixtures.spec.ts:229-234
+  noise_pairs_discarded: 1, // TEJ465 (c2) — fixtures.spec.ts:195,199
+  // 16 total pairs FORMED (fixtures.spec.ts:198) = 15 night repairs + TEJ465's noise pair.
+  // Honestly 16 here on purpose — see the header's "trap this file does not fall into".
+  pairs_created: 16,
+  unpaired_punches_queued: 97, // FILO_AUG.unpaired_in — fixtures.spec.ts:200
+  orphan_outs_queued: 85, // FILO_AUG.orphan_out — fixtures.spec.ts:201
+  over_20h_spans_flagged: 0,
+  punch_state_breaches_monitored: 0,
+  filo_night_repairs: 15, // ASSERTED — fixtures.spec.ts:194; c4-filo-night-split.spec.ts owns the mechanism
+  punches_quarantined: 1, // illustrative — c9-foreign-contractors.spec.ts owns the corpus count
+  foreign_candidates: 1,
+  department_string_mismatches: 0,
+  parse_warnings: 0,
+}
+
+/**
+ * One quarantined FILO punch — `QuarantinedPunch` (`punch.ts:629-639`), badge unresolved
+ * under a client-department string spec.md:238 names verbatim. `TEJ999` is illustrative
+ * (never a corpus row; `c9-foreign-contractors.spec.ts` owns the real corpus count) — it only
+ * has to be a badge the console did NOT invent, to prove the tab reads the server's queue.
+ */
+const QUARANTINED_PUNCH: QuarantinedPunch = {
+  punch: {
+    id: '01PUNCH00000000000FOREIGN',
+    punched_at: '2026-08-14T16:40:00+03:00',
+    legal_entity_id: 'TAJWAL',
+    import_batch_id: FILO_BATCH_ID,
+    source_row_no: 42,
+    device_serial: 'ATR-DEV-01',
+    device_name: null,
+    raw_badge: 'TEJ999',
+    punch_state: 'check_in',
+    work_code: null,
+    work_code_alias: null,
+    temperature: null,
+    mask: null,
+    data_source: 'filo',
+    person_id: null,
+    resolution_status: 'foreign_candidate',
+    resolution_reason: 'unknown_badge',
+    foreign_evidence: {
+      department_code: '127',
+      department: 'Contractors - Tejwal Housekeeping', // spec.md:238, verbatim
+      name: 'X Y',
+    },
+    entry_date_provisional: '2026-08-14',
+    cleaning_state: 'kept', // §2.5 — quarantine is a resolution state, not a cleaning move
+    created_at: '2026-08-15T10:10:13+03:00',
+  } satisfies PunchEventRow,
+  review_item_id: '01REVIEWITEM0000000000001',
+  sighting_id: null,
+  candidate_person_ids: [],
+}
+
+/** `GET /imports/{id}/cleaning-report` (spec.md:434) for the July batch. */
+const JULY_REPORT: CleaningReportResponse = {
+  import_batch_id: JULY_BATCH_ID,
+  status: 'completed',
+  // The rule-grouped drill-down (`CleaningRuleGroup[]`) is `no-silent-cleaning.spec.ts`'s and
+  // the report's own itemised-view job, not one of this file's four required behaviours —
+  // left empty rather than invented.
+  rows: [],
+  total_row_count: 0,
+  action_total_row_count: 0,
+  totals: JULY_CLEANING_SUMMARY,
+  quarantined: [],
+  quarantined_total_row_count: 0,
+  warnings: [],
+}
+
+/** `GET /imports/{id}/cleaning-report` for the FILO batch. */
+const FILO_REPORT: CleaningReportResponse = {
+  import_batch_id: FILO_BATCH_ID,
+  status: 'completed_with_warnings',
+  rows: [],
+  total_row_count: 0,
+  action_total_row_count: 0,
+  totals: FILO_CLEANING_SUMMARY,
+  quarantined: [QUARANTINED_PUNCH],
+  quarantined_total_row_count: 1,
+  warnings: [],
+}
+
+/** `GET /imports?site=&status=` (spec.md:434). INV-9: `totals` over the FULL filtered set. */
+function listOf(rows: readonly ImportBatchRow[]): ImportBatchListResponse {
+  return {
+    rows,
+    total_row_count: rows.length,
+    totals: {
+      parsed_rows: rows.reduce((sum, row) => sum + row.row_count, 0),
+      quarantined_punches: rows.reduce((sum, row) => sum + row.quarantined_count, 0),
+      batches_with_warnings: rows.filter((row) => row.warnings.length > 0).length,
+      failed_batches: rows.filter((row) => row.status === 'failed').length,
+      superseded_batches: rows.filter((row) => row.status === 'superseded').length,
+    },
+  }
+}
+
+// ── the fetch stub (PD-164 / A.6 — built in-file, no app/test/support/*) ────────────
+
+type Reply = { status?: number; body: unknown }
+type Route = {
+  method: string
+  path: RegExp
+  reply: Reply | ((match: RegExpExecArray, init: RequestInit) => Reply)
+}
+
+let routes: Route[] = []
+let calls: Array<{ method: string; url: string; init: RequestInit }> = []
+
+/** Later registrations win, so a test can override a default without unstubbing. */
+function serve(method: string, path: RegExp, reply: Route['reply']) {
+  routes.unshift({ method, path, reply })
+}
+
+/** Registers `GET /api/imports/{id}/cleaning-report` for every id in `byId` at once. */
+function serveReports(byId: Record<string, CleaningReportResponse>) {
+  serve('GET', /^\/api\/imports\/([^/?]+)\/cleaning-report/, (match) => {
+    const report = byId[match[1] ?? '']
+    if (!report) {
+      return {
+        status: 404,
+        body: {
+          code: 'ImportBatchNotFound',
+          message_ar: 'دفعة الاستيراد غير موجودة',
+          message_en: `t05.spec.tsx has no cleaning-report fixture for batch ${match[1]}`,
+          trace_id: '01TRACE000000000000000T05',
+        },
+      }
+    }
+    return { body: report }
+  })
+}
+
+let fetchMock: ReturnType<typeof vi.fn>
+
+/**
+ * The first SSE fake in this tree (see the header). Minimal on purpose: a URL to read, a
+ * message channel a real hook could subscribe through either `onmessage` or
+ * `addEventListener('message', …)`, and an `emit` a test can drive by hand.
+ */
+class FakeEventSource {
+  static readonly CONNECTING = 0
+  static readonly OPEN = 1
+  static readonly CLOSED = 2
+  static instances: FakeEventSource[] = []
+
+  readyState = FakeEventSource.OPEN
+  onopen: ((ev: Event) => void) | null = null
+  onmessage: ((ev: MessageEvent) => void) | null = null
+  onerror: ((ev: Event) => void) | null = null
+  private readonly listeners = new Map<string, Set<(ev: MessageEvent) => void>>()
+
+  // A plain field assigned in the body, never `constructor(readonly url: string)`:
+  // `erasableSyntaxOnly` is on in this workspace and a PARAMETER PROPERTY is one of the
+  // constructs it forbids (TS1294), because it is syntax that has to be *executed* rather
+  // than erased. The first draft of this file used one and `pnpm typecheck` caught it —
+  // which app-side lanes cannot run themselves, since `tsc -b` writes shared build output.
+  readonly url: string
+
+  constructor(url: string) {
+    this.url = url
+    FakeEventSource.instances.push(this)
+  }
+
+  addEventListener(type: string, fn: (ev: MessageEvent) => void) {
+    if (!this.listeners.has(type)) this.listeners.set(type, new Set())
+    this.listeners.get(type)?.add(fn)
+  }
+
+  removeEventListener(type: string, fn: (ev: MessageEvent) => void) {
+    this.listeners.get(type)?.delete(fn)
+  }
+
+  close() {
+    this.readyState = FakeEventSource.CLOSED
+  }
+}
+
+beforeEach(() => {
+  routes = []
+  calls = []
+  fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
+    const url = String(input)
+    const method = (init.method ?? 'GET').toUpperCase()
+    calls.push({ method, url, init })
+
+    for (const route of routes) {
+      const match = route.path.exec(url)
+      if (!match || route.method !== method) continue
+      const { status = 200, body } = typeof route.reply === 'function' ? route.reply(match, init) : route.reply
+      // A response FACTORY, not a shared response — a body stream can be consumed once
+      // (`api-client.spec.ts`, and `a09.spec.tsx:317-320` states the same reason).
+      return Promise.resolve(
+        new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }),
+      )
+    }
+
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          code: 'NoRouteInSpec',
+          message_ar: 'لا يوجد ردّ معرّف لهذا الطلب في هذا الاختبار',
+          message_en: `t05.spec.tsx has no route for ${method} ${url}`,
+        }),
+        { status: 501, headers: { 'content-type': 'application/json' } },
+      ),
+    )
+  })
+  vi.stubGlobal('fetch', fetchMock)
+
+  FakeEventSource.instances = []
+  vi.stubGlobal('EventSource', FakeEventSource)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+function mount() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[T5.path]}>
+        <T05ImportConsole screen={T5} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+function headerOf(init: RequestInit, name: string): string | undefined {
+  return new Headers(init.headers as HeadersInit | undefined).get(name) ?? undefined
+}
+
+function callsTo(method: string, pattern: RegExp) {
+  return calls.filter((call) => call.method === method && pattern.test(call.url))
+}
+
+/** Open the upload modal only if it is not already open — `uploadFile` re-opens it for a
+ *  second upload in the "same file again" test, once `submitUpload` has closed it. */
+function openUploadModalIfClosed() {
+  if (screen.queryAllByRole('button', { name: /^بدء المعالجة/ }).length === 0) {
+    fireEvent.click(screen.getByRole('button', { name: /رفع ملف/ }))
+  }
+}
+
+/**
+ * Hand the console a file however it asks for one — a real `<input type="file">` once T-5
+ * grows one, the existing "بدء المعالجة" trigger otherwise (`e02.spec.tsx`'s `uploadDocument`
+ * does the same for E-2's document upload) — so the assertions below are about the REQUEST
+ * that leaves, not about the shape of the upload dialogue.
+ */
+function uploadFile(file: File) {
+  openUploadModalIfClosed()
+  const picker = document.querySelector<HTMLInputElement>('input[type="file"]')
+  if (picker) {
+    Object.defineProperty(picker, 'files', {
+      configurable: true,
+      value: { 0: file, length: 1, item: (i: number) => (i === 0 ? file : null) },
+    })
+    fireEvent.change(picker)
+  }
+  const [start] = screen.queryAllByRole('button', { name: /^بدء المعالجة/ })
+  if (start) fireEvent.click(start)
+}
+
+/**
+ * Locate a batch's row by id and click it to select it, then wait for the report request it
+ * must send (spec.md:434, spec.md:466 — "cleaning report tabs … from the report endpoint").
+ * Mirrors `a09.spec.tsx`'s `select(version, id)`.
+ */
+async function selectBatch(id: string) {
+  const row = await waitFor(() => {
+    const found = screen.getAllByRole('row').find((candidate) => (candidate.textContent ?? '').includes(id))
+    if (!found) {
+      throw new Error(`T-5 shows no batch row for ${id} — the batch list is not reading GET /api/imports`)
+    }
+    return found
+  })
+  fireEvent.click(row)
+  await waitFor(() =>
+    expect(
+      callsTo('GET', new RegExp(`^/api/imports/${id}/cleaning-report`)).length,
+      `selecting ${id} sent no GET /api/imports/${id}/cleaning-report — T-5 is still building ` +
+        'its report locally (buildReportFor, T05ImportConsole.tsx:43-80) instead of reading the report endpoint',
+    ).toBeGreaterThan(0),
+  )
+}
+
+function openTab(name: RegExp) {
+  const [tab] = screen.queryAllByRole('button', { name })
+  if (tab) fireEvent.click(tab)
+}
+
+// ── text-matching helpers for sentences whose number is a NESTED <span class="num"> ─
+//
+// `@testing-library/dom`'s `getNodeText` (the function `queryAllByText`'s regex/string
+// matcher reads) joins only an element's DIRECT text-node children — it does not descend
+// into child elements. `RowCount` (`DataTable.tsx:176-182`) renders exactly that shape:
+// `محسوب عن <span className="num …">{fmtInt(n)}</span> {label}` — so no single element's
+// matched text ever contains the digits together with the surrounding label. Confirmed
+// empirically while writing this file (jsdom + the real `@testing-library/dom` package,
+// against that literal markup with n=45): `queryAllByText(/محسوب عن\s*45\s*تكرار طُوي/)`
+// returns 0 hits on a screen that unambiguously states "محسوب عن 45 تكرار طُوي إجمالاً …".
+// Any screen spec asserting a `<Num>`/`RowCount` sentence by text is exposed to the same
+// trap; `elementsWithText` below is this file's fix, kept file-local per PD-164/A.6.
+
+/**
+ * The INNERMOST element(s) whose full `textContent` (descendants included) matches
+ * `pattern` — i.e. an ancestor is dropped whenever one of its own descendants already
+ * matched, so a positive/negative pair reports on the one element that actually renders
+ * the sentence, not on every ancestor up to `<body>`. Use this instead of `queryAllByText`
+ * for any assertion that spans a `<Num>`/`RowCount` sentence's nested number.
+ */
+function elementsWithText(pattern: RegExp): Element[] {
+  const all = Array.from(document.body.querySelectorAll('*'))
+  const hits = all.filter((el) => pattern.test(el.textContent ?? ''))
+  return hits.filter((el) => !hits.some((other) => other !== el && el.contains(other)))
+}
+
+/**
+ * `/مكرّ?ر/` alone already matches on today's UNWIRED prototype, before any upload: the
+ * "dup" column header (`'المكرّرة'`, `T05ImportConsole.tsx:148`) and the duplicates KPI /
+ * summary label (`'مكرّرات مطوية'`, rendered twice as the sole text child of its own
+ * element — `T05ImportConsole.tsx:189,214`, via `Card.tsx:73`'s
+ * `<div className="micro truncate">{label}</div>`) both contain the substring. Verified
+ * empirically against that exact markup while writing this file: the naive regex returns
+ * 3 hits with zero wiring done, so a bare `queryAllByText(/مكرّ?ر/).length === 0` guard can
+ * never fire and the assertion built on it would pass for the wrong reason the moment the
+ * batch list renders at all. Excluding those two exact, known standing strings means only
+ * NEW text — a real duplicate notice a `result: 'duplicate'` response actually produced —
+ * can satisfy the check.
+ */
+const STANDING_DUPLICATE_LABELS = new Set(['المكرّرة', 'مكرّرات مطوية'])
+function duplicateNotice(): Element[] {
+  return screen
+    .queryAllByText(/مكرّ?ر/)
+    .filter((el) => !STANDING_DUPLICATE_LABELS.has((el.textContent ?? '').trim()))
+}
+
+// ── the landed prototype mounts cleanly (criterion (c) of the brief) ────────────────
+
+describe('the landed prototype (CONVENTIONS §6:98)', () => {
+  it('imports and renders without throwing — the baseline every red below is measured against', () => {
+    mount()
+    // The screen's own title (`screens.ts:105`'s `titleAr`), rendered by `<Page>`. Proving
+    // the component mounts is the whole point of this test; nothing below depends on it
+    // being wired.
+    expect(screen.getByText('وحدة استيراد البصمة')).toBeTruthy()
+  })
+})
+
+// ── upload → progress arrives over a real stream, never a poll ─────────────────────
+// gate.md §3 item 1 (`gate.md:133`); CONVENTIONS §4:82; spec.md:433,466
+
+describe('upload → progress over SSE (gate.md:133; CONVENTIONS §4:82)', () => {
+  it('posts multipart to POST /api/imports and opens an EventSource at /api/events for the returned job', async () => {
+    serve('GET', /^\/api\/imports(\?|$)/, () => ({ body: listOf([]) }))
+    serve('POST', /^\/api\/imports$/, () => ({
+      body: {
+        result: 'accepted',
+        batch: julyBatch({ status: 'received', cleaning_report: {} }),
+        job_id: JULY_JOB_ID,
+      } satisfies ImportResult,
+    }))
+
+    mount()
+    uploadFile(new File(['fixture bytes'], 'Transaction_July_2026.xlsx', { type: XLSX_MIME }))
+
+    const [post] = await waitFor(() => {
+      const requests = callsTo('POST', /^\/api\/imports$/)
+      if (requests.length === 0) {
+        throw new Error(
+          'the upload control sent nothing — T05ImportConsole.tsx:122-138 (submitUpload) is ' +
+            'still fabricating a batch locally instead of POSTing the file',
+        )
+      }
+      return requests
+    })
+
+    // spec.md:433: `multipart {file, source_kind, device_id?, site_id?}` — never JSON, because
+    // the bytes go to the ObjectStore (AD-3) and a base64 field would put a large export
+    // through the same connection the row is written on (e02.spec.tsx's identical reasoning
+    // for E-2's document upload).
+    expect(
+      post?.init.body instanceof FormData,
+      'the file never left the browser — the request was not multipart',
+    ).toBe(true)
+    const body = post?.init.body as FormData
+    expect(body.get('file'), 'no file part on the request').toBeInstanceOf(File)
+    expect(body.get('source_kind')).toBe('biotime_export')
+    expect(body.get('device_id'), 'no device named — createImportSchema requires one for biotime_export (punch.ts:110-120)').toBeTruthy()
+
+    // CONVENTIONS §4:73 — every mutating endpoint accepts Idempotency-Key.
+    expect(
+      headerOf(post?.init ?? {}, 'Idempotency-Key'),
+      'no Idempotency-Key — a double-click on a slow line would open two batches',
+    ).toBeTruthy()
+
+    // gate.md:133 — "progress arrives over SSE"; spec.md:433 — "cleaning runs as a job with
+    // SSE progress". Not a spinner with nothing behind it, and not a re-fetch timer.
+    const [source] = await waitFor(() => {
+      if (FakeEventSource.instances.length === 0) {
+        throw new Error(
+          `no EventSource was opened for job ${JULY_JOB_ID} — the console is not consuming ` +
+            '/api/events (CONVENTIONS §4:82)',
+        )
+      }
+      return FakeEventSource.instances
+    })
+    expect(source?.url).toMatch(/^\/api\/events(\?|$)/)
+  })
+})
+
+// ── upload the same file again → «مكرّر», no new batch ──────────────────────────────
+// gate.md §3 item 1 (`gate.md:133`); spec.md:227,433's checksum duplicate (§5.3.7)
+// Boundary: import-biotime-idempotent.spec.ts (landed, gate.md:66,121; PD-157) owns the
+// checksum-UNIQUE mechanism itself — this test owns only the operator's experience of it.
+
+describe('upload the same file again (spec.md:227,433)', () => {
+  it('shows the duplicate result and adds no second batch row', async () => {
+    const existing = julyBatch()
+    serve('GET', /^\/api\/imports(\?|$)/, () => ({ body: listOf([existing]) }))
+    serve('POST', /^\/api\/imports$/, () => ({
+      // spec.md:433 — "checksum duplicate → 200 with result: duplicate"; `job_id` is null
+      // because the original job already finished (`punch.ts:295-296`).
+      body: { result: 'duplicate', batch: existing, job_id: null } satisfies ImportResult,
+    }))
+
+    mount()
+    await waitFor(() => {
+      if (screen.queryAllByText(existing.id).length === 0) {
+        throw new Error(`the batch list does not show ${existing.id} — GET /api/imports is not being read`)
+      }
+    })
+    const rowsBefore = screen.getAllByRole('row').length
+
+    uploadFile(new File(['identical bytes'], 'Transaction_July_2026.xlsx', { type: XLSX_MIME }))
+
+    await waitFor(() => {
+      if (callsTo('POST', /^\/api\/imports$/).length === 0) {
+        throw new Error('the re-upload sent nothing — T-5 never asked the server about the second file')
+      }
+    })
+
+    // gate.md:133 — "upload it again → «مكرّر», no new batch." The shadda (ّ) between
+    // the repeated ر is made OPTIONAL in the pattern: it is a distinct combining codepoint
+    // (verified with `xxd` while writing this file — "مكرّر" is 5 codepoints, "مكرر" is 4),
+    // the rest of this tree writes it consistently (`screens.ts:80`, `T05ImportConsole.tsx:
+    // 189,214,239`), and a plain-string match here would go permanently red against a
+    // correct implementation that keeps that convention — the self-contradiction the brief
+    // warns against, not a real one, but the risk was real enough to verify byte-for-byte.
+    //
+    // `duplicateNotice()` (defined above) is required here rather than a bare
+    // `queryAllByText(/مكرّ?ر/)`: two standing labels already contain that substring on the
+    // UNWIRED prototype — the "dup" column header and the duplicates KPI/summary label — so
+    // an un-excluded check would pass the instant the batch list renders, regardless of
+    // whether the duplicate RESULT ever reached the operator.
+    await waitFor(() => {
+      if (duplicateNotice().length === 0) {
+        throw new Error(
+          '«مكرّر» never reached the operator as NEW text — only the standing column header ' +
+            "('المكرّرة') and/or KPI label ('مكرّرات مطوية') are on screen, which are present " +
+            'even before any upload; the duplicate result itself is not shown',
+        )
+      }
+    })
+    expect(
+      screen.getAllByRole('row').length,
+      'a batch row appeared after a duplicate upload — result: duplicate must add nothing local',
+    ).toBe(rowsBefore)
+  })
+})
+
+// ── the cleaning report replaces the stale 49 with the corrected 45 ─────────────────
+// PD-128 (DECISIONS.md:306); gate.md §3a item 1 (gate.md:156, correcting gate.md:133)
+
+describe('the cleaning report (PD-128, gate.md:156)', () => {
+  beforeEach(() => {
+    serve('GET', /^\/api\/imports(\?|$)/, () => ({ body: listOf([julyBatch(), filoBatch()]) }))
+    serveReports({ [JULY_BATCH_ID]: JULY_REPORT, [FILO_BATCH_ID]: FILO_REPORT })
+  })
+
+  it('states 45 folded duplicates on the existing "التكرارات المطوية" RowCount — never the stale 49', async () => {
+    mount()
+    await selectBatch(JULY_BATCH_ID)
+    openTab(/التكرارات المطوية/)
+
+    // `T05ImportConsole.tsx:239`'s `RowCount` already renders "محسوب عن {n} تكرار طُوي
+    // إجمالاً …" (`DataTable.tsx:176-182`) — today `n = selected.duplicates`, a locally
+    // fabricated count. Wired, `n` must be `CleaningSummary.duplicates_collapsed`
+    // (`punch.ts:695`) = 45, not the file's 48 and not the stale, mis-parsed 49
+    // (`gate.md:100`, PD-105).
+    //
+    // `elementsWithText` (defined above), not `screen.queryAllByText`: RowCount's number
+    // sits inside a nested `<span class="num">`, so the regex form of `queryAllByText`
+    // (which reads only an element's DIRECT text-node children) can never see "45" together
+    // with the surrounding label — verified empirically while writing this file.
+    await waitFor(() => {
+      if (elementsWithText(/محسوب عن\s*45\s*تكرار طُوي/).length === 0) {
+        throw new Error(
+          'RowCount does not state 45 folded duplicates — CleaningSummary.duplicates_collapsed ' +
+            'is not reaching the "التكرارات المطوية" tab',
+        )
+      }
+    })
+    expect(
+      elementsWithText(/محسوب عن\s*49\s*تكرار طُوي/),
+      'the stale, mis-parsed 49 (gate.md:100, PD-105) is on screen instead of the corrected 45',
+    ).toHaveLength(0)
+  })
+
+  it('renders the quarantine tab from the server\'s queue, never buildReportFor\'s own random rows', async () => {
+    mount()
+    await selectBatch(FILO_BATCH_ID)
+    openTab(/الصفوف المحجوزة/)
+
+    // `T05ImportConsole.tsx:51-60`'s `buildReportFor` invents `بطاقة NNNN` rows from a seeded
+    // PRNG today. Wired, the tab must show the SERVER's `quarantined` rows
+    // (`CleaningReportResponse.quarantined`, `punch.ts:629-639`) — this badge (`TEJ999`) is
+    // one this file made up, so its presence can only mean the server payload was read.
+    await waitFor(() => {
+      if (screen.queryAllByText(/TEJ999/).length === 0) {
+        throw new Error(
+          "the quarantine tab does not show the server's raw_badge (TEJ999) — it is still " +
+            "rendering buildReportFor's own fabricated rows",
+        )
+      }
+    })
+  })
+})
+
+// ── FILO import shows the re-paired night shifts ────────────────────────────────────
+// gate.md §3 item 2 (gate.md:134). Boundary: c4-filo-night-split.spec.ts (landed) owns the
+// re-pairing mechanism itself; this file owns the operator-facing count only.
+
+describe('FILO import shows the re-paired night shifts (gate.md:134)', () => {
+  it('states 15 re-paired night shifts, sourced from CleaningSummary.filo_night_repairs', async () => {
+    serve('GET', /^\/api\/imports(\?|$)/, () => ({ body: listOf([filoBatch()]) }))
+    serveReports({ [FILO_BATCH_ID]: FILO_REPORT })
+
+    mount()
+    await selectBatch(FILO_BATCH_ID)
+
+    // fixtures.spec.ts:194 (re-verified while writing this file, current as of P3-T03a):
+    // `filoPairsBy('filo_night_repair')` has length 15 — the sixteenth of `FILO_AUG.pairs`
+    // (fixtures.spec.ts:198) is TEJ465's `filo_row` noise pair (c2), never a repair, so this
+    // file asserts 15 and does not assert 16's absence (16 = `pairs_created`, honestly, on
+    // the same fixture — see the header's closing note).
+    //
+    // No existing tile carries `filo_night_repairs` by name (unlike `duplicates_collapsed`'s
+    // RowCount, `T05ImportConsole.tsx:239`) — inventing one would brief P3-T16 with a UI
+    // decision this file does not own, per the header's stated policy for `noise_pairs_
+    // discarded`/`punch_events_already_present`. This is deliberately narrower than the
+    // sibling 45 assertion above for that reason, but still requires the digit to render
+    // through the design system's own number convention (CONVENTIONS §6 — "numbers through
+    // <Num>/<Code>", both defined in `Num.tsx` and both setting `class="num"` — `Num.tsx:40`
+    // and `Num.tsx:56` — same as `RowCount`, `DataTable.tsx:176-182`) rather than matching
+    // any bare "15" text node in the document.
+    await waitFor(() => {
+      if (screen.queryAllByText('15', { selector: '.num' }).length === 0) {
+        throw new Error(
+          'no rendered number states 15 — CleaningSummary.filo_night_repairs (punch.ts:709) is not reaching the screen',
+        )
+      }
+    })
+  })
+})
