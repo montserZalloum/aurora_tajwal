@@ -102,7 +102,7 @@ that re-verified every finding against the tree (PD-128…PD-164):
 
 | Id | Title | Owner | Depends | Files | Tests | Notes |
 |---|---|---|---|---|---|---|
-| P3-T20 | Seeded 456 × 31 dataset + budget tests green | implementer | T14, T05, T07 | `api/test/perf/seed-attendance.ts`, index/plan tuning under `api/db/migrations/0306_attendance_indexes.sql` | `perf/grid`, `cell-edit`, `paste`, `import` | measure, then tune; record the numbers |
+| P3-T20 | Seeded 456 × 31 dataset + budget tests green | implementer | T14, T05, T07 | `api/test/perf/seed-attendance.ts`, index/plan tuning under `api/db/migrations/0307_attendance_indexes.sql` (**was `0306`; that slot is taken by `0306_partition_privileges.sql`, landed under P3-FIX-01** — found by the `grid.perf.ts` lane in P3-T03b wave 9, which opened the migrations directory rather than trusting this cell) | `perf/grid`, `cell-edit`, `paste`, `import` | measure, then tune; record the numbers. **The 456 × 31 dataset is NOT T20's to invent**: T03a landed `seedAttendanceMonthFixture` (`p3/attendance-records.ts`, «for PERF SPECS ONLY») and `seedPerfCohort` (`p2/perf-shutdown-456.ts`), and wave 9's `grid.perf.ts` and `paste.perf.ts` already seed through them. T20 owns the INDEX tuning and the recorded numbers |
 | P3-T21 | Runbook 2 draft + evidence ladder note | implementer | T12 | `docs/ops/runbooks/02-device-dark-across-month-boundary.md`, `docs/ops/attendance-evidence-ladder.md` | — | backfill path, overlap re-pull, manual fallback with the right `source_flag`; which sites have machine evidence |
 
 ## Gate
