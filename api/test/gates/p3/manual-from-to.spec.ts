@@ -1,0 +1,556 @@
+import { Hours, manualEntrySchema } from '@tajwal/contracts'
+import type { Agent } from 'supertest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createAlertsService } from '../../../src/operations/attendance/index.js'
+import { ammanInstant } from '../../fixtures/corpus/index.js'
+import { fixtureId } from '../../fixtures/p0/index.js'
+import { seedContractFixture } from '../../fixtures/p1/index.js'
+import { JULY, dateOf, seedRosterCoverFixture } from '../../fixtures/p2/index.js'
+import { seedAttendanceRecordFixture, seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
+import { ownerPool } from '../../setup.js'
+import { createTestApp, type TestApp } from '../../support/app.js'
+
+/**
+ * `gate.md:59` — «`POST /attendance/manual` with `18:00 → 06:00` creates a manual pair
+ * crossing midnight on the in-day with exact seconds and `source_flag = يدوي`; a totals-only
+ * site stores `times_unknown` and the concurrency check reports day-sum mode».
+ *
+ * ## The correction this file is written against (PD-126, `gate.md:109`)
+ *
+ * The row's SECOND HALF describes a mode this phase does not have. **There is no
+ * totals-only SITE mode.** `times_unknown` is a property of the RECORD
+ * (`0301:74`/`154-155`, the CHECK at `0301:105-106`), and it is kept for records that
+ * genuinely cannot supply a from-to — Cementra carries no `site_profile` to hold a
+ * per-site flag on even if one were built (PD-126, `DECISIONS.md:289`). §2a's own words,
+ * carried forward here rather than re-derived: *"a record with no times stores
+ * `times_unknown` and the concurrency check reports day-sum mode **for that record**"*
+ * (`gate.md:109`). The row's FIRST HALF is untouched and is walked here VERBATIM.
+ *
+ * PD-140 (`DECISIONS.md:328`) then settles PD-126's own internal disagreement in favour of
+ * building the totals path rather than deleting the clause: `manualEntrySchema` gains an
+ * optional `seconds` (`record.ts:278-367`) beside optional `in_at`/`out_at`, shaped exactly
+ * as `adjustRecordSchema` (`record.ts:410-508`) already shapes «a total, or a clock, never
+ * both» — the same file's own header says so at `record.ts:216-219`, and deliberately NOT a
+ * discriminated union. **This is why the file below has two write shapes rather than one
+ * with a flag**: `0301:105-106` forbids a `times_unknown` row a `punch_pair`, while §2.11
+ * (`spec.md:359`) makes the synthesised pair MANDATORY for from-to — two genuinely different
+ * write paths, both owed by P3-T11 (PD-140's own words: *"a totals-only record cannot carry
+ * a `punch_pair`… so the totals path needs a second service write path that creates no
+ * pair"*).
+ *
+ * ## How this file reads «assert the Zod refusal … and assert the SERVICE 422 separately»
+ *
+ * `record.ts:233-244`'s own doc comment on `manualEntrySchema` says the eligibility check —
+ * *"is this DAY allowed to have no times"* — is a SERVICE-level 422 because a Zod schema
+ * "can no more see [`times_unknown`] than it can see the database" (PD-140 says the same
+ * in its own words). **The database is exactly what CAN see it, and already does**:
+ * `attendance_record_times_unknown_has_no_times` (`0301:105-106`) refuses a `times_unknown`
+ * row that also carries a clock or a pair, TODAY, at the migration level. So this file
+ * asserts the Zod-level refusal (both-together / neither / half-entry — a request-shape
+ * question a schema CAN answer) in one block and the CHECK-level refusal (a record-shape
+ * question only the database can answer today) in a separate block right after it — which is
+ * this file's reading of "assert the SERVICE 422 separately": the SERVICE, once P3-T11
+ * writes it, will front-run this exact CHECK with a friendlier envelope; nothing about ITS
+ * shape is asserted here, because nothing names one (see the finding below).
+ *
+ * ## A finding, reported rather than invented (CONVENTIONS §5)
+ *
+ * `record.ts:240` reads *"a `seconds` body for a SITE that is not totals-only is a
+ * SERVICE-level 422"* — and `record.ts:154`, `record.ts:225` and `record.ts:754` all still
+ * say *"a totals-only site (Cementra)"* / "on a totals-only site" too (`0301:72-73`'s own
+ * inline comment on `CREATE TABLE attendance_record` says the same, and so does its
+ * `COMMENT ON COLUMN` at `0301:154-155`). Every one of those is the SAME phrase PD-126
+ * struck (`gate.md:109`: *"there is no totals-only site mode… What is corrected is the
+ * site"*). T03a wrote `record.ts:154, 225, 240, 754` in the SAME commit that landed PD-140's
+ * schema change, so the "site" framing was not a leftover from before PD-126 — it survived
+ * the ruling that struck it. Migration text is frozen by CONVENTIONS §3 and is not this
+ * finding; the four contracts doc-comment lines are. Consequence: nothing in the tree names
+ * WHAT makes a `seconds`-only
+ * day illegitimate now that eligibility is per-record and no new column exists to hold an
+ * answer (PD-126: "nothing new is built"). Inventing a trigger condition (e.g. "refuse a
+ * `seconds` body when `punch_event` rows already exist for the day") would be asserting a
+ * number/rule this file's own citations do not support — the one thing CONVENTIONS §5
+ * forbids — so this file does NOT construct an HTTP 422 case for it, and reports the
+ * contradiction here instead of silently resolving it.
+ *
+ * ## An open question this file deliberately leaves open (not a golden number)
+ *
+ * For the totals-only write, nothing in `manualEntrySchema`'s doc comment, PD-126 or PD-140
+ * says which of `device_seconds` / `payable_seconds` the request's `seconds` becomes — only
+ * that BOTH exist on every row (`record.ts:119-121`) and that a totals-only row has no
+ * `device_seconds` evidence of its own kind (no clock, no pair). This file therefore asserts
+ * only what PD-126/§2a and the CHECK actually name for the totals path — `times_unknown`,
+ * `manual_in_at`/`manual_out_at` NULL, `punch_pair_id` NULL, `source_flag = يدوي` — and does
+ * NOT assert a `device_seconds` or `payable_seconds` number for it, so this file cannot go
+ * red twice over for one implementation choice nobody has ruled on. (The from-to half has no
+ * such gap: `device_seconds` there is `record.ts:119`'s own rule — "Σ of the entry day's
+ * pairs" — applied to the ONE pair this write makes, so it is asserted below without
+ * qualification.)
+ *
+ * ## Golden numbers
+ *
+ * The only number in this file is the from-to duration, and it is never retyped: both clock
+ * times are composed with `ammanInstant()` (`corpus/index.ts:270` — `+03:00`, no DST) and the
+ * duration is the DIFFERENCE of the two resulting instants, the same idiom
+ * `resolution-entry-date.spec.ts:206-210` and `c7-rounding-is-a-choice.spec.ts:169` already
+ * use. It happens to be 43,200 for 18:00 → 06:00; nothing below writes that literal.
+ *
+ * The 25 h person-day total in the last block is chosen, not measured — CONVENTIONS §5
+ * governs numbers taken FROM something; a number this file picks to cross a named threshold
+ * (`> 24 h`, `spec.md:351`) is a test input, not a golden number, the same distinction
+ * `person-day-alerts.spec.ts`'s own header draws for its 8/9/12/13 h picks.
+ *
+ * ## Where the red comes from
+ *
+ * `POST /api/attendance/manual` is P3-T11's route (`attendance-grid.module.ts:4`, registered
+ * with `controllers: []` at `app.module.ts:119`), so both HTTP blocks below 404 in the real
+ * error envelope today. `createAlertsService()` throws `owedBy('AlertsService', 'P3-T08')`
+ * (`records.factories.ts:14-16`) the instant it is called, before `personDay` is read — the
+ * last block's sanctioned red. Every assertion below the seed lines in those three blocks is
+ * written against the FUTURE response — the 201 with the real record, the alert with
+ * `degraded_to_day_sum: true` — never against today's 404 or a bare `.rejects.toThrow()`. The
+ * schema-level and migration-level blocks are GREEN today: `manualEntrySchema` and
+ * `attendance_record_times_unknown_has_no_times` are both shipped.
+ *
+ * ## Boundary — what this file does not re-prove
+ *
+ * `suggested-fill-12h.spec.ts` (this wave) owns المقترح and the accept path
+ * (`accepted_suggestion`/`suggested_seconds`) — no body below sets either. `paste-diff-
+ * applies-nothing.spec.ts` (this wave) owns the bulk/paste path. `inv-07.spec.ts` (landed)
+ * owns blank-vs-zero. `person-day-alerts.spec.ts` (landed) proves `over_16h`/`over_24h` on
+ * ORDINARY (timed) records; neither `times_unknown` nor `degraded_to_day_sum` appears
+ * anywhere in that file (its OWN boundary section draws the line elsewhere — c5's corpus
+ * cases, `.geographic()`, `over_20h_span` and roster-day-grain) — this file's last block is
+ * that missing half, and it reads `blocks_close` without re-proving
+ * `queue-sla-per-kind.spec.ts`'s per-kind table (PD-152). `grace-vs-discretion.spec.ts` and
+ * `c7-rounding-is-a-choice.spec.ts` own
+ * rounding and grace/discretion; nothing here asserts a `payable_seconds` figure that could
+ * be read as a claim about either (see the open question above). `PD-148`/`R-16`:
+ * `withAttendanceSettings` does not bind this file — nothing below reads
+ * `ot_authorization_gate_from` or `sync_staleness_window_days`.
+ *
+ * ## Every line reference above, re-verified against this tree on 2026-09-05
+ *
+ * This file's OWN citations — the ones backing claims made IN THIS FILE — are all current.
+ * PD-140's OWN citations into this file's subject have moved, reported here rather than
+ * silently reused: `record.ts:633` → `:734` (`PersonDayContribution.times_unknown`),
+ * `record.ts:720` → `:821` (`PersonMonthDayCell.times_unknown`), and `record.ts:313-353` →
+ * `:410-508` (`adjustRecordSchema`) — all three pushed down by T03a's own doc-comment
+ * addition above `manualEntrySchema`, in the same commit that landed PD-140 itself. The
+ * current numbers are used throughout this file; the first of PD-140's three citations,
+ * `record.ts:155` (`AttendanceRecordRow.times_unknown`), is unchanged.
+ */
+
+const ENTRY_DATE = dateOf(JULY, 15)
+const OUT_DATE = dateOf(JULY, 16)
+const TOTALS_ENTRY_DATE = dateOf(JULY, 20)
+const CHECK_ENTRY_DATE = dateOf(JULY, 1)
+const ALERT_ENTRY_DATE = dateOf(JULY, 22)
+
+/** Postgres SQLSTATE for a CHECK violation (`override-ledger.spec.ts`'s own constant, and
+ *  `grace-vs-discretion.spec.ts`'s). */
+const CHECK_VIOLATION = '23514'
+
+type PgRefusal = { code?: string; column?: string; constraint?: string; message?: string }
+
+/** `import-biotime-idempotent.spec.ts`'s own helper, replicated: throws — failing the case
+ *  loudly — if the statement was accepted, so a fixed bug cannot leave this file silently
+ *  green for the wrong reason. */
+async function refusalOf(run: () => Promise<unknown>): Promise<PgRefusal> {
+  try {
+    await run()
+  } catch (error) {
+    return error as PgRefusal
+  }
+  throw new Error('the statement was accepted — the refusal this case tests for did not happen')
+}
+
+/**
+ * `grace-vs-discretion.spec.ts`'s own helper, replicated (no shared support file per
+ * R-21/PD-147 — every gate file stays standalone). `allowed` names every status this
+ * request can legitimately answer with, TODAY or once P3-T11 lands. 403 and 500 are
+ * excluded unconditionally: `asStaff()` already grants the thirteen attendance permission
+ * codes (PD-164), so a permission failure cannot masquerade as either outcome, and
+ * `AttendanceGridModule`'s empty `controllers: []` cannot 500.
+ */
+function assertSanity(response: { status: number; text: string }, allowed: readonly number[]): void {
+  expect(allowed, response.text).toContain(response.status)
+  expect(response.status, "not a permission failure wearing this outcome's clothes (PD-164)").not.toBe(
+    403,
+  )
+  expect(response.status, "a controller that exists but throws is not this file's subject (B.4)").not.toBe(
+    500,
+  )
+}
+
+/** Computed from the two instants this file itself chose — never retyped, and never the
+ *  corpus's (CONVENTIONS §5). Same idiom as `resolution-entry-date.spec.ts:206-210` and
+ *  `c7-rounding-is-a-choice.spec.ts:169`. */
+function expectedDurationSeconds(inAt: string, outAt: string): number {
+  return (new Date(outAt).getTime() - new Date(inAt).getTime()) / 1000
+}
+
+/** PD-137/R-6: roster cover first, or `0301:289-297`'s statement trigger lands the record
+ *  `out_of_roster = true` and `PayableOutOfRosterGate` withholds it — `grace-vs-discretion
+ *  .spec.ts`'s own `seedCoveredContract`, replicated. Not on PD-137's eight-file list by
+ *  name, but this file calls `seedAttendanceRecordFixture` too and the precondition is the
+ *  helper's own, not the ruling's — `attendance-records.ts:190-198`'s doc comment states it
+ *  for every caller. */
+async function seedCoveredContract(
+  period: string,
+  hours: 8 | 12,
+): Promise<{ contractId: string; departmentId: string; personId: string }> {
+  const contract = await seedContractFixture()
+  if (contract.departmentId === null) {
+    throw new Error(
+      'manual-from-to fixture: seedContractFixture returned a NULL departmentId — ' +
+        'seedOrgFixture always writes one, so this would be a fixture error, not a red test.',
+    )
+  }
+  await seedRosterCoverFixture({ contractIds: [contract.id], period, hours })
+  return { contractId: contract.id, departmentId: contract.departmentId, personId: contract.personId }
+}
+
+type ManualEntryPostBody = {
+  record?: {
+    id?: string
+    entry_date?: string
+    device_seconds?: { seconds?: number }
+    source_flag?: string
+    manual_in_at?: string | null
+    manual_out_at?: string | null
+    punch_pair_id?: string | null
+    times_unknown?: boolean
+    out_of_roster?: boolean
+  }
+  adjustment?: unknown
+  trace_id?: string
+}
+
+type PunchPairReadBack = {
+  id: string
+  in_event_id: string | null
+  out_event_id: string | null
+  in_at: string
+  out_at: string | null
+  entry_date: string
+  duration_seconds: number | null
+  crosses_midnight: boolean
+  pairing_method: string
+}
+
+describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140', () => {
+  describe('manualEntrySchema — "either seconds or a clock, never both, never neither" (green, already shipped)', () => {
+    it('refuses seconds together with in_at/out_at (record.ts:329-336)', () => {
+      const result = manualEntrySchema.safeParse({
+        contract_id: fixtureId('MFTC', 1),
+        entry_date: ENTRY_DATE,
+        in_at: '18:00',
+        out_at: '06:00',
+        seconds: { seconds: 28_800 },
+      })
+      expect(result.success, 'PD-140: two statements of one day let the server choose').toBe(false)
+      if (!result.success) {
+        expect(result.error.issues.some((issue) => issue.path.includes('seconds'))).toBe(true)
+      }
+    })
+
+    it('refuses neither seconds nor in_at/out_at, and refuses a half from-to entry (record.ts:322-328, :338-343)', () => {
+      const nothing = manualEntrySchema.safeParse({
+        contract_id: fixtureId('MFTC', 1),
+        entry_date: ENTRY_DATE,
+      })
+      expect(nothing.success, 'PD-12 has no half-entry and no empty one').toBe(false)
+      if (!nothing.success) {
+        expect(nothing.error.issues.some((issue) => issue.path.includes('in_at'))).toBe(true)
+      }
+
+      const halfEntry = manualEntrySchema.safeParse({
+        contract_id: fixtureId('MFTC', 1),
+        entry_date: ENTRY_DATE,
+        in_at: '18:00',
+      })
+      expect(halfEntry.success, 'in_at with no out_at is a half from-to entry').toBe(false)
+      if (!halfEntry.success) {
+        expect(halfEntry.error.issues.some((issue) => issue.path.includes('out_at'))).toBe(true)
+      }
+    })
+
+    it('accepts a well-formed from-to body and a well-formed totals body — the two shapes PD-140 actually grants', () => {
+      const fromTo = manualEntrySchema.safeParse({
+        contract_id: fixtureId('MFTC', 1),
+        entry_date: ENTRY_DATE,
+        in_at: '18:00',
+        out_at: '06:00',
+      })
+      expect(fromTo.success, fromTo.success ? '' : JSON.stringify(fromTo.error.issues)).toBe(true)
+
+      const totals = manualEntrySchema.safeParse({
+        contract_id: fixtureId('MFTC', 1),
+        entry_date: TOTALS_ENTRY_DATE,
+        seconds: { seconds: 28_800 },
+      })
+      expect(totals.success, totals.success ? '' : JSON.stringify(totals.error.issues)).toBe(true)
+    })
+  })
+
+  describe('attendance_record_times_unknown_has_no_times (0301:105-106) — the record-level half a Zod schema cannot check (green, migration-level, already shipped)', () => {
+    it('already refuses a times_unknown row that also carries a clock — the check the future SERVICE-level 422 (PD-140) will front-run', async () => {
+      const contract = await seedContractFixture()
+      if (contract.departmentId === null) {
+        throw new Error(
+          'manual-from-to fixture: seedContractFixture returned a NULL departmentId — a fixture error, not a red test.',
+        )
+      }
+      const inAt = ammanInstant(CHECK_ENTRY_DATE, '18:00')
+      const outAt = ammanInstant(CHECK_ENTRY_DATE, '19:00')
+
+      const refusal = await refusalOf(() =>
+        ownerPool().query(
+          `INSERT INTO attendance_record
+             (id, person_id, employment_contract_id, site_id, department_id, entry_date,
+              source_flag, times_unknown, manual_in_at, manual_out_at)
+           VALUES ($1, $2, $3, $4, $5, $6::date, 'يدوي', true, $7::timestamptz, $8::timestamptz)`,
+          [
+            fixtureId('MFTCHK', 1),
+            contract.personId,
+            contract.id,
+            contract.siteId,
+            contract.departmentId,
+            CHECK_ENTRY_DATE,
+            inAt,
+            outAt,
+          ],
+        ),
+      )
+      expect(refusal).toMatchObject({
+        code: CHECK_VIOLATION,
+        constraint: 'attendance_record_times_unknown_has_no_times',
+      })
+    })
+  })
+
+  describe('POST /api/attendance/manual — the from-to shape (gate.md:59 first half, stands verbatim — PD-108, spec.md:359)', () => {
+    let app: TestApp
+
+    beforeAll(async () => {
+      app = await createTestApp()
+    })
+
+    afterAll(async () => {
+      await app?.close()
+    })
+
+    it('18:00 → 06:00 creates ONE manual pair on the IN-DAY with exact seconds and source_flag = يدوي — RED until P3-T11 registers the controller', async () => {
+      await seedAttendanceRuleLayer()
+      const { contractId } = await seedCoveredContract(JULY, 12)
+
+      const inAt = ammanInstant(ENTRY_DATE, '18:00')
+      const outAt = ammanInstant(OUT_DATE, '06:00')
+      const duration = expectedDurationSeconds(inAt, outAt)
+
+      const agent: Agent = (await app.asStaff()).agent
+      const response = await agent.post('/api/attendance/manual').send({
+        contract_id: contractId,
+        entry_date: ENTRY_DATE,
+        in_at: '18:00',
+        out_at: '06:00',
+      })
+      assertSanity(response, [404, 201])
+      expect(
+        response.status,
+        `POST /api/attendance/manual (18:00 → 06:00): got ${response.status}`,
+      ).toBe(201)
+
+      const body = response.body as ManualEntryPostBody
+      // BR-5, and the assertion a naive implementation fails: the pair belongs to the
+      // IN-day, never the out-day, even though `out_at` clock-wise is earlier than `in_at`.
+      expect(body.record?.entry_date, 'BR-5: the entry day is the IN-day, not the out-day').toBe(
+        ENTRY_DATE,
+      )
+      expect(
+        body.record?.device_seconds,
+        'record.ts:119 — Σ of the entry day\'s pairs; exact, never rounded on the way in (PD-108)',
+      ).toEqual({ seconds: duration })
+      expect(body.record?.source_flag, 'FR-ATT-11 / PD-12').toBe('يدوي')
+      expect(body.record?.times_unknown, 'a from-to entry has a clock — the from-to path, not the totals one').toBe(
+        false,
+      )
+      expect(
+        new Date(body.record?.manual_in_at ?? '').getTime(),
+        'the server composes the instant from the clock time and entry_date — spec.md:359',
+      ).toBe(new Date(inAt).getTime())
+      expect(new Date(body.record?.manual_out_at ?? '').getTime()).toBe(new Date(outAt).getTime())
+      expect(
+        body.record?.out_of_roster,
+        'PD-137 — a roster cover was seeded; an out-of-roster record here would be a fixture error',
+      ).toBe(false)
+      expect(body.adjustment, 'create writes no adjustment (record.ts:706-711)').toBeNull()
+      expect(typeof body.trace_id, 'CONVENTIONS §4: every money-producing response carries one').toBe(
+        'string',
+      )
+
+      const punchPairId = body.record?.punch_pair_id
+      // `typeof … === 'string'`, not `.not.toBeNull()`: vitest 4.1.11 passes
+      // `expect(undefined).not.toBeNull()`, so an implementation that omits the key
+      // entirely would satisfy a not-toBeNull guard and silently skip the whole read-back
+      // below (NULL event ids, pairing_method, BR-5 on the pair, exact duration_seconds,
+      // crosses_midnight) rather than failing on it.
+      expect(
+        typeof punchPairId,
+        'PD-108: a manual from-to entry synthesises a real punch_pair (a string id)',
+      ).toBe('string')
+      if (typeof punchPairId !== 'string') return
+
+      // READ-BACK, not a fixture write — the pair's own row is what §2.11 and PD-108
+      // actually make claims about, and `punch_pair_id` alone does not say what it points at.
+      const { rows } = await ownerPool().query<PunchPairReadBack>(
+        `SELECT id, in_event_id, out_event_id, in_at, out_at, entry_date::text AS entry_date,
+                duration_seconds, crosses_midnight, pairing_method
+           FROM punch_pair WHERE id = $1`,
+        [punchPairId],
+      )
+      const pair = rows[0]
+      expect(pair, 'the record named a punch_pair_id that does not exist').toBeDefined()
+      if (!pair) return
+      expect(pair.in_event_id, 'PD-108: NULL event ids — the pair is the fact, no punches behind it').toBeNull()
+      expect(pair.out_event_id).toBeNull()
+      expect(
+        pair.pairing_method,
+        "PD-135: 'manual' binds punch_pair_manual_has_no_events (0300:354-355); 'manual_pair' is for joining two EXISTING events, which this is not",
+      ).toBe('manual')
+      expect(pair.entry_date, 'BR-5 on the pair itself, not only on the record').toBe(ENTRY_DATE)
+      expect(pair.duration_seconds, '0300:343-346 — the writer supplies EXACT, never rounded').toBe(
+        duration,
+      )
+      expect(pair.crosses_midnight, '0300:312-316 — generated from in_at/out_at alone').toBe(true)
+    })
+  })
+
+  describe('POST /api/attendance/manual — the totals-only shape (gate.md:59 corrected second half, PD-126) — RED until P3-T11 registers the controller', () => {
+    let app: TestApp
+
+    beforeAll(async () => {
+      app = await createTestApp()
+    })
+
+    afterAll(async () => {
+      await app?.close()
+    })
+
+    it('a seconds-only body on a blank day stores times_unknown with no clock times and no punch_pair', async () => {
+      await seedAttendanceRuleLayer()
+      const { contractId } = await seedCoveredContract(JULY, 8)
+
+      const agent: Agent = (await app.asStaff()).agent
+      const response = await agent.post('/api/attendance/manual').send({
+        contract_id: contractId,
+        entry_date: TOTALS_ENTRY_DATE,
+        seconds: { seconds: 28_800 },
+      })
+      assertSanity(response, [404, 201])
+      expect(
+        response.status,
+        `POST /api/attendance/manual (seconds-only, totals path): got ${response.status}`,
+      ).toBe(201)
+
+      const body = response.body as ManualEntryPostBody
+      expect(body.record?.entry_date).toBe(TOTALS_ENTRY_DATE)
+      // §2a / PD-126, verbatim: a record with NO TIMES stores times_unknown — for the
+      // RECORD, never for a site (there is no site flag to read this off — PD-126).
+      expect(
+        body.record?.times_unknown,
+        'PD-126: times_unknown is a property of the record, reserved for a day with no clock',
+      ).toBe(true)
+      expect(body.record?.manual_in_at, '0301:105-106 — a times_unknown row carries no clock').toBeNull()
+      expect(body.record?.manual_out_at).toBeNull()
+      expect(
+        body.record?.punch_pair_id,
+        'PD-140: the totals path creates NO punch_pair — 0301:105-106 forbids one on a ' +
+          'times_unknown row, unlike the from-to path where spec.md:359 makes one mandatory',
+      ).toBeNull()
+      expect(body.record?.source_flag, 'still a manual entry, still يدوي — accepted_suggestion was not sent').toBe(
+        'يدوي',
+      )
+      expect(
+        body.record?.out_of_roster,
+        'PD-137 — a roster cover was seeded; an out-of-roster record here would be a fixture error',
+      ).toBe(false)
+      // Deliberately NOT asserted here: a device_seconds or payable_seconds NUMBER for this
+      // row — see the file header's "open question" section. Only the shape PD-126/§2a
+      // actually name is asserted above.
+    })
+  })
+
+  describe('the concurrency check degrades to the day-sum FOR THAT RECORD (PD-126, spec.md:351) — AlertsService, not GridService — RED until P3-T08 implements it', () => {
+    it('a times_unknown record over 24 h raises over_24h_person_day with degraded_to_day_sum = true, naming the one record that has no clock behind it', async () => {
+      await seedAttendanceRuleLayer()
+      const { contractId, departmentId, personId } = await seedCoveredContract(JULY, 8)
+
+      const TWENTY_FIVE_HOURS_SECONDS = 25 * 3_600
+      const record = await seedAttendanceRecordFixture({
+        employmentContractId: contractId,
+        departmentId,
+        entryDate: ALERT_ENTRY_DATE,
+        timesUnknown: true,
+        payableSeconds: TWENTY_FIVE_HOURS_SECONDS,
+        sourceFlag: 'يدوي',
+      })
+      // PD-137 — the precondition this whole file guards against everywhere else too: with
+      // no roster cover the record would land out_of_roster = true and its payable seconds
+      // would be withheld to 0 (PayableOutOfRosterGate), making the 25 h sum below vacuous.
+      expect(record.outOfRoster, 'record fell out of roster — the sum below would be vacuous').toBe(
+        false,
+      )
+      expect(record.payableSeconds).toBe(TWENTY_FIVE_HOURS_SECONDS)
+
+      // WHERE THE RED COMES FROM (see the file header): createAlertsService() throws the
+      // instant it is called. Everything above this line is real, seeded, and GREEN today;
+      // everything below documents the FUTURE correct return value.
+      const alertsService = createAlertsService()
+      const alerts = await alertsService.personDay(personId, ALERT_ENTRY_DATE)
+
+      const alert = alerts.find((candidate) => candidate.kind === 'over_24h_person_day')
+      expect(alert, 'no over_24h_person_day alert for a 25 h day').toBeDefined()
+      if (!alert) throw new Error('unreachable — asserted defined above')
+
+      expect(alert.person_id).toBe(personId)
+      expect(alert.entry_date).toBe(ALERT_ENTRY_DATE)
+      expect(alert.total_seconds).toEqual({ seconds: TWENTY_FIVE_HOURS_SECONDS })
+      // record.ts:765-766: carried precisely so the client never hard-codes 57,600
+      // (24 h in seconds) — a free, non-overlapping read alongside person-day-alerts
+      // .spec.ts, which asserts the same field the same way for its own two thresholds.
+      expect(alert.threshold_seconds).toEqual(Hours.fromDecimalHours('24').toJSON())
+      expect(
+        alert.severity,
+        'gate.md:59 (via spec.md:351): > 24 h is the hard flag at severity critical',
+      ).toBe('critical')
+      // record.ts:753-756, verbatim: "Concurrency detection REQUIRES time-stamped
+      // attendance; on a totals-only [row] the check falls back to Σ hours ≤ 24 and the UI
+      // must say which check ran." This field is that fact, made checkable rather than
+      // asserted (PD-126's own reasoning for keeping the degrade PER RECORD).
+      expect(
+        alert.degraded_to_day_sum,
+        'the one record behind this alert has no clock times — the check ran in day-sum mode',
+      ).toBe(true)
+      // PD-152: reading blocks_close, never re-proving queue-sla-per-kind.spec.ts's table —
+      // but record.ts:767-772 names the VALUE to read: both person-day kinds default it to
+      // false (§5.3.8 reserves close-blocking for unauthorised_overtime/negative_rest_gap).
+      expect(
+        alert.blocks_close,
+        'record.ts:767-772: both person-day kinds default blocks_close to false',
+      ).toBe(false)
+
+      expect(alert.contributions, 'exactly one record contributed to this day').toHaveLength(1)
+      const contribution = alert.contributions[0]
+      expect(contribution?.attendance_record_id).toBe(record.id)
+      expect(
+        contribution?.times_unknown,
+        'record.ts:731-734: null in_at/out_at is why the check degraded — named on the contribution too',
+      ).toBe(true)
+      expect(contribution?.in_at).toBeNull()
+      expect(contribution?.out_at).toBeNull()
+      expect(contribution?.payable_seconds).toEqual({ seconds: TWENTY_FIVE_HOURS_SECONDS })
+    })
+  })
+})
