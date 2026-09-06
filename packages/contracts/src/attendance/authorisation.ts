@@ -696,6 +696,28 @@ export type OtPolicyNotRequiredFinding = {
 }
 
 /**
+ * `GET /overtime-authorizations/policy-report?period=` — the query, added by the
+ * orchestrator's pre-wave commit for sub-wave B rather than by the P3-T10 lane.
+ *
+ * IT DID NOT EXIST, AND IT IS THE ONE CONTRACT GAP THAT LANE HAD. PD-145 added the §4 row
+ * and declared `otPolicyReport()` on the attendance barrel, but no request schema was
+ * written for it — and `packages/contracts` is off limits to every lane in a fan-out,
+ * because `@tajwal/contracts` resolves through `dist/` and three lanes rebuilding one
+ * composite `tsc -b` output at once is the shared-build hazard phase 3 already paid for
+ * twice. So it lands here.
+ *
+ * NO `page`, unlike its sibling `unauthorisedOvertimeQuerySchema`. The report is a
+ * COMPLETENESS check over a rule set — the reader is asking «what did I leave switched
+ * off», and an answer split across pages is an answer that can be read as complete while
+ * being partial. `per-department-policy.spec.ts:513` pins `total_row_count === rows.length`
+ * for that reason. INV-9's row count stays on the response because the count is the point.
+ */
+export const otPolicyReportQuerySchema = z.strictObject({
+  period: periodString,
+})
+export type OtPolicyReportQuery = z.infer<typeof otPolicyReportQuerySchema>
+
+/**
  * The `not_required` section of the completeness report (INV-9 like every other list — the
  * totals are computed over the FULL set server-side and carry their row count, because
  * «three departments» and «three departments out of thirteen» are different findings).
