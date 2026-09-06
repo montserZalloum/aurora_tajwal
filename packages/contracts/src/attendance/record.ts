@@ -151,7 +151,10 @@ export type AttendanceRecordRow = {
    */
   manual_in_at: string | null
   manual_out_at: string | null
-  /** Spec §8: a totals-only site (Cementra) records a day sum with no clock times. */
+  /**
+   * Spec §8: a `times_unknown` record — written from a `seconds` body, never a site mode
+   * or a site profile (PD-126) — carries a day sum and no clock times.
+   */
   times_unknown: boolean
 
   /** §7.2. Typed on a tablet on Tuesday, taken by the server on Friday: both facts, one row. */
@@ -222,7 +225,8 @@ export type AttendanceAdjustmentRow = {
  *     type at all.
  * PD-140 settles PD-126's internal disagreement in favour of the second path, and the
  * second path does not weaken the first. The two days are:
- *   · a totals-only site (spec §8, Cementra): the sheet records a day sum and there is no
+ *   · a `times_unknown` record (spec §8): written from a `seconds` body, with no site mode
+ *     and no site profile behind it (PD-126) — the record carries a day sum and there is no
  *     in-time and no out-time anywhere behind it. §2.12's paste of a bare number onto a
  *     blank day is the same act arriving from the grid.
  *   · «المقترح» accepted unchanged (§2.10): the roster suggests a NUMBER OF HOURS, not a
@@ -237,9 +241,12 @@ export type AttendanceAdjustmentRow = {
  * field nowhere — `AttendanceRecordRow`, `PersonDayContribution` and `PersonMonthDayCell`
  * here, plus `grid.ts`, `sync.ts` and `device.ts`; a Zod schema sees a request body and can
  * no more see that column than it can see the database.
- * So a `seconds` body for a site that is not totals-only is a SERVICE-level 422, and the
- * refinement below answers only the question a body can answer: either `seconds` or
- * `in_at`/`out_at`, never both, never neither. The same task owes the other half:
+ * So the refusal that shape provokes is never a service-level 422: any existing
+ * `attendance_record` on (person, contract, entry_date) answers `409 AttendanceRecordExists`
+ * whatever the body shape (PD-208), and the CHECK (`0301:104-106`,
+ * `attendance_record_times_unknown_has_no_times`) is the only guard on a `times_unknown`
+ * row's own shape. The refinement below answers only the question a body can answer: either
+ * `seconds` or `in_at`/`out_at`, never both, never neither. The same task owes the other half:
  * `0301:105-106` (`attendance_record_times_unknown_has_no_times`) forbids a totals-only
  * row a `punch_pair` while spec §2.11 makes the synthesised `punch_pair(method = manual)`
  * mandatory for from-to, so the totals path is a SECOND service write path that creates no
@@ -271,7 +278,8 @@ export type AttendanceAdjustmentRow = {
  *     because the caller's next move is `PUT /attendance/{id}` and it needs the id.
  *   · whether the contract is active on `entry_date`, and whether the date is inside a
  *     closed period.
- *   · whether the site records totals rather than times — the 422 above, owed by P3-T11.
+ *   · whether the record may be `times_unknown` at all — the CHECK above (`0301:104-106`)
+ *     is the only guard, never a site flag (PD-126, PD-208).
  * The endpoint takes `Idempotency-Key` like every mutating endpoint (CONVENTIONS §4); the
  * offline outbox replays this exact payload as a `manual_entry` command.
  */
@@ -751,9 +759,9 @@ export type PersonDayContribution = {
  *            hours in a day did not happen; something upstream is wrong.
  *
  * `degraded_to_day_sum` is §5.4.5's honesty requirement made into a field. Concurrency
- * detection REQUIRES time-stamped attendance; on a totals-only site the check falls back to
- * `Σ hours ≤ 24` and the UI must say which check ran — «a check that silently does less is
- * worse than one that refuses».
+ * detection REQUIRES time-stamped attendance; on a `times_unknown` record (PD-126, PD-198)
+ * the check falls back, for that record's contribution, to `Σ hours ≤ 24`, and the UI must
+ * say which check ran — «a check that silently does less is worse than one that refuses».
  */
 export type PersonDayAlert = {
   person_id: string

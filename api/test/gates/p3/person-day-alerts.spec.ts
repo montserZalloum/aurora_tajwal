@@ -2,6 +2,7 @@ import { Hours } from '@tajwal/contracts'
 import { describe, expect, it } from 'vitest'
 import { createAlertsService } from '../../../src/operations/attendance/index.js'
 import {
+  defaultLegalEntityId,
   seedContractFixture,
   seedLookupsFixture,
   seedOrgFixture,
@@ -9,6 +10,7 @@ import {
 } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture, seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
+import { ownerPool } from '../../setup.js'
 
 /**
  * `gate.md:57` — «two contracts 8 h + 9 h on one day → `over_16h_person_day`; 12 h + 13 h →
@@ -144,6 +146,18 @@ type TwoContractWorld = {
   contractBId: string
 }
 
+/** FAL-3 (PD-196): `period` and `legal_entity_id`, off `review_queue_item` by id — the same
+ *  plain read-back `attribution-chain.spec.ts`'s own `queueItemById` uses. */
+async function queueItemPeriodAndEntity(
+  id: string,
+): Promise<{ period: string | null; legal_entity_id: string } | undefined> {
+  const { rows } = await ownerPool().query<{ period: string | null; legal_entity_id: string }>(
+    'SELECT period, legal_entity_id FROM review_queue_item WHERE id = $1',
+    [id],
+  )
+  return rows[0]
+}
+
 /**
  * One person, two contracts, one roster covering both for `PERIOD` — the shared skeleton both
  * scenarios below build on. A plain function rather than a `beforeEach`: the two scenarios
@@ -272,6 +286,22 @@ describe('person-day-alerts.spec.ts — the alert belongs to the day, never to e
         '17 h is over 16, never over 24',
       ).toBe(false)
       expect(alerts, 'no alert per row — one alert for the day').toHaveLength(1)
+
+      // FAL-3 (PD-196): every kind sets period from the entry date and legal_entity_id
+      // explicitly — pairing.service.ts:274-275, 287-288, 302-303's own precedent. `period`
+      // is the falsifier: 0302:36-37's column DEFAULT has no opinion about it. `legal_entity_id`
+      // DEFAULTS to default_legal_entity_id() (0302:36-37), and this fixture runs in that same
+      // entity, so a writer binding NOTHING would also pass this line — kept as a schema-shape
+      // control only; a foreign-entity write (tenancy-probe.spec.ts) is what actually falsifies
+      // an explicit bind.
+      if (!alert.review_queue_item_id) throw new Error('unreachable — asserted non-null above')
+      const item = await queueItemPeriodAndEntity(alert.review_queue_item_id)
+      if (!item) throw new Error('personDay() must write the review_queue_item itself')
+      expect(item.period, 'PD-196 — period = entry_date.slice(0, 7)').toBe(ENTRY_DATE.slice(0, 7))
+      expect(
+        item.legal_entity_id,
+        'PD-196 — a schema-default control only (see the comment above); not a falsifier on its own',
+      ).toBe(await defaultLegalEntityId())
     })
 
     it('12 h + 13 h cross the 24 h line too — the critical flag names both records and is not duplicated per row (whether a 16 h alert also co-exists is left open, see the header)', async () => {
@@ -376,6 +406,22 @@ describe('person-day-alerts.spec.ts — the alert belongs to the day, never to e
         alerts.filter((candidate) => candidate.kind === 'over_16h_person_day'),
         'the 16 h threshold is also crossed and is also recorded — the kinds are independent (PD-165)',
       ).toHaveLength(1)
+
+      // FAL-3 (PD-196): every kind sets period from the entry date and legal_entity_id
+      // explicitly — pairing.service.ts:274-275, 287-288, 302-303's own precedent. `period`
+      // is the falsifier: 0302:36-37's column DEFAULT has no opinion about it. `legal_entity_id`
+      // DEFAULTS to default_legal_entity_id() (0302:36-37), and this fixture runs in that same
+      // entity, so a writer binding NOTHING would also pass this line — kept as a schema-shape
+      // control only; a foreign-entity write (tenancy-probe.spec.ts) is what actually falsifies
+      // an explicit bind.
+      if (!alert.review_queue_item_id) throw new Error('unreachable — asserted non-null above')
+      const item = await queueItemPeriodAndEntity(alert.review_queue_item_id)
+      if (!item) throw new Error('personDay() must write the review_queue_item itself')
+      expect(item.period, 'PD-196 — period = entry_date.slice(0, 7)').toBe(ENTRY_DATE.slice(0, 7))
+      expect(
+        item.legal_entity_id,
+        'PD-196 — a schema-default control only (see the comment above); not a falsifier on its own',
+      ).toBe(await defaultLegalEntityId())
     })
   })
 })

@@ -146,9 +146,9 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * below 404s in the real error envelope, which is why `expect(response.status,
  * response.text).toBe(200)` is written against the FUTURE 200, not a present-tense 404:
  * that assertion fails today for the sanctioned reason and turns green, unedited, the day
- * P3-T11 registers the controller. `createPasteService()`
- * (`api/src/operations/attendance/grid.factories.ts:10-12`) throws `owedBy('PasteService',
- * 'P3-T11')` before returning anything, which is this file's second sanctioned red. Every
+ * P3-T11c registers the controller. `createPasteService()`
+ * (`api/src/operations/attendance/paste.factories.ts:6-7`) throws `owedBy('PasteService',
+ * 'P3-T11c')` before returning anything, which is this file's second sanctioned red. Every
  * OTHER assertion below — the roster-cover precondition, the seeded `outOfRoster` flags,
  * the signed `daily_sheet`, the empty adjustment counts — is behaviour `0301`/`0305`'s
  * migrations and the fixtures already enforce, and is expected to be, and must stay, GREEN.

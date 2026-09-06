@@ -66,7 +66,6 @@ import type {
   UpdateDeviceInput,
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../kernel/iam/index.js'
-import type { Tx } from '../../platform/db/tx.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 
 /**
@@ -548,38 +547,14 @@ export type { QueueItemSla, QueueItemWrite } from './cleaning/review-queue-write
 export { resolveQueueSlaForEntity } from './cleaning/parameters.js'
 
 /**
- * Recomputes `attendance_record.out_of_roster` for every (contract, period) pair this
- * consumer has not yet finished with, INSIDE the caller's transaction. Returns the number of
- * records it moved.
+ * `drainAttendanceOutOfRoster` (P3-T11c) — 0301's `out_of_roster` cache drain.
  *
- * WHY IT EXISTS AT ALL (PD-150). 0301's triggers fire on writes to `attendance_record`, and
- * a roster change writes `pattern_assignment` — so the flag goes stale with nothing to
- * unstale it. `drainRefreshQueue` refreshes only the projection. The queue itself is
- * rostering's, and this drain reads it through rostering's own surface —
- * `outstandingRefreshPairs(tx, REFRESH_CONSUMERS.attendanceOutOfRoster)` then
- * `markRefreshConsumed` — rather than reimplementing the anti-join, which is exactly what
- * 0298 and `projections/drain.ts` were split per-consumer to allow
- * (`gates/p3/refresh-queue-consumers.spec.ts` already drains this consumer today).
- *
- * The transaction is a parameter for the reason `refreshRosteringProjection`'s is: a rollback
- * of the write that dirtied the queue must roll back this recompute AND leave the pairs
- * outstanding for the next attempt.
+ * A RE-EXPORT, not a body (PD-180's shape, applied here before sub-wave C so no lane opens
+ * this barrel to reach it). The doc that explained it moved with it, into
+ * `grid/out-of-roster-drain.ts`, which also carries the private throwing helper: nothing
+ * else in this file used it.
  */
-export async function drainAttendanceOutOfRoster(tx: Tx): Promise<number> {
-  return notImplemented('drainAttendanceOutOfRoster', 'P3-T11', { tx })
-}
-
-/**
- * The one place a phase-3 signature that has no body yet says so.
- *
- * It THROWS rather than returning a plausible empty value, and it names the task that owes
- * the implementation. The alternative — a body that returns `[]` or `0` — is how a control
- * comes to be present, green and dead, which is the defect phase 1 found six times and wrote
- * its whole handoff about.
- */
-function notImplemented(what: string, task: string, _arguments: unknown): never {
-  throw new Error(`${what} is not implemented yet — ${task} owes it (operations/attendance/index.ts)`)
-}
+export { drainAttendanceOutOfRoster } from './grid/out-of-roster-drain.js'
 
 /* ─────────────────────────────────────────────────────────────── the factories */
 //
@@ -605,5 +580,8 @@ export {
   createOvertimeAuthorizationService,
   createOvertimeCoverageReader,
 } from './authorisation.factories.js'
-export { createGridService, createPasteService, createSuggestService } from './grid.factories.js'
-export { createDeviceService, createTravelMatrixService } from './devices.factories.js'
+export { createGridService } from './grid.factories.js'
+export { createPasteService } from './paste.factories.js'
+export { createSuggestService } from './suggest.factories.js'
+export { createDeviceService } from './devices.factories.js'
+export { createTravelMatrixService } from './travel-matrix.factories.js'

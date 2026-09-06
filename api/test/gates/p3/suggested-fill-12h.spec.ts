@@ -66,11 +66,12 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * `AttendanceGridModule` (`api/src/operations/attendance/attendance-grid.module.ts`,
  * registered `{ controllers: [] }` at `app.module.ts:119`) owns both routes and holds no
  * controller, so both HTTP calls below 404 in the real error envelope today.
- * `createSuggestService()` (`grid.factories.ts:11-13`) throws `owedBy('SuggestService',
- * 'P3-T11')`; the manual-entry factory a real controller would call throws the same way.
- * Every assertion below is written against the FUTURE response — the 200 with the real
- * `SuggestResponse`, the 201 with the real record — never against today's 404: that is
- * what turns green, unedited, the day P3-T11 registers the controller.
+ * `createSuggestService()` (`suggest.factories.ts:7-8`) throws `owedBy('SuggestService',
+ * 'P3-T11c')`; the manual-entry factory (`grid.factories.ts:7-8`, `owedBy('GridService',
+ * 'P3-T11a')`) a real controller would call throws the same way. Every assertion below is
+ * written against the FUTURE response — the 200 with the real `SuggestResponse`, the 201
+ * with the real record — never against today's 404: that is what turns green, unedited,
+ * the day P3-T11a/P3-T11c register the controllers.
  *
  * ## Every line reference above, verified against this tree on 2026-09-05
  *

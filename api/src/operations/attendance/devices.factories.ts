@@ -1,12 +1,8 @@
-import type { DeviceService, TravelMatrixService } from './index.js'
+import type { DeviceService } from './index.js'
 import { owedBy } from './not-implemented.js'
 
-/** P3-T12 owns this file: the device registry, pulls, health, metrics and the travel matrix. */
+/** P3-T12b owns this file: device pulls and health. */
 
 export function createDeviceService(): DeviceService {
-  return owedBy('DeviceService', 'P3-T12')
-}
-
-export function createTravelMatrixService(): TravelMatrixService {
-  return owedBy('TravelMatrixService', 'P3-T12')
+  return owedBy('DeviceService', 'P3-T12b')
 }

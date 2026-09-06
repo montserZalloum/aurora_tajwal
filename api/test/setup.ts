@@ -130,6 +130,14 @@ export async function ensureReferenceData(): Promise<void> {
     `DELETE FROM overtime_authorization WHERE legal_entity_id IN
        (SELECT id FROM legal_entity WHERE NOT is_default)`,
   )
+  // …and any authorisation that names a non-default department while sitting in the default
+  // entity (the shape a P3-FIX-06 mutation run leaves behind): the department delete below
+  // would otherwise 23503 on it.
+  await ownerPool().query(
+    `DELETE FROM overtime_authorization WHERE department_id IN
+       (SELECT id FROM department WHERE legal_entity_id IN
+         (SELECT id FROM legal_entity WHERE NOT is_default))`,
+  )
   await ownerPool().query(
     `DELETE FROM department WHERE legal_entity_id IN
        (SELECT id FROM legal_entity WHERE NOT is_default)`,

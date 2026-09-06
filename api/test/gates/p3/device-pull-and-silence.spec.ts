@@ -218,6 +218,77 @@ describe('device-pull-and-silence — gate.md:67, rewritten by §2a and PD-154',
         'non-null whenever status is failed or skipped_no_credentials (device.ts:261-262)',
       ).toEqual(expect.any(String))
     })
+
+    it('FAL-4 (PD-219) — the pull writes a real device_pull row in the request transaction, and a second POST writes a second, DIFFERENT row (PD-157: no idempotency)', async () => {
+      // S3 (review) — A DOCUMENTED LIMIT: the read-back below runs AFTER the HTTP response
+      // returns, over a separate `ownerPool()` connection, so it cannot see WHICH transaction
+      // the row committed in — an implementation that writes `device_pull` in its OWN,
+      // separately-committed transaction (rather than the request's) would pass every
+      // assertion here identically. Proving "in the request transaction" the way FAL-1 proves
+      // same-transaction persistence (a deliberate rollback) is not available over HTTP: this
+      // file has no hook to roll the request's own transaction back from outside it.
+      const { karaj } = await ensureCorpusDevicesFixture()
+      const { agent } = await app.asStaff()
+
+      const first = await agent.post(`/api/devices/${karaj.id}/pull`).send({})
+      assertSanity(first, [404, 201])
+      expect(first.status, `POST .../pull (first): got ${first.status}`).toBe(201)
+      const firstBody = first.body as DevicePullResponseBody
+      expect(
+        firstBody.id,
+        "DevicePullRow.id — the response IS the persisted row's identity (PD-219)",
+      ).toEqual(expect.any(String))
+      const firstId = firstBody.id
+      if (!firstId) throw new Error('unreachable — asserted a string above')
+
+      const { rows: firstRows } = await ownerPool().query<{
+        id: string
+        device_id: string
+        status: string
+        error: string | null
+        punch_count: number
+        window_start: string | null
+        window_end: string | null
+        import_batch_id: string | null
+      }>(
+        `SELECT id, device_id, status, error, punch_count, window_start, window_end, import_batch_id
+           FROM device_pull WHERE id = $1`,
+        [firstId],
+      )
+      expect(firstRows, 'PD-219 — the pull writes a real row, not a literal returned in the response').toHaveLength(
+        1,
+      )
+      const row = firstRows[0]
+      expect(row?.device_id).toBe(karaj.id)
+      expect(row?.status).toBe('skipped_no_credentials')
+      expect(row?.error, 'device_pull_failed_has_reason (0304:111-112)').toEqual(expect.any(String))
+      expect(row?.punch_count, 'device_pull_count_only_on_success (0304:117-118)').toBe(0)
+      expect(
+        row?.window_start,
+        'PD-219 — the window is written even on a skip: "what did we ask for" is the first question',
+      ).not.toBeNull()
+      expect(row?.window_end).not.toBeNull()
+      expect(row?.import_batch_id, 'a skipped pull claims no import batch').toBeNull()
+
+      // A SECOND pull writes a SECOND row with a DIFFERENT id — PD-157: no idempotency, unlike
+      // every other mutating endpoint (no Idempotency-Key on this route).
+      const second = await agent.post(`/api/devices/${karaj.id}/pull`).send({})
+      assertSanity(second, [404, 201])
+      expect(second.status, `POST .../pull (second): got ${second.status}`).toBe(201)
+      const secondBody = second.body as DevicePullResponseBody
+      expect(
+        secondBody.id,
+        'PD-157 — a second POST is a second pull, not a replay of the first',
+      ).not.toBe(firstId)
+      const secondId = secondBody.id
+      if (!secondId) throw new Error('unreachable — asserted a string above')
+
+      const { rows: secondRows } = await ownerPool().query<{ id: string }>(
+        'SELECT id FROM device_pull WHERE id = $1',
+        [secondId],
+      )
+      expect(secondRows, 'a second, distinct device_pull row exists').toHaveLength(1)
+    })
   })
 
   describe("ATR-DEV-01 — a client_device never polled, not_polled forever (PD-154)", () => {

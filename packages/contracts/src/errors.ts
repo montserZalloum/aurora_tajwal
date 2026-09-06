@@ -232,6 +232,25 @@ export const DOMAIN_ERROR_CODES = {
    * PD-40 gives and phase 2 applied again above.
    */
   SegregationOfDuties: 'SegregationOfDuties',
+  /**
+   * A discretion above the resolved `discretion_ceiling_hours`, with no approved override.
+   * 422, `details` = `DiscretionCeilingExceededDetails` (`record.ts:513-528`).
+   *
+   * `spec.md:438` / `record.ts:511`. `PUT /api/attendance/{id}` refuses a `discretion`
+   * adjustment that would move payable seconds past the resolved ceiling unless
+   * `override_id` names an approved one — the same shape `AmbiguousRuleResolution` and every
+   * other halt take (PD-212).
+   */
+  DiscretionCeilingExceeded: 'DiscretionCeilingExceeded',
+  /**
+   * `POST /attendance/manual` on a (person, contract, entry_date) key that already has an
+   * `attendance_record`, whatever the body shape. 409, `details` =
+   * `AttendanceRecordExistsDetails` (`record.ts:370`).
+   *
+   * `spec.md:451` (PD-208). The caller's next move is `PUT /attendance/{id}`, which is why
+   * the details carry the existing record's id and `version`.
+   */
+  AttendanceRecordExists: 'AttendanceRecordExists',
 } as const
 
 /**

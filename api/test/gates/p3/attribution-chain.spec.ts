@@ -1,7 +1,12 @@
 import { RESOLUTION_KINDS_BY_QUEUE_KIND, RESOLUTION_REF_FIELD } from '@tajwal/contracts'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createAttributionService } from '../../../src/operations/attendance/index.js'
-import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
+import {
+  defaultLegalEntityId,
+  seedContractFixture,
+  seedOrgFixture,
+  seedPersonFixture,
+} from '../../fixtures/p1/index.js'
 import { seedAssignmentFixture, seedPatternFixture, seedShiftTypesFixture } from '../../fixtures/p2/index.js'
 import {
   seedAttendanceRuleLayer,
@@ -314,13 +319,18 @@ type QueueItemRow = {
   escalates_to_role_id: string | null
   queue_sla_rule_id: string | null
   blocks_close: boolean
+  /** FAL-3 (PD-196): `period = entry_date.slice(0, 7)`, on every kind. */
+  period: string | null
+  /** FAL-3 (PD-196): set explicitly, never left to the column's own DEFAULT. */
+  legal_entity_id: string
 }
 
 /** Every column STEP 4 asserts on, off `review_queue_item` (`0302_review_queue.sql`) by id. */
 async function queueItemById(id: string): Promise<QueueItemRow | undefined> {
   const { rows } = await ownerPool().query<QueueItemRow>(
     `SELECT id, kind, status, person_id, subject_ref, evidence, candidates,
-            due_at::text, escalates_to_role_id, queue_sla_rule_id, blocks_close
+            due_at::text, escalates_to_role_id, queue_sla_rule_id, blocks_close,
+            period, legal_entity_id
        FROM review_queue_item
       WHERE id = $1`,
     [id],
@@ -984,5 +994,19 @@ describe('STEP 4 · none of the first three steps answers — attribution_ambigu
     expect(item.queue_sla_rule_id).not.toBeNull()
     // `queue.ts:50-58`: exactly two of twenty kinds block a close, and this is not one of them.
     expect(item.blocks_close).toBe(false)
+    // FAL-3 (PD-196): every kind sets `period` from the entry date and `legal_entity_id`
+    // explicitly — `pairing.service.ts:274-275, 287-288, 302-303`'s own precedent, applied
+    // to `attribute()`'s own raise. `period` is the falsifier: `0302:36-37`'s column
+    // DEFAULT has no opinion about it, so this assertion can only pass if the writer sets
+    // it. `legal_entity_id` DEFAULTS to `default_legal_entity_id()` (`0302:36-37`), and
+    // every fixture below runs in that same entity — so a writer that binds NOTHING would
+    // also pass this line. It stays, as a schema-shape control (PD-196 still names the
+    // obligation), but only a foreign-entity write — `tenancy-probe.spec.ts`'s probes —
+    // can actually falsify whether the bind is explicit.
+    expect(item.period, 'PD-196 — period = entry_date.slice(0, 7)').toBe(ENTRY_DATE.slice(0, 7))
+    expect(
+      item.legal_entity_id,
+      'PD-196 — a schema-default control only (see the comment above); not a falsifier on its own',
+    ).toBe(await defaultLegalEntityId())
   })
 })

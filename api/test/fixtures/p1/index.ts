@@ -353,6 +353,17 @@ export type SeedSiteGeoOptions = {
   /** Omitted or null = the site has no coordinates. Both or neither — never one. */
   lat?: number | null
   lng?: number | null
+  /**
+   * Defaults to `defaultLegalEntityId()`, exactly today's behaviour, so every caller that
+   * omits it is byte-identical in effect. Reaches the SITE row's own `legal_entity_id`
+   * column only. When omitting `clientId` too, the auto-seeded `client` row (via
+   * `seedOrgFixture()`, which takes no such option) still lands in the DEFAULT entity —
+   * `site.client_id` carries no cross-entity check against `site.legal_entity_id`, so a
+   * caller that wants a site genuinely scoped to a second entity should pass `clientId`
+   * explicitly (P3-T29's `seedSecondLegalEntity()` names the id; any existing client id is
+   * enough to satisfy the FK).
+   */
+  legalEntityId?: string
 }
 
 /**
@@ -376,7 +387,9 @@ export type SeedSiteGeoOptions = {
  *   · `client_id` is NOT NULL REFERENCES `client(id)` (`0101:107`); when the caller does
  *     not name one this seeds the default org and uses its client, the way
  *     `seedCycleFixture` does in p2.
- *   · `legal_entity_id` and `timezone` are left to their defaults (`0101:106, 115`).
+ *   · `legal_entity_id` (P3-T29/A6) takes `options.legalEntityId ?? defaultLegalEntityId()`
+ *     — the SITE row's own column only, never `client_id`'s owning entity; `timezone` is
+ *     left to its default (`0101:115`).
  *   · `geo_lat`/`geo_lng` are `NUMERIC(9, 6)` and not floats — INV-5's schema scan
  *     rejects every floating-point column in this database without asking what it
  *     measures. The `number` this takes is written as a six-decimal STRING so the value
@@ -418,7 +431,7 @@ export async function seedSiteGeoFixture(options: SeedSiteGeoOptions): Promise<{
      RETURNING id`,
     [
       id,
-      await defaultLegalEntityId(),
+      options.legalEntityId ?? (await defaultLegalEntityId()),
       clientId,
       options.code,
       options.nameAr ?? `موقع ${options.code}`,

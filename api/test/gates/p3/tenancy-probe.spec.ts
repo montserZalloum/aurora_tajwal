@@ -1,10 +1,13 @@
 import { AUTHORIZATION_DOCUMENT_PART } from '@tajwal/contracts'
-import type { ErrorEnvelope } from '@tajwal/contracts'
+import type { ApplyPasteInput, ErrorEnvelope, PasteDiffPreview, PasteInput } from '@tajwal/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
-import { seedContractFixture, seedOrgFixture } from '../../fixtures/p1/index.js'
+import { seedContractFixture, seedOrgFixture, seedSiteGeoFixture } from '../../fixtures/p1/index.js'
+import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import {
+  ensureDeviceFixture,
   ensureSyncDeviceClientFixture,
+  seedAttendanceRecordFixture,
   seedImportBatchFixture,
   seedPunchEventsFixture,
   seedReferenceSliceFixture,
@@ -508,6 +511,218 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
           'bound EXPLICITLY to the resolved department\'s own entity — never the column DEFAULT (which is entity 1)',
         ).toBe(second.id)
       })
+    })
+  })
+
+  /**
+   * B4 (PD-191, ORCHESTRATION §2.5 A) — the probes for every by-id route sub-wave C
+   * registers, added RED before any of P3-T11a/T11b/T11c/T12a/T12b dispatches, exactly as
+   * P3-T29 did for wave 1A and sub-wave B's routes above. This describe registers NO route
+   * itself (the task's own "Tenancy" line).
+   *
+   * EVERY PROBE HERE CARRIES A CONTROL FIRST, but of a different shape than the nine landed
+   * probes above: those routes are already registered, so their control proves a SUCCESS
+   * status; these routes are not registered yet, so the control instead asserts the FUTURE
+   * fact — `!== 404` — which today's real answer (404, unregistered) fails. That failure IS
+   * this section's sanctioned red (ORCHESTRATION §2.5 A: "a 404 on an unregistered route"),
+   * and it is why the foreign-entity assertion below each control never runs today — same
+   * shape as every other T08/T11/T12 falsifier in this wave, documenting tomorrow rather
+   * than describing today.
+   */
+  describe('sub-wave C — routes that land in this wave (red until they do)', () => {
+    it('PUT /api/attendance/{id} — CONTROL then the foreign call (red until P3-T11b lands)', async () => {
+      const contract = await seedContractFixture()
+      if (contract.departmentId === null) {
+        throw new Error('fixture bug: seedContractFixture returned a NULL departmentId')
+      }
+      const record = await seedAttendanceRecordFixture({
+        employmentContractId: contract.id,
+        departmentId: contract.departmentId,
+        entryDate: '2026-08-19',
+        deviceSeconds: 8 * 3_600,
+      })
+      const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'T29PROBE9' })
+      // adjustRecordSchema (record.ts:418-508): kind excludes only 'grace' — 'correction'
+      // needs no BR-16 note.
+      const body = {
+        kind: 'correction',
+        to_seconds: { seconds: 8 * 3_600 + 900 },
+        reason_code_id: reasonCodeId,
+        expected_version: record.version,
+      }
+
+      const control = await app.asStaff()
+      const controlResponse = await control.agent.put(`/api/attendance/${record.id}`).send(body)
+      expect(
+        controlResponse.status,
+        'route not registered yet — red for the right reason until P3-T11b/T11c/T12a/T12b lands',
+      ).not.toBe(404)
+
+      const { agent } = await app.asStaffOf(second.id)
+      const response = await agent.put(`/api/attendance/${record.id}`).send(body)
+      expectTenancy404(response, 'PUT /api/attendance/{id}')
+    })
+
+    it('POST /api/attendance/{id}/accept-out-of-roster — CONTROL then the foreign call (red until P3-T11b lands)', async () => {
+      const contract = await seedContractFixture()
+      if (contract.departmentId === null) {
+        throw new Error('fixture bug: seedContractFixture returned a NULL departmentId')
+      }
+      // No seedRosterCoverFixture call: with no roster at all for this contract/date, 0301's
+      // statement trigger lands out_of_roster = true — the precondition this route exists
+      // for (record.ts:549-552, acceptOutOfRosterSchema).
+      const record = await seedAttendanceRecordFixture({
+        employmentContractId: contract.id,
+        departmentId: contract.departmentId,
+        entryDate: '2026-08-20',
+        deviceSeconds: 8 * 3_600,
+      })
+      expect(
+        record.outOfRoster,
+        'accept-out-of-roster only means something on an out-of-roster record',
+      ).toBe(true)
+      const body = { reason_code_id: null, note: null }
+
+      const control = await app.asStaff()
+      const controlResponse = await control.agent
+        .post(`/api/attendance/${record.id}/accept-out-of-roster`)
+        .send(body)
+      expect(
+        controlResponse.status,
+        'route not registered yet — red for the right reason until P3-T11b/T11c/T12a/T12b lands',
+      ).not.toBe(404)
+
+      const { agent } = await app.asStaffOf(second.id)
+      const response = await agent.post(`/api/attendance/${record.id}/accept-out-of-roster`).send(body)
+      expectTenancy404(response, 'POST /api/attendance/{id}/accept-out-of-roster')
+    })
+
+    it('POST /api/attendance/paste/{diff_id}/apply — a REAL, minted diff id: CONTROL (preview), the foreign apply, then the same-entity apply proving the diff was real (red until P3-T11c lands)', async () => {
+      // B2 (review): there is no `paste_diff` table — the diff is server-HELD state, not a
+      // row — so an unminted id could only ever 404 for "no such diff", proving nothing about
+      // tenancy. The id is therefore minted for real: entity-1 seeds a covered record and
+      // PREVIEWS a paste over it (the same shape paste-diff-applies-nothing.spec.ts:280-330,
+      // grid.ts:436-469 use), and `diff.diff_id` from that 200 is what both the foreign and
+      // the same-entity apply below spend.
+      const PERIOD = '2026-08'
+      const D_ANCHOR = 22
+      const ENTRY_DATE = '2026-08-22'
+
+      const contract = await seedContractFixture()
+      if (contract.departmentId === null) {
+        throw new Error('fixture bug: seedContractFixture returned a NULL departmentId')
+      }
+      await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8 })
+      await seedAttendanceRecordFixture({
+        employmentContractId: contract.id,
+        departmentId: contract.departmentId,
+        entryDate: ENTRY_DATE,
+        deviceSeconds: 8 * 3_600,
+        payableSeconds: 8 * 3_600,
+      })
+
+      const pasteBody: PasteInput = {
+        department: contract.departmentId,
+        period: PERIOD,
+        anchor: { employment_contract_id: contract.id, day: D_ANCHOR },
+        // A numeric cell over the seeded 8 h record's own day — a `change` row.
+        block: [['9']],
+        exceptions_only: false,
+      }
+
+      // CONTROL (preview): entity-1, must not 404 — and, once the route exists, previewing
+      // never writes (CONVENTIONS §4), so this is safe to assert as a real 200.
+      const control = await app.asStaff()
+      const previewResponse = await control.agent.post('/api/attendance/paste').send(pasteBody)
+      expect(
+        previewResponse.status,
+        'route not registered yet — red for the right reason until P3-T11b/T11c/T12a/T12b lands',
+      ).not.toBe(404)
+      expect(previewResponse.status, `preview: got ${previewResponse.status}`).toBe(200)
+      const diff = previewResponse.body as PasteDiffPreview
+
+      const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'T29PROBEPASTE' })
+      const applyBody: ApplyPasteInput = {
+        reason_code_id: reasonCodeId,
+        note: null,
+        expected_change_count: diff.totals.change,
+      }
+
+      // The foreign apply, against the REAL minted diff.
+      const { agent } = await app.asStaffOf(second.id)
+      const response = await agent.post(`/api/attendance/paste/${diff.diff_id}/apply`).send(applyBody)
+      expectTenancy404(response, 'POST /api/attendance/paste/{diff_id}/apply')
+
+      // Proves the diff was real, not an artefact of a bad id: the SAME entity-1 session
+      // applying the SAME diff must not 404 either. Its own status (200? 409 on a second
+      // apply of an already-spent diff?) is T11c's territory, not this probe's — only "not
+      // 404" is asserted.
+      const sameEntityResponse = await control.agent
+        .post(`/api/attendance/paste/${diff.diff_id}/apply`)
+        .send(applyBody)
+      expect(
+        sameEntityResponse.status,
+        'the diff was real — its own status is P3-T11c\'s, only NOT 404 is asserted here',
+      ).not.toBe(404)
+    })
+
+    it('POST /api/devices/{id}/pull — CONTROL then the foreign call (red until P3-T12b lands)', async () => {
+      const org = await seedOrgFixture()
+      const device = await ensureDeviceFixture('T29-PROBE-PULL-DEVICE', { siteId: org.siteId })
+      // triggerDevicePullSchema (device.ts:240-244): strictObject({ period }), nullable,
+      // default null — an empty body is the whole legal request.
+      const body = {}
+
+      const control = await app.asStaff()
+      const controlResponse = await control.agent.post(`/api/devices/${device.id}/pull`).send(body)
+      expect(
+        controlResponse.status,
+        'route not registered yet — red for the right reason until P3-T11b/T11c/T12a/T12b lands',
+      ).not.toBe(404)
+
+      const { agent } = await app.asStaffOf(second.id)
+      const response = await agent.post(`/api/devices/${device.id}/pull`).send(body)
+      expectTenancy404(response, 'POST /api/devices/{id}/pull')
+    })
+
+    it('PUT /api/travel-matrix — FAL-7 (PD-223): CONTROL, then both directions of a cross-entity pair (red until P3-T12a lands)', async () => {
+      const siteA = await seedSiteGeoFixture({ code: 'T29-PROBE-TM-A' })
+      const siteB = await seedSiteGeoFixture({ code: 'T29-PROBE-TM-B' })
+      const body = { pairs: [{ site_a: siteA.id, site_b: siteB.id, minimum_minutes: 60 }] }
+
+      const countRows = async (): Promise<string> => {
+        const { rows } = await ownerPool().query<{ n: string }>(
+          'SELECT count(*)::text AS n FROM travel_time_matrix',
+        )
+        return rows[0]?.n ?? '0'
+      }
+
+      // CONTROL: the same entity-1 pair, as an entity-1 session, must not 404.
+      const control = await app.asStaff()
+      const controlResponse = await control.agent.put('/api/travel-matrix').send(body)
+      expect(
+        controlResponse.status,
+        'route not registered yet — red for the right reason until P3-T11b/T11c/T12a/T12b lands',
+      ).not.toBe(404)
+
+      // B1 (review): the CONTROL itself writes a real row once P3-T12a lands — a bare
+      // `count(*) = '0'` asserted after it can never be green. The baseline for the two
+      // cross-entity assertions below is therefore taken AFTER the control, not before it.
+      const baseline = await countRows()
+
+      // Direction 1 (PD-223): two entity-1 sites, requested by a SECOND-entity session.
+      const { agent: secondAgent } = await app.asStaffOf(second.id)
+      const foreignCaller = await secondAgent.put('/api/travel-matrix').send(body)
+      expectTenancy404(foreignCaller, 'PUT /api/travel-matrix (foreign caller, two entity-1 sites)')
+      expect(await countRows(), 'the foreign-caller attempt wrote no row').toBe(baseline)
+
+      // Direction 2 (PD-223, A6): an entity-1 caller pairing an entity-1 site with a site
+      // that lives in the SECOND entity (seedSiteGeoFixture's own legalEntityId option).
+      const foreignSite = await seedSiteGeoFixture({ code: 'T29-PROBE-TM-C', legalEntityId: second.id })
+      const crossBody = { pairs: [{ site_a: siteA.id, site_b: foreignSite.id, minimum_minutes: 45 }] }
+      const foreignSiteResponse = await control.agent.put('/api/travel-matrix').send(crossBody)
+      expectTenancy404(foreignSiteResponse, 'PUT /api/travel-matrix (entity-1 caller, one foreign site)')
+      expect(await countRows(), 'the foreign-site attempt wrote no row either').toBe(baseline)
     })
   })
 })

@@ -103,8 +103,8 @@ import { ownerPool } from '../../setup.js'
  * (`GET /api/attendance/person-month`, `POST /api/attendance/{id}/accept-out-of-roster`) and
  * 404s in the real envelope today: `AttendanceGridModule` is registered EMPTY
  * (`attendance-grid.module.ts:20`), so no controller exists to reach `GridService`, whose
- * `acceptOutOfRoster` method (`operations/attendance/index.ts:444-448`) is owed by P3-T11 —
- * `createGridService()` (`grid.factories.ts:6-8`) throws `owedBy('GridService', 'P3-T11')`
+ * `acceptOutOfRoster` method (`operations/attendance/index.ts:444-448`) is owed by P3-T11b —
+ * `createGridService()` (`grid.factories.ts:7-8`) throws `owedBy('GridService', 'P3-T11a')`
  * the instant it is called, which is WHY the controller cannot exist yet, not a second,
  * independent failure. Every `expect` before an HTTP call in `it()` below is real, seeded,
  * and green; every line after asserts the FUTURE 200 and its payload, never a bare
@@ -115,9 +115,10 @@ import { ownerPool } from '../../setup.js'
  *
  * Clause 2 calls `drainAttendanceOutOfRoster(tx)` directly (no HTTP surface — spec §4 gives
  * it none, same reason `escalateOverdueQueueItems` has none) and it throws the instant it is
- * called: `notImplemented('drainAttendanceOutOfRoster', 'P3-T11', …)`
- * (`operations/attendance/index.ts:548-550, :560-562`) reads "drainAttendanceOutOfRoster is
- * not implemented yet — P3-T11 owes it (operations/attendance/index.ts)".
+ * called: `notImplemented('drainAttendanceOutOfRoster', 'P3-T11c', …)` — moved out of the
+ * barrel before sub-wave C (PD-180's shape), now in
+ * `grid/out-of-roster-drain.ts:27-29, :39-41` — reads "drainAttendanceOutOfRoster is not
+ * implemented yet — P3-T11c owes it (operations/attendance/grid/out-of-roster-drain.ts)".
  *
  * ## The harness
  *
