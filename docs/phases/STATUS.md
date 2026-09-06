@@ -20,6 +20,8 @@ Status values: `not started` · `in progress (last green: P<n>-T<nn>)` · `parti
 
 Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer: kimi-k3 | sonnet-5 | opus-5 (orchestrator did it directly)> · <commit> · <one-line note>`
 
+2026-09-06 09:15 · P3-FIX-03 · opus-5 (orchestrator did it directly) · 4179ffb · PD-166 — `c6:583`, `c9:325` and `inv-18:455` asserted the error envelope above the `.toBe(200)` they exist to flip, so all three would have INVERTED instead of turning green; guarded on `!== 200`, the shape `assertSanity` already ships. Also struck two stale `tasks.md` cells (T05 was told to port the PD-105 defect; c2/c9 were assigned to T06, which imports neither)
+2026-09-06 10:05 · P3-FIX-04 · opus-5 (orchestrator did it directly) · cf113a0 · PD-167…PD-172, four of six drafts refuted by adversarial review; `0307_import_batch_physical_rows.sql`; `IngestContext.physicalRows?`; `rows_rejected` settled; `c6`'s manual-pair test seeded the ticket it claims to close; `inv-18`'s `quarantined[0]` assertion was vacuous on an empty array. api suite 2,833 / 118, every file identical to baseline but inv-05 (a load flake, now green)
 2026-09-02 10:30 · P0-T01 · opus-5 (orchestrator did it directly) · ee11ed9 · pnpm workspace, PostgreSQL 16 compose, NestJS 11 api skeleton, packages/contracts + packages/seed-data (PD-7 move); install · db:up · typecheck · lint · test · app build · api boot all green
 2026-09-02 10:35 · P0-T02 · opus-5 (orchestrator did it directly) · 7263268 · db platform: migration runner (checksum-locked, advisory-locked, one transaction each), migrations 0001–0003, app role with no DELETE grant, platform/time.ts (Asia/Amman, asOf, excludeOverlap), test harness against tajwal_test; 8/8 platform specs green, db:reset rebuilds both databases from scratch
 2026-09-02 10:45 · P0-T03 · opus-5 (orchestrator did it directly) · 138786f · Money/Hours contract with throwing bodies, 17 contract specs + INV-5 suite + lint:money skeleton and 14 fixtures; RED by design — `pnpm gate` stays red until P0-T05 implements them (CONVENTIONS §7 sanctions `tests (red)` commits)
@@ -105,6 +107,49 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 
 2026-09-04 19:45 · P3-T03a · opus-5 orchestrator (the rulings, the permission matrix, every fix) + eight implementer lanes and eight Opus reviewers across three workflows · 71e4da3 · **T03 was blocked on rulings its own plan documents contradicted each other on, so T03 is split: T03a is the shared surface, T03b writes the 62 specs.** The 44-finding contradiction ledger was re-verified against the tree by nine lanes and adversarially critiqued by nine more — 18 agents, ~1,070 tool calls, zero writes. **Not one finding was overturned: 13 upheld, 31 amended in detail — but NINE of the ledger's own recommended resolutions did not survive verification.** Landed: PD-128…PD-164 (37 rulings), nineteen new `gate.md` §2a rows and a new §3a, `spec.md` §2.6's pseudocode rewritten, `tasks.md` gaining a T03a/T03b split and six re-assignments, the contracts corrections, the corpus regenerated through `extract.py`, nineteen fixture helpers across `p0/p1/p2/p3/corpus`, the module surface (barrel + 9 factories + 6 empty modules), and the thirteen attendance permission codes with their 130 matrix rows. Gate green **twice consecutively**: contracts 41, api **101 files / 2,723 tests**, app 37/726
 2026-09-06 06:30 · P3-T03b · sonnet-5 (62 writing lanes) + opus-5 (62 adversarial critics, 47 rework lanes) · `cde5536`…`d30650a`, twelve commits · **the 62 failing specs — 32,656 lines, 366 tests: 239 red and 127 green, zero fixture errors.** Twelve waves, three lanes at a time, each file written by a Sonnet lane on its own test database (`tajwal_test_l1`…`l6` — the «one vitest at a time» rule is why), re-run and read back against PD-128…PD-164 by an Opus critic, and reworked from the critic's evidence. **47 of 62 files needed rework and the critics paid for themselves many times over**; the recurring defect was never a wrong answer but an unfalsifiable one — an assertion that could not fail. The last wave was finished from a second session (`d30650a`) after this one's workflow hit a retry storm; see the handoff
+
+## Wave 1A's preparation (6 Sep 2026) — four readers, a critic, and four rulings that were wrong
+
+The nine wave-1 lanes are dispatched three at a time. Sub-wave A is **T05, T06, T07** — the three
+that depend only on T03 and whose file sets are disjoint. Before dispatch, five agents read the
+seventeen spec files those lanes own, the contracts, the migrations and PD-128…PD-165; a critic
+then verified every claim against the tree. **The critic's job was to find what would make the
+wave fail, and it found five things.** Three of them were defects in the tree, not in the plan.
+
+**Two spec files could not be made green by any implementation, and a third asserted nothing.**
+`c6:583`, `c9:325` and `inv-18:455` each assert the five-key ERROR envelope UNCONDITIONALLY,
+above the `.toBe(200)` they exist to flip — so the day P3-T05 registers those routes each file
+fails on the envelope line and **inverts instead of turning green**. This is P3-T03b's own
+«inverse defect» surviving its critics in three files at once, and `inv-18:446-448` says the
+false thing in words: «they hold on both sides of the red/green transition». Separately,
+`c6`'s manual-pair test ends on «`resolved_review_item_id` is not null — the unpaired_punch item
+this repair closed» with no such item anywhere in its world (a correct endpoint returns null),
+and `inv-18`'s cleaning-report test reads `body.quarantined[0]` and asserts both ids are «not
+null» — which on an empty array is `expect(undefined).not.toBeNull()`, and **passes**. All three
+fixed in `4179ffb` (PD-166) and `cf113a0`, because an implementer may not edit a spec.
+
+**Four of the six rulings the orchestrator drafted were wrong.** Each was sent to an adversarial
+reviewer told to refute it, and settled by a synthesiser that spot-checked both against the tree:
+
+| Draft | Outcome |
+|---|---|
+| `clean()` is «station B in full» — resolution, cleaning and pairing | **REFUTED** (PD-167). Three passes: resolve → clean → pair, an order the schema's own COMMENTs state. `c2` is the decisive witness: it seeds no identity and still requires `noise_pairs_discarded === 1` |
+| both pairing rules persist; the second reconciles | **REFUTED** (PD-168). Unimplementable — no DELETE grant, no `status`/`run_no` on `punch_pair`. `naive` writes nothing |
+| `physical_rows` lives in the `cleaning_report` JSONB | **REFUTED** (PD-169). That JSONB's EMPTINESS is the «has cleaning run?» signal. Real column, `0307`; T20's indexes move to `0308` |
+| T05 registers the two `/punches` routes, and they are greenable | **REFUTED as one sentence** (R-I). True in substance, but it needed splitting into five, and it surfaced the two vacuous assertions above |
+| `row_count` is distinct source rows | **NARROWED** (PD-171) — the all-or-nothing fallback undercounts a mixed batch |
+| T05's `ingest()` forms the `filo_row` pair | **CONFIRMED** (R-C), with every column it must set |
+
+**Two more things nobody owned.** `c2-noise-pair.spec.ts` sat in no lane's cell — struck from T06
+because it imports no T06 symbol, never picked up by T05 or T07 — and it is *the only spec that
+proves the `filo_row` pair the importer forms*. `pairing-rate.spec.ts` was in no cell either,
+though it is the file that proves clean-then-pair composes. Both assigned in `tasks.md`.
+
+**What this cost and what it bought.** Five reader agents and five refuters, about two hours of
+wall clock, and two orchestrator commits before a single line of implementation. Against that:
+three specs that would have inverted mid-wave with no legal move for the lane that met them, a
+`clean()` written to the wrong shape in the largest lane of the phase, a migration collision on
+`0307`, and a `row_count` defect that passes every test its own lane can run.
 
 ## P3-T04's four seed lanes (4 Sep 2026) — and what reviewing them found
 
@@ -1211,11 +1256,28 @@ second by a positive control whose comment named the trap it was written against
 right in aggregate and wrong in every part.** Carried-forward item 21 is the same shape waiting for
 phase 3, and it was found by asking that exact question of this gate.
 
-## Where the next session resumes (phase 3 — the whole test frame is written and red)
+## Where the next session resumes (phase 3 — wave 1A is dispatched)
 
-> **P3-T03b HAS LANDED. All 62 spec files exist. The next task is P3-T05 — and for the first
-> time in this phase, an implementer lane has failing tests to build against rather than a
-> brief describing them.** Wave 1 is T05…T13, nine lanes, three at a time (`tasks.md`).
+> **Wave 1A (P3-T05, P3-T06, P3-T07) was dispatched 6 Sep 2026 at 10:20** after two orchestrator
+> commits of preparation — `4179ffb` (P3-FIX-03) and `cf113a0` (P3-FIX-04). If this session died
+> mid-wave, read *Wave 1A's preparation* above first: it records four rulings the orchestrator
+> drafted WRONG and an adversarial pass corrected, and re-deriving them is the expensive part.
+> The briefs, the settled rulings and the four reader reports are in the session scratchpad under
+> `briefs/`; `RULINGS.md` is the one that must survive — its content is PD-166…PD-172.
+>
+> Sub-wave B is **T09, T10, T13** (independent of T07); sub-wave C is **T08, T11, T12** (T08
+> needs T07). Wave 2 is the screens, T14 first.
+
+**The api-suite baseline every lane is measured against**: `2,833 passed / 118 failed` at
+`cf113a0`, on `pnpm -C api exec vitest run` with nothing else running. `pnpm gate` is RED BY
+DESIGN for the whole of phase 3 — those 118 are the specs phase 3 has not implemented yet — so it
+is not a pass/fail signal until T22. Per-file baselines are in the scratchpad
+(`baseline-red-files.txt`), and regenerating one is a single vitest run.
+
+**`inv-05.spec.ts` is a load flake, not a regression.** It went red once in a full-suite run and
+green alone, twice. Each of its 21 tests shells out to the money linter as a subprocess, so under
+full-suite load one can exceed the timeout. If it is the only red outside the phase-3 set, re-run
+it alone before believing it.
 
 **What P3-T03b delivered.** 62 files, 32,656 lines, 366 tests: **239 red and 127 green, zero
 fixture errors.** Twelve commits, `cde5536`…`d30650a`. Every red is a 404 on a route nothing
