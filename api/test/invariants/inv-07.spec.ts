@@ -597,6 +597,10 @@ describe('INV-7 · no record = no row; blank is not zero (gate.md:40, PRD-INV-7)
 
       const body = response.body as {
         totals: { recorded_days: number; zero_days: number; unaccepted_out_of_roster_days: number }
+        rows: ReadonlyArray<{
+          employment_contract_id: string
+          cells: ReadonlyArray<{ date: string; payable_seconds: { seconds: number } | null; hours: string | null }>
+        }>
         person_days: ReadonlyArray<{
           date: string
           payable_seconds: { seconds: number } | null
@@ -604,6 +608,21 @@ describe('INV-7 · no record = no row; blank is not zero (gate.md:40, PRD-INV-7)
           claimant_contract_count: number
         }>
       }
+
+      // THE CONTRACT ROW'S OWN CELLS, not only the person_days summary (added 7 Sep 2026 by the
+      // orchestrator after the §2.5 B kill pass: mutating the cell to render a blank day as
+      // `{ seconds: 0 }` left this file GREEN, because nothing below read `rows[].cells`). The
+      // same distinction, one level down: D1 is a recorded zero, D2 is no record at all.
+      const cellsOf = body.rows.flatMap((row) => row.cells)
+      const d1Cell = cellsOf.find((cell) => cell.date === D1)
+      expect(d1Cell, `no cell for ${D1}`).toBeDefined()
+      expect(d1Cell?.payable_seconds, 'D1 cell: a recorded zero is an object, never null').not.toBeNull()
+      expect(d1Cell?.payable_seconds?.seconds).toBe(0)
+      expect(d1Cell?.hours, 'D1 cell: a recorded zero renders as "0", never blank').toBe('0')
+      const d2Cell = cellsOf.find((cell) => cell.date === D2)
+      expect(d2Cell, `no cell for ${D2}`).toBeDefined()
+      expect(d2Cell?.payable_seconds, 'D2 cell: no record renders as null, never as a recorded zero').toBeNull()
+      expect(d2Cell?.hours, 'D2 cell: no record renders as null hours, never "0"').toBeNull()
 
       const d1 = body.person_days.find((entry) => entry.date === D1)
       expect(d1, `no person_days entry for ${D1}`).toBeDefined()

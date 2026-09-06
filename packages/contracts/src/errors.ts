@@ -251,6 +251,21 @@ export const DOMAIN_ERROR_CODES = {
    * the details carry the existing record's id and `version`.
    */
   AttendanceRecordExists: 'AttendanceRecordExists',
+  /**
+   * The §2.8 fold produced a negative base: Σ adjustments subtracts more than the record's
+   * rounded `device_seconds` holds. 409, with `details` naming the record, the base and the
+   * ordinal of the adjustment that crossed zero.
+   *
+   * It is NOT clamped to 0. `payable_seconds = 0` is a RECORDED zero-hour day (INV-7,
+   * `0301:15-16`, `spec.md:379`) and PD-153 already counts three distinct meanings the value
+   * carries; folding an arithmetic contradiction into it puts a fourth on the grid that no
+   * operator can tell from a real zero. `CHECK (payable_seconds >= 0)` (`0301:46-47`) is the
+   * second line of defence, not the first — the raw 23514 has no pg mapping in the envelope
+   * filter and renders as a 500. 409 and not 500 because the state is reachable by a LEGITIMATE
+   * operator action (a re-attribution or a later `rounding` rule moving the base under a standing
+   * `correction`) and that actor can act on the refusal (PD-229).
+   */
+  PayableWentNegative: 'PayableWentNegative',
 } as const
 
 /**

@@ -381,6 +381,23 @@ export interface AttributionService {
  * are potential court evidence (FR-ATT-14, AD-3).
  */
 export interface PayableService {
+  /**
+   * PRECONDITION: `recordId` is TRUSTED. `loadRecord` (`records/payable.service.ts`) is a bare
+   * `WHERE ar.id = $1` and takes the entity from the joined contract, so this method scopes
+   * NOTHING. Every caller MUST have resolved the id under its own legal-entity predicate first —
+   * `grid/grid-support.ts`'s `scopedByLegalEntity` online, the batch's entity on the ingestion
+   * path. Passing an HTTP path id straight through is a cross-entity WRITE of `payable_seconds`,
+   * past `attendance_payable_only_by_layer()`, not merely a cross-entity read (PD-237).
+   *
+   * Enforced today by `api/test/gates/p3/tenancy-probe.spec.ts`'s probes for T11b's two by-id
+   * routes ONLY. A new caller — T11c's paste-apply, P3-T24c's pipeline call — owes its own probe
+   * (PD-179).
+   *
+   * Not widened to take a scope, deliberately: `WriteContext` carries no legal entity at all, so a
+   * `WriteContext | ScopeContext` union would have a dead arm the compiler could not catch; and
+   * `payable()` is a STATION, so once P3-T24c calls it from `upload()` there is no request context
+   * to pass and the pipeline would have to synthesise a fake one.
+   */
   payable(recordId: string): Promise<PayableTrace>
 }
 
@@ -394,8 +411,15 @@ export interface PayableService {
  * badge-sharing or clock-drift explanation exists and only a human has it.
  */
 export interface AlertsService {
-  personDay(personId: string, entryDate: string): Promise<readonly PersonDayAlert[]>
-  geographic(personId: string, entryDate: string): Promise<GeographicCheckOutcome>
+  /**
+   * The legal entity is a PARAMETER, never read out of the data: both reads key on `person_id`,
+   * which is global (`0103:32`), and `employment_contract` (`0103:145-146`) carries its own
+   * independent `legal_entity_id` with no composite FK to the person's, so one person's rows can
+   * span entities and `rows[0]` would decide the ticket's entity — and its SLA — by physical row
+   * order (PD-231). Every read inside is `AND legal_entity_id = $n`.
+   */
+  personDay(personId: string, entryDate: string, legalEntityId: string): Promise<readonly PersonDayAlert[]>
+  geographic(personId: string, entryDate: string, legalEntityId: string): Promise<GeographicCheckOutcome>
 }
 
 /* ────────────────────────────────────────────────────── T09 · the review queue */

@@ -97,7 +97,10 @@ export const gridQuerySchema = z.strictObject({
    * client (§2.9). Filtering narrows the ROWS; it never narrows the totals, which
    * stay over the full department (INV-9).
    */
-  exceptions_only: z.boolean().default(false),
+  exceptions_only: z.preprocess(
+    (v) => (v === undefined ? undefined : v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
+    z.boolean().default(false),
+  ),
 })
 export type GridQuery = z.infer<typeof gridQuerySchema>
 
@@ -171,8 +174,9 @@ export type GridCell = {
   /**
    * DS-59. TWO SOURCES, AND THEY ARE NOT THE SAME LOCK: the column is locked when the
    * period is closed (`GridResponse.locked_days`), and a single cell is locked when
-   * its own sheet has been signed (§5, T-2: after signing, the sheet is DS-59 locked)
-   * or its record has left `captured`. So a cell can be locked in an open column, and
+   * its own sheet has been signed (§5, T-2: after signing, the sheet is DS-59 locked) —
+   * that is the ONLY cell lock in phase 3 (PD-143; the «record has left `captured`» clause
+   * that used to stand here was PD-143's overturned reading, PD-244). So a cell can be locked in an open column, and
    * the header must read `locked_days` while the cell reads this. The prototype
    * derives both from one hardcoded expression and reads neither.
    */
@@ -352,10 +356,14 @@ export type GridPersonAlert = {
 /** One person: the header row, its alerts, its totals, and its contracts. */
 export type GridPersonGroup = {
   person_id: string
-  job_no: string
+  /** `person.master_job_number` is nullable (`0103_identity.sql:34`, UNIQUE, no NOT NULL). Null renders
+   *  as an em dash, exactly as `PersonMonthResponse.job_no` already does — `''` would be a fabricated
+   *  value INV-7 forbids for hours and forbids here for the same reason (PD-243). */
+  job_no: string | null
   name_ar: string
-  /** The site dot belongs to the GROUP header (PRD §6.4.1), which is why it is here. */
-  site_id: string
+  /** The site dot belongs to the GROUP header (PRD §6.4.1), which is why it is here. `null` when
+   *  the person's contracts sit at DIFFERENT sites — never a silently-picked first (PD-247). */
+  site_id: string | null
   /** The group's own row count — INV-9 at this level. `rows.length` may be filtered; this is not. */
   contract_count: number
   /** §2.9's person-day findings: `over_16h_person_day`, `over_24h_person_day`, and concurrency. */

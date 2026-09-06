@@ -827,7 +827,8 @@ export type PersonMonthDayCell = {
   out_of_roster_accepted: boolean
   /** No clock times behind this number; the concurrency check degraded for this day. */
   times_unknown: boolean
-  /** Closed period (phase 5). The client reads `locked_days` for the header and this per cell. */
+  /** A signed `daily_sheet` on this day (PD-143, PD-244) — the ONLY cell lock in phase 3; the closed
+   *  period is the COLUMN lock the client reads from `locked_days`. */
   locked: boolean
   /** What the roster suggested (§2.10), kept even after the value was edited. */
   suggested_seconds: SecondsObject | null

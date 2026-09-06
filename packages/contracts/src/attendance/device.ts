@@ -757,6 +757,22 @@ export type GeographicCheckOutcome =
       site_a_id: string
       site_b_id: string
     }
+  | {
+      verdict: 'not_evaluated'
+      person_id: string
+      entry_date: string
+      /**
+       * Fewer than two `attendance_record` rows on the day — there is no pair to measure. The
+       * first punch of a person's day is the ordinary case, not an error: `geographic()` is
+       * declared total over "the answers that are not findings" (this file, above), and the four
+       * pair-shaped reasons above are each a statement about a PAIR and each declare `site_a_id`
+       * and `site_b_id` non-nullable, so none of them can carry this state without lying (PD-228).
+       */
+      reason: 'insufficient_records'
+      /** The single record's site, or null when the day has no records at all. */
+      site_a_id: string | null
+      site_b_id: null
+    }
 
 /* ------------------------------------------------------- §7.7 attendance metrics */
 
