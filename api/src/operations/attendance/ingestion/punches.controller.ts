@@ -1,0 +1,67 @@
+import { Body, Controller, Get, Post, Query, Req, Res } from '@nestjs/common'
+import {
+  manualPairSchema,
+  unresolvedPunchesQuerySchema,
+  type ManualPairInput,
+  type ManualPairResult,
+  type UnresolvedPunchListResponse,
+} from '@tajwal/contracts'
+import type { HttpRequest, HttpResponse } from '../../../platform/http/http-request.js'
+import { RequirePermission } from '../../../platform/http/permission.guard.js'
+import { requestScope } from '../../../platform/http/session.guard.js'
+import { zodBody } from '../../../platform/http/validation.pipe.js'
+import { manualPair, unresolvedPunches } from './punches.service.js'
+import { notFoundOn404, writeContextFrom } from './import-support.js'
+
+/**
+ * `/api/punches` — `GET /unresolved` and `POST /pair` (`punch.ts:527-563`, `:806-869`).
+ * `attendance.punch.manage` (`authz/matrix.ts:1265-1269`): "the punch inspector: raw
+ * punches for a person-day and the pairing decisions over them" — the same code both routes
+ * carry below. `GET /` (a person's own day) and `POST /imports/{id}/rerun` are NOT registered
+ * here — no spec on this lane's list asserts either (PD-172, R-I(e)'s route list).
+ */
+@Controller('punches')
+export class PunchesController {
+  @RequirePermission('attendance.punch.manage')
+  @Get('unresolved')
+  async unresolved(
+    @Query() query: Record<string, string>,
+    @Req() request: HttpRequest,
+  ): Promise<UnresolvedPunchListResponse> {
+    // MEDIUM: hand-picking four named keys defeated `unresolvedPunchesQuerySchema`'s own
+    // `strictObject` (punch.ts:534-536, "a dropped filter on a QUEUE shows work that is not
+    // there and hides work that is") — an unrecognised key was silently dropped rather than
+    // rejected. Parse the WHOLE raw query object instead, coercing only `page` (the schema's
+    // one non-string field) so a garbled value still reaches zod as a validation failure
+    // rather than a pre-mangled `NaN`.
+    const withCoercedPage: Record<string, unknown> = { ...query }
+    if (typeof withCoercedPage['page'] === 'string' && withCoercedPage['page'] !== '') {
+      const page = Number(withCoercedPage['page'])
+      if (Number.isFinite(page)) withCoercedPage['page'] = page
+    }
+    const parsed = unresolvedPunchesQuerySchema.parse(withCoercedPage)
+    return unresolvedPunches(parsed, requestScope(request))
+  }
+
+  /** `c6:613` pins 200, not Nest's own POST default of 201: a repair over two EXISTING
+   *  punches is not the creation of a new one, and `punch_pair`'s own row is not the only
+   *  thing this answers with (`cleaning_action`, `resolved_review_item_id` ride along). */
+  @RequirePermission('attendance.punch.manage')
+  @Post('pair')
+  async pair(
+    @Body(zodBody(manualPairSchema)) body: ManualPairInput,
+    @Req() request: HttpRequest,
+    @Res({ passthrough: true }) response: HttpResponse,
+  ): Promise<ManualPairResult> {
+    try {
+      const result = await manualPair(body, writeContextFrom(request), requestScope(request))
+      response.status(200)
+      return result
+    } catch (error) {
+      // MUST-FIX (CONVENTIONS §4): a punch outside the caller's legal-entity scope is now
+      // refused by `findPunchById`'s own scoped query with the same "does not exist" message
+      // a genuinely missing id gets — a 404, never a cross-tenant write.
+      notFoundOn404(error)
+    }
+  }
+}

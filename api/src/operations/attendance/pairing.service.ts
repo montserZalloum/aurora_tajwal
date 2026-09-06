@@ -1,0 +1,334 @@
+import type pg from 'pg'
+import { ulid } from 'ulid'
+import { appPool } from '../../platform/db/pool.js'
+import { currentTx, inTransaction } from '../../platform/db/tx.js'
+import { toBusinessDate } from '../../platform/time.js'
+import { type CleaningActionWrite, writeCleaningActions } from './cleaning/cleaning-action.js'
+import { resolveCleaningParameters, resolveQueueSlaFor } from './cleaning/parameters.js'
+import { rosterWindowEndFor } from './cleaning/roster-window.js'
+import {
+  raiseQueueItems,
+  type QueueItemSla,
+  type QueueItemWrite,
+} from './cleaning/review-queue-writer.js'
+import { runPairingMachine, type FormedShift } from './cleaning/state-machine.js'
+import { loadBatchStreams, type StreamPunch } from './cleaning/streams.js'
+import type { PairingRule, PairingService, PairingSummary } from './index.js'
+
+type Queryable = Pick<pg.Pool, 'query'>
+
+/** The request's transaction when one is open (AD-7, `tx.ts`), the app pool otherwise — the
+ *  same pattern `kernel/rules/resolver.ts` uses. Every helper below reads/writes through
+ *  this rather than `appPool()` directly, so the whole of `pair()` (wrapped in
+ *  `inTransaction` below) commits or rolls back as one unit instead of leaving punch_pair
+ *  rows committed with no cleaning_action/review_queue_item naming them. */
+function queryable(): Queryable {
+  return currentTx() ?? appPool()
+}
+
+type BatchIdentity = { legalEntityId: string; siteId: string | null }
+
+async function batchIdentity(batchId: string): Promise<BatchIdentity> {
+  const { rows } = await queryable().query<{ legal_entity_id: string; site_id: string | null }>(
+    'SELECT legal_entity_id, site_id FROM import_batch WHERE id = $1',
+    [batchId],
+  )
+  const row = rows[0]
+  if (!row) throw new Error(`PairingService.pair: no import_batch found for id ${batchId}`)
+  return { legalEntityId: row.legal_entity_id, siteId: row.site_id }
+}
+
+/**
+ * Punches already claimed by a `punch_pair` this method itself did NOT author — T05's
+ * importer forms the same-day `filo_row` pair at ingest (R-C), T06 forms `filo_night_repair`
+ * pairs, and a supervisor's `manual`/`manual_pair` repair (`punches.service.ts`) forms its
+ * own. Re-pairing any of those events is a 23505 on `punch_pair_one_per_in_event` /
+ * `punch_pair_one_per_out_event`, not a silent double count, so `pair()` must skip them
+ * entirely — they never enter the machine.
+ *
+ * `pairing_method = 'state_machine'` rows — this method's OWN prior output — are
+ * DELIBERATELY NOT excluded here (PD-168's idempotency requirement): the machine re-forms
+ * them from the same input on every call, and the `INSERT … ON CONFLICT (in_event_id) …
+ * DO UPDATE` below reconciles the re-formed shift onto the row that already claims that
+ * in-event rather than raising a 23505. Excluding them instead — as an earlier version of
+ * this file did — would strip the very rows a rerun needs to see, run the machine over only
+ * the residue a first run correctly queued, and fabricate NEW pairs out of a stray check-in
+ * and a later orphan check-out that were never adjacent in the real stream.
+ */
+async function alreadyPairedPunchIds(batchId: string): Promise<Set<string>> {
+  const { rows } = await queryable().query<{ id: string }>(
+    `SELECT in_event_id AS id FROM punch_pair
+      WHERE import_batch_id = $1 AND in_event_id IS NOT NULL AND pairing_method <> 'state_machine'
+      UNION
+     SELECT out_event_id AS id FROM punch_pair
+      WHERE import_batch_id = $1 AND out_event_id IS NOT NULL AND pairing_method <> 'state_machine'`,
+    [batchId],
+  )
+  return new Set(rows.map((row) => row.id))
+}
+
+function outDateOf(shift: FormedShift): string {
+  return toBusinessDate(new Date(shift.outPunch.punchedAt))
+}
+
+/**
+ * `PairingService.pair(batchId, rule)`.
+ *
+ * PD-168: `'oldest_plausible'` persists, idempotently — the machine re-runs over the FULL
+ * kept stream (minus only the punches a DIFFERENT pairing method already claimed) on every
+ * call, and `INSERT … ON CONFLICT (in_event_id) … DO UPDATE` on the one partial unique a
+ * machine pair's own event ever touches reconciles the re-formed shift onto the existing
+ * row rather than raising a 23505. Because the input is unchanged between two calls on the
+ * same batch, the machine re-forms the IDENTICAL shifts and the reconcile is a no-op — a
+ * true second call, not merely one that avoids crashing. `'naive'` COMPUTES and returns a
+ * `PairingSummary` and writes nothing at all — no `punch_pair`, no `cleaning_action`, no
+ * `review_queue_item`.
+ *
+ * This is the ONLY writer of `punch_pair` and of the `unpaired_punch` / `orphan_out` /
+ * `over_20h_span` review-queue rows (PD-167). It must run correctly on an UNCLEANED batch —
+ * `loadBatchStreams(batchId, { keptOnly: true })` reads `cleaning_state = 'kept'`, which is
+ * every punch on a batch `CleaningEngine` never touched.
+ *
+ * The whole write half — the `punch_pair` upserts, the `cleaning_action` itemisation and the
+ * `review_queue_item` raises — runs inside ONE transaction (AD-7): a failure part-way must
+ * never leave money-bearing pairs committed with no row explaining the residue beside them.
+ */
+export class PgPairingService implements PairingService {
+  async pair(batchId: string, rule: PairingRule): Promise<PairingSummary> {
+    return inTransaction(async () => {
+      const [identity, params, alreadyPaired] = await Promise.all([
+        batchIdentity(batchId),
+        resolveCleaningParameters(batchId),
+        alreadyPairedPunchIds(batchId),
+      ])
+      const streams = await loadBatchStreams(batchId, { keptOnly: true })
+
+      const allShifts: FormedShift[] = []
+      const allOrphanOut: StreamPunch[] = []
+      const allUnpaired: StreamPunch[] = []
+
+      for (const stream of streams.values()) {
+        const candidates = stream.filter((punch) => !alreadyPaired.has(punch.id))
+        const result = runPairingMachine(
+          candidates,
+          rule,
+          params.pairingWindowHours,
+          params.maxSpanHours,
+        )
+        allShifts.push(...result.shifts)
+        allOrphanOut.push(...result.orphanOut)
+        // `overwrittenIn` is always empty under `oldest_plausible` (see state-machine.ts) —
+        // folding it in here costs that branch nothing and gives `naive`'s summary the
+        // residue PD-134 says it owns (10 end-of-stream + 80 overwritten = 90 on the July
+        // corpus, not 10).
+        allUnpaired.push(...result.orphanIn, ...result.strayIn, ...result.overwrittenIn)
+      }
+
+      const pairsCreated = allShifts.length
+      const crossesMidnight = allShifts.filter((shift) => outDateOf(shift) !== shift.entryDate).length
+      const over20hFlagged = allShifts.filter((shift) => shift.over20h).length
+
+      if (rule !== 'oldest_plausible') {
+        return {
+          rule,
+          pairs_created: pairsCreated,
+          crosses_midnight: crossesMidnight,
+          unpaired_punches_queued: allUnpaired.length,
+          orphan_outs_queued: allOrphanOut.length,
+          over_20h_spans_flagged: over20hFlagged,
+        }
+      }
+
+      // `punch_pair_order` (0300:341) is `CHECK (out_at IS NULL OR out_at > in_at)` —
+      // strictly greater. The corpus's one same-instant shift (id 32, 2026-07-21 17:15) is
+      // one of `pairsCreated` above and can never be a persisted row; it is counted, never
+      // inserted — but its two punches must not vanish with no trace (below).
+      const persistable = allShifts.filter((shift) => shift.durationSeconds > 0)
+      const zeroDuration = allShifts.filter((shift) => shift.durationSeconds === 0)
+
+      const pairIdByShift = new Map<FormedShift, string>()
+      for (const shift of persistable) {
+        const { rows } = await queryable().query<{ id: string }>(
+          `INSERT INTO punch_pair
+             (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id,
+              out_event_punched_at, in_at, out_at, entry_date, duration_seconds,
+              pairing_method, confidence, person_id, import_batch_id)
+           VALUES ($1, $2, $3, $4::timestamptz, $5, $6::timestamptz, $4::timestamptz,
+                   $6::timestamptz, $7::date,
+                   EXTRACT(EPOCH FROM ($6::timestamptz - $4::timestamptz))::int,
+                   'state_machine', 'machine', $8, $9)
+           ON CONFLICT (in_event_id) WHERE in_event_id IS NOT NULL DO UPDATE SET
+             out_event_id = EXCLUDED.out_event_id,
+             out_event_punched_at = EXCLUDED.out_event_punched_at,
+             out_at = EXCLUDED.out_at,
+             duration_seconds = EXCLUDED.duration_seconds,
+             entry_date = EXCLUDED.entry_date,
+             person_id = EXCLUDED.person_id
+           RETURNING id`,
+          [
+            ulid(),
+            identity.legalEntityId,
+            shift.inPunch.id,
+            shift.inPunch.punchedAt,
+            shift.outPunch.id,
+            shift.outPunch.punchedAt,
+            shift.entryDate,
+            shift.inPunch.personId,
+            batchId,
+          ],
+        )
+        const persistedId = rows[0]?.id
+        if (persistedId) pairIdByShift.set(shift, persistedId)
+      }
+
+      // ---- cleaning_action — this run's own itemisation (c6 calls pair() with no
+      // ---- CleaningEngine in the test at all, so pair() owes this row on its own).
+      // `writeCleaningActions` skips an insert when an identical (batch, run, rule, action)
+      // row already exists, which is what keeps this from double-itemising the SAME residue
+      // when `clean()` ran first (`pairing-rate.spec.ts`'s clean()-then-pair() composition)
+      // and what makes a second `pair()` call not re-duplicate its own prior row either. ----
+      const actions: CleaningActionWrite[] = []
+      const orphanActionIds = [...allUnpaired, ...allOrphanOut].map((punch) => punch.id)
+      if (orphanActionIds.length > 0) {
+        actions.push({
+          batchId,
+          legalEntityId: identity.legalEntityId,
+          runNo: 1,
+          rule: 'orphan',
+          action: 'queued',
+          parameterValue: `${params.pairingWindowHours} hours`,
+          ruleId: params.ruleId,
+          punchEventIds: [...new Set(orphanActionIds)],
+        })
+      }
+      const over20hActionIds = persistable
+        .filter((shift) => shift.over20h)
+        .flatMap((shift) => [shift.inPunch.id, shift.outPunch.id])
+      if (over20hActionIds.length > 0) {
+        actions.push({
+          batchId,
+          legalEntityId: identity.legalEntityId,
+          runNo: 1,
+          rule: 'over_20h_span',
+          action: 'flagged',
+          parameterValue: `${params.maxSpanHours} hours`,
+          ruleId: params.ruleId,
+          punchEventIds: [...new Set(over20hActionIds)],
+        })
+      }
+      // The one shift `punch_pair_order` refuses to hold (duration 0): never dropped
+      // silently (spec.md §2.5) — it is a same-instant in/out, the same shape §2.5's
+      // noise-pair rule discards on a CLEANED batch; on the uncleaned path this method must
+      // also support (c3, c5), it is the only station that ever sees it, so it is the one
+      // that must name it.
+      const zeroDurationIds = zeroDuration.flatMap((shift) => [shift.inPunch.id, shift.outPunch.id])
+      if (zeroDurationIds.length > 0) {
+        actions.push({
+          batchId,
+          legalEntityId: identity.legalEntityId,
+          runNo: 1,
+          rule: 'noise_pair',
+          action: 'discarded',
+          parameterValue: '0 seconds',
+          ruleId: params.ruleId,
+          punchEventIds: [...new Set(zeroDurationIds)],
+        })
+      }
+      await writeCleaningActions(queryable(), actions)
+
+      // ---- review_queue_item — the residue, with the roster's suggested out-time on the
+      // ---- unpaired_punch evidence (c6) ----
+      const slaByKind = new Map<string, QueueItemSla>()
+      for (const kind of ['unpaired_punch', 'orphan_out', 'over_20h_span'] as const) {
+        const resolved = await resolveQueueSlaFor(batchId, kind)
+        slaByKind.set(kind, {
+          dueAt: resolved ? new Date(Date.now() + resolved.due_after_hours * 3_600_000).toISOString() : null,
+          escalatesToRoleId: resolved ? await roleIdForCode(resolved.escalates_to_role) : null,
+          blocksClose: resolved?.blocks_close ?? false,
+        })
+      }
+      const slaFor = (kind: string): QueueItemSla =>
+        slaByKind.get(kind) ?? { dueAt: null, escalatesToRoleId: null, blocksClose: false }
+
+      const items: Array<QueueItemWrite<'unpaired_punch' | 'orphan_out' | 'over_20h_span'>> = []
+
+      for (const punch of allUnpaired) {
+        const entryDate = toBusinessDate(new Date(punch.punchedAt))
+        const window = punch.personId ? await rosterWindowEndFor(punch.personId, entryDate) : null
+        items.push({
+          kind: 'unpaired_punch',
+          subjectRef: { punch_event_id: punch.id },
+          evidence: {
+            suggested_out: window?.windowEnd ?? null,
+            suggested_out_crosses_midnight: window?.crossesMidnight ?? null,
+          },
+          personId: punch.personId,
+          siteId: identity.siteId,
+          importBatchId: batchId,
+          period: entryDate.slice(0, 7),
+          legalEntityId: identity.legalEntityId,
+        })
+      }
+      for (const punch of allOrphanOut) {
+        const entryDate = toBusinessDate(new Date(punch.punchedAt))
+        items.push({
+          kind: 'orphan_out',
+          subjectRef: { punch_event_id: punch.id },
+          evidence: {},
+          personId: punch.personId,
+          siteId: identity.siteId,
+          importBatchId: batchId,
+          period: entryDate.slice(0, 7),
+          legalEntityId: identity.legalEntityId,
+        })
+      }
+      for (const shift of persistable) {
+        if (!shift.over20h) continue
+        const pairId = pairIdByShift.get(shift)
+        if (!pairId) continue
+        items.push({
+          kind: 'over_20h_span',
+          subjectRef: { punch_pair_id: pairId },
+          evidence: { duration_seconds: shift.durationSeconds },
+          personId: shift.inPunch.personId,
+          siteId: identity.siteId,
+          importBatchId: batchId,
+          period: shift.entryDate.slice(0, 7),
+          legalEntityId: identity.legalEntityId,
+        })
+      }
+
+      await raiseQueueItems(queryable(), items, slaFor)
+
+      // `CleaningSummary.pairs_created`/`filo_night_repairs` share their name with these
+      // fields on purpose (PD-167 note 6) — they are the SAME batch-cumulative facts.
+      // `clean()` (if it ran first) persisted `pairs_created: 0` because it never writes a
+      // `punch_pair`; merge this run's real counts on top rather than leave the operator
+      // reading `GET /imports/{id}/cleaning-report` a report that says 0 pairs forever on a
+      // batch that has hundreds.
+      await queryable().query('UPDATE import_batch SET cleaning_report = cleaning_report || $2::jsonb WHERE id = $1', [
+        batchId,
+        JSON.stringify({
+          pairs_created: pairsCreated,
+          unpaired_punches_queued: allUnpaired.length,
+          orphan_outs_queued: allOrphanOut.length,
+          over_20h_spans_flagged: over20hFlagged,
+        }),
+      ])
+
+      return {
+        rule,
+        pairs_created: pairsCreated,
+        crosses_midnight: crossesMidnight,
+        unpaired_punches_queued: allUnpaired.length,
+        orphan_outs_queued: allOrphanOut.length,
+        over_20h_spans_flagged: over20hFlagged,
+      }
+    })
+  }
+}
+
+async function roleIdForCode(code: string): Promise<string | null> {
+  const { rows } = await queryable().query<{ id: string }>('SELECT id FROM role WHERE code = $1', [code])
+  return rows[0]?.id ?? null
+}

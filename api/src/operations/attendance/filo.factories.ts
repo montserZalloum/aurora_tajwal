@@ -1,12 +1,13 @@
 import type { FiloParser, FiloRepairer } from './index.js'
-import { owedBy } from './not-implemented.js'
+import { createFiloNightRepairer } from './ingestion/filo-repair.js'
+import { createFiloXlsParser } from './ingestion/filo-xls.parser.js'
 
 /** P3-T06 owns this file: the FILO `.xls` reader and §2.3's night re-pairing. */
 
 export function createFiloParser(): FiloParser {
-  return owedBy('FiloParser', 'P3-T06')
+  return createFiloXlsParser()
 }
 
 export function createFiloRepairer(): FiloRepairer {
-  return owedBy('FiloRepairer', 'P3-T06')
+  return createFiloNightRepairer()
 }

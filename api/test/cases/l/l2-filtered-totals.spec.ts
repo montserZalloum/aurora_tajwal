@@ -198,7 +198,6 @@ describe('L2 — filtered totals: a batch summary counts every row of the file, 
 
     beforeAll(async () => {
       app = await createTestApp()
-      agent = (await app.asStaff()).agent
     })
 
     afterAll(async () => {
@@ -212,6 +211,17 @@ describe('L2 — filtered totals: a batch summary counts every row of the file, 
     // (`ensureCorpusDevicesFixture`) inside this single case, never the corpus itself into the
     // database (which is c1's territory, not this file's).
     it('answers row_count = 1,560 (parsed_rows) and physical_rows = 1,708 for the July corpus uploaded as csv_upload bytes', async () => {
+      // THE SESSION IS SEEDED HERE, NOT IN `beforeAll` (PD-173). The paragraph directly above
+      // states the rule this block was breaking: `setup.ts` truncates every business table
+      // before EACH test — `session` and `user_account` included — so a session minted in
+      // `beforeAll` is gone before this body runs, and the request answers 401 SessionInvalid
+      // deterministically, for every possible implementation. `assertSanity` allows [404, 201],
+      // so 401 is not even a legible red. `l1:221`, `l5:293` and `l9:288` all mint the agent
+      // inside their `it()`; this file was the only one that did not, which is why the defect
+      // survived P3-T03b's critics — nothing reaches authentication while the route 404s.
+      // Found by the P3-T05 lane, which diagnosed it against three clean re-runs and correctly
+      // refused to edit the spec itself.
+      agent = (await app.asStaff()).agent
       const devices = await ensureCorpusDevicesFixture()
       // Same builder call as the green test above, same corpus, same golden numbers —
       // deliberately not re-derived: this is the FILE this file's whole claim is about.

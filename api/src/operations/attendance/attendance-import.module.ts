@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common'
+import { ImportsController } from './ingestion/imports.controller.js'
+import { PunchesController } from './ingestion/punches.controller.js'
 
 /**
  * P3-T05 — POST /imports · GET /imports · GET /imports/{id} · GET /imports/{id}/cleaning-report
@@ -15,5 +17,13 @@ import { Module } from '@nestjs/common'
  * spec files that assert against HTTP, and the property that makes registering these six
  * modules now safe. A controller that threw would turn each of those 404s into a 500.
  */
-@Module({ controllers: [] })
+/**
+ * P3-T05 registers `ImportsController` (`POST /imports`, `GET /imports/{id}/cleaning-report`)
+ * and `PunchesController` (`GET /punches/unresolved`, `POST /punches/pair`) — the four
+ * routes this wave's spec files actually assert against (R-I(b)/(d), PD-172). `GET /imports`,
+ * `GET /imports/{id}` and `POST /imports/{id}/rerun` stay unregistered: no spec on this
+ * lane's list asserts any of them, and a route with no spec behind it is how a control ends
+ * up present, green and dead.
+ */
+@Module({ controllers: [ImportsController, PunchesController] })
 export class AttendanceImportModule {}
