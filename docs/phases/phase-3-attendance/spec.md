@@ -291,11 +291,25 @@ pair(person, punches sorted by punched_at, roster):
             else:
                 pair(in = ok[0], out = p, entry_date = amman_date(ok[0].punched_at),
                      duration_seconds = exact difference, method = state_machine | roster_window)
-                displaced := every q in pending strictly before ok[0]
+                displaced := every q in pending EXCEPT ok[0]        # PD-174, see below
             for q in displaced: queue(stray_in, suggested_out = roster window end)
             pending := []
     for q in pending: queue(unpaired_punch)
 ```
+
+> **PD-174 — the same defect, one level down, found by implementing the block.** Until 6 Sep 2026
+> the `else` branch read `displaced := every q in pending strictly before ok[0]`, and the line
+> below it clears `pending` entirely. `pending` is ascending and `ok` is the suffix within the
+> window, so «strictly before `ok[0]`» is exactly the candidates that are TOO OLD — and every
+> candidate AFTER `ok[0]`, all of them inside the window and all still open, was cleared by
+> `pending := []` **without ever being queued**. That is PD-134's own silent drop, surviving
+> inside the block PD-134 rewrote to remove it, and §2.5's «never dropped» forbids it in the same
+> document. It bites whenever more than one candidate qualifies, which the July corpus does
+> repeatedly (id 32's three consecutive check-ins). Correcting it moves **no pinned number** — 706
+> shifts, 265 oldest-plausible and 263 naive crossings, 45 collapsed, 13 discarded all hold — it
+> only splits the residue correctly, which is why every count-based test was green on both
+> readings. Found by the P3-T07 lane, which implemented the literal block, saw what it dropped,
+> and reported the deviation rather than applying it silently.
 
 **This block was rewritten under PD-134 and the reason is worth keeping.** It previously held a
 single `pending` slot overwritten unconditionally on every new check-in, which contradicted §2.5's

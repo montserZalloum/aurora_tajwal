@@ -20,6 +20,9 @@ Status values: `not started` · `in progress (last green: P<n>-T<nn>)` · `parti
 
 Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer: kimi-k3 | sonnet-5 | opus-5 (orchestrator did it directly)> · <commit> · <one-line note>`
 
+2026-09-06 12:40 · P3-T05 · sonnet-5 · 1ace05f · BioTime/CSV parser + ingest port + object-store evidence + four routes; 8 named files green. Review found the port never answered `result: 'duplicate'` (the check lived only in `upload()`, so re-feeding a file raised a raw 23505 against its own doc comment) and `POST /punches/pair` had NO legal-entity predicate — a caller in one entity could pair another's punch by naming its id. Both fixed in the rework round
+2026-09-06 12:40 · P3-T06 · sonnet-5 · 1ace05f · FILO night re-pairing: 15 pairs / 97 unpaired-in / 85 orphan-out reproduced row-number for row-number against the audited Python unit. Came through review with ONE finding, the best result of the wave. The BIFF reader is deferred to P3-T23 by the owner's decision — no test feeds `parse()` bytes
+2026-09-06 12:40 · P3-T07 · sonnet-5 · 1ace05f · resolution + cleaning + pairing, three passes in the order the schema's own comments state (PD-167). Biggest surface, most findings (64 in 40 places), 12 fixed and 3 refuted with evidence. Found PD-134's silent drop surviving one level down in §2.6's own block, and refused to tune `punch_state_breaches` to an unsourced 14 (PD-175)
 2026-09-06 09:15 · P3-FIX-03 · opus-5 (orchestrator did it directly) · 4179ffb · PD-166 — `c6:583`, `c9:325` and `inv-18:455` asserted the error envelope above the `.toBe(200)` they exist to flip, so all three would have INVERTED instead of turning green; guarded on `!== 200`, the shape `assertSanity` already ships. Also struck two stale `tasks.md` cells (T05 was told to port the PD-105 defect; c2/c9 were assigned to T06, which imports neither)
 2026-09-06 10:05 · P3-FIX-04 · opus-5 (orchestrator did it directly) · cf113a0 · PD-167…PD-172, four of six drafts refuted by adversarial review; `0307_import_batch_physical_rows.sql`; `IngestContext.physicalRows?`; `rows_rejected` settled; `c6`'s manual-pair test seeded the ticket it claims to close; `inv-18`'s `quarantined[0]` assertion was vacuous on an empty array. api suite 2,833 / 118, every file identical to baseline but inv-05 (a load flake, now green)
 2026-09-02 10:30 · P0-T01 · opus-5 (orchestrator did it directly) · ee11ed9 · pnpm workspace, PostgreSQL 16 compose, NestJS 11 api skeleton, packages/contracts + packages/seed-data (PD-7 move); install · db:up · typecheck · lint · test · app build · api boot all green
@@ -107,6 +110,64 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 
 2026-09-04 19:45 · P3-T03a · opus-5 orchestrator (the rulings, the permission matrix, every fix) + eight implementer lanes and eight Opus reviewers across three workflows · 71e4da3 · **T03 was blocked on rulings its own plan documents contradicted each other on, so T03 is split: T03a is the shared surface, T03b writes the 62 specs.** The 44-finding contradiction ledger was re-verified against the tree by nine lanes and adversarially critiqued by nine more — 18 agents, ~1,070 tool calls, zero writes. **Not one finding was overturned: 13 upheld, 31 amended in detail — but NINE of the ledger's own recommended resolutions did not survive verification.** Landed: PD-128…PD-164 (37 rulings), nineteen new `gate.md` §2a rows and a new §3a, `spec.md` §2.6's pseudocode rewritten, `tasks.md` gaining a T03a/T03b split and six re-assignments, the contracts corrections, the corpus regenerated through `extract.py`, nineteen fixture helpers across `p0/p1/p2/p3/corpus`, the module surface (barrel + 9 factories + 6 empty modules), and the thirteen attendance permission codes with their 130 matrix rows. Gate green **twice consecutively**: contracts 41, api **101 files / 2,723 tests**, app 37/726
 2026-09-06 06:30 · P3-T03b · sonnet-5 (62 writing lanes) + opus-5 (62 adversarial critics, 47 rework lanes) · `cde5536`…`d30650a`, twelve commits · **the 62 failing specs — 32,656 lines, 366 tests: 239 red and 127 green, zero fixture errors.** Twelve waves, three lanes at a time, each file written by a Sonnet lane on its own test database (`tajwal_test_l1`…`l6` — the «one vitest at a time» rule is why), re-run and read back against PD-128…PD-164 by an Opus critic, and reworked from the critic's evidence. **47 of 62 files needed rework and the critics paid for themselves many times over**; the recurring defect was never a wrong answer but an unfalsifiable one — an assertion that could not fail. The last wave was finished from a second session (`d30650a`) after this one's workflow hit a retry storm; see the handoff
+
+## Wave 1A landed (6 Sep 2026) — and what reviewing it found
+
+**The numbers.** Three Sonnet lanes, disjoint file sets, one checkout, own test database each.
+~2,950 lines, four existing source files touched, **zero test files touched by any lane**. The api
+suite went **2,832 / 119 → 2,870 / 81**: 38 tests green, none red.
+
+**The review was worth more than the wave.** Five reviewers over five dimensions — money/time,
+SQL/schema/transactions, contract conformance, present-green-and-dead, and «how is this green
+without being right» — each finding then handed to a SEPARATE adversarial verifier whose default
+was to refute it. **102 survived.** Every test was already passing when they started.
+
+The two the orchestrator verified by hand before dispatching the rework:
+
+- **`POST /punches/pair` had no legal-entity predicate anywhere.** `findPunchById` was
+  `WHERE id = $1` and the pair took whatever entity the punch carried, so a caller in one entity
+  could pair another entity's punch by naming its id. Every sibling query in the same file is
+  scoped; this one was not, and no test covers cross-tenant access on a route that did not exist
+  until this morning.
+- **`ingest()` never returned `result: 'duplicate'`.** The checksum check existed only in
+  `upload()`, so the PORT raised a raw 23505 — against its own doc comment, which promises
+  «re-feeding one file is a `result: 'duplicate'` carrying the EXISTING batch, never a second
+  batch and never a 409». `import-biotime-idempotent` was green throughout, because it goes
+  through HTTP.
+
+Also fixed in the rework round: `pair()` was not idempotent (23 extra pairs on a second run,
+against PD-168's explicit words); `clean()` zeroed `rows_rejected` and re-labelled out-of-window
+rejections as `punch_events_already_present`, which is PD-170 inverted; `department_string_mismatch`
+fired on every resolved BioTime punch, making `matched_identifier` unreachable; `clean()` and
+`pair()` both wrote the same `orphan`/`queued` row; queue and action rows landed in the default
+legal entity; a punch that was both a collapsed duplicate and half of a noise pair was subtracted
+from `kept` twice; a failed batch consumed its checksum forever.
+
+**The lanes refuted four findings with evidence, and were right each time.** The best was
+`punch_state_breaches_monitored`: told to either produce spec.md's «14» or report the field
+unimplemented, the P3-T07 lane swept dozens of groupings, found none reproduces 14, established
+that 14 exists ONLY in a hand-written note — the audited Python unit and `biotime_analysis.py`
+never compute alternation at all — and declined to tune the engine to a number with no source.
+That is PD-128's own failure mode, refused by a lane. **PD-175 corrects the documents instead.**
+
+**One deliberate deviation from a ruled spec, and it was right.** §2.6's `else` branch still said
+`displaced := every q in pending strictly before ok[0]` above a `pending := []` that clears
+everything — so every pending check-in AFTER `ok[0]`, all inside the window and all still open,
+was dropped without being queued. **That is PD-134's silent drop surviving one level down inside
+the block PD-134 rewrote to remove it.** No pinned number moves (706 / 265 / 263 / 45 / 13), which
+is exactly why every count-based test was green on the wrong reading. PD-174; `spec.md` corrected.
+
+**Three things this wave deliberately did NOT do, each now a task rather than a silence.**
+
+| | |
+|---|---|
+| **P3-T23** | The FILO BIFF reader. No test feeds `parse()` bytes, and the options were a package with two advisories, a non-registry tarball, or a third-party republish. The owner chose to defer; `parse()` throws and the file carries the sheet's full contract as documentation |
+| **P3-T24** | Nothing calls `resolve()` → `clean()` → `pair()` from a real import. Both lanes reached this and both correctly refused to wire it: `c1` and `c2` call `ingest()` then `clean()`/`pair()` separately, so an `ingest()` that ran the pipeline would run it twice. PD-176 puts the call site in `upload()`. This is the wave's one accepted «present, green and dead», accepted only because it is named, owned and dated |
+| **P3-T25** | `pairing-rate` is RED at 98.2 % against ≥ 99 %, and **the bar does not move**. The lane traced all 19 failing cells and showed every fix either invents a punch or breaks PD-128's 13. The resolution is in the same report: every pair this wave ships is `state_machine`, and §2.6's `roster_window` rule is not implemented — 99.6 % is a claim about ROSTER-AWARE pairing, so the gap is the missing feature, not a bad bar (PD-177) |
+
+**One process note.** A lane wrote a temporary debug `console.error` into ANOTHER lane's file to
+test a hypothesis, and the second lane found and removed it. Three lanes in one checkout is
+efficient and it is not free; the file-changed-on-disk notice is what caught it.
 
 ## Wave 1A's preparation (6 Sep 2026) — four readers, a critic, and four rulings that were wrong
 
@@ -1258,26 +1319,32 @@ phase 3, and it was found by asking that exact question of this gate.
 
 ## Where the next session resumes (phase 3 — wave 1A is dispatched)
 
-> **Wave 1A (P3-T05, P3-T06, P3-T07) was dispatched 6 Sep 2026 at 10:20** after two orchestrator
-> commits of preparation — `4179ffb` (P3-FIX-03) and `cf113a0` (P3-FIX-04). If this session died
-> mid-wave, read *Wave 1A's preparation* above first: it records four rulings the orchestrator
-> drafted WRONG and an adversarial pass corrected, and re-deriving them is the expensive part.
-> The briefs, the settled rulings and the four reader reports are in the session scratchpad under
-> `briefs/`; `RULINGS.md` is the one that must survive — its content is PD-166…PD-172.
+> **Wave 1A has LANDED (`1ace05f`). The next task is sub-wave B — P3-T09, P3-T10, P3-T13,** which
+> depend on T03/T04 and not on T07. Sub-wave C is **T08, T11, T12** (T08 needs T07, which is now
+> in). Then wave 2, the screens, T14 first.
 >
-> Sub-wave B is **T09, T10, T13** (independent of T07); sub-wave C is **T08, T11, T12** (T08
-> needs T07). Wave 2 is the screens, T14 first.
+> **Read *Wave 1A landed* and *Wave 1A's preparation* above before briefing anything.** Between
+> them they record five spec defects, four orchestrator rulings that were drafted WRONG and
+> corrected by adversarial review, and the shape of the review that found 102 defects in code
+> whose tests were all green. Re-deriving any of that is the expensive part; PD-166…PD-177 are
+> the durable form.
+>
+> **Three follow-ups are queued as real tasks, not as notes**: P3-T23 (the FILO BIFF reader),
+> P3-T24 (wire resolve → clean → pair, which is the wave's one accepted piece of dead code), and
+> P3-T25 (roster-aware pairing, which is what `pairing-rate`'s missing 1.4 % actually is).
 
-**The api-suite baseline every lane is measured against**: `2,833 passed / 118 failed` at
-`cf113a0`, on `pnpm -C api exec vitest run` with nothing else running. `pnpm gate` is RED BY
+**The api-suite baseline every lane is measured against**: `2,870 passed / 81 failed` at
+`1ace05f`, on `pnpm -C api exec vitest run` with nothing else running. The 81 are owed by
+P3-T08…T13 plus `pairing-rate` (P3-T25) and one pre-existing `a09` flake. `pnpm gate` is RED BY
 DESIGN for the whole of phase 3 — those 118 are the specs phase 3 has not implemented yet — so it
 is not a pass/fail signal until T22. Per-file baselines are in the scratchpad
 (`baseline-red-files.txt`), and regenerating one is a single vitest run.
 
-**`inv-05.spec.ts` is a load flake, not a regression.** It went red once in a full-suite run and
-green alone, twice. Each of its 21 tests shells out to the money linter as a subprocess, so under
-full-suite load one can exceed the timeout. If it is the only red outside the phase-3 set, re-run
-it alone before believing it.
+**Two known flakes, neither a regression. Re-run alone before believing either.**
+`inv-05.spec.ts` shells out to the money linter once per test, so under full-suite load one can
+exceed the timeout. `a09-hand-rate-override.spec.ts` fires two requests through one supertest
+agent with `Promise.all` and can answer `ECONNRESET`; **it was attributed properly on 6 Sep — it
+reproduces identically at HEAD with a clean working tree**, so it is not wave 1A's.
 
 **What P3-T03b delivered.** 62 files, 32,656 lines, 366 tests: **239 red and 127 green, zero
 fixture errors.** Twelve commits, `cde5536`…`d30650a`. Every red is a 404 on a route nothing
