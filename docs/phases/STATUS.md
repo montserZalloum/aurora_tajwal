@@ -1524,6 +1524,22 @@ phase 3, and it was found by asking that exact question of this gate.
 
 ## Where the next session resumes (phase 3 — sub-wave B has landed)
 
+> **SUB-WAVE C IS IN PROGRESS (6 Sep 2026, evening) — read this block before the one below it.**
+> Orchestrator: Fable 5.1; implementers: Sonnet 5 through the `claude-delegate` relay (one Claude Code process per lane,
+> lane DBs `tajwal_test_t08/_t11/_t12/_t29`); verifiers: Opus 5 in-harness. **Landed:** P3-T29 + P3-FIX-06 (this commit's
+> predecessor) — `asStaffOf()`, ten tenancy probes, and `POST /api/overtime-authorizations` scoped (it wrote a row into
+> entity 1 from an entity-2 session; the probe showed 201 before the fix). **Ruled:** PD-192…PD-225 (DECISIONS.md), from
+> three Opus dossiers, thirteen Opus refuters (4 drafts refuted outright, 6 narrowed) and a completeness critic that found
+> six contradictions, one blocking (PD-208 rewritten by the orchestrator). **Re-cut:** T08 (one brief, three parts; inv-07
+> and grace's four PUT tests struck), T11 → T11a/T11b/T11c (T11 depends on T08; c8 struck; T-13/T-14 → P3-T30), T12 →
+> T12a/T12b (three routes only; metrics/cron/registry → P3-T31). New rows P3-T30, P3-T31, P3-FIX-07, P3-DEF-01..03.
+> **Next:** the shared-surface + seven-falsifier commit (P3-C-SURFACE), then wave C2 = T08 ∥ T11a ∥ T12a, then
+> C3 = T11b ∥ T11c ∥ T12b. Owner questions parked: rejected records in the person-day sum (default yes); `gate.md:67`
+> recorded deferred, not failed; whether a pg-boss device cron is wanted at all; whether `reason_code` is entity-scoped for
+> the overtime create (P3-T29 review S2). Carried forward: the barrel's `create(ctx)` should REQUIRE `legalEntityId`
+> (S3); `payable_seconds` stays stale after an offline adjustment until T11b wires the recompute.
+
+
 > **SUB-WAVE B HAS LANDED (`0004402`). The next task is sub-wave C — P3-T08, P3-T11, P3-T12.**
 > T08 needs T07 (in since wave 1A); T11 and T12 depend on T03/T04 only. Then wave 2, the screens, T14 first.
 >
