@@ -256,7 +256,7 @@ describe('person-day-alerts.spec.ts — the alert belongs to the day, never to e
       // instant it is called. Everything above this line is real, seeded, and GREEN today;
       // everything below documents the FUTURE correct return value.
       const alertsService = createAlertsService()
-      const alerts = await alertsService.personDay(world.personId, ENTRY_DATE)
+      const alerts = await alertsService.personDay(world.personId, ENTRY_DATE, await defaultLegalEntityId())
 
       const alert = alerts.find((candidate) => candidate.kind === 'over_16h_person_day')
       expect(alert, 'no over_16h_person_day alert for a 17 h day').toBeDefined()
@@ -342,7 +342,7 @@ describe('person-day-alerts.spec.ts — the alert belongs to the day, never to e
       const total = Hours.sum([twelve, thirteen])
 
       const alertsService = createAlertsService()
-      const alerts = await alertsService.personDay(world.personId, ENTRY_DATE)
+      const alerts = await alertsService.personDay(world.personId, ENTRY_DATE, await defaultLegalEntityId())
 
       const alert = alerts.find((candidate) => candidate.kind === 'over_24h_person_day')
       expect(alert, 'no over_24h_person_day alert for a 25 h day').toBeDefined()

@@ -1,0 +1,96 @@
+import { ulid } from 'ulid'
+import type { Tx } from '../../../platform/db/tx.js'
+
+/**
+ * INTERNAL — no barrel export, no `RecordService` interface (`tasks.md:83` names one that
+ * does not exist in `operations/attendance/index.ts:343-400`). This is the right HALF of
+ * `spec.md:328`'s upsert: given a contract already CHOSEN by `AttributionService`, write the
+ * `punch_pair.employment_contract_id` and the `attendance_record` row it produces. It knows
+ * nothing about steps 1-4 — that ordering is `attribution.service.ts`'s.
+ */
+export type RecordUpsertInput = {
+  personId: string
+  employmentContractId: string
+  entryDate: string
+  siteId: string
+  departmentId: string | null
+  /** The CONTRACT's own `legal_entity_id` — the record belongs to whichever entity owns the
+   *  contract it is attributed to (CONVENTIONS §3: every scoped table carries one). */
+  legalEntityId: string
+  /** REQUIRED, not optional (S17): `attribution.service.ts` has no `WriteContext` to draw
+   *  from at all, so a caller must say `null` on purpose rather than an optional field
+   *  silently defaulting there and leaving `created_by` unexplained. */
+  actorId: string | null
+}
+
+export type RecordUpsertResult = {
+  recordId: string
+  deviceSeconds: number
+}
+
+/**
+ * spec.md:328/342: binds `pairId` to `input.employmentContractId`, then upserts
+ * `attendance_record` on `(person_id, employment_contract_id, entry_date)` with
+ * `device_seconds` = the Σ of THAT KEY's `punch_pair.duration_seconds` — never the single
+ * pair just attributed (PD-204's surviving half; `t08-falsifiers.spec.ts` FAL-6 pins the
+ * sum recomputed fresh, not accumulated, on a THIRD re-attribution of an already-attributed
+ * pair). `source_flag = 'آلي'`; `site_id`/`department_id` come from the contract and are
+ * re-written on every call so a later call's contract answer is never left stale.
+ * `payable_seconds` is inserted as the literal `0` (PD-13/PD-110's guard: an INSERT outside
+ * the payable layer may only ever write zero there) and is NEVER touched by the `DO UPDATE`
+ * branch, so a re-attribution never collides with `attendance_payable_only_by_layer()`.
+ * `out_of_roster` is left off the column list entirely — `0301:289-297`'s AFTER INSERT/
+ * UPDATE statement trigger sets it, never a service (PD-109).
+ *
+ * Re-attribution proper — a pair whose contract CHANGES moving between two different
+ * `attendance_record` rows — is PD-204's deferred half and is NOT implemented here: this
+ * function only ever upserts the ONE key `input` names.
+ */
+export async function upsertAttributedRecord(
+  tx: Tx,
+  pairId: string,
+  input: RecordUpsertInput,
+): Promise<RecordUpsertResult> {
+  await tx.query('UPDATE punch_pair SET employment_contract_id = $1 WHERE id = $2', [
+    input.employmentContractId,
+    pairId,
+  ])
+
+  const { rows: sumRows } = await tx.query<{ total: string }>(
+    `SELECT COALESCE(SUM(duration_seconds), 0)::text AS total
+       FROM punch_pair
+      WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date
+        AND duration_seconds IS NOT NULL`,
+    [input.personId, input.employmentContractId, input.entryDate],
+  )
+  const deviceSeconds = Number(sumRows[0]?.total ?? '0')
+
+  const id = ulid()
+  const { rows } = await tx.query<{ id: string }>(
+    `INSERT INTO attendance_record
+       (id, legal_entity_id, person_id, employment_contract_id, site_id, department_id,
+        entry_date, device_seconds, payable_seconds, source_flag, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8, 0, 'آلي', $9)
+     ON CONFLICT (person_id, employment_contract_id, entry_date) DO UPDATE
+       SET device_seconds = EXCLUDED.device_seconds,
+           site_id         = EXCLUDED.site_id,
+           department_id   = EXCLUDED.department_id
+     RETURNING id`,
+    [
+      id,
+      input.legalEntityId,
+      input.personId,
+      input.employmentContractId,
+      input.siteId,
+      input.departmentId,
+      input.entryDate,
+      deviceSeconds,
+      input.actorId ?? null,
+    ],
+  )
+  const recordId = rows[0]?.id
+  if (!recordId) {
+    throw new Error('upsertAttributedRecord: INSERT ... RETURNING produced no row')
+  }
+  return { recordId, deviceSeconds }
+}

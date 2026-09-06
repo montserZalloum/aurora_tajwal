@@ -1,16 +1,18 @@
+import { createAttributionService as createAttributionServiceImpl } from './records/attribution.service.js'
+import { createAlertsService as createAlertsServiceImpl } from './records/alerts.service.js'
+import { createPayableService as createPayableServiceImpl } from './records/payable.service.js'
 import type { AlertsService, AttributionService, PayableService } from './index.js'
-import { owedBy } from './not-implemented.js'
 
 /** P3-T08 owns this file: attribution, the record upsert, the payable layer and the alerts. */
 
 export function createAttributionService(): AttributionService {
-  return owedBy('AttributionService', 'P3-T08')
+  return createAttributionServiceImpl()
 }
 
 export function createPayableService(): PayableService {
-  return owedBy('PayableService', 'P3-T08')
+  return createPayableServiceImpl()
 }
 
 export function createAlertsService(): AlertsService {
-  return owedBy('AlertsService', 'P3-T08')
+  return createAlertsServiceImpl()
 }

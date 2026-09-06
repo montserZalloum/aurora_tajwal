@@ -16,6 +16,7 @@ import {
 } from '../../fixtures/p3/index.js'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
 import { ownerPool } from '../../setup.js'
+import { seedRoles } from '../../../db/seed/access-control.js'
 
 /**
  * `gate.md` §2 — `attribution-chain.spec.ts`, verbatim (`gate.md:55`): "work code → contract;
@@ -834,6 +835,11 @@ describe('STEP 4 · none of the first three steps answers — attribution_ambigu
     // `escalates_to_role_id` / `blocks_close` resolved from the active `queue_sla` rule at
     // detection (`spec.md` §2.13) — with no active rule set, there is nothing to resolve
     // against. PD-147 binds this to `beforeEach`, never `beforeAll`.
+    // `role` is truncated before every test and `seedAttendanceRuleLayer()` seeds no role catalogue,
+    // so `queue_sla.ts`'s default `escalates_to_role: 'department_head'` would resolve to nothing and
+    // the non-null assertion below would hold only if PRODUCTION minted the row — which it must not
+    // (`0005_iam.sql`: «seeded, not created at runtime»; PD-233). Seed the catalogue here instead.
+    await seedRoles()
     await seedAttendanceRuleLayer()
 
     const org = await seedOrgFixture()

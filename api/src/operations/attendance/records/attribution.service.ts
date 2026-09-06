@@ -1,0 +1,251 @@
+import type { AttributionOutcome, AttributionService } from '../index.js'
+import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { raiseQueueItems } from '../cleaning/review-queue-writer.js'
+import { upsertAttributedRecord } from './record-upsert.js'
+import { legalEntityCodeById, openQueueItemId, queueItemSlaFor } from './records-support.js'
+import { instantWithinWindow, shiftWindowFor } from './shift-window.js'
+
+/**
+ * FR-EMP-15, §2.7 — the four-step chain, in order, each step raised the instant it answers
+ * so a later step never gets to disagree with an earlier one (`attribution-chain.spec.ts`'s
+ * own discipline: every fixture is built so ONLY its own step can answer it).
+ *
+ *   1. work_code            pair.in_event.work_code -> a contract sharing it (switchable per site)
+ *   2. roster_window        exactly one active contract whose roster window contains in_at
+ *   3. sole_active_contract exactly one contract active on entry_date
+ *   4. attribution_ambiguous -> review_queue_item; the fallback is OFFERED, never applied
+ *
+ * `AttributionService` has no HTTP surface (`spec.md` §4; `index.ts:368-371`'s own comment)
+ * — it runs inside the ingestion pipeline, called with a `punch_pair.id`.
+ */
+
+type PairRow = {
+  id: string
+  personId: string
+  inAt: string
+  entryDate: string
+  workCode: string | null
+  legalEntityId: string
+}
+
+async function loadPair(tx: Tx, pairId: string): Promise<PairRow> {
+  const { rows } = await tx.query<{
+    id: string
+    person_id: string
+    in_at: string
+    entry_date: string
+    work_code: string | null
+    legal_entity_id: string
+  }>(
+    `SELECT pp.id, pp.person_id, pp.in_at::text AS in_at, pp.entry_date::text AS entry_date,
+            pe.work_code, pp.legal_entity_id
+       FROM punch_pair pp
+       LEFT JOIN punch_event pe
+         ON pe.id = pp.in_event_id AND pe.punched_at = pp.in_event_punched_at
+      WHERE pp.id = $1`,
+    [pairId],
+  )
+  const row = rows[0]
+  if (!row) throw new Error(`AttributionService.attribute: no punch_pair ${pairId}`)
+  return {
+    id: row.id,
+    personId: row.person_id,
+    inAt: row.in_at,
+    entryDate: row.entry_date,
+    workCode: row.work_code,
+    legalEntityId: row.legal_entity_id,
+  }
+}
+
+type ContractRow = {
+  id: string
+  siteId: string
+  departmentId: string | null
+  legalEntityId: string
+}
+
+/**
+ * Step 3's own predicate, and step 4's candidate pool: exactly two facts named by
+ * `spec.md:322` — `status = 'active'` and the half-open `[effective_from, effective_to)`
+ * range — never a guessed implementation's extra filter. Scoped by the PAIR's own legal
+ * entity (M7/F6): `employment_contract.legal_entity_id` (`0103:145-146`) is an INDEPENDENT
+ * column with no composite FK to `person_id`, so one person can hold contracts in two
+ * entities, and an entity-1 pair must never attribute to an entity-2 contract.
+ */
+async function activeContractsOn(
+  tx: Tx,
+  personId: string,
+  entryDate: string,
+  legalEntityId: string,
+): Promise<ContractRow[]> {
+  const { rows } = await tx.query<{
+    id: string
+    site_id: string
+    department_id: string | null
+    legal_entity_id: string
+  }>(
+    `SELECT id, site_id, department_id, legal_entity_id
+       FROM employment_contract
+      WHERE person_id = $1 AND legal_entity_id = $2 AND status = 'active'
+        AND effective_from <= $3::date
+        AND (effective_to IS NULL OR $3::date < effective_to)
+      ORDER BY id`,
+    [personId, legalEntityId, entryDate],
+  )
+  return rows.map((r) => ({
+    id: r.id,
+    siteId: r.site_id,
+    departmentId: r.department_id,
+    legalEntityId: r.legal_entity_id,
+  }))
+}
+
+/** Step 1's own predicate, read back exactly as `attribution-chain.spec.ts`'s
+ *  `workCodeContractIdsFor` does: which ACTIVE contracts (status only — no date range,
+ *  matching the test's own golden read-back) carry this exact `device_work_code` — scoped
+ *  by the pair's own entity, the same reason `activeContractsOn` is (M7/F6). */
+async function workCodeContracts(
+  tx: Tx,
+  personId: string,
+  workCode: string,
+  legalEntityId: string,
+): Promise<ContractRow[]> {
+  const { rows } = await tx.query<{
+    id: string
+    site_id: string
+    department_id: string | null
+    legal_entity_id: string
+  }>(
+    `SELECT id, site_id, department_id, legal_entity_id
+       FROM employment_contract
+      WHERE person_id = $1 AND device_work_code = $2 AND legal_entity_id = $3 AND status = 'active'
+      ORDER BY id`,
+    [personId, workCode, legalEntityId],
+  )
+  return rows.map((r) => ({
+    id: r.id,
+    siteId: r.site_id,
+    departmentId: r.department_id,
+    legalEntityId: r.legal_entity_id,
+  }))
+}
+
+/** Step 4: raises `attribution_ambiguous`, `{person_id, entry_date}`-keyed, candidates in
+ *  `evidence` — OFFERED, never applied (PD-196's `period`/`legalEntityId` obligations). */
+async function raiseAmbiguous(
+  tx: Tx,
+  pair: PairRow,
+  candidateContractIds: readonly string[],
+): Promise<string> {
+  const legalEntityCode = await legalEntityCodeById(tx, pair.legalEntityId)
+  const sla = await queueItemSlaFor(tx, legalEntityCode, 'attribution_ambiguous')
+
+  await raiseQueueItems(
+    tx,
+    [
+      {
+        kind: 'attribution_ambiguous',
+        subjectRef: { person_id: pair.personId, entry_date: pair.entryDate },
+        evidence: { candidate_contract_ids: candidateContractIds },
+        personId: pair.personId,
+        period: pair.entryDate.slice(0, 7),
+        legalEntityId: pair.legalEntityId,
+      },
+    ],
+    () => sla,
+  )
+
+  // M6/F15 (in-lane half): scoped by the pair's own entity, or a second entity's identical
+  // person-day subject can hand this call a FOREIGN row's id (`0302:130-133`'s partial
+  // UNIQUE carries no entity column — P3-FIX-08 is the suppression half, a schema change,
+  // filed separately).
+  const itemId = await openQueueItemId(
+    tx,
+    'attribution_ambiguous',
+    { person_id: pair.personId, entry_date: pair.entryDate },
+    pair.legalEntityId,
+  )
+  if (!itemId) {
+    throw new Error(
+      `AttributionService.attribute: raiseQueueItems reported no attribution_ambiguous item ` +
+        `for (${pair.personId}, ${pair.entryDate})`,
+    )
+  }
+  return itemId
+}
+
+export function createAttributionService(): AttributionService {
+  return {
+    async attribute(pairId: string): Promise<AttributionOutcome> {
+      return inTransaction(async (tx) => {
+        const pair = await loadPair(tx, pairId)
+
+        // Step 1.
+        if (pair.workCode !== null) {
+          const matches = await workCodeContracts(tx, pair.personId, pair.workCode, pair.legalEntityId)
+          if (matches.length === 1) {
+            return attribute(tx, pairId, pair, matches[0]!, 'work_code')
+          }
+        }
+
+        const active = await activeContractsOn(tx, pair.personId, pair.entryDate, pair.legalEntityId)
+
+        // Step 2.
+        const withWindow: ContractRow[] = []
+        for (const contract of active) {
+          const window = await shiftWindowFor(tx, contract.id, pair.entryDate)
+          if (!window) continue
+          if (await instantWithinWindow(tx, window, pair.inAt)) withWindow.push(contract)
+        }
+        if (withWindow.length === 1) {
+          return attribute(tx, pairId, pair, withWindow[0]!, 'roster_window')
+        }
+
+        // Step 3.
+        if (active.length === 1) {
+          return attribute(tx, pairId, pair, active[0]!, 'sole_active_contract')
+        }
+
+        // Step 4 — none of the first three answered.
+        const queueItemId = await raiseAmbiguous(
+          tx,
+          pair,
+          active.map((c) => c.id),
+        )
+        return {
+          outcome: 'ambiguous',
+          queue_item_id: queueItemId,
+          candidate_contract_ids: active.map((c) => c.id),
+        }
+      })
+    },
+  }
+}
+
+async function attribute(
+  tx: Tx,
+  pairId: string,
+  pair: PairRow,
+  contract: ContractRow,
+  step: 'work_code' | 'roster_window' | 'sole_active_contract',
+): Promise<AttributionOutcome> {
+  const { recordId } = await upsertAttributedRecord(tx, pairId, {
+    personId: pair.personId,
+    employmentContractId: contract.id,
+    entryDate: pair.entryDate,
+    siteId: contract.siteId,
+    departmentId: contract.departmentId,
+    legalEntityId: contract.legalEntityId,
+    // S17: no `WriteContext` reaches this path at all — `attribute()` runs inside the
+    // ingestion pipeline, not behind a request — so there is genuinely no actor. `null`,
+    // explicit, rather than an optional field an editor can forget to set.
+    actorId: null,
+  })
+  return {
+    outcome: 'attributed',
+    record_id: recordId,
+    employment_contract_id: contract.id,
+    entry_date: pair.entryDate,
+    step,
+  }
+}

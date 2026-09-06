@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createAlertsService } from '../../../src/operations/attendance/index.js'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
 import { fixtureId } from '../../fixtures/p0/index.js'
-import { seedContractFixture } from '../../fixtures/p1/index.js'
+import { defaultLegalEntityId, seedContractFixture } from '../../fixtures/p1/index.js'
 import { JULY, dateOf, seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture, seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
@@ -508,7 +508,7 @@ describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140',
       // instant it is called. Everything above this line is real, seeded, and GREEN today;
       // everything below documents the FUTURE correct return value.
       const alertsService = createAlertsService()
-      const alerts = await alertsService.personDay(personId, ALERT_ENTRY_DATE)
+      const alerts = await alertsService.personDay(personId, ALERT_ENTRY_DATE, await defaultLegalEntityId())
 
       const alert = alerts.find((candidate) => candidate.kind === 'over_24h_person_day')
       expect(alert, 'no over_24h_person_day alert for a 25 h day').toBeDefined()

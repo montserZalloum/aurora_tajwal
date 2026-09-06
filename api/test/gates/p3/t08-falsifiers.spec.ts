@@ -16,6 +16,7 @@ import { appPool } from '../../../src/platform/db/pool.js'
 import { seedRuleTemplates, templateId } from '../../../db/seed/templates.js'
 import { activateSeededRuleSet, seedDraftRuleSet, target } from '../../fixtures/p0/index.js'
 import {
+  defaultLegalEntityId,
   seedContractFixture,
   seedLookupsFixture,
   seedOrgFixture,
@@ -453,7 +454,8 @@ describe('t08-falsifiers.spec.ts — the orchestrator\'s own falsifiers, owed be
       // THE RED (person-day-alerts.spec.ts's own reason): createAlertsService() throws the
       // instant it is called. Everything below documents the FUTURE correct behaviour.
       const alertsService = createAlertsService()
-      const alerts = await alertsService.personDay(world.personId, entryDate)
+      const legalEntityId = await defaultLegalEntityId()
+      const alerts = await alertsService.personDay(world.personId, entryDate, legalEntityId)
       const alert = alerts.find((candidate) => candidate.kind === 'over_24h_person_day')
       expect(alert, 'no over_24h_person_day alert for a 25 h day').toBeDefined()
       if (!alert) throw new Error('unreachable — asserted defined above')
@@ -482,7 +484,7 @@ describe('t08-falsifiers.spec.ts — the orchestrator\'s own falsifiers, owed be
       // A SECOND call must reuse the same item, never mint a second one (PD-199's "id trap":
       // raiseQueueItems is ON CONFLICT ... DO NOTHING with no RETURNING, so the id must come
       // back from a SELECT, not the INSERT).
-      const secondAlerts = await alertsService.personDay(world.personId, entryDate)
+      const secondAlerts = await alertsService.personDay(world.personId, entryDate, legalEntityId)
       const secondAlert = secondAlerts.find((candidate) => candidate.kind === 'over_24h_person_day')
       expect(secondAlert, 'the second call must still answer with the alert').toBeDefined()
       if (!secondAlert) throw new Error('unreachable — asserted defined above')

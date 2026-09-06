@@ -35,30 +35,55 @@ export type CleaningParameters = {
   ruleId: string | null
 }
 
-async function legalEntityCodeForBatch(batchId: string): Promise<string> {
-  const { rows } = await queryable().query<{ code: string }>(
-    `SELECT le.code
+/** The batch's own entity CODE and its (nullable) `site_id` — the only two targeting facts a
+ *  BATCH carries; there is no single contract/department/job-title at this grain. */
+async function batchTargetingFacts(batchId: string): Promise<{ legalEntityCode: string; siteId: string | null }> {
+  const { rows } = await queryable().query<{ code: string; site_id: string | null }>(
+    `SELECT le.code, ib.site_id
        FROM import_batch ib
        JOIN legal_entity le ON le.id = ib.legal_entity_id
       WHERE ib.id = $1`,
     [batchId],
   )
-  const code = rows[0]?.code
-  if (code === undefined) {
+  const row = rows[0]
+  if (row === undefined) {
     throw new Error(`resolveCleaningParameters: no import_batch found for id ${batchId}`)
   }
-  return code
+  return { legalEntityCode: row.code, siteId: row.site_id }
+}
+
+/** The template's own defaults, as the `NoRuleResolves` branch and a disabled rule both
+ *  reduce to (PD-234/F9's twin — a disabled rule is a rule that did not resolve). */
+function defaultCleaningParameters(): CleaningParameters {
+  const defaults = gracePolicyParameters.parse({})
+  return {
+    duplicateWindowMinutes: defaults.duplicate_window_minutes,
+    noisePairMinutes: defaults.noise_pair_minutes,
+    maxSpanHours: defaults.max_span_hours,
+    pairingWindowHours: defaults.pairing_window_hours,
+    ruleId: null,
+  }
 }
 
 export async function resolveCleaningParameters(batchId: string): Promise<CleaningParameters> {
-  const legalEntity = await legalEntityCodeForBatch(batchId)
+  const { legalEntityCode, siteId } = await batchTargetingFacts(batchId)
   const on = today()
   try {
     const resolution = await createResolver().resolve(
       'grace_policy',
-      { legal_entity: legalEntity, tags: [], date: on },
+      // PD-238/F8: `site` is the one contract-grain fact a BATCH actually carries
+      // (`import_batch.site_id`, nullable). No department/job_title/grade/contract_type
+      // exists at batch grain, so this subject stays narrower than a record's — never
+      // widened with a guessed value. `tags: []` is a known narrowing (`overtime-coverage-
+      // reader.ts:83-85`'s own comment), not an oversight.
+      { legal_entity: legalEntityCode, site: siteId ?? undefined, tags: [], date: on },
       on,
     )
+    // PD-234/F9's twin: common.ts:22-23 — "every template can be switched off without
+    // deleting the rule that carries it" — and the resolver's own candidate loader never
+    // reads `parameters->>'enabled'`. A disabled grace_policy resolves to the same
+    // defaults a rule that never resolved would.
+    if (resolution.parameters.enabled === false) return defaultCleaningParameters()
     const parsed = gracePolicyParameters.parse(resolution.parameters)
     return {
       duplicateWindowMinutes: parsed.duplicate_window_minutes,
@@ -69,14 +94,7 @@ export async function resolveCleaningParameters(batchId: string): Promise<Cleani
     }
   } catch (error) {
     if (!(error instanceof NoRuleResolves)) throw error
-    const defaults = gracePolicyParameters.parse({})
-    return {
-      duplicateWindowMinutes: defaults.duplicate_window_minutes,
-      noisePairMinutes: defaults.noise_pair_minutes,
-      maxSpanHours: defaults.max_span_hours,
-      pairingWindowHours: defaults.pairing_window_hours,
-      ruleId: null,
-    }
+    return defaultCleaningParameters()
   }
 }
 
@@ -99,8 +117,8 @@ export async function resolveQueueSlaFor(
   batchId: string,
   kind: QueueKind,
 ): Promise<{ sla: ResolvedQueueSla; ruleId: string } | null> {
-  const legalEntity = await legalEntityCodeForBatch(batchId)
-  return resolveQueueSlaForEntity(legalEntity, kind)
+  const { legalEntityCode, siteId } = await batchTargetingFacts(batchId)
+  return resolveQueueSlaForEntity(legalEntityCode, kind, siteId ?? undefined)
 }
 
 /**
@@ -111,16 +129,21 @@ export async function resolveQueueSlaFor(
  * `sync_conflict` is raised by an offline replay whose only entity handle is
  * `sync_device_client.legal_entity_id` (`0305:108`) — and a second resolver would be a
  * second place for §3's per-kind fallback to be lost.
+ *
+ * `site` is OPTIONAL (PD-238/F8): the batch-backed caller above has one, the entity-only
+ * callers (`queue.service.ts`, `records-support.ts`) do not, and widening the parameter
+ * list rather than the required shape keeps every existing call site compiling unchanged.
  */
 export async function resolveQueueSlaForEntity(
   legalEntityCode: string,
   kind: QueueKind,
+  site?: string,
 ): Promise<{ sla: ResolvedQueueSla; ruleId: string } | null> {
   const on = today()
   try {
     const resolution = await createResolver().resolve(
       'queue_sla',
-      { legal_entity: legalEntityCode, tags: [], date: on },
+      { legal_entity: legalEntityCode, site, tags: [], date: on },
       on,
     )
     const parsed = queueSlaParameters.parse(resolution.parameters)

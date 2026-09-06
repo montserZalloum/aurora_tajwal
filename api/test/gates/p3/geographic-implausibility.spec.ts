@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createAlertsService } from '../../../src/operations/attendance/index.js'
 import {
+  defaultLegalEntityId,
   seedContractFixture,
   seedOrgFixture,
   seedPersonFixture,
@@ -267,7 +268,7 @@ describe('geographic-implausibility · IMPLAUSIBLE — Shidiya then Attarat, 41 
 
   it('AlertsService.geographic() would answer implausible, naming BOTH records — RED, P3-T08 owes AlertsService', async () => {
     const alerts = createAlertsService()
-    const outcome = await alerts.geographic(world.personId, world.entryDate)
+    const outcome = await alerts.geographic(world.personId, world.entryDate, await defaultLegalEntityId())
 
     if (outcome.verdict !== 'implausible') {
       throw new Error(`geographic-implausibility: expected 'implausible', got '${outcome.verdict}'`)
@@ -398,7 +399,7 @@ describe('geographic-implausibility · PLAUSIBLE — the negative control (gate.
 
   it('AlertsService.geographic() would answer plausible — no item — RED, P3-T08 owes AlertsService', async () => {
     const alerts = createAlertsService()
-    const outcome = await alerts.geographic(world.personId, world.entryDate)
+    const outcome = await alerts.geographic(world.personId, world.entryDate, await defaultLegalEntityId())
 
     if (outcome.verdict !== 'plausible') {
       throw new Error(`geographic-implausibility: expected 'plausible', got '${outcome.verdict}'`)
@@ -488,7 +489,7 @@ describe('geographic-implausibility · NOT EVALUATED — a site without geo, and
 
   it('AlertsService.geographic() would answer not_evaluated, never plausible — RED, P3-T08 owes AlertsService', async () => {
     const alerts = createAlertsService()
-    const outcome = await alerts.geographic(world.personId, world.entryDate)
+    const outcome = await alerts.geographic(world.personId, world.entryDate, await defaultLegalEntityId())
 
     // "NOT EVALUATED" IS NOT "PLAUSIBLE" (`device.ts:724-728`) — asserted as its own named
     // expectation, ahead of the narrowing below, so a detector that reports `plausible` for a

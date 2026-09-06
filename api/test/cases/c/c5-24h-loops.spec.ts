@@ -7,7 +7,7 @@ import {
   punchesOf,
   type BioTimePunch,
 } from '../../fixtures/corpus/index.js'
-import { seedOrgFixture } from '../../fixtures/p1/index.js'
+import { defaultLegalEntityId, seedOrgFixture } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import {
   ensureCorpusDevicesFixture,
@@ -444,8 +444,9 @@ describe('C5 — الزغول (49), البياري (50) and أيمن دويرج 
       // `createAlertsService()` throws `owedBy('AlertsService', 'P3-T08')` today — every
       // assertion below is written against what `.personDay()` will return once P3-T08 lands.
       const alerts = createAlertsService()
+      const legalEntityId = await defaultLegalEntityId()
 
-      const zaghloulAlerts = await alerts.personDay(zaghloul.personId, '2026-07-29')
+      const zaghloulAlerts = await alerts.personDay(zaghloul.personId, '2026-07-29', legalEntityId)
       const zaghloulAlert = zaghloulAlerts.find((a) => a.kind === 'over_24h_person_day')
       expect(zaghloulAlert, 'الزغول 2026-07-29: 86,460 s must raise over_24h_person_day').toBeDefined()
       expect(zaghloulAlert?.person_id).toBe(zaghloul.personId)
@@ -457,14 +458,14 @@ describe('C5 — الزغول (49), البياري (50) and أيمن دويرج 
       expect(zaghloulAlert?.review_queue_item_id, 'a queue item was raised beside the flag').not.toBeNull()
       expect(zaghloulAlert?.contributions, 'one attendance_record, one contribution').toHaveLength(1)
 
-      const bayariAlerts29 = await alerts.personDay(bayari.personId, '2026-07-29')
+      const bayariAlerts29 = await alerts.personDay(bayari.personId, '2026-07-29', legalEntityId)
       const bayariAlert29 = bayariAlerts29.find((a) => a.kind === 'over_24h_person_day')
       expect(bayariAlert29, 'البياري 2026-07-29: 86,580 s must raise over_24h_person_day').toBeDefined()
       expect(bayariAlert29?.total_seconds).toEqual({ seconds: 86_580 })
       expect(bayariAlert29?.threshold_seconds).toEqual({ seconds: 86_400 })
       expect(bayariAlert29?.blocks_close).toBe(false)
 
-      const bayariAlerts04 = await alerts.personDay(bayari.personId, '2026-07-04')
+      const bayariAlerts04 = await alerts.personDay(bayari.personId, '2026-07-04', legalEntityId)
       const bayariAlert04 = bayariAlerts04.find((a) => a.kind === 'over_24h_person_day')
       expect(bayariAlert04, 'البياري 2026-07-04: 86,460 s must raise over_24h_person_day').toBeDefined()
       expect(bayariAlert04?.total_seconds).toEqual({ seconds: 86_460 })
