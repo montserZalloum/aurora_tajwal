@@ -7,7 +7,7 @@
 | 0 | Foundation | **done** | 2026-09-02 | 2026-09-02 · c6c4d9e | c6c4d9e | DD-1 confirmed at kickoff: PD-1 shipped default (Node 24 · NestJS 11 · Drizzle · PostgreSQL 16) |
 | 1 | Org, identity, access | **done** | 2026-09-02 | 2026-09-03 · e9f8a6b | 2ba3cb4 | `gate.md` green: automated (api 1,870/62 files, app 511/24 files, contracts 24, matrix 1,090 cells) and all twelve §3 items walked against the running server. Evidence in `gate.md` §6 |
 | 2 | Rostering | **done** | 2026-09-03 | 2026-09-03 · 73088e4 | 73088e4 | `gate.md` green: automated (api **95 files, 2,522 tests**, app 37/726, contracts 41, `gate:phase 2` 16/174, perf **673 / 59 / 21 ms** against 2,000 / 3,000 / 1,000 — **superseded as a baseline 4 Sep 2026, carried-forward item 44**: measured before P3-FIX-02, when six of the eight sites had no roster in the month the recompute walks) and all eleven §3 items walked against the running server — **three of them corrected in `gate.md` §3a**, which is the manual checklist finally getting the treatment §2a gave the automated table (PD-104). Evidence in `gate.md` §6 and *Phase 2 gate evidence*. س6 ships `split_at_handover`, tagged. The gate found and fixed two defects of its own: P2-FIX-05 (a flaky app spec that made `pnpm gate` green one run in four) and P2-FIX-06 (PD-103). Q-P2-1 open; two shift types still missing from the catalogue (carried-forward item 18) |
-| 3 | Attendance | **in progress** | 2026-09-04 | | 50a8d52 | wave 0 (T00a/b/c + T01 + T02) and **T04 + P3-FIX-02** landed. T04 ran BEFORE T03 deliberately (the four widened templates carry parameters nothing seeded). `pnpm db:seed` now loads the estate, the 28-pair travel matrix, T-5's import history, **one generated month** (6,067 records over 251 contracts), 162 queue items resolving their SLA from the real rule, and eight authorisations. T03 (the failing specs) next, then wave 1. Needs BioTime credentials for the live pull only; the importer works on the export files in `docs/files-sent-from-them` |
+| 3 | Attendance | **in progress** | 2026-09-04 | | d30650a | wave 0 (T00a/b/c + T01 + T02), **T04 + P3-FIX-02**, **T03a** (the shared surface and 37 rulings) and **T03b** (the 62 failing specs, 32,656 lines, twelve commits `cde5536`…`d30650a`) all landed. **The whole test frame for the phase now exists and is red.** 239 red / 127 green, every red a 404 on a route nothing serves or a named not-implemented-yet throw; zero fixture errors. Wave 1 of the implementation (T05…T13, nine lanes, three at a time) is next and has failing tests to build against for the first time. Needs BioTime credentials for the live pull only; the importer works on the export files in `docs/files-sent-from-them` |
 | 4 | Classification | not started | | | | |
 | 5 | Payroll | not started | | | | needs the corpus fixtures (venv + openpyxl, see phase-5/gate.md) |
 | 6 | Workflow & portals | not started | | | | may run in parallel with 5 |
@@ -104,6 +104,7 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 2026-09-04 15:15 · P3-T04 (landed) · opus-5 (orchestrator) · 50a8d52 · **the work above was written by the previous session and never committed.** This session's preflight found it uncommitted in the working tree — ~4,100 new lines across nine `api/db/seed/p3/*.ts` and two gate specs, plus 675 lines of diff. Re-verified before landing: `pnpm db:reset && pnpm db:seed` clean and idempotent, `detect_changes()` low risk / 0 affected processes, and `pnpm gate` green on this exact tree (contracts 41, api **101 files / 2,589 tests**, app 37/726). One out-of-brief change was reverted rather than landed — an analysis lane had re-run the FILO verification unit, rewriting its committed report's header path
 
 2026-09-04 19:45 · P3-T03a · opus-5 orchestrator (the rulings, the permission matrix, every fix) + eight implementer lanes and eight Opus reviewers across three workflows · 71e4da3 · **T03 was blocked on rulings its own plan documents contradicted each other on, so T03 is split: T03a is the shared surface, T03b writes the 62 specs.** The 44-finding contradiction ledger was re-verified against the tree by nine lanes and adversarially critiqued by nine more — 18 agents, ~1,070 tool calls, zero writes. **Not one finding was overturned: 13 upheld, 31 amended in detail — but NINE of the ledger's own recommended resolutions did not survive verification.** Landed: PD-128…PD-164 (37 rulings), nineteen new `gate.md` §2a rows and a new §3a, `spec.md` §2.6's pseudocode rewritten, `tasks.md` gaining a T03a/T03b split and six re-assignments, the contracts corrections, the corpus regenerated through `extract.py`, nineteen fixture helpers across `p0/p1/p2/p3/corpus`, the module surface (barrel + 9 factories + 6 empty modules), and the thirteen attendance permission codes with their 130 matrix rows. Gate green **twice consecutively**: contracts 41, api **101 files / 2,723 tests**, app 37/726
+2026-09-06 06:30 · P3-T03b · sonnet-5 (62 writing lanes) + opus-5 (62 adversarial critics, 47 rework lanes) · `cde5536`…`d30650a`, twelve commits · **the 62 failing specs — 32,656 lines, 366 tests: 239 red and 127 green, zero fixture errors.** Twelve waves, three lanes at a time, each file written by a Sonnet lane on its own test database (`tajwal_test_l1`…`l6` — the «one vitest at a time» rule is why), re-run and read back against PD-128…PD-164 by an Opus critic, and reworked from the critic's evidence. **47 of 62 files needed rework and the critics paid for themselves many times over**; the recurring defect was never a wrong answer but an unfalsifiable one — an assertion that could not fail. The last wave was finished from a second session (`d30650a`) after this one's workflow hit a retry storm; see the handoff
 
 ## P3-T04's four seed lanes (4 Sep 2026) — and what reviewing them found
 
@@ -1059,6 +1060,38 @@ carried-forward 45: the owner parked 45 for this session, and two greens do not 
 the previous session measured at roughly one red in two to three runs. **The standing rule holds — a
 red on a phase-0/1/2 file is a re-run candidate before it is a regression.**
 
+46. **The «one vitest at a time» rule holds across SESSIONS, not only across lanes, and the
+    section that states it does not say so.** A second Claude Code session running `pnpm gate`
+    against `tajwal_test` during P3-T03b wave 3 produced exactly the failures that section
+    catalogues — `role_permission_role_id_fkey` inside `seedUser`, a rule set vanishing between
+    its INSERT and its read — which are indistinguishable from real defects and moved between
+    runs. Re-running on `tajwal_test_l7` was clean. **Before believing a red run, check
+    `ps aux | grep vitest` for a process you did not start**, and `SELECT count(*) FROM
+    pg_stat_activity WHERE datname = 'tajwal_test'`. The lane databases `tajwal_test_l1`…`l8`
+    exist for this and are the right answer whenever anything else might be running.
+
+47. **`scratchpad/p3-t03b-wave.js` has no attempt cap and will re-dispatch a non-returning agent
+    forever.** Every stage is a bare `await agent(...)`. In wave 12 the verify stage stopped
+    returning and the same three step keys were re-dispatched 6, 5 and 6 times — 22 attempts
+    against 6 results over three hours — with nothing in the script that would ever stop.
+    Eleven waves ran through it without hitting this. **Cap the attempts before reusing it**, and
+    prefer a `for` loop with an explicit bound over a bare `await` for any stage that can hang.
+
+48. **App-side fan-out cannot typecheck itself.** `pnpm -C app typecheck` is `tsc -b` and writes
+    shared build output, so concurrent lanes cannot run it; vitest transpiles past type errors, so
+    a lane will report «typecheck clean» and be wrong. This shipped a TS1294 parameter property in
+    wave 10 and six TS18048s in wave 11. **Run `pnpm typecheck` serially after any app-side
+    fan-out**, and tell app lanes that `erasableSyntaxOnly` forbids parameter properties, `enum`
+    and `namespace` — the constructs a test double reaches for first.
+
+49. **Two phase-3 debts the specs record against themselves.** `inv-09-grid-totals` deliberately
+    does not assert `groups_with_alerts` — no phase-3 fixture can produce a person-day alert, so
+    both sides answer 0 and `expect(0).toBe(0)` is the vacuous green PD-137 forbids by name; it is
+    `person-day-alerts.spec.ts`'s to close once P3-T08 ships a detector. And `t08` names
+    `GET /api/attendance/{id}` as an endpoint with **no contract at all** — no query schema, no
+    response type, no history type — rather than inventing a shape P3-T15 would build to (PD-145).
+    Somebody has to design it before T-8 is wired.
+
 ## Handoff notes
 
 One paragraph per finished phase: what the next phase inherits, deviations from `spec.md` and why, parameters left `unconfirmed`.
@@ -1178,7 +1211,116 @@ second by a positive control whose comment named the trap it was written against
 right in aggregate and wrong in every part.** Carried-forward item 21 is the same shape waiting for
 phase 3, and it was found by asking that exact question of this gate.
 
-## Where the next session resumes (phase 3 — attendance, wave 0 and T04 done)
+## Where the next session resumes (phase 3 — the whole test frame is written and red)
+
+> **P3-T03b HAS LANDED. All 62 spec files exist. The next task is P3-T05 — and for the first
+> time in this phase, an implementer lane has failing tests to build against rather than a
+> brief describing them.** Wave 1 is T05…T13, nine lanes, three at a time (`tasks.md`).
+
+**What P3-T03b delivered.** 62 files, 32,656 lines, 366 tests: **239 red and 127 green, zero
+fixture errors.** Twelve commits, `cde5536`…`d30650a`. Every red is a 404 on a route nothing
+serves, arriving in the real error envelope, or a named not-implemented-yet throw — either
+`owedBy()` from `operations/attendance/not-implemented.ts` (the nine factories) or the private
+`notImplemented()` inside the barrel (the three free functions: `escalateOverdueQueueItems`,
+`otPolicyReport`, `drainAttendanceOutOfRoster`). The green ones are green on purpose: a migration
+CHECK that already ships, a corpus identity, a Zod refusal, a type-level boundary.
+
+**Read this before briefing T05.** Every spec file's HEADER is its own brief. They carry the
+ruling that governs them, the boundary against the specs that already own neighbouring ground,
+and — where a lane found the tree disagreeing with a ruling — what it found and did not fix. A
+lane briefed to «make `c1-cleaning-parameters.spec.ts` green» should read that file first and
+`tasks.md` second.
+
+**The method, because it earned its cost and the numbers say so.** Each file: a Sonnet 5 lane
+wrote it on its own test database (`tajwal_test_l1`…`l6`, because the «one vitest at a time» rule
+holds across LANES and across SESSIONS — see below); an Opus 5 critic re-ran it and read it back
+against PD-128…PD-164; a Sonnet lane reworked what the critic could evidence. **47 of the 62
+needed rework.** The recurring defect was never a wrong answer. It was an unfalsifiable one:
+
+- `c6` proved «neither credited 12 h nor 0 h» against a table `PairingService` cannot write, so it
+  passed for every possible implementation of P3-T07.
+- `t05`'s two headline numbers — including the negative guard against the stale 49, the whole
+  point of PD-128 — both matched `[]` forever, because `RowCount` renders inside a nested span.
+- `out-of-roster`'s rollback test PASSED while asserting nothing: the drain throws as its first
+  statement, so the deliberate failure it raises to force a rollback was never reached.
+- `paste-diff-applies-nothing` derived its golden number from the parser under test.
+- `queue-actions` compared the response to the function that builds it.
+- `geographic-implausibility` never verified its negative control's fixture — the half that makes
+  it a control rather than a decoration.
+
+**And the inverse defect, which is subtler: a red that describes today instead of specifying
+tomorrow.** Three wave-1 lanes wrote `expect(status).toBe(404)`, which passes now and goes RED the
+day the feature ships. `t08` asserted the whole screen makes zero fetch calls — unfailable against
+a prototype with no fetch anywhere, and inverting on wiring. Every such assertion was rewritten to
+target the future correct behaviour, so it fails today on the 404 and turns green when its owner
+lands, with no edit. **That is the property to preserve when these go green: if a spec needed
+editing to pass, ask what it was actually asserting.**
+
+**Five things the lanes found that the rulings had wrong**, all corrected in the documents:
+
+1. **`spec.md` §2.6 said «260 in July» two lines below the paragraph saying 263 naive / 265
+   oldest-plausible**, and §6's fixture note still listed the whole pre-correction set
+   (172, 49, 260) with a population of 36. R-27 and PD-131 corrected three other lines in T03a and
+   missed these two. Found by the `c1` lane, which had been told to quote counts from
+   `TRANSACTION_JULY.expected` and never from prose — it did, then reported what the prose said.
+2. **Four rounds of citation drift**, corrected in `gate.md`, `DECISIONS.md` and the handoff:
+   `spec.md:226` → `:229`; `fixtures/p3/index.ts:69` → `:164`; `punch.ts:101-104` → `:103-106`;
+   and R-31's `punch.ts:766-772` for `manualPairSchema`, **now at `:850`, with `:766` holding an
+   unrelated field's doc comment** — an author following it reads the wrong rule about
+   exactly-one-versus-at-least-one, which is the distinction R-31 exists to make. See §2a's new
+   last row for the rule the briefs now carry.
+3. **`tasks.md` gave P3-T20 migration `0306`, which is taken** by `0306_partition_privileges.sql`
+   (P3-FIX-01). T20's row now reads `0307`, and records that the 456 × 31 dataset fixtures already
+   exist (`seedAttendanceMonthFixture`, `seedPerfCohort`) — so T20 owns index tuning and the
+   recorded numbers, not a generator. Found by the `grid.perf` lane, by listing the directory.
+4. **«الشيدية» is `JPMC`, not `SHD`** — `SHD` is «الشت داون», a different site with a different
+   client. Nothing landed made the substitution, but the prose in three gate rows invites it.
+   New §2a row.
+5. **`over_16h_person_day` and `over_24h_person_day` are independent, not a ladder** — ruled as
+   **PD-165** on evidence a lane assembled and correctly declined to rule on itself.
+
+**Two process facts worth more than they look.**
+
+**The «one vitest at a time» rule holds across SESSIONS, and STATUS.md did not say so.** A second
+Claude session ran `pnpm gate` against `tajwal_test` during wave 3's verification and produced
+exactly the failures the «One test database, one vitest at a time» section catalogues —
+`role_permission_role_id_fkey` inside `seedUser`, a rule set vanishing between its INSERT and its
+read. They are indistinguishable from real defects. Re-running on `tajwal_test_l7` was clean.
+**Before believing a red run, check `ps aux | grep vitest` for a process you did not start.**
+
+**App-side lanes cannot typecheck themselves, and it cost two waves.** `pnpm -C app typecheck` is
+`tsc -b` and writes shared build output, so three concurrent lanes cannot run it — and vitest
+transpiles past type errors, so a lane reports «typecheck clean» and is wrong. Wave 10 shipped a
+parameter property (TS1294 under `erasableSyntaxOnly`); wave 11's `t09` shipped six TS18048s.
+**Run `pnpm typecheck` serially after any app-side fan-out.** Wave 11's critic caught its own
+before the orchestrator did, which is what the brief hardening was for.
+
+**The workflow runner has a real defect and it is recorded so nobody inherits it.** Wave 12's
+verify stage stopped returning results and the script re-dispatched the same three step keys 6, 5
+and 6 times — 22 attempts against 6 results over three hours — because every stage is a bare
+`await agent(...)` with **no attempt cap**. Eleven waves ran through it without hitting this, and
+nothing in it would ever have stopped. The wave was finished from a second session (`d30650a`).
+**Cap the attempts before reusing `scratchpad/p3-t03b-wave.js`.**
+
+**Still open, and none of it blocks T05.**
+- **Q-P3-1 is now moot for phase 3**: `c10` deferred to phase 7 (PD-142), the CSV-validator half
+  landed in `l9`. The owner's split stands.
+- The four perf files are red and **excluded from `pnpm gate`** (`vitest.config.ts` excludes
+  `test/perf/**` and its include glob is `*.spec.ts`). They run under
+  `--config vitest.perf.config.ts`. `import.perf.ts` throws by design naming P3-T20 — it cannot be
+  measured against 1,560 corpus punches against an 80k budget, and PD-149 forbids measuring the
+  wrong dataset.
+- `inv-09-grid-totals` deliberately does NOT assert `groups_with_alerts`: no phase-3 fixture can
+  produce a person-day alert (it is detector output, P3-T08), so both sides would answer 0 and
+  `expect(0).toBe(0)` is the vacuous green PD-137 forbids by name. **Recorded as a debt for
+  `person-day-alerts.spec.ts` to close once T08 ships a detector.**
+- `t08` names `GET /api/attendance/{id}` as an endpoint with **no contract at all** — no query
+  schema, no response type, no history type — rather than inventing a shape T15 would build to
+  (PD-145). Somebody has to design it before T15 wires T-8.
+
+---
+
+## Where the previous sessions resumed (kept as history — wave 0, T04, T03a)
 
 > **P3-T03a HAS LANDED. The next task is P3-T03b — the 62 spec files, twelve waves, three lanes at
 > a time.** Read `docs/phases/DECISIONS.md` PD-128…PD-164 first: they are the rulings every brief
