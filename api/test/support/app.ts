@@ -7,7 +7,7 @@ import { AppModule } from '../../src/app.module.js'
 import { configureApp } from '../../src/platform/http/bootstrap.js'
 import { SESSION_COOKIE, sessionSecret } from '../../src/platform/http/session.guard.js'
 import { PERMISSIONS } from '../authz/matrix.js'
-import { seedSession, seedUser } from '../fixtures/p0/index.js'
+import { fixtureId, seedSession, seedUser } from '../fixtures/p0/index.js'
 import { ownerPool } from '../setup.js'
 
 /**
@@ -61,6 +61,28 @@ export type TestApp = {
    * DIFFERENT accounts, which is what the idempotency actor-scoping test needs.
    */
   asStaff(options?: { login?: string }): Promise<{ agent: Agent; userAccountId: string }>
+
+  /**
+   * `asStaff()`, but in a DIFFERENT legal entity — the fixture P3-T29's tenancy probes
+   * (PD-191, ORCHESTRATION §2.5 A) need and nothing in the tree could write before now.
+   *
+   * Sets BOTH sources of "the caller's entity", because the landed routes are split
+   * between them and a fixture that set only one would make half the probes pass for
+   * free:
+   *   · `user_account.legal_entity_id` → `ScopeContext.principal.legalEntityId`
+   *     (kernel/iam/index.ts:235, :265, :356) — what the four queue actions scope on
+   *     (queue-support.ts:61-71, queue.service.ts:370).
+   *   · a `data_scope` row of kind `legal_entity` → `ScopeContext.scopes` — what
+   *     `scoped()` filters on, i.e. punches, imports and sync.
+   *
+   * Holds the SAME `[...PERMISSIONS]` role `asStaff()` grants, on purpose: roles are
+   * not entity-scoped, and a probe that got 403 would be measuring the permission
+   * guard, not tenancy (PD-164) — a 403 must never wear a 404's clothes.
+   */
+  asStaffOf(
+    legalEntityId: string,
+    options?: { login?: string },
+  ): Promise<{ agent: Agent; userAccountId: string }>
 
   /**
    * An agent for an account the spec seeded itself (through `seedUser`, say). A
@@ -156,6 +178,37 @@ export async function createTestApp(): Promise<TestApp> {
       return { agent: await as(id), userAccountId: id }
     },
 
+    async asStaffOf(
+      legalEntityId: string,
+      options?: { login?: string },
+    ): Promise<{ agent: Agent; userAccountId: string }> {
+      staffSequence += 1
+      const login = options?.login ?? `p3-t29-staff-${staffSequence}-${ulid()}`
+      const { id } = await seedUser({
+        // Never the shared default id — see asStaff()'s own note above.
+        id: ulid(),
+        login,
+        realm: 'staff',
+        roles: [{ code: FULL_ACCESS_ROLE, permissions: [...PERMISSIONS] }],
+        scopes: [{ kind: 'legal_entity', ref: legalEntityId }],
+      })
+      // `seedUser` does not name `user_account.legal_entity_id` (fixtures/p0/index.ts:297-311),
+      // so the row took `DEFAULT default_legal_entity_id()` — the FIRST entity. Moved here,
+      // through the owner pool, because widening `SeedUserOptions` would touch a fixture
+      // three phases of specs already build against.
+      const updated = await ownerPool().query('UPDATE user_account SET legal_entity_id = $2 WHERE id = $1', [
+        id,
+        legalEntityId,
+      ])
+      if (updated.rowCount !== 1) {
+        throw new Error(
+          `asStaffOf: UPDATE user_account SET legal_entity_id matched ${updated.rowCount} rows for ` +
+            `id ${id}, expected exactly 1 — the account seedUser() just inserted is missing`,
+        )
+      }
+      return { agent: await as(id), userAccountId: id }
+    },
+
     as,
 
     async close(): Promise<void> {
@@ -164,6 +217,107 @@ export async function createTestApp(): Promise<TestApp> {
       } catch {
         // Safe to call on a half-built app: nothing was ever listening.
       }
+    },
+  }
+}
+
+/** NEVER 'SECOND' — `api/test/platform/db-platform.spec.ts:52-57` owns that string, inserting
+ *  it as a bogus second `is_default` row to assert `legal_entity_one_default` refuses it. */
+export const SECOND_LEGAL_ENTITY_CODE = 'TAJWAL-2'
+
+export type SecondLegalEntity = {
+  /** `legal_entity.id`. Deterministic, so a re-run reuses the row rather than adding one. */
+  id: string
+  /** `legal_entity.code`. */
+  code: string
+  /** true when THIS call inserted the row; false when it was already there. */
+  created: boolean
+  /**
+   * Deletes the row — and, FIRST, every row that would otherwise block that DELETE with a
+   * foreign-key violation. Owner-privileged (the app role has no DELETE — INV-10).
+   *
+   * SELF-SUFFICIENT ON PURPOSE — DOES NOT RELY ON TEST ORDER. `truncateAll()` runs in a
+   * `beforeEach` (setup.ts:128-131), so it clears every business table BETWEEN tests, but
+   * `afterAll` runs AFTER the LAST test in this file and BEFORE the next FILE's first
+   * `beforeEach` — there is no truncation in between. Whatever the last test created against
+   * this entity (a probe session's `user_account`/`session`/`data_scope`/`user_role`, or a
+   * positive-write probe's own `client`/`site`/`department`/`reason_code`/
+   * `overtime_authorization`) is still live when `cleanup()` runs, and every one of those
+   * tables carries `legal_entity_id REFERENCES legal_entity(id)` with no `ON DELETE` action
+   * (0005_iam.sql:23 for `user_account`; 0101_org.sql for `client`/`site`/`department`;
+   * 0004_audit.sql for `reason_code`; 0303_overtime_authorization.sql for
+   * `overtime_authorization`) — a bare `DELETE FROM legal_entity` would 23503 on whichever of
+   * them happened to survive from the file's own LAST `it()`. FK order below: dependents of
+   * `user_account` first, then `user_account` itself; `overtime_authorization` before the
+   * `department`/`site`/`client` chain it references, and `reason_code` (no further
+   * dependents of its own); the `legal_entity` row last. `stored_object` (the authorisation
+   * document) is NOT included: `ObjectStore.put()` never binds a legal entity, so that row's
+   * own `legal_entity_id` took the column DEFAULT (the FIRST entity) regardless of which
+   * entity the `overtime_authorization` row that names it belongs to — it never references
+   * THIS entity and so never blocks deleting it.
+   *
+   * `legal_entity` is also the one table `truncateAll()` never empties at all
+   * (api/test/setup.ts:57), so a second row left behind LEAKS into every file that runs
+   * after this one regardless of the FK question above. Two landed specs assert the table
+   * holds exactly one row — `api/test/gates/p0/seed-idempotent.spec.ts:145-155` and
+   * `api/test/platform/db-platform.spec.ts:66-69` — and would fail on the leak, not on
+   * anything they are actually testing.
+   */
+  cleanup(): Promise<void>
+}
+
+/** A second `legal_entity` row — everything the tenancy probes (P3-T29, PD-191) need and
+ *  nothing more: `data_scope.scope_ref` carries no foreign key, so a scope naming this entity
+ *  needs no site, department, person, contract or device seeded inside it (appendix §2.2). */
+export async function seedSecondLegalEntity(): Promise<SecondLegalEntity> {
+  const id = fixtureId('LE2')
+  const { rowCount } = await ownerPool().query(
+    `INSERT INTO legal_entity (id, code, name_ar, name_en, is_default)
+     VALUES ($1, $2, 'الكيان الثاني', 'Second Entity', false)
+     ON CONFLICT (code) DO NOTHING`,
+    [id, SECOND_LEGAL_ENTITY_CODE],
+  )
+  const { rows } = await ownerPool().query<{ id: string; code: string }>(
+    'SELECT id, code FROM legal_entity WHERE code = $1',
+    [SECOND_LEGAL_ENTITY_CODE],
+  )
+  const row = rows[0]
+  if (!row) throw new Error('seedSecondLegalEntity: insert-then-read-back found no row')
+  return {
+    id: row.id,
+    code: row.code,
+    created: rowCount === 1,
+    async cleanup(): Promise<void> {
+      const pool = ownerPool()
+      const entityId = row.id
+
+      // Dependents of `user_account` first (session/user_role/data_scope), then the
+      // accounts themselves — see the type's own doc comment for why this cannot rely on
+      // truncateAll() having already run.
+      await pool.query(
+        'DELETE FROM session WHERE user_account_id IN (SELECT id FROM user_account WHERE legal_entity_id = $1)',
+        [entityId],
+      )
+      await pool.query(
+        'DELETE FROM user_role WHERE user_account_id IN (SELECT id FROM user_account WHERE legal_entity_id = $1)',
+        [entityId],
+      )
+      await pool.query(
+        'DELETE FROM data_scope WHERE user_account_id IN (SELECT id FROM user_account WHERE legal_entity_id = $1)',
+        [entityId],
+      )
+      await pool.query('DELETE FROM user_account WHERE legal_entity_id = $1', [entityId])
+
+      // A positive-write probe's own world (P3-T29 review, M4): `overtime_authorization`
+      // before the `department`/`site`/`client` chain it references; `reason_code` has no
+      // dependents of its own.
+      await pool.query('DELETE FROM overtime_authorization WHERE legal_entity_id = $1', [entityId])
+      await pool.query('DELETE FROM department WHERE legal_entity_id = $1', [entityId])
+      await pool.query('DELETE FROM site WHERE legal_entity_id = $1', [entityId])
+      await pool.query('DELETE FROM client WHERE legal_entity_id = $1', [entityId])
+      await pool.query('DELETE FROM reason_code WHERE legal_entity_id = $1', [entityId])
+
+      await pool.query('DELETE FROM legal_entity WHERE id = $1', [entityId])
     },
   }
 }

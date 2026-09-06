@@ -26,6 +26,7 @@ import {
   assertCreateReferencesResolve,
   multipartPart,
   writeContextFrom,
+  type AuthorisationWriteContext,
   type MultipartPart,
 } from './authorisation-support.js'
 
@@ -99,8 +100,10 @@ export class OvertimeAuthorizationController {
     }
 
     // Item 1 and item 3 (P3-T10 REWORK): the FKs and the CHECK 0303 would otherwise only
-    // enforce AFTER `objects.put()` — see this method's own doc comment.
-    await assertCreateReferencesResolve(body)
+    // enforce AFTER `objects.put()` — see this method's own doc comment. Scoped by `scope`
+    // (P3-FIX-06): a department/scope_ref/reason_code in another legal entity resolves to
+    // NOTHING here, the same "does not exist" a genuinely missing id gets.
+    const { legalEntityId } = await assertCreateReferencesResolve(body, scope)
 
     const idempotencyHeader = request.headers['idempotency-key']
     const command: CreateAuthorizationRequest = {
@@ -109,7 +112,10 @@ export class OvertimeAuthorizationController {
       authorised_by: scope.principal.userAccountId,
       idempotency_key: typeof idempotencyHeader === 'string' ? idempotencyHeader : '',
     }
-    return this.service().create(command, writeContextFrom(request))
+    // `legalEntityId` bound EXPLICITLY (P3-FIX-06) — the resolved department's own entity,
+    // never `overtime_authorization.legal_entity_id`'s column DEFAULT.
+    const writeCtx: AuthorisationWriteContext = { ...writeContextFrom(request), legalEntityId }
+    return this.service().create(command, writeCtx)
   }
 
   /** `GET /` — the filter is `department`, never `department_id`, and never spec.md §4's

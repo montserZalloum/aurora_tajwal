@@ -8,7 +8,6 @@ import type {
 import type { ObjectStore } from '../../../kernel/identity/onboarding/index.js'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
-import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction } from '../../../platform/db/tx.js'
 import { owedBy } from '../not-implemented.js'
 import type { OvertimeAuthorizationService } from '../index.js'
@@ -18,6 +17,7 @@ import {
   AUTHORIZATION_ROW_JOINS,
   mapAuthorizationRow,
   scopedByLegalEntity,
+  type AuthorisationWriteContext,
   type AuthorizationDocumentUpload,
   type OvertimeAuthorizationRawRow,
 } from './authorisation-support.js'
@@ -55,13 +55,23 @@ export function buildOvertimeAuthorizationService(deps: { objects: ObjectStore }
      * joins the transaction already open via `inTransaction`'s AsyncLocalStorage, so a rolled-
      * back row leaves an orphan object (accepted asymmetry) and a failed store leaves no row.
      */
-    async create(request: CreateAuthorizationRequest, ctx: WriteContext): Promise<OvertimeAuthorizationRow> {
+    async create(
+      request: CreateAuthorizationRequest,
+      ctx: AuthorisationWriteContext,
+    ): Promise<OvertimeAuthorizationRow> {
       // See `authorisation-support.ts`'s own note on `AuthorizationDocumentUpload`: the
       // exported `CreateAuthorizationRequest.document` type carries no bytes, and this is the
       // one place that reads back what the controller actually attached.
       const document = request.document as AuthorizationDocumentUpload
       const body = request.body
       const id = ulid()
+      // P3-FIX-06: bound EXPLICITLY — never the column DEFAULT. The controller always
+      // supplies it, resolved from the department `assertCreateReferencesResolve` already
+      // proved is in the caller's own scope.
+      if (!ctx.legalEntityId) {
+        throw new Error('overtime-authorization.service: create() called with no legalEntityId on ctx')
+      }
+      const legalEntityId = ctx.legalEntityId
 
       return inTransaction(async (tx) => {
         const stored = await deps.objects.put({
@@ -76,11 +86,12 @@ export function buildOvertimeAuthorizationService(deps: { objects: ObjectStore }
 
         await tx.query(
           `INSERT INTO overtime_authorization
-             (id, scope_kind, scope_ref, department_id, from_date, to_date, hours_ceiling,
-              document_key, reason_code_id, requested_by, authorised_by, note)
-           VALUES ($1, $2, $3, $4, $5::date, $6::date, $7::numeric, $8, $9, $10, $11, $12)`,
+             (id, legal_entity_id, scope_kind, scope_ref, department_id, from_date, to_date,
+              hours_ceiling, document_key, reason_code_id, requested_by, authorised_by, note)
+           VALUES ($1, $2, $3, $4, $5, $6::date, $7::date, $8::numeric, $9, $10, $11, $12, $13)`,
           [
             id,
+            legalEntityId,
             body.scope_kind,
             body.scope_ref,
             body.department_id,

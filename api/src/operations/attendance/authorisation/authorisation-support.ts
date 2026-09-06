@@ -41,7 +41,10 @@ export function scopedByLegalEntity<Q extends { text: string; values: unknown[] 
 }
 
 /** Builds the `WriteContext` every repository write needs, from the request's `ScopeContext`
- *  plus the request id `bootstrap.ts`'s request-context middleware stamps on every call. */
+ *  plus the request id `bootstrap.ts`'s request-context middleware stamps on every call.
+ *  Does NOT fill `legalEntityId` (`AuthorisationWriteContext`, below) — `create()` needs the
+ *  department's own resolved entity, not the caller's principal, so the controller spreads
+ *  this and adds it separately, after `assertCreateReferencesResolve` returns it. */
 export function writeContextFrom(req: HttpRequest, reason?: string): WriteContext {
   const scope = requestScope(req)
   return {
@@ -53,6 +56,15 @@ export function writeContextFrom(req: HttpRequest, reason?: string): WriteContex
     ip: req.ip,
   }
 }
+
+/**
+ * `WriteContext` carries no legal entity at all (the platform gap `queue-support.ts:41-53`
+ * records for a sibling module) — widened here, OPTIONALLY, for the same reason that file
+ * gives: a REQUIRED field would break any hand-built `WriteContext` a spec constructs itself.
+ * `create()` reads `legalEntityId` off this to bind `overtime_authorization.legal_entity_id`
+ * EXPLICITLY (P3-FIX-06) rather than let the column DEFAULT silently supply the wrong entity.
+ */
+export type AuthorisationWriteContext = WriteContext & { legalEntityId?: string }
 
 /**
  * `MultipartPart` declared structurally rather than as `Express.Multer.File`, for
@@ -139,22 +151,57 @@ export function multipartPart(part: MultipartPart | undefined): AuthorizationDoc
  * Every failing check lands in the SAME 422, per field, the way `multipartPart()`'s own
  * `ValidationFailed` does — a caller who got two things wrong should not have to round-trip
  * twice to learn about the second.
+ *
+ * ALL THREE LOOKUPS ARE SCOPED BY THE CALLER'S LEGAL ENTITY (P3-FIX-06), the same shape
+ * `findPunchById` uses (`ingestion/punches.service.ts:141-150`): a caller in one legal entity
+ * naming another entity's department, scope reference or reason code by id must get the SAME
+ * `not_found` field error a genuinely missing id gets — never a resolved reference the write
+ * below would then inherit (P3-T29's tenancy probe 8, and the appendix's §3.8 finding). The
+ * department's OWN `legal_entity_id` is returned to the caller once resolved, in scope, so
+ * `create()`'s INSERT can bind it explicitly rather than let the column DEFAULT choose.
+ *
+ * THE THREE LOOKUPS ARE ALSO CHECKED AGAINST EACH OTHER (P3-T29 review, S1). "Scoped by the
+ * caller" is not "scoped to ONE entity": a principal can legitimately hold `data_scope` rows
+ * over TWO legal entities, and each lookup above only proves its own reference is inside
+ * *some* entity that principal covers — never that all three name the SAME one. Without this
+ * check, such a principal could name a department in entity A and a reason code in entity B
+ * and the row would land in A (the department's entity, per the return below) carrying a
+ * reason code that belongs to B. So once every reference is individually found, each of
+ * `scope_ref` and `reason_code_id` is compared against the DEPARTMENT's own `legal_entity_id`
+ * — the department is the anchor because `create()` already binds the write to it — and a
+ * disagreement is the same per-field 422 as a reference that resolved to nothing.
  */
-export async function assertCreateReferencesResolve(body: CreateAuthorizationInput): Promise<void> {
+export async function assertCreateReferencesResolve(
+  body: CreateAuthorizationInput,
+  ctx: ScopeContext,
+): Promise<{ legalEntityId: string }> {
   const pool = appPool()
   const scopeRefTable = OT_SCOPE_REF_TARGET[body.scope_kind]
 
+  const scopeRefQuery = scopedByLegalEntity(
+    { text: `SELECT legal_entity_id FROM ${scopeRefTable} WHERE id = $1`, values: [body.scope_ref] },
+    ctx,
+  )
+  const departmentQuery = scopedByLegalEntity(
+    { text: 'SELECT legal_entity_id FROM department WHERE id = $1', values: [body.department_id] },
+    ctx,
+  )
+  const reasonCodeQuery = scopedByLegalEntity(
+    { text: 'SELECT legal_entity_id FROM reason_code WHERE id = $1', values: [body.reason_code_id] },
+    ctx,
+  )
+
   const [scopeRefResult, departmentResult, reasonCodeResult] = await Promise.all([
-    pool.query(`SELECT 1 FROM ${scopeRefTable} WHERE id = $1`, [body.scope_ref]),
-    pool.query('SELECT 1 FROM department WHERE id = $1', [body.department_id]),
-    pool.query('SELECT 1 FROM reason_code WHERE id = $1', [body.reason_code_id]),
+    pool.query<{ legal_entity_id: string }>(scopeRefQuery.text, scopeRefQuery.values),
+    pool.query<{ legal_entity_id: string }>(departmentQuery.text, departmentQuery.values),
+    pool.query<{ legal_entity_id: string }>(reasonCodeQuery.text, reasonCodeQuery.values),
   ])
-  const scopeRefFound = scopeRefResult.rows.length > 0
-  const departmentFound = departmentResult.rows.length > 0
-  const reasonCodeFound = reasonCodeResult.rows.length > 0
+  const scopeRefRow = scopeRefResult.rows[0]
+  const departmentRow = departmentResult.rows[0]
+  const reasonCodeRow = reasonCodeResult.rows[0]
 
   const fields: FieldError[] = []
-  if (!scopeRefFound) {
+  if (!scopeRefRow) {
     fields.push({
       path: 'scope_ref',
       code: 'not_found',
@@ -162,7 +209,7 @@ export async function assertCreateReferencesResolve(body: CreateAuthorizationInp
       message_ar: 'المرجع المحدد للنطاق غير موجود',
     })
   }
-  if (!departmentFound) {
+  if (!departmentRow) {
     fields.push({
       path: 'department_id',
       code: 'not_found',
@@ -170,12 +217,32 @@ export async function assertCreateReferencesResolve(body: CreateAuthorizationInp
       message_ar: 'القسم غير موجود',
     })
   }
-  if (!reasonCodeFound) {
+  if (!reasonCodeRow) {
     fields.push({
       path: 'reason_code_id',
       code: 'not_found',
       message_en: 'no reason_code row named by reason_code_id',
       message_ar: 'سبب الطلب غير موجود',
+    })
+  }
+  // S1: each reference resolved INDIVIDUALLY inside the caller's scope, but a principal
+  // scoped to more than one legal entity could still mix them — the department is the
+  // anchor (create() binds the write to ITS entity), so scope_ref and reason_code_id must
+  // each agree with it.
+  if (scopeRefRow && departmentRow && scopeRefRow.legal_entity_id !== departmentRow.legal_entity_id) {
+    fields.push({
+      path: 'scope_ref',
+      code: 'legal_entity_mismatch',
+      message_en: 'scope_ref resolves in a different legal entity than department_id',
+      message_ar: 'يعود المرجع المحدد للنطاق إلى كيان قانوني مختلف عن القسم',
+    })
+  }
+  if (reasonCodeRow && departmentRow && reasonCodeRow.legal_entity_id !== departmentRow.legal_entity_id) {
+    fields.push({
+      path: 'reason_code_id',
+      code: 'legal_entity_mismatch',
+      message_en: 'reason_code_id resolves in a different legal entity than department_id',
+      message_ar: 'يعود سبب الطلب إلى كيان قانوني مختلف عن القسم',
     })
   }
   // 0303's `overtime_authorization_department_scope_agrees` CHECK, restated so a mismatch
@@ -198,6 +265,10 @@ export async function assertCreateReferencesResolve(body: CreateAuthorizationInp
       details: { fields },
     })
   }
+
+  // `departmentRow` is guaranteed here — every branch above that could have left it unset
+  // already threw.
+  return { legalEntityId: departmentRow!.legal_entity_id }
 }
 
 /** Everything this lane puts in the object store goes in one bucket, named for what it is —

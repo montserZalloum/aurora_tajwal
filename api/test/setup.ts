@@ -92,6 +92,61 @@ export async function ensureReferenceData(): Promise<void> {
      VALUES ('00000000000000000000000000', 'TAJWAL', 'تجوال', 'Tajwal', true)
      ON CONFLICT (code) DO NOTHING`,
   )
+  // A crashed tenancy-probe run (P3-T29) can leave a second, non-default `legal_entity` row
+  // behind — the one table `truncateAll()` never empties (PRESERVED, above). Swept here so
+  // the NEXT file's run starts clean regardless of how the previous one ended.
+  //
+  // DEPENDENT-SAFE, ON PURPOSE. This runs in `beforeAll` — BEFORE this file's own first
+  // `beforeEach` truncation (below) — so a crash that killed the PREVIOUS file mid-test can
+  // leave `user_account`/`session`/`data_scope`/`user_role` rows (and, for a positive-write
+  // probe, `client`/`site`/`department`/`reason_code`/`overtime_authorization` rows) still
+  // pointing at the orphaned entity when this sweep runs; every one of those tables carries
+  // `legal_entity_id REFERENCES legal_entity(id)` with no `ON DELETE` action, so a bare
+  // `DELETE FROM legal_entity` would 23503 on whichever of them survived the crash — the
+  // same FK the app.ts:seedSecondLegalEntity's own `cleanup()` (support/app.ts) exists to
+  // get right when nothing crashed. DUPLICATED rather than imported: this file cannot import
+  // from `support/app.ts`, which already imports `ownerPool` FROM here — that would be a
+  // cycle. Keep the two in sync if either changes.
+  await ownerPool().query(
+    `DELETE FROM session WHERE user_account_id IN
+       (SELECT id FROM user_account WHERE legal_entity_id IN
+         (SELECT id FROM legal_entity WHERE NOT is_default))`,
+  )
+  await ownerPool().query(
+    `DELETE FROM user_role WHERE user_account_id IN
+       (SELECT id FROM user_account WHERE legal_entity_id IN
+         (SELECT id FROM legal_entity WHERE NOT is_default))`,
+  )
+  await ownerPool().query(
+    `DELETE FROM data_scope WHERE user_account_id IN
+       (SELECT id FROM user_account WHERE legal_entity_id IN
+         (SELECT id FROM legal_entity WHERE NOT is_default))`,
+  )
+  await ownerPool().query(
+    `DELETE FROM user_account WHERE legal_entity_id IN
+       (SELECT id FROM legal_entity WHERE NOT is_default)`,
+  )
+  await ownerPool().query(
+    `DELETE FROM overtime_authorization WHERE legal_entity_id IN
+       (SELECT id FROM legal_entity WHERE NOT is_default)`,
+  )
+  await ownerPool().query(
+    `DELETE FROM department WHERE legal_entity_id IN
+       (SELECT id FROM legal_entity WHERE NOT is_default)`,
+  )
+  await ownerPool().query(
+    `DELETE FROM site WHERE legal_entity_id IN
+       (SELECT id FROM legal_entity WHERE NOT is_default)`,
+  )
+  await ownerPool().query(
+    `DELETE FROM client WHERE legal_entity_id IN
+       (SELECT id FROM legal_entity WHERE NOT is_default)`,
+  )
+  await ownerPool().query(
+    `DELETE FROM reason_code WHERE legal_entity_id IN
+       (SELECT id FROM legal_entity WHERE NOT is_default)`,
+  )
+  await ownerPool().query('DELETE FROM legal_entity WHERE NOT is_default')
 }
 
 export async function truncateAll(): Promise<void> {
