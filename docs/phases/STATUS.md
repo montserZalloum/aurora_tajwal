@@ -25,6 +25,9 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 2026-09-06 12:40 · P3-T07 · sonnet-5 · 1ace05f · resolution + cleaning + pairing, three passes in the order the schema's own comments state (PD-167). Biggest surface, most findings (64 in 40 places), 12 fixed and 3 refuted with evidence. Found PD-134's silent drop surviving one level down in §2.6's own block, and refused to tune `punch_state_breaches` to an unsourced 14 (PD-175)
 2026-09-06 14:35 · P3-FIX-05 · opus-5 (orchestrator did it directly) · f7e3e4b · **`raiseQueueItems` — the ONLY `INSERT INTO review_queue_item` in `api/src` — omitted `queue_sla_rule_id` from its column list entirely**, so every ticket any detector has ever raised carried NULL in the column `0302:10-12` calls «resolved from the `queue_sla` rule AT DETECTION» and `queue.ts` calls «the «لماذا هذا الرقم» handle». The seed wrote it and the test fixture wrote it; the runtime was the one path in the tree that did not. It also computed `due_at` from `Date.now()` while `detected_at` is `DEFAULT now()`, so `spec.md`'s `due_at = detected_at + due_after_hours` held only to within however long the pass took to reach its INSERT — the interval is now added in SQL against the row's own `detected_at`, which also keeps `aged_since` equal to it without writing it at all. **`queue-sla-escalation.spec.ts:197` was written by R-35/PD-155 to catch exactly this and could not**: it seeds through a fixture that writes the column itself, so it is green for every possible implementation of the writer. The new `queue-item-sla-at-detection.spec.ts` reaches the production writer through the barrel and was verified to fail without the fix and pass with it
 2026-09-06 14:40 · sub-wave B's shared surface · opus-5 (orchestrator did it directly) · f7e3e4b, 709b9bd · ORCHESTRATION §2.3 before the fan-out. The barrel said «nothing in a wave has a reason to edit this file» while holding two throwing bodies fifteen lines apart, one owed by T09 and one by T10 — the wave's one real file collision, and removable rather than manageable. Both move to files their lanes already own. Two seams added: `offline/offline-capture.ts` so T13's replay does not become a second writer of attendance hours beside the one T11 writes from the same Zod payload, and public `raiseQueueItems`/`resolveQueueSlaForEntity` because a second module now detects. `SegregationOfDuties` joins `DomainErrorCode` (`errors.ts` was in no phase-3 lane's file set, not even T03a's) and `otPolicyReportQuerySchema` is added (it never existed; PD-145 declared the route and wrote no request schema). Three doc errors corrected, each of which a lane would have implemented. PD-178…PD-188
+2026-09-06 16:45 · P3-T09 · sonnet-5 · 0004402 · review queue service, the four audited actions and the SLA/escalation job; 7 named reds green plus c9's and inv-18's `createQueueService` reds. Review found the four registered actions read, locked and updated `review_queue_item` by bare primary key with NO legal-entity predicate — wave 1A's `POST /punches/pair` defect in a second module, invisible to every test because `asStaff()` holds all thirteen permission codes. Scoping the ONE locking read closed all four routes; the four UPDATEs needed no change. Also found: `defer`/`escalate` on an already-resolved item violated `review_queue_item_unresolved_is_clean` and rendered as a 500 that `assertSanity` forbids by name, and a second `resolve` silently overwrote who settled the ticket — both now 409s. The lane verified both fixes against a hand-seeded second legal entity, then deleted the seed and the script
+2026-09-06 16:45 · P3-T10 · sonnet-5 · 0004402 · overtime authorisation: multipart create with the object before the row, segregation 409, the coverage reader, the gate-from date and the completeness report; 13 named reds green. **The lane REFUSED one review item with evidence and was right** — see PD-190; the orchestrator's own brief was the defect. Fixed: `scope_ref` was stored raw and resolved against nothing, so four of the five scope kinds accepted any 64-character string and an authorisation covering nobody was indistinguishable from one covering somebody; three 0303 constraints fired AFTER the document bytes were on the volume, leaving an orphan no row would ever name; and `SELECT … FROM legal_entity LIMIT 1` in two files, one of which scoped its departments to the caller and then resolved their rules against a different entity. Three reviewers demanded a change to `cover()`'s money arithmetic and were refuted (PD-189)
+2026-09-06 16:45 · P3-T13 · sonnet-5 · 0004402 · sync server side: the outbox replay, its per-command receipts, the conflict that is never last-writer-wins, and stale re-validation; 7 named reds green — **and `offline-week.spec.ts`, P3-T19's file and this surface's exit criterion, passes end to end**, including the mixed six-applied-plus-one-conflict batch and the `'مقترح'`/`'يدوي'` pair that differs in nothing but the slice's age. Biggest surface, most findings. The blocker: the replay loop had NO error boundary, and since each command runs in its own transaction, one throwing command committed the receipts before it, wrote none for itself, and 500'd the whole request — so the tablet, which clears only what it has a receipt for, resent the same batch forever. Three Zod-valid requests reached it. Fixed narrowly and deliberately: an existing person-day is the CONFLICT it always was, and only an enumerated set of deterministic refusals becomes a `rejected` receipt, because the receipt is write-once and receipting a pool timeout as «it will never apply» destroys a captured day. The lane's item-4 fix then surfaced a real behaviour nobody had seen: day 7 of the offline week caches a NULL suggestion for a day the roster now says is work, and the old guard swallowed it silently
 2026-09-06 09:15 · P3-FIX-03 · opus-5 (orchestrator did it directly) · 4179ffb · PD-166 — `c6:583`, `c9:325` and `inv-18:455` asserted the error envelope above the `.toBe(200)` they exist to flip, so all three would have INVERTED instead of turning green; guarded on `!== 200`, the shape `assertSanity` already ships. Also struck two stale `tasks.md` cells (T05 was told to port the PD-105 defect; c2/c9 were assigned to T06, which imports neither)
 2026-09-06 10:05 · P3-FIX-04 · opus-5 (orchestrator did it directly) · cf113a0 · PD-167…PD-172, four of six drafts refuted by adversarial review; `0307_import_batch_physical_rows.sql`; `IngestContext.physicalRows?`; `rows_rejected` settled; `c6`'s manual-pair test seeded the ticket it claims to close; `inv-18`'s `quarantined[0]` assertion was vacuous on an empty array. api suite 2,833 / 118, every file identical to baseline but inv-05 (a load flake, now green)
 2026-09-02 10:30 · P0-T01 · opus-5 (orchestrator did it directly) · ee11ed9 · pnpm workspace, PostgreSQL 16 compose, NestJS 11 api skeleton, packages/contracts + packages/seed-data (PD-7 move); install · db:up · typecheck · lint · test · app build · api boot all green
@@ -112,6 +115,77 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 
 2026-09-04 19:45 · P3-T03a · opus-5 orchestrator (the rulings, the permission matrix, every fix) + eight implementer lanes and eight Opus reviewers across three workflows · 71e4da3 · **T03 was blocked on rulings its own plan documents contradicted each other on, so T03 is split: T03a is the shared surface, T03b writes the 62 specs.** The 44-finding contradiction ledger was re-verified against the tree by nine lanes and adversarially critiqued by nine more — 18 agents, ~1,070 tool calls, zero writes. **Not one finding was overturned: 13 upheld, 31 amended in detail — but NINE of the ledger's own recommended resolutions did not survive verification.** Landed: PD-128…PD-164 (37 rulings), nineteen new `gate.md` §2a rows and a new §3a, `spec.md` §2.6's pseudocode rewritten, `tasks.md` gaining a T03a/T03b split and six re-assignments, the contracts corrections, the corpus regenerated through `extract.py`, nineteen fixture helpers across `p0/p1/p2/p3/corpus`, the module surface (barrel + 9 factories + 6 empty modules), and the thirteen attendance permission codes with their 130 matrix rows. Gate green **twice consecutively**: contracts 41, api **101 files / 2,723 tests**, app 37/726
 2026-09-06 06:30 · P3-T03b · sonnet-5 (62 writing lanes) + opus-5 (62 adversarial critics, 47 rework lanes) · `cde5536`…`d30650a`, twelve commits · **the 62 failing specs — 32,656 lines, 366 tests: 239 red and 127 green, zero fixture errors.** Twelve waves, three lanes at a time, each file written by a Sonnet lane on its own test database (`tajwal_test_l1`…`l6` — the «one vitest at a time» rule is why), re-run and read back against PD-128…PD-164 by an Opus critic, and reworked from the critic's evidence. **47 of 62 files needed rework and the critics paid for themselves many times over**; the recurring defect was never a wrong answer but an unfalsifiable one — an assertion that could not fail. The last wave was finished from a second session (`d30650a`) after this one's workflow hit a retry storm; see the handoff
+
+## Sub-wave B landed (6 Sep 2026) — and what reviewing it found
+
+**The numbers.** Three Sonnet lanes, disjoint file sets, one checkout, a test database each
+(`tajwal_test_t09`/`_t10`/`_t13`, migrated to head by the orchestrator before dispatch so no lane discovered it).
+~2,800 lines across ten new files and ten touched. **Zero test files, zero migrations, zero contracts, zero docs
+moved by any lane.** The api suite went **2,870 / 81 → 2,902 / 50**: all 27 reds these lanes owed, plus three more
+that were blocked on `createQueueService` (`c6`, `c9`, `inv-18`), plus the orchestrator's own new falsifier. Every
+remaining red is owed by P3-T08, T11, T12 or T25. Typecheck, lint and `lint:money` clean.
+
+**`offline-week.spec.ts` passes end to end** — P3-T19's file, and `gate.md`'s own exit criterion for this surface.
+It reaches and passes both traps its lane's brief named as the likeliest place to fail silently: the mixed
+six-applied-plus-one-conflict batch in a single request, and `source_flag` reading `'مقترح'` on day 4's fresh
+slice against `'يدوي'` on day 5's stale capture of an otherwise identical accepted suggestion.
+
+**The review was again worth more than the wave.** Six reviewers over six dimensions — money/time, SQL and
+transactions, data scope and tenancy, contract conformance, present-green-and-dead, and «how is this green without
+being right» — produced **59 findings against a diff where every test already passed**. The 30 most severe each
+went to a SEPARATE adversarial verifier whose default was to refute. **Six were refuted; 24 survived.**
+
+**The two blockers were each found independently by three or four dimensions**, which is the strongest signal this
+method produces — and the first of them is a defect this project has now shipped twice:
+
+- **`POST /api/sync/outbox` and all four review-queue actions read, locked and wrote entity-scoped rows with a
+  bare `WHERE id = $1`.** That is wave 1A's `POST /punches/pair` finding reproduced in two more modules, one
+  month later, by two different lanes. It is invisible to every test in the repository because `asStaff()` seeds
+  a role holding all thirteen attendance permission codes, so a wrong scope and a right one are indistinguishable
+  to the suite. Both are scoped now, and the offline writes bind `legal_entity_id` rather than letting the column
+  default supply it. **The root cause is one level below all three lanes and is carried forward**: `WriteContext`
+  carries no legal entity at all, and `repository.ts:62` says «P0-T07 wraps the query in `scoped()`» above a
+  `writeAudited` that does no such thing — the one false line that makes every module re-discover this for itself.
+
+- **The outbox replay had no error boundary.** Nothing in the HTTP path opens a transaction, so `inTransaction`
+  gives every command its own: the commands before a throw had already COMMITTED their receipts, the throwing
+  command's rolled back leaving none, and the throw escaped the loop and 500'd the whole request — so every
+  command after it was never attempted either. The tablet clears only what it has a receipt for, so it resends
+  the same batch, forever. Three Zod-valid requests reached it today. **The fix had to be narrow and the brief
+  said why**: the receipt is write-once (`idempotency_key` is the primary key and the app role has no DELETE), so
+  a blanket catch that receipted a pool timeout as `rejected` — which the contract defines as «it will never
+  apply» — would destroy a supervisor's captured day and be worse than the bug. An existing person-day is now the
+  CONFLICT it always was, and only an enumerated set of deterministic refusals becomes a `rejected` receipt.
+
+**Six more that survived**, each invisible to the specs that cover the code around them: a duplicate reply could
+return another tablet's receipt (the key is a global primary key and nothing compared the device); stale
+re-validation skipped the direction where hours appear from nowhere — a day cached as REST that the roster now
+says is WORK, because a null cached suggestion was read as «nothing to compare»; the offline replay wrote
+money-bearing hours with no `audit_event` and, on a correction, no before-image, against four documents that say
+it does; `scope_ref` was stored raw and resolved against nothing, so an authorisation covering nobody is
+indistinguishable from one covering somebody until phase 4 prices the hours; three `0303` constraints fired after
+the document bytes were already on the volume; and both new detectors raised queue items with a NULL `period`,
+invisible to every per-month view of the queue including the one phase 5's close reads.
+
+**One item was refused by a lane, with evidence, and the lane was right — and this time the orchestrator's own
+brief was the defect.** PD-190. The review found that segregation of duties compares `requested_by`, an
+unresolved free string, against the session's account, so the two-man rule is defeated by not naming yourself.
+The brief asked for the obvious fix. `authorisation-document-required.spec.ts:172` posts a literal that names no
+account and asserts **201**, and `inv-21`'s own header states that neither column carries a foreign key — so the
+fix would have turned a landed green spec red, and an implementer may not edit a spec. **Fourth lane refutation
+of phase 3, fourth time the lane was right.**
+
+**And one the review's own consensus got wrong.** THREE reviewers, from three different dimensions, demanded that
+`cover()` split the below-threshold hours out of the ceiling charge per phase 4's `MIN(ot, free)`. An adversarial
+verifier refuted all three and the orchestrator upheld it (PD-189): `remaining_of(threshold, subject, period)` is
+period-cumulative, and phase 3 has no period accumulator, so the split is phase 4's by the only data that can
+produce it. **Three independent reviewers agreeing is not evidence — it is three readers of the same file.** The
+money would have moved on a contested reading, which is the failure PD-175 exists to refuse.
+
+**One process note, and it is the same one as wave 1A.** A lane triggered a GitNexus re-index, which
+`ORCHESTRATION.md` §2.2 forbids because it commits and pushes. Nothing was committed or pushed this time — the
+damage was two doc headers in the working tree, reverted before the commit. Three lanes in one checkout is
+efficient and it is still not free.
 
 ## Sub-wave B's preparation (6 Sep 2026) — 87 findings, and a survivor list that contradicted itself
 
@@ -1119,6 +1193,50 @@ did NOT fix. Three of them block a wave-1 or wave-2 lane and are marked **BLOCKS
     any phase · CONVENTIONS §4 says «pagination as CONVENTIONS §4» and defines no pagination
     convention, so every list contract in the repo invents its own.
 
+Added by sub-wave B's review (6 Sep 2026) — 59 findings over an all-green diff, 24 surviving adversarial
+verification. These are the ones deliberately NOT fixed in the wave, each with the reason.
+
+41. **THE ROOT CAUSE UNDER TWO OF THIS WAVE'S BLOCKERS, and it is below every lane.**
+    `WriteContext` (`api/src/platform/db/repository.ts`) carries NO legal entity, and
+    `repository.ts:62` says «P0-T07 wraps the query in `scoped()`» above a `writeAudited`
+    that does nothing of the kind — it calls `apply(tx)` and writes the audit event. That
+    one false line is why every module re-discovers by-id tenancy for itself, and why the
+    same defect has now shipped twice (wave 1A's `POST /punches/pair`, sub-wave B's sync
+    and queue routes). Both were fixed locally, per module, which is coverage that does not
+    generalise. **A reviewer claimed three landed, registered phase-2 routes carry the
+    identical hole; the orchestrator verified the false comment and the missing field but
+    NOT that claim.** Verifying it is the first step of whatever task closes this, because
+    it decides whether this is a phase-3 tidy-up or a repo-wide fix.
+42. **The segregation-of-duties control is open and cannot be closed in a lane** — PD-190.
+    `requested_by` is an unresolved free string, so the two-man rule is defeated by sending
+    anything that is not your own account id. The fix needs a spec change and possibly a
+    foreign key (a migration), neither of which an implementer may write.
+43. **Phase 4 must state whether it hands `cover()` the whole overtime or only the excess**
+    (PD-189). Under `required_above_threshold` the two readings give different money for
+    the same day, and nothing in either phase's documents says which. `cover()` is correct
+    for what phase 3 can know; this is the seam, not a defect in it.
+44. **Smaller, all verified, all deliberately deferred out of sub-wave B:** a repeated
+    from-to correction on one person-day collides with `punch_pair_one_manual_per_person_start`
+    and orphans the previous pair · `payable_seconds` goes stale after an offline correction
+    with nothing recording that a recompute is owed · `offline-capture.ts` hard-codes UTC+3
+    where the rest of the tree reads `BUSINESS_TIMEZONE` and Postgres reads tzdata · the
+    offline manual path accepts `reason_code_id` and `note` and writes neither, while the
+    adjustment path beside it persists both · `POST /api/sync/outbox` accepts commands from
+    a RETIRED `sync_device_client` · the 201/200 status heuristic reports 201 for a batch
+    whose only row is the synthetic cross-device rejection, which persists nothing ·
+    `kindsRail` resolves the one `queue_sla` rule twenty times per list call and re-reads
+    the same role rows twenty times (unreachable today: PD-179 leaves the two GETs
+    unregistered) · `otPolicyReport` runs a resolver call and a count query per department,
+    sequentially, on an unpaged endpoint · nothing ever reads `deferred_until` back, so a
+    deferral is permanent · `otPolicyReport` drops any department that opened mid-period,
+    so a `not_required` department can be absent from the control that exists to surface it.
+45. **A THIRD known flake.** `b8-rest-day-diversity.spec.ts` failed one full-suite run with
+    `{"type":"authentication_error","message":"Invalid authentication"}` — an EXTERNAL API
+    envelope, not a Postgres or session error — and passed 14/14 alone immediately after.
+    Beside `inv-05` (money linter, timeout under load) and `a09` (ECONNRESET on two
+    concurrent requests through one supertest agent). Re-run alone before believing any of
+    the three.
+
 Added by P3-T04 (4 Sep 2026), which seeded a month of attendance and therefore became the
 first thing in this repository to look at the demo month.
 
@@ -1404,21 +1522,36 @@ second by a positive control whose comment named the trap it was written against
 right in aggregate and wrong in every part.** Carried-forward item 21 is the same shape waiting for
 phase 3, and it was found by asking that exact question of this gate.
 
-## Where the next session resumes (phase 3 — wave 1A is dispatched)
+## Where the next session resumes (phase 3 — sub-wave B has landed)
 
-> **Wave 1A has LANDED (`1ace05f`). The next task is sub-wave B — P3-T09, P3-T10, P3-T13,** which
-> depend on T03/T04 and not on T07. Sub-wave C is **T08, T11, T12** (T08 needs T07, which is now
-> in). Then wave 2, the screens, T14 first.
+> **SUB-WAVE B HAS LANDED (`0004402`). The next task is sub-wave C — P3-T08, P3-T11, P3-T12.**
+> T08 needs T07 (in since wave 1A); T11 and T12 depend on T03/T04 only. Then wave 2, the screens, T14 first.
 >
-> **Read *Wave 1A landed* and *Wave 1A's preparation* above before briefing anything.** Between
-> them they record five spec defects, four orchestrator rulings that were drafted WRONG and
-> corrected by adversarial review, and the shape of the review that found 102 defects in code
-> whose tests were all green. Re-deriving any of that is the expensive part; PD-166…PD-177 are
-> the durable form.
+> **Read *Sub-wave B landed* and *Sub-wave B's preparation* above before briefing anything.** Between them they
+> record the same tenancy defect shipping for the second time in a month, a replay loop that wedged a tablet's
+> outbox forever, a lane refuting the orchestrator's own brief and being right, and three reviewers agreeing on
+> a money change that was wrong. PD-178…PD-190 are the durable form.
 >
-> **Three follow-ups are queued as real tasks, not as notes**: P3-T23 (the FILO BIFF reader),
-> P3-T24 (wire resolve → clean → pair, which is the wave's one accepted piece of dead code), and
-> P3-T25 (roster-aware pairing, which is what `pairing-rate`'s missing 1.4 % actually is).
+> **P3-T11's brief MUST carry one line that is not in `tasks.md`:** build `GridService.manualEntry` and `.adjust`
+> ON `operations/attendance/offline/offline-capture.ts`, not beside them. That file was declared by the
+> orchestrator and implemented by P3-T13 precisely so the online and offline paths — which take the SAME Zod
+> payloads — do not become two writers of money-bearing attendance hours (PD-180). Its `OfflineCaptureContext`
+> now carries `legalEntityId` as well as `deviceClientId`.
+>
+> **Six deferred tasks are queued as real rows, not as notes**: P3-T23 (the FILO BIFF reader), P3-T24 (wire
+> resolve → clean → pair), P3-T25 (roster-aware pairing), and sub-wave B's three — P3-T26 (T09's two GETs plus
+> the sync reads), P3-T27 (the daily sheet and the act that creates it), P3-T28 (the two overtime reads). **Each
+> of the last three owes its falsifying spec FIRST, and that spec is the orchestrator's to write** (PD-179).
+
+**The api-suite baseline every lane is now measured against**: `2,902 passed / 50 failed` at `0004402`, on
+`pnpm -C api exec vitest run` with nothing else running. The 50 are owed by P3-T08, T11, T12 and T25. `pnpm gate`
+stays RED BY DESIGN for the rest of phase 3 and is not a pass/fail signal until T22.
+
+**THREE known flakes now, none a regression. Re-run alone before believing any of them.** `inv-05.spec.ts` shells
+out to the money linter once per test and can exceed its timeout under full-suite load. `a09-hand-rate-override`
+fires two requests through one supertest agent with `Promise.all` and can answer `ECONNRESET`.
+`b8-rest-day-diversity` failed one full run of this session with an EXTERNAL API authentication envelope and
+passed 14/14 alone immediately after (carried-forward 45).
 
 **The api-suite baseline every lane is measured against**: `2,870 passed / 81 failed` at
 `1ace05f`, on `pnpm -C api exec vitest run` with nothing else running. The 81 are owed by
