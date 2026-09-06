@@ -321,8 +321,9 @@ const EARTH_RADIUS_KM = 6371
  * floor, not a fact: `travel_minimum_minutes()`'s own comment calls the matrix a
  * MINIMUM, and A-20 lets an operator overwrite any cell with `source = 'edited'`.
  *
- * RULED (gate.md §2a, DECISIONS PD-123): `ROAD_FACTOR` × `AVG_ROAD_SPEED_KMH` below
- * stands as-is — this exact pair reproduces spec §6's 270-minute Sahab↔Attarat figure
+ * RULED (gate.md §2a, `travel-matrix-symmetric.spec.ts:30-40`, `geographic-implausibility
+ * .spec.ts:36-40` — never "PD-150", DECISIONS PD-224): `ROAD_FACTOR` × `AVG_ROAD_SPEED_KMH`
+ * below stands as-is — this exact pair reproduces spec §6's 270-minute Shidiya↔Sahab figure
  * exactly. Shidiya↔Attarat's computed 184 against the document's 148 is a RECORDED
  * discrepancy (PD-123), not a bug to tune either constant away. Do not touch either
  * constant, or the coordinates they're applied to, without a new ruling.
