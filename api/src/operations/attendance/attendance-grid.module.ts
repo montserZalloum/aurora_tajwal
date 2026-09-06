@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common'
+import { GridController } from './grid/grid.controller.js'
 
 /**
  * P3-T11 — GET /attendance/grid · POST /attendance/manual · PUT /attendance/{id}
@@ -12,10 +13,13 @@ import { Module } from '@nestjs/common'
  * editing one file in one working tree is how a wave loses work. The lane owns only this
  * module's own `controllers` array and the files it imports.
  *
- * An empty module registers NO controller and therefore no route, so every phase-3 path
- * still answers 404 in the real error envelope — which is the correct red for the fifty-one
- * spec files that assert against HTTP, and the property that makes registering these six
- * modules now safe. A controller that threw would turn each of those 404s into a 500.
+ * P3-T11a is the first of three grid lanes to land here and registers only
+ * `GridController` (the two GETs). `GET /attendance/mismatch` and
+ * `GET /attendance/roster-vs-actual` are deferred to P3-T30 (PD-214) and register no
+ * controller of their own yet; T11b's `manual-entry.controller.ts` and T11c's
+ * `paste.controller.ts` still answer 404 until each lane lands, which is the correct red
+ * for the spec files still pinned to them — a controller that threw would turn each of
+ * those 404s into a 500.
  */
-@Module({ controllers: [] })
+@Module({ controllers: [GridController] })
 export class AttendanceGridModule {}
