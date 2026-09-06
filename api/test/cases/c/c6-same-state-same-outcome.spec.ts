@@ -574,16 +574,23 @@ describe('C6 — an in-with-no-out is always an unpaired_punch item, never credi
       // Sanity: never a permission failure wearing 404's clothes (PD-164 — `asStaff()`
       // already grants every code in `matrix.ts`, `support/app.ts:9,153`).
       expect(response.status, 'not a permission failure wearing 404\'s clothes (PD-164)').not.toBe(403)
-      const envelope = response.body as {
-        code: string
-        message_ar: string
-        message_en: string
-        details: Record<string, unknown>
-        trace_id: string
+      // GUARDED ON `!== 200` (PD-166). This block asserts the ERROR envelope, so it holds only
+      // while the answer IS an error. Unguarded — as it was until PD-166 — it fails on the
+      // envelope line the day P3-T05 registers the route and answers `ManualPairResult`, which
+      // is the inverting red the «only assertion pinning today's exact status» comment below
+      // promises this file does not contain. The guard is `assertSanity`'s (`l9:212`).
+      if (response.status !== 200) {
+        const envelope = response.body as {
+          code: string
+          message_ar: string
+          message_en: string
+          details: Record<string, unknown>
+          trace_id: string
+        }
+        expect(Object.keys(envelope).toSorted()).toEqual(['code', 'details', 'message_ar', 'message_en', 'trace_id'])
+        expect(typeof envelope.code, 'the code is a string, never a bare HTTP number').toBe('string')
+        expect(envelope.trace_id, 'a failure with no trace id cannot be looked up later').toBeTruthy()
       }
-      expect(Object.keys(envelope).toSorted()).toEqual(['code', 'details', 'message_ar', 'message_en', 'trace_id'])
-      expect(typeof envelope.code, 'the code is a string, never a bare HTTP number').toBe('string')
-      expect(envelope.trace_id, 'a failure with no trace id cannot be looked up later').toBeTruthy()
 
       // THE RED, PINNED. `attendance-import.module.ts` registers `controllers: []` — no
       // controller exists to answer this POST with anything but the framework's own 404 in

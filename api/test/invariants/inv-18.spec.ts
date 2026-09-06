@@ -446,22 +446,30 @@ describe('INV-18 · an unknown or ambiguous badge is quarantined, and never beco
       // transition below — never the assertion this file expects to flip.
       expect(response.status, 'not a permission failure wearing 404\'s clothes (PD-164)').not.toBe(403)
 
-      const envelope = response.body as {
-        code: string
-        message_ar: string
-        message_en: string
-        details: Record<string, unknown>
-        trace_id: string
+      // GUARDED ON `!== 200` (PD-166). The comment four lines up — «they hold on both sides of
+      // the red/green transition» — was true of `not.toBe(403)` and FALSE of the envelope
+      // key-set below it: an error envelope is not the shape a 200 answers, so unguarded this
+      // block fails on its own line the day P3-T05 registers the route, and the file inverts
+      // instead of turning green. The guard is `assertSanity`'s (`l9:212`), the shape the five
+      // L files already ship. Corrected under PD-166 with `c6:583` and `c9:325`.
+      if (response.status !== 200) {
+        const envelope = response.body as {
+          code: string
+          message_ar: string
+          message_en: string
+          details: Record<string, unknown>
+          trace_id: string
+        }
+        expect(Object.keys(envelope).toSorted()).toEqual([
+          'code',
+          'details',
+          'message_ar',
+          'message_en',
+          'trace_id',
+        ])
+        expect(typeof envelope.code, 'the code is a string, never a bare HTTP number').toBe('string')
+        expect(envelope.trace_id, 'a failure with no trace id cannot be looked up later').toBeTruthy()
       }
-      expect(Object.keys(envelope).toSorted()).toEqual([
-        'code',
-        'details',
-        'message_ar',
-        'message_en',
-        'trace_id',
-      ])
-      expect(typeof envelope.code, 'the code is a string, never a bare HTTP number').toBe('string')
-      expect(envelope.trace_id, 'a failure with no trace id cannot be looked up later').toBeTruthy()
 
       // THE RED, PINNED: `attendance-import.module.ts` registers `controllers: []` — no
       // controller exists to answer this GET with anything but the framework's own 404 in

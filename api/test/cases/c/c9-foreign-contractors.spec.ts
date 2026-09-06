@@ -315,22 +315,30 @@ describe('C9 — FILO includes other contractors via client department strings (
         // code in matrix.ts (PD-164).
         expect(response.status, 'not a permission failure wearing 404\'s clothes (PD-164)').not.toBe(403)
 
-        const envelope = response.body as {
-          code: string
-          message_ar: string
-          message_en: string
-          details: Record<string, unknown>
-          trace_id: string
+        // GUARDED ON `!== 200` (PD-166). This block asserts the ERROR envelope, so it holds
+        // only while the answer IS an error. Unguarded — as it was until PD-166 — it fails on
+        // the envelope line the day P3-T05 registers the route and answers
+        // `UnresolvedPunchListResponse`, which is the inverting red this file's own «flips
+        // red → green, never to a different red» comment below promises it is not. The guard
+        // is `assertSanity`'s (`l9:212`), which is the shape the five L files already ship.
+        if (response.status !== 200) {
+          const envelope = response.body as {
+            code: string
+            message_ar: string
+            message_en: string
+            details: Record<string, unknown>
+            trace_id: string
+          }
+          expect(Object.keys(envelope).toSorted()).toEqual([
+            'code',
+            'details',
+            'message_ar',
+            'message_en',
+            'trace_id',
+          ])
+          expect(typeof envelope.code, 'the code is a string, never a bare HTTP number').toBe('string')
+          expect(envelope.trace_id, 'a failure with no trace id cannot be looked up later').toBeTruthy()
         }
-        expect(Object.keys(envelope).toSorted()).toEqual([
-          'code',
-          'details',
-          'message_ar',
-          'message_en',
-          'trace_id',
-        ])
-        expect(typeof envelope.code, 'the code is a string, never a bare HTTP number').toBe('string')
-        expect(envelope.trace_id, 'a failure with no trace id cannot be looked up later').toBeTruthy()
 
         // THE RED, PINNED: `attendance-import.module.ts` registers `controllers: []` — no
         // controller exists to answer this GET with anything but the framework's own 404.
