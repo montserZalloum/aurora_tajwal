@@ -1,0 +1,302 @@
+import {
+  AUTHORIZATION_DOCUMENT_PART,
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  Hours,
+  OT_SCOPE_REF_TARGET,
+  type AuthorizationDocumentPart,
+  type CreateAuthorizationInput,
+  type FieldError,
+  type OtAuthorizationStatus,
+  type OtScopeKind,
+  type OvertimeAuthorizationRow,
+} from '@tajwal/contracts'
+import type { ScopeContext } from '../../../kernel/iam/index.js'
+import { scoped } from '../../../kernel/iam/index.js'
+import { appPool } from '../../../platform/db/pool.js'
+import type { WriteContext } from '../../../platform/db/repository.js'
+import type { HttpRequest } from '../../../platform/http/http-request.js'
+import { requestScope } from '../../../platform/http/session.guard.js'
+
+/**
+ * The handful of things `overtime-authorization.controller.ts` and
+ * `overtime-authorization.service.ts` both need, COPIED rather than imported across the
+ * module boundary — exactly as `ingestion/import-support.ts`'s own header explains for the
+ * identical shape of file: CONVENTIONS §1 routes cross-module imports through a module's own
+ * `index.ts`, and there is no shared `operations/attendance/support.ts` for this wave's three
+ * lanes to fight over. This file exists so THIS lane's own two new files have nothing to fight
+ * over either.
+ */
+
+/** `overtime_authorization` is scoped only by `legal_entity` (CONVENTIONS §3) — the same
+ *  reasoning `import-support.ts`'s `LEGAL_ENTITY_SCOPE` records. */
+export const LEGAL_ENTITY_SCOPE = { legal_entity: 'legal_entity_id' } as const
+
+export function scopedByLegalEntity<Q extends { text: string; values: unknown[] }>(
+  query: Q,
+  ctx: ScopeContext,
+  column = 'legal_entity_id',
+): Q {
+  return scoped(query, ctx, { legal_entity: column }) as Q
+}
+
+/** Builds the `WriteContext` every repository write needs, from the request's `ScopeContext`
+ *  plus the request id `bootstrap.ts`'s request-context middleware stamps on every call. */
+export function writeContextFrom(req: HttpRequest, reason?: string): WriteContext {
+  const scope = requestScope(req)
+  return {
+    actorId: scope.principal.userAccountId,
+    actorRole: scope.principal.roles[0] ?? '',
+    realm: scope.principal.realm,
+    requestId: req.requestId,
+    reason,
+    ip: req.ip,
+  }
+}
+
+/**
+ * `MultipartPart` declared structurally rather than as `Express.Multer.File`, for
+ * `import-support.ts`'s own reason: multer ships inside `@nestjs/platform-express` and
+ * `@types/multer` is not a dependency of this workspace.
+ */
+export type MultipartPart = {
+  buffer: Buffer
+  mimetype: string
+  originalname?: string
+  size: number
+}
+
+/**
+ * The «مستند مساند» once the controller has BOTH read it off the multipart request AND
+ * confirmed it exists — `AuthorizationDocumentPart` (`authorisation.ts:213-219`) plus the
+ * actual bytes the contract type itself does not carry.
+ *
+ * ⚠️ CONTRACT GAP, reported rather than fixed (`packages/` is off limits to this lane):
+ * `CreateAuthorizationRequest.document: AuthorizationDocumentPart` has no `bytes` field, so
+ * the exported type alone cannot carry what `ObjectStore.put()` needs to actually write the
+ * document. This type is the local widening that closes the gap without touching
+ * `packages/contracts`: the controller builds one of these and hands it to the service typed
+ * as the narrower `CreateAuthorizationRequest` (an object, not a fresh literal, so TypeScript's
+ * excess-property check does not fire); the service reads it back with the one `as` in this
+ * lane, justified by this comment being the only place that constructs the value.
+ */
+export type AuthorizationDocumentUpload = AuthorizationDocumentPart & { bytes: Uint8Array }
+
+/**
+ * PRD-INV-21: the 422 for "this endpoint is multipart and carried no document part", raised
+ * BEFORE the transaction opens and before any object-store write — `authorisation.ts:129-136`'s
+ * own doc comment names this file's caller as the guard. Copied from `import-support.ts`'s
+ * `multipartPart()`, adapted to the named part (`AUTHORIZATION_DOCUMENT_PART`, not `'file'`)
+ * and to return the bytes alongside the claimed metadata (see `AuthorizationDocumentUpload`).
+ */
+export function multipartPart(part: MultipartPart | undefined): AuthorizationDocumentUpload {
+  if (!part) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'لم يصل مستند مع الطلب',
+      messageEn: `this endpoint is multipart and carried no file part named "${AUTHORIZATION_DOCUMENT_PART}"`,
+      details: {
+        fields: [
+          {
+            path: AUTHORIZATION_DOCUMENT_PART,
+            code: 'required',
+            message_en: `a multipart part named "${AUTHORIZATION_DOCUMENT_PART}" is required — PRD-INV-21`,
+            message_ar: 'المستند المساند مطلوب',
+          },
+        ],
+      },
+    })
+  }
+  return {
+    filename: part.originalname ?? '',
+    content_type: part.mimetype,
+    byte_size: part.size,
+    bytes: new Uint8Array(part.buffer.buffer, part.buffer.byteOffset, part.buffer.byteLength),
+  }
+}
+
+/**
+ * Restates, as one 422 raised by the CONTROLLER before `objects.put()` and before the
+ * transaction opens, three refusals 0303 would otherwise only raise AFTER the document is
+ * already on the volume (P3-T10 REWORK item 1 and item 3):
+ *
+ *   - `scope_ref` — 0303 stores it as one untyped `TEXT` with no foreign key (`:47`), so a
+ *     person-scoped authorisation can currently name any 64-character string and `cover()`
+ *     will simply never match it. `OT_SCOPE_REF_TARGET` (`authorisation.ts:88-96`) is the
+ *     table each `scope_kind` names, and its own doc comment says the SERVICE resolves
+ *     through it for exactly this reason — imported rather than switched on, so a sixth
+ *     `OtScopeKind` is a compile error here, not a missing branch.
+ *   - `department_id` — the FK `0303:52` (`REFERENCES department(id)`) would raise as a bare
+ *     `23503` after the store; every scope kind requires one (third meeting §1.2).
+ *   - `reason_code_id` — the FK `0303:63` (`REFERENCES reason_code(id)`), same reasoning.
+ *   - `overtime_authorization_department_scope_agrees` (`0303:95-96`) — a `department_period`
+ *     scope stores its department twice (once as the scope's referent, once as the
+ *     department it is recognised in) and the CHECK is what makes the two agree;
+ *     `createAuthorizationSchema`'s `superRefine` restates the CHECK beside it
+ *     (`person_day_is_one_day`) but not this one.
+ *
+ * Every failing check lands in the SAME 422, per field, the way `multipartPart()`'s own
+ * `ValidationFailed` does — a caller who got two things wrong should not have to round-trip
+ * twice to learn about the second.
+ */
+export async function assertCreateReferencesResolve(body: CreateAuthorizationInput): Promise<void> {
+  const pool = appPool()
+  const scopeRefTable = OT_SCOPE_REF_TARGET[body.scope_kind]
+
+  const [scopeRefResult, departmentResult, reasonCodeResult] = await Promise.all([
+    pool.query(`SELECT 1 FROM ${scopeRefTable} WHERE id = $1`, [body.scope_ref]),
+    pool.query('SELECT 1 FROM department WHERE id = $1', [body.department_id]),
+    pool.query('SELECT 1 FROM reason_code WHERE id = $1', [body.reason_code_id]),
+  ])
+  const scopeRefFound = scopeRefResult.rows.length > 0
+  const departmentFound = departmentResult.rows.length > 0
+  const reasonCodeFound = reasonCodeResult.rows.length > 0
+
+  const fields: FieldError[] = []
+  if (!scopeRefFound) {
+    fields.push({
+      path: 'scope_ref',
+      code: 'not_found',
+      message_en: `no ${scopeRefTable} row named by scope_ref for scope_kind "${body.scope_kind}"`,
+      message_ar: 'المرجع المحدد للنطاق غير موجود',
+    })
+  }
+  if (!departmentFound) {
+    fields.push({
+      path: 'department_id',
+      code: 'not_found',
+      message_en: 'no department row named by department_id',
+      message_ar: 'القسم غير موجود',
+    })
+  }
+  if (!reasonCodeFound) {
+    fields.push({
+      path: 'reason_code_id',
+      code: 'not_found',
+      message_en: 'no reason_code row named by reason_code_id',
+      message_ar: 'سبب الطلب غير موجود',
+    })
+  }
+  // 0303's `overtime_authorization_department_scope_agrees` CHECK, restated so a mismatch
+  // answers 422 rather than a 23514 after the document has already been uploaded.
+  if (body.scope_kind === 'department_period' && body.scope_ref !== body.department_id) {
+    fields.push({
+      path: 'scope_ref',
+      code: 'department_scope_mismatch',
+      message_en: 'a department_period scope_ref must equal department_id',
+      message_ar: 'يجب أن يطابق نطاق القسم معرّف القسم',
+    })
+  }
+
+  if (fields.length > 0) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'مرجع غير صالح في طلب اعتماد الساعات الإضافية',
+      messageEn: 'one or more references in the overtime authorisation request do not resolve',
+      details: { fields },
+    })
+  }
+}
+
+/** Everything this lane puts in the object store goes in one bucket, named for what it is —
+ *  `document.service.ts`'s own `DOCUMENT_BUCKET` convention. */
+export const AUTHORIZATION_DOCUMENT_BUCKET = 'overtime-authorization-documents'
+
+/**
+ * `overtime_authorization`, column for column, JOINED with `stored_object` (`document_name`,
+ * `document_size_bytes`) and `reason_code` (`reason_code_name_ar`) — `authorisation.ts:342-345`'s
+ * own note on which fields are not columns. Shared between `list()` and `create()`'s post-insert
+ * read-back so both answer with the SAME projection (this task's domain constraint 6).
+ *
+ * Every date/timestamp is cast `::text` — `platform/db/pool.ts`'s own comment on why a
+ * TIMESTAMPTZ read without one arrives as a JS `Date` at the wrong instant; `punches.service.ts`
+ * casts identically for the same reason.
+ */
+export const AUTHORIZATION_ROW_COLUMNS = `
+  oa.id, oa.legal_entity_id, oa.scope_kind, oa.scope_ref, oa.department_id,
+  oa.from_date::text AS from_date, oa.to_date::text AS to_date,
+  oa.hours_ceiling::text AS hours_ceiling, oa.consumed_seconds,
+  oa.document_key, so.original_name AS document_name, so.size_bytes AS document_size_bytes,
+  oa.reason_code_id, rc.name_ar AS reason_code_name_ar,
+  oa.requested_by, oa.authorised_by, oa.authorised_at::text AS authorised_at,
+  oa.note, oa.status, oa.revoked_by, oa.revoked_at::text AS revoked_at,
+  oa.revoke_reason_code_id, oa.created_at::text AS created_at
+`.trim()
+
+/** The joins `AUTHORIZATION_ROW_COLUMNS` needs — `overtime_authorization oa` is the FROM
+ *  every caller supplies for itself, because `list()` also joins `department` for its `?site=`
+ *  filter and `create()`'s single-row read-back does not need to. */
+export const AUTHORIZATION_ROW_JOINS = `
+  JOIN stored_object so ON so.key = oa.document_key
+  JOIN reason_code rc ON rc.id = oa.reason_code_id
+`.trim()
+
+export type OvertimeAuthorizationRawRow = {
+  id: string
+  legal_entity_id: string
+  scope_kind: OtScopeKind
+  scope_ref: string
+  department_id: string
+  from_date: string
+  to_date: string
+  hours_ceiling: string | null
+  consumed_seconds: number
+  document_key: string
+  document_name: string | null
+  document_size_bytes: string
+  reason_code_id: string
+  reason_code_name_ar: string
+  requested_by: string
+  authorised_by: string
+  authorised_at: string
+  note: string | null
+  status: OtAuthorizationStatus
+  revoked_by: string | null
+  revoked_at: string | null
+  revoke_reason_code_id: string | null
+  created_at: string
+}
+
+/**
+ * Domain constraint 6: `hours_ceiling` is NUMERIC and arrives as a STRING (so `.toBe('20.00')`
+ * holds with no formatting) while `document_size_bytes` is BIGINT and also arrives as a
+ * string, so it needs `Number()`. `remaining` is computed once, via `Hours`, never
+ * `Number(s) * 3600` — exact because two decimal places of an hour is a whole multiple of 36
+ * seconds (`authorisation.ts:36-38`'s own note).
+ */
+export function mapAuthorizationRow(row: OvertimeAuthorizationRawRow): OvertimeAuthorizationRow {
+  return {
+    id: row.id,
+    legal_entity_id: row.legal_entity_id,
+    scope_kind: row.scope_kind,
+    scope_ref: row.scope_ref,
+    department_id: row.department_id,
+    from_date: row.from_date,
+    to_date: row.to_date,
+    hours_ceiling: row.hours_ceiling,
+    consumed: { seconds: row.consumed_seconds },
+    remaining:
+      row.hours_ceiling === null
+        ? null
+        : {
+            seconds: Hours.fromDecimalHours(row.hours_ceiling).sub(Hours.fromSeconds(row.consumed_seconds))
+              .seconds,
+          },
+    document_key: row.document_key,
+    document_name: row.document_name,
+    document_size_bytes: Number(row.document_size_bytes),
+    reason_code_id: row.reason_code_id,
+    reason_code_name_ar: row.reason_code_name_ar,
+    requested_by: row.requested_by,
+    authorised_by: row.authorised_by,
+    authorised_at: row.authorised_at,
+    note: row.note,
+    status: row.status,
+    revoked_by: row.revoked_by,
+    revoked_at: row.revoked_at,
+    revoke_reason_code_id: row.revoke_reason_code_id,
+    created_at: row.created_at,
+  }
+}

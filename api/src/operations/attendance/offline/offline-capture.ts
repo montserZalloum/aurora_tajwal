@@ -1,6 +1,8 @@
-import type { AdjustRecordInput, ManualEntryInput } from '@tajwal/contracts'
+import { ulid } from 'ulid'
+import type { AdjustRecordInput, ManualEntryInput, SourceFlag } from '@tajwal/contracts'
+import { createAuditWriter } from '../../../kernel/audit/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
-import { owedBy } from '../not-implemented.js'
+import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 
 /**
  * P3-T13 owns this file, and it lives HERE rather than in `surfaces/sync` for one reason:
@@ -27,17 +29,73 @@ import { owedBy } from '../not-implemented.js'
  * not duplicate the composition anywhere else. P3-T11's brief will say: build
  * `GridService.manualEntry` and `.adjust` ON these, not beside them.
  *
+ * THE FINAL SIGNATURES, AS LANDED (reported per the brief's own instruction):
+ *   `applyOfflineManualEntry` returns `{ recordId, punchPairId, personId, siteId,
+ *   departmentId }` — WIDENED from `{ recordId, punchPairId }` because the caller
+ *   (`surfaces/sync/sync.service.ts`) needs the person/site/department to raise a
+ *   `stale_reference_disagreement` review-queue item through the shared seam
+ *   (`raiseQueueItems`) without a second round trip to `employment_contract`.
+ *   `applyOfflineAdjustment`'s signature is UNCHANGED (`{ recordId }`) — it implements only
+ *   the FROM-TO correction (`in_at`/`out_at`, PD-108's same from-to synthesis, landing on
+ *   `manual_in_at`/`manual_out_at`/`device_seconds` — two of PD-156's seven version-bumping
+ *   columns).
+ *
+ *   REWORK, review round (PD-180 permits widening `OfflineCaptureContext` and requires
+ *   reporting the final shape): it now ALSO carries `legalEntityId` — the device's OWN
+ *   `legal_entity_id` (`sync_device_client.legal_entity_id`, 0305:108), resolved by the
+ *   caller through the SAME `scopedByLegalEntity` read that already resolves everything
+ *   else about the device. Every offline INSERT this file makes (`attendance_record`, both
+ *   `punch_pair`s) now binds it explicitly instead of letting the column DEFAULT
+ *   (`default_legal_entity_id()`) silently supply it — this file was the only writer in
+ *   `api/src` still relying on that default — and the two reads keyed by a caller-supplied
+ *   id (`employment_contract` in `applyOfflineManualEntry`, `attendance_record` in
+ *   `applyOfflineAdjustment`) now filter on it too, closing the hole where a device in one
+ *   legal entity could read or rewrite another entity's row by naming its id.
+ *
+ *   REWORK, review round — THE `to_seconds` COMMENT BELOW WAS FALSE AND IS CORRECTED (item
+ *   7b): `sync-conflict-never-lww.spec.ts` DOES send an `adjustment` with `to_seconds`
+ *   through the outbox. It never reaches the throw a few lines down because
+ *   `sync.service.ts`'s `processAdjustment` now intercepts EVERY `to_seconds` adjustment
+ *   before calling this function at all (item 1c's first enumerated deterministic
+ *   refusal) — that fixture's central edit sends it down the version-conflict branch
+ *   first, one fixture line away from this file's own throw either way. The throw below is
+ *   KEPT, unchanged, as a defense-in-depth guard for a caller this function does not have
+ *   yet: P3-T11's online `GridService.adjust`, briefed to build ON this function, may reach
+ *   it directly without going through `sync.service.ts`'s pre-check at all, and the
+ *   payable-layer restriction this throw protects (`attendance_payable_only_by_layer()`,
+ *   0301) is a property of THIS FUNCTION, not of the sync surface calling it — moving the
+ *   guard up and deleting it from here would leave a future direct caller unprotected.
+ *
  * WHAT IS DELIBERATELY NOT HERE. No `AttendanceWriteResult`, because that type carries a
  * `PayableTrace` and `createPayableService()` still throws `owedBy(…, 'P3-T08')`. The three
  * P3-T13 specs read the row itself — `device_seconds` exact, `version = 1`, a non-null
  * `punch_pair_id` (PD-108) — and never a trace, so returning ids is the whole of what this
- * wave can honestly produce. P3-T08 and P3-T11 widen it when they land.
+ * wave can honestly produce. No `attendance_adjustment` row is written by either function:
+ * that table's own `from_seconds`/`to_seconds` are documented as "the running base the
+ * PAYABLE layer had reached" (`record.ts`), a number neither function here can honestly
+ * compute without that layer — P3-T08 and P3-T11 widen this file when they land.
+ *
+ * REWORK, review round (item 5) — `audit_event`. Neither function used to write one, despite
+ * this file's OWN doc comment above (`captured_at`/`synced_at`: "the audit event records
+ * both") and the contract's «the audit event records both [instants]» promising it exists.
+ * Both now write ONE `audit_event` per applied command, INSIDE the same transaction
+ * (`createAuditWriter().write()` joins the ambient one via `inTransaction`'s own
+ * `AsyncLocalStorage`, so it commits atomically with the record and the receipt) —
+ * `entityType: 'attendance_record'`, `action: 'create'` for the manual entry, `'update'`
+ * for the adjustment WITH a real before-image, so the hours a correction replaced are
+ * recoverable. Not written for a `sync_conflict` (nothing here applies) — the review-queue
+ * item IS that record (0302's own `raiseQueueItems`, not this file's business).
  */
 export type OfflineCaptureContext = {
   /** `sync_device_client.id` — the tablet. It is also where `legal_entity_id` comes from
    *  (`0305:108`), which is the one NOT NULL a hand-rolled offline INSERT has no other
    *  source for. */
   deviceClientId: string
+  /** `sync_device_client.legal_entity_id`, resolved by the caller (review round, item 2) —
+   *  bound explicitly on every INSERT this file makes and used to scope every read keyed by
+   *  a caller-supplied id, so a device in one legal entity cannot read or rewrite another
+   *  entity's row by naming it. */
+  legalEntityId: string
   /** The slice the device captured against. Names the instant its knowledge stopped, and is
    *  the only input staleness re-validation and conflict detection have. */
   referenceSliceId: string
@@ -53,26 +111,266 @@ export type OfflineCaptureContext = {
   staleReference: boolean
 }
 
+export type OfflineManualEntryResult = {
+  recordId: string
+  punchPairId: string | null
+  personId: string
+  siteId: string
+  departmentId: string | null
+}
+
+export type OfflineAdjustmentResult = {
+  recordId: string
+}
+
+/** §7.2's fixed offset. Jordan abolished the seasonal clock change in October 2022 and has
+ *  run permanent UTC+3 since (the SAME reading `test/fixtures/corpus/index.ts`'s own
+ *  `ammanInstant` and `db/seed/p3/month.ts`'s use), so composing a wall-clock instant needs
+ *  no timezone-database read. THE ONE PLACE THIS FILE COMPOSES AN ASIA/AMMAN INSTANT — both
+ *  functions below call it, never a second hand-rolled offset (CONVENTIONS §3). */
+const AMMAN_OFFSET_HOURS = 3
+
+function ammanInstant(date: string, time: string): string {
+  return `${date}T${time}:00+0${AMMAN_OFFSET_HOURS}:00`
+}
+
+/** `yyyy-MM-dd` + one calendar day, via `Date.UTC`'s own month/day normalisation — never
+ *  hand-rolled month-end arithmetic. Used only to find the OUT day of a shift that crosses
+ *  midnight (`out_at` clock ≤ `in_at` clock). */
+function addOneDay(date: string): string {
+  const [y, m, d] = date.split('-').map(Number)
+  const next = new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + 1))
+  const yyyy = String(next.getUTCFullYear()).padStart(4, '0')
+  const mm = String(next.getUTCMonth() + 1).padStart(2, '0')
+  const dd = String(next.getUTCDate()).padStart(2, '0')
+  return `${yyyy}-${mm}-${dd}`
+}
+
+/**
+ * Composes a from-to entry's two instants and its EXACT device seconds (FR-ATT-14: never
+ * rounded, and never a second hand-computed way — `punch_pair_duration_is_exact`, 0300,
+ * computes the identical difference in SQL). `out_at`'s clock reading earlier than or equal
+ * to `in_at`'s means the shift crossed midnight (18:00 → 06:00); the schema refuses
+ * `in_at === out_at` upstream, so "earlier than or equal to" here only ever means "earlier".
+ */
+function composeFromTo(
+  entryDate: string,
+  inTime: string,
+  outTime: string,
+): { inAt: string; outAt: string; deviceSeconds: number } {
+  const inAt = ammanInstant(entryDate, inTime)
+  const outDate = outTime <= inTime ? addOneDay(entryDate) : entryDate
+  const outAt = ammanInstant(outDate, outTime)
+  const deviceSeconds = Math.round((Date.parse(outAt) - Date.parse(inAt)) / 1000)
+  return { inAt, outAt, deviceSeconds }
+}
+
+type ContractRow = {
+  id: string
+  personId: string
+  siteId: string
+  departmentId: string | null
+  workPackageId: string | null
+}
+
+/** Item 2: scoped to the device's OWN legal entity — a bare `WHERE id = $1` would let a
+ *  device in one entity name another entity's contract and capture attendance against it. */
+async function selectContract(tx: Tx, contractId: string, legalEntityId: string): Promise<ContractRow> {
+  const { rows } = await tx.query<{
+    id: string
+    person_id: string
+    site_id: string
+    department_id: string | null
+    work_package_id: string | null
+  }>(
+    `SELECT id, person_id, site_id, department_id, work_package_id
+       FROM employment_contract WHERE id = $1 AND legal_entity_id = $2`,
+    [contractId, legalEntityId],
+  )
+  const row = rows[0]
+  if (!row) throw new Error(`applyOfflineManualEntry: employment_contract ${contractId} does not exist`)
+  return {
+    id: row.id,
+    personId: row.person_id,
+    siteId: row.site_id,
+    departmentId: row.department_id,
+    workPackageId: row.work_package_id,
+  }
+}
+
 /**
  * Applies a replayed `manual_entry`: composes the two Asia/Amman instants from the payload's
  * `entry_date` + times (an 18:00→06:00 entry rolls the out-instant to the next day),
  * synthesises the PD-108 `punch_pair` that a from-to entry owes, and writes the
- * `attendance_record` with `device_seconds` EXACT — never rounded, `Hours`/`Money` only
- * (CONVENTIONS §2), no JavaScript arithmetic on the duration.
+ * `attendance_record` with `device_seconds` EXACT — never rounded, integer seconds only
+ * (CONVENTIONS §2/§3), no JavaScript arithmetic on a `Money`/`Hours` value anywhere in this
+ * path (there is none to have: durations are integer seconds until they reach an edge that
+ * needs `Hours`, and this function never reaches one).
  *
- * `source_flag` IS NOT A CONSTANT ON THIS PATH. It is `'مقترح'` when the payload accepted
- * the suggestion against a FRESH slice and `'يدوي'` otherwise — including EVERY stale
- * capture, whatever the payload says (`record.ts` holds the mapping). The only assertion of
- * the `'مقترح'` half in the whole tree is in `offline-week.spec.ts`, which is P3-T19's file,
- * so a hardcoded `'يدوي'` is green across all three of P3-T13's own specs and red only at
- * the phase gate.
+ * `source_flag` IS NOT A CONSTANT ON THIS PATH (constraint 11). It is `'مقترح'` when the
+ * payload accepted the suggestion against a FRESH slice, and `'يدوي'` otherwise — INCLUDING
+ * every stale capture, whatever the payload says. The client does not get to assert its own
+ * freshness.
+ *
+ * PAYABLE_SECONDS IS ALWAYS INSERTED AS THE LITERAL `0` (PD-13/constraint 13):
+ * `attendance_payable_only_by_layer()` (0301) raises `restrict_violation` on any INSERT
+ * outside the payable layer with a non-zero value, and 0 is explicitly allowed by that
+ * trigger's own comment. `version` is never set — 0301's DEFAULT starts it at 1, and this
+ * function never issues a second UPDATE on top of the INSERT that would move it.
+ *
+ * Writes ONE `audit_event` (`action: 'create'`) in the SAME transaction as the record and
+ * its `punch_pair`, right after both — item 5.
  */
 export async function applyOfflineManualEntry(
   input: ManualEntryInput,
   offline: OfflineCaptureContext,
   ctx: WriteContext,
-): Promise<{ recordId: string; punchPairId: string | null }> {
-  return owedBy('applyOfflineManualEntry', 'P3-T13', { input, offline, ctx })
+): Promise<OfflineManualEntryResult> {
+  return inTransaction(async (tx) => {
+    const contract = await selectContract(tx, input.contract_id, offline.legalEntityId)
+
+    let punchPairId: string | null = null
+    let manualInAt: string | null = null
+    let manualOutAt: string | null = null
+    let deviceSeconds: number
+    // A totals-only site (times_unknown at the CONTRACT/site level) is P3-T11's own 422 to
+    // enforce (record.ts's doc comment on `manualEntrySchema`); this path never sets the
+    // record's own `times_unknown` true, because using the totals shape for ONE entry (an
+    // accepted suggestion with no clock times) is not a claim that this contract never has
+    // clock times at all — see `attendance_record_times_unknown_has_no_times` (0301), which
+    // only forbids the reverse.
+    const timesUnknown = false
+
+    if (input.in_at !== undefined && input.out_at !== undefined) {
+      const composed = composeFromTo(input.entry_date, input.in_at, input.out_at)
+      manualInAt = composed.inAt
+      manualOutAt = composed.outAt
+      deviceSeconds = composed.deviceSeconds
+
+      punchPairId = ulid()
+      await tx.query(
+        `INSERT INTO punch_pair
+           (id, legal_entity_id, in_at, out_at, entry_date, duration_seconds, pairing_method,
+            confidence, person_id, employment_contract_id, created_by)
+         VALUES ($1, $2, $3::timestamptz, $4::timestamptz, $5::date, $6, 'offline', 'manual',
+                 $7, $8, $9)`,
+        [
+          punchPairId,
+          offline.legalEntityId,
+          manualInAt,
+          manualOutAt,
+          input.entry_date,
+          deviceSeconds,
+          contract.personId,
+          contract.id,
+          ctx.actorId,
+        ],
+      )
+    } else if (input.seconds !== undefined) {
+      deviceSeconds = input.seconds.seconds
+    } else {
+      // manualEntrySchema's superRefine guarantees exactly one of the two shapes.
+      throw new Error('applyOfflineManualEntry: manualEntrySchema guarantees seconds xor in_at/out_at')
+    }
+
+    const sourceFlag: SourceFlag =
+      !offline.staleReference && input.accepted_suggestion ? 'مقترح' : 'يدوي'
+    const suggestedSecondsValue = input.suggested_seconds?.seconds ?? null
+
+    const recordId = ulid()
+    await tx.query(
+      `INSERT INTO attendance_record
+         (id, legal_entity_id, person_id, employment_contract_id, site_id, department_id,
+          work_package_id, entry_date, device_seconds, payable_seconds, source_flag,
+          suggested_seconds, punch_pair_id, manual_in_at, manual_out_at, times_unknown,
+          captured_at, synced_at, captured_offline, reference_slice_id, stale_reference,
+          created_by)
+       VALUES ($1, $2, $3, $4, $5, $6,
+               $7, $8::date, $9, 0, $10, $11,
+               $12, $13::timestamptz, $14::timestamptz, $15,
+               $16::timestamptz, now(), true, $17, $18,
+               $19)`,
+      [
+        recordId,
+        offline.legalEntityId,
+        contract.personId,
+        contract.id,
+        contract.siteId,
+        contract.departmentId,
+        contract.workPackageId,
+        input.entry_date,
+        deviceSeconds,
+        sourceFlag,
+        suggestedSecondsValue,
+        punchPairId,
+        manualInAt,
+        manualOutAt,
+        timesUnknown,
+        offline.capturedAt,
+        offline.referenceSliceId,
+        offline.staleReference,
+        ctx.actorId,
+      ],
+    )
+
+    // Item 5: one audit event, INSIDE this transaction, so it commits atomically with the
+    // record and its punch_pair. `before: null` — a CREATE has no prior state.
+    await createAuditWriter().write({
+      actorId: ctx.actorId,
+      actorRole: ctx.actorRole,
+      realm: ctx.realm,
+      entityType: 'attendance_record',
+      entityId: recordId,
+      action: 'create',
+      before: null,
+      after: {
+        id: recordId,
+        legal_entity_id: offline.legalEntityId,
+        person_id: contract.personId,
+        employment_contract_id: contract.id,
+        site_id: contract.siteId,
+        department_id: contract.departmentId,
+        work_package_id: contract.workPackageId,
+        entry_date: input.entry_date,
+        device_seconds: deviceSeconds,
+        payable_seconds: 0,
+        source_flag: sourceFlag,
+        suggested_seconds: suggestedSecondsValue,
+        punch_pair_id: punchPairId,
+        manual_in_at: manualInAt,
+        manual_out_at: manualOutAt,
+        times_unknown: timesUnknown,
+        captured_at: offline.capturedAt,
+        captured_offline: true,
+        reference_slice_id: offline.referenceSliceId,
+        stale_reference: offline.staleReference,
+      },
+      reason: ctx.reason ?? null,
+      reasonCodeId: null,
+      ip: ctx.ip ?? null,
+      station: ctx.station ?? null,
+      requestId: ctx.requestId,
+    })
+
+    return {
+      recordId,
+      punchPairId,
+      personId: contract.personId,
+      siteId: contract.siteId,
+      departmentId: contract.departmentId,
+    }
+  })
+}
+
+type AdjustmentBeforeRow = {
+  entry_date: string
+  person_id: string
+  employment_contract_id: string
+  manual_in_at: string | null
+  manual_out_at: string | null
+  device_seconds: number
+  punch_pair_id: string | null
+  version: number
 }
 
 /**
@@ -83,12 +381,124 @@ export async function applyOfflineManualEntry(
  * `conflict_queued`, `applied_at` and `attendance_record_id` null, and a `sync_conflict`
  * review-queue item holding both versions. That decision belongs to the replay, before this
  * is called; by the time it is called the command has already won.
+ *
+ * ONLY THE FROM-TO CORRECTION IS IMPLEMENTED (`in_at`/`out_at`) — PD-108's same synthesis a
+ * `manual_entry` owes, landing on `manual_in_at`/`manual_out_at`/`device_seconds`, three of
+ * PD-156's seven version-bumping columns (0301), so a genuine central correction still moves
+ * `version` by exactly one. The `to_seconds` shape (a bare payable target) THROWS: moving
+ * `payable_seconds` past 0301's `attendance_payable_only_by_layer()` guard is the ONE thing
+ * reserved for the payable layer (`operations/attendance/index.ts`'s own `PayableService`
+ * doc). See this file's own header (item 7b) for the corrected claim about which spec sends
+ * this shape and why the throw below is kept even though `sync.service.ts` now intercepts
+ * it first on the actual sync path.
+ *
+ * Reads a REAL before-image (item 5's own requirement — the hours a correction replaces
+ * must be recoverable) in the same read that also scopes the record to the device's legal
+ * entity (item 2), then writes ONE `audit_event` (`action: 'update'`) after the UPDATE, in
+ * the same transaction as the `punch_pair` and the record write.
  */
 export async function applyOfflineAdjustment(
   recordId: string,
   input: AdjustRecordInput,
   offline: OfflineCaptureContext,
   ctx: WriteContext,
-): Promise<{ recordId: string }> {
-  return owedBy('applyOfflineAdjustment', 'P3-T13', { recordId, input, offline, ctx })
+): Promise<OfflineAdjustmentResult> {
+  return inTransaction(async (tx) => {
+    if (input.to_seconds !== undefined) {
+      throw new Error(
+        'applyOfflineAdjustment: a payable-target correction (`to_seconds`) can move ' +
+          'payable_seconds only through the payable layer — attendance_payable_only_by_layer() ' +
+          '(0301) refuses any other writer, and createPayableService() still throws, owed by ' +
+          'P3-T08. Only the from-to correction (in_at/out_at) is implemented here.',
+      )
+    }
+    if (input.in_at === undefined || input.out_at === undefined) {
+      // adjustRecordSchema's superRefine guarantees to_seconds xor in_at/out_at.
+      throw new Error(
+        'applyOfflineAdjustment: adjustRecordSchema guarantees to_seconds xor in_at/out_at',
+      )
+    }
+
+    const { rows } = await tx.query<AdjustmentBeforeRow>(
+      `SELECT entry_date::text AS entry_date, person_id, employment_contract_id,
+              manual_in_at::text AS manual_in_at, manual_out_at::text AS manual_out_at,
+              device_seconds, punch_pair_id, version
+         FROM attendance_record WHERE id = $1 AND legal_entity_id = $2`,
+      [recordId, offline.legalEntityId],
+    )
+    const before = rows[0]
+    if (!before) throw new Error(`applyOfflineAdjustment: attendance_record ${recordId} does not exist`)
+
+    const composed = composeFromTo(before.entry_date, input.in_at, input.out_at)
+
+    const punchPairId = ulid()
+    await tx.query(
+      `INSERT INTO punch_pair
+         (id, legal_entity_id, in_at, out_at, entry_date, duration_seconds, pairing_method,
+          confidence, person_id, employment_contract_id, reason_code_id, note, created_by)
+       VALUES ($1, $2, $3::timestamptz, $4::timestamptz, $5::date, $6, 'offline', 'manual',
+               $7, $8, $9, $10, $11)`,
+      [
+        punchPairId,
+        offline.legalEntityId,
+        composed.inAt,
+        composed.outAt,
+        before.entry_date,
+        composed.deviceSeconds,
+        before.person_id,
+        before.employment_contract_id,
+        input.reason_code_id,
+        input.note,
+        ctx.actorId,
+      ],
+    )
+
+    // Only manual_in_at, manual_out_at and device_seconds move — three of PD-156's seven
+    // watched columns, in ONE UPDATE, so attendance_record_touch() (0301) bumps `version` by
+    // exactly one, never twice. `payable_seconds` is untouched: it stays whatever the
+    // payable layer last computed, pending P3-T08's own recompute of it from the corrected
+    // device_seconds.
+    await tx.query(
+      `UPDATE attendance_record
+          SET manual_in_at = $2::timestamptz, manual_out_at = $3::timestamptz,
+              device_seconds = $4, punch_pair_id = $5
+        WHERE id = $1 AND legal_entity_id = $6`,
+      [recordId, composed.inAt, composed.outAt, composed.deviceSeconds, punchPairId, offline.legalEntityId],
+    )
+
+    // Item 5: one audit event, INSIDE this transaction, with a REAL before-image — the
+    // three columns this UPDATE actually moves, so the hours the correction replaced are
+    // recoverable, plus the identity/version context that makes the row findable.
+    await createAuditWriter().write({
+      actorId: ctx.actorId,
+      actorRole: ctx.actorRole,
+      realm: ctx.realm,
+      entityType: 'attendance_record',
+      entityId: recordId,
+      action: 'update',
+      before: {
+        entry_date: before.entry_date,
+        manual_in_at: before.manual_in_at,
+        manual_out_at: before.manual_out_at,
+        device_seconds: before.device_seconds,
+        punch_pair_id: before.punch_pair_id,
+        version: before.version,
+      },
+      after: {
+        entry_date: before.entry_date,
+        manual_in_at: composed.inAt,
+        manual_out_at: composed.outAt,
+        device_seconds: composed.deviceSeconds,
+        punch_pair_id: punchPairId,
+        version: before.version + 1,
+      },
+      reason: ctx.reason ?? input.note ?? null,
+      reasonCodeId: input.reason_code_id,
+      ip: ctx.ip ?? null,
+      station: ctx.station ?? null,
+      requestId: ctx.requestId,
+    })
+
+    return { recordId }
+  })
 }

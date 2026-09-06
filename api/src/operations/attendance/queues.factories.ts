@@ -1,5 +1,5 @@
 import type { QueueService } from './index.js'
-import { owedBy } from './not-implemented.js'
+import { PgQueueService } from './queues/queue.service.js'
 
 /**
  * P3-T09 owns this file: the review queue's actions and its SLA.
@@ -10,5 +10,5 @@ import { owedBy } from './not-implemented.js'
  */
 
 export function createQueueService(): QueueService {
-  return owedBy('QueueService', 'P3-T09')
+  return new PgQueueService()
 }

@@ -1,5 +1,4 @@
 import type { Tx } from '../../../platform/db/tx.js'
-import { owedBy } from '../not-implemented.js'
 
 /**
  * P3-T09 owns this file.
@@ -31,5 +30,11 @@ import { owedBy } from '../not-implemented.js'
  * written at detection (P3-FIX-05).
  */
 export async function escalateOverdueQueueItems(tx: Tx, asOf: string): Promise<number> {
-  return owedBy('escalateOverdueQueueItems', 'P3-T09', { tx, asOf })
+  const result = await tx.query(
+    `UPDATE review_queue_item
+        SET status = 'escalated', escalated_at = $1::timestamptz
+      WHERE status = 'open' AND due_at IS NOT NULL AND due_at < $1::timestamptz`,
+    [asOf],
+  )
+  return result.rowCount ?? 0
 }
