@@ -488,9 +488,20 @@ describe('INV-18 · an unknown or ambiguous badge is quarantined, and never beco
       // quarantined punches" (this module's count) and "how many open badge sightings"
       // (phase 1's E-4 count) from ever being two unreconciled numbers for one backlog.
       const body = response.body as CleaningReportResponse
-      const quarantined = body.quarantined[0]
-      expect(quarantined?.review_item_id, 'no review_queue_item id on the quarantined punch').not.toBeNull()
-      expect(quarantined?.sighting_id, 'no unresolved_badge_sighting id on the quarantined punch').not.toBeNull()
+      // THE ARRAY FIRST, and it is not a formality (PD-166's third finding). `quarantined[0]`
+      // is `undefined` on an empty array, `undefined?.review_item_id` is `undefined`, and
+      // `expect(undefined).not.toBeNull()` PASSES in vitest — so the two assertions below,
+      // which are the whole of what this `it()` exists to prove, were satisfied by a handler
+      // that answered `quarantined: []`. That is the vacuous green PD-137 forbids by name,
+      // wearing the shape of a real assertion. The length check is what makes the two ids
+      // below mean «BOTH, for the SAME punch» rather than «neither, for no punch».
+      expect(
+        body.quarantined,
+        'exactly the one quarantined punch this test seeded — an empty array would make both id assertions below vacuous',
+      ).toHaveLength(1)
+      const quarantined = body.quarantined[0]!
+      expect(quarantined.review_item_id, 'no review_queue_item id on the quarantined punch').not.toBeNull()
+      expect(quarantined.sighting_id, 'no unresolved_badge_sighting id on the quarantined punch').not.toBeNull()
     })
   })
 

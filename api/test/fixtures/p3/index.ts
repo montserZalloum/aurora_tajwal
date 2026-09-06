@@ -531,8 +531,12 @@ const FIXTURE_FAILURE_REASON =
  * to `rowCount`, because how many rows LANDED is a fact about the punches and this helper
  * writes none; the two corpus adapters below fill it in for the batches they create.
  *
- * `physical_rows` is NOT written and cannot be: PD-130 adds it to `ImportBatchRow` and to
- * `CleaningSummary`, and `import_batch` has no column for it until a `0307` lands.
+ * `physical_rows` is not written by THIS helper, though the column now exists
+ * (`0307_import_batch_physical_rows.sql`, 6 Sep 2026) and defaults to 0. Same reasoning as
+ * `inserted_count` above: how many LINES the file had is a fact about a file, and this helper
+ * has none — the two corpus adapters below, and the real importer, are what fill it. A spec
+ * that needs a non-zero `physical_rows` imports through `PunchSourceRunner` (c1, l2); a spec
+ * that only needs a batch to exist (inv-18's cleaning report) gets 0, which is the truth.
  */
 export async function seedImportBatchFixture(
   options: SeedImportBatchOptions = {},

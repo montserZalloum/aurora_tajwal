@@ -151,6 +151,22 @@ export type IngestContext = {
   /** Row 2 of a BioTime export. Null for FILO and CSV, which declare nothing (§2.2). */
   declaredWindow?: PunchSourceWindow | null
   warnings?: readonly ImportWarning[]
+  /**
+   * PD-130's third count — LINES IN THE FILE, 1,708 on the July corpus — travelling the same
+   * road as `warnings`, and for the same reason: it is the PARSER's tally and the rows are
+   * deliberately ignorant of it, so the port is the only channel between the two.
+   *
+   * IT CANNOT BE DERIVED IN `ingest()`. `max(source_row_no)` is exactly right for `c1` (1,708)
+   * and exactly wrong for `l2`, whose CSV fixture ends on a blank spacer line — the last data
+   * row is 1,707 while `l2:277-284` demands the file's true 1,708. A caller with no file
+   * behind it (the corpus specs feeding `TRANSACTION_JULY.punches`, a `biotime_pull`) omits it
+   * and `import_batch.physical_rows` keeps 0307's `DEFAULT 0`.
+   *
+   * Added 6 Sep 2026, in the orchestrator's own commit rather than in a lane's: this is the
+   * one field wave 1A needed that T03a's surface did not carry, and `index.ts:569` («nothing
+   * in a wave has a reason to edit this barrel») stays true because no lane edited it.
+   */
+  physicalRows?: number | null
   write: WriteContext
 }
 

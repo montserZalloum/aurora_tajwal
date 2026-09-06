@@ -186,11 +186,14 @@ export const rerunImportSchema = z.strictObject({
 export type RerunImportInput = z.infer<typeof rerunImportSchema>
 
 /**
- * Every column of `import_batch` (0300), with the DDL's nullability — plus ONE field that
- * is not a column yet. `physical_rows` is PD-130's third count and has no `import_batch`
- * column behind it today; the migration that adds it is deferred to P3-T05's brief or an
- * `0307`, and until then a repository fills it from the parser's own tally. It sits here
- * rather than in a second type because a console that has to fetch two shapes to state one
+ * Every column of `import_batch` — 0300's, plus `physical_rows`, which
+ * `0307_import_batch_physical_rows.sql` landed on 6 Sep 2026 in the orchestrator's own commit
+ * before wave 1A (migrations are never a lane's). This comment used to say the field «is not
+ * a column yet» and that «until then a repository fills it from the parser's own tally»; both
+ * halves are now false. The parser still supplies the number — through `IngestContext.
+ * physicalRows`, since a `PunchRow` is deliberately ignorant of the file it came from — but the
+ * importer WRITES it, and the cleaning job READS it back rather than recomputing it. It sits
+ * here rather than in a second type because a console that has to fetch two shapes to state one
  * file's size is a console that will end up stating only one of them.
  */
 export type ImportBatchRow = {
@@ -684,7 +687,20 @@ export type CleaningSummary = {
    * and has proved nothing about either.
    */
   physical_rows: number
-  /** Rows no `PunchRow` could be made from at all — an L5 failure, not an L8 warning. */
+  /**
+   * Rows that REACHED `ingest()` as a `PunchRow` and were then refused — `l5`'s
+   * out-of-declared-window rejection, and nothing else (`l5:373-378`: two rows in, one punch
+   * persisted, `rows_rejected` 1).
+   *
+   * SETTLED 6 SEP 2026, because this comment previously said the opposite («rows no
+   * `PunchRow` could be made from at all») and the two readings are incompatible. A source
+   * line the PARSER could build no `PunchRow` from is carried as an `ImportWarning` and
+   * counted in NEITHER `row_count` NOR `rows_rejected`: `l8:290-305` hands `ingest()` a
+   * warning naming row 7 with no `PunchRow` behind it, and `l8:333` still demands
+   * `row_count === 2`. An author who closed the identity the obvious way — folding parser
+   * failures in here — breaks `l8`; one who kept this comment's old meaning leaves `l5`'s
+   * rejections uncounted forever. Both files are green only under the reading above.
+   */
   rows_rejected: number
   /** New natural keys. For a re-pull of an overlapping window this is far below `parsed_rows`. */
   punch_events_inserted: number

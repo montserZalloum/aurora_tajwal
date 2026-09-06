@@ -555,6 +555,17 @@ describe('C6 — an in-with-no-out is always an unpaired_punch item, never credi
       await seedCorpusPunchesFixture([target], { siteId: org.siteId, personBy: () => witness.personId })
       const inEventId = await punchEventIdOf(WITNESS_A_BADGE, ammanInstant(WITNESS_A_DATE, WITNESS_A_TIME))
       const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'C6_REPAIR' })
+      // The open `unpaired_punch` ticket `PairingService` would have raised for this very
+      // punch — seeded here under PD-166's second finding, because the LAST assertion of this
+      // test (`resolved_review_item_id` is not null, «the unpaired_punch item this repair
+      // closed») had nothing in the world to close: without this row a CORRECT endpoint
+      // returns null and the test fails on its own last line the day the route ships. The
+      // shape is byte-identical to the next `it()`'s at :637 — `SUBJECT_REF_KEYS.unpaired_punch`
+      // is exactly `{punch_event_id}`, and an extra key is a different `subject_key`.
+      await seedReviewQueueItemFixture({
+        kind: 'unpaired_punch',
+        subjectRef: { punch_event_id: inEventId },
+      })
 
       agent = (await app.asStaff()).agent
 
