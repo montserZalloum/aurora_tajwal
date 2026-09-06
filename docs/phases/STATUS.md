@@ -1538,6 +1538,14 @@ phase 3, and it was found by asking that exact question of this gate.
 > payloads — do not become two writers of money-bearing attendance hours (PD-180). Its `OfflineCaptureContext`
 > now carries `legalEntityId` as well as `deviceClientId`.
 >
+> **PD-191 (6 Sep 2026) changes what happens BEFORE sub-wave C's briefs go out.** ORCHESTRATION §2.5 is now
+> part of the loop: six checks per red spec before it commits, one killed fix per spec before a diff lands, a
+> `Sources` and a `Tenancy` block in every brief. Its one prerequisite is code — **P3-T29, the `asStaffOf()`
+> second-entity fixture, is the orchestrator's and comes before C's briefs**, because §2.5 A demands a tenancy
+> probe for every by-id route T08/T11/T12 register and nothing in `api/test/support` can write one today. Run
+> §2.5 A over the specs C owes (the 50 reds) before dispatching; the T03b critic pass did it once at
+> `cde5536`…`d30650a` and P3-FIX-05 proves it did not catch everything.
+>
 > **Six deferred tasks are queued as real rows, not as notes**: P3-T23 (the FILO BIFF reader), P3-T24 (wire
 > resolve → clean → pair), P3-T25 (roster-aware pairing), and sub-wave B's three — P3-T26 (T09's two GETs plus
 > the sync reads), P3-T27 (the daily sheet and the act that creates it), P3-T28 (the two overtime reads). **Each

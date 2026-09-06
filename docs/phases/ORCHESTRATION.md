@@ -90,9 +90,52 @@ lose a wave.
 1. Read the lane's final report as a **claim, not a fact**. "All tests pass" is the sentence that most often precedes a red gate.
 2. `git status --porcelain` and `git diff` — every touched file is on the brief's allowed list; nothing else moved.
 3. Run the real gates yourself: the task's test files, then `pnpm gate` (typecheck + lint + money-lint + all tests). The lane's own run does not count.
+3a. **Kill the fix (§2.5 B).** For every spec the brief named, knock out the one line that made it green and confirm the spec goes red; put it back. A spec that stays green is not a test and the diff does not land until it is one.
 4. For any change to an existing symbol: `detect_changes()` through GitNexus (the root `AGENTS.md` requires it before committing) and `impact()` when the symbol is shared.
 5. Money code (§1's fourth row): read it line by line.
 6. Commit with the task id. Update `STATUS.md` (task row → `done`, commit hash) **in the same session, before the next task starts**.
+
+### 2.5 Spec and test quality — the checks that are part of the loop, not the review (PD-191, 6 Sep 2026)
+
+Phase 3 found the same two defects in every wave, and every time by running the thing rather than by
+reading its test: **a spec that is green for every possible implementation** (47 of T03b's 62 files
+needed rework for this; `queue-sla-escalation.spec.ts` was written to catch the exact column
+`raiseQueueItems` never wrote and could not, because its fixture wrote the column itself — P3-FIX-05),
+and **a route that addresses an entity-scoped row by bare id** (wave 1A's `POST /punches/pair`, then
+sub-wave B's sync and queue routes, written by three different lanes — carried-forward 41). Neither
+is caught by «green», and neither is caught by a reviewer reading the test, so both are now checks
+with a named moment and a named owner.
+
+**A. Before a red spec is committed** (`P<n>-T<nn>: tests (red)`), the orchestrator answers these
+for each file, in the wave's STATUS section, one line per spec:
+
+| Check | Passes when | The failure it exists for |
+|---|---|---|
+| **Red for the right reason** | A 404 on an unregistered route, or an `owedBy()` throw. Never a fixture error; never `expect(status).toBe(404)` | A red that describes today instead of specifying tomorrow |
+| **Reaches the writer** | Every row, column or side effect the spec asserts is produced by the code under test, through the barrel. **A fixture may create the SUBJECT of a test, never its OUTCOME** — grep the fixture for every column the spec asserts | P3-FIX-05: fixture writes `queue_sla_rule_id`, spec asserts it, runtime never writes it, spec green forever |
+| **Golden not from the SUT** | Numbers come from `api/test/fixtures/corpus/*.json` or a PD, never from the parser, service or response builder under test (CONVENTIONS §5) | `paste-diff-applies-nothing`, `queue-actions` in T03b |
+| **Negative control is reachable** | If the spec has a «does not happen» branch, the fixture is verified to make the forbidden path reachable, so the branch can fail | `geographic-implausibility`, `out-of-roster`'s rollback test |
+| **Pins are sourced** | Every status code, operator, boundary or count the spec pins cites a PD, a spec line or a corpus fixture in its header. An unsourced pin becomes a PD before the file commits, never after | PD-178 (twelve `201`s no document named), PD-183 (`>` vs `>=` with no source) |
+| **Tenancy probe** | For every route that reads or writes an entity-scoped row by id, one call as a session in a SECOND legal entity, against the first entity's id, asserting **404 in the error envelope** (not 403 — a 403 leaks existence). `asStaff()` holds every permission on the default entity and cannot see this; the probe needs `asStaffOf(legalEntityId)` from `api/test/support/app.ts` (P3-T29) | wave 1A's `POST /punches/pair`; sub-wave B's `POST /api/sync/outbox` and the four queue actions |
+
+**B. Before a green diff lands** (§2.4 step 3a), the orchestrator runs one mutation per spec the brief
+named: knock out the line that made it green (the column in the INSERT, the scope predicate, the
+comparison) and watch the spec go red. This is the falsifier P3-FIX-05 shipped with, made routine.
+Record it as one word per spec in the review note: `killed` or `NOT KILLED — <what was done about it>`.
+
+**C. Rules of evidence in the review**, both already paid for:
+
+- **Reviewer consensus is not evidence.** N dimension reviewers agreeing on a finding count as one
+  finding; each still goes to an adversarial verifier defaulting to REFUTED, and the verifier's
+  evidence outranks the count (PD-189: three reviewers, one verifier, the verifier was right).
+- **A lane refusing a brief with cited lines is the wanted outcome, not a stall.** The orchestrator
+  reads the cited lines before overruling. Four of four such refusals in phase 3 were right, and in
+  the fourth the brief itself was the defect (PD-190). A brief therefore cites the spec and PD lines
+  it relies on (§7's `Sources` block), so a lane has something to refute.
+
+What this does not do: it does not make `pnpm gate` a quality signal — it stays red by design until
+T22 — and it does not replace the dimension review. It makes the two failures the review keeps
+finding into things the loop refuses to commit.
 
 ## 3. When a lane does not deliver
 
@@ -135,11 +178,11 @@ types it changes.
 
 ```
 for task in tasks.md (wave order):
-    orchestrator: write/complete the failing tests  → commit "P<n>-T<nn>: tests (red)"
+    orchestrator: write/complete the failing tests  → §2.5 A per file → commit "P<n>-T<nn>: tests (red)"
     orchestrator: write the shared surface for the wave (§2.3) → commit
     orchestrator: write the brief from the template in §7
     dispatch:     Sonnet 5 (or the orchestrator per §3)
-    review:       §2.4
+    review:       §2.4 (including 3a — kill the fix, §2.5 B)
     land:         commit "P<n>-T<nn>: <summary>"
     STATUS.md:    task row → done + hash
 after the last task:
@@ -190,6 +233,8 @@ Current state: <what exists, what is stubbed, what the tests assert>.
 Change: <files to create/modify, exact module/paths>.
 Leave untouched: <files/dirs>. Do not add dependencies without listing them in the report.
 Domain constraints that matter here: <the 3–6 rules from spec.md that this task must honour, verbatim ids: PRD-INV-x, BR-x, FR-x>.
+Sources: <the PD ids and spec.md / test-header lines this brief relies on, with line numbers. If a landed spec contradicts an instruction here, do not implement the instruction: report the contradiction with the file and line and stop on that item (PD-190).>
+Tenancy: <every route this task registers that addresses an entity-scoped row by id, and the spec that probes it from a second legal entity (ORCHESTRATION §2.5 A)>.
 </task>
 
 <verification_loop>

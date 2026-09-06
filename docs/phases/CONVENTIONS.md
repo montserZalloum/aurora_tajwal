@@ -76,7 +76,7 @@ Module boundaries follow PRD §2.3 **exactly**: each module exposes one `index.t
 - **No bulk change without a preview**: paste returns a diff, batch approval returns its exclusions, a flip returns the المطلوب and pay delta. A bulk endpoint that only says "ok" is a defect.
 - **Aggregates are computed server-side over the full set and state their row count** (`INV-9`): every list/total response has `{ rows, total_row_count, totals: {...} }`.
 - **Errors** use one envelope `{ code, message_ar, message_en, details, trace_id }`; domain halts (e.g. `AmbiguousRuleResolution`) are `409` with both rule ids in `details`.
-- **Data scope is a mandatory predicate** applied in the repository layer for every operations/money query; a query without a scope context throws in tests.
+- **Data scope is a mandatory predicate** applied in the repository layer for every operations/money query; a query without a scope context throws in tests. **As of 6 Sep 2026 this is a claim, not a fact**: `WriteContext` carries no legal entity, `repository.ts:62` describes a `scoped()` call `writeAudited` never makes, and three attendance modules each wrote their own `scopedByLegalEntity`. Until carried-forward 41 closes it, the tenancy probe in §5 is the only thing that enforces this line.
 - **Field visibility is projection filtering server-side**; the UI reflects it, never implements it.
 - **Reads of person-identifying data are audited** (an `audit_event` with `action = 'read'`), including the employee file.
 - SSE (`/api/events`) for job progress (payroll runs, imports) and notifications.
@@ -86,6 +86,10 @@ Module boundaries follow PRD §2.3 **exactly**: each module exposes one `index.t
 - **Invariant tests attempt the violation and assert it is impossible** (constraint error, permission error, halt) — not merely absent. Two are detective by design (`INV-4` cross-record, `INV-9`) and their tests say so in their name.
 - **Case-bank tests carry their case id in the filename and describe** (`a1-four-id-chains.spec.ts`, `describe('A1 …')`) and cite the requirements.md line they come from.
 - **Golden numbers come from the corpus, never from the implementation.** A test that asserts a number the implementer computed is not a test.
+- **A fixture may create the subject of a test, never its outcome.** If a spec asserts a row, a column or a side effect, the code under test must be the thing that produced it, reached through the module barrel. A spec whose fixture writes the column it asserts is green for every implementation and is a defect (P3-FIX-05; ORCHESTRATION §2.5 A).
+- **Every spec is shown to fail before it is trusted**: red for the right reason before it commits, and red again when the reviewer knocks out the line that made it green before the diff lands (ORCHESTRATION §2.4 step 3a).
+- **Every route that addresses an entity-scoped row by id has a tenancy probe**: one call as a session in a second legal entity, against the first entity's id, asserting 404 in the error envelope. `asStaff()` cannot see this; use `asStaffOf(legalEntityId)` (P3-T29).
+- **A pin without a source is a PD waiting to happen.** A status code, operator, boundary or count a spec asserts cites the PD, spec line or corpus fixture it comes from in the file header (PD-128, PD-178, PD-183).
 - Performance tests are real measurements against the seeded dataset (`api/test/perf`), tagged `@perf`, excluded from `pnpm gate` and run by the phase gate.
 - `pnpm gate` must be green on every commit. `pnpm gate:phase <n>` runs `api/test/gates/p<n>` plus the manual checklist in that phase's `gate.md`.
 
