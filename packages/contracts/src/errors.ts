@@ -210,6 +210,28 @@ export const DOMAIN_ERROR_CODES = {
    * period is refused, because the real per-(contract, period) key belongs to phase 3.
    */
   RefreshScopeInvalid: 'RefreshScopeInvalid',
+
+  // ---------------------------------------------------------------- phase 3
+  //
+  // Attendance's one refusal that a gate row asserts by CODE. The rest of phase 3's
+  // refusals are 422s carrying `FieldError[]` from a Zod schema, or database constraints
+  // that surface as themselves; neither needs a member here. This one is a domain rule with
+  // no field to hang on and no constraint that can see it.
+
+  /**
+   * `requested_by = authorised_by` on `POST /api/overtime-authorizations`. 409.
+   *
+   * Third meeting §1.2: the man who asks for the overtime may not be the man who approves
+   * it. `0303`'s `overtime_authorization_segregation` CHECK is the second line of defence
+   * and not the only one — the refusal is raised in the service BEFORE the document is
+   * stored, because a 23514 arriving after a successful object-store write leaves an
+   * orphan in the bucket that no row will ever name.
+   *
+   * It is NOT `SelfGrant`. That code is phase 1's, for an actor granting himself a ROLE,
+   * and reusing it would make one message answer two unrelated questions — the reasoning
+   * PD-40 gives and phase 2 applied again above.
+   */
+  SegregationOfDuties: 'SegregationOfDuties',
 } as const
 
 /**

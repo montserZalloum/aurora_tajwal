@@ -1006,9 +1006,15 @@ function addHours(iso: string, hours: number): string {
  *
  * **`detected_at` defaults to `QUEUE_FIXTURE_DETECTED_AT`,** a fixed August-2026 literal, so
  * «overdue» does not drift with the calendar. `aged_since` equals it on creation
- * (`0302:80-82`); PD-155 rules that a deferral moves `aged_since` and does NOT move
- * `due_at`, which is why both are separately settable and `deferredUntil` never touches
- * `dueAt`.
+ * (`0302:80-83` — two independent `DEFAULT now()` clauses, and `0302:81-82` requires them
+ * equal at that moment). PD-155 rules that a deferral does NOT move `due_at`, which is why
+ * `deferredUntil` never touches `dueAt`.
+ *
+ * **PD-155 does NOT rule on `aged_since`, and this comment used to say it did.** No PD does:
+ * the token appears nowhere in `DECISIONS.md`. `0302:81-82` and `0302:164-166` describe a
+ * deferral moving it and contradict each other about whether that keeps the age «true»
+ * (carried-forward 34's second half, still open). Both columns are separately settable here
+ * so a spec can construct either reading; neither is ratified, so do not assert one.
  *
  * **`period`** (`0302:78`, `CHAR(7)` with a `^[0-9]{4}-[0-9]{2}$` CHECK) is derived from the
  * item's own subject when the caller says nothing — the subject's `period` key if it has

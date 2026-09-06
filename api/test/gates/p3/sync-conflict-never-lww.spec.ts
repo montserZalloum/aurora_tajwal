@@ -132,9 +132,13 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * this file. `stale-reference-revalidation.spec.ts` owns `stale_reference` / re-validation
  * against an aged slice — nothing below is aged (the slice covers `JULY` and is generated
  * moments before the central edit) and nothing here asserts a `stale_reference` value.
- * `offline-week.spec.ts` owns the seven-day script and the two-tablet case. `queue-actions.spec.ts`
- * owns RESOLVING a queue item (`server_version_kept` / `offline_version_applied`, PD-116) —
- * this file only asserts that raising one is right, never that resolving it is. `QueueEvidence`
+ * `offline-week.spec.ts` owns the seven-day script and the two-tablet case. RESOLVING a
+ * `sync_conflict` (`server_version_kept` / `offline_version_applied`, PD-116) is asserted by
+ * NO SPEC IN THIS REPOSITORY — this line named `queue-actions.spec.ts` as its owner until
+ * sub-wave B's preparation pass checked, and that file resolves only an `unpaired_punch`.
+ * What the act DOES is ruled by PD-184, not by a test: it is a ticket-only decision, and the
+ * device resends under a NEW `idempotency_key`. This file only asserts that raising the item
+ * is right, never that resolving it is. `QueueEvidence`
  * (`queue.ts:241`) is deliberately open per kind — no Zod shape names its fields — so this
  * file does not invent one for `evidence`'s contents; it asserts non-triviality only, which
  * `sync.ts:560-565`'s "holds BOTH versions" promises without naming keys.

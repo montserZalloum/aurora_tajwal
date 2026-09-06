@@ -81,25 +81,50 @@ export async function resolveCleaningParameters(batchId: string): Promise<Cleani
 }
 
 /**
- * `queue_sla`'s per-kind answer for one batch's legal entity, or `null` when no rule set is
- * active — the caller (the review-queue writer) leaves `due_at`/`escalates_to_role_id`/
- * `blocks_close` at NULL/false in that case, which is what lets `c6`'s two witnesses compare
- * equal without ever seeding a rule layer.
+ * `queue_sla`'s per-kind answer for one legal entity, or `null` when no rule set is active —
+ * the caller (the review-queue writer) leaves `due_at`/`escalates_to_role_id`/
+ * `queue_sla_rule_id`/`blocks_close` at NULL/false in that case, which is what lets `c6`'s
+ * two witnesses compare equal without ever seeding a rule layer.
+ *
+ * IT RETURNS THE RULE ID BESIDE THE PARAMETERS (P3-FIX-05), exactly as its sibling
+ * `resolveCleaningParameters` already does at `:68`. `review_queue_item.queue_sla_rule_id`
+ * is «the «لماذا هذا الرقم» handle: an SLA the user disagrees with must lead to the rule
+ * that set it» (`queue.ts`) and `0302:10-12` says it is resolved AT DETECTION — but the
+ * only production writer could not fill it, because this function threw the id away. The
+ * seed writes it (`api/db/seed/p3/queue.ts`) and so does the test fixture
+ * (`resolveQueueSlaForFixture`, `p3/attendance-records.ts:1057`), so the runtime was the
+ * one path in the tree that did not.
  */
 export async function resolveQueueSlaFor(
   batchId: string,
   kind: QueueKind,
-): Promise<ResolvedQueueSla | null> {
+): Promise<{ sla: ResolvedQueueSla; ruleId: string } | null> {
   const legalEntity = await legalEntityCodeForBatch(batchId)
+  return resolveQueueSlaForEntity(legalEntity, kind)
+}
+
+/**
+ * The same answer for a legal entity that has no `import_batch` behind it.
+ *
+ * `resolveQueueSlaFor` above takes a batch id because every phase-3 detector that existed
+ * when it was written ran inside an import. The sync surface's detectors do not — a
+ * `sync_conflict` is raised by an offline replay whose only entity handle is
+ * `sync_device_client.legal_entity_id` (`0305:108`) — and a second resolver would be a
+ * second place for §3's per-kind fallback to be lost.
+ */
+export async function resolveQueueSlaForEntity(
+  legalEntityCode: string,
+  kind: QueueKind,
+): Promise<{ sla: ResolvedQueueSla; ruleId: string } | null> {
   const on = today()
   try {
     const resolution = await createResolver().resolve(
       'queue_sla',
-      { legal_entity: legalEntity, tags: [], date: on },
+      { legal_entity: legalEntityCode, tags: [], date: on },
       on,
     )
     const parsed = queueSlaParameters.parse(resolution.parameters)
-    return resolveQueueSla(parsed, kind)
+    return { sla: resolveQueueSla(parsed, kind), ruleId: resolution.rule.id }
   } catch (error) {
     if (!(error instanceof NoRuleResolves)) throw error
     return null

@@ -79,8 +79,14 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * exists at all. So a record EXACTLY at the threshold is read as NOT above it — `covered`,
  * `below_threshold`, no authorisation needed — and only strictly more than the threshold
  * flips it. Nothing in `spec.md`, `gate.md`, the handoff or `DECISIONS.md` states the operator
- * outright; this is this file's own reasoned call, recorded here rather than left silent, and
- * it is the value the sub-case below is written against.
+ * outright — but a THIRD source does, and it forecloses the alternative rather than merely
+ * agreeing with this reading (found in sub-wave B's preparation pass, PD-183):
+ * `docs/phases/phase-4-classification/spec.md:194-196` carries the only formula in the tree
+ * for this mode — `free := remaining_of(threshold_hours_per_period, subject, period)` and
+ * `authorised := MIN(ot, free) + covered_part(ot − MIN(ot, free))`. At exactly the threshold
+ * `ot == free`, so `MIN(ot, free) = ot` and `unauthorised` is 0: `>=` is not expressible in
+ * it. Phase 4 is the consumer of this resolution, so its arithmetic settles the boundary and
+ * this file's pin agrees with the phase that will price it.
  *
  * The three sub-cases resolve through `OvertimeCoverageReader.resolvePolicy(subject)`
  * (`authorisation.ts:607-610`, re-exported `index.ts:424`) — the SAME symbol

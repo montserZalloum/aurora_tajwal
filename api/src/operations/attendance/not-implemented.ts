@@ -8,6 +8,6 @@
  * for a service nobody has written, which is how a control comes to be present, green and
  * dead.
  */
-export function owedBy(service: string, task: string): never {
+export function owedBy(service: string, task: string, _arguments?: unknown): never {
   throw new Error(`${service} is not implemented yet — ${task} owes it`)
 }

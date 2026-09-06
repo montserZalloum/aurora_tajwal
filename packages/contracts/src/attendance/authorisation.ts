@@ -229,10 +229,20 @@ export type AuthorizationDocumentPart = {
  * row and a rolled-back row leaves an unreferenced object — the recoverable half of the two.
  *
  * `authorised_by` comes from the session, never from the body (see the schema's note on
- * §7.3). `Idempotency-Key` is mandatory like every mutating endpoint (CONVENTIONS §4) and
- * carries extra weight here: nothing in 0303 prevents two identical authorisations for the
- * same scope and period, so a replayed submit is the only thing standing between a flaky
- * connection and a doubled ceiling.
+ * §7.3). `Idempotency-Key` is ACCEPTED like every mutating endpoint and MUST NOT be
+ * required — CONVENTIONS §4 says «accepts», `IdempotencyInterceptor` implements exactly
+ * that, and PD-97 settled it. This block said «mandatory» until sub-wave B corrected it; it
+ * was the only «mandatory» for this header anywhere in `packages/contracts`, and a lane
+ * implementing it would have refused a legal request with no other document behind the
+ * refusal. The field below is non-optional because the CONTROLLER always fills it — from
+ * the header when it is present and the empty string when it is not — not because a caller
+ * must send one.
+ *
+ * The header still carries extra weight here, which is why it is worth naming at all:
+ * nothing in 0303 prevents two identical authorisations for the same scope and period
+ * (carried-forward 35), so a replayed submit is the only thing standing between a flaky
+ * connection and a doubled ceiling. That is an argument for a client to send one, not for
+ * the server to demand it.
  */
 export type CreateAuthorizationRequest = {
   body: CreateAuthorizationInput

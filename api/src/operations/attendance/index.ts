@@ -28,7 +28,6 @@ import type {
   ManualEntryInput,
   MismatchQuery,
   MismatchResponse,
-  OtPolicyReportResponse,
   OvertimeAuthorizationListResponse,
   OvertimeAuthorizationRow,
   PairingMethod,
@@ -508,40 +507,45 @@ export interface TravelMatrixService {
 /* ─────────────────────────────────────────────────────────── free functions */
 
 /**
- * §2.13's hourly pg-boss job: stamps `escalated_at` and `status = 'escalated'` on every item
- * past its `due_at`, and returns how many it moved.
+ * §2.13's hourly pg-boss job (P3-T09) and §4's completeness report (P3-T10).
  *
- * `asOf` IS A PARAMETER AND NEVER `now()`. The seed pins `detected_at` to fixed August-2026
- * literals (`api/db/seed/p3/queue.ts`) precisely so that «overdue» does not drift with the
- * calendar, and a job that read the clock could only be tested by moving the clock — which
- * is the shape that makes a suite pass in the morning and fail after lunch. There is no
- * HTTP route for a cron, so this is the surface `queue-sla-escalation.spec.ts` calls.
- *
- * `deferred` items are EXCLUDED and a deferral does not move `due_at` (PD-155): the
- * deferral is the human saying «not yet, and here is the reason», and escalating it anyway
- * would escalate the fact that somebody answered.
+ * THEY ARE RE-EXPORTS AND NO LONGER BODIES (sub-wave B). Both used to live here as throwing
+ * functions fifteen lines apart, which made this file the one place two lanes of one wave
+ * would both have to edit — against this barrel's own rule, stated below, that nothing in a
+ * wave has a reason to open it. Each now lives in a file its own lane already owns by
+ * `tasks.md`, and the doc block that explained it moved with it.
  */
-export async function escalateOverdueQueueItems(tx: Tx, asOf: string): Promise<number> {
-  return notImplemented('escalateOverdueQueueItems', 'P3-T09', { tx, asOf })
-}
+export { escalateOverdueQueueItems } from './queues/escalation.job.js'
+export { otPolicyReport } from './authorisation/policy-report.js'
 
 /**
- * `GET /api/overtime-authorizations/policy-report?period=` — the `not_required` section of
- * the completeness report (spec §4, added under PD-145).
+ * §2.15's offline replay writing this module's own table (P3-T13, sub-wave B).
  *
- * `OtPolicyReportResponse` and `OtPolicyNotRequiredFinding` were fully typed in
- * `authorisation.ts` and no §4 row returned them, so `per-department-policy`'s «`not_required`
- * appears on the completeness report» was unwritable as HTTP. It is a warning and never an
- * error: `not_required` is a legal configuration the client asked for in as many words, and
- * refusing to activate a rule set containing one would be the system arguing with its owner.
- * Reporting it every time, with the hours it let through beside it, is the whole control.
+ * `surfaces/sync` replays commands whose payloads ARE `manualEntrySchema` and
+ * `adjustRecordSchema` — the same inputs `GridService` takes online — so the composition
+ * lives in ONE place here rather than once per surface. `offline/offline-capture.ts` carries
+ * the full argument, and P3-T11 is briefed to build `manualEntry`/`adjust` on these.
  */
-export async function otPolicyReport(
-  ctx: ScopeContext,
-  period: string,
-): Promise<OtPolicyReportResponse> {
-  return notImplemented('otPolicyReport', 'P3-T10', { ctx, period })
-}
+export { applyOfflineAdjustment, applyOfflineManualEntry } from './offline/offline-capture.js'
+export type { OfflineCaptureContext } from './offline/offline-capture.js'
+
+/**
+ * Raising a review-queue item, and resolving the `queue_sla` behind it.
+ *
+ * EXPORTED BECAUSE A SECOND MODULE NOW DETECTS. `raiseQueueItems` was `cleaning/`'s private
+ * writer while the only detectors were the importer's; P3-T13 raises `sync_conflict` and
+ * `stale_reference_disagreement` from `surfaces/sync`, and CONVENTIONS §1 routes a
+ * cross-module import through this file. `QueueService` deliberately has no `raise` method —
+ * raising is a detector's act and settling is a human's, which is why they are different
+ * surfaces owned by different tasks.
+ *
+ * `resolveQueueSlaForEntity` rather than `resolveQueueSlaFor`: the batch-keyed form has no
+ * answer for a detector with no `import_batch` behind it. Both resolve the SAME rule through
+ * `resolveQueueSla`, so §3's per-kind fallback stays in one place (PD-122).
+ */
+export { raiseQueueItems } from './cleaning/review-queue-writer.js'
+export type { QueueItemSla, QueueItemWrite } from './cleaning/review-queue-writer.js'
+export { resolveQueueSlaForEntity } from './cleaning/parameters.js'
 
 /**
  * Recomputes `attendance_record.out_of_roster` for every (contract, period) pair this

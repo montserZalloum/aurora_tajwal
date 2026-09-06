@@ -242,13 +242,19 @@ export class PgPairingService implements PairingService {
       for (const kind of ['unpaired_punch', 'orphan_out', 'over_20h_span'] as const) {
         const resolved = await resolveQueueSlaFor(batchId, kind)
         slaByKind.set(kind, {
-          dueAt: resolved ? new Date(Date.now() + resolved.due_after_hours * 3_600_000).toISOString() : null,
-          escalatesToRoleId: resolved ? await roleIdForCode(resolved.escalates_to_role) : null,
-          blocksClose: resolved?.blocks_close ?? false,
+          dueAfterHours: resolved?.sla.due_after_hours ?? null,
+          escalatesToRoleId: resolved ? await roleIdForCode(resolved.sla.escalates_to_role) : null,
+          blocksClose: resolved?.sla.blocks_close ?? false,
+          queueSlaRuleId: resolved?.ruleId ?? null,
         })
       }
       const slaFor = (kind: string): QueueItemSla =>
-        slaByKind.get(kind) ?? { dueAt: null, escalatesToRoleId: null, blocksClose: false }
+        slaByKind.get(kind) ?? {
+          dueAfterHours: null,
+          escalatesToRoleId: null,
+          blocksClose: false,
+          queueSlaRuleId: null,
+        }
 
       const items: Array<QueueItemWrite<'unpaired_punch' | 'orphan_out' | 'over_20h_span'>> = []
 
