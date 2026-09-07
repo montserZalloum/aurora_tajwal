@@ -6,6 +6,7 @@ import { buildGridRows } from '@tajwal/seed-data'
 import {
   Hours,
   PASTE_ROW_STATUS_LABELS,
+  type DepartmentRow,
   type GridCell,
   type GridColumnTotal,
   type GridContractRow,
@@ -15,9 +16,11 @@ import {
   type PasteApplyResult,
   type PasteDiffPreview,
   type PasteDiffRow,
+  type SiteRow,
 } from '@tajwal/contracts'
 import T01MonthlyGrid from '../../src/pages/attendance/T01MonthlyGrid'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import type { ReasonCodeRow } from '../../src/api/identity'
 
 /**
  * T-1 «شبكة الدوام الشهرية» wired to the real API (spec §2.12, PRD §6.4.1). Owner of the
@@ -123,6 +126,19 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  * comment above every non-obvious assertion naming the file:line it comes from, and every day
  * cell paired with a NEIGHBOUR that must NOT show the same trait, so a test cannot pass by a
  * component that marks every cell alike.
+ *
+ * ## Wired-toolbar fixtures (P3-T14 — the only edits this file has accepted)
+ *
+ * (a) `mount()` also serves the catalogue the wired toolbar reads, before `render`:
+ *    `GET /api/sites`, `GET /api/sites/{id}/departments` and `GET /api/reason-codes`.
+ *    The toolbar's site and department pickers read `GET /api/sites` and
+ *    `/sites/{id}/departments` once wired (R06Flip.tsx precedent); a department NAME
+ *    cannot be sent where gridQuerySchema.department is an id, so the served
+ *    `DepartmentRow` carries the id this file's grid assertions expect on the query.
+ * (b) `chooseOption` is async and waits for the option to exist (the same 500 ms
+ *    timeout style this file's other guards use), and every call site awaits it:
+ *    the department list now arrives from the (stubbed) server, so options are no
+ *    longer present at first render.
  */
 
 function screenDef(id: string): ScreenDef {
@@ -150,6 +166,61 @@ const JOB_TITLE = 'فني اختبار T01'
 /** The department-wide scale this payload declares — illustrative, like a09's 650-row dry
  *  run (`a09.spec.tsx:271`), not a corpus number CONVENTIONS §5 would forbid inventing. */
 const TOTAL_ROW_COUNT = 447
+
+// ── the wired toolbar's catalogue (P3-T14, edit (a) in the header) — shaped from
+// `SiteRow`/`DepartmentRow` (packages/contracts/src/org.ts) and `ReasonCodeRow`
+// (src/api/identity.ts:142-152) ─────────────────────────────────────────────────
+
+const LEGAL_ENTITY_ID = '01LEGALENTITY00000T01STUB1'
+const REASON_CODE_ID = '01REASONCODE000000T01STUB1'
+
+const SITE_ROW: SiteRow = {
+  id: SITE_ID,
+  legal_entity_id: LEGAL_ENTITY_ID,
+  client_id: '01CLIENT000000000T01STUB1',
+  code: 'JPMC',
+  name_ar: 'الفوسفات — الشيدية',
+  name_en: 'JPMC Shadeeh',
+  geo_label: 'الشيدية — معان',
+  geo_lat: null,
+  geo_lng: null,
+  timezone: 'Asia/Amman',
+  profile_id: null,
+  tone: 'emerald',
+  archived_at: null,
+  created_by: 'seed',
+  created_at: '2026-01-04T07:00:00.000Z',
+}
+
+const DEPARTMENT_ROW: DepartmentRow = {
+  id: DEPARTMENT_ID,
+  legal_entity_id: LEGAL_ENTITY_ID,
+  site_id: SITE_ID,
+  code: 'MAINT-C',
+  name_ar: DEPARTMENT_NAME,
+  name_en: null,
+  opened_on: '2026-01-01',
+  closed_on: null,
+  outside_base_contract: false,
+  price_list_override_id: null,
+  cost_centre: null,
+  headcount: 1,
+  created_by: 'seed',
+  created_at: '2026-01-04T07:00:00.000Z',
+}
+
+/** `domain` is the slug «تعديل دوام» maps to (`api/db/seed/catalog.ts:38`). */
+const REASON_CODE_ROW: ReasonCodeRow = {
+  id: REASON_CODE_ID,
+  domain: 'attendance_correction',
+  code: 'RC-T01',
+  name_ar: 'تصحيح قيد دوام',
+  name_en: null,
+  requires_note: false,
+  requires_approval: false,
+  created_at: '2026-01-04T07:00:00.000Z',
+  retired_at: null,
+}
 
 // ── the grid payload, shaped from grid.ts's real types (PD-159) ─────────────────
 
@@ -215,7 +286,7 @@ const CELL_OVERRIDES: Record<number, Partial<GridCell>> = {
     note: 'تعديل يدوي — تصحيح ساعة الدخول',
   },
   11: { hours: '8.0', kind: 'عمل', source: 'آلي', record_id: 'RECORD-DAY-11', version: 1 },
-  12: { hours: '8.0', kind: 'عمل', source: 'آلي', record_id: 'RECORD-DAY-12', version: 1 },
+  12: { hours: '8.0', kind: 'عمل', source: 'آلي', record_id: 'RECORD-DAY-12', version: 4 },
   20: {
     hours: '12.0',
     kind: 'عمل',
@@ -451,6 +522,16 @@ afterEach(() => {
 })
 
 function mount() {
+  // Edit (a) — the wired toolbar's catalogue, served BEFORE render: the site and
+  // department pickers read GET /api/sites and /api/sites/{id}/departments once wired
+  // (R06Flip.tsx precedent), and the F2/paste editors' reason pickers read
+  // GET /api/reason-codes. `serve` unshifts, so these land AHEAD of the routes a test
+  // registered before calling mount() — none of them overlaps a grid/paste/PUT path.
+  serve('GET', /^\/api\/sites$/, { body: { rows: [SITE_ROW], total_row_count: 1, totals: {} } })
+  serve('GET', /^\/api\/sites\/[^/]+\/departments$/, {
+    body: { rows: [DEPARTMENT_ROW], total_row_count: 1, totals: {} },
+  })
+  serve('GET', /^\/api\/reason-codes/, { body: { rows: [REASON_CODE_ROW], total_row_count: 1, totals: {} } })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
@@ -474,12 +555,22 @@ function headerOf(init: RequestInit | null | undefined, name: string): string | 
  * pattern `a03.spec.tsx:406-420` establishes, because none of `Control`'s labels are wired
  * to their `<select>` via `htmlFor`/`aria-labelledby` (`Page.tsx:62-78`), so `getByLabelText`
  * cannot find them.
+ *
+ * ASYNC since P3-T14 (edit (b) in the header): the department list arrives from the
+ * (stubbed) server, so the option is no longer present at first render — wait for it
+ * with the same 500 ms timeout style this file's other guards use.
  */
-function chooseOption(label: string) {
-  const option = screen
-    .getAllByRole('option')
-    .find((candidate) => (candidate.textContent ?? '').trim() === label) as HTMLOptionElement | undefined
-  if (!option) throw new Error(`no toolbar control offers «${label}»`)
+async function chooseOption(label: string) {
+  const option = await waitFor(
+    () => {
+      const found = screen
+        .getAllByRole('option')
+        .find((candidate) => (candidate.textContent ?? '').trim() === label) as HTMLOptionElement | undefined
+      if (!found) throw new Error(`no toolbar control offers «${label}»`)
+      return found
+    },
+    { timeout: 500 },
+  )
   const select = option.closest('select')
   if (!select) throw new Error(`«${label}» is not inside a select`)
   fireEvent.change(select, { target: { value: option.value } })
@@ -557,7 +648,7 @@ describe('the grid is read from GET /api/attendance/grid — never derived from 
     const seedNames = [...new Set(buildGridRows(SITE_ID, DEPARTMENT_NAME, 2026, 8).map((r) => r.name))]
     expect(seedNames.length, 'fixture assumption: buildGridRows has at least one row here').toBeGreaterThan(0)
 
-    chooseOption(DEPARTMENT_NAME)
+    await chooseOption(DEPARTMENT_NAME)
 
     const [call] = await waitFor(
       () => {
@@ -598,7 +689,7 @@ describe('INV-7 at the pixel level — a blank cell and a recorded zero are diff
   it('renders nothing for day 5 (no record) and the visible "0.0" for day 6 (a recorded zero)', async () => {
     serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
     mount()
-    chooseOption(DEPARTMENT_NAME)
+    await chooseOption(DEPARTMENT_NAME)
     const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
 
     const blank = dayCellEl(row, 5)
@@ -616,7 +707,7 @@ describe('the manual-edit marks: a corner triangle and a dashed underline, only 
   it('draws both marks on day 10 (adjusted, source يدوي) and neither on day 11 (source آلي, not adjusted)', async () => {
     serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
     mount()
-    chooseOption(DEPARTMENT_NAME)
+    await chooseOption(DEPARTMENT_NAME)
     const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
 
     const adjusted = dayCellEl(row, 10)
@@ -638,7 +729,7 @@ describe('totals state their row count and hold phase 4\'s columns open, never s
   it('states 447 in the footer, the department aggregate on the KPI, and «—» for basic/OT/rest/holiday', async () => {
     serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
     mount()
-    chooseOption(DEPARTMENT_NAME)
+    await chooseOption(DEPARTMENT_NAME)
     const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
 
     // RowCount (DataTable.tsx:176-181) renders "محسوب عن N عقد" — today N is
@@ -675,7 +766,7 @@ describe('a night shift crosses midnight and renders once, on its entry day (BR-
   it('shows the crossing marker and the hours on day 20, and repeats neither on day 21', async () => {
     serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
     mount()
-    chooseOption(DEPARTMENT_NAME)
+    await chooseOption(DEPARTMENT_NAME)
     const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
 
     const entryDay = dayCellEl(row, 20)
@@ -696,7 +787,7 @@ describe('the column lock has no phase-3 source (R-14/PD-143, DECISIONS.md:336) 
   it('keeps day 5 open (server locked_days is empty) yet locks day 27 (its record sits behind a signed daily_sheet)', async () => {
     serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse({ locked_days: [] }) })
     mount()
-    chooseOption(DEPARTMENT_NAME)
+    await chooseOption(DEPARTMENT_NAME)
     const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
 
     const day5 = dayCellEl(row, 5)
@@ -718,7 +809,7 @@ describe('exceptions_only narrows the rows server-side, not the client\'s own me
   it('re-asks the server with exceptions_only=true when «الاستثناءات فقط» is switched on', async () => {
     serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
     mount()
-    chooseOption(DEPARTMENT_NAME)
+    await chooseOption(DEPARTMENT_NAME)
     await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
     const before = callsTo('GET', /^\/api\/attendance\/grid/).length
 
@@ -755,7 +846,7 @@ describe('a committed edit writes through the server, never client state alone (
       return { body: buildGridResponse() }
     })
     mount()
-    chooseOption(DEPARTMENT_NAME)
+    await chooseOption(DEPARTMENT_NAME)
     const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
 
     fireEvent.keyDown(dayCellEl(row, 12), { key: 'F2' })
@@ -776,7 +867,7 @@ describe('a committed edit writes through the server, never client state alone (
     )
     // adjustRecordSchema.expected_version (record.ts:449) is REQUIRED, not optional — the
     // caller must send back the version GridCell.version carried it in on (grid.ts:202-214).
-    expect(putBody!.expected_version, 'expected_version must equal the cell\'s own version').toBe(1)
+    expect(putBody!.expected_version, 'expected_version must equal the cell\'s own version').toBe(4)
     expect(headerOf(putInit, 'Idempotency-Key'), 'CONVENTIONS §4:73 — every mutating endpoint takes one').toBeTruthy()
 
     // `adjustRecordSchema` is a `strictObject` (record.ts:410-450): a body carrying only
@@ -808,6 +899,18 @@ describe('a committed edit writes through the server, never client state alone (
     })
     expect(putBody!.in_at, 'to_seconds and in_at/out_at are mutually exclusive (record.ts:463-471)').toBeUndefined()
     expect(putBody!.out_at, 'to_seconds and in_at/out_at are mutually exclusive (record.ts:463-471)').toBeUndefined()
+
+    // grid.ts:26-31 — a write INVALIDATES AND REFETCHES, never patches a cell in place:
+    // after the PUT succeeds the grid is re-asked (the first GET is the initial load).
+    await waitFor(
+      () => {
+        expect(
+          callsTo('GET', /^\/api\/attendance\/grid/).length,
+          'a successful PUT must invalidate and refetch the grid (grid.ts:26-31)',
+        ).toBeGreaterThanOrEqual(2)
+      },
+      { timeout: 500 },
+    )
   })
 })
 
@@ -837,7 +940,7 @@ describe('the keyboard model — Tab walks the DAY axis, Enter walks the CONTRAC
       }),
     })
     mount()
-    chooseOption(DEPARTMENT_NAME)
+    await chooseOption(DEPARTMENT_NAME)
     const firstRow = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
 
     // handleCellKeyDown (T01MonthlyGrid.tsx:448) — "Tab walks the day axis (§6.4.1) — inside
@@ -868,7 +971,7 @@ describe('the keyboard model — Tab walks the DAY axis, Enter walks the CONTRAC
       return { body: buildGridResponse() }
     })
     mount()
-    chooseOption(DEPARTMENT_NAME)
+    await chooseOption(DEPARTMENT_NAME)
     const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
 
     fireEvent.keyDown(dayCellEl(row, 12), { key: 'F2' })
@@ -900,7 +1003,7 @@ describe('paste from Excel: matched by position, applies nothing until confirmed
       return { body: buildPasteDiff() }
     })
     mount()
-    chooseOption(DEPARTMENT_NAME)
+    await chooseOption(DEPARTMENT_NAME)
     const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
 
     fireEvent.paste(dayCellEl(row, 25), { clipboardData: { getData: () => '9\t8\t7' } })
@@ -945,7 +1048,7 @@ describe('paste from Excel: matched by position, applies nothing until confirmed
       return { body: buildApplyResult() }
     })
     mount()
-    chooseOption(DEPARTMENT_NAME)
+    await chooseOption(DEPARTMENT_NAME)
     const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
     fireEvent.paste(dayCellEl(row, 25), { clipboardData: { getData: () => '9\t8\t7' } })
 
@@ -1000,7 +1103,7 @@ describe('paste from Excel: matched by position, applies nothing until confirmed
       return { body: buildApplyResult() }
     })
     mount()
-    chooseOption(DEPARTMENT_NAME)
+    await chooseOption(DEPARTMENT_NAME)
     const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
     fireEvent.paste(dayCellEl(row, 25), { clipboardData: { getData: () => '9\t8\t7' } })
     await waitFor(
