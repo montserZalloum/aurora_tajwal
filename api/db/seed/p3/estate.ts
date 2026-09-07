@@ -38,11 +38,9 @@ import { SEED_ACTOR, deviceAlertId, deviceAlertRuleId, devicePullId, syncDeviceC
  * the same clock strings as Asia/Amman).
  *
  * Same discipline as every phase-3 loader (`p3/keys.ts`'s header): no `ulid()`, no
- * `Date.now()`, no bare `new Date()`. Every timestamp below is either a literal lifted
- * straight from `packages/seed-data` and run through `ammanLiteral()`, or arithmetic
- * performed ON one of those already-converted instants — `plusHours()` below adds to an
- * explicit instant, it never asks the machine running `pnpm db:seed` what day it thinks
- * it is.
+ * `Date.now()`, no bare `new Date()`. Every timestamp below is a literal lifted straight
+ * from `packages/seed-data` and run through `ammanLiteral()`, never the machine running
+ * `pnpm db:seed`'s own idea of what day it is.
  *
  * EVERY WRITE BELOW IS `ON CONFLICT ... DO UPDATE`, not `DO NOTHING`. A re-seed of an
  * already-seeded database has to land the current values, not freeze whatever the first
@@ -90,15 +88,6 @@ function ammanLiteral(local: string): string {
  * share a year.
  */
 const ESTATE_SNAPSHOT_AT = ammanLiteral('2026-08-26 09:05')
-
-/** An already-converted instant, `hours` later — `Date.parse` on an EXPLICIT ISO
- *  instant (an `ammanLiteral()` output, or `PERIOD_START` itself), never the
- *  zero-argument `Date` form. By the time a caller reaches this function the timezone
- *  question is already answered; this is pure arithmetic on a UTC instant, not a second
- *  guess at what offset the input was in. */
-function plusHours(instant: string, hours: number): string {
-  return new Date(Date.parse(instant) + hours * 3_600_000).toISOString()
-}
 
 /**
  * FINDING (settling the brief's own question), RULED BY THE ORCHESTRATOR. PRD §5.8's
@@ -192,43 +181,29 @@ const NO_CREDENTIALS_ERROR_AR = 'بيانات اعتماد BioTime غير متو
  * which the `device_pull_count_only_on_success` CHECK would refuse for anything but a
  * `'succeeded'` row anyway.
  *
- * THE SILENCE STORY IS ONE STORY (RULED, replacing a two-tier version this loader used
- * to seed). Every `device_pull` this loader writes is `skipped_no_credentials` — no
- * device has EVER succeeded under the rows this loader actually writes — so by
- * `device_pull`'s own definition of `silent_since` ("now minus the last succeeded
- * finish") all nine polled devices have been silent since before the period, not just
- * the two (GAS-DEV-01, JPMC-DEV-02) whose narrative `silentHours` happens to exceed the
- * rule's threshold. Seeding `silent` only for those two would show T-12 seven healthy
- * devices on evidence the database does not contain. So BOTH alert kinds are now
- * mechanical and universal for every polled device: `no_credentials` at `PERIOD_START`
- * (a standing condition true before this seed's snapshot begins), and `silent` at
- * `PERIOD_START` plus the rule's own `SILENT_HOURS` (the moment the threshold is
- * crossed, given no device has a last-succeeded finish to count from at all — the same
- * instant for all nine, not each device's own `lastPull`). `DEVICES[].silentHours` —
- * the seed-data's own narrative number, wildly different across devices (0 to 54) — is
- * kept OUT of whether the alert exists and IN `detail.silent_hours`, which is the
- * per-device story T-12's alert card actually shows.
+ * ONE ALERT, NOT TWO (PD-154, PD-224(a) — this loader USED TO seed a second `silent` row
+ * per device here; it no longer does). Every `device_pull` this loader writes is
+ * `skipped_no_credentials` — no device has EVER succeeded under the rows this loader
+ * actually writes — and `device.ts:291-296` states the rule this loader now follows:
+ * "raising `silent` on top of `no_credentials` would be two alerts for one condition, and
+ * the one that gets fixed is the one that names the fix." So exactly ONE alert kind is
+ * mechanical and universal for every polled device: `no_credentials` at `PERIOD_START` (a
+ * standing condition true before this seed's snapshot begins). `DEVICES[].silentHours` —
+ * the seed-data's own narrative number, wildly different across devices (0 to 54) — stays
+ * OUT of whether any alert exists and IN `detail.silent_hours`, which is the per-device
+ * story T-12's alert card actually shows.
  *
- * REPORTED, not fixed — two model gaps this exposes (carried-forward item 37):
- *   (a) see `NEVER_POLLED_SERIALS`'s own comment: a `client_device`/`export_file`
- *       device never writes a pull at all, so `silent_since` has no floor to measure
- *       from and would grow forever on a device behaving correctly.
- *   (b) `has_credentials = false` raises BOTH `no_credentials` and `silent` for ONE
- *       condition. They are not two independent facts about a device — one boolean
- *       column is standing in for both "we were never given a password" and "we have
- *       heard nothing from it," and 0304 has no way to tell those apart from a pull
- *       row alone. A device with real credentials that then went dark, and a device
- *       that has simply never been onboarded, would raise the identical pair today.
+ * REPORTED, not fixed — one model gap this still exposes (carried-forward item 37(a)):
+ * see `NEVER_POLLED_SERIALS`'s own comment — a `client_device`/`export_file` device never
+ * writes a pull at all, so `silent_since` has no floor to measure from and would grow
+ * forever on a device behaving correctly. Item 37(b) — `has_credentials = false` raising
+ * BOTH `no_credentials` and `silent` for one condition — is CLOSED by this loader no
+ * longer writing `silent` at all (`DeviceService.health()`, `devices/health.ts`, computes
+ * `awaiting_credentials` from `no_credentials` alone).
  */
 export async function loadDevicePullsAndAlerts(): Promise<void> {
   const pool = ownerPool()
   const roleId = ROLE_ID(OPERATIONS_ROLE)
-
-  // The instant the rule's own threshold is crossed, counted from `PERIOD_START` — not
-  // from any one device's `lastPull` — because every polled device has been silent
-  // since before the seeded period began (see the doc comment above). One instant,
-  // shared by all nine; the per-device story lives in `detail`, not in this timestamp.
-  const silentRaisedAt = plusHours(PERIOD_START, SILENT_HOURS)
 
   const pullIds: string[] = []
   const pullDeviceIds: string[] = []
@@ -264,12 +239,6 @@ export async function loadDevicePullsAndAlerts(): Promise<void> {
     alertKinds.push('no_credentials')
     alertDetails.push(detail)
     alertRaisedAts.push(PERIOD_START)
-
-    alertIds.push(deviceAlertId(device.serial, 'silent'))
-    alertDeviceIds.push(id)
-    alertKinds.push('silent')
-    alertDetails.push(detail)
-    alertRaisedAts.push(silentRaisedAt)
   }
 
   if (pullIds.length === 0) return
@@ -292,9 +261,10 @@ export async function loadDevicePullsAndAlerts(): Promise<void> {
     [pullIds, pullDeviceIds, pullStartedAts, pullErrors],
   )
 
-  // 18 rows (both kinds, all nine devices), one round trip. `notified_role_id` is the
-  // same for every row so it rides in as a plain scalar ($6) beside the unnested columns
-  // rather than being repeated into a tenth array.
+  // 9 rows (one kind, `no_credentials`, PD-154/PD-224(a) — `silent` is no longer seeded
+  // here), one round trip. `notified_role_id` is the same for every row so it rides in as
+  // a plain scalar ($6) beside the unnested columns rather than being repeated into a
+  // tenth array.
   await pool.query(
     `INSERT INTO device_alert (id, device_id, kind, detail, raised_at, notified_role_id)
      SELECT r.id, r.device_id, r.kind, r.detail::jsonb, r.raised_at, $6
@@ -305,6 +275,15 @@ export async function loadDevicePullsAndAlerts(): Promise<void> {
        raised_at        = EXCLUDED.raised_at,
        notified_role_id = EXCLUDED.notified_role_id`,
     [alertIds, alertDeviceIds, alertKinds, alertDetails, alertRaisedAts, roleId],
+  )
+
+  // PD-258: this loader USED to write a `silent` row per device (PD-224 a). Its writes are
+  // `ON CONFLICT DO UPDATE`, so a database seeded before that change still holds the nine
+  // rows nothing can raise or clear this phase (PD-221 defers the runtime clearer), and
+  // `GET /devices/health` is a straight read of the uncleared rows. An UPDATE, never a DELETE
+  // (INV-10, 0304:221-227 — the app role holds no DELETE).
+  await pool.query(
+    `UPDATE device_alert SET cleared_at = now() WHERE kind = 'silent' AND cleared_at IS NULL`,
   )
 }
 
