@@ -1607,26 +1607,27 @@ second by a positive control whose comment named the trap it was written against
 right in aggregate and wrong in every part.** Carried-forward item 21 is the same shape waiting for
 phase 3, and it was found by asking that exact question of this gate.
 
-## Where the next session resumes (phase 3 — sub-wave B has landed)
+## Where the next session resumes (phase 3 — sub-wave C has landed)
 
 > **SUB-WAVE C HAS LANDED (6–7 Sep 2026): P3-T29, P3-FIX-06, P3-T08, P3-T11a/b/c, P3-T12a/b — see *Sub-wave C landed* below.**
 > Orchestrator: Fable 5.1; implementers: Sonnet 5 through the `claude-delegate` relay (one `claude -p` process per
-> lane, its own `tajwal_test_tNN`); reviewers/refuters/verifiers: Opus 5 in-harness. **The next task is wave 2, the
-> screens — P3-T14 (T-1) first**, then T15–T19; the deferred rows P3-T24b/T24c (station C/D on the ingestion path),
-> P3-T30 (T-13/T-14), P3-T31 (the device registry, metrics, the silent raiser), P3-FIX-07/FIX-08 and P3-FAL-C3 each
-> owe their falsifier first (PD-179's shape).
+> lane, its own `tajwal_test_tNN`); reviewers/refuters/verifiers: Opus 5 in-harness. **The next work is sub-wave D
+> (7 Sep 2026), BEFORE T14**: (1) P3-FAL-C3 + P3-FAL-C3b, the nineteen owed falsifiers, orchestrator-owned, each
+> red before its fix and green after; (2) three lanes in parallel, falsifier first — P3-T24b/T24c (stations C/D on
+> the ingestion path; the grid reads 0.0 hours until they land), P3-FIX-08 (one commit), P3-FIX-07. Only then
+> **wave 2, the screens — P3-T14 (T-1) first**, then T15–T19. P3-T30 (T-13/T-14, needed by T17) and P3-T31 (the
+> device registry, metrics, the silent raiser, no cron — PD-278; needed by T18) stay owed with their falsifiers.
+> The plan is `~/.claude/plans/this-is-the-last-deep-thunder.md`.
 >
 > **Read *Sub-wave C landed* before briefing anything.** It records a money defect that was green in every fixture
 > (PD-250), a brief that instructed the opposite of a standing PD (PD-244), the same tenancy predicate missing a
 > fourth and fifth time (PD-231/PD-232), a production INSERT into the IAM `role` catalogue (PD-233), and an
 > environment failure that looked exactly like a regression (orphaned vitest workers).
 >
-> **Owner questions parked** (build continues on the shipped default): (1) whether a `rejected` record counts toward
-> the 16 h / 24 h person-day sum — default YES (PD-197); (2) `gate.md:67`'s silent-alert row is unsatisfiable this
-> phase and P3-T22 records it *deferred to P3-T31*, not failed (PD-221); (3) whether a pg-boss device cron is wanted
-> at all (PD-218 — nothing in `api/src` constructs pg-boss); (4) whether `reason_code` is entity-scoped for the
-> overtime create (P3-T29 review S2 — kept scoped); (5) PD-248: writes scope on `principal.legalEntityId`, reads on
-> `data_scope`, on six routes now — a platform question.
+> **Owner questions answered 7 Sep 2026, all on the shipped default** — PD-276 (`rejected` counts toward the
+> person-day sum), PD-277 (`gate.md:67` deferred to T31, not failed), PD-278 (no pg-boss device cron this phase),
+> PD-279 (`reason_code` entity-scoped for the overtime create). **Still parked**: PD-248 — writes scope on
+> `principal.legalEntityId`, reads on `data_scope`, on six routes now — a platform question.
 
 **The api-suite baseline every lane is now measured against**: `2,902 passed / 50 failed` at `0004402`, on
 `pnpm -C api exec vitest run` with nothing else running. The 50 are owed by P3-T08, T11, T12 and T25. `pnpm gate`
