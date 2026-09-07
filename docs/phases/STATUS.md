@@ -7,7 +7,7 @@
 | 0 | Foundation | **done** | 2026-09-02 | 2026-09-02 · c6c4d9e | c6c4d9e | DD-1 confirmed at kickoff: PD-1 shipped default (Node 24 · NestJS 11 · Drizzle · PostgreSQL 16) |
 | 1 | Org, identity, access | **done** | 2026-09-02 | 2026-09-03 · e9f8a6b | 2ba3cb4 | `gate.md` green: automated (api 1,870/62 files, app 511/24 files, contracts 24, matrix 1,090 cells) and all twelve §3 items walked against the running server. Evidence in `gate.md` §6 |
 | 2 | Rostering | **done** | 2026-09-03 | 2026-09-03 · 73088e4 | 73088e4 | `gate.md` green: automated (api **95 files, 2,522 tests**, app 37/726, contracts 41, `gate:phase 2` 16/174, perf **673 / 59 / 21 ms** against 2,000 / 3,000 / 1,000 — **superseded as a baseline 4 Sep 2026, carried-forward item 44**: measured before P3-FIX-02, when six of the eight sites had no roster in the month the recompute walks) and all eleven §3 items walked against the running server — **three of them corrected in `gate.md` §3a**, which is the manual checklist finally getting the treatment §2a gave the automated table (PD-104). Evidence in `gate.md` §6 and *Phase 2 gate evidence*. س6 ships `split_at_handover`, tagged. The gate found and fixed two defects of its own: P2-FIX-05 (a flaky app spec that made `pnpm gate` green one run in four) and P2-FIX-06 (PD-103). Q-P2-1 open; two shift types still missing from the catalogue (carried-forward item 18) |
-| 3 | Attendance | **in progress** | 2026-09-04 | | 8f931e4 | wave 0 (T00a/b/c + T01 + T02), **T04 + P3-FIX-02**, **T03a** (the shared surface and 37 rulings) and **T03b** (the 62 failing specs, 32,656 lines, twelve commits `cde5536`…`d30650a`) all landed. **The whole test frame for the phase now exists and is red.** 239 red / 127 green, every red a 404 on a route nothing serves or a named not-implemented-yet throw; zero fixture errors. Wave 1 of the implementation (T05…T13, nine lanes, three at a time) is next and has failing tests to build against for the first time. Needs BioTime credentials for the live pull only; the importer works on the export files in `docs/files-sent-from-them` |
+| 3 | Attendance | **in progress** | 2026-09-04 | | b283714 | wave 0 (T00a/b/c + T01 + T02), **T04 + P3-FIX-02**, **T03a** (the shared surface and 37 rulings) and **T03b** (the 62 failing specs, 32,656 lines, twelve commits `cde5536`…`d30650a`) all landed. **The whole test frame for the phase now exists and is red.** 239 red / 127 green, every red a 404 on a route nothing serves or a named not-implemented-yet throw; zero fixture errors. Wave 1 of the implementation (T05…T13, nine lanes, three at a time) is next and has failing tests to build against for the first time. Needs BioTime credentials for the live pull only; the importer works on the export files in `docs/files-sent-from-them` |
 | 4 | Classification | not started | | | | |
 | 5 | Payroll | not started | | | | needs the corpus fixtures (venv + openpyxl, see phase-5/gate.md) |
 | 6 | Workflow & portals | not started | | | | may run in parallel with 5 |
@@ -31,6 +31,7 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 2026-09-06 09:15 · P3-FIX-03 · opus-5 (orchestrator did it directly) · 4179ffb · PD-166 — `c6:583`, `c9:325` and `inv-18:455` asserted the error envelope above the `.toBe(200)` they exist to flip, so all three would have INVERTED instead of turning green; guarded on `!== 200`, the shape `assertSanity` already ships. Also struck two stale `tasks.md` cells (T05 was told to port the PD-105 defect; c2/c9 were assigned to T06, which imports neither)
 2026-09-06 10:05 · P3-FIX-04 · opus-5 (orchestrator did it directly) · cf113a0 · PD-167…PD-172, four of six drafts refuted by adversarial review; `0307_import_batch_physical_rows.sql`; `IngestContext.physicalRows?`; `rows_rejected` settled; `c6`'s manual-pair test seeded the ticket it claims to close; `inv-18`'s `quarantined[0]` assertion was vacuous on an empty array. api suite 2,833 / 118, every file identical to baseline but inv-05 (a load flake, now green)
 2026-09-07 12:05 · P3-T14 · kimi-k3 (max effort, relay; 58 min + a 22 min rework) + two Opus readers, one Opus verifier; orchestrator fixed the last two findings directly · 8f931e4 · **T-1 wired: the grid, the F2 editor, Ctrl+D and paste all read and write the real API; t01 13/13.** The lane delivered on the first pass and refused nothing; review found what a green spec cannot see — F2→Enter on an untouched cell wrote an adjustment; `expected_version ?? 1` (PD-281's class); Ctrl+D refetched 14,136 cells once per filled cell and swallowed refused writes; the paste diff had no identity column although the contract says why one exists (PD-287 — my brief was the defect); the virtualizer kept the old row height across a density change; the focused cell lost focus when it scrolled out and, after the fix, could steal it from an open editor during a save (orchestrator's own fix). Two spec pins were unfalsifiable and are now killable (day-12 version 4, a refetch assertion). PD-286…PD-288. Two things the brief decided that the owner should see: Tab inside the editor commits (gate.md:136's model, so the reason/kind/note fields are mouse-only), and an edit that only adds a note to an unchanged number is discarded (an adjustment must move hours)
+2026-09-07 17:30 · P3-T15 · kimi-k3 (lane A: T-3, T-9, sheets.ts — 40 + 23 min; lane B: wrote T-2/T-8 in 51 min then hit its 5-hour window) + sonnet-5 via `claude-delegate` (lane B continuation: the spec fixtures and the verification loop) + two Opus reviewers; orchestrator: every fix after review, four spec falsifiers, the kill passes · e5bcbeb, b283714 · **T-2, T-3, T-8, T-9 wired; t02 7/7, t03 5/5, t08 6/6, t09 5/5; app suite 777 pass / 81 red in the 11 still-unwired specs.** Facts found on the way: the server has NO daily-sheet routes (P3-T27, PD-179) — T-2's sign and T-9's print are wired to the contracts and 404 until T27; T-8's record id and version come from the grid cell (PD-289). Review found: the prototype's `addDaysIso` (local midnight → `toISOString`) started every week on SATURDAY east of UTC and drifted six days per click, and the spec shared the idiom so both agreed (fixed both, t03 now runs under TZ=Asia/Amman and UTC); T-2 asked the sheet list before the department was known — a foreign department's signed sheet could lock the screen and be the id a sign posted to (BLOCKER, fixed); a queued sign intent could hang on «جارٍ الإرسال…» when the list 404s; the suggestion prefill was lost if the suggest answer landed before the grid; month-B errors rendered as blank «no record» cells on a boundary week; T-9 printed the contract count as the headcount. Kills: 13 mutants across the two lanes, all dead after four spec strengthenings (exceptions_only refetch, headcount vs contracts, expected_version pinned, a violet negative control). PD-289…PD-290
 2026-09-02 10:30 · P0-T01 · opus-5 (orchestrator did it directly) · ee11ed9 · pnpm workspace, PostgreSQL 16 compose, NestJS 11 api skeleton, packages/contracts + packages/seed-data (PD-7 move); install · db:up · typecheck · lint · test · app build · api boot all green
 2026-09-02 10:35 · P0-T02 · opus-5 (orchestrator did it directly) · 7263268 · db platform: migration runner (checksum-locked, advisory-locked, one transaction each), migrations 0001–0003, app role with no DELETE grant, platform/time.ts (Asia/Amman, asOf, excludeOverlap), test harness against tajwal_test; 8/8 platform specs green, db:reset rebuilds both databases from scratch
 2026-09-02 10:45 · P0-T03 · opus-5 (orchestrator did it directly) · 138786f · Money/Hours contract with throwing bodies, 17 contract specs + INV-5 suite + lint:money skeleton and 14 fixtures; RED by design — `pnpm gate` stays red until P0-T05 implements them (CONVENTIONS §7 sanctions `tests (red)` commits)
@@ -116,6 +117,38 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 
 2026-09-04 19:45 · P3-T03a · opus-5 orchestrator (the rulings, the permission matrix, every fix) + eight implementer lanes and eight Opus reviewers across three workflows · 71e4da3 · **T03 was blocked on rulings its own plan documents contradicted each other on, so T03 is split: T03a is the shared surface, T03b writes the 62 specs.** The 44-finding contradiction ledger was re-verified against the tree by nine lanes and adversarially critiqued by nine more — 18 agents, ~1,070 tool calls, zero writes. **Not one finding was overturned: 13 upheld, 31 amended in detail — but NINE of the ledger's own recommended resolutions did not survive verification.** Landed: PD-128…PD-164 (37 rulings), nineteen new `gate.md` §2a rows and a new §3a, `spec.md` §2.6's pseudocode rewritten, `tasks.md` gaining a T03a/T03b split and six re-assignments, the contracts corrections, the corpus regenerated through `extract.py`, nineteen fixture helpers across `p0/p1/p2/p3/corpus`, the module surface (barrel + 9 factories + 6 empty modules), and the thirteen attendance permission codes with their 130 matrix rows. Gate green **twice consecutively**: contracts 41, api **101 files / 2,723 tests**, app 37/726
 2026-09-06 06:30 · P3-T03b · sonnet-5 (62 writing lanes) + opus-5 (62 adversarial critics, 47 rework lanes) · `cde5536`…`d30650a`, twelve commits · **the 62 failing specs — 32,656 lines, 366 tests: 239 red and 127 green, zero fixture errors.** Twelve waves, three lanes at a time, each file written by a Sonnet lane on its own test database (`tajwal_test_l1`…`l6` — the «one vitest at a time» rule is why), re-run and read back against PD-128…PD-164 by an Opus critic, and reworked from the critic's evidence. **47 of 62 files needed rework and the critics paid for themselves many times over**; the recurring defect was never a wrong answer but an unfalsifiable one — an assertion that could not fail. The last wave was finished from a second session (`d30650a`) after this one's workflow hit a retry storm; see the handoff
+
+## Wave 2 (7 Sep 2026) — P3-T15 landed: T-2, T-3, T-8, T-9 are wired
+
+**The commits.** `e5bcbeb` lane A (T-3 as a week slice of the department grid — two `useGrid` calls across a
+month boundary, rows the union of both months; T-9 printing `DailySheetPrintView`; `app/src/api/sheets.ts`) ·
+`b283714` lane B (T-2 as a day slice with the suggestion pre-loaded, out-of-roster accepted positively, the sign
+through `useSignSheet`; T-8 adjusting a grid cell's record; `useAcceptOutOfRoster`). Gate: the four specs green
+(t02 7/7, t03 5/5, t08 6/6, t09 5/5 — t09 gained one falsifier), t01 still 13/13; app suite **777 pass / 81 red
+in the 11 still-unwired specs** (t04–t07, t10–t13, a15, a17, a20); typecheck, lint, `lint:money` clean.
+
+**Model policy in practice.** Kimi K3 delivered lane A whole and lane B's two pages before its 5-hour window
+closed at 13:13 (`provider.auth_error: 403 … 5-hour usage limit`); Sonnet 5 through `claude-delegate` finished
+lane B from the partial tree (the spec fixtures, the verification loop) in 48 minutes and refused nothing. Opus 5
+reviewed both lanes; the orchestrator applied every fix and ran the kills. See the task-log line for what the
+reviews found — the two that matter most were a timezone defect inherited from the prototype (`addDaysIso`) and
+T-2 asking the sheet list before it knew its department.
+
+**Decisions.** PD-289 (T-8's record id and version come from the grid cell; a day with no record cannot be
+adjusted from T-8). PD-290 (the capture screens are slices of the department grid: T-2 the day, T-3 the week; no
+per-sheet capture contract is owed). PD-286's pattern was applied to t02, t03 and t08 (fixture-only, with a
+converter from `buildGridRows` that keeps t02's golden numbers computed); t09 needed no edit.
+
+**Owed, with owners.** P3-T27: the three daily-sheet routes and the creation rule — until then T-2's sign and
+T-9's print answer 404 in the real app (rendered as callouts); `DailySheetPrintRow` has no `times_unknown`, so
+T-9 prints «بلا أوقات» for absence and totals-only alike; the sign response has no contract (`useSignSheet` types
+it `DailySheetRow`). PD-145's `GET /attendance/{id}` still has no contract — T-8 renders only the session's own
+write results. T-2's queued sign intent (a confirm while the list is landing) is a design the owner may prefer
+to disable in favour of a disabled button.
+
+**Next: P3-T16 (T-4, T-5, T-6).** T-5 needs the import job's SSE progress (`/events`) and T-6 manual pairing
+with a reason — check which of those routes exist before briefing (T24 landed `POST /imports`; the cleaning-report
+and rerun routes are in `imports.controller.ts`; `/events` is not). Carry PD-286 and PD-290 into the brief.
 
 ## Wave 2 (7 Sep 2026) — P3-T14 landed: T-1 is wired
 
@@ -950,6 +983,7 @@ policy costs against what it delivers — the Kimi quota log above is the same r
 policy it replaces.
 
 2026-09-03 15:45 · P2-T11-1 · the lane wrote all four files and died on `API Error: 529 Overloaded` — a server-side fault, not quota and not its own — one step before its verification loop · finished by: opus-5 orchestrator (ran the gates, found the `dist/` rebuild the lane never reached, reviewed the diff line by line). The work itself needed no change.
+2026-09-07 13:13 · P3-T15 lane B · Kimi K3 wrote `T02DailySheet.tsx`, `T08Adjustments.tsx` and `useAcceptOutOfRoster` (typecheck clean) and died on `provider.auth_error: 403 You've reached your 5-hour usage limit` before the spec edits and the verification loop; tree kept partial · finished by: sonnet-5 continuation via `claude-delegate` (48 min, the spec fixtures + gates), then the orchestrator's review fixes
 
 ## Phase 0 gate evidence (gate.md §5)
 
@@ -1633,6 +1667,12 @@ red on a phase-0/1/2 file is a re-run candidate before it is a regression.**
     dirty check (PD-288) keys on the hours text. Either is a one-line change once ruled. Also owed from the
     same review: the Ctrl+D toast's «تخطّي» is counted over the rows walked, not from `SuggestResponse.totals`.
 
+51. **T-2's queued sign intent.** A supervisor who confirms the signature while the day's sheet list is still
+    landing has the POST fired for them when the row arrives (released with the error if the list settles
+    without one). It is bounded and only locks on the server's 200, but a disabled confirm button until the
+    list lands is the simpler contract; the owner may prefer it. Also owed from the T15 reviews: the T-2 row
+    editor's write failures go to a 2.6 s toast while every other error is a callout.
+
 ## Handoff notes
 
 One paragraph per finished phase: what the next phase inherits, deviations from `spec.md` and why, parameters left `unconfirmed`.
@@ -1754,7 +1794,8 @@ phase 3, and it was found by asking that exact question of this gate.
 
 ## Where the next session resumes (phase 3 — wave 2 has begun: T14 landed)
 
-> **P3-T14 HAS LANDED (7 Sep 2026, `8f931e4`) — see *Wave 2 — P3-T14 landed* above. Next is P3-T15, then T16–T19.**
+> **P3-T14 AND P3-T15 HAVE LANDED (7 Sep 2026, `8f931e4`, `e5bcbeb`, `b283714`) — see the two *Wave 2* sections above. Next is P3-T16 (T-4, T-5, T-6), then T17–T19.**
+> Kimi K3's 5-hour window closed at 13:13 on 7 Sep during lane B; re-probe with the preflight before the next lane, and keep Sonnet 5 via `claude-delegate` as the fallback (it finished lane B cleanly from Kimi's partial tree).
 > This session's model policy, at the owner's instruction: implementer Kimi K3 through `kimi-delegate` (config effort
 > `max`, Appendix A preflight), reviewers Opus 5, Sonnet 5 as the fallback if Kimi is unavailable. Kimi delivered T14 in
 > one pass plus one rework, no quota text — the *Kimi quota log* stays closed. Before briefing T15 read PD-286…PD-288.
