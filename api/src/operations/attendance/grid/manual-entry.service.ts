@@ -1,0 +1,639 @@
+import { ulid } from 'ulid'
+import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  gracePolicyParameters,
+  Hours,
+  type AcceptOutOfRosterInput,
+  type AdjustRecordInput,
+  type AttendanceAdjustmentRow,
+  type AttendanceRecordExistsDetails,
+  type AttendanceRecordRow,
+  type AttendanceStatus,
+  type AttendanceWriteResult,
+  type DiscretionCeilingExceededDetails,
+  type ManualEntryInput,
+  type SourceFlag,
+  type TargetingSubject,
+} from '@tajwal/contracts'
+import { createAuditWriter } from '../../../kernel/audit/index.js'
+import { createResolver } from '../../../kernel/rules/index.js'
+import type { WriteContext } from '../../../platform/db/repository.js'
+import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import {
+  applyOfflineAdjustment,
+  applyOfflineManualEntry,
+  createPayableService,
+  type GridService,
+  type OfflineCaptureContext,
+} from '../index.js'
+
+/**
+ * P3-T11b owns this file: the grid's WRITE surface (`POST /attendance/manual`,
+ * `PUT /attendance/{id}`, `POST /attendance/{id}/accept-out-of-roster`), built ON
+ * `offline/offline-capture.ts`'s composition (PD-180) — the online channel beside
+ * `surfaces/sync/sync.service.ts`'s offline one, never a second writer of the same rows.
+ *
+ * `ManualEntryWriteContext` widens `WriteContext` with the caller's `legalEntityId`
+ * (`travel-matrix.service.ts`'s own `TravelMatrixWriteContext` pattern) — REQUIRED, not
+ * optional: unlike `QueueWriteContext` (three specs hand-build a bare four-field
+ * `WriteContext` for `QueueService.resolve()` in-process), nothing in `api/test` calls
+ * `GridService.manualEntry`/`.adjust`/`.acceptOutOfRoster` except through HTTP, so nothing
+ * ever constructs this type without the field. Each function below keeps `GridService`'s own
+ * `ctx: WriteContext` parameter type and casts to `ManualEntryWriteContext` on its first
+ * line (`travel-matrix.service.ts`'s own `const writeCtx: TravelMatrixWriteContext = ctx`
+ * trick, made an explicit `as` here because this field is required rather than optional) —
+ * `manual-entry.controller.ts` is the one real caller and always supplies it.
+ */
+export type ManualEntryWriteContext = WriteContext & { legalEntityId: string }
+
+type ExistingRecordForKey = { id: string; personId: string; version: number; payableSeconds: number }
+
+/**
+ * `POST /attendance/manual`'s own pre-check (PD-208): an existing row on
+ * (person, contract, entry_date) is answered as a 409 online, whatever the body shape —
+ * `surfaces/sync/sync.service.ts`'s `selectExistingRecordForContractDay`, copied rather
+ * than imported (operations code never imports from surfaces, CONVENTIONS §1's arrow
+ * direction) — `employment_contract_id` determines `person_id`, so `(contract, entry_date)`
+ * alone is the row the UNIQUE index would refuse a second INSERT for.
+ */
+async function selectExistingRecordForContractDay(
+  tx: Tx,
+  contractId: string,
+  entryDate: string,
+  legalEntityId: string,
+): Promise<ExistingRecordForKey | null> {
+  const { rows } = await tx.query<{ id: string; person_id: string; version: number; payable_seconds: number }>(
+    `SELECT id, person_id, version, payable_seconds
+       FROM attendance_record
+      WHERE employment_contract_id = $1 AND entry_date = $2::date AND legal_entity_id = $3`,
+    [contractId, entryDate, legalEntityId],
+  )
+  const row = rows[0]
+  return row ? { id: row.id, personId: row.person_id, version: row.version, payableSeconds: row.payable_seconds } : null
+}
+
+type FullRecordDbRow = {
+  id: string
+  legal_entity_id: string
+  person_id: string
+  employment_contract_id: string
+  site_id: string
+  department_id: string | null
+  work_package_id: string | null
+  entry_date: string
+  device_seconds: number
+  payable_seconds: number
+  source_flag: SourceFlag
+  billable: boolean
+  cost_charged_to_department_id: string | null
+  out_of_roster: boolean
+  out_of_roster_accepted_by: string | null
+  out_of_roster_accepted_at: Date | null
+  suggested_seconds: number | null
+  punch_pair_id: string | null
+  manual_in_at: Date | null
+  manual_out_at: Date | null
+  times_unknown: boolean
+  captured_at: Date
+  synced_at: Date | null
+  captured_offline: boolean
+  reference_slice_id: string | null
+  stale_reference: boolean
+  status: AttendanceStatus
+  current_station_id: string | null
+  version: number
+  trace_id: string | null
+  created_by: string | null
+  created_at: Date
+  updated_at: Date
+}
+
+const FULL_RECORD_SELECT = `
+  SELECT id, legal_entity_id, person_id, employment_contract_id, site_id, department_id,
+         work_package_id, entry_date::text AS entry_date, device_seconds, payable_seconds,
+         source_flag, billable, cost_charged_to_department_id, out_of_roster,
+         out_of_roster_accepted_by, out_of_roster_accepted_at, suggested_seconds,
+         punch_pair_id, manual_in_at, manual_out_at, times_unknown,
+         captured_at, synced_at, captured_offline, reference_slice_id, stale_reference,
+         status, current_station_id, version, trace_id, created_by, created_at, updated_at
+    FROM attendance_record
+`
+
+/** Column-for-column with `AttendanceRecordRow` (`record.ts:107-181`) — the field names ARE
+ *  the column names on purpose, so this mapper is a wrapper, never a translation. */
+function mapFullRecordRow(row: FullRecordDbRow): AttendanceRecordRow {
+  return {
+    id: row.id,
+    legal_entity_id: row.legal_entity_id,
+    person_id: row.person_id,
+    employment_contract_id: row.employment_contract_id,
+    site_id: row.site_id,
+    department_id: row.department_id,
+    work_package_id: row.work_package_id,
+    entry_date: row.entry_date,
+    device_seconds: { seconds: row.device_seconds },
+    payable_seconds: { seconds: row.payable_seconds },
+    source_flag: row.source_flag,
+    billable: row.billable,
+    cost_charged_to_department_id: row.cost_charged_to_department_id,
+    out_of_roster: row.out_of_roster,
+    out_of_roster_accepted_by: row.out_of_roster_accepted_by,
+    out_of_roster_accepted_at: row.out_of_roster_accepted_at
+      ? row.out_of_roster_accepted_at.toISOString()
+      : null,
+    suggested_seconds: row.suggested_seconds !== null ? { seconds: row.suggested_seconds } : null,
+    punch_pair_id: row.punch_pair_id,
+    manual_in_at: row.manual_in_at ? row.manual_in_at.toISOString() : null,
+    manual_out_at: row.manual_out_at ? row.manual_out_at.toISOString() : null,
+    times_unknown: row.times_unknown,
+    captured_at: row.captured_at.toISOString(),
+    synced_at: row.synced_at ? row.synced_at.toISOString() : null,
+    captured_offline: row.captured_offline,
+    reference_slice_id: row.reference_slice_id,
+    stale_reference: row.stale_reference,
+    status: row.status,
+    current_station_id: row.current_station_id,
+    version: row.version,
+    trace_id: row.trace_id,
+    created_by: row.created_by,
+    created_at: row.created_at.toISOString(),
+    updated_at: row.updated_at.toISOString(),
+  }
+}
+
+/** Scoped by the caller's legal entity on every read — the by-id routes' own tenancy
+ *  guarantee (§4's two by-id probes). Throws the repository's "… does not exist" text so
+ *  `grid-support.ts`'s `notFoundOn404` renders 404, never 403 (PD-223). */
+async function loadFullRecordRow(tx: Tx, recordId: string, legalEntityId: string): Promise<AttendanceRecordRow> {
+  const { rows } = await tx.query<FullRecordDbRow>(
+    `${FULL_RECORD_SELECT} WHERE id = $1 AND legal_entity_id = $2`,
+    [recordId, legalEntityId],
+  )
+  const row = rows[0]
+  if (!row) throw new Error(`attendance_record ${recordId} does not exist`)
+  return mapFullRecordRow(row)
+}
+
+type RecordForAdjust = {
+  version: number
+  deviceSeconds: number
+  entryDate: string
+  siteId: string
+  departmentId: string | null
+  jobTitleId: string | null
+  gradeId: string | null
+  contractTypeId: string | null
+  attendanceType: string
+  personId: string
+}
+
+/** The join `payable.service.ts`'s own `loadRecord` makes, read here too (not imported —
+ *  that function is private to its file) because the ceiling check needs the same
+ *  `TargetingSubject` the payable layer resolves `grace_policy` against.
+ *
+ *  `FOR UPDATE OF ar` (D2) — load-bearing, not caution: D1's own pre-INSERT `payable()` call
+ *  reads the running base and must not interleave with a second transaction's adjustment
+ *  INSERT on the SAME record between that read and this one's own INSERT, or two concurrent
+ *  discretions could both fold against the same stale base. `OF ar` names only the driving
+ *  table, so the JOINed `employment_contract` row is read, never locked. */
+async function loadRecordForAdjust(
+  tx: Tx,
+  recordId: string,
+  legalEntityId: string,
+): Promise<RecordForAdjust | null> {
+  const { rows } = await tx.query<{
+    version: number
+    device_seconds: number
+    entry_date: string
+    site_id: string
+    department_id: string | null
+    job_title_id: string | null
+    grade_id: string | null
+    contract_type_id: string | null
+    attendance_type: string
+    person_id: string
+  }>(
+    `SELECT ar.version, ar.device_seconds, ar.entry_date::text AS entry_date,
+            ec.site_id, ec.department_id, ec.job_title_id, ec.grade_id, ec.contract_type_id,
+            ec.attendance_type, ar.person_id
+       FROM attendance_record ar
+       JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+      WHERE ar.id = $1 AND ar.legal_entity_id = $2
+        FOR UPDATE OF ar`,
+    [recordId, legalEntityId],
+  )
+  const row = rows[0]
+  if (!row) return null
+  return {
+    version: row.version,
+    deviceSeconds: row.device_seconds,
+    entryDate: row.entry_date,
+    siteId: row.site_id,
+    departmentId: row.department_id,
+    jobTitleId: row.job_title_id,
+    gradeId: row.grade_id,
+    contractTypeId: row.contract_type_id,
+    attendanceType: row.attendance_type,
+    personId: row.person_id,
+  }
+}
+
+async function legalEntityCode(tx: Tx, legalEntityId: string): Promise<string> {
+  const { rows } = await tx.query<{ code: string }>('SELECT code FROM legal_entity WHERE id = $1', [
+    legalEntityId,
+  ])
+  const code = rows[0]?.code
+  if (code === undefined) throw new Error(`manual-entry.service: no legal_entity row for id ${legalEntityId}`)
+  return code
+}
+
+async function isOverrideApproved(tx: Tx, overrideId: string, legalEntityId: string): Promise<boolean> {
+  const { rows } = await tx.query<{ status: string }>(
+    'SELECT status FROM "override" WHERE id = $1 AND legal_entity_id = $2',
+    [overrideId, legalEntityId],
+  )
+  return rows[0]?.status === 'approved'
+}
+
+function mapAdjustmentRow(
+  id: string,
+  recordId: string,
+  input: AdjustRecordInput,
+  fromSeconds: number,
+  toSeconds: number,
+  at: Date,
+  actorId: string,
+): AttendanceAdjustmentRow {
+  return {
+    id,
+    attendance_record_id: recordId,
+    kind: input.kind,
+    from_seconds: { seconds: fromSeconds },
+    to_seconds: { seconds: toSeconds },
+    reason_code_id: input.reason_code_id,
+    note: input.note,
+    override_id: input.override_id,
+    rule_id: null,
+    trace_id: null,
+    actor_id: actorId,
+    approved_by: null,
+    at: at.toISOString(),
+  }
+}
+
+/** The `AttendanceRecordExists` 409 both the pre-check and D7's race arm raise — one shape,
+ *  so a caller cannot tell a losing race from a plain pre-existing row. */
+function attendanceRecordExistsError(
+  entryDate: string,
+  existing: ExistingRecordForKey,
+  contractId: string,
+): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.AttendanceRecordExists,
+    status: 409,
+    messageAr: `يوجد سجل حضور مسبق لهذا العقد بتاريخ ${entryDate}`,
+    messageEn:
+      `attendance_record already exists for (employment_contract_id=${contractId}, ` +
+      `entry_date=${entryDate}) — use PUT /attendance/${existing.id} instead`,
+    details: {
+      attendance_record_id: existing.id,
+      person_id: existing.personId,
+      employment_contract_id: contractId,
+      entry_date: entryDate,
+      version: existing.version,
+      payable_seconds: { seconds: existing.payableSeconds },
+    } satisfies AttendanceRecordExistsDetails,
+  })
+}
+
+/**
+ * `POST /attendance/manual` (PD-12, PD-126/PD-140, PD-208). Both body shapes run through
+ * `applyOfflineManualEntry` with `channel: 'online'` — the SAME composition
+ * `surfaces/sync/sync.service.ts` calls with `channel: 'offline'` (PD-180) — so the two
+ * channels can never become two writers of money-bearing hours.
+ *
+ * D7's race arm: the pre-check (SELECT-then-INSERT) has a window a concurrent double-POST
+ * can win. If `applyOfflineManualEntry`'s own INSERT still raises `23505` on `0301:99`'s
+ * `(person_id, employment_contract_id, entry_date)` UNIQUE, the loser re-reads the winning
+ * row and answers the IDENTICAL `AttendanceRecordExists` 409 rather than a bare 500 — PD-208's
+ * whole point. A `23505` from an unrelated constraint (e.g. a concurrent `punch_pair` collision)
+ * re-checks, finds no row, and rethrows: this arm only ever speaks for the ONE key it names.
+ */
+async function manualEntry(input: ManualEntryInput, rawCtx: WriteContext): Promise<AttendanceWriteResult> {
+  const ctx = rawCtx as ManualEntryWriteContext
+  return inTransaction(async (tx) => {
+    const existing = await selectExistingRecordForContractDay(
+      tx,
+      input.contract_id,
+      input.entry_date,
+      ctx.legalEntityId,
+    )
+    if (existing) {
+      throw attendanceRecordExistsError(input.entry_date, existing, input.contract_id)
+    }
+
+    const offline: OfflineCaptureContext = {
+      channel: 'online',
+      legalEntityId: ctx.legalEntityId,
+      capturedAt: new Date().toISOString(),
+    }
+    // A SAVEPOINT, not a bare try/catch: `inTransaction` joins the ambient transaction with
+    // no boundary of its own, so a 23505 from the INSERT below would otherwise poison the
+    // WHOLE transaction (25P02) and the re-read right after it would fail too. Released on
+    // success; rolled back to (recovering the transaction) only on the one error this arm
+    // exists to catch.
+    await tx.query('SAVEPOINT manual_entry_race')
+    let applied: Awaited<ReturnType<typeof applyOfflineManualEntry>>
+    try {
+      applied = await applyOfflineManualEntry(input, offline, ctx)
+    } catch (error) {
+      if (error && typeof error === 'object' && 'code' in error && error.code === '23505') {
+        await tx.query('ROLLBACK TO SAVEPOINT manual_entry_race')
+        const winner = await selectExistingRecordForContractDay(
+          tx,
+          input.contract_id,
+          input.entry_date,
+          ctx.legalEntityId,
+        )
+        if (winner) throw attendanceRecordExistsError(input.entry_date, winner, input.contract_id)
+      }
+      throw error
+    }
+    await tx.query('RELEASE SAVEPOINT manual_entry_race')
+    const trace = await createPayableService().payable(applied.recordId)
+    const record = await loadFullRecordRow(tx, applied.recordId, ctx.legalEntityId)
+
+    return { record, adjustment: null, payable: trace, trace_id: trace.trace_id }
+  })
+}
+
+/**
+ * `PUT /attendance/{id}` (BR-16, PD-203/PD-250, PD-212). `to_seconds` writes an
+ * `attendance_adjustment` row and lets `PayableService` fold it in; `in_at`/`out_at` builds
+ * ON `applyOfflineAdjustment` (PD-180) with `channel: 'online'`.
+ *
+ * PD-203's open question is RULED (PD-250): `from_seconds` is the POST-ROUNDING RUNNING
+ * BASE, read by calling `PayableService.payable()` INSIDE this same transaction BEFORE the
+ * `attendance_adjustment` INSERT — it joins the ambient transaction (`payable.service.ts`'s
+ * own `inTransaction`) and rolls back with it, so a refused write (the ceiling, a later
+ * failure) never leaves a stray recompute behind. Two `payable()` calls per `PUT` is the
+ * accepted cost (P3-T20's perf lane owns closing it, not this one — see this function's own
+ * report for the measured number). `excess_seconds` on the 422 stays `to_seconds −
+ * device_seconds` (`record.ts:519-523`) regardless of this reading: the ceiling measures
+ * hours ADDED beyond what the device recorded, never against the folded base. Because of
+ * that, the 422's `excess_seconds` and the eventual trace's `delta` for this same adjustment
+ * legitimately diverge once a rounding rule has moved the base — both numbers are honest,
+ * they answer different questions.
+ */
+async function adjust(
+  recordId: string,
+  input: AdjustRecordInput,
+  rawCtx: WriteContext,
+): Promise<AttendanceWriteResult> {
+  const ctx = rawCtx as ManualEntryWriteContext
+  return inTransaction(async (tx) => {
+    const before = await loadRecordForAdjust(tx, recordId, ctx.legalEntityId)
+    if (!before) throw new Error(`attendance_record ${recordId} does not exist`)
+    if (before.version !== input.expected_version) {
+      // D3/PD-251: the online half of §2.15's optimistic concurrency, a domain refusal with
+      // an Arabic message, not a bare Nest exception — the offline channel answers the same
+      // condition through `conflict_queued`/`sync_conflict` (`sync.service.ts`).
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.AttendanceRecordVersionConflict,
+        status: 409,
+        messageAr: `تغيّر السجل إلى نسخة ${before.version} بينما كان الطلب على أساس ${input.expected_version}`,
+        messageEn:
+          `attendance_record ${recordId} is at version ${before.version}, expected ` +
+          `${input.expected_version}`,
+        details: {
+          attendance_record_id: recordId,
+          expected_version: input.expected_version,
+          current_version: before.version,
+        },
+      })
+    }
+
+    let adjustment: AttendanceAdjustmentRow | null = null
+    // Deferred so `after.payable_seconds` is read off the TRAILING trace — the number the
+    // fold actually landed on — never the requested target (PD-250's own collateral fix).
+    let pendingAudit: { adjustmentId: string; base: number; kind: typeof input.kind } | null = null
+
+    if (input.to_seconds !== undefined) {
+      const requestedTo = input.to_seconds.seconds
+
+      if (input.kind === 'discretion') {
+        const subject: TargetingSubject = {
+          legal_entity: await legalEntityCode(tx, ctx.legalEntityId),
+          site: before.siteId,
+          department: before.departmentId ?? undefined,
+          job_title: before.jobTitleId ?? undefined,
+          grade: before.gradeId ?? undefined,
+          contract_type: before.contractTypeId ?? undefined,
+          attendance_type: before.attendanceType,
+          person_id: before.personId,
+          tags: [],
+          date: before.entryDate,
+        }
+        const resolution = await createResolver().resolve('grace_policy', subject, before.entryDate)
+        const ceilingParams = gracePolicyParameters.parse(resolution.parameters)
+        const ceilingSeconds = Hours.fromDecimalHours(ceilingParams.discretion_ceiling_hours).seconds
+        const excessSeconds = requestedTo - before.deviceSeconds
+        const aboveCeiling = excessSeconds > ceilingSeconds
+        const overrideApproved =
+          input.override_id !== null && (await isOverrideApproved(tx, input.override_id, ctx.legalEntityId))
+
+        if (aboveCeiling && !overrideApproved) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.DiscretionCeilingExceeded,
+            status: 422,
+            messageAr: `تجاوز الطلب سقف السماح بالتقدير (${ceilingParams.discretion_ceiling_hours} ساعة)`,
+            messageEn:
+              `attendance_record ${recordId}: a discretion of ${excessSeconds}s exceeds the ` +
+              `resolved ceiling of ${ceilingSeconds}s with no approved override attached`,
+            details: {
+              attendance_record_id: recordId,
+              kind: input.kind,
+              device_seconds: { seconds: before.deviceSeconds },
+              requested_to_seconds: { seconds: requestedTo },
+              excess_seconds: { seconds: excessSeconds },
+              ceiling_seconds: { seconds: ceilingSeconds },
+              ceiling_rule_id: resolution.rule.id,
+              discretion_ceiling_hours: ceilingParams.discretion_ceiling_hours,
+            } satisfies DiscretionCeilingExceededDetails,
+          })
+        }
+      }
+
+      // PD-250: the running base this new row folds against — a fresh recompute, in the SAME
+      // transaction, never `pre.payable_seconds` (0 whenever the out-of-roster gate withholds,
+      // `payable.service.ts:361`, or on a record the layer has never touched, `0301:46`'s own
+      // DEFAULT) and never `withheld_seconds` (equal to the base only incidentally).
+      const pre = await createPayableService().payable(recordId)
+      const fromSeconds = pre.adjustments.at(-1)?.running_seconds.seconds ?? pre.rounding.to.seconds
+
+      const adjustmentId = ulid()
+      const { rows } = await tx.query<{ at: Date }>(
+        `INSERT INTO attendance_adjustment
+           (id, attendance_record_id, kind, from_seconds, to_seconds, reason_code_id, note,
+            override_id, actor_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         RETURNING at`,
+        [
+          adjustmentId,
+          recordId,
+          input.kind,
+          fromSeconds,
+          requestedTo,
+          input.reason_code_id,
+          input.note,
+          input.override_id,
+          ctx.actorId,
+        ],
+      )
+      const at = rows[0]?.at ?? new Date()
+      adjustment = mapAdjustmentRow(adjustmentId, recordId, input, fromSeconds, requestedTo, at, ctx.actorId)
+      pendingAudit = { adjustmentId, base: fromSeconds, kind: input.kind }
+    } else {
+      const offline: OfflineCaptureContext = {
+        channel: 'online',
+        legalEntityId: ctx.legalEntityId,
+        capturedAt: new Date().toISOString(),
+      }
+      await applyOfflineAdjustment(recordId, input, offline, ctx)
+      // `applyOfflineAdjustment` moves device_seconds directly and writes no
+      // `attendance_adjustment` row of its own (offline-capture.ts's own header) — a gap
+      // reported here rather than silently patched: `AttendanceWriteResult.adjustment`
+      // stays `null` for a from-to correction/repair, same as the create/accept paths.
+    }
+
+    const trace = await createPayableService().payable(recordId)
+
+    if (pendingAudit) {
+      await createAuditWriter().write({
+        actorId: ctx.actorId,
+        actorRole: ctx.actorRole,
+        realm: ctx.realm,
+        entityType: 'attendance_record',
+        entityId: recordId,
+        action: 'update',
+        before: { payable_seconds: pendingAudit.base },
+        after: {
+          payable_seconds: trace.payable_seconds.seconds,
+          adjustment_id: pendingAudit.adjustmentId,
+          kind: pendingAudit.kind,
+        },
+        reason: ctx.reason ?? input.note ?? null,
+        reasonCodeId: input.reason_code_id,
+        ip: ctx.ip ?? null,
+        station: ctx.station ?? null,
+        requestId: ctx.requestId,
+      })
+    }
+
+    const record = await loadFullRecordRow(tx, recordId, ctx.legalEntityId)
+
+    return { record, adjustment, payable: trace, trace_id: trace.trace_id }
+  })
+}
+
+/**
+ * `POST /attendance/{id}/accept-out-of-roster` (§5.3.8(1)). The trigger already set
+ * `out_of_roster`; this route only ever writes the acceptance columns and never the flag
+ * itself (record.ts:551-556's own "no un-accept").
+ *
+ * D4/PD-252's two guards, checked before the UPDATE:
+ *   - `out_of_roster = false` → 409 `NotOutOfRoster` and NOTHING written (today this is a
+ *     23514 from `attendance_record_acceptance_only_out_of_roster` (0301:116-117), a Postgres
+ *     constraint name on screen as a 500).
+ *   - already accepted — record.ts's own "there is deliberately no un-accept" forbids an
+ *     overwrite either way, but the two cases answer differently: the SAME actor replaying is
+ *     a 200 no-op (idempotent, no UPDATE, no audit event); a DIFFERENT actor is 409
+ *     `NotOutOfRoster` naming the standing approver.
+ */
+async function acceptOutOfRoster(
+  recordId: string,
+  input: AcceptOutOfRosterInput,
+  rawCtx: WriteContext,
+): Promise<AttendanceWriteResult> {
+  const ctx = rawCtx as ManualEntryWriteContext
+  return inTransaction(async (tx) => {
+    const { rows } = await tx.query<{
+      out_of_roster: boolean
+      out_of_roster_accepted_by: string | null
+      out_of_roster_accepted_at: Date | null
+    }>(
+      `SELECT out_of_roster, out_of_roster_accepted_by, out_of_roster_accepted_at
+         FROM attendance_record WHERE id = $1 AND legal_entity_id = $2`,
+      [recordId, ctx.legalEntityId],
+    )
+    const before = rows[0]
+    if (!before) throw new Error(`attendance_record ${recordId} does not exist`)
+
+    if (!before.out_of_roster) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.NotOutOfRoster,
+        status: 409,
+        messageAr: 'السجل ليس خارج الروستر — لا يوجد شيء ليُقبل',
+        messageEn: `attendance_record ${recordId} is not out_of_roster — nothing to accept`,
+        details: { attendance_record_id: recordId, out_of_roster: false },
+      })
+    }
+
+    if (before.out_of_roster_accepted_by !== null) {
+      if (before.out_of_roster_accepted_by === ctx.actorId) {
+        // Idempotent replay by the SAME actor — the positive decision already stands;
+        // return the current state, write nothing, raise no second audit event.
+        const trace = await createPayableService().payable(recordId)
+        const record = await loadFullRecordRow(tx, recordId, ctx.legalEntityId)
+        return { record, adjustment: null, payable: trace, trace_id: trace.trace_id }
+      }
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.NotOutOfRoster,
+        status: 409,
+        messageAr: 'قَبِل هذا اليوم مشرف آخر بالفعل — لا يوجد إلغاء قبول',
+        messageEn: `attendance_record ${recordId} was already accepted by a different supervisor`,
+        details: {
+          attendance_record_id: recordId,
+          out_of_roster: true,
+          out_of_roster_accepted_by: before.out_of_roster_accepted_by,
+        },
+      })
+    }
+
+    await tx.query(
+      `UPDATE attendance_record
+          SET out_of_roster_accepted_by = $2, out_of_roster_accepted_at = now()
+        WHERE id = $1 AND legal_entity_id = $3`,
+      [recordId, ctx.actorId, ctx.legalEntityId],
+    )
+
+    await createAuditWriter().write({
+      actorId: ctx.actorId,
+      actorRole: ctx.actorRole,
+      realm: ctx.realm,
+      entityType: 'attendance_record',
+      entityId: recordId,
+      action: 'update',
+      before: { out_of_roster_accepted_by: before.out_of_roster_accepted_by },
+      after: { out_of_roster_accepted_by: ctx.actorId },
+      reason: ctx.reason ?? input.note ?? null,
+      reasonCodeId: input.reason_code_id,
+      ip: ctx.ip ?? null,
+      station: ctx.station ?? null,
+      requestId: ctx.requestId,
+    })
+
+    const trace = await createPayableService().payable(recordId)
+    const record = await loadFullRecordRow(tx, recordId, ctx.legalEntityId)
+
+    return { record, adjustment: null, payable: trace, trace_id: trace.trace_id }
+  })
+}
+
+export function createManualEntryService(): Pick<
+  GridService,
+  'manualEntry' | 'adjust' | 'acceptOutOfRoster'
+> {
+  return { manualEntry, adjust, acceptOutOfRoster }
+}

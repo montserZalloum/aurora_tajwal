@@ -1,0 +1,98 @@
+import { Body, Controller, HttpCode, Param, Post, Put, Req } from '@nestjs/common'
+import {
+  acceptOutOfRosterSchema,
+  adjustRecordSchema,
+  manualEntrySchema,
+  type AcceptOutOfRosterInput,
+  type AdjustRecordInput,
+  type AttendanceWriteResult,
+  type ManualEntryInput,
+} from '@tajwal/contracts'
+import type { HttpRequest } from '../../../platform/http/http-request.js'
+import { RequirePermission } from '../../../platform/http/permission.guard.js'
+import { requestScope } from '../../../platform/http/session.guard.js'
+import { zodBody } from '../../../platform/http/validation.pipe.js'
+import { createGridService } from '../index.js'
+import { notFoundOn404 } from './grid-support.js'
+import type { ManualEntryWriteContext } from './manual-entry.service.js'
+
+/**
+ * `/api/attendance/manual` · `/api/attendance/{id}` (PUT) ·
+ * `/api/attendance/{id}/accept-out-of-roster` (spec §2.11, §4; P3-T11b).
+ *
+ * ONLY these three routes — `grid.controller.ts` (T11a) carries the two GETs,
+ * `paste.controller.ts` (T11c) the paste surface; all three register in
+ * `attendance-grid.module.ts`'s own `controllers` array.
+ *
+ * `POST /manual` is body-scoped (`contract_id`), never by id — the same legal-entity
+ * predicate `offline-capture.ts`'s `selectContract` already applies, so it needs no tenancy
+ * probe of its own (§4's tenancy section). It still goes through `notFoundOn404` (D6): a
+ * foreign or unknown `contract_id` reaches `selectContract`'s own "… does not exist" throw,
+ * and the module already answers a by-id-shaped miss with 404 everywhere else — the 409's own
+ * message ("already exists") never contains that substring, so it is unaffected. `PUT /:id`
+ * and `POST /:id/accept-out-of-roster` ARE by id and are the two routes
+ * `tenancy-probe.spec.ts` probes: both go through the same wrapper, which turns the service's
+ * scoped "… does not exist" into a 404, never a 403 (PD-223).
+ *
+ * Status codes (PD-209): `POST /manual` → Nest's unadorned 201 (no `@HttpCode`); `PUT /:id`
+ * → Nest's unadorned 200 for a `@Put()` with none either; `POST /:id/accept-out-of-roster`
+ * needs an EXPLICIT `@HttpCode(200)` — without it Nest answers 201 for a `@Post()`, and
+ * `idempotency.interceptor.ts:30-40` would then replay that wrong status on every retry.
+ *
+ * Permission codes (PD-210): `manual` and `accept-out-of-roster` → `manage`; `PUT` →
+ * `adjustment.create` — `record.ts:703-704`'s "`adjustment` is null on the create and accept
+ * paths" is why the first two are not adjustment writes.
+ *
+ * A fresh `createGridService()` per handler, never resolved at construction —
+ * `queue.controller.ts`'s own reasoning (`createTestApp()` compiles the whole `AppModule`
+ * once per HTTP spec file).
+ */
+@Controller('attendance')
+export class ManualEntryController {
+  @RequirePermission('attendance.attendance_record.manage')
+  @Post('manual')
+  async manual(
+    @Body(zodBody(manualEntrySchema)) body: ManualEntryInput,
+    @Req() request: HttpRequest,
+  ): Promise<AttendanceWriteResult> {
+    return await notFoundOn404(() => createGridService().manualEntry(body, writeContext(request)))
+  }
+
+  @RequirePermission('attendance.adjustment.create')
+  @Put(':id')
+  async adjust(
+    @Param('id') id: string,
+    @Body(zodBody(adjustRecordSchema)) body: AdjustRecordInput,
+    @Req() request: HttpRequest,
+  ): Promise<AttendanceWriteResult> {
+    return await notFoundOn404(() => createGridService().adjust(id, body, writeContext(request)))
+  }
+
+  @RequirePermission('attendance.attendance_record.manage')
+  @HttpCode(200)
+  @Post(':id/accept-out-of-roster')
+  async acceptOutOfRoster(
+    @Param('id') id: string,
+    @Body(zodBody(acceptOutOfRosterSchema)) body: AcceptOutOfRosterInput,
+    @Req() request: HttpRequest,
+  ): Promise<AttendanceWriteResult> {
+    return await notFoundOn404(() =>
+      createGridService().acceptOutOfRoster(id, body, writeContext(request)),
+    )
+  }
+}
+
+/** `travel-matrix.controller.ts`'s own inline pattern, copied: the `ScopeContext` the
+ *  `SessionGuard` already built, reshaped into the `WriteContext` (widened with
+ *  `legalEntityId`) every write below needs. */
+function writeContext(request: HttpRequest): ManualEntryWriteContext {
+  const scope = requestScope(request)
+  return {
+    actorId: scope.principal.userAccountId,
+    actorRole: scope.principal.roles[0] ?? '',
+    realm: scope.principal.realm,
+    requestId: request.requestId,
+    ip: request.ip,
+    legalEntityId: scope.principal.legalEntityId,
+  }
+}

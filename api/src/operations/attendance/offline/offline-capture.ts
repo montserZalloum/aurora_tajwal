@@ -85,31 +85,72 @@ import { inTransaction, type Tx } from '../../../platform/db/tx.js'
  * for the adjustment WITH a real before-image, so the hours a correction replaced are
  * recoverable. Not written for a `sync_conflict` (nothing here applies) — the review-queue
  * item IS that record (0302's own `raiseQueueItems`, not this file's business).
+ *
+ * REWORK, P3-T11b (PD-180/PD-206/PD-207) — WIDENED AGAIN, the online caller this file's own
+ * header invited. `OfflineCaptureContext` is now a DISCRIMINATED UNION on `channel` rather
+ * than an optional `origin` flag (PD-206's own refutation of the flag shape: making
+ * `deviceClientId`/`referenceSliceId`/`staleReference` optional would unenforce the one
+ * guarantee the type exists to make — PD-181's staleness rule is computed from
+ * `referenceSliceId`, which an online write has none of). `capturedAt`/`legalEntityId` stay
+ * common to both arms — nothing about either was the reason a flag would have failed, so
+ * neither needed widening — and `grid/manual-entry.service.ts` (P3-T11b, online) is now the
+ * second caller beside `surfaces/sync/sync.service.ts` (offline), which gains the one word
+ * `channel: 'offline'` in its own two context literals.
+ *
+ * Both functions below derive `captured_offline`/`reference_slice_id`/`stale_reference` from
+ * `offline.channel` rather than from the individual fields directly — `channel === 'offline'`
+ * is now the single source of truth for which of those three columns apply, matching PD-206's
+ * own reasoning that the channel already lives in those columns and never in `pairing_method`.
+ * Online writes `captured_offline = false`, `reference_slice_id = null`,
+ * `stale_reference = false`, and bind the caller's own `capturedAt` to BOTH `captured_at` and
+ * `synced_at` (PD-206: "online writes `captured_at = synced_at = now()`") — the online caller
+ * sets `capturedAt` to its own request-time `now()`, so the two columns land on the same
+ * instant without this file needing a second SQL shape for `synced_at`.
+ *
+ * `pairing_method` changes from `'offline'` to `'manual'` in both `punch_pair` INSERTs
+ * (PD-206): `'manual'` is the value `0300:386-388` actually defines ("no events, in_at/out_at
+ * typed by a supervisor"), which is equally true on both channels, and the channel is already
+ * carried by the three columns above — never by `pairing_method`.
+ *
+ * `times_unknown` is now `input.seconds !== undefined` (PD-207) — the BODY SHAPE, decided
+ * once here for both channels — replacing the old hard-coded `false` and its now-struck
+ * "site mode" reasoning (PD-126 already ruled there is no such mode; see `manualEntrySchema`'s
+ * own doc comment in `record.ts`). `accepted_suggestion` still decides `source_flag` only.
  */
-export type OfflineCaptureContext = {
-  /** `sync_device_client.id` — the tablet. It is also where `legal_entity_id` comes from
-   *  (`0305:108`), which is the one NOT NULL a hand-rolled offline INSERT has no other
-   *  source for. */
-  deviceClientId: string
-  /** `sync_device_client.legal_entity_id`, resolved by the caller (review round, item 2) —
-   *  bound explicitly on every INSERT this file makes and used to scope every read keyed by
-   *  a caller-supplied id, so a device in one legal entity cannot read or rewrite another
-   *  entity's row by naming it. */
-  legalEntityId: string
-  /** The slice the device captured against. Names the instant its knowledge stopped, and is
-   *  the only input staleness re-validation and conflict detection have. */
-  referenceSliceId: string
-  /** The command's own `captured_at` — when the supervisor typed it, not when the tablet
-   *  found a network. Both instants land on the record (§1.2) and the audit event records
-   *  both; `synced_at` is the server's own now and is NOT this value. */
-  capturedAt: string
-  /** `attendance_record.stale_reference`. Computed by the caller from
-   *  `capturedAt - slice.generated_at` against `legal_entity.sync_staleness_window_days`,
-   *  never from `now()` — a `now()` reading makes every offline record stale merely by
-   *  sitting in a batch waiting for a connection, which is the condition the whole design
-   *  exists to tolerate. */
-  staleReference: boolean
-}
+export type OfflineCaptureContext =
+  | {
+      channel: 'offline'
+      /** `sync_device_client.id` — the tablet. It is also where `legal_entity_id` comes from
+       *  (`0305:108`), which is the one NOT NULL a hand-rolled offline INSERT has no other
+       *  source for. */
+      deviceClientId: string
+      /** `sync_device_client.legal_entity_id`, resolved by the caller (review round, item 2) —
+       *  bound explicitly on every INSERT this file makes and used to scope every read keyed by
+       *  a caller-supplied id, so a device in one legal entity cannot read or rewrite another
+       *  entity's row by naming it. */
+      legalEntityId: string
+      /** The slice the device captured against. Names the instant its knowledge stopped, and is
+       *  the only input staleness re-validation and conflict detection have. */
+      referenceSliceId: string
+      /** The command's own `captured_at` — when the supervisor typed it, not when the tablet
+       *  found a network. Both instants land on the record (§1.2) and the audit event records
+       *  both; `synced_at` is the server's own now and is NOT this value. */
+      capturedAt: string
+      /** `attendance_record.stale_reference`. Computed by the caller from
+       *  `capturedAt - slice.generated_at` against `legal_entity.sync_staleness_window_days`,
+       *  never from `now()` — a `now()` reading makes every offline record stale merely by
+       *  sitting in a batch waiting for a connection, which is the condition the whole design
+       *  exists to tolerate. */
+      staleReference: boolean
+    }
+  | {
+      channel: 'online'
+      legalEntityId: string
+      /** The caller's own request-time `now()` — bound to BOTH `captured_at` and `synced_at`
+       *  (PD-206), since an online write has no tablet capture instant distinct from the
+       *  server's own. */
+      capturedAt: string
+    }
 
 export type OfflineManualEntryResult = {
   recordId: string
@@ -233,13 +274,13 @@ export async function applyOfflineManualEntry(
     let manualInAt: string | null = null
     let manualOutAt: string | null = null
     let deviceSeconds: number
-    // A totals-only site (times_unknown at the CONTRACT/site level) is P3-T11's own 422 to
-    // enforce (record.ts's doc comment on `manualEntrySchema`); this path never sets the
-    // record's own `times_unknown` true, because using the totals shape for ONE entry (an
-    // accepted suggestion with no clock times) is not a claim that this contract never has
-    // clock times at all — see `attendance_record_times_unknown_has_no_times` (0301), which
-    // only forbids the reverse.
-    const timesUnknown = false
+    // PD-207: the BODY SHAPE, decided once for both channels — never the old "site mode"
+    // (PD-126 struck that reading), and independent of `accepted_suggestion`.
+    const timesUnknown = input.seconds !== undefined
+    // PD-206: the channel lives in these three columns, never in `pairing_method`.
+    const capturedOffline = offline.channel === 'offline'
+    const referenceSliceId = offline.channel === 'offline' ? offline.referenceSliceId : null
+    const staleReference = offline.channel === 'offline' ? offline.staleReference : false
 
     if (input.in_at !== undefined && input.out_at !== undefined) {
       const composed = composeFromTo(input.entry_date, input.in_at, input.out_at)
@@ -252,7 +293,7 @@ export async function applyOfflineManualEntry(
         `INSERT INTO punch_pair
            (id, legal_entity_id, in_at, out_at, entry_date, duration_seconds, pairing_method,
             confidence, person_id, employment_contract_id, created_by)
-         VALUES ($1, $2, $3::timestamptz, $4::timestamptz, $5::date, $6, 'offline', 'manual',
+         VALUES ($1, $2, $3::timestamptz, $4::timestamptz, $5::date, $6, 'manual', 'manual',
                  $7, $8, $9)`,
         [
           punchPairId,
@@ -273,9 +314,13 @@ export async function applyOfflineManualEntry(
       throw new Error('applyOfflineManualEntry: manualEntrySchema guarantees seconds xor in_at/out_at')
     }
 
-    const sourceFlag: SourceFlag =
-      !offline.staleReference && input.accepted_suggestion ? 'مقترح' : 'يدوي'
+    const sourceFlag: SourceFlag = !staleReference && input.accepted_suggestion ? 'مقترح' : 'يدوي'
     const suggestedSecondsValue = input.suggested_seconds?.seconds ?? null
+    // D8: the online arm has no tablet capture instant distinct from the server's own — bind
+    // the SAME value to both columns rather than letting `synced_at` read a second, separately
+    // taken `now()` that could land a hair after `captured_at`. The offline arm keeps
+    // `synced_at = now()` (`syncedAtOverride` null there, so `COALESCE` falls through).
+    const syncedAtOverride = offline.channel === 'online' ? offline.capturedAt : null
 
     const recordId = ulid()
     await tx.query(
@@ -288,8 +333,8 @@ export async function applyOfflineManualEntry(
        VALUES ($1, $2, $3, $4, $5, $6,
                $7, $8::date, $9, 0, $10, $11,
                $12, $13::timestamptz, $14::timestamptz, $15,
-               $16::timestamptz, now(), true, $17, $18,
-               $19)`,
+               $16::timestamptz, COALESCE($21::timestamptz, now()), $17, $18, $19,
+               $20)`,
       [
         recordId,
         offline.legalEntityId,
@@ -307,9 +352,11 @@ export async function applyOfflineManualEntry(
         manualOutAt,
         timesUnknown,
         offline.capturedAt,
-        offline.referenceSliceId,
-        offline.staleReference,
+        capturedOffline,
+        referenceSliceId,
+        staleReference,
         ctx.actorId,
+        syncedAtOverride,
       ],
     )
 
@@ -341,9 +388,9 @@ export async function applyOfflineManualEntry(
         manual_out_at: manualOutAt,
         times_unknown: timesUnknown,
         captured_at: offline.capturedAt,
-        captured_offline: true,
-        reference_slice_id: offline.referenceSliceId,
-        stale_reference: offline.staleReference,
+        captured_offline: capturedOffline,
+        reference_slice_id: referenceSliceId,
+        stale_reference: staleReference,
       },
       reason: ctx.reason ?? null,
       reasonCodeId: null,
@@ -370,6 +417,10 @@ type AdjustmentBeforeRow = {
   manual_out_at: string | null
   device_seconds: number
   punch_pair_id: string | null
+  /** NULL on a MANUAL pair (PD-108/PD-206 — no events behind it); non-null on a
+   *  DEVICE-derived one. Decides whether a second from-to correction reuses the standing
+   *  manual pair in place or leaves a device pair untouched and mints a new one (D5). */
+  in_event_id: string | null
   version: number
 }
 
@@ -396,6 +447,25 @@ type AdjustmentBeforeRow = {
  * must be recoverable) in the same read that also scopes the record to the device's legal
  * entity (item 2), then writes ONE `audit_event` (`action: 'update'`) after the UPDATE, in
  * the same transaction as the `punch_pair` and the record write.
+ *
+ * REWORK, P3-T11b review round (D5/D5b, PD-256). A SECOND from-to correction used to always
+ * mint a new `punch_pair`, leaving the first one an ORPHAN no reader ever revisits
+ * (`record-upsert.ts`/`payable.service.ts` both key off `attendance_record`'s current
+ * `punch_pair_id`, never a history of them) and, when the standing pair was itself
+ * MANUAL, raising `punch_pair_one_manual_per_person_start` (`0300:370-372`) — a 23505 on the
+ * very correction meant to fix an earlier one. The standing pair's `in_event_id` decides:
+ * NULL (a manual pair — PD-108/PD-206, no events behind it) is UPDATED in place
+ * (`punch_pair` carries an unrestricted `GRANT ... UPDATE`, `0002:41,:47` — only `punch_event`
+ * and `attendance_adjustment` have that revoked) so `attendance_record.punch_pair_id` keeps
+ * pointing at the same row; non-NULL (a DEVICE pair — real punch evidence) is never mutated
+ * or deleted (INV-10) and a fresh manual pair is minted beside it, exactly as before. A
+ * device pair left behind this way is still visible to `record-upsert.ts`'s Σ and to
+ * `payable.service.ts`'s day-grain reads — that residual double-counting risk is PD-256's own
+ * carried-forward item, not resolved here. The same UPDATE clears `times_unknown` (D5b): a
+ * from-to correction over a totals-only record (reachable since PD-207) would otherwise trip
+ * `attendance_record_times_unknown_has_no_times` (`0301:105-106`) the instant `manual_in_at`
+ * lands — neither column is in `attendance_record_touch`'s watch list beyond the three PD-156
+ * already counts, so the version still bumps by exactly one.
  */
 export async function applyOfflineAdjustment(
   recordId: string,
@@ -420,10 +490,12 @@ export async function applyOfflineAdjustment(
     }
 
     const { rows } = await tx.query<AdjustmentBeforeRow>(
-      `SELECT entry_date::text AS entry_date, person_id, employment_contract_id,
-              manual_in_at::text AS manual_in_at, manual_out_at::text AS manual_out_at,
-              device_seconds, punch_pair_id, version
-         FROM attendance_record WHERE id = $1 AND legal_entity_id = $2`,
+      `SELECT ar.entry_date::text AS entry_date, ar.person_id, ar.employment_contract_id,
+              ar.manual_in_at::text AS manual_in_at, ar.manual_out_at::text AS manual_out_at,
+              ar.device_seconds, ar.punch_pair_id, ar.version, pp.in_event_id
+         FROM attendance_record ar
+         LEFT JOIN punch_pair pp ON pp.id = ar.punch_pair_id
+        WHERE ar.id = $1 AND ar.legal_entity_id = $2`,
       [recordId, offline.legalEntityId],
     )
     const before = rows[0]
@@ -431,37 +503,67 @@ export async function applyOfflineAdjustment(
 
     const composed = composeFromTo(before.entry_date, input.in_at, input.out_at)
 
-    const punchPairId = ulid()
-    await tx.query(
-      `INSERT INTO punch_pair
-         (id, legal_entity_id, in_at, out_at, entry_date, duration_seconds, pairing_method,
-          confidence, person_id, employment_contract_id, reason_code_id, note, created_by)
-       VALUES ($1, $2, $3::timestamptz, $4::timestamptz, $5::date, $6, 'offline', 'manual',
-               $7, $8, $9, $10, $11)`,
-      [
-        punchPairId,
-        offline.legalEntityId,
-        composed.inAt,
-        composed.outAt,
-        before.entry_date,
-        composed.deviceSeconds,
-        before.person_id,
-        before.employment_contract_id,
-        input.reason_code_id,
-        input.note,
-        ctx.actorId,
-      ],
-    )
+    // D5: the standing pair is REUSED, in place, only when it is itself a MANUAL one
+    // (`in_event_id IS NULL`) — a device pair is real punch evidence and is never mutated or
+    // deleted (INV-10). Reusing avoids BOTH the orphan a second from-to correction used to
+    // leave behind and `punch_pair_one_manual_per_person_start`'s 23505 (`0300:370-372`) when
+    // the standing pair was already manual.
+    const reuseExistingPair = before.punch_pair_id !== null && before.in_event_id === null
+    let punchPairId: string
+    if (reuseExistingPair && before.punch_pair_id !== null) {
+      punchPairId = before.punch_pair_id
+      await tx.query(
+        `UPDATE punch_pair
+            SET in_at = $2::timestamptz, out_at = $3::timestamptz, duration_seconds = $4,
+                reason_code_id = $5, note = $6
+          WHERE id = $1 AND legal_entity_id = $7`,
+        [
+          punchPairId,
+          composed.inAt,
+          composed.outAt,
+          composed.deviceSeconds,
+          input.reason_code_id,
+          input.note,
+          offline.legalEntityId,
+        ],
+      )
+    } else {
+      punchPairId = ulid()
+      await tx.query(
+        `INSERT INTO punch_pair
+           (id, legal_entity_id, in_at, out_at, entry_date, duration_seconds, pairing_method,
+            confidence, person_id, employment_contract_id, reason_code_id, note, created_by)
+         VALUES ($1, $2, $3::timestamptz, $4::timestamptz, $5::date, $6, 'manual', 'manual',
+                 $7, $8, $9, $10, $11)`,
+        [
+          punchPairId,
+          offline.legalEntityId,
+          composed.inAt,
+          composed.outAt,
+          before.entry_date,
+          composed.deviceSeconds,
+          before.person_id,
+          before.employment_contract_id,
+          input.reason_code_id,
+          input.note,
+          ctx.actorId,
+        ],
+      )
+    }
 
-    // Only manual_in_at, manual_out_at and device_seconds move — three of PD-156's seven
-    // watched columns, in ONE UPDATE, so attendance_record_touch() (0301) bumps `version` by
-    // exactly one, never twice. `payable_seconds` is untouched: it stays whatever the
-    // payable layer last computed, pending P3-T08's own recompute of it from the corrected
+    // Only manual_in_at, manual_out_at and device_seconds move among PD-156's seven watched
+    // columns, in ONE UPDATE, so attendance_record_touch() (0301) bumps `version` by exactly
+    // one, never twice. `times_unknown` is cleared unconditionally (D5b) — a from-to
+    // correction over a totals-only record now has a clock, and leaving the flag set would
+    // trip `attendance_record_times_unknown_has_no_times` (0301:105-106) the instant
+    // `manual_in_at` lands; the column is not in the touch trigger's watch list, so this adds
+    // no second version bump. `payable_seconds` is untouched: it stays whatever the payable
+    // layer last computed, pending P3-T08's own recompute of it from the corrected
     // device_seconds.
     await tx.query(
       `UPDATE attendance_record
           SET manual_in_at = $2::timestamptz, manual_out_at = $3::timestamptz,
-              device_seconds = $4, punch_pair_id = $5
+              device_seconds = $4, punch_pair_id = $5, times_unknown = false
         WHERE id = $1 AND legal_entity_id = $6`,
       [recordId, composed.inAt, composed.outAt, composed.deviceSeconds, punchPairId, offline.legalEntityId],
     )

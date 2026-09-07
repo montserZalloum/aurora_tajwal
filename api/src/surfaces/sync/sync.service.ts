@@ -543,6 +543,7 @@ async function processManualEntry(
     const staleReference = isStale(command.captured_at, sliceGeneratedAt, device.stalenessWindowDays)
 
     const offline: OfflineCaptureContext = {
+      channel: 'offline',
       deviceClientId: device.id,
       legalEntityId: device.legalEntityId,
       referenceSliceId: command.reference_slice_id,
@@ -673,6 +674,7 @@ async function processAdjustment(
     }
 
     const offline: OfflineCaptureContext = {
+      channel: 'offline',
       deviceClientId: device.id,
       legalEntityId: device.legalEntityId,
       referenceSliceId: command.reference_slice_id,
