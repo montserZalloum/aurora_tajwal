@@ -1,5 +1,7 @@
+import { NotFoundException } from '@nestjs/common'
 import { createHash } from 'node:crypto'
 import { ulid } from 'ulid'
+import { DomainError } from '@tajwal/contracts'
 import type {
   CleaningActionKind,
   CleaningActionRow,
@@ -14,15 +16,23 @@ import type {
   ImportWarning,
   PunchEventRow,
   PunchRow,
+  QueueKind,
   QuarantinedPunch,
 } from '@tajwal/contracts'
-import type { IngestContext, PunchSourceRunner } from '../index.js'
+import type { IngestContext, PairingRule, PunchSourceRunner } from '../index.js'
+import { raiseQueueItems, type QueueItemSla, type QueueItemWrite } from '../index.js'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import type { ObjectStore, UploadedFile } from '../../../kernel/identity/onboarding/index.js'
 import { createLocalVolumeObjectStore } from '../../../platform/object-store/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
+import { toBusinessDate } from '../../../platform/time.js'
+import { createCleaningEngine, createPairingService, createResolutionService } from '../cleaning.factories.js'
+import { resolveCleaningParameters, resolveQueueSlaFor } from '../cleaning/parameters.js'
+import { runPairingMachine } from '../cleaning/state-machine.js'
+import { loadBatchStreams } from '../cleaning/streams.js'
+import { createAttributionService, createPayableService } from '../records.factories.js'
 import { scopedByLegalEntity } from './import-support.js'
 import { parseCsvUpload } from './csv-upload.parser.js'
 import { parseBioTimeText } from './biotime-export.parser.js'
@@ -31,22 +41,26 @@ import { parseBioTimeText } from './biotime-export.parser.js'
  * `ingestion/import.service.ts` — the station-A writer behind `PunchSourceRunner.ingest()`
  * plus the HTTP-facing `upload()`/`cleaningReport()` this lane's own controllers call.
  *
- * PD-167 — THIS FILE DRIVES THE PIPELINE, AND DOES NOT RUN IT YET. §2.1's full sequence over
- * one batch is resolve (per punch, P3-T07) → clean (P3-T07) → pair (P3-T07); `import.service.
- * ts` is where that sequence is supposed to be called from, in order, and the exact place it
- * is NOT called this wave is marked `PD-167` below, once, at the end of `ingest()`.
- * REWORK ROUND (6 Sep): re-checked now that `cleaning.factories.ts` returns real P3-T07
- * services rather than `owedBy` stubs — still not wired INTO `ingest()` itself, because this
- * lane's own named specs (`c1-cleaning-parameters.spec.ts`, `c2-noise-pair.spec.ts`) call
- * `ingest()` and then call `CleaningEngine.clean()` / `PairingService.pair()` SEPARATELY on
- * the same batch; an `ingest()` that ran the pipeline itself would run it twice under those
- * tests. See the longer note at the end of `ingest()` and this lane's report. `ingest()`
- * therefore does STATION A ONLY: rows in, deduplicated `punch_event`s and (for `filo_xls`)
- * the same-day `filo_row` `punch_pair` out — leaving `cleaning_state = 'kept'`,
+ * PD-167/PD-176 (P3-T24/T24b/T24c) — `ingest()` still does STATION A ONLY, and still never
+ * runs the rest of the pipeline itself: rows in, deduplicated `punch_event`s and (for
+ * `filo_xls`) the same-day `filo_row` `punch_pair` out — leaving `cleaning_state = 'kept'`,
  * `resolution_status = 'unresolved'`, `person_id = NULL` and `entry_date_provisional = NULL`
  * on every row it writes, exactly as the module boundary ("P3-T07 owns …
  * `punch_event.cleaning_state`/`person_id`/`resolution_*`/`entry_date_provisional` updates")
- * requires.
+ * requires — because this lane's own named specs (`c1-cleaning-parameters.spec.ts`,
+ * `c2-noise-pair.spec.ts`) call `ingest()` and then call `CleaningEngine.clean()` /
+ * `PairingService.pair()` SEPARATELY on the same batch; an `ingest()` that ran the pipeline
+ * itself would run it twice under those tests.
+ *
+ * `upload()`, below, is the call site PD-176 always meant: PAST where `ingest()` returns,
+ * and only on an `'accepted'` result (never `'duplicate'`, never inside `ingest()`'s own
+ * transaction). It runs `clean()` → resolve (`resolveBatch`, over the KEPT stream `clean()`
+ * left behind, one `ResolutionService.resolve()` call per punch — PD-284: `on` must be
+ * computed over the SAME input `pair()` will see, and `clean()` never reads `person_id`, so
+ * it can run before identity is known) → `pair()`, then `AttributionService.attribute()` on
+ * every pair `pair()` created that names a person, then `PayableService.payable()` on every
+ * record `attribute()` upserted. See `upload()`'s own comment for the transaction-boundary
+ * argument and this lane's report for the rest.
  *
  * `ingest()` is called BOTH directly (the corpus specs — `c1`, `c2`, `l8`'s port test — feed
  * already-parsed `PunchRow[]`, never a file) and indirectly, from `upload()`, for a real
@@ -169,8 +183,24 @@ async function readBatchRowById(pool: { query: Tx['query'] }, id: string): Promi
 
 type DeviceRow = { id: string; serial: string; site_id: string }
 
-async function getDeviceById(pool: { query: Tx['query'] }, id: string): Promise<DeviceRow | null> {
-  const { rows } = await pool.query<DeviceRow>('SELECT id, serial, site_id FROM device WHERE id = $1', [id])
+/** `legalEntityId` is OPTIONAL, not because the predicate is optional but because two
+ *  callers need two different answers: `upload()`'s HTTP path (below) always has the
+ *  session's own entity and MUST bind it — a request in entity 1 naming an entity-2
+ *  `device_id` must read as "does not exist", never as a cross-entity device (PD-231/PD-232's
+ *  class). `ingest()`'s own call (unchanged) keeps its wider, un-scoped read: it is exercised
+ *  directly by corpus specs with no request behind them, and entity scoping there is T05's
+ *  own file to close, not this delta's. */
+async function getDeviceById(
+  pool: { query: Tx['query'] },
+  id: string,
+  legalEntityId?: string,
+): Promise<DeviceRow | null> {
+  const { rows } = await pool.query<DeviceRow>(
+    legalEntityId === undefined
+      ? 'SELECT id, serial, site_id FROM device WHERE id = $1'
+      : 'SELECT id, serial, site_id FROM device WHERE id = $1 AND legal_entity_id = $2',
+    legalEntityId === undefined ? [id] : [id, legalEntityId],
+  )
   return rows[0] ?? null
 }
 
@@ -424,6 +454,259 @@ async function upsertBatchRow(tx: Tx, p: UpsertBatchParams): Promise<BatchWriteO
   return { kind: 'duplicate', row: winner }
 }
 
+/**
+ * PD-128/PD-177's bound: `oldest_plausible` is §2.6's CORRECTED rule (PD-134's rewrite) and
+ * the one every landed spec that names a rule pairs with — `c3`, `c5`, `c6`,
+ * `pairing-rate.spec.ts`, `resolution-entry-date.spec.ts`. `naive` is the one-slot machine
+ * PD-134 deleted from the normative pseudocode, kept only as a diagnostic comparison
+ * (`PairingSummary`'s own doc). `cleaning/parameters.ts`'s `CleaningParameters` has NO
+ * pairing-rule member — nothing in the rules engine selects one — so the pipeline's own
+ * choice is fixed here rather than resolved, and reported to the orchestrator as a
+ * deviation rather than guessed at silently (PD-190).
+ */
+const PIPELINE_PAIRING_RULE: PairingRule = 'oldest_plausible'
+
+/** Every column `ResolutionService.resolve()` needs, for one batch, in the same order
+ *  `cleaning/streams.ts` reads punches in — reused here rather than through
+ *  `assembleQuarantined`'s heavier join, which exists for the cleaning-report READ, not for
+ *  driving a write over every punch regardless of its (not yet decided) resolution status.
+ *  `legalEntityId` is bound defence-in-depth (PD-231/PD-232's class): `batchId` alone already
+ *  picks the right rows (a batch belongs to exactly one entity), so this predicate can never
+ *  change the result — it exists so a caller that ever passes the wrong batch id fails
+ *  loudly with zero rows rather than reading a foreign entity's punches. */
+async function loadPunchEventsForBatch(batchId: string, legalEntityId: string): Promise<PunchEventRow[]> {
+  const { rows } = await appPool().query<PunchEventRow>(
+    `SELECT id, punched_at::text AS punched_at, legal_entity_id, import_batch_id, source_row_no,
+            device_serial, device_name, raw_badge, punch_state, work_code, work_code_alias,
+            temperature, mask, data_source, person_id, resolution_status, resolution_reason,
+            foreign_evidence, entry_date_provisional::text AS entry_date_provisional,
+            cleaning_state, created_at::text AS created_at
+       FROM punch_event
+      WHERE import_batch_id = $1 AND legal_entity_id = $2
+      ORDER BY punched_at ASC, source_row_no ASC NULLS LAST, id ASC`,
+    [batchId, legalEntityId],
+  )
+  return rows
+}
+
+/** `resolution.service.ts`'s own `departmentStringOf`, copied rather than reached into a
+ *  file outside this cell (T05's) — CONVENTIONS §1's "copied rather than imported across the
+ *  module boundary", the same choice `import-support.ts`'s own header already made. Read only
+ *  for a verdict that already carries `resolution_reason = 'department_string_mismatch'`,
+ *  which `resolution.service.ts`'s own `toResolution` sets ONLY when this string was non-null
+ *  in the first place — so a null here on that verdict is an invariant break, not a shape to
+ *  degrade quietly past (INV-18's "never a dropped ticket"). */
+function claimedDepartmentOf(event: PunchEventRow): string | null {
+  const value = event.foreign_evidence?.['department']
+  return typeof value === 'string' && value.length > 0 ? value : null
+}
+
+const QUARANTINE_QUEUE_KINDS = [
+  'unknown_badge',
+  'ambiguous_badge',
+  'foreign_candidate',
+  'department_string_mismatch',
+] as const satisfies readonly QueueKind[]
+
+/**
+ * §2.4/BR-5 — the resolution pass PD-176 wires: one `resolve()` call per KEPT punch the batch
+ * holds, AFTER `clean()` and BEFORE `pair()` (PD-284, correcting this file's own first cut).
+ * Nothing else calls `ResolutionService` in production (`resolution.service.ts:38-40`'s own
+ * «who calls `resolve()` per punch … is `import.service.ts` to wire» — this is that wiring).
+ *
+ * ORDER (PD-284, MUST-FIX): `clean()` runs FIRST. `CleaningEngine.clean()` never reads
+ * `person_id` — its rules key on the raw `(device_serial, raw_badge)` stream (PD-167) — so it
+ * does not need identity to run correctly, while `pairing.service.ts` copies
+ * `punch_pair.person_id` straight off the in-punch's own `punch_event.person_id` and reads its
+ * stream with `{ keptOnly: true }`. `on`, the provisional entry date §2.4's algorithm asks
+ * for, is therefore computed here over the SAME kept-only input `pair()` will see —
+ * `loadBatchStreams(batchId, { keptOnly: true })` — by running the SAME
+ * `runPairingMachine(…, 'oldest_plausible', …)` pure function `PairingService.pair()` itself
+ * uses. Doing this over the UNCLEANED stream (this file's first cut) let a noise pair discarded
+ * by `clean()` close a real check-in and re-date the real check-out as an orphan on the wrong
+ * day — the defect the reviewer's CASE 5 pins. A discarded/collapsed punch is therefore never
+ * resolved by this pass (it left the kept stream at `clean()`), which is consistent with §2.5's
+ * own shape: a punch `clean()` removed from consideration will never be paired or attributed
+ * either, so an identity verdict on it buys nothing and is left `unresolved`, stated here as a
+ * boundary rather than silently assumed.
+ *
+ * QUEUE ITEMS OWED (PD-285, tasks.md P3-T24 item (c)): INV-18 forbids a quarantine that raises
+ * no ticket. Each verdict maps to AT MOST one `review_queue_item` kind, read straight off
+ * `resolution.service.ts`'s own `toResolution` (:130-178):
+ *   - `resolution_status = 'quarantined'`, `resolution_reason = 'unknown_badge'`  → `unknown_badge`
+ *   - `resolution_status = 'quarantined'`, `resolution_reason = 'ambiguous_badge'` → `ambiguous_badge`
+ *   - `resolution_status = 'foreign_candidate'` (reason always null on this status)  → `foreign_candidate`
+ *   - `resolution_status = 'resolved'`, `resolution_reason = 'department_string_mismatch'` → `department_string_mismatch`
+ *   - `resolution_status = 'resolved'`, `resolution_reason = 'matched_identifier'` → no ticket
+ *   - `resolution_status = 'quarantined'`, `resolution_reason = 'no_device'` → no `QueueKind`
+ *     exists for it (`queue.ts`'s `SUBJECT_REF_KEYS` names four, not five) and it cannot be
+ *     reached from `upload()`: `ingest()` already refuses the whole batch loudly
+ *     (`findUnknownSerials`) before any punch reaches this pass, for every source kind
+ *     `upload()` accepts. Stated rather than silently handled.
+ * `raiseQueueItems`'s own `ON CONFLICT (kind, subject_key) WHERE status <> 'resolved' DO
+ * NOTHING` is what turns several punches on one subject into exactly one open item (CASE 4).
+ * `import_batch.quarantined_count` (`resolution_status = 'quarantined'` only — never
+ * `foreign_candidate`, a DIFFERENT status `cleaning.engine.ts`'s own `loadResolutionCounts`
+ * already keeps apart) is written from the same pass; `import_batch` has no
+ * `foreign_candidates` column (checked 0300 and 0307 — neither adds one), so that count is not
+ * persisted, per this delta's own instruction.
+ */
+async function resolveBatch(batchId: string, legalEntityId: string, siteId: string | null): Promise<void> {
+  const [streams, params, events] = await Promise.all([
+    loadBatchStreams(batchId, { keptOnly: true }),
+    resolveCleaningParameters(batchId),
+    loadPunchEventsForBatch(batchId, legalEntityId),
+  ])
+  const eventById = new Map(events.map((event) => [event.id, event]))
+  const resolutionService = createResolutionService()
+
+  const slaByKind = new Map<QueueKind, QueueItemSla>()
+  for (const kind of QUARANTINE_QUEUE_KINDS) {
+    const resolved = await resolveQueueSlaFor(batchId, kind)
+    slaByKind.set(kind, {
+      dueAfterHours: resolved?.sla.due_after_hours ?? null,
+      escalatesToRoleId: resolved ? await roleIdForCode(resolved.sla.escalates_to_role) : null,
+      blocksClose: resolved?.sla.blocks_close ?? false,
+      queueSlaRuleId: resolved?.ruleId ?? null,
+    })
+  }
+  const slaFor = (kind: QueueKind): QueueItemSla =>
+    slaByKind.get(kind) ?? { dueAfterHours: null, escalatesToRoleId: null, blocksClose: false, queueSlaRuleId: null }
+
+  const items: QueueItemWrite<QueueKind>[] = []
+  let quarantinedCount = 0
+
+  for (const stream of streams.values()) {
+    const onByPunchId = new Map<string, string>()
+    const machine = runPairingMachine(
+      stream,
+      PIPELINE_PAIRING_RULE,
+      params.pairingWindowHours,
+      params.maxSpanHours,
+    )
+    for (const shift of machine.shifts) {
+      onByPunchId.set(shift.inPunch.id, shift.entryDate)
+      onByPunchId.set(shift.outPunch.id, shift.entryDate)
+    }
+    for (const punch of [...machine.orphanIn, ...machine.orphanOut, ...machine.strayIn]) {
+      onByPunchId.set(punch.id, toBusinessDate(new Date(punch.punchedAt)))
+    }
+
+    for (const punch of stream) {
+      const event = eventById.get(punch.id)
+      if (!event) {
+        throw new Error(
+          `import.service: punch_event ${punch.id} was in batch ${batchId}'s kept stream but missing ` +
+            'from its own read-back',
+        )
+      }
+      const on = onByPunchId.get(punch.id) ?? toBusinessDate(new Date(punch.punchedAt))
+      const verdict = await resolutionService.resolve(event, on)
+
+      if (verdict.resolution_status === 'quarantined') quarantinedCount += 1
+      const period = on.slice(0, 7)
+
+      if (verdict.resolution_status === 'quarantined' && verdict.resolution_reason === 'unknown_badge') {
+        items.push({
+          kind: 'unknown_badge',
+          subjectRef: { raw_badge: event.raw_badge, device_serial: event.device_serial, period },
+          evidence: { punch_event_id: event.id },
+          personId: null,
+          siteId,
+          importBatchId: batchId,
+          period,
+          legalEntityId,
+        })
+      } else if (verdict.resolution_status === 'quarantined' && verdict.resolution_reason === 'ambiguous_badge') {
+        items.push({
+          kind: 'ambiguous_badge',
+          subjectRef: { raw_badge: event.raw_badge, device_serial: event.device_serial, period },
+          evidence: { punch_event_id: event.id },
+          personId: null,
+          siteId,
+          importBatchId: batchId,
+          period,
+          legalEntityId,
+        })
+      } else if (verdict.resolution_status === 'foreign_candidate') {
+        items.push({
+          kind: 'foreign_candidate',
+          subjectRef: { raw_badge: event.raw_badge, device_serial: event.device_serial, period },
+          evidence: { punch_event_id: event.id },
+          personId: null,
+          siteId,
+          importBatchId: batchId,
+          period,
+          legalEntityId,
+        })
+      } else if (verdict.resolution_status === 'resolved' && verdict.resolution_reason === 'department_string_mismatch') {
+        const rawDepartment = claimedDepartmentOf(event)
+        if (rawDepartment === null) {
+          throw new Error(
+            `import.service: punch_event ${event.id} resolved department_string_mismatch with no ` +
+              'claimed department on its own foreign_evidence — resolution.service.ts only sets ' +
+              'this reason when one is present, so this contradicts that invariant',
+          )
+        }
+        items.push({
+          kind: 'department_string_mismatch',
+          subjectRef: { device_serial: event.device_serial, raw_department: rawDepartment, period },
+          evidence: { punch_event_id: event.id },
+          personId: verdict.person_id,
+          siteId,
+          importBatchId: batchId,
+          period,
+          legalEntityId,
+        })
+      }
+    }
+  }
+
+  await inTransaction(async (tx) => {
+    if (items.length > 0) await raiseQueueItems(tx, items, slaFor)
+    await tx.query('UPDATE import_batch SET quarantined_count = $2 WHERE id = $1', [batchId, quarantinedCount])
+
+    // PD-284's consequence, found by the second review: `CleaningEngine.clean()` computes
+    // `punches_quarantined`/`foreign_candidates`/`department_string_mismatches` from
+    // `punch_event.resolution_status`/`resolution_reason` (`cleaning/cleaning.engine.ts:92-108`,
+    // predicates at :95-97) and stores them once, into `import_batch.cleaning_report`, the
+    // instant it runs. Under PD-284's reorder `clean()` now runs BEFORE this pass, while every
+    // punch is still `unresolved` — so its own numbers are permanently stale zeros, and
+    // `cleaningReport()`'s `totals` (served from that same stored blob) would disagree with
+    // its own LIVE `quarantined` list (INV-9). Recomputed here, after resolution has actually
+    // run, with the identical predicates copied from `cleaning.engine.ts:95-97` rather than
+    // imported (that function is private to its own file, not exported), and merged the same
+    // way `pairing.service.ts:315-323` merges `pairs_created` on top of the same JSONB.
+    const { rows: resolutionCountRows } = await tx.query<{
+      quarantined: string
+      foreign: string
+      mismatches: string
+    }>(
+      `SELECT
+         count(*) FILTER (WHERE resolution_status = 'quarantined')::text AS quarantined,
+         count(*) FILTER (WHERE resolution_status = 'foreign_candidate')::text AS foreign,
+         count(*) FILTER (WHERE resolution_reason = 'department_string_mismatch')::text AS mismatches
+       FROM punch_event
+      WHERE import_batch_id = $1`,
+      [batchId],
+    )
+    const counts = resolutionCountRows[0]
+    await tx.query('UPDATE import_batch SET cleaning_report = cleaning_report || $2::jsonb WHERE id = $1', [
+      batchId,
+      JSON.stringify({
+        punches_quarantined: Number(counts?.quarantined ?? 0),
+        foreign_candidates: Number(counts?.foreign ?? 0),
+        department_string_mismatches: Number(counts?.mismatches ?? 0),
+      }),
+    ])
+  })
+}
+
+async function roleIdForCode(code: string): Promise<string | null> {
+  const { rows } = await appPool().query<{ id: string }>('SELECT id FROM role WHERE code = $1', [code])
+  return rows[0]?.id ?? null
+}
+
 export type ImportService = {
   ingest(rows: readonly PunchRow[], ctx: IngestContext): Promise<ImportResult>
   upload(
@@ -614,22 +897,16 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
       const row = finalRow.rows[0]
       if (!row) throw new Error('import.service: import_batch update returned no row')
 
-      // PD-167 — the pipeline's next two stations, resolve → clean → pair, belong AFTER
-      // station A, and REWORK ROUND (6 Sep): calling them from INSIDE `ingest()` was
-      // considered and rejected, not merely deferred — `createResolutionService()` /
-      // `createCleaningEngine()` / `createPairingService()` now return real P3-T07
-      // implementations (`cleaning.factories.ts`, no longer `owedBy` stubs), but this
-      // lane's OWN named specs call `ingest()` and then call `CleaningEngine.clean()` /
-      // `PairingService.pair()` SEPARATELY on the same batch (`c1-cleaning-parameters.
-      // spec.ts:272,296`; `c2-noise-pair.spec.ts:231` then a fresh `createCleaningEngine()`)
-      // — an `ingest()` that ran cleaning/pairing itself would run them a SECOND time under
-      // those tests, double-writing `cleaning_action` and re-touching already-`kept`/
-      // already-`discarded` punches (and, for pairing, re-raising `punch_pair_one_per_in_
-      // event`). Station A stops here. Wiring the sequence belongs at the one call site no
-      // test drives directly — the real `POST /imports` request, in `upload()` below, past
-      // where `ingest()` returns — and needs its own idempotency argument (a rerun must not
-      // re-clean an already-cleaned batch either); that argument does not exist yet, so it is
-      // reported to the orchestrator rather than guessed at here (see this lane's report).
+      // PD-167 — the pipeline's next stations, resolve → clean → pair → attribute → payable,
+      // stay OUT of `ingest()` deliberately, still: this lane's OWN named specs call
+      // `ingest()` and then call `CleaningEngine.clean()` / `PairingService.pair()`
+      // SEPARATELY on the same batch (`c1-cleaning-parameters.spec.ts:272,296`;
+      // `c2-noise-pair.spec.ts:231` then a fresh `createCleaningEngine()`) — an `ingest()`
+      // that ran cleaning/pairing itself would run them a SECOND time under those tests,
+      // double-writing `cleaning_action` and re-touching already-`kept`/already-`discarded`
+      // punches (and, for pairing, re-raising `punch_pair_one_per_in_event`). Station A stops
+      // here; `upload()`, below, is the one call site none of those specs drive, and is
+      // where the rest of the sequence is now wired (P3-T24/T24b/T24c).
       return { result: 'accepted', batch: mapBatchRow(row), job_id: row.job_id ?? jobId }
     })
   }
@@ -653,8 +930,14 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
 
     let deviceRow: DeviceRow | null = null
     if (input.device_id) {
-      deviceRow = await getDeviceById(appPool(), input.device_id)
-      if (!deviceRow) throw new Error(`import.service: device ${input.device_id} does not exist`)
+      // PD-231/PD-232's class: bound to the SESSION's own entity — an entity-1 request
+      // naming an entity-2 device_id must read as "does not exist", never drive the whole
+      // pipeline (and a queue item) into entity 1 off an entity-2 person.
+      deviceRow = await getDeviceById(appPool(), input.device_id, legalEntityId)
+      // The tenancy shape every scoped by-id read answers with (tenancy-probe.spec.ts's
+      // `expectTenancy404`): Nest's NotFoundException, rendered as the 404 envelope — never
+      // a bare Error, which the filter renders as a 500 (orchestrator's edit after the probe).
+      if (!deviceRow) throw new NotFoundException(`import.service: device ${input.device_id} does not exist`)
     }
 
     // AD-3: the bytes are retained as evidence REGARDLESS of what the parse decides — a
@@ -727,7 +1010,90 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
       })
     }
 
-    return ingest(parsed.result.rows, ctx)
+    const ingested = await ingest(parsed.result.rows, ctx)
+    // `upload()`'s own pre-check above (checksum, before any parse or object-store write)
+    // already answers 'duplicate' for every request that can reach one; `ingest()`'s
+    // identical entry check (PD-176/PD-172's own reason: no station runs on a duplicate)
+    // is therefore structurally unreachable from here except by a genuine concurrent-upload
+    // race, which this line still narrows for correctly rather than assuming away.
+    if (ingested.result === 'duplicate') return ingested
+
+    // Stations B (clean → resolve → pair — PD-284's order, see `resolveBatch`'s own doc), C
+    // (attribute) and D (payable) run here, AFTER `ingest()`'s own transaction has already
+    // committed — never wrapped inside it, and never inside one shared transaction of their
+    // own either. Each call below opens (or, for `resolveBatch`'s per-punch `resolve()`
+    // calls and its own queue-item pass, re-opens) its OWN transaction, the same way
+    // `CleaningEngine.clean()`, `PairingService.pair()`, `AttributionService.attribute()`
+    // and `PayableService.payable()` already do on their own — see this lane's report for
+    // the transaction-boundary argument (a crash between stations leaves a batch with real
+    // pairs and no records, which is a `status = 'failed'` batch a human can see and
+    // re-upload, never a silently short one).
+    try {
+      await createCleaningEngine().clean(ingested.batch.id)
+      await resolveBatch(ingested.batch.id, ingested.batch.legal_entity_id, ingested.batch.site_id)
+      await createPairingService().pair(ingested.batch.id, PIPELINE_PAIRING_RULE)
+
+      // Station C runs on every pair this run created that actually names a person.
+      // `punch_pair.person_id` is nullable — a pair can form among punches `resolve()` just
+      // quarantined — and §2.7's own signature (`attribute(pair, person, entry_date)`)
+      // presupposes one: there is no person here for attribution to guess at, and the
+      // quarantine's own review_queue_item (raised by `resolveBatch`) is already the review
+      // path for it, never `attribution_ambiguous`. Bound to the batch's own entity,
+      // defence-in-depth alongside `batchId` already picking only this batch's rows.
+      const { rows: pairRows } = await appPool().query<{ id: string }>(
+        `SELECT id FROM punch_pair WHERE import_batch_id = $1 AND legal_entity_id = $2
+           AND person_id IS NOT NULL ORDER BY in_at`,
+        [ingested.batch.id, ingested.batch.legal_entity_id],
+      )
+      const attribution = createAttributionService()
+      const payable = createPayableService()
+      for (const { id: pairId } of pairRows) {
+        const outcome = await attribution.attribute(pairId)
+        // An 'ambiguous' outcome raised its own review_queue_item and produced no record —
+        // correct, not an error (spec.md §2.7 step 4's fallback is OFFERED, never applied).
+        // Station D has nothing to compute on it.
+        if (outcome.outcome === 'attributed') await payable.payable(outcome.record_id)
+      }
+    } catch (error) {
+      // A halt with its OWN HTTP answer (a 404/409 `DomainError` a station threw on purpose)
+      // must stay that answer — marking the batch 'failed' and returning 201 would swallow a
+      // deliberate refusal into a generic one. Only a genuine failure — anything that is NOT
+      // a `DomainError` — marks the batch, below.
+      if (error instanceof DomainError) throw error
+
+      // A station threw after `ingest()` committed: real punches, and very possibly real
+      // pairs, already exist for this batch, so this can never come back as a silent 201
+      // with zero records. `'failed'` + `error` is the SAME vocabulary the `parsed.
+      // batch_error` branch above already answers with for a loud refusal
+      // (`import_batch_failed_has_reason`, 0300:95) — read back and returned rather than
+      // left for the caller to re-fetch.
+      const message = error instanceof Error ? error.message : String(error)
+      const failed = await inTransaction(async (tx) => {
+        const result = await tx.query<ImportBatchDbRow>(
+          `UPDATE import_batch SET status = 'failed', error = $2 WHERE id = $1 RETURNING ${BATCH_COLUMNS}`,
+          [ingested.batch.id, message],
+        )
+        const row = result.rows[0]
+        if (!row) {
+          throw new Error(
+            `import.service: import_batch ${ingested.batch.id} vanished while recording a pipeline failure`,
+            { cause: error },
+          )
+        }
+        return row
+      })
+      return { result: 'accepted', batch: mapBatchRow(failed), job_id: ingested.job_id }
+    }
+
+    // PD-285/INV-9: the 201 body is the batch RE-READ after the last station, never
+    // `ingest()`'s own snapshot — `cleaning_report.punch_events_inserted`/`pairs_created`
+    // and `quarantined_count` are all written by stations that ran AFTER that snapshot was
+    // taken, and a caller reading the snapshot would see `{}`/0 forever.
+    const finalRow = await readBatchRowById(appPool(), ingested.batch.id)
+    if (!finalRow) {
+      throw new Error(`import.service: import_batch ${ingested.batch.id} vanished after the pipeline finished`)
+    }
+    return { result: 'accepted', batch: mapBatchRow(finalRow), job_id: ingested.job_id }
   }
 
   /** `rows_rejected` after the fact: `import_batch` has no column for it, so it is read back

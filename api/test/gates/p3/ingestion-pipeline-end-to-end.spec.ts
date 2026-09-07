@@ -65,6 +65,28 @@ import {
  *      entirely inside entity 2 and asserts every row the pipeline writes carries
  *      `second.id`, while entity 1's rows are untouched (PD-231/PD-232's class).
  *
+ * ## Added after the P3-T24 lane's review (PD-284, PD-285; 7 Sep 2026)
+ *
+ *   · CASE 1 now reads the 201 BODY as the RE-READ batch (PD-285, INV-9): `cleaning_report.
+ *     punch_events_inserted` is written only by `cleaning.engine.ts`, so it is the one thing
+ *     that proves `clean()` ran on a file that yields zero cleaning actions (case 2's
+ *     before/after action count was 0 == 0 and proved nothing — the review's dead-green
+ *     finding); `pairs_created` is `pairing.service.ts:315-323`'s; `quarantined_count` is the
+ *     pass PD-285 makes the pipeline write.
+ *   · CASE 4 (PD-285, INV-18): a badge nobody owns is `quarantined` / `unknown_badge`, raises
+ *     exactly ONE open `unknown_badge` item (subject `{raw_badge, device_serial, period}`,
+ *     `queue.ts:118, :190` — one per subject, not per punch), is counted in
+ *     `quarantined_count`, and produces no record. The lane's first cut filtered such pairs out
+ *     at `person_id IS NOT NULL` with no ticket — the silent drop INV-18 forbids.
+ *   · CASE 5 (PD-284): resolve's `on` must come from the KEPT stream. The review's input, one
+ *     badge: `31 Jul 20:00 IN` (A), `1 Aug 02:00 IN` (B), `1 Aug 02:00:30 OUT` (C), `1 Aug 07:00
+ *     OUT` (D), under the template defaults (duplicate 3 min, noise 5 min, span 20 h, window
+ *     20 h — `grace_policy.ts:61-67`): B and C are a noise pair and are discarded, `pair()`
+ *     forms (A, D) with entry date 31 Jul; a resolve pass run over the UNCLEANED stream lets C
+ *     close A and dates D as an orphan on 1 Aug. The golden dates are the review's, never the
+ *     SUT's. (The catch block around the stations is still unasserted — reachable only by
+ *     fault injection; owed, not written.)
+ *
  * GUC note: `payable()` sets `tajwal.payable_recompute` with `is_local = true`
  * (`payable.service.ts`'s `setPayableRecomputeSql`), so it cannot outlive the transaction;
  * a cross-connection read from `ownerPool()` cannot observe it either way, and no assertion
@@ -81,10 +103,28 @@ const DEVICE_SECONDS = (15 * 60 + 5 - (7 * 60 + 2)) * 60
 const BADGE = '910'
 const DEVICE_SERIAL = 'E2E-PIPE-DEV-01'
 const DEVICE_SERIAL_E2 = 'E2E-PIPE-DEV-E2'
+/** CASE 4: a badge no `person_identifier` anywhere claims. */
+const UNKNOWN_BADGE = '911'
+/** CASE 5 (PD-284): the review's four punches, and the dates they must resolve to. */
+const NIGHT_IN_DATE = '2026-07-31'
+const NIGHT_OUT_DATE = '2026-08-01'
+const NIGHT_PUNCHES = [
+  { date: NIGHT_IN_DATE, time: '20:00', punch_state: 'Check In' },
+  { date: NIGHT_OUT_DATE, time: '02:00', punch_state: 'Check In' },
+  { date: NIGHT_OUT_DATE, time: '02:00:30', punch_state: 'Check Out' },
+  { date: NIGHT_OUT_DATE, time: '07:00', punch_state: 'Check Out' },
+] as const
 
 type ImportPostBody = {
   result?: 'accepted' | 'duplicate'
-  batch?: { id?: string; status?: string; error?: string | null; inserted_count?: number }
+  batch?: {
+    id?: string
+    status?: string
+    error?: string | null
+    inserted_count?: number
+    quarantined_count?: number
+    cleaning_report?: { punch_events_inserted?: number; pairs_created?: number; punches_quarantined?: number }
+  }
 }
 
 type RecordRow = {
@@ -208,6 +248,14 @@ describe('ingestion-pipeline-end-to-end — the falsifier for P3-T24 / T24b / T2
     expect(batchId).toEqual(expect.any(String))
     if (!batchId) return
 
+    // PD-285 / INV-9 — the 201 body is the batch RE-READ after the last station, never the
+    // snapshot `ingest()` returned: `punch_events_inserted` is written only by
+    // `cleaning.engine.ts` (the proof `clean()` ran on a file with zero cleaning actions),
+    // `pairs_created` by `pairing.service.ts:315-323`, `quarantined_count` by the resolve pass.
+    expect(body.batch?.cleaning_report?.punch_events_inserted, 'clean() ran and the body is the re-read row').toBe(2)
+    expect(body.batch?.cleaning_report?.pairs_created ?? 0, 'pair() ran and the body reports it').toBeGreaterThanOrEqual(1)
+    expect(body.batch?.quarantined_count, 'a fully-resolved file quarantines nothing').toBe(0)
+
     // T24 — station B ran: the two punches became one pair for THIS batch.
     expect(
       await pairCountForBatch(batchId),
@@ -218,7 +266,12 @@ describe('ingestion-pipeline-end-to-end — the falsifier for P3-T24 / T24b / T2
     const record = await recordFor(world.contract.id, ENTRY_DATE)
     expect(record, 'STATUS.md:196-198 — the automatic path must produce an attendance_record').toBeDefined()
     if (!record) return
-    expect(record.punch_pair_id, 'attributed from a device pair, never a manual row').not.toBeNull()
+    // PD-239 (DECISIONS.md:511): the record NEVER carries a single `punch_pair_id` — a two-pair
+    // day has no single pair, so `record-upsert.ts` leaves the column null and the day-grain
+    // readers take a lateral MIN/MAX over the day's pairs. The first cut of this line asserted
+    // `.not.toBeNull()`; the P3-T24 lane refused it under PD-190 with the ruling cited, and was
+    // right. The device origin is pinned by `source_flag` and `times_unknown` below instead.
+    expect(record.punch_pair_id, 'PD-239 — no single pair id on a day-grain record').toBeNull()
     expect(record.times_unknown).toBe(false)
     expect(record.source_flag, '0301:50-51 — the automatic source flag').toBe('آلي')
     expect(record.device_seconds, 'Σ of the day\'s pairs — 07:02 → 15:05').toBe(DEVICE_SECONDS)
@@ -344,5 +397,104 @@ describe('ingestion-pipeline-end-to-end — the falsifier for P3-T24 / T24b / T2
     expect(await count('SELECT count(*)::text AS n FROM punch_pair WHERE legal_entity_id = $1', [entityOne])).toBe(
       entityOnePairsBefore,
     )
+  })
+
+  it('CASE 4 — a badge nobody owns is quarantined as unknown_badge, raises exactly ONE open unknown_badge item, is counted in quarantined_count, and produces no record (PD-285, INV-18) — RED: no item, count 0', async () => {
+    const world = await seedEntityOneWorld()
+    const { agent } = await app.asStaff()
+    const file = buildCsvUploadFixture([
+      { biotime_id: UNKNOWN_BADGE, date: ENTRY_DATE, time: IN_TIME, punch_state: 'Check In', serial: DEVICE_SERIAL },
+      { biotime_id: UNKNOWN_BADGE, date: ENTRY_DATE, time: OUT_TIME, punch_state: 'Check Out', serial: DEVICE_SERIAL },
+    ])
+    const { response, body } = await postImport(agent, world.device.id, file)
+    expect(response.status, response.text).toBe(201)
+    const batchId = body.batch?.id
+    if (!batchId) throw new Error('upload named no batch')
+
+    // The verdicts (resolution.service.ts:163-168): quarantined, reason unknown_badge, both punches.
+    const { rows: punches } = await ownerPool().query<{ resolution_status: string; resolution_reason: string | null }>(
+      'SELECT resolution_status, resolution_reason FROM punch_event WHERE import_batch_id = $1',
+      [batchId],
+    )
+    expect(punches).toHaveLength(2)
+    for (const punch of punches) {
+      expect(punch.resolution_status, 'resolve() ran: an unowned badge is quarantined').toBe('quarantined')
+      expect(punch.resolution_reason).toBe('unknown_badge')
+    }
+
+    // INV-18: the quarantine is a TICKET, never a dropped punch — one open item per subject
+    // (`queue.ts:118, :190`: raw_badge, device_serial, period), so two punches → one item.
+    const { rows: items } = await ownerPool().query<{ subject_ref: Record<string, string>; legal_entity_id: string; status: string }>(
+      `SELECT subject_ref, legal_entity_id, status FROM review_queue_item
+        WHERE kind = 'unknown_badge' AND status <> 'resolved'`,
+    )
+    expect(items, 'PD-285: the pipeline raises the unknown_badge item resolve() owes').toHaveLength(1)
+    expect(items[0]?.legal_entity_id).toBe(await defaultLegalEntityId())
+    expect(items[0]?.subject_ref).toMatchObject({ raw_badge: UNKNOWN_BADGE, device_serial: DEVICE_SERIAL, period: PERIOD })
+
+    // INV-9: the batch's own count is the queue's inflow (punch.ts:320), never the literal 0.
+    expect(body.batch?.quarantined_count, 'quarantined_count is written from the resolve pass').toBe(2)
+    const { rows: batchRows } = await ownerPool().query<{ quarantined_count: number }>(
+      'SELECT quarantined_count FROM import_batch WHERE id = $1',
+      [batchId],
+    )
+    expect(batchRows[0]?.quarantined_count).toBe(2)
+    // PD-284's consequence, found by the second review: `clean()` computes the stored
+    // `cleaning_report`'s quarantine counters from `resolution_status` — and now runs BEFORE
+    // resolve, when every punch is still `unresolved`. The resolve pass must refresh them, or
+    // the cleaning report answers `totals.punches_quarantined = 0` beside two quarantined rows.
+    expect(body.batch?.cleaning_report?.punches_quarantined, 'the stored report counts the two quarantined punches (INV-9)').toBe(2)
+    const report = await agent.get(`/api/imports/${batchId}/cleaning-report`)
+    expect(report.status, report.text).toBe(200)
+    const reportBody = report.body as { totals: { punches_quarantined: number }; quarantined_total_row_count: number }
+    expect(reportBody.totals.punches_quarantined, 'GET cleaning-report totals agree with its own quarantined list').toBe(2)
+    expect(reportBody.quarantined_total_row_count).toBe(2)
+
+    // And no record: nobody is attributed a day off a badge nobody owns.
+    expect(await count('SELECT count(*)::text AS n FROM attendance_record')).toBe(0)
+  })
+
+  it('CASE 5 — resolve\'s entry date comes from the KEPT stream: a noise pair inside a night shift must not re-date the real OUT punch (PD-284) — RED: the uncleaned machine dates it 1 Aug', async () => {
+    const org = await seedOrgFixture()
+    const worker = await seedPersonFixture({ n: 1, nameAr: 'عامل الوردية الليلية' })
+    const contract = await seedContractFixture({ n: 1, personId: worker.id, siteId: org.siteId, departmentId: org.openDepartmentId })
+    await seedIdentifierFixture({ n: 1, personId: worker.id, kind: 'biotime_id', value: BADGE, scopeSiteId: org.siteId, scopeDeviceSerial: null })
+    // Cover both months so neither date is out of roster; the machine's span (20 h) is what
+    // admits 20:00 → 07:00, the roster is not consulted by pair().
+    await seedRosterCoverFixture({ contractIds: [contract.id], period: '2026-07', hours: 8 })
+    await seedRosterCoverFixture({ contractIds: [contract.id], period: '2026-08', hours: 8 })
+    const device = await ensureDeviceFixture(DEVICE_SERIAL, { siteId: org.siteId })
+    const { agent } = await app.asStaff()
+
+    const file = buildCsvUploadFixture(NIGHT_PUNCHES.map((row) => ({ biotime_id: BADGE, serial: DEVICE_SERIAL, ...row })))
+    const { response, body } = await postImport(agent, device.id, file)
+    expect(response.status, response.text).toBe(201)
+    const batchId = body.batch?.id
+    if (!batchId) throw new Error('upload named no batch')
+    expect(body.batch?.inserted_count).toBe(4)
+
+    // What clean() + pair() make of the four punches: B and C discarded as a noise pair
+    // (30 s apart, ≤ 5 min), ONE pair (A, D) spanning 11 h, entry date 31 Jul.
+    const { rows: pairs } = await ownerPool().query<{ in_at: string; out_at: string; entry_date: string }>(
+      `SELECT in_at::text AS in_at, out_at::text AS out_at, entry_date::text AS entry_date
+         FROM punch_pair WHERE import_batch_id = $1`,
+      [batchId],
+    )
+    expect(pairs, 'exactly one pair: (A, D) — the noise pair (B, C) is discarded, not paired').toHaveLength(1)
+    expect(pairs[0]?.entry_date, 'BR-5: the pair belongs to the day its IN punch opened').toBe(NIGHT_IN_DATE)
+
+    // PD-284: the OUT punch D was resolved against THAT day, not as an orphan on 1 Aug.
+    const { rows: outPunch } = await ownerPool().query<{ entry_date_provisional: string | null; resolution_status: string }>(
+      `SELECT entry_date_provisional::text AS entry_date_provisional, resolution_status
+         FROM punch_event
+        WHERE import_batch_id = $1 AND punch_state = 'check_out'
+        ORDER BY punched_at DESC LIMIT 1`,
+      [batchId],
+    )
+    expect(outPunch[0]?.resolution_status).toBe('resolved')
+    expect(
+      outPunch[0]?.entry_date_provisional,
+      'PD-284: resolve() must see the stream pair() will see — D belongs to 31 Jul, never 1 Aug',
+    ).toBe(NIGHT_IN_DATE)
   })
 })

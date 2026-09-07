@@ -13,6 +13,7 @@ import {
   seedReferenceSliceFixture,
   seedReviewQueueItemFixture,
   withAttendanceSettings,
+  buildCsvUploadFixture,
 } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
 import {
@@ -180,6 +181,39 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
     const { agent } = await app.asStaffOf(second.id)
     const response = await agent.get(`/api/imports/${batch.id}/cleaning-report`)
     expectTenancy404(response, 'GET /api/imports/{id}/cleaning-report')
+  })
+
+  it('POST /api/imports — `device_id` is a by-id read: an entity-2 session naming entity 1\'s device answers 404, never a 201 that drives the pipeline in the wrong entity (P3-T24 review, PD-231/PD-232)', async () => {
+    // Before the P3-T24 delta, `getDeviceById` (import.service.ts) carried no entity predicate,
+    // and once upload() ran the whole pipeline (PD-284/PD-285) an entity-1 session naming an
+    // entity-2 device resolved an entity-2 person and raised a queue item in entity 1 naming
+    // it. The device is the SUBJECT the route addresses by id — probed like every other one.
+    const org = await seedOrgFixture()
+    const device = await ensureDeviceFixture('T29-PROBE-IMPORT-DEV', { siteId: org.siteId })
+    const file = buildCsvUploadFixture([
+      { biotime_id: '424242', date: '2026-08-10', time: '07:00:00', punch_state: 'Check In', serial: 'T29-PROBE-IMPORT-DEV' },
+      { biotime_id: '424242', date: '2026-08-10', time: '15:00:00', punch_state: 'Check Out', serial: 'T29-PROBE-IMPORT-DEV' },
+    ])
+
+    // POSITIVE CONTROL (M2): the same upload as an entity-1 session is accepted (201).
+    const control = await app.asStaff()
+    const controlResponse = await control.agent
+      .post('/api/imports')
+      .field('source_kind', 'csv_upload')
+      .field('device_id', device.id)
+      .attach('file', file.buffer, file.filename)
+    expect(
+      controlResponse.status,
+      `control: expected 201 — got ${controlResponse.status} (${controlResponse.text})`,
+    ).toBe(201)
+
+    const { agent } = await app.asStaffOf(second.id)
+    const response = await agent
+      .post('/api/imports')
+      .field('source_kind', 'csv_upload')
+      .field('device_id', device.id)
+      .attach('file', file.buffer, file.filename)
+    expectTenancy404(response, 'POST /api/imports (device_id)')
   })
 
   it('POST /api/review-queue/{id}/assign — the locking read is scoped by legal_entity_id (queue.service.ts:370) before the body is ever applied', async () => {
