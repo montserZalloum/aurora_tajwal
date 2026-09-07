@@ -48,9 +48,10 @@ export type QueueItemWrite<K extends QueueKind> = {
 
 /**
  * Raises one `review_queue_item` per write, `INSERT … ON CONFLICT DO NOTHING` against
- * `review_queue_item_one_open_per_subject` (the partial UNIQUE on `(kind, subject_key) WHERE
- * status <> 'resolved'`) — a detector re-running over the same import raises one row, not a
- * duplicate open item.
+ * `review_queue_item_one_open_per_subject` (the partial UNIQUE on `(legal_entity_id, kind,
+ * subject_key) WHERE status <> 'resolved'`, widened by P3-FIX-08/PD-251 so one entity's open
+ * item never suppresses another's) — a detector re-running over the same import raises one
+ * row per entity, not a duplicate open item.
  *
  * `subject_ref` is built from `subjectRefKeysFor(kind)` EXACTLY — no extra key, because an
  * extra key is a different `subject_key` (`md5(subject_ref::text)`) and therefore a
@@ -82,7 +83,7 @@ export async function raiseQueueItems(
                CASE WHEN $12::numeric IS NULL THEN NULL
                     ELSE now() + make_interval(secs => $12::numeric * 3600) END,
                $13, $14, $15)
-       ON CONFLICT (kind, subject_key) WHERE status <> 'resolved' DO NOTHING`,
+       ON CONFLICT (legal_entity_id, kind, subject_key) WHERE status <> 'resolved' DO NOTHING`,
       [
         ulid(),
         item.legalEntityId,
