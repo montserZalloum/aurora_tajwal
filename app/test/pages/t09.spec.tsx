@@ -293,7 +293,10 @@ const PRINT_TOTALS: DailySheetPrintView['totals'] = {
   ot_unauthorised: null,
   rest: null,
   holiday: null,
-  headcount_present: PRINT_ROWS.length,
+  // ONE person present although TWO contract rows print (sync.ts:772-777 — «the row unit is a
+  // contract, not a person»), so a screen that prints total_row_count under «عدد العاملين» is
+  // caught by the assertion below rather than agreeing by coincidence (orchestrator, P3-T15 kill pass).
+  headcount_present: 1,
   absent_count: 0,
   exception_count: 0,
 }
@@ -565,6 +568,20 @@ describe('T-9 prints both signature blocks from DailySheetPrintView.signatures, 
 // ── 3. print completeness — every fetched row, no interaction (a printed page has no "show more") ──
 
 describe('T-9 prints every fetched row at once, with nothing clicked between mount and the page', () => {
+  it('prints the headcount from totals.headcount_present, never the contract row count', async () => {
+    serveSignedSheet()
+    mount()
+    await waitForPrintRequest()
+    await waitFor(() => {
+      if (screen.queryAllByText(SUPERVISOR_NAME_AR).length === 0) throw new Error('the print view has not rendered yet')
+    })
+    const body = (document.body.textContent ?? '').replace(/\s+/g, ' ')
+    expect(body, 'the headcount line must state totals.headcount_present (1), not total_row_count (2)').toMatch(
+      /عدد العاملين الحاضرين:?\s*1\b/,
+    )
+    expect(body, 'the contract count must be stated separately as عدد العقود (2)').toMatch(/عدد العقود:?\s*2\b/)
+  })
+
   it('renders every row of the fetched DailySheetPrintView', async () => {
     serveSignedSheet()
     mount()

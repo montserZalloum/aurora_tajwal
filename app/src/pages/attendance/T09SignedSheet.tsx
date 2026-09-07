@@ -1,58 +1,74 @@
-import { useEffect, useMemo, useState } from 'react'
-import { FileSignature, Printer, CheckCircle2, ShieldCheck, PenLine, Unlock, Sparkles } from 'lucide-react'
-import { Page, Control, ControlSelect } from '../../ui/Page'
+import { useMemo, useState } from 'react'
+import { FileSignature, Printer, AlertTriangle, MoonStar } from 'lucide-react'
+import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { DataTable, type Col } from '../../ui/DataTable'
-import { Num, Code } from '../../ui/Num'
+import { Code } from '../../ui/Num'
 import { Badge, StatusDot } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
-import { Field, Input, Stat } from '../../ui/Field'
-import { Modal } from '../../ui/Modal'
+import { Stat } from '../../ui/Field'
 import type { ScreenDef } from '../../nav/screens'
-import { buildGridRows, type DayKind } from '../../data/attendance'
-import { SITES, CLIENTS, USERS } from '../../data/core'
-import { seeded, cn } from '../../lib/utils'
-import { fmtDate } from '../../lib/format'
+import type { AttendanceDayKind } from '@tajwal/contracts'
+import {
+  useDailySheetPrint,
+  useDailySheets,
+  type DailySheetPrintRow,
+  type DailySheetSignature,
+  type DailySheetStatus,
+} from '../../api/sheets'
+import { cn } from '../../lib/utils'
+import { fmtDate, fmtDateTime } from '../../lib/format'
 
-/* ---------------------------------------------------------------------- */
-/* Module-level fake data (T-9 only) — deterministic.                     */
-/* ---------------------------------------------------------------------- */
+/**
+ * T-9 — الكشف اليومي الموقَّع، مطبوعاً (gate.md:138; docs/screens.md:107;
+ * spec.md:470; PD-145). WIRED (P3-T15) against `sync.ts`'s contracts.
+ *
+ * This screen is the SIGNED ARTEFACT, not the signing act: it asks
+ * `GET /daily-sheets/{id}/print` for a `DailySheetPrintView` (sync.ts:899-931)
+ * and renders what comes back — header, rows, totals, both signature blocks.
+ * The prototype's `buildSheetRows()` / `synthTimes()` over packages/seed-data,
+ * its browser-computed basic/OT/holiday split (sync.ts:829-831 deletes exactly
+ * that: «a printed number the client invented is a number somebody will be
+ * asked to defend in front of the client»), the two `useState` signature
+ * booleans, the in-page «توقيع الآن» modal and `regenerate` are all DELETED —
+ * signing belongs to T-2 (lane B), never to this screen.
+ *
+ * BOTH SIGNATURE BLOCKS ARE ALWAYS PRESENT (sync.ts:893-897): the client's
+ * block is pending through phase 3, and it renders PENDING — dashed rule,
+ * «بانتظار التوقيع», no date line — because a printed sheet with one signature
+ * block reads as a sheet that needs one signature, and this sheet needs two.
+ *
+ * A printed page has no «show more»: every fetched row renders at once, with
+ * nothing hover-only and nothing collapsed.
+ *
+ * THE SERVER SIDE IS P3-T27's (PD-179) and does not exist yet: until it lands
+ * both calls answer 404 and this screen renders that as an `ApiError` callout
+ * with `messageAr` + trace id — never a crash, never a fabricated sheet.
+ */
 
-const DEFAULT_CLIENT_ID = 'CL-02'
 const DEFAULT_DATE = '2026-08-18'
 
-function siteForClient(clientId: string) {
-  return SITES.find((s) => s.client === clientId) ?? SITES[0]
+/** `daily_sheet.status` → Arabic label for the picker and the sheet's status line. */
+const STATUS_LABEL: Record<DailySheetStatus, string> = {
+  open: 'مفتوح',
+  supervisor_signed: 'موقَّع من المشرف',
+  client_signed: 'موقَّع من العميل',
+  locked: 'مقفل',
 }
 
-function fmtClock(min: number) {
-  const m = ((min % 1440) + 1440) % 1440
-  const h = Math.floor(m / 60)
-  const mm = m % 60
-  return `${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
-}
-function synthTimes(seed: number, hours: number, startHour = 6) {
-  const rnd = seeded(seed)
-  const inMin = startHour * 60 + Math.floor(rnd() * 10) - 5
-  const outMin = inMin + Math.round(hours * 60)
-  return { inTime: fmtClock(inMin), outTime: fmtClock(outMin) }
+/** DS-57's tint vocabulary, on the hours cell — the same strings T-1/T-3 use. */
+const KIND_TINT: Record<AttendanceDayKind, string> = {
+  'عمل': '',
+  'راحة': 'bg-slate-100',
+  'جمعة': 'bg-slate-100',
+  'عطلة رسمية': 'bg-amber-50',
+  'غياب': 'bg-red-50',
+  'إجازة معتمدة': 'bg-blue-50',
+  'خارج الروستر': 'bg-violet-50',
 }
 
-type SheetRow = {
-  contractId: string
-  jobNo: string
-  name: string
-  jobTitle: string
-  kind: DayKind
-  hours: number
-  basic: number
-  ot: number
-  holiday: number
-  inTime: string | null
-  outTime: string | null
-}
-
-const KIND_BADGE: Partial<Record<DayKind, string>> = {
+/** Non-عمل kinds carry a badge beside the name so the paper says what the day was. */
+const KIND_BADGE: Partial<Record<AttendanceDayKind, string>> = {
   'غياب': 'غياب',
   'إجازة معتمدة': 'إجازة',
   'عطلة رسمية': 'عطلة رسمية',
@@ -61,284 +77,249 @@ const KIND_BADGE: Partial<Record<DayKind, string>> = {
   'خارج الروستر': 'خارج الروستر',
 }
 
-function buildSheetRows(siteId: string, dept: string, date: string): SheetRow[] {
-  const year = Number(date.slice(0, 4))
-  const month = Number(date.slice(5, 7))
-  const day = Number(date.slice(8, 10))
-  const gridRows = buildGridRows(siteId, dept, year, month)
-  return gridRows.map((r) => {
-    const cell = r.days[day - 1]
-    const nominal = r.attendanceType === 'شفتات' ? 12 : 8
-    const hours = cell.hours ?? 0
-    let basic = 0, ot = 0, holiday = 0
-    if (cell.kind === 'عطلة رسمية') holiday = hours
-    else if (cell.kind !== 'غياب') { basic = Math.min(hours, nominal); ot = Math.max(hours - nominal, 0) }
-    const seed = Number(r.jobNo) * 131 + day + month * 10007
-    const punch = cell.kind === 'عمل' && hours > 0 ? synthTimes(seed, hours, r.department.includes('شفت B') ? 18 : 6) : null
-    return {
-      contractId: r.contractId, jobNo: r.jobNo, name: r.name, jobTitle: r.jobTitle, kind: cell.kind,
-      hours: +hours.toFixed(1), basic: +basic.toFixed(1), ot: +ot.toFixed(1), holiday: +holiday.toFixed(1),
-      inTime: punch?.inTime ?? null, outTime: punch?.outTime ?? null,
-    }
-  })
-}
+/** The five phase-4 hour buckets (sync.ts:817-818) — «—» while null, never 0. */
+const PHASE4_COLS: { key: 'basic' | 'ot_authorised' | 'ot_unauthorised' | 'rest' | 'holiday'; header: string }[] = [
+  { key: 'basic', header: 'أساسي' },
+  { key: 'ot_authorised', header: 'إض. مفوَّض' },
+  { key: 'ot_unauthorised', header: 'إض. غ.مفوَّض' },
+  { key: 'rest', header: 'راحة' },
+  { key: 'holiday', header: 'عطلة' },
+]
 
+/** One signature block, from the server's own `DailySheetSignature` (sync.ts:877-883). */
 function SignatureBlock({
-  heading, party, signed, name, title, date, onSign, disabled,
-}: { heading: string; party: 'blue' | 'emerald'; signed: boolean; name: string; title: string; date: string; onSign: () => void; disabled?: boolean }) {
+  heading,
+  party,
+  signature,
+}: {
+  heading: string
+  party: 'blue' | 'emerald'
+  signature: DailySheetSignature
+}) {
+  // `signed_at === null` IS the pending state (sync.ts:872-876) — there is no third literal.
+  const signedAt = signature.signed_at
+  const signed = signedAt !== null
   return (
     <div className={cn('border rounded p-3', signed ? (party === 'blue' ? 'border-blue-300 bg-blue-50/40' : 'border-emerald-300 bg-emerald-50/40') : 'border-slate-300 border-dashed')}>
       <div className="text-[10px] font-bold text-slate-500 mb-2">{heading}</div>
       {signed ? (
         <>
-          <div className={cn('text-sm font-bold', party === 'blue' ? 'text-blue-900' : 'text-emerald-900')} style={{ fontFamily: 'cursive' }}>{name}</div>
-          <div className="text-[10px] text-slate-500 mt-0.5">{title}</div>
+          <div className={cn('text-sm font-bold', party === 'blue' ? 'text-blue-900' : 'text-emerald-900')} style={{ fontFamily: 'cursive' }}>{signature.signed_by_name_ar}</div>
+          <div className="text-[10px] text-slate-500 mt-0.5">{signature.signed_by_title_ar}</div>
           <div className="h-8 border-b border-slate-300 mt-2" />
-          <div className="text-[10px] text-slate-400 mt-1">تاريخ التوقيع: <span className="num">{fmtDate(date)}</span></div>
+          <div className="text-[10px] text-slate-400 mt-1">تاريخ التوقيع: <span className="num">{fmtDate(signedAt)}</span></div>
         </>
       ) : (
-        <>
-          <div className="h-14 border-b border-dashed border-slate-300 flex items-end justify-center pb-1 text-[10px] text-slate-300">بانتظار التوقيع</div>
-          <button
-            type="button" disabled={disabled} onClick={onSign}
-            className="mt-2 w-full min-h-[44px] rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5"
-          >
-            <PenLine className="w-3.5 h-3.5" />توقيع الآن
-          </button>
-        </>
+        // Pending renders the dashed rule and «بانتظار التوقيع» — never blank, never a
+        // date line, and no sign button: the signing act is T-2's, not this screen's.
+        <div className="h-14 border-b border-dashed border-slate-300 flex items-end justify-center pb-1 text-[10px] text-slate-300">بانتظار التوقيع</div>
       )}
     </div>
   )
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [clientId, setClientId] = useState(DEFAULT_CLIENT_ID)
   const [date, setDate] = useState(DEFAULT_DATE)
-  const site = useMemo(() => siteForClient(clientId), [clientId])
-  const [dept, setDept] = useState(site.departments[0])
-  const client = CLIENTS.find((c) => c.id === clientId) ?? CLIENTS[0]
+  const [selectedId, setSelectedId] = useState('')
 
-  const [supSigned, setSupSigned] = useState(false)
-  const [supName, setSupName] = useState(USERS.find((u) => u.role === 'مشرف موقع' && u.site === site.name)?.name ?? 'م. خلدون المجالي')
-  const [supTitle, setSupTitle] = useState('مشرف موقع — تجوال')
+  // ── the wired data: the day's sheets, then the chosen sheet's print view ──
+  const listQuery = useDailySheets({ date })
+  const sheets = useMemo(() => listQuery.data?.rows ?? [], [listQuery.data])
+  // Auto-select the day's first sheet; a stale pick from a previous date falls back to it too.
+  const effectiveSheetId = sheets.some((s) => s.id === selectedId) ? selectedId : sheets[0]?.id
+  const printQuery = useDailySheetPrint(effectiveSheetId)
+  const view = printQuery.data ?? null
 
-  const [clientSigned, setClientSigned] = useState(false)
-  const [clientRepName, setClientRepName] = useState(USERS.find((u) => u.role === 'ممثل العميل')?.name ?? 'ممثل العميل المفوَّض')
-  const [clientRepTitle, setClientRepTitle] = useState('ممثل العميل المفوَّض بالاعتماد')
+  const fetchError = listQuery.error ?? printQuery.error ?? null
 
-  const [signing, setSigning] = useState<null | 'supervisor' | 'client'>(null)
-  const [draftName, setDraftName] = useState('')
-  const [draftTitle, setDraftTitle] = useState('')
-  const [toast, setToast] = useState('')
-
-  useEffect(() => {
-    setDept(site.departments[0])
-  }, [site])
-
-  useEffect(() => {
-    setSupSigned(false)
-    setClientSigned(false)
-  }, [clientId, dept, date])
-
-  const rows = useMemo(() => buildSheetRows(site.id, dept, date), [site, dept, date])
-  const isAmco = client.id === 'CL-06'
-  const bothSigned = supSigned && clientSigned
-
-  const totalHours = rows.reduce((s, r) => s + r.hours, 0)
-  const presentCount = rows.filter((r) => r.kind === 'عمل' && r.hours > 0).length
-
-  function flash(msg: string) { setToast(msg); window.setTimeout(() => setToast(''), 2600) }
-
-  function openSign(party: 'supervisor' | 'client') {
-    setSigning(party)
-    if (party === 'supervisor') { setDraftName(supName); setDraftTitle(supTitle) }
-    else { setDraftName(clientRepName); setDraftTitle(clientRepTitle) }
-  }
-  function confirmSign() {
-    if (signing === 'supervisor') { setSupName(draftName); setSupTitle(draftTitle); setSupSigned(true); flash('تم توقيع المشرف من طرف تجوال.') }
-    else if (signing === 'client') { setClientRepName(draftName); setClientRepTitle(draftTitle); setClientSigned(true); flash('تم توقيع ممثل العميل — الكشف موثّق نهائياً.') }
-    setSigning(null)
-  }
-  function regenerate() { setSupSigned(false); setClientSigned(false); flash('تمت إعادة توليد المعاينة — التوقيعان بانتظار الاعتماد من جديد.') }
-
-  const baseCols: Col<SheetRow>[] = [
+  const cols: Col<DailySheetPrintRow>[] = [
     { key: 'idx', header: '#', align: 'center', width: '28px', render: (_r, i) => <span className="text-slate-400">{i + 1}</span> },
-    { key: 'jobNo', header: 'الرقم الموحد', width: '76px', render: (r) => <Code className="text-blue-700 font-bold">{r.jobNo}</Code> },
+    { key: 'jobNo', header: 'الرقم الموحد', width: '76px', render: (r) => <Code className="text-blue-700 font-bold">{r.job_no}</Code> },
     {
-      key: 'name', header: 'الاسم والمسمى الوظيفي', render: (r) => (
+      key: 'name', header: 'الاسم والمسمى الوظيفي',
+      render: (r) => (
         <div>
           <div className="font-bold text-slate-800 flex items-center gap-1.5">
-            <span>{r.name}</span>
+            <span>{r.name_ar}</span>
             {KIND_BADGE[r.kind] && <Badge tone={r.kind === 'غياب' ? 'red' : r.kind === 'إجازة معتمدة' ? 'blue' : 'slate'}>{KIND_BADGE[r.kind]}</Badge>}
+            {r.out_of_roster && <Badge tone="purple">خارج الروستر</Badge>}
+            {r.stale_reference && <Badge tone="amber" >مرجع قديم (تزامن لاحق)</Badge>}
           </div>
-          <div className="text-[10px] text-slate-500">{r.jobTitle}</div>
+          <div className="text-[10px] text-slate-500">{r.job_title_ar ?? '—'}</div>
         </div>
       ),
     },
-  ]
-
-  const standardCols: Col<SheetRow>[] = [
-    ...baseCols,
-    { key: 'in', header: 'الدخول', align: 'center', width: '68px', render: (r) => r.inTime ? <span className="num">{r.inTime}</span> : <span className="num text-slate-300">--:--</span> },
-    { key: 'out', header: 'الخروج', align: 'center', width: '68px', render: (r) => r.outTime ? <span className="num">{r.outTime}</span> : <span className="num text-slate-300">--:--</span> },
-    { key: 'basic', header: 'ساعات أساسية', align: 'center', width: '84px', total: (rs) => <Num kind="hours" tone="total" value={rs.reduce((s, r) => s + r.basic, 0)} />, render: (r) => <Num kind="hours" value={r.basic} tone={r.basic === 0 ? 'muted' : 'plain'} /> },
-    { key: 'ot', header: 'إضافي', align: 'center', width: '72px', total: (rs) => <Num kind="hours" tone="total" value={rs.reduce((s, r) => s + r.ot, 0)} />, render: (r) => <Num kind="hours" value={r.ot} tone={r.ot > 0 ? 'good' : 'muted'} /> },
-    { key: 'total', header: 'الإجمالي', align: 'center', width: '84px', total: (rs) => <Num kind="hours" tone="total" value={rs.reduce((s, r) => s + r.hours, 0)} suffix=" h" />, render: (r) => <Num kind="hours" value={r.hours} tone="total" /> },
-  ]
-
-  const amcoCols: Col<SheetRow>[] = [
-    ...baseCols,
-    { key: 'basic', header: 'أساسي', align: 'center', width: '76px', total: (rs) => <Num kind="hours" tone="total" value={rs.reduce((s, r) => s + r.basic, 0)} />, render: (r) => <Num kind="hours" value={r.basic} tone={r.basic === 0 ? 'muted' : 'plain'} /> },
-    { key: 'ot', header: 'إضافي', align: 'center', width: '76px', total: (rs) => <Num kind="hours" tone="total" value={rs.reduce((s, r) => s + r.ot, 0)} />, render: (r) => <Num kind="hours" value={r.ot} tone={r.ot > 0 ? 'good' : 'muted'} /> },
-    { key: 'holiday', header: 'عطلة رسمية', align: 'center', width: '84px', total: (rs) => <Num kind="hours" tone="total" value={rs.reduce((s, r) => s + r.holiday, 0)} />, render: (r) => <Num kind="hours" value={r.holiday} tone={r.holiday > 0 ? 'total' : 'muted'} /> },
-    { key: 'total', header: 'الإجمالي', align: 'center', width: '84px', total: (rs) => <Num kind="hours" tone="total" value={rs.reduce((s, r) => s + r.hours, 0)} suffix=" h" />, render: (r) => <Num kind="hours" value={r.hours} tone="total" /> },
+    {
+      key: 'in', header: 'الدخول', align: 'center', width: '76px',
+      // Null on a totals-only site and on an absence — the sheet says WHICH
+      // (sync.ts:848-850): an empty pair with no explanation reads as data that went missing.
+      render: (r) => r.in_at !== null
+        ? <span className="num">{r.in_at}</span>
+        : <span className="num text-slate-300">—<span className="block text-[9px]">{r.kind === 'غياب' ? 'غياب — بلا أوقات' : 'بلا أوقات'}</span></span>,
+    },
+    {
+      key: 'out', header: 'الخروج', align: 'center', width: '76px',
+      render: (r) => r.out_at !== null
+        ? <span className="num">{r.out_at}</span>
+        : <span className="num text-slate-300">—<span className="block text-[9px]">{r.kind === 'غياب' ? 'غياب — بلا أوقات' : 'بلا أوقات'}</span></span>,
+    },
+    {
+      key: 'hours', header: 'الساعات', align: 'center', width: '84px',
+      // INV-7 crosses the print boundary: null is NO RECORD and prints nothing;
+      // "0.0" is a recorded zero and prints its own string. Never a reformat.
+      total: () => (view ? <span className="num">{view.totals.actual}</span> : null),
+      render: (r) => (
+        <span className={cn('relative inline-flex min-w-[36px] min-h-[24px] items-center justify-center rounded px-1', KIND_TINT[r.kind])}>
+          {r.adjusted && (
+            <span className="absolute top-0 right-0 w-0 h-0 border-t-[7px] border-l-[7px] border-t-amber-600 border-l-transparent" />
+          )}
+          {r.crosses_midnight && <MoonStar className="absolute bottom-0 left-0 w-2.5 h-2.5 text-indigo-500" />}
+          {r.hours !== null && <span className="num font-bold">{r.hours}</span>}
+        </span>
+      ),
+    },
+    ...PHASE4_COLS.map((c): Col<DailySheetPrintRow> => ({
+      key: c.key, header: c.header, align: 'center', width: '72px',
+      total: () => {
+        const value = view?.totals[c.key]
+        return value === null || value === undefined ? <span className="text-slate-300">—</span> : <span className="num">{value}</span>
+      },
+      render: (r) => (r[c.key] === null ? <span className="text-slate-300">—</span> : <span className="num">{r[c.key]}</span>),
+    })),
+    {
+      key: 'source', header: 'المصدر', align: 'center', width: '64px',
+      // FR-ATT-11's legend, printed: the signer is entitled to see which hours a
+      // machine recorded and which a supervisor typed.
+      render: (r) => (r.source === null ? <span className="text-slate-300">—</span> : <span className="text-[10px] font-semibold text-slate-600">{r.source}</span>),
+    },
+    { key: 'note', header: 'ملاحظة', render: (r) => <span className="text-[10px] text-slate-500">{r.note ?? ''}</span> },
   ]
 
   return (
     <Page
       screen={screen}
       icon={<FileSignature className="w-4 h-4" />}
-      actions={bothSigned ? (
-        <div className="flex items-center gap-2">
-          <Badge tone="emerald" dot>موثّق نهائياً</Badge>
-          <Button variant="ghost" touch icon={<Unlock className="w-4 h-4" />} onClick={regenerate}>إعادة توليد المعاينة</Button>
-          <Button variant="secondary" touch icon={<Printer className="w-4 h-4" />} onClick={() => window.print()}>طباعة</Button>
-        </div>
-      ) : !supSigned ? (
-        <Button variant="primary" touch icon={<PenLine className="w-4 h-4" />} onClick={() => openSign('supervisor')}>توقيع تجوال — المشرف</Button>
-      ) : (
-        <div className="flex items-center gap-2">
-          <Badge tone="blue" dot>موقَّع — {supName}</Badge>
-          <Button variant="primary" touch icon={<PenLine className="w-4 h-4" />} onClick={() => openSign('client')}>توقيع العميل — المفوَّض</Button>
-        </div>
+      actions={(
+        <Button variant="secondary" touch icon={<Printer className="w-4 h-4" />} onClick={() => window.print()}>طباعة</Button>
       )}
       toolbar={(
         <>
-          <Control label="قالب / عميل">
-            <ControlSelect value={clientId} onChange={(e) => setClientId(e.target.value)}>
-              {CLIENTS.map((c) => <option key={c.id} value={c.id}>{c.invoiceTemplate}</option>)}
-            </ControlSelect>
-          </Control>
-          <Control label="الموقع"><span className="font-bold text-slate-800">{site.name}</span></Control>
-          <Control label="القسم">
-            <ControlSelect value={dept} onChange={(e) => setDept(e.target.value)}>
-              {site.departments.map((d) => <option key={d} value={d}>{d}</option>)}
-            </ControlSelect>
-          </Control>
           <Control label="التاريخ">
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="num text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 cursor-pointer" />
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => { setDate(e.target.value); setSelectedId('') }}
+              className="num text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 cursor-pointer"
+            />
           </Control>
-          {isAmco && <Badge tone="orange">قالب مركّب — <span className="num">3</span> مستويات ساعات</Badge>}
+          <Control label="الكشف">
+            <ControlSelect
+              value={effectiveSheetId ?? ''}
+              onChange={(e) => setSelectedId(e.target.value)}
+              disabled={sheets.length === 0}
+            >
+              {sheets.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.site_name_ar} · {s.department_name_ar} · {STATUS_LABEL[s.status]}
+                </option>
+              ))}
+            </ControlSelect>
+          </Control>
+          {view && <Badge tone="slate">{STATUS_LABEL[view.sheet.status]}</Badge>}
         </>
       )}
     >
-      <Card className="shrink-0" title="حالة الاعتماد والتوقيع الثنائي" icon={<FileSignature className="w-3.5 h-3.5" />} refId="FR-ATT-7" bodyClass="p-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-4">
-            <Stat label="عدد العاملين" value={<Num kind="int" value={rows.length} bold />} />
-            <div className="h-6 w-px bg-slate-200" />
-            <div className="flex items-center gap-1.5"><StatusDot tone="emerald" /><span className="text-[10px] text-slate-500 font-semibold">حضور مكتمل</span><Num kind="int" value={presentCount} tone="good" bold /></div>
-            <div className="h-6 w-px bg-slate-200" />
-            <div className="flex items-center gap-1.5"><StatusDot tone={supSigned ? 'blue' : 'slate'} /><span className="text-[10px] text-slate-500 font-semibold">تجوال</span><span className="text-[11px] font-bold">{supSigned ? 'موقَّع' : 'بانتظار'}</span></div>
-            <div className="flex items-center gap-1.5"><StatusDot tone={clientSigned ? 'emerald' : 'slate'} /><span className="text-[10px] text-slate-500 font-semibold">العميل</span><span className="text-[11px] font-bold">{clientSigned ? 'موقَّع' : 'بانتظار'}</span></div>
-          </div>
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded">
-            <span className="text-[10px] font-semibold text-slate-500">مجموع الساعات</span>
-            <Num kind="hours" tone="total" value={totalHours} suffix=" h" className="text-sm" />
-          </div>
+      {listQuery.isPending ? (
+        <div className="flex-1 min-h-0 p-2 space-y-1.5 animate-pulse">
+          {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-11 bg-slate-100 rounded" />)}
         </div>
-      </Card>
-
-      <div className="text-center shrink-0">
-        <span className="text-[10px] text-slate-400 font-semibold">معاينة الطباعة — مقاس A4</span>
-      </div>
-
-      {/* Print-preview framing: white A4-ish sheet on a slate ground (Page's main already provides the slate-100 ground). */}
-      <div className="w-full max-w-[820px] mx-auto shrink-0">
-        <div className="relative bg-white border border-slate-300 shadow-xl p-8" style={{ minHeight: 760 }}>
-          {bothSigned && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
-              <span className="text-emerald-600/15 text-7xl font-extrabold rotate-[-18deg] select-none whitespace-nowrap border-8 border-emerald-600/15 rounded-2xl px-8 py-3">
-                موقَّع ونهائي
-              </span>
-            </div>
-          )}
-
-          <div className="relative text-center border-b-2 border-slate-800 pb-3 mb-3">
-            <div className="text-sm font-extrabold text-slate-900">تجوال لخدمات القوى العاملة</div>
-            <div className="text-xs font-bold text-slate-600 mt-0.5">كشف الحضور اليومي الموقَّع</div>
-            <div className="text-[10px] text-slate-400 mt-1 num">{client.invoiceTemplate} · FR-ATT-7</div>
-          </div>
-
-          <div className="relative grid grid-cols-2 gap-x-6 gap-y-1 text-[11px] mb-4">
-            <div>العميل: <strong className="text-slate-800">{client.name}</strong></div>
-            <div>رقم العقد: <Code className="font-bold">{client.contractNo}</Code></div>
-            <div>الموقع: <strong className="text-slate-800">{site.name}</strong></div>
-            <div>القسم: <strong className="text-slate-800">{dept}</strong></div>
-            <div>التاريخ: <span className="num font-bold">{fmtDate(date)}</span></div>
-            <div>عدد العاملين: <span className="num font-bold">{rows.length}</span></div>
-          </div>
-
-          <div className="relative">
-            <DataTable
-              touch
-              stickyHead={false}
-              cols={isAmco ? amcoCols : standardCols}
-              rows={rows}
-              rowKey={(r) => r.contractId}
-              footer
-              countLabel="عامل"
-              empty="لا يوجد عمال ضمن هذا القسم لهذا اليوم"
-              className="border border-slate-200 rounded"
-            />
-          </div>
-
-          {isAmco && (
-            <div className="relative mt-3">
-              <Callout tone="amber" title="ملخص فئات الساعات — قالب AMCO (3 مستويات)">
-                <div className="grid grid-cols-3 gap-2 num text-[11px] pt-1">
-                  <span>أساسي: <strong>{rows.reduce((s, r) => s + r.basic, 0).toFixed(1)} h</strong></span>
-                  <span>إضافي: <strong>{rows.reduce((s, r) => s + r.ot, 0).toFixed(1)} h</strong></span>
-                  <span>عطلة رسمية: <strong>{rows.reduce((s, r) => s + r.holiday, 0).toFixed(1)} h</strong></span>
-                </div>
-              </Callout>
-            </div>
-          )}
-
-          <div className="relative grid grid-cols-2 gap-6 mt-6 pt-4 border-t border-slate-300">
-            <SignatureBlock heading="تجوال — المشرف المسؤول" party="blue" signed={supSigned} name={supName} title={supTitle} date={date} onSign={() => openSign('supervisor')} />
-            <SignatureBlock heading="العميل — المفوَّض بالاعتماد" party="emerald" signed={clientSigned} name={clientRepName} title={clientRepTitle} date={date} onSign={() => openSign('client')} disabled={!supSigned} />
-          </div>
-
-          <div className="relative text-center text-[9px] text-slate-300 mt-4 num">DOC-{site.id}-{dept.slice(0, 4)}-{date} · FR-ATT-7</div>
-        </div>
-      </div>
-
-      <Modal
-        open={!!signing}
-        onClose={() => setSigning(null)}
-        icon={signing === 'client' ? <ShieldCheck className="w-4 h-4 text-emerald-400" /> : <PenLine className="w-4 h-4 text-blue-400" />}
-        title={signing === 'client' ? 'توقيع ممثل العميل المفوَّض' : 'توقيع مشرف تجوال المسؤول'}
-        refId="FR-ATT-7"
-        width="max-w-sm"
-        footer={(
-          <>
-            <Button variant="secondary" touch onClick={() => setSigning(null)}>إلغاء</Button>
-            <Button variant={signing === 'client' ? 'success' : 'primary'} touch icon={<CheckCircle2 className="w-4 h-4" />} onClick={confirmSign}>تأكيد التوقيع</Button>
-          </>
-        )}
-      >
-        <Field label="الاسم الكامل" required><Input value={draftName} onChange={(e) => setDraftName(e.target.value)} /></Field>
-        <Field label="المسمى / الصفة" required><Input value={draftTitle} onChange={(e) => setDraftTitle(e.target.value)} /></Field>
-        <Callout tone={signing === 'client' ? 'emerald' : 'blue'} icon={<Sparkles className="w-3.5 h-3.5" />}>
-          يُسجَّل التوقيع باسم الموقِّع وتاريخه ضمن سجل التدقيق، ويُعتبر الكشف موثّقاً نهائياً بعد توقيع الطرفين (FR-ATT-7).
+      ) : fetchError ? (
+        <Callout tone="red" title="تعذّر تحميل الكشف الموقَّع" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+          {fetchError.messageAr || fetchError.messageEn || 'تعذّر الاتصال بالخادم'}
+          {fetchError.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {fetchError.traceId}</span>}
         </Callout>
-      </Modal>
-
-      {toast && (
-        <div className="fixed bottom-4 inset-x-0 flex justify-center z-50 pointer-events-none">
-          <div className="bg-slate-900 text-white text-xs px-3 py-2 rounded shadow-lg">{toast}</div>
+      ) : sheets.length === 0 ? (
+        <EmptyState
+          icon={<FileSignature className="w-4 h-4" />}
+          title="لا كشف لهذا اليوم"
+          hint="لم يُنشئ الخادم كشفاً يومياً لأي قسم في هذا التاريخ — جرّب تاريخاً آخر."
+        />
+      ) : printQuery.isPending || !view ? (
+        <div className="flex-1 min-h-0 p-2 space-y-1.5 animate-pulse">
+          {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-11 bg-slate-100 rounded" />)}
         </div>
+      ) : (
+        <>
+          <Card className="shrink-0" title="حالة الاعتماد والتوقيع الثنائي" icon={<FileSignature className="w-3.5 h-3.5" />} refId="FR-ATT-7" bodyClass="p-2.5">
+            <div className="flex flex-wrap items-center gap-4">
+              {/* The row unit is a CONTRACT (sync.ts:772-777): `total_row_count` is
+                  «عدد العقود»; the headcount figure is `totals.headcount_present`. */}
+              <Stat label="عدد العقود" value={<span className="num">{view.total_row_count}</span>} />
+              <div className="h-6 w-px bg-slate-200" />
+              <Stat label="عدد العاملين الحاضرين" value={<span className="num text-emerald-600">{view.totals.headcount_present}</span>} />
+              <Stat label="غياب" value={<span className="num text-red-500">{view.totals.absent_count}</span>} />
+              <Stat label="استثناءات" value={<span className="num text-amber-700">{view.totals.exception_count}</span>} />
+              <div className="h-6 w-px bg-slate-200" />
+              <Stat label="مجموع الساعات (فعلي)" value={<span className="num">{view.totals.actual}</span>} />
+              <div className="h-6 w-px bg-slate-200" />
+              <div className="flex items-center gap-1.5"><StatusDot tone={view.signatures.supervisor.signed_at !== null ? 'blue' : 'slate'} /><span className="text-[10px] text-slate-500 font-semibold">تجوال</span><span className="text-[11px] font-bold">{view.signatures.supervisor.signed_at !== null ? 'موقَّع' : 'بانتظار'}</span></div>
+              <div className="flex items-center gap-1.5"><StatusDot tone={view.signatures.client.signed_at !== null ? 'emerald' : 'slate'} /><span className="text-[10px] text-slate-500 font-semibold">العميل</span><span className="text-[11px] font-bold">{view.signatures.client.signed_at !== null ? 'موقَّع' : 'بانتظار'}</span></div>
+            </div>
+          </Card>
+
+          <div className="text-center shrink-0">
+            <span className="text-[10px] text-slate-400 font-semibold">معاينة الطباعة — مقاس A4</span>
+          </div>
+
+          {/* Print-preview framing: white A4-ish sheet on a slate ground. */}
+          <div className="w-full max-w-[820px] mx-auto shrink-0">
+            <div className="relative bg-white border border-slate-300 shadow-xl p-8" style={{ minHeight: 760 }}>
+              <div className="relative text-center border-b-2 border-slate-800 pb-3 mb-3">
+                <div className="text-sm font-extrabold text-slate-900">تجوال لخدمات القوى العاملة</div>
+                <div className="text-xs font-bold text-slate-600 mt-0.5">كشف الحضور اليومي الموقَّع</div>
+                <div className="text-[10px] text-slate-400 mt-1">{view.template?.name_ar ?? 'القالب الافتراضي'} · FR-ATT-7</div>
+              </div>
+
+              <div className="relative grid grid-cols-2 gap-x-6 gap-y-1 text-[11px] mb-4">
+                <div>العميل: <strong className="text-slate-800">{view.client.name_ar}</strong></div>
+                <div>الموقع: <strong className="text-slate-800">{view.site.name_ar}</strong></div>
+                <div>القسم: <strong className="text-slate-800">{view.department.name_ar}</strong></div>
+                <div>التاريخ: <span className="num font-bold">{fmtDate(view.sheet.sheet_date)}</span></div>
+                <div>عدد العقود: <span className="num font-bold">{view.total_row_count}</span></div>
+                <div>عدد العاملين الحاضرين: <span className="num font-bold">{view.totals.headcount_present}</span></div>
+                <div>الحالة: <strong className="text-slate-800">{STATUS_LABEL[view.sheet.status]}</strong></div>
+              </div>
+
+              <div className="relative">
+                <DataTable
+                  touch
+                  stickyHead={false}
+                  cols={cols}
+                  rows={[...view.rows]}
+                  rowKey={(r) => r.employment_contract_id}
+                  footer
+                  countLabel="عقد"
+                  empty="لا صفوف في هذا الكشف"
+                  className="border border-slate-200 rounded"
+                />
+              </div>
+
+              <div className="relative mt-2 text-[9px] text-slate-400 leading-relaxed">
+                المصدر: آلي = تسجيل الجهاز · يدوي = إدخال المشرف · مقترح = تعبئة من المقترح · مرحّل = من كشف سابق (FR-ATT-11)
+                · علامة الزاوية = تعديل موثَّق · الهلال = وردية تعبر منتصف الليل وتُحتسب مرة واحدة في يوم الدخول (BR-5)
+              </div>
+
+              <div className="relative grid grid-cols-2 gap-6 mt-6 pt-4 border-t border-slate-300">
+                <SignatureBlock heading="تجوال — المشرف المسؤول" party="blue" signature={view.signatures.supervisor} />
+                <SignatureBlock heading="العميل — المفوَّض بالاعتماد" party="emerald" signature={view.signatures.client} />
+              </div>
+
+              <div className="relative text-center text-[9px] text-slate-300 mt-4">
+                أُنشئت هذه المعاينة في <span className="num">{fmtDateTime(view.generated_at)}</span> · كشف <Code>{view.sheet.id}</Code> · FR-ATT-7
+              </div>
+            </div>
+          </div>
+        </>
       )}
     </Page>
   )

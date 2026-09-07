@@ -3,16 +3,19 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
+  DepartmentRow,
   GridCell,
   GridColumnTotal,
   GridContractRow,
   GridPersonGroup,
   GridResponse,
   GridTotals,
+  SiteRow,
 } from '@tajwal/contracts'
 import T03WeeklySheet from '../../src/pages/attendance/T03WeeklySheet'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 import { dayOfWeekAr } from '../../src/lib/format'
+import type { ReasonCodeRow } from '../../src/api/identity'
 
 /**
  * T-3 «كشف الدوام الأسبوعي للقسم» (`docs/screens.md:101`) — the WEEK grain of the
@@ -97,6 +100,18 @@ import { dayOfWeekAr } from '../../src/lib/format'
  * response and the `expect(...).toBe(...)` that reads it back — the exact-string
  * discipline `grid.ts:50-56` and `Num.tsx:13,29` (`typeof value === 'string' ?
  * fmtMoneyString(value) : …`) both require.
+ *
+ * ## Wired-toolbar fixtures (P3-T15 — PD-286's pattern, fixture-only)
+ *
+ * `mount()` additionally serves the catalogue the wired toolbar reads, before `render`:
+ * `GET /api/sites` (one `SiteRow`, id `SITE-JPMC`), `GET /api/sites/{id}/departments`
+ * (one `DepartmentRow`, id `DEPT-JPMC-A`, name_ar «التعدين — شفت A» — the very pair
+ * `gridResponse()`/`contractRow()` already stamp on every fixture row), and `GET
+ * /api/reason-codes` (one `ReasonCodeRow` in `attendance_correction`, the cell editor's
+ * reason domain — PD-286). T-3 is a one-department tablet sheet: it AUTO-SELECTS the
+ * first site and its first department once the catalogue answers, so the grid request
+ * leaves on mount and no `chooseOption` helper is needed (unlike t01's, whose toolbar
+ * waits for a pick). No assertion, timeout, fixture value or title below changed.
  */
 
 // ── the screen under test ────────────────────────────────────────────────────
@@ -112,10 +127,15 @@ const T3 = screenDef('T-3')
 // ── the week (T03WeeklySheet.tsx:100's own default — Sunday, inside the seeded
 //    CURRENT_PERIOD of آب 2026, PD-125) ──────────────────────────────────────
 
+// UTC arithmetic, matching the wired `addDaysIso` (T03WeeklySheet.tsx) — parsing
+// `${iso}T00:00:00` is LOCAL midnight and `toISOString()` reads UTC back, so under
+// TZ=Asia/Amman the week began a day early ('2026-08-16' → '2026-08-15') and drifted
+// one day per step (orchestrator-sanctioned fixture fix; no assertion changed).
 function addDays(iso: string, delta: number): string {
-  const dt = new Date(`${iso}T00:00:00`)
-  dt.setDate(dt.getDate() + delta)
-  return dt.toISOString().slice(0, 10)
+  const y = Number(iso.slice(0, 4))
+  const m = Number(iso.slice(5, 7))
+  const d = Number(iso.slice(8, 10))
+  return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10)
 }
 
 const MONTH = '2026-08'
@@ -224,6 +244,62 @@ function gridResponse(opts: {
   }
 }
 
+// ── the wired toolbar's catalogue (P3-T15 — PD-286's pattern; see the header note) ──
+// Shaped from `SiteRow`/`DepartmentRow` (packages/contracts/src/org.ts) and
+// `ReasonCodeRow` (src/api/identity.ts:142-152). The ids are the ones this file's own
+// `gridResponse()`/`contractRow()` fixtures already carry, so the department the wired
+// screen auto-selects IS the department the grid payload describes.
+
+const LEGAL_ENTITY_ID = '01LEGALENTITY00000T03STUB1'
+
+const SITE_ROW: SiteRow = {
+  id: 'SITE-JPMC',
+  legal_entity_id: LEGAL_ENTITY_ID,
+  client_id: '01CLIENT000000000T03STUB1',
+  code: 'JPMC',
+  name_ar: 'الفوسفات — الشيدية',
+  name_en: null,
+  geo_label: null,
+  geo_lat: null,
+  geo_lng: null,
+  timezone: 'Asia/Amman',
+  profile_id: null,
+  tone: 'emerald',
+  archived_at: null,
+  created_by: 'seed',
+  created_at: '2026-01-04T07:00:00.000Z',
+}
+
+const DEPARTMENT_ROW: DepartmentRow = {
+  id: 'DEPT-JPMC-A',
+  legal_entity_id: LEGAL_ENTITY_ID,
+  site_id: 'SITE-JPMC',
+  code: 'JPMC-A',
+  name_ar: 'التعدين — شفت A',
+  name_en: null,
+  opened_on: '2026-01-01',
+  closed_on: null,
+  outside_base_contract: false,
+  price_list_override_id: null,
+  cost_centre: null,
+  headcount: 1,
+  created_by: 'seed',
+  created_at: '2026-01-04T07:00:00.000Z',
+}
+
+/** `domain` is the slug «تعديل دوام» maps to (`api/db/seed/catalog.ts:38`, PD-286). */
+const REASON_CODE_ROW: ReasonCodeRow = {
+  id: '01REASONCODE000000T03STUB1',
+  domain: 'attendance_correction',
+  code: 'RC-T03',
+  name_ar: 'تصحيح قيد دوام',
+  name_en: null,
+  requires_note: false,
+  requires_approval: false,
+  created_at: '2026-01-04T07:00:00.000Z',
+  retired_at: null,
+}
+
 // ── the fetch stub (PD-164 / A.6) ────────────────────────────────────────────
 
 type Reply = { status?: number; body: unknown }
@@ -304,6 +380,16 @@ async function waitForGridRequest(): Promise<void> {
 }
 
 function mount() {
+  // PD-286 (see the header note) — the wired toolbar's catalogue, served BEFORE render:
+  // the site/department pickers read GET /api/sites and /api/sites/{id}/departments, and
+  // the cell editor's reason picker reads GET /api/reason-codes. `serve` unshifts, so
+  // these land AHEAD of the routes a test registered before calling mount() — none of
+  // them overlaps GRID_PATH.
+  serve('GET', /^\/api\/sites$/, { body: { rows: [SITE_ROW], total_row_count: 1, totals: {} } })
+  serve('GET', /^\/api\/sites\/[^/]+\/departments$/, {
+    body: { rows: [DEPARTMENT_ROW], total_row_count: 1, totals: {} },
+  })
+  serve('GET', /^\/api\/reason-codes/, { body: { rows: [REASON_CODE_ROW], total_row_count: 1, totals: {} } })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
@@ -428,6 +514,21 @@ describe("INV-9 — the department's totals are the server's, and the exceptions
     // `<DataTable rows={visibleRows} … footer />` feeds the FILTERED array into
     // `totalCol.total` (`:187`) — the exact re-narrowing INV-9 forbids.
     fireEvent.click(screen.getByRole('checkbox', { name: /عرض الاستثناءات فقط/ }))
+
+    // PD-153: the toggle must RE-ASK the server with exceptions_only=true — a toggle
+    // that only narrowed the rendered rows client-side would pass the two assertions
+    // below without ever sending it.
+    await waitFor(
+      () =>
+        expect(
+          callsTo('GET', GRID_PATH).some(
+            (call) => new URL(call.url, 'http://localhost').searchParams.get('exceptions_only') === 'true',
+          ),
+          'toggling «عرض الاستثناءات فقط» must re-ask the server with exceptions_only=true (PD-153)',
+        ).toBe(true),
+      { timeout: 500 },
+    )
+
     const after = document.body.textContent ?? ''
     expect(after, 'the headcount changed when the exceptions-only filter was toggled').toContain('214')
     expect(after, 'the week-hours total changed when the exceptions-only filter was toggled').toContain(STUB_ACTUAL)
