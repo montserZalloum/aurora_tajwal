@@ -1,16 +1,18 @@
 import { NotFoundException } from '@nestjs/common'
-import type {
-  QueueKind,
-  SyncCommandInput,
-  SyncCommandKind,
-  SyncOutboxInput,
-  SyncOutboxReplayResponse,
-  SyncOutboxResult,
-  SyncReferenceSliceResponse,
-  SyncResult,
-  SyncStatusResponse,
+import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  type QueueKind,
+  type SyncCommandInput,
+  type SyncCommandKind,
+  type SyncOutboxInput,
+  type SyncOutboxReplayResponse,
+  type SyncOutboxResult,
+  type SyncReferenceSliceResponse,
+  type SyncResult,
+  type SyncStatusResponse,
 } from '@tajwal/contracts'
-import type { ScopeContext } from '../../kernel/iam/index.js'
+import { createAuthService, type AuthService, type ScopeContext } from '../../kernel/iam/index.js'
 import {
   applyOfflineAdjustment,
   applyOfflineManualEntry,
@@ -732,6 +734,73 @@ class SyncCommandRejected extends Error {
   }
 }
 
+/**
+ * PD-210/PD-211: the route door admits a session holding EITHER `attendance.
+ * attendance_record.manage` or `attendance.adjustment.create` (`sync.controller.ts`'s own
+ * header), exactly the flip/paste pattern (`flip.controller.ts:44-52`, `paste.controller.ts:
+ * 81-94`) — an OR at the door, an AND per command. `manual_entry` is a CAPTURE
+ * (`manage`, T-10's own code); `adjustment` is the from-to correction PUT `/attendance/{id}`
+ * would demand online (`adjustment.create`, PD-210). `sheet_sign` needs neither ADDITIONAL
+ * code today — it is unconditionally rejected by `dispatchCommand` for PD-179 (not
+ * implemented) before any permission question could matter, and stays gated by the route's
+ * own OR alone, same as it is today.
+ */
+function requiredPermissionCodeFor(kind: SyncCommandKind): string | null {
+  switch (kind) {
+    case 'manual_entry':
+      return 'attendance.attendance_record.manage'
+    case 'adjustment':
+      return 'attendance.adjustment.create'
+    case 'sheet_sign':
+      return null
+    default: {
+      const exhaustive: never = kind
+      throw new Error(`sync.service: unrecognised command kind ${JSON.stringify(exhaustive)}`)
+    }
+  }
+}
+
+/** The SAME `PermissionDenied` shape `PermissionGuard` raises (`permission.guard.ts`'s own
+ *  private class) — copied rather than imported, CONVENTIONS §1: module boundaries go
+ *  through each module's own `index.ts`, and the guard exports neither the class nor a
+ *  standalone check function. Matches `paste.controller.ts`'s and `flip.controller.ts`'s own
+ *  copies of the same shape, byte for byte. */
+function requirePermission(auth: AuthService, ctx: ScopeContext, code: string): void {
+  if (auth.can(ctx.principal, code)) return
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.PermissionDenied,
+    status: 403,
+    messageAr: 'ليست لديك صلاحية لهذا الإجراء',
+    messageEn: `this action requires one of: ${code}`,
+    details: { required: [code] },
+  })
+}
+
+/**
+ * PD-283: the whole batch is PRE-SCANNED for a permission gap — before ANY command is
+ * dispatched and before any write. Walks every command in `input.commands` order; a command
+ * whose `idempotency_key` already has a receipt is an idempotent replay and is answered by
+ * that receipt (PD-178), never re-checked here. For every other command, `requiredPermission
+ * CodeFor` names the code it needs and `requirePermission` throws the SAME 403 the route
+ * door would have, the FIRST time a command names a code the session lacks — no receipt is
+ * written for that command or any other in the batch (item 1c's `SyncCommandRejected`/
+ * `writeRejectedReceipt` path is reserved for shape-decidable refusals, `:723-742`; a grant
+ * is neither shape-derived nor immutable, and receipting a permission refusal would burn the
+ * command's write-once key, PD-283, `sync.controller.ts`'s own header).
+ */
+async function permissionPreScan(
+  commands: readonly SyncCommandInput[],
+  scope: ScopeContext,
+  auth: AuthService,
+): Promise<void> {
+  for (const command of commands) {
+    const existing = await findExistingReceipt(command.idempotency_key, scope)
+    if (existing) continue
+    const requiredCode = requiredPermissionCodeFor(command.kind)
+    if (requiredCode !== null) requirePermission(auth, scope, requiredCode)
+  }
+}
+
 function dispatchCommand(
   command: SyncCommandInput,
   device: DeviceInfo,
@@ -829,6 +898,11 @@ export class PgSyncService implements SyncService {
     scope: ScopeContext,
   ): Promise<SyncOutboxReplayResponse> {
     const device = await loadDevice(input.device_client_id, scope)
+
+    // PD-283: one `AuthService` for the whole request — the pre-scan below and nothing
+    // else needs it, so it is created once here rather than per command.
+    const auth = createAuthService()
+    await permissionPreScan(input.commands, scope, auth)
 
     const rows: SyncOutboxResult[] = []
     const totals: Record<SyncResult, number> = {

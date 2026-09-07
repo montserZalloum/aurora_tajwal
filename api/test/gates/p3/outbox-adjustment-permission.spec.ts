@@ -37,7 +37,7 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * a route the online matrix would refuse him. PD-211 refused to let T11 be stricter than a
  * landed route by silence and opened this row instead.
  *
- * ## What the fix must look like, and why this file admits TWO refusal shapes
+ * ## What the fix must look like — ONE refusal shape, the 403 BEFORE ANY WRITE (PD-283)
  *
  * PD-266's paste precedent (`paste.controller.ts`): declare BOTH codes on the route so an
  * actor holding either reaches the handler (`permission.guard.ts:137` — `codes.some(...)`,
@@ -49,12 +49,19 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * deterministic-refusal channel (`SyncCommandRejected` → a `rejected` receipt with a
  * `rejection_reason`, `sync_outbox_receipt_rejected_has_reason` 0305:194-195). A 403 for
  * the whole request leaves every other command in the batch unreceipted and resent
- * forever; a `rejected` receipt names the code beside the command on T-11. Either shape
- * closes the hole; this file therefore accepts EITHER — a 403 naming the code in the
- * envelope, or a receipt for THAT command with `result: 'rejected'` and a
- * `rejection_reason` naming the code — and fails on the one thing PD-211 forbids: an
- * `applied` receipt. The lane's brief asks it to choose and say why; once it has, this
- * file is tightened to that one shape (PD-179).
+ * forever; a `rejected` receipt names the code beside the command on T-11. This file first
+ * admitted either shape and asked the lane to choose (PD-179's shape). The lane chose the
+ * receipt; two adversarial reviewers refuted it on the module's own charter, and PD-283
+ * now rules the OTHER shape: a receipt is write-once under a client-chosen, actor-
+ * independent key (0305:171, no DELETE grant), so a receipted permission refusal BURNS the
+ * key — the permitted manager resending the identical command from the same tablet gets
+ * `duplicate`, and `sync.ts:583-601` («ALL FOUR CLEAR THE OUTBOX ROW») makes the tablet
+ * drop the correction for good. `sync.service.ts:723-742` restricts `SyncCommandRejected`
+ * to refusals «decidable from the command's own already-validated shape»; a grant is not
+ * one. So this file pins: the batch is PRE-SCANNED, and if any command needs a code the
+ * session lacks the WHOLE request is `403 PermissionDenied` with `details.required`
+ * naming the code, no receipt is written for ANY command, nothing is applied, and the same
+ * key applies later under a permitted session (case 6 — the burned-key proof).
  *
  * ## The load-bearing assertion is the READ-BACK, never the status
  *
@@ -279,27 +286,14 @@ function rowFor(response: HttpResponse, key: string): SyncOutboxResult | undefin
  * `applied` receipt exists under the key.
  */
 async function expectRefusedNaming(response: HttpResponse, key: string, code: string): Promise<void> {
-  expect(response.status, `never a 500 — ${response.text}`).not.toBe(500)
-  if (response.status === 403) {
-    const envelope = response.body as ErrorEnvelope
-    expect(envelope.code, response.text).toBe('PermissionDenied')
-    expect(envelope.details?.['required'], `the 403 must name ${code}`).toEqual([code])
-  } else {
-    expect([200, 201], `a refusal is a 403 or a receipted rejection, never ${response.status}: ${response.text}`).toContain(
-      response.status,
-    )
-    const row = rowFor(response, key)
-    expect(row, `a receipt row for ${key} must come back`).toBeDefined()
-    if (!row) return
-    expect(row.result, `PD-211 — an unpermitted command is never applied; got ${JSON.stringify(row)}`).toBe('rejected')
-    expect(row.record_id, 'sync.ts:598-600 — record_id only on applied').toBeUndefined()
-    expect(row.rejection_reason ?? '', `the rejection must name ${code} (0305:194-195; T-11 renders it)`).toContain(code)
-  }
+  // PD-283: the whole request is refused BEFORE any write — a 403 naming the code, and NO
+  // receipt under the command's key (a receipt is write-once and would burn the key).
+  expect(response.status, `a permission refusal is a 403 before any write, never ${response.status}: ${response.text}`).toBe(403)
+  const envelope = response.body as ErrorEnvelope
+  expect(envelope.code, response.text).toBe('PermissionDenied')
+  expect(envelope.details?.['required'], `the 403 must name ${code}`).toEqual([code])
   const receipt = await readReceipt(key)
-  if (receipt) {
-    expect(receipt.result, 'no applied receipt may exist for a refused command').not.toBe('applied')
-    expect(receipt.applied_at, 'sync_outbox_receipt_applied_has_time — a refused command has no applied_at').toBeNull()
-  }
+  expect(receipt, 'no receipt of ANY result may exist for a refused command — the key must stay usable (PD-283)').toBeUndefined()
 }
 
 function expectAppliedRow(response: HttpResponse, key: string): SyncOutboxResult {
@@ -385,7 +379,7 @@ describe('outbox-adjustment-permission.spec.ts — P3-FIX-07 / PD-211: the outbo
     })
   })
 
-  it('case 3b — an adjustment.create-only session posting a manual_entry is REFUSED naming manage (green today for the WRONG reason: the route-level code refuses the whole request; stays green after the fix, then for the right one)', async () => {
+  it('case 3b — an adjustment.create-only session posting a manual_entry is REFUSED naming manage — a 403 with NO receipt (today: also a 403, but naming manage from the single route code — the details.required assertion is what turns red)', async () => {
     await withAttendanceSettings(SETTINGS, async () => {
       const world = await seedWorld()
       const key = 'p3-fix07-adjust-only-manual-entry-key-1'
@@ -418,6 +412,43 @@ describe('outbox-adjustment-permission.spec.ts — P3-FIX-07 / PD-211: the outbo
       expect(replay.totals.applied).toBe(2)
       expect(await countRecordsOn(world.contractId, SECOND_MANUAL_DATE)).toBe(1)
       expect((await readRecord(world.recordId)).version).toBe(2)
+    })
+  })
+
+  it('case 5 — a manage-only session posting a MIXED batch (manual_entry + adjustment) is refused WHOLE, before any write: 403 naming adjustment.create, no receipt under EITHER key, the manual_entry not captured (PD-283 pre-scan)', async () => {
+    await withAttendanceSettings(SETTINGS, async () => {
+      const world = await seedWorld()
+      const manualKey = 'p3-fix07-mixed-manage-only-manual-entry-key-1'
+      const adjustKey = 'p3-fix07-mixed-manage-only-adjustment-key-1'
+      const agent: Agent = (await app.asStaffWith([MANAGE])).agent
+      const body: SyncOutboxInput = {
+        device_client_id: world.deviceId,
+        // manual_entry FIRST: a per-command loop without a pre-scan would apply it before
+        // reaching the adjustment — that ordering is what makes «before any write» falsifiable.
+        commands: [manualEntryCommand(world, manualKey, SECOND_MANUAL_DATE), adjustmentCommand(world, adjustKey, 1)],
+      }
+      const response = await agent.post('/api/sync/outbox').send(body)
+      await expectRefusedNaming(response, adjustKey, ADJUST)
+      expect(await readReceipt(manualKey), 'the entitled command in the same batch is NOT receipted either — nothing was written').toBeUndefined()
+      expect(await countRecordsOn(world.contractId, SECOND_MANUAL_DATE), 'the manual_entry was not captured').toBe(0)
+      expect((await readRecord(world.recordId)).version, 'the adjustment moved nothing').toBe(1)
+    })
+  })
+
+  it('case 6 — the burned-key proof: the key a manage-only session was refused on is still usable — the SAME command under a both-codes session then APPLIES (PD-283, sync.ts:583-601)', async () => {
+    await withAttendanceSettings(SETTINGS, async () => {
+      const world = await seedWorld()
+      const key = 'p3-fix07-burned-key-adjustment-key-1'
+      const denied: Agent = (await app.asStaffWith([MANAGE])).agent
+      const first = await denied.post('/api/sync/outbox').send({ device_client_id: world.deviceId, commands: [adjustmentCommand(world, key, 1)] } satisfies SyncOutboxInput)
+      await expectRefusedNaming(first, key, ADJUST)
+
+      const permitted: Agent = (await app.asStaffWith([MANAGE, ADJUST])).agent
+      const second = await permitted.post('/api/sync/outbox').send({ device_client_id: world.deviceId, commands: [adjustmentCommand(world, key, 1)] } satisfies SyncOutboxInput)
+      expectAppliedRow(second, key)
+      expect((await readRecord(world.recordId)).version, 'the correction landed under the ORIGINAL key').toBe(2)
+      const receipt = await readReceipt(key)
+      expect(receipt?.result, 'the one receipt under the key is the applied one').toBe('applied')
     })
   })
 })

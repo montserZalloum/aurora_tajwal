@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import {
   RULE_KINDS,
   type Condition,
@@ -326,7 +327,11 @@ export async function seedUser(options: SeedUserOptions = {}): Promise<{
 
     for (const [p, code] of role.permissions.entries()) {
       const [module = '', entity = '', action = ''] = code.split('.')
-      const permissionId = fixtureId(`PERM${code.replaceAll('.', '').slice(0, 10)}`, p + 1)
+      // The id is derived from a DIGEST of the whole code, never its first ten characters:
+      // `attendance.attendance_record.manage` and `attendance.adjustment.create` share
+      // «attendance», so two subset roles seeding them at the same index collided on
+      // `permission_pkey` with different codes (found by sub-wave D's `asStaffWith`, 7 Sep 2026).
+      const permissionId = fixtureId(`PERM${createHash('sha256').update(code).digest('hex').slice(0, 18)}`, p + 1)
       await ownerPool().query(
         `INSERT INTO permission (id, code, module, entity, action, is_sensitive)
          VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (code) DO NOTHING`,

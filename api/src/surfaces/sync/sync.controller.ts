@@ -13,10 +13,22 @@ import { writeContextFrom } from './sync-support.js'
  * daily-sheet routes are P3-T26/T27's, and a route with no spec behind it is how a control
  * ends up present, green and dead (PD-179) — so they stay off `SyncModule`'s controller list.
  *
- * GUARDED BY `attendance.attendance_record.manage` (PD-187) — T-10's own screen code, and a
- * WRITE code `internal_auditor` is denied. Not a new sync-specific code: `permission-
- * coverage.spec.ts` goes red on any `<module>.<entity>.<action>` string with no row in
- * `matrix.ts`, which this lane may not edit.
+ * GUARDED BY `attendance.attendance_record.manage` OR `attendance.adjustment.create`
+ * (PD-187/PD-210/PD-211) — neither is new: both are T-10's/T-11's own codes, already rows in
+ * `matrix.ts:282-284`, and `permission-coverage.spec.ts` goes red on any
+ * `<module>.<entity>.<action>` string with no row there, which this lane may not edit. The two
+ * codes here are OR-ed at the door (`permission.guard.ts:137`, the flip/paste pattern —
+ * `flip.controller.ts:44-52`, `paste.controller.ts:81`) so a session holding EITHER reaches the
+ * handler; `sync.service.ts`'s `replayOutbox` then PRE-SCANS the whole batch, before any
+ * command is dispatched and before any write, for which of the two each command actually
+ * needs (PD-211) — a `manual_entry` needs `manage`, an `adjustment` needs
+ * `adjustment.create`, exactly as `PUT /attendance/{id}` would demand online. If the pre-scan
+ * finds ANY command the session may not perform, the WHOLE request is refused with `403
+ * PermissionDenied` naming the missing code — never a receipted `rejected` row (PD-283:
+ * `sync_outbox_receipt.idempotency_key` is write-once under a client-chosen key with no
+ * DELETE grant, so a receipted refusal would burn the key and silently lose the command once
+ * a permitted session resent it). Nothing in the batch is applied and nothing is written; the
+ * tablet keeps its outbox intact and may resend once entitled.
  *
  * STATUS (PD-178): `201` when the request wrote at least one NEW `sync_outbox_receipt` row
  * — whatever that receipt's own result — and `200` only when every command in the batch was
@@ -28,7 +40,7 @@ import { writeContextFrom } from './sync-support.js'
  */
 @Controller('sync')
 export class SyncController {
-  @RequirePermission('attendance.attendance_record.manage')
+  @RequirePermission('attendance.attendance_record.manage', 'attendance.adjustment.create')
   @Post('outbox')
   async outbox(
     @Body(zodBody(syncOutboxSchema)) body: SyncOutboxInput,
