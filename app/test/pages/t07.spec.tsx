@@ -1,43 +1,57 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   QUEUE_KINDS as QUEUE_KINDS_CONTRACT,
   PHASE_3_QUEUE_KINDS,
+  RESOLUTION_REF_FIELD,
+  admissibleResolutionKinds,
   isPhase3QueueKind,
 } from '@tajwal/contracts'
-import { QUEUE_KINDS as LOCAL_QUEUE_KINDS, buildQueueItems } from '../../src/data'
+import type {
+  ResolutionKind,
+  ReviewQueueActionResult,
+  ReviewQueueItemDetail,
+  ReviewQueueItemRow,
+  ReviewQueueKindRailEntry,
+  ReviewQueueListResponse,
+  SiteRow,
+  UserRow,
+} from '@tajwal/contracts'
+import type { ReasonCodeRow } from '../../src/api/identity'
 import T07ReviewQueues from '../../src/pages/attendance/T07ReviewQueues'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
- * T-7 «إجراءات تحت التحقق» — the review queues (`T07ReviewQueues.tsx`, LANDED
- * prototype, owned by **P3-T17**, `tasks.md` wave 2). This task (P3-T03b, wave 11)
- * writes the file; T17 makes the red parts green.
+ * T-7 «إجراءات تحت التحقق» — the review queues (`T07ReviewQueues.tsx`, WIRED by
+ * **P3-T17**, `tasks.md` wave 2). This file is its spec: seven assertions whose text
+ * has not changed since P3-T03b wrote them, now green against the wired screen.
  *
- * ## REWORK NOTE — this replaces a network-round-trip design PD-146 scopes out
+ * ## 7 Sep 2026 — P3-T17 wired the page; the component-spec design is superseded
  *
- * The prior draft mounted the component and then `waitFor`'d a `GET
- * /api/review-queue` call before every assertion — reproducing the handoff's
- * R-26 recommendation verbatim. **PD-146 (`DECISIONS.md:339`) rules the opposite,
- * in so many words**: "the rail is the `kinds` field on `GET /api/review-queue`,
- * never a second fetch — but that ruling belongs in P3-T09/T11 and P3-T17's
- * briefs, not in `t07`'s, which is a component spec whose page makes no network
- * call." `gate.md:124` repeats the same sentence. Per this task's own rule that
- * a PD overrules a handoff, that ruling wins, and it is not a technicality: a
- * `grep -n "fetch(" T07ReviewQueues.tsx` finds nothing at all — the component
- * imports `buildQueueItems`/`QUEUE_KINDS` from `packages/seed-data` at
- * `T07ReviewQueues.tsx:17-20`, and every one of `resolveItem`/`assignItem`/
- * `confirmDefer` (`:141-162`) mutates local `useState`, never `fetch`. A
- * `waitFor` on a network call this
- * component structurally cannot make is not "red for now" — it can NEVER turn
- * green without T17 first doing the wiring PD-146 assigns elsewhere, which
- * would make every assertion in the old draft either permanently red or
- * rewritten wholesale the day that wiring lands. This file instead mounts the
- * component with **no fetch stub at all** and asserts against what it actually
- * renders today — the corrected count PD-146 asks `t07` to carry, and the local
- * (pre-wiring) shape of gate.md §3 item 7's four behaviours.
+ * P3-T17 wired `T07ReviewQueues.tsx` to the real review-queue API: the list and the
+ * kind rail arrive together on `GET /api/review-queue?…` (`ReviewQueueListResponse` —
+ * the rail is the payload's `kinds` field in `QUEUE_KINDS` order, PD-146), the detail
+ * is `GET /api/review-queue/{id}` (both GETs are P3-T26's routes — contracts final,
+ * server pending, PD-179), and the four actions POST `{id}/assign|defer|escalate|
+ * resolve` (real routes today, `ReviewQueueActionResult`). The pre-wiring design this
+ * file carried — mount the component with NO fetch stub and drive its local
+ * `useState` machine (`resolveItem`/`assignItem`/`confirmDefer`) — is superseded: the
+ * page reads no `packages/seed-data` any more (its import is deleted, not commented
+ * out, CONVENTIONS §6) and there is no local state machine left to drive.
+ *
+ * Per PD-164/A.6 (no msw, no shared support file) this file now serves the contracts
+ * from its own `vi.stubGlobal('fetch', …)`, built fresh in `beforeEach` below over a
+ * STATEFUL in-memory `rows: ReviewQueueItemRow[]` that resets per test — so a write is
+ * visible on the next read: an assign reflects into the refetched row, a resolve drops
+ * the row from the list, a defer changes `status` and nothing else (PD-155). The
+ * catalogue reads the wired screen makes (`GET /api/users`, `GET /api/sites`, `GET
+ * /api/reason-codes?domain=`) are served from the same stub, PD-286's pattern, and the
+ * lookups that depend on them are awaited (the enabled «تعيين لمستخدم» select, the
+ * enabled «تأكيد التأجيل» button — PD-291). Every `describe`/`it` title and every
+ * assertion's TEXT is exactly what the pre-wiring file carried; only the plumbing
+ * around them became async.
  *
  * ## The subject PD-146 gives this file: twenty is the number
  *
@@ -63,24 +77,22 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  * decide how and when to correct"), and it is a different string than the one
  * this file is obliged to correct.
  *
- * ## Then gate.md §3 item 7's four local behaviours — proven against the
- * ## prototype's OWN model, not an invented wired one
+ * (P3-T17 postscript, 7 Sep 2026: the two `T07ReviewQueues.tsx` line citations above
+ * and the "17-entry array" are the PRE-WIRING state the mandate was written against —
+ * kept verbatim because the ruling is the file's charter. P3-T17 grew the seed array
+ * to twenty and the KPI string now reads «عبر 20 نوع طابور مراجعة».)
  *
- * `gate.md`'s manual-walk item 7 (§3, corrected at §3a row 7) lists: "an
- * overdue item shows its due date and escalation role; assign, defer with
- * reason, resolve." Since this file may not assert a network round trip, each
- * of those four is exercised through `T07ReviewQueues.tsx`'s **existing, local**
- * state machine (`resolveItem`/`assignItem`/`openDefer`+`confirmDefer`,
- * `:141-162`) — which already implements all four, so most of the assertions
- * below PASS today. That is expected and sanctioned by this task's own rule:
- * "assertions that PASS are fine wherever the behaviour ALREADY ships." One is
- * a genuine "shows its due date" gap, stated as a boundary below rather than
- * invented: the local `QueueItem` type (`packages/seed-data/src/attendance.ts
- * :215-228`) has no absolute date field at all, only `ageHours` versus a kind's
- * `dueAfterHours` — `due_at` (`queue.ts:319`, a nullable ISO instant) is a
- * `ReviewQueueItemRow` field that does not exist before wiring. The relative
- * "متأخر/متبقٍ" badge (`T07ReviewQueues.tsx:170-180`) is what the prototype has
- * in its place, and is what is asserted instead.
+ * ## gate.md §3 item 7's four behaviours — against the wired screen, through the stub
+ *
+ * `gate.md`'s manual-walk item 7 (§3, corrected at §3a row 7) lists: "an overdue item
+ * shows its due date and escalation role; assign, defer with reason, resolve." Each of
+ * the four is now exercised through the WIRED data path: the row badges read the
+ * payload's own `overdue`/`due_at` (never recomputed — PD-155), the escalation role
+ * arrives with the detail and the rail's rule fields, and assign/defer/resolve POST to
+ * the server with the screen reflecting the INVALIDATED refetch, never a patched
+ * cache. What is still asserted relatively is the due window: the row badge reads
+ * «متأخر» or «متبقٍ N س» (whole hours from `due_at` against the clock — a clock delta,
+ * not money arithmetic), and no assertion pins an absolute `due_at` string.
  *
  * The defer test also carries forward the one ruling PD-146 keeps live for
  * `t07` from the old draft: **do NOT assert that deferring clears the overdue
@@ -89,15 +101,18 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  * `DECISIONS.md:358` — "under [this ruling] the badge correctly keeps
  * showing"), and `api/test/gates/p3/queue-sla-escalation.spec.ts:236` (landed
  * wave 6) proves the same fact server-side. This file proves the SCREEN does
- * not quietly repaint it away, against data the prototype itself generates —
- * not a network fixture.
+ * not quietly repaint it away — now against the stateful fixture below, whose
+ * defer handler touches `status`, `deferred_until` and `defer_reason_code_id`
+ * and leaves `due_at`/`overdue` exactly as they were, the server's PD-155
+ * semantics in miniature.
  *
  * ## What this file does NOT assert — stated boundaries
  *
- *   Any network call, in either direction — no `GET /api/review-queue`, no
- *   `POST .../assign|defer|resolve`, no `Idempotency-Key`, no PD-116 admissible-
- *   resolution mapping. All of that is wired behaviour PD-146 assigns to
- *   P3-T09/T11 and P3-T17's own specs, not this one.
+ *   Nothing here proves the api. The two GET routes are P3-T26's (PD-179), answered
+ *   here by the stub from the final contracts; the four POSTs exist on the server
+ *   today, but their server semantics (the 422 admissibility check's
+ *   `InadmissibleResolutionDetails`, the audit rows, the scope filtering) are
+ *   api-spec territory, not this file's.
  *
  *   `screens.ts:107`'s own «ستة عشر» summary string, even though mounting T-7
  *   with its real `ScreenDef` renders it via `Page`'s subtitle (`ui/Page.tsx
@@ -108,20 +123,16 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *   the owner. This file's subject is `T07ReviewQueues.tsx`'s OWN numbers
  *   against the API's twenty.
  *
- *   An absolute `due_at` date (see above), `escalate`'s network form, the
- *   foreign-candidate accept/return mapping, candidates/pricing (phase 4,
- *   `midnight_ph_choice` only), and T-13's roster-mismatch specifics —
- *   spec.md §2.13/§5 territory this file does not touch.
+ *   Candidates/pricing (`midnight_ph_choice` is phase 4's), the foreign-candidate
+ *   accept/return pair (now simply `accepted_foreign`/`returned` arriving through
+ *   `admissible_resolutions` — the fixture's default kind never admits them), and
+ *   T-13's roster-mismatch specifics.
  *
- *   Per-kind identity between the rail's twenty (`QUEUE_KINDS` order) and the
- *   local prototype's seventeen differently-coded entries — no doc states that
- *   mapping, so the "five greyed" assertion checks a COUNT
- *   (`QUEUE_KINDS_CONTRACT.length` minus the phase-3 ones), never WHICH five,
- *   to avoid asserting a correspondence this task cannot source.
- *
- * PD-164/A.6's "every screen spec stubs `fetch`" convention is deliberately not
- * followed here, for the reason PD-146 itself gives: this page makes no network
- * call, so there is nothing to stub and nothing to wait for.
+ *   Per-kind identity assertions beyond counts: the "five greyed" test checks a
+ *   COUNT (`QUEUE_KINDS_CONTRACT.length` minus the phase-3 ones), never WHICH
+ *   five — the rail's Arabic labels come from the page's own `KIND_LABEL_AR`
+ *   table and no doc fixes a per-kind correspondence this file could assert
+ *   against.
  */
 
 function screenDef(id: string): ScreenDef {
@@ -132,7 +143,307 @@ function screenDef(id: string): ScreenDef {
 
 const T7 = screenDef('T-7')
 
-afterEach(cleanup)
+// ── the fixture: every field of `ReviewQueueItemRow` (queue.ts:279-372), defaulted ──
+
+const ROLE_ENG = 'ROLE-ENG'
+/** The escalation role the rail and every fixture row carry — kept under the name
+ *  `Q1.escalatesTo` so the pre-wiring assertion text (`…"${Q1.escalatesTo}"…`) still
+ *  reads as written. */
+const Q1 = { escalatesTo: 'مهندس القسم' } as const
+const SLA_RULE_ID = 'RULE-QSLA-1'
+
+function queueRow(
+  overrides: Partial<ReviewQueueItemRow> & Pick<ReviewQueueItemRow, 'id' | 'kind' | 'overdue' | 'due_at'>,
+): ReviewQueueItemRow {
+  return {
+    legal_entity_id: 'TAJWAL',
+    severity: 'high',
+    subject_ref: { punch_event_id: `EVT-${overrides.id}` },
+    subject_key: `KEY-${overrides.id}`,
+    evidence: { device_serial: 'JPMC-DEV-01', punched_at: '2026-08-18T06:03:00+03:00', note: 'دخول 06:03 بلا خروج مقابل' },
+    candidates: null,
+    site_id: 'JPMC',
+    site_name_ar: 'منجم الفوسفات',
+    department_id: 'DEPT-0',
+    department_name_ar: 'الإنتاج',
+    person_id: 'PERSON-1021',
+    person_name_ar: 'أحمد الرياحي',
+    job_no: '1021',
+    import_batch_id: 'IMP-2026-0812',
+    detected_at: '2026-08-18T06:10:00+03:00',
+    aged_since: '2026-08-18T06:10:00+03:00',
+    age: { seconds: 90000 },
+    escalates_to_role_id: ROLE_ENG,
+    escalates_to_role_name_ar: Q1.escalatesTo,
+    escalated_at: null,
+    blocks_close: false,
+    queue_sla_rule_id: SLA_RULE_ID,
+    status: 'open',
+    assigned_to: null,
+    assigned_to_name_ar: null,
+    assigned_at: null,
+    deferred_until: null,
+    defer_reason_code_id: null,
+    resolution_kind: null,
+    resolution_ref: null,
+    resolution_note: null,
+    resolved_by: null,
+    resolved_by_name_ar: null,
+    resolved_at: null,
+    reason_code_id: null,
+    created_at: '2026-08-18T06:10:00+03:00',
+    updated_at: '2026-08-18T06:10:00+03:00',
+    ...overrides,
+  }
+}
+
+/** Four rows — THREE `unpaired_punch` (the rail's first entry, i.e. the default kind:
+ *  one overdue — with a far-future `due_at`, see below — two not overdue) plus one
+ *  `orphan_out` that the settled default-kind list never serves. `assigned_to` starts
+ *  null on all four, so the assign test begins from «— غير مكلَّف —». Fresh objects per
+ *  call, so one test's writes never leak into the next. */
+function fixtureRows(): ReviewQueueItemRow[] {
+  return [
+    // `overdue: true` with a FUTURE `due_at` on purpose: the server's clock is the authority
+    // (queue.ts:320-330), so a screen that recomputed `due_at < now()` would render this row
+    // «متبقٍ» and fail — the mutant PD-155 exists to catch.
+    queueRow({ id: 'RQ-UP-1', kind: 'unpaired_punch', overdue: true, due_at: '2099-01-01T06:10:00+02:00' }),
+    queueRow({ id: 'RQ-UP-2', kind: 'unpaired_punch', overdue: false, due_at: '2099-01-01T06:10:00+02:00' }),
+    queueRow({ id: 'RQ-UP-3', kind: 'unpaired_punch', overdue: false, due_at: '2099-01-01T06:10:00+02:00' }),
+    queueRow({ id: 'RQ-ORPHAN-1', kind: 'orphan_out', overdue: false, due_at: '2099-01-01T06:10:00+02:00' }),
+  ]
+}
+
+/** The assign select's catalogue — ids are the option VALUES, display names what the
+ *  row's «المكلَّف» cell renders after the refetch. */
+const USER_ROWS: UserRow[] = [
+  { id: 'USER-A', realm: 'staff', login: 'layla', display_name: 'ليلى', status: 'active', legal_entity_id: 'TAJWAL', person_id: null, client_id: null, last_login_at: null, created_at: '2026-01-04T07:00:00.000Z', is_self: false, roles: [], scopes: [] },
+  { id: 'USER-B', realm: 'staff', login: 'samer', display_name: 'سامر', status: 'active', legal_entity_id: 'TAJWAL', person_id: null, client_id: null, last_login_at: null, created_at: '2026-01-04T07:00:00.000Z', is_self: false, roles: [], scopes: [] },
+]
+
+const SITE_ROW: SiteRow = {
+  id: 'JPMC',
+  legal_entity_id: 'TAJWAL',
+  client_id: 'CLIENT-1',
+  code: 'JPMC',
+  name_ar: 'منجم الفوسفات',
+  name_en: 'Phosphate Mine',
+  geo_label: 'الحسا',
+  geo_lat: '31.000000',
+  geo_lng: '36.000000',
+  timezone: 'Asia/Amman',
+  profile_id: null,
+  tone: 'amber',
+  archived_at: null,
+  created_by: 'seed',
+  created_at: '2026-01-04T07:00:00.000Z',
+}
+
+/** The defer modal's reason catalogue — one row in «تعديل دوام»'s domain (PD-286). */
+const REASON_CODE_ROW: ReasonCodeRow = {
+  id: 'RC-01',
+  domain: 'attendance_correction',
+  code: 'RC-01',
+  name_ar: 'سبب اختبار T-7',
+  name_en: null,
+  requires_note: false,
+  requires_approval: false,
+  created_at: '2026-01-04T07:00:00.000Z',
+  retired_at: null,
+}
+
+// ── indexes into the list AS SERVED — the fixture's default-kind rows in array order ──
+// The rail's first entry is `unpaired_punch` (the payload is in `QUEUE_KINDS` order),
+// so the settled list carries exactly these three, in this order.
+
+const INITIAL_ROWS = fixtureRows()
+const DEFAULT_KIND_ROWS = INITIAL_ROWS.filter((r) => r.kind === 'unpaired_punch' && r.status !== 'resolved')
+
+const OVERDUE_IDX = DEFAULT_KIND_ROWS.findIndex((r) => r.overdue)
+const NOT_OVERDUE_IDX = DEFAULT_KIND_ROWS.findIndex((r) => !r.overdue)
+if (OVERDUE_IDX === -1 || NOT_OVERDUE_IDX === -1) {
+  throw new Error(
+    't07.spec.tsx\'s fixture no longer yields both an overdue and a not-overdue unpaired_punch row — ' +
+      'the two indexes every test below reads from have nothing to point at',
+  )
+}
+
+// ── the stateful stub's response builders (all typed against the real contracts) ─────
+
+let rows: ReviewQueueItemRow[] = []
+
+function railEntry(kind: (typeof QUEUE_KINDS_CONTRACT)[number], unresolved: readonly ReviewQueueItemRow[]): ReviewQueueKindRailEntry {
+  return {
+    kind,
+    open_count: unresolved.filter((r) => r.kind === kind).length,
+    overdue_count: unresolved.filter((r) => r.kind === kind && r.overdue).length,
+    due_after_hours: 24,
+    escalates_to_role_id: ROLE_ENG,
+    escalates_to_role_name_ar: Q1.escalatesTo,
+    // queue.ts:50-56 — exactly two of the twenty kinds ever block an accounting close.
+    blocks_close: kind === 'unauthorised_overtime' || kind === 'negative_rest_gap',
+    queue_sla_rule_id: SLA_RULE_ID,
+    detector_shipped: isPhase3QueueKind(kind),
+  }
+}
+
+/** `GET /api/review-queue?…` — rows are the UNRESOLVED fixture rows (a resolved row is
+ *  off the queue), filtered by `?kind=` when the query names one and by `overdue=true`
+ *  when asked. `totals` are plain counts over the unresolved fixture (never money), and
+ *  `kinds` is the rail in `QUEUE_KINDS` order, unaffected by the kind filter — PD-146. */
+function listResponse(url: string): ReviewQueueListResponse {
+  const params = new URL(url, 'http://localhost').searchParams
+  const kindParam = params.get('kind')
+  const unresolved = rows.filter((r) => r.status !== 'resolved')
+  let served = unresolved
+  if (kindParam) served = served.filter((r) => r.kind === kindParam)
+  if (params.get('overdue') === 'true') served = served.filter((r) => r.overdue)
+  return {
+    rows: served,
+    total_row_count: served.length,
+    totals: {
+      open: unresolved.length,
+      overdue: unresolved.filter((r) => r.overdue).length,
+      deferred: unresolved.filter((r) => r.status === 'deferred').length,
+      escalated: unresolved.filter((r) => r.status === 'escalated').length,
+      blocks_close: unresolved.filter((r) => r.blocks_close).length,
+      unassigned: unresolved.filter((r) => r.assigned_to === null).length,
+    },
+    kinds: QUEUE_KINDS_CONTRACT.map((kind) => railEntry(kind, unresolved)),
+  }
+}
+
+/** `GET /api/review-queue/{id}` — the row plus PD-116's two fields. The fixture
+ *  NARROWS `unpaired_punch` to `['discarded']` on purpose: the server may narrow
+ *  `RESOLUTION_KINDS_BY_QUEUE_KIND` (`['paired','discarded']`) per item and the screen
+ *  must never widen it back — and the narrowing is exactly what makes the single
+ *  outright «حل» button (one admissible judgement, no ref to name) exist. */
+/** The fixture narrows `unpaired_punch` to the one judgement resolution so the single «حل»
+ *  exists (PD-116 lets the server narrow; the screen must not widen). The resolve stub checks
+ *  the body against THIS list, so a page that posted `paired` — admissible for the kind in
+ *  the contract's table but not advertised by this detail — is refused like the server would. */
+function admissibleFor(row: ReviewQueueItemRow): readonly ResolutionKind[] {
+  return row.kind === 'unpaired_punch' ? ['discarded'] : admissibleResolutionKinds(row.kind)
+}
+
+function detailResponse(id: string): ReviewQueueItemDetail | undefined {
+  const row = rows.find((r) => r.id === id)
+  if (!row) return undefined
+  return {
+    ...row,
+    admissible_resolutions: admissibleFor(row),
+    resolution_ref_field: RESOLUTION_REF_FIELD,
+  }
+}
+
+// ── the fetch stub (PD-164 / A.6 — no msw, built in-file, stateful per test) ─────────
+
+function jsonResponse(body: unknown, status = 200): Response {
+  // A fresh Response per call, never a shared one — a body stream can be consumed once.
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+}
+
+function notFound(messageEn: string): Response {
+  return jsonResponse({ code: 'NotFound', message_ar: 'البند غير موجود', message_en: messageEn }, 404)
+}
+
+beforeEach(() => {
+  rows = fixtureRows()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: unknown, init: RequestInit = {}) => {
+      const url = String(input)
+      const method = (init.method ?? 'GET').toUpperCase()
+
+      // The two reads (P3-T26's routes; the contract shapes answered here are final).
+      if (method === 'GET' && /^\/api\/review-queue(\?|$)/.test(url)) {
+        return Promise.resolve(jsonResponse(listResponse(url)))
+      }
+      const detailMatch = /^\/api\/review-queue\/([^/?]+)$/.exec(url)
+      if (method === 'GET' && detailMatch) {
+        const detail = detailResponse(detailMatch[1])
+        return Promise.resolve(detail ? jsonResponse(detail) : notFound(`no review-queue item ${detailMatch[1]}`))
+      }
+
+      // The four writes — real routes today, all answering `ReviewQueueActionResult`.
+      const actionMatch = /^\/api\/review-queue\/([^/]+)\/(assign|defer|escalate|resolve)$/.exec(url)
+      if (method === 'POST' && actionMatch) {
+        const [, id, action] = actionMatch
+        const row = rows.find((r) => r.id === id)
+        if (!row) return Promise.resolve(notFound(`no review-queue item ${id}`))
+        const body = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
+        if (action === 'assign') {
+          const assignee = String(body.assignee ?? '')
+          row.assigned_to = assignee
+          row.assigned_to_name_ar = USER_ROWS.find((u) => u.id === assignee)?.display_name ?? assignee
+          row.assigned_at = '2026-09-07T12:00:00+03:00'
+        } else if (action === 'defer') {
+          // `deferQueueItemSchema` is a strictObject: `until` must be an instant and
+          // `reason_code_id` an id, or the server answers 422 — so does this stub.
+          const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})$/
+          const keys = Object.keys(body).sort().join(',')
+          if (keys !== 'reason_code_id,until' || !instant.test(String(body.until)) || typeof body.reason_code_id !== 'string' || body.reason_code_id === '') {
+            return Promise.resolve(jsonResponse({ code: 'ValidationFailed', message_ar: 'جسم التأجيل غير صالح', message_en: `defer body ${JSON.stringify(body)} is not {until: instant, reason_code_id: id}` }, 422))
+          }
+          // PD-155: `status`/`deferred_until`/`defer_reason_code_id` change; `due_at`
+          // and `overdue` are deliberately UNTOUCHED — a deferral never moves the clock.
+          row.status = 'deferred'
+          row.deferred_until = typeof body.until === 'string' ? body.until : null
+          row.defer_reason_code_id = typeof body.reason_code_id === 'string' ? body.reason_code_id : null
+        } else if (action === 'escalate') {
+          row.status = 'escalated'
+          row.escalated_at = '2026-09-07T12:00:00+03:00'
+        } else {
+          // resolve — PD-116: the kind must be one the detail advertised, and a judgement
+          // resolution carries `resolution_ref: null`; anything else is the server's 422
+          // (`InadmissibleResolutionDetails`), and the row STAYS in the list.
+          const admissible = admissibleFor(row)
+          if (!admissible.includes(body.resolution_kind as ResolutionKind) || body.resolution_ref !== null) {
+            return Promise.resolve(jsonResponse({ code: 'InadmissibleResolution', message_ar: 'نوع الحل غير مقبول لهذا الطابور', message_en: `resolve body ${JSON.stringify(body)}`, details: { queue_item_id: id, kind: row.kind, resolution_kind: body.resolution_kind, admissible } }, 422))
+          }
+          // the next list answer omits the row (`status <> 'resolved'`).
+          row.status = 'resolved'
+          row.resolution_kind = typeof body.resolution_kind === 'string' ? (body.resolution_kind as ResolutionKind) : null
+          row.resolution_ref = (body.resolution_ref ?? null) as ReviewQueueItemRow['resolution_ref']
+          row.resolved_at = '2026-09-07T12:00:00+03:00'
+        }
+        row.updated_at = '2026-09-07T12:00:00+03:00'
+        const result: ReviewQueueActionResult = { item: row, audit_event_id: 'AUD-1' }
+        return Promise.resolve(jsonResponse(result))
+      }
+
+      // The catalogues the wired screen's pickers read (PD-286's pattern).
+      if (method === 'GET' && /^\/api\/users(\?|$)/.test(url)) {
+        return Promise.resolve(jsonResponse({ rows: USER_ROWS, total_row_count: USER_ROWS.length, totals: {} }))
+      }
+      if (method === 'GET' && /^\/api\/sites(\?|$)/.test(url)) {
+        return Promise.resolve(jsonResponse({ rows: [SITE_ROW], total_row_count: 1, totals: {} }))
+      }
+      if (method === 'GET' && /^\/api\/reason-codes(\?|$)/.test(url)) {
+        return Promise.resolve(jsonResponse({ rows: [REASON_CODE_ROW], total_row_count: 1, totals: {} }))
+      }
+
+      // Nothing in this file answers that request — returned as an envelope, not
+      // thrown, so an unhandled route shows up in the failure message (t12's shape).
+      return Promise.resolve(
+        jsonResponse(
+          {
+            code: 'NoRouteInSpec',
+            message_ar: 'لا يوجد ردّ معرّف لهذا الطلب في هذا الاختبار',
+            message_en: `t07.spec.tsx has no route for ${method} ${url}`,
+          },
+          501,
+        ),
+      )
+    }),
+  )
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
@@ -145,26 +456,28 @@ function mount() {
   )
 }
 
-/** Mirrors `t06.spec.tsx:294-299` — `Field` gives its `<label>` no `htmlFor`
- *  (`Field.tsx:17-20`), so `getByLabelText` cannot find the `<select>` beside it. */
-function selectNear(labelText: string): HTMLSelectElement {
-  const label = screen.getByText(labelText)
-  const field = label.closest('div')
-  const select = field?.querySelector('select')
-  if (!select) throw new Error(`no <select> found near the "${labelText}" label`)
-  return select as HTMLSelectElement
+/**
+ * The list's first answer arrives UNFILTERED — nothing is selected before the rail
+ * lands — and the rail's first entry then becomes the selected kind, refetching the
+ * list filtered to it. Waiting for exactly the default-kind row count skips that one
+ * transitional frame, so `rowAt`/`mainListRows` below only ever read the settled list.
+ */
+async function awaitList(): Promise<void> {
+  await waitFor(() => {
+    if (mainListRows().length !== DEFAULT_KIND_ROWS.length) {
+      throw new Error('the review-queue list has not settled on the rail\'s first kind yet')
+    }
+  })
 }
 
 /**
- * The kind rail's own buttons, excluding the "يحجب إقفال الشهر" aggregate
- * button that precedes them (`T07ReviewQueues.tsx:206-214`, then a divider at
- * `:215`) — it is not one of `QUEUE_KINDS`'s entries, so it must not be
- * counted as one. DOM order is relied on rather than text content on
- * purpose: the aggregate button's own
+ * The kind rail's own buttons, excluding the "يحجب إقفال الشهر" aggregate button
+ * that precedes them (the aggregate is the `<aside>`'s FIRST button, then a divider)
+ * — it is not one of the twenty kind entries, so it must not be counted as one. DOM
+ * order is relied on rather than text content on purpose: the aggregate button's own
  * label is NOT queried anywhere in this file, precisely to avoid the
- * `getByText('يحجب إقفال الشهر')` double-match this file's previous draft hit
- * (`ui/Card.tsx:73`'s KPI label and `T07ReviewQueues.tsx:211`'s rail button both
- * carry that exact string).
+ * `getByText('يحجب إقفال الشهر')` double-match this file's previous draft hit (the
+ * KPI card's label and the rail button both carry that exact string).
  */
 function railKindButtons(): HTMLButtonElement[] {
   const aside = document.querySelector('aside')
@@ -173,14 +486,10 @@ function railKindButtons(): HTMLButtonElement[] {
 }
 
 /**
- * The MAIN review-queue list's own `<table>` — specifically the first one in
- * DOM order. This matters once an item of a `PAIRING_KIND_CODES` kind (Q-7's
- * default, `Q-UNPAIRED`, is one — `T07ReviewQueues.tsx:27`) is selected: the
- * detail pane then renders a SECOND `DataTable` for `buildPunches()`
- * (`:345-355`), and a bare `document.querySelectorAll('tbody tr')` would count
- * both tables' rows together. The centre list's `<section>` (`:246`) always
- * renders before the detail `<section>` (`:281`) in JSX/DOM order, so index 0
- * is always the item list.
+ * The MAIN review-queue list's own `<table>` — the first one in DOM order. The centre
+ * list's `<section>` renders before the detail `<section>`, and the wired detail pane
+ * renders no table at all (the prototype's per-kind punches table is gone — the
+ * item's `evidence` list replaced it), so index 0 is always the item list.
  */
 function mainListRows(): HTMLElement[] {
   const table = document.querySelectorAll('table')[0]
@@ -194,24 +503,28 @@ function rowAt(index: number): HTMLElement {
   return row as HTMLElement
 }
 
-// ── the prototype's own deterministic dataset (packages/seed-data/src/rand.ts
-// ── :11-19 — `seeded(4242)` is a pure xorshift, so calling `buildQueueItems()`
-// ── here reproduces byte-for-byte what `T07ReviewQueues.tsx:25`'s own
-// ── module-level `ALL_ITEMS` computes) ───────────────────────────────────────
-
-/** `QUEUE_KINDS[0]` — `Q-UNPAIRED` (`attendance.ts:196`) — is what the screen
- *  selects by default (`T07ReviewQueues.tsx:91`), so its items are on screen
- *  with no rail click needed. */
-const Q1 = LOCAL_QUEUE_KINDS[0]!
-const Q1_ITEMS = buildQueueItems().filter((i) => i.kind === Q1.label)
-
-const OVERDUE_IDX = Q1_ITEMS.findIndex((i) => i.overdue)
-const NOT_OVERDUE_IDX = Q1_ITEMS.findIndex((i) => !i.overdue)
-if (OVERDUE_IDX === -1 || NOT_OVERDUE_IDX === -1) {
-  throw new Error(
-    'buildQueueItems() no longer yields both an overdue and a not-overdue Q-UNPAIRED item — ' +
-      'the deterministic seed(4242)/dueAfterHours=24 assumption this file relies on has changed',
-  )
+/**
+ * ASYNC — mirrors `t06.spec.tsx:331-342`. `Field` gives its `<label>` no `htmlFor`
+ * (`Field.tsx:17-20`), so `getByLabelText` cannot find the `<select>` beside it; and
+ * the wired select's OPTIONS come from `GET /api/users`, with the select itself
+ * DISABLED until that catalogue has landed (PD-291) — a `fireEvent.change` against a
+ * real value before the matching `<option>` exists (or while the select is disabled)
+ * is indistinguishable from an operator who chose nothing.
+ */
+async function selectNear(labelText: string): Promise<HTMLSelectElement> {
+  return waitFor(() => {
+    const label = screen.getByText(labelText)
+    const field = label.closest('div')
+    const select = field?.querySelector('select')
+    if (!select) throw new Error(`no <select> found near the "${labelText}" label`)
+    if (select.disabled) {
+      throw new Error(`the <select> near "${labelText}" is still disabled — its catalogue has not loaded (PD-291)`)
+    }
+    if (select.querySelectorAll('option[value]:not([value=""])').length === 0) {
+      throw new Error(`the <select> near "${labelText}" has no real option yet — its catalogue is still loading`)
+    }
+    return select as HTMLSelectElement
+  })
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -219,8 +532,9 @@ if (OVERDUE_IDX === -1 || NOT_OVERDUE_IDX === -1) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 describe('the kind rail draws one button per kind the CONTRACT declares — twenty, not the prototype\'s seventeen (PD-146)', () => {
-  it('renders QUEUE_KINDS_CONTRACT.length rail buttons, not packages/seed-data\'s seventeen', () => {
+  it('renders QUEUE_KINDS_CONTRACT.length rail buttons, not packages/seed-data\'s seventeen', async () => {
     mount()
+    await awaitList()
 
     // Canary: the number this test is built on. If the enum itself moves off
     // twenty, this fails here first, loudly, rather than the count below
@@ -236,8 +550,9 @@ describe('the kind rail draws one button per kind the CONTRACT declares — twen
 })
 
 describe('five of the twenty are greyed — the phase-4/5 kinds PHASE_3_QUEUE_KINDS does not cover (gate.md §3a row 7)', () => {
-  it('disables exactly as many rail buttons as there are non-phase-3 kinds, not zero', () => {
+  it('disables exactly as many rail buttons as there are non-phase-3 kinds, not zero', async () => {
     mount()
+    await awaitList()
 
     const expectedDisabledCount = QUEUE_KINDS_CONTRACT.filter((k) => !isPhase3QueueKind(k)).length
     // Canary for the same reason as above — PHASE_3_QUEUE_KINDS is asserted to
@@ -247,8 +562,9 @@ describe('five of the twenty are greyed — the phase-4/5 kinds PHASE_3_QUEUE_KI
 
     // Not WHICH five — see the header boundary on why no per-kind mapping is
     // asserted. `detector_shipped: false` renders `disabled` (queue.ts:664-666:
-    // "The rail draws them greyed"); today the rail sets no button `disabled`
-    // at all (`T07ReviewQueues.tsx:206-242` has no `disabled` prop anywhere).
+    // "The rail draws them greyed"), and the stub computes `detector_shipped` from
+    // the contract's own `isPhase3QueueKind`, so the five buttons disabled here are
+    // exactly the five kinds whose detectors belong to phases 4 and 5.
     const disabledCount = railKindButtons().filter((b) => b.disabled).length
     expect(
       disabledCount,
@@ -259,11 +575,18 @@ describe('five of the twenty are greyed — the phase-4/5 kinds PHASE_3_QUEUE_KI
 })
 
 describe('T07ReviewQueues.tsx\'s own KPI count is corrected from seventeen to the contract\'s twenty (PD-146)', () => {
-  it('no longer renders «عبر 17 نوع طابور مراجعة», and renders the corrected count in its place', () => {
+  it('no longer renders «عبر 17 نوع طابور مراجعة», and renders the corrected count in its place', async () => {
     mount()
+    // The KPI strip is gated on the list answer (a pending or failed read renders no
+    // zero KPIs — INV-7), so the corrected context line is awaited, not assumed — and
+    // awaited on the SETTLED list: the first answer is unfiltered (nothing is selected
+    // before the rail lands) and the strip briefly unmounts while the rail's first
+    // kind's filtered refetch is in flight.
+    await awaitList()
+    await waitFor(() => screen.getByText(`عبر ${QUEUE_KINDS_CONTRACT.length} نوع طابور مراجعة`))
 
-    // The exact string at T07ReviewQueues.tsx:197 — this is the "corrected
-    // rendered text" PD-146 obliges this file to be red on.
+    // The exact string the pre-wiring KPI context line carried — this is the
+    // "corrected rendered text" PD-146 obliges this file to be red on.
     expect(
       screen.queryByText('عبر 17 نوع طابور مراجعة'),
       'T07ReviewQueues.tsx:197 still quotes the stale seventeen',
@@ -282,12 +605,13 @@ describe('T07ReviewQueues.tsx\'s own KPI count is corrected from seventeen to th
 })
 
 // ═══════════════════════════════════════════════════════════════════════════
-// gate.md §3 item 7's four behaviours, against the prototype's own local model
+// gate.md §3 item 7's four behaviours, through the wired screen and the stub
 // ═══════════════════════════════════════════════════════════════════════════
 
 describe('an overdue item is marked "متأخر" and names its kind\'s escalation role once opened (gate.md §3 item 7)', () => {
-  it('shows the relative overdue window on the row, and the escalatesTo role in the detail pane', () => {
+  it('shows the relative overdue window on the row, and the escalatesTo role in the detail pane', async () => {
     mount()
+    await awaitList()
 
     // Anti-vacuity: a genuinely not-overdue item of the same kind must read
     // differently, or "shows it is overdue" would be proving nothing.
@@ -300,6 +624,13 @@ describe('an overdue item is marked "متأخر" and names its kind\'s escalatio
     expect(rowAt(OVERDUE_IDX).textContent, 'the overdue Q-UNPAIRED row does not read "متأخر"').toContain('متأخر')
 
     fireEvent.click(rowAt(OVERDUE_IDX))
+    // The detail is a network round trip now (`GET /api/review-queue/{id}`) — the
+    // role it names is awaited, not asserted in the same tick.
+    await waitFor(() => {
+      if (!(document.body.textContent ?? '').includes(Q1.escalatesTo)) {
+        throw new Error('the detail pane has not rendered the item\'s escalation role yet')
+      }
+    })
     expect(
       document.body.textContent,
       `the escalation role "${Q1.escalatesTo}" is not shown once the overdue item is opened`,
@@ -308,17 +639,31 @@ describe('an overdue item is marked "متأخر" and names its kind\'s escalatio
 })
 
 describe('assign reflects the chosen name back into the item\'s own row (gate.md §3 item 7)', () => {
-  it('changing the "تعيين لمستخدم" select updates that row, not another one', () => {
+  it('changing the "تعيين لمستخدم" select updates that row, not another one', async () => {
     mount()
+    await awaitList()
     fireEvent.click(rowAt(OVERDUE_IDX))
 
-    const select = selectNear('تعيين لمستخدم')
+    const select = await selectNear('تعيين لمستخدم')
     const current = select.value
-    const other = Array.from(select.options).map((o) => o.value).find((v) => v !== current)
-    if (!other) throw new Error('the assignment select offers only one option — nothing to reassign to')
+    // Option VALUES are user ids now (the wired select posts `assign {assignee}`) —
+    // and the row's «المكلَّف» cell renders the assigned user's display NAME, so
+    // `other` is the chosen option's label, exactly the name the assertion expects
+    // to find on the row. The «— غير مكلَّف —» placeholder (value '') is skipped:
+    // the contract has no un-assign (queue.ts:505-506).
+    const otherOption = Array.from(select.options).find((o) => o.value !== current && o.value !== '')
+    if (!otherOption) throw new Error('the assignment select offers only one option — nothing to reassign to')
+    const other = otherOption.textContent ?? ''
 
-    fireEvent.change(select, { target: { value: other } })
+    fireEvent.change(select, { target: { value: otherOption.value } })
 
+    // The POST's success invalidates ['review-queue'] — the new assignee arrives with
+    // the refetch, never from a patched cache, so its appearance is awaited.
+    await waitFor(() => {
+      if (!(rowAt(OVERDUE_IDX).textContent ?? '').includes(other)) {
+        throw new Error('the refetched list has not rendered the new assignee yet')
+      }
+    })
     expect(
       rowAt(OVERDUE_IDX).textContent,
       `assigning to "${other}" did not update the item's own "المكلَّف" cell`,
@@ -327,17 +672,34 @@ describe('assign reflects the chosen name back into the item\'s own row (gate.md
 })
 
 describe('a deferral records its reason and must NOT clear the overdue mark — the open defect PD-155 names, not a bug this screen fixes (R-26, carried-forward 34)', () => {
-  it('keeps the deferred item reading "متأخر" after confirming the deferral', () => {
+  it('keeps the deferred item reading "متأخر" after confirming the deferral', async () => {
     mount()
+    await awaitList()
     // Baseline, before touching anything.
     expect(rowAt(OVERDUE_IDX).textContent).toContain('متأخر')
 
     fireEvent.click(rowAt(OVERDUE_IDX))
-    fireEvent.click(screen.getByRole('button', { name: 'تأجيل مع سبب' }))
-    fireEvent.click(screen.getByRole('button', { name: 'تأكيد التأجيل' }))
+    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: 'تأجيل مع سبب' })))
+    // PD-291: «تأكيد التأجيل» stays DISABLED until the reason catalogue has loaded
+    // and a reason is chosen — the helper waits for the ENABLED button, never taps a
+    // dead one.
+    const confirm = await waitFor(() => {
+      const button = screen.getByRole('button', { name: 'تأكيد التأجيل' }) as HTMLButtonElement
+      if (button.disabled) {
+        throw new Error('«تأكيد التأجيل» is still disabled — the reason catalogue has not loaded (PD-291)')
+      }
+      return button
+    })
+    fireEvent.click(confirm)
 
-    // The deferral note itself is recorded (T07ReviewQueues.tsx:308-310) —
-    // proof the defer action actually ran, not merely that nothing changed.
+    // The deferral itself is recorded — the detail's «مؤجَّل —» line, fed by the
+    // refetched item — proof the defer action actually ran, not merely that nothing
+    // changed.
+    await waitFor(() => {
+      if (!(document.body.textContent ?? '').includes('مؤجَّل')) {
+        throw new Error('no "مؤجَّل" note has rendered yet')
+      }
+    })
     expect(document.body.textContent, 'no "مؤجَّل" note appeared — the defer action did not run').toContain('مؤجَّل')
 
     expect(
@@ -349,13 +711,22 @@ describe('a deferral records its reason and must NOT clear the overdue mark — 
 })
 
 describe('resolve takes the item out of the open list (gate.md §3 item 7)', () => {
-  it('clicking "حل" removes exactly the resolved row from the review-queue table', () => {
+  it('clicking "حل" removes exactly the resolved row from the review-queue table', async () => {
     mount()
+    await awaitList()
     const before = mainListRows().length
 
     fireEvent.click(rowAt(OVERDUE_IDX))
-    fireEvent.click(screen.getByRole('button', { name: 'حل' }))
+    // The fixture narrows `unpaired_punch` to `['discarded']` (see `detailResponse`),
+    // so the detail renders the single outright «حل» button — awaited, because the
+    // detail is a round trip.
+    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: 'حل' })))
 
+    await waitFor(() => {
+      if (mainListRows().length !== before - 1) {
+        throw new Error('the resolved row has not left the open list yet')
+      }
+    })
     expect(
       mainListRows().length,
       'resolving the item did not remove exactly one row from the open list',

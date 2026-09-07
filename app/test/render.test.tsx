@@ -25,7 +25,7 @@ const mods = import.meta.glob('../src/pages/*/*.tsx') as Record<string, () => Pr
 
 const IGNORE = ['not wrapped in act', 'validateDOMNesting', 'unique "key"', 'Warning: React does not recognize']
 
-describe('all 81 screens render without throwing', () => {
+describe('all 82 screens render without throwing', () => {
   for (const s of SCREENS) {
     it(`${s.id} — ${s.titleAr}`, async () => {
       const prefix = fileOf(s.id)

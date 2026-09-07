@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
-import { HardDrive, Radio, AlertTriangle, BellRing, CheckCircle2, Plus, Trash2, Activity, MapPinned } from 'lucide-react'
-import { Page, Control, ControlSelect, Timeline } from '../../ui/Page'
+import { HardDrive, AlertTriangle, BellRing, CheckCircle2, Plus, Trash2, Activity, MapPinned, DownloadCloud } from 'lucide-react'
+import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Badge, StatusDot, type Tone } from '../../ui/Badge'
@@ -9,62 +9,82 @@ import { Button, IconButton } from '../../ui/Button'
 import { Drawer } from '../../ui/Modal'
 import { Field, Input, Select } from '../../ui/Field'
 import type { ScreenDef } from '../../nav/screens'
-import { DEVICES, type Device } from '../../data/attendance'
-import { SITES, siteById, ROLES } from '../../data/core'
-import { seeded, cn } from '../../lib/utils'
+import { Hours, type DeviceAlertKind, type DevicePullStatus } from '@tajwal/contracts'
+import { useDeviceHealth, usePullDevice, type DeviceHealthRow } from '../../api/devices'
 import { fmtDateTime } from '../../lib/format'
 
-const STATUS_TONE: Record<Device['status'], Tone> = { 'سليم': 'emerald', 'تحذير': 'amber', 'صامت': 'red' }
-const ALERT_ROLES = [...ROLES, 'مدير العمليات'] as const
+/**
+ * T-12 — صحة الأجهزة. WIRED (P3-T17): `GET /api/devices/health`
+ * (`useDeviceHealth`, `packages/contracts/src/attendance/device.ts`'s
+ * `DeviceHealthResponse`). The fleet's truth is the payload — the prototype's
+ * static `DEVICES` array, its seeded sparkline series and its fabricated
+ * pull-history timeline are deleted, not commented out.
+ *
+ * PD-154: `awaiting_credentials`, `not_polled` and a genuinely `silent` device
+ * are THREE different readings, never two, never «سليم» — see `statusOf`.
+ * `clock_drift` has no detector this phase, so no state is rendered for it.
+ */
 
-function hashCode(s: string): number {
-  let h = 0
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0
-  return h || 1
+/** The three PD-154 readings plus the two carry-overs, in precedence order. */
+type DeviceStatus = 'بانتظار بيانات الدخول' | 'لم يُسحب بعد' | 'صامت' | 'تحذير' | 'سليم'
+
+function statusOf(row: DeviceHealthRow): DeviceStatus {
+  // `not_polled` FIRST: a client/export device has no credentials either, and it
+  // is not «awaiting» anything — nobody will ever poll it (device.ts:304-315).
+  if (row.silence.state === 'not_polled') return 'لم يُسحب بعد'
+  // The discriminant, not `has_credentials`: the two agree today, but the contract's
+  // authority for «awaiting» is the silence variant (device.ts:288-300).
+  if (row.silence.state === 'awaiting_credentials' || row.has_credentials === false) return 'بانتظار بيانات الدخول'
+  if (row.breaches_silent_hours) return 'صامت'
+  if (row.consecutive_failures > 0) return 'تحذير'
+  return 'سليم'
 }
 
-/** 24 hourly buckets, oldest → now, left → right (time axis stays LTR). Silent hours render flat. */
-function buildHourlySeries(d: Device): number[] {
-  const rnd = seeded(hashCode(d.serial))
-  const dead = Math.min(24, Math.round(d.silentHours))
-  const live = 24 - dead
-  if (live <= 0) return Array.from({ length: 24 }, () => 0)
-  const weights = Array.from({ length: live }, () => 0.25 + rnd())
-  const sum = weights.reduce((a, b) => a + b, 0) || 1
-  const series = weights.map((w) => Math.round((w / sum) * d.punches24h))
-  const diff = d.punches24h - series.reduce((a, b) => a + b, 0)
-  if (series.length) series[series.length - 1] += diff
-  return [...series, ...Array.from({ length: dead }, () => 0)]
+const STATUS_TONE: Record<DeviceStatus, Tone> = {
+  'سليم': 'emerald',
+  'تحذير': 'orange',
+  'صامت': 'red',
+  'بانتظار بيانات الدخول': 'amber',
+  'لم يُسحب بعد': 'slate',
 }
 
-function Sparkline({ data, tone, width = 96, height = 22 }: { data: number[]; tone: 'emerald' | 'amber' | 'red'; width?: number; height?: number }) {
-  const max = Math.max(1, ...data)
-  const bw = width / data.length
-  const fill = tone === 'red' ? 'fill-red-400' : tone === 'amber' ? 'fill-amber-500' : 'fill-emerald-500'
-  return (
-    <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} className="block shrink-0">
-      {data.map((v, i) => {
-        const h = v === 0 ? 1 : Math.max(2, (v / max) * (height - 2))
-        return <rect key={i} x={i * bw} y={height - h} width={Math.max(1.5, bw - 1)} className={cn(v === 0 ? 'fill-slate-200' : fill)} height={h} />
-      })}
-    </svg>
-  )
+const CONNECTION_LABEL: Record<DeviceHealthRow['connection'], string> = {
+  pull: 'سحب (BioTime)',
+  export_file: 'ملف تصدير',
+  client_device: 'جهاز العميل',
+  none: 'بلا اتصال',
 }
 
-function buildPullHistory(d: Device) {
-  const rnd = seeded(hashCode(d.serial) + 5)
-  const base = new Date(d.lastPull.replace(' ', 'T') + ':00')
-  let failuresLeft = d.failures
-  const items = Array.from({ length: 6 }, (_, i) => {
-    const t = new Date(base.getTime() - i * 15 * 60000)
-    const fail = failuresLeft > 0 && rnd() < 0.55
-    if (fail) failuresLeft--
-    const p = (n: number) => String(n).padStart(2, '0')
-    const ts = `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}`
-    return { time: ts, title: fail ? 'سحب فاشل' : 'سحب ناجح', tone: fail ? 'red' as const : 'emerald' as const, body: fail ? 'انتهت المهلة — لا استجابة من الجهاز' : `${Math.floor(rnd() * 40) + 4} بصمة جديدة` }
-  })
-  return items.reverse()
+const PULL_STATUS_LABEL: Record<DevicePullStatus, string> = {
+  succeeded: 'ناجح',
+  failed: 'فاشل',
+  skipped_no_credentials: 'مُتخطّى — لا بيانات دخول',
+  running: 'جارٍ',
 }
+
+const ALERT_KIND_LABEL: Record<DeviceAlertKind, string> = {
+  no_credentials: 'لا توجد بيانات دخول',
+  silent: 'صمت الجهاز',
+  pull_failed: 'فشل السحب',
+  clock_drift: 'انحراف الساعة',
+}
+
+/** `{ seconds }` → display string through the contracts' own decimal walk (INV-5). */
+function hoursDisplay(seconds: number): string {
+  return Hours.fromSeconds(seconds).toDecimalHours().toDecimalPlaces(1).toString()
+}
+
+/** «صامت منذ» exists only on the variants that carry `silent_for` — never on `not_polled`. */
+function silentForOf(row: DeviceHealthRow): string | null {
+  return row.silence.state === 'not_polled' ? null : hoursDisplay(row.silence.silent_for.seconds)
+}
+
+/** Page-local role list for the alert-rules editor (was `[...ROLES, 'مدير العمليات']`). */
+const ALERT_ROLES = [
+  'محاسب رواتب', 'مهندس قسم', 'مشرف موقع', 'مدير الموارد البشرية',
+  'محاسب فوترة', 'مدقّق داخلي', 'مدخل بيانات', 'ممثل العميل', 'مدير النظام',
+  'مدير العمليات',
+] as const
 
 type AlertRule = { id: string; thresholdHours: number; role: string; enabled: boolean }
 const DEFAULT_RULES: AlertRule[] = [
@@ -73,31 +93,56 @@ const DEFAULT_RULES: AlertRule[] = [
   { id: 'RULE-3', thresholdHours: 48, role: 'مدير النظام', enabled: true },
 ]
 
+const STATUS_FILTER_OPTIONS: DeviceStatus[] = ['سليم', 'تحذير', 'صامت', 'بانتظار بيانات الدخول', 'لم يُسحب بعد']
+
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [siteFilter, setSiteFilter] = useState('الكل')
   const [statusFilter, setStatusFilter] = useState('الكل')
   const [drawerSerial, setDrawerSerial] = useState<string | null>(null)
   const [rules, setRules] = useState<AlertRule[]>(DEFAULT_RULES)
-  const [confirm, setConfirm] = useState<string | null>(null)
+  const [toast, setToast] = useState<{ msg: string; tone: 'emerald' | 'red' } | null>(null)
   /** Monotonic — a rule id never collides after a delete, and never uses Date.now(). */
   const ruleSeq = useRef(DEFAULT_RULES.length)
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const flash = (msg: string) => { setConfirm(msg); setTimeout(() => setConfirm(null), 2800) }
+  const healthQuery = useDeviceHealth()
+  const pullDevice = usePullDevice()
+  const data = healthQuery.data ?? null
+  const rows = data?.rows ?? []
 
-  const silentDevices = DEVICES.filter((d) => d.status === 'صامت')
-  const filtered = DEVICES.filter((d) => (siteFilter === 'الكل' || d.siteId === siteFilter) && (statusFilter === 'الكل' || d.status === statusFilter))
-  const drawerDevice = drawerSerial ? DEVICES.find((d) => d.serial === drawerSerial) ?? null : null
-
-  const totalPunches = DEVICES.reduce((a, d) => a + d.punches24h, 0)
-  const warnCount = DEVICES.filter((d) => d.status === 'تحذير').length
-
-  function ruleFor(hours: number): AlertRule | undefined {
-    return rules.filter((r) => r.enabled && hours >= r.thresholdHours).sort((a, b) => b.thresholdHours - a.thresholdHours)[0]
+  const flash = (msg: string, tone: 'emerald' | 'red' = 'emerald') => {
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+    setToast({ msg, tone })
+    toastTimer.current = setTimeout(() => setToast(null), 2800)
   }
 
-  function notifyNow(d: Device) {
-    const rule = ruleFor(d.silentHours)
-    flash(rule ? `تم إعلام «${rule.role}» بأن ${d.serial} صامت منذ ${d.silentHours} ساعة (قاعدة ${rule.thresholdHours}س)` : `${d.serial} لم يتجاوز الصمت أي عتبة تنبيه بعد`)
+  const breachingRows = rows.filter((d) => d.breaches_silent_hours)
+  const siteOptions = Array.from(new Map(rows.map((d) => [d.site_id, d.site_name_ar])).entries())
+  const filtered = rows.filter(
+    (d) => (siteFilter === 'الكل' || d.site_id === siteFilter) && (statusFilter === 'الكل' || statusOf(d) === statusFilter),
+  )
+  const drawerDevice = drawerSerial ? rows.find((d) => d.serial === drawerSerial) ?? null : null
+
+  function notifyNow(d: DeviceHealthRow) {
+    const silent = silentForOf(d)
+    flash(
+      d.applied_rule
+        ? `تم إعلام الدور المحدد بأن ${d.serial} ${statusOf(d)}${silent ? ` منذ ${silent} ساعة` : ''} (قاعدة الصمت: ${d.applied_rule.silent_hours} س)`
+        : `${d.serial} — لا توجد قاعدة صمت مطبَّقة`,
+    )
+  }
+
+  function pullNow(d: DeviceHealthRow) {
+    pullDevice.mutate(d.device_id, {
+      // gate.md §3a item 10: the pull «reports it honestly» — the row the server returns is the
+      // report. An uncredentialed device answers `skipped_no_credentials`, and that is not a success.
+      onSuccess: (row) =>
+        flash(
+          `${d.serial} — ${PULL_STATUS_LABEL[row.status] ?? row.status}${row.error ? ` — ${row.error}` : ''}`,
+          row.status === 'succeeded' ? 'emerald' : 'red',
+        ),
+      onError: (err) => flash(`تعذّر طلب السحب لـ ${d.serial} — ${err.messageAr || err.messageEn || 'خطأ غير متوقع'}`, 'red'),
+    })
   }
 
   function updateRule(id: string, patch: Partial<AlertRule>) { setRules((rs) => rs.map((r) => r.id === id ? { ...r, ...patch } : r)) }
@@ -108,33 +153,53 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
   function removeRule(id: string) { setRules((rs) => rs.filter((r) => r.id !== id)) }
 
-  const siteRollup = SITES.map((s) => {
-    const ds = DEVICES.filter((d) => d.siteId === s.id)
-    const silent = ds.filter((d) => d.status === 'صامت').length
-    const warn = ds.filter((d) => d.status === 'تحذير').length
-    const overall: Device['status'] = silent > 0 ? 'صامت' : warn > 0 ? 'تحذير' : 'سليم'
-    return { site: s, count: ds.length, punches: ds.reduce((a, d) => a + d.punches24h, 0), silent, warn, overall }
-  }).filter((r) => r.count > 0)
+  /** «ملخص حسب الموقع» — rows grouped by site_id, counts only. */
+  const siteRollup = Array.from(
+    rows.reduce((acc, d) => {
+      const entry = acc.get(d.site_id) ?? { siteId: d.site_id, name: d.site_name_ar, count: 0, breaching: 0, alerts: 0 }
+      entry.count += 1
+      if (d.breaches_silent_hours) entry.breaching += 1
+      entry.alerts += d.open_alerts.length
+      acc.set(d.site_id, entry)
+      return acc
+    }, new Map<string, { siteId: string; name: string; count: number; breaching: number; alerts: number }>()).values(),
+  )
 
-  const cols: Col<Device>[] = [
-    { key: 'status', header: 'الحالة', width: '100px', render: (d) => <span className="inline-flex items-center gap-1.5"><StatusDot tone={STATUS_TONE[d.status]} pulse={d.status !== 'سليم'} /><Badge tone={STATUS_TONE[d.status]}>{d.status}</Badge></span> },
-    { key: 'device', header: 'الجهاز', sticky: true, width: '170px', render: (d) => (<div><div className="font-bold text-slate-800"><Code>{d.serial}</Code></div><div className="text-[10px] text-slate-500">{d.model}</div></div>) },
-    { key: 'site', header: 'الموقع', render: (d) => <Badge tone={siteById(d.siteId).tone}>{siteById(d.siteId).name}</Badge> },
-    { key: 'pull', header: 'آخر سحب ناجح', render: (d) => <Code className={d.status === 'صامت' ? 'text-red-600 font-bold' : ''}>{fmtDateTime(d.lastPull)}</Code> },
-    { key: 'punches', header: 'بصمات آخر 24 ساعة', numeric: true, render: (d) => <Num value={d.punches24h} kind="int" tone={d.punches24h === 0 ? 'bad' : 'auto'} /> },
-    { key: 'spark', header: 'نمط آخر 24 ساعة', render: (d) => <Sparkline data={buildHourlySeries(d)} tone={d.status === 'صامت' ? 'red' : d.status === 'تحذير' ? 'amber' : 'emerald'} /> },
-    { key: 'failures', header: 'الإخفاقات', numeric: true, render: (d) => <Num value={d.failures} kind="int" tone={d.failures > 0 ? 'bad' : 'muted'} /> },
-    { key: 'silent', header: 'صامت منذ', numeric: true, render: (d) => d.silentHours > 0 ? <Num value={d.silentHours} kind="int" suffix=" س" tone="bad" bold /> : <span className="num text-slate-400">—</span> },
+  const cols: Col<DeviceHealthRow>[] = [
+    {
+      key: 'status', header: 'الحالة', width: '150px', render: (d) => {
+        const status = statusOf(d)
+        return <span className="inline-flex items-center gap-1.5"><StatusDot tone={STATUS_TONE[status]} pulse={status !== 'سليم'} /><Badge tone={STATUS_TONE[status]}>{status}</Badge></span>
+      },
+    },
+    { key: 'device', header: 'الجهاز', sticky: true, width: '170px', render: (d) => (<div><div className="font-bold text-slate-800"><Code>{d.serial}</Code></div><div className="text-[10px] text-slate-500">{d.name}</div></div>) },
+    { key: 'site', header: 'الموقع', render: (d) => <Badge tone="slate">{d.site_name_ar}</Badge> },
+    {
+      key: 'pull', header: 'آخر سحب ناجح', render: (d) => d.last_success
+        ? <Code className={d.breaches_silent_hours ? 'text-red-600 font-bold' : ''}>{fmtDateTime(d.last_success.finished_at ?? d.last_success.started_at)}</Code>
+        : <span className="text-[11px] text-slate-400">لم ينجح سحب بعد</span>,
+    },
+    { key: 'silent', header: 'صامت منذ', numeric: true, render: (d) => { const s = silentForOf(d); return s === null ? <span className="text-[11px] text-slate-400">—</span> : <Num value={s} kind="num" suffix=" ساعة" tone={d.breaches_silent_hours ? 'bad' : 'muted'} /> } },
+    { key: 'connection', header: 'الاتصال', render: (d) => <span className="text-[11px] text-slate-600">{CONNECTION_LABEL[d.connection]}</span> },
+    { key: 'punches', header: 'بصمات آخر 24 ساعة', numeric: true, render: (d) => <Num value={d.punches_last_24h} kind="int" tone={d.punches_last_24h === 0 ? 'bad' : 'auto'} /> },
+    { key: 'failures', header: 'الإخفاقات المتتالية', numeric: true, render: (d) => <Num value={d.consecutive_failures} kind="int" tone={d.consecutive_failures > 0 ? 'bad' : 'muted'} /> },
+    { key: 'skipped', header: 'سحوب متخطاة', numeric: true, render: (d) => <Num value={d.skipped_pulls_since_success} kind="int" tone={d.skipped_pulls_since_success > 0 ? 'bad' : 'muted'} /> },
+    { key: 'alerts', header: 'تنبيهات مفتوحة', numeric: true, render: (d) => <Num value={d.open_alerts.length} kind="int" tone={d.open_alerts.length > 0 ? 'bad' : 'muted'} /> },
+    {
+      key: 'rule', header: 'قاعدة الصمت المطبَّقة', render: (d) => d.applied_rule
+        ? <span className="text-[11px] text-slate-600">قاعدة الصمت: <Num value={d.applied_rule.silent_hours} kind="int" suffix=" س" /></span>
+        : <span className="text-[11px] text-slate-400">لا توجد قاعدة</span>,
+    },
   ]
 
   const rollupCols: Col<(typeof siteRollup)[number]>[] = [
-    { key: 'site', header: 'الموقع', render: (r) => <Badge tone={r.site.tone}>{r.site.name}</Badge> },
+    { key: 'site', header: 'الموقع', render: (r) => <Badge tone="slate">{r.name}</Badge> },
     { key: 'count', header: 'عدد الأجهزة', numeric: true, render: (r) => <Num value={r.count} kind="int" /> },
-    { key: 'punches', header: 'إجمالي بصمات 24 ساعة', numeric: true, render: (r) => <Num value={r.punches} kind="int" /> },
-    { key: 'warn', header: 'أجهزة بتحذير', numeric: true, render: (r) => <Num value={r.warn} kind="int" tone={r.warn ? 'bad' : 'muted'} /> },
-    { key: 'silentn', header: 'أجهزة صامتة', numeric: true, render: (r) => <Num value={r.silent} kind="int" tone={r.silent ? 'bad' : 'good'} /> },
-    { key: 'overall', header: 'الحالة العامة', render: (r) => <Badge tone={STATUS_TONE[r.overall]}>{r.overall}</Badge> },
+    { key: 'breaching', header: 'تتجاوز حد الصمت', numeric: true, render: (r) => <Num value={r.breaching} kind="int" tone={r.breaching ? 'bad' : 'good'} /> },
+    { key: 'alerts', header: 'تنبيهات مفتوحة', numeric: true, render: (r) => <Num value={r.alerts} kind="int" tone={r.alerts ? 'bad' : 'muted'} /> },
   ]
+
+  const kpiValue = (node: React.ReactNode) => (data ? node : <span className="text-slate-300">—</span>)
 
   return (
     <Page
@@ -145,32 +210,35 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="الموقع">
             <ControlSelect value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}>
               <option value="الكل">كل المواقع</option>
-              {SITES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              {siteOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </ControlSelect>
           </Control>
           <Control label="الحالة">
             <ControlSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="الكل">كل الحالات</option>
-              <option value="سليم">سليم</option>
-              <option value="تحذير">تحذير</option>
-              <option value="صامت">صامت</option>
+              {STATUS_FILTER_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
             </ControlSelect>
           </Control>
         </>
       }
     >
-      {confirm && <Callout tone="emerald" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>{confirm}</Callout>}
+      {toast && <Callout tone={toast.tone} icon={<CheckCircle2 className="w-3.5 h-3.5" />}>{toast.msg}</Callout>}
 
-      {silentDevices.length > 0 && (
-        <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title={`${silentDevices.length} جهاز صامت — لا يمكن تمييزه عن موقع بلا حضور (§7.7)`}>
+      {breachingRows.length > 0 && (
+        <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title={`${breachingRows.length} جهاز تجاوز حد الصمت — لا يمكن تمييزه عن موقع بلا حضور (§7.7)`}>
           <div className="space-y-1.5 mt-1">
-            {silentDevices.map((d) => (
+            {breachingRows.map((d) => (
               <div key={d.serial} className="flex items-center justify-between gap-2 bg-white/70 border border-red-200 rounded px-2 py-1.5 flex-wrap">
                 <span className="flex items-center gap-2">
                   <StatusDot tone="red" pulse />
                   <Code className="font-bold">{d.serial}</Code>
-                  <Badge tone={siteById(d.siteId).tone}>{siteById(d.siteId).name}</Badge>
-                  <span className="text-[11px] text-red-800">{d.location} — آخر سحب <Code>{fmtDateTime(d.lastPull)}</Code> — صامت منذ <Num value={d.silentHours} kind="int" suffix=" ساعة" tone="bad" bold /></span>
+                  <Badge tone="slate">{d.site_name_ar}</Badge>
+                  {/* PD-154: the banner names the device's OWN reading — an uncredentialed device is never «صامت» here */}
+                  <Badge tone={STATUS_TONE[statusOf(d)]}>{statusOf(d)}</Badge>
+                  <span className="text-[11px] text-red-800">
+                    {silentForOf(d) !== null && <>منذ <Num value={silentForOf(d)!} kind="num" suffix=" ساعة" tone="bad" bold /></>}
+                    {d.applied_rule && <> — قاعدة الصمت: <Num value={d.applied_rule.silent_hours} kind="int" suffix=" س" /></>}
+                  </span>
                 </span>
                 <span className="flex items-center gap-1.5">
                   <Button variant="danger" icon={<BellRing className="w-3 h-3" />} onClick={() => notifyNow(d)}>إعلام الآن</Button>
@@ -182,25 +250,56 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
       )}
 
-      <div className="shrink-0 grid grid-cols-5 gap-3">
-        <KpiCard label="إجمالي الأجهزة" value={<Num value={DEVICES.length} kind="int" />} icon={<HardDrive className="w-4 h-4" />} tone="blue" />
-        <KpiCard label="سليم" value={<Num value={DEVICES.length - silentDevices.length - warnCount} kind="int" tone="good" />} icon={<CheckCircle2 className="w-4 h-4" />} tone="emerald" />
-        <KpiCard label="تحذير" value={<Num value={warnCount} kind="int" tone={warnCount ? 'bad' : 'muted'} />} icon={<Radio className="w-4 h-4" />} tone="amber" />
-        <KpiCard label="صامت" value={<Num value={silentDevices.length} kind="int" tone={silentDevices.length ? 'bad' : 'good'} />} icon={<AlertTriangle className="w-4 h-4" />} tone="red" />
-        <KpiCard label="بصمات الأسطول — 24 ساعة" value={<Num value={totalPunches} kind="int" />} icon={<Activity className="w-4 h-4" />} tone="purple" />
+      <div className="shrink-0 grid grid-cols-4 gap-3">
+        <KpiCard label="إجمالي الأجهزة" value={kpiValue(<Num value={data?.total_row_count ?? 0} kind="int" />)} icon={<HardDrive className="w-4 h-4" />} tone="blue" />
+        <KpiCard label="بصمات آخر 24 ساعة" value={kpiValue(<Num value={data?.totals.punches_last_24h ?? 0} kind="int" />)} icon={<Activity className="w-4 h-4" />} tone="purple" />
+        <KpiCard label="تنبيهات مفتوحة" value={kpiValue(<Num value={data?.totals.open_alerts ?? 0} kind="int" tone={data?.totals.open_alerts ? 'bad' : 'muted'} />)} icon={<BellRing className="w-4 h-4" />} tone="amber" />
+        <KpiCard label="تتجاوز حد الصمت" value={kpiValue(<Num value={data?.totals.breaching ?? 0} kind="int" tone={data?.totals.breaching ? 'bad' : 'good'} />)} icon={<AlertTriangle className="w-4 h-4" />} tone="red" />
       </div>
 
-      <Card className="shrink-0" title="حالة كل جهاز" icon={<HardDrive className="w-3.5 h-3.5" />} refId="§7.7" dense>
-        <DataTable
-          cols={cols} rows={filtered} rowKey={(d) => d.serial} onRowClick={(d) => setDrawerSerial(d.serial)}
-          rowTone={(d) => d.status === 'صامت' ? 'danger' : d.status === 'تحذير' ? 'warn' : undefined}
-          footer countLabel="جهاز"
-        />
+      <div className="shrink-0 grid grid-cols-3 gap-3">
+        <div className="border border-amber-200 rounded p-2 bg-amber-50"><div className="micro">بانتظار بيانات الدخول</div>{data ? <Num value={data.totals.awaiting_credentials} kind="int" bold className="text-base" tone={data.totals.awaiting_credentials ? 'bad' : 'muted'} /> : <span className="text-slate-300">—</span>}</div>
+        <div className="border border-slate-200 rounded p-2 bg-slate-50"><div className="micro">لم يُسحب بعد</div>{data ? <Num value={data.totals.not_polled} kind="int" bold className="text-base" /> : <span className="text-slate-300">—</span>}</div>
+        <div className="border border-slate-200 rounded p-2 bg-slate-50"><div className="micro">لم ينجح سحبه قط</div>{data ? <Num value={data.totals.never_succeeded} kind="int" bold className="text-base" tone={data.totals.never_succeeded ? 'bad' : 'muted'} /> : <span className="text-slate-300">—</span>}</div>
+      </div>
+
+      <Card
+        className="shrink-0" title="حالة كل جهاز" icon={<HardDrive className="w-3.5 h-3.5" />} refId="§7.7" dense
+        footer={data && (
+          <span className="flex items-center gap-3">
+            <RowCount n={data.total_row_count} label="جهاز" />
+            {filtered.length !== rows.length && <span className="text-[10px] text-slate-500">يعرض <span className="num font-bold">{filtered.length}</span> بعد الفلترة</span>}
+          </span>
+        )}
+      >
+        {healthQuery.isPending ? (
+          <div className="p-2 space-y-1.5 animate-pulse">
+            {Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-9 bg-slate-100 rounded" />)}
+          </div>
+        ) : healthQuery.isError ? (
+          <Callout tone="red" title="تعذّر تحميل صحة الأجهزة" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="m-3">
+            {healthQuery.error.messageAr || healthQuery.error.messageEn || 'تعذّر الاتصال بالخادم'}
+            {healthQuery.error.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {healthQuery.error.traceId}</span>}
+          </Callout>
+        ) : rows.length === 0 ? (
+          <EmptyState title="لا توجد أجهزة" hint="لم يُرجع الخادم أي جهاز في النطاق الحالي." />
+        ) : (
+          <DataTable
+            cols={cols} rows={filtered} rowKey={(d) => d.serial} onRowClick={(d) => setDrawerSerial(d.serial)}
+            rowTone={(d) => statusOf(d) === 'صامت' ? 'danger' : statusOf(d) === 'تحذير' ? 'warn' : undefined}
+          />
+        )}
       </Card>
 
       <div className="shrink-0 grid grid-cols-2 gap-3">
-        <Card title="تجميع حسب الموقع" icon={<MapPinned className="w-3.5 h-3.5" />} dense footer={<RowCount n={siteRollup.length} label="موقع" />}>
-          <DataTable cols={rollupCols} rows={siteRollup} rowKey={(r) => r.site.id} stickyHead={false} />
+        <Card title="ملخص حسب الموقع" icon={<MapPinned className="w-3.5 h-3.5" />} dense footer={data && <RowCount n={siteRollup.length} label="موقع" />}>
+          {healthQuery.isPending ? (
+            <div className="p-2 space-y-1.5 animate-pulse">
+              {Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-8 bg-slate-100 rounded" />)}
+            </div>
+          ) : (
+            <DataTable cols={rollupCols} rows={siteRollup} rowKey={(r) => r.siteId} stickyHead={false} />
+          )}
         </Card>
 
         <Card
@@ -229,29 +328,61 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Card>
       </div>
 
-      <Drawer open={!!drawerDevice} onClose={() => setDrawerSerial(null)} title={drawerDevice ? `${drawerDevice.serial} — ${drawerDevice.model}` : ''} icon={<HardDrive className="w-4 h-4" />}>
+      <Drawer open={!!drawerDevice} onClose={() => setDrawerSerial(null)} title={drawerDevice ? `${drawerDevice.serial} — ${drawerDevice.name}` : ''} icon={<HardDrive className="w-4 h-4" />}>
         {drawerDevice && (
           <>
             <div className="flex items-center justify-between">
-              <Badge tone={STATUS_TONE[drawerDevice.status]}>{drawerDevice.status}</Badge>
-              <Sparkline data={buildHourlySeries(drawerDevice)} tone={drawerDevice.status === 'صامت' ? 'red' : drawerDevice.status === 'تحذير' ? 'amber' : 'emerald'} width={180} height={40} />
+              <Badge tone={STATUS_TONE[statusOf(drawerDevice)]}>{statusOf(drawerDevice)}</Badge>
+              <span className="text-[11px] text-slate-500">{CONNECTION_LABEL[drawerDevice.connection]}</span>
             </div>
             <div className="grid grid-cols-2 gap-2 text-[11px]">
-              <Field label="الموقع"><div className="fld bg-slate-50">{siteById(drawerDevice.siteId).name}</div></Field>
-              <Field label="الموضع الفعلي"><div className="fld bg-slate-50">{drawerDevice.location}</div></Field>
-              <Field label="الإصدار"><div className="fld bg-slate-50"><Code>{drawerDevice.firmware}</Code></div></Field>
-              <Field label="آخر سحب ناجح"><div className="fld bg-slate-50"><Code>{fmtDateTime(drawerDevice.lastPull)}</Code></div></Field>
-              <Field label="بصمات آخر 24 ساعة"><div className="fld bg-slate-50"><Num value={drawerDevice.punches24h} kind="int" /></div></Field>
-              <Field label="الإخفاقات"><div className="fld bg-slate-50"><Num value={drawerDevice.failures} kind="int" tone={drawerDevice.failures ? 'bad' : 'muted'} /></div></Field>
+              <Field label="الموقع"><div className="fld bg-slate-50">{drawerDevice.site_name_ar}</div></Field>
+              <Field label="الاتصال"><div className="fld bg-slate-50">{CONNECTION_LABEL[drawerDevice.connection]}</div></Field>
+              <Field label="آخر سحب ناجح"><div className="fld bg-slate-50">{drawerDevice.last_success ? <Code>{fmtDateTime(drawerDevice.last_success.finished_at ?? drawerDevice.last_success.started_at)}</Code> : <span className="text-slate-400">لم ينجح سحب بعد</span>}</div></Field>
+              <Field label="بصمات آخر 24 ساعة"><div className="fld bg-slate-50"><Num value={drawerDevice.punches_last_24h} kind="int" /></div></Field>
+              <Field label="الإخفاقات المتتالية"><div className="fld bg-slate-50"><Num value={drawerDevice.consecutive_failures} kind="int" tone={drawerDevice.consecutive_failures ? 'bad' : 'muted'} /></div></Field>
+              <Field label="سحوب متخطاة منذ آخر نجاح"><div className="fld bg-slate-50"><Num value={drawerDevice.skipped_pulls_since_success} kind="int" /></div></Field>
+              <Field label="قاعدة الصمت المطبَّقة"><div className="fld bg-slate-50">{drawerDevice.applied_rule ? <>قاعدة الصمت: <Num value={drawerDevice.applied_rule.silent_hours} kind="int" suffix=" س" /></> : <span className="text-slate-400">لا توجد قاعدة</span>}</div></Field>
+              {silentForOf(drawerDevice) !== null && (
+                <Field label="صامت منذ"><div className="fld bg-slate-50"><Num value={silentForOf(drawerDevice)!} kind="num" suffix=" ساعة" tone="bad" bold /></div></Field>
+              )}
             </div>
-            {drawerDevice.silentHours > 0 && (
-              <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />}>صامت منذ <Num value={drawerDevice.silentHours} kind="int" suffix=" ساعة" tone="bad" bold /> — القاعدة المطبَّقة: {ruleFor(drawerDevice.silentHours)?.role ?? 'لا عتبة بعد'}</Callout>
-            )}
             <div>
-              <div className="lbl mb-1">سجل آخر عمليات السحب</div>
-              <Timeline items={buildPullHistory(drawerDevice)} />
+              <div className="lbl mb-1">آخر محاولة سحب</div>
+              {drawerDevice.last_pull ? (
+                <div className="border border-slate-200 rounded p-2 bg-slate-50 text-[11px] space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Badge tone={drawerDevice.last_pull.status === 'succeeded' ? 'emerald' : drawerDevice.last_pull.status === 'failed' ? 'red' : 'amber'}>
+                      {PULL_STATUS_LABEL[drawerDevice.last_pull.status] ?? drawerDevice.last_pull.status}
+                    </Badge>
+                    <Code className="text-[10px] text-slate-500">{fmtDateTime(drawerDevice.last_pull.started_at)}</Code>
+                    <span className="text-slate-500">بصمات: <Num value={drawerDevice.last_pull.punch_count} kind="int" /></span>
+                  </div>
+                  {drawerDevice.last_pull.error && <div className="text-red-700">{drawerDevice.last_pull.error}</div>}
+                </div>
+              ) : (
+                <div className="border border-slate-200 rounded p-2 bg-slate-50 text-[11px] text-slate-400">لا توجد محاولة سحب مسجَّلة — هذا الجهاز لا يُسحب.</div>
+              )}
             </div>
-            <Button variant="danger" className="w-full" icon={<BellRing className="w-3.5 h-3.5" />} onClick={() => notifyNow(drawerDevice)}>تفعيل تنبيه الآن</Button>
+            {drawerDevice.open_alerts.length > 0 && (
+              <div>
+                <div className="lbl mb-1">التنبيهات المفتوحة</div>
+                <div className="space-y-1">
+                  {drawerDevice.open_alerts.map((a) => (
+                    <div key={a.id} className="flex items-center gap-2 border border-red-200 bg-red-50 rounded px-2 py-1.5 text-[11px]">
+                      <Badge tone="red">{ALERT_KIND_LABEL[a.kind] ?? a.kind}</Badge>
+                      <span className="text-slate-500">رُفع <Code>{fmtDateTime(a.raised_at)}</Code></span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="flex items-center gap-2">
+              <Button variant="primary" className="flex-1" icon={<DownloadCloud className="w-3.5 h-3.5" />} disabled={pullDevice.isPending || drawerDevice.connection !== 'pull'} onClick={() => pullNow(drawerDevice)}>
+                {pullDevice.isPending ? 'جارٍ طلب السحب…' : 'سحب الآن'}
+              </Button>
+              <Button variant="danger" className="flex-1" icon={<BellRing className="w-3.5 h-3.5" />} onClick={() => notifyNow(drawerDevice)}>تفعيل تنبيه الآن</Button>
+            </div>
           </>
         )}
       </Drawer>

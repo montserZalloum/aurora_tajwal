@@ -14,10 +14,12 @@ import type {
   AttendanceWriteResult,
   GridResponse,
   ManualEntryInput,
+  MismatchResponse,
   PasteApplyResult,
   PasteDiffPreview,
   PasteInput,
   PersonMonthResponse,
+  RosterVsActualResponse,
   SuggestResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
@@ -77,6 +79,9 @@ export type {
   GridResponse,
   GridTotals,
   ManualEntryInput,
+  MismatchResponse,
+  MismatchRollupRow,
+  MismatchRow,
   PasteAnchor,
   PasteApplyResult,
   PasteDiffPreview,
@@ -87,6 +92,9 @@ export type {
   PersonMonthDayCell,
   PersonMonthResponse,
   PersonMonthTotals,
+  RosterVsActualDay,
+  RosterVsActualResponse,
+  RosterVsActualRow,
   SuggestResponse,
   SuggestedFillRow,
 } from '@tajwal/contracts'
@@ -94,6 +102,16 @@ export type {
 // ── query keys ───────────────────────────────────────────────────────────────
 
 export type GridParams = { department?: string; period: string; exceptionsOnly: boolean }
+export type MismatchParams = {
+  period: string
+  site?: string
+  department?: string
+  person?: string
+  contract?: string
+  toleranceSeconds?: number
+  mismatchOnly?: boolean
+}
+export type RosterVsActualParams = { period: string; department?: string; person?: string; deviationsOnly?: boolean }
 
 const KEYS = {
   grid: (params: GridParams) =>
@@ -101,6 +119,27 @@ const KEYS = {
   gridsAll: () => ['attendance', 'grid'] as const,
   personMonth: (person: string | undefined, period: string) =>
     ['attendance', 'person-month', person ?? null, period] as const,
+  mismatch: (params: MismatchParams) =>
+    [
+      'attendance',
+      'mismatch',
+      params.period,
+      params.site ?? null,
+      params.department ?? null,
+      params.person ?? null,
+      params.contract ?? null,
+      params.toleranceSeconds ?? null,
+      params.mismatchOnly ?? false,
+    ] as const,
+  rosterVsActual: (params: RosterVsActualParams) =>
+    [
+      'attendance',
+      'roster-vs-actual',
+      params.period,
+      params.department ?? null,
+      params.person ?? null,
+      params.deviationsOnly ?? false,
+    ] as const,
 }
 
 // ── the grid (T-1) ───────────────────────────────────────────────────────────
@@ -148,6 +187,76 @@ export function usePersonMonth(
       queryKey: KEYS.personMonth(person, period),
       queryFn: () => api.get<PersonMonthResponse>(`/attendance/person-month?${search.toString()}`),
       enabled: hasProvider && !!person,
+    },
+    client,
+  )
+}
+
+// ── the three-way mismatch (T-13) ────────────────────────────────────────────
+
+/**
+ * `GET /attendance/mismatch?period=&site=&department=&person=&contract=
+ * &tolerance_seconds=&mismatch_only=` — `mismatchQuerySchema` (grid.ts:702-717) is
+ * a strictObject: no `scope`, no bare `tolerance` (PD-159). `tolerance_seconds` is
+ * integer SECONDS — T-13's slider is in hours and crosses the wire through
+ * `Hours.fromDecimalHours(text).seconds`, never a bare `* 3600` (INV-5).
+ * `mismatch_only` rides the URL only when «التعارضات فقط» is on.
+ *
+ * NOTE (7 Sep 2026, P3-T17 review): the URL can only carry STRINGS, and `mismatchQuerySchema`'s
+ * `tolerance_seconds` (`z.int()`) and `mismatch_only` (bare `z.boolean()`) carry no
+ * preprocessor, unlike `gridQuerySchema.exceptions_only` (grid.ts:100-103). P3-T30 must coerce
+ * at the boundary — `boolParam`/an int parse in the controller, or the `z.preprocess` its
+ * sibling uses in the schema — before registering the route. Same for
+ * `rosterVsActualQuerySchema.deviations_only` below. Recorded on T30's task row.
+ */
+export function useMismatch(params: MismatchParams): UseQueryResult<MismatchResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const search = new URLSearchParams()
+  search.set('period', params.period)
+  if (params.site) search.set('site', params.site)
+  if (params.department) search.set('department', params.department)
+  if (params.person) search.set('person', params.person)
+  if (params.contract) search.set('contract', params.contract)
+  if (params.toleranceSeconds !== undefined) search.set('tolerance_seconds', String(params.toleranceSeconds))
+  if (params.mismatchOnly) search.set('mismatch_only', 'true')
+  return useQuery(
+    {
+      queryKey: KEYS.mismatch(params),
+      queryFn: () => api.get<MismatchResponse>(`/attendance/mismatch?${search.toString()}`),
+      enabled: hasProvider && !!params.period,
+    },
+    client,
+  )
+}
+
+// ── roster vs actual, both levels (T-14) ─────────────────────────────────────
+
+/**
+ * `GET /attendance/roster-vs-actual?period=&department=|&person=[&deviations_only=true]`
+ * — `rosterVsActualQuerySchema` (grid.ts:821-840) requires EXACTLY ONE of
+ * `department` / `person` (its superRefine refuses both and neither), so no request
+ * leaves until the caller names exactly one id. `deviations_only` rides the URL
+ * only when «الانحرافات فقط» is on.
+ */
+export function useRosterVsActual(
+  params: RosterVsActualParams,
+): UseQueryResult<RosterVsActualResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  // `''` (an unpicked select) and `undefined` are ONE state — normalised here so the query key
+  // and the `enabled` gate cannot disagree.
+  const department = params.department || undefined
+  const person = params.person || undefined
+  const named = [department, person].filter((value) => value !== undefined).length
+  const search = new URLSearchParams()
+  search.set('period', params.period)
+  if (department) search.set('department', department)
+  if (person) search.set('person', person)
+  if (params.deviationsOnly) search.set('deviations_only', 'true')
+  return useQuery(
+    {
+      queryKey: KEYS.rosterVsActual(params),
+      queryFn: () => api.get<RosterVsActualResponse>(`/attendance/roster-vs-actual?${search.toString()}`),
+      enabled: hasProvider && !!params.period && named === 1,
     },
     client,
   )

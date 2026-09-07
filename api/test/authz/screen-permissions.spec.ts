@@ -6,7 +6,7 @@ import { PERMISSIONS } from './matrix.js'
 /**
  * Every screen's sidebar gate names a permission that actually exists.
  *
- * WHAT THIS IS FOR. `app/src/nav/screens.ts` gives each of the 81 screens a `permission`
+ * WHAT THIS IS FOR. `app/src/nav/screens.ts` gives each of the 82 screens a `permission`
  * — the code the sidebar checks before showing it. `app/test/auth-boundary.spec.tsx`
  * already asserts that every screen HAS one, and that is the whole of what was checked:
  * a screen gated on a code no role holds and no controller guards passes it exactly as
@@ -32,10 +32,10 @@ import { PERMISSIONS } from './matrix.js'
  *
  * WHY IT READS `screens.ts` AS TEXT. The api suite cannot import from `app/src`: they are
  * separate TypeScript projects with separate tsconfigs, and `screens.ts` pulls in React,
- * `lazy()` and 81 `.tsx` components. The pairs are extracted with a regex over the source
+ * `lazy()` and 82 `.tsx` components. The pairs are extracted with a regex over the source
  * instead — the same technique `app/test/r07-has-no-mutations.spec.ts` uses on the other
  * side of the boundary, and for the same reason. The extraction has its own floor below
- * (81 screens, every declared phase present), so a regex that stopped matching would fail
+ * (82 screens, every declared phase present), so a regex that stopped matching would fail
  * here rather than silently prove nothing.
  *
  * WHY THE UNBACKED SET IS ASSERTED EXACTLY. Screens for phases 3 and later legitimately
@@ -121,9 +121,9 @@ const KNOWN = new Set(PERMISSIONS as readonly string[])
 describe('every screen is gated on a permission that exists', () => {
   const screens = screensFromSource()
 
-  it('read all 81 screens out of screens.ts — the floor under every claim below', () => {
+  it('read all 82 screens out of screens.ts — the floor under every claim below', () => {
     // Without this, a regex that matched nothing would prove every screen correct.
-    expect(screens.length, 'app/src/nav/screens.ts declares 81 screens (auth-boundary.spec.tsx)').toBe(81)
+    expect(screens.length, 'app/src/nav/screens.ts declares 82 screens (auth-boundary.spec.tsx)').toBe(82)
     expect(
       [...new Set(screens.map((screen) => screen.phase))].toSorted(),
       'every phase that has screens is represented. Phase 4 has none of its own, and one ' +
@@ -138,10 +138,9 @@ describe('every screen is gated on a permission that exists', () => {
 
   it('every P0, P1, P2 and P3 screen names a permission the matrix actually grants', () => {
     const landed = screens.filter((screen) => LANDED_PHASES.has(screen.phase))
-    expect(landed.length, 'the four landed phases own 48 of the 81 screens — P3 added its ' +
-      'sixteen (A-15, A-17, A-20 and T-1…T-13) when P3-T03a landed the attendance permission ' +
-      'catalogue. There is no T-14: its component belongs to P3-T17, and a registry row without ' +
-      'a component fails render.test.tsx, which no count can fix (PD-144)').toBe(48)
+    expect(landed.length, 'the four landed phases own 49 of the 82 screens — P3 added its ' +
+      'seventeen (A-15, A-17, A-20 and T-1…T-14); T-14 landed with P3-T17 together with its ' +
+      'component (PD-144)').toBe(49)
 
     // `can()` fails closed, so a code no role holds hides the screen from EVERYBODY —
     // including the roles the matrix grants it to — and the failure is indistinguishable

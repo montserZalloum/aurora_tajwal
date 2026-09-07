@@ -113,7 +113,7 @@ describe('the auth boundary', () => {
 })
 
 describe('the screen registry carries a permission per screen', () => {
-  it('gives all 81 screens a permission code', () => {
+  it('gives all 82 screens a permission code', () => {
     // A screen with no permission is a screen the sidebar cannot filter, which means
     // it is shown to everyone.
     const missing = SCREENS.filter((s) => !s.permission)
@@ -121,7 +121,7 @@ describe('the screen registry carries a permission per screen', () => {
       missing.map((s) => s.id),
       'every screen needs a permission before the sidebar can hide anything',
     ).toEqual([])
-    expect(SCREENS).toHaveLength(81)
+    expect(SCREENS).toHaveLength(82)
   })
 
   it('uses the module.entity.action shape the permission table enforces', () => {

@@ -180,7 +180,7 @@ export function buildPunches(jobNo: string, date: string): Punch[] {
   return out.sort((a, b) => a.ts.localeCompare(b.ts))
 }
 
-/** T-7 — the sixteen queue kinds, with live counts and SLA state. */
+/** T-7 — the twenty queue kinds, with live counts and SLA state. */
 export type QueueKind = {
   code: string
   label: string
@@ -210,6 +210,9 @@ export const QUEUE_KINDS: QueueKind[] = [
   { code: 'Q-GEO',      label: 'استحالة جغرافية',             count: 2,  overdue: 0, blocksClose: false, dueAfterHours: 24, escalatesTo: 'مدير الأمن', tone: 'blue' },
   { code: 'Q-RESTGAP',  label: 'فجوة راحة سالبة',             count: 4,  overdue: 1, blocksClose: false, dueAfterHours: 24, escalatesTo: 'مهندس القسم', tone: 'amber' },
   { code: 'Q-ADVANCE',  label: 'استرداد سلفة معلّق',           count: 6,  overdue: 2, blocksClose: false, dueAfterHours: 72, escalatesTo: 'محاسب الرواتب', tone: 'blue' },
+  { code: 'Q-AMBIGBADGE', label: 'بطاقة ملتبسة',               count: 3,  overdue: 1, blocksClose: false,  dueAfterHours: 24, escalatesTo: 'الموارد البشرية', tone: 'red' },
+  { code: 'Q-SYNC',     label: 'تعارض مزامنة',                 count: 2,  overdue: 0, blocksClose: false, dueAfterHours: 24, escalatesTo: 'مشرف الموقع', tone: 'amber' },
+  { code: 'Q-STALEREF', label: 'اختلاف بيانات مرجعية قديمة',   count: 1,  overdue: 0, blocksClose: false, dueAfterHours: 48, escalatesTo: 'مشرف الموقع', tone: 'slate' },
 ]
 
 export type QueueItem = {

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Hours, type MismatchResponse, type MismatchRollupRow, type MismatchRow } from '@tajwal/contracts'
+import { Hours, type MismatchResponse, type MismatchRollupRow, type MismatchRow, type SiteRow } from '@tajwal/contracts'
 import T13RosterMismatch from '../../src/pages/attendance/T13RosterMismatch'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
@@ -172,6 +172,30 @@ const T13 = screenDef('T-13')
 
 /** Decimal hours → whole seconds via the value type, never a bare `Number(x) * 3600`. */
 const H = (hours: string) => Hours.fromDecimalHours(hours)
+
+// ── the wired toolbar's catalogue (P3-T17, PD-286 — fixture-only edit, no assertion
+// ── moved): the «الموقع» select reads `GET /api/sites` on mount, so `mount()` serves
+// ── one `SiteRow`, exactly as t01.spec.tsx's own edit (a) does. The «القسم» select is
+// ── lazy (useDepartments fires only once a site is picked) and no test picks one, so
+// ── no departments route is served. ────────────────────────────────────────────────
+
+const SITE_ROW: SiteRow = {
+  id: 'JPMC',
+  legal_entity_id: '01LEGALENTITY0000T13STUB1',
+  client_id: '01CLIENT000000000T13STUB1',
+  code: 'JPMC',
+  name_ar: 'الفوسفات — الشيدية',
+  name_en: null,
+  geo_label: null,
+  geo_lat: null,
+  geo_lng: null,
+  timezone: 'Asia/Amman',
+  profile_id: null,
+  tone: 'emerald',
+  archived_at: null,
+  created_by: 'seed',
+  created_at: '2026-01-04T07:00:00.000Z',
+}
 
 // ── the fixture: three MismatchRow shapes, typed against the real contract (R-24), none of
 // ── them reusing the prototype's own literal 260/310 (see the header's "reference cases") ──
@@ -349,6 +373,16 @@ beforeEach(() => {
         query: url.searchParams,
       }
       calls.push(recorded)
+
+      if (recorded.method === 'GET' && recorded.path === '/api/sites') {
+        // PD-286 — the wired toolbar's «الموقع» select reads this on mount.
+        return Promise.resolve(
+          new Response(JSON.stringify({ rows: [SITE_ROW], total_row_count: 1, totals: {} }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        )
+      }
 
       if (recorded.method === 'GET' && recorded.path === '/api/attendance/mismatch') {
         // A fresh Response per call, never a shared one — a body stream can be consumed once
