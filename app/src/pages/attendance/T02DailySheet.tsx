@@ -70,12 +70,10 @@ import { fmtDate, dayOfWeekAr } from '../../lib/format'
  * mutation's `onSuccess` — never on the click. A 409/4xx shows `messageAr` in the
  * modal and locks nothing.
  *
- * Timing note (why a queued sign intent exists): the sign modal's confirm can be
- * tapped in the same instant the screen mounts, while `useDailySheets` is still in
- * flight — the sheet row is not knowable synchronously. Rather than dropping the
- * intent or firing at an unknown id, the confirm ARMS `signQueued` while the list is
- * pending and an effect fires the real `POST /daily-sheets/{id}/sign` the moment the
- * day's row arrives; a resolved-but-empty list refuses with «لا كشف لهذا اليوم بعد».
+ * Timing (owner's ruling, PD-291): the sign button is DISABLED until the day's sheet
+ * row is known — «جارٍ تحميل كشف اليوم…» while the list is in flight, «لا كشف لهذا
+ * اليوم بعد» once it settled without one. No intent is queued; the POST is only ever
+ * sent with a known id, from a tap that happened after the row arrived.
  */
 
 // ── presentation tables (the client keeps these — grid.ts:46-48) ─────────────
@@ -160,7 +158,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [justSigned, setJustSigned] = useState(false)
   const [signError, setSignError] = useState<string | null>(null)
   /** Confirm tapped while the sheet list was still landing — see the header note. */
-  const [signQueued, setSignQueued] = useState(false)
 
   // ── the wired toolbar catalogues (PD-286): first site / first department ──
   const sitesQuery = useSites()
@@ -242,7 +239,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setDrafts({})
     setJustSigned(false)
     setSignError(null)
-    setSignQueued(false)
     setEditing(null)
   }, [deferredDepartmentId, date])
 
@@ -480,38 +476,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           onError: (err) => setSignError(err.messageAr || err.messageEn || 'تعذّر توقيع الكشف'),
         },
       )
-    } else if (sheetsQuery.isPending) {
-      setSignQueued(true) // the list is still landing — the effect below fires it
     } else {
+      // Unreachable from the UI (the buttons are disabled until `sheet` is known) — kept as
+      // the belt-and-braces refusal so a stale closure can never post to an unknown id.
       setSignError('لا كشف لهذا اليوم بعد')
     }
   }
-  useEffect(() => {
-    if (!signQueued) return
-    if (!sheet) {
-      // The list settled with no row (a 404 until P3-T27 lands, or an empty day): the armed
-      // intent must not hang on «جارٍ الإرسال…» — release it with the same message the
-      // already-settled path gives.
-      if (!sheetsQuery.isPending) {
-        setSignQueued(false)
-        setSignError(sheetsQuery.isError ? (sheetsQuery.error.messageAr || sheetsQuery.error.messageEn || 'تعذّر تحميل كشف اليوم') : 'لا كشف لهذا اليوم بعد')
-      }
-      return
-    }
-    setSignQueued(false)
-    signSheet.mutate(
-      { id: sheet.id, body: { signed_by: null, note: null } },
-      {
-        onSuccess: () => {
-          setJustSigned(true)
-          setSignOffOpen(false)
-          flash('تم اعتماد الكشف وتوقيعه — أُقفل عن التعديل المباشر (DS-59).')
-        },
-        onError: (err) => setSignError(err.messageAr || err.messageEn || 'تعذّر توقيع الكشف'),
-      },
-    )
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signQueued, sheet, sheetsQuery.isPending, sheetsQuery.isError])
+  /** PD-291: the sign action is offered only once the day's sheet row is known. */
+  const sheetReady = sheet !== null
+  const sheetHint = sheetsQuery.isError
+    ? (sheetsQuery.error.messageAr || sheetsQuery.error.messageEn || 'تعذّر تحميل كشف اليوم')
+    : !deferredDepartmentId || sheetsQuery.isPending
+      ? 'جارٍ تحميل كشف اليوم…'
+      : !sheet
+        ? 'لا كشف لهذا اليوم بعد'
+        : null
 
   /** DS-55 — F2 edits the focused (or first editable) row, Enter walks to the next. */
   const [focusContract, setFocusContract] = useState<string | null>(null)
@@ -557,13 +536,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Button
             variant="primary" touch icon={<CheckCheck className="w-4 h-4" />}
             onClick={() => { setSignError(null); setSignOffOpen(true) }}
-            disabled={(sheetsQuery.isSuccess && !sheet) || signSheet.isPending}
-            title={sheetsQuery.isSuccess && !sheet ? 'لا كشف لهذا اليوم بعد' : undefined}
+            disabled={!sheetReady || signSheet.isPending}
+            title={sheetHint ?? undefined}
           >
             اعتماد وتوقيع الكشف اليومي
           </Button>
-          {sheetsQuery.isSuccess && !sheet && (
-            <span className="text-[11px] text-slate-500 font-semibold">لا كشف لهذا اليوم بعد</span>
+          {sheetHint && (
+            <span className="text-[11px] text-slate-500 font-semibold">{sheetHint}</span>
           )}
         </span>
       )}
@@ -858,8 +837,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={(
           <>
             <Button variant="secondary" touch onClick={() => setSignOffOpen(false)} disabled={signSheet.isPending}>تراجع</Button>
-            <Button variant="success" touch icon={<CheckCircle2 className="w-4 h-4" />} onClick={confirmSignOff} disabled={signSheet.isPending}>
-              {signSheet.isPending || signQueued ? 'جارٍ الإرسال…' : 'تأكيد وتوقيع الكشف'}
+            <Button variant="success" touch icon={<CheckCircle2 className="w-4 h-4" />} onClick={confirmSignOff} disabled={signSheet.isPending || !sheetReady}>
+              {signSheet.isPending ? 'جارٍ الإرسال…' : 'تأكيد وتوقيع الكشف'}
             </Button>
           </>
         )}
@@ -875,11 +854,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <p className="text-[11px] text-slate-600 leading-relaxed">
           بالضغط على «تأكيد وتوقيع»، يُرسَل التوقيع إلى الخادم ويُقفل الكشف عن التعديل المباشر فور تأكيده (DS-59) — إلا بطلب استرجاع رسمي.
         </p>
-        {signQueued && (
-          <Callout tone="blue" title="بانتظار كشف اليوم">
-            طلب التوقيع مسجَّل وسيُرسَل فور وصول صف الكشف من الخادم.
-          </Callout>
-        )}
         {signError && (
           <Callout tone="red" title="تعذّر التوقيع" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
             {signError}

@@ -647,14 +647,27 @@ describe('T-2 marks an out-of-roster day distinctly and does not accept it by de
 // ── 3. signing is a server act (spec.md §4 line 453; sync.ts:409-417; DS-59; PD-143) ────────
 
 describe('T-2 signs through the server, not a local flag', () => {
-  function openSignOffAndConfirm() {
-    fireEvent.click(screen.getByRole('button', { name: 'اعتماد وتوقيع الكشف اليومي' }))
+  /**
+   * PD-291 (owner's ruling, P3-T15): the sign button is DISABLED until the day's sheet row
+   * has arrived from `GET /api/daily-sheets` — so the helper waits for it to become enabled
+   * (the file's own 500 ms style) before tapping. A tap on a disabled button is not a sign.
+   */
+  async function openSignOffAndConfirm() {
+    const signButton = await waitFor(
+      () => {
+        const button = screen.getByRole('button', { name: 'اعتماد وتوقيع الكشف اليومي' }) as HTMLButtonElement
+        if (button.disabled) throw new Error("the sign button is still disabled — the day's sheet row has not arrived (PD-291)")
+        return button
+      },
+      { timeout: 500 },
+    )
+    fireEvent.click(signButton)
     fireEvent.click(screen.getByRole('button', { name: /^تأكيد وتوقيع الكشف/ }))
   }
 
   it('posts to POST /api/daily-sheets/{id}/sign with an Idempotency-Key', async () => {
     mount()
-    openSignOffAndConfirm()
+    await openSignOffAndConfirm()
 
     const [signCall] = await waitFor(() => {
       const posts = callsTo('POST', /^\/api\/daily-sheets\/[^/]+\/sign$/)
@@ -693,7 +706,7 @@ describe('T-2 signs through the server, not a local flag', () => {
       'the sheet reads as locked before anyone has signed it',
     ).toHaveLength(0)
 
-    openSignOffAndConfirm()
+    await openSignOffAndConfirm()
 
     // The badge must be provably tied to a REQUEST landing, not to the click alone — the
     // prototype's `confirmSignOff()` (T02DailySheet.tsx:278-283) already flips `signed` to
@@ -740,7 +753,7 @@ describe('T-2 signs through the server, not a local flag', () => {
       },
     })
     mount()
-    openSignOffAndConfirm()
+    await openSignOffAndConfirm()
 
     // Wait for the (mocked) refusal to actually have been SENT before checking the badge
     // is absent — a synchronous check right after the click (the shape this test had
