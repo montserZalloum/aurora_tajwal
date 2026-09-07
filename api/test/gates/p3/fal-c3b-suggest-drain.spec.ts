@@ -232,16 +232,16 @@ describe('fal-c3b-suggest-drain.spec.ts — P3-FAL-C3b-09/-10 (§2.10, grid.ts:6
       // both would be outstanding before any roster change. B's seed-time pair is marked
       // consumed for THIS consumer through rostering's own surface — the fixture creates the
       // SUBJECT («only A's pair is outstanding»), never the outcome (A's flag, B's row image,
-      // the count are all the drain's). Not a pre-drain: `rostering_refresh_consumption` is
-      // keyed (contract, period, consumer) with `ON CONFLICT DO NOTHING` and
-      // `outstandingRefreshPairs` is a plain NOT EXISTS (`projections/drain.ts:35-52`), so a
-      // pair once consumed is NEVER outstanding again for that period, whatever is enqueued
-      // later — a pre-drain here would leave A's later flip invisible too.
-      await inTransaction((tx) =>
-        markRefreshConsumed(tx, REFRESH_CONSUMERS.attendanceOutOfRoster, [
-          { employment_contract_id: b.id, period: PERIOD },
-        ]),
-      )
+      // the count are all the drain's). The pair is READ off `outstandingRefreshPairs`, never
+      // hand-built, so the mark carries the generation the queue row actually holds (PD-281:
+      // the first cut of this file wrote a literal without one — and its comment asserted the
+      // pre-0309 «once consumed, never outstanding again», which PD-281 found was the defect).
+      await inTransaction(async (tx) => {
+        const outstanding = await outstandingRefreshPairs(tx, REFRESH_CONSUMERS.attendanceOutOfRoster)
+        const bPair = outstanding.filter((pair) => pair.employment_contract_id === b.id && pair.period === PERIOD)
+        expect(bPair, 'premise: B\'s seed-time pair is outstanding before it is marked').toHaveLength(1)
+        await markRefreshConsumed(tx, REFRESH_CONSUMERS.attendanceOutOfRoster, bPair)
+      })
       return { contractA: a.id, contractB: b.id, patternA: coverA.patternId, recordA: recordA.id, recordB: recordB.id }
     }
 

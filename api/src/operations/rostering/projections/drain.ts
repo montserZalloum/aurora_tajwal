@@ -21,30 +21,36 @@ export const REFRESH_CONSUMERS = {
 } as const
 export type RefreshConsumer = (typeof REFRESH_CONSUMERS)[keyof typeof REFRESH_CONSUMERS]
 
-export type RefreshPair = { employment_contract_id: string; period: string }
+export type RefreshPair = { employment_contract_id: string; period: string; generation: number }
 
 /**
- * The (contract, period) pairs this consumer has not yet finished with.
+ * The (contract, period) pairs this consumer has not yet finished with, WITH the generation
+ * each pair is currently at (PD-281, P3-FIX-09).
  *
- * An ANTI-JOIN against `rostering_refresh_consumption`, not a flag on the queue row: the
- * queue row is one fact («this pair got dirty») and how many readers have dealt with it is
- * a different fact with a different cardinality. `rostering_refresh_consumer` is a registry
- * with a foreign key, so a typo in a consumer name is an error at the first drain rather
- * than a consumer that appears to have nothing outstanding forever.
+ * A comparison against `rostering_refresh_consumption.consumed_generation`, not a plain
+ * anti-join: the queue row is one fact («this pair is dirty as of generation N») and how many
+ * readers have caught up to N is a different fact with a different cardinality per consumer.
+ * `q.generation > COALESCE(consumed_generation, 0)` is what makes a pair outstanding again
+ * after a consumer has already consumed an EARLIER generation of it — a plain `NOT EXISTS`
+ * can only ever say "never consumed," which is true at most once in a pair's life. See
+ * `drainRefreshQueue`'s header below for why that was the defect. `rostering_refresh_consumer`
+ * is a registry with a foreign key, so a typo in a consumer name is an error at the first
+ * drain rather than a consumer that appears to have nothing outstanding forever.
  */
 export async function outstandingRefreshPairs(
   tx: Tx,
   consumer: RefreshConsumer,
 ): Promise<RefreshPair[]> {
   const { rows } = await tx.query<RefreshPair>(
-    `SELECT q.employment_contract_id, q.period
+    `SELECT q.employment_contract_id, q.period, q.generation
        FROM rostering_projection_refresh_queue q
-      WHERE NOT EXISTS (
-              SELECT 1
-                FROM rostering_refresh_consumption c
-               WHERE c.employment_contract_id = q.employment_contract_id
-                 AND c.period = q.period
-                 AND c.consumer = $1
+      WHERE q.generation > COALESCE(
+              (SELECT c.consumed_generation
+                 FROM rostering_refresh_consumption c
+                WHERE c.employment_contract_id = q.employment_contract_id
+                  AND c.period = q.period
+                  AND c.consumer = $1),
+              0
             )`,
     [consumer],
   )
@@ -52,11 +58,22 @@ export async function outstandingRefreshPairs(
 }
 
 /**
- * Records that this consumer is finished with exactly these pairs.
+ * Records that this consumer is finished with exactly these pairs, AT the generation each was
+ * read at.
  *
- * `ON CONFLICT DO NOTHING` rather than an upsert: a second mark is not new information, and
- * the FIRST `consumed_at` is the one somebody debugging a stale number wants to read. Still
- * a status row and never a DELETE — the app role has no DELETE grant anywhere (INV-10).
+ * `ON CONFLICT … DO UPDATE SET consumed_generation = GREATEST(existing, EXCLUDED.…)` rather
+ * than `DO NOTHING` (PD-281): a second drain that only ever re-marks the SAME generation must
+ * be a no-op — the `GREATEST` makes that true without a round trip to check first — but a
+ * pair the caller read at a NEWER generation than this consumer had previously consumed must
+ * advance, or the pair would look outstanding forever despite having just been served.
+ * `consumed_at` only moves when the generation actually advances, for the same reason 0205
+ * gave it a marker in the first place: it is the timestamp somebody debugging a stale number
+ * reads, and a no-op re-mark of an unchanged generation is not new information for them
+ * either. `generation` is REQUIRED on `RefreshPair`, deliberately: a caller may never mark a
+ * pair consumed without the generation it actually read it at — a default would let a
+ * hand-built pair silently under-claim (and reopen a served pair) or over-claim (and hide a
+ * write it never saw). Still a status row and never a DELETE — the app role has no DELETE
+ * grant anywhere (INV-10).
  */
 export async function markRefreshConsumed(
   tx: Tx,
@@ -65,13 +82,24 @@ export async function markRefreshConsumed(
 ): Promise<void> {
   if (pairs.length === 0) return
   await tx.query(
-    `INSERT INTO rostering_refresh_consumption (employment_contract_id, period, consumer)
-     SELECT * FROM unnest($1::text[], $2::text[], $3::text[])
-     ON CONFLICT DO NOTHING`,
+    `INSERT INTO rostering_refresh_consumption
+       (employment_contract_id, period, consumer, consumed_generation)
+     SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::int[])
+     ON CONFLICT (employment_contract_id, period, consumer) DO UPDATE
+       SET consumed_generation = GREATEST(
+             rostering_refresh_consumption.consumed_generation,
+             EXCLUDED.consumed_generation
+           ),
+           consumed_at = CASE
+             WHEN EXCLUDED.consumed_generation > rostering_refresh_consumption.consumed_generation
+               THEN now()
+             ELSE rostering_refresh_consumption.consumed_at
+           END`,
     [
       pairs.map((pair) => pair.employment_contract_id),
       pairs.map((pair) => pair.period),
       pairs.map(() => consumer),
+      pairs.map((pair) => pair.generation),
     ],
   )
 }
@@ -119,31 +147,38 @@ export async function markRefreshConsumed(
  * future "optimisation" will want to try the same shortcut:
  *
  *   Every enqueue trigger inserts with `ON CONFLICT (employment_contract_id, period) DO
- *   NOTHING` (0201). That means a row's `enqueued_at` and `reason` are frozen at whichever
- *   write FIRST dirtied that pair — a SECOND, later write to the SAME pair leaves NO trace
- *   at the row level: no new row, no updated timestamp, no updated reason (0205's
- *   `consumed_at` does not change this — `ON CONFLICT DO NOTHING` still fires and still
- *   touches nothing on a pair that is outstanding-but-not-yet-consumed). So any filter built
- *   from a row's own metadata ("only rows newer than my transaction's start", "only rows
- *   whose reason matches what I could have caused") cannot tell "a pair I am re-dirtying,
- *   that happens to already be queued from earlier" apart from "a pair that has nothing to
- *   do with me" — both look like "a pre-existing row I did not just insert." And the FIRST
- *   case is not an edge case here: `test/gates/p2/holiday-change-…`'s own `beforeEach` seeds
- *   a `pattern_assignment` for `world.contractId` covering July BEFORE the test's `POST
- *   /api/holidays` runs, which the assignment's own enqueue trigger already queued — so the
- *   holiday's `pattern_day` update hits that same `ON CONFLICT DO NOTHING` and a "my
- *   transaction only" drain finds nothing and fails the gate this task exists to turn green
- *   ("refreshed the projection itself — nobody called the refresh by hand"). A
- *   transaction-scoped drain is not a smaller correct answer; it is a different, wrong one
- *   that happens to pass the cases that never share a pair across two writes.
+ *   UPDATE SET generation = generation + 1, enqueued_at = now(), reason = EXCLUDED.reason`
+ *   (0201, re-created by `0309_refresh_queue_generation.sql` per PD-281). A SECOND write to
+ *   the same pair therefore DOES leave a trace now — a bumped `generation` — and a filter
+ *   COULD be built on it ("only pairs whose generation moved since my transaction's own
+ *   read"). That would in fact catch `test/gates/p2/holiday-change-…`'s case: its
+ *   `beforeEach` seeds a `pattern_assignment` for `world.contractId` covering July BEFORE the
+ *   test's `POST /api/holidays` runs, and the assignment's own enqueue trigger's generation
+ *   bump on that pair predates the holiday transaction's own start. The reason this file
+ *   still does not scope to "mine" is a different one: the pair another, CONCURRENT
+ *   transaction dirtied must be caught too, and no filter framed in terms of "since my
+ *   transaction started" can distinguish "dirtied by someone else, before me" (must refresh)
+ *   from "dirtied by someone else, and already refreshed by them" (must not re-do the work,
+ *   merely uneconomical) without itself becoming the anti-join this file already runs. A
+ *   generation delta is also not a count of writes to weight that decision by: one
+ *   `UPDATE pattern_assignment` fires BOTH `pattern_assignment_enqueue_update` (NEW table)
+ *   and `pattern_assignment_enqueue_update_old` (OLD table, 0201:237-240) as two separate
+ *   statement triggers, so a single UPDATE can advance one pair's `generation` by 2 — "the
+ *   generation moved" answers "was this pair dirtied," never "by how many logical writes."
  *
  *   So this reads and refreshes EVERY outstanding pair, unconditionally — never scoped to
  *   "mine." `refreshProjection` is a pure recompute, never incremental, so re-refreshing a
- *   pair someone else already enqueued is wasteful, never wrong, and 0205's `consumed_at` is
- *   what keeps that waste bounded now: a row is read and marked at most once across its
- *   whole life, so the backlog this file's first version measured at ~11,400 undrainable
- *   rows (see `generator/yearly-plan.ts`'s own history note) cannot recur — each row is
- *   consumed the first time any drain reaches it and never read again.
+ *   pair someone else already enqueued is wasteful, never wrong, and comparing generations
+ *   (`outstandingRefreshPairs`, `markRefreshConsumed`, both above) is what keeps that waste
+ *   bounded: a row is read and marked consumed AT MOST ONCE PER GENERATION, not — as this
+ *   comment used to claim — "at most once across its whole life." That claim was PD-281's
+ *   defect: 0205's `consumed_at` and 0298's per-consumer consumption row could each only ever
+ *   record ONE service of a pair, so a later write that re-dirtied an already-consumed pair
+ *   left every consumer believing it was still served. `generation`/`consumed_generation`
+ *   fix that by making "served" a claim about a SPECIFIC version of the pair rather than
+ *   about the pair's identity — a row is still consumed at most once per generation it is
+ *   ever enqueued at, so the backlog this file's first version measured at ~11,400
+ *   undrainable rows (see `generator/yearly-plan.ts`'s own history note) still cannot recur.
  *
  * RECURSION. `refreshProjection` writes only `rostering_projection`, and migration 0201
  * defines its enqueue triggers on `pattern_assignment`, `transition_day_override`,

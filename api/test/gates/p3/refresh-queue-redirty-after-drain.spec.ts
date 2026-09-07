@@ -3,7 +3,7 @@ import type { Agent } from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { drainAttendanceOutOfRoster } from '../../../src/operations/attendance/index.js'
 import { REFRESH_CONSUMERS, outstandingRefreshPairs } from '../../../src/operations/rostering/index.js'
-import { drainRefreshQueue } from '../../../src/operations/rostering/projections/drain.js'
+import { drainRefreshQueue, markRefreshConsumed } from '../../../src/operations/rostering/projections/drain.js'
 import { inTransaction, withTransaction } from '../../../src/platform/db/tx.js'
 import { seedContractFixture, seedOrgFixture } from '../../fixtures/p1/index.js'
 import {
@@ -213,6 +213,89 @@ describe('P3-FIX-09 / PD-281 · a drained pair must become outstanding again whe
       expect(
         await outstandingFor(REFRESH_CONSUMERS.attendanceOutOfRoster, world.contractId),
         'the attendance consumer must see the month dirtied again after its own drain (PD-281)',
+      ).toBe(true)
+    })
+  })
+
+  describe('1b · the mark records the generation it READ, and never lowers one (PD-281; drain.ts markRefreshConsumed)', () => {
+    it('a mark at an OLDER generation than the one already recorded is a no-op — GREATEST, never a plain overwrite', async () => {
+      const world = await buildWorld()
+      await seedAssignmentFixture({
+        employmentContractId: world.contractId,
+        departmentId: world.departmentId,
+        rosterPatternId: world.patternId,
+        validFrom: JULY_START,
+        validTo: AUGUST_START,
+      })
+      // Dirty it a second time so the queue row sits at generation 2, then consume at 2.
+      await seedPatternDays(world.patternId, [{ date: dateOf(JULY, 10), day_kind: 'rest', seconds: 0, shift_type_id: null }])
+      const read = await withTransaction((tx) => outstandingRefreshPairs(tx, REFRESH_CONSUMERS.rosteringProjection))
+      const pair = read.find((row) => row.employment_contract_id === world.contractId)
+      expect(pair, 'premise: the pair is outstanding').toBeDefined()
+      if (!pair) return
+      expect(pair.generation, 'premise: two dirtying writes → generation 2').toBe(2)
+      await withTransaction((tx) => markRefreshConsumed(tx, REFRESH_CONSUMERS.rosteringProjection, [pair]))
+      expect(await outstandingFor(REFRESH_CONSUMERS.rosteringProjection, world.contractId)).toBe(false)
+
+      // A stale mark — the same pair at generation 1 — must not reopen the pair: a plain
+      // `SET consumed_generation = EXCLUDED` would write 1 under a generation-2 row and make
+      // the month outstanding again for nothing (the kill for `GREATEST`).
+      await withTransaction((tx) =>
+        markRefreshConsumed(tx, REFRESH_CONSUMERS.rosteringProjection, [{ ...pair, generation: 1 }]),
+      )
+      expect(
+        await outstandingFor(REFRESH_CONSUMERS.rosteringProjection, world.contractId),
+        'a lower generation never overwrites a higher one',
+      ).toBe(false)
+    })
+
+    it('a write that lands BETWEEN the read and the mark is not lost: the mark records the generation read, not the current one', async () => {
+      const world = await buildWorld()
+      await seedAssignmentFixture({
+        employmentContractId: world.contractId,
+        departmentId: world.departmentId,
+        rosterPatternId: world.patternId,
+        validFrom: JULY_START,
+        validTo: AUGUST_START,
+      })
+      expect(await outstandingFor(REFRESH_CONSUMERS.rosteringProjection, world.contractId)).toBe(true)
+
+      // One transaction reads the outstanding pairs (generation 1), then — on a SECOND
+      // connection that commits on its own (`seedPatternDays` writes through `ownerPool()`) —
+      // the month is dirtied again (generation 2), and only then does the first transaction
+      // mark what it read. A mark that recorded the CURRENT generation (a subquery on the
+      // queue row) would write 2 and hide the second write; recording the generation READ
+      // writes 1, and `2 > 1` keeps the month outstanding (drain.ts's own «marks exactly the
+      // rows this drain just read» claim, pinned).
+      await withTransaction(async (tx) => {
+        const read = await outstandingRefreshPairs(tx, REFRESH_CONSUMERS.rosteringProjection)
+        const mine = read.filter((row) => row.employment_contract_id === world.contractId)
+        expect(mine, 'premise: exactly the one July pair').toHaveLength(1)
+        expect(mine[0]?.generation).toBe(1)
+        await seedPatternDays(world.patternId, [{ date: dateOf(JULY, 10), day_kind: 'rest', seconds: 0, shift_type_id: null }])
+        await markRefreshConsumed(tx, REFRESH_CONSUMERS.rosteringProjection, mine)
+      })
+      expect(
+        await outstandingFor(REFRESH_CONSUMERS.rosteringProjection, world.contractId),
+        'the write between read and mark must leave the month outstanding (PD-281)',
+      ).toBe(true)
+
+      // The same race on the UPDATE path: a consumption row now exists (generation 1), the
+      // pair is outstanding at 2; read it, let a THIRD write land (generation 3), then mark
+      // what was read (2). A mark that recorded the current generation would write 3 here
+      // through the `DO UPDATE` branch and hide the third write — the first half of this
+      // case only reaches the plain INSERT branch (the kill pass found the difference).
+      await withTransaction(async (tx) => {
+        const read = await outstandingRefreshPairs(tx, REFRESH_CONSUMERS.rosteringProjection)
+        const mine = read.filter((row) => row.employment_contract_id === world.contractId)
+        expect(mine, 'premise: still the one July pair').toHaveLength(1)
+        expect(mine[0]?.generation, 'premise: the second write left it at generation 2').toBe(2)
+        await seedPatternDays(world.patternId, [{ date: dateOf(JULY, 11), day_kind: 'rest', seconds: 0, shift_type_id: null }])
+        await markRefreshConsumed(tx, REFRESH_CONSUMERS.rosteringProjection, mine)
+      })
+      expect(
+        await outstandingFor(REFRESH_CONSUMERS.rosteringProjection, world.contractId),
+        'the third write, between the second read and its mark, must leave the month outstanding too (the DO UPDATE branch)',
       ).toBe(true)
     })
   })

@@ -107,8 +107,9 @@ describe('P3-T00a · the refresh queue is drained per consumer', () => {
     expect(await outstandingFor(REFRESH_CONSUMERS.attendanceOutOfRoster)).toBe(0)
     expect(await outstandingFor(REFRESH_CONSUMERS.rosteringProjection)).toBe(await queueDepth())
 
-    // ON CONFLICT DO NOTHING: marking twice must not raise, and must not move the first
-    // `consumed_at` — that timestamp is what somebody debugging a stale number reads.
+    // Marking twice at the SAME generation must not raise, and must not move the first
+    // `consumed_at` — that timestamp is what somebody debugging a stale number reads (since
+    // 0309 the mark is an upsert on `consumed_generation`; an unchanged generation is a no-op).
     const { rows: first } = await ownerPool().query<{ consumed_at: string }>(
       `SELECT min(consumed_at)::text AS consumed_at FROM rostering_refresh_consumption
         WHERE employment_contract_id = $1 AND consumer = $2`,
