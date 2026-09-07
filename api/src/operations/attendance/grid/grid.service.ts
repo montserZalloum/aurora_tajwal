@@ -129,12 +129,29 @@ type BuiltRow = {
   matloubSeconds: number | null
 }
 
-async function buildGridResponse(ctx: ScopeContext, query: GridQuery): Promise<GridResponse> {
+/**
+ * The one walk `grid()` and `orderedGridContracts()` both need: the department's contracts
+ * in rendered order, each carrying the full `BuiltRow` (cells, `hasException`, totals) —
+ * everything `buildGroups` and `buildGridResponse`'s own totals loop read. Extracted (PD-264)
+ * so paste's row-order matching (`grid/paste.service.ts`) walks the SAME query, the SAME
+ * `hasException` rule and the SAME `buildGroups` grouping `grid()` renders with, rather than
+ * a second implementation that could silently part from it.
+ */
+async function loadBuiltGridRows(
+  ctx: ScopeContext,
+  departmentId: string,
+  period: string,
+): Promise<{
+  built: BuiltRow[]
+  departmentNameAr: string
+  daysInMonth: number
+  records: RecordDbRow[]
+}> {
   const pool = appPool()
-  const { start, end, lastDay, daysInMonth } = periodBounds(query.period)
+  const { start, end, lastDay, daysInMonth } = periodBounds(period)
 
   const departmentQuery = scopedByLegalEntity(
-    { text: 'SELECT name_ar FROM department WHERE id = $1', values: [query.department] },
+    { text: 'SELECT name_ar FROM department WHERE id = $1', values: [departmentId] },
     ctx,
     'legal_entity_id',
   )
@@ -156,7 +173,7 @@ async function buildGridResponse(ctx: ScopeContext, query: GridQuery): Promise<G
            AND ec.effective_from < $3
            AND (ec.effective_to IS NULL OR ec.effective_to > $2)
       `,
-      values: [query.department, start, end],
+      values: [departmentId, start, end],
     },
     ctx,
     'ec.legal_entity_id',
@@ -183,7 +200,7 @@ async function buildGridResponse(ctx: ScopeContext, query: GridQuery): Promise<G
   const [roster, records, sheetsByDate] = await Promise.all([
     rosterDays(contractIds, start, lastDay, 'payroll'),
     fetchRecords(pool, ctx, contractIds, start, lastDay),
-    fetchDailySheetStatuses(pool, ctx, query.department, start, lastDay),
+    fetchDailySheetStatuses(pool, ctx, departmentId, start, lastDay),
   ])
   const recordIds = records.map((record) => record.id)
   const adjustments = await fetchAdjustments(pool, recordIds)
@@ -194,15 +211,70 @@ async function buildGridResponse(ctx: ScopeContext, query: GridQuery): Promise<G
   const built: BuiltRow[] = contractRows.map((contract) =>
     buildRow(
       contract,
-      query.department,
+      departmentId,
       departmentNameAr,
-      query.period,
+      period,
       daysInMonth,
       rosterByContract,
       recordsByContract,
       adjustments,
       sheetsByDate,
     ),
+  )
+
+  return { built, departmentNameAr, daysInMonth, records }
+}
+
+/** One row of `orderedGridContracts`'s answer — the four fields `paste.service.ts`'s position
+ *  matching needs, and nothing a display concern (cells, totals) would add. */
+export type OrderedGridContract = {
+  employment_contract_id: string
+  person_id: string
+  person_name_ar: string
+  job_no: string | null
+}
+
+/**
+ * PD-264: the RENDERED row order — `buildGroups`'s own group-by-group, row-in-group order —
+ * flattened back to one list. This is the order `GET /attendance/grid` puts on screen
+ * (`grid()` below calls `loadBuiltGridRows` too, so there is one walk, not two), and it is
+ * the order `paste.service.ts`'s anchor + block position matching must reproduce: two
+ * different people sharing one `name_ar` interleave under `buildGroups`'s per-person grouping
+ * in a way a bare `ORDER BY person_name_ar, employment_contract_id` over `contractRows` does
+ * not, so approximating this from the SQL order alone is exactly the second implementation
+ * this extraction exists to prevent.
+ */
+export async function orderedGridContracts(
+  ctx: ScopeContext,
+  departmentId: string,
+  period: string,
+  exceptionsOnly: boolean,
+): Promise<OrderedGridContract[]> {
+  const { built } = await loadBuiltGridRows(ctx, departmentId, period)
+  const groups = buildGroups(built, exceptionsOnly)
+  const byContractId = new Map(built.map((row) => [row.row.employment_contract_id, row]))
+
+  const ordered: OrderedGridContract[] = []
+  for (const group of groups) {
+    for (const row of group.rows) {
+      const source = byContractId.get(row.employment_contract_id)
+      if (!source) continue
+      ordered.push({
+        employment_contract_id: row.employment_contract_id,
+        person_id: source.personId,
+        person_name_ar: source.personNameAr,
+        job_no: source.jobNo,
+      })
+    }
+  }
+  return ordered
+}
+
+async function buildGridResponse(ctx: ScopeContext, query: GridQuery): Promise<GridResponse> {
+  const { built, departmentNameAr, daysInMonth, records } = await loadBuiltGridRows(
+    ctx,
+    query.department,
+    query.period,
   )
 
   const groups = buildGroups(built, query.exceptions_only)

@@ -1,3 +1,4 @@
+import { REFRESH_CONSUMERS, markRefreshConsumed, outstandingRefreshPairs } from '../../rostering/index.js'
 import type { Tx } from '../../../platform/db/tx.js'
 
 /**
@@ -25,17 +26,44 @@ import type { Tx } from '../../../platform/db/tx.js'
  * pairs outstanding for the next attempt.
  */
 export async function drainAttendanceOutOfRoster(tx: Tx): Promise<number> {
-  return notImplemented('drainAttendanceOutOfRoster', 'P3-T11c', { tx })
-}
+  const pairs = await outstandingRefreshPairs(tx, REFRESH_CONSUMERS.attendanceOutOfRoster)
+  if (pairs.length === 0) return 0
 
-/**
- * The one place this file's own signature with no body yet says so.
- *
- * It THROWS rather than returning a plausible empty value, and it names the task that owes
- * the implementation. The alternative — a body that returns `0` — is how a control comes to
- * be present, green and dead, which is the defect phase 1 found six times and wrote its
- * whole handoff about.
- */
-function notImplemented(what: string, task: string, _arguments: unknown): never {
-  throw new Error(`${what} is not implemented yet — ${task} owes it (operations/attendance/grid/out-of-roster-drain.ts)`)
+  // The rows this batch of pairs covers, and their flag BEFORE the refresh — read first, in
+  // its own round trip, because the trigger below fires as an AFTER STATEMENT trigger and its
+  // write is not reliably visible to a later part of the SAME statement (a data-modifying CTE
+  // gives no such guarantee; two statements do).
+  const { rows: targets } = await tx.query<{ id: string; out_of_roster: boolean }>(
+    `SELECT ar.id, ar.out_of_roster
+       FROM attendance_record ar
+       JOIN unnest($1::text[], $2::text[]) AS pair(employment_contract_id, period)
+         ON pair.employment_contract_id = ar.employment_contract_id
+        AND ar.entry_date >= to_date(pair.period || '-01', 'YYYY-MM-DD')
+        AND ar.entry_date <  to_date(pair.period || '-01', 'YYYY-MM-DD') + interval '1 month'`,
+    [pairs.map((pair) => pair.employment_contract_id), pairs.map((pair) => pair.period)],
+  )
+
+  if (targets.length > 0) {
+    // A benign UPDATE — it changes nothing itself — fired purely to re-enter 0301's
+    // `attendance_record_out_of_roster_update` AFTER STATEMENT trigger
+    // (`attendance_set_out_of_roster()`), which recomputes `out_of_roster` from
+    // `rostering_day()` for exactly the rows this statement touches. That trigger is the
+    // ONLY thing that may write this column (PD-109); this drain never computes the flag
+    // itself, or it would be a second implementation of the override-first precedence PD-118
+    // exists to prevent.
+    await tx.query(`UPDATE attendance_record SET updated_at = now() WHERE id = ANY($1::text[])`, [
+      targets.map((row) => row.id),
+    ])
+  }
+
+  await markRefreshConsumed(tx, REFRESH_CONSUMERS.attendanceOutOfRoster, pairs)
+
+  if (targets.length === 0) return 0
+
+  const { rows: after } = await tx.query<{ id: string; out_of_roster: boolean }>(
+    `SELECT id, out_of_roster FROM attendance_record WHERE id = ANY($1::text[])`,
+    [targets.map((row) => row.id)],
+  )
+  const afterById = new Map(after.map((row) => [row.id, row.out_of_roster]))
+  return targets.filter((row) => afterById.get(row.id) !== row.out_of_roster).length
 }
