@@ -7,11 +7,13 @@ import type {
   ManualPairResult,
   PairConfidence,
   PairingMethod,
+  PersonListRow,
   PunchEventRow,
   PunchListResponse,
   PunchPairRow,
   PunchState,
 } from '@tajwal/contracts'
+import type { ReasonCodeRow } from '../../src/api/identity'
 import T06PunchInspector from '../../src/pages/attendance/T06PunchInspector'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
@@ -172,6 +174,21 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  * are not exercised — the corpus fixes ناجح's `biotime_id` (10), not an internal
  * `person` id, and the query's `person` param is asserted only to be PRESENT
  * (`punch.ts:480`), never to equal a value this file would have to invent.
+ *
+ * ## P3-T16 edit — the toolbar catalogue fixtures (PD-286, `DECISIONS.md:572`)
+ *
+ * `mount()` now serves `GET /persons` (one `PersonListRow`, `id: NAJEH_PERSON_ID`,
+ * `master_job_number: '10'`, `name_ar: 'ناجح'` — the «الموظف» select's own source, first
+ * row pre-selected) and `GET /reason-codes` (one `ReasonCodeRow`, `id: 'RC-01'`, domain
+ * `attendance_correction` — the id is an OPAQUE STRING this file invented for the fixture,
+ * not a corpus fact; the manual-pairing tests below already document «سبب التعديل»
+ * resolving to it as the picker's first, pre-selected row). No assertion below moved —
+ * every test still gates on the wired `GET /api/punches` request, exactly as before; the
+ * two new routes exist only so that request can fire at all once T-6 also reads the
+ * server-backed «الموظف» و«سبب التعديل» pickers instead of `packages/seed-data`. No test
+ * in this file drives the «الموظف» select itself (see the Boundaries section above), so no
+ * async `chooseOption`-style helper is needed here — `waitForPunchesRequest` already waits
+ * long enough for both catalogue reads to land before any select/click that would need one.
  */
 
 // ── the screen under test ────────────────────────────────────────────────────
@@ -274,6 +291,10 @@ async function waitForPunchesRequest(date: string): Promise<void> {
 }
 
 function mount() {
+  // PD-286: the wired toolbar's catalogue, served BEFORE render — `serve` unshifts, so
+  // these land AHEAD of the routes a test registered before calling mount().
+  serve('GET', /^\/api\/persons(\?|$)/, { body: { rows: [NAJEH_PERSON_ROW], total_row_count: 1, totals: {} } })
+  serve('GET', /^\/api\/reason-codes/, { body: { rows: [REASON_CODE_ROW], total_row_count: 1, totals: {} } })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
@@ -297,12 +318,27 @@ function dateInput(): HTMLInputElement {
  * label's own wrapping `<div>` so "بصمة الدخول" cannot resolve the "بصمة الخروج"
  * select sitting in a sibling `Field` two lines below it.
  */
-function selectNear(labelText: string): HTMLSelectElement {
-  const label = screen.getByText(labelText)
-  const field = label.closest('div')
-  const select = field?.querySelector('select')
-  if (!select) throw new Error(`no <select> found near the "${labelText}" label`)
-  return select as HTMLSelectElement
+/**
+ * ASYNC (P3-T16 edit — the header's own note: "make that helper await it"): the manual-
+ * pairing selects' own OPTIONS come from `GET /api/punches` (in/out candidates) or
+ * `GET /api/reason-codes`, and `waitForPunchesRequest` only waits for the REQUEST to have
+ * been SENT, never for its response to have rendered — a `fireEvent.change` against a real
+ * value before the matching `<option>` exists sets the underlying `<select>` back to '' per
+ * the HTML spec ("if none of the option elements have that value, set value to the empty
+ * string"), which is indistinguishable from an operator who chose nothing. Waiting for at
+ * least one REAL (non-placeholder) option closes that race for every caller of this helper.
+ */
+async function selectNear(labelText: string): Promise<HTMLSelectElement> {
+  return waitFor(() => {
+    const label = screen.getByText(labelText)
+    const field = label.closest('div')
+    const select = field?.querySelector('select')
+    if (!select) throw new Error(`no <select> found near the "${labelText}" label`)
+    if (select.querySelectorAll('option[value]:not([value=""])').length === 0) {
+      throw new Error(`the <select> near "${labelText}" has no real option yet — its catalogue is still loading`)
+    }
+    return select as HTMLSelectElement
+  })
 }
 
 function punchRowFor(marker: string): HTMLElement {
@@ -353,6 +389,30 @@ function punch(
 // ── ناجح's day: gate.md §3 item 3 / c3's own fixture, typed by hand (see header) ──
 
 const NAJEH_PERSON_ID = 'TEST-PERSON-NAJEH'
+
+/** PD-286's toolbar-catalogue fixtures — see the header's "P3-T16 edit" note. */
+const NAJEH_PERSON_ROW: PersonListRow = {
+  id: NAJEH_PERSON_ID,
+  master_job_number: '10',
+  name_ar: 'ناجح',
+  status: 'active',
+  sites: [],
+  attendance_types: [],
+  tags: [],
+  merged: false,
+}
+const REASON_CODE_ROW: ReasonCodeRow = {
+  id: 'RC-01',
+  domain: 'attendance_correction',
+  code: 'RC-01',
+  name_ar: 'سبب اختبار T-6',
+  name_en: null,
+  requires_note: false,
+  requires_approval: false,
+  created_at: '2020-01-01T00:00:00+03:00',
+  retired_at: null,
+}
+
 const NAJEH_DATE = '2026-07-31'
 const NAJEH_IN_ID = 'EVT-NAJEH-IN'
 const NAJEH_OUT_ID = 'EVT-NAJEH-OUT'
@@ -699,8 +759,8 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
     mount()
     await waitForPunchesRequest(UNPAIRED_DATE)
 
-    fireEvent.change(selectNear('بصمة الدخول'), { target: { value: UNPAIRED_IN_ID } })
-    fireEvent.change(selectNear('بصمة الخروج'), { target: { value: UNPAIRED_OUT_ID } })
+    fireEvent.change(await selectNear('بصمة الدخول'), { target: { value: UNPAIRED_IN_ID } })
+    fireEvent.change(await selectNear('بصمة الخروج'), { target: { value: UNPAIRED_OUT_ID } })
     // «سبب التعديل» already carries a non-empty default (REASON_OPTS[0]?.code,
     // T06PunchInspector.tsx:95, resolving to 'RC-01' — seed-data/core.ts:124, the
     // first reason coded `applies: 'تعديل دوام'`) — nothing to change here.
@@ -734,8 +794,8 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
     mount()
     await waitForPunchesRequest(UNPAIRED_DATE)
 
-    fireEvent.change(selectNear('بصمة الدخول'), { target: { value: UNPAIRED_IN_ID } })
-    fireEvent.change(selectNear('بصمة الخروج'), { target: { value: UNPAIRED_OUT_ID } })
+    fireEvent.change(await selectNear('بصمة الدخول'), { target: { value: UNPAIRED_IN_ID } })
+    fireEvent.change(await selectNear('بصمة الخروج'), { target: { value: UNPAIRED_OUT_ID } })
     fireEvent.click(screen.getByRole('button', { name: 'تنفيذ الاقتران اليدوي' }))
 
     const [post] = await waitFor(() => {

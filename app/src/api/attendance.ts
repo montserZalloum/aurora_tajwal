@@ -17,6 +17,7 @@ import type {
   PasteApplyResult,
   PasteDiffPreview,
   PasteInput,
+  PersonMonthResponse,
   SuggestResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
@@ -81,6 +82,11 @@ export type {
   PasteDiffPreview,
   PasteDiffRow,
   PasteInput,
+  PersonDayTotal,
+  PersonMonthContractStrip,
+  PersonMonthDayCell,
+  PersonMonthResponse,
+  PersonMonthTotals,
   SuggestResponse,
   SuggestedFillRow,
 } from '@tajwal/contracts'
@@ -93,6 +99,8 @@ const KEYS = {
   grid: (params: GridParams) =>
     ['attendance', 'grid', params.department ?? null, params.period, params.exceptionsOnly] as const,
   gridsAll: () => ['attendance', 'grid'] as const,
+  personMonth: (person: string | undefined, period: string) =>
+    ['attendance', 'person-month', person ?? null, period] as const,
 }
 
 // ── the grid (T-1) ───────────────────────────────────────────────────────────
@@ -114,6 +122,32 @@ export function useGrid(params: GridParams): UseQueryResult<GridResponse, ApiErr
       queryKey: KEYS.grid(params),
       queryFn: () => api.get<GridResponse>(`/attendance/grid?${search.toString()}`),
       enabled: hasProvider && !!params.department,
+    },
+    client,
+  )
+}
+
+// ── the person's month (T-4) ─────────────────────────────────────────────────
+
+/**
+ * `GET /attendance/person-month?person=&period=` — `personMonthQuerySchema`
+ * (record.ts:918-921), no other query params. Enabled only once a person id is
+ * known; T-4 resolves the typed job number through `usePersonByJobNumber`
+ * (`identity.ts`) first and hands this hook the id it answers with.
+ */
+export function usePersonMonth(
+  person: string | undefined,
+  period: string,
+): UseQueryResult<PersonMonthResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const search = new URLSearchParams()
+  if (person) search.set('person', person)
+  search.set('period', period)
+  return useQuery(
+    {
+      queryKey: KEYS.personMonth(person, period),
+      queryFn: () => api.get<PersonMonthResponse>(`/attendance/person-month?${search.toString()}`),
+      enabled: hasProvider && !!person,
     },
     client,
   )

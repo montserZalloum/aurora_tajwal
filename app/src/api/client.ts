@@ -90,7 +90,11 @@ async function request<T>(
     signal: opts.signal,
   }
 
-  if (body !== undefined) {
+  if (body instanceof FormData) {
+    // A multipart body (T-5's file upload): NO content-type header — only the browser's own
+    // fetch knows the boundary it generates for this exact FormData.
+    init.body = body
+  } else if (body !== undefined) {
     headers['content-type'] = 'application/json'
     init.body = JSON.stringify(body)
   }
@@ -146,6 +150,11 @@ async function request<T>(
   return parsed as T
 }
 
+/** `POST` with a `FormData` body — `request()` sends it without a content-type header (above). */
+function requestMultipart<T>(path: string, form: FormData, opts: RequestOptions = {}): Promise<T> {
+  return request<T>('POST', path, form, opts)
+}
+
 export const api = {
   get: <T>(path: string, opts?: RequestOptions) => request<T>('GET', path, undefined, opts),
   post: <T>(path: string, body?: unknown, opts?: RequestOptions) =>
@@ -155,4 +164,6 @@ export const api = {
   patch: <T>(path: string, body?: unknown, opts?: RequestOptions) =>
     request<T>('PATCH', path, body, opts),
   delete: <T>(path: string, opts?: RequestOptions) => request<T>('DELETE', path, undefined, opts),
+  postMultipart: <T>(path: string, form: FormData, opts?: RequestOptions) =>
+    requestMultipart<T>(path, form, opts),
 }

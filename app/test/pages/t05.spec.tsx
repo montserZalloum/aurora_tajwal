@@ -5,11 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   CleaningReportResponse,
   CleaningSummary,
+  DeviceListResponse,
+  DeviceRow,
   ImportBatchListResponse,
   ImportBatchRow,
   ImportResult,
   PunchEventRow,
   QuarantinedPunch,
+  SiteRow,
 } from '@tajwal/contracts'
 import T05ImportConsole from '../../src/pages/attendance/T05ImportConsole'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
@@ -112,6 +115,11 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *
  * ## The SSE fake — the first of its kind in this tree (grepped: no landed spec anywhere
  * under `app/test` stubs `EventSource`)
+ *
+ * RETRACTED by PD-292 (`DECISIONS.md:578`, 7 Sep 2026): the owner chose polling the
+ * cleaning report over SSE for phase 3, so the paragraph below is history, not a live
+ * requirement — `FakeEventSource` is kept only as the tripwire the rewritten "upload →
+ * progress" `describe` block (below) asserts stays at zero instances.
  *
  * CONVENTIONS §4:82: "SSE (`/api/events`) for job progress (payroll runs, imports) and
  * notifications." `api/src/platform/sse.ts` already ships the TRANSPORT (`GET /api/events`,
@@ -524,7 +532,56 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+/** PD-286's upload-dialogue catalogue fixtures — see the header's "P3-T16 edit" note. */
+const JULY_DEVICE_ROW: DeviceRow = {
+  id: JULY_DEVICE_ID,
+  legal_entity_id: 'TAJWAL',
+  serial: 'PHOS-AM-01',
+  name: 'Phosphate — Amman reader 1',
+  model: null,
+  site_id: '01SITE00000000000PHOSAM1',
+  site_name_ar: 'موقع اختبار T-5',
+  location: null,
+  badge_source: 'device',
+  connection: 'pull',
+  ip: null,
+  poll_minutes: 30,
+  has_credentials: true,
+  enrolled_at: '2020-01-01T00:00:00+03:00',
+  retired_at: null,
+  notes: null,
+  created_by: null,
+  created_at: '2020-01-01T00:00:00+03:00',
+}
+const T05_SITE_ROW: SiteRow = {
+  id: '01SITE00000000000PHOSAM1',
+  legal_entity_id: 'TAJWAL',
+  client_id: '01CLIENT000000000000T05',
+  code: 'T05-SITE',
+  name_ar: 'موقع اختبار T-5',
+  name_en: null,
+  geo_label: null,
+  geo_lat: null,
+  geo_lng: null,
+  timezone: 'Asia/Amman',
+  profile_id: null,
+  tone: null,
+  archived_at: null,
+  created_by: null,
+  created_at: '2020-01-01T00:00:00+03:00',
+}
+
 function mount() {
+  // PD-286: the upload dialogue's device/site pickers, served BEFORE render — `serve`
+  // unshifts, so these land AHEAD of the routes a test registered before calling mount().
+  serve('GET', /^\/api\/devices(\?|$)/, () => ({
+    body: {
+      rows: [JULY_DEVICE_ROW],
+      total_row_count: 1,
+      totals: { active: 1, retired: 0, without_credentials: 0, by_connection: { pull: 1, export_file: 0, client_device: 0, none: 0 } },
+    } satisfies DeviceListResponse,
+  }))
+  serve('GET', /^\/api\/sites(\?|$)/, () => ({ body: { rows: [T05_SITE_ROW], total_row_count: 1, totals: {} } }))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
@@ -557,7 +614,12 @@ function openUploadModalIfClosed() {
  * does the same for E-2's document upload) — so the assertions below are about the REQUEST
  * that leaves, not about the shape of the upload dialogue.
  */
-function uploadFile(file: File) {
+/**
+ * PD-291's rule applied to the upload (P3-T16, orchestrator): «بدء المعالجة» is DISABLED until
+ * the device/site catalogue (served by `mount()`) has landed, so the helper waits for the enabled
+ * button before tapping — a tap on a disabled button is not an upload.
+ */
+async function uploadFile(file: File) {
   openUploadModalIfClosed()
   const picker = document.querySelector<HTMLInputElement>('input[type="file"]')
   if (picker) {
@@ -567,8 +629,13 @@ function uploadFile(file: File) {
     })
     fireEvent.change(picker)
   }
-  const [start] = screen.queryAllByRole('button', { name: /^بدء المعالجة/ })
-  if (start) fireEvent.click(start)
+  const start = await waitFor(() => {
+    const [button] = screen.queryAllByRole('button', { name: /^بدء المعالجة/ }) as HTMLButtonElement[]
+    if (!button) throw new Error('the upload modal offers no «بدء المعالجة» button')
+    if (button.disabled) throw new Error('«بدء المعالجة» is still disabled — the device/site catalogue has not landed (PD-291)')
+    return button
+  })
+  fireEvent.click(start)
 }
 
 /**
@@ -657,11 +724,18 @@ describe('the landed prototype (CONVENTIONS §6:98)', () => {
   })
 })
 
-// ── upload → progress arrives over a real stream, never a poll ─────────────────────
-// gate.md §3 item 1 (`gate.md:133`); CONVENTIONS §4:82; spec.md:433,466
+// ── upload → progress by polling the cleaning report (PD-292) ──────────────────────
+// gate.md §3 item 1 (`gate.md:133`); CONVENTIONS §4:82; spec.md:433,466 — SUPERSEDED for
+// phase 3 by the owner's ruling PD-292 (`DECISIONS.md:578`, 7 Sep 2026): T-5 polls
+// `GET /imports/{id}/cleaning-report` every 2s until `status` is terminal, never SSE. The
+// SSE transport (`api/src/platform/sse.ts`) ships with no producer and no progress-event
+// contract for an import (grepped: no `progress`/`job_id` schema anywhere in
+// `packages/contracts`), so honouring the old assertion would have meant building a server
+// route just to satisfy this file. `FakeEventSource` stays as the tripwire proving the
+// polling rewrite below did not quietly grow one back.
 
-describe('upload → progress over SSE (gate.md:133; CONVENTIONS §4:82)', () => {
-  it('posts multipart to POST /api/imports and opens an EventSource at /api/events for the returned job', async () => {
+describe('upload → progress by polling the cleaning report (PD-292 — the owner chose polling over SSE)', () => {
+  it('posts multipart to POST /api/imports and polls GET /api/imports/{id}/cleaning-report for the returned batch until its status is terminal', async () => {
     serve('GET', /^\/api\/imports(\?|$)/, () => ({ body: listOf([]) }))
     serve('POST', /^\/api\/imports$/, () => ({
       body: {
@@ -670,9 +744,10 @@ describe('upload → progress over SSE (gate.md:133; CONVENTIONS §4:82)', () =>
         job_id: JULY_JOB_ID,
       } satisfies ImportResult,
     }))
+    serveReports({ [JULY_BATCH_ID]: JULY_REPORT })
 
     mount()
-    uploadFile(new File(['fixture bytes'], 'Transaction_July_2026.xlsx', { type: XLSX_MIME }))
+    await uploadFile(new File(['fixture bytes'], 'Transaction_July_2026.xlsx', { type: XLSX_MIME }))
 
     const [post] = await waitFor(() => {
       const requests = callsTo('POST', /^\/api\/imports$/)
@@ -704,18 +779,14 @@ describe('upload → progress over SSE (gate.md:133; CONVENTIONS §4:82)', () =>
       'no Idempotency-Key — a double-click on a slow line would open two batches',
     ).toBeTruthy()
 
-    // gate.md:133 — "progress arrives over SSE"; spec.md:433 — "cleaning runs as a job with
-    // SSE progress". Not a spinner with nothing behind it, and not a re-fetch timer.
-    const [source] = await waitFor(() => {
-      if (FakeEventSource.instances.length === 0) {
-        throw new Error(
-          `no EventSource was opened for job ${JULY_JOB_ID} — the console is not consuming ` +
-            '/api/events (CONVENTIONS §4:82)',
-        )
+    // PD-292: progress is POLLED, never SSE. The accepted batch's own cleaning report is
+    // asked for at least once.
+    await waitFor(() => {
+      if (callsTo('GET', new RegExp(`^/api/imports/${JULY_BATCH_ID}/cleaning-report`)).length === 0) {
+        throw new Error('the console never polled the cleaning report for the accepted batch (PD-292)')
       }
-      return FakeEventSource.instances
     })
-    expect(source?.url).toMatch(/^\/api\/events(\?|$)/)
+    expect(FakeEventSource.instances, 'PD-292 — no EventSource may be opened').toHaveLength(0)
   })
 })
 
@@ -742,7 +813,7 @@ describe('upload the same file again (spec.md:227,433)', () => {
     })
     const rowsBefore = screen.getAllByRole('row').length
 
-    uploadFile(new File(['identical bytes'], 'Transaction_July_2026.xlsx', { type: XLSX_MIME }))
+    await uploadFile(new File(['identical bytes'], 'Transaction_July_2026.xlsx', { type: XLSX_MIME }))
 
     await waitFor(() => {
       if (callsTo('POST', /^\/api\/imports$/).length === 0) {

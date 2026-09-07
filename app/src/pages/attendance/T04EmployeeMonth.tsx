@@ -1,27 +1,37 @@
 import { useEffect, useMemo, useState } from 'react'
-import { UserCheck, CalendarDays, Fingerprint, AlertTriangle, Users2, Search } from 'lucide-react'
+import { UserCheck, CalendarDays, AlertTriangle, Search, MoonStar, Lock } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Segmented } from '../../ui/Tabs'
 import { Card, Callout } from '../../ui/Card'
-import { Badge } from '../../ui/Badge'
+import { Badge, type Tone } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Field, Stat } from '../../ui/Field'
 import { Drawer } from '../../ui/Modal'
 import type { ScreenDef } from '../../nav/screens'
 import {
-  buildGridRows, buildPunches, KIND_TINT, SOURCE_UNDERLINE, type GridRow,
-} from '../../data/attendance'
-import { siteById, ATT_TYPE_TONE, CURRENT_PERIOD, type AttendanceType, type Tone } from '../../data/core'
-import { EMPLOYEES, employeeByJobNo, FEATURED } from '../../data/employees'
+  Hours,
+  type AttendanceDayKind,
+  type AttendanceType,
+  type PersonDayTotal,
+  type SecondsObject,
+  type SourceFlag,
+} from '@tajwal/contracts'
+import { usePersonMonth, type PersonMonthContractStrip } from '../../api/attendance'
+import { usePersonByJobNumber } from '../../api/identity'
+import { CURRENT_PERIOD } from '../../data/core'
 import { cn } from '../../lib/utils'
-import { fmtHours, fmtDate, dayOfWeekAr, daysInMonth, isoDay, MONTHS_AR } from '../../lib/format'
+import { fmtDate, dayOfWeekAr, MONTHS_AR } from '../../lib/format'
 
 /**
  * T-4 — شهر الموظف الواحد. One person, all their contracts, side by side —
  * §6.4.1's "a row is a contract" flipped around: here the person is fixed
  * and every contract gets its own calendar strip, plus a combined
- * person-level strip that surfaces the >16h/24h same-day conflict (§5.3.5)
- * a single contract row can never show on its own (§5.4.4).
+ * person-level strip that surfaces §5.3.5's cross-contract facts a single
+ * contract row can never show on its own (§5.4.4). WIRED (P3-T16):
+ * `GET /api/attendance/person-month?person=&period=` (`record.ts:918-956`),
+ * reached by resolving the typed job number through
+ * `GET /api/persons/by-job-number/{n}` first (`identity.ts`). Read-only —
+ * this screen carries no F2 handler, no paste, no keyboard-commit path.
  */
 
 /**
@@ -58,38 +68,68 @@ function useNarrowViewport(maxWidth: number) {
 
 const MONTH_OPTIONS = [6, 7, 8] as const
 
-type RowTotals = { actual: number; matloub: number; basic: number; otA: number; otU: number; rest: number; holiday: number }
-function rowTotals(row: GridRow): RowTotals {
-  return {
-    actual: row.actual, matloub: row.matloub, basic: row.basic,
-    otA: row.otAuthorised, otU: row.otUnauthorised, rest: row.rest, holiday: row.holiday,
+/** DS-57 — cell tint per day kind. Copied byte-identical from
+ *  `packages/seed-data/src/attendance.ts` (T-1's own `KIND_TINT`, verbatim). */
+const KIND_TINT: Record<AttendanceDayKind, string> = {
+  'عمل': '',
+  'راحة': 'bg-slate-100',
+  'جمعة': 'bg-slate-100',
+  'عطلة رسمية': 'bg-amber-50',
+  'غياب': 'bg-red-50',
+  'إجازة معتمدة': 'bg-blue-50',
+  'خارج الروستر': 'bg-violet-50',
+}
+
+/** Source flag → underline (PRD §6.4.1 precedence layer 4). Copied byte-identical
+ *  from `packages/seed-data/src/attendance.ts`'s `SOURCE_UNDERLINE`. */
+const SOURCE_UNDERLINE: Record<SourceFlag, string> = {
+  'آلي': 'border-b border-slate-300',
+  'يدوي': 'border-b border-dashed border-blue-500',
+  'مقترح': 'border-b border-dotted border-slate-400',
+  'مرحّل': 'border-b-[3px] border-double border-emerald-500',
+}
+/** `source` is null exactly when the day has no record — a blank cell gets the plain row border. */
+const NO_SOURCE_UNDERLINE = 'border-b border-slate-100'
+
+/** DS-53 — attendance-type badge tones (T-1's own local map, `T01MonthlyGrid.tsx:160-162`). */
+const ATT_TYPE_TONE: Record<AttendanceType, Tone> = {
+  'شهري': 'blue', 'شفتات': 'emerald', 'يوميات': 'amber', 'مقطوع': 'purple',
+}
+
+/** §2.9's person-day alert kinds → badge text/tone (`PersonDayTotal.alert`). */
+const ALERT_LABEL: Record<'over_16h_person_day' | 'over_24h_person_day', string> = {
+  over_16h_person_day: 'تجاوز 16س/يوم',
+  over_24h_person_day: 'تجاوز 24س/يوم',
+}
+const ALERT_TONE: Record<'over_16h_person_day' | 'over_24h_person_day', Tone> = {
+  over_16h_person_day: 'amber',
+  over_24h_person_day: 'red',
+}
+
+/** `{ seconds }` → the display string, through the contracts' own decimal walk — never
+ *  `seconds / 3600` float arithmetic (INV-5; `pnpm lint:money` enforces). */
+function hoursDisplay(s: SecondsObject): string {
+  return Hours.fromSeconds(s.seconds).toDecimalHours().toDecimalPlaces(1).toString()
+}
+function secondsCell(s: SecondsObject | null) {
+  return s === null
+    ? <span className="text-slate-300">—</span>
+    : <span className="num font-bold">{hoursDisplay(s)}</span>
+}
+
+/** A malformed `hours` string must not throw at RENDER and blank the whole strip
+ *  (T-1's `isZeroHours`, same rule, same reason — there is no ErrorBoundary in app/src). */
+function isZeroHours(hours: string): boolean {
+  try {
+    return Hours.fromDecimalHours(hours).isZero()
+  } catch {
+    return false
   }
 }
-function sumTotals(rows: GridRow[]): RowTotals {
-  return rows.reduce<RowTotals>((acc, r) => ({
-    actual: acc.actual + r.actual, matloub: acc.matloub + r.matloub, basic: acc.basic + r.basic,
-    otA: acc.otA + r.otAuthorised, otU: acc.otU + r.otUnauthorised, rest: acc.rest + r.rest, holiday: acc.holiday + r.holiday,
-  }), { actual: 0, matloub: 0, basic: 0, otA: 0, otU: 0, rest: 0, holiday: 0 })
-}
-
-function TotalsLine({ t }: { t: RowTotals }) {
-  return (
-    <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] text-slate-500">
-      <span>فعلي <span className="num font-bold text-slate-700">{fmtHours(t.actual)}</span></span>
-      <span>مطلوب <span className="num font-bold text-slate-700">{fmtHours(t.matloub)}</span></span>
-      <span>أساسي <span className="num font-bold text-slate-700">{fmtHours(t.basic)}</span></span>
-      <span>إض <span className={cn('num font-bold', t.otU > 0 ? 'text-amber-700' : 'text-slate-700')}>{fmtHours(t.otA)}/{fmtHours(t.otU)}</span></span>
-      <span>راحة <span className="num font-bold text-slate-700">{fmtHours(t.rest)}</span></span>
-      <span>عطلة <span className="num font-bold text-slate-700">{fmtHours(t.holiday)}</span></span>
-    </div>
-  )
-}
-
-const PUNCH_STATE_TONE: Record<string, Tone> = { 'مقترن': 'emerald', 'يتيم': 'red', 'مكرّر': 'amber', 'مُصلح': 'blue' }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const year = CURRENT_PERIOD.year
-  const [jobNoInput, setJobNoInput] = useState(FEATURED.jobNo)
+  const [jobNoInput, setJobNoInput] = useState('')
   const [month, setMonth] = useState<number>(CURRENT_PERIOD.month)
   const [drawerDay, setDrawerDay] = useState<number | null>(null)
   const [density, setDensity] = useState<'auto' | 'desktop' | 'touch'>('auto')
@@ -98,38 +138,36 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const isTouch = density === 'auto' ? narrow : density === 'touch'
   const m = isTouch ? TOUCH_METRICS : DESKTOP_METRICS
 
-  const employee = employeeByJobNo(jobNoInput)
-  const dim = useMemo(() => daysInMonth(year, month), [year, month])
-  const daysArr = useMemo(() => Array.from({ length: dim }, (_, i) => i + 1), [dim])
+  const trimmedJobNo = jobNoInput.trim()
+  const period = `${year}-${String(month).padStart(2, '0')}`
 
-  const rows = useMemo(() => {
-    if (!employee) return []
-    return buildGridRows(employee.siteId, null, year, month).filter((r) => r.jobNo === employee.jobNo)
-  }, [employee, year, month])
+  // ── identity: the typed job number resolves through GET /persons/by-job-number ──
+  const personQuery = usePersonByJobNumber(trimmedJobNo || undefined)
+  const person = personQuery.data ?? null
+  const personId = person?.id
 
-  const multiContract = rows.length > 1
-  const personTotals = useMemo(() => sumTotals(rows), [rows])
+  // ── the month, once the person is known ──────────────────────────────────
+  const monthQuery = usePersonMonth(personId, period)
+  const monthData = monthQuery.data ?? null
 
-  const combinedDays = useMemo(() => {
-    const out: { hours: number; claimants: number }[] = []
-    for (let d = 1; d <= dim; d++) {
-      let hours = 0, claimants = 0
-      for (const r of rows) {
-        const h = r.days[d - 1].hours
-        if (h !== null) { hours += h; if (h > 0) claimants++ }
-      }
-      out.push({ hours: +hours.toFixed(1), claimants })
-    }
-    return out
-  }, [rows, dim])
+  const loading = trimmedJobNo !== '' && (personQuery.isPending || (!!personId && monthQuery.isPending))
+  // PD-286's shape: the dead end shows only for a settled 404, never while a request is
+  // still in flight, and never once the month has actually answered (CONVENTIONS §6:95 —
+  // the fallback is deleted, not merely hidden once the response arrives).
+  const notFound =
+    trimmedJobNo !== '' && personQuery.isError && personQuery.error.status === 404 && !monthQuery.isSuccess
+  const personError =
+    trimmedJobNo !== '' && personQuery.isError && personQuery.error.status !== 404 ? personQuery.error : null
+  const monthError = personId && monthQuery.isError ? monthQuery.error : null
 
-  const conflictDays16 = combinedDays.reduce<number[]>((acc, c, i) => { if (c.hours > 16 && c.hours <= 24) acc.push(i + 1); return acc }, [])
-  const conflictDays24 = combinedDays.reduce<number[]>((acc, c, i) => { if (c.hours > 24) acc.push(i + 1); return acc }, [])
+  const daysArr = useMemo(
+    () => Array.from({ length: monthData?.days_in_month ?? 0 }, (_, i) => i + 1),
+    [monthData],
+  )
 
-  const sortedEmployees = useMemo(() => [...EMPLOYEES].sort((a, b) => Number(a.jobNo) - Number(b.jobNo)), [])
-
-  const drawerDate = drawerDay !== null ? isoDay(year, month, drawerDay) : null
-  const punches = employee && drawerDate ? buildPunches(employee.jobNo, drawerDate) : []
+  function dateOf(day: number): string {
+    return `${period}-${String(day).padStart(2, '0')}`
+  }
 
   return (
     <Page
@@ -149,13 +187,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               />
             </div>
           </Control>
-          <Control label="الموظف">
-            <ControlSelect value={jobNoInput} onChange={(e) => setJobNoInput(e.target.value)}>
-              {sortedEmployees.map((e) => (
-                <option key={e.jobNo} value={e.jobNo}>{e.jobNo} — {e.name}{e.contracts.length > 1 ? ' (عقدان)' : ''}</option>
-              ))}
-            </ControlSelect>
-          </Control>
           <Control label="الشهر">
             <ControlSelect value={month} onChange={(e) => setMonth(Number(e.target.value))}>
               {MONTH_OPTIONS.map((mo) => <option key={mo} value={mo}>{MONTHS_AR[mo - 1]} {year}</option>)}
@@ -167,49 +198,61 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </>
       }
     >
-      {!employee ? (
+      {trimmedJobNo === '' ? (
+        <EmptyState
+          icon={<Search className="w-5 h-5" />}
+          title="ابحث برقم وظيفي"
+          hint="أدخل رقماً وظيفياً في «رقم وظيفي» أعلاه — مثال 80000"
+        />
+      ) : loading ? (
+        <div className="p-2 space-y-1.5 animate-pulse">
+          {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-8 bg-slate-100 rounded" />)}
+        </div>
+      ) : notFound ? (
         <EmptyState
           icon={<Search className="w-5 h-5" />}
           title="لا يوجد موظف بهذا الرقم الوظيفي"
-          hint="جرّب رقماً من قائمة «الموظف» في الأعلى — مثال 80000"
+          hint="جرّب رقماً آخر في «رقم وظيفي» أعلاه"
         />
-      ) : (
+      ) : personError ? (
+        <Callout tone="red" title="تعذّر البحث عن الموظف" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+          {personError.messageAr || personError.messageEn || 'تعذّر الاتصال بالخادم'}
+          {personError.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {personError.traceId}</span>}
+        </Callout>
+      ) : monthError ? (
+        <Callout tone="red" title="تعذّر تحميل شهر الموظف" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+          {monthError.messageAr || monthError.messageEn || 'تعذّر الاتصال بالخادم'}
+          {monthError.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {monthError.traceId}</span>}
+        </Callout>
+      ) : monthData ? (
         <>
           <Card title="بيانات الموظف" icon={<UserCheck className="w-3.5 h-3.5" />} refId="§5.4.4">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 font-bold text-sm shrink-0">
-                  {employee.name.slice(0, 1)}
+                  {monthData.person_name_ar.slice(0, 1)}
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-bold text-slate-800">{employee.name}</span>
-                    <Code className="text-[11px] text-slate-400">#{employee.jobNo}</Code>
-                    {employee.tags.map((t) => <Badge key={t} tone="slate">{t}</Badge>)}
+                    <span className="text-sm font-bold text-slate-800">{monthData.person_name_ar}</span>
+                    {monthData.job_no !== null && <Code className="text-[11px] text-slate-400">#{monthData.job_no}</Code>}
                   </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">{employee.jobTitle} · {siteById(employee.siteId).name} · {employee.department}</div>
                 </div>
               </div>
               <div className="flex flex-wrap gap-4">
-                <Stat label="عدد العقود هذا الشهر" value={<span className="num">{rows.length}</span>} />
-                <Stat label="تاريخ التعيين" value={<span className="num">{fmtDate(employee.hireDate)}</span>} />
-                <Stat label="رصيد الإجازات" value={<Num kind="hours" value={employee.leaveBalance} suffix=" يوم" />} />
-                <Stat label="رصيد السلف" value={<Num kind="money" value={employee.advanceBalance} />} />
+                <Stat label="عدد العقود هذا الشهر" value={<span className="num">{monthData.total_row_count}</span>} />
               </div>
             </div>
           </Card>
 
-          {multiContract && (conflictDays16.length > 0 || conflictDays24.length > 0) && (
-            <Callout
-              tone={conflictDays24.length > 0 ? 'red' : 'amber'}
-              title="تعارض ساعات بنفس اليوم عبر عقود متزامنة"
-              icon={<AlertTriangle className="w-3.5 h-3.5" />}
-              right={<RefBadge />}
-            >
-              هذا الشخص لديه {rows.length} عقود نشطة هذا الشهر.
-              {conflictDays24.length > 0 && <> تجاوزت {conflictDays24.length} يوماً سقف 24 ساعة (أيام: <span className="num">{conflictDays24.join(', ')}</span>).</>}
-              {' '}{conflictDays16.length > 0 && <>تجاوزت {conflictDays16.length} يوماً سقف 16 ساعة (أيام: <span className="num">{conflictDays16.join(', ')}</span>).</>}
-              {' '}لا يظهر هذا التعارض على مستوى عقد واحد — فقط على الصف الشخصي المجمَّع (§5.3.5).
+          {monthData.alerts.length > 0 && (
+            <Callout tone={monthData.alerts.some((a) => a.kind === 'over_24h_person_day') ? 'red' : 'amber'} title="تنبيهات اليوم الشخصي" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+              {monthData.alerts.map((a) => (
+                <div key={`${a.entry_date}-${a.kind}`} className="flex items-center gap-2">
+                  <Badge tone={ALERT_TONE[a.kind]}>{ALERT_LABEL[a.kind]}</Badge>
+                  <span className="num text-[10px]">{fmtDate(a.entry_date)}</span>
+                </div>
+              ))}
             </Callout>
           )}
 
@@ -226,7 +269,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div dir="ltr" className="flex w-full min-w-max sticky top-0 z-20 bg-slate-50 border-b border-slate-200">
                 <div className="flex flex-1 min-w-0">
                   {daysArr.map((day) => {
-                    const date = isoDay(year, month, day)
+                    const date = dateOf(day)
                     return (
                       <div key={day} style={{ flex: `1 0 ${m.dayW}px` }} className="shrink-0 flex flex-col items-center justify-center py-1 border-l border-slate-200">
                         <span className={cn('num font-bold text-slate-700', isTouch ? 'text-xs' : 'text-[10px]')}>{day}</span>
@@ -241,63 +284,72 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </div>
 
               {/* per-contract strips */}
-              {rows.map((row) => {
-                const site = siteById(row.siteId)
-                return (
-                  <div key={row.contractId} dir="ltr" className="flex w-full min-w-max border-b border-slate-100">
-                    <div className="flex flex-1 min-w-0">
-                      {daysArr.map((day) => {
-                        const cell = row.days[day - 1]
-                        return (
-                          <button
-                            key={day}
-                            type="button"
-                            onClick={() => setDrawerDay(day)}
-                            title={`${row.jobTitle} — يوم ${day}: ${cell.kind}${cell.hours === null ? ' (بلا سجل)' : ` — ${fmtHours(cell.hours)}س`}`}
-                            style={{ flex: `1 0 ${m.dayW}px` }}
-                            className={cn(
-                              'relative shrink-0 flex items-center justify-center border-b border-l border-slate-100 outline-none cursor-pointer',
-                              m.cellH, 'hover:ring-1 hover:ring-inset hover:ring-blue-300',
-                              KIND_TINT[cell.kind], SOURCE_UNDERLINE[cell.source],
-                            )}
-                          >
-                            {cell.adjusted && (
-                              <span className="absolute top-0 right-0 w-0 h-0 border-t-[6px] border-l-[6px] border-t-amber-600 border-l-transparent" />
-                            )}
-                            {cell.hours !== null && (
-                              <span className={cn('num font-bold', m.cellText, cell.hours === 0 ? 'text-slate-400' : 'text-slate-800')}>{fmtHours(cell.hours)}</span>
-                            )}
-                          </button>
-                        )
-                      })}
+              {monthData.rows.map((row: PersonMonthContractStrip) => (
+                <div key={row.employment_contract_id} dir="ltr" className="flex w-full min-w-max border-b border-slate-100">
+                  <div className="flex flex-1 min-w-0">
+                    {daysArr.map((day) => {
+                      const cell = row.cells[day - 1]
+                      if (!cell) return <div key={day} style={{ flex: `1 0 ${m.dayW}px` }} />
+                      return (
+                        <button
+                          key={day}
+                          type="button"
+                          onClick={() => setDrawerDay(day)}
+                          title={`${row.job_title_ar} — يوم ${day}: ${cell.day_kind}${cell.hours === null ? ' (بلا سجل)' : ` — ${cell.hours}س`}`}
+                          style={{ flex: `1 0 ${m.dayW}px` }}
+                          className={cn(
+                            'relative shrink-0 flex items-center justify-center border-b border-l border-slate-100 outline-none cursor-pointer',
+                            m.cellH, 'hover:ring-1 hover:ring-inset hover:ring-blue-300',
+                            KIND_TINT[cell.day_kind],
+                            cell.source === null ? NO_SOURCE_UNDERLINE : SOURCE_UNDERLINE[cell.source],
+                            cell.locked && 'opacity-60 bg-slate-100',
+                          )}
+                        >
+                          {cell.adjusted && (
+                            <span className="absolute top-0 right-0 w-0 h-0 border-t-[6px] border-l-[6px] border-t-amber-600 border-l-transparent" />
+                          )}
+                          {cell.crosses_midnight && <MoonStar className="absolute bottom-0.5 left-0.5 w-2.5 h-2.5 text-indigo-500" />}
+                          {cell.locked && <Lock className="absolute top-0.5 left-0.5 w-2 h-2 text-slate-400" />}
+                          {cell.hours !== null && (
+                            <span className={cn('num font-bold', m.cellText, isZeroHours(cell.hours) ? 'text-slate-400' : 'text-slate-800')}>{cell.hours}</span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <div className="sticky right-0 z-10 shrink-0 bg-white border-r border-slate-200 px-2 py-1.5 flex flex-col justify-center gap-1 overflow-hidden" style={{ width: m.labelW }}>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-[11px] font-bold text-slate-700 truncate">{row.job_title_ar}</span>
+                      <Badge tone={ATT_TYPE_TONE[row.attendance_type]} className="shrink-0">{row.attendance_type}</Badge>
                     </div>
-                    <div className="sticky right-0 z-10 shrink-0 bg-white border-r border-slate-200 px-2 py-1.5 flex flex-col justify-center gap-1 overflow-hidden" style={{ width: m.labelW }}>
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', SITE_DOT[site.tone])} title={site.name} />
-                        <span className="text-[11px] font-bold text-slate-700 truncate">{row.jobTitle}</span>
-                        <Badge tone={ATT_TYPE_TONE[row.attendanceType as AttendanceType]} className="shrink-0">{row.attendanceType}</Badge>
-                      </div>
-                      <div className="text-[9px] text-slate-400 truncate">{site.name} · {row.department} · <Code>{row.contractId}</Code></div>
-                      <TotalsLine t={rowTotals(row)} />
+                    <div className="text-[9px] text-slate-400 truncate">{row.site_name_ar} · <Code>{row.employment_contract_id}</Code></div>
+                    <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] text-slate-500">
+                      <span>فعلي <span className="num font-bold text-slate-700">{hoursDisplay(row.totals.payable)}</span></span>
+                      <span>جهاز <span className="num font-bold text-slate-700">{hoursDisplay(row.totals.device)}</span></span>
                     </div>
                   </div>
-                )
-              })}
+                </div>
+              ))}
 
               {/* combined person-level strip */}
               <div dir="ltr" className="flex w-full min-w-max border-y-2 border-slate-300 bg-slate-50">
                 <div className="flex flex-1 min-w-0">
                   {daysArr.map((day) => {
-                    const c = combinedDays[day - 1]
-                    const critical = c.hours > 24
-                    const warn = !critical && c.hours > 16
-                    const conflict = multiContract && c.claimants >= 2
+                    const entry: PersonDayTotal | undefined = monthData.person_days[day - 1]
+                    if (!entry) return <div key={day} style={{ flex: `1 0 ${m.dayW}px` }} />
+                    const critical = entry.alert === 'over_24h_person_day'
+                    const warn = !critical && entry.alert === 'over_16h_person_day'
+                    const conflict = entry.claimant_contract_count > 1
+                    // The trap PD-153 exists to forbid: gating on `claimant_contract_count`
+                    // (or hours-magnitude) would render a recorded zero identically to a total
+                    // absence. `hours !== null` (equivalently `record_count > 0`) is a real row.
+                    const hasRecord = entry.hours !== null
                     return (
                       <button
                         key={day}
                         type="button"
                         onClick={() => setDrawerDay(day)}
-                        title={`الإجمالي الشخصي — يوم ${day}: ${fmtHours(c.hours)}س${conflict ? ' — عقدان يطالبان بنفس اليوم' : ''}`}
+                        title={`الإجمالي الشخصي — يوم ${day}: ${hasRecord ? `${entry.hours}س` : 'بلا سجل'}${conflict ? ' — أكثر من عقد له سجل هذا اليوم' : ''}`}
                         style={{ flex: `1 0 ${m.dayW}px` }}
                         className={cn(
                           'relative shrink-0 flex items-center justify-center border-b border-l border-slate-200 outline-none cursor-pointer hover:ring-1 hover:ring-inset hover:ring-blue-400',
@@ -306,96 +358,98 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         )}
                       >
                         {conflict && <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-purple-600" title="أكثر من عقد له سجل هذا اليوم" />}
-                        <span className={cn('num font-bold', m.cellText, critical ? 'text-red-700' : warn ? 'text-amber-700' : 'text-slate-700')}>
-                          {c.claimants > 0 ? fmtHours(c.hours) : ''}
-                        </span>
+                        {entry.alert && (
+                          <span className={cn('absolute bottom-0.5 right-0.5 w-1.5 h-1.5 rounded-full', critical ? 'bg-red-600' : 'bg-amber-600')} title={ALERT_LABEL[entry.alert]} />
+                        )}
+                        {hasRecord && (
+                          <span className={cn('num font-bold', m.cellText, critical ? 'text-red-700' : warn ? 'text-amber-700' : 'text-slate-700')}>
+                            {entry.hours}
+                          </span>
+                        )}
                       </button>
                     )
                   })}
                 </div>
                 <div className="sticky right-0 z-10 shrink-0 bg-slate-50 border-r border-slate-300 px-2 py-1.5 flex flex-col justify-center gap-1 overflow-hidden" style={{ width: m.labelW }}>
                   <div className="flex items-center gap-1.5">
-                    <Users2 className="w-3.5 h-3.5 text-blue-700 shrink-0" />
                     <span className="text-[11px] font-bold text-slate-800">الإجمالي الشخصي</span>
-                    {(conflictDays16.length > 0 || conflictDays24.length > 0) && <Badge tone={conflictDays24.length > 0 ? 'red' : 'amber'} dot>تعارض</Badge>}
                   </div>
-                  <div className="text-[9px] text-slate-400">كل العقود ({rows.length}) — §5.3.5</div>
-                  <TotalsLine t={personTotals} />
+                  <div className="text-[9px] text-slate-400">كل العقود ({monthData.total_row_count}) — §5.3.5</div>
+                  <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] text-slate-500">
+                    <span>فعلي <span className="num font-bold text-slate-700">{hoursDisplay(monthData.totals.payable)}</span></span>
+                  </div>
                 </div>
               </div>
             </div>
           </Card>
+
+          <Card title="إجماليات الشهر" icon={<CalendarDays className="w-3.5 h-3.5" />} refId="§2.12" dense bodyClass="p-2.5">
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+              <div className="border border-slate-200 rounded p-2 bg-slate-50"><div className="micro">أيام مسجَّلة</div><Num kind="int" value={monthData.totals.recorded_days} bold className="text-base" /></div>
+              <div className="border border-slate-200 rounded p-2 bg-slate-50"><div className="micro">أيام صفرية</div><Num kind="int" value={monthData.totals.zero_days} bold className="text-base" /></div>
+              <div className="border border-violet-200 rounded p-2 bg-violet-50"><div className="micro">خارج الروستر</div><Num kind="int" value={monthData.totals.out_of_roster_days} bold className="text-base" /></div>
+              <div className="border border-amber-200 rounded p-2 bg-amber-50"><div className="micro">بانتظار قبول خارج الروستر</div><Num kind="int" value={monthData.totals.unaccepted_out_of_roster_days} bold className="text-base" tone={monthData.totals.unaccepted_out_of_roster_days ? 'bad' : 'good'} /></div>
+              <div className="border border-slate-200 rounded p-2 bg-slate-50"><div className="micro">أيام مُعدَّلة</div><Num kind="int" value={monthData.totals.adjusted_days} bold className="text-base" /></div>
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-8 gap-2 mt-2">
+              <Field label="جهاز">{secondsCell(monthData.totals.device)}</Field>
+              <Field label="فعلي (مدفوع)">{secondsCell(monthData.totals.payable)}</Field>
+              <Field label="مطلوب">{secondsCell(monthData.totals.required)}</Field>
+              <Field label="أساسي">{secondsCell(monthData.totals.basic)}</Field>
+              <Field label="إض. مفوَّض">{secondsCell(monthData.totals.ot_authorised)}</Field>
+              <Field label="إض. غ.مفوَّض">{secondsCell(monthData.totals.ot_unauthorised)}</Field>
+              <Field label="راحة">{secondsCell(monthData.totals.rest)}</Field>
+              <Field label="عطلة">{secondsCell(monthData.totals.holiday)}</Field>
+            </div>
+          </Card>
         </>
-      )}
+      ) : null}
 
       <Drawer
         open={drawerDay !== null}
         onClose={() => setDrawerDay(null)}
-        title={drawerDate ? `تفاصيل اليوم — ${fmtDate(drawerDate)} (${dayOfWeekAr(drawerDate)})` : ''}
+        title={drawerDay !== null ? `تفاصيل اليوم — ${fmtDate(dateOf(drawerDay))} (${dayOfWeekAr(dateOf(drawerDay))})` : ''}
         icon={<CalendarDays className="w-4 h-4" />}
       >
-        {drawerDay !== null && employee && (
-          <>
-            <Card title="بصمات الجهاز" icon={<Fingerprint className="w-3.5 h-3.5" />} dense bodyClass="p-0" refId="T-6">
-              {punches.length === 0 ? (
-                <div className="py-6 text-center text-[11px] text-slate-400">لا توجد بصمات مسجَّلة هذا اليوم</div>
-              ) : (
-                <ul className="divide-y divide-slate-100">
-                  {punches.map((p) => (
-                    <li key={p.id} className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-[11px]">
-                      <span className="num font-bold text-slate-700">{p.ts.slice(11, 16)}</span>
-                      <Badge tone={p.direction === 'دخول' ? 'emerald' : p.direction === 'خروج' ? 'slate' : 'amber'}>{p.direction}</Badge>
-                      <span className="text-slate-400 text-[10px] num flex-1 truncate">{p.device}</span>
-                      <Badge tone={PUNCH_STATE_TONE[p.state] ?? 'slate'}>{p.state}</Badge>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-
-            <Card title="التصنيف والتعديل لكل عقد" dense bodyClass="p-2.5 space-y-2">
-              {rows.map((r) => {
-                const cell = r.days[drawerDay - 1]
-                return (
-                  <div key={r.contractId} className="border border-slate-200 rounded p-2 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="text-[11px] font-bold text-slate-800">{r.jobTitle} <Code className="text-slate-400">{r.contractId}</Code></span>
-                      <Badge tone={ATT_TYPE_TONE[r.attendanceType as AttendanceType]}>{r.attendanceType}</Badge>
-                    </div>
-                    <div className="flex flex-wrap gap-x-4 gap-y-1">
-                      <Field label="التصنيف"><span className={cn('inline-block px-1.5 py-0.5 rounded text-[10px] font-bold', KIND_TINT[cell.kind] || 'bg-slate-100')}>{cell.kind}</span></Field>
-                      <Field label="الساعات">{cell.hours === null ? <span className="text-[10px] text-slate-400">بلا سجل (blank)</span> : <Num kind="hours" value={cell.hours} bold />}</Field>
-                      <Field label="المصدر"><span className={cn('text-[10px] font-semibold text-slate-700 px-1', SOURCE_UNDERLINE[cell.source])}>{cell.source}</span></Field>
-                      {cell.locked && <Field label="الحالة"><Badge tone="slate">مقفل</Badge></Field>}
-                    </div>
-                    {cell.adjusted && (
-                      <Callout tone="amber" title="تعديل يدوي مطبَّق">{cell.note ?? 'لا توجد ملاحظة مرفقة بهذا التعديل'}</Callout>
-                    )}
-                    {cell.crossesMidnight && (
-                      <div className="text-[10px] text-indigo-700 flex items-center gap-1">وردية ليلية تعبر منتصف الليل — تُحتسب مرة واحدة على يوم الدخول (BR-5)</div>
-                    )}
+        {drawerDay !== null && monthData && (
+          <Card title="التصنيف والتعديل لكل عقد" dense bodyClass="p-2.5 space-y-2">
+            {monthData.locked_days.includes(drawerDay) && (
+              <Callout tone="slate" title="عمود مقفل" icon={<Lock className="w-3.5 h-3.5" />}>
+                هذا اليوم داخل فترة راتب مقفلة.
+              </Callout>
+            )}
+            {monthData.rows.map((row) => {
+              const cell = row.cells[drawerDay - 1]
+              if (!cell) return null
+              return (
+                <div key={row.employment_contract_id} className="border border-slate-200 rounded p-2 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-[11px] font-bold text-slate-800">{row.job_title_ar} <Code className="text-slate-400">{row.employment_contract_id}</Code></span>
+                    <Badge tone={ATT_TYPE_TONE[row.attendance_type]}>{row.attendance_type}</Badge>
                   </div>
-                )
-              })}
-              {multiContract && (
-                <div className="pt-1 text-[10px] text-slate-500 flex items-center justify-between border-t border-slate-100">
-                  <span>مجموع اليوم عبر كل العقود</span>
-                  <Num kind="hours" value={combinedDays[drawerDay - 1].hours} tone={combinedDays[drawerDay - 1].hours > 24 ? 'bad' : combinedDays[drawerDay - 1].hours > 16 ? 'total' : 'plain'} bold />
+                  <div className="flex flex-wrap gap-x-4 gap-y-1">
+                    <Field label="التصنيف"><span className={cn('inline-block px-1.5 py-0.5 rounded text-[10px] font-bold', KIND_TINT[cell.day_kind] || 'bg-slate-100')}>{cell.day_kind}</span></Field>
+                    <Field label="الساعات">{cell.hours === null ? <span className="text-[10px] text-slate-400">بلا سجل (blank)</span> : <Num kind="num" value={cell.hours} bold />}</Field>
+                    <Field label="المصدر">{cell.source === null ? <span className="text-slate-300">—</span> : <span className={cn('text-[10px] font-semibold text-slate-700 px-1', SOURCE_UNDERLINE[cell.source])}>{cell.source}</span>}</Field>
+                    {cell.locked && <Field label="الحالة"><Badge tone="slate">مقفل</Badge></Field>}
+                  </div>
+                  {cell.adjusted && (
+                    <Callout tone="amber" title="تعديل يدوي مطبَّق">تعديل مطبَّق على سجل هذا اليوم.</Callout>
+                  )}
+                  {cell.out_of_roster && (
+                    <div className="text-[10px] text-violet-700">
+                      خارج الروستر — {cell.out_of_roster_accepted ? 'مقبول' : 'بانتظار القبول (FR-ATT-6)'}
+                    </div>
+                  )}
+                  {cell.crosses_midnight && (
+                    <div className="text-[10px] text-indigo-700 flex items-center gap-1">وردية ليلية تعبر منتصف الليل — تُحتسب مرة واحدة على يوم الدخول (BR-5)</div>
+                  )}
                 </div>
-              )}
-            </Card>
-          </>
+              )
+            })}
+          </Card>
         )}
       </Drawer>
     </Page>
   )
-}
-
-const SITE_DOT: Record<Tone, string> = {
-  blue: 'bg-blue-500', emerald: 'bg-emerald-500', amber: 'bg-amber-500', purple: 'bg-purple-500',
-  red: 'bg-red-500', cyan: 'bg-cyan-500', orange: 'bg-orange-500', slate: 'bg-slate-500', pink: 'bg-pink-500',
-}
-
-function RefBadge() {
-  return <Badge tone="slate" mono>§5.3.5</Badge>
 }

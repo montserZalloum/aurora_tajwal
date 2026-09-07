@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EMPLOYEES, KIND_TINT, SOURCE_UNDERLINE } from '@tajwal/seed-data'
-import { Hours, type PersonMonthContractStrip, type PersonMonthDayCell, type PersonMonthResponse, type PersonMonthTotals } from '@tajwal/contracts'
+import { Hours, type PersonMonthContractStrip, type PersonMonthDayCell, type PersonMonthResponse, type PersonMonthTotals, type PersonRow } from '@tajwal/contracts'
 import T04EmployeeMonth from '../../src/pages/attendance/T04EmployeeMonth'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
@@ -108,6 +108,16 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  * recognise (verified against the built package below), so `buildGridRows`'s own
  * `locked: d <= 10 && month === 8` (`packages/seed-data/src/attendance.ts:98`) never runs for
  * it — there is nothing local to collide with.
+ *
+ * ## P3-T16 edit — the identity fixture PD-286 asks for (`DECISIONS.md:572`)
+ *
+ * `mount()` now serves `GET /persons/by-job-number/{n}` (a wired screen's identity lookup,
+ * PD-286's shape — "a screen spec that drives such a picker serves those … routes from its
+ * `mount()`"): `JOB_NO` answers a `PersonRow` carrying `id: PERSON_ID`,
+ * `master_job_number: JOB_NO`, `name_ar: PERSON_NAME_AR`; every other job number answers a 404
+ * envelope, so the wired screen's own `person → person-month` chain (T04EmployeeMonth.tsx)
+ * has a real identity to resolve rather than hitting `NoRouteInSpec` (501). Fixture-only — no
+ * assertion below moved.
  *
  * ## House style
  *
@@ -389,7 +399,47 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+/** PD-286's identity fixture — see the header's "P3-T16 edit" note. */
+function personRow(overrides: Partial<PersonRow> = {}): PersonRow {
+  return {
+    id: PERSON_ID,
+    legal_entity_id: 'TAJWAL',
+    master_job_number: JOB_NO,
+    name_ar: PERSON_NAME_AR,
+    name_en: null,
+    nationality_id: null,
+    hire_date: '2020-01-01',
+    gender: null,
+    status: 'active',
+    ss_enrolled: false,
+    ss_number: null,
+    fingerprint_exempt: false,
+    primary_contract_id: null,
+    phone: null,
+    notes: null,
+    merged_into_person_id: null,
+    merged: false,
+    archived_at: null,
+    created_at: '2020-01-01T00:00:00+03:00',
+    ...overrides,
+  }
+}
+
 function mount() {
+  // PD-286: the wired identity lookup, served BEFORE render — `serve` unshifts, so this
+  // lands AHEAD of the person-month route a test registered before calling mount().
+  serve('GET', /^\/api\/persons\/by-job-number\/([^/?]+)/, (match) => {
+    const requested = match[1]
+    if (requested === JOB_NO) return { body: personRow() }
+    return {
+      status: 404,
+      body: {
+        code: 'PersonNotFound',
+        message_ar: 'لا يوجد موظف بهذا الرقم الوظيفي',
+        message_en: `t04.spec.tsx has no person fixture for job number ${requested}`,
+      },
+    }
+  })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>

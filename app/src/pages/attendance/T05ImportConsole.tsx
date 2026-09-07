@@ -1,5 +1,7 @@
-import { useState } from 'react'
-import { Import, UploadCloud, RotateCcw, Download, Unlock, CheckCircle2, AlertTriangle, PackageSearch, Wrench, Copy } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import {
+  Import, UploadCloud, RotateCcw, Download, CheckCircle2, AlertTriangle, PackageSearch, Wrench, Copy,
+} from 'lucide-react'
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
@@ -7,76 +9,109 @@ import { Badge, type Tone } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
 import { Modal } from '../../ui/Modal'
-import { Field, Select } from '../../ui/Field'
+import { Field, Input, Select } from '../../ui/Field'
 import { Tabs, type TabDef } from '../../ui/Tabs'
 import type { ScreenDef } from '../../nav/screens'
-import { IMPORT_BATCHES, DEVICES } from '../../data/attendance'
-import { siteById } from '../../data/core'
-import { employeesBySite } from '../../data/employees'
-import { seeded, pick } from '../../lib/utils'
+import {
+  useCleaningReport,
+  useImports,
+  useInvalidateImports,
+  useRerunImport,
+  useUploadImport,
+  type CleaningRuleGroup,
+  type ImportBatchRow,
+  type ImportSourceKind,
+  type ImportStatus,
+  type QuarantinedPunch,
+  type ResolutionStatus,
+} from '../../api/imports'
+import { useDevices } from '../../api/devices'
+import { useSites } from '../../api/org'
+import { ApiError } from '../../api/client'
 import { fmtDateTime } from '../../lib/format'
 
-type Batch = (typeof IMPORT_BATCHES)[number]
-type QuarantineReason = 'بطاقة مجهولة' | 'طابع زمني خارج النافذة' | 'صف تالف' | 'انحراف ساعة الجهاز'
-type QRow = { id: string; who: string; ts: string; reason: QuarantineReason; note: string; released: boolean }
-type RepairRow = { id: string; who: string; ts: string; before: string; after: string }
-type DupRow = { id: string; who: string; ts: string; note: string }
-type Report = { quarantineRows: QRow[]; repairedRows: RepairRow[]; dupRows: DupRow[]; repairedCount: number; resultingPunches: number }
+/**
+ * T-5 — وحدة استيراد البصمة (spec.md §2.2, §2.3, §5; screens.md:103). WIRED (P3-T16):
+ * the batch list is `GET /api/imports`, the report is `GET /api/imports/{id}/cleaning-report`,
+ * an upload is a multipart `POST /api/imports`, a rerun is `POST /api/imports/{id}/rerun` —
+ * every one against `packages/contracts/src/attendance/punch.ts`'s real types.
+ *
+ * `GET /imports`, `GET /imports/{id}` and `POST /imports/{id}/rerun` have contracts but no
+ * server route yet (the orchestrator's ownership gap, not this screen's) — the real app
+ * answers 404 until their tasks land, rendered as an `ApiError` callout, never a crash.
+ *
+ * PD-292 (the owner's ruling, 7 Sep 2026): progress is POLLED, never SSE. After an accepted
+ * upload the console selects the new batch and lets `useCleaningReport(id, { poll: true })`
+ * (`refetchInterval` 2s) run until `status` lands on a terminal value, at which point the
+ * batch list is invalidated so its own row catches up. No `EventSource` anywhere in this file.
+ */
 
-const STATUS_TONE: Record<string, Tone> = { 'مكتمل': 'emerald', 'مكتمل بتحذيرات': 'amber', 'فشل — الجهاز صامت': 'red' }
+const TERMINAL_STATUSES: ReadonlySet<ImportStatus> = new Set([
+  'completed',
+  'completed_with_warnings',
+  'failed',
+  'superseded',
+])
 
-const QUARANTINE_NOTE: Record<QuarantineReason, string> = {
-  'بطاقة مجهولة': 'الرقم غير مسجَّل لأي موظف نشط — راجع A-15 لإسناد المالك',
-  'طابع زمني خارج النافذة': 'الطابع الزمني يقع خارج نافذة الاستيراد المعتمدة لهذه الدفعة',
-  'صف تالف': 'صف غير قابل للقراءة — عمود ناقص أو قيمة غير رقمية في ملف FILO',
-  'انحراف ساعة الجهاز': 'ساعة الجهاز منحرفة عن ساعة الخادم بأكثر من الحد المسموح',
+const STATUS_TONE: Record<ImportStatus, Tone> = {
+  received: 'slate',
+  parsing: 'blue',
+  cleaning: 'blue',
+  completed: 'emerald',
+  completed_with_warnings: 'amber',
+  failed: 'red',
+  superseded: 'purple',
 }
-const REASON_TONE: Record<QuarantineReason, Tone> = { 'بطاقة مجهولة': 'red', 'طابع زمني خارج النافذة': 'amber', 'صف تالف': 'slate', 'انحراف ساعة الجهاز': 'purple' }
-const REASON_WEIGHTS: [QuarantineReason, number][] = [['بطاقة مجهولة', 0.35], ['طابع زمني خارج النافذة', 0.25], ['صف تالف', 0.15], ['انحراف ساعة الجهاز', 0.25]]
-function pickReason(r: number): QuarantineReason {
-  let acc = 0
-  for (const [reason, w] of REASON_WEIGHTS) { acc += w; if (r < acc) return reason }
-  return REASON_WEIGHTS[REASON_WEIGHTS.length - 1][0]
+const STATUS_LABEL: Record<ImportStatus, string> = {
+  received: 'مستلمة',
+  parsing: 'قيد التحليل',
+  cleaning: 'قيد التنظيف',
+  completed: 'مكتملة',
+  completed_with_warnings: 'مكتملة بتحذيرات',
+  failed: 'فشلت',
+  superseded: 'مُستبدلة',
+}
+/** Progress line while the poll is still running (PD-292). */
+const STATUS_PROGRESS_LABEL: Partial<Record<ImportStatus, string>> = {
+  received: 'بانتظار بدء المعالجة…',
+  parsing: 'جارٍ التحليل…',
+  cleaning: 'جارٍ التنظيف…',
 }
 
-/** FR-ATT-3 — the cleaning report attached to an import batch, itemised per PRD §5.3.3. */
-function buildReportFor(batch: { id: string; device: string; window: string; rows: number; accepted: number; quarantined: number; duplicates: number }): Report {
-  const dev = DEVICES.find((d) => d.serial === batch.device)
-  const pool = employeesBySite(dev?.siteId ?? 'CEM')
-  const baseDate = batch.window.split(' → ')[0]
-  const seed = Number(batch.id.replace(/\D/g, '')) || 1
-  const time = (rnd: () => number) => `${String(5 + Math.floor(rnd() * 14)).padStart(2, '0')}:${String(Math.floor(rnd() * 60)).padStart(2, '0')}`
+const SOURCE_KIND_LABEL: Record<ImportSourceKind, string> = {
+  biotime_export: 'تصدير BioTime',
+  biotime_pull: 'سحب BioTime',
+  filo_xls: 'ملف FILO (xls)',
+  csv_upload: 'رفع CSV',
+  manual: 'يدوي',
+}
+/** `createImportSchema.source_kind` — the three a human can upload a FILE for (`punch.ts:65-69`). */
+const UPLOADABLE_SOURCE_KINDS: readonly ImportSourceKind[] = ['biotime_export', 'filo_xls', 'csv_upload']
 
-  const rnd1 = seeded(seed + 17)
-  const quarantineRows: QRow[] = Array.from({ length: batch.quarantined }, (_, i) => {
-    const reason = pickReason(rnd1())
-    const emp = reason === 'بطاقة مجهولة' || pool.length === 0 ? null : pick(rnd1, pool)
-    return {
-      id: `${batch.id}-Q${i + 1}`,
-      who: emp ? `${emp.name} — ${emp.jobNo}` : `بطاقة ${1000 + Math.floor(rnd1() * 9000)}`,
-      ts: `${baseDate} ${time(rnd1)}`,
-      reason, note: QUARANTINE_NOTE[reason], released: false,
-    }
-  })
+const RESOLUTION_STATUS_LABEL: Record<ResolutionStatus, string> = {
+  unresolved: 'غير محسوم',
+  resolved: 'محسوم',
+  quarantined: 'محجوز',
+  foreign_candidate: 'مرشّح خارجي',
+}
 
-  const rnd2 = seeded(seed + 71)
-  const repairedCount = batch.accepted > 0 ? Math.max(1, Math.round(batch.accepted * (0.02 + (seed % 7) * 0.008))) : 0
-  const repairedRows: RepairRow[] = Array.from({ length: Math.min(repairedCount, 6) }, (_, i) => {
-    const emp = pool.length ? pick(rnd2, pool) : null
-    return {
-      id: `${batch.id}-R${i + 1}`, who: emp ? `${emp.name} — ${emp.jobNo}` : '—', ts: `${baseDate} ${time(rnd2)}`,
-      before: 'بصمة دخول بلا زوج خروج ضمن نافذة الاقتران',
-      after: i % 2 === 0 ? 'استُدل الاتجاه من تسلسل الحالة — اعتُبرت البصمة التالية خروجاً' : 'اعتُبرت أول بصمة دخولاً واستُبعدت الزائدة كضوضاء دون دقيقة',
-    }
-  })
-
-  const rnd3 = seeded(seed + 133)
-  const dupRows: DupRow[] = Array.from({ length: Math.min(batch.duplicates, 5) }, (_, i) => {
-    const emp = pool.length ? pick(rnd3, pool) : null
-    return { id: `${batch.id}-D${i + 1}`, who: emp ? `${emp.name} — ${emp.jobNo}` : '—', ts: `${baseDate} ${time(rnd3)}:${String(Math.floor(rnd3() * 60)).padStart(2, '0')}`, note: 'نفس الحالة ونفس البادج ضمن نافذة 3 دقائق — طُويت آلياً وأُدرجت في التقرير' }
-  })
-
-  return { quarantineRows, repairedRows, dupRows, repairedCount, resultingPunches: batch.accepted }
+const CLEANING_RULE_LABEL: Record<CleaningRuleGroup['rule'], string> = {
+  same_state_duplicate: 'تكرار بنفس الحالة',
+  noise_pair: 'زوج ضوضاء',
+  orphan: 'يتيمة',
+  over_20h_span: 'امتداد يتجاوز 20 ساعة',
+  roster_aware_pair: 'اقتران مدرك للروستر',
+  punch_state_breach: 'خرق تسلسل الحالة',
+  filo_night_repair: 'إصلاح ليلي (FILO)',
+  manual_pair: 'اقتران يدوي',
+}
+const CLEANING_ACTION_LABEL: Record<CleaningRuleGroup['action'], string> = {
+  collapsed: 'طُويت',
+  discarded: 'أُسقطت',
+  queued: 'أُدرجت بالطابور',
+  flagged: 'وُسمت',
+  paired: 'اقتُرنت',
+  monitored: 'رُوقبت',
 }
 
 const TABS: TabDef[] = [
@@ -85,176 +120,340 @@ const TABS: TabDef[] = [
   { id: 'dup', label: 'التكرارات المطوية' },
 ]
 
+function foreignDepartment(evidence: Record<string, unknown> | null): string | null {
+  if (!evidence) return null
+  const dept = evidence.department
+  return typeof dept === 'string' ? dept : null
+}
+
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [batches, setBatches] = useState<Batch[]>(() => IMPORT_BATCHES.map((b) => ({ ...b })))
-  const [reports, setReports] = useState<Record<string, Report>>(() => Object.fromEntries(IMPORT_BATCHES.map((b) => [b.id, buildReportFor(b)])))
-  const [selectedId, setSelectedId] = useState(IMPORT_BATCHES[0].id)
+  const invalidateImports = useInvalidateImports()
+
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [tab, setTab] = useState('quarantine')
-  const [confirm, setConfirm] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+  const toastTimer = useRef<number | null>(null)
+
   const [uploadOpen, setUploadOpen] = useState(false)
-  const [uploadDevice, setUploadDevice] = useState(DEVICES[0].serial)
-  const [uploadFrom, setUploadFrom] = useState('2026-08-26')
-  const [uploadTo, setUploadTo] = useState('2026-08-27')
+  const [uploadFile, setUploadFile] = useState<File | null>(null)
+  const [uploadSourceKind, setUploadSourceKind] = useState<ImportSourceKind>('biotime_export')
+  const [uploadDeviceId, setUploadDeviceId] = useState('')
+  const [uploadSiteId, setUploadSiteId] = useState('')
+  const [uploadError, setUploadError] = useState<string | null>(null)
+  const [duplicateBatchId, setDuplicateBatchId] = useState<string | null>(null)
+  /** Set by the confirm click; the effect below fires the real request once the
+   *  device/site catalogue the payload needs has actually landed (it may still be
+   *  in flight at the moment of the click — the confirm click is not a wait). */
 
-  const flash = (msg: string) => { setConfirm(msg); setTimeout(() => setConfirm(null), 2800) }
+  const [rerunOpen, setRerunOpen] = useState(false)
+  const [rerunReason, setRerunReason] = useState('')
+  const [rerunError, setRerunError] = useState<string | null>(null)
 
-  const selected = batches.find((b) => b.id === selectedId) ?? batches[0]
-  const report = reports[selected.id]
-  const activeQuarantine = report.quarantineRows.filter((q) => !q.released)
-  const releasedCount = report.quarantineRows.length - activeQuarantine.length
+  function showToast(msg: string) {
+    setToast(msg)
+    if (toastTimer.current) window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(null), 2800)
+  }
+  useEffect(() => () => { if (toastTimer.current) window.clearTimeout(toastTimer.current) }, [])
 
-  const totals = batches.reduce((a, b) => ({ rows: a.rows + b.rows, accepted: a.accepted + b.accepted, quarantined: a.quarantined + b.quarantined, duplicates: a.duplicates + b.duplicates }), { rows: 0, accepted: 0, quarantined: 0, duplicates: 0 })
-  const acceptRate = totals.rows ? (totals.accepted / totals.rows) * 100 : 0
+  // ── the batch list ────────────────────────────────────────────────────────
+  const importsQuery = useImports({})
+  const batches = importsQuery.data?.rows ?? []
+  const totals = importsQuery.data?.totals ?? null
+  const selected = batches.find((b) => b.id === selectedId) ?? null
 
-  function releaseRow(rowId: string) {
-    setReports((r) => ({ ...r, [selected.id]: { ...r[selected.id], quarantineRows: r[selected.id].quarantineRows.map((q) => q.id === rowId ? { ...q, released: true } : q) } }))
-    setBatches((bs) => bs.map((b) => b.id === selected.id ? { ...b, quarantined: Math.max(0, b.quarantined - 1), accepted: b.accepted + 1 } : b))
-    flash(`تم الإفراج عن الصف ${rowId} — أُضيف إلى الصفوف المقبولة`)
+  // ── the selected batch's cleaning report — PD-292's poll ────────────────────
+  const reportQuery = useCleaningReport(selectedId ?? undefined, { poll: !!selectedId })
+  const report = reportQuery.data ?? null
+  const activeQuarantine = report?.quarantined ?? []
+  // The tabs/tiles render immediately once a batch is selected — the report's own
+  // catalogue read races the same click `selectBatch` only waits on the REQUEST for,
+  // so a supervisor tapping a tab must not lose it behind a loading gate while it settles.
+  const reportTotals = report?.totals ?? {
+    parsed_rows: 0, physical_rows: 0, rows_rejected: 0, punch_events_inserted: 0,
+    punch_events_already_present: 0, kept: 0, duplicates_collapsed: 0, noise_punches_discarded: 0,
+    noise_pairs_discarded: 0, pairs_created: 0, unpaired_punches_queued: 0, orphan_outs_queued: 0,
+    over_20h_spans_flagged: 0, punch_state_breaches_monitored: 0, filo_night_repairs: 0,
+    punches_quarantined: 0, foreign_candidates: 0, department_string_mismatches: 0, parse_warnings: 0,
+  }
+  const reportRows = report?.rows ?? []
+
+  // Once the poll lands on a terminal status, the batch's own row (accepted/rejected
+  // counts, status badge) is stale in the list until it is asked for again.
+  const lastInvalidatedStatus = useRef<string | null>(null)
+  useEffect(() => {
+    const status = report?.status
+    const key = selectedId ? `${selectedId}:${status ?? ''}` : null
+    if (status && TERMINAL_STATUSES.has(status) && key !== lastInvalidatedStatus.current) {
+      lastInvalidatedStatus.current = key
+      invalidateImports()
+    }
+  }, [report?.status, selectedId, invalidateImports])
+
+  // ── the toolbar catalogues the upload dialogue reads ────────────────────────
+  const devicesQuery = useDevices()
+  const devices = devicesQuery.data?.rows ?? []
+  const sitesQuery = useSites()
+  const sites = sitesQuery.data?.rows ?? []
+  const needsDevice = uploadSourceKind === 'biotime_export' || uploadSourceKind === 'filo_xls'
+  const effectiveDeviceId = uploadDeviceId || devices[0]?.id || ''
+  const effectiveSiteId = uploadSiteId || sites[0]?.id || ''
+
+  // ── the writes ────────────────────────────────────────────────────────────
+  const uploadMutation = useUploadImport()
+  const rerunMutation = useRerunImport()
+
+  function openUploadModal() {
+    setUploadOpen(true)
+    setUploadFile(null)
+    setUploadSourceKind('biotime_export')
+    setUploadDeviceId('')
+    setUploadSiteId('')
+    setUploadError(null)
+    setDuplicateBatchId(null)
   }
 
-  function rerunBatch() {
-    const dev = DEVICES.find((d) => d.serial === selected.device)
-    if (dev?.status === 'صامت') { flash(`الجهاز ${selected.device} لا يزال صامتاً منذ ${dev.silentHours} ساعة — راجع T-12 قبل إعادة المحاولة`); return }
-    setBatches((bs) => bs.map((b) => b.id === selected.id ? { ...b, at: '2026-08-26 09:20', status: 'مكتمل' } : b))
-    flash(`تمت إعادة تشغيل الدفعة ${selected.id} بنجاح`)
+  function onFileInputChange(e: React.ChangeEvent<HTMLInputElement>) {
+    setUploadFile(e.target.files?.[0] ?? null)
   }
+
+  /** PD-291's rule, applied to the upload: «بدء المعالجة» is DISABLED until the device (or site)
+   *  catalogue has landed — no intent is queued, the POST is sent from a tap that happened after. */
+  const catalogueReady = needsDevice ? !!effectiveDeviceId : !!effectiveSiteId
+  const catalogueHint = catalogueReady
+    ? null
+    : (needsDevice ? devicesQuery : sitesQuery).isError
+      ? 'تعذّر تحميل دليل ' + (needsDevice ? 'الأجهزة' : 'المواقع')
+      : 'جارٍ تحميل الدليل…'
 
   function submitUpload() {
-    const dev = DEVICES.find((d) => d.serial === uploadDevice)!
-    const seed = batches.length + 3
-    const isSilent = dev.status === 'صامت'
-    const rows = isSilent ? 0 : 150 + ((seed * 37) % 300)
-    const quarantined = isSilent ? 0 : Math.round(rows * (0.01 + (seed % 5) * 0.012))
-    const duplicates = isSilent ? 0 : Math.round(rows * 0.012)
-    const accepted = rows - quarantined
-    const id = `IMP-2026-0${800 + batches.length + 1}`
-    const status = isSilent ? 'فشل — الجهاز صامت' : quarantined > rows * 0.05 ? 'مكتمل بتحذيرات' : 'مكتمل'
-    const newBatch: Batch = { id, source: `رفع يدوي — ${dev.serial}-${uploadFrom}.xlsx`, device: dev.serial, window: `${uploadFrom} → ${uploadTo}`, rows, accepted, quarantined, duplicates, status, at: '2026-08-26 09:15', by: 'المستخدم الحالي' }
-    setBatches((bs) => [newBatch, ...bs])
-    setReports((r) => ({ ...r, [id]: buildReportFor(newBatch) }))
-    setSelectedId(id)
-    setUploadOpen(false)
-    flash(isSilent ? `فشل الرفع — الجهاز ${dev.serial} صامت، راجع T-12` : `تم رفع الملف ومعالجة ${rows} صفاً — قُبل ${accepted} وحُجز ${quarantined}`)
+    if (uploadMutation.isPending || !catalogueReady) return
+    if (!uploadFile) { setUploadError('اختر ملفاً أولاً'); return }
+    setUploadError(null)
+    setDuplicateBatchId(null)
+    const form = new FormData()
+    form.set('file', uploadFile)
+    form.set('source_kind', uploadSourceKind)
+    if (needsDevice) form.set('device_id', effectiveDeviceId)
+    else form.set('site_id', effectiveSiteId)
+    uploadMutation.mutate(form, {
+      onSuccess: (result) => {
+        if (result.result === 'accepted') {
+          setUploadOpen(false)
+          setSelectedId(result.batch.id)
+          setTab('quarantine')
+          showToast(`تم رفع ${uploadFile.name} — جارٍ التحليل والتنظيف`)
+        } else {
+          // §5.3.7 — checksum duplicate: no new batch, a NEW notice for the operator — and the
+          // same bytes are not offered for a second «بدء المعالجة» under a fresh key.
+          setDuplicateBatchId(result.batch.id)
+          setUploadFile(null)
+        }
+      },
+      onError: (err) => setUploadError(err.messageAr || err.messageEn || 'تعذّر رفع الملف'),
+    })
   }
 
-  const batchCols: Col<Batch>[] = [
+  function openRerun() {
+    setRerunOpen(true)
+    setRerunReason('')
+    setRerunError(null)
+  }
+
+  function submitRerun() {
+    if (!selected || rerunMutation.isPending) return
+    const reason = rerunReason.trim()
+    if (!reason) { setRerunError('أدخل سبب إعادة التشغيل'); return }
+    rerunMutation.mutate(
+      { id: selected.id, body: { reason, reparse: false } },
+      {
+        onSuccess: (result) => {
+          setRerunOpen(false)
+          setRerunReason('')
+          setRerunError(null)
+          setSelectedId(result.batch.id)
+          showToast(`تمت إعادة تشغيل الدفعة ${result.batch.id}`)
+        },
+        onError: (err) => setRerunError(err.messageAr || err.messageEn || 'تعذّر إعادة التشغيل'),
+      },
+    )
+  }
+
+  const batchCols: Col<ImportBatchRow>[] = [
     { key: 'id', header: 'رقم الدفعة', sticky: true, render: (b) => <Code className="font-bold text-blue-700">{b.id}</Code> },
-    { key: 'source', header: 'ملف المصدر', render: (b) => <Code className="text-[10px] break-all">{b.source}</Code> },
-    { key: 'device', header: 'الجهاز', render: (b) => { const s = DEVICES.find((d) => d.serial === b.device); return <span className="flex items-center gap-1.5"><Code>{b.device}</Code>{s && <Badge tone={siteById(s.siteId).tone}>{siteById(s.siteId).name}</Badge>}</span> } },
-    { key: 'window', header: 'النافذة الزمنية', render: (b) => <Code className="text-[10px]">{b.window}</Code> },
-    { key: 'rows', header: 'المقروءة', numeric: true, render: (b) => <Num value={b.rows} kind="int" />, total: (rs) => <Num value={rs.reduce((a, r) => a + r.rows, 0)} kind="int" tone="total" /> },
-    { key: 'accepted', header: 'المقبولة', numeric: true, render: (b) => <Num value={b.accepted} kind="int" tone="good" />, total: (rs) => <Num value={rs.reduce((a, r) => a + r.accepted, 0)} kind="int" tone="total" /> },
-    { key: 'quarantined', header: 'المحجوزة', numeric: true, render: (b) => <Num value={b.quarantined} kind="int" tone={b.quarantined ? 'bad' : 'muted'} />, total: (rs) => <Num value={rs.reduce((a, r) => a + r.quarantined, 0)} kind="int" tone="total" /> },
-    { key: 'dup', header: 'المكرّرة', numeric: true, render: (b) => <Num value={b.duplicates} kind="int" tone="muted" />, total: (rs) => <Num value={rs.reduce((a, r) => a + r.duplicates, 0)} kind="int" tone="total" /> },
-    { key: 'status', header: 'الحالة', render: (b) => <Badge tone={STATUS_TONE[b.status]}>{b.status}</Badge> },
-    { key: 'at', header: 'عند', render: (b) => <Code className="text-[10px]">{fmtDateTime(b.at)}</Code> },
-    { key: 'by', header: 'بواسطة', render: (b) => <span className="text-slate-600">{b.by}</span> },
+    { key: 'source', header: 'ملف المصدر', render: (b) => b.source_file_name ? <Code className="text-[10px] break-all">{b.source_file_name}</Code> : <span className="text-slate-300">—</span> },
+    { key: 'kind', header: 'نوع المصدر', render: (b) => <Badge tone="slate">{SOURCE_KIND_LABEL[b.source_kind]}</Badge> },
+    { key: 'status', header: 'الحالة', render: (b) => <Badge tone={STATUS_TONE[b.status]}>{STATUS_LABEL[b.status]}</Badge> },
+    { key: 'at', header: 'عند', render: (b) => <Code className="text-[10px]">{fmtDateTime(b.imported_at)}</Code> },
+    { key: 'rows', header: 'المقروءة', numeric: true, render: (b) => <Num value={b.row_count} kind="int" /> },
+    { key: 'inserted', header: 'المدرجة', numeric: true, render: (b) => <Num value={b.inserted_count} kind="int" tone="good" /> },
+    { key: 'quarantined', header: 'المحجوزة', numeric: true, render: (b) => <Num value={b.quarantined_count} kind="int" tone={b.quarantined_count ? 'bad' : 'muted'} /> },
+    { key: 'warnings', header: 'تحذيرات', numeric: true, render: (b) => <Num value={b.warnings.length} kind="int" tone={b.warnings.length ? 'bad' : 'muted'} /> },
   ]
 
-  const qCols: Col<QRow>[] = [
-    { key: 'id', header: 'المعرّف', render: (q) => <Code className="text-[10px]">{q.id}</Code> },
-    { key: 'who', header: 'الموظف / البطاقة', render: (q) => <span className="text-slate-700">{q.who}</span> },
-    { key: 'ts', header: 'الطابع الزمني', render: (q) => <Code>{q.ts}</Code> },
-    { key: 'reason', header: 'سبب الحجز', render: (q) => <Badge tone={REASON_TONE[q.reason]}>{q.reason}</Badge> },
-    { key: 'note', header: 'ملاحظة', render: (q) => <span className="text-[10px] text-slate-500">{q.note}</span> },
-    { key: 'act', header: 'إجراء', align: 'center', render: (q) => <Button variant="secondary" icon={<Unlock className="w-3 h-3" />} onClick={() => releaseRow(q.id)}>إفراج</Button> },
+  const qCols: Col<QuarantinedPunch>[] = [
+    { key: 'badge', header: 'البطاقة', render: (q) => <Code>{q.punch.raw_badge}</Code> },
+    { key: 'device', header: 'الجهاز', render: (q) => <Code>{q.punch.device_serial}</Code> },
+    { key: 'ts', header: 'الطابع الزمني', render: (q) => <Code className="text-[10px]">{fmtDateTime(q.punch.punched_at)}</Code> },
+    { key: 'status', header: 'الحالة', render: (q) => <Badge tone="red">{RESOLUTION_STATUS_LABEL[q.punch.resolution_status]}</Badge> },
+    { key: 'dept', header: 'القسم (دليل خارجي)', render: (q) => { const d = foreignDepartment(q.punch.foreign_evidence); return d ? <span className="text-[10px] text-slate-600">{d}</span> : <span className="text-slate-300">—</span> } },
+    { key: 'candidates', header: 'المرشّحون', numeric: true, render: (q) => <Num value={q.candidate_person_ids.length} kind="int" /> },
+    { key: 'review', header: 'عنصر المراجعة', render: (q) => q.review_item_id ? <Code className="text-[10px]">{q.review_item_id}</Code> : <span className="text-slate-300">—</span> },
   ]
-  const rCols: Col<RepairRow>[] = [
-    { key: 'id', header: 'المعرّف', render: (r) => <Code className="text-[10px]">{r.id}</Code> },
-    { key: 'who', header: 'الموظف', render: (r) => <span className="text-slate-700">{r.who}</span> },
-    { key: 'ts', header: 'الطابع الزمني', render: (r) => <Code>{r.ts}</Code> },
-    { key: 'before', header: 'قبل الإصلاح', render: (r) => <span className="text-[11px] text-slate-500">{r.before}</span> },
-    { key: 'after', header: 'الإصلاح المطبَّق', render: (r) => <span className="text-[11px] text-emerald-700">{r.after}</span> },
+
+  const rCols: Col<CleaningRuleGroup>[] = [
+    { key: 'rule', header: 'القاعدة', render: (g) => <Badge tone="blue">{CLEANING_RULE_LABEL[g.rule]}</Badge> },
+    { key: 'action', header: 'الإجراء', render: (g) => <span className="text-[11px] text-slate-700">{CLEANING_ACTION_LABEL[g.action]}</span> },
+    { key: 'count', header: 'عدد الإجراءات', numeric: true, render: (g) => <Num value={g.action_count} kind="int" /> },
+    { key: 'punches', header: 'عدد البصمات', numeric: true, render: (g) => <Num value={g.punch_count} kind="int" /> },
+    { key: 'params', header: 'القيم', render: (g) => <span className="text-[10px] text-slate-500">{g.parameter_values.join('، ') || '—'}</span> },
   ]
-  const dCols: Col<DupRow>[] = [
-    { key: 'id', header: 'المعرّف', render: (d) => <Code className="text-[10px]">{d.id}</Code> },
-    { key: 'who', header: 'الموظف', render: (d) => <span className="text-slate-700">{d.who}</span> },
-    { key: 'ts', header: 'الطابع الزمني', render: (d) => <Code>{d.ts}</Code> },
-    { key: 'note', header: 'ملاحظة', render: (d) => <span className="text-[10px] text-slate-500">{d.note}</span> },
-  ]
+
+  const listError: ApiError | null = importsQuery.isError ? importsQuery.error : null
+  const reportError: ApiError | null = selectedId && reportQuery.isError ? reportQuery.error : null
+  const progressLabel = report ? STATUS_PROGRESS_LABEL[report.status] : null
 
   return (
     <Page
       screen={screen}
       icon={<Import className="w-4 h-4" />}
-      actions={<Button variant="primary" icon={<UploadCloud className="w-3.5 h-3.5" />} onClick={() => setUploadOpen(true)}>رفع ملف</Button>}
+      actions={<Button variant="primary" icon={<UploadCloud className="w-3.5 h-3.5" />} onClick={openUploadModal}>رفع ملف</Button>}
     >
-      {confirm && <Callout tone="emerald" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>{confirm}</Callout>}
+      {toast && <Callout tone="emerald" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>{toast}</Callout>}
+
+      {listError && (
+        <Callout tone="red" title="تعذّر تحميل دفعات الاستيراد" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+          {listError.messageAr || listError.messageEn || 'تعذّر الاتصال بالخادم'}
+          {listError.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {listError.traceId}</span>}
+        </Callout>
+      )}
 
       <div className="shrink-0 grid grid-cols-5 gap-3">
-        <KpiCard label="دفعات الاستيراد" value={<Num value={batches.length} kind="int" />} icon={<Import className="w-4 h-4" />} tone="blue" />
-        <KpiCard label="إجمالي الصفوف المقروءة" value={<Num value={totals.rows} kind="int" />} icon={<PackageSearch className="w-4 h-4" />} tone="slate" />
-        <KpiCard label="نسبة القبول" value={<Num value={acceptRate} dp={1} suffix="%" tone={acceptRate > 95 ? 'good' : 'auto'} />} icon={<CheckCircle2 className="w-4 h-4" />} tone="emerald" context={`${totals.accepted} من ${totals.rows}`} />
-        <KpiCard label="محجوزة إجمالاً" value={<Num value={totals.quarantined} kind="int" tone={totals.quarantined ? 'bad' : 'good'} />} icon={<AlertTriangle className="w-4 h-4" />} tone="red" />
-        <KpiCard label="مكرّرات مطوية" value={<Num value={totals.duplicates} kind="int" tone="muted" />} icon={<Copy className="w-4 h-4" />} tone="purple" />
+        <KpiCard label="دفعات الاستيراد" value={<Num value={importsQuery.data?.total_row_count ?? 0} kind="int" />} icon={<Import className="w-4 h-4" />} tone="blue" />
+        <KpiCard label="إجمالي الصفوف المقروءة" value={<Num value={totals?.parsed_rows ?? 0} kind="int" />} icon={<PackageSearch className="w-4 h-4" />} tone="slate" />
+        <KpiCard label="محجوزة إجمالاً" value={<Num value={totals?.quarantined_punches ?? 0} kind="int" tone={totals?.quarantined_punches ? 'bad' : 'good'} />} icon={<AlertTriangle className="w-4 h-4" />} tone="red" />
+        <KpiCard label="دفعات بتحذيرات" value={<Num value={totals?.batches_with_warnings ?? 0} kind="int" />} icon={<AlertTriangle className="w-4 h-4" />} tone="amber" />
+        <KpiCard label="دفعات فاشلة/مُستبدلة" value={<Num value={(totals?.failed_batches ?? 0) + (totals?.superseded_batches ?? 0)} kind="int" />} icon={<RotateCcw className="w-4 h-4" />} tone="purple" />
       </div>
 
       <Card className="shrink-0" title="دفعات الاستيراد" icon={<Import className="w-3.5 h-3.5" />} refId="FR-ATT-2 / FR-ATT-3" dense>
-        <DataTable cols={batchCols} rows={batches} rowKey={(b) => b.id} selectedKey={selected.id} onRowClick={(b) => setSelectedId(b.id)} rowTone={(b) => b.status.startsWith('فشل') ? 'danger' : b.status === 'مكتمل بتحذيرات' ? 'warn' : undefined} footer countLabel="دفعة" />
+        <DataTable
+          cols={batchCols} rows={batches as ImportBatchRow[]} rowKey={(b) => b.id} selectedKey={selected?.id}
+          onRowClick={(b) => setSelectedId(b.id)}
+          rowTone={(b) => b.status === 'failed' ? 'danger' : b.status === 'completed_with_warnings' ? 'warn' : undefined}
+          footer countLabel="دفعة"
+        />
       </Card>
 
       <Card
-        title={<span>تقرير التنظيف — <Code className="text-blue-700">{selected.id}</Code></span>}
+        title={selected ? <span>تقرير التنظيف — <Code className="text-blue-700">{selected.id}</Code></span> : 'تقرير التنظيف'}
         icon={<Wrench className="w-3.5 h-3.5" />}
         refId="§5.3.3"
         className="min-h-[320px] flex-1"
         bodyClass="min-h-0 flex flex-col gap-3"
-        actions={<>
-          <Button variant="secondary" icon={<Download className="w-3 h-3" />} onClick={() => flash(`تم تجهيز تقرير التنظيف للدفعة ${selected.id} للتنزيل`)}>تنزيل تقرير التنظيف</Button>
-          <Button variant="secondary" icon={<RotateCcw className="w-3 h-3" />} onClick={rerunBatch}>إعادة تشغيل الدفعة</Button>
-        </>}
+        actions={selected ? (
+          <>
+            <Button variant="secondary" icon={<Download className="w-3 h-3" />} onClick={() => showToast(`تم تجهيز تقرير التنظيف للدفعة ${selected.id} للتنزيل`)}>تنزيل تقرير التنظيف</Button>
+            <Button variant="secondary" icon={<RotateCcw className="w-3 h-3" />} onClick={openRerun}>إعادة تشغيل الدفعة</Button>
+          </>
+        ) : undefined}
       >
-        {selected.status.startsWith('فشل') && (
-          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="فشل الاستيراد — لا صفوف للتنظيف">
-            الجهاز {selected.device} لم يستجب لجدولة السحب. هذه الدفعة صفر صف — راجع T-12 صحة الأجهزة لمعرفة مدة الصمت قبل إعادة المحاولة.
+        {!selected ? (
+          <p className="text-[11px] text-slate-400 text-center py-6">اختر دفعة من الجدول أعلاه لعرض تقرير التنظيف</p>
+        ) : reportError && !report ? (
+          <Callout tone="red" title="تعذّر تحميل تقرير التنظيف" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+            {reportError.messageAr || reportError.messageEn || 'تعذّر الاتصال بالخادم'}
+            {reportError.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {reportError.traceId}</span>}
           </Callout>
-        )}
-        <div className="grid grid-cols-5 gap-2">
-          <div className="border border-slate-200 rounded p-2 bg-slate-50"><div className="micro">صفوف مقروءة</div><Num value={selected.rows} kind="int" bold className="text-base" /></div>
-          <div className="border border-slate-200 rounded p-2 bg-slate-50"><div className="micro">مكرّرات مطوية</div><Num value={selected.duplicates} kind="int" bold className="text-base" tone="muted" /></div>
-          <div className="border border-amber-200 rounded p-2 bg-amber-50"><div className="micro">محجوزة الآن</div><Num value={activeQuarantine.length} kind="int" bold className="text-base" tone={activeQuarantine.length ? 'bad' : 'good'} /></div>
-          <div className="border border-blue-200 rounded p-2 bg-blue-50"><div className="micro">صفوف مُصلحة</div><Num value={report.repairedCount} kind="int" bold className="text-base" /></div>
-          <div className="border border-emerald-200 rounded p-2 bg-emerald-50"><div className="micro">البصمات الناتجة</div><Num value={report.resultingPunches + releasedCount} kind="int" bold className="text-base" tone="total" /></div>
-        </div>
+        ) : (
+          <>
+            {!report && (
+              <p className="text-[11px] text-slate-400">جارٍ تحميل تقرير التنظيف…</p>
+            )}
+            {progressLabel && (
+              <Callout tone="blue" icon={<PackageSearch className="w-3.5 h-3.5" />}>{progressLabel}</Callout>
+            )}
+            <div className="grid grid-cols-4 gap-2">
+              <div className="border border-slate-200 rounded p-2 bg-slate-50"><div className="micro">تكرارات مطوية</div><Num value={reportTotals.duplicates_collapsed} kind="int" bold className="text-base" tone="muted" /></div>
+              <div className="border border-slate-200 rounded p-2 bg-slate-50"><div className="micro">أزواج ضوضاء مستبعدة</div><Num value={reportTotals.noise_pairs_discarded} kind="int" bold className="text-base" tone="muted" /></div>
+              <div className="border border-slate-200 rounded p-2 bg-slate-50"><div className="micro">بصمات موجودة مسبقاً</div><Num value={reportTotals.punch_events_already_present} kind="int" bold className="text-base" /></div>
+              <div className="border border-emerald-200 rounded p-2 bg-emerald-50"><div className="micro">أزواج مكوَّنة</div><Num value={reportTotals.pairs_created} kind="int" bold className="text-base" tone="total" /></div>
+              <div className="border border-amber-200 rounded p-2 bg-amber-50"><div className="micro">بصمات غير مقترنة (طابور)</div><Num value={reportTotals.unpaired_punches_queued} kind="int" bold className="text-base" /></div>
+              <div className="border border-amber-200 rounded p-2 bg-amber-50"><div className="micro">خروج يتيم (طابور)</div><Num value={reportTotals.orphan_outs_queued} kind="int" bold className="text-base" /></div>
+              <div className="border border-red-200 rounded p-2 bg-red-50"><div className="micro">بصمات محجوزة</div><Num value={reportTotals.punches_quarantined} kind="int" bold className="text-base" tone={reportTotals.punches_quarantined ? 'bad' : 'good'} /></div>
+              <div className="border border-indigo-200 rounded p-2 bg-indigo-50"><div className="micro">شفتات ليلية أُعيد اقترانها (FILO)</div><Num value={reportTotals.filo_night_repairs} kind="int" bold className="text-base" tone="total" /></div>
+            </div>
 
-        <Tabs tabs={TABS.map((t) => ({ ...t, badge: <Badge tone="slate" className="mr-1">{t.id === 'quarantine' ? activeQuarantine.length : t.id === 'repaired' ? report.repairedRows.length : report.dupRows.length}</Badge> }))} active={tab} onChange={setTab} />
+            <Tabs tabs={TABS.map((t) => ({ ...t, badge: <Badge tone="slate" className="mr-1">{t.id === 'quarantine' ? activeQuarantine.length : t.id === 'repaired' ? reportRows.length : reportTotals.duplicates_collapsed}</Badge> }))} active={tab} onChange={setTab} />
 
-        {tab === 'quarantine' && (
-          activeQuarantine.length === 0 ? (
-            <p className="text-[11px] text-slate-400 text-center py-6">لا صفوف محجوزة على هذه الدفعة{releasedCount > 0 ? ` — أُفرج عن ${releasedCount} صفاً` : ''}</p>
-          ) : (
-            <DataTable cols={qCols} rows={activeQuarantine} rowKey={(q) => q.id} stickyHead={false} footer countLabel="صف محجوز" />
-          )
-        )}
-        {tab === 'repaired' && (
-          report.repairedRows.length === 0
-            ? <p className="text-[11px] text-slate-400 text-center py-6">لا صفوف أُصلح فيها اتجاه البصمة في هذه الدفعة</p>
-            : <DataTable cols={rCols} rows={report.repairedRows} rowKey={(r) => r.id} stickyHead={false} footer countLabel="صف مُصلح" />
-        )}
-        {tab === 'dup' && (
-          report.dupRows.length === 0
-            ? <p className="text-[11px] text-slate-400 text-center py-6">لا تكرارات رُصدت في هذه الدفعة</p>
-            : <>
-                <DataTable cols={dCols} rows={report.dupRows} rowKey={(d) => d.id} stickyHead={false} />
-                <RowCount n={selected.duplicates} label="تكرار طُوي إجمالاً (أعلاه عيّنة توضيحية)" />
-              </>
+            {tab === 'quarantine' && (
+              activeQuarantine.length === 0 ? (
+                <p className="text-[11px] text-slate-400 text-center py-6">لا صفوف محجوزة على هذه الدفعة</p>
+              ) : (
+                <DataTable cols={qCols} rows={activeQuarantine as QuarantinedPunch[]} rowKey={(q) => q.punch.id} stickyHead={false} footer countLabel="صف محجوز" />
+              )
+            )}
+            {tab === 'repaired' && (
+              reportRows.length === 0
+                ? <p className="text-[11px] text-slate-400 text-center py-6">لا صفوف أُصلح فيها اتجاه البصمة في هذه الدفعة</p>
+                : <DataTable cols={rCols} rows={reportRows as CleaningRuleGroup[]} rowKey={(g) => g.rule} stickyHead={false} footer countLabel="قاعدة" />
+            )}
+            {tab === 'dup' && (
+              <div className="space-y-2">
+                <p className="text-[11px] text-slate-500">التكرارات بنفس الحالة داخل نافذة المطابقة تُطوى آلياً — البصمة الأحدث تتحرك ولا تُحذف (§2.5).</p>
+                <RowCount n={reportTotals.duplicates_collapsed} label="تكرار طُوي إجمالاً" />
+              </div>
+            )}
+          </>
         )}
       </Card>
 
       <Modal
         open={uploadOpen} onClose={() => setUploadOpen(false)} title="رفع ملف بصمة جديد" icon={<UploadCloud className="w-4 h-4" />} refId="FR-ATT-2"
-        footer={<><Button variant="secondary" onClick={() => setUploadOpen(false)}>إلغاء</Button><Button variant="primary" onClick={submitUpload}>بدء المعالجة</Button></>}
+        footer={<><Button variant="secondary" onClick={() => setUploadOpen(false)}>إلغاء</Button><Button variant="primary" onClick={submitUpload} disabled={uploadMutation.isPending || !catalogueReady} title={catalogueHint ?? undefined}>{uploadMutation.isPending ? 'جارٍ الرفع…' : catalogueHint ? `بدء المعالجة — ${catalogueHint}` : 'بدء المعالجة'}</Button></>}
       >
-        <Field label="الجهاز المصدر" required>
-          <Select value={uploadDevice} onChange={(e) => setUploadDevice(e.target.value)}>
-            {DEVICES.map((d) => <option key={d.serial} value={d.serial}>{d.serial} — {siteById(d.siteId).name}{d.status === 'صامت' ? ' (صامت)' : ''}</option>)}
+        <Field label="الملف" required>
+          <input type="file" onChange={onFileInputChange} className="fld" />
+        </Field>
+        <Field label="نوع المصدر" required>
+          <Select value={uploadSourceKind} onChange={(e) => setUploadSourceKind(e.target.value as ImportSourceKind)}>
+            {UPLOADABLE_SOURCE_KINDS.map((k) => <option key={k} value={k}>{SOURCE_KIND_LABEL[k]}</option>)}
           </Select>
         </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="من تاريخ"><input type="date" value={uploadFrom} onChange={(e) => setUploadFrom(e.target.value)} className="fld fld-num" /></Field>
-          <Field label="إلى تاريخ"><input type="date" value={uploadTo} onChange={(e) => setUploadTo(e.target.value)} className="fld fld-num" /></Field>
-        </div>
+        {needsDevice ? (
+          <Field label="الجهاز المصدر" required>
+            <Select value={effectiveDeviceId} onChange={(e) => setUploadDeviceId(e.target.value)}>
+              {devices.map((d) => <option key={d.id} value={d.id}>{d.serial} — {d.name}</option>)}
+            </Select>
+          </Field>
+        ) : (
+          <Field label="الموقع" required>
+            <Select value={effectiveSiteId} onChange={(e) => setUploadSiteId(e.target.value)}>
+              {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
+            </Select>
+          </Field>
+        )}
         <Callout tone="blue" icon={<PackageSearch className="w-3.5 h-3.5" />}>النافذة تمتد عمداً لليوم التالي لالتقاط الشفتات الليلية العابرة لمنتصف الليل — §5.3.1.</Callout>
+        {duplicateBatchId && (
+          <Callout tone="amber" icon={<Copy className="w-3.5 h-3.5" />} title="الملف مكرّر">
+            الملف مكرّر — الدفعة <Code>{duplicateBatchId}</Code> محمَّلة مسبقاً.
+          </Callout>
+        )}
+        {uploadError && (
+          <Callout tone="red" title="تعذّر رفع الملف" icon={<AlertTriangle className="w-3.5 h-3.5" />}>{uploadError}</Callout>
+        )}
+      </Modal>
+
+      <Modal
+        open={rerunOpen} onClose={() => setRerunOpen(false)} title="إعادة تشغيل الدفعة" icon={<RotateCcw className="w-4 h-4" />} width="max-w-md"
+        footer={<><Button variant="secondary" onClick={() => setRerunOpen(false)}>إلغاء</Button><Button variant="primary" onClick={submitRerun} disabled={rerunMutation.isPending}>{rerunMutation.isPending ? 'جارٍ الإرسال…' : 'تأكيد إعادة التشغيل'}</Button></>}
+      >
+        <Field label="سبب إعادة التشغيل" required>
+          <Input value={rerunReason} onChange={(e) => setRerunReason(e.target.value)} placeholder="مثال: تصحيح خطأ في قاعدة الاقتران بعد إصلاح الجهاز" />
+        </Field>
+        {rerunError && (
+          <Callout tone="red" title="تعذّر إعادة التشغيل" icon={<AlertTriangle className="w-3.5 h-3.5" />}>{rerunError}</Callout>
+        )}
       </Modal>
     </Page>
   )
