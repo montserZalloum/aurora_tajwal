@@ -1,221 +1,225 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  CalendarCheck, ChevronRight, ChevronLeft, Sparkles, CheckCheck, Edit3, FileWarning,
-  FilePlus, Lock, Unlock, CheckCircle2, AlertTriangle, UserX, Plane, Check, FileSignature, Sliders,
-  Paperclip, Wifi,
+  CalendarCheck, ChevronRight, ChevronLeft, CheckCheck, Edit3, Lock, CheckCircle2,
+  AlertTriangle, Check, FileSignature, Sliders, Wifi, MoonStar,
 } from 'lucide-react'
-import { Page, Control, ControlSelect } from '../../ui/Page'
+import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
-import { DataTable, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
-import { Badge, StatusDot } from '../../ui/Badge'
+import { Badge } from '../../ui/Badge'
 import { Button, IconButton } from '../../ui/Button'
 import { Field, Input, Select, Textarea, Stat } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import type { ScreenDef } from '../../nav/screens'
-import { buildGridRows, type DayKind, type SourceFlag } from '../../data/attendance'
-import { SITES, REASON_CODES, USERS } from '../../data/core'
-import { seeded, cn } from '../../lib/utils'
-import { fmtDate } from '../../lib/format'
+import {
+  Hours,
+  MANUAL_ENTRY_MAX_SECONDS,
+  type AttendanceDayKind,
+  type SecondsObject,
+  type SourceFlag,
+} from '@tajwal/contracts'
+import {
+  useAcceptOutOfRoster,
+  useAdjust,
+  useGrid,
+  useManualEntry,
+  useSuggest,
+  type GridCell,
+  type GridContractRow,
+  type GridPersonGroup,
+  type SuggestedFillRow,
+} from '../../api/attendance'
+import { useDailySheets, useSignSheet } from '../../api/sheets'
+import { useDepartments, useSites } from '../../api/org'
+import { useReasonCodes } from '../../api/identity'
+import { ApiError } from '../../api/client'
+import { cn } from '../../lib/utils'
+import { fmtDate, dayOfWeekAr } from '../../lib/format'
 
-/* ---------------------------------------------------------------------- */
-/* Module-level fake data (T-2 only) — deterministic, seeded from shared  */
-/* roster generator so names/hours line up with the rest of the app.     */
-/* ---------------------------------------------------------------------- */
+/**
+ * T-2 — كشف الدوام اليومي للقسم (`docs/screens.md:100`): one department, one day, on a
+ * tablet (DS-54 — every target ≥44px, `text-sm`, `touch` on the primitives). WIRED
+ * (P3-T15 lane B).
+ *
+ * THE DAY IS A SLICE OF THE DEPARTMENT GRID, exactly as T-3's week is: no Zod schema
+ * models a day-grain per-contract query, so this screen fetches T-1's own
+ * `GET /attendance/grid` for the month the requested date falls in and reads
+ * `cells[day - 1]` of each contract row (dense, index 0 = day 1 — grid.ts:118-121).
+ * One row per CONTRACT (grid.ts:299). The day sign-off reads the day's `daily_sheet`
+ * row from `useDailySheets({ department, date })` and signs through `useSignSheet` —
+ * `GET /api/daily-sheets` and `POST …/{id}/sign` are P3-T27's routes (PD-179) and the
+ * real app answers 404 until then; that renders as an `ApiError` callout with
+ * `messageAr` + trace id, never a crash, and with no sheet row for the day the sign
+ * button is disabled («لا كشف لهذا اليوم بعد»).
+ *
+ * Suggested fill is PRE-LOADED (spec.md:355, :464): an effect keyed on
+ * (department, date) posts `POST /attendance/suggest` once and puts each row's
+ * `suggested_hours` into the input of every contract whose cell has `record_id ===
+ * null` — source label «مقترح». The prototype's «تحميل المقترح التلقائي» button is
+ * deleted. Committing a pre-filled input (Enter/blur) is §2.10's acceptance:
+ * `useManualEntry` with `accepted_suggestion: true` and the suggestion's own
+ * `suggested_seconds` when the text is unchanged from what the server suggested
+ * (PD-140 — the server re-walks the roster against what the client was SHOWN), else
+ * `accepted_suggestion: false` with the typed seconds (`Hours.fromDecimalHours`, never
+ * `Number()`/`parseFloat()` — INV-5). A cell WITH a record commits through the modal
+ * as `useAdjust` (`kind: 'correction'`, the `expected_version` the cell shipped —
+ * never defaulted, PD-288).
+ *
+ * The DS-59 lock comes ONLY from the server (PD-143): the day's sheet row reporting
+ * `status !== 'open'`, or a local `justSigned` flag set exclusively in the sign
+ * mutation's `onSuccess` — never on the click. A 409/4xx shows `messageAr` in the
+ * modal and locks nothing.
+ *
+ * Timing note (why a queued sign intent exists): the sign modal's confirm can be
+ * tapped in the same instant the screen mounts, while `useDailySheets` is still in
+ * flight — the sheet row is not knowable synchronously. Rather than dropping the
+ * intent or firing at an unknown id, the confirm ARMS `signQueued` while the list is
+ * pending and an effect fires the real `POST /daily-sheets/{id}/sign` the moment the
+ * day's row arrives; a resolved-but-empty list refuses with «لا كشف لهذا اليوم بعد».
+ */
 
-const SITE = SITES.find((s) => s.id === 'JPMC')!
-const DEPARTMENTS = SITE.departments
-const NOMINAL_HOURS = 12
+// ── presentation tables (the client keeps these — grid.ts:46-48) ─────────────
 
-const SHIFT_START: Record<string, number> = {
-  'التعدين — شفت A': 6,
-  'التعدين — شفت B': 18,
-  'الصيانة المركزية': 6,
-  'السلامة العامة': 6,
-  'الخدمات الفندقية': 6,
+/** DS-57 — day-kind tint, the same strings T-1/T-3 use. */
+const KIND_TINT: Record<AttendanceDayKind, string> = {
+  'عمل': '',
+  'راحة': 'bg-slate-100',
+  'جمعة': 'bg-slate-100',
+  'عطلة رسمية': 'bg-amber-50',
+  'غياب': 'bg-red-50',
+  'إجازة معتمدة': 'bg-blue-50',
+  'خارج الروستر': 'bg-violet-50',
 }
-const SHIFT_LABEL: Record<string, string> = {
-  'التعدين — شفت A': 'صباحي · 06:00–18:00 · 12 ساعة',
-  'التعدين — شفت B': 'مسائي · 18:00–06:00 · 12 ساعة',
-  'الصيانة المركزية': 'صباحي · 06:00–18:00 · 12 ساعة',
-  'السلامة العامة': 'صباحي · 06:00–18:00 · 12 ساعة',
-  'الخدمات الفندقية': 'صباحي · 06:00–18:00 · 12 ساعة',
+
+/** spec.md:364 — out-of-roster violet. DataTable's `rowTone` has no violet member
+ *  (DataTable.tsx:54-60), so this screen renders its own <tr> and states the class. */
+const OUT_OF_ROSTER_ROW = 'bg-violet-50 hover:bg-violet-100/60'
+
+const SOURCE_TONE: Record<SourceFlag | 'مقترح' | 'غير مسجل', 'emerald' | 'blue' | 'purple' | 'slate' | 'amber'> = {
+  'آلي': 'emerald',
+  'يدوي': 'blue',
+  'مرحّل': 'purple',
+  'مقترح': 'slate',
+  'غير مسجل': 'amber',
 }
 
-const SUPERVISOR = USERS.find((u) => u.id === 'U-112')?.name ?? 'م. خلدون المجالي'
-const REASON_ATT = REASON_CODES.filter((r) => r.applies === 'تعديل دوام')
+/** The cell editor's reason-code domain (PD-286 — `api/db/seed/catalog.ts:38`). */
+const ADJUST_REASON_DOMAIN = 'attendance_correction'
 
-/** Approval chain of the daily sheet — the sample's status bar (Station n/5). */
-const APPROVAL_STATIONS = ['مشرف الموقع', 'مهندس القسم', 'ممثل العميل', 'الموارد البشرية', 'محاسب الرواتب']
-
-function fmtClock(min: number) {
-  const m = ((min % 1440) + 1440) % 1440
-  const h = Math.floor(m / 60)
-  const mm = m % 60
-  return `${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
+/** Day arithmetic in UTC — parsing `${iso}T00:00:00` is LOCAL midnight and
+ *  `toISOString()` reads UTC back, so under TZ=Asia/Amman the day drifted one day per
+ *  navigation step (same defect T-3's `addDaysIso` documents). */
+function addDaysIso(iso: string, delta: number) {
+  const y = Number(iso.slice(0, 4))
+  const m = Number(iso.slice(5, 7))
+  const d = Number(iso.slice(8, 10))
+  return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10)
 }
-/** Raw device span exactly as the approved sample prints it — «12h 12m», not a decimal. */
-function fmtDeviceSpan(hours: number) {
-  const total = Math.round(hours * 60)
-  return `${Math.floor(total / 60)}h ${String(total % 60).padStart(2, '0')}m`
-}
+function ym(iso: string) { return iso.slice(0, 7) }
+function dayOfMonth(iso: string) { return Number(iso.slice(8, 10)) }
 
-/** Synthesises believable in/out punch times for a worked day — deterministic per contract+day. */
-function synthPunch(seed: number, hours: number, startHour: number) {
-  const rnd = seeded(seed)
-  const inMin = startHour * 60 + Math.floor(rnd() * 16) - 8
-  const orphan = rnd() < 0.16
-  const outMin = inMin + Math.round(hours * 60) + Math.floor(rnd() * 10) - 5
-  return {
-    inTime: fmtClock(inMin),
-    outTime: orphan ? null : fmtClock(outMin),
-    deviceHours: orphan ? null : Math.max(0, (outMin - inMin) / 60),
-    orphan,
-  }
-}
+type RowEntry = { group: GridPersonGroup; row: GridContractRow }
 
-type Override = { hours: number; touched: boolean; reasonCode?: string; note?: string }
-
-type SheetRow = {
+type EditingCell = {
   contractId: string
-  jobNo: string
   name: string
   jobTitle: string
-  kind: DayKind
-  baseHours: number | null
-  baseSource: SourceFlag
-  periodLocked: boolean
-  multiContract: boolean
-}
-
-type Tone = 'ok' | 'warn' | 'danger' | 'muted' | 'info' | undefined
-
-type DisplayRow = SheetRow & {
-  hours: number
-  touched: boolean
-  sourceLabel: SourceFlag | 'غير مسجل'
-  inTime: string | null
-  outTime: string | null
-  deviceHours: number | null
-  orphan: boolean
-  tone: Tone
-  statusText: string
-  statusIcon: React.ReactNode
-  locked: boolean
-  needsLoad: boolean
-}
-
-function buildDisplayRow(
-  r: SheetRow, day: number, month: number, dept: string,
-  override: Override | undefined, suggestedLoaded: boolean, signed: boolean,
-): DisplayRow {
-  const needsLoad = r.baseHours === null && !override
-  const hours = override?.hours ?? (r.baseHours ?? (suggestedLoaded && r.kind === 'عمل' ? NOMINAL_HOURS : 0))
-  const touched = override?.touched ?? false
-  const sourceLabel: SourceFlag | 'غير مسجل' =
-    touched ? 'يدوي' : needsLoad ? 'غير مسجل' : r.baseHours === null ? 'مقترح' : r.baseSource
-
-  const startHour = SHIFT_START[dept] ?? 6
-  const seed = Number(r.jobNo) * 131 + day + month * 10007
-  const showPunch = r.kind === 'عمل' && hours > 0 && !needsLoad
-  const punch = showPunch ? synthPunch(seed, hours, startHour) : null
-
-  let tone: Tone
-  let statusText = ''
-  let statusIcon: React.ReactNode = null
-
-  if (r.kind === 'غياب') {
-    tone = 'danger'; statusText = 'غياب بدون إذن مسبق (لم تُسجَّل بصمة)'; statusIcon = <UserX className="w-3.5 h-3.5" />
-  } else if (r.kind === 'إجازة معتمدة') {
-    tone = 'info'; statusText = 'إجازة سنوية معتمدة مسبقاً'; statusIcon = <Plane className="w-3.5 h-3.5" />
-  } else if (r.kind === 'راحة' || r.kind === 'جمعة') {
-    tone = 'muted'
-    statusText = r.kind === 'جمعة' ? 'يوم جمعة ضمن الروستر' : 'يوم راحة مجدول ضمن دورة الشفت'
-    statusIcon = <Check className="w-3.5 h-3.5" />
-  } else if (r.kind === 'خارج الروستر') {
-    tone = 'warn'; statusText = 'دوام خارج الروستر المعتمد — يتطلب تفسير'; statusIcon = <AlertTriangle className="w-3.5 h-3.5" />
-  } else if (needsLoad) {
-    tone = 'warn'; statusText = 'لم تُحمَّل بصمة — بانتظار المقترح التلقائي أو الإدخال اليدوي'; statusIcon = <AlertTriangle className="w-3.5 h-3.5" />
-  } else if (punch?.orphan) {
-    tone = 'warn'; statusText = 'بصمة دخول يتيمة — معتمدة من المشرف'; statusIcon = <AlertTriangle className="w-3.5 h-3.5" />
-  } else if (hours > NOMINAL_HOURS) {
-    tone = 'warn'
-    statusText = `عمل إضافي (+${(hours - NOMINAL_HOURS).toFixed(1)}س) — مطلوب مستند مساند`
-    statusIcon = <FileWarning className="w-3.5 h-3.5" />
-  } else if (sourceLabel === 'مقترح') {
-    tone = undefined; statusText = 'مقترح — ضمن فترة السماح 15 دقيقة'; statusIcon = <Check className="w-3.5 h-3.5" />
-  } else {
-    tone = 'ok'; statusText = 'دوام مكتمل مطابق للنمط'; statusIcon = <CheckCircle2 className="w-3.5 h-3.5" />
-  }
-
-  return {
-    ...r, hours, touched, sourceLabel,
-    inTime: punch?.inTime ?? null, outTime: punch?.outTime ?? null, deviceHours: punch?.deviceHours ?? null,
-    orphan: punch?.orphan ?? false, tone, statusText, statusIcon,
-    locked: signed || r.periodLocked, needsLoad,
-  }
-}
-
-const SOURCE_TONE: Record<SourceFlag | 'غير مسجل', 'emerald' | 'blue' | 'purple' | 'slate' | 'amber'> = {
-  'آلي': 'emerald', 'يدوي': 'blue', 'مرحّل': 'purple', 'مقترح': 'slate', 'غير مسجل': 'amber',
+  /** `GridCell.date` — the manual entry's `entry_date`, taken from the cell, never re-derived. */
+  date: string
+  /** Which write the commit makes (grid.ts:198-205): no record → POST /manual; a record → PUT /{id}. */
+  recordId: string | null
+  /** §2.15's optimistic concurrency — sent back as `expected_version`. NEVER defaulted (PD-288). */
+  version: number | null
+  /** The cell's own hours string at open — the dirty check compares against it, no parsing. */
+  hours: string | null
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [dept, setDept] = useState(DEPARTMENTS[0])
-  const [date, setDate] = useState('2026-08-18')
-  const [exceptionsOnly, setExceptionsOnly] = useState(false)
-  const [overrides, setOverrides] = useState<Record<string, Override>>({})
-  const [suggestedLoaded, setSuggestedLoaded] = useState(false)
-  const [signed, setSigned] = useState(false)
-  const [signedBy, setSignedBy] = useState('')
-  const [signOffOpen, setSignOffOpen] = useState(false)
-  const [supName, setSupName] = useState(SUPERVISOR)
-  const [supPin, setSupPin] = useState('1234')
-  const [modalRow, setModalRow] = useState<DisplayRow | null>(null)
-  const [modalHours, setModalHours] = useState('0')
-  const [modalReason, setModalReason] = useState(REASON_ATT[0].code)
-  const [modalNote, setModalNote] = useState('')
-  const [modalDoc, setModalDoc] = useState<string | null>(null)
+  const [siteId, setSiteId] = useState('')
+  const [departmentId, setDepartmentId] = useState('')
+  const [date, setDate] = useState('2026-08-18') // inside the seeded CURRENT_PERIOD (آب 2026, PD-125), as T-3
   const [toast, setToast] = useState('')
-  /** DS-55 — the row the keyboard is on; F2 edits it, Enter walks to the next. */
-  const [focusContract, setFocusContract] = useState<string | null>(null)
-  const inputRefs = useRef(new Map<string, HTMLInputElement>())
   const toastTimer = useRef<number | null>(null)
 
-  const year = Number(date.slice(0, 4))
-  const month = Number(date.slice(5, 7))
-  const day = Number(date.slice(8, 10))
+  /** Per-contract input text: the suggest prefill lands here, and so do edits. A
+   *  successful write clears the entry — the refetched cell's own `hours` takes over. */
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  /** The current focus visit — `touched` flips on the first onChange, and is what
+   *  lets a blur tell "tapped in and out" apart from "edited" (see `commitCell`). */
+  const focusVisit = useRef<{ contractId: string; touched: boolean } | null>(null)
+  const inputRefs = useRef(new Map<string, HTMLInputElement>())
 
-  const base = useMemo<SheetRow[]>(() => {
-    const gridRows = buildGridRows('JPMC', dept, year, month)
-    return gridRows.map((r) => {
-      const cell = r.days[day - 1]
-      return {
-        contractId: r.contractId, jobNo: r.jobNo, name: r.name, jobTitle: r.jobTitle,
-        kind: cell.kind, baseHours: cell.hours, baseSource: cell.source, periodLocked: cell.locked,
-        multiContract: r.alerts.some((a) => a.includes('عقود')),
-      }
-    })
-  }, [dept, year, month, day])
+  const [editing, setEditing] = useState<EditingCell | null>(null)
+  const [editHours, setEditHours] = useState('')
+  const [editReason, setEditReason] = useState('')
+  const [editNote, setEditNote] = useState('')
+  const [editError, setEditError] = useState<string | null>(null)
 
-  useEffect(() => {
-    setOverrides({})
-    setSuggestedLoaded(false)
-    setSigned(false)
-    setSignedBy('')
-  }, [dept, date])
+  const [signOffOpen, setSignOffOpen] = useState(false)
+  /** DS-59 — set ONLY in the sign mutation's onSuccess, never on the click. */
+  const [justSigned, setJustSigned] = useState(false)
+  const [signError, setSignError] = useState<string | null>(null)
+  /** Confirm tapped while the sheet list was still landing — see the header note. */
+  const [signQueued, setSignQueued] = useState(false)
 
-  const displayRows = useMemo(
-    () => base.map((r) => buildDisplayRow(r, day, month, dept, overrides[r.contractId], suggestedLoaded, signed)),
-    [base, day, month, dept, overrides, suggestedLoaded, signed],
-  )
-  const visibleRows = exceptionsOnly ? displayRows.filter((r) => r.tone === 'warn' || r.tone === 'danger') : displayRows
+  // ── the wired toolbar catalogues (PD-286): first site / first department ──
+  const sitesQuery = useSites()
+  const sites = useMemo(() => sitesQuery.data?.rows ?? [], [sitesQuery.data])
+  const effectiveSiteId = siteId || sites[0]?.id || ''
+  const departmentsQuery = useDepartments(effectiveSiteId || undefined)
+  const departments = useMemo(() => departmentsQuery.data?.rows ?? [], [departmentsQuery.data])
+  const effectiveDepartmentId = departmentId || departments[0]?.id || ''
+  const reasonCodesQuery = useReasonCodes(ADJUST_REASON_DOMAIN)
+  const reasonRows = useMemo(() => reasonCodesQuery.data?.rows ?? [], [reasonCodesQuery.data])
+  const catalogueError: ApiError | null = sitesQuery.error ?? departmentsQuery.error ?? null
+  const reasonCodesError: string | null = reasonCodesQuery.isError
+    ? `تعذّر تحميل رموز السبب — ${reasonCodesQuery.error.messageAr || reasonCodesQuery.error.messageEn || 'خطأ غير متوقع'}`
+    : reasonCodesQuery.isSuccess && reasonRows.length === 0
+      ? `تعذّر تحميل رموز السبب — لا رموز في النطاق ${ADJUST_REASON_DOMAIN}`
+      : null
 
-  const presentCount = displayRows.filter((r) => r.kind === 'عمل' && r.hours > 0).length
-  const absentCount = displayRows.filter((r) => r.kind === 'غياب').length
-  const leaveCount = displayRows.filter((r) => r.kind === 'إجازة معتمدة').length
-  const exceptionCount = displayRows.filter((r) => r.tone === 'warn').length
-  const totalHours = displayRows.reduce((s, r) => s + r.hours, 0)
+  /** Deferred, exactly as T-3: the grid request must not leave inside the same commit
+   *  that paints the department option (T03WeeklySheet.tsx's deferred-department note). */
+  const deferredDepartmentId = useDeferredValue(effectiveDepartmentId)
+
+  const period = ym(date)
+  const day = dayOfMonth(date)
+
+  // grid.ts:79-83 — ONE DEPARTMENT AT A TIME: useGrid stays disabled until an id is chosen.
+  const gridQuery = useGrid({ department: deferredDepartmentId || undefined, period, exceptionsOnly: false })
+  const grid = gridQuery.data ?? null
+
+  /** The day's own `daily_sheet` row (sync.ts:772): `status` drives the DS-59 lock. */
+  // ONE DEPARTMENT'S sheet, never «every department's for the day»: the list is not asked
+  // until the department id is known (a foreign department's signed sheet would otherwise
+  // lock this screen, and be the id a sign would post to).
+  const sheetsQuery = useDailySheets({ department: deferredDepartmentId || undefined, date: deferredDepartmentId ? date : undefined })
+  const sheet = sheetsQuery.data?.rows[0] ?? null
+  const sheetLocked = justSigned || (sheet !== null && sheet.status !== 'open')
+
+  const flatRows = useMemo<RowEntry[]>(() => {
+    const out: RowEntry[] = []
+    for (const group of grid?.groups ?? []) {
+      for (const row of group.rows) out.push({ group, row })
+    }
+    return out
+  }, [grid])
+  const byContract = useMemo(() => {
+    const map = new Map<string, RowEntry>()
+    for (const entry of flatRows) map.set(entry.row.employment_contract_id, entry)
+    return map
+  }, [flatRows])
+  function cellOf(contractId: string): GridCell | null {
+    return byContract.get(contractId)?.row.cells[day - 1] ?? null
+  }
+
+  // ── the writes ──────────────────────────────────────────────────────────────
+  const manualEntry = useManualEntry()
+  const adjust = useAdjust()
+  const acceptOutOfRoster = useAcceptOutOfRoster()
+  const suggest = useSuggest()
+  const signSheet = useSignSheet()
+  const writePending = manualEntry.isPending || adjust.isPending || acceptOutOfRoster.isPending
 
   function flash(msg: string) {
     setToast(msg)
@@ -224,188 +228,344 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
   useEffect(() => () => { if (toastTimer.current) window.clearTimeout(toastTimer.current) }, [])
 
-  function changeDay(delta: number) {
-    const d = new Date(date + 'T00:00:00')
-    d.setDate(d.getDate() + delta)
-    setDate(d.toISOString().slice(0, 10))
+  // A new (department, day) discards every day-scoped local fact: the suggestion
+  // prefill, the edits, and the just-signed flag all belong to the day they name.
+  // The FIRST department arriving (the catalogue landing after mount, '' → id) is not a
+  // change of day: a sign confirmed while the catalogue was still loading stays queued.
+  const dayKeyRef = useRef<string | null>(null)
+  useEffect(() => {
+    const prev = dayKeyRef.current
+    dayKeyRef.current = `${deferredDepartmentId}|${date}`
+    if (prev === null) return // mount — everything is already at its initial value
+    const [prevDept, prevDate] = prev.split('|')
+    if (prevDept === '' && prevDate === date) return // '' → id on the same day
+    setDrafts({})
+    setJustSigned(false)
+    setSignError(null)
+    setSignQueued(false)
+    setEditing(null)
+  }, [deferredDepartmentId, date])
+
+  /**
+   * §2.10's pre-load (spec.md:355, :464): one POST per (department, date). It WRITES
+   * NOTHING — accepting a suggestion is the manual entry below. `suggest` is a
+   * mutation rather than a query because the route is a POST; keying the effect on
+   * the two query params is what keeps it to one call per pair.
+   */
+  useEffect(() => {
+    if (!deferredDepartmentId) return
+    suggest.mutate({ department: deferredDepartmentId, date })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deferredDepartmentId, date])
+
+  const suggestions = useMemo(() => {
+    const map = new Map<string, SuggestedFillRow>()
+    // A stale answer (the previous day's) never fills the day on screen.
+    if (suggest.data && suggest.data.date === date) {
+      for (const row of suggest.data.rows) map.set(row.employment_contract_id, row)
+    }
+    return map
+  }, [suggest.data, date])
+
+  // The prefill itself: blank cells only (INV-7 — a cell with a record shows the
+  // record), a null suggestion IS an answer and fills nothing (grid.ts:633-635).
+  useEffect(() => {
+    if (suggestions.size === 0) return
+    setDrafts((prev) => {
+      const next = { ...prev }
+      for (const [contractId, s] of suggestions) {
+        if (contractId in next) continue // a supervisor's edit outranks a re-fill
+        const cell = cellOf(contractId)
+        if (!cell || cell.record_id !== null || cell.locked || s.suggested_hours === null) continue
+        next[contractId] = s.suggested_hours
+      }
+      return next
+    })
+    // `byContract` is a dependency on purpose: the suggest answer can land BEFORE the grid,
+    // and the effect is idempotent (a contract already drafted is skipped).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [suggestions, byContract])
+
+  /** The text an input shows: an edit/prefill in flight, else the record's own string, else blank. */
+  function inputText(contractId: string): string {
+    const draft = drafts[contractId]
+    if (draft !== undefined) return draft
+    return cellOf(contractId)?.hours ?? ''
   }
 
-  function applySuggestedFill() {
-    setSuggestedLoaded(true)
-    flash('تم تحميل ساعات الشفت المقترحة لكافة الموظفين غير المسجَّلين.')
+  function changeDay(delta: number) { setDate((d) => addDaysIso(d, delta)) }
+
+  /**
+   * The inline commit. Enter is the tablet's deliberate «حفظ والتالي» and ALWAYS
+   * commits (a bare Enter on a pre-filled input IS §2.10's acceptance); a blur
+   * commits only when the visit actually edited the text, so tapping into a field
+   * and away writes nothing. The two write paths are grid.ts:198-205's: no record →
+   * `POST /attendance/manual` — the suggestion acceptance included — directly from
+   * the row; a record → the modal, because an adjustment carries a reason by CHECK
+   * (record.ts:409-412).
+   */
+  function commitCell(entry: RowEntry, rawText: string, viaEnter: boolean) {
+    if (writePending || sheetLocked) return
+    const cell = entry.row.cells[day - 1]
+    if (!cell || cell.locked) return
+    const text = rawText.trim()
+    const visit = focusVisit.current
+    focusVisit.current = null
+    // A blur on an untouched field — no request (PD-288's dirty check, no parsing).
+    if (!viaEnter && !(visit?.contractId === entry.row.employment_contract_id && visit.touched)) return
+    if (cell.record_id !== null) {
+      if (text === (cell.hours ?? '')) return // unchanged from the cell's own text: nothing to write
+      if (text === '') { flash('سجل موجود لا يُلغى من هنا — blank ≠ صفر (PRD-INV-7)'); return }
+      openEditor(entry, text)
+      return
+    }
+    if (text === '') return // blank on blank — INV-7's no-op
+    const s = suggestions.get(entry.row.employment_contract_id)
+    const accepted = !!s && s.suggested_hours !== null && s.suggested_hours === text
+    let seconds: SecondsObject
+    if (accepted && s.suggested_seconds) {
+      seconds = s.suggested_seconds
+    } else {
+      try {
+        // The one sanctioned conversion — never Number()/parseFloat on an hours value.
+        seconds = Hours.fromDecimalHours(text).toJSON()
+      } catch {
+        flash('قيمة ساعات غير صالحة — أدخل وقتاً عشرياً مثل 8 أو 7.5')
+        return
+      }
+    }
+    if (seconds.seconds < 0 || seconds.seconds > MANUAL_ENTRY_MAX_SECONDS) {
+      flash('القيمة يجب أن تكون بين 0 و 24 ساعة')
+      return
+    }
+    manualEntry.mutate(
+      {
+        contract_id: entry.row.employment_contract_id,
+        entry_date: cell.date,
+        seconds,
+        accepted_suggestion: accepted,
+        suggested_seconds: s?.suggested_seconds ?? null,
+        reason_code_id: null,
+        note: null,
+      },
+      {
+        onSuccess: () => {
+          setDrafts((prev) => {
+            const next = { ...prev }
+            delete next[entry.row.employment_contract_id]
+            return next
+          })
+          flash(accepted ? 'تم قبول المقترح وتثبيت السجل.' : 'تم تثبيت الإدخال اليدوي وربطه بسجل التدقيق (BR-16).')
+        },
+        onError: (err) => flash(err.messageAr || err.messageEn || 'تعذّرت كتابة السجل'),
+      },
+    )
   }
 
-  function openModal(r: DisplayRow) {
-    if (r.locked) return
-    setModalRow(r)
-    setModalHours(r.hours.toFixed(2))
-    setModalReason(overrides[r.contractId]?.reasonCode ?? REASON_ATT[0].code)
-    setModalNote(overrides[r.contractId]?.note ?? '')
-    setModalDoc(null)
-  }
-  function saveModal() {
-    if (!modalRow) return
-    const h = parseFloat(modalHours) || 0
-    setOverrides((prev) => ({ ...prev, [modalRow.contractId]: { hours: h, touched: true, reasonCode: modalReason, note: modalNote } }))
-    flash('تم توثيق التعديل وربطه بسجل التدقيق باسم المشرف (BR-16).')
-    setModalRow(null)
+  // ── the per-row editor (a record's adjustment — the modal supplies reason + note) ──
+  function openEditor(entry: RowEntry, hoursText?: string) {
+    if (writePending || sheetLocked) return
+    const cell = entry.row.cells[day - 1]
+    if (!cell || cell.locked) return
+    setEditing({
+      contractId: entry.row.employment_contract_id,
+      name: entry.group.name_ar,
+      jobTitle: entry.row.job_title_ar,
+      date: cell.date,
+      recordId: cell.record_id,
+      version: cell.version,
+      hours: cell.hours,
+    })
+    setEditHours(hoursText ?? cell.hours ?? '')
+    setEditReason('')
+    // A NEW adjustment must not inherit the previous one's justification (PD-288).
+    setEditNote('')
+    setEditError(null)
   }
 
-  /** DS-55 / the sample's «F2 تعديل الساعات · Enter التالي» chips, actually wired. */
+  function saveEditor() {
+    const ed = editing
+    if (!ed || writePending) return
+    const text = editHours.trim()
+    if (text === (ed.hours ?? '')) { setEditing(null); return } // unchanged — no request
+    if (ed.recordId !== null && text === '') {
+      setEditError('سجل موجود لا يُلغى من هنا — blank ≠ صفر (PRD-INV-7)')
+      return
+    }
+    let seconds: SecondsObject
+    try {
+      seconds = Hours.fromDecimalHours(text).toJSON()
+    } catch {
+      setEditError('قيمة ساعات غير صالحة — أدخل وقتاً عشرياً مثل 8 أو 7.5')
+      return
+    }
+    if (seconds.seconds < 0 || seconds.seconds > MANUAL_ENTRY_MAX_SECONDS) {
+      setEditError('القيمة يجب أن تكون بين 0 و 24 ساعة')
+      return
+    }
+    const reason = editReason || reasonRows[0]?.id || ''
+    const note = editNote.trim() === '' ? null : editNote.trim()
+    const onError = (err: ApiError) => setEditError(err.messageAr || err.messageEn || 'تعذّر حفظ التعديل')
+    const onSuccess = () => {
+      setEditing(null)
+      setDrafts((prev) => {
+        const next = { ...prev }
+        delete next[ed.contractId]
+        return next
+      })
+      flash('تم تثبيت التعديل وربطه بسجل التدقيق (BR-16).')
+    }
+    if (ed.recordId !== null) {
+      // PD-288: `expected_version` is never defaulted — a null version refuses the commit.
+      if (ed.version === null) { setEditError('نسخة السجل غير معروفة — أعد تحميل الشبكة'); return }
+      // §5.8's reason discipline binds the ADJUSTMENT: no reason, no write.
+      if (!reason) { setEditError('اختر رمز السبب'); return }
+      adjust.mutate(
+        {
+          id: ed.recordId,
+          body: {
+            kind: 'correction',
+            to_seconds: seconds,
+            reason_code_id: reason,
+            note,
+            override_id: null,
+            expected_version: ed.version,
+          },
+        },
+        { onSuccess, onError },
+      )
+    } else {
+      const s = suggestions.get(ed.contractId)
+      manualEntry.mutate(
+        {
+          contract_id: ed.contractId,
+          entry_date: ed.date,
+          seconds,
+          accepted_suggestion: false,
+          suggested_seconds: s?.suggested_seconds ?? null,
+          reason_code_id: reason || null,
+          note,
+        },
+        { onSuccess, onError },
+      )
+    }
+  }
+
+  // ── §5.3.8(1) — the out-of-roster acceptance is a POSITIVE act (FR-ATT-6) ─────
+  function acceptRow(entry: RowEntry) {
+    const cell = entry.row.cells[day - 1]
+    if (!cell || cell.record_id === null || acceptOutOfRoster.isPending) return
+    acceptOutOfRoster.mutate(
+      { id: cell.record_id, body: { reason_code_id: null, note: null } },
+      {
+        onSuccess: () => flash('تم قبول دوام خارج الروستر — أصبح قابلاً للاحتساب.'),
+        onError: (err) => flash(err.messageAr || err.messageEn || 'تعذّر قبول الاستثناء'),
+      },
+    )
+  }
+
+  // ── the sign-off (DS-59 — the lock comes from the server, never from the click) ──
+  function confirmSignOff() {
+    if (signSheet.isPending) return
+    setSignError(null)
+    if (sheet) {
+      signSheet.mutate(
+        { id: sheet.id, body: { signed_by: null, note: null } },
+        {
+          onSuccess: () => {
+            setJustSigned(true) // the ONLY place this flag moves — the server answered
+            setSignOffOpen(false)
+            flash('تم اعتماد الكشف وتوقيعه — أُقفل عن التعديل المباشر (DS-59).')
+          },
+          onError: (err) => setSignError(err.messageAr || err.messageEn || 'تعذّر توقيع الكشف'),
+        },
+      )
+    } else if (sheetsQuery.isPending) {
+      setSignQueued(true) // the list is still landing — the effect below fires it
+    } else {
+      setSignError('لا كشف لهذا اليوم بعد')
+    }
+  }
+  useEffect(() => {
+    if (!signQueued) return
+    if (!sheet) {
+      // The list settled with no row (a 404 until P3-T27 lands, or an empty day): the armed
+      // intent must not hang on «جارٍ الإرسال…» — release it with the same message the
+      // already-settled path gives.
+      if (!sheetsQuery.isPending) {
+        setSignQueued(false)
+        setSignError(sheetsQuery.isError ? (sheetsQuery.error.messageAr || sheetsQuery.error.messageEn || 'تعذّر تحميل كشف اليوم') : 'لا كشف لهذا اليوم بعد')
+      }
+      return
+    }
+    setSignQueued(false)
+    signSheet.mutate(
+      { id: sheet.id, body: { signed_by: null, note: null } },
+      {
+        onSuccess: () => {
+          setJustSigned(true)
+          setSignOffOpen(false)
+          flash('تم اعتماد الكشف وتوقيعه — أُقفل عن التعديل المباشر (DS-59).')
+        },
+        onError: (err) => setSignError(err.messageAr || err.messageEn || 'تعذّر توقيع الكشف'),
+      },
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signQueued, sheet, sheetsQuery.isPending, sheetsQuery.isError])
+
+  /** DS-55 — F2 edits the focused (or first editable) row, Enter walks to the next. */
+  const [focusContract, setFocusContract] = useState<string | null>(null)
   function focusRowInput(contractId: string) {
     const el = inputRefs.current.get(contractId)
     if (el) { el.focus(); el.select() }
   }
-  function editFocusedRow() {
-    const target = visibleRows.find((r) => r.contractId === focusContract) ?? visibleRows.find((r) => !r.locked)
-    if (target) openModal(target)
-  }
   function stepRow(contractId: string, delta: number) {
-    const i = visibleRows.findIndex((r) => r.contractId === contractId)
-    const next = visibleRows[Math.min(Math.max(i + delta, 0), visibleRows.length - 1)]
-    if (next) focusRowInput(next.contractId)
+    const i = flatRows.findIndex((e) => e.row.employment_contract_id === contractId)
+    const next = flatRows[Math.min(Math.max(i + delta, 0), flatRows.length - 1)]
+    if (next) focusRowInput(next.row.employment_contract_id)
   }
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key !== 'F2' || modalRow || signOffOpen || signed) return
+      if (e.key !== 'F2' || editing || signOffOpen || sheetLocked) return
       e.preventDefault()
-      editFocusedRow()
+      const target =
+        flatRows.find((e2) => e2.row.employment_contract_id === focusContract) ??
+        flatRows.find((e2) => {
+          const cell = e2.row.cells[day - 1]
+          return cell && !cell.locked
+        })
+      if (target) openEditor(target)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  function confirmSignOff() {
-    setSigned(true)
-    setSignedBy(supName)
-    setSignOffOpen(false)
-    flash('تم اعتماد الكشف وترحيله لمحطة اعتماد ممثل العميل.')
-  }
+  const departmentName =
+    departments.find((d) => d.id === effectiveDepartmentId)?.name_ar ?? grid?.department_name_ar ?? ''
 
-  const cols: Col<DisplayRow>[] = [
-    { key: 'idx', header: '#', align: 'center', width: '32px', render: (_r, i) => <span className="text-slate-400">{i + 1}</span> },
-    { key: 'jobNo', header: 'الرقم الموحد', width: '80px', render: (r) => <Code className="text-blue-700 font-bold">{r.jobNo}</Code> },
-    {
-      key: 'name', header: 'اسم الموظف والمسمى التعاقدي', render: (r) => (
-        <div>
-          <div className="font-bold text-slate-800 flex items-center gap-1.5">
-            <span>{r.name}</span>
-            {r.multiContract && <Badge tone="purple">عقد متزامن</Badge>}
-          </div>
-          <div className="text-[10px] text-slate-500">{r.jobTitle}</div>
-        </div>
-      ),
-    },
-    {
-      key: 'pattern', header: 'النمط والمطلوب', align: 'center', width: '92px',
-      render: () => <span className="num bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-bold">{NOMINAL_HOURS}.0h</span>,
-    },
-    {
-      key: 'in', header: 'وقت الدخول', align: 'center', width: '76px',
-      render: (r) => r.inTime ? <span className="num text-slate-700">{r.inTime}</span> : <span className="num text-slate-400">--:--</span>,
-    },
-    {
-      key: 'out', header: 'وقت الخروج', align: 'center', width: '76px',
-      render: (r) => r.outTime
-        ? <span className="num text-slate-700">{r.outTime}</span>
-        : <span className={cn('num', r.orphan ? 'text-red-600 font-bold' : 'text-slate-400')}>--:--</span>,
-    },
-    {
-      key: 'device', header: 'ساعات الجهاز', align: 'center', width: '84px',
-      render: (r) => r.deviceHours != null
-        ? <Code className="text-slate-500">{fmtDeviceSpan(r.deviceHours)}</Code>
-        : <span className="num text-slate-400">--</span>,
-    },
-    {
-      key: 'approved', header: 'الساعات المعتمدة', sub: 'F2', align: 'center', width: '112px',
-      className: 'bg-blue-50/30', headClass: 'bg-blue-50/60 text-blue-900',
-      total: (rows) => <Num kind="hours" tone="total" value={rows.reduce((s, r) => s + r.hours, 0)} suffix=" h" />,
-      render: (r) => (
-        <input
-          type="number" step="0.25" min={0}
-          ref={(el) => { if (el) inputRefs.current.set(r.contractId, el); else inputRefs.current.delete(r.contractId) }}
-          value={r.hours}
-          disabled={r.locked}
-          onFocus={() => setFocusContract(r.contractId)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') { e.preventDefault(); stepRow(r.contractId, 1) }
-            else if (e.key === 'ArrowDown') { e.preventDefault(); stepRow(r.contractId, 1) }
-            else if (e.key === 'ArrowUp') { e.preventDefault(); stepRow(r.contractId, -1) }
-          }}
-          onChange={(e) => {
-            const h = parseFloat(e.target.value) || 0
-            setOverrides((prev) => ({ ...prev, [r.contractId]: { hours: h, touched: true, reasonCode: prev[r.contractId]?.reasonCode, note: prev[r.contractId]?.note } }))
-          }}
-          className={cn(
-            // DS-54 — this is the primary touch target on the screen.
-            'w-20 min-h-[44px] text-center num font-bold text-sm px-1.5 border rounded bg-white disabled:bg-slate-100 disabled:text-slate-400',
-            focusContract === r.contractId && 'ring-2 ring-blue-500',
-            r.tone === 'warn' ? 'border-amber-400' : r.tone === 'danger' ? 'border-red-300' : 'border-slate-300',
-          )}
-        />
-      ),
-    },
-    {
-      key: 'source', header: 'المصدر', align: 'center', width: '80px',
-      render: (r) => <Badge tone={SOURCE_TONE[r.sourceLabel]}>{r.sourceLabel}</Badge>,
-    },
-    {
-      key: 'class', header: 'تصنيف الساعات', sub: 'BR-1', align: 'center', width: '100px',
-      render: (r) => {
-        // Same three faces as the approved sample: LEAVE · 0.0h · basic / +OT.
-        if (r.kind === 'إجازة معتمدة') return <Code className="text-blue-800 font-bold">{r.hours.toFixed(1)} LEAVE</Code>
-        if (r.kind === 'غياب') return <Code className="text-red-700 font-bold">0.0h</Code>
-        const basic = Math.min(r.hours, NOMINAL_HOURS)
-        const ot = Math.max(r.hours - NOMINAL_HOURS, 0)
-        return (
-          <span className="num text-[11px]">
-            <span className="font-semibold text-slate-800">{basic.toFixed(1)}</span>
-            {' / '}
-            <span className={ot > 0 ? 'text-amber-700 font-bold' : 'text-slate-400'}>{ot > 0 ? `+${ot.toFixed(1)} OT` : '0.0'}</span>
-          </span>
-        )
-      },
-    },
-    {
-      key: 'status', header: 'حالة اليوم والاستثناءات', render: (r) => (
-        <span className={cn(
-          'text-[11px] font-semibold flex items-center gap-1',
-          r.tone === 'danger' ? 'text-red-700' : r.tone === 'warn' ? 'text-amber-800' : r.tone === 'info' ? 'text-blue-800' : r.tone === 'muted' ? 'text-slate-500' : 'text-emerald-700',
-        )}>
-          {r.statusIcon}{r.statusText}
-        </span>
-      ),
-    },
-    {
-      key: 'action', header: 'إجراء', align: 'center', width: '52px',
-      render: (r) => (r.locked || r.kind === 'إجازة معتمدة') ? (
-        <IconButton icon={<Lock className="w-3.5 h-3.5" />} disabled touch title={r.periodLocked ? 'فترة مقفلة من كشف سابق' : 'مقفل بعد التوقيع'} />
-      ) : (
-        <IconButton
-          icon={r.orphan ? <FileWarning className="w-3.5 h-3.5 text-amber-600" /> : r.hours > NOMINAL_HOURS ? <FilePlus className="w-3.5 h-3.5 text-amber-700" /> : <Edit3 className="w-3.5 h-3.5" />}
-          onClick={() => openModal(r)}
-          touch
-          title="تعديل / إضافة ملاحظة"
-        />
-      ),
-    },
-  ]
-
-  const modalReasonMeta = REASON_ATT.find((r) => r.code === modalReason)
+  const gridPending = !effectiveDepartmentId || (gridQuery.isPending && !grid)
+  const gridError = gridQuery.isError && !grid ? gridQuery.error : null
 
   return (
     <Page
       screen={screen}
       icon={<CalendarCheck className="w-4 h-4" />}
-      actions={signed ? (
-        <div className="flex items-center gap-2">
-          <Badge tone="emerald" dot>موقَّع — {signedBy}</Badge>
-          <Button variant="ghost" touch icon={<Unlock className="w-4 h-4" />} onClick={() => setSigned(false)}>إعادة فتح</Button>
-        </div>
+      actions={sheetLocked ? (
+        <Badge tone="slate" dot><Lock className="w-3 h-3" />مقفل</Badge>
       ) : (
-        <Button variant="primary" touch icon={<CheckCheck className="w-4 h-4" />} onClick={() => setSignOffOpen(true)}>
-          اعتماد وتوقيع الكشف اليومي
-        </Button>
+        <span className="flex items-center gap-2">
+          <Button
+            variant="primary" touch icon={<CheckCheck className="w-4 h-4" />}
+            onClick={() => { setSignError(null); setSignOffOpen(true) }}
+            disabled={(sheetsQuery.isSuccess && !sheet) || signSheet.isPending}
+            title={sheetsQuery.isSuccess && !sheet ? 'لا كشف لهذا اليوم بعد' : undefined}
+          >
+            اعتماد وتوقيع الكشف اليومي
+          </Button>
+          {sheetsQuery.isSuccess && !sheet && (
+            <span className="text-[11px] text-slate-500 font-semibold">لا كشف لهذا اليوم بعد</span>
+          )}
+        </span>
       )}
       toolbar={(
         <>
@@ -414,7 +574,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <ChevronRight className="w-4 h-4" />
             </button>
             <input
-              type="date" value={date} onChange={(e) => setDate(e.target.value)}
+              type="date" value={date} onChange={(e) => { if (e.target.value) setDate(e.target.value) }}
               className="num text-sm font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 px-1 cursor-pointer text-center"
             />
             <button onClick={() => changeDay(1)} title="اليوم التالي" className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-600 hover:bg-slate-200">
@@ -422,32 +582,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </button>
           </div>
 
-          <Control label="القسم">
-            <ControlSelect value={dept} onChange={(e) => setDept(e.target.value)}>
-              {DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
+          <Control label="الموقع">
+            <ControlSelect value={effectiveSiteId} onChange={(e) => { setSiteId(e.target.value); setDepartmentId('') }}>
+              {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </ControlSelect>
           </Control>
 
-          <Control label="الشفت المعتمد"><span className="num font-bold text-blue-800">{SHIFT_LABEL[dept]}</span></Control>
-          <Control label="الموقع"><span className="font-bold text-slate-800">{SITE.name}</span></Control>
-          <Control label="المشرف المسؤول"><span className="font-bold text-amber-700">{signed ? signedBy : SUPERVISOR}</span></Control>
+          <Control label="القسم">
+            <ControlSelect value={effectiveDepartmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+              {departments.map((d) => <option key={d.id} value={d.id}>{d.name_ar}</option>)}
+            </ControlSelect>
+          </Control>
 
-          <label className="flex items-center gap-1.5 cursor-pointer bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded px-3 min-h-[44px] text-sm">
-            <input type="checkbox" checked={exceptionsOnly} onChange={(e) => setExceptionsOnly(e.target.checked)} className="w-4 h-4 rounded text-blue-600" />
-            <span className="font-semibold text-slate-700">عرض الاستثناءات فقط</span>
-          </label>
-
-          <Button variant="secondary" touch icon={<Sparkles className="w-4 h-4 text-amber-600" />} onClick={applySuggestedFill} disabled={signed}>
-            تحميل المقترح التلقائي
-          </Button>
-
-          {/* DS-55 — the sample's keyboard-hint chips, and they do what they say. */}
           <div className="flex items-center gap-2 ms-auto">
             <span className="flex items-center gap-1 text-[11px] text-slate-500">
               <Code className="bg-slate-100 border border-slate-300 rounded px-1.5 py-0.5 text-slate-700 font-bold">F2</Code> تعديل الساعات
             </span>
             <span className="flex items-center gap-1 text-[11px] text-slate-500">
-              <Code className="bg-slate-100 border border-slate-300 rounded px-1.5 py-0.5 text-slate-700 font-bold">Enter</Code> التالي
+              <Code className="bg-slate-100 border border-slate-300 rounded px-1.5 py-0.5 text-slate-700 font-bold">Enter</Code> حفظ والتالي
             </span>
             <Badge tone="emerald" dot><Wifi className="w-3 h-3" />جاهز للعمل الميداني — مزامنة متصلة</Badge>
           </div>
@@ -455,156 +607,284 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )}
     >
       <Card className="shrink-0" bodyClass="p-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-4">
-            <Stat label="إجمالي كشف القسم" value={<Num kind="int" value={displayRows.length} bold />} />
-            <div className="h-6 w-px bg-slate-200" />
-            <div className="flex items-center gap-1.5"><StatusDot tone="emerald" /><span className="text-[10px] text-slate-500 font-semibold">حضور مكتمل</span><Num kind="int" value={presentCount} tone="good" bold /></div>
-            <div className="flex items-center gap-1.5"><StatusDot tone="red" /><span className="text-[10px] text-slate-500 font-semibold">غياب</span><Num kind="int" value={absentCount} tone="bad" bold /></div>
-            <div className="flex items-center gap-1.5"><StatusDot tone="blue" /><span className="text-[10px] text-slate-500 font-semibold">إجازات رسمية</span><Num kind="int" value={leaveCount} tone="plain" bold /></div>
-            <div className="flex items-center gap-1.5"><StatusDot tone="amber" /><span className="text-[10px] text-slate-500 font-semibold">استثناءات / إضافي</span><Num kind="int" value={exceptionCount} className="text-amber-700" bold /></div>
-          </div>
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded">
-            <span className="text-[10px] font-semibold text-slate-500">مجموع الساعات المعتمدة</span>
-            <Num kind="hours" tone="total" value={totalHours} suffix=" h" className="text-sm" />
-          </div>
+        <div className="flex flex-wrap items-center gap-4">
+          {/* INV-9 — both figures are the payload's own, VERBATIM and month-scoped;
+              a per-day department total has no server field and is never summed here. */}
+          <Stat label="عدد العاملين (الخادم)" value={grid ? <Num kind="int" value={grid.total_person_count} /> : <span className="text-slate-300">—</span>} />
+          <div className="h-6 w-px bg-slate-200" />
+          <Stat label="إجمالي الشهر (الخادم)" value={grid ? <span className="num">{grid.totals.actual}</span> : <span className="text-slate-300">—</span>} />
+          <div className="h-6 w-px bg-slate-200" />
+          <Stat label="اليوم المعروض" value={<span className="num">{dayOfWeekAr(date)} {fmtDate(date)}</span>} />
+          <div className="h-6 w-px bg-slate-200" />
+          <Stat
+            label="حالة كشف اليوم"
+            value={sheet ? <Badge tone={sheet.status === 'open' ? 'blue' : 'slate'} dot={sheetLocked}>{sheetLocked ? 'مقفل' : 'مفتوح'}</Badge> : <span className="text-slate-400 text-[11px]">لا كشف بعد</span>}
+          />
         </div>
       </Card>
 
-      {signed && (
-        <Callout tone="slate" title="الكشف مقفل بعد التوقيع" icon={<Lock className="w-3.5 h-3.5" />} right={<Badge tone="slate">مقفل</Badge>}>
-          تم ترحيل الكشف إلى محطة اعتماد ممثل العميل / الموارد البشرية. التعديل المباشر متاح فقط بعد إعادة فتح الكشف (RC-09).
+      {/* A failed catalogue read is a visible error, not an empty picker (as T-1/T-3). */}
+      {catalogueError && (
+        <Callout tone="red" title="تعذّر تحميل دليل المواقع/الأقسام" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
+          {catalogueError.messageAr || catalogueError.messageEn || 'تعذّر الاتصال بالخادم'}
+          {catalogueError.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {catalogueError.traceId}</span>}
+        </Callout>
+      )}
+      {reasonCodesError && (
+        <Callout tone="amber" title="دليل رموز السبب" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
+          {reasonCodesError}
+        </Callout>
+      )}
+      {/* The daily-sheet routes are P3-T27's (PD-179): until they land the real app
+          answers 404, and that answer is a callout here, never a crash. */}
+      {sheetsQuery.isError && (
+        <Callout tone="amber" title="تعذّر تحميل كشف اليوم" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
+          {sheetsQuery.error.messageAr || sheetsQuery.error.messageEn || 'تعذّر الاتصال بالخادم'}
+          {sheetsQuery.error.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {sheetsQuery.error.traceId}</span>}
+        </Callout>
+      )}
+      {suggest.isError && (
+        <Callout tone="amber" title="تعذّر حساب المقترح التلقائي" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
+          {suggest.error.messageAr || suggest.error.messageEn || 'تعذّر الاتصال بالخادم'}
+        </Callout>
+      )}
+      {sheetLocked && (
+        <Callout tone="slate" title="الكشف موقَّع" icon={<Lock className="w-3.5 h-3.5" />} className="shrink-0">
+          هذا اليوم اعتُمد وخُتم — التعديل المباشر يتم عبر طلب استرجاع رسمي، وكل تغيير لاحق هو تعديل موثَّق (BR-16).
         </Callout>
       )}
 
       <Card
-        title={<span className="flex items-center gap-2">{`جدول الحضور — ${dept} — `}<span className="num">{fmtDate(date)}</span>{signed && <Badge tone="slate">مقفل</Badge>}</span>}
+        title={<span className="flex items-center gap-2">{`جدول الحضور — ${departmentName} — `}<span className="num">{fmtDate(date)}</span>{sheetLocked && <Badge tone="slate">مقفل</Badge>}</span>}
         icon={<CalendarCheck className="w-3.5 h-3.5" />}
         refId="FR-ATT-11"
         bodyClass="p-0"
         className="flex-1 min-h-0"
-        footer={
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
-              <span className="font-semibold">الكشف:</span>
-              {signed ? 'موقَّع ومقفل عن التعديل المباشر' : 'قيد المراجعة اليومية (مفتوح للتعديل)'}
-              <span className="text-slate-300">•</span>
-              <span className="font-semibold">محطة الاعتماد:</span>
-              {APPROVAL_STATIONS[signed ? 1 : 0]}
-              <Code className="text-slate-500">
-                {(signed ? 2 : 1)}/{APPROVAL_STATIONS.length}
-              </Code>
-            </span>
-            <span className="text-[11px] text-slate-400">توقيت عمّان — <Code>Asia/Amman</Code></span>
-          </div>
-        }
+        footer={(
+          <span className="text-slate-500">
+            الساعات المعروضة هي صافي المدفوع كما احتسبه الخادم — خلية فارغة تعني «لا سجل»، لا صفراً (PRD-INV-7).
+          </span>
+        )}
       >
-        <DataTable
-          touch
-          cols={cols}
-          rows={visibleRows}
-          rowKey={(r) => r.contractId}
-          rowTone={(r) => r.tone}
-          footer
-          countLabel="عامل"
-          empty="لا يوجد عمال ضمن هذا القسم لهذا اليوم"
-        />
+        {gridPending ? (
+          <div className="flex-1 min-h-0 p-2 space-y-1.5 animate-pulse">
+            {Array.from({ length: 8 }).map((_, i) => <div key={i} className="h-11 bg-slate-100 rounded" />)}
+          </div>
+        ) : gridError ? (
+          <Callout tone="red" title="تعذّر تحميل شبكة الدوام" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="m-3">
+            {gridError.messageAr || gridError.messageEn || 'تعذّر الاتصال بالخادم'}
+            {gridError.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {gridError.traceId}</span>}
+          </Callout>
+        ) : grid && flatRows.length === 0 ? (
+          <EmptyState title="لا توجد صفوف" hint="لا عقود مطابقة في هذا القسم لهذا الشهر." />
+        ) : grid ? (
+          // DataTable's `rowTone` has no violet (DataTable.tsx:54-60) and spec.md:364
+          // demands one for خارج الروستر — this table renders its own rows.
+          <div className="flex-1 min-h-0 overflow-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead className="sticky top-0 z-20">
+                <tr className="bg-slate-50 border-b border-slate-200">
+                  <th className="bg-slate-50 font-semibold text-slate-600 text-[10px] border-b border-slate-200 px-3 py-3 text-center w-[32px]">#</th>
+                  <th className="bg-slate-50 font-semibold text-slate-600 text-[10px] border-b border-slate-200 px-3 py-3 text-right w-[88px]">الرقم الموحد</th>
+                  <th className="bg-slate-50 font-semibold text-slate-600 text-[10px] border-b border-slate-200 px-3 py-3 text-right">اسم الموظف والمسمى التعاقدي</th>
+                  <th className="bg-slate-50 font-semibold text-slate-600 text-[10px] border-b border-slate-200 px-3 py-3 text-center w-[110px]">النمط</th>
+                  <th className="bg-slate-50 font-semibold text-slate-600 text-[10px] border-b border-slate-200 px-3 py-3 text-center w-[96px]">حالة اليوم</th>
+                  <th className="bg-blue-50/60 text-blue-900 font-semibold text-[10px] border-b border-slate-200 px-3 py-3 text-center w-[120px]">الساعات المعتمدة</th>
+                  <th className="bg-slate-50 font-semibold text-slate-600 text-[10px] border-b border-slate-200 px-3 py-3 text-center w-[88px]">المصدر</th>
+                  <th className="bg-slate-50 font-semibold text-slate-600 text-[10px] border-b border-slate-200 px-3 py-3 text-center w-[200px]">إجراء</th>
+                </tr>
+              </thead>
+              <tbody>
+                {flatRows.map((entry, i) => {
+                  const { group, row } = entry
+                  const contractId = row.employment_contract_id
+                  const cell = row.cells[day - 1]
+                  if (!cell) return null
+                  const outOfRoster = cell.out_of_roster || cell.kind === 'خارج الروستر'
+                  const cellLocked = sheetLocked || cell.locked
+                  const suggestionText = suggestions.get(contractId)?.suggested_hours ?? null
+                  const fromSuggestion = cell.record_id === null && drafts[contractId] !== undefined && drafts[contractId] === suggestionText
+                  const sourceLabel: SourceFlag | 'مقترح' | 'غير مسجل' =
+                    cell.source ?? (fromSuggestion ? 'مقترح' : 'غير مسجل')
+                  return (
+                    <tr
+                      key={contractId}
+                      className={cn(
+                        'border-b border-slate-100 transition',
+                        outOfRoster ? OUT_OF_ROSTER_ROW : KIND_TINT[cell.kind],
+                        !outOfRoster && 'hover:bg-slate-50',
+                        cellLocked && 'opacity-70',
+                      )}
+                    >
+                      <td className="px-3 py-3 align-middle text-center text-slate-400">{i + 1}</td>
+                      <td className="px-3 py-3 align-middle">
+                        {group.job_no !== null && <Code className="text-blue-700 font-bold">{group.job_no}</Code>}
+                      </td>
+                      <td className="px-3 py-3 align-middle">
+                        <div className="font-bold text-slate-800 flex items-center gap-1.5">
+                          <span>{group.name_ar}</span>
+                          {group.contract_count > 1 && <Badge tone="purple">{group.contract_count} عقود</Badge>}
+                          {cell.crosses_midnight && <MoonStar className="w-3.5 h-3.5 text-indigo-500" />}
+                        </div>
+                        <div className="text-[10px] text-slate-500 flex items-center gap-1.5">
+                          <span>{row.job_title_ar}</span>
+                          {cell.adjusted && <Badge tone="amber">معدَّل</Badge>}
+                        </div>
+                      </td>
+                      <td className="px-3 py-3 align-middle text-center">
+                        {row.pattern_code !== null
+                          ? <Code className="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-bold">{row.pattern_code}</Code>
+                          : <span className="text-slate-300">—</span>}
+                      </td>
+                      <td className={cn('px-3 py-3 align-middle text-center')}>
+                        <Badge tone={outOfRoster ? 'purple' : cell.kind === 'عمل' ? 'emerald' : cell.kind === 'غياب' ? 'red' : cell.kind === 'إجازة معتمدة' ? 'blue' : 'slate'}>
+                          {cell.kind}
+                        </Badge>
+                      </td>
+                      <td className="px-3 py-3 align-middle text-center bg-blue-50/30">
+                        <input
+                          type="number" step="0.25" min={0}
+                          ref={(el) => { if (el) inputRefs.current.set(contractId, el); else inputRefs.current.delete(contractId) }}
+                          value={inputText(contractId)}
+                          disabled={cellLocked || writePending}
+                          onFocus={() => { setFocusContract(contractId); focusVisit.current = { contractId, touched: false } }}
+                          onChange={(e) => {
+                            if (focusVisit.current?.contractId === contractId) focusVisit.current.touched = true
+                            setDrafts((prev) => ({ ...prev, [contractId]: e.target.value }))
+                          }}
+                          onBlur={(e) => commitCell(entry, e.target.value, false)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') { e.preventDefault(); commitCell(entry, e.currentTarget.value, true); stepRow(contractId, 1) }
+                            else if (e.key === 'ArrowDown') { e.preventDefault(); stepRow(contractId, 1) }
+                            else if (e.key === 'ArrowUp') { e.preventDefault(); stepRow(contractId, -1) }
+                          }}
+                          className={cn(
+                            // DS-54 — this is the primary touch target on the screen.
+                            'w-20 min-h-[44px] text-center num font-bold text-sm px-1.5 border rounded bg-white disabled:bg-slate-100 disabled:text-slate-400',
+                            focusContract === contractId && 'ring-2 ring-blue-500',
+                            outOfRoster ? 'border-violet-400' : fromSuggestion ? 'border-dashed border-slate-400' : cell.kind === 'غياب' ? 'border-red-300' : 'border-slate-300',
+                          )}
+                        />
+                      </td>
+                      <td className="px-3 py-3 align-middle text-center">
+                        <Badge tone={SOURCE_TONE[sourceLabel]}>{sourceLabel}</Badge>
+                      </td>
+                      <td className="px-3 py-3 align-middle">
+                        <div className="flex items-center justify-center gap-1.5">
+                          {outOfRoster && (
+                            cell.out_of_roster_accepted_at !== null ? (
+                              <Badge tone="emerald" dot>مقبول</Badge>
+                            ) : (
+                              <Button
+                                variant="secondary" touch className="!px-2.5 text-[11px]"
+                                disabled={cellLocked || cell.record_id === null || acceptOutOfRoster.isPending}
+                                title={cell.record_id === null ? 'لا سجل بعد' : 'قبول دوام خارج الروستر — قرار إيجابي (FR-ATT-6)'}
+                                onClick={() => acceptRow(entry)}
+                              >
+                                قبول خارج الروستر
+                              </Button>
+                            )
+                          )}
+                          {cellLocked ? (
+                            <IconButton icon={<Lock className="w-3.5 h-3.5" />} disabled touch title="مغلق عن التعديل المباشر" />
+                          ) : (
+                            <IconButton icon={<Edit3 className="w-3.5 h-3.5" />} onClick={() => openEditor(entry)} touch title="تعديل / إضافة ملاحظة" />
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
       </Card>
 
       <Modal
-        open={!!modalRow}
-        onClose={() => setModalRow(null)}
+        open={!!editing}
+        onClose={() => { if (!writePending) setEditing(null) }}
         icon={<Sliders className="w-4 h-4 text-blue-400" />}
         title="توثيق وتعديل دوام الموظف"
         refId="BR-16"
         width="max-w-lg"
         footer={(
           <>
-            <span className="text-[10px] text-slate-400 me-auto">BR-16 — كل تعديل يدوي يُسجَّل باسم المشرف</span>
-            <Button variant="secondary" touch onClick={() => setModalRow(null)}>إلغاء</Button>
-            <Button
-              variant="primary" touch icon={<Check className="w-4 h-4" />} onClick={saveModal}
-              disabled={!!modalReasonMeta?.requiresDoc && !modalDoc}
-            >
-              تثبيت التعديل
+            <Button variant="secondary" touch onClick={() => setEditing(null)} disabled={writePending}>إلغاء</Button>
+            <Button variant="primary" touch icon={<Check className="w-4 h-4" />} onClick={saveEditor} disabled={writePending}>
+              {writePending ? 'جارٍ الحفظ…' : 'تثبيت التعديل'}
             </Button>
           </>
         )}
       >
-        {modalRow && (
+        {editing && (
           <>
             <div className="p-2 bg-blue-50 border border-blue-200 rounded flex items-center justify-between">
               <div>
-                <div className="font-bold text-blue-950">{modalRow.name}</div>
-                <div className="text-[10px] text-blue-700 num">الرقم الموحد: {modalRow.jobNo}</div>
+                <div className="font-bold text-blue-950">{editing.name}</div>
+                <div className="text-[10px] text-blue-700">{editing.jobTitle}</div>
               </div>
-              <Badge tone="blue" mono>{NOMINAL_HOURS}.0h نمط</Badge>
+              <Badge tone="blue" mono>{dayOfWeekAr(editing.date)} {fmtDate(editing.date)}</Badge>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="الساعات المعتمدة الجديدة" required>
-                <Input numeric type="number" step="0.25" value={modalHours} onChange={(e) => setModalHours(e.target.value)} className="text-center" />
+                <Input numeric type="number" step="0.25" value={editHours} onChange={(e) => setEditHours(e.target.value)} className="text-center" />
               </Field>
               <Field label="رمز سبب التعديل" required>
-                <Select value={modalReason} onChange={(e) => setModalReason(e.target.value)}>
-                  {REASON_ATT.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
+                <Select value={editReason || reasonRows[0]?.id || ''} onChange={(e) => setEditReason(e.target.value)}>
+                  {reasonRows.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
                 </Select>
               </Field>
             </div>
-            {modalReasonMeta?.requiresDoc && (
-              <Callout
-                tone="amber" title="المستند المساند مطلوب" icon={<FileWarning className="w-3.5 h-3.5" />}
-                right={<Code className="text-amber-800">document_key NOT NULL</Code>}
-              >
-                لا يُعتمد هذا التعديل بدون إرفاق صورة المستند المعتمد (FR-ATT-6).
-                <div className="flex items-center gap-2 mt-2">
-                  <Button
-                    variant="secondary" touch icon={<Paperclip className="w-4 h-4" />}
-                    onClick={() => setModalDoc((d) => (d ? null : `مرفق-${modalRow.jobNo}-${date}.pdf`))}
-                  >
-                    {modalDoc ? 'إزالة المرفق' : 'إرفاق صورة المستند'}
-                  </Button>
-                  {modalDoc && <Badge tone="emerald" dot><Code>{modalDoc}</Code></Badge>}
-                </div>
+            <Field label="ملاحظة المشرف التفصيلية (سجل التدقيق)">
+              <Textarea rows={2} value={editNote} onChange={(e) => setEditNote(e.target.value)} placeholder="اكتب سبب التعديل بالتفصيل..." />
+            </Field>
+            {editError && (
+              <Callout tone="red" title="تعذّر الحفظ" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+                {editError}
               </Callout>
             )}
-            <Field label="ملاحظة المشرف التفصيلية (سجل التدقيق)">
-              <Textarea rows={2} value={modalNote} onChange={(e) => setModalNote(e.target.value)} placeholder="اكتب سبب التعديل بالتفصيل..." />
-            </Field>
           </>
         )}
       </Modal>
 
       <Modal
         open={signOffOpen}
-        onClose={() => setSignOffOpen(false)}
+        onClose={() => { if (!signSheet.isPending) setSignOffOpen(false) }}
         icon={<FileSignature className="w-4 h-4 text-emerald-400" />}
         title="اعتماد وتوقيع كشف الدوام اليومي"
         refId="FR-ATT-7"
         width="max-w-md"
         footer={(
           <>
-            <Button variant="secondary" touch onClick={() => setSignOffOpen(false)}>تراجع</Button>
-            <Button variant="success" touch icon={<CheckCircle2 className="w-4 h-4" />} onClick={confirmSignOff}>تأكيد وتوقيع الكشف</Button>
+            <Button variant="secondary" touch onClick={() => setSignOffOpen(false)} disabled={signSheet.isPending}>تراجع</Button>
+            <Button variant="success" touch icon={<CheckCircle2 className="w-4 h-4" />} onClick={confirmSignOff} disabled={signSheet.isPending}>
+              {signSheet.isPending || signQueued ? 'جارٍ الإرسال…' : 'تأكيد وتوقيع الكشف'}
+            </Button>
           </>
         )}
       >
         <Callout tone="emerald" title="ملخص الكشف الجاهز للاعتماد">
           <div className="grid grid-cols-2 gap-1 num text-[11px] pt-1">
-            <span>عدد العمال الحاضرين: <strong>{presentCount}</strong></span>
-            <span>إجمالي الساعات: <strong>{totalHours.toFixed(1)} h</strong></span>
-            <span>حالات الغياب: <strong>{absentCount}</strong></span>
-            <span>الاستثناءات الموثقة: <strong>{exceptionCount}</strong></span>
+            <span>القسم: <strong>{departmentName}</strong></span>
+            <span>اليوم: <strong>{fmtDate(date)}</strong></span>
+            <span>عدد العاملين: <strong>{grid ? grid.total_person_count : '—'}</strong></span>
+            <span>إجمالي الشهر: <strong>{grid ? grid.totals.actual : '—'}</strong></span>
           </div>
         </Callout>
         <p className="text-[11px] text-slate-600 leading-relaxed">
-          بالضغط على «تأكيد وتوقيع»، يُرحَّل الكشف إلى محطة اعتماد ممثل العميل / الموارد البشرية، ويُقفل عن التعديل المباشر إلا بطلب استرجاع رسمي (RC-09).
+          بالضغط على «تأكيد وتوقيع»، يُرسَل التوقيع إلى الخادم ويُقفل الكشف عن التعديل المباشر فور تأكيده (DS-59) — إلا بطلب استرجاع رسمي.
         </p>
-        <Field label="اسم المشرف الموقِّع" required>
-          <Input value={supName} onChange={(e) => setSupName(e.target.value)} />
-        </Field>
-        <Field label="الرقم السري / تأكيد الهوية" required>
-          <Input numeric type="password" value={supPin} onChange={(e) => setSupPin(e.target.value)} className="text-center tracking-widest" />
-        </Field>
+        {signQueued && (
+          <Callout tone="blue" title="بانتظار كشف اليوم">
+            طلب التوقيع مسجَّل وسيُرسَل فور وصول صف الكشف من الخادم.
+          </Callout>
+        )}
+        {signError && (
+          <Callout tone="red" title="تعذّر التوقيع" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+            {signError}
+          </Callout>
+        )}
       </Modal>
 
       {toast && (

@@ -2,10 +2,21 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { buildGridRows, SITES } from '@tajwal/seed-data'
-import type { SuggestResponse } from '@tajwal/contracts'
+import { buildGridRows, daysInMonth, SITES } from '@tajwal/seed-data'
+import type {
+  DepartmentRow,
+  GridCell,
+  GridColumnTotal,
+  GridContractRow,
+  GridPersonGroup,
+  GridResponse,
+  GridTotals,
+  SiteRow,
+  SuggestResponse,
+} from '@tajwal/contracts'
 import T02DailySheet from '../../src/pages/attendance/T02DailySheet'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import type { ReasonCodeRow } from '../../src/api/identity'
 
 /**
  * T-2 «كشف الدوام اليومي للقسم» — one department, one day, on a tablet in a supervisor's
@@ -64,7 +75,10 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  * summary-only shape (headcount and totals, no per-contract rows); `DailySheetPrintRow`
  * (`sync.ts:833-870`) is `t09`'s print-view row for a sheet already SIGNED — past the act
  * this file tests. Neither is a shape this file could mock as `useDailySheet`'s answer, so
- * **this file mocks no sheet GET at all** and every test below keeps reading `base` from
+ * **[superseded by P3-T15 — see «Wired-toolbar + grid fixtures» below: `mount()` now serves
+ * `GET /api/attendance/grid` (the day is a slice of the department grid, as T-3's week is) and
+ * `GET /api/daily-sheets`; nothing reads `base` any more. The paragraph is kept as the record of
+ * why the capture payload had no contract of its own.]** this file mocks no sheet GET at all and every test below keeps reading `base` from
  * `buildGridRows()` (CONVENTIONS §6's fallback) the way the unwired prototype does; only the
  * suggest and sign requests are stubbed. P3-T15 must declare that response shape before a
  * `useDailySheet`-backed version of this file's suggest-fill test has anything to fetch from.
@@ -97,6 +111,23 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  * generator (`packages/seed-data/src/attendance.ts:84-96`) ever produces a fractional
  * quarter-hour, so its appearance on screen can only be explained by the mocked request
  * actually being read.
+ *
+ * ## Wired-toolbar + grid fixtures (P3-T15 lane B — PD-286's pattern, fixture-only)
+ *
+ * `mount()` additionally serves, before `render`, every catalogue read the wired screen
+ * fires on open: `GET /api/sites` (one `SiteRow`, id `JPMC`), `GET /api/sites/{id}/departments`
+ * (one `DepartmentRow` per `JPMC.departments`, so the auto-selected first department IS
+ * `DEPT` — its id is exported as `DEPARTMENT_ID`), `GET /api/attendance/grid` (computed
+ * from the request's own `period` by `gridFromSeed()`, a converter defined below that maps
+ * `buildGridRows()` — the same seed-data call this file already used for its "Golden
+ * numbers" — onto the real `GridResponse` shape T-2 now reads instead of calling
+ * `buildGridRows` itself), `GET /api/daily-sheets` (one open `DailySheetListRow`, id
+ * `DS-T02-TEST-1`), and `GET /api/reason-codes` (one row in `attendance_correction`, the
+ * cell editor's domain). None of this changes what any test below asserts — it only gives
+ * the wired screen a server to read instead of the 501 `NoRouteInSpec` envelope every one
+ * of these paths answered with before. Two places READ asynchronously because of it and
+ * are marked so: the out-of-roster row lookup (the grid is now a network round trip after
+ * the date change) and the touch-target test's cell count.
  *
  * ## The boundary — what this file does not re-prove
  *
@@ -175,6 +206,184 @@ function pickSuggestFillContract(): { contractId: string; jobNo: string; name: s
   return { contractId: row.contractId, jobNo: row.jobNo, name: row.name }
 }
 
+// ── the wired toolbar's catalogue (P3-T15 — PD-286's pattern; see the header note) ──────────
+// Shaped from `SiteRow`/`DepartmentRow` (packages/contracts/src/org.ts) and `ReasonCodeRow`
+// (src/api/identity.ts:142-152), the same fixture shapes `t03.spec.tsx` already uses.
+
+const LEGAL_ENTITY_ID = '01LEGALENTITY00000T02STUB1'
+
+const SITE_ROW: SiteRow = {
+  id: 'JPMC',
+  legal_entity_id: LEGAL_ENTITY_ID,
+  client_id: '01CLIENT000000000T02STUB1',
+  code: 'JPMC',
+  name_ar: JPMC.name,
+  name_en: JPMC.nameEn,
+  geo_label: JPMC.geo,
+  geo_lat: String(JPMC.lat),
+  geo_lng: String(JPMC.lng),
+  timezone: 'Asia/Amman',
+  profile_id: null,
+  tone: JPMC.tone,
+  archived_at: null,
+  created_by: 'seed',
+  created_at: '2026-01-04T07:00:00.000Z',
+}
+
+/** One `DepartmentRow` per `JPMC.departments` name — index 0 is `DEPT`, this file's own
+ *  default department, so the screen's auto-selected first department IS the one
+ *  `gridFromSeed()` below describes. */
+const DEPARTMENT_ROWS: DepartmentRow[] = JPMC.departments.map((name, i) => ({
+  id: `DEPT-${i}`,
+  legal_entity_id: LEGAL_ENTITY_ID,
+  site_id: 'JPMC',
+  code: `JPMC-${i}`,
+  name_ar: name,
+  name_en: null,
+  opened_on: '2026-01-01',
+  closed_on: null,
+  outside_base_contract: false,
+  price_list_override_id: null,
+  cost_centre: null,
+  headcount: 1,
+  created_by: 'seed',
+  created_at: '2026-01-04T07:00:00.000Z',
+}))
+/** The id of `DEPT` — what the wired grid/sheet requests carry as `department=`. */
+const DEPARTMENT_ID = DEPARTMENT_ROWS[0]!.id
+
+/** `domain` is the slug «تعديل دوام» maps to (`api/db/seed/catalog.ts:38`, PD-286). */
+const REASON_CODE_ROW: ReasonCodeRow = {
+  id: '01REASONCODE000000T02STUB1',
+  domain: 'attendance_correction',
+  code: 'RC-T02',
+  name_ar: 'تصحيح قيد دوام',
+  name_en: null,
+  requires_note: false,
+  requires_approval: false,
+  created_at: '2026-01-04T07:00:00.000Z',
+  retired_at: null,
+}
+
+/** `GET /api/daily-sheets` — one open sheet, so the sign-off button is never disabled and
+ *  every «arm the sign, wait for the id» test below has an id to arm against. */
+const DAILY_SHEET_ROW = {
+  id: 'DS-T02-TEST-1',
+  legal_entity_id: LEGAL_ENTITY_ID,
+  site_id: 'JPMC',
+  department_id: DEPARTMENT_ID,
+  sheet_date: DEFAULT_DATE,
+  template_id: null,
+  status: 'open' as const,
+  supervisor_signed_by: null,
+  supervisor_signed_at: null,
+  client_signed_by: null,
+  client_signed_at: null,
+  document_key: null,
+  note: null,
+  created_at: '2026-08-18T06:00:00.000Z',
+  updated_at: '2026-08-18T06:00:00.000Z',
+  department_name_ar: DEPT,
+  site_name_ar: JPMC.name,
+  headcount: 1,
+  actual: { seconds: 0 },
+  exception_count: 0,
+  open_queue_item_count: 0,
+  signed_offline: false,
+}
+
+// ── the grid converter (P3-T15 — PD-286): buildGridRows' seed shape onto GridResponse ──────
+
+function totalsOf(actual: string): GridTotals {
+  // Six of seven are phase-4's and null until it lands (grid.ts:256-260) — never 0.
+  return { actual, matloub: null, basic: null, ot_authorised: null, ot_unauthorised: null, rest: null, holiday: null }
+}
+
+/**
+ * Maps `buildGridRows('JPMC', dept, year, month)` (`@tajwal/seed-data`'s `GridRow`) onto a
+ * `GridResponse` (`packages/contracts/src/attendance/grid.ts`) — the shape the wired T-2
+ * now reads via `GET /api/attendance/grid` instead of calling `buildGridRows` itself
+ * (P3-T15 lane B). `.toFixed(1)` below, on a cell's `hours` and on a row's own `actual`, is
+ * the ONE sanctioned display rounding in this file: this function plays the SERVER's part
+ * (grid.ts:50-56 — «hours are strings with 1 dp», a server obligation), not the screen's —
+ * nowhere in `T02DailySheet.tsx` itself does an hours value get parsed back into a number.
+ */
+function gridFromSeed(dept: string, year: number, month: number): GridResponse {
+  const rows = buildGridRows('JPMC', dept, year, month)
+  const dim = daysInMonth(year, month)
+
+  const groups = new Map<string, { jobNo: string; name: string; rows: GridContractRow[] }>()
+  for (const row of rows) {
+    const cells: GridCell[] = row.days.map((d) => ({
+      day: d.day,
+      date: d.date,
+      hours: d.hours === null ? null : d.hours.toFixed(1),
+      kind: d.kind,
+      adjusted: d.adjusted,
+      source: d.hours === null ? null : d.source,
+      crosses_midnight: d.crossesMidnight,
+      locked: d.locked,
+      out_of_roster: d.kind === 'خارج الروستر',
+      out_of_roster_accepted_at: null,
+      record_id: d.hours === null ? null : `REC-${row.contractId}-${d.day}`,
+      version: d.hours === null ? null : 1,
+      suggested_hours: null,
+      times_unknown: false,
+      midnight_split: null,
+      note: null,
+    }))
+    const contractRow: GridContractRow = {
+      employment_contract_id: row.contractId,
+      site_id: row.siteId,
+      department_id: DEPARTMENT_ID,
+      department_name_ar: dept,
+      job_title_ar: row.jobTitle,
+      attendance_type: row.attendanceType as GridContractRow['attendance_type'],
+      pattern_code: null,
+      cells,
+      totals: totalsOf(row.actual.toFixed(1)),
+    }
+    const existing = groups.get(row.jobNo)
+    if (existing) existing.rows.push(contractRow)
+    else groups.set(row.jobNo, { jobNo: row.jobNo, name: row.name, rows: [contractRow] })
+  }
+
+  const personGroups: GridPersonGroup[] = Array.from(groups.values()).map((g) => ({
+    person_id: `PERSON-${g.jobNo}`,
+    job_no: g.jobNo,
+    name_ar: g.name,
+    site_id: 'JPMC',
+    contract_count: g.rows.length,
+    alerts: [],
+    totals: totalsOf(g.rows.reduce((sum, r) => sum + Number(r.totals.actual), 0).toFixed(1)),
+    rows: g.rows,
+  }))
+
+  const columnTotals: GridColumnTotal[] = Array.from({ length: dim }, (_, i) => ({
+    day: i + 1,
+    date: `${year}-${String(month).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`,
+    hours: '0.0',
+    headcount: 0,
+    locked: false,
+  }))
+
+  return {
+    department_id: DEPARTMENT_ID,
+    department_name_ar: dept,
+    period: `${year}-${String(month).padStart(2, '0')}`,
+    days_in_month: dim,
+    locked_days: [],
+    groups: personGroups,
+    column_totals: columnTotals,
+    total_row_count: personGroups.reduce((sum, g) => sum + g.rows.length, 0),
+    total_person_count: personGroups.length,
+    groups_with_alerts: 0,
+    totals: totalsOf(rows.reduce((sum, r) => sum + r.actual, 0).toFixed(1)),
+    generated_at: '2026-08-18T06:00:00.000Z',
+    trace_id: '01TRACE0000000000000T02GR1',
+  }
+}
+
 // ── the fetch stub (PD-164 / §A.6 — no msw, built here, matching a09/a12) ───────────────────
 
 type Reply = { status?: number; body: unknown }
@@ -244,6 +453,35 @@ afterEach(() => {
 })
 
 function mount() {
+  // PD-286 (see the header note) — the wired toolbar's + T-2's own catalogue, served
+  // BEFORE render: the site/department pickers read GET /api/sites and
+  // /api/sites/{id}/departments, the sheet reads GET /api/attendance/grid (computed from
+  // the request's own `period`, via `gridFromSeed`) and GET /api/daily-sheets, and the cell
+  // editor's reason picker reads GET /api/reason-codes. `serve` unshifts, so these land
+  // AHEAD of any route a test registered before calling `mount()` — none of them overlaps
+  // a POST path.
+  serve('GET', /^\/api\/sites$/, { body: { rows: [SITE_ROW], total_row_count: 1, totals: {} } })
+  serve('GET', /^\/api\/sites\/[^/]+\/departments$/, {
+    body: { rows: DEPARTMENT_ROWS, total_row_count: DEPARTMENT_ROWS.length, totals: {} },
+  })
+  serve('GET', /^\/api\/attendance\/grid(\?|$)/, (match) => {
+    const url = new URL(match.input, 'http://t02.test')
+    const period = url.searchParams.get('period') ?? `${YEAR}-${String(MONTH).padStart(2, '0')}`
+    const [y, m] = period.split('-').map(Number)
+    return { body: gridFromSeed(DEPT, y, m) }
+  })
+  serve('GET', /^\/api\/daily-sheets(\?|$)/, {
+    body: {
+      rows: [DAILY_SHEET_ROW],
+      total_row_count: 1,
+      totals: {
+        by_status: { open: 1, supervisor_signed: 0, client_signed: 0, locked: 0 },
+        headcount: 1,
+        actual: { seconds: 0 },
+      },
+    },
+  })
+  serve('GET', /^\/api\/reason-codes/, { body: { rows: [REASON_CODE_ROW], total_row_count: 1, totals: {} } })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
@@ -338,12 +576,15 @@ describe('T-2 pre-loads the suggested fill from the server, not from a manual cl
 // ── 2. out-of-roster: distinct, and not accepted by being left alone (spec.md §2.10 line 355, §2.12 line 364) ──
 
 describe('T-2 marks an out-of-roster day distinctly and does not accept it by default', () => {
-  it('tints the row violet-50 — the vocabulary DataTable\'s own tone map does not have yet', () => {
+  it('tints the row violet-50 — the vocabulary DataTable\'s own tone map does not have yet', async () => {
     const { date, jobNo } = findOutOfRosterDay()
     mount()
     fireEvent.change(screen.getByDisplayValue(DEFAULT_DATE), { target: { value: date } })
 
-    const row = rowFor(jobNo)
+    // The row now comes from the wired grid (P3-T15) — GET /api/attendance/grid resolves
+    // asynchronously, so the row for this date is not necessarily on screen the instant
+    // the date input's onChange fires.
+    const row = await waitFor(() => rowFor(jobNo))
     // `DataTable.tsx:38`'s `rowTone` type and `:54-60`'s `TONE` map are closed over five
     // members (`ok · warn · danger · muted · info`) applied at `:111` — none of them is
     // violet. `T02DailySheet.tsx:135-136` puts an out-of-roster day in `'warn'`, the SAME
@@ -354,14 +595,24 @@ describe('T-2 marks an out-of-roster day distinctly and does not accept it by de
       `the out-of-roster row for #${jobNo} on ${date} is not violet-50 — it is rendered with ` +
         'the same tone as any other exception (DataTable.tsx:54-60 has no violet member)',
     ).toMatch(/violet/)
+    // Negative control (orchestrator, P3-T15 kill pass): a component that tints EVERY row
+    // violet passed the assertion above. Some other row of the same sheet — one whose day
+    // is not out-of-roster — must not carry the tint.
+    const others = Array.from(document.querySelectorAll('tbody tr')).filter((tr) => tr !== row)
+    expect(others.length, 'the sheet has only the out-of-roster row — no negative control possible').toBeGreaterThan(0)
+    expect(
+      others.some((tr) => !/violet/.test(tr.className)),
+      'every row is violet — the tint is not tied to the out-of-roster day',
+    ).toBe(true)
   })
 
-  it('offers a positive acceptance control on the row — it is not accepted by being left alone', () => {
+  it('offers a positive acceptance control on the row — it is not accepted by being left alone', async () => {
     const { date, jobNo } = findOutOfRosterDay()
     mount()
     fireEvent.change(screen.getByDisplayValue(DEFAULT_DATE), { target: { value: date } })
 
-    const row = rowFor(jobNo)
+    // See the previous test — the row is a network round trip away, not synchronous.
+    const row = await waitFor(() => rowFor(jobNo))
     // Read but not (yet) asserted on: gate.md §3 item 6 also asks that the day's hours be
     // WITHHELD until accepted, not merely flagged. This file stops at "a control exists"
     // rather than asserting a specific withheld representation (0? disabled? a separate
@@ -533,7 +784,7 @@ function declaredTargetHeight(element: Element): number | null {
 const TOUCH_MIN_PX = 44
 
 describe('touch targets survive the wiring (gate.md §3 item 6; tasks.md:95; DS-54)', () => {
-  it('keeps the sign-off action and every approved-hours cell at ≥44px', () => {
+  it('keeps the sign-off action and every approved-hours cell at ≥44px', async () => {
     const { container } = mount()
 
     const signOff = screen.getByRole('button', { name: 'اعتماد وتوقيع الكشف اليومي' })
@@ -542,8 +793,13 @@ describe('touch targets survive the wiring (gate.md §3 item 6; tasks.md:95; DS-
       'the primary sign-off action declares no ≥44px target',
     ).toBeGreaterThanOrEqual(TOUCH_MIN_PX)
 
-    const hoursInputs = Array.from(container.querySelectorAll('input[type="number"]'))
-    expect(hoursInputs.length, 'the sheet rendered no approved-hours cells to check').toBeGreaterThan(0)
+    // The wired grid (P3-T15) resolves asynchronously — the cells are not on screen the
+    // instant `mount()` returns.
+    const hoursInputs = await waitFor(() => {
+      const found = Array.from(container.querySelectorAll('input[type="number"]'))
+      if (found.length === 0) throw new Error('the sheet rendered no approved-hours cells to check')
+      return found
+    })
     for (const input of hoursInputs) {
       expect(
         declaredTargetHeight(input),

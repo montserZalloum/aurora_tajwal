@@ -8,6 +8,7 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query'
 import type {
+  AcceptOutOfRosterInput,
   AdjustRecordInput,
   ApplyPasteInput,
   AttendanceWriteResult,
@@ -63,6 +64,7 @@ function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
 // ── the contracts' payload shapes, re-exported so pages import one module ────
 
 export type {
+  AcceptOutOfRosterInput,
   AdjustRecordInput,
   ApplyPasteInput,
   AttendanceWriteResult,
@@ -161,6 +163,32 @@ export function useAdjust(): UseMutationResult<
     {
       mutationFn: ({ id, body }: { id: string; body: AdjustRecordInput }) =>
         api.put<AttendanceWriteResult>(`/attendance/${id}`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.gridsAll() })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /attendance/{id}/accept-out-of-roster` — §5.3.8(1)'s POSITIVE decision
+ * (FR-ATT-6, record.ts:545-565): an out-of-roster day is captured and visible but
+ * pays nothing until a station accepts it, and the payload is nearly empty because
+ * the decision IS the payload (`{reason_code_id, note}`, both nullable). There is
+ * no un-accept — reversing is a `correction` adjustment, never a flag flipped back.
+ * A write like any other: the grid invalidates and refetches on success.
+ */
+export function useAcceptOutOfRoster(): UseMutationResult<
+  AttendanceWriteResult,
+  ApiError,
+  { id: string; body: AcceptOutOfRosterInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: AcceptOutOfRosterInput }) =>
+        api.post<AttendanceWriteResult>(`/attendance/${id}/accept-out-of-roster`, body),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.gridsAll() })
       },

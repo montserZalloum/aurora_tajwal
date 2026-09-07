@@ -2,9 +2,22 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ADJUSTMENT_KINDS, adjustRecordSchema, type AttendanceWriteResult } from '@tajwal/contracts'
+import {
+  ADJUSTMENT_KINDS,
+  adjustRecordSchema,
+  type AttendanceWriteResult,
+  type DepartmentRow,
+  type GridCell,
+  type GridColumnTotal,
+  type GridContractRow,
+  type GridPersonGroup,
+  type GridResponse,
+  type GridTotals,
+  type SiteRow,
+} from '@tajwal/contracts'
 import T08Adjustments from '../../src/pages/attendance/T08Adjustments'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import type { ReasonCodeRow } from '../../src/api/identity'
 
 /**
  * T-8 «إدخال التعديلات والتجاوزات» (`screens.ts:108`, permission
@@ -107,6 +120,24 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  * below starts `/api` (CONVENTIONS §4:72). The stub reads the URL as `String(input)` and
  * the method/body off `init` only, never off a `Request` object (`a03.spec.tsx:282` does
  * the same) — house convention across the landed suite, not a gap of this file's own.
+ *
+ * ## Wired-toolbar + grid fixtures (P3-T15 lane B — PD-286's pattern, fixture-only)
+ *
+ * T-8 has no grid of its own, but its "الموظف" picker and the `record_id`/`version` a
+ * save needs both come from `useGrid` once wired (see the header's "gap this file
+ * reports" note above — this is P3-T15's answer to it). `mount()` therefore serves, before
+ * `render`: `GET /api/sites` (one `SiteRow`), `GET /api/sites/{id}/departments` (one
+ * `DepartmentRow`, auto-selected), `GET /api/attendance/grid` (one `GridContractRow`
+ * carrying `CONTRACT_ID`/`PERSON_ID` — the same ids `ADJUST_RESULT` already answers with —
+ * with a real record on day 1: `record_id: RECORD_ID`, `version: 2`, `hours: '8.0'`, every
+ * other day blank), and `GET /api/reason-codes` (one row, `id: 'RC-01'` — the value
+ * `fillAndSubmit()` sets on the reason `<select>`; a fixture UI-catalogue id, opaque like
+ * any other, and NOT `REASON_CODE_ID` above, which is the different, database-side id the
+ * mocked WRITE response carries on its `reason_code_id` — the two are different things and
+ * P3-T15 still has to map one to the other, exactly as the comment on `REASON_CODE_ID`
+ * already says). `fillAndSubmit()` now `await waitFor`s its first `<select>` read, because
+ * the employee list is a network round trip away rather than a synchronous prototype read
+ * — every call site awaits it in turn. No assertion below changed.
  *
  * ## Label lookup: a deliberate divergence from `t06.spec.tsx`'s `selectNear`
  *
@@ -238,6 +269,17 @@ function headerOf(init: RequestInit, name: string): string | undefined {
 }
 
 function mount() {
+  // PD-286 (see the header note) — the wired toolbar's + grid's catalogue, served BEFORE
+  // render: the site/department pickers read GET /api/sites and /api/sites/{id}/departments,
+  // the "الموظف" picker and the record/version a save needs read GET /api/attendance/grid,
+  // and "رمز السبب" reads GET /api/reason-codes. `serve` unshifts, so these land AHEAD of
+  // `beforeEach`'s PUT stub — no overlap, different methods.
+  serve('GET', /^\/api\/sites$/, { body: { rows: [SITE_ROW], total_row_count: 1, totals: {} } })
+  serve('GET', /^\/api\/sites\/[^/]+\/departments$/, {
+    body: { rows: [DEPARTMENT_ROW], total_row_count: 1, totals: {} },
+  })
+  serve('GET', /^\/api\/attendance\/grid(\?|$)/, { body: T8_GRID_RESPONSE })
+  serve('GET', /^\/api\/reason-codes/, { body: { rows: [REASON_CODE_UI_ROW], total_row_count: 1, totals: {} } })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
@@ -432,6 +474,134 @@ const ADJUST_RESULT: AttendanceWriteResult = {
   trace_id: 'TRACE-T8-0001',
 }
 
+// ── the wired toolbar's + grid's catalogue (P3-T15 — PD-286's pattern; see the header note) ──
+// Shaped from `SiteRow`/`DepartmentRow` (packages/contracts/src/org.ts), `GridResponse`
+// (packages/contracts/src/attendance/grid.ts) and `ReasonCodeRow` (src/api/identity.ts:
+// 142-152) — `t02.spec.tsx`'s and `t03.spec.tsx`'s same fixture shapes.
+
+const T8_LEGAL_ENTITY_ID = '01LEGALENTITY00000T08STUB1'
+const T8_DEPARTMENT_ID = 'DEPT-T8-STUB1'
+const T8_DAYS_IN_MONTH = 31
+
+const SITE_ROW: SiteRow = {
+  id: 'JPMC',
+  legal_entity_id: T8_LEGAL_ENTITY_ID,
+  client_id: '01CLIENT000000000T08STUB1',
+  code: 'JPMC',
+  name_ar: 'الفوسفات — الشيدية',
+  name_en: null,
+  geo_label: null,
+  geo_lat: null,
+  geo_lng: null,
+  timezone: 'Asia/Amman',
+  profile_id: null,
+  tone: 'emerald',
+  archived_at: null,
+  created_by: 'seed',
+  created_at: '2026-01-04T07:00:00.000Z',
+}
+
+const DEPARTMENT_ROW: DepartmentRow = {
+  id: T8_DEPARTMENT_ID,
+  legal_entity_id: T8_LEGAL_ENTITY_ID,
+  site_id: 'JPMC',
+  code: 'JPMC-T8',
+  name_ar: 'قسم اختبار T-8',
+  name_en: null,
+  opened_on: '2026-01-01',
+  closed_on: null,
+  outside_base_contract: false,
+  price_list_override_id: null,
+  cost_centre: null,
+  headcount: 1,
+  created_by: 'seed',
+  created_at: '2026-01-04T07:00:00.000Z',
+}
+
+/** `id: 'RC-01'` is the value `fillAndSubmit()` sets on the reason `<select>` — an opaque
+ *  fixture UI-catalogue id, and NOT `REASON_CODE_ID` above (see the header note). */
+const REASON_CODE_UI_ROW: ReasonCodeRow = {
+  id: 'RC-01',
+  domain: 'attendance_correction',
+  code: 'RC-01',
+  name_ar: 'خطأ إدخال — تصحيح',
+  name_en: null,
+  requires_note: false,
+  requires_approval: false,
+  created_at: '2026-01-04T07:00:00.000Z',
+  retired_at: null,
+}
+
+function t8TotalsOf(actual: string): GridTotals {
+  // Six of seven are phase-4's and null until it lands (grid.ts:256-260) — never 0.
+  return { actual, matloub: null, basic: null, ot_authorised: null, ot_unauthorised: null, rest: null, holiday: null }
+}
+
+/** Day 1 carries the real record `handleSubmit()` adjusts; every other day is blank
+ *  (`record_id`/`version` null) — INV-7, and irrelevant to a form that defaults `day` to 1. */
+function t8GridCell(day: number): GridCell {
+  const date = `2026-08-${String(day).padStart(2, '0')}`
+  if (day !== 1) {
+    return {
+      day, date, hours: null, kind: 'عمل', adjusted: false, source: null, crosses_midnight: false,
+      locked: false, out_of_roster: false, out_of_roster_accepted_at: null, record_id: null, version: null,
+      suggested_hours: null, times_unknown: false, midnight_split: null, note: null,
+    }
+  }
+  return {
+    day, date, hours: '8.0', kind: 'عمل', adjusted: false, source: 'آلي', crosses_midnight: false,
+    locked: false, out_of_roster: false, out_of_roster_accepted_at: null, record_id: RECORD_ID, version: 2,
+    suggested_hours: null, times_unknown: false, midnight_split: null, note: null,
+  }
+}
+
+const T8_CONTRACT_ROW: GridContractRow = {
+  employment_contract_id: CONTRACT_ID,
+  site_id: 'JPMC',
+  department_id: T8_DEPARTMENT_ID,
+  department_name_ar: DEPARTMENT_ROW.name_ar,
+  job_title_ar: 'مسمى اختبار T-8',
+  attendance_type: 'شهري',
+  pattern_code: null,
+  cells: Array.from({ length: T8_DAYS_IN_MONTH }, (_, i) => t8GridCell(i + 1)),
+  totals: t8TotalsOf('8.0'),
+}
+
+const T8_PERSON_GROUP: GridPersonGroup = {
+  person_id: PERSON_ID,
+  job_no: 'T8-01',
+  name_ar: 'اسم اختبار T-8',
+  site_id: 'JPMC',
+  contract_count: 1,
+  alerts: [],
+  totals: t8TotalsOf('8.0'),
+  rows: [T8_CONTRACT_ROW],
+}
+
+const T8_COLUMN_TOTALS: GridColumnTotal[] = Array.from({ length: T8_DAYS_IN_MONTH }, (_, i) => ({
+  day: i + 1,
+  date: `2026-08-${String(i + 1).padStart(2, '0')}`,
+  hours: '0.0',
+  headcount: 0,
+  locked: false,
+}))
+
+const T8_GRID_RESPONSE: GridResponse = {
+  department_id: T8_DEPARTMENT_ID,
+  department_name_ar: DEPARTMENT_ROW.name_ar,
+  period: '2026-08',
+  days_in_month: T8_DAYS_IN_MONTH,
+  locked_days: [],
+  groups: [T8_PERSON_GROUP],
+  column_totals: T8_COLUMN_TOTALS,
+  total_row_count: 1,
+  total_person_count: 1,
+  groups_with_alerts: 0,
+  totals: t8TotalsOf('8.0'),
+  generated_at: '2026-08-26T06:00:00.000Z',
+  trace_id: '01TRACE0000000000000T08GR1',
+}
+
 /**
  * Picks the first employee the "الموظف" `<select>` offers, chooses reason `RC-01`
  * ("خطأ إدخال — تصحيح", `packages/seed-data/src/core.ts:124`, `requiresDoc: false` — the
@@ -441,8 +611,17 @@ const ADJUST_RESULT: AttendanceWriteResult = {
  * "from" (delta 0) — neither is asserted anywhere below, so inventing a different value
  * would only be decoration.
  */
-function fillAndSubmit(): void {
-  const employeeSelect = selectNear('الموظف')
+async function fillAndSubmit(): Promise<void> {
+  // The employee list is now a network round trip (GET /api/sites → /departments →
+  // /attendance/grid) rather than a synchronous prototype read — wait for the first
+  // real option before reading it.
+  const employeeSelect = await waitFor(() => {
+    const select = selectNear('الموظف')
+    if (!Array.from(select.options).some((opt) => opt.value !== '')) {
+      throw new Error('T-8 offers no selectable employee — the catalogue has not landed yet')
+    }
+    return select
+  })
   const contractId = Array.from(employeeSelect.options).find((opt) => opt.value !== '')?.value
   if (!contractId) throw new Error('T-8 offers no selectable employee — the form cannot be filled')
   fireEvent.change(employeeSelect, { target: { value: contractId } })
@@ -467,13 +646,13 @@ async function waitForAdjustmentPut(): Promise<void> {
 describe('T-8 saves through PUT /api/attendance/{id} — never only into local component state (record.ts:383-507, spec.md §2.11)', () => {
   it('sends PUT /api/attendance/{id} when "حفظ التعديل المسبَّب" is pressed', async () => {
     mount()
-    fillAndSubmit()
+    await fillAndSubmit()
     await waitForAdjustmentPut()
   })
 
   it('sends a body adjustRecordSchema itself accepts — to_seconds as {seconds}, a real reason_code_id, and an integer expected_version', async () => {
     mount()
-    fillAndSubmit()
+    await fillAndSubmit()
     await waitForAdjustmentPut()
 
     // Checked against the schema the API validates the request with (as
@@ -495,11 +674,15 @@ describe('T-8 saves through PUT /api/attendance/{id} — never only into local c
     expect(body['expected_version'] as number, 'expected_version must be >= 1 (record.ts:449)').toBeGreaterThanOrEqual(
       1,
     )
+    // P3-T15 (orchestrator, kill pass): the source is now KNOWN — the grid fixture's day-1
+    // cell carries `version: 2` (T8_GRID_RESPONSE) — so the value is pinned; a constant
+    // `expected_version: 1` survived the mutation while only the shape was checked.
+    expect(body['expected_version'], "expected_version must be the grid cell's own version (2)").toBe(2)
   })
 
   it('never sends kind: "grace" — grace is the rounding rule\'s own act, never a human\'s (record.ts:397-400, enums.ts:169-176)', async () => {
     mount()
-    fillAndSubmit()
+    await fillAndSubmit()
     await waitForAdjustmentPut()
 
     const [put] = callsTo('PUT', ATTENDANCE_ID_PATH)
@@ -517,7 +700,7 @@ describe('T-8 saves through PUT /api/attendance/{id} — never only into local c
 
   it('carries an Idempotency-Key header (CONVENTIONS §4:73) — a retried save on a bad connection must not double the adjustment', async () => {
     mount()
-    fillAndSubmit()
+    await fillAndSubmit()
     await waitForAdjustmentPut()
 
     const [put] = callsTo('PUT', ATTENDANCE_ID_PATH)
@@ -533,7 +716,7 @@ describe('T-8 saves through PUT /api/attendance/{id} — never only into local c
 describe('every adjustment names its reason and its actor — never a bare hours change with nobody attached to it (FR-ATT-11)', () => {
   it("renders the reason and the actor the server named for the adjustment just saved, from payable.adjustments (record.ts:610-628, :679) — never from the missing GET history", async () => {
     mount()
-    fillAndSubmit()
+    await fillAndSubmit()
     await waitForAdjustmentPut()
 
     // `ADJUST_RESULT.payable.adjustments[1]` (the NEW step — `[0]` is the PRIOR step the
@@ -571,7 +754,7 @@ describe('the log is append-only — an earlier documented adjustment stays visi
     // fallback CONVENTIONS §6 (`CONVENTIONS.md:95`) orders deleted once wired, so pinning
     // it would go red the day P3-T15 does his job (see the header's "Rework" note).
     mount()
-    fillAndSubmit()
+    await fillAndSubmit()
     await waitForAdjustmentPut()
 
     await waitFor(() =>
