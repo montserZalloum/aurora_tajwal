@@ -365,6 +365,7 @@ function buildPasteDiff(): PasteDiffPreview {
     anchor: { employment_contract_id: CONTRACT_ID, day: 25 },
     rows,
     total_row_count: 3,
+    out_of_range_cell_count: 0,
     totals: { same: 1, change: 1, locked_conflict: 1, invalid: 0 },
     expires_at: '2026-08-15T06:20:00.000Z',
     written: false,
@@ -386,6 +387,7 @@ function buildApplyResult(): PasteApplyResult {
       },
     ],
     total_row_count: 1,
+    out_of_range_cell_count: 0,
     totals: { same: 1, change: 1, locked_conflict: 1, invalid: 0 },
     trace_id: '01TRACE0000000000T01STUB02',
   }
