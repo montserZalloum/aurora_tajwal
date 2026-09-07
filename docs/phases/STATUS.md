@@ -116,6 +116,52 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 2026-09-04 19:45 · P3-T03a · opus-5 orchestrator (the rulings, the permission matrix, every fix) + eight implementer lanes and eight Opus reviewers across three workflows · 71e4da3 · **T03 was blocked on rulings its own plan documents contradicted each other on, so T03 is split: T03a is the shared surface, T03b writes the 62 specs.** The 44-finding contradiction ledger was re-verified against the tree by nine lanes and adversarially critiqued by nine more — 18 agents, ~1,070 tool calls, zero writes. **Not one finding was overturned: 13 upheld, 31 amended in detail — but NINE of the ledger's own recommended resolutions did not survive verification.** Landed: PD-128…PD-164 (37 rulings), nineteen new `gate.md` §2a rows and a new §3a, `spec.md` §2.6's pseudocode rewritten, `tasks.md` gaining a T03a/T03b split and six re-assignments, the contracts corrections, the corpus regenerated through `extract.py`, nineteen fixture helpers across `p0/p1/p2/p3/corpus`, the module surface (barrel + 9 factories + 6 empty modules), and the thirteen attendance permission codes with their 130 matrix rows. Gate green **twice consecutively**: contracts 41, api **101 files / 2,723 tests**, app 37/726
 2026-09-06 06:30 · P3-T03b · sonnet-5 (62 writing lanes) + opus-5 (62 adversarial critics, 47 rework lanes) · `cde5536`…`d30650a`, twelve commits · **the 62 failing specs — 32,656 lines, 366 tests: 239 red and 127 green, zero fixture errors.** Twelve waves, three lanes at a time, each file written by a Sonnet lane on its own test database (`tajwal_test_l1`…`l6` — the «one vitest at a time» rule is why), re-run and read back against PD-128…PD-164 by an Opus critic, and reworked from the critic's evidence. **47 of 62 files needed rework and the critics paid for themselves many times over**; the recurring defect was never a wrong answer but an unfalsifiable one — an assertion that could not fail. The last wave was finished from a second session (`d30650a`) after this one's workflow hit a retry storm; see the handoff
 
+## Sub-wave D (7 Sep 2026) — step 1 landed: the owed falsifiers, killed
+
+**What landed.** Eleven spec files, 78 cases: 68 green, 8 red by design, 2 todo. The green ones are the
+nineteen owed assertions plus what they grew into — P3-FAL-C3 F1–F7 (`fal-c3-manual-writes.spec.ts` 7,
+`fal-c3-device-health.spec.ts` 5 + 1 todo), C2's carried list plus PD-276 (`fal-c2-records-layer.spec.ts`
+12), P3-FAL-C3b-01…12 (`fal-c3b-paste-money.spec.ts` 14, `fal-c3b-paste-edges.spec.ts` 2,
+`fal-c3b-suggest-drain.spec.ts` 4, probe 12 in `tenancy-probe.spec.ts`). `asStaffWith(codes)` in
+`test/support/app.ts` mints a subset-permission session (PD-164 said `asStaff()` could not see a wrong
+code; now a spec can). The 8 reds are the four step-2 falsifiers, each red for its lane's reason:
+`ingestion-pipeline-end-to-end.spec.ts` (3 — zero `punch_pair` after a real `POST /imports`, PD-176),
+`queue-uniqueness-per-entity.spec.ts` (1 — PD-251's suppression), `outbox-adjustment-permission.spec.ts`
+(2 — a `manage`-only session applies a from-to adjustment offline, PD-211),
+`refresh-queue-redirty-after-drain.spec.ts` (2 — PD-281, below).
+
+**Killed (§2.5 B).** 48 mutations, one per assertion, serial on one database: 44 killed on the first
+pass; 2 equivalent mutants recorded (the apply's `lockedMoved` is subsumed by the `expected_change_count`
+re-read, PD-267; a `packages/contracts` mutation needs `pnpm -C packages/contracts build` before vitest
+sees it — `dist/` is what the tests import); 2 real gaps, both fixture shapes that could not observe the
+mutated line, fixed and re-killed: F7b's five-row streak had nothing past the `succeeded` row, so
+`break`→`continue` was invisible (a sixth, older `failed` row now makes it 4 under the mutant); FAL-C3b-01a's
+excepted set {B, C} put the dropped row outside the anchor's neighbourhood, so filtered and unfiltered
+orders agreed at position 2 (now {A, C}, the dropped B between anchor A and neighbour C). Final: 46 of 48
+killed, 2 equivalent.
+
+**What writing them found.** (1) **PD-280** — the C3a F7 paragraph pinned `consecutive_failures = 2`,
+reading a skip as a streak breaker; the landed contract (`device.ts:357-361`) says a skip is not counted,
+i.e. transparent, and the code is faithful — the orchestrator's own arithmetic was the defect, refuted by
+the writer against the contract. (2) **PD-281 / P3-FIX-09 — a phase-2 production defect.** The refresh
+queue never re-dirties a consumed pair: 0201's five enqueue triggers are `ON CONFLICT … DO NOTHING`, and
+neither 0205 (`consumed_at`) nor 0298 (the consumption table) touched the enqueue side, so once any
+consumer has drained a (contract, period) a later write to it leaves no trace and `outstandingRefreshPairs`
+never returns it again. Every production write path drains inside its own transaction, so the SECOND
+roster edit in a month is silently unprojected: the falsifier's end-to-end case does `PUT /assignments`
+then `POST /holidays` in the same July and المطلوب stays 748,800 where 720,000 is required. Found by the
+FAL-C3b-11 writer (who needed `markRefreshConsumed` to make «only A outstanding» reachable), verified by
+the orchestrator at the trigger level, ruled as a monotonic `generation` on the queue row (no DELETE —
+INV-10). (3) `drainAttendanceOutOfRoster`, `personDay()` and `geographic()` have no production caller —
+now an owned row, **P3-T24d** (PD-273's debt made a task). (4) `P3-T24` itself — resolve → clean → pair
+wired into `upload()` — never landed (PD-176, this file's :394), so lane A of step 2 carries T24 + T24b +
+T24c together.
+
+**Step 2 dispatches next, four lanes, disjoint files, each on the falsifier above:** A = P3-T24 + T24b +
+T24c (`ingestion/import.service.ts`); B = P3-FIX-08 (migration `0308` + `review-queue-writer.ts:85`);
+C = P3-FIX-07 (`surfaces/sync/*`); D = P3-FIX-09 (migration `0309` + `projections/drain.ts`). Briefs are in
+the session scratchpad (`briefs/P3-T24abc.txt`, `P3-FIX-07.txt`, `P3-FIX-08.txt`, `P3-FIX-09.txt`). Then T14.
+
 ## Sub-wave C landed (6–7 Sep 2026) — and what reviewing it found
 
 **The commits, in order.** `10e0753` docs (PD-191's preconditions) · `70b8a15` **P3-T29 + P3-FIX-06** (the `asStaffOf()`

@@ -666,6 +666,56 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
       ).not.toBe(404)
     })
 
+    it('POST /api/attendance/paste — P3-FAL-C3b-12: the PREVIEW is entity-scoped — CONTROL, then entity 2 naming entity 1\'s department and anchoring on entity 1\'s contract (404, never 403, never 200)', async () => {
+      // The apply probe above spends a minted diff; nothing probed the PREVIEW itself. Today
+      // the 404 arrives because the scoped `orderedGridContracts` read (PD-264,
+      // grid.service.ts) cannot find the anchor for a foreign caller and `paste.service.ts`'s
+      // preview throws "does not exist" — which `notFoundOn404` renders. This probe pins that
+      // the load-bearing predicate is the scoped READ, not the permission layer, and that a
+      // foreign preview never answers 200 with rows.
+      //
+      // DIVERGENCE NOTE (C3b review, recorded not repaired): `suggest.service.ts:35` scopes
+      // through `scopedByLegalEntity` (reading `ctx.scopes`), while the paste's own
+      // `StoredDiff.legalEntityId` is `ctx.legalEntityId` (`paste.service.ts:407`) — a
+      // principal whose `scopes` differ from `principal.legalEntityId` gets two different
+      // answers from one request, and nothing in the suite constructs one (PD-248 is the
+      // parked platform question).
+      const PERIOD = '2026-08'
+      const D_ANCHOR = 23
+      const ENTRY_DATE = '2026-08-23'
+
+      const contract = await seedContractFixture()
+      if (contract.departmentId === null) {
+        throw new Error('fixture bug: seedContractFixture returned a NULL departmentId')
+      }
+      await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8 })
+      await seedAttendanceRecordFixture({
+        employmentContractId: contract.id,
+        departmentId: contract.departmentId,
+        entryDate: ENTRY_DATE,
+        deviceSeconds: 8 * 3_600,
+        payableSeconds: 8 * 3_600,
+      })
+      const pasteBody: PasteInput = {
+        department: contract.departmentId,
+        period: PERIOD,
+        anchor: { employment_contract_id: contract.id, day: D_ANCHOR },
+        block: [['9']],
+        exceptions_only: false,
+      }
+
+      // CONTROL: entity 1 previews its own department — 200 with one classified row.
+      const control = await app.asStaff()
+      const controlResponse = await control.agent.post('/api/attendance/paste').send(pasteBody)
+      expect(controlResponse.status, `preview control: got ${controlResponse.status} (${controlResponse.text})`).toBe(200)
+      expect((controlResponse.body as PasteDiffPreview).rows).toHaveLength(1)
+
+      // The foreign preview: entity 1's department AND entity 1's contract, from entity 2.
+      const { agent } = await app.asStaffOf(second.id)
+      const response = await agent.post('/api/attendance/paste').send(pasteBody)
+      expectTenancy404(response, 'POST /api/attendance/paste (preview)')
+    })
+
     it('POST /api/devices/{id}/pull — CONTROL then the foreign call (red until P3-T12b lands)', async () => {
       const org = await seedOrgFixture()
       const device = await ensureDeviceFixture('T29-PROBE-PULL-DEVICE', { siteId: org.siteId })

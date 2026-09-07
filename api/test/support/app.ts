@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto'
+import { createHash, createHmac } from 'node:crypto'
 import type { INestApplication } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import supertest, { type Agent } from 'supertest'
@@ -81,6 +81,24 @@ export type TestApp = {
    */
   asStaffOf(
     legalEntityId: string,
+    options?: { login?: string },
+  ): Promise<{ agent: Agent; userAccountId: string }>
+
+  /**
+   * `asStaff()` on the DEFAULT entity, but holding ONLY the permission codes named — the
+   * helper P3-FAL-C3b-04 (PD-266) and P3-FIX-07 (PD-211) need: a per-row-class re-check
+   * («both codes for a mixed diff») cannot be proved by an account that holds every code,
+   * and `paste-diff-applies-nothing.spec.ts:420-422` says in writing that `asStaff()` is
+   * fully permitted on purpose (PD-164). A 403 from this account is the permission layer
+   * speaking, which is the one thing this helper exists to let a spec assert.
+   *
+   * The role is minted per distinct code SET (its code carries a digest of the sorted
+   * codes), never the shared `FULL_ACCESS_ROLE`: `seedUser` inserts `role` with
+   * `ON CONFLICT (code) DO NOTHING` and attaches permissions additively, so reusing one role
+   * code across two subsets would silently widen the first into the union.
+   */
+  asStaffWith(
+    permissionCodes: readonly string[],
     options?: { login?: string },
   ): Promise<{ agent: Agent; userAccountId: string }>
 
@@ -206,6 +224,33 @@ export async function createTestApp(): Promise<TestApp> {
             `id ${id}, expected exactly 1 — the account seedUser() just inserted is missing`,
         )
       }
+      return { agent: await as(id), userAccountId: id }
+    },
+
+    async asStaffWith(
+      permissionCodes: readonly string[],
+      options?: { login?: string },
+    ): Promise<{ agent: Agent; userAccountId: string }> {
+      staffSequence += 1
+      const login = options?.login ?? `p3-fal-subset-${staffSequence}-${ulid()}`
+      const codes = [...new Set(permissionCodes)].toSorted()
+      for (const code of codes) {
+        if (!(PERMISSIONS as readonly string[]).includes(code)) {
+          throw new Error(`asStaffWith: ${code} is not in api/test/authz/matrix.ts's PERMISSIONS`)
+        }
+      }
+      // The digest LEADS the role code: `seedUser` derives the role's id from the first ten
+      // non-underscore characters of the code (fixtures/p0/index.ts:314), so two subsets
+      // whose codes shared a prefix would collide on the primary key, not on `code`.
+      const digest = createHash('sha256').update(codes.join('|')).digest('hex').slice(0, 10)
+      const legalEntityId = await defaultLegalEntityId()
+      const { id } = await seedUser({
+        id: ulid(),
+        login,
+        realm: 'staff',
+        roles: [{ code: `${digest}_subset`, permissions: codes }],
+        scopes: [{ kind: 'legal_entity', ref: legalEntityId }],
+      })
       return { agent: await as(id), userAccountId: id }
     },
 
