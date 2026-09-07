@@ -495,8 +495,10 @@ export interface GridService {
  * calls a defect in writing.
  */
 export interface PasteService {
-  preview(input: PasteInput, ctx: WriteContext): Promise<PasteDiffPreview>
-  apply(diffId: string, input: ApplyPasteInput, ctx: WriteContext): Promise<PasteApplyResult>
+  /** `scope` (PD-264): the preview reproduces the RENDERED grid order through the grid's own scoped
+   *  read, so position matching lands on the row the supervisor saw — never on its neighbour. */
+  preview(input: PasteInput, ctx: WriteContext, scope: ScopeContext): Promise<PasteDiffPreview>
+  apply(diffId: string, input: ApplyPasteInput, ctx: WriteContext, scope: ScopeContext): Promise<PasteApplyResult>
 }
 
 /** §2.10's «المقترح»: phase 2's roster walk, read-only. A 12 h shift suggests 12, not 8. */
@@ -549,7 +551,10 @@ export { otPolicyReport } from './authorisation/policy-report.js'
  * lives in ONE place here rather than once per surface. `offline/offline-capture.ts` carries
  * the full argument, and P3-T11 is briefed to build `manualEntry`/`adjust` on these.
  */
-export { applyOfflineAdjustment, applyOfflineManualEntry } from './offline/offline-capture.js'
+export { applyOfflineAdjustment, applyOfflineManualEntry, composeFromTo } from './offline/offline-capture.js'
+/** PD-264: the one row order T-1 renders and the paste matches against. Exported so `paste.service.ts`
+ *  reuses it and no second implementation of the exceptions filter exists. */
+export { orderedGridContracts } from './grid/grid.service.js'
 export type { OfflineCaptureContext } from './offline/offline-capture.js'
 
 /**

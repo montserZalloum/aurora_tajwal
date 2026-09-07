@@ -194,7 +194,8 @@ function addOneDay(date: string): string {
  * to `in_at`'s means the shift crossed midnight (18:00 → 06:00); the schema refuses
  * `in_at === out_at` upstream, so "earlier than or equal to" here only ever means "earlier".
  */
-function composeFromTo(
+/** Exported for `grid/paste.service.ts` (PD-272): ONE midnight-crossing computation, not two. */
+export function composeFromTo(
   entryDate: string,
   inTime: string,
   outTime: string,

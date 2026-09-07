@@ -116,6 +116,91 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 2026-09-04 19:45 · P3-T03a · opus-5 orchestrator (the rulings, the permission matrix, every fix) + eight implementer lanes and eight Opus reviewers across three workflows · 71e4da3 · **T03 was blocked on rulings its own plan documents contradicted each other on, so T03 is split: T03a is the shared surface, T03b writes the 62 specs.** The 44-finding contradiction ledger was re-verified against the tree by nine lanes and adversarially critiqued by nine more — 18 agents, ~1,070 tool calls, zero writes. **Not one finding was overturned: 13 upheld, 31 amended in detail — but NINE of the ledger's own recommended resolutions did not survive verification.** Landed: PD-128…PD-164 (37 rulings), nineteen new `gate.md` §2a rows and a new §3a, `spec.md` §2.6's pseudocode rewritten, `tasks.md` gaining a T03a/T03b split and six re-assignments, the contracts corrections, the corpus regenerated through `extract.py`, nineteen fixture helpers across `p0/p1/p2/p3/corpus`, the module surface (barrel + 9 factories + 6 empty modules), and the thirteen attendance permission codes with their 130 matrix rows. Gate green **twice consecutively**: contracts 41, api **101 files / 2,723 tests**, app 37/726
 2026-09-06 06:30 · P3-T03b · sonnet-5 (62 writing lanes) + opus-5 (62 adversarial critics, 47 rework lanes) · `cde5536`…`d30650a`, twelve commits · **the 62 failing specs — 32,656 lines, 366 tests: 239 red and 127 green, zero fixture errors.** Twelve waves, three lanes at a time, each file written by a Sonnet lane on its own test database (`tajwal_test_l1`…`l6` — the «one vitest at a time» rule is why), re-run and read back against PD-128…PD-164 by an Opus critic, and reworked from the critic's evidence. **47 of 62 files needed rework and the critics paid for themselves many times over**; the recurring defect was never a wrong answer but an unfalsifiable one — an assertion that could not fail. The last wave was finished from a second session (`d30650a`) after this one's workflow hit a retry storm; see the handoff
 
+## Sub-wave C landed (6–7 Sep 2026) — and what reviewing it found
+
+**The commits, in order.** `10e0753` docs (PD-191's preconditions) · `70b8a15` **P3-T29 + P3-FIX-06** (the `asStaffOf()`
+second-entity fixture, ten tenancy probes, and `POST /api/overtime-authorizations`, which answered 201 and wrote a row
+INTO entity 1 from an entity-2 session — the probe showed the 201 before the fix) · `e202250` PD-192…PD-225 and the
+re-cut task rows · `e450642` **P3-C-SURFACE** (factories split per sub-lane, the drain out of the barrel, two error
+codes, seven falsifier specs FAL-1…7, five sub-wave C probes) · `95ee72d` C2 surface (PD-226…PD-249) · `7a40610`
+**P3-T12a** · `51aced6` **P3-T11a** · `e09c09e` **P3-T08** · `e577d36` C3a surface (PD-250…PD-263) · `106b044`
+**P3-T12b** · `b34eb71` **P3-T11b** · then **P3-T11c**. ~6,500 lines across the attendance module; the 14 spec files C
+owed went **46 red / 50 green → all green**; the whole sub-wave C gate set (32 files, 216 tests) is green but for
+`pairing-rate` (P3-T25's 98.2 % against ≥ 99 %, red by design). Typecheck, lint, `lint:money`, contracts tests clean.
+
+**What was re-cut before a line was written.** Three Opus dossiers, thirteen refute-by-default Opus verifiers (4 drafts
+refuted outright, 6 narrowed, 3 upheld) and a completeness critic that found six contradictions in the survivor list,
+one blocking (PD-208 was rewritten by the orchestrator: the 409 is ruled, the `seconds`-body 422 struck). Out of it:
+`inv-07` and grace's four `PUT` tests came out of T08's cell; `c8` out of T11's; T-13/T-14 to P3-T30; T12 shipped only
+its three asserted routes (PD-216 — metrics, cron, the registry to P3-T31); **T11 depends on T08** (the write result
+carries a payable trace) and was cut T11a/T11b/T11c; the barrel's `create(ctx)` should require `legalEntityId` (S3).
+
+**What reviewing the green diffs found — three rounds, each over code whose named tests all passed.**
+
+*C2 (T08 ∥ T11a ∥ T12a):* six dimension reviewers → ~90 findings → 25 unique blockers/must-fixes → thirteen verifiers:
+2 refuted, 2 downgraded, the rest confirmed or narrowed; the critic found four collisions and **one brief that had
+instructed the opposite of PD-143** (the cell lock; PD-244 — the brief was the defect, the lane implemented what it
+was told and reported the contradiction, correctly). Landed as PD-226…PD-249. The ones that matter: hours strings
+were rendered at 40 digits (`"8.333…"`) and green only because every fixture is a whole hour (PD-226); the attribution
+upsert never wrote `punch_pair_id`, so grace, degraded-to-day-sum and the geographic check were all dead downstream
+(PD-239 — the fix is a lateral MIN/MAX over the day's pairs, not a single pair id, because a two-pair day has no
+single pair); grid totals were keyed on `attendance_record.department_id` while rows were keyed on the contract
+(PD-227); **production code minted rows into the IAM `role` catalogue** to make one assertion non-null (PD-233);
+the payable layer's resolver subject carried only the legal entity, silently dropping every site- or
+department-scoped rule (PD-238 — and the landed `cleaning/parameters.ts` built the identical narrow subject); the
+GUC reset in a `finally` would have replaced every SQL error with 25P02 (PD-230, amending PD-194); the grace window
+test wrapped modulo 24 h (PD-235); the same tenancy predicate was missing again in T08's contract lookups and
+alert reads (PD-231/PD-232 — latent while `legal_entity` holds one row, and the fifth instance of the class).
+
+*C3a (T11b ∥ T12b):* three reviewers, one verifier over 27 findings. **The money blocker: a discretion's
+`from_seconds` was taken from `device_seconds` «because every fixture is rounding-no-op» — the fold then overpays by
+exactly the rounding delta (device 40,920 under `nearest_half` → 480 s / 8 min per day), and no landed fixture sits
+on a rounding step** (PD-250: the running base, from a `payable()` call inside the same transaction; perf is P3-T20's).
+Also: a from-to correction re-INSERTed a pair (23505 on the manual-pair unique, and an orphan the day-grain readers
+summed twice — PD-256); accept-out-of-roster had no guard and overwrote a standing approver (PD-252); a stale
+`expected_version` left the envelope as a bare Nest `ConflictException` (PD-251); the online row shipped
+`captured_at > synced_at` (PD-262); `?breaching_only=true` was a 422 (PD-253); the T11b lane's two refusals under
+PD-190 were both right (`fixtureId()`'s 26-char truncation collided two reason codes in one landed test — renamed by
+the orchestrator; the from-to `correction` writes no `attendance_adjustment` row, PD-257).
+
+*C3b (T11c):* two reviewers, one verifier over 14 findings (12 confirmed, 1 amended, 1 refuted — the drain's
+narrowing was right). **The money finding: every pasted cell was written as a `correction`, so a paste that raised a
+day above what the device recorded bypassed BR-16's discretion ceiling** (PD-270 — the kind is derived per cell from
+the freshly re-read `device_seconds`). Also: paste's position matching ignored `exceptions_only` — the one field the
+contract calls «the whole safety of position matching» — and re-queried its own row order instead of the grid's
+(PD-264: a shared `orderedGridContracts` the grid and the paste both call); a mixed create+adjust diff was
+permission-checked with an if/else, so one code passed where PD-210 requires both (PD-266); `expected_change_count`'s
+409 compared the stored diff to itself and could never fire (PD-267 — re-read at apply, `PreviewStale`); a spent diff
+was re-spendable (PD-268 — 404); the apply reported the preview's string, not the written number (PD-269);
+out-of-range cells were dropped silently (PD-265 — counted); and the lane's own PD-190 refusal was right again:
+with the derived kind, the gate spec's `change` row is a discretion and its world had no `grace_policy` rule
+(PD-275 — the spec now activates the legal-entity rounding + grace pair; the refusal stands). Twelve falsifiers owed
+(P3-FAL-C3b).
+
+**Every diff was killed before it landed (§2.5 B).** C2: 11 specs × 1–2 mutations, all killed except one — mutating
+person-month's per-day cell to render a blank day as zero left `inv-07` green because nothing read the contract-row
+cells; the orchestrator added the assertion and re-killed it. T29: seven mutations (four route predicates, the two
+halves of the fixture, the FIX-06 revert) each flipped exactly the probes they should, and the explicit-bind half
+was killed by a positive entity-2 create the review demanded.
+
+**An environment failure that looked like a regression.** Killing a relay (`pkill -f relay.mjs`) does not kill its
+vitest children; 46 orphaned workers drove the Postgres container into an I/O collapse — checkpoints of 500 buffers
+taking 5–16 minutes, single specs 900 s, «Hook timed out» in `setup.ts` — on an unchanged tree. `pkill -9 -f vitest`
+and `docker restart tajwal-postgres` brought a 5-file run from >900 s back to 15 s. **After any relay kill, kill
+vitest.** Recorded in ORCHESTRATION §4's spirit: a red on an unchanged tree is an environment question first.
+
+**Owed and open, with owners.** P3-FAL-C3 (seven falsifiers the C3a review proved nothing in the tree makes —
+running base, the 409, times_unknown × PUT, accept's guards, INV-9 device totals, the alert write, 24 h/consecutive
+counters) plus C2's list (negative fold, disabled rule, the 23:00 wrap, two-entity attribution/alerts, the
+three-record geographic day, one-record `insufficient_records`) — the orchestrator's, before T14 asserts anything
+against these surfaces. P3-T24b/T24c: `attribute()`, `payable()`, `personDay()` and `geographic()` have NO production
+caller (PD-176 covers only resolve/clean/pair) — the automatic path produces no `attendance_record` at all and the
+grid reads 0.0 hours until they land. P3-FIX-07 (the outbox's `adjustment` command under `manage` alone), P3-FIX-08
+(`review_queue_item`'s open-item uniqueness is global across entities), P3-T26's two preconditions (the
+`scoped()`+ORDER BY trap in `queue.service.ts`; the trace's `ceiling`/`above_ceiling` always null/false), PD-230's
+twin in `rostering/projections/refresh.ts`, PD-248's scope-source divergence, the `tags: []` narrowing at every
+resolver call site, `Repository.writeAudited`'s missing scope (carried-forward 41 — still open).
+
 ## Sub-wave B landed (6 Sep 2026) — and what reviewing it found
 
 **The numbers.** Three Sonnet lanes, disjoint file sets, one checkout, a test database each
@@ -1524,48 +1609,24 @@ phase 3, and it was found by asking that exact question of this gate.
 
 ## Where the next session resumes (phase 3 — sub-wave B has landed)
 
-> **SUB-WAVE C IS IN PROGRESS (6 Sep 2026, evening) — read this block before the one below it.**
-> Orchestrator: Fable 5.1; implementers: Sonnet 5 through the `claude-delegate` relay (one Claude Code process per lane,
-> lane DBs `tajwal_test_t08/_t11/_t12/_t29`); verifiers: Opus 5 in-harness. **Landed:** P3-T29 + P3-FIX-06 (this commit's
-> predecessor) — `asStaffOf()`, ten tenancy probes, and `POST /api/overtime-authorizations` scoped (it wrote a row into
-> entity 1 from an entity-2 session; the probe showed 201 before the fix). **Ruled:** PD-192…PD-225 (DECISIONS.md), from
-> three Opus dossiers, thirteen Opus refuters (4 drafts refuted outright, 6 narrowed) and a completeness critic that found
-> six contradictions, one blocking (PD-208 rewritten by the orchestrator). **Re-cut:** T08 (one brief, three parts; inv-07
-> and grace's four PUT tests struck), T11 → T11a/T11b/T11c (T11 depends on T08; c8 struck; T-13/T-14 → P3-T30), T12 →
-> T12a/T12b (three routes only; metrics/cron/registry → P3-T31). New rows P3-T30, P3-T31, P3-FIX-07, P3-DEF-01..03.
-> **Next:** the shared-surface + seven-falsifier commit (P3-C-SURFACE), then wave C2 = T08 ∥ T11a ∥ T12a, then
-> C3 = T11b ∥ T11c ∥ T12b. Owner questions parked: rejected records in the person-day sum (default yes); `gate.md:67`
-> recorded deferred, not failed; whether a pg-boss device cron is wanted at all; whether `reason_code` is entity-scoped for
-> the overtime create (P3-T29 review S2). Carried forward: the barrel's `create(ctx)` should REQUIRE `legalEntityId`
-> (S3); `payable_seconds` stays stale after an offline adjustment until T11b wires the recompute.
-
-
-> **SUB-WAVE B HAS LANDED (`0004402`). The next task is sub-wave C — P3-T08, P3-T11, P3-T12.**
-> T08 needs T07 (in since wave 1A); T11 and T12 depend on T03/T04 only. Then wave 2, the screens, T14 first.
+> **SUB-WAVE C HAS LANDED (6–7 Sep 2026): P3-T29, P3-FIX-06, P3-T08, P3-T11a/b/c, P3-T12a/b — see *Sub-wave C landed* below.**
+> Orchestrator: Fable 5.1; implementers: Sonnet 5 through the `claude-delegate` relay (one `claude -p` process per
+> lane, its own `tajwal_test_tNN`); reviewers/refuters/verifiers: Opus 5 in-harness. **The next task is wave 2, the
+> screens — P3-T14 (T-1) first**, then T15–T19; the deferred rows P3-T24b/T24c (station C/D on the ingestion path),
+> P3-T30 (T-13/T-14), P3-T31 (the device registry, metrics, the silent raiser), P3-FIX-07/FIX-08 and P3-FAL-C3 each
+> owe their falsifier first (PD-179's shape).
 >
-> **Read *Sub-wave B landed* and *Sub-wave B's preparation* above before briefing anything.** Between them they
-> record the same tenancy defect shipping for the second time in a month, a replay loop that wedged a tablet's
-> outbox forever, a lane refuting the orchestrator's own brief and being right, and three reviewers agreeing on
-> a money change that was wrong. PD-178…PD-190 are the durable form.
+> **Read *Sub-wave C landed* before briefing anything.** It records a money defect that was green in every fixture
+> (PD-250), a brief that instructed the opposite of a standing PD (PD-244), the same tenancy predicate missing a
+> fourth and fifth time (PD-231/PD-232), a production INSERT into the IAM `role` catalogue (PD-233), and an
+> environment failure that looked exactly like a regression (orphaned vitest workers).
 >
-> **P3-T11's brief MUST carry one line that is not in `tasks.md`:** build `GridService.manualEntry` and `.adjust`
-> ON `operations/attendance/offline/offline-capture.ts`, not beside them. That file was declared by the
-> orchestrator and implemented by P3-T13 precisely so the online and offline paths — which take the SAME Zod
-> payloads — do not become two writers of money-bearing attendance hours (PD-180). Its `OfflineCaptureContext`
-> now carries `legalEntityId` as well as `deviceClientId`.
->
-> **PD-191 (6 Sep 2026) changes what happens BEFORE sub-wave C's briefs go out.** ORCHESTRATION §2.5 is now
-> part of the loop: six checks per red spec before it commits, one killed fix per spec before a diff lands, a
-> `Sources` and a `Tenancy` block in every brief. Its one prerequisite is code — **P3-T29, the `asStaffOf()`
-> second-entity fixture, is the orchestrator's and comes before C's briefs**, because §2.5 A demands a tenancy
-> probe for every by-id route T08/T11/T12 register and nothing in `api/test/support` can write one today. Run
-> §2.5 A over the specs C owes (the 50 reds) before dispatching; the T03b critic pass did it once at
-> `cde5536`…`d30650a` and P3-FIX-05 proves it did not catch everything.
->
-> **Six deferred tasks are queued as real rows, not as notes**: P3-T23 (the FILO BIFF reader), P3-T24 (wire
-> resolve → clean → pair), P3-T25 (roster-aware pairing), and sub-wave B's three — P3-T26 (T09's two GETs plus
-> the sync reads), P3-T27 (the daily sheet and the act that creates it), P3-T28 (the two overtime reads). **Each
-> of the last three owes its falsifying spec FIRST, and that spec is the orchestrator's to write** (PD-179).
+> **Owner questions parked** (build continues on the shipped default): (1) whether a `rejected` record counts toward
+> the 16 h / 24 h person-day sum — default YES (PD-197); (2) `gate.md:67`'s silent-alert row is unsatisfiable this
+> phase and P3-T22 records it *deferred to P3-T31*, not failed (PD-221); (3) whether a pg-boss device cron is wanted
+> at all (PD-218 — nothing in `api/src` constructs pg-boss); (4) whether `reason_code` is entity-scoped for the
+> overtime create (P3-T29 review S2 — kept scoped); (5) PD-248: writes scope on `principal.legalEntityId`, reads on
+> `data_scope`, on six routes now — a platform question.
 
 **The api-suite baseline every lane is now measured against**: `2,902 passed / 50 failed` at `0004402`, on
 `pnpm -C api exec vitest run` with nothing else running. The 50 are owed by P3-T08, T11, T12 and T25. `pnpm gate`

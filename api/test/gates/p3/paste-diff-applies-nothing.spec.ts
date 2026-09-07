@@ -17,6 +17,9 @@ import {
   seedDailySheetFixture,
   type AttendanceRecordFixture,
 } from '../../fixtures/p3/attendance-records.js'
+import { gracePolicyParameters, roundingParameters } from '@tajwal/contracts'
+import { seedRuleTemplates, templateId } from '../../../db/seed/templates.js'
+import { activateSeededRuleSet, seedDraftRuleSet, target } from '../../fixtures/p0/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
@@ -355,6 +358,34 @@ describe('paste diff/apply · a preview that writes nothing is the whole control
   let scenario: Scenario
 
   beforeEach(async () => {
+    // PD-270 (7 Sep 2026): the `change` row raises 28,800 → 32,400 s, ABOVE the device's own
+    // seconds, so the apply writes it as a `discretion` and `GridService.adjust` resolves the
+    // BR-16 ceiling from `grace_policy` first — a world with no rule layer answers
+    // `409 NoRuleResolves` (errors.ts: «a gap, not a default»), which is the control working.
+    // Found by the P3-T11c lane, which refused to weaken the kind rule to force a green.
+    // The same legal-entity-level rounding + grace_policy world `grace-vs-discretion.spec.ts`
+    // activates (its `activateGraceAndRounding`): the shipped defaults, so the 1.0 h ceiling
+    // admits this file's 1 h discretion and `nearest_quarter` leaves 32,400 s exact.
+    await seedRuleTemplates()
+    const ruleSet = await seedDraftRuleSet({
+      rules: [
+        {
+          kind: 'rounding',
+          targeting: target('legal_entity', 'eq', 'TAJWAL'),
+          scopeLevel: 0,
+          templateId: templateId('rounding'),
+          parameters: roundingParameters.parse({}),
+        },
+        {
+          kind: 'grace_policy',
+          targeting: target('legal_entity', 'eq', 'TAJWAL'),
+          scopeLevel: 0,
+          templateId: templateId('grace_policy'),
+          parameters: gracePolicyParameters.parse({}),
+        },
+      ],
+    })
+    await activateSeededRuleSet(ruleSet.id)
     scenario = await seedScenario()
   })
 

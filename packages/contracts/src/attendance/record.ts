@@ -283,6 +283,10 @@ export type AttendanceAdjustmentRow = {
  * The endpoint takes `Idempotency-Key` like every mutating endpoint (CONVENTIONS §4); the
  * offline outbox replays this exact payload as a `manual_entry` command.
  */
+/** A day cannot pay more than a day: the one bound on a `seconds` body and on a pasted cell (§2.12),
+ *  named once so `paste.service.ts` cites it instead of copying it (PD-272's sibling). */
+export const MANUAL_ENTRY_MAX_SECONDS = 86_400
+
 export const manualEntrySchema = z
   .strictObject({
     contract_id: id,
@@ -352,7 +356,7 @@ export const manualEntrySchema = z
     }
     if (entry.seconds !== undefined) {
       const { seconds } = entry.seconds
-      if (seconds < 0 || seconds > 86_400) {
+      if (seconds < 0 || seconds > MANUAL_ENTRY_MAX_SECONDS) {
         ctx.addIssue({
           code: 'custom',
           message:
@@ -486,7 +490,7 @@ export const adjustRecordSchema = z
     }
     if (adjustment.to_seconds !== undefined) {
       const { seconds } = adjustment.to_seconds
-      if (seconds < 0 || seconds > 86_400) {
+      if (seconds < 0 || seconds > MANUAL_ENTRY_MAX_SECONDS) {
         ctx.addIssue({
           code: 'custom',
           message:

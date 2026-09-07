@@ -480,7 +480,8 @@ export type PasteDiffRow = {
   employment_contract_id: string
   /** The diff is multi-contract; without a name on the row the dialog cannot say whose month it is. */
   person_name_ar: string
-  job_no: string
+  /** Nullable, as on every other surface (PD-243): `person.master_job_number` has no NOT NULL. */
+  job_no: string | null
   day: number
   date: string
   /** The cell exactly as the clipboard held it, so an `invalid` verdict can show what was rejected. */
@@ -523,8 +524,15 @@ export type PasteDiffPreview = {
   period: string
   anchor: PasteAnchor
   rows: readonly PasteDiffRow[]
-  /** INV-9. Cells in the block, not rows on this page — the dialog's footer counts «خلية». */
+  /** INV-9. Cells in the block, not rows on this page — the dialog's footer counts «خلية».
+   *  = matched cells + `out_of_range_cell_count` (PD-265). */
   total_row_count: number
+  /**
+   * Cells of the pasted block that fell outside the grid — below its last row or past its last
+   * day (PD-265). COUNTED, never silently dropped: the toast reads «تم تجاهل M خلية خارج النطاق»
+   * off it, and `total_row_count` still equals the block's cell count.
+   */
+  out_of_range_cell_count: number
   /**
    * INV-9's `totals`, by verdict. The confirm button reads «تطبيق N خلية متغيّرة» from
    * `change` and the toast reads «تم تجاهل M» from the other three, so both come from
@@ -590,6 +598,8 @@ export type PasteApplyResult = {
     created: boolean
   }[]
   total_row_count: number
+  /** Carried over from the preview so the toast can repeat the out-of-range count (PD-265). */
+  out_of_range_cell_count: number
   /** The same four counts as the preview, so the toast can say what was skipped and why. */
   totals: PasteDiffCounts
   trace_id: string
