@@ -266,6 +266,27 @@ export const DOMAIN_ERROR_CODES = {
    * `correction`) and that actor can act on the refusal (PD-229).
    */
   PayableWentNegative: 'PayableWentNegative',
+  /**
+   * `PUT /attendance/{id}` with an `expected_version` the record has already moved past. 409,
+   * `details` = `{ attendance_record_id, expected_version, current_version }`.
+   *
+   * Not `PreviewStale` (phase 1's FLIP preview, deliberately not generalised), not
+   * `MergeConflict` (two person files) and not `IdempotencyKeyConflict` (the header key). The
+   * offline channel answers the same condition as `conflict_queued` with a `sync_conflict`
+   * queue item (`sync.service.ts`); this is the online half, and it is a domain refusal with
+   * `message_ar`, not a bare Nest `ConflictException` (PD-251).
+   */
+  AttendanceRecordVersionConflict: 'AttendanceRecordVersionConflict',
+  /**
+   * `POST /attendance/{id}/accept-out-of-roster` against a record that is not out of roster,
+   * or that a DIFFERENT supervisor has already accepted. 409, `details` =
+   * `{ attendance_record_id, out_of_roster, out_of_roster_accepted_by }`.
+   *
+   * `0301:116-117`'s CHECK makes the first case a 23514 → 500 with a constraint name on
+   * screen; `record.ts`'s «there is deliberately no un-accept» makes the second an overwrite of
+   * a decision. Accepting twice as the SAME actor is a 200 no-op, not this refusal (PD-252).
+   */
+  NotOutOfRoster: 'NotOutOfRoster',
 } as const
 
 /**

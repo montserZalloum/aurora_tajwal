@@ -682,7 +682,10 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
           // "an attendance correction, say" is the OverrideService interface's own example
           // for a null money effect (kernel/audit/index.ts:112-114).
           moneyEffect: null,
-          reasonCodeId: await seedReasonCode({ domain: 'attendance', code: 'DISCRETION_CEILING_OVERRIDE' }),
+          reasonCodeId: await seedReasonCode({ domain: 'attendance', // 'DISCRETION_CEILING_OVERRIDE' collided with 'DISCRETION_CEILING' under fixtureId()'s 26-char
+        // truncation (both → RSNATTENDANCED0SCRET00NCE0, 23505 before the route was ever called) —
+        // found by the P3-T11b lane, renamed by the orchestrator 7 Sep 2026.
+        code: 'CEILING_OVERRIDE' }),
           note: 'اعتماد تجاوز سقف السماح بموجب BR-16',
           proposedBy: 'fixture-proposer',
         })

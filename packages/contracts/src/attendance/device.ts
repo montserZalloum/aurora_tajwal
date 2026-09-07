@@ -226,8 +226,9 @@ export type DeviceListResponse = {
 /* -------------------------------------------------------------------------- pulls */
 
 /**
- * `POST /devices/{id}/pull` — T-12's manual pull button. Carries `Idempotency-Key`
- * (CONVENTIONS §4) so a double-tap on a tablet is one pull.
+ * `POST /devices/{id}/pull` — T-12's manual pull button. Carries NO idempotency: PD-157/PD-219 require a second POST to write a second, different
+ * `device_pull` row, and `device-pull-and-silence.spec.ts:277-296` asserts exactly that. A double-tap is two
+ * recorded pulls, the honest record of two attempts (PD-255).
  *
  * THERE IS NO CALLER-SUPPLIED WINDOW, and that is deliberate. §2.2 fixes the window at
  * `[first of month − 1 day, first of next month + 2 days]` precisely so a month-crossing
@@ -316,7 +317,12 @@ export type DeviceSilence =
 export const deviceHealthQuerySchema = z.strictObject({
   site: id.optional(),
   /** T-12's default view is everything; this is the «show me what is wrong» filter. */
-  breaching_only: z.boolean().default(false),
+  /** PD-242's preprocess, applied here too (PD-253): Express hands query params as STRINGS, so a bare
+   *  `z.boolean()` 422s `?breaching_only=true` and the route's only filter is unreachable over HTTP. */
+  breaching_only: z.preprocess(
+    (v) => (v === undefined ? undefined : v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
+    z.boolean().default(false),
+  ),
 })
 export type DeviceHealthQuery = z.infer<typeof deviceHealthQuerySchema>
 
