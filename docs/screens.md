@@ -2,7 +2,7 @@
 
 **Derived from `PRD.md` §6 (Screen catalog).** That section remains the source of truth for field-level content; this file is the flat build list — every screen, its device class, its delivery phase, and what it is for.
 
-**81 screens** in v1 (the count `PRD.md` §6.7 and §9 both assert). The application shell — menu taxonomy, sidebar grouping, status bar (`DS-01`–`DS-08`) — is a **P0 design deliverable covering all 81**, not a screen in this list.
+**82 screens** in v1 — the 81 `PRD.md` §6.7 and §9 assert plus T-14, added by the third meeting (§4.1, PD-15) and landed by P3-T17. The application shell — menu taxonomy, sidebar grouping, status bar (`DS-01`–`DS-08`) — is a **P0 design deliverable covering all 81**, not a screen in this list.
 
 ## Counts
 
@@ -15,7 +15,7 @@
 | P — Payroll | 13 | P5 |
 | B — Billing | 6 | P7 |
 | C / S / RP / N — Portals & reporting | 8 | P6, P8 |
-| **Total** | **81** | |
+| **Total** | **82** | 81 in `PRD.md` §6.7 + T-14 (third meeting §4.1, PD-15) |
 
 ## Device classes (PRD §6.0(1))
 
@@ -109,6 +109,7 @@ The heart of the product.
 | T-11 | Sync & reference-data status | **Touch** | Outbox depth, last successful sync, **age of the cached roster slice** with an explicit staleness warning, conflicts awaiting review (§7.2) |
 | T-12 | Device health | Desktop | Per device: last successful pull, punches in the last 24 h, failures, silent-since alerts (§7.7) |
 | T-13 | Roster/attendance mismatch | Desktop | Three-way comparison: assigned pattern vs client-declared roster vs actual punches, configurable tolerance (§7-11; JPMC rest-day shifts, Tadamon 260-vs-310) |
+| T-14 | Roster vs actual | Desktop | Two levels — department (every contract, roster hours by day vs actual by day, deviation cells highlighted) and employee (one month, two facing rows per contract); day axis LTR; totals with row counts (third meeting §4.1, PD-15; landed P3-T17) |
 
 ### T-1 in detail (PRD §6.4.1)
 
@@ -174,7 +175,7 @@ Screens do not ship module by module; they ship with the phase that makes them m
 | **P0 — Foundation** | Application shell + navigation taxonomy for all 81 · A-9, A-10, A-11, A-12, A-16 |
 | **P1 — Org & identity** | A-1…A-6, A-13, A-18 (external-user lifecycle) · E-1…E-8 |
 | **P2 — Rostering** | A-8 · R-1…R-11 |
-| **P3 — Attendance** | A-15, A-17, A-20 · T-1…T-13 |
+| **P3 — Attendance** | A-15, A-17, A-20 · T-1…T-14 |
 | **P4 — Classification** | No new screens (feeds T-7 queue kinds and P-4's trace) |
 | **P5 — Payroll** | A-7 · E-10 · P-1…P-13 |
 | **P6 — Workflow & portals** (parallel with P5) | A-14, A-19, A-18 (delegations) · C-1, C-2, S-1, N-1 |

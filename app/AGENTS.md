@@ -1,6 +1,6 @@
 # Tajwal UI — build contract
 
-The 81 screens in `../docs/screens.md` (authoritative) and `../docs/PRD.md` §6,
+The 82 screens in `../docs/screens.md` (authoritative) and `../docs/PRD.md` §6,
 approved and never rewritten (PD-6) — screens are wired in place. As of P0-T11
 this is no longer a front-end-only prototype: `src/api/` talks to the real
 `api/` backend (base `/api`, cookie session, `Idempotency-Key` on every
