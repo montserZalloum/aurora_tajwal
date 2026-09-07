@@ -100,7 +100,7 @@ that re-verified every finding against the tree (PD-128…PD-164):
 
 | Id | Title | Owner | Depends | Files | Tests | Notes |
 |---|---|---|---|---|---|---|
-| P3-T14 | Wire T-1 | implementer | T11 | `app/src/api/attendance.ts`, `T01MonthlyGrid.tsx` (virtualizer, editor from-to, paste diff, Ctrl+D, totals from payload, locked days) | `app/test/pages/t01.spec.tsx`, Playwright timing | keep the keyboard model and density; delete the local `overrides` map and client-side totals |
+| P3-T14 | **LANDED `8f931e4` (PD-286…PD-288)** — Wire T-1 | implementer | T11 | `app/src/api/attendance.ts`, `T01MonthlyGrid.tsx` (virtualizer, editor from-to, paste diff, Ctrl+D, totals from payload, locked days) | `app/test/pages/t01.spec.tsx`, Playwright timing | keep the keyboard model and density; delete the local `overrides` map and client-side totals |
 | P3-T15 | Wire T-2, T-3, T-8, T-9 (touch) + sign-off | implementer | T11 | `T02DailySheet.tsx`, `T03WeeklySheet.tsx`, `T08Adjustments.tsx`, `T09SignedSheet.tsx`, `app/src/api/sheets.ts` | `t02,t03,t08,t09.spec.tsx` | 44 px targets; suggested fill pre-loaded; out-of-roster distinct; DS-59 after signing |
 | P3-T16 | Wire T-4, T-5, T-6 | implementer | T05, T07, T11 | `T04EmployeeMonth.tsx`, `T05ImportConsole.tsx`, `T06PunchInspector.tsx` | `t04,t05,t06.spec.tsx` | import progress via SSE; manual pairing with reason |
 | P3-T17 | Wire T-7 «إجراءات تحت التحقق», T-12, T-13, T-14 (new) | implementer | T09, T11, T12 | `T07ReviewQueues.tsx`, `T12DeviceHealth.tsx`, `T13RosterMismatch.tsx`, new `T14RosterVsActual.tsx`, `screens.ts` row + T-7 title | `t07,t12,t13,t14.spec.tsx` | candidates render when present; day axis LTR on T-13/T-14 |

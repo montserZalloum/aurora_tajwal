@@ -7,7 +7,7 @@
 | 0 | Foundation | **done** | 2026-09-02 | 2026-09-02 · c6c4d9e | c6c4d9e | DD-1 confirmed at kickoff: PD-1 shipped default (Node 24 · NestJS 11 · Drizzle · PostgreSQL 16) |
 | 1 | Org, identity, access | **done** | 2026-09-02 | 2026-09-03 · e9f8a6b | 2ba3cb4 | `gate.md` green: automated (api 1,870/62 files, app 511/24 files, contracts 24, matrix 1,090 cells) and all twelve §3 items walked against the running server. Evidence in `gate.md` §6 |
 | 2 | Rostering | **done** | 2026-09-03 | 2026-09-03 · 73088e4 | 73088e4 | `gate.md` green: automated (api **95 files, 2,522 tests**, app 37/726, contracts 41, `gate:phase 2` 16/174, perf **673 / 59 / 21 ms** against 2,000 / 3,000 / 1,000 — **superseded as a baseline 4 Sep 2026, carried-forward item 44**: measured before P3-FIX-02, when six of the eight sites had no roster in the month the recompute walks) and all eleven §3 items walked against the running server — **three of them corrected in `gate.md` §3a**, which is the manual checklist finally getting the treatment §2a gave the automated table (PD-104). Evidence in `gate.md` §6 and *Phase 2 gate evidence*. س6 ships `split_at_handover`, tagged. The gate found and fixed two defects of its own: P2-FIX-05 (a flaky app spec that made `pnpm gate` green one run in four) and P2-FIX-06 (PD-103). Q-P2-1 open; two shift types still missing from the catalogue (carried-forward item 18) |
-| 3 | Attendance | **in progress** | 2026-09-04 | | d30650a | wave 0 (T00a/b/c + T01 + T02), **T04 + P3-FIX-02**, **T03a** (the shared surface and 37 rulings) and **T03b** (the 62 failing specs, 32,656 lines, twelve commits `cde5536`…`d30650a`) all landed. **The whole test frame for the phase now exists and is red.** 239 red / 127 green, every red a 404 on a route nothing serves or a named not-implemented-yet throw; zero fixture errors. Wave 1 of the implementation (T05…T13, nine lanes, three at a time) is next and has failing tests to build against for the first time. Needs BioTime credentials for the live pull only; the importer works on the export files in `docs/files-sent-from-them` |
+| 3 | Attendance | **in progress** | 2026-09-04 | | 8f931e4 | wave 0 (T00a/b/c + T01 + T02), **T04 + P3-FIX-02**, **T03a** (the shared surface and 37 rulings) and **T03b** (the 62 failing specs, 32,656 lines, twelve commits `cde5536`…`d30650a`) all landed. **The whole test frame for the phase now exists and is red.** 239 red / 127 green, every red a 404 on a route nothing serves or a named not-implemented-yet throw; zero fixture errors. Wave 1 of the implementation (T05…T13, nine lanes, three at a time) is next and has failing tests to build against for the first time. Needs BioTime credentials for the live pull only; the importer works on the export files in `docs/files-sent-from-them` |
 | 4 | Classification | not started | | | | |
 | 5 | Payroll | not started | | | | needs the corpus fixtures (venv + openpyxl, see phase-5/gate.md) |
 | 6 | Workflow & portals | not started | | | | may run in parallel with 5 |
@@ -30,6 +30,7 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 2026-09-06 16:45 · P3-T13 · sonnet-5 · 0004402 · sync server side: the outbox replay, its per-command receipts, the conflict that is never last-writer-wins, and stale re-validation; 7 named reds green — **and `offline-week.spec.ts`, P3-T19's file and this surface's exit criterion, passes end to end**, including the mixed six-applied-plus-one-conflict batch and the `'مقترح'`/`'يدوي'` pair that differs in nothing but the slice's age. Biggest surface, most findings. The blocker: the replay loop had NO error boundary, and since each command runs in its own transaction, one throwing command committed the receipts before it, wrote none for itself, and 500'd the whole request — so the tablet, which clears only what it has a receipt for, resent the same batch forever. Three Zod-valid requests reached it. Fixed narrowly and deliberately: an existing person-day is the CONFLICT it always was, and only an enumerated set of deterministic refusals becomes a `rejected` receipt, because the receipt is write-once and receipting a pool timeout as «it will never apply» destroys a captured day. The lane's item-4 fix then surfaced a real behaviour nobody had seen: day 7 of the offline week caches a NULL suggestion for a day the roster now says is work, and the old guard swallowed it silently
 2026-09-06 09:15 · P3-FIX-03 · opus-5 (orchestrator did it directly) · 4179ffb · PD-166 — `c6:583`, `c9:325` and `inv-18:455` asserted the error envelope above the `.toBe(200)` they exist to flip, so all three would have INVERTED instead of turning green; guarded on `!== 200`, the shape `assertSanity` already ships. Also struck two stale `tasks.md` cells (T05 was told to port the PD-105 defect; c2/c9 were assigned to T06, which imports neither)
 2026-09-06 10:05 · P3-FIX-04 · opus-5 (orchestrator did it directly) · cf113a0 · PD-167…PD-172, four of six drafts refuted by adversarial review; `0307_import_batch_physical_rows.sql`; `IngestContext.physicalRows?`; `rows_rejected` settled; `c6`'s manual-pair test seeded the ticket it claims to close; `inv-18`'s `quarantined[0]` assertion was vacuous on an empty array. api suite 2,833 / 118, every file identical to baseline but inv-05 (a load flake, now green)
+2026-09-07 12:05 · P3-T14 · kimi-k3 (max effort, relay; 58 min + a 22 min rework) + two Opus readers, one Opus verifier; orchestrator fixed the last two findings directly · 8f931e4 · **T-1 wired: the grid, the F2 editor, Ctrl+D and paste all read and write the real API; t01 13/13.** The lane delivered on the first pass and refused nothing; review found what a green spec cannot see — F2→Enter on an untouched cell wrote an adjustment; `expected_version ?? 1` (PD-281's class); Ctrl+D refetched 14,136 cells once per filled cell and swallowed refused writes; the paste diff had no identity column although the contract says why one exists (PD-287 — my brief was the defect); the virtualizer kept the old row height across a density change; the focused cell lost focus when it scrolled out and, after the fix, could steal it from an open editor during a save (orchestrator's own fix). Two spec pins were unfalsifiable and are now killable (day-12 version 4, a refetch assertion). PD-286…PD-288. Two things the brief decided that the owner should see: Tab inside the editor commits (gate.md:136's model, so the reason/kind/note fields are mouse-only), and an edit that only adds a note to an unchanged number is discarded (an adjustment must move hours)
 2026-09-02 10:30 · P0-T01 · opus-5 (orchestrator did it directly) · ee11ed9 · pnpm workspace, PostgreSQL 16 compose, NestJS 11 api skeleton, packages/contracts + packages/seed-data (PD-7 move); install · db:up · typecheck · lint · test · app build · api boot all green
 2026-09-02 10:35 · P0-T02 · opus-5 (orchestrator did it directly) · 7263268 · db platform: migration runner (checksum-locked, advisory-locked, one transaction each), migrations 0001–0003, app role with no DELETE grant, platform/time.ts (Asia/Amman, asOf, excludeOverlap), test harness against tajwal_test; 8/8 platform specs green, db:reset rebuilds both databases from scratch
 2026-09-02 10:45 · P0-T03 · opus-5 (orchestrator did it directly) · 138786f · Money/Hours contract with throwing bodies, 17 contract specs + INV-5 suite + lint:money skeleton and 14 fixtures; RED by design — `pnpm gate` stays red until P0-T05 implements them (CONVENTIONS §7 sanctions `tests (red)` commits)
@@ -115,6 +116,37 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 
 2026-09-04 19:45 · P3-T03a · opus-5 orchestrator (the rulings, the permission matrix, every fix) + eight implementer lanes and eight Opus reviewers across three workflows · 71e4da3 · **T03 was blocked on rulings its own plan documents contradicted each other on, so T03 is split: T03a is the shared surface, T03b writes the 62 specs.** The 44-finding contradiction ledger was re-verified against the tree by nine lanes and adversarially critiqued by nine more — 18 agents, ~1,070 tool calls, zero writes. **Not one finding was overturned: 13 upheld, 31 amended in detail — but NINE of the ledger's own recommended resolutions did not survive verification.** Landed: PD-128…PD-164 (37 rulings), nineteen new `gate.md` §2a rows and a new §3a, `spec.md` §2.6's pseudocode rewritten, `tasks.md` gaining a T03a/T03b split and six re-assignments, the contracts corrections, the corpus regenerated through `extract.py`, nineteen fixture helpers across `p0/p1/p2/p3/corpus`, the module surface (barrel + 9 factories + 6 empty modules), and the thirteen attendance permission codes with their 130 matrix rows. Gate green **twice consecutively**: contracts 41, api **101 files / 2,723 tests**, app 37/726
 2026-09-06 06:30 · P3-T03b · sonnet-5 (62 writing lanes) + opus-5 (62 adversarial critics, 47 rework lanes) · `cde5536`…`d30650a`, twelve commits · **the 62 failing specs — 32,656 lines, 366 tests: 239 red and 127 green, zero fixture errors.** Twelve waves, three lanes at a time, each file written by a Sonnet lane on its own test database (`tajwal_test_l1`…`l6` — the «one vitest at a time» rule is why), re-run and read back against PD-128…PD-164 by an Opus critic, and reworked from the critic's evidence. **47 of 62 files needed rework and the critics paid for themselves many times over**; the recurring defect was never a wrong answer but an unfalsifiable one — an assertion that could not fail. The last wave was finished from a second session (`d30650a`) after this one's workflow hit a retry storm; see the handoff
+
+## Wave 2 (7 Sep 2026) — P3-T14 landed: T-1 is wired
+
+**The commit.** `8f931e4` **P3-T14** — Kimi K3 back in the lane for this session at the owner's instruction (config effort
+raised to `max` per ORCHESTRATION Appendix A; preflight clean; no quota text in 80 minutes), Opus 5 reviewing, Sonnet 5
+held as the fallback and not needed. `app/src/api/attendance.ts` (seven hooks, the `rules.ts` shape),
+`T01MonthlyGrid.tsx` rewritten in place (1,250 lines: every client memo `grid.ts:26-44` names is gone and its payload
+field is rendered; real row virtualization on `@tanstack/react-virtual` with a jsdom 0×0-rect fallback; the toolbar on
+`useSites`/`useDepartments`; the F2 editor with hours and from-to modes; Ctrl+D through `POST /suggest` and PD-140's
+manual entries; native paste → server diff → apply). Gate: t01 **13/13**; app suite **755 pass / 102 red** in the same
+fifteen unwired-screen files as HEAD (t02–t13, a15, a17, a20); typecheck, lint, `lint:money` clean.
+
+**What reviewing the green diff found** (two adversarial Opus readers, one Opus verifier over the rework, the
+orchestrator's own read and an eight-mutant kill pass): see the task-log line and PD-286…PD-288. The pattern held again —
+the lane's first pass was green on every named test and carried four money-adjacent defects and one bulk-write
+confirmation surface with no identity on it; my own brief had listed the six columns that omitted the name. Two
+spec pins survived their mutants (`expected_version: 1` against a fixture whose version was 1; no assertion that a PUT
+refetches) and were strengthened in the same commit.
+
+**Decisions the owner should see.** PD-286 (the pickers read the server; two fixture-only spec edits). PD-287 (the
+contract's identity columns win over the brief). PD-288 (the editor's five guards). Recorded, not ruled: Tab inside the
+F2 editor commits and moves along the day axis (gate.md:136), which leaves the kind/reason/note controls mouse-only;
+and a note typed against an unchanged number is discarded, because `adjustRecordSchema` has no note-only adjustment.
+
+**Owed by later tasks, found here.** `POST /attendance/{id}/accept-out-of-roster` has no hook yet (T-1 renders the
+violet state and its tooltip only) — T15/T17's call; `GET /api/attendance/{id}` still has no contract (carried-forward 49);
+`inv-09`'s `groups_with_alerts` debt unchanged. The `تصدير` button is still the prototype's toast.
+
+**Next: P3-T15 (T-2, T-3, T-8, T-9 + sign-off).** Same lane shape. Carry PD-286 into its brief: the spec files for
+those screens were written against seed-data pickers too, and each will need the same three served routes and an
+awaited option pick — check each file's `chooseOption`-style helper before dispatch.
 
 ## Sub-wave D (7 Sep 2026) — step 2 landed: the ingestion pipeline and three defect rows
 
@@ -1594,6 +1626,13 @@ red on a phase-0/1/2 file is a re-run candidate before it is a regression.**
     response type, no history type — rather than inventing a shape P3-T15 would build to (PD-145).
     Somebody has to design it before T-8 is wired.
 
+50. **Two T-1 behaviours the T14 brief decided and the owner may want otherwise.** (a) Inside the F2 editor
+    Tab commits and moves to the next day (gate.md:136's model), so the kind / reason-code / note fields are
+    reachable by mouse only; a keyboard-only supervisor cannot pick a reason. (b) A note typed against an
+    unchanged hours value is discarded on Enter — `adjustRecordSchema` has no note-only adjustment, and the
+    dirty check (PD-288) keys on the hours text. Either is a one-line change once ruled. Also owed from the
+    same review: the Ctrl+D toast's «تخطّي» is counted over the rows walked, not from `SuggestResponse.totals`.
+
 ## Handoff notes
 
 One paragraph per finished phase: what the next phase inherits, deviations from `spec.md` and why, parameters left `unconfirmed`.
@@ -1713,8 +1752,13 @@ second by a positive control whose comment named the trap it was written against
 right in aggregate and wrong in every part.** Carried-forward item 21 is the same shape waiting for
 phase 3, and it was found by asking that exact question of this gate.
 
-## Where the next session resumes (phase 3 — sub-wave D has landed)
+## Where the next session resumes (phase 3 — wave 2 has begun: T14 landed)
 
+> **P3-T14 HAS LANDED (7 Sep 2026, `8f931e4`) — see *Wave 2 — P3-T14 landed* above. Next is P3-T15, then T16–T19.**
+> This session's model policy, at the owner's instruction: implementer Kimi K3 through `kimi-delegate` (config effort
+> `max`, Appendix A preflight), reviewers Opus 5, Sonnet 5 as the fallback if Kimi is unavailable. Kimi delivered T14 in
+> one pass plus one rework, no quota text — the *Kimi quota log* stays closed. Before briefing T15 read PD-286…PD-288.
+>
 > **SUB-WAVE C HAS LANDED (6–7 Sep 2026): P3-T29, P3-FIX-06, P3-T08, P3-T11a/b/c, P3-T12a/b — see *Sub-wave C landed* below.**
 > Orchestrator: Fable 5.1; implementers: Sonnet 5 through the `claude-delegate` relay (one `claude -p` process per
 > lane, its own `tajwal_test_tNN`); reviewers/refuters/verifiers: Opus 5 in-harness. **SUB-WAVE D HAS LANDED (7 Sep 2026,
