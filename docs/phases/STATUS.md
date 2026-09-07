@@ -116,6 +116,66 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 2026-09-04 19:45 · P3-T03a · opus-5 orchestrator (the rulings, the permission matrix, every fix) + eight implementer lanes and eight Opus reviewers across three workflows · 71e4da3 · **T03 was blocked on rulings its own plan documents contradicted each other on, so T03 is split: T03a is the shared surface, T03b writes the 62 specs.** The 44-finding contradiction ledger was re-verified against the tree by nine lanes and adversarially critiqued by nine more — 18 agents, ~1,070 tool calls, zero writes. **Not one finding was overturned: 13 upheld, 31 amended in detail — but NINE of the ledger's own recommended resolutions did not survive verification.** Landed: PD-128…PD-164 (37 rulings), nineteen new `gate.md` §2a rows and a new §3a, `spec.md` §2.6's pseudocode rewritten, `tasks.md` gaining a T03a/T03b split and six re-assignments, the contracts corrections, the corpus regenerated through `extract.py`, nineteen fixture helpers across `p0/p1/p2/p3/corpus`, the module surface (barrel + 9 factories + 6 empty modules), and the thirteen attendance permission codes with their 130 matrix rows. Gate green **twice consecutively**: contracts 41, api **101 files / 2,723 tests**, app 37/726
 2026-09-06 06:30 · P3-T03b · sonnet-5 (62 writing lanes) + opus-5 (62 adversarial critics, 47 rework lanes) · `cde5536`…`d30650a`, twelve commits · **the 62 failing specs — 32,656 lines, 366 tests: 239 red and 127 green, zero fixture errors.** Twelve waves, three lanes at a time, each file written by a Sonnet lane on its own test database (`tajwal_test_l1`…`l6` — the «one vitest at a time» rule is why), re-run and read back against PD-128…PD-164 by an Opus critic, and reworked from the critic's evidence. **47 of 62 files needed rework and the critics paid for themselves many times over**; the recurring defect was never a wrong answer but an unfalsifiable one — an assertion that could not fail. The last wave was finished from a second session (`d30650a`) after this one's workflow hit a retry storm; see the handoff
 
+## Sub-wave D (7 Sep 2026) — step 2 landed: the ingestion pipeline and three defect rows
+
+**The commits.** `6399131` docs (PD-282…PD-285, the app typecheck repair) · `fbbfe39` **P3-FIX-08** ·
+`0485070` **P3-FIX-07** (+ the `permission_pkey` fixture repair) · `eb23315` **P3-FIX-09** · `dc0e423`
+**P3-T24 + T24b + T24c**. Four Sonnet lanes through the relay, three in the shared checkout and the
+ingestion lane in its own git worktree (`../tajwal-laneA`, since two lanes were adding migrations to
+the shared tree); each on the orchestrator's falsifier from step 1, each reviewed by two adversarial
+Opus readers, each killed before landing. **The grid now reads real hours off a real `POST /imports`**
+— STATUS.md:196-198's 0.0 is closed.
+
+**What reviewing the green diffs found, lane by lane.**
+
+*P3-FIX-07 (outbox, 25 + 43 turns).* The lane chose a per-command `rejected` receipt for a
+permission gap, with a sound-looking batch argument, and PD-283 first accepted it. Two reviewers
+refuted it on the module's own charter: a receipt is write-once under a client-chosen,
+actor-independent key, so the refused key answers `duplicate` to the permitted manager and
+`sync.ts:583-601` makes the tablet drop the correction — a silently lost record. PD-283 was amended to
+the paste shape: a pre-scan of the whole batch, a 403 before any write, no receipt. The falsifier grew
+the mixed-batch case and the burned-key proof. Also found: the first spec's «either shape» helper
+would have been green for both.
+
+*P3-FIX-08 (32 turns).* Two lines and a migration, exactly the row. The lane caught that the row
+cited PD-251 — which is the version-conflict ruling, a numbering slip in the C3a synthesis — and
+proceeded on the row's own substance (PD-282 records it; PD-190's read-the-cited-line rule again).
+
+*P3-FIX-09 (62 + 26 turns).* The generation design landed; reviewers refuted the read-then-mark race,
+the isolation, the deadlock and the completeness questions with evidence, and found two real items:
+`RefreshPair.generation` optional with a `?? 1` default that was load-bearing by fixture accident, and
+the bump rewriting an indexed `enqueued_at` column nothing reads. Both closed; plus `ORDER BY 1, 2` on
+the enqueue for a deterministic lock order. **The orchestrator's own kill script destroyed the lane's
+uncommitted `drain.ts` once** (`git checkout --` on a dirty file); restored by resuming the session,
+rule recorded in memory. The falsifier's race case had to grow a second cycle: the first only reached
+the INSERT branch, and the «record the current generation» mutant survived on the UPDATE branch.
+
+*P3-T24 + T24b + T24c (102 + 54 + a short third pass).* The lane wired all five stations and refused,
+correctly, the falsifier's `punch_pair_id` assertion (PD-239). Two reviewers then found: **the resolve
+pass derived the provisional entry date from the UNCLEANED stream**, so a noise pair re-dated the real
+check-out onto the wrong day (PD-284 — clean first, resolve over the kept stream); the 201 body was
+the station-A snapshot (`cleaning_report = {}`); **the queue items resolve's verdicts owe were never
+raised**, so a pair among quarantined punches was dropped with no record and no ticket (PD-285 —
+tasks.md row T24's own item (c), which the lane had skipped and its comment claimed was covered); the
+device read unscoped; a dead duplicate guard; the catch swallowing `DomainError`. The second review
+found the reorder's consequence: the stored cleaning report's quarantine counters frozen at 0. The
+lane also claimed a probe green that its checkout did not contain — corrected in its own third report.
+
+**Killed.** FIX-07 3/3 · FIX-08 2/2 · FIX-09 7/7 (after the race case grew) · T24 10/10. Gate: typecheck,
+lint, `lint:money` clean; `test/gates/p3` + `test/gates/p2` + `test/cases/c` on a fresh database: **66 files,
+476 passed, 2 todo, 1 red — pairing-rate at 98.2 % (19/1,054), red by design, unchanged.**
+
+**Owed and open, with owners.** `resolution.service.ts`'s own entity scoping and one transaction per
+punch in the resolve pass (T05/P3-T20); FILO pairs' `person_id` (T06); `readBatchRowById` unscoped and
+the crash window between a verdict and its ticket (T24, defence in depth); `replyFromReceipt` spreading
+`rejection_reason` on a `duplicate` and the cross-device collision path's 201 with no receipt (T13,
+pre-existing); the unscoped re-reads by subject at `punches.service.ts:231` / `import.service.ts:767`
+(PD-231/232 class); `yearly-plan.ts:313-321`'s «paid ONCE» comment and the perf budget re-measured with
+drains in the section (PD-281); **P3-T24d** — `personDay()`, `geographic()` and
+`drainAttendanceOutOfRoster` still have no production caller; P3-T30, P3-T31 as before. PD-248 parked.
+
+**Next: wave 2, P3-T14 (T-1).** The grid API is live, scoped, falsifier-backed and reads real hours.
+
 ## Sub-wave D (7 Sep 2026) — step 1 landed: the owed falsifiers, killed
 
 **What landed.** Eleven spec files, 78 cases: 68 green, 8 red by design, 2 todo. The green ones are the
@@ -1653,17 +1713,16 @@ second by a positive control whose comment named the trap it was written against
 right in aggregate and wrong in every part.** Carried-forward item 21 is the same shape waiting for
 phase 3, and it was found by asking that exact question of this gate.
 
-## Where the next session resumes (phase 3 — sub-wave C has landed)
+## Where the next session resumes (phase 3 — sub-wave D has landed)
 
 > **SUB-WAVE C HAS LANDED (6–7 Sep 2026): P3-T29, P3-FIX-06, P3-T08, P3-T11a/b/c, P3-T12a/b — see *Sub-wave C landed* below.**
 > Orchestrator: Fable 5.1; implementers: Sonnet 5 through the `claude-delegate` relay (one `claude -p` process per
-> lane, its own `tajwal_test_tNN`); reviewers/refuters/verifiers: Opus 5 in-harness. **The next work is sub-wave D
-> (7 Sep 2026), BEFORE T14**: (1) P3-FAL-C3 + P3-FAL-C3b, the nineteen owed falsifiers, orchestrator-owned, each
-> red before its fix and green after; (2) three lanes in parallel, falsifier first — P3-T24b/T24c (stations C/D on
-> the ingestion path; the grid reads 0.0 hours until they land), P3-FIX-08 (one commit), P3-FIX-07. Only then
-> **wave 2, the screens — P3-T14 (T-1) first**, then T15–T19. P3-T30 (T-13/T-14, needed by T17) and P3-T31 (the
-> device registry, metrics, the silent raiser, no cron — PD-278; needed by T18) stay owed with their falsifiers.
-> The plan is `~/.claude/plans/this-is-the-last-deep-thunder.md`.
+> lane, its own `tajwal_test_tNN`); reviewers/refuters/verifiers: Opus 5 in-harness. **SUB-WAVE D HAS LANDED (7 Sep 2026,
+> `d6b645d`…`dc0e423`) — see *Sub-wave D step 1* and *step 2* below.** The nineteen owed falsifiers plus four
+> lanes: P3-T24/T24b/T24c (the pipeline; the grid reads real hours), P3-FIX-07, P3-FIX-08, P3-FIX-09 (a phase-2
+> production defect found on the way, PD-281). **The next work is wave 2, the screens — P3-T14 (T-1) first**,
+> then T15–T19. P3-T30 (T-13/T-14, needed by T17), P3-T31 (the device registry, metrics, the silent raiser, no
+> cron — PD-278; needed by T18) and P3-T24d stay owed with their falsifiers.
 >
 > **Read *Sub-wave C landed* before briefing anything.** It records a money defect that was green in every fixture
 > (PD-250), a brief that instructed the opposite of a standing PD (PD-244), the same tenancy predicate missing a
