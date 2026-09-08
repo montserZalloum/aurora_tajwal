@@ -24,14 +24,13 @@ import {
  * FIRST (PD-179: «each deferral task owes its falsifying spec FIRST, and that spec is the
  * orchestrator's to write»).
  *
- * ## Where the red comes from
+ * ## Where the red came from (written red on 8 Sep 2026, `1a545d9`; green the same day)
  *
- * `attendance-queue.module.ts` registers `QueueController`, whose header says in words that
- * the two GETs are «DELIBERATELY NOT REGISTERED (PD-179)». So today every request below
- * answers Nest's router-miss 404 in the real error envelope, before any guard or service runs
- * — and `PgQueueService.list()`/`.get()` (`queue.service.ts:63-181`) exist, unexercised.
- * Every assertion states the FUTURE 200/404/403/422 this file will read once T26 lands,
- * never today's 404 — the trap that caught three of wave 1's four lanes.
+ * When this file was committed, `queue.controller.ts`'s header said the two GETs were
+ * «DELIBERATELY NOT REGISTERED (PD-179)», so every request answered Nest's router-miss 404 in
+ * the real error envelope before any guard or service ran, while `PgQueueService.list()`/
+ * `.get()` existed unexercised. Every assertion states the 200/404/403/422 the landed route
+ * answers, and never asserted the 404 — the trap that caught three of wave 1's four lanes.
  *
  * ## What this file is really guarding
  *
@@ -47,20 +46,23 @@ import {
  *   2. **INV-9 on the list**: `total_row_count` and `totals` are computed over the FULL
  *      filtered set and not over the page (`queue.ts:698-701`, «متأخر عن الموعد: 17 must be
  *      seventeen in the queue, not seventeen on this screen»). The page size is 50
- *      (`queue.service.ts:65`; phase 1's `unresolvedBadgeListQuerySchema` precedent) — so
+ *      (`queue.service.ts`'s `pageSize`; phase 1's `unresolvedBadgeListQuerySchema` precedent) — so
  *      52 items make a page of 50 with a `total_row_count` of 52, which is the one shape
  *      that can tell «over the set» from «over the page».
- *   3. **The `scoped()` + ORDER BY precondition (tasks.md P3-T26, F4)**: `queue.service.ts
- *      :90-99` puts `ORDER BY … LIMIT … OFFSET` in the text BEFORE `scopedQueueQuery` appends
+ *   3. **The `scoped()` + ORDER BY precondition (tasks.md P3-T26, F4)**: before T26,
+ *      `list()` put `ORDER BY … LIMIT … OFFSET` in the text BEFORE `scopedQueueQuery` appended
  *      its `AND q.legal_entity_id IN (…)` at the literal end (`kernel/iam/index.ts:111-144`),
- *      so an unfixed `list()` answers 42601 → 500 on its FIRST scoped request. The very
- *      first `it()` below is that request; `assertSanity` refuses a 500 by name.
- *   4. **Query-string coercion is the route owner's precondition (PD-294, PD-300)**:
- *      `queueQuerySchema` (`queue.ts:472-493`) has `age: z.int()`, `overdue: z.boolean()` and
- *      `page: z.int()` with NO `z.preprocess`, and a URL can only carry `'24'`, `'true'`,
- *      `'2'` — `app/src/api/queues.ts:95-119` sends exactly those strings. The three filters
- *      are exercised below AS STRINGS, so the route cannot land without the preprocessor.
- *      This is PD-294's rule applied to a third schema, recorded on T26's row.
+ *      so the FIRST scoped request answered 42601 → 500 — and the lane found a second trap
+ *      in the same family: `scoped()`'s `/\bwhere\b/i` also matches `FILTER (WHERE …)`, so
+ *      the totals and rail aggregates picked `AND` with no WHERE. Both now scope a plain
+ *      SELECT first and order/aggregate over it. The very first `it()` below is that
+ *      request; `assertSanity` refuses a 500 by name.
+ *   4. **Query-string coercion is the route owner's precondition (PD-294, PD-300, PD-303)**:
+ *      `queueQuerySchema`'s `age`, `overdue` and `page` had NO `z.preprocess` when this file
+ *      was written, and a URL can only carry `'24'`, `'true'`, `'2'` —
+ *      `app/src/api/queues.ts` sends exactly those strings. The three filters are exercised
+ *      below AS STRINGS, and the garbage forms (`page=abc`, `overdue=maybe`, `age=-1`) are
+ *      asserted to 422, so a coercion that swallows garbage cannot pass either.
  *   5. **Tenancy** (ORCHESTRATION §2.5 A): `/{id}` addresses an entity-scoped row by id, so a
  *      session in a SECOND legal entity reaching for the first entity's item answers 404 in
  *      the envelope — never 403 (a 403 leaks existence) — with the positive control run
@@ -79,8 +81,8 @@ import {
  *     `error-envelope.filter.ts:53` makes the envelope's `code` the constructor name.
  *   · `422 ValidationFailed` — `validation.pipe.ts:33` for a `strictObject` refusal
  *     (`page=0` fails `.min(1)`; an unknown key fails `strictObject`).
- *   · `ORDER BY q.detected_at DESC` — `queue.service.ts:93`, the landed order the screen
- *     relies on (newest first).
+ *   · `ORDER BY q.detected_at DESC, q.id` — the landed order the screen relies on (newest
+ *     first; the id tiebreaker makes LIMIT/OFFSET a partition over equal instants).
  *   · `admissible_resolutions` = `admissibleResolutionKinds(kind)` and `resolution_ref_field`
  *     = `RESOLUTION_REF_FIELD` — PD-116: the SAME table the 422 is checked against ships on the
  *     detail. `discarded` is admissible for `unpaired_punch` (`enums.ts:302-323`;
@@ -124,6 +126,7 @@ const PHASE_4_5_KINDS = QUEUE_KINDS.filter(
 const OLD = '2026-07-01T05:00:00Z'
 const OLDER = '2026-06-30T05:00:00Z'
 const PAST_DUE = '2026-07-02T05:00:00Z'
+const FUTURE_DUE = '2099-01-01T00:00:00Z'
 
 describe('GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745)', () => {
   let app: TestApp
@@ -139,17 +142,22 @@ describe('GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745)'
   describe('the list (INV-9, the rail, the filters)', () => {
     it('answers 200 with rows newest-first, total_row_count and totals over the FULL set, and a twenty-entry rail — the first scoped request, which the unfixed ORDER BY trap answers with a 500', async () => {
       await seedAttendanceRuleLayer()
+      // `dueAt` is EXPLICIT and in the future: omitted, the fixture derives
+      // `detected_at + due_after_hours` (`attendance-records.ts:1064-1065`), which for these
+      // July instants is already past — and this test wants two OPEN, NOT-overdue items.
       const first = await seedReviewQueueItemFixture({
         kind: 'unpaired_punch',
         subjectRef: { punch_event_id: 'PUNCH-T26-LIST-1' },
         detectedAt: OLDER,
         agedSince: OLDER,
+        dueAt: FUTURE_DUE,
       })
       const second = await seedReviewQueueItemFixture({
         kind: 'unpaired_punch',
         subjectRef: { punch_event_id: 'PUNCH-T26-LIST-2' },
         detectedAt: OLD,
         agedSince: OLD,
+        dueAt: FUTURE_DUE,
       })
       const { agent } = await app.asStaff()
 
@@ -251,6 +259,22 @@ describe('GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745)'
       // THE RAIL IGNORES `?kind=`: the two unpaired punches are still counted.
       expect(body.kinds.find((entry) => entry.kind === 'unpaired_punch')?.open_count).toBe(2)
       expect(body.kinds.find((entry) => entry.kind === 'orphan_out')?.open_count).toBe(1)
+
+      // NO rule layer is seeded in this test, so `resolveQueueSlaForEntity` resolves nothing —
+      // and the rail still answers the TEMPLATE's own defaults through `resolveQueueSla()`
+      // (PD-122: the ONE place the fallback is applied; the fixture resolved the same way), with
+      // `queue_sla_rule_id: null` as the honest half. A `?? false` on `blocks_close` is the
+      // client-side constant this payload exists to abolish (review A).
+      const orphanRail = body.kinds.find((entry) => entry.kind === 'orphan_out')
+      expect(orphan.queueSlaRuleId, 'sanity: nothing resolved a rule row').toBeNull()
+      expect(orphanRail).toMatchObject({
+        due_after_hours: orphan.sla.due_after_hours,
+        blocks_close: orphan.sla.blocks_close,
+        queue_sla_rule_id: null,
+      })
+      expect(orphanRail?.due_after_hours).toEqual(expect.any(Number))
+      expect(body.kinds.find((entry) => entry.kind === 'unauthorised_overtime')?.blocks_close).toBe(true)
+      expect(body.kinds.find((entry) => entry.kind === 'negative_rest_gap')?.blocks_close).toBe(true)
     })
 
     it('`?overdue=true` (the string) returns only items past due_at, and totals.overdue counts them over the set', async () => {
@@ -264,7 +288,7 @@ describe('GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745)'
       await seedReviewQueueItemFixture({
         kind: 'unpaired_punch',
         subjectRef: { punch_event_id: 'PUNCH-T26-ONTIME' },
-        dueAt: '2099-01-01T00:00:00Z',
+        dueAt: FUTURE_DUE,
       })
       const { agent } = await app.asStaff()
 
@@ -294,6 +318,9 @@ describe('GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745)'
         detectedAt: OLD,
         agedSince: OLD,
         siteId: org.siteId,
+        departmentId: org.openDepartmentId,
+        assignedTo: 'USER-T26-ASSIGNEE',
+        assignedAt: OLD,
       })
       const fresh = await seedReviewQueueItemFixture({
         kind: 'unpaired_punch',
@@ -316,12 +343,27 @@ describe('GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745)'
       expect(sited.total_row_count).toBe(1)
       // The rail is scoped by the CALLER, not by the `?site=` filter beside it (queue.ts:686-689).
       expect(sited.kinds.find((entry) => entry.kind === 'unpaired_punch')?.open_count).toBe(2)
-      expect(fresh.id, 'sanity: the second item exists').toEqual(expect.any(String))
+
+      // The two remaining filters (review A): each narrows to the one item that carries it.
+      const byDepartment = await agent.get(`/api/review-queue?department=${org.openDepartmentId}`)
+      assertSanity(byDepartment, [200])
+      expect((byDepartment.body as ReviewQueueListResponse).rows.map((row) => row.id)).toEqual([aged.id])
+      const byAssignee = await agent.get('/api/review-queue?assigned=USER-T26-ASSIGNEE')
+      assertSanity(byAssignee, [200])
+      const assigned = byAssignee.body as ReviewQueueListResponse
+      expect(assigned.rows.map((row) => row.id)).toEqual([aged.id])
+      expect(assigned.totals.unassigned, 'totals are over the FILTERED set: the assigned item is not unassigned').toBe(0)
+      const all = await agent.get('/api/review-queue')
+      assertSanity(all, [200])
+      expect((all.body as ReviewQueueListResponse).rows.map((row) => row.id).toSorted()).toEqual([aged.id, fresh.id].toSorted())
     })
 
     it('`page=0` and an unknown parameter are 422 ValidationFailed (strictObject, queue.ts:472)', async () => {
       const { agent } = await app.asStaff()
-      for (const query of ['page=0', 'unknown=1', 'kind=not_a_kind']) {
+      // The garbage strings are the preprocessors' REFUSAL half (review A): a coercion written
+      // `Number(v) || 1` or `v !== 'false'` passes the well-formed cases and turns these into
+      // page 1 / overdue true.
+      for (const query of ['page=0', 'unknown=1', 'kind=not_a_kind', 'page=abc', 'overdue=maybe', 'age=-1', 'age=1.5']) {
         const response = await agent.get(`/api/review-queue?${query}`)
         assertSanity(response, [422])
         expect((response.body as ErrorEnvelope).code, query).toBe('ValidationFailed')
@@ -391,6 +433,8 @@ describe('GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745)'
         const body = list.body as ReviewQueueListResponse
         expect(body.rows).toEqual([])
         expect(body.total_row_count).toBe(0)
+        // The totals aggregate is scoped too (review C: it was the one unkilled predicate).
+        expect(body.totals).toEqual({ open: 0, overdue: 0, deferred: 0, escalated: 0, blocks_close: 0, unassigned: 0 })
         expect(body.kinds).toHaveLength(QUEUE_KINDS.length)
         expect(body.kinds.every((entry) => entry.open_count === 0)).toBe(true)
       } finally {

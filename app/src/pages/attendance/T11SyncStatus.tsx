@@ -56,9 +56,9 @@ import { useSites } from '../../api/org'
  *   PD-292 — polling, not SSE: nothing here opens an EventSource; refetch is TanStack's.
  *   §7.2 — degrade, never refuse: the stale callout keeps «الالتقاط لا يتوقف» verbatim.
  *
- * UNLANDED ROUTES: `GET /api/sync/status` (P3-T27) and `GET /api/sync/reference-data`
- * (P3-T26) answer 404 in the error envelope today — the screen renders its LOCAL numbers
- * regardless and shows a callout naming the owing task, exactly as T-7 does.
+ * `GET /api/sync/reference-data` and `GET /api/review-queue` landed under P3-T26; `GET
+ * /api/sync/status` (P3-T27) still answers 404 in the error envelope today — the screen
+ * renders its LOCAL numbers regardless and shows a callout naming the owing task.
  */
 
 /** Provider-less escape hatch, mirrored from app/src/api/queues.ts so render.test.tsx's
@@ -455,7 +455,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Callout tone="red" title="تعذّر تحديث البيانات المرجعية" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="mt-2">
               {sliceQuery.error.messageAr || sliceQuery.error.messageEn || 'تعذّر الاتصال بالخادم'}
               {sliceQuery.error.status === 404 && (
-                <span className="block mt-1">المسار لم يُنفَّذ بعد — <Code>GET /api/sync/reference-data</Code> يعود إلى P3-T26.</span>
+                <span className="block mt-1">الخادم لا يعرف هذا الموقع (<Code>404</Code>) — تحقّق من «موقع هذا الجهاز» أعلاه.</span>
               )}
               {sliceQuery.error.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {sliceQuery.error.traceId}</span>}
             </Callout>
@@ -515,7 +515,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Callout tone="red" title="تعذّر تحميل تعارضات المزامنة" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
             {conflictsQuery.error.messageAr || conflictsQuery.error.messageEn || 'تعذّر الاتصال بالخادم'}
             {conflictsQuery.error.status === 404 && (
-              <span className="block mt-1">المسار لم يُنفَّذ بعد — <Code>GET /api/review-queue</Code> يعود إلى P3-T26.</span>
+              <span className="block mt-1">الخادم أجاب <Code>404</Code> على <Code>GET /api/review-queue</Code>.</span>
             )}
             {conflictsQuery.error.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {conflictsQuery.error.traceId}</span>}
           </Callout>

@@ -16,7 +16,20 @@
 import { z } from 'zod'
 
 /** `yyyy-MM-dd`, the only date shape that crosses the wire. Business dates are Asia/Amman. */
-export const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a date as yyyy-MM-dd')
+export const dateString = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'a date as yyyy-MM-dd')
+  .refine(
+    (value) => {
+      // The regex alone admits regex-valid, calendar-impossible strings (`2026-13-45`,
+      // `2026-02-30`), which then reach date arithmetic as an «Invalid time value» 500 —
+      // `sync.service.ts`'s `addBusinessDays` is one path, the landed
+      // `POST /attendance/suggest?date=` is another. Refused here, at the edge, as a 422.
+      const at = new Date(`${value}T00:00:00Z`)
+      return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === value
+    },
+    { message: 'a real calendar date as yyyy-MM-dd' },
+  )
 
 /**
  * An accounting period, `yyyy-MM`. The unit almost every number in this system is

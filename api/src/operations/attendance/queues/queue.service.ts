@@ -5,6 +5,8 @@ import {
   QUEUE_KINDS,
   RESOLUTION_REF_FIELD,
   admissibleResolutionKinds,
+  queueSlaParameters,
+  resolveQueueSla,
   type AssignQueueItemInput,
   type DeferQueueItemInput,
   type EscalateQueueItemInput,
@@ -89,37 +91,53 @@ export class PgQueueService implements QueueService {
     }
     const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
 
-    const rowsQuery = scopedQueueQuery(
-      {
-        text:
-          `${QUEUE_ITEM_DETAIL_SELECT} ${whereSql} ` +
-          `ORDER BY q.detected_at DESC LIMIT ${pageSize} OFFSET ${offset}`,
-        values: [...values],
-      },
+    // THE ORDER BY TRAP (tasks.md P3-T26, F4): `scoped()` appends its
+    // `AND q.legal_entity_id IN (…)` at the LITERAL END of the text (`kernel/iam/index.ts:
+    // 111-144`), so ORDER BY/LIMIT/OFFSET cannot ride in the text handed to
+    // `scopedQueueQuery` — the first scoped request answered 42601 → 500. Scope the
+    // SELECT+WHERE only, then append the ordering and page with the two numbers bound
+    // AFTER the scoped values — `rostering/declaration.service.ts:307-317`'s own pattern.
+    const scopedRowsQuery = scopedQueueQuery(
+      { text: `${QUEUE_ITEM_DETAIL_SELECT} ${whereSql}`, values: [...values] },
       ctx,
     )
+    const limitIdx = scopedRowsQuery.values.length + 1
+    const offsetIdx = scopedRowsQuery.values.length + 2
+    const rowsQuery = {
+      // `, q.id` is the tiebreaker: 52 rows at one identical `detected_at` are a real
+      // fixture, and without it LIMIT/OFFSET is not a guaranteed partition of the set.
+      text: `${scopedRowsQuery.text} ORDER BY q.detected_at DESC, q.id LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+      values: [...scopedRowsQuery.values, pageSize, offset],
+    }
     const countQuery = scopedQueueQuery(
       { text: `SELECT count(*)::text AS count FROM review_queue_item q ${whereSql}`, values: [...values] },
       ctx,
     )
-    const totalsQuery = scopedQueueQuery(
-      {
-        text: `SELECT
-                 count(*) FILTER (WHERE q.status <> 'resolved')::text AS open,
-                 count(*) FILTER (
-                   WHERE q.status <> 'resolved' AND q.due_at IS NOT NULL AND q.due_at < now()
-                 )::text AS overdue,
-                 count(*) FILTER (WHERE q.status = 'deferred')::text AS deferred,
-                 count(*) FILTER (WHERE q.status = 'escalated')::text AS escalated,
-                 count(*) FILTER (WHERE q.blocks_close AND q.status <> 'resolved')::text AS blocks_close,
-                 count(*) FILTER (
-                   WHERE q.status <> 'resolved' AND q.assigned_to IS NULL
-                 )::text AS unassigned
-               FROM review_queue_item q ${whereSql}`,
-        values: [...values],
-      },
+    // `scoped()` picks WHERE-vs-AND by regexing the text for «where» — and the two
+    // aggregate queries carry FILTER (WHERE …) clauses, so with an EMPTY filter set it
+    // would append `AND q.legal_entity_id IN (…)` where no WHERE exists, and the rail's
+    // GROUP BY would take the predicate after the grouping (both 42601, same trap family
+    // as the ORDER BY above). Both therefore scope a plain SELECT FIRST and aggregate
+    // over the scoped subquery — the same rows, the same numbers, the same FILTER text.
+    const scopedTotalsBase = scopedQueueQuery(
+      { text: `SELECT q.* FROM review_queue_item q ${whereSql}`, values: [...values] },
       ctx,
     )
+    const totalsQuery = {
+      text: `SELECT
+               count(*) FILTER (WHERE q.status <> 'resolved')::text AS open,
+               count(*) FILTER (
+                 WHERE q.status <> 'resolved' AND q.due_at IS NOT NULL AND q.due_at < now()
+               )::text AS overdue,
+               count(*) FILTER (WHERE q.status = 'deferred')::text AS deferred,
+               count(*) FILTER (WHERE q.status = 'escalated')::text AS escalated,
+               count(*) FILTER (WHERE q.blocks_close AND q.status <> 'resolved')::text AS blocks_close,
+               count(*) FILTER (
+                 WHERE q.status <> 'resolved' AND q.assigned_to IS NULL
+               )::text AS unassigned
+             FROM (${scopedTotalsBase.text}) q`,
+      values: scopedTotalsBase.values,
+    }
 
     const pool = appPool()
     const [{ rows }, { rows: countRows }, { rows: totalsRows }, kinds] = await Promise.all([
@@ -401,19 +419,26 @@ async function performQueueAction(
  */
 async function kindsRail(ctx: ScopeContext): Promise<ReviewQueueKindRailEntry[]> {
   const pool = appPool()
-  const countsQuery = scopedQueueQuery(
-    {
-      text: `SELECT q.kind,
-               count(*) FILTER (WHERE q.status <> 'resolved')::text AS open,
-               count(*) FILTER (
-                 WHERE q.status <> 'resolved' AND q.due_at IS NOT NULL AND q.due_at < now()
-               )::text AS overdue
-             FROM review_queue_item q
-             GROUP BY q.kind`,
-      values: [],
-    },
+  // Same `scoped()` trap as `list()`'s totals: the FILTER (WHERE …) clauses would make it
+  // append `AND q.legal_entity_id IN (…)` AFTER the GROUP BY (42601 on every call). Scope
+  // a plain SELECT first, aggregate over the scoped subquery — scope by the CALLER only,
+  // never by the `list()` caller's `?kind=`/`?site=`/… filters (the module comment's own
+  // rule: a rail that honoured its own selection would empty every bar but the one just
+  // clicked).
+  const scopedRailBase = scopedQueueQuery(
+    { text: 'SELECT q.* FROM review_queue_item q', values: [] },
     ctx,
   )
+  const countsQuery = {
+    text: `SELECT q.kind,
+             count(*) FILTER (WHERE q.status <> 'resolved')::text AS open,
+             count(*) FILTER (
+               WHERE q.status <> 'resolved' AND q.due_at IS NOT NULL AND q.due_at < now()
+             )::text AS overdue
+           FROM (${scopedRailBase.text}) q
+           GROUP BY q.kind`,
+    values: scopedRailBase.values,
+  }
   const { rows: countRows } = await pool.query<{ kind: QueueKind; open: string; overdue: string }>(
     countsQuery.text,
     countsQuery.values,
@@ -435,25 +460,30 @@ async function kindsRail(ctx: ScopeContext): Promise<ReviewQueueKindRailEntry[]>
     const counts = countsByKind.get(kind)
     const resolved = await resolveQueueSlaForEntity(legalEntityCode, kind)
 
-    let escalatesToRoleId: string | null = null
-    let escalatesToRoleNameAr: string | null = null
-    if (resolved) {
-      const { rows: roleRows } = await pool.query<{ id: string; name_ar: string }>(
-        'SELECT id, name_ar FROM role WHERE code = $1',
-        [resolved.sla.escalates_to_role],
-      )
-      escalatesToRoleId = roleRows[0]?.id ?? null
-      escalatesToRoleNameAr = roleRows[0]?.name_ar ?? null
-    }
+    // PD-122: when NO `queue_sla` rule resolves, the fallback is the TEMPLATE SCHEMA'S OWN
+    // defaults put through `resolveQueueSla()` — the ONE place the fallback is applied
+    // (the fixture resolves the same way, `attendance-records.ts:935-942`). That is how
+    // `unauthorised_overtime` and `negative_rest_gap` keep `blocks_close: true` rule or no
+    // rule: `ReviewQueueKindRailEntry.blocks_close` is deliberately NOT nullable
+    // (queue.ts:660-676), so a `?? false` there is a claim — the client-side constant this
+    // payload exists to abolish. `queue_sla_rule_id` stays null, the honest half.
+    const sla = resolved?.sla ?? resolveQueueSla(queueSlaParameters.parse({}), kind)
+
+    const { rows: roleRows } = await pool.query<{ id: string; name_ar: string }>(
+      'SELECT id, name_ar FROM role WHERE code = $1',
+      [sla.escalates_to_role],
+    )
+    const escalatesToRoleId = roleRows[0]?.id ?? null
+    const escalatesToRoleNameAr = roleRows[0]?.name_ar ?? null
 
     rail.push({
       kind,
       open_count: Number(counts?.open ?? 0),
       overdue_count: Number(counts?.overdue ?? 0),
-      due_after_hours: resolved?.sla.due_after_hours ?? null,
+      due_after_hours: sla.due_after_hours,
       escalates_to_role_id: escalatesToRoleId,
       escalates_to_role_name_ar: escalatesToRoleNameAr,
-      blocks_close: resolved?.sla.blocks_close ?? false,
+      blocks_close: sla.blocks_close,
       queue_sla_rule_id: resolved?.ruleId ?? null,
       detector_shipped: shipped.has(kind),
     })

@@ -464,10 +464,13 @@ export type InadmissibleResolutionDetails = {
  * ignoring `?period=2026-08` would show the operator August's work and September's together
  * under a heading that says August.
  *
- * The scalars arrive as strings on a URL and are coerced by the transport layer before this
- * schema sees them — the same assumption phase 1 made with `page: z.int()` in
- * `unresolvedBadgeListQuerySchema`. React Hook Form binds the same object on T-7's filter
- * bar, which is why the shape is here and not in a Nest DTO.
+ * The scalars arrive as strings on a URL, and `zodBody` does no coercion — so `age`,
+ * `overdue` and `page` coerce HERE, in the schema (PD-303: PD-294/PD-300's rule on this
+ * third schema, before `GET /review-queue` was registered under P3-T26). The boolean is
+ * `gridQuerySchema.exceptions_only`'s exact shape (`grid.ts:100-103`); the ints take a
+ * string of digits to `Number(v)` and pass anything else through for Zod to refuse.
+ * React Hook Form binds the same object on T-7's filter bar, which is why the shape is
+ * here and not in a Nest DTO.
  */
 export const queueQuerySchema = z.strictObject({
   kind: queueKind.optional(),
@@ -477,11 +480,17 @@ export const queueQuerySchema = z.strictObject({
    * the ITEM's own `age` stays `{ seconds }` (INV-5). The two units meeting at this one
    * boundary is deliberate and is the only place in the module they do.
    */
-  age: z.int().min(0).optional(),
+  age: z.preprocess(
+    (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v),
+    z.int().min(0).optional(),
+  ),
   /** True = only items past `due_at`. Not a severity and not a kind: an overdue
    *  `department_string_mismatch` is still routine, and an on-time `over_24h_person_day` is
    *  still an impossible day. The rail keeps them separate for that reason. */
-  overdue: z.boolean().optional(),
+  overdue: z.preprocess(
+    (v) => (v === undefined ? undefined : v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
+    z.boolean().optional(),
+  ),
   /** The assignee's user id. NOTE: there is no way to ask for UNASSIGNED items — see the
    *  phase report; that is a gap in §4's parameter list, not something to invent here. */
   assigned: id.optional(),
@@ -489,7 +498,10 @@ export const queueQuerySchema = z.strictObject({
   department: id.optional(),
   /** INV-9 exists because lists are paged; the totals below are over the whole filtered set
    *  and this is over the window. Phase 1's precedent (`unresolvedBadgeListQuerySchema`). */
-  page: z.int().min(1).default(1),
+  page: z.preprocess(
+    (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v),
+    z.int().min(1).default(1),
+  ),
 })
 export type QueueQuery = z.infer<typeof queueQuerySchema>
 

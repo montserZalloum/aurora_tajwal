@@ -194,7 +194,13 @@ export const syncReferenceDataQuerySchema = z.strictObject({
   department: id.optional(),
   /** The first day the slice covers. Defaults server-side to today in Asia/Amman. */
   as_of: dateString.optional(),
-  covers_days: z.int().min(1).max(31).default(1),
+  /** A URL carries only strings and `zodBody` does no coercion, so the int coerces HERE
+   *  (PD-300, PD-294's rule — added under P3-T26 before the route was registered): a
+   *  string of digits becomes `Number(v)`, anything else passes through for Zod to refuse. */
+  covers_days: z.preprocess(
+    (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v),
+    z.int().min(1).max(31).default(1),
+  ),
 })
 export type SyncReferenceDataQuery = z.infer<typeof syncReferenceDataQuerySchema>
 

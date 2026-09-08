@@ -11,9 +11,17 @@ import {
   type ContractFixture,
   type OrgFixture,
 } from '../../fixtures/p1/index.js'
-import { JULY, dateOf, seedRosterCoverFixture } from '../../fixtures/p2/index.js'
+import {
+  JULY,
+  dateOf,
+  seedFlipEventFixture,
+  seedRosterCoverFixture,
+  seedTransitionDayOverrideFixture,
+  type RosterCoverFixture,
+} from '../../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture, withAttendanceSettings } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
+import { sliceStaleness } from '../../../src/surfaces/sync/sync-support.js'
 import {
   createTestApp,
   seedSecondLegalEntity,
@@ -120,6 +128,8 @@ type Cohort = {
   b: ContractFixture
   c: ContractFixture
   otherDepartmentId: string
+  /** The 12 h cover A and B are on — its pattern is what a transition-day override names. */
+  coverAB: RosterCoverFixture
 }
 
 /** Two persons in «التعبئة» on a 12 h cover with Fridays off, a third person in a second
@@ -137,9 +147,9 @@ async function seedCohort(): Promise<Cohort> {
   const a = await seedContractFixture({ n: 1, siteId: org.siteId, departmentId: org.openDepartmentId, attendanceType: 'شفتات' })
   const b = await seedContractFixture({ n: 2, siteId: org.siteId, departmentId: org.openDepartmentId, attendanceType: 'شهري' })
   const c = await seedContractFixture({ n: 3, siteId: org.siteId, departmentId: otherDepartmentId })
-  await seedRosterCoverFixture({ contractIds: [a.id, b.id], period: JULY, hours: SHIFT_HOURS, restWeekdays: [REST_WEEKDAY] })
+  const coverAB = await seedRosterCoverFixture({ contractIds: [a.id, b.id], period: JULY, hours: SHIFT_HOURS, restWeekdays: [REST_WEEKDAY] })
   await seedRosterCoverFixture({ contractIds: [c.id], period: JULY, hours: 8 })
-  return { org, a, b, c, otherDepartmentId }
+  return { org, a, b, c, otherDepartmentId, coverAB }
 }
 
 function assertSanity(response: { status: number; text: string }, allowed: readonly number[]): void {
@@ -203,10 +213,14 @@ describe('GET /api/sync/reference-data — P3-T26 (PD-179, PD-300; sync.ts:182-3
         if (day.date === FRIDAY) {
           expect(day.suggested_seconds, 'a rest day suggests NOTHING (§2.10)').toBeNull()
           expect(day.suggested_hours).toBeNull()
-          expect(day.kind).toBe('راحة')
+          // The SAME answer the online suggest gives: a Friday rest day is `جمعة`
+          // (`grid-support.ts:169`'s `deriveDayKind`), never a second offline spelling (PD-308).
+          expect(day.kind).toBe('جمعة')
         } else {
           expect(day.suggested_seconds).toEqual({ seconds: SHIFT_SECONDS })
-          expect(day.suggested_hours).toBe('12.0')
+          // `suggested_hours` is the grid's own string (`grid-support.ts`'s `hoursOf`, inv-09's
+          // golden pins the unpadded «14») — one wire form per quantity (PD-308).
+          expect(day.suggested_hours).toBe('12')
           expect(day.kind).toBe('عمل')
           expect(day.source).toBe('segment')
         }
@@ -317,8 +331,11 @@ describe('GET /api/sync/reference-data — P3-T26 (PD-179, PD-300; sync.ts:182-3
       [row.payload_key],
     )
     expect(objects).toHaveLength(1)
+    expect(objects[0]?.bucket, 'PD-306 pins the bucket').toBe('sync-slices')
     expect(objects[0]?.content_type).toBe('application/json')
-    expect(objects[0]?.size_bytes).toBeGreaterThan(0)
+    // BIGINT arrives as a STRING (`platform/db/pool.ts:29`'s INT8 parser; the same pin as
+    // `authorisation-document-required.spec.ts:258-261`).
+    expect(Number(objects[0]?.size_bytes)).toBeGreaterThan(0)
     // Read the bytes back through the platform's own store, not the volume path.
     const { createLocalVolumeObjectStore } = await import('../../../src/platform/object-store/index.js')
     const stored = await createLocalVolumeObjectStore().get(row.payload_key!)
@@ -331,7 +348,7 @@ describe('GET /api/sync/reference-data — P3-T26 (PD-179, PD-300; sync.ts:182-3
   })
 
   it('roster_version_hash is a function of the roster: the same scope twice → same hash under two slice ids; a different roster → a different hash', async () => {
-    const { org } = await seedCohort()
+    const { org, a, coverAB } = await seedCohort()
     const { agent } = await app.asStaff()
     const department = sliceUrl({ site: org.siteId, department: org.openDepartmentId, as_of: AS_OF, covers_days: String(COVERS) })
 
@@ -351,24 +368,62 @@ describe('GET /api/sync/reference-data — P3-T26 (PD-179, PD-300; sync.ts:182-3
     assertSanity(site, [200])
     const whole = site.body as SyncReferenceSliceResponse
     expect(whole.roster_version_hash).not.toBe(one.roster_version_hash)
+
+    // THE SAME COHORT with a CHANGED ROSTER — the leg a hash over the contract ids alone
+    // cannot pass (review C). A transition-day override turns A's 2 July work day into a
+    // rest day; the walk reads it FIRST (roster-day-grain.spec.ts), so the row and the hash
+    // both move while the contract set does not.
+    const flip = await seedFlipEventFixture({
+      effectiveFrom: RECORD_DAY,
+      scopeKind: 'contract',
+      scopeRef: a.id,
+      newPatternId: coverAB.patternId,
+      affectedContractIds: [a.id],
+    })
+    await seedTransitionDayOverrideFixture({
+      employmentContractId: a.id,
+      date: RECORD_DAY,
+      seconds: 0,
+      dayKind: 'rest',
+      incomingPatternId: coverAB.patternId,
+      outgoingSeconds: 0,
+      incomingSeconds: 0,
+      flipEventId: flip.id,
+    })
+    const third = await agent.get(department)
+    assertSanity(third, [200])
+    const moved = third.body as SyncReferenceSliceResponse
+    expect(moved.contracts.map((row) => row.employment_contract_id).toSorted()).toEqual(
+      one.contracts.map((row) => row.employment_contract_id).toSorted(),
+    )
+    expect(moved.roster_version_hash).not.toBe(one.roster_version_hash)
+    const overridden = moved.roster_days.find((row) => row.employment_contract_id === a.id && row.date === RECORD_DAY)
+    expect(overridden).toMatchObject({ source: 'override', suggested_seconds: null })
   })
 
   it('`department` omitted = the whole site (department_id null, three contracts, the 8 h contract suggesting 28 800 s)', async () => {
     const { org, a, b, c } = await seedCohort()
     const { agent } = await app.asStaff()
 
+    // PD-309: a contract with NO department is EXCLUDED, deliberately — T-10 captures onto a
+    // `daily_sheet` keyed (department, date), so there is no sheet for him to be signed on.
+    // Seeded so the exclusion is a decision this file can see change, never an accident.
+    const noDepartment = await seedContractFixture({ n: 4, siteId: org.siteId, departmentId: null })
+    expect(noDepartment.departmentId, 'sanity: the fixture really put him at the site with no department').toBeNull()
+
     const response = await agent.get(sliceUrl({ site: org.siteId, as_of: AS_OF, covers_days: String(COVERS) }))
     assertSanity(response, [200])
     const body = response.body as SyncReferenceSliceResponse
     expect(body.department_id).toBeNull()
     expect(body.contracts.map((row) => row.employment_contract_id).toSorted()).toEqual([a.id, b.id, c.id].toSorted())
+    expect(body.employees.map((row) => row.person_id)).not.toContain(noDepartment.personId)
     expect(body.counts.employees).toBe(3)
     expect(body.counts.roster_days).toBe(3 * COVERS)
     const cDays = body.roster_days.filter((row) => row.employment_contract_id === c.id)
     expect(cDays).toHaveLength(COVERS)
     for (const day of cDays) {
       expect(day.suggested_seconds, `${day.date}: an 8 h cover with no rest weekday`).toEqual({ seconds: 8 * 3600 })
-      expect(day.suggested_hours).toBe('8.0')
+      expect(day.suggested_hours).toBe('8')
     }
     expect(body.contracts.find((row) => row.employment_contract_id === c.id)?.department_name_ar).toBe('الصيانة')
   })
@@ -402,6 +457,22 @@ describe('GET /api/sync/reference-data — P3-T26 (PD-179, PD-300; sync.ts:182-3
     })
   })
 
+  it('the staleness arithmetic (sliceStaleness, the one function the route calls): «older than» the window, integer seconds, whole days — the route always cuts fresh, so the formula is proved directly', () => {
+    const at = new Date('2026-07-01T00:00:00Z')
+    const seconds = (n: number): Date => new Date(at.getTime() + n * 1000)
+    const DAY = 86_400
+    expect(sliceStaleness(at, at, 7)).toEqual({ age: { seconds: 0 }, age_days: 0, stale: false })
+    expect(sliceStaleness(at, seconds(90.9), 7).age).toEqual({ seconds: 90 })
+    // Exactly `window` days old is NOT stale (spec.md:417 «older than»; staleness.ts:19-21).
+    expect(sliceStaleness(at, seconds(7 * DAY), 7)).toMatchObject({ age_days: 7, stale: false })
+    expect(sliceStaleness(at, seconds(7 * DAY + DAY - 1), 7)).toMatchObject({ age_days: 7, stale: false })
+    expect(sliceStaleness(at, seconds(8 * DAY), 7)).toMatchObject({ age_days: 8, stale: true })
+    expect(sliceStaleness(at, seconds(3 * DAY + 1), 3)).toMatchObject({ age_days: 3, stale: false })
+    expect(sliceStaleness(at, seconds(4 * DAY), 3)).toMatchObject({ age_days: 4, stale: true })
+    // A clock behind the row's own `generated_at` reads as zero, never negative.
+    expect(sliceStaleness(at, seconds(-30), 7)).toEqual({ age: { seconds: 0 }, age_days: 0, stale: false })
+  })
+
   it('`as_of` omitted = today in Asia/Amman and `covers_days` omitted = 1: a one-day window on today (sync.ts:196-197)', async () => {
     const { org } = await seedCohort()
     const { agent } = await app.asStaff()
@@ -412,33 +483,53 @@ describe('GET /api/sync/reference-data — P3-T26 (PD-179, PD-300; sync.ts:182-3
     const body = response.body as SyncReferenceSliceResponse
     expect(body.covers_from).toBe(today)
     expect(body.covers_to).toBe(today)
-    // Today is outside the July cover, so the walk has no roster day to offer — no rows, not
-    // rows with zeroes (roster-day.ts: «a contract with no roster in the range yields NO ROWS»).
-    expect(body.roster_days).toEqual([])
-    expect(body.counts.roster_days).toBe(0)
-    // The cohort is still the cohort: employment is what puts a man on the sheet, not a roster.
+    // Today is outside the July cover: the walk answers `source: 'none'` for both contracts
+    // (0299 expands the full month), and the slice KEEPS those rows exactly as the online
+    // suggest does — a man whose day the roster does not cover is on the sheet with no
+    // suggestion (`خارج الروستر`), never absent from it (PD-308; «degrade, never refuse»).
+    expect(body.roster_days).toHaveLength(2)
+    for (const row of body.roster_days) {
+      expect(row).toMatchObject({ date: today, source: 'none', kind: 'خارج الروستر', suggested_seconds: null, suggested_hours: null, pattern_code: null })
+    }
+    expect(body.counts.roster_days).toBe(2)
     expect(body.counts.contracts).toBe(2)
   })
 
-  it('reason_codes are every non-retired reason code of the entity with applies_to = [domain]; a retired one is absent', async () => {
-    const { org } = await seedCohort()
-    const live = await seedReasonCode({ domain: 'attendance', code: 'T26-LIVE' })
-    const retired = await seedReasonCode({ domain: 'attendance_correction', code: 'T26-RETIRED' })
-    await ownerPool().query('UPDATE reason_code SET retired_at = now() WHERE id = $1', [retired])
-    const { agent } = await app.asStaff()
+  it('reason_codes are every non-retired reason code of THIS entity with applies_to = [domain]; a retired one and another entity\'s are absent', async () => {
+    let second: SecondLegalEntity | null = null
+    try {
+      second = await seedSecondLegalEntity()
+      const { org } = await seedCohort()
+      const live = await seedReasonCode({ domain: 'attendance', code: 'T26-LIVE' })
+      const retired = await seedReasonCode({ domain: 'attendance_correction', code: 'T26-RETIRED' })
+      await ownerPool().query('UPDATE reason_code SET retired_at = now() WHERE id = $1', [retired])
+      // The other entity's reason code — the scope predicate's own falsifier (review C): an
+      // unscoped `WHERE retired_at IS NULL` would ship it onto the tablet.
+      const foreign = fixtureId('RSNT26FOREIGN')
+      await ownerPool().query(
+        `INSERT INTO reason_code (id, legal_entity_id, domain, code, name_ar) VALUES ($1, $2, 'attendance', 'T26-FOREIGN', 'سبب الكيان الآخر')
+         ON CONFLICT DO NOTHING`,
+        [foreign, second.id],
+      )
+      const { agent } = await app.asStaff()
 
-    const response = await agent.get(sliceUrl({ site: org.siteId, as_of: AS_OF, covers_days: '1' }))
-    assertSanity(response, [200])
-    const body = response.body as SyncReferenceSliceResponse
-    const ids = body.reason_codes.map((row) => row.id)
-    expect(ids).toContain(live)
-    expect(ids).not.toContain(retired)
-    expect(body.reason_codes.find((row) => row.id === live)).toMatchObject({
-      code: 'T26-LIVE',
-      name_ar: expect.any(String),
-      applies_to: ['attendance'],
-    })
-    expect(body.counts.reason_codes).toBe(body.reason_codes.length)
+      const response = await agent.get(sliceUrl({ site: org.siteId, as_of: AS_OF, covers_days: '1' }))
+      assertSanity(response, [200])
+      const body = response.body as SyncReferenceSliceResponse
+      const ids = body.reason_codes.map((row) => row.id)
+      expect(ids).toContain(live)
+      expect(ids).not.toContain(retired)
+      expect(ids).not.toContain(foreign)
+      expect(body.counts.reason_codes).toBeGreaterThanOrEqual(1)
+      expect(body.reason_codes.find((row) => row.id === live)).toMatchObject({
+        code: 'T26-LIVE',
+        name_ar: expect.any(String),
+        applies_to: ['attendance'],
+      })
+      expect(body.counts.reason_codes).toBe(body.reason_codes.length)
+    } finally {
+      await second?.cleanup()
+    }
   })
 
   it('refuses a bad window with 422 ValidationFailed: covers_days 0, covers_days 32, no site, an unknown key (strictObject, sync.ts:191)', async () => {
@@ -449,6 +540,10 @@ describe('GET /api/sync/reference-data — P3-T26 (PD-179, PD-300; sync.ts:182-3
       { site: org.siteId, covers_days: '32' },
       { covers_days: '7' },
       { site: org.siteId, unknown: '1' },
+      // Regex-valid, calendar-impossible: a bare `^\\d{4}-\\d{2}-\\d{2}$` let these reach the
+      // date arithmetic as a 500 (review C); the shared `dateString` refuses them now.
+      { site: org.siteId, as_of: '2026-13-45' },
+      { site: org.siteId, as_of: '2026-02-30' },
     ]
     for (const params of bad) {
       const response = await agent.get(sliceUrl(params))
@@ -473,9 +568,22 @@ describe('GET /api/sync/reference-data — P3-T26 (PD-179, PD-300; sync.ts:182-3
       const probe = await foreign.agent.get(url)
       expect(probe.status, probe.text).toBe(404)
       expect((probe.body as ErrorEnvelope).code).toBe('NotFoundException')
+      // WITHOUT a department — so the SITE predicate answers, not the department's (review C:
+      // an unscoped site read stayed green behind the scoped department read, and wrote a row).
+      const siteOnly = await foreign.agent.get(sliceUrl({ site: org.siteId, as_of: AS_OF, covers_days: '1' }))
+      expect(siteOnly.status, siteOnly.text).toBe(404)
+      expect((siteOnly.body as ErrorEnvelope).code).toBe('NotFoundException')
 
       const unknown = await own.agent.get(sliceUrl({ site: 'SITE-T26-NOBODY', covers_days: '7' }))
       expect(unknown.status, unknown.text).toBe(404)
+
+      // A department of ANOTHER SITE in the same entity is 404 too (PD-305), and writes nothing.
+      const elsewhere = await seedOrgFixture({ n: 2 })
+      expect(elsewhere.siteId, 'sanity: a second site').not.toBe(org.siteId)
+      const crossSite = await own.agent.get(
+        sliceUrl({ site: org.siteId, department: elsewhere.openDepartmentId, as_of: AS_OF, covers_days: '1' }),
+      )
+      expect(crossSite.status, crossSite.text).toBe(404)
 
       // Exactly ONE slice row was written for this site — the control's. Neither refusal wrote one.
       const { rows } = await ownerPool().query<{ count: string }>(

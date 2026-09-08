@@ -1,17 +1,27 @@
+import { createHash } from 'node:crypto'
 import { NotFoundException } from '@nestjs/common'
 import {
+  DEFAULT_STALENESS_WARNING_DAYS,
   DOMAIN_ERROR_CODES,
   DomainError,
+  type AttendanceType,
   type QueueKind,
+  type SliceContract,
+  type SliceEmployee,
+  type SliceLeaveDay,
+  type SliceReasonCode,
+  type SliceRosterDay,
   type SyncCommandInput,
   type SyncCommandKind,
   type SyncOutboxInput,
   type SyncOutboxReplayResponse,
   type SyncOutboxResult,
+  type SyncReferenceDataQuery,
   type SyncReferenceSliceResponse,
   type SyncResult,
   type SyncStatusResponse,
 } from '@tajwal/contracts'
+import { ulid } from 'ulid'
 import { createAuthService, type AuthService, type ScopeContext } from '../../kernel/iam/index.js'
 import {
   applyOfflineAdjustment,
@@ -22,12 +32,14 @@ import {
   type QueueItemSla,
   type QueueItemWrite,
 } from '../../operations/attendance/index.js'
-import { suggestedSeconds } from '../../operations/rostering/index.js'
+import { rosterDays, suggestedSeconds } from '../../operations/rostering/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
+import { createLocalVolumeObjectStore } from '../../platform/object-store/index.js'
+import { today } from '../../platform/time.js'
 import type { SyncService } from './index.js'
-import { scopedByLegalEntity } from './sync-support.js'
+import { deriveDayKind, hoursOf, scopedByLegalEntity, sliceStaleness } from './sync-support.js'
 
 /**
  * `POST /api/sync/outbox` — §2.15's replay, its receipts, the conflict that is never
@@ -856,11 +868,444 @@ async function writeRejectedReceipt(
   return replyFromReceipt(receipt)
 }
 
+/* ------------------------------------------------------------------ the reference slice */
+
+/**
+ * `GET /sync/reference-data` (§2.15:414, §4:469; P3-T26, PD-305/PD-306). Every request cuts
+ * a FRESH slice: one `sync_reference_slice` row (`issued_to` null — the query carries no
+ * device id) and one `stored_object` in bucket `sync-slices` holding the five collections
+ * as JSON, so a tablet can later be handed exactly the bytes it was handed before
+ * (sync.ts:96-100). No re-serve of an earlier slice this phase — the query offers no way
+ * to ask for one, and a row per request is what makes `reference_slice_id` on a command
+ * name one fixed thing.
+ *
+ * NOTHING IS WRITTEN before the site (and department, when given) checks pass: the route
+ * WRITES a row naming the site, so a site the caller cannot see — or a department outside
+ * the named site — is a 404 in the envelope, never an empty 200 that wrote something
+ * (PD-305; unlike `suggest`, which is a pure query filter and answers empty).
+ */
+
+/** `yyyy-MM-dd` plus n days, as a business date. `rostering/generator/cycle.ts:78`'s own
+ *  `addDays` is not exported through `operations/rostering/index.ts`, and CONVENTIONS §1
+ *  lets nothing reach into that module's internals — so the two lines live here. */
+function addBusinessDays(date: string, days: number): string {
+  const at = new Date(`${date}T00:00:00Z`)
+  at.setUTCDate(at.getUTCDate() + days)
+  return at.toISOString().slice(0, 10)
+}
+
+async function loadSliceSite(siteId: string, ctx: ScopeContext): Promise<{ id: string }> {
+  const query = scopedByLegalEntity(
+    { text: 'SELECT s.id FROM site s WHERE s.id = $1', values: [siteId] },
+    ctx,
+    's.legal_entity_id',
+  )
+  const { rows } = await appPool().query<{ id: string }>(query.text, query.values)
+  const row = rows[0]
+  // A FOREIGN site reads exactly like a missing one (PD-305): the scoped read returns no
+  // row either way, and the 404 must not leak the difference. Same shape `loadDevice`
+  // uses above.
+  if (!row) throw new NotFoundException(`site ${siteId} does not exist`)
+  return row
+}
+
+async function loadSliceDepartment(
+  departmentId: string,
+  siteId: string,
+  ctx: ScopeContext,
+): Promise<{ id: string }> {
+  const query = scopedByLegalEntity(
+    {
+      text: 'SELECT d.id, d.site_id FROM department d WHERE d.id = $1',
+      values: [departmentId],
+    },
+    ctx,
+    'd.legal_entity_id',
+  )
+  const { rows } = await appPool().query<{ id: string; site_id: string }>(query.text, query.values)
+  const row = rows[0]
+  // A department outside the named site is the same 404 as one nobody has (PD-305) —
+  // thrown, like the site's own check, BEFORE anything is written.
+  if (!row || row.site_id !== siteId) {
+    throw new NotFoundException(`department ${departmentId} does not exist`)
+  }
+  return row
+}
+
+type SliceContractDbRow = {
+  employment_contract_id: string
+  person_id: string
+  department_id: string
+  site_id: string
+  attendance_type: AttendanceType
+  person_name_ar: string
+  job_no: string
+  job_title_name_ar: string
+  department_name_ar: string
+  /** `::text` business dates — the row loop skips (contract, date) pairs outside them. */
+  effective_from: string
+  effective_to: string | null
+}
+
+async function loadSliceContracts(
+  ctx: ScopeContext,
+  siteId: string,
+  departmentId: string | null,
+  coversFrom: string,
+  coversTo: string,
+): Promise<SliceContractDbRow[]> {
+  const filters = [
+    'ec.site_id = $1',
+    // Effective on ANY day of the window (PD-306): half-open validity against the
+    // INCLUSIVE [covers_from, covers_to] the walk reads.
+    'ec.effective_from <= $2',
+    '(ec.effective_to IS NULL OR ec.effective_to > $3)',
+    // PD-309 — EXPLICIT EXCLUSION, never a widening: `SliceContract.department_id` stays
+    // non-null because T-10 captures onto a `daily_sheet` keyed `(department_id,
+    // sheet_date)`, and a department-less contract has no sheet to be signed on (online
+    // is the same: `suggest` and the grid are department-scoped). A department-less
+    // contract therefore cannot be captured offline this phase and is excluded from the
+    // slice, deliberately, rather than left for the INNER JOIN below to drop silently.
+    // The debt is recorded in STATUS.md by the orchestrator.
+    'ec.department_id IS NOT NULL',
+  ]
+  const values: unknown[] = [siteId, coversTo, coversFrom]
+  if (departmentId !== null) {
+    values.push(departmentId)
+    filters.push(`ec.department_id = $${values.length}`)
+  }
+  // ORDER BY wraps the scoped inner query — `scoped()` appends its predicate at the
+  // literal end of the text, so an ORDER BY inside it is a 42601 (`suggest.service.ts:
+  // 35-51`'s own shape; the same trap tasks.md P3-T26 records for the queue list).
+  // `department` stays an INNER join (PD-309 above is the ruling; the join then only ever
+  // drops what was already excluded).
+  const contractsInner = scopedByLegalEntity(
+    {
+      text: `
+        SELECT ec.id AS employment_contract_id, ec.person_id, ec.department_id, ec.site_id,
+               ec.attendance_type,
+               ec.effective_from::text AS effective_from, ec.effective_to::text AS effective_to,
+               p.name_ar AS person_name_ar, p.master_job_number AS job_no,
+               jt.name_ar AS job_title_name_ar,
+               d.name_ar AS department_name_ar
+          FROM employment_contract ec
+          JOIN person p ON p.id = ec.person_id
+          JOIN job_title jt ON jt.id = ec.job_title_id
+          JOIN department d ON d.id = ec.department_id
+         WHERE ${filters.join(' AND ')}
+      `,
+      values,
+    },
+    ctx,
+    'ec.legal_entity_id',
+  )
+  const contractsQuery = {
+    text: `SELECT * FROM (${contractsInner.text}) contracts ORDER BY person_name_ar, employment_contract_id`,
+    values: contractsInner.values,
+  }
+  const { rows } = await appPool().query<SliceContractDbRow>(contractsQuery.text, contractsQuery.values)
+  return rows
+}
+
+/** The `attendance_record` rows of the window, keyed `contract|date` — what makes an
+ *  offline adjustment possible at all (sync.ts:252-268): `record_id` AND `version` ride
+ *  on the roster row, null/null exactly where no record exists. */
+async function loadSliceRecords(
+  ctx: ScopeContext,
+  contractIds: readonly string[],
+  coversFrom: string,
+  coversTo: string,
+): Promise<Map<string, { id: string; version: number }>> {
+  const byContractDate = new Map<string, { id: string; version: number }>()
+  if (contractIds.length === 0) return byContractDate
+  const query = scopedByLegalEntity(
+    {
+      text: `SELECT employment_contract_id, entry_date::text AS entry_date, id, version
+               FROM attendance_record
+              WHERE employment_contract_id = ANY($1) AND entry_date BETWEEN $2 AND $3`,
+      values: [[...contractIds], coversFrom, coversTo],
+    },
+    ctx,
+    'legal_entity_id',
+  )
+  const { rows } = await appPool().query<{
+    employment_contract_id: string
+    entry_date: string
+    id: string
+    version: number
+  }>(query.text, query.values)
+  for (const row of rows) {
+    byContractDate.set(`${row.employment_contract_id}|${row.entry_date}`, {
+      id: row.id,
+      version: row.version,
+    })
+  }
+  return byContractDate
+}
+
+/** Every non-retired `reason_code` of the caller's legal entity; `applies_to: [domain]`
+ *  because `0004_audit.sql:22-34` has `domain`, `retired_at` and nothing else to narrow
+ *  on, and the tablet narrows by `applies_to` (sync.ts:298-303). */
+async function loadSliceReasonCodes(ctx: ScopeContext): Promise<SliceReasonCode[]> {
+  const scopedReasons = scopedByLegalEntity(
+    {
+      text: 'SELECT id, code, name_ar, domain FROM reason_code WHERE retired_at IS NULL',
+      values: [],
+    },
+    ctx,
+    'legal_entity_id',
+  )
+  // ORDER BY appended AFTER the scoping — the same `scoped()` end-of-text rule as the
+  // contracts query above.
+  const { rows } = await appPool().query<{ id: string; code: string; name_ar: string; domain: string }>(
+    `${scopedReasons.text} ORDER BY domain, code`,
+    scopedReasons.values,
+  )
+  return rows.map((row) => ({ id: row.id, code: row.code, name_ar: row.name_ar, applies_to: [row.domain] }))
+}
+
 /* ------------------------------------------------------------------------- the service */
 
 export class PgSyncService implements SyncService {
-  async referenceSlice(): Promise<SyncReferenceSliceResponse> {
-    return owedBy('SyncService.referenceSlice', 'P3-T26')
+  async referenceSlice(
+    ctx: ScopeContext,
+    query: SyncReferenceDataQuery,
+  ): Promise<SyncReferenceSliceResponse> {
+    // The window: `as_of` defaults to today in Asia/Amman (sync.ts:196); `covers_to` is
+    // INCLUSIVE, the way `rosterDays(from, to)` reads its range (`roster-day.ts:82-91`).
+    const coversFrom = query.as_of ?? today()
+    const coversTo = addBusinessDays(coversFrom, query.covers_days - 1)
+
+    // The two by-id checks run BEFORE anything is written (PD-305 — see the section
+    // comment): a foreign or unknown site, or a department outside it, is a 404 that
+    // wrote no row and no object.
+    const site = await loadSliceSite(query.site, ctx)
+    const departmentId =
+      query.department !== undefined
+        ? (await loadSliceDepartment(query.department, site.id, ctx)).id
+        : null
+
+    const contracts = await loadSliceContracts(ctx, site.id, departmentId, coversFrom, coversTo)
+    const contractIds = contracts.map((row) => row.employment_contract_id)
+    const dates: string[] = []
+    for (let date = coversFrom; date <= coversTo; date = addBusinessDays(date, 1)) dates.push(date)
+
+    // PD-118: the walk is phase 2's, read through `rosterDays()` — ONCE for the whole
+    // window. The suggested seconds come from that ONE result (`day.day_kind === 'work'
+    // ? day.roster_seconds : null` — `roster-day.ts:170-172`'s own derivation, verbatim):
+    // a second `suggestedSecondsFor()` fan-out would re-read the roster once per date,
+    // non-transactionally, and a roster edit between reads could put `kind: 'راحة'`
+    // beside `suggested_seconds: 43200` — the hash would then name a roster that never
+    // existed. One walk, one version.
+    const [roster, recordByContractDate] = await Promise.all([
+      rosterDays(contractIds, coversFrom, coversTo, 'payroll'),
+      loadSliceRecords(ctx, contractIds, coversFrom, coversTo),
+    ])
+
+    const rosterByContractDate = new Map(
+      roster.map((day) => [`${day.employment_contract_id}|${day.date}`, day]),
+    )
+    // PD-308: each row is built EXACTLY as `suggest.service.ts:123-136` builds a
+    // `SuggestedFillRow` — over the CONTRACTS, looking the walk up by (contract, date) —
+    // through this module's own verbatim copies of `deriveDayKind`/`hoursOf`
+    // (sync-support.ts), plus the slice's `date` and `version` (sync.ts:252-268). A rest
+    // day or public holiday is a row with `suggested_seconds: null`, and a day the roster
+    // does not cover is a `source: 'none'`/`kind: 'خارج الروستر'` row — KEPT, never
+    // dropped: a man whose day the roster does not cover is on the sheet with no
+    // suggestion, never absent from it («degrade, never refuse»).
+    //
+    // OUTSIDE EMPLOYMENT THERE IS NO ROW. `suggest` selects its contracts PER DATE
+    // (`suggest.service.ts:26-27`'s `effective_from <= date AND (effective_to IS NULL OR
+    // effective_to > date)`), so it answers no row for a (contract, date) before
+    // `effective_from` or on/after `effective_to` — and neither does the slice: the
+    // `continue` below skips exactly those pairs, which is also the only (contract, date)
+    // the walk itself can miss (`rostering_day()` expands the walk's full-month breakdown
+    // (0299:64-75 — `CROSS JOIN LATERAL jsonb_array_elements(w.breakdown)`), and the walk
+    // generates that breakdown one entry per day of each period clamped to the contract's
+    // employment (`0204:107-115` — `generate_series(GREATEST(period-01, effective_from),
+    // LEAST(period-end, effective_to - 1), '1 day')`)). Anything else the lookup misses
+    // gets the same `source: 'none'` row the online shape carries, so one (contract,
+    // date) inside employment is exactly one row.
+    const rosterDayRows: SliceRosterDay[] = []
+    for (const contract of contracts) {
+      for (const date of dates) {
+        if (
+          date < contract.effective_from ||
+          (contract.effective_to !== null && date >= contract.effective_to)
+        ) {
+          continue
+        }
+        const day = rosterByContractDate.get(`${contract.employment_contract_id}|${date}`) ?? null
+        const suggested = day !== null && day.day_kind === 'work' ? day.roster_seconds : null
+        const record = recordByContractDate.get(`${contract.employment_contract_id}|${date}`) ?? null
+        rosterDayRows.push({
+          employment_contract_id: contract.employment_contract_id,
+          person_id: contract.person_id,
+          name_ar: contract.person_name_ar,
+          suggested_seconds: suggested !== null ? { seconds: suggested } : null,
+          suggested_hours: suggested !== null ? hoursOf(suggested) : null,
+          kind: deriveDayKind(day?.day_kind ?? null, false, date),
+          pattern_code: day?.pattern_code ?? null,
+          source: day?.source ?? 'none',
+          record_id: record?.id ?? null,
+          date,
+          version: record?.version ?? null,
+        })
+      }
+    }
+
+    // `employees` is one row per PERSON, `contracts` one per CONTRACT (sync.ts:217-222) —
+    // both off the same ordered contract rows, so a person with two contracts in scope
+    // takes the FIRST one's job title and attendance type (the order `suggest` fills in).
+    const employees: SliceEmployee[] = []
+    const seenPersons = new Set<string>()
+    for (const contract of contracts) {
+      if (seenPersons.has(contract.person_id)) continue
+      seenPersons.add(contract.person_id)
+      employees.push({
+        person_id: contract.person_id,
+        name_ar: contract.person_name_ar,
+        job_no: contract.job_no,
+        job_title_ar: contract.job_title_name_ar,
+        attendance_type: contract.attendance_type,
+      })
+    }
+    const patternByContract = new Map<string, string>()
+    for (const day of roster) {
+      if (day.pattern_code !== null && !patternByContract.has(day.employment_contract_id)) {
+        patternByContract.set(day.employment_contract_id, day.pattern_code)
+      }
+    }
+    const sliceContracts: SliceContract[] = contracts.map((contract) => ({
+      employment_contract_id: contract.employment_contract_id,
+      person_id: contract.person_id,
+      department_id: contract.department_id,
+      site_id: contract.site_id,
+      department_name_ar: contract.department_name_ar,
+      // The pattern of the contract's FIRST roster day in the window that carries one
+      // (the walk returns contract-then-date order), else null.
+      pattern_code: patternByContract.get(contract.employment_contract_id) ?? null,
+      // No site-level totals-only profile exists in the tree this phase (carried-forward
+      // 32, STATUS.md — Cementra carries none): a declared false, NOT a column read, so
+      // nothing here invents a `site_profile` lookup against a column nothing populates.
+      times_unknown: false,
+    }))
+
+    const reasonCodes = await loadSliceReasonCodes(ctx)
+    // No `leave_*` table exists in the tree — `leave_type`/`leave_request`/`leave_balance`
+    // are phase 5's (docs/phases/README.md:53). The contract's shape is honoured; the
+    // data arrives with its phase (declared green-by-ruling in the falsifier's header).
+    const leaveDays: SliceLeaveDay[] = []
+
+    // PD-306: sha-256 over the canonical roster rows, sorted by contract id then date —
+    // the same roster hashes the same under two different slice ids, a changed roster
+    // does not. The explicit sort keeps the hash a function of the ROWS, never of one
+    // query's ORDER BY.
+    const canonical = rosterDayRows
+      .map((row) => [
+        row.employment_contract_id,
+        row.date,
+        row.kind,
+        row.pattern_code,
+        row.source,
+        row.suggested_seconds?.seconds ?? null,
+      ])
+      .toSorted((a, b) =>
+        a[0] === b[0]
+          ? String(a[1]).localeCompare(String(b[1]))
+          : String(a[0]).localeCompare(String(b[0])),
+      )
+    const rosterVersionHash = createHash('sha256').update(JSON.stringify(canonical)).digest('hex')
+
+    // The payload object is written FIRST: the slice row's `payload_key` REFERENCES
+    // `stored_object(key)`, so the bytes exist before the row that names them.
+    const sliceId = ulid()
+    const stored = await createLocalVolumeObjectStore().put({
+      bucket: 'sync-slices',
+      file: {
+        bytes: new TextEncoder().encode(
+          JSON.stringify({
+            employees,
+            contracts: sliceContracts,
+            roster_days: rosterDayRows,
+            reason_codes: reasonCodes,
+            leave_days: leaveDays,
+          }),
+        ),
+        contentType: 'application/json',
+        originalName: `${sliceId}.json`,
+      },
+      uploadedBy: ctx.principal.userAccountId,
+    })
+    // A single statement on `appPool()` — no transaction needed. The app role holds
+    // INSERT on this table through 0002's `ALTER DEFAULT PRIVILEGES … GRANT SELECT,
+    // INSERT, UPDATE, REFERENCES ON TABLES` (0305's own GRANT block revokes only
+    // DELETE/TRUNCATE, and the outbox's receipt INSERT — landed in this same file — is
+    // the running proof).
+    const { rows: inserted } = await appPool().query<{ generated_at: Date }>(
+      `INSERT INTO sync_reference_slice
+         (id, legal_entity_id, site_id, department_id, payload_key, roster_version_hash,
+          employee_count, covers_from, covers_to, issued_to)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULL)
+       RETURNING generated_at`,
+      [
+        sliceId,
+        ctx.principal.legalEntityId,
+        site.id,
+        departmentId,
+        stored.key,
+        rosterVersionHash,
+        employees.length,
+        coversFrom,
+        coversTo,
+      ],
+    )
+    const generatedAt = inserted[0]?.generated_at
+    if (!generatedAt) throw new Error('referenceSlice: the slice INSERT returned no generated_at')
+
+    // `legal_entity.sync_staleness_window_days`, read PER REQUEST (PD-181) — never
+    // `DEFAULT_STALENESS_WINDOW_DAYS`, which is a client-side fallback constant only.
+    const { rows: entityRows } = await appPool().query<{ sync_staleness_window_days: number }>(
+      'SELECT sync_staleness_window_days FROM legal_entity WHERE id = $1',
+      [ctx.principal.legalEntityId],
+    )
+    const stalenessWindowDays = entityRows[0]?.sync_staleness_window_days
+    if (stalenessWindowDays === undefined) {
+      throw new Error(`referenceSlice: no legal_entity row for id ${ctx.principal.legalEntityId}`)
+    }
+
+    const now = new Date()
+    const staleness = sliceStaleness(generatedAt, now, stalenessWindowDays)
+
+    return {
+      reference_slice_id: sliceId,
+      site_id: site.id,
+      department_id: departmentId,
+      covers_from: coversFrom,
+      covers_to: coversTo,
+      generated_at: generatedAt.toISOString(),
+      roster_version_hash: rosterVersionHash,
+      server_time: now.toISOString(),
+      age: staleness.age,
+      age_days: staleness.age_days,
+      staleness_window_days: stalenessWindowDays,
+      // PD-306: no column carries the warning age — it is the contract's constant.
+      warning_at_days: DEFAULT_STALENESS_WARNING_DAYS,
+      stale: staleness.stale,
+      employees,
+      contracts: sliceContracts,
+      roster_days: rosterDayRows,
+      reason_codes: reasonCodes,
+      leave_days: leaveDays,
+      // INV-9 in its offline form (sync.ts:365-373): over the FULL collections.
+      counts: {
+        employees: employees.length,
+        contracts: sliceContracts.length,
+        roster_days: rosterDayRows.length,
+        reason_codes: reasonCodes.length,
+        leave_days: leaveDays.length,
+      },
+    }
   }
 
   /**

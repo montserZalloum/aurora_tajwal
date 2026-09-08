@@ -11,10 +11,11 @@ import { api, type ApiError } from './client'
  * through `api.post` from outside React so it can run from a background trigger as well as
  * from T-11's button.
  *
- * BOTH ROUTES ARE UNLANDED (P3-T26 owns `reference-data`; `sync.service.ts:958` names T27 for
- * `status`; `tasks.md`'s T26 row lists both) — every call answers a 404 in the error envelope
- * today. The screens render a callout naming the owing task, exactly as T-7 does for its
- * queue GETs, and T-10 renders from the CACHE regardless (that is the whole point of it).
+ * `GET /sync/reference-data` LANDED under P3-T26 (8 Sep 2026, guard = T-10's
+ * `attendance_record.manage` OR T-11's `sync_status.read`, PD-305). `GET /sync/status` is
+ * still P3-T27's (PD-302) and answers a 404 in the error envelope today; T-11 renders a
+ * callout naming the owing task, and T-10 renders from the CACHE regardless (that is the
+ * whole point of it).
  *
  * Same shape as `./attendance.ts`, THE REFERENCE MODULE.
  */
@@ -79,10 +80,10 @@ export const SYNC_KEYS = KEYS
  * `GET /sync/reference-data?site=&department=&as_of=&covers_days=` —
  * `syncReferenceDataQuerySchema` (`sync.ts:192-199`). Disabled until a site is named.
  *
- * PD-294 PRECONDITION FOR P3-T26 (the route owner): `covers_days` is `z.int()` with no
- * `z.preprocess`, and a URL can only carry `'7'` — `safeParse({site, covers_days: '7'})` fails
- * today. The schema (or the controller) must coerce BEFORE the route is registered, exactly as
- * `gridQuerySchema.exceptions_only` does; this client keeps sending the string. The
+ * `covers_days` travels as the string `'7'`, and the schema's own `z.preprocess` (PD-300,
+ * added by P3-T26 before the route was registered) coerces it — this client keeps sending the
+ * string, exactly as `gridQuerySchema.exceptions_only`'s callers do. Every call cuts a FRESH
+ * slice row on the server (PD-306), so ask only when the screen needs one. The
  * caller decides when to ask (T-10 on mount and on «تحديث»; T-11 on its one-tap refresh) and
  * stores the answer in the cache (`pwa/cache.ts`) — this hook stores nothing itself.
  */

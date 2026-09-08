@@ -1,4 +1,5 @@
 import { NotFoundException } from '@nestjs/common'
+import { Dec, Hours, type AttendanceDayKind, type DayKind } from '@tajwal/contracts'
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import { scoped } from '../../kernel/iam/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
@@ -57,4 +58,78 @@ export function notFoundOn404(error: unknown): never {
     throw new NotFoundException(error.message)
   }
   throw error
+}
+
+/**
+ * `deriveDayKind` and `hoursOf` — VERBATIM copies of `operations/attendance/grid/
+ * grid-support.ts:93-105,127-171` (`roundedHours`, `hoursOf`, `isFriday`, `deriveDayKind`),
+ * down to the `date` parameter and the Friday → `جمعة` branch. They are copies and not
+ * imports for ONE reason only: `grid-support.ts` is not exported through
+ * `operations/attendance/index.ts`, and CONVENTIONS §1 lets no module reach into another
+ * module's internals (the same reason every helper above is a copy).
+ *
+ * THEY MUST NOT DRIFT FROM THE GRID'S. PD-308: a `SliceRosterDay` is BYTE-FOR-BYTE the row
+ * `POST /attendance/suggest` would answer for that contract and date, plus `date` and
+ * `version` — «a second offline shape for one computation is a second place for "a 12-hour
+ * shift suggests 12" to be lost» (sync.ts:240-244). So a Friday rest day is `جمعة` here
+ * exactly as it is online, and 43 200 s renders `'12'` unpadded, the same string
+ * inv-09's golden pins on the grid. An earlier revision of this file deviated on both
+ * points to match a first draft of the slice falsifier; the orchestrator corrected the
+ * falsifier, not the grid — if either helper ever needs to change, the change belongs to
+ * `grid-support.ts` first and is copied here, never the other way around.
+ */
+
+function roundedHours(seconds: number): string {
+  return Hours.fromSeconds(seconds).toDecimalHours().toDecimalPlaces(1, Dec.ROUND_HALF_UP).toString()
+}
+
+/** The same conversion for a quantity that is always present (a suggestion, never a blank). */
+export function hoursOf(seconds: number): string {
+  return roundedHours(seconds)
+}
+
+const FRIDAY = 5
+
+/** Whether a business date (`yyyy-MM-dd`) is a Friday. Not a timezone conversion — the
+ *  date is already an Asia/Amman civil date (CONVENTIONS §3, `rostering_day()`'s own
+ *  output) — so reading its day of week needs no pass through `platform/time.ts`. */
+function isFriday(date: string): boolean {
+  return new Date(`${date}T00:00:00Z`).getUTCDay() === FRIDAY
+}
+
+/** `GridCell.kind`/`SliceRosterDay.kind` for a roster day. `recordOutOfRoster` is kept
+ *  from the grid's own signature even though the slice always passes `false` (a
+ *  suggestion is the ROSTER's answer; no record need exist for one). */
+export function deriveDayKind(
+  rosterDayKind: DayKind | null,
+  recordOutOfRoster: boolean,
+  date: string,
+): AttendanceDayKind {
+  if (rosterDayKind === null || recordOutOfRoster) return 'خارج الروستر'
+  if (rosterDayKind === 'public_holiday') return 'عطلة رسمية'
+  if (rosterDayKind === 'rest') return isFriday(date) ? 'جمعة' : 'راحة'
+  return 'عمل'
+}
+
+/**
+ * The slice's age and the server's staleness verdict, in ONE pure function — the only
+ * place the arithmetic lives, so the route and the falsifier read the same rule.
+ *
+ * THE RULE (spec.md:417, §2.15's «degrade, never refuse»): `stale` is «OLDER THAN
+ * `staleness_window_days`», strictly — a slice exactly `window` days old is NOT stale.
+ * The client reads the same rule the same way (`app/src/pwa/staleness.ts:19-21`: «stale ⇔
+ * age > window … A slice exactly `window` days old is NOT stale»), recomputed locally from
+ * `generated_at` as days pass with no network — the ONE local derivation the design
+ * permits, since there is no server to ask. `age` is integer seconds like every other
+ * duration on the wire (CONVENTIONS §3, INV-5); a clock behind the row's own
+ * `generated_at` reads as zero, never negative.
+ */
+export function sliceStaleness(
+  generatedAt: Date,
+  now: Date,
+  stalenessWindowDays: number,
+): { age: { seconds: number }; age_days: number; stale: boolean } {
+  const seconds = Math.max(0, Math.floor((now.getTime() - generatedAt.getTime()) / 1000))
+  const ageDays = Math.floor(seconds / 86400)
+  return { age: { seconds }, age_days: ageDays, stale: ageDays > stalenessWindowDays }
 }

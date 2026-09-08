@@ -48,8 +48,9 @@ import type { ScreenDef } from '../../nav/screens'
  *   COHORT      `useCachedSlice(site, null)` — the slice's contracts, joined to its employees
  *               and roster days. The row unit is the CONTRACT (§2.12, sync.ts:217-221).
  *   REFRESH     on mount and on «تحديث الشريحة», if online: `GET /sync/reference-data` →
- *               `storeSlice(...)`. A 404 (route unlanded — P3-T26) or a rejected fetch draws a
- *               callout; the cache keeps rendering regardless. That is the whole point.
+ *               `storeSlice(...)`. A 404 (the server knows no such site — PD-305) or a
+ *               rejected fetch draws a callout; the cache keeps rendering regardless. That
+ *               is the whole point.
  *   SIGN-OFF    builds commands with `buildCaptureCommands(...)` and `enqueueCommands(...)` —
  *               NOTHING is posted from T-10 (spec.md:415 «outbox written first»).
  *
@@ -491,8 +492,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* The refresh fetch failed: the CACHE keeps rendering regardless (spec.md:486). */}
       {sliceQuery.isError && sliceQuery.error.status === 404 && (
-        <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="تحديث الشريحة من الخادم غير متاح بعد" className="shrink-0">
-          مسار <Code>reference-data</Code> لم يُنفَّذ على الخادم بعد (P3-T26) — يُعرض المحتوى المخزَّن على هذا الجهاز.
+        <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحديث الشريحة من الخادم" className="shrink-0">
+          الخادم لا يعرف موقع هذا الجهاز (<Code>404</Code>) — راجع «موقع هذا الجهاز» على شاشة المزامنة. يُعرض المحتوى المخزَّن على هذا الجهاز.
         </Callout>
       )}
       {sliceQuery.isError && sliceQuery.error.status === 0 && (

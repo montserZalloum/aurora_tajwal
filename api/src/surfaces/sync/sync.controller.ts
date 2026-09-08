@@ -1,5 +1,12 @@
-import { Body, Controller, Post, Req, Res } from '@nestjs/common'
-import { syncOutboxSchema, type SyncOutboxInput, type SyncOutboxReplayResponse } from '@tajwal/contracts'
+import { Body, Controller, Get, Post, Query, Req, Res } from '@nestjs/common'
+import {
+  syncOutboxSchema,
+  syncReferenceDataQuerySchema,
+  type SyncOutboxInput,
+  type SyncOutboxReplayResponse,
+  type SyncReferenceDataQuery,
+  type SyncReferenceSliceResponse,
+} from '@tajwal/contracts'
 import type { HttpRequest, HttpResponse } from '../../platform/http/http-request.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
@@ -8,12 +15,21 @@ import { createSyncService } from './index.js'
 import { writeContextFrom } from './sync-support.js'
 
 /**
- * `POST /api/sync/outbox` — the offline replay (§2.15, P3-T13). THE ONE ROUTE this module
- * registers this wave: `GET /sync/reference-data`, `GET /sync/status` and the three PD-145
- * daily-sheet routes are P3-T26/T27's, and a route with no spec behind it is how a control
- * ends up present, green and dead (PD-179) — so they stay off `SyncModule`'s controller list.
+ * `POST /api/sync/outbox` — the offline replay (§2.15, P3-T13) — and `GET
+ * /api/sync/reference-data` — the reference slice (§2.15:414, P3-T26). The slice landed
+ * behind the orchestrator's falsifier `test/gates/p3/reference-slice.spec.ts` (PD-179's
+ * «spec FIRST» satisfied rather than waived); `GET /sync/status` and the three PD-145
+ * daily-sheet routes remain P3-T27's and stay off this controller until their own
+ * falsifiers land.
  *
- * GUARDED BY `attendance.attendance_record.manage` OR `attendance.adjustment.create`
+ * THE SLICE'S GUARD is `attendance.attendance_record.manage` OR
+ * `attendance.sync_status.read`, OR-ed at the door exactly as the outbox's pair below is
+ * (`permission.guard.ts:137`, PD-305): T-10 holds the first and T-11 the second
+ * (`screens.ts:110-111`), and both call this route. `syncReferenceDataQuerySchema`'s own
+ * preprocessor coerces `covers_days=7` off the URL before Zod sees it (PD-300), the same
+ * shape `grid.controller.ts`'s `grid()` handler uses.
+ *
+ * THE OUTBOX IS GUARDED BY `attendance.attendance_record.manage` OR `attendance.adjustment.create`
  * (PD-187/PD-210/PD-211) — neither is new: both are T-10's/T-11's own codes, already rows in
  * `matrix.ts:282-284`, and `permission-coverage.spec.ts` goes red on any
  * `<module>.<entity>.<action>` string with no row there, which this lane may not edit. The two
@@ -40,6 +56,15 @@ import { writeContextFrom } from './sync-support.js'
  */
 @Controller('sync')
 export class SyncController {
+  @RequirePermission('attendance.attendance_record.manage', 'attendance.sync_status.read')
+  @Get('reference-data')
+  async referenceData(
+    @Query(zodBody(syncReferenceDataQuerySchema)) query: SyncReferenceDataQuery,
+    @Req() req: HttpRequest,
+  ): Promise<SyncReferenceSliceResponse> {
+    return await createSyncService().referenceSlice(requestScope(req), query)
+  }
+
   @RequirePermission('attendance.attendance_record.manage', 'attendance.adjustment.create')
   @Post('outbox')
   async outbox(

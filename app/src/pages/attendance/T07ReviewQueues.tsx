@@ -43,9 +43,8 @@ import type { ScreenDef } from '../../nav/screens'
  * from `packages/seed-data` (`QUEUE_KINDS`, `buildQueueItems`, `USERS`, `REASON_CODES`,
  * `SITES`, `ADVANCES`, `buildPunches`) is deleted, not commented out (CONVENTIONS §6).
  *
- * The two GET routes have no server controller yet — they are P3-T26's (PD-179). In
- * the real app they answer 404 until that task lands, rendered as an `ApiError`
- * callout with `messageAr` + trace id, never a crash.
+ * Both GET routes landed under P3-T26 (PD-179 satisfied by its falsifier). An error is
+ * still rendered as an `ApiError` callout with `messageAr` + trace id, never a crash.
  *
  * The rulings the wiring lives under (see `app/src/api/queues.ts`'s header):
  * PD-146 (twenty kinds, rail from the payload, `detector_shipped: false` greys a
@@ -392,7 +391,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
       )}
 
-      {/* Until P3-T26 lands the list routes this is the 404 answer — a callout, never a crash. */}
+      {/* Any error from the list read — a callout, never a crash. */}
       {listQuery.isError && (
         <Callout tone="red" title="تعذّر تحميل طابور المراجعة" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0 mb-3">
           {listQuery.error.messageAr || listQuery.error.messageEn || 'تعذّر الاتصال بالخادم'}

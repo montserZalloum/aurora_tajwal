@@ -28,11 +28,11 @@ import { api, type ApiError } from './client'
  * `app/test/render.test.tsx`'s bare mount (no `<QueryClientProvider>`, and
  * `enabled: hasProvider` keeps a bare mount from firing any fetch).
  *
- * THE TWO READS HAVE NO SERVER ROUTE YET. `GET /review-queue?…` and
- * `GET /review-queue/{id}` are P3-T26's (PD-179: a route ships only where an
- * api spec asserts it); in the real app they answer 404 until that task lands,
- * and the screen renders that as an `ApiError` callout with `messageAr` +
- * trace id, never a crash. The four POST actions
+ * BOTH READS LANDED under P3-T26 (8 Sep 2026; PD-179's «spec first» satisfied by
+ * `api/test/gates/p3/review-queue-reads.spec.ts`), behind `attendance.queue.manage`
+ * (PD-304). The URL strings this client sends (`page`, `age`, `overdue`) are coerced by
+ * `queueQuerySchema`'s own preprocessors (PD-303). An error still renders as an
+ * `ApiError` callout with `messageAr` + trace id, never a crash. The four POST actions
  * (`{id}/assign|defer|escalate|resolve`) are real routes today, all audited
  * and all behind the `Idempotency-Key` the client already sends on every POST
  * (queue.ts:496-507, CONVENTIONS §4).
@@ -148,7 +148,9 @@ export function useReviewQueue(
   return useQuery(
     {
       queryKey: KEYS.list(params),
-      queryFn: () => api.get<ReviewQueueListResponse>(`/review-queue${query ? `?${query}` : ''}`),
+      // A flat template, not a nested one: `wired-routes-exist.spec.ts`'s extractor reads the
+      // literal and a nested `${…}` inside it hid this route from the p1 gate (P3-T26).
+      queryFn: () => api.get<ReviewQueueListResponse>(query ? `/review-queue?${query}` : '/review-queue'),
       enabled: hasProvider,
     },
     client,

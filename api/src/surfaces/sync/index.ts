@@ -37,12 +37,13 @@ import type { WriteContext } from '../../platform/db/repository.js'
  * `ScopeContext` throws `MissingScopeContext` at 500 (`kernel/iam/index.ts`), which is not a
  * risk this route may run.
  *
- * `referenceSlice` and `status` are declared and NOT implemented (PD-179): `GET
- * /sync/reference-data` and `GET /sync/status` are P3-T26/T27's routes and neither is
- * registered on `SyncModule` today. They stay on this interface, throwing, for the same
- * reason `createDailySheetService()` throws whole — a control with no spec behind it is how
- * a route ends up present, green and dead, and the alternative (removing the methods) would
- * make the next lane redesign the interface instead of filling it in.
+ * `referenceSlice` is implemented (P3-T26, behind `reference-slice.spec.ts`'s falsifier);
+ * `status` is declared and NOT implemented (PD-179): `GET /sync/status` is P3-T27's route
+ * and is not registered on `SyncModule` today. It stays on this interface, throwing, for
+ * the same reason `createDailySheetService()` throws whole — a control with no spec
+ * behind it is how a route ends up present, green and dead, and the alternative
+ * (removing the method) would make the next lane redesign the interface instead of
+ * filling it in.
  */
 export interface SyncService {
   referenceSlice(
