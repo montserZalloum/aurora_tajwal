@@ -51,9 +51,11 @@ import {
  *
  * `SUGGESTED_SECONDS = 34_200` (9.5 h) and the edit `'6.5'` (23,400 s) are this file's own
  * inputs; the expected seconds of the edit are computed through `Hours.fromDecimalHours` —
- * the contract, not the code under test — never hand-typed. The stale scenario's generated_at
- * is 23 days before `NOW`, matching `t10.spec.tsx`'s choice for the same reason (unambiguous
- * against a 7-day window). Every command the builder returns is checked with
+ * the contract, not the code under test — never hand-typed. Ages are the SERVER's `age`
+ * (integer seconds on the response, `sync.ts:346-349`) — the verdict never reads
+ * `generated_at` against the device's clock (see `staleness.ts`); the stale scenario's 23
+ * days matches `t10.spec.tsx`'s choice for the same reason (unambiguous against a 7-day
+ * window). Every command the builder returns is checked with
  * `syncCommandSchema.safeParse` and the assembled batch with `syncOutboxSchema` — the contract
  * is the oracle for shape.
  */
@@ -90,38 +92,58 @@ function slice(overrides: Partial<SyncReferenceSliceResponse> = {}): SyncReferen
   }
 }
 
-function daysAgo(days: number, hours = 0): string {
-  return new Date(NOW.getTime() - (days * 86_400 + hours * 3_600) * 1000).toISOString()
+/** A slice whose SERVER-computed age is `days` days (+ `hours`) at the response. */
+function aged(days: number, hours = 0, rest: Partial<SyncReferenceSliceResponse> = {}): SyncReferenceSliceResponse {
+  const seconds = days * 86_400 + hours * 3_600
+  return slice({ age: { seconds }, age_days: days, ...rest })
+}
+/** The verdict as of the moment the response was received — no device time elapsed. */
+function at(s: SyncReferenceSliceResponse) {
+  return sliceVerdict(s, NOW.getTime(), NOW)
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════════════════
 // 1. the one permitted local derivation (sync.ts:309-311) — green by construction, guarded
 // ═══════════════════════════════════════════════════════════════════════════════════════════
 
-describe('sliceVerdict(): age recomputed from generated_at + the RESPONSE\'s window, never a client constant', () => {
+describe('sliceVerdict(): the server\'s age at the response plus the device\'s elapsed time, against the RESPONSE\'s window — never a client constant, never the device\'s absolute clock', () => {
   it('is fresh at exactly the window, stale one day past it (spec.md:417 «older than»)', () => {
-    expect(sliceVerdict(slice({ generated_at: daysAgo(7) }), NOW)).toMatchObject({ age_days: 7, stale: false })
-    expect(sliceVerdict(slice({ generated_at: daysAgo(8) }), NOW)).toMatchObject({ age_days: 8, stale: true })
+    expect(at(aged(7))).toMatchObject({ age_days: 7, stale: false })
+    expect(at(aged(8))).toMatchObject({ age_days: 8, stale: true })
   })
 
   it('reads the window off the slice — a 30-day window keeps a 9-day-old slice fresh, a 3-day window calls it stale', () => {
-    expect(sliceVerdict(slice({ generated_at: daysAgo(9), staleness_window_days: 30, warning_at_days: 20 }), NOW).stale).toBe(false)
-    expect(sliceVerdict(slice({ generated_at: daysAgo(9), staleness_window_days: 3, warning_at_days: 2 }), NOW).stale).toBe(true)
+    expect(at(aged(9, 0, { staleness_window_days: 30, warning_at_days: 20 })).stale).toBe(false)
+    expect(at(aged(9, 0, { staleness_window_days: 3, warning_at_days: 2 })).stale).toBe(true)
   })
 
   it('counts whole days: 6 days 23 hours is «6 days», on the fresh side of a 7-day window', () => {
-    expect(sliceVerdict(slice({ generated_at: daysAgo(6, 23) }), NOW)).toMatchObject({ age_days: 6, stale: false })
+    expect(at(aged(6, 23))).toMatchObject({ age_days: 6, stale: false })
+  })
+
+  it('grows with the time elapsed on the device SINCE THE RESPONSE WAS RECEIVED — a slice received 2 days old and held 6 days is 8 days old and stale', () => {
+    const received = NOW.getTime() - 6 * 86_400_000
+    expect(sliceVerdict(aged(2), received, NOW)).toMatchObject({ age_days: 8, stale: true })
+    // An ISO `stored_at` reads the same as epoch milliseconds (CachedSliceRow.stored_at).
+    expect(sliceVerdict(aged(2), new Date(received).toISOString(), NOW).age_days).toBe(8)
+  })
+
+  it('never uses the device\'s ABSOLUTE clock: a device whose clock is a month behind the server still answers the server\'s age', () => {
+    // generated_at is a month after this device's «now» — a clock nobody checked. Only the
+    // duration since receipt counts, and that is zero here.
+    const monthAgoDevice = new Date(NOW.getTime() - 30 * 86_400_000)
+    expect(sliceVerdict(aged(3, 0, { generated_at: NOW.toISOString() }), monthAgoDevice.getTime(), monthAgoDevice).age_days).toBe(3)
   })
 
   it('warns from warning_at_days up to the window, and not once stale (sync.ts:331-333)', () => {
-    expect(sliceVerdict(slice({ generated_at: daysAgo(4) }), NOW).warning).toBe(false)
-    expect(sliceVerdict(slice({ generated_at: daysAgo(5) }), NOW).warning).toBe(true)
-    expect(sliceVerdict(slice({ generated_at: daysAgo(7) }), NOW).warning).toBe(true)
-    expect(sliceVerdict(slice({ generated_at: daysAgo(8) }), NOW)).toMatchObject({ warning: false, stale: true })
+    expect(at(aged(4)).warning).toBe(false)
+    expect(at(aged(5)).warning).toBe(true)
+    expect(at(aged(7)).warning).toBe(true)
+    expect(at(aged(8))).toMatchObject({ warning: false, stale: true })
   })
 
   it('never overturns the server\'s own stale: true, whatever the local clock says', () => {
-    expect(sliceVerdict(slice({ generated_at: daysAgo(0), stale: true }), NOW).stale).toBe(true)
+    expect(at(aged(0, 0, { stale: true })).stale).toBe(true)
   })
 
   it('statusVerdict() applies the same rule to GET /sync/status\'s slice summary and answers null when the server issued none', () => {
@@ -134,7 +156,7 @@ describe('sliceVerdict(): age recomputed from generated_at + the RESPONSE\'s win
       server_time: NOW.toISOString(),
       latest_reference_slice: {
         reference_slice_id: SLICE_ID,
-        generated_at: daysAgo(10),
+        generated_at: '2026-08-16T15:00:00+03:00',
         roster_version_hash: 'H',
         covers_from: DATE,
         covers_to: DATE,
@@ -145,8 +167,8 @@ describe('sliceVerdict(): age recomputed from generated_at + the RESPONSE\'s win
       staleness_window_days: 9,
       warning_at_days: 6,
     }
-    expect(statusVerdict(status, NOW)).toMatchObject({ age_days: 10, stale: true, staleness_window_days: 9 })
-    expect(statusVerdict({ ...status, latest_reference_slice: null }, NOW)).toBeNull()
+    expect(statusVerdict(status, NOW.getTime(), NOW)).toMatchObject({ age_days: 10, stale: true, staleness_window_days: 9 })
+    expect(statusVerdict({ ...status, latest_reference_slice: null }, NOW.getTime(), NOW)).toBeNull()
   })
 })
 
@@ -161,15 +183,15 @@ describe('readSlice() serves a stale slice rather than withholding the cohort (P
   })
 
   it('answers the slice, and the verdict on it is stale — the SCREEN degrades, the STORE does not refuse', async () => {
-    await storeSlice(slice({ generated_at: daysAgo(23), age_days: 23, age: { seconds: 23 * 86_400 }, stale: true }))
+    await storeSlice(aged(23, 0, { stale: true }))
     const cached = await readSlice('JPMC')
     expect(cached, 'a stale slice must still be served').not.toBeNull()
-    expect(sliceVerdict(cached!.slice, NOW)).toMatchObject({ age_days: 23, stale: true })
+    expect(sliceVerdict(cached!.slice, cached!.stored_at)).toMatchObject({ age_days: 23, stale: true })
   })
 
   it('prefers the slice with the later generated_at, whatever order they were stored in', async () => {
-    await storeSlice(slice({ reference_slice_id: 'S-NEW', generated_at: daysAgo(1) }))
-    await storeSlice(slice({ reference_slice_id: 'S-OLD', generated_at: daysAgo(20) }))
+    await storeSlice(slice({ reference_slice_id: 'S-NEW', generated_at: '2026-08-25T15:00:00+03:00' }))
+    await storeSlice(slice({ reference_slice_id: 'S-OLD', generated_at: '2026-08-06T15:00:00+03:00' }))
     expect((await readSlice('JPMC'))?.reference_slice_id).toBe('S-NEW')
   })
 
@@ -285,6 +307,12 @@ describe('buildCaptureCommands(): the outbox payload PD-140 shaped, and the stal
       expect(parsed.success, `command does not parse: ${JSON.stringify(parsed.success ? null : parsed.error.issues)}`).toBe(true)
     }
     expect(syncOutboxSchema.safeParse({ device_client_id: 'pwa-degrade-test', commands }).success).toBe(true)
+  })
+
+  it('refuses to build a command the contract refuses — a text over 24 h or negative throws rather than poisoning the outbox', () => {
+    expect(() => build([{ employment_contract_id: CONTRACT_A, hours_text: '25', suggested_seconds: null }], false)).toThrow(/syncCommandSchema/)
+    expect(() => build([{ employment_contract_id: CONTRACT_A, hours_text: '-3', suggested_seconds: null }], false)).toThrow(/syncCommandSchema/)
+    expect(build([{ employment_contract_id: CONTRACT_A, hours_text: '24', suggested_seconds: null }], false)).toHaveLength(2)
   })
 
   it('never throws on a stale slice — capture always works (PRD §7.2)', () => {

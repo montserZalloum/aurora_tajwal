@@ -622,8 +622,13 @@ function declaredTargetHeight(element: Element): number | null {
 const TOUCH_MIN_PX = 44
 
 describe('touch targets survive the wiring (screens.md:24,108; PRD.md:2061; DS-54) — a regression guard, not a gap', () => {
-  it('keeps the sign-off action and every hours cell at ≥44px, against today\'s local rows', () => {
+  it('keeps the sign-off action and every hours cell at ≥44px, against the slice\'s real rows', async () => {
+    // Served and awaited (P3-T19): the wired screen's rows come from the cached slice, a
+    // store read — measuring before it lands would measure the loading placeholder.
+    serveSlice(FRESH_SCENARIO)
     const { container } = mount()
+    await waitForSliceRequest()
+    await waitFor(() => rowFor(EMP_A_NAME))
 
     // `Button touch` renders `min-h-[44px]` (ui/Button.tsx:29); T10OfflineCapture.tsx:177
     // passes `touch` on the sign-off action already — this is largely true today and is

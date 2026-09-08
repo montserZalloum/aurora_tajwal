@@ -77,7 +77,12 @@ export const SYNC_KEYS = KEYS
 
 /**
  * `GET /sync/reference-data?site=&department=&as_of=&covers_days=` —
- * `syncReferenceDataQuerySchema` (`sync.ts:192-199`). Disabled until a site is named. The
+ * `syncReferenceDataQuerySchema` (`sync.ts:192-199`). Disabled until a site is named.
+ *
+ * PD-294 PRECONDITION FOR P3-T26 (the route owner): `covers_days` is `z.int()` with no
+ * `z.preprocess`, and a URL can only carry `'7'` — `safeParse({site, covers_days: '7'})` fails
+ * today. The schema (or the controller) must coerce BEFORE the route is registered, exactly as
+ * `gridQuerySchema.exceptions_only` does; this client keeps sending the string. The
  * caller decides when to ask (T-10 on mount and on «تحديث»; T-11 on its one-tap refresh) and
  * stores the answer in the cache (`pwa/cache.ts`) — this hook stores nothing itself.
  */
@@ -106,6 +111,9 @@ export function useReferenceSlice(
 /**
  * `GET /sync/status?device_client_id=&since=&limit=` — `syncStatusQuerySchema`
  * (`sync.ts:653-660`). Disabled until the device id is known (`pwa/device.ts`).
+ *
+ * PD-294 PRECONDITION FOR P3-T27: `limit` is `z.int()` with no coercion; this hook never
+ * sends it today, but the day it does the route must already coerce it.
  */
 export function useSyncStatus(
   params: SyncStatusParams,

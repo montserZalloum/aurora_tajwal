@@ -1,123 +1,441 @@
-import { useState } from 'react'
-import { CloudOff, Wifi, CheckCheck, Users, Inbox, Sparkles, RotateCcw, Lock, AlertTriangle, ListChecks, HardDriveDownload, KeyRound, DatabaseZap } from 'lucide-react'
-import { Page, Control, ControlSelect } from '../../ui/Page'
+import { useEffect, useMemo, useState } from 'react'
+import { ulid } from 'ulid'
+import {
+  CloudOff, Wifi, CheckCheck, Users, Inbox, Sparkles, RotateCcw, Lock, AlertTriangle,
+  ListChecks, HardDriveDownload, KeyRound, DatabaseZap, RefreshCcw,
+} from 'lucide-react'
+import { Hours, MANUAL_ENTRY_MAX_SECONDS } from '@tajwal/contracts'
+import type { AttendanceDayKind, SecondsObject } from '@tajwal/contracts'
+import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge, StatusDot } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
-import { Segmented } from '../../ui/Tabs'
-import { Input } from '../../ui/Field'
+import { Field, Input, Textarea } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
+import { cn } from '../../lib/utils'
+import { fmtDate, fmtDateTime, dayOfWeekAr } from '../../lib/format'
+import { useReferenceSlice } from '../../api/sync'
+import {
+  ammanDate,
+  buildCaptureCommands,
+  effectiveNow,
+  effectiveSiteId,
+  enqueueCommands,
+  sliceVerdict,
+  storeSlice,
+  useCachedSlice,
+  useDevice,
+  useNow,
+  useOnline,
+  useOutbox,
+  useOutboxDepth,
+  usePendingSheetCount,
+  type CaptureRowInput,
+} from '../../pwa'
 import type { ScreenDef } from '../../nav/screens'
-import { SITES } from '../../data/core'
-import { employeesByDept } from '../../data/employees'
-import { fmtDate, dayOfWeekAr } from '../../lib/format'
-import { seeded } from '../../lib/utils'
 
-// ── screen scope — Shidiya: 4.5-hour drive, «ما فيها بث» (PRD §7.2) ─────────
-const SITE = SITES.find((s) => s.id === 'JPMC')!
-const TODAY = '2026-08-26'
-const ROSTER_SYNCED_AT = '2026-08-26 06:10'
+/**
+ * T-10 «الالتقاط دون اتصال» — the supervisor's working surface where «ما فيها بث»
+ * (spec.md §2.15, §5's T-10/T-11 row; PRD §7.2; sync.ts:202-268). WIRED (P3-T19, lane A).
+ *
+ * EVERYTHING renders from the device's own stores — the Dexie `cache` (the reference slice,
+ * disposable) and the Dexie `outbox` (sacred) — never from `packages/seed-data`:
+ *
+ *   SITE        `effectiveSiteId(useDevice())` — shown, not picked (provisioning sets it on
+ *               T-11). No `GET /api/sites` on this screen.
+ *   COHORT      `useCachedSlice(site, null)` — the slice's contracts, joined to its employees
+ *               and roster days. The row unit is the CONTRACT (§2.12, sync.ts:217-221).
+ *   REFRESH     on mount and on «تحديث الشريحة», if online: `GET /sync/reference-data` →
+ *               `storeSlice(...)`. A 404 (route unlanded — P3-T26) or a rejected fetch draws a
+ *               callout; the cache keeps rendering regardless. That is the whole point.
+ *   SIGN-OFF    builds commands with `buildCaptureCommands(...)` and `enqueueCommands(...)` —
+ *               NOTHING is posted from T-10 (spec.md:415 «outbox written first»).
+ *
+ * THE VERDICT'S CLOCK: the server's own `age` at the response plus the time elapsed on this
+ * device since it stored the slice (`staleness.ts` — the tablet's clock supplies a duration
+ * only, never an instant: «a device that has been off the network for ten days is a device
+ * whose clock nobody has checked», sync.ts:300-306). The slice's own `stale` is never
+ * overturned. PAST THE WINDOW, CAPTURE
+ * STILL WORKS — what degrades is the fill: greyed with its age, never pre-applied, and the
+ * record is «يدوي» (PRD.md:2276 verbatim; sync.ts:316-321).
+ */
 
-type CaptureRow = {
-  jobNo: string
+/** A day cannot pay more than a day (record.ts:286-288) — the bound a typed hours text is
+ *  checked against, as an `Hours` comparison so no number ever meets a duration. */
+const MAX_DAILY_HOURS = Hours.fromSeconds(MANUAL_ENTRY_MAX_SECONDS)
+
+/** Every covered day from covers_from to covers_to, inclusive — UTC stepping on date
+ *  strings, never local-midnight arithmetic. */
+function coveredDays(from: string, to: string): string[] {
+  const days: string[] = []
+  const start = Date.parse(`${from}T00:00:00Z`)
+  const end = Date.parse(`${to}T00:00:00Z`)
+  if (Number.isNaN(start) || Number.isNaN(end) || start > end) return []
+  for (let t = start; t <= end; t += 86_400_000) {
+    days.push(new Date(t).toISOString().slice(0, 10))
+  }
+  return days
+}
+
+type SheetRow = {
+  contractId: string
+  personId: string
   name: string
-  jobTitle: string
-  attendanceType: string
-  suggested: number
-  hours: number
-  status: 'مقترح' | 'معدّل'
-  exceptionType: string | null
-  note: string
+  jobNo: string
+  jobTitle: string | null
+  patternCode: string | null
+  /** What the slice SHOWED for this (contract, date) — or null, which IS an answer (§2.10). */
+  suggestedSeconds: SecondsObject | null
+  /** The suggestion text AS THE SLICE SENT IT — never recomputed from seconds. */
+  suggestedHours: string | null
+  dayKind: AttendanceDayKind | null
+  /** An approved leave day renders «إجازة معتمدة» read-only and produces no command. */
+  onLeave: boolean
 }
 
-/** Cached roster slice → suggested fill, per §7.2's read-only reference-data list. */
-function buildBaseRows(dept: string): CaptureRow[] {
-  const rnd = seeded(dept.length * 97 + dept.charCodeAt(0) * 7)
-  return employeesByDept(SITE.id, dept).map((e) => {
-    const suggested = e.attendanceType === 'شفتات' ? 12 : e.attendanceType === 'مقطوع' ? 10 : 8
-    const r = rnd()
-    let hours = suggested
-    let exceptionType: string | null = null
-    if (r < 0.06) { hours = 0; exceptionType = 'غياب' }
-    else if (r < 0.10) { hours = +(suggested / 2).toFixed(1); exceptionType = 'نصف يوم' }
-    else if (r < 0.14) { hours = suggested; exceptionType = 'إجازة معتمدة' }
-    else if (r < 0.19) { hours = Math.max(0, suggested - 2); exceptionType = 'مغادرة مبكرة' }
-    return {
-      jobNo: e.jobNo, name: e.name, jobTitle: e.jobTitle, attendanceType: e.attendanceType,
-      suggested, hours, status: exceptionType ? 'معدّل' : 'مقترح', exceptionType, note: '',
-    }
-  })
+/** 'empty' = nothing recorded (INV-7's blank); 'invalid' = a text `Hours` refuses. */
+type ParsedHours = Hours | 'invalid' | 'empty'
+type RowStatus = 'suggested' | 'manual' | 'empty' | 'invalid' | 'leave'
+
+/** The PRE-FILL is derived, not stored: FRESH slice ⇒ the field starts on the slice's own
+ *  suggested_hours text; STALE ⇒ it starts EMPTY (PRD.md:2276); a leave day stays blank. */
+function defaultHoursText(row: SheetRow, fresh: boolean): string {
+  return fresh && !row.onLeave && row.suggestedHours !== null ? row.suggestedHours : ''
 }
-
-type OutboxSheet = { id: string; department: string; date: string; headcount: number; totalHours: number; exceptions: number; capturedAt: string }
-
-const SEED_OUTBOX: OutboxSheet[] = [
-  { id: 'OUT-1', department: 'السلامة العامة', date: '2026-08-24', headcount: 31, totalHours: 356, exceptions: 3, capturedAt: '2026-08-24 18:40' },
-  { id: 'OUT-2', department: 'التعدين — شفت B', date: '2026-08-25', headcount: 48, totalHours: 552, exceptions: 5, capturedAt: '2026-08-25 18:52' },
-]
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [dept, setDept] = useState(SITE.departments[0])
-  const [isOnline, setIsOnline] = useState(false)
-  const [overrides, setOverrides] = useState<Record<string, Partial<CaptureRow>>>({})
-  const [signedDepts, setSignedDepts] = useState<Set<string>>(new Set())
-  const [outbox, setOutbox] = useState<OutboxSheet[]>(SEED_OUTBOX)
+  const online = useOnline()
+  const device = useDevice()
+  const site = effectiveSiteId(device)
+  /** undefined = the tablet is still reading its own disk; null = it holds no slice. */
+  const cached = useCachedSlice(site, null)
+  const slice = cached?.slice ?? null
+
+  // The refresh path — the cache is the render source; a successful fetch is STORED and the
+  // live query above re-renders. The hook stores nothing itself (api/sync.ts:82-83).
+  const sliceQuery = useReferenceSlice({ site, coversDays: 7 }, { enabled: online })
+  useEffect(() => {
+    const data = sliceQuery.data
+    if (data) void storeSlice(data)
+  }, [sliceQuery.data])
+
+  // The server's age at the response PLUS what elapsed on this device since it stored it
+  // (staleness.ts) — so a tablet ten days out sees the age cross the window at the site.
+  const now = useNow()
+  const verdict = useMemo(
+    () => (cached ? sliceVerdict(cached.slice, cached.stored_at, now) : null),
+    [cached, now],
+  )
+
+  // «Today» in Asia/Amman by the SERVER's clock as this device best knows it (server_time of
+  // the slice plus what elapsed here since it was stored) — a tablet whose own clock is a day
+  // off must not file a sheet under the wrong date. With no slice, the device's clock is all
+  // there is.
+  const today = ammanDate(cached ? effectiveNow(cached.slice.server_time, cached.stored_at, now) : now)
+  const coveredDayList = useMemo(() => (slice ? coveredDays(slice.covers_from, slice.covers_to) : []), [slice])
+  // Today is ALWAYS offered, covered or not: a tablet past its slice's coverage still has a
+  // sheet to sign today — it simply has no suggestion for it (found in review: the old
+  // fallback to covers_to filed every capture under the slice's last day, silently).
+  const days = useMemo(
+    () => (coveredDayList.includes(today) ? coveredDayList : [...coveredDayList, today]),
+    [coveredDayList, today],
+  )
+  const [pickedDay, setPickedDay] = useState<string | null>(null)
+  const sheetDate = pickedDay !== null && days.includes(pickedDay) ? pickedDay : today
+  const dayCovered = coveredDayList.includes(sheetDate)
+
+  // The department picker sends IDS (PD-286): the slice carries (id, name_ar) pairs offline.
+  const departments = useMemo(() => {
+    if (!slice) return []
+    const seen = new Map<string, string>()
+    for (const contract of slice.contracts) {
+      if (!seen.has(contract.department_id)) seen.set(contract.department_id, contract.department_name_ar)
+    }
+    return [...seen.entries()].map(([id, nameAr]) => ({ id, nameAr }))
+  }, [slice])
+  const [pickedDept, setPickedDept] = useState<string | null>(null)
+  const departmentId =
+    pickedDept !== null && departments.some((d) => d.id === pickedDept)
+      ? pickedDept
+      : (departments[0]?.id ?? null)
+  const departmentName = departments.find((d) => d.id === departmentId)?.nameAr ?? null
+
+  const rows = useMemo<SheetRow[]>(() => {
+    if (!slice || departmentId === null) return []
+    const out: SheetRow[] = []
+    for (const contract of slice.contracts) {
+      if (contract.department_id !== departmentId) continue
+      const employee = slice.employees.find((e) => e.person_id === contract.person_id)
+      const rosterDay = slice.roster_days.find(
+        (d) => d.employment_contract_id === contract.employment_contract_id && d.date === sheetDate,
+      )
+      out.push({
+        contractId: contract.employment_contract_id,
+        personId: contract.person_id,
+        name: employee?.name_ar ?? contract.person_id,
+        jobNo: employee?.job_no ?? '—',
+        jobTitle: employee?.job_title_ar ?? null,
+        patternCode: contract.pattern_code,
+        suggestedSeconds: rosterDay?.suggested_seconds ?? null,
+        suggestedHours: rosterDay?.suggested_hours ?? null,
+        dayKind: rosterDay?.kind ?? null,
+        onLeave: slice.leave_days.some(
+          (l) => l.person_id === contract.person_id && l.date === sheetDate,
+        ),
+      })
+    }
+    return out
+  }, [slice, departmentId, sheetDate])
+
+  // The hours field's state is the TEXT the supervisor typed, per contract id — never a
+  // parsed number. Conversion happens once, at sign-off, through Hours.fromDecimalHours.
+  // One bucket per (department, date), ALL kept: switching department or day and back
+  // finds the typing where it was left, and a refreshed slice (a new generated_at) never
+  // wipes what was typed — a typed value is «يدوي» whatever the roster now says (found in
+  // review: one bucket keyed on the slice lost the other department's typing on the first
+  // keystroke, and a refresh pre-filled suggestions over the supervisor's numbers).
+  const bucketKey = `${departmentId ?? 'no-dept'}|${sheetDate}`
+  type Bucket = { fresh: boolean; texts: Record<string, string> }
+  const [buckets, setBuckets] = useState<Record<string, Bucket>>({})
+  const staleNow = verdict !== null && verdict.stale
+  // The pre-fill decision is taken ONCE per bucket, when the sheet is first shown: a slice
+  // that crosses the window while the supervisor is reviewing a pre-filled sheet does not
+  // blank the rows under him (the record is still filed as the verdict stands at sign-off).
+  // Opened here, during render, the documented way to derive state from a prop change.
+  if (verdict !== null && buckets[bucketKey] === undefined) {
+    setBuckets((prev) => (prev[bucketKey] ? prev : { ...prev, [bucketKey]: { fresh: !staleNow, texts: {} } }))
+  }
+  const bucket = buckets[bucketKey]
+  const activeTexts = bucket?.texts ?? null
+  const fresh = bucket?.fresh ?? !staleNow
+  const textFor = (row: SheetRow): string => activeTexts?.[row.contractId] ?? defaultHoursText(row, fresh)
+  function setText(contractId: string, value: string) {
+    setBuckets((prev) => {
+      const current = prev[bucketKey] ?? { fresh, texts: {} }
+      return { ...prev, [bucketKey]: { ...current, texts: { ...current.texts, [contractId]: value } } }
+    })
+  }
+
+  const parsedHours = useMemo(() => {
+    const map = new Map<string, ParsedHours>()
+    for (const row of rows) {
+      const text = (activeTexts?.[row.contractId] ?? defaultHoursText(row, fresh)).trim()
+      if (text === '') {
+        map.set(row.contractId, 'empty')
+        continue
+      }
+      try {
+        const hours = Hours.fromDecimalHours(text)
+        map.set(
+          row.contractId,
+          hours.isNegative() || hours.cmp(MAX_DAILY_HOURS) > 0 ? 'invalid' : hours,
+        )
+      } catch {
+        map.set(row.contractId, 'invalid')
+      }
+    }
+    return map
+  }, [rows, activeTexts, fresh])
+
+  function statusOf(row: SheetRow): RowStatus {
+    if (row.onLeave) return 'leave'
+    const parsed = parsedHours.get(row.contractId) ?? 'empty'
+    if (parsed === 'empty') return 'empty'
+    if (parsed === 'invalid') return 'invalid'
+    // Untouched fresh suggestion ⇒ «مقترح»; typed/edited — or ANY typed value on a stale
+    // slice — ⇒ «يدوي» (sync.ts:317-319). «معدّل» is not a SOURCE_FLAGS value (enums.ts:150)
+    // and appears nowhere on this screen.
+    if (fresh && row.suggestedSeconds !== null && parsed.seconds === row.suggestedSeconds.seconds) {
+      return 'suggested'
+    }
+    return 'manual'
+  }
+
+  // ── the outbox-derived state: lock and KPIs are the SAME rows T-11 renders ──────────────
+  const outboxRows = useOutbox()
+  const outboxDepthValue = useOutboxDepth()
+  const pendingSheetCountValue = usePendingSheetCount()
+  // LOCKED = the outbox already holds a sheet_sign for this (department, date) — derived,
+  // never a local Set, so a restart or another tab cannot unlock what was signed.
+  const locked = (outboxRows ?? []).some(
+    (r) =>
+      r.command.kind === 'sheet_sign' &&
+      r.command.department_id === departmentId &&
+      r.command.sheet_date === sheetDate,
+  )
+  const pendingSheetRows = (outboxRows ?? []).flatMap((r) =>
+    r.command.kind === 'sheet_sign' ? [{ key: r.command.idempotency_key, command: r.command, enqueuedAt: r.enqueued_at }] : [],
+  )
+
+  let editedCount = 0
+  let invalidCount = 0
+  const validHours: Hours[] = []
+  for (const row of rows) {
+    const parsed = parsedHours.get(row.contractId) ?? 'empty'
+    if (parsed === 'invalid') invalidCount += 1
+    else if (parsed !== 'empty') {
+      validHours.push(parsed)
+      if (statusOf(row) === 'manual') editedCount += 1
+    }
+  }
+  // Σ through the value type, rendered as the decimal STRING — no reduce over numbers (INV-5).
+  const totalHoursText = Hours.sum(validHours).toDecimalHours().toString()
+
+  // At least ONE recorded row: a stale slice pre-fills nothing, and signing an all-empty sheet
+  // would lock the department for the shift with nobody's day on it (found in review).
+  const signOffReady =
+    slice !== null && departmentId !== null && !locked && invalidCount === 0 && validHours.length > 0
+
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [signNote, setSignNote] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [signError, setSignError] = useState<string | null>(null)
   const [justQueued, setJustQueued] = useState(false)
+  useEffect(() => {
+    if (!justQueued) return
+    const t = setTimeout(() => setJustQueued(false), 4000)
+    return () => clearTimeout(t)
+  }, [justQueued])
 
-  const baseRows = buildBaseRows(dept)
-  const rows: CaptureRow[] = baseRows.map((r) => ({ ...r, ...overrides[r.jobNo] }))
-  const locked = signedDepts.has(dept)
+  async function confirmSignOff() {
+    // Re-entry guard: a double tap must not enqueue the sheet twice (found in review).
+    if (!slice || !departmentId || !verdict || submitting) return
+    setSubmitting(true)
+    setSignError(null)
+    try {
+      const captureRows: CaptureRowInput[] = rows.map((row) => ({
+        employment_contract_id: row.contractId,
+        hours_text: row.onLeave ? null : (textFor(row).trim() || null),
+        suggested_seconds: row.suggestedSeconds,
+      }))
+      const commands = buildCaptureCommands({
+        slice: { reference_slice_id: slice.reference_slice_id },
+        department_id: departmentId,
+        sheet_date: sheetDate,
+        rows: captureRows,
+        captured_at: new Date().toISOString(),
+        stale: verdict.stale,
+        signed_by: null,
+        note: signNote.trim() || null,
+        newKey: ulid,
+      })
+      // The outbox is written FIRST and nothing is posted from here (spec.md:415).
+      await enqueueCommands(commands)
+      setConfirmOpen(false)
+      setSignNote('')
+      setJustQueued(true)
+    } catch (error) {
+      // The store refused (quota, a closed database, a duplicate key): the modal stays open
+      // and says so — a supervisor must never wonder whether the sheet was saved.
+      setSignError(error instanceof Error ? error.message : String(error))
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
-  const editedCount = rows.filter((r) => r.status === 'معدّل').length
-  const totalHours = rows.reduce((s, r) => s + r.hours, 0)
-
-  function patch(jobNo: string, p: Partial<CaptureRow>) {
-    if (locked) return
-    setOverrides((prev) => ({ ...prev, [jobNo]: { ...prev[jobNo], ...p, status: 'معدّل' } }))
-  }
-  function resetRow(jobNo: string, suggested: number) {
-    if (locked) return
-    setOverrides((prev) => ({ ...prev, [jobNo]: { hours: suggested, status: 'مقترح', exceptionType: null } }))
-  }
-  function onDeptChange(d: string) {
-    setDept(d)
-    setOverrides({})
-  }
-  function confirmSignOff() {
-    setOutbox((prev) => [
-      { id: `OUT-${prev.length + 1}`, department: dept, date: TODAY, headcount: rows.length, totalHours: +totalHours.toFixed(1), exceptions: editedCount, capturedAt: '2026-08-26 13:15' },
-      ...prev,
-    ])
-    setSignedDepts((prev) => new Set(prev).add(dept))
-    setConfirmOpen(false)
-    setJustQueued(true)
-    setTimeout(() => setJustQueued(false), 3000)
-  }
-
-  const cols: Col<CaptureRow>[] = [
+  const cols: Col<SheetRow>[] = [
     { key: 'i', header: '#', width: '32px', align: 'center', render: (_r, i) => <span className="text-slate-400">{i + 1}</span> },
-    { key: 'emp', header: 'الموظف', render: (r) => (
-      <div><div className="font-bold text-slate-800">{r.name}</div><div className="text-[11px] text-slate-500">{r.jobTitle} — <Code>{r.jobNo}</Code></div></div>
-    ) },
-    { key: 'sug', header: 'المقترح', align: 'center', render: (r) => <span className="flex items-center justify-center gap-1"><Sparkles className="w-3 h-3 text-amber-500" /><Num value={r.suggested} kind="hours" suffix="h" tone="muted" /></span> },
-    { key: 'hours', header: 'الساعات المسجَّلة', align: 'center', width: '150px', render: (r) => (
-      <Input type="number" step="0.5" numeric disabled={locked}
-        className="min-h-[44px] w-24 mx-auto text-center text-sm font-bold"
-        value={r.hours} onChange={(e) => patch(r.jobNo, { hours: parseFloat(e.target.value) || 0 })} />
-    ) },
-    { key: 'status', header: 'الحالة', align: 'center', render: (r) => r.status === 'مقترح'
-      ? <Badge tone="slate">مطابق للمقترح</Badge>
-      : <Badge tone="blue">{r.exceptionType ?? 'معدّل يدوياً'}</Badge> },
-    { key: 'quick', header: 'إجراء سريع', align: 'center', width: '210px', render: (r) => (
-      <div className="flex items-center justify-center gap-1.5">
-        <Button touch variant="secondary" disabled={locked} className="!px-2.5 text-[11px]" onClick={() => patch(r.jobNo, { hours: 0, exceptionType: 'غياب' })}>غياب</Button>
-        <Button touch variant="secondary" disabled={locked} className="!px-2.5 text-[11px]" onClick={() => patch(r.jobNo, { hours: +(r.suggested / 2).toFixed(1), exceptionType: 'نصف يوم' })}>نصف يوم</Button>
-        <Button touch variant="ghost" disabled={locked || r.status === 'مقترح'} className="!px-2.5 text-[11px]" icon={<RotateCcw className="w-3.5 h-3.5" />} onClick={() => resetRow(r.jobNo, r.suggested)}>استعادة</Button>
-      </div>
-    ) },
+    {
+      key: 'emp', header: 'الموظف', render: (r) => (
+        <div>
+          <div className="font-bold text-slate-800">{r.name}</div>
+          <div className="text-[11px] text-slate-500">
+            {r.jobTitle ?? '—'} — <Code>{r.jobNo}</Code>
+            {/* sync.ts:227-229 — the pattern the suggestion came from, so «why does it say
+                9.5» is answerable with no network. */}
+            {r.patternCode !== null && <> · <Code>{r.patternCode}</Code></>}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'sug', header: 'المقترح', align: 'center', render: (r) => {
+        if (r.suggestedHours === null) {
+          // §2.10: null IS the answer on a راحة / عطلة رسمية day — «—», no pre-fill, and the
+          // kind badge explains the null rather than a number inventing one.
+          return (
+            <span className="flex items-center justify-center gap-1.5">
+              <span className="text-slate-400">—</span>
+              {r.dayKind !== null && r.dayKind !== 'عمل' && <Badge tone="slate">{r.dayKind}</Badge>}
+            </span>
+          )
+        }
+        const stale = verdict?.stale ?? false
+        return (
+          <span className="flex flex-col items-center gap-0.5">
+            <span className={cn('flex items-center justify-center gap-1', stale && 'opacity-60')}>
+              <Sparkles className="w-3 h-3 text-amber-500" />
+              <Num value={r.suggestedHours} kind="hours" tone={stale ? 'muted' : 'plain'} />
+            </span>
+            {stale && (
+              <span className="text-[9px] text-slate-400">
+                مقترح قبل <Num value={verdict?.age_days ?? 0} kind="int" /> يوماً
+              </span>
+            )}
+          </span>
+        )
+      },
+    },
+    {
+      key: 'hours', header: 'الساعات المسجَّلة', align: 'center', width: '150px', render: (r) => {
+        if (r.onLeave) return <Badge tone="emerald">إجازة معتمدة</Badge>
+        const parsed = parsedHours.get(r.contractId) ?? 'empty'
+        return (
+          <div className="flex flex-col items-center gap-0.5">
+            <Input
+              type="number" step="0.5" numeric disabled={locked}
+              className={cn(
+                'min-h-[44px] w-24 mx-auto text-center text-sm font-bold',
+                parsed === 'invalid' && 'border-red-400 ring-1 ring-red-300',
+              )}
+              value={textFor(r)}
+              onChange={(e) => setText(r.contractId, e.target.value)}
+            />
+            {parsed === 'invalid' && (
+              <span className="text-[9px] text-red-600">
+                أدخل رقماً من <span className="num">0</span> إلى <span className="num">24</span> ساعة
+              </span>
+            )}
+          </div>
+        )
+      },
+    },
+    {
+      key: 'status', header: 'الحالة', align: 'center', render: (r) => {
+        const status = statusOf(r)
+        if (status === 'leave') return <span className="text-slate-300">—</span>
+        if (status === 'empty') return <span className="text-slate-300">—</span>
+        if (status === 'invalid') return <Badge tone="red">غير صالحة</Badge>
+        if (status === 'suggested') return <Badge tone="slate">مقترح</Badge>
+        return <Badge tone="blue">يدوي</Badge>
+      },
+    },
+    {
+      key: 'quick', header: 'إجراء سريع', align: 'center', width: '180px', render: (r) => {
+        if (r.onLeave) return null
+        // «استعادة»: on a FRESH slice it restores the suggestion's own text; on a stale one
+        // (or a day with no suggestion) it clears the field — there is nothing to restore TO.
+        const restore = fresh && r.suggestedHours !== null ? r.suggestedHours : ''
+        const current = textFor(r)
+        return (
+          <div className="flex items-center justify-center gap-1.5">
+            {/* INV-7: «غياب» records a typed ZERO — a claim somebody made, never a blank. */}
+            <Button touch variant="secondary" disabled={locked} className="!px-2.5 text-[11px]"
+              onClick={() => setText(r.contractId, '0')}>
+              غياب
+            </Button>
+            {/* No «نصف يوم»: no rule defines half a day, and PD-12 forbids inventing one. */}
+            <Button touch variant="ghost" disabled={locked || current === restore} className="!px-2.5 text-[11px]"
+              icon={<RotateCcw className="w-3.5 h-3.5" />}
+              onClick={() => setText(r.contractId, restore)}>
+              استعادة
+            </Button>
+          </div>
+        )
+      },
+    },
   ]
 
   return (
@@ -126,55 +444,140 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<CloudOff className="w-4 h-4" />}
       toolbar={
         <>
-          <Control label="الموقع"><span className="text-xs font-bold text-slate-800">{SITE.name} — {SITE.geo}</span></Control>
-          <Control label="اليوم"><span className="num text-xs font-bold text-slate-800">{fmtDate(TODAY)} — {dayOfWeekAr(TODAY)}</span></Control>
-          <Control label="قسم اليوم">
-            <ControlSelect value={dept} onChange={(e) => onDeptChange(e.target.value)}>
-              {SITE.departments.map((d) => <option key={d} value={d}>{d}</option>)}
-            </ControlSelect>
+          {/* The site is SHOWN, not picked — provisioning sets it on T-11. */}
+          <Control label="الموقع"><Code className="text-xs font-bold text-slate-800">{site}</Code></Control>
+          <Control label="اليوم">
+            {slice ? (
+              <ControlSelect value={sheetDate} onChange={(e) => setPickedDay(e.target.value)}>
+                {days.map((d) => (
+                  <option key={d} value={d}>
+                    {fmtDate(d)} — {dayOfWeekAr(d)}{coveredDayList.includes(d) ? '' : ' — خارج تغطية الشريحة'}
+                  </option>
+                ))}
+              </ControlSelect>
+            ) : (
+              <span className="text-xs font-bold text-slate-800"><span className="num">{fmtDate(sheetDate)}</span> — {dayOfWeekAr(sheetDate)}</span>
+            )}
           </Control>
-          <Control label="محاكاة الاتصال — للعرض فقط">
-            <Segmented touch value={isOnline ? 'on' : 'off'} onChange={(v) => setIsOnline(v === 'on')}
-              options={[{ value: 'off', label: 'دون اتصال', icon: <CloudOff className="w-3.5 h-3.5" /> }, { value: 'on', label: 'متصل', icon: <Wifi className="w-3.5 h-3.5" /> }]} />
+          <Control label="قسم اليوم">
+            {departments.length > 0 ? (
+              <ControlSelect value={departmentId ?? ''} onChange={(e) => setPickedDept(e.target.value)}>
+                {departments.map((d) => <option key={d.id} value={d.id}>{d.nameAr}</option>)}
+              </ControlSelect>
+            ) : (
+              <span className="text-xs text-slate-400">—</span>
+            )}
+          </Control>
+          <Control label="الشريحة">
+            <Button touch variant="secondary" icon={<RefreshCcw className="w-3.5 h-3.5" />} className="text-[11px]"
+              disabled={!online || sliceQuery.isFetching} onClick={() => void sliceQuery.refetch()}>
+              تحديث الشريحة
+            </Button>
           </Control>
         </>
       }
     >
-      {isOnline ? (
-        <Callout tone="emerald" icon={<Wifi className="w-4 h-4" />} title="متصل الآن" className="shrink-0"
-          right={<span className="text-[11px] font-semibold">الالتقاط يستمر محلياً كالمعتاد</span>}>
-          العناصر المعلّقة في الصادر لا تُرسل من هنا تلقائياً — تابع «حالة المزامنة» (T-11) لبدء الإرسال يدوياً.
+      {/* The connection state is a HINT, never a refusal (online.ts): nothing on this screen
+          is disabled by either state. */}
+      {online ? (
+        <Callout tone="emerald" icon={<Wifi className="w-4 h-4" />} title="متصل الآن — الالتقاط يستمر محلياً" className="shrink-0">
+          العناصر المعلّقة في الصادر لا تُرسل من هنا — تابع «حالة المزامنة» (T-11) للإرسال والمراجعة.
         </Callout>
       ) : (
         <Callout tone="blue" icon={<CloudOff className="w-4 h-4" />} title={<span className="flex items-center gap-1.5"><StatusDot tone="slate" />لا يوجد اتصال — العمل مستمر محلياً</span>} className="shrink-0">
-          كل ما تسجّله الآن يُحفظ على الجهاز ويُرفَق برقم تعريف فريد — لا داعي للانتظار أو إعادة المحاولة. سيُزامَن تلقائياً عند توفر الشبكة.
+          كل ما تسجّله الآن يُحفظ على الجهاز ويُرفَق بمفتاح تكرار فريد — سيُزامَن عند توفر الشبكة.
+        </Callout>
+      )}
+
+      {/* The refresh fetch failed: the CACHE keeps rendering regardless (spec.md:486). */}
+      {sliceQuery.isError && sliceQuery.error.status === 404 && (
+        <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="تحديث الشريحة من الخادم غير متاح بعد" className="shrink-0">
+          مسار <Code>reference-data</Code> لم يُنفَّذ على الخادم بعد (P3-T26) — يُعرض المحتوى المخزَّن على هذا الجهاز.
+        </Callout>
+      )}
+      {sliceQuery.isError && sliceQuery.error.status === 0 && (
+        <Callout tone="blue" icon={<CloudOff className="w-4 h-4" />} title="لا يوجد اتصال — تُعرض الشريحة المخزَّنة على الجهاز" className="shrink-0">
+          تعذّر الوصول إلى الخادم؛ الالتقاط مستمر على النسخة المحلية كالمعتاد.
+        </Callout>
+      )}
+      {sliceQuery.isError && sliceQuery.error.status !== 404 && sliceQuery.error.status !== 0 && (
+        <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحديث شريحة الروستر" className="shrink-0">
+          {sliceQuery.error.messageAr || sliceQuery.error.messageEn}
+        </Callout>
+      )}
+
+      {/* Degrade, never refuse (PRD.md:2274-2276): past the window the capture works
+          identically — the fill is what degrades. */}
+      {verdict?.stale && (
+        <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="شريحة الروستر المخزَّنة قديمة" className="shrink-0">
+          عمرها <Num value={verdict.age_days} kind="int" /> يوماً (الحد <Num value={verdict.staleness_window_days} kind="int" /> أيام).
+          الالتقاط يعمل كاملاً: تُسجَّل القيم «يدوي»، ويظهر المقترح باهتاً بلا تعبئة مسبقة، ويُراجَع ضد الروستر عند المزامنة.
+        </Callout>
+      )}
+
+      {slice && !dayCovered && (
+        <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="هذا اليوم خارج تغطية الشريحة المخزَّنة" className="shrink-0">
+          الشريحة تغطي <span className="num">{fmtDate(slice.covers_from)}</span> إلى <span className="num">{fmtDate(slice.covers_to)}</span> — لا مقترح لهذا اليوم، والالتقاط يعمل يدوياً كاملاً. حدّث الشريحة عند توفر الاتصال.
         </Callout>
       )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
-        <KpiCard label="عدد الموظفين" value={<Num value={rows.length} kind="int" />} icon={<Users className="w-4 h-4" />} tone="blue" context={dept} />
+        <KpiCard label="عدد الموظفين" value={<Num value={rows.length} kind="int" />} icon={<Users className="w-4 h-4" />} tone="blue" context={departmentName ?? '—'} />
         <KpiCard label="استثناءات محرَّرة" value={<Num value={editedCount} kind="int" />} icon={<AlertTriangle className="w-4 h-4" />} tone="amber" context="عن المقترح الآلي" />
-        <KpiCard label="إجمالي الساعات" value={<Num value={totalHours} kind="hours" />} icon={<ListChecks className="w-4 h-4" />} tone="slate" context="لكشف اليوم الحالي" />
-        <KpiCard label="كشوف بانتظار المزامنة" value={<Num value={outbox.length} kind="int" tone={outbox.length ? 'bad' : 'good'} />} icon={<Inbox className="w-4 h-4" />} tone="red" context="الصادر المحلي — outbox" />
+        <KpiCard label="إجمالي الساعات" value={<span className="num">{totalHoursText}</span>} icon={<ListChecks className="w-4 h-4" />} tone="slate" context="لكشف اليوم الحالي" />
+        <KpiCard label="كشوف بانتظار المزامنة" value={<Num value={pendingSheetCountValue ?? 0} kind="int" tone={pendingSheetCountValue ? 'bad' : 'good'} />} icon={<Inbox className="w-4 h-4" />} tone="red"
+          context={<>الصادر المحلي — <Num value={outboxDepthValue ?? 0} kind="int" /> أمر</>} />
       </div>
 
       <Card
-        title={<span className="flex items-center gap-2">كشف الحضور — {dept} {locked && <Badge tone="slate" dot>مقفل — بانتظار المزامنة</Badge>}</span>}
+        title={<span className="flex items-center gap-2">كشف الحضور — {departmentName ?? '—'} {locked && <Badge tone="slate" dot>مقفل — بانتظار المزامنة</Badge>}</span>}
         icon={<Sparkles className="w-3.5 h-3.5" />}
         refId="§7.2"
         bodyClass="p-0"
         className="flex-1 min-h-0"
-        actions={<span className="text-[10px] text-slate-400">شريحة الروستر المخزَّنة: <span className="num">{ROSTER_SYNCED_AT}</span></span>}
+        actions={slice && (
+          <span className="text-[10px] text-slate-400">شريحة الروستر المخزَّنة: <span className="num">{fmtDateTime(slice.generated_at)}</span></span>
+        )}
       >
-        <DataTable touch cols={cols} rows={rows} rowKey={(r) => r.jobNo} footer countLabel="موظف"
-          rowTone={(r) => r.status === 'معدّل' ? 'info' : undefined} />
+        {cached === undefined ? (
+          // The tablet is reading its own disk — a placeholder, never a field.
+          <div className="space-y-2 p-3" aria-hidden>
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="flex items-center gap-3 animate-pulse">
+                <div className="h-4 w-40 bg-slate-100 rounded" />
+                <div className="h-4 w-16 bg-slate-100 rounded" />
+                <div className="min-h-[44px] w-24 bg-slate-100 rounded" />
+                <div className="h-4 w-14 bg-slate-100 rounded" />
+              </div>
+            ))}
+            <p className="text-[10px] text-slate-400">يقرأ الجهاز شريحته المخزَّنة…</p>
+          </div>
+        ) : slice === null ? (
+          <EmptyState
+            icon={<HardDriveDownload className="w-5 h-5" />}
+            title="لا شريحة مخزَّنة على هذا الجهاز — زامن قبل التوجه إلى الموقع (T-11)"
+            hint="عند توفر الاتصال، زر «تحديث الشريحة» أعلاه يطلب شريحة الروستر ويخزّنها هنا"
+          />
+        ) : rows.length === 0 ? (
+          <EmptyState icon={<Users className="w-5 h-5" />} title="لا عقود في هذا القسم ضمن الشريحة" hint="جرّب قسماً آخر أو حدّث الشريحة" />
+        ) : (
+          <DataTable touch cols={cols} rows={rows} rowKey={(r) => r.contractId} footer countLabel="عقد"
+            rowTone={(r) => (statusOf(r) === 'invalid' ? 'danger' : statusOf(r) === 'manual' ? 'info' : undefined)} />
+        )}
       </Card>
 
       <div className="flex items-center justify-between gap-3 shrink-0 bg-white border border-slate-200 rounded p-2.5">
         <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
-          {locked ? <><Lock className="w-3.5 h-3.5 text-slate-400" /> تم توقيع هذا الكشف محلياً — بانتظار دوره في الصادر.</> : <>راجع الاستثناءات فقط ثم وقّع الكشف — لا حاجة لإعادة تعبئة الحضور الكامل.</>}
+          {locked
+            ? <><Lock className="w-3.5 h-3.5 text-slate-400" /> تم توقيع هذا الكشف محلياً — بانتظار دوره في الصادر.</>
+            : invalidCount > 0
+              ? <><AlertTriangle className="w-3.5 h-3.5 text-red-500" /> راجع القيم غير الصالحة قبل التوقيع.</>
+              : slice === null
+                ? <>التوقيع متاح بعد تخزين شريحة روستر على هذا الجهاز.</>
+                : <>راجع الاستثناءات فقط ثم وقّع الكشف — لا حاجة لإعادة تعبئة الحضور الكامل.</>}
         </div>
-        <Button variant="primary" touch icon={<CheckCheck className="w-4 h-4" />} disabled={locked} onClick={() => setConfirmOpen(true)}>
+        {/* PD-291: disabled until a slice is known — never a queued intent without one. */}
+        <Button variant="primary" touch icon={<CheckCheck className="w-4 h-4" />} disabled={!signOffReady} onClick={() => { setSignNote(''); setConfirmOpen(true) }}>
           توقيع واعتماد كشف اليوم
         </Button>
       </div>
@@ -186,18 +589,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 shrink-0">
-        {outbox.length > 0 && (
+        {pendingSheetRows.length > 0 && (
           <Card title="كشوف هذا الجهاز بانتظار المزامنة" icon={<Inbox className="w-3.5 h-3.5" />} bodyClass="p-2.5">
             <div className="flex flex-wrap gap-2">
-              {outbox.slice(0, 6).map((o) => (
-                <div key={o.id} className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded px-2.5 py-1.5 text-[11px]">
+              {pendingSheetRows.map(({ key, command, enqueuedAt }) => (
+                <div key={key} className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded px-2.5 py-1.5 text-[11px]">
                   <Badge tone="slate" dot>معلَّق</Badge>
-                  <span className="font-bold text-slate-700">{o.department}</span>
-                  <span className="num text-slate-500">{fmtDate(o.date)}</span>
+                  <span className="font-bold text-slate-700">
+                    {slice?.contracts.find((c) => c.department_id === command.department_id)?.department_name_ar ?? <Code>{command.department_id}</Code>}
+                  </span>
+                  <span className="num text-slate-500">{fmtDate(command.sheet_date)}</span>
                   <span className="text-slate-400">|</span>
-                  <span className="text-slate-600">عدد <Num value={o.headcount} kind="int" bold /></span>
-                  <span className="text-slate-400">|</span>
-                  <span className="num text-slate-400">{o.capturedAt}</span>
+                  <span className="num text-slate-400">{fmtDateTime(enqueuedAt)}</span>
                 </div>
               ))}
             </div>
@@ -221,17 +624,25 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="FR-ATT-7"
         footer={<>
           <Button variant="secondary" touch onClick={() => setConfirmOpen(false)}>تراجع</Button>
-          <Button variant="primary" touch icon={<CheckCheck className="w-4 h-4" />} onClick={confirmSignOff}>توقيع وإضافة للصادر</Button>
+          <Button variant="primary" touch icon={<CheckCheck className="w-4 h-4" />} disabled={submitting} onClick={() => void confirmSignOff()}>{submitting ? 'جارٍ الحفظ…' : 'توقيع وإضافة للصادر'}</Button>
         </>}
       >
-        <p className="text-xs text-slate-600">سيُحفظ الكشف محلياً فوراً ويُضاف لقائمة الانتظار — الإرسال يتم لاحقاً دون تدخل يدوي عند توفر الاتصال.</p>
+        <p className="text-xs text-slate-600">سيُحفظ الكشف في صادر هذا الجهاز فوراً — لا يُرسَل أي شيء من هنا؛ الإرسال يتم لاحقاً من «حالة المزامنة» (T-11) أو تلقائياً عند توفر الاتصال.</p>
         <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="bg-slate-50 border border-slate-200 rounded p-2"><div className="micro">القسم</div><div className="font-bold text-slate-800">{dept}</div></div>
-          <div className="bg-slate-50 border border-slate-200 rounded p-2"><div className="micro">التاريخ</div><div className="num font-bold text-slate-800">{fmtDate(TODAY)}</div></div>
+          <div className="bg-slate-50 border border-slate-200 rounded p-2"><div className="micro">القسم</div><div className="font-bold text-slate-800">{departmentName ?? '—'}</div></div>
+          <div className="bg-slate-50 border border-slate-200 rounded p-2"><div className="micro">التاريخ</div><div className="num font-bold text-slate-800">{fmtDate(sheetDate)}</div></div>
           <div className="bg-slate-50 border border-slate-200 rounded p-2"><div className="micro">عدد الموظفين</div><div className="num font-bold text-slate-800"><Num value={rows.length} kind="int" /></div></div>
-          <div className="bg-slate-50 border border-slate-200 rounded p-2"><div className="micro">إجمالي الساعات</div><div className="num font-bold text-slate-800"><Num value={totalHours} kind="hours" /></div></div>
+          <div className="bg-slate-50 border border-slate-200 rounded p-2"><div className="micro">إجمالي الساعات</div><div className="num font-bold text-slate-800">{totalHoursText}</div></div>
           <div className="bg-slate-50 border border-slate-200 rounded p-2 col-span-2"><div className="micro">استثناءات عن المقترح</div><div className="num font-bold text-amber-700"><Num value={editedCount} kind="int" /></div></div>
         </div>
+        <Field label="ملاحظة على التوقيع (اختياري)">
+          <Textarea value={signNote} onChange={(e) => setSignNote(e.target.value)} rows={2} />
+        </Field>
+        {signError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="لم يُحفظ الكشف">
+            {signError} — لم يُضَف شيء إلى الصادر؛ أعد المحاولة.
+          </Callout>
+        )}
       </Modal>
     </Page>
   )

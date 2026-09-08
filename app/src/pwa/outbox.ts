@@ -71,9 +71,12 @@ export async function applyReceipts(
     let cleared = 0
     for (const result of results) {
       const row = await outboxDb.commands.where('idempotency_key').equals(result.idempotency_key).first()
+      // The kind comes from the command row, or from the receipt that already cleared it (a
+      // key receipted twice in one reply) — never fabricated (found in review).
+      const earlier = row ? null : await outboxDb.receipts.get(result.idempotency_key)
       const receipt: OutboxReceiptRow = {
         ...result,
-        kind: row?.kind ?? 'manual_entry',
+        kind: row?.kind ?? earlier?.kind ?? null,
         stored_at,
         synced_at: syncedAt,
       }

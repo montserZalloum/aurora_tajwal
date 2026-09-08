@@ -60,7 +60,8 @@ export type OutboxCommandRow = {
 }
 
 export type OutboxReceiptRow = SyncOutboxResult & {
-  kind: SyncCommandInput['kind']
+  /** Null when the receipt names a key this outbox never held (nothing to read the kind from). */
+  kind: SyncCommandInput['kind'] | null
   /** The device clock when the receipt was stored, NOT the server's `received_at`. */
   stored_at: string
   /** `SyncOutboxReplayResponse.synced_at` of the replay that answered it. */

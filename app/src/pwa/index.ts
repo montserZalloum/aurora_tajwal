@@ -30,7 +30,7 @@ export {
   useReceipts,
 } from './outbox'
 export { storeSlice, readSlice, evictCache, useCachedSlice } from './cache'
-export { sliceVerdict, statusVerdict, type StalenessVerdict } from './staleness'
+export { sliceVerdict, statusVerdict, effectiveNow, ammanDate, useNow, type ReceivedAt, type StalenessVerdict } from './staleness'
 export { buildCaptureCommands, type BuildCaptureInput, type CaptureRowInput } from './capture'
 export { replayOutbox, REPLAY_BATCH_MAX, type ReplayOutcome } from './replay'
 export { registerPwa } from './register'

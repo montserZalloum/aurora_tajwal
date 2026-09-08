@@ -1,12 +1,10 @@
+import { Hours, syncCommandSchema } from '@tajwal/contracts'
 import type { SecondsObject, SyncCommandInput, SyncReferenceSliceResponse } from '@tajwal/contracts'
 
 /**
  * From what T-10 shows to what the outbox holds — the ONE place a capture becomes commands.
  *
- * OWED BY P3-T19 (lane A). The contract is fixed here so `app/test/pwa/degrade-not-refuse.spec.ts`
- * has a shape to be red against; the body is the lane's.
- *
- * The rules the spec asserts (all sourced):
+ * IMPLEMENTED in P3-T19 (lane A). The rules the spec asserts (all sourced):
  *   · one `manual_entry` per row whose hours field HOLDS A NUMBER, as the TOTALS path —
  *     `payload.seconds = Hours.fromDecimalHours(text).toJSON()`, never `in_at`/`out_at`
  *     (PD-140: an accepted suggestion has no clock times; PD-12: the screen never invents a
@@ -51,6 +49,67 @@ export type BuildCaptureInput = {
   newKey: () => string
 }
 
-export function buildCaptureCommands(_input: BuildCaptureInput): SyncCommandInput[] {
-  throw new Error('buildCaptureCommands is owed by P3-T19 (lane A) — app/src/pwa/capture.ts')
+export function buildCaptureCommands(input: BuildCaptureInput): SyncCommandInput[] {
+  const commands: SyncCommandInput[] = []
+  for (const row of input.rows) {
+    const text = row.hours_text?.trim() ?? ''
+    // An empty field produces NO command: a rest day left alone, a greyed stale
+    // suggestion the supervisor did not retype. A typed «0» is NOT empty — INV-7
+    // makes it a recorded zero, and it lands below like any other number.
+    if (text === '') continue
+    // The ONE permitted converter. `Hours.fromDecimalHours` refuses only non-whole seconds;
+    // the day bound (0..86,400 s) is `manualEntrySchema`'s and is checked below by parsing
+    // the finished command — a command the contract refuses must never reach the outbox,
+    // where it would poison every future replay of the whole batch (found in review). The
+    // screen guards first and shows the row; this is the last line, and it THROWS.
+    const hours = Hours.fromDecimalHours(text)
+    const suggested = row.suggested_seconds ?? null
+    // `accepted_suggestion` is true ONLY when the slice was fresh, the row carried a
+    // suggestion, and the field still holds exactly that number (whole-second equality
+    // through Hours, so «9.5» and «9.50» are the same acceptance). Stale ⇒ false
+    // regardless — the record is يدوي (sync.ts:317-319).
+    const accepted =
+      !input.stale && suggested !== null && hours.seconds === suggested.seconds
+    commands.push({
+      idempotency_key: input.newKey(),
+      kind: 'manual_entry',
+      captured_at: input.captured_at,
+      reference_slice_id: input.slice.reference_slice_id,
+      payload: {
+        contract_id: row.employment_contract_id,
+        entry_date: input.sheet_date,
+        // The TOTALS path: `seconds`, never `in_at`/`out_at` (PD-140, PD-12).
+        seconds: hours.toJSON(),
+        accepted_suggestion: accepted,
+        // What the slice SHOWED, fresh or stale — the server re-walks against it
+        // (sync.ts:324-329, record.ts:301-306).
+        suggested_seconds: suggested,
+        reason_code_id: null,
+        note: null,
+      },
+    })
+  }
+  // One `sheet_sign`, LAST — a sign that overtook its entries would lock a sheet
+  // against its own contents (sync.ts:538-540).
+  commands.push({
+    idempotency_key: input.newKey(),
+    kind: 'sheet_sign',
+    captured_at: input.captured_at,
+    reference_slice_id: input.slice.reference_slice_id,
+    department_id: input.department_id,
+    sheet_date: input.sheet_date,
+    payload: { signed_by: input.signed_by, note: input.note },
+  })
+  // Every command through the contract before it may be enqueued. Parsing applies the
+  // schema's defaults too, so what is stored is byte-for-byte what the server will parse.
+  return commands.map((command) => {
+    const parsed = syncCommandSchema.safeParse(command)
+    if (!parsed.success) {
+      throw new Error(
+        `buildCaptureCommands: ${command.kind} refused by syncCommandSchema — ` +
+          parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; '),
+      )
+    }
+    return parsed.data
+  })
 }

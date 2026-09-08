@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { ulid } from 'ulid'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { outboxDb, type DeviceRow } from './db'
@@ -49,9 +50,19 @@ export async function setDeviceSite(siteId: string | null): Promise<DeviceRow> {
   return next
 }
 
-/** Live view of the device row; `undefined` until the first read settles. */
+/**
+ * Live view of the device row; `undefined` until the first read settles.
+ *
+ * The CREATE runs outside the live query and the live query only READS: Dexie refuses a
+ * read-write transaction inside a `liveQuery` context (`ReadOnlyError`), which is what the
+ * first version of this hook did — found by both P3-T19 lanes on the first mount, worked
+ * around by each, fixed here. `setDeviceSite()`'s `put` re-emits through the same read.
+ */
 export function useDevice(): DeviceRow | undefined {
-  return useLiveQuery(() => getDevice(), [])
+  useEffect(() => {
+    void getDevice()
+  }, [])
+  return useLiveQuery(() => outboxDb.device.get('device'), [])
 }
 
 /** The site T-10 captures for: the provisioned one, else the pilot default. */

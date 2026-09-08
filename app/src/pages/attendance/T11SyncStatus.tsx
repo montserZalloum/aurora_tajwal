@@ -1,125 +1,283 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
+import { QueryClient, QueryClientContext } from '@tanstack/react-query'
 import { RefreshCcwDot, Inbox, Clock, AlertTriangle, CheckCircle2, Wifi, CloudOff, GitCompareArrows, Database, ShieldAlert, HardDriveDownload, KeyRound } from 'lucide-react'
-import { Page, Control, Timeline } from '../../ui/Page'
+import type { SyncCommandInput, SyncCommandKind } from '@tajwal/contracts'
+import { Page, Control, ControlSelect, Timeline } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
-import { DataTable, type Col } from '../../ui/DataTable'
+import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
-import { Badge, RefTag } from '../../ui/Badge'
+import { Badge, RefTag, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Segmented } from '../../ui/Tabs'
 import type { ScreenDef } from '../../nav/screens'
-import { SITES } from '../../data/core'
-import { employeesBySite } from '../../data/employees'
-import { seeded } from '../../lib/utils'
+import { fmtDateTime } from '../../lib/format'
+import {
+  useDevice, setDeviceSite, effectiveSiteId, useOnline, useNow,
+  useOutbox, useOutboxDepth, useSyncAttempts, useReceipts,
+  useCachedSlice, storeSlice, sliceVerdict, statusVerdict,
+  replayOutbox, type ReplayOutcome, type OutboxCommandRow, type StalenessVerdict,
+} from '../../pwa'
+import { useSyncStatus, useReferenceSlice } from '../../api/sync'
+import { useReviewQueue, useResolveQueueItem, type ReviewQueueItemRow, type ResolutionKind } from '../../api/queues'
+import { useSites } from '../../api/org'
 
-// ── screen scope ─────────────────────────────────────────────────────────
-const SITE = SITES.find((s) => s.id === 'JPMC')!
-const TODAY_TS = '2026-08-26 13:40'
-/** §7.2 — default staleness window before the client must warn, not refuse. */
-const STALE_WINDOW_DAYS = 7
+/**
+ * T-11 — حالة المزامنة والبيانات المرجعية (spec.md §2.15, §5; screens.md:109). WIRED (P3-T19, lane B).
+ *
+ * Every seed constant this screen used to read (`REF_DATASETS_SEED`, `OUTBOX_SEED`,
+ * `SYNC_HISTORY`, `buildConflicts()`, `STALE_WINDOW_DAYS = 7`) is deleted, not commented out
+ * (CONVENTIONS §6). Where each number now comes from (sync.ts:661-671 names them):
+ *
+ *   LOCAL (the device's by definition): outbox depth and the pending table (`useOutboxDepth` /
+ *   `useOutbox` over the Dexie outbox), the attempt log (`useSyncAttempts`), rejected receipts
+ *   (`useReceipts`), the cached slice (`useCachedSlice`).
+ *
+ *   SERVER (`GET /api/sync/status`, sync.ts:672-709): `last_synced_at`, the slice's `age_days`,
+ *   the staleness window (`sync.ts:71-77 — the response carries the effective value so the
+ *   tablet READS it rather than knows it; the hardcoded 7 is gone), and «تعارضات بانتظار
+ *   المراجعة» = `totals.open_conflicts` (R-24 / PD-159: the contract wins over spec prose —
+ *   a count of UNRESOLVED QUEUE ITEMS, sync.ts:679-686, never the queue's `rows.length`).
+ *
+ *   The verdict: `statusVerdict(status, dataUpdatedAt)` when the status answered (the server's
+ *   window), else `sliceVerdict(cached.slice, stored_at)` — the server's age at the response
+ *   plus what elapsed on this device since (`staleness.ts`): the tablet's clock supplies a
+ *   duration, never an instant, because «the tablet's clock is not evidence» (sync.ts:299-304,
+ *   695-696). That is the ONE local derivation the design permits (sync.ts:309-311).
+ *
+ * Rulings this wiring lives under:
+ *   sync.ts:567-572 — «اعتماد المحلي» / «اعتماد الخادم» render the evidence pair READ-ONLY
+ *     and route the decision to `POST /review-queue/{id}/resolve` (never a UI-level
+ *     last-writer-wins on money-bearing data). RESOLUTION_REF_FIELD is null for both kinds
+ *     (queue.ts:429-430).
+ *   PD-291's principle (disabled-until-known, never a queued intent — the ruling itself is
+ *     about T-2's sign button): the site picker is disabled until `useSites()` answers (501
+ *     in the spec → only the current id shows); «مزامنة الآن» and the refresh are disabled
+ *     while «دون اتصال» for the same reason, no intent queued.
+ *   PD-292 — polling, not SSE: nothing here opens an EventSource; refetch is TanStack's.
+ *   §7.2 — degrade, never refuse: the stale callout keeps «الالتقاط لا يتوقف» verbatim.
+ *
+ * UNLANDED ROUTES: `GET /api/sync/status` (P3-T27) and `GET /api/sync/reference-data`
+ * (P3-T26) answer 404 in the error envelope today — the screen renders its LOCAL numbers
+ * regardless and shows a callout naming the owing task, exactly as T-7 does.
+ */
 
-function daysBetween(aISO: string, bISO: string) {
-  const a = new Date(aISO.slice(0, 10) + 'T00:00:00').getTime()
-  const b = new Date(bISO.slice(0, 10) + 'T00:00:00').getTime()
-  return Math.round((a - b) / 86400000)
+/** Provider-less escape hatch, mirrored from app/src/api/queues.ts so render.test.tsx's
+ *  bare mount (no QueryClientProvider) renders without throwing. */
+const FALLBACK_QUERY_CLIENT = new QueryClient({
+  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+})
+
+/** One badge per outbox command kind — SYNC_COMMAND_KINDS has exactly these three
+ *  (enums.ts:410; the prototype's «بصمة يدوية» exists on no endpoint, sync.ts:420-426). */
+const KIND_BADGE: Record<SyncCommandKind, { label: string; tone: Tone }> = {
+  manual_entry: { label: 'إدخال دوام', tone: 'blue' },
+  adjustment: { label: 'تعديل دوام', tone: 'purple' },
+  sheet_sign: { label: 'كشف يومي', tone: 'emerald' },
 }
 
-type RefDataset = { key: string; label: string; syncedAt: string; icon: React.ReactNode }
-const REF_DATASETS_SEED: RefDataset[] = [
-  { key: 'employees', label: 'الموظفون وشريحة الروستر', syncedAt: '2026-08-16 07:10', icon: <Database className="w-3.5 h-3.5" /> },
-  { key: 'patterns', label: 'الأنماط', syncedAt: '2026-08-16 07:10', icon: <Database className="w-3.5 h-3.5" /> },
-  { key: 'reasons', label: 'رموز الأسباب', syncedAt: '2026-08-24 09:15', icon: <Database className="w-3.5 h-3.5" /> },
-  { key: 'holidays', label: 'العطل', syncedAt: '2026-08-01 08:00', icon: <Database className="w-3.5 h-3.5" /> },
-]
+/** The freshness card's tiles — one per collection of the slice's `counts` (sync.ts:374-380). */
+const REF_COLLECTIONS = [
+  { key: 'employees', label: 'الموظفون' },
+  { key: 'contracts', label: 'العقود' },
+  { key: 'roster_days', label: 'أيام الروستر' },
+  { key: 'reason_codes', label: 'رموز الأسباب' },
+  { key: 'leave_days', label: 'أيام الإجازات' },
+] as const
 
-type OutboxItem = { id: string; kind: string; label: string; capturedAt: string; sizeKb: number }
-const OUTBOX_SEED: OutboxItem[] = [
-  { id: 'OB-1', kind: 'كشف يومي', label: 'كشف السلامة العامة — 24/08', capturedAt: '2026-08-24 18:40', sizeKb: 42 },
-  { id: 'OB-2', kind: 'كشف يومي', label: 'كشف التعدين شفت B — 25/08', capturedAt: '2026-08-25 18:52', sizeKb: 61 },
-  { id: 'OB-3', kind: 'تعديل دوام', label: 'تعديل ساعات — رائد عتويل', capturedAt: '2026-08-25 19:10', sizeKb: 4 },
-  { id: 'OB-4', kind: 'بصمة يدوية', label: 'بصمة يدوية — بطاقة 1042', capturedAt: '2026-08-26 06:05', sizeKb: 2 },
-  { id: 'OB-5', kind: 'كشف يومي', label: 'كشف التعدين شفت A — 26/08', capturedAt: '2026-08-26 13:15', sizeKb: 58 },
-]
-
-const KIND_TONE: Record<string, 'blue' | 'purple' | 'slate'> = { 'كشف يومي': 'blue', 'تعديل دوام': 'purple', 'بصمة يدوية': 'slate' }
-
-const SYNC_HISTORY: { time: string; title: string; body: string; tone: 'emerald' | 'red' | 'slate' }[] = [
-  { time: '2026-08-25 19:02', title: 'مزامنة ناجحة', body: '14 عنصراً أُرسل — كشفان يوميان وتعديل ساعات وبصمات يدوية', tone: 'emerald' },
-  { time: '2026-08-24 07:15', title: 'محاولة فاشلة', body: 'انقطاع الشبكة أثناء الطريق — الصادر بقي كما هو، أعيدت المحاولة تلقائياً لاحقاً', tone: 'red' },
-  { time: '2026-08-23 18:40', title: 'مزامنة ناجحة', body: '9 عناصر — تعارض واحد اكتُشف وأُرسل لقائمة المراجعة', tone: 'emerald' },
-  { time: '2026-08-21 06:50', title: 'مزامنة ناجحة — قبل التوجه للموقع', body: 'تحديث شريحة الروستر بالكامل — نافذة الاتصال الوحيدة كانت في المدينة', tone: 'slate' },
-]
-
-type Conflict = {
-  id: string; jobNo: string; name: string; date: string
-  localValue: number; localAt: string; localActor: string
-  serverValue: number; serverAt: string; serverActor: string
-  resolution: 'local' | 'server' | null
+/** «العنصر» — what the command is addressed to (sync.ts:447-449: the target fields are the
+ *  URL an online call would have used). */
+function commandSubject(command: SyncCommandInput): string {
+  switch (command.kind) {
+    case 'manual_entry':
+      return `${command.payload.contract_id} — ${command.payload.entry_date}`
+    case 'adjustment':
+      return command.attendance_record_id
+    case 'sheet_sign':
+      return `${command.department_id} — ${command.sheet_date}`
+  }
 }
 
-function buildConflicts(): Conflict[] {
-  const rnd = seeded(9911)
-  const pool = employeesBySite(SITE.id)
-  return Array.from({ length: 4 }, (_, i) => {
-    const e = pool[(i * 17 + 5) % pool.length]
-    const localValue = 8 + Math.floor(rnd() * 6)
-    const serverValue = localValue + (1 + Math.floor(rnd() * 4))
-    return {
-      id: `CFL-${i + 1}`, jobNo: e.jobNo, name: e.name, date: `2026-08-${18 + i}`,
-      localValue, localAt: `2026-08-${19 + i} 07:2${i}`, localActor: 'المشرف الميداني — كشف محلي',
-      serverValue, serverAt: `2026-08-${20 + i} 10:0${i}`, serverActor: 'مهندس القسم — تعديل مركزي',
-      resolution: null,
-    }
-  })
+/** `evidence` is detector-written and deliberately open (queue.ts:231-241) — rendered
+ *  verbatim, never summed and never filtered on. Same helper as T-7's. */
+function evidenceText(value: unknown): string {
+  if (value === null || value === undefined) return '—'
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  return JSON.stringify(value)
 }
+
+/** One side of a sync_conflict's evidence: whatever keys the detector wrote, as text pairs —
+ *  no `value`/`actor` shape is assumed (queue.ts:231-241). */
+function evidenceEntries(value: unknown): [string, string][] {
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    return Object.entries(value).map(([key, entry]) => [key, evidenceText(entry)])
+  }
+  return [['value', evidenceText(value)]]
+}
+
+/** A sync_conflict card's subject: the person's name when the caller may see it
+ *  (queue.ts:273-277), else the command's idempotency key — the subject the item is keyed
+ *  by (queue.ts:140-144). */
+function conflictSubject(item: ReviewQueueItemRow): string {
+  const ref = item.subject_ref
+  return 'idempotency_key' in ref ? ref.idempotency_key : item.subject_key
+}
+
+/** The freshness answer the screen renders: the server's while the status answered (its
+ *  window, its age_days), the cached slice's when the route 404s or the server has issued
+ *  this device no slice, «لا شريحة» with neither. */
+type Freshness =
+  | { source: 'server' | 'cache'; age_days: number; window_days: number; verdict: StalenessVerdict }
+  | { source: 'none' }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [isOnline, setIsOnline] = useState(false)
-  const [lastSync, setLastSync] = useState('2026-08-25 19:02')
-  const [refDatasets, setRefDatasets] = useState<RefDataset[]>(REF_DATASETS_SEED)
-  const [outbox, setOutbox] = useState<OutboxItem[]>(OUTBOX_SEED)
-  const [conflicts, setConflicts] = useState<Conflict[]>(buildConflicts())
-  const [syncState, setSyncState] = useState<'idle' | 'syncing' | 'done'>('idle')
-  const [progress, setProgress] = useState(0)
+  const ambientClient = useContext(QueryClientContext)
+  const queryClient = ambientClient ?? FALLBACK_QUERY_CLIENT
 
-  useEffect(() => {
-    if (syncState !== 'syncing') return
-    if (progress >= 100) {
-      setSyncState('done')
-      setLastSync(TODAY_TS)
-      setRefDatasets((prev) => prev.map((d) => ({ ...d, syncedAt: TODAY_TS })))
-      setOutbox([])
-      return
+  // ── this tablet: identity, provisioned site, connection ──────────────────────────
+  const device = useDevice()
+  const site = effectiveSiteId(device)
+  const sitesQuery = useSites()
+  const siteRows = sitesQuery.data?.rows ?? []
+
+  const browserOnline = useOnline()
+  /** «الاتصال»: initialised from the browser's hint and FOLLOWING it on online/offline
+   *  events; a tap is a manual override until the next event — navigator.onLine is a hint,
+   *  not evidence (online.ts), so «متصل» means «حاول الآن». */
+  // A manual override holds until the browser's hint next CHANGES — then the hint wins again.
+  // Cleared in an effect on purpose (an external event resetting a manual choice), because a
+  // value-keyed override re-armed itself when the hint came back to the value it was tapped
+  // under: «دون اتصال» tapped in town survived a real offline→online round trip and the sync
+  // button never re-enabled (found in review).
+  const [override, setOverride] = useState<boolean | null>(null)
+  useEffect(() => { setOverride(null) }, [browserOnline])
+  const onlineSel = override ?? browserOnline
+  const setOnlineSel = (value: boolean) => setOverride(value)
+
+  // ── the local half (the numbers that are the device's by definition, sync.ts:665) ──
+  // `undefined` = the store is still being read (or the read failed) — NEVER shown as a
+  // confident zero: «الصادر فارغ» on first paint while three captures sit unsent is the one
+  // lie this screen must not tell (found in review).
+  const outboxRowsKnown = useOutbox()
+  const outboxRows = outboxRowsKnown ?? []
+  const depthKnown = useOutboxDepth()
+  const attempts = useSyncAttempts(10)
+  const receipts = useReceipts()
+  const cached = useCachedSlice(site, null)
+  const cachedSlice = cached?.slice ?? null
+
+  // ── the server half (sync.ts:646-651) ──
+  const statusQuery = useSyncStatus({ deviceClientId: device?.device_client_id })
+  const status = statusQuery.data ?? null
+  /** The one-tap refresh: never fires on its own (`enabled: false`) — `refetch()` on tap,
+   *  only while «متصل», then `storeSlice()` rebuilds the disposable cache (§2.15). */
+  const sliceQuery = useReferenceSlice({ site, coversDays: 7 }, { enabled: false })
+  // Scoped to this tablet's SITE — the queue has no per-device filter (queueQuerySchema) and
+  // an unscoped list would offer another site's conflicts under this device's KPI (found in
+  // review). The KPI above counts THIS DEVICE's (sync.ts:679-686); the card says «هذا الموقع».
+  const conflictsQuery = useReviewQueue({ kind: 'sync_conflict', site })
+  const resolve = useResolveQueueItem()
+
+  // ── «مزامنة الآن» — the replay. NEVER a fake progress timer; NEVER a local clear:
+  //  the KPI is useOutboxDepth() and the table is useOutbox(), both live. ──
+  const [replaying, setReplaying] = useState(false)
+  const [replayResult, setReplayResult] = useState<ReplayOutcome | null>(null)
+  const [replayError, setReplayError] = useState<string | null>(null)
+
+  async function startSync() {
+    if (!onlineSel || replaying) return // PD-291: disabled-until-known, never a queued intent
+    setReplaying(true)
+    setReplayResult(null)
+    setReplayError(null)
+    try {
+      const outcome = await replayOutbox()
+      setReplayResult(outcome)
+      // SYNC_KEYS.all() and queues.ts's KEYS.all() — status, slice and queue re-answer.
+      void queryClient.invalidateQueries({ queryKey: ['sync'] })
+      void queryClient.invalidateQueries({ queryKey: ['review-queue'] })
+    } catch (error) {
+      // The lane-A stub today, a real network failure tomorrow: everything else stays as
+      // it was — the outbox is only ever cleared by receipts, inside replay.ts.
+      setReplayError(error instanceof Error ? error.message : String(error))
+    } finally {
+      setReplaying(false)
     }
-    const t = setTimeout(() => setProgress((p) => Math.min(100, p + 20)), 220)
-    return () => clearTimeout(t)
-  }, [syncState, progress])
-
-  useEffect(() => {
-    if (syncState !== 'done') return
-    const t = setTimeout(() => setSyncState('idle'), 2200)
-    return () => clearTimeout(t)
-  }, [syncState])
-
-  function startSync() {
-    if (!isOnline || syncState === 'syncing') return
-    setSyncState('syncing')
-    setProgress(0)
-  }
-  function resolve(id: string, choice: 'local' | 'server') {
-    setConflicts((prev) => prev.map((c) => (c.id === id ? { ...c, resolution: choice } : c)))
   }
 
-  const rosterAge = daysBetween(TODAY_TS, refDatasets.find((d) => d.key === 'employees')!.syncedAt)
-  const stale = rosterAge > STALE_WINDOW_DAYS
-  const openConflicts = conflicts.filter((c) => !c.resolution).length
+  async function refreshReference() {
+    if (!onlineSel || sliceQuery.isFetching) return
+    const result = await sliceQuery.refetch()
+    if (result.data !== undefined) {
+      await storeSlice(result.data)
+      void queryClient.invalidateQueries({ queryKey: ['sync'] })
+    }
+  }
 
-  const outboxCols: Col<OutboxItem>[] = [
-    { key: 'kind', header: 'النوع', render: (r) => <Badge tone={KIND_TONE[r.kind] ?? 'slate'}>{r.kind}</Badge> },
-    { key: 'label', header: 'العنصر', render: (r) => <span className="text-slate-700">{r.label}</span> },
-    { key: 'at', header: 'وقت الالتقاط', render: (r) => <span className="num text-slate-500">{r.capturedAt}</span> },
-    { key: 'size', header: 'الحجم', numeric: true, render: (r) => <Num value={r.sizeKb} kind="int" suffix=" KB" />, total: (rows) => <Num value={rows.reduce((s, r) => s + r.sizeKb, 0)} kind="int" suffix=" KB" tone="total" /> },
+  function resolveConflict(item: ReviewQueueItemRow, kind: ResolutionKind) {
+    // RESOLUTION_REF_FIELD is null for both sync_conflict resolutions (queue.ts:429-430).
+    resolve.mutate({ id: item.id, body: { resolution_kind: kind, resolution_ref: null } })
+  }
+
+  // ── the freshness verdict — statusVerdict when the status answered (the server's
+  //  window), else sliceVerdict over the cached slice (file header for the anchor) ──
+  // The server's age at the response plus what elapsed on this device since it received it
+  // (staleness.ts): `dataUpdatedAt` for the status, `stored_at` for the cached slice.
+  const now = useNow()
+  let freshness: Freshness = { source: 'none' }
+  if (status?.latest_reference_slice) {
+    const verdict = statusVerdict(status, statusQuery.dataUpdatedAt, now)
+    if (verdict) {
+      freshness = {
+        source: 'server',
+        age_days: verdict.age_days,
+        window_days: status.staleness_window_days,
+        verdict,
+      }
+    }
+  }
+  const cachedVerdict = cached ? sliceVerdict(cached.slice, cached.stored_at, now) : null
+  if (freshness.source === 'none' && cachedVerdict) {
+    freshness = { source: 'cache', age_days: cachedVerdict.age_days, window_days: cachedVerdict.staleness_window_days, verdict: cachedVerdict }
+  }
+
+  const conflictRows = (conflictsQuery.data?.rows ?? []).filter((row) => row.status === 'open')
+  // DEBT: page 1 only — `useReviewQueue` sends no `page`; the RowCount above the cards shows
+  // the server's total so a longer list is visible as such (T-7 carries the same debt).
+  const rejectedReceipts = (receipts ?? []).filter((receipt) => receipt.result === 'rejected')
+  const lastOkAttempt = attempts?.find((attempt) => attempt.outcome === 'ok')
+
+  const outboxCols: Col<OutboxCommandRow>[] = [
+    { key: 'kind', header: 'النوع', render: (row) => <Badge tone={KIND_BADGE[row.kind].tone}>{KIND_BADGE[row.kind].label}</Badge> },
+    { key: 'subject', header: 'العنصر', render: (row) => <Code className="text-[10px]">{commandSubject(row.command)}</Code> },
+    { key: 'captured', header: 'وقت الالتقاط', render: (row) => <Code className="text-slate-500">{fmtDateTime(row.command.captured_at)}</Code> },
+    {
+      key: 'attempts', header: 'المحاولات', numeric: true,
+      render: (row) => (
+        <span title={row.last_error ?? undefined}>
+          <Num kind="int" value={row.attempts} tone={row.attempts > 0 ? 'bad' : 'muted'} />
+        </span>
+      ),
+    },
   ]
+
+  const attemptItems = (attempts ?? []).map((attempt) => ({
+    time: fmtDateTime(attempt.finished_at),
+    title: attempt.outcome === 'ok' ? 'مزامنة ناجحة' : 'محاولة فاشلة',
+    tone: (attempt.outcome === 'ok' ? 'emerald' : 'red') as 'emerald' | 'red',
+    body: attempt.outcome === 'ok' ? (
+      <>
+        أُرسل <Num kind="int" value={attempt.sent} /> · مُسح <Num kind="int" value={attempt.cleared} />
+        {attempt.totals && (
+          <>
+            {' — '}مُطبَّق <Num kind="int" value={attempt.totals.applied} /> · مكرر <Num kind="int" value={attempt.totals.duplicate} />
+            {' · '}تعارض <Num kind="int" value={attempt.totals.conflict_queued} /> · مرفوض <Num kind="int" value={attempt.totals.rejected} />
+          </>
+        )}
+      </>
+    ) : (
+      attempt.error ?? '—'
+    ),
+  }))
 
   return (
     <Page
@@ -127,73 +285,220 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<RefreshCcwDot className="w-4 h-4" />}
       toolbar={
         <>
-          <Control label="الموقع"><span className="text-xs font-bold text-slate-800">{SITE.name} — {SITE.geo}</span></Control>
-          <Control label="محاكاة الاتصال — للعرض فقط">
-            <Segmented touch value={isOnline ? 'on' : 'off'} onChange={(v) => setIsOnline(v === 'on')}
+          <Control label="موقع هذا الجهاز">
+            {/* The provisioning step (docs/ops/tablet-provisioning.md). PD-291: disabled
+                until the catalogue answers — while it fails, only the current id shows. */}
+            <ControlSelect
+              value={site}
+              disabled={sitesQuery.data === undefined}
+              onChange={(event) => void setDeviceSite(event.target.value)}
+            >
+              {siteRows.length === 0 ? (
+                <option value={site}>{site}</option>
+              ) : (
+                <>
+                  {!siteRows.some((s) => s.id === site) && <option value={site}>{site}</option>}
+                  {siteRows.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
+                </>
+              )}
+            </ControlSelect>
+          </Control>
+          <Control label="الاتصال">
+            <Segmented touch value={onlineSel ? 'on' : 'off'} onChange={(v) => setOnlineSel(v === 'on')}
               options={[{ value: 'off', label: 'دون اتصال', icon: <CloudOff className="w-3.5 h-3.5" /> }, { value: 'on', label: 'متصل', icon: <Wifi className="w-3.5 h-3.5" /> }]} />
           </Control>
         </>
       }
       actions={
-        <Button variant="primary" touch icon={<RefreshCcwDot className={syncState === 'syncing' ? 'w-4 h-4 animate-spin' : 'w-4 h-4'} />}
-          disabled={!isOnline || syncState === 'syncing'} onClick={startSync}>
-          {syncState === 'syncing' ? `جارٍ المزامنة… ${progress}%` : syncState === 'done' ? 'اكتملت المزامنة' : 'مزامنة الآن'}
+        <Button variant="primary" touch icon={<RefreshCcwDot className={replaying ? 'w-4 h-4 animate-spin' : 'w-4 h-4'} />}
+          disabled={!onlineSel || replaying} onClick={() => void startSync()}>
+          {replaying ? 'جارٍ المزامنة…' : 'مزامنة الآن'}
         </Button>
       }
     >
-      {syncState === 'syncing' && (
-        <div className="h-1.5 w-full bg-slate-200 rounded overflow-hidden shrink-0">
-          <div className="h-full bg-blue-600 transition-all duration-200" style={{ width: `${progress}%` }} />
+      {replaying && (
+        // Indeterminate — the replay reports no percentage, and a fake one is a lie.
+        <div className="h-1.5 w-full bg-slate-200 rounded overflow-hidden shrink-0" role="progressbar" aria-label="جارٍ المزامنة">
+          <div className="h-full w-1/3 bg-blue-600 rounded animate-pulse" />
         </div>
       )}
 
-      {!isOnline && (
+      {replayResult && (
+        // A failed replay reads as a FAILURE (red, «الصادر بقي كما هو»), never as a sync that
+        // sent N and applied none — replay.ts returns failures, it does not throw them.
+        <Callout tone={replayResult.failed ? 'red' : 'emerald'} title={replayResult.failed ? 'تعذّرت المزامنة — الصادر بقي كما هو، أعد المحاولة حال توفر الاتصال' : undefined} icon={replayResult.failed ? <AlertTriangle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />} className="shrink-0">
+          أُرسل <Num kind="int" value={replayResult.sent} /> — مُطبَّق <Num kind="int" value={replayResult.totals.applied} /> · مكرر <Num kind="int" value={replayResult.totals.duplicate} /> · تعارض <Num kind="int" value={replayResult.totals.conflict_queued} /> · مرفوض <Num kind="int" value={replayResult.totals.rejected} />
+          {replayResult.error && <span className="block mt-1">{replayResult.error}</span>}
+        </Callout>
+      )}
+
+      {replayError && (
+        <Callout tone="red" title="تعذّرت المزامنة" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
+          {replayError} — الصادر بقي كما هو، أعد المحاولة حال توفر الاتصال.
+        </Callout>
+      )}
+
+      {!onlineSel && (
         <Callout tone="blue" icon={<CloudOff className="w-4 h-4" />} title="لا يوجد اتصال الآن" className="shrink-0">
           الحالة أدناه محفوظة من آخر اتصال — «مزامنة الآن» ستُفعَّل تلقائياً حال توفر الشبكة. الالتقاط على T-10 يستمر بلا تعطيل.
         </Callout>
       )}
 
-      {stale && (
-        <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title={`شريحة الروستر المخزّنة قديمة — منذ ${rosterAge} يوماً`} className="shrink-0">
+      {/* Until P3-T27 lands the status route this is the 404 answer — a callout naming the
+          owing task, never a crash; the LOCAL numbers below render regardless. */}
+      {statusQuery.isError && (
+        <Callout tone="red" title="تعذّر تحميل حالة المزامنة من الخادم" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
+          {statusQuery.error.messageAr || statusQuery.error.messageEn || 'تعذّر الاتصال بالخادم'}
+          {statusQuery.error.status === 404 && (
+            <span className="block mt-1">المسار لم يُنفَّذ بعد — <Code>GET /api/sync/status</Code> يعود إلى P3-T27. الأرقام المحلية أدناه تستمر في العرض من هذا الجهاز.</span>
+          )}
+          {statusQuery.error.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {statusQuery.error.traceId}</span>}
+        </Callout>
+      )}
+
+      {freshness.source !== 'none' && freshness.verdict.stale && (
+        <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title={`شريحة الروستر المخزّنة قديمة — منذ ${freshness.age_days} يوماً`} className="shrink-0">
           التعبئة المقترحة على شاشة الالتقاط (T-10) ستظهر باهتة بعمرها بدل تطبيقها تلقائياً. الالتقاط لا يتوقف: السجلات الجديدة تُحفظ بعلم «يدوي» بدل «مقترح» وتُعاد مطابقتها مع الخادم عند المزامنة — أي تعارض ينتقل لقائمة المراجعة أدناه بدل تجاهله (<RefTag>§7.2</RefTag>). زامن قبل التوجه إلى الموقع، فهذه هي اللحظة الوحيدة التي يكون فيها التحذير قابلاً للتنفيذ.
         </Callout>
       )}
 
+      {freshness.source !== 'none' && !freshness.verdict.stale && freshness.verdict.warning && (
+        <Callout
+          tone="amber"
+          icon={<AlertTriangle className="w-4 h-4" />}
+          title="تقترب شريحة الروستر من سقف التقادم — زامن قبل التوجه إلى الموقع"
+          className="shrink-0"
+          right={
+            <Button touch variant="secondary" disabled={!onlineSel || sliceQuery.isFetching} onClick={() => void refreshReference()}>
+              تحديث البيانات المرجعية
+            </Button>
+          }
+        >
+          التحذير يظهر الآن لأن الاتصال متاح الآن — تنبيه يُكتشف في الموقع بعد انقطاع التغطية لا ينفع أحداً (<RefTag>§7.2</RefTag>).
+        </Callout>
+      )}
+
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
-        <KpiCard label="عمق الصادر" value={<Num value={outbox.length} kind="int" tone={outbox.length ? 'bad' : 'good'} />} icon={<Inbox className="w-4 h-4" />} tone="red" context="عناصر بانتظار الإرسال" />
-        <KpiCard label="آخر مزامنة ناجحة" value={<span className="num text-lg">{lastSync}</span>} icon={<Clock className="w-4 h-4" />} tone="blue" context="بتوقيت آخر اتصال" />
-        <KpiCard label="عمر شريحة الروستر" value={<Num value={rosterAge} kind="int" suffix=" يوم" tone={stale ? 'bad' : 'good'} />} icon={<ShieldAlert className="w-4 h-4" />} tone={stale ? 'amber' : 'emerald'} context={`سقف التقادم ${STALE_WINDOW_DAYS} أيام — §7.2`} />
-        <KpiCard label="تعارضات بانتظار المراجعة" value={<Num value={openConflicts} kind="int" tone={openConflicts ? 'bad' : 'good'} />} icon={<GitCompareArrows className="w-4 h-4" />} tone="purple" context="محلي ↔ خادم" />
+        <KpiCard label="عمق الصادر" value={depthKnown === undefined ? <span className="text-slate-400">…</span> : <Num value={depthKnown} kind="int" tone={depthKnown > 0 ? 'bad' : 'good'} />} icon={<Inbox className="w-4 h-4" />} tone="red" context={depthKnown === undefined ? 'يقرأ الجهاز صادره…' : 'عناصر بانتظار الإرسال'} />
+        <KpiCard
+          label="آخر مزامنة ناجحة"
+          value={status
+            ? (status.last_synced_at !== null
+              ? <span className="num text-lg">{fmtDateTime(status.last_synced_at)}</span>
+              : <span className="text-base text-slate-500">لم تتم مزامنة</span>)
+            : <span className="text-slate-400">—</span>}
+          icon={<Clock className="w-4 h-4" />}
+          tone="blue"
+          context={attempts === undefined ? '…' : lastOkAttempt ? <>آخر محاولة محلية: <Code>{fmtDateTime(lastOkAttempt.finished_at)}</Code></> : 'لا محاولات'}
+        />
+        <KpiCard
+          label="عمر شريحة الروستر"
+          value={freshness.source === 'none'
+            ? <span className="text-slate-400">—</span>
+            : <Num value={freshness.age_days} kind="int" suffix=" يوم" tone={freshness.verdict.stale ? 'bad' : 'good'} />}
+          icon={<ShieldAlert className="w-4 h-4" />}
+          tone={freshness.source === 'none' ? 'slate' : freshness.verdict.stale ? 'amber' : 'emerald'}
+          context={freshness.source === 'none'
+            ? 'لا شريحة'
+            : <>سقف التقادم <Num kind="int" value={freshness.window_days} /> أيام{freshness.source === 'server' ? ' — §7.2' : ' — من الشريحة المخزَّنة'}</>}
+        />
+        {/* R-24: totals.open_conflicts — unresolved queue items (sync.ts:679-686), never
+            the queue's rows.length; «—» while the status has not answered. */}
+        <KpiCard
+          label="تعارضات بانتظار المراجعة"
+          value={status
+            ? <Num value={status.totals.open_conflicts} kind="int" tone={status.totals.open_conflicts > 0 ? 'bad' : 'good'} />
+            : <span className="text-slate-400">—</span>}
+          icon={<GitCompareArrows className="w-4 h-4" />}
+          tone="purple"
+          context="من هذا الجهاز — محلي ↔ خادم"
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 shrink-0">
-        <Card title="حداثة البيانات المرجعية المخزَّنة" icon={<Database className="w-3.5 h-3.5" />} refId="§7.2">
-          <div className="grid grid-cols-2 gap-2">
-            {refDatasets.map((d) => {
-              const age = daysBetween(TODAY_TS, d.syncedAt)
-              const bad = age > STALE_WINDOW_DAYS
-              return (
-                <div key={d.key} className={`border rounded p-2 flex items-start justify-between gap-2 ${bad ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-200'}`}>
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-bold text-slate-700 truncate">{d.label}</div>
-                    <div className="num text-[10px] text-slate-500">{d.syncedAt}</div>
+        <Card
+          title="حداثة البيانات المرجعية المخزَّنة"
+          icon={<Database className="w-3.5 h-3.5" />}
+          refId="§7.2"
+          actions={
+            <Button touch variant="secondary" icon={<RefreshCcwDot className={sliceQuery.isFetching ? 'w-3.5 h-3.5 animate-spin' : 'w-3.5 h-3.5'} />}
+              disabled={!onlineSel || sliceQuery.isFetching} onClick={() => void refreshReference()}>
+              {sliceQuery.isFetching ? 'جارٍ التحديث…' : 'تحديث البيانات المرجعية'}
+            </Button>
+          }
+        >
+          {cachedSlice && cachedVerdict ? (
+            <div className="grid grid-cols-2 gap-2">
+              {REF_COLLECTIONS.map(({ key, label }) => {
+                const verdict = cachedVerdict
+                return (
+                  <div key={key} className={`border rounded p-2 flex items-start justify-between gap-2 ${verdict.stale ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-200'}`}>
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-bold text-slate-700 truncate">{label}</div>
+                      <div className="text-[10px] text-slate-500">
+                        <Num kind="int" value={cachedSlice.counts[key]} /> — <span className="num">{fmtDateTime(cachedSlice.generated_at)}</span>
+                      </div>
+                    </div>
+                    <Badge tone={verdict.stale ? 'amber' : verdict.warning ? 'amber' : 'emerald'}>
+                      {verdict.stale ? `قديم — ${verdict.age_days}ي` : verdict.warning ? 'يقترب من السقف' : 'حديث'}
+                    </Badge>
                   </div>
-                  <Badge tone={bad ? 'amber' : 'emerald'}>{bad ? `قديم — ${age}ي` : 'حديث'}</Badge>
-                </div>
-              )
-            })}
-          </div>
+                )
+              })}
+            </div>
+          ) : cached === undefined ? (
+            <p className="text-[11px] text-slate-400">يقرأ الجهاز شريحته المخزَّنة…</p>
+          ) : (
+            <p className="text-[11px] text-slate-400">لا شريحة مخزَّنة على هذا الجهاز — اضغط «تحديث البيانات المرجعية» وأنت متصل قبل التوجه إلى الموقع.</p>
+          )}
+          {sliceQuery.isError && (
+            <Callout tone="red" title="تعذّر تحديث البيانات المرجعية" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="mt-2">
+              {sliceQuery.error.messageAr || sliceQuery.error.messageEn || 'تعذّر الاتصال بالخادم'}
+              {sliceQuery.error.status === 404 && (
+                <span className="block mt-1">المسار لم يُنفَّذ بعد — <Code>GET /api/sync/reference-data</Code> يعود إلى P3-T26.</span>
+              )}
+              {sliceQuery.error.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {sliceQuery.error.traceId}</span>}
+            </Callout>
+          )}
         </Card>
 
         <Card title="عمق الصادر — العناصر المعلَّقة" icon={<Inbox className="w-3.5 h-3.5" />} bodyClass="p-0">
-          <DataTable touch cols={outboxCols} rows={outbox} rowKey={(r) => r.id} footer countLabel="عنصر"
-            empty={<span className="flex items-center gap-1.5 justify-center text-emerald-600"><CheckCircle2 className="w-4 h-4" />لا عناصر معلَّقة — الصادر فارغ</span>} />
+          {outboxRowsKnown === undefined ? (
+            <p className="text-[11px] text-slate-400 p-3">يقرأ الجهاز صادره…</p>
+          ) : (
+            <DataTable touch cols={outboxCols} rows={outboxRows} rowKey={(row) => row.idempotency_key} footer countLabel="عنصر"
+              empty={<span className="flex items-center gap-1.5 justify-center text-emerald-600"><CheckCircle2 className="w-4 h-4" />لا عناصر معلَّقة — الصادر فارغ</span>} />
+          )}
         </Card>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 shrink-0">
         <Card title="سجل عمليات المزامنة الأخيرة" icon={<Clock className="w-3.5 h-3.5" />} bodyClass="p-3">
-          <Timeline items={SYNC_HISTORY.map((h) => ({ time: h.time, title: h.title, body: h.body, tone: h.tone }))} />
+          {attempts === undefined ? (
+            <p className="text-[11px] text-slate-400">…</p>
+          ) : attemptItems.length === 0 ? (
+            <p className="text-[11px] text-slate-400">لا محاولات مزامنة بعد على هذا الجهاز.</p>
+          ) : (
+            <Timeline items={attemptItems} />
+          )}
+          {/* A rejection the supervisor cannot read is a rejection he answers by sending it
+              again (sync.ts:608-612) — the reason stays beside the command. */}
+          {rejectedReceipts.length > 0 && (
+            <div className="mt-3 border-t border-slate-100 pt-2">
+              <div className="micro mb-1.5">إيصالات مرفوضة — تُقرأ ولا تُعاد</div>
+              <ul className="space-y-1.5">
+                {rejectedReceipts.map((receipt) => (
+                  <li key={receipt.idempotency_key} className="flex items-start gap-2 text-[11px]">
+                    {receipt.kind !== null && <Badge tone={KIND_BADGE[receipt.kind].tone}>{KIND_BADGE[receipt.kind].label}</Badge>}
+                    <span className="min-w-0">
+                      <span className="block text-red-700">{receipt.rejection_reason ?? '—'}</span>
+                      <Code className="text-[10px] text-slate-400">{fmtDateTime(receipt.synced_at)}</Code>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </Card>
         <Card title="لماذا الصادر مقدَّس والمخزن المؤقت قابل للإتلاف" icon={<HardDriveDownload className="w-3.5 h-3.5" />} refId="§7.2" bodyClass="p-2.5">
           <ul className="space-y-1.5 text-[11px] text-slate-600">
@@ -204,43 +509,71 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Card>
       </div>
 
-      <Card title="تعارضات بانتظار المراجعة" icon={<GitCompareArrows className="w-3.5 h-3.5" />} refId="§7.2 — لا last-writer-wins" className="flex-1 min-h-0" bodyClass="overflow-y-auto">
-        {conflicts.length === 0 ? (
+      <Card title="تعارضات بانتظار المراجعة — هذا الموقع" icon={<GitCompareArrows className="w-3.5 h-3.5" />} refId="§7.2 — لا last-writer-wins" className="flex-1 min-h-0" bodyClass="overflow-y-auto"
+        actions={conflictsQuery.data && <RowCount n={conflictsQuery.data.total_row_count} label="بند" />}>
+        {conflictsQuery.isError ? (
+          <Callout tone="red" title="تعذّر تحميل تعارضات المزامنة" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+            {conflictsQuery.error.messageAr || conflictsQuery.error.messageEn || 'تعذّر الاتصال بالخادم'}
+            {conflictsQuery.error.status === 404 && (
+              <span className="block mt-1">المسار لم يُنفَّذ بعد — <Code>GET /api/review-queue</Code> يعود إلى P3-T26.</span>
+            )}
+            {conflictsQuery.error.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {conflictsQuery.error.traceId}</span>}
+          </Callout>
+        ) : conflictRows.length === 0 ? (
           <div className="text-center text-xs text-slate-400 py-6">لا تعارضات حالياً</div>
         ) : (
           <div className="space-y-2">
-            {conflicts.map((c) => (
-              <div key={c.id} className="border border-slate-200 rounded overflow-hidden">
+            {conflictRows.map((item) => (
+              <div key={item.id} className="border border-slate-200 rounded overflow-hidden">
                 <div className="flex items-center justify-between gap-2 bg-slate-50 px-2.5 py-1.5 border-b border-slate-200">
-                  <span className="text-xs font-bold text-slate-800">{c.name} — <Code>{c.jobNo}</Code></span>
-                  <span className="flex items-center gap-2">
-                    <span className="num text-[11px] text-slate-500">{c.date}</span>
-                    {c.resolution ? <Badge tone="emerald" dot>تم الحل — اعتماد {c.resolution === 'local' ? 'المحلي' : 'الخادم'}</Badge> : <Badge tone="red" dot>بانتظار القرار</Badge>}
+                  <span className="text-xs font-bold text-slate-800 min-w-0 truncate">
+                    {item.person_name_ar ?? <Code>{conflictSubject(item)}</Code>}
+                  </span>
+                  <span className="flex items-center gap-2 shrink-0">
+                    <Code className="text-[11px] text-slate-500">{fmtDateTime(item.detected_at)}</Code>
+                    <Badge tone="red" dot>بانتظار القرار</Badge>
                   </span>
                 </div>
+                {/* Both versions side by side, READ-ONLY — the pair is the evidence the
+                    decision is taken over, never a toggle (sync.ts:560-572). */}
                 <div className="grid grid-cols-2 divide-x divide-x-reverse divide-slate-200">
-                  <button onClick={() => resolve(c.id, 'local')}
-                    className={`text-right p-2.5 min-h-[64px] transition ${c.resolution === 'local' ? 'bg-blue-50' : 'hover:bg-slate-50'}`}>
-                    <div className="text-[10px] text-slate-500 font-semibold mb-0.5">القيمة المحلية — من الجهاز</div>
-                    <div className="flex items-center justify-between gap-2">
-                      <Num value={c.localValue} kind="hours" suffix=" h" bold />
-                      <span className={`inline-flex items-center justify-center rounded border text-[11px] font-bold px-2 min-h-[36px] ${c.resolution === 'local' ? 'bg-emerald-600 text-white border-transparent' : 'bg-white text-slate-700 border-slate-300'}`}>اعتماد المحلي</span>
+                  {([['offline', 'القيمة المحلية — من الجهاز'], ['server', 'قيمة الخادم — مركزي']] as const).map(([side, sideLabel]) => (
+                    <div key={side} className="p-2.5">
+                      <div className="text-[10px] text-slate-500 font-semibold mb-1">{sideLabel}</div>
+                      <dl className="space-y-1">
+                        {evidenceEntries(item.evidence[side]).map(([key, text]) => (
+                          <div key={key} className="flex items-baseline gap-2 text-[11px]">
+                            <dt className="shrink-0"><Code className="text-[10px] text-slate-400">{key}</Code></dt>
+                            <dd className="text-slate-700 break-all min-w-0">{text}</dd>
+                          </div>
+                        ))}
+                      </dl>
                     </div>
-                    <div className="text-[10px] text-slate-400 mt-1">{c.localActor} — <span className="num">{c.localAt}</span></div>
-                  </button>
-                  <button onClick={() => resolve(c.id, 'server')}
-                    className={`text-right p-2.5 min-h-[64px] transition ${c.resolution === 'server' ? 'bg-blue-50' : 'hover:bg-slate-50'}`}>
-                    <div className="text-[10px] text-slate-500 font-semibold mb-0.5">قيمة الخادم — مركزي</div>
-                    <div className="flex items-center justify-between gap-2">
-                      <Num value={c.serverValue} kind="hours" suffix=" h" bold />
-                      <span className={`inline-flex items-center justify-center rounded border text-[11px] font-bold px-2 min-h-[36px] ${c.resolution === 'server' ? 'bg-emerald-600 text-white border-transparent' : 'bg-white text-slate-700 border-slate-300'}`}>اعتماد الخادم</span>
-                    </div>
-                    <div className="text-[10px] text-slate-400 mt-1">{c.serverActor} — <span className="num">{c.serverAt}</span></div>
-                  </button>
+                  ))}
+                </div>
+                {/* The static pair is sanctioned for THIS kind by sync.ts:566-573 (the two
+                    resolution kinds are the rule's own) — the PD-116 exception to queues.ts's
+                    «admissible_resolutions is the only source of resolve buttons»; a server that
+                    narrows one item answers 422 and the callout below shows it. */}
+                <div className="flex items-center gap-2 px-2.5 py-2 border-t border-slate-100 bg-slate-50/60">
+                  <Button touch variant="primary" disabled={resolve.isPending}
+                    onClick={() => resolveConflict(item, 'offline_version_applied')}>
+                    اعتماد المحلي
+                  </Button>
+                  <Button touch variant="secondary" disabled={resolve.isPending}
+                    onClick={() => resolveConflict(item, 'server_version_kept')}>
+                    اعتماد الخادم
+                  </Button>
                 </div>
               </div>
             ))}
           </div>
+        )}
+        {resolve.isError && (
+          <Callout tone="red" title="تعذّر تنفيذ القرار" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="mt-2">
+            {resolve.error.messageAr || resolve.error.messageEn || 'تعذّر الاتصال بالخادم'}
+            {resolve.error.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {resolve.error.traceId}</span>}
+          </Callout>
         )}
       </Card>
     </Page>

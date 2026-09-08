@@ -38,7 +38,9 @@ export async function readSlice(
     (row) => row.department_id === null || row.department_id === departmentId,
   )
   if (candidates.length === 0) return null
-  candidates.sort((a, b) => (a.slice.generated_at < b.slice.generated_at ? 1 : -1))
+  // Compared as instants: `instantString` admits `Z` or `±HH:MM`, so a string compare
+  // sorts two offsets wrongly (found in review).
+  candidates.sort((a, b) => Date.parse(b.slice.generated_at) - Date.parse(a.slice.generated_at))
   return candidates[0] ?? null
 }
 

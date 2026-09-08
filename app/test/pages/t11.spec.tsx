@@ -569,9 +569,13 @@ describe('degrade, never refuse — the staleness verdict is the configured wind
     // see the test above), and PRD §7.2's "a refusal sends the supervisor back to paper" is
     // the whole reason this text exists. This test's job is to make sure wiring the age and
     // the window to the server (the two tests above) never quietly drops the one sentence
-    // that says capture keeps working.
-    const callout = staleCallout()
-    expect(callout, 'the stale callout is not on the page at all').not.toBeNull()
+    // that says capture keeps working. Awaited (P3-T19): the wired screen's verdict is the
+    // server's, which is a round trip — the prototype's was a module constant.
+    const callout = await waitFor(() => {
+      const found = staleCallout()
+      expect(found, 'the stale callout is not on the page at all').not.toBeNull()
+      return found
+    })
     expect(
       callout?.textContent,
       'T11SyncStatus.tsx:158\'s "الالتقاط لا يتوقف" (capture does not stop) is missing from ' +
@@ -684,8 +688,13 @@ describe('resolving a conflict routes through the server, never only local state
     serveResolve()
     mount()
 
-    const localButton = screen.getAllByText('اعتماد المحلي')[0]?.closest('button')
-    if (!localButton) throw new Error('no «اعتماد المحلي» button found on a conflict card')
+    // Awaited (P3-T19): the cards are `GET /api/review-queue?kind=sync_conflict`'s rows, a
+    // round trip — the prototype's came from a PRNG at module load.
+    const localButton = await waitFor(() => {
+      const button = screen.getAllByText('اعتماد المحلي')[0]?.closest('button')
+      if (!button) throw new Error('no «اعتماد المحلي» button found on a conflict card')
+      return button
+    })
     fireEvent.click(localButton)
 
     await waitFor(() => {

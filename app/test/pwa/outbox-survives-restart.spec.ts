@@ -458,6 +458,20 @@ describe('a rejected fetch leaves every row in place, marks the attempt on the r
     expect(attempts[0]!.error).toBeTruthy()
   })
 
+  it('a store failure inside the replay is a failed attempt with an error, never a rejection at the button', async () => {
+    await enqueueCommands([manualEntry()])
+    outboxDb.close()
+    let outcome: Awaited<ReturnType<typeof replayOutbox>> | null = null
+    try {
+      outcome = await replayOutbox()
+    } finally {
+      await outboxDb.open()
+    }
+    expect(outcome?.failed).toBe(true)
+    expect(outcome?.error).toBeTruthy()
+    expect(await listOutbox()).toHaveLength(1)
+  })
+
   it('a non-2xx envelope is the same: nothing cleared, the row keeps the server\'s code as its last_error', async () => {
     await enqueueCommands([manualEntry()])
     answer = () =>
@@ -498,8 +512,10 @@ describe('a reply that does not account for every command sent clears only what 
     expect((await listAttempts())[0]).toMatchObject({ outcome: 'failed', sent: 2, cleared: 1 })
   })
 
-  it('first batch receipted, second batch refused: the first is cleared, the second stays, no third is attempted, synced_at is the first\'s', async () => {
-    const commands = Array.from({ length: REPLAY_BATCH_MAX + 2 }, () => manualEntry())
+  it('first batch receipted, second batch refused: the first is cleared, the second stays, THE THIRD IS NEVER SENT, synced_at is the first\'s', async () => {
+    // Three batches, failing on the SECOND — so «stops past a failure» is distinguishable
+    // from «continues» (a failure on the last batch cannot tell them apart; found in review).
+    const commands = Array.from({ length: 2 * REPLAY_BATCH_MAX + 1 }, () => manualEntry())
     await enqueueCommands(commands)
     let firstSyncedAt: string | null = null
     answer = (call, index) => {
@@ -513,11 +529,49 @@ describe('a reply that does not account for every command sent clears only what 
 
     const outcome = await replayOutbox()
 
-    expect(outboxPosts()).toHaveLength(2)
+    expect(outboxPosts(), 'a third batch was sent past a failed second — the order is the guarantee').toHaveLength(2)
     expect(outcome.failed).toBe(true)
     expect(outcome.cleared).toBe(REPLAY_BATCH_MAX)
     expect(outcome.synced_at).toBe(firstSyncedAt)
     const rows = await listOutbox()
     expect(rows.map((row) => row.idempotency_key)).toEqual(commands.slice(REPLAY_BATCH_MAX).map((c) => c.idempotency_key))
+  })
+
+  it('a receipt naming a command from a LATER, UNSENT batch clears nothing of that batch — the command was never on the wire', async () => {
+    const commands = Array.from({ length: REPLAY_BATCH_MAX + 2 }, () => manualEntry())
+    await enqueueCommands(commands)
+    const victim = commands[REPLAY_BATCH_MAX + 1]!
+    answer = (call, index) => {
+      const body = call.body as { commands: SyncCommandInput[] }
+      if (index === 0) {
+        const reply = replyFor(body.commands)
+        return json({ ...reply, rows: [...reply.rows, { idempotency_key: victim.idempotency_key, result: 'applied' as const }] })
+      }
+      return json(replyFor(body.commands))
+    }
+
+    const outcome = await replayOutbox()
+
+    // The first batch's own thousand are cleared; the reply that also named a command it was
+    // not sent is reconciled as a failure, so the second batch is not attempted and the victim
+    // is still in the outbox, unsent.
+    expect(outcome.cleared).toBe(REPLAY_BATCH_MAX)
+    expect(outcome.failed).toBe(true)
+    const rows = await listOutbox()
+    expect(rows.map((row) => row.idempotency_key), 'the never-sent command was deleted by a foreign receipt').toContain(victim.idempotency_key)
+    expect(rows).toHaveLength(2)
+  })
+
+  it('totals are derived from the receipts applied, never copied from the server\'s aggregate', async () => {
+    await enqueueCommands([manualEntry(), manualEntry()])
+    answer = (call) => {
+      const body = call.body as { commands: SyncCommandInput[] }
+      const reply = replyFor([body.commands[0]!])
+      return json({ ...reply, totals: { ...reply.totals, applied: 2 } })
+    }
+    const outcome = await replayOutbox()
+    expect(outcome.totals.applied).toBe(1)
+    expect(outcome.cleared).toBe(1)
+    expect(outcome.failed).toBe(true)
   })
 })
