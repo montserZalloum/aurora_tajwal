@@ -6,7 +6,8 @@ import {
   type RosterVsActualRow,
 } from '@tajwal/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { dateOf } from '../../fixtures/p2/index.js'
+import { seedContractFixture, seedLookupsFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
+import { dateOf, seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import {
   DAYS_IN_MONTH,
   FRIDAYS,
@@ -17,14 +18,19 @@ import {
   P2_BOUNDARY_DAY,
   P2_FULL_DAYS,
   P2_SHORT_DAY,
+  P2_ZERO_DAY,
   P3_ACTUAL_SECONDS,
   P3_REST_DAY_WORKED,
+  P3_REST_DAY_ZERO,
+  P3_SECOND_REST_DAY_WORKED,
   P3_WORK_RECORDED,
   PERIOD,
   rosterSecondsFor,
+  seedAttendanceRecordFixture,
   seedComparisonWorld,
   type ComparisonWorld,
 } from '../../fixtures/p3/index.js'
+import { truncateAll } from '../../setup.js'
 import {
   createTestApp,
   seedSecondLegalEntity,
@@ -134,6 +140,10 @@ describe('GET /api/attendance/roster-vs-actual — P3-T30 (PD-179/PD-214; grid.t
     let body: RosterVsActualResponse
 
     beforeAll(async () => {
+      // setup.ts:15-18: the harness truncates before each TEST, so a describe-level
+      // `beforeAll` runs on whatever the PREVIOUS FILE left behind — and fixture ids are
+      // deterministic (the P3-T30 lane found the collision, PD-190's shape). Sweep first.
+      await truncateAll()
       world = await seedComparisonWorld()
       const { agent } = await app.asStaff()
       const response = await agent.get(url({ department: world.departmentA }))
@@ -141,7 +151,7 @@ describe('GET /api/attendance/roster-vs-actual — P3-T30 (PD-179/PD-214; grid.t
       body = response.body as RosterVsActualResponse
     })
 
-    it('answers the department, its two contracts ordered by name, 31 dense days each, at the constant band', () => {
+    it('answers the department, its three contracts ordered by name, 31 dense days each, at the constant band, with a trace id', () => {
       expect(body).toMatchObject({
         level: 'department',
         department_id: world.departmentA,
@@ -149,9 +159,10 @@ describe('GET /api/attendance/roster-vs-actual — P3-T30 (PD-179/PD-214; grid.t
         period: PERIOD,
         days_in_month: DAYS_IN_MONTH,
         tolerance: { seconds: DEFAULT_MISMATCH_TOLERANCE_SECONDS },
-        total_row_count: 2,
+        total_row_count: 3,
       })
-      const expectedOrder = [world.p1.id, world.p2.id]
+      expect(body.trace_id, 'every response carries a correlation id').toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/)
+      const expectedOrder = [world.p1.id, world.p2.id, world.p6.id]
         .map((id) => ({ id, name: world.namesByContract.get(id) ?? '' }))
         .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
         .map((entry) => entry.id)
@@ -169,9 +180,14 @@ describe('GET /api/attendance/roster-vs-actual — P3-T30 (PD-179/PD-214; grid.t
           department_name_ar: world.departmentAName,
           name_ar: world.namesByContract.get(row.employment_contract_id),
           job_no: world.jobNoByContract.get(row.employment_contract_id) ?? null,
-          pattern_code: expect.any(String),
+          attendance_type: world.p1.attendanceType,
+          pattern_code: row.employment_contract_id === world.p6.id ? null : expect.any(String),
         })
       }
+      // P6: employed, never rostered, never recorded — 31 blanks against a zero roster.
+      const bare = rowOf(body, world.p6.id)
+      expect(bare.days.every((day) => day.roster_hours === '0' && day.actual_hours === null && day.deviation === null && !day.deviation_flagged)).toBe(true)
+      expect(bare.totals).toEqual({ roster_hours: '0', actual_hours: '0', deviation: { seconds: 0 }, flagged_days: 0 })
     })
 
     it('P1 — every work day is 8 against 8 with a zero deviation; a Friday is `جمعة`, roster 0, NO record (null, not 0)', () => {
@@ -204,7 +220,7 @@ describe('GET /api/attendance/roster-vs-actual — P3-T30 (PD-179/PD-214; grid.t
       })
     })
 
-    it('P2 — day 8 (−6 h) is flagged, day 9 (−4 h, the band exactly) is NOT, day 11 (no record) is a blank, and the row total counts one flagged day', () => {
+    it('P2 — day 8 (−6 h) is flagged, day 9 (−4 h, the band exactly) is NOT, day 11 (no record) is a blank, day 12 (a recorded zero) is "0" and flagged, and the row total counts two flagged days', () => {
       const row = rowOf(body, world.p2.id)
       expect(dayOf(row, P2_SHORT_DAY)).toEqual({
         day: P2_SHORT_DAY,
@@ -231,20 +247,30 @@ describe('GET /api/attendance/roster-vs-actual — P3-T30 (PD-179/PD-214; grid.t
         deviation_flagged: false,
       })
       for (const day of P2_FULL_DAYS) expect(dayOf(row, day).deviation).toEqual({ seconds: 0 })
+      // INV-7 the other way round: a RECORDED zero is `"0"`, not a blank — and it deviates.
+      expect(dayOf(row, P2_ZERO_DAY)).toEqual({
+        day: P2_ZERO_DAY,
+        date: dateOf(PERIOD, P2_ZERO_DAY),
+        roster_hours: wholeHours(H8),
+        actual_hours: '0',
+        deviation: { seconds: -H8 },
+        kind: 'عمل',
+        deviation_flagged: true,
+      })
       expect(row.totals).toEqual({
         roster_hours: wholeHours(ROSTER_8H),
         actual_hours: wholeHours(P2_ACTUAL_SECONDS),
         deviation: { seconds: P2_ACTUAL_SECONDS - ROSTER_8H },
-        flagged_days: 1,
+        flagged_days: 2,
       })
     })
 
-    it('totals and column_totals are over the department: day 8 has two men and 10 h against 16, day 11 one man and 8 against 16, a Friday nobody', () => {
+    it('totals and column_totals are over the department (P6 adds nothing): day 8 has two men and 10 h against 16, day 11 one man and 8 against 16, day 12 one man (a recorded zero is not a head), a Friday nobody', () => {
       expect(body.totals).toEqual({
         roster_hours: wholeHours(2 * ROSTER_8H),
         actual_hours: wholeHours(ROSTER_8H + P2_ACTUAL_SECONDS),
         deviation: { seconds: P2_ACTUAL_SECONDS - ROSTER_8H },
-        flagged_days: 1,
+        flagged_days: 2,
       })
       expect(body.column_totals).toHaveLength(DAYS_IN_MONTH)
       body.column_totals.forEach((column, index) => {
@@ -262,6 +288,15 @@ describe('GET /api/attendance/roster-vs-actual — P3-T30 (PD-179/PD-214; grid.t
       expect(body.column_totals[11 - 1]).toEqual({
         day: 11,
         date: dateOf(PERIOD, 11),
+        roster_hours: wholeHours(2 * H8),
+        actual_hours: wholeHours(H8),
+        deviation: { seconds: -H8 },
+        headcount: 1,
+      })
+      // A recorded zero is present as a record but is NOT a head (T-1's footer rule).
+      expect(body.column_totals[P2_ZERO_DAY - 1]).toEqual({
+        day: P2_ZERO_DAY,
+        date: dateOf(PERIOD, P2_ZERO_DAY),
         roster_hours: wholeHours(2 * H8),
         actual_hours: wholeHours(H8),
         deviation: { seconds: -H8 },
@@ -289,7 +324,7 @@ describe('GET /api/attendance/roster-vs-actual — P3-T30 (PD-179/PD-214; grid.t
     const body = narrowed.body as RosterVsActualResponse
     expect(body.rows.map((row) => row.employment_contract_id)).toEqual([world.p2.id])
     expect(body.rows[0]?.days).toHaveLength(DAYS_IN_MONTH)
-    expect(body.total_row_count).toBe(2)
+    expect(body.total_row_count).toBe(3)
     expect(body.totals).toEqual(fullBody.totals)
     expect(body.column_totals).toEqual(fullBody.column_totals)
   })
@@ -330,12 +365,14 @@ describe('GET /api/attendance/roster-vs-actual — P3-T30 (PD-179/PD-214; grid.t
     for (const day of P3_WORK_RECORDED) {
       expect(dayOf(row, day)).toMatchObject({ roster_hours: wholeHours(H8), actual_hours: wholeHours(H8), deviation: { seconds: 0 }, kind: 'عمل' })
     }
-    expect(dayOf(row, 10), 'a Friday NOT worked is still a Friday').toMatchObject({ kind: 'جمعة', actual_hours: null, deviation: null })
+    expect(dayOf(row, P3_SECOND_REST_DAY_WORKED), 'the second Friday worked').toMatchObject({ kind: 'خارج الروستر', actual_hours: wholeHours(H8), deviation: { seconds: H8 }, deviation_flagged: true })
+    expect(dayOf(row, P3_REST_DAY_ZERO), 'a recorded ZERO on a rest day: "0", zero deviation, not flagged').toMatchObject({ roster_hours: '0', actual_hours: '0', deviation: { seconds: 0 }, deviation_flagged: false })
+    expect(dayOf(row, 24), 'a Friday NOT worked is still a Friday').toMatchObject({ kind: 'جمعة', actual_hours: null, deviation: null })
     expect(row.totals).toEqual({
       roster_hours: wholeHours(ROSTER_8H),
       actual_hours: wholeHours(P3_ACTUAL_SECONDS),
       deviation: { seconds: P3_ACTUAL_SECONDS - ROSTER_8H },
-      flagged_days: 1,
+      flagged_days: 2,
     })
     expect(body.totals).toEqual(row.totals)
     expect(body.column_totals[P3_REST_DAY_WORKED - 1]).toEqual({
@@ -346,6 +383,44 @@ describe('GET /api/attendance/roster-vs-actual — P3-T30 (PD-179/PD-214; grid.t
       deviation: { seconds: H8 },
       headcount: 1,
     })
+  })
+
+  it('column_totals.headcount counts MEN, not contracts: one man on two contracts in the department, both recorded that day, is ONE head — T-1’s footer (grid.service.ts:279-290; grid.ts «Men present that day»)', async () => {
+    await truncateAll()
+    const org = await seedOrgFixture()
+    const person = await seedPersonFixture({ n: 9 })
+    const lookups = await seedLookupsFixture()
+    const first = await seedContractFixture({ n: 1, personId: person.id, siteId: org.siteId, departmentId: org.openDepartmentId })
+    // 0103:175-177 — same site, same department, DIFFERENT title is legal and common.
+    const second = await seedContractFixture({
+      n: 2,
+      personId: person.id,
+      siteId: org.siteId,
+      departmentId: org.openDepartmentId,
+      jobTitleId: lookups.jobTitleIds[1],
+    })
+    await seedRosterCoverFixture({ contractIds: [first.id, second.id], period: PERIOD, hours: 8, restWeekdays: [5] })
+    for (const contractId of [first.id, second.id]) {
+      await seedAttendanceRecordFixture({
+        employmentContractId: contractId,
+        departmentId: org.openDepartmentId,
+        entryDate: dateOf(PERIOD, 1),
+        deviceSeconds: H8,
+        payableSeconds: H8,
+      })
+    }
+    const { agent } = await app.asStaff()
+    const response = await agent.get(url({ department: org.openDepartmentId }))
+    assertSanity(response, [200])
+    const body = response.body as RosterVsActualResponse
+    expect(body.total_row_count, 'two contracts are two ROWS').toBe(2)
+    expect(body.column_totals[0]?.headcount, 'but one MAN is one head').toBe(1)
+    expect(body.column_totals[0]?.actual_hours).toBe(wholeHours(2 * H8))
+    const grid = await agent.get(`/api/attendance/grid?department=${org.openDepartmentId}&period=${PERIOD}`)
+    expect(grid.status, grid.text).toBe(200)
+    expect(body.column_totals[0]?.headcount, "T-1's footer is the reference").toBe(
+      (grid.body as { column_totals: { headcount: number }[] }).column_totals[0]?.headcount,
+    )
   })
 
   it('naming both ids, neither, deviations_only=maybe, an unknown key or a bad period is 422 ValidationFailed', async () => {
@@ -414,7 +489,7 @@ describe('GET /api/attendance/roster-vs-actual — P3-T30 (PD-179/PD-214; grid.t
       const own = await app.asStaff()
       const controlDepartment = await own.agent.get(url({ department: world.departmentA }))
       assertSanity(controlDepartment, [200])
-      expect((controlDepartment.body as RosterVsActualResponse).total_row_count).toBe(2)
+      expect((controlDepartment.body as RosterVsActualResponse).total_row_count).toBe(3)
       const controlPerson = await own.agent.get(url({ person: world.p3.personId }))
       assertSanity(controlPerson, [200])
 

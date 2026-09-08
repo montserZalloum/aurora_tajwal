@@ -202,12 +202,10 @@ export function usePersonMonth(
  * `Hours.fromDecimalHours(text).seconds`, never a bare `* 3600` (INV-5).
  * `mismatch_only` rides the URL only when «التعارضات فقط» is on.
  *
- * NOTE (7 Sep 2026, P3-T17 review): the URL can only carry STRINGS, and `mismatchQuerySchema`'s
- * `tolerance_seconds` (`z.int()`) and `mismatch_only` (bare `z.boolean()`) carry no
- * preprocessor, unlike `gridQuerySchema.exceptions_only` (grid.ts:100-103). P3-T30 must coerce
- * at the boundary — `boolParam`/an int parse in the controller, or the `z.preprocess` its
- * sibling uses in the schema — before registering the route. Same for
- * `rosterVsActualQuerySchema.deviations_only` below. Recorded on T30's task row.
+ * The URL can only carry STRINGS, and the schema carries the coercion itself since
+ * P3-T30: `tolerance_seconds`, `mismatch_only` and `rosterVsActualQuerySchema`'s
+ * `deviations_only` all have the `z.preprocess` PD-294 owed (`gridQuerySchema.exceptions_only`'s
+ * sibling), so this client keeps sending `'21600'`/`'true'` unchanged.
  */
 export function useMismatch(params: MismatchParams): UseQueryResult<MismatchResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()

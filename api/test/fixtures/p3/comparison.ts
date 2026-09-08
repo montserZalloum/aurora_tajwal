@@ -27,21 +27,30 @@ import { seedAttendanceMonthFixture, seedAttendanceRecordFixture } from './atten
  *     contracts) is 248 h against a 208 h pattern, so `deviation_vs_declared` is −40 h.
  *     P1 is the row that proves «two of the three gaps are findings» (`grid.ts`'s T-13
  *     header): within the roster band, beyond the declared band, `beyond_tolerance: true`.
- *   · **P2** — same cover; 8 h on days 1, 2, 4, 5, 6, 7, then TWO HOURS on day 8 and FOUR on
- *     day 9, nothing after. Day 8 deviates by −6 h (beyond a 4 h band), day 9 by −4 h
- *     EXACTLY (the boundary: NOT beyond under `>`), days 10…31 carry no record at all
- *     (`deviation: null`, never −8 h — INV-7). P2 also carries the one OPEN `roster_mismatch`
+ *   · **P2** — same cover; 8 h on days 1, 2, 4, 5, 6, 7, then TWO HOURS on day 8, FOUR on
+ *     day 9, a RECORDED ZERO on day 12, nothing else. Day 8 deviates by −6 h (beyond a 4 h
+ *     band), day 9 by −4 h EXACTLY (the boundary: NOT beyond under `>`), day 12 is `"0"`
+ *     against 8 (a recorded zero: −8 h, flagged, and NOT a head in the column footer), and
+ *     every other day carries no record at all (`deviation: null`, never −8 h — INV-7). P2 also carries the one OPEN `roster_mismatch`
  *     queue item the fixture seeds, so `review_queue_item_id` has a row that is not null.
  *   · **P3** — site 1, department B (no declaration → `declared_hours: null`); 8 h on days 1
- *     and 2, and 8 h on **Friday 3 July, a pattern rest day**, accepted out of roster — the
- *     JPMC case, `rest_days_worked: [3]`. Its person carries NO `master_job_number`
- *     (PD-243: `job_no: null`).
+ *     and 2, and 8 h on **Fridays 3 and 10 July, pattern rest days**, accepted out of roster —
+ *     the JPMC case, `rest_days_worked: [3, 10]` (the 10th is seeded AFTER the 3rd, so the
+ *     order is the route's, not the write order's) — plus a RECORDED ZERO on Friday 17, which
+ *     is not a day worked. Its person carries NO `master_job_number` (PD-243: `job_no: null`).
  *   · **P4** — site 2 (`seedOrgFixture({ n: 2 })`), 12 h cover, 12 h recorded every work
  *     day: an exact row on a SECOND site, so the per-site rollup has two rows and one of them
  *     has `mismatch_count: 0`.
  *   · **P5** — site 1, NO department (`employment_contract.department_id IS NULL`), no roster,
  *     no records. In scope (a contract of the entity employed in the period), and the row
  *     that reaches `department_id: null` / `department_name_ar: null` (PD-309's kin).
+ *   · **P6** — site 1, department A, NO pattern assignment, no records: the third head of
+ *     department A's declaration. PD-313's divisor is the department's EMPLOYED contracts
+ *     (the row population's own predicate), so P6 counts and the share is a third —
+ *     `variance.ts`'s assignment-based `employed_heads` would not count him (review A).
+ *
+ * P2's boundary day writes `device_seconds` ≠ `payable_seconds` (8 h read, 4 h payable), so
+ * «actual is Σ `payable_seconds`, never `device_seconds`» has a row that can fail it.
  *
  * ## Every golden is a closed-form number of the inputs above
  *
@@ -75,20 +84,27 @@ export function rosterSecondsFor(hours: number): number {
 export const P2_FULL_DAYS = [1, 2, 4, 5, 6, 7] as const
 export const P2_SHORT_DAY = 8
 export const P2_BOUNDARY_DAY = 9
+/** A recorded ZERO (INV-7: `"0"`, not `null`) — adds nothing to the actual. */
+export const P2_ZERO_DAY = 12
 export const P2_ACTUAL_SECONDS = P2_FULL_DAYS.length * H8 + H2 + H4
+/** What the DEVICE read for P2 — the boundary day's device read is 8 h against 4 h payable. */
+export const P2_DEVICE_SECONDS = P2_FULL_DAYS.length * H8 + H2 + H8
 
-/** P3's recorded days: two work days and the Friday it worked. */
+/** P3's recorded days: two work days, two Fridays worked, one Friday with a recorded zero. */
 export const P3_WORK_RECORDED = [1, 2] as const
 export const P3_REST_DAY_WORKED = 3
-export const P3_ACTUAL_SECONDS = P3_WORK_RECORDED.length * H8 + H8
+export const P3_SECOND_REST_DAY_WORKED = 10
+export const P3_REST_DAY_ZERO = 17
+export const P3_ACTUAL_SECONDS = P3_WORK_RECORDED.length * H8 + 2 * H8
 
 /** Department A's declaration: two heads on `"8*1"` for the whole month, `variance.ts`'s
  *  `heads × duty × 3600 × days`, apportioned evenly over A's two contracts (P1, P2). */
 export const DECLARED_HEADS = 2
 export const DECLARED_DUTY = '8*1'
 export const DECLARED_DEPARTMENT_SECONDS = DECLARED_HEADS * 8 * 3600 * DAYS_IN_MONTH
-export const DEPARTMENT_A_CONTRACTS = 2
-export const DECLARED_PER_CONTRACT = DECLARED_DEPARTMENT_SECONDS / DEPARTMENT_A_CONTRACTS
+/** P1, P2 and the assignment-less P6 (PD-313: employed, not rostered). */
+export const DEPARTMENT_A_CONTRACTS = 3
+export const DECLARED_PER_CONTRACT = Math.trunc(DECLARED_DEPARTMENT_SECONDS / DEPARTMENT_A_CONTRACTS)
 
 export type ComparisonWorld = {
   org: OrgFixture
@@ -105,6 +121,7 @@ export type ComparisonWorld = {
   p3: ContractFixture
   p4: ContractFixture
   p5: ContractFixture
+  p6: ContractFixture
   /** `person.name_ar` per contract id — for the ordering pin. */
   namesByContract: Map<string, string>
   jobNoByContract: Map<string, string | null>
@@ -131,6 +148,7 @@ export async function seedComparisonWorld(): Promise<ComparisonWorld> {
     departmentId: siteTwo.openDepartmentId,
   })
   const p5 = await seedContractFixture({ n: 5, siteId: org.siteId, departmentId: null })
+  const p6 = await seedContractFixture({ n: 6, siteId: org.siteId, departmentId: departmentA })
 
   // The roster: PD-137's mandatory cover, Fridays resting. Site 2 is a 12-hour cover.
   await seedRosterCoverFixture({
@@ -168,8 +186,16 @@ export async function seedComparisonWorld(): Promise<ComparisonWorld> {
     employmentContractId: p2.id,
     departmentId: departmentA,
     entryDate: dateOf(PERIOD, P2_BOUNDARY_DAY),
-    deviceSeconds: H4,
+    // The one row where the machine and the payable layer DISAGREE (c8's hierarchy).
+    deviceSeconds: H8,
     payableSeconds: H4,
+  })
+  await seedAttendanceRecordFixture({
+    employmentContractId: p2.id,
+    departmentId: departmentA,
+    entryDate: dateOf(PERIOD, P2_ZERO_DAY),
+    deviceSeconds: 0,
+    payableSeconds: 0,
   })
   // P3: two work days and the Friday, accepted out of roster.
   for (const day of P3_WORK_RECORDED) {
@@ -193,6 +219,21 @@ export async function seedComparisonWorld(): Promise<ComparisonWorld> {
   if (!friday.outOfRoster || !friday.outOfRosterAccepted) {
     throw new Error('comparison world: the Friday record is not an accepted out-of-roster day')
   }
+  await seedAttendanceRecordFixture({
+    employmentContractId: p3.id,
+    departmentId: departmentB,
+    entryDate: dateOf(PERIOD, P3_SECOND_REST_DAY_WORKED),
+    deviceSeconds: H8,
+    payableSeconds: H8,
+    acceptOutOfRoster: true,
+  })
+  await seedAttendanceRecordFixture({
+    employmentContractId: p3.id,
+    departmentId: departmentB,
+    entryDate: dateOf(PERIOD, P3_REST_DAY_ZERO),
+    deviceSeconds: 0,
+    payableSeconds: 0,
+  })
 
   // The client's declaration for department A only.
   await seedDeclarationFixture({
@@ -206,7 +247,7 @@ export async function seedComparisonWorld(): Promise<ComparisonWorld> {
     `SELECT ec.id, p.name_ar, p.master_job_number AS job_no
        FROM employment_contract ec JOIN person p ON p.id = ec.person_id
       WHERE ec.id = ANY($1::text[])`,
-    [[p1.id, p2.id, p3.id, p4.id, p5.id]],
+    [[p1.id, p2.id, p3.id, p4.id, p5.id, p6.id]],
   )
   const namesByContract = new Map(names.rows.map((row) => [row.id, row.name_ar]))
   const jobNoByContract = new Map(names.rows.map((row) => [row.id, row.job_no]))
@@ -238,6 +279,7 @@ export async function seedComparisonWorld(): Promise<ComparisonWorld> {
     p3,
     p4,
     p5,
+    p6,
     namesByContract,
     jobNoByContract,
   }

@@ -8,16 +8,20 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   DECLARED_DEPARTMENT_SECONDS,
   DECLARED_PER_CONTRACT,
+  DEPARTMENT_A_CONTRACTS,
   P2_ACTUAL_SECONDS,
+  P2_DEVICE_SECONDS,
   P3_ACTUAL_SECONDS,
   P3_REST_DAY_WORKED,
+  P3_REST_DAY_ZERO,
+  P3_SECOND_REST_DAY_WORKED,
   PERIOD,
   rosterSecondsFor,
   seedComparisonWorld,
   seedReviewQueueItemFixture,
   type ComparisonWorld,
 } from '../../fixtures/p3/index.js'
-import { ownerPool } from '../../setup.js'
+import { ownerPool, truncateAll } from '../../setup.js'
 import {
   createTestApp,
   seedSecondLegalEntity,
@@ -109,11 +113,19 @@ function assertSanity(response: { status: number; text: string }, allowed: reado
   ).not.toBe(500)
 }
 
-/** PD-226's rendering for a WHOLE number of hours — the only kind this file pins. */
+/** PD-226's rendering for a WHOLE number of hours — what almost every pin here is. */
 function wholeHours(seconds: number): string {
   const hours = seconds / 3600
   if (!Number.isInteger(hours)) throw new Error(`${seconds} s is not a whole number of hours`)
   return String(hours)
+}
+
+/** PD-226's form for a non-whole, non-negative quantity: at most one decimal, HALF-UP, no
+ *  trailing zero — a closed form over tenths of an hour (360 s), never the SUT's helper. */
+function tenthHours(seconds: number): string {
+  if (seconds < 0) throw new Error('tenthHours pins non-negative quantities only')
+  const tenths = Math.floor(seconds / 360 + 0.5)
+  return Number.isInteger(tenths / 10) ? String(tenths / 10) : (tenths / 10).toFixed(1)
 }
 
 function url(params: Record<string, string>): string {
@@ -155,6 +167,10 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
     let queueRowsAfter: string
 
     beforeAll(async () => {
+      // setup.ts:15-18: the harness truncates before each TEST, so a describe-level
+      // `beforeAll` runs on whatever the PREVIOUS FILE left behind — and fixture ids are
+      // deterministic (the P3-T30 lane found the collision, PD-190's shape). Sweep first.
+      await truncateAll()
       world = await seedComparisonWorld()
       const open = await seedReviewQueueItemFixture({
         kind: 'roster_mismatch',
@@ -192,11 +208,12 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
       return row
     }
 
-    it('answers every contract of the entity employed in the period — five rows, ordered by name then contract id — at the DEFAULT band', () => {
+    it('answers every contract of the entity employed in the period — six rows, ordered by name then contract id — at the DEFAULT band, with a trace id', () => {
       expect(body.period).toBe(PERIOD)
       expect(body.tolerance).toEqual({ seconds: DEFAULT_MISMATCH_TOLERANCE_SECONDS })
-      expect(body.total_row_count).toBe(5)
-      expect(body.rows).toHaveLength(5)
+      expect(body.trace_id, 'every response carries a correlation id').toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/)
+      expect(body.total_row_count).toBe(6)
+      expect(body.rows).toHaveLength(6)
       const expectedOrder = [...body.rows]
         .map((row) => ({ id: row.employment_contract_id, name: world.namesByContract.get(row.employment_contract_id) ?? '' }))
         .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
@@ -209,7 +226,7 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
       }
     })
 
-    it('P1 — actual equals the roster and misses the declaration by 40 h: within one band, beyond the other, flagged (the two gaps that are findings)', () => {
+    it('P1 — actual equals the roster and overshoots the declared third by 42.7 h: within one band, beyond the other, flagged (the two gaps that are findings; PD-313 counts the assignment-less P6 as a head)', () => {
       const row = rowOf(world.p1.id)
       expect(row).toMatchObject({
         person_id: world.p1.personId,
@@ -217,7 +234,7 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
         department_id: world.departmentA,
         department_name_ar: world.departmentAName,
         roster_hours: wholeHours(P1_ROSTER),
-        declared_hours: wholeHours(DECLARED_PER_CONTRACT),
+        declared_hours: tenthHours(DECLARED_PER_CONTRACT),
         actual_hours: wholeHours(P1_ACTUAL),
         deviation_vs_roster: { seconds: 0 },
         deviation_vs_declared: { seconds: P1_ACTUAL - DECLARED_PER_CONTRACT },
@@ -226,14 +243,17 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
         review_queue_item_id: null,
       })
       expect(row.pattern_code, 'the cover names a pattern').toEqual(expect.any(String))
-      expect(P1_ACTUAL - DECLARED_PER_CONTRACT, 'sanity: the declared gap is −40 h').toBe(-40 * 3600)
+      expect(DEPARTMENT_A_CONTRACTS, 'sanity: the divisor counts P6, who has no assignment').toBe(3)
+      expect(DECLARED_PER_CONTRACT, 'sanity: a third of 496 h is 165 h 20 min').toBe(595_200)
     })
 
-    it('P2 — short by 154 h against the roster, carries the OPEN roster_mismatch item, and the GET raised nothing', () => {
+    it('P2 — short by 154 h against the roster (Σ payable, NEVER device — the machine read 6 h more), carries the OPEN roster_mismatch item, and the GET raised nothing', () => {
       const row = rowOf(world.p2.id)
+      expect(P2_DEVICE_SECONDS, 'sanity: the fixture separates the two columns (c8)').not.toBe(P2_ACTUAL_SECONDS)
+      expect(row.actual_hours, 'Σ payable_seconds, never device_seconds').not.toBe(wholeHours(P2_DEVICE_SECONDS))
       expect(row).toMatchObject({
         roster_hours: wholeHours(P1_ROSTER),
-        declared_hours: wholeHours(DECLARED_PER_CONTRACT),
+        declared_hours: tenthHours(DECLARED_PER_CONTRACT),
         actual_hours: wholeHours(P2_ACTUAL_SECONDS),
         deviation_vs_roster: { seconds: P2_ACTUAL_SECONDS - P1_ROSTER },
         deviation_vs_declared: { seconds: P2_ACTUAL_SECONDS - DECLARED_PER_CONTRACT },
@@ -244,7 +264,7 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
       expect(queueRowsAfter, 'a read raises no queue item (PD-312)').toBe(queueRowsBefore)
     })
 
-    it('P3 — no declaration (null, not zero), the Friday it worked listed by day, a resolved item NOT surfaced, job_no null (PD-243)', () => {
+    it('P3 — no declaration (null, not zero), the two Fridays it worked listed ascending (a recorded zero on a third is not a day worked), a resolved item NOT surfaced, job_no null (PD-243)', () => {
       const row = rowOf(world.p3.id)
       expect(row).toMatchObject({
         department_id: world.departmentB,
@@ -256,9 +276,48 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
         deviation_vs_roster: { seconds: P3_ACTUAL_SECONDS - P1_ROSTER },
         deviation_vs_declared: null,
         beyond_tolerance: true,
-        rest_days_worked: [P3_REST_DAY_WORKED],
+        rest_days_worked: [P3_REST_DAY_WORKED, P3_SECOND_REST_DAY_WORKED],
         review_queue_item_id: null,
       })
+      expect(row.rest_days_worked).not.toContain(P3_REST_DAY_ZERO)
+    })
+
+    it('P6 — employed in department A with NO pattern assignment and no records: a third of the declaration, nothing rostered, beyond the band (PD-313)', () => {
+      expect(rowOf(world.p6.id)).toMatchObject({
+        department_id: world.departmentA,
+        pattern_code: null,
+        roster_hours: '0',
+        declared_hours: tenthHours(DECLARED_PER_CONTRACT),
+        actual_hours: '0',
+        deviation_vs_roster: { seconds: 0 },
+        deviation_vs_declared: { seconds: -DECLARED_PER_CONTRACT },
+        beyond_tolerance: true,
+        rest_days_worked: [],
+      })
+    })
+
+    it('the queue slot is keyed by kind AND period (PD-312): another kind, or the same kind in another month, is not this row’s item', async () => {
+      // PD-147: the harness truncates before each TEST — the describe's world is gone; re-seed.
+      const world = await seedComparisonWorld()
+      await seedReviewQueueItemFixture({
+        kind: 'unpaired_punch',
+        subjectRef: { punch_event_id: 'PUNCH-T30-OTHER-KIND' },
+        personId: world.p1.personId,
+        siteId: world.org.siteId,
+        departmentId: world.departmentA,
+      })
+      await seedReviewQueueItemFixture({
+        kind: 'roster_mismatch',
+        subjectRef: { employment_contract_id: world.p1.id, period: '2026-06' },
+        personId: world.p1.personId,
+        siteId: world.org.siteId,
+        departmentId: world.departmentA,
+      })
+      const { agent } = await app.asStaff()
+      const again = await agent.get(url({}))
+      assertSanity(again, [200])
+      const p1 = (again.body as MismatchResponse).rows.find((row) => row.employment_contract_id === world.p1.id)
+      expect(p1?.review_queue_item_id, 'neither another kind nor another period fills this row’s slot').toBeNull()
     })
 
     it('P4 — the exact row on the second site: nothing beyond, nothing declared', () => {
@@ -288,17 +347,20 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
       })
     })
 
-    it('totals and the per-site rollup are over the full set, carry BOTH deviations, and count three mismatches', () => {
+    it('totals and the per-site rollup are over the full set, carry BOTH deviations, and count four mismatches', () => {
       const siteOneRoster = 3 * P1_ROSTER
       const siteOneActual = P1_ACTUAL + P2_ACTUAL_SECONDS + P3_ACTUAL_SECONDS
       const siteOneDeclaredActual = P1_ACTUAL + P2_ACTUAL_SECONDS
+      // Σ of the three TRUNCATED shares (PD-313), which for 496 h over three is exact.
+      const siteOneDeclared = DEPARTMENT_A_CONTRACTS * DECLARED_PER_CONTRACT
+      expect(siteOneDeclared).toBe(DECLARED_DEPARTMENT_SECONDS)
       expect(body.totals).toEqual({
         roster_hours: wholeHours(siteOneRoster + P4_ROSTER),
-        declared_hours: wholeHours(DECLARED_DEPARTMENT_SECONDS),
+        declared_hours: wholeHours(siteOneDeclared),
         actual_hours: wholeHours(siteOneActual + P4_ACTUAL),
         deviation_vs_roster: { seconds: siteOneActual + P4_ACTUAL - (siteOneRoster + P4_ROSTER) },
-        deviation_vs_declared: { seconds: siteOneDeclaredActual - DECLARED_DEPARTMENT_SECONDS },
-        mismatch_count: 3,
+        deviation_vs_declared: { seconds: siteOneDeclaredActual - siteOneDeclared },
+        mismatch_count: 4,
       })
       expect(body.rollup.map((row) => row.site_id)).toEqual(
         [...body.rollup]
@@ -309,13 +371,13 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
       expect(body.rollup.find((row) => row.site_id === world.org.siteId)).toEqual({
         site_id: world.org.siteId,
         site_name_ar: world.siteOneName,
-        row_count: 4,
+        row_count: 5,
         roster_hours: wholeHours(siteOneRoster),
-        declared_hours: wholeHours(DECLARED_DEPARTMENT_SECONDS),
+        declared_hours: wholeHours(siteOneDeclared),
         actual_hours: wholeHours(siteOneActual),
         deviation_vs_roster: { seconds: siteOneActual - siteOneRoster },
-        deviation_vs_declared: { seconds: siteOneDeclaredActual - DECLARED_DEPARTMENT_SECONDS },
-        mismatch_count: 3,
+        deviation_vs_declared: { seconds: siteOneDeclaredActual - siteOneDeclared },
+        mismatch_count: 4,
       })
       expect(body.rollup.find((row) => row.site_id === world.siteTwo.siteId)).toEqual({
         site_id: world.siteTwo.siteId,
@@ -332,17 +394,25 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
   })
 
   describe('the band, the narrowing and the filters (PD-294: every value below is a URL STRING)', () => {
-    it('`?tolerance_seconds=150000` is echoed back and un-flags P1 (144 000 s ≤ 150 000) while P2 and P3 stay beyond', async () => {
+    it('`?tolerance_seconds=160000` is echoed back and un-flags P1 (153 600 s ≤ 160 000) while P2, P3 and P6 stay beyond — and `0` is a ZERO band, not an omission', async () => {
       const world = await seedComparisonWorld()
       const { agent } = await app.asStaff()
-      const response = await agent.get(url({ tolerance_seconds: '150000' }))
+      const response = await agent.get(url({ tolerance_seconds: '160000' }))
       assertSanity(response, [200])
       const body = response.body as MismatchResponse
-      expect(body.tolerance).toEqual({ seconds: 150_000 })
+      expect(body.tolerance).toEqual({ seconds: 160_000 })
       const flagged = body.rows.filter((row) => row.beyond_tolerance).map((row) => row.employment_contract_id).sort()
-      expect(flagged).toEqual([world.p2.id, world.p3.id].sort())
-      expect(body.totals.mismatch_count).toBe(2)
-      expect(body.rollup.find((row) => row.site_id === world.org.siteId)?.mismatch_count).toBe(2)
+      expect(flagged).toEqual([world.p2.id, world.p3.id, world.p6.id].sort())
+      expect(body.totals.mismatch_count).toBe(3)
+      expect(body.rollup.find((row) => row.site_id === world.org.siteId)?.mismatch_count).toBe(3)
+
+      // `??`, never `||`: the slider's own `min={0}` is a request for a zero band.
+      const zero = await agent.get(url({ tolerance_seconds: '0' }))
+      assertSanity(zero, [200])
+      const zeroBody = zero.body as MismatchResponse
+      expect(zeroBody.tolerance, 'a zero band is echoed as zero, not replaced by the constant').toEqual({ seconds: 0 })
+      expect(zeroBody.rows.find((row) => row.employment_contract_id === world.p4.id)?.beyond_tolerance, 'P4 is exact: zero gap at a zero band is not beyond').toBe(false)
+      expect(zeroBody.totals.mismatch_count).toBe(4)
     })
 
     it('the boundary is STRICT: a band equal to the gap does not flag it (PD-311)', async () => {
@@ -359,7 +429,7 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
       expect(p1Under?.beyond_tolerance).toBe(true)
     })
 
-    it('`?mismatch_only=true` narrows the rows to the three beyond the band and leaves total_row_count, totals and rollup over the full set (INV-9)', async () => {
+    it('`?mismatch_only=true` narrows the rows to the four beyond the band and leaves total_row_count, totals and rollup over the full set (INV-9)', async () => {
       const world = await seedComparisonWorld()
       const { agent } = await app.asStaff()
       const full = await agent.get(url({}))
@@ -368,15 +438,15 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
       assertSanity(narrowed, [200])
       const fullBody = full.body as MismatchResponse
       const body = narrowed.body as MismatchResponse
-      expect(body.rows.map((row) => row.employment_contract_id).sort()).toEqual([world.p1.id, world.p2.id, world.p3.id].sort())
+      expect(body.rows.map((row) => row.employment_contract_id).sort()).toEqual([world.p1.id, world.p2.id, world.p3.id, world.p6.id].sort())
       expect(body.rows.every((row) => row.beyond_tolerance)).toBe(true)
-      expect(body.total_row_count).toBe(5)
+      expect(body.total_row_count).toBe(6)
       expect(body.totals).toEqual(fullBody.totals)
       expect(body.rollup).toEqual(fullBody.rollup)
       // `false` is the unfiltered list, and `'false'` must coerce too.
       const explicitFalse = await agent.get(url({ mismatch_only: 'false' }))
       assertSanity(explicitFalse, [200])
-      expect((explicitFalse.body as MismatchResponse).rows).toHaveLength(5)
+      expect((explicitFalse.body as MismatchResponse).rows).toHaveLength(6)
     })
 
     it('`?department=`, `?person=`, `?site=`, `?contract=` each narrow the set — and the rollup and totals follow the narrowed set', async () => {
@@ -386,11 +456,11 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
       const byDepartment = await agent.get(url({ department: world.departmentA }))
       assertSanity(byDepartment, [200])
       const department = byDepartment.body as MismatchResponse
-      expect(department.rows.map((row) => row.employment_contract_id).sort()).toEqual([world.p1.id, world.p2.id].sort())
-      expect(department.total_row_count).toBe(2)
+      expect(department.rows.map((row) => row.employment_contract_id).sort()).toEqual([world.p1.id, world.p2.id, world.p6.id].sort())
+      expect(department.total_row_count).toBe(3)
       expect(department.rollup).toHaveLength(1)
-      expect(department.rollup[0]).toMatchObject({ site_id: world.org.siteId, row_count: 2, mismatch_count: 2 })
-      expect(department.totals.mismatch_count).toBe(2)
+      expect(department.rollup[0]).toMatchObject({ site_id: world.org.siteId, row_count: 3, mismatch_count: 3 })
+      expect(department.totals.mismatch_count).toBe(3)
       expect(department.totals.roster_hours).toBe(wholeHours(2 * P1_ROSTER))
 
       const byPerson = await agent.get(url({ person: world.p3.personId }))
@@ -398,6 +468,15 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
       const person = byPerson.body as MismatchResponse
       expect(person.rows.map((row) => row.employment_contract_id)).toEqual([world.p3.id])
       expect(person.total_row_count).toBe(1)
+
+      // PD-313: the divisor is the DEPARTMENT's population, never the filtered set — one man
+      // alone on the page still carries HIS third, not the department's whole 496 h.
+      const alone = await agent.get(url({ person: world.p1.personId }))
+      assertSanity(alone, [200])
+      const p1Alone = (alone.body as MismatchResponse).rows[0]
+      expect(p1Alone?.employment_contract_id).toBe(world.p1.id)
+      expect(p1Alone?.declared_hours).toBe(tenthHours(DECLARED_PER_CONTRACT))
+      expect(p1Alone?.deviation_vs_declared).toEqual({ seconds: P1_ACTUAL - DECLARED_PER_CONTRACT })
 
       const bySite = await agent.get(url({ site: world.siteTwo.siteId }))
       assertSanity(bySite, [200])
@@ -478,7 +557,7 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
       const own = await app.asStaff()
       const control = await own.agent.get(url({}))
       assertSanity(control, [200])
-      expect((control.body as MismatchResponse).total_row_count).toBe(5)
+      expect((control.body as MismatchResponse).total_row_count).toBe(6)
 
       const foreign = await app.asStaffOf(second.id)
       const probes: Record<string, string>[] = [

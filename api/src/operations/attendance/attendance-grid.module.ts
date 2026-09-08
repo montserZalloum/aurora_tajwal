@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common'
+import { ComparisonController } from './grid/comparison.controller.js'
 import { GridController } from './grid/grid.controller.js'
 import { ManualEntryController } from './grid/manual-entry.controller.js'
 import { PasteController } from './grid/paste.controller.js'
@@ -19,9 +20,9 @@ import { PasteController } from './grid/paste.controller.js'
  * (`POST /attendance/manual`, `PUT /attendance/{id}`,
  * `POST /attendance/{id}/accept-out-of-roster`). P3-T11c adds `PasteController`
  * (`POST /attendance/suggest`, `POST /attendance/paste`,
- * `POST /attendance/paste/{diff_id}/apply`). `GET /attendance/mismatch` and
- * `GET /attendance/roster-vs-actual` are deferred to P3-T30 (PD-214) and register no
- * controller of their own yet.
+ * `POST /attendance/paste/{diff_id}/apply`). P3-T30 adds `ComparisonController`
+ * (`GET /attendance/mismatch`, `GET /attendance/roster-vs-actual` — the two §2.17
+ * comparison reads; PD-214's deferral closed).
  */
-@Module({ controllers: [GridController, ManualEntryController, PasteController] })
+@Module({ controllers: [GridController, ManualEntryController, PasteController, ComparisonController] })
 export class AttendanceGridModule {}

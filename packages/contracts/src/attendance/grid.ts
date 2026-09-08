@@ -724,10 +724,21 @@ export const mismatchQuerySchema = z.strictObject({
    * The tolerance band, in integer seconds (T-13's slider is in hours). Omitted = the
    * value the server resolves; a request that names one is answering «what would this
    * threshold have found», which is what the slider is for.
+   *
+   * PD-294: a URL carries only strings, so the preprocessor turns an INTEGER string
+   * (`'150000'`) into the number and leaves everything else — `'abc'`, `'1.5'`, `'-1'` —
+   * for the schema to refuse. Garbage is never coerced into a number.
    */
-  tolerance_seconds: z.int().min(0).max(360_000).optional(),
-  /** «التعارضات فقط» — narrows the rows, never the totals (INV-9). */
-  mismatch_only: z.boolean().default(false),
+  tolerance_seconds: z.preprocess(
+    (v) => (typeof v === 'string' && /^-?\d+$/.test(v) ? Number(v) : v),
+    z.int().min(0).max(360_000).optional(),
+  ),
+  /** «التعارضات فقط» — narrows the rows, never the totals (INV-9). The `exceptions_only`
+   *  preprocessor (`gridQuerySchema`, above) verbatim: a URL carries only strings (PD-294). */
+  mismatch_only: z.preprocess(
+    (v) => (v === undefined ? undefined : v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
+    z.boolean().default(false),
+  ),
 })
 export type MismatchQuery = z.infer<typeof mismatchQuerySchema>
 
@@ -838,8 +849,12 @@ export const rosterVsActualQuerySchema = z
     period: periodString,
     department: id.optional(),
     person: id.optional(),
-    /** Show only the days that deviate — the same narrowing as T-1's exceptions filter. */
-    deviations_only: z.boolean().default(false),
+    /** Show only the days that deviate — the same narrowing as T-1's exceptions filter.
+     *  The `exceptions_only` preprocessor verbatim: a URL carries only strings (PD-294). */
+    deviations_only: z.preprocess(
+      (v) => (v === undefined ? undefined : v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
+      z.boolean().default(false),
+    ),
   })
   .superRefine((query, ctx) => {
     const named = [query.department, query.person].filter((value) => value !== undefined).length

@@ -12,12 +12,8 @@ import {
   type GridResponse,
   type GridTotals,
   type ManualEntryInput,
-  type MismatchQuery,
-  type MismatchResponse,
   type PersonMonthQuery,
   type PersonMonthResponse,
-  type RosterVsActualQuery,
-  type RosterVsActualResponse,
   type SourceFlag,
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
@@ -41,29 +37,20 @@ import { personMonth } from './person-month.service.js'
 /**
  * `PgGridService` — §2.12 and §4's `GET /attendance/grid` (P3-T11a). `personMonth` is
  * `./person-month.service.js`'s own function, wired in here rather than duplicated
- * (`GridService` is one interface, `grid.factories.ts` returns one object). The other
- * five methods stay owed: `mismatch`/`rosterVsActual` to P3-T30 (PD-214 — the deferred
- * three-way comparison, out of this lane's cell) and `manualEntry`/`adjust`/
- * `acceptOutOfRoster` to P3-T11b (the write half, which needs `PayableService`, PD-214).
+ * (`GridService` is one interface, `grid.factories.ts` returns one object). The
+ * comparison pair left with P3-T30 to `./comparison.service.js`, composed in the factory
+ * the way T11b composed the writes — so this class implements `GridService` minus the
+ * `mismatch`/`rosterVsActual` keys. The three write methods stay owed: `manualEntry`/
+ * `adjust`/`acceptOutOfRoster` to P3-T11b (the write half, which needs `PayableService`,
+ * PD-214) — also overridden by the factory's composed object.
  */
-export class PgGridService implements GridService {
+export class PgGridService implements Omit<GridService, 'mismatch' | 'rosterVsActual'> {
   async grid(ctx: ScopeContext, query: GridQuery): Promise<GridResponse> {
     return await buildGridResponse(ctx, query)
   }
 
   async personMonth(ctx: ScopeContext, query: PersonMonthQuery): Promise<PersonMonthResponse> {
     return await personMonth(ctx, query)
-  }
-
-  async mismatch(_ctx: ScopeContext, _query: MismatchQuery): Promise<MismatchResponse> {
-    return owedBy('GridService.mismatch', 'P3-T30')
-  }
-
-  async rosterVsActual(
-    _ctx: ScopeContext,
-    _query: RosterVsActualQuery,
-  ): Promise<RosterVsActualResponse> {
-    return owedBy('GridService.rosterVsActual', 'P3-T30')
   }
 
   async manualEntry(_input: ManualEntryInput, _ctx: WriteContext): Promise<AttendanceWriteResult> {

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Hours, type MismatchResponse, type MismatchRollupRow, type MismatchRow, type SiteRow } from '@tajwal/contracts'
+import { DEFAULT_MISMATCH_TOLERANCE_SECONDS, Hours, type MismatchResponse, type MismatchRollupRow, type MismatchRow, type SiteRow } from '@tajwal/contracts'
 import T13RosterMismatch from '../../src/pages/attendance/T13RosterMismatch'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
@@ -319,7 +319,8 @@ const NAIVE_RESUM_OF_THE_TWO_VISIBLE_ROWS = Hours.sum([H(ROW_TAD.actual_hours), 
   .toDecimalHours()
   .toString()
 
-const APPLIED_TOLERANCE_SECONDS = H('6').seconds // the slider's own default, T13RosterMismatch.tsx:105
+/** The slider seeds at PD-311's band (P3-T30) — the contract constant, never a literal. */
+const APPLIED_TOLERANCE_SECONDS = DEFAULT_MISMATCH_TOLERANCE_SECONDS
 
 function totalsOf(rows: readonly MismatchRow[]): MismatchResponse['totals'] {
   return {
@@ -454,13 +455,15 @@ function mainTable(): HTMLElement {
 
 /** Every row in the main table whose text mentions this job number — plural, so a caller
  *  can assert there is exactly ONE rather than merely that there is at least one. */
-function rowsFor(jobNo: string): HTMLElement[] {
+/** PD-243: `job_no` is `string | null` on the wire; a fixture row this helper looks up must carry one. */
+function rowsFor(jobNo: string | null): HTMLElement[] {
+  if (jobNo === null) throw new Error('rowsFor: the fixture row has no job_no to look up by')
   return within(mainTable())
     .getAllByRole('row')
     .filter((r) => (r.textContent ?? '').includes(jobNo))
 }
 
-function rowFor(jobNo: string): HTMLElement {
+function rowFor(jobNo: string | null): HTMLElement {
   const [row] = rowsFor(jobNo)
   if (!row) {
     throw new Error(

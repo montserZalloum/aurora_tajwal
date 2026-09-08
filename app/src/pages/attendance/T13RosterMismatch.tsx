@@ -8,7 +8,7 @@ import { Badge } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Checkbox } from '../../ui/Field'
 import type { ScreenDef } from '../../nav/screens'
-import { Hours, type MismatchResponse, type MismatchRollupRow, type MismatchRow, type SecondsObject } from '@tajwal/contracts'
+import { Hours, DEFAULT_MISMATCH_TOLERANCE_SECONDS, type MismatchResponse, type MismatchRollupRow, type MismatchRow, type SecondsObject } from '@tajwal/contracts'
 import { useMismatch } from '../../api/attendance'
 import { useDepartments, useSites } from '../../api/org'
 import { CURRENT_PERIOD } from '../../data/core'
@@ -31,6 +31,16 @@ function deviationDisplay(s: SecondsObject): string {
   return s.seconds > 0 ? `+${text}` : text
 }
 
+/**
+ * The slider's seed in its own HOURS — PD-311's band (4 h), never the prototype's
+ * invented 6. The constant is integer SECONDS; the string walk off `toDecimalHours()`
+ * keeps `lint:money` out of it (`Number()`/`.toNumber()` straight on the `Decimal` is
+ * the banned shape — a `Number(string)` is not).
+ */
+const DEFAULT_TOLERANCE_HOURS = Number(
+  Hours.fromSeconds(DEFAULT_MISMATCH_TOLERANCE_SECONDS).toDecimalHours().toString(),
+)
+
 function Deviation({ value }: { value: SecondsObject }) {
   return <span className={cn('num font-bold', value.seconds < 0 ? 'text-red-500' : 'text-slate-700')}>{deviationDisplay(value)}</span>
 }
@@ -39,8 +49,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [period, setPeriod] = useState(`${CURRENT_PERIOD.year}-${String(CURRENT_PERIOD.month).padStart(2, '0')}`)
   const [siteId, setSiteId] = useState<string | undefined>(undefined)
   const [departmentId, setDepartmentId] = useState<string | undefined>(undefined)
-  /** The slider is HOURS on screen; it crosses the wire as integer `tolerance_seconds` via `Hours`. */
-  const [toleranceHours, setToleranceHours] = useState(6)
+  /** The slider is HOURS on screen; it crosses the wire as integer `tolerance_seconds` via
+   *  `Hours`, and seeds at PD-311's band (`DEFAULT_TOLERANCE_HOURS`), not the prototype's 6. */
+  const [toleranceHours, setToleranceHours] = useState(DEFAULT_TOLERANCE_HOURS)
   const [mismatchOnly, setMismatchOnly] = useState(false)
 
   const sitesQuery = useSites()
@@ -62,9 +73,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'department', header: 'القسم', render: (r) => r.department_name_ar ?? <span className="text-slate-300">—</span> },
     {
       key: 'pattern', header: 'النمط المُسنَد', render: (r) => (
+        // The server ships `pattern_label_ar: null` today (comparison.service.ts's header
+        // says why), so the label branch alone left the column a permanent dash: label
+        // when present, else the code chip, else the dash.
         r.pattern_label_ar
           ? <span className="flex items-center gap-1.5"><Badge tone="blue">{r.pattern_label_ar}</Badge>{r.pattern_code && <Code className="text-[9px] text-slate-400">{r.pattern_code}</Code>}</span>
-          : <span className="text-slate-300">—</span>
+          : r.pattern_code
+            ? <Code className="text-[9px] text-slate-400">{r.pattern_code}</Code>
+            : <span className="text-slate-300">—</span>
       ),
     },
     { key: 'roster', header: 'الروستر (النمط)', numeric: true, render: (r) => <Num value={r.roster_hours} /> },
