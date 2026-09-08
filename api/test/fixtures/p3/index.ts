@@ -105,6 +105,7 @@ import { TRANSACTION_JULY, ammanInstant, type BioTimePunch, type FiloRow } from 
 
 export * from './attendance-records.js'
 export * from './sync.js'
+export * from './comparison.js'
 
 // ------------------------------------------------------------------------- device registry
 

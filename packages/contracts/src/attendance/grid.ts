@@ -686,6 +686,20 @@ export type SuggestResponse = {
 /* ------------------------------------------------- T-13 · the three-way mismatch (§2.17) */
 
 /**
+ * The tolerance band applied when a request names no `tolerance_seconds` — and the band
+ * T-14 applies per day, which has no slider at all (P3-T30, PD-311). FOUR HOURS, because it
+ * is the only number for this band anywhere in the tree: the review-queue seed's own
+ * `roster_mismatch` evidence carries `tolerance_hours: 4` (`api/db/seed/p3/queue.ts`). No
+ * rule kind carries it (spec §3's five kinds), no column carries it, and `spec.md` §2.17
+ * says only «a configurable tolerance» — so it is a contract constant on the model of
+ * `DEFAULT_STALENESS_WARNING_DAYS` (`sync.ts`), NOT a `rule` parameter, until the owner
+ * says otherwise. Tagged unconfirmed (ORCHESTRATION §6 step 4). A comparison is «beyond»
+ * the band when `|deviation| > tolerance`, STRICTLY (PD-311; the prototype's own verdict at
+ * `T13RosterMismatch.tsx` was `Math.abs(delta) > tolerance`, and the boundary is asserted).
+ */
+export const DEFAULT_MISMATCH_TOLERANCE_SECONDS = 14_400
+
+/**
  * `GET /attendance/mismatch?period=&tolerance=` — assigned pattern hours · client-declared
  * coverage · actual, per contract-month, with a configurable tolerance and a
  * `roster_mismatch` item beyond it.
@@ -721,7 +735,8 @@ export type MismatchQuery = z.infer<typeof mismatchQuerySchema>
 export type MismatchRow = {
   employment_contract_id: string
   person_id: string
-  job_no: string
+  /** PD-243: `string | null` on EVERY surface — `master_job_number` is nullable (`0103:34`). */
+  job_no: string | null
   name_ar: string
   site_id: string
   /**
@@ -847,10 +862,10 @@ export type RosterVsActualQuery = z.infer<typeof rosterVsActualQuerySchema>
 export type RosterVsActualDay = {
   day: number
   date: string
-  /** What the assigned pattern demanded for the day. `"0.0"` on a rest day: the roster said zero. */
+  /** What the assigned pattern demanded for the day. `"0"` on a rest day (PD-226's form): the roster said zero. */
   roster_hours: string
   /**
-   * What was recorded. `null` = NO RECORD, distinct from `"0.0"` = a recorded zero
+   * What was recorded. `null` = NO RECORD, distinct from `"0"` = a recorded zero (PD-226)
    * (INV-7). A comparison screen is exactly where conflating them produces a deviation
    * that is not real.
    */
@@ -866,7 +881,8 @@ export type RosterVsActualDay = {
 export type RosterVsActualRow = {
   employment_contract_id: string
   person_id: string
-  job_no: string
+  /** PD-243: `string | null` on EVERY surface — `master_job_number` is nullable (`0103:34`). */
+  job_no: string | null
   name_ar: string
   site_id: string
   /**
