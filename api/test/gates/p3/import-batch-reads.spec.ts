@@ -51,7 +51,7 @@ import {
  *   3. **`from`/`to` are INCLUSIVE Asia/Amman calendar dates on `imported_at`** (PD-317; the
  *      schema's own comment, `punch.ts:156`: «On `imported_at`, not on the declared window»;
  *      CONVENTIONS §3: «all business dates are computed in `Asia/Amman`»). One batch is
- *      imported at `2026-08-22T20:30:00Z`, which is 23 Aug 23:30 in Amman (UTC+3): a bound
+ *      imported at `2026-08-22T21:30:00Z`, which is 23 Aug 00:30 in Amman (UTC+3): a bound
  *      computed on the UTC date puts it on the wrong side of BOTH `from=2026-08-23` and
  *      `to=2026-08-22`, and both are asserted.
  *   4. **Query-string coercion is the route owner's precondition** (PD-294, PD-316):
@@ -137,7 +137,7 @@ const ONE_WARNING: readonly ImportWarning[] = [
  *   B2  site A · dev A · completed_with_warnings · csv_upload     · 200 /  5 · 25 Aug 06:00Z (1 warning)
  *   B3  site B · dev B · failed                  · biotime_export ·   0 /  0 · 24 Aug 06:00Z
  *   B4  site B · dev B · superseded              · csv_upload     · 400 /  7 · 23 Aug 06:00Z (Amman 23 Aug 09:00)
- *   B5  site A · —     · completed               · biotime_pull   · 800 / 11 · 22 Aug 20:30Z (Amman 23 Aug 23:30 — THE STRADDLER)
+ *   B5  site A · —     · completed               · biotime_pull   · 800 / 11 · 22 Aug 21:30Z (Amman 23 Aug 00:30 — THE STRADDLER)
  *   B7  site B · dev B · completed               · biotime_export · 3200/ 17 · 21 Aug 06:00Z ┐ same instant:
  *   B6  site B · dev B · completed               · biotime_export · 1600/ 13 · 21 Aug 06:00Z ┘ the id tiebreak
  */
@@ -156,11 +156,15 @@ const IMPORTED_AT = {
   b2: '2026-08-25T06:00:00Z',
   b3: '2026-08-24T06:00:00Z',
   b4: '2026-08-23T06:00:00Z',
-  /** 23 Aug 23:30 Asia/Amman (UTC+3), 22 Aug in UTC. */
-  b5: '2026-08-22T20:30:00Z',
+  /** 23 Aug 00:30 Asia/Amman (UTC+3), 22 Aug 21:30 in UTC — thirty minutes past the Amman midnight, so a UTC-date bound puts it on the wrong day (the lane found the earlier 20:30Z pin was 22 Aug 23:30 Amman, on the SAME side as UTC). */
+  b5: '2026-08-22T21:30:00Z',
   b6: '2026-08-21T06:00:00Z',
   b7: '2026-08-21T06:00:00Z',
 } as const
+
+/** The paging fixture's status by ordinal (review C B1): failed on multiples of 13, superseded on 17. */
+const statusOf = (n: number): ImportBatchRow['status'] =>
+  n % 13 === 0 ? 'failed' : n % 17 === 0 ? 'superseded' : 'completed'
 
 const NEWEST_FIRST = [IDS.b1, IDS.b2, IDS.b3, IDS.b4, IDS.b5, IDS.b7, IDS.b6]
 
@@ -281,9 +285,8 @@ describe('GET /api/imports and /{id} — P3-T32 (PD-179; PD-316, PD-317; punch.t
         for (const key of ROW_KEYS) expect(row, `${row.id} lacks ${key}`).toHaveProperty(key)
         expect(typeof row.imported_at, `${row.id}.imported_at`).toBe('string')
         expect(Array.isArray(row.warnings), `${row.id}.warnings`).toBe(true)
-        expect(row.cleaning_report, `${row.id}.cleaning_report is an object, never a string`).toEqual(
-          expect.any(Object),
-        )
+        expect(row.cleaning_report, `${row.id}.cleaning_report is an object, never a string`).toEqual(expect.any(Object))
+        expect(Array.isArray(row.cleaning_report), `${row.id}.cleaning_report is an object, not an array (review C S5)`).toBe(false)
         expect((IMPORT_STATUSES as readonly string[]).includes(row.status), row.status).toBe(true)
       }
       // The two rows that share an instant sit in id DESC order: B7 before B6.
@@ -303,16 +306,41 @@ describe('GET /api/imports and /{id} — P3-T32 (PD-179; PD-316, PD-317; punch.t
 
     it('pages at 50 and keeps total_row_count and totals over the whole set — and `page=2` arrives as the STRING "2" (PD-294, PD-316)', async () => {
       const ids: string[] = []
-      for (let n = 1; n <= PAGE_SIZE + 2; n += 1) {
+      // Review C (B1): a uniform 52-batch page cannot falsify the three status counters —
+      // page and set both answer 0 — so the statuses, the warnings and the quarantines VARY,
+      // and every total is pinned on page 2 in closed form, never as «equal to page 1».
+      const total = PAGE_SIZE + 2
+      let expectedQuarantined = 0
+      let expectedWithWarnings = 0
+      let expectedFailed = 0
+      let expectedSuperseded = 0
+      for (let n = 1; n <= total; n += 1) {
+        const status = statusOf(n)
+        const withWarning = n % 11 === 0
         const batch = await seedImportBatchFixture({
           id: `IMPB-T32-PAGE-${String(n).padStart(3, '0')}`,
-          status: 'completed',
+          status,
           rowCount: n,
-          quarantinedCount: 0,
+          quarantinedCount: n % 7,
+          warnings: withWarning ? ONE_WARNING : [],
         })
         ids.push(batch.id)
+        expectedQuarantined += n % 7
+        if (withWarning) expectedWithWarnings += 1
+        if (status === 'failed') expectedFailed += 1
+        if (status === 'superseded') expectedSuperseded += 1
       }
-      const expectedParsed = ((PAGE_SIZE + 2) * (PAGE_SIZE + 3)) / 2
+      const expectedParsed = (total * (total + 1)) / 2
+      // 52 batches: failed on 13, 26, 39, 52 (4); superseded on 17, 34, 51 (3); warnings on
+      // 11, 22, 33, 44 (4). Stated so a reader can check the loop against the arithmetic.
+      expect([expectedFailed, expectedSuperseded, expectedWithWarnings]).toEqual([4, 3, 4])
+      const expectedTotals = {
+        parsed_rows: expectedParsed,
+        quarantined_punches: expectedQuarantined,
+        batches_with_warnings: expectedWithWarnings,
+        failed_batches: expectedFailed,
+        superseded_batches: expectedSuperseded,
+      }
       const { agent } = await app.asStaff()
 
       const pageOne = await agent.get(list())
@@ -320,14 +348,17 @@ describe('GET /api/imports and /{id} — P3-T32 (PD-179; PD-316, PD-317; punch.t
       const one = pageOne.body as ImportBatchListResponse
       expect(one.rows).toHaveLength(PAGE_SIZE)
       expect(one.total_row_count).toBe(PAGE_SIZE + 2)
-      expect(one.totals.parsed_rows).toBe(expectedParsed)
+      expect(one.totals).toEqual(expectedTotals)
 
       const pageTwo = await agent.get(list({ page: '2' }))
       assertSanity(pageTwo, [200])
       const two = pageTwo.body as ImportBatchListResponse
       expect(two.rows).toHaveLength(2)
       expect(two.total_row_count).toBe(PAGE_SIZE + 2)
-      expect(two.totals).toEqual(one.totals)
+      // Page 2 holds two rows (n = 1, 2: both completed, no warning, quarantined 1 + 2) —
+      // every total here is the SET's, and a page-local count would answer 3/0/0/0.
+      expect(two.totals, 'totals over the whole filtered set, on the page that holds two rows').toEqual(expectedTotals)
+      expect(two.rows.map((row) => row.quarantined_count), 'the two rows on page 2 are n = 2 and n = 1').toEqual([2, 1])
       const seen = new Set([...one.rows, ...two.rows].map((row) => row.id))
       expect(seen.size, 'the two pages partition the set — no row on both, none missing').toBe(PAGE_SIZE + 2)
       for (const id of ids) expect(seen.has(id), id).toBe(true)
@@ -408,11 +439,11 @@ describe('GET /api/imports and /{id} — P3-T32 (PD-179; PD-316, PD-317; punch.t
       expect(composed.totals.parsed_rows).toBe(800)
     })
 
-    it('`?from=`/`?to=` are INCLUSIVE Asia/Amman calendar dates on imported_at — the batch at 22 Aug 20:30Z is 23 Aug in Amman and lands on that side of BOTH bounds (PD-317, CONVENTIONS §3)', async () => {
+    it('`?from=`/`?to=` are INCLUSIVE Asia/Amman calendar dates on imported_at — the batch at 22 Aug 21:30Z is 23 Aug in Amman and lands on that side of BOTH bounds (PD-317, CONVENTIONS §3)', async () => {
       await seedWorld()
       const { agent } = await app.asStaff()
 
-      // The one Amman day, 23 Aug: B4 (23 Aug 09:00 Amman) and the straddler B5 (23 Aug 23:30 Amman).
+      // The one Amman day, 23 Aug: B4 (23 Aug 09:00 Amman) and the straddler B5 (23 Aug 00:30 Amman).
       const day = await agent.get(list({ from: '2026-08-23', to: '2026-08-23' }))
       assertSanity(day, [200])
       const onDay = day.body as ImportBatchListResponse

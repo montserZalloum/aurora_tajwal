@@ -1,7 +1,7 @@
 import { NotFoundException } from '@nestjs/common'
 import { createHash } from 'node:crypto'
 import { ulid } from 'ulid'
-import { DomainError } from '@tajwal/contracts'
+import { DOMAIN_ERROR_CODES, DomainError } from '@tajwal/contracts'
 import type {
   CleaningActionKind,
   CleaningActionRow,
@@ -10,14 +10,19 @@ import type {
   CleaningRuleGroup,
   CleaningSummary,
   CreateImportInput,
+  ImportBatchListResponse,
   ImportBatchRow,
   ImportResult,
+  ImportRerunResult,
   ImportSourceKind,
   ImportWarning,
+  ListImportsQuery,
   PunchEventRow,
   PunchRow,
+  PunchSourceWindow,
   QueueKind,
   QuarantinedPunch,
+  RerunImportInput,
 } from '@tajwal/contracts'
 import type { IngestContext, PairingRule, PunchSourceRunner } from '../index.js'
 import { raiseQueueItems, type QueueItemSla, type QueueItemWrite } from '../index.js'
@@ -104,6 +109,42 @@ export const OUT_OF_WINDOW_CODE = 'row_out_of_declared_window'
 
 function warningAr(en: string): string {
   return `تنبيه أثناء الاستيراد: ${en}`
+}
+
+/**
+ * The declared-window check — one place, over EVERY source and every entry point
+ * (`ingest()`'s own upload path AND `rerun()`'s reparse, review A finding 1), because
+ * `declaredWindow` is a property of the INGEST, not of one parser (l5's own header:
+ * "validation happens only when the file DECLARES a window"; filo_xls declares none). A row
+ * outside the window is recorded, never silently dropped — the same `OUT_OF_WINDOW_CODE`
+ * warning `ingest()` always wrote, so a reparse that re-reads a row the first pass refused
+ * refuses it again, evidence intact (AD-3).
+ */
+function applyDeclaredWindow(
+  rows: readonly PunchRow[],
+  window: PunchSourceWindow | null,
+): { accepted: PunchRow[]; rejectionWarnings: ImportWarning[] } {
+  const rejectionWarnings: ImportWarning[] = []
+  const accepted: PunchRow[] = []
+  for (const row of rows) {
+    if (window) {
+      const localDate = row.punched_at_local.slice(0, 10)
+      if (localDate < window.from || localDate > window.to) {
+        rejectionWarnings.push({
+          code: OUT_OF_WINDOW_CODE,
+          message_ar: warningAr(`الصف رقم ${row.source_row_no ?? '?'} بتاريخ ${localDate} خارج نافذة الاستيراد`),
+          message_en:
+            `row ${row.source_row_no ?? '?'}: punch dated ${localDate} lies outside the ` +
+            `declared window ${window.from}..${window.to}`,
+          source_row_no: row.source_row_no,
+          detail: { date: localDate, window },
+        })
+        continue
+      }
+    }
+    accepted.push(row)
+  }
+  return { accepted, rejectionWarnings }
 }
 
 const ZERO_CLEANING_SUMMARY: CleaningSummary = {
@@ -466,6 +507,9 @@ async function upsertBatchRow(tx: Tx, p: UpsertBatchParams): Promise<BatchWriteO
  */
 const PIPELINE_PAIRING_RULE: PairingRule = 'oldest_plausible'
 
+/** `GET /imports`'s page size (PD-317) — `punches.service.ts`'s and the queue's. */
+const PAGE_SIZE = 50
+
 /** Every column `ResolutionService.resolve()` needs, for one batch, in the same order
  *  `cleaning/streams.ts` reads punches in — reused here rather than through
  *  `assembleQuarantined`'s heavier join, which exists for the cleaning-report READ, not for
@@ -707,6 +751,35 @@ async function roleIdForCode(code: string): Promise<string | null> {
   return rows[0]?.id ?? null
 }
 
+/**
+ * Station C then D, over every pair of the batch that names a person — `upload()`'s own
+ * sequence, extracted so `rerun()` (PD-318 step 5) re-enters the SAME code rather than a
+ * copy. `punch_pair.person_id` is nullable (a pair can form among punches `resolve()` just
+ * quarantined), and there is no person here for attribution to guess at — the quarantine's
+ * own `review_queue_item` (raised by `resolveBatch`) is already the review path for it.
+ */
+async function attributeAndPay(batchId: string, legalEntityId: string): Promise<void> {
+  const { rows: pairRows } = await appPool().query<{ id: string }>(
+    `SELECT id FROM punch_pair WHERE import_batch_id = $1 AND legal_entity_id = $2
+       AND person_id IS NOT NULL ORDER BY in_at`,
+    [batchId, legalEntityId],
+  )
+  const attribution = createAttributionService()
+  const payable = createPayableService()
+  for (const { id: pairId } of pairRows) {
+    const outcome = await attribution.attribute(pairId)
+    // An 'ambiguous' outcome raised its own review_queue_item and produced no record —
+    // correct, not an error (spec.md §2.7 step 4's fallback is OFFERED, never applied).
+    // Station D has nothing to compute on it.
+    if (outcome.outcome === 'attributed') await payable.payable(outcome.record_id)
+  }
+}
+
+/** Terminal statuses PD-318 allows a rerun over — `superseded` (its punches belong to the
+ *  batch that replaced it) and the non-terminal three (`received`, `parsing`, `cleaning`,
+ *  a rerun racing the first run) are refused with `ImportBatchNotRerunnable`. */
+const RERUNNABLE_STATUSES = new Set<ImportBatchRow['status']>(['completed', 'completed_with_warnings', 'failed'])
+
 export type ImportService = {
   ingest(rows: readonly PunchRow[], ctx: IngestContext): Promise<ImportResult>
   upload(
@@ -716,6 +789,14 @@ export type ImportService = {
     legalEntityId: string,
   ): Promise<ImportResult>
   cleaningReport(batchId: string, ctx: ScopeContext): Promise<CleaningReportResponse>
+  list(ctx: ScopeContext, query: ListImportsQuery): Promise<ImportBatchListResponse>
+  get(id: string, ctx: ScopeContext): Promise<ImportBatchRow>
+  rerun(
+    id: string,
+    input: RerunImportInput,
+    writeCtx: WriteContext,
+    scope: ScopeContext,
+  ): Promise<ImportRerunResult>
 }
 
 export function createImportService(deps: { objects?: ObjectStore } = {}): ImportService {
@@ -768,29 +849,7 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
       }
       const siteId = deviceRow ? deviceRow.site_id : (ctx.siteId ?? null)
 
-      // The declared-window check — one place, over EVERY source, because `ctx.
-      // declaredWindow` is a property of the INGEST, not of one parser (l5's own header:
-      // "validation happens only when the file DECLARES a window"; filo_xls declares none).
-      const rejectionWarnings: ImportWarning[] = []
-      const accepted: PunchRow[] = []
-      for (const row of rows) {
-        if (ctx.declaredWindow) {
-          const localDate = row.punched_at_local.slice(0, 10)
-          if (localDate < ctx.declaredWindow.from || localDate > ctx.declaredWindow.to) {
-            rejectionWarnings.push({
-              code: OUT_OF_WINDOW_CODE,
-              message_ar: warningAr(`الصف رقم ${row.source_row_no ?? '?'} بتاريخ ${localDate} خارج نافذة الاستيراد`),
-              message_en:
-                `row ${row.source_row_no ?? '?'}: punch dated ${localDate} lies outside the ` +
-                `declared window ${ctx.declaredWindow.from}..${ctx.declaredWindow.to}`,
-              source_row_no: row.source_row_no,
-              detail: { date: localDate, window: ctx.declaredWindow },
-            })
-            continue
-          }
-        }
-        accepted.push(row)
-      }
+      const { accepted, rejectionWarnings } = applyDeclaredWindow(rows, ctx.declaredWindow ?? null)
       const warnings = [...(ctx.warnings ?? []), ...rejectionWarnings]
 
       const effectiveSerialOf = (row: PunchRow): string =>
@@ -1032,28 +1091,8 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
       await createCleaningEngine().clean(ingested.batch.id)
       await resolveBatch(ingested.batch.id, ingested.batch.legal_entity_id, ingested.batch.site_id)
       await createPairingService().pair(ingested.batch.id, PIPELINE_PAIRING_RULE)
-
-      // Station C runs on every pair this run created that actually names a person.
-      // `punch_pair.person_id` is nullable — a pair can form among punches `resolve()` just
-      // quarantined — and §2.7's own signature (`attribute(pair, person, entry_date)`)
-      // presupposes one: there is no person here for attribution to guess at, and the
-      // quarantine's own review_queue_item (raised by `resolveBatch`) is already the review
-      // path for it, never `attribution_ambiguous`. Bound to the batch's own entity,
-      // defence-in-depth alongside `batchId` already picking only this batch's rows.
-      const { rows: pairRows } = await appPool().query<{ id: string }>(
-        `SELECT id FROM punch_pair WHERE import_batch_id = $1 AND legal_entity_id = $2
-           AND person_id IS NOT NULL ORDER BY in_at`,
-        [ingested.batch.id, ingested.batch.legal_entity_id],
-      )
-      const attribution = createAttributionService()
-      const payable = createPayableService()
-      for (const { id: pairId } of pairRows) {
-        const outcome = await attribution.attribute(pairId)
-        // An 'ambiguous' outcome raised its own review_queue_item and produced no record —
-        // correct, not an error (spec.md §2.7 step 4's fallback is OFFERED, never applied).
-        // Station D has nothing to compute on it.
-        if (outcome.outcome === 'attributed') await payable.payable(outcome.record_id)
-      }
+      // Stations C and D, over every pair this run created that names a person.
+      await attributeAndPay(ingested.batch.id, ingested.batch.legal_entity_id)
     } catch (error) {
       // A halt with its OWN HTTP answer (a 404/409 `DomainError` a station threw on purpose)
       // must stay that answer — marking the batch 'failed' and returning 201 would swallow a
@@ -1219,8 +1258,8 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
 
     const byRule = new Map<string, typeof rows>()
     for (const row of rows) {
-      const list = byRule.get(row.rule)
-      if (list) list.push(row)
+      const group = byRule.get(row.rule)
+      if (group) group.push(row)
       else byRule.set(row.rule, [row])
     }
 
@@ -1319,7 +1358,379 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
     }
   }
 
-  return { ingest, upload, cleaningReport }
+  /**
+   * `GET /imports` (PD-317). PD-310/tasks.md P3-T26 F4: `scoped()` appends its predicate at
+   * the literal end of the text and also matches a `FILTER (WHERE …)` inside the SELECT
+   * list, so the scope is bound to a PLAIN SELECT first — no ORDER BY, no aggregate, no
+   * FILTER — and only THAT is wrapped as a subquery for the order and the totals.
+   */
+  async function list(ctx: ScopeContext, query: ListImportsQuery): Promise<ImportBatchListResponse> {
+    const clauses: string[] = []
+    const values: unknown[] = []
+    if (query.site) {
+      values.push(query.site)
+      clauses.push(`site_id = $${values.length}`)
+    }
+    if (query.device) {
+      values.push(query.device)
+      clauses.push(`device_id = $${values.length}`)
+    }
+    if (query.status) {
+      values.push(query.status)
+      clauses.push(`status = $${values.length}`)
+    }
+    if (query.source_kind) {
+      values.push(query.source_kind)
+      clauses.push(`source_kind = $${values.length}`)
+    }
+    if (query.from) {
+      // `from`/`to` are INCLUSIVE Asia/Amman calendar dates on `imported_at` (PD-317,
+      // CONVENTIONS §3). The double cast (`::date::timestamp`) is deliberate: a bare
+      // `date AT TIME ZONE zone` is ambiguous between Postgres's two overloads and resolves
+      // to the wrong one (verified against the running postgres:16) — the explicit
+      // `timestamp` cast forces "treat as local wall-clock in `zone`", never the reverse.
+      values.push(query.from)
+      clauses.push(`imported_at >= ($${values.length}::date::timestamp AT TIME ZONE 'Asia/Amman')`)
+    }
+    if (query.to) {
+      values.push(query.to)
+      clauses.push(`imported_at < (($${values.length}::date + 1)::timestamp AT TIME ZONE 'Asia/Amman')`)
+    }
+
+    let base = {
+      text:
+        clauses.length > 0
+          ? `SELECT * FROM import_batch WHERE ${clauses.join(' AND ')}`
+          : 'SELECT * FROM import_batch',
+      values,
+    }
+    base = scopedByLegalEntity(base, ctx)
+
+    const { rows: totalsRows } = await appPool().query<{
+      total_row_count: string
+      parsed_rows: string
+      quarantined_punches: string
+      batches_with_warnings: string
+      failed_batches: string
+      superseded_batches: string
+    }>(
+      `SELECT count(*)::text AS total_row_count,
+              coalesce(sum(row_count), 0)::text AS parsed_rows,
+              coalesce(sum(quarantined_count), 0)::text AS quarantined_punches,
+              count(*) FILTER (WHERE jsonb_typeof(warnings) = 'array' AND jsonb_array_length(warnings) > 0)::text
+                AS batches_with_warnings,
+              count(*) FILTER (WHERE status = 'failed')::text AS failed_batches,
+              count(*) FILTER (WHERE status = 'superseded')::text AS superseded_batches
+         FROM (${base.text}) AS b`,
+      base.values,
+    )
+    const totalsRow = totalsRows[0]
+
+    const offset = (query.page - 1) * PAGE_SIZE
+    const { rows } = await appPool().query<ImportBatchDbRow>(
+      `SELECT ${BATCH_COLUMNS} FROM (${base.text}) AS b
+        ORDER BY b.imported_at DESC, b.id DESC
+        LIMIT $${base.values.length + 1} OFFSET $${base.values.length + 2}`,
+      [...base.values, PAGE_SIZE, offset],
+    )
+
+    return {
+      rows: rows.map(mapBatchRow),
+      total_row_count: Number(totalsRow?.total_row_count ?? '0'),
+      totals: {
+        parsed_rows: Number(totalsRow?.parsed_rows ?? '0'),
+        quarantined_punches: Number(totalsRow?.quarantined_punches ?? '0'),
+        batches_with_warnings: Number(totalsRow?.batches_with_warnings ?? '0'),
+        failed_batches: Number(totalsRow?.failed_batches ?? '0'),
+        superseded_batches: Number(totalsRow?.superseded_batches ?? '0'),
+      },
+    }
+  }
+
+  /** `GET /imports/{id}` (PD-317) — ONE scoped read of the full row (SHOULD 8: `BATCH_COLUMNS`
+   *  carries no `where` token, so `scopedByLegalEntity` binds correctly over it directly,
+   *  rather than a `SELECT id` gate followed by an unscoped re-read). A foreign or unknown id
+   *  answers the identical "does not exist" text, translated to 404 by the controller's
+   *  `notFoundOn404`. */
+  async function get(id: string, ctx: ScopeContext): Promise<ImportBatchRow> {
+    const scopedQuery = scopedByLegalEntity(
+      { text: `SELECT ${BATCH_COLUMNS} FROM import_batch WHERE id = $1`, values: [id] },
+      ctx,
+    )
+    const { rows } = await appPool().query<ImportBatchDbRow>(scopedQuery.text, scopedQuery.values)
+    const row = rows[0]
+    if (!row) throw new Error(`import.service: import_batch ${id} does not exist`)
+    return mapBatchRow(row)
+  }
+
+  /**
+   * `POST /imports/{id}/rerun` (PD-318), in order: (a) one scoped read of the WHOLE row →
+   * 404; (b) the reparse SHAPE refusals — no `source_file_key`, `source_kind = 'filo_xls'` —
+   * 422 on `reparse`, before any write, so a healthy batch a bad request names is never
+   * flipped to `'failed'`; (c) if `reparse`, the object read, the parse, the declared-window
+   * refusal (`applyDeclaredWindow`, review A finding 1) and the unknown-serial refusal
+   * (`findUnknownSerials`, review A finding 2) — ALL before any write, the same two refusals
+   * `ingest()` gives a fresh upload; (d) ONE conditional UPDATE mints the job and marks the
+   * batch in-flight (`status = 'cleaning'`) IFF its CURRENT status is still rerunnable, read
+   * once, atomically — the shape that closes the race two concurrent reruns would otherwise
+   * both pass (review A SHOULD 6); (e) the reparse INSERT and the `kept` reset, one
+   * transaction; (f) the stations, `nextRunNo` never below 2 (a rerun is never the first
+   * pass, even over a fixture-seeded batch with no `cleaning_action` history); (g) the
+   * finaliser clears a stale failure text (review A finding 3:
+   * `import_batch_failed_has_reason` is one-directional) or the `'failed'`-with-error catch,
+   * `upload()`'s own vocabulary. `_writeCtx` carries no write this sequence makes:
+   * `clean()`/`resolveBatch()`/`pair()`/`attributeAndPay()` write no actor column of their
+   * own (matching `upload()`'s identical calls), and `import_batch.imported_by` names the
+   * ORIGINAL import, never the rerun.
+   */
+  async function rerun(
+    id: string,
+    input: RerunImportInput,
+    _writeCtx: WriteContext,
+    scope: ScopeContext,
+  ): Promise<ImportRerunResult> {
+    const pool = appPool()
+
+    // (a) the scoped existence read — ONE query, the whole row (SHOULD 8).
+    const scopedQuery = scopedByLegalEntity(
+      { text: `SELECT ${BATCH_COLUMNS} FROM import_batch WHERE id = $1`, values: [id] },
+      scope,
+    )
+    const { rows: scopedRows } = await pool.query<ImportBatchDbRow>(scopedQuery.text, scopedQuery.values)
+    const existingRow = scopedRows[0]
+    if (!existingRow) throw new Error(`import.service: import_batch ${id} does not exist`)
+    const batch = mapBatchRow(existingRow)
+
+    // (b) the reparse SHAPE refusals — before any write.
+    if (input.reparse && !batch.source_file_key) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.ValidationFailed,
+        status: 422,
+        messageAr: 'لا يوجد ملف مخزَّن لإعادة تحليله',
+        messageEn: `import_batch ${id} carries no source_file_key — reparse has nothing to re-read (source_kind=${batch.source_kind})`,
+        details: {
+          fields: [
+            {
+              path: 'reparse',
+              code: 'no_source_file',
+              message_en: 'this batch has no stored file to reparse',
+              message_ar: 'لا يوجد ملف مخزَّن لإعادة تحليله',
+            },
+          ],
+        },
+      })
+    }
+    if (input.reparse && batch.source_kind === 'filo_xls') {
+      // The same refusal `upload()` gives a fresh filo_xls upload — P3-T06's parser does not
+      // exist yet. A SHAPE refusal, not a station failure: thrown here, before any write, so
+      // a healthy batch is never flipped to 'failed' by a request that was wrong on its face.
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.ValidationFailed,
+        status: 422,
+        messageAr: 'لا يوجد قارئ لملفات FILO بعد',
+        messageEn:
+          `import_batch ${id} reparse refused: source_kind=filo_xls has no parser yet — ` +
+          'P3-T06 owns ingestion/filo-xls.parser.ts',
+        details: {
+          fields: [
+            {
+              path: 'reparse',
+              code: 'no_parser',
+              message_en: 'no .xls/BIFF parser exists for source_kind=filo_xls yet',
+              message_ar: 'لا يوجد قارئ لملفات FILO بعد',
+            },
+          ],
+        },
+      })
+    }
+
+    // (c) if reparse: the object read, the parse, the window and the serial refusal — ALL
+    // before any write.
+    let reparsePlan: {
+      accepted: PunchRow[]
+      warnings: ImportWarning[]
+      physicalRows: number
+      rowCount: number
+    } | null = null
+    if (input.reparse) {
+      const stored = await objects.get(batch.source_file_key as string)
+      const parsed =
+        batch.source_kind === 'csv_upload'
+          ? parseCsvUpload(stored.bytes)
+          : { ...parseBioTimeText(Buffer.from(stored.bytes).toString('utf8')) }
+      if (parsed.batch_error) {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.ValidationFailed,
+          status: 422,
+          messageAr: 'تعذّر تحليل الملف المخزَّن',
+          messageEn: `import_batch ${id} reparse: ${parsed.batch_error}`,
+          details: {
+            fields: [
+              {
+                path: 'reparse',
+                code: 'parse_failed',
+                message_en: parsed.batch_error,
+                message_ar: 'تعذّر تحليل الملف المخزَّن',
+              },
+            ],
+          },
+        })
+      }
+
+      // review A finding 1: the SAME declared-window refusal `ingest()` gives a fresh
+      // upload — the fresh parse's OWN declared window (its header row, re-read), never the
+      // batch's stored `window_start`/`window_end` (the same fact, but this is the direct one).
+      const { accepted, rejectionWarnings } = applyDeclaredWindow(parsed.result.rows, parsed.result.declared_window)
+
+      // review A finding 2: the SAME unknown-serial refusal `ingest()` gives a fresh upload
+      // — over the ACCEPTED rows' serials, `ingest()`'s own order (window first, then serials).
+      const distinctSerials = [...new Set(accepted.map((row) => row.device_serial))]
+      const unknown = await findUnknownSerials(pool, distinctSerials)
+      if (unknown.length > 0) {
+        const messageEn = `unknown device serial(s), never seen on any registered device: ${unknown.join(', ')}`
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.ValidationFailed,
+          status: 422,
+          messageAr: 'رقم تسلسلي غير معروف — لا يحمله أي جهاز مسجّل',
+          messageEn: `import_batch ${id} reparse refused: ${messageEn}`,
+          details: {
+            fields: [
+              {
+                path: 'reparse',
+                code: 'unknown_device_serial',
+                message_en: messageEn,
+                message_ar: 'رقم تسلسلي غير معروف — لا يحمله أي جهاز مسجّل',
+              },
+            ],
+          },
+        })
+      }
+
+      reparsePlan = {
+        accepted,
+        warnings: [...parsed.result.warnings, ...rejectionWarnings],
+        physicalRows: parsed.physical_rows,
+        rowCount: computeRowCount(parsed.result.rows),
+      }
+    }
+
+    // (d) mint the job and mark the batch in-flight — ONE conditional UPDATE, the status
+    // read once, atomically: two concurrent reruns can never both pass this gate.
+    const jobId = ulid()
+    const { rows: claimedRows } = await pool.query<ImportBatchDbRow>(
+      `UPDATE import_batch SET job_id = $2, status = 'cleaning'
+        WHERE id = $1 AND status = ANY($3::text[])
+      RETURNING ${BATCH_COLUMNS}`,
+      [id, jobId, [...RERUNNABLE_STATUSES]],
+    )
+    if (claimedRows.length === 0) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.ImportBatchNotRerunnable,
+        status: 409,
+        messageAr: 'لا يمكن إعادة تشغيل هذه الدفعة في حالتها الحالية',
+        messageEn: `import_batch ${id} cannot be rerun while status = '${batch.status}' (superseded, or not yet terminal)`,
+        details: { status: batch.status },
+      })
+    }
+
+    try {
+      // (e) the reparse INSERT and the `kept` reset, one transaction.
+      await inTransaction(async (tx) => {
+        // PD-318 step 0: never a second batch row — the natural key makes the re-insert a
+        // no-op over every row already there (`bulkInsertPunches`, `ingest()`'s own statement).
+        if (reparsePlan) {
+          const rowsForInsert = reparsePlan.accepted.map((row) => ({
+            row,
+            deviceSerial: row.device_serial,
+            punchedAt: toAmmanInstant(row.punched_at_local),
+          }))
+          const { insertedCount } = await bulkInsertPunches(tx, id, batch.legal_entity_id, rowsForInsert)
+
+          // `row_count`/`warnings` are the fresh parse's; `inserted_count` GROWS by the new
+          // keys alone (PD-318) — never overwritten, since the earlier parse's rows are
+          // still the ones already sitting in `punch_event`.
+          await tx.query(
+            `UPDATE import_batch
+                SET row_count = $2, physical_rows = $3, warnings = $4::jsonb,
+                    inserted_count = inserted_count + $5
+              WHERE id = $1`,
+            [id, reparsePlan.rowCount, reparsePlan.physicalRows, JSON.stringify(reparsePlan.warnings), insertedCount],
+          )
+        }
+
+        // PD-318 step 1: reset every punch of the batch back to `kept`, EXCEPT one claimed
+        // by a pair whose `pairing_method` is not `state_machine` — `pairing.service.ts`'s
+        // own `alreadyPairedPunchIds` shape, copied (CONVENTIONS §1: a private helper in a
+        // sibling file is never imported across it). `legal_entity_id` bound alongside
+        // `import_batch_id` (review A: `attributeAndPay` binds it, this UPDATE did not).
+        await tx.query(
+          `UPDATE punch_event SET cleaning_state = 'kept'
+            WHERE import_batch_id = $1 AND legal_entity_id = $2
+              AND id NOT IN (
+                SELECT in_event_id FROM punch_pair
+                 WHERE import_batch_id = $1 AND in_event_id IS NOT NULL AND pairing_method <> 'state_machine'
+                UNION
+                SELECT out_event_id FROM punch_pair
+                 WHERE import_batch_id = $1 AND out_event_id IS NOT NULL AND pairing_method <> 'state_machine'
+              )`,
+          [id, batch.legal_entity_id],
+        )
+      })
+
+      // (f) the stations. `nextRunNo` never below 2 — a rerun is never the first pass, even
+      // over a fixture-seeded batch whose `cleaning_action` history is empty.
+      const { rows: runNoRows } = await pool.query<{ next_run_no: string }>(
+        `SELECT (coalesce(max(run_no), 0) + 1)::text AS next_run_no
+           FROM cleaning_action WHERE import_batch_id = $1`,
+        [id],
+      )
+      const nextRunNo = Math.max(Number(runNoRows[0]?.next_run_no ?? '1'), 2)
+
+      await createCleaningEngine().clean(id, nextRunNo)
+      // Step 3: resolution over the kept stream, PD-284's order.
+      await resolveBatch(id, batch.legal_entity_id, batch.site_id)
+      // Step 4: idempotent by PD-168 — a second call reconciles onto the same rows.
+      await createPairingService().pair(id, PIPELINE_PAIRING_RULE)
+      // Step 5: attribution and payable, `upload()`'s own loop.
+      await attributeAndPay(id, batch.legal_entity_id)
+    } catch (error) {
+      // A halt with its own HTTP answer must stay that answer (`upload()`'s identical rule).
+      if (error instanceof DomainError) throw error
+      const message = error instanceof Error ? error.message : String(error)
+      const failed = await inTransaction(async (tx) => {
+        const result = await tx.query<ImportBatchDbRow>(
+          `UPDATE import_batch SET status = 'failed', error = $2 WHERE id = $1 RETURNING ${BATCH_COLUMNS}`,
+          [id, message],
+        )
+        const row = result.rows[0]
+        if (!row) {
+          throw new Error(`import.service: import_batch ${id} vanished while recording a rerun failure`, {
+            cause: error,
+          })
+        }
+        return row
+      })
+      return { batch: mapBatchRow(failed), job_id: jobId, reparsed: input.reparse }
+    }
+
+    // (g) `upload()`'s own vocabulary: `completed`/`completed_with_warnings` off the CURRENT
+    // warnings (the fresh parse's, if this rerun reparsed; unchanged otherwise) — and a
+    // completing rerun CLEARS a stale failure text (review A finding 3:
+    // `import_batch_failed_has_reason` is one-directional, so a `'failed'` batch that
+    // completes must have `error` cleared explicitly, never left to linger).
+    const rerunRow = await readBatchRowById(pool, id)
+    if (!rerunRow) throw new Error(`import.service: import_batch ${id} vanished after the rerun finished`)
+    const status: ImportBatchRow['status'] = rerunRow.warnings.length > 0 ? 'completed_with_warnings' : 'completed'
+    const { rows: finalRows } = await pool.query<ImportBatchDbRow>(
+      `UPDATE import_batch SET status = $2, error = NULL WHERE id = $1 RETURNING ${BATCH_COLUMNS}`,
+      [id, status],
+    )
+    const finalRow = finalRows[0]
+    if (!finalRow) throw new Error(`import.service: import_batch ${id} vanished while finalising the rerun`)
+    return { batch: mapBatchRow(finalRow), job_id: jobId, reparsed: input.reparse }
+  }
+
+  return { ingest, upload, cleaningReport, list, get, rerun }
 }
 
 /** `PunchSourceRunner`'s own body, for `ingestion.factories.ts` — a fresh service per call so

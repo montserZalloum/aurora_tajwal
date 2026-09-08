@@ -43,7 +43,9 @@ const KEYS = {
 
 // ── the registry ──────────────────────────────────────────────────────────────
 
-/** `GET /devices?site=&connection=&include_retired=` — `listDevicesQuerySchema`. */
+/** `GET /devices?site=&connection=&include_retired=` — `listDevicesQuerySchema`. Served as of
+ *  P3-T32 (PD-320), behind `attendance.device.manage` OR `attendance.import.run` (PD-316) so
+ *  T-5's picker works for an import operator; `include_retired` is coerced server-side. */
 export function useDevices(params: DeviceListParams = {}): UseQueryResult<DeviceListResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
   const search = new URLSearchParams()

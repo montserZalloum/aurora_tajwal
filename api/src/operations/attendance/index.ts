@@ -95,8 +95,9 @@ import type { WriteContext } from '../../platform/db/repository.js'
  * correct 404s into 500s and change what every one of them proves.
  *
  * There is no `ImportService`, no `POST /punches/pair` method and no manual-entry service
- * on `PunchSourceRunner`: those routes 404 today, their lanes own their own controllers,
- * and a method nobody can call yet is a method whose shape nobody has checked.
+ * on `PunchSourceRunner` — still, though every one of those routes is served now (wave 1A,
+ * P3-T32): their controllers own their own service factories inside the module, and the
+ * barrel exposes only the port other modules call.
  */
 
 /* ─────────────────────────────────────────────────────── T05 · ingestion */

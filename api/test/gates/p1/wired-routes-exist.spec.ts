@@ -64,6 +64,11 @@ type Call = { method: string; path: string; file: string }
 function normalise(raw: string): string {
   const withoutQuery = raw.split('?')[0] ?? raw
   return withoutQuery
+    // An interpolation the CALL regex cut open at a NESTED backtick — `/devices${query ?
+    // `?${query}` : ''}` reaches here as `/devices${query ` — is a query-string tail, not a
+    // path segment: dropped, the way a `?` tail is dropped above (P3-T32 found three such
+    // client lines reported as unserved routes that the router did serve).
+    .replace(/\$\{[^}]*$/, '')
     .replaceAll(/\$\{[^}]*\}/g, ':x')
     .replaceAll(/\/{2,}/g, '/')
     .replace(/\/$/, '')

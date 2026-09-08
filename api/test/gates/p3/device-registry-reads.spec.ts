@@ -271,6 +271,10 @@ describe('GET /api/devices — P3-T32 (PD-179; device.ts:172-225; PD-316, PD-320
       expect(retired.map((row) => row.serial).toSorted()).toEqual(['T32D-A-04', 'T32D-B-03'])
       for (const row of retired) {
         expect(new Date(row.retired_at ?? '').toISOString()).toBe(new Date(RETIRED_AT).toISOString())
+        // Review B (M10): `enrolled_at` alone carried the offset pin; the other two instants
+        // are the same contract sentence («as every instant in this package»).
+        expect(row.retired_at).toMatch(/(Z|[+-]\d{2}:?\d{2})$/)
+        expect(row.created_at).toMatch(/(Z|[+-]\d{2}:?\d{2})$/)
       }
     })
 
@@ -347,7 +351,21 @@ describe('GET /api/devices — P3-T32 (PD-179; device.ts:172-225; PD-316, PD-320
           })
           expect(Object.keys(body.totals.by_connection).toSorted()).toEqual([...DEVICE_CONNECTIONS].toSorted())
         }
+
+        // Review B (M8): the scope predicate must bind `device.legal_entity_id`, not the
+        // joined `site.legal_entity_id` — both columns exist and, with every fixture row in
+        // entity 1, either one answered the probes above. A device moved to entity 2 while
+        // its SITE stays in entity 1 tells them apart: entity 2 sees exactly it, entity 1
+        // no longer does. The move is reverted in `finally` so `second.cleanup()` can drop
+        // the entity (device.legal_entity_id REFERENCES legal_entity, 0304:33).
+        await ownerPool().query('UPDATE device SET legal_entity_id = $2 WHERE serial = $1', ['T32D-A-01', second.id])
+        const moved = await foreign.agent.get('/api/devices')
+        assertSanity(moved, [200])
+        expect(serialsOf(moved.body as DeviceListResponse), 'scoped on device.legal_entity_id, not site.legal_entity_id').toEqual(['T32D-A-01'])
+        const remaining = await own.agent.get('/api/devices')
+        expect((remaining.body as DeviceListResponse).total_row_count).toBe(4)
       } finally {
+        await ownerPool().query("UPDATE device SET legal_entity_id = default_legal_entity_id() WHERE serial = 'T32D-A-01'")
         await second?.cleanup()
       }
     })

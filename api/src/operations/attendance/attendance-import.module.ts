@@ -18,12 +18,12 @@ import { PunchesController } from './ingestion/punches.controller.js'
  * modules now safe. A controller that threw would turn each of those 404s into a 500.
  */
 /**
- * P3-T05 registers `ImportsController` (`POST /imports`, `GET /imports/{id}/cleaning-report`)
+ * P3-T05 registered `ImportsController` (`POST /imports`, `GET /imports/{id}/cleaning-report`)
  * and `PunchesController` (`GET /punches/unresolved`, `POST /punches/pair`) — the four
- * routes this wave's spec files actually assert against (R-I(b)/(d), PD-172). `GET /imports`,
- * `GET /imports/{id}` and `POST /imports/{id}/rerun` stay unregistered: no spec on this
- * lane's list asserts any of them, and a route with no spec behind it is how a control ends
- * up present, green and dead.
+ * routes wave 1A's spec files asserted against (R-I(b)/(d), PD-172). P3-T32 (PD-179,
+ * PD-316…PD-318) fills the rest of both controllers in the same array: `GET /imports`,
+ * `GET /imports/{id}`, `POST /imports/{id}/rerun` and `GET /punches` — all six routes this
+ * lane's two controllers were always meant to carry now register together.
  */
 @Module({ controllers: [ImportsController, PunchesController] })
 export class AttendanceImportModule {}

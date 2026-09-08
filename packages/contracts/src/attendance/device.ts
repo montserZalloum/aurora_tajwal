@@ -177,7 +177,12 @@ export const listDevicesQuerySchema = z.strictObject({
    * identifier scope — but A-15's list is what a site engineer looks at, and a registry
    * that shows every device ever enrolled is a registry he stops reading.
    */
-  include_retired: z.boolean().default(false),
+  /** PD-294/PD-316: a URL carries only strings — `gridQuerySchema.exceptions_only`'s
+   *  preprocessor (`grid.ts:100-103`), copied verbatim. */
+  include_retired: z.preprocess(
+    (v) => (v === undefined ? undefined : v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
+    z.boolean().default(false),
+  ),
 })
 export type ListDevicesQuery = z.infer<typeof listDevicesQuerySchema>
 

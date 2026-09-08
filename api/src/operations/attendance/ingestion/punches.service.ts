@@ -1,9 +1,12 @@
 import { ulid } from 'ulid'
 import {
   HUMAN_RESOLUTION_STATUSES,
+  type ListPunchesQuery,
   type ManualPairInput,
   type ManualPairResult,
   type PunchEventRow,
+  type PunchListResponse,
+  type PunchPairRow,
   type UnresolvedPunchesQuery,
   type UnresolvedPunchListResponse,
 } from '@tajwal/contracts'
@@ -126,6 +129,112 @@ export async function unresolvedPunches(
       latest_punched_at: totalsRow?.latest_punched_at ?? null,
     },
   }
+}
+
+/**
+ * `GET /punches?person=&date=&include_cleaned=` (PD-319; `punch.ts:470-515`). BR-5: `date`
+ * is the ENTRY day, matching 0300's own `(person_id, entry_date_provisional)` index — never
+ * the punch's own local date.
+ *
+ * ONE transaction, ONE fetch of the person-day (`devices/health.ts`'s own V26 reasoning:
+ * three pool connections are three snapshots, and INV-9's `totals` would describe rows the
+ * page does not hold). `include_cleaned` narrows `rows` in JS after the fetch — the whole
+ * day is at most a handful of punches, and the totals are tallied over that same array.
+ *
+ * Instants are fetched as native `Date` and rendered with `.toISOString()` — never
+ * `::text`, which under the pool's UTC session renders `2026-07-31 14:44:00+00`, a form the
+ * contract's own `instantString` (`enums.ts:485-490`) refuses — so a `punched_at` this route
+ * emits round-trips into `manualPairSchema.out_at` (PD-106). `unresolvedPunches` above still
+ * renders `::text` (wave 1A's; recorded, not changed here). Dates (`entry_date_provisional`,
+ * `entry_date`) stay `::text`.
+ */
+type PunchEventDbRow = Omit<PunchEventRow, 'punched_at' | 'created_at'> & { punched_at: Date; created_at: Date }
+type PunchPairDbRow = Omit<
+  PunchPairRow,
+  'in_event_punched_at' | 'out_event_punched_at' | 'in_at' | 'out_at' | 'created_at'
+> & {
+  in_event_punched_at: Date | null
+  out_event_punched_at: Date | null
+  in_at: Date
+  out_at: Date | null
+  created_at: Date
+}
+
+const iso = (value: Date | null): string | null => (value ? value.toISOString() : null)
+
+export async function listPunches(query: ListPunchesQuery, ctx: ScopeContext): Promise<PunchListResponse> {
+  return inTransaction(async (tx) => {
+    let dayQuery: SqlQuery = {
+      text: `SELECT pe.id, pe.punched_at, pe.legal_entity_id, pe.import_batch_id,
+                    pe.source_row_no, pe.device_serial, pe.device_name, pe.raw_badge, pe.punch_state,
+                    pe.work_code, pe.work_code_alias, pe.temperature, pe.mask, pe.data_source,
+                    pe.person_id, pe.resolution_status, pe.resolution_reason, pe.foreign_evidence,
+                    pe.entry_date_provisional::text AS entry_date_provisional, pe.cleaning_state,
+                    pe.created_at
+               FROM punch_event pe
+              WHERE pe.person_id = $1 AND pe.entry_date_provisional = $2::date`,
+      values: [query.person, query.date],
+    }
+    dayQuery = scopedByLegalEntity(dayQuery, ctx, 'pe.legal_entity_id')
+    const { rows: day } = await tx.query<PunchEventDbRow>(`${dayQuery.text} ORDER BY pe.punched_at, pe.id`, dayQuery.values)
+
+    let pairsQuery: SqlQuery = {
+      text: `SELECT pp.id, pp.legal_entity_id, pp.in_event_id, pp.in_event_punched_at, pp.out_event_id,
+                    pp.out_event_punched_at, pp.in_at, pp.out_at, pp.entry_date::text AS entry_date,
+                    pp.duration_seconds, pp.crosses_midnight, pp.pairing_method, pp.confidence, pp.person_id,
+                    pp.employment_contract_id, pp.import_batch_id, pp.review_item_id, pp.reason_code_id,
+                    pp.note, pp.created_by, pp.created_at
+               FROM punch_pair pp
+              WHERE pp.person_id = $1 AND pp.entry_date = $2::date`,
+      values: [query.person, query.date],
+    }
+    pairsQuery = scopedByLegalEntity(pairsQuery, ctx, 'pp.legal_entity_id')
+    const { rows: pairRows } = await tx.query<PunchPairDbRow>(`${pairsQuery.text} ORDER BY pp.in_at, pp.id`, pairsQuery.values)
+
+    const pairs: PunchPairRow[] = []
+    for (const pair of pairRows) {
+      pairs.push({
+        ...pair,
+        in_event_punched_at: iso(pair.in_event_punched_at),
+        out_event_punched_at: iso(pair.out_event_punched_at),
+        in_at: pair.in_at.toISOString(),
+        out_at: iso(pair.out_at),
+        created_at: pair.created_at.toISOString(),
+      })
+    }
+
+    const claimedIds = new Set<string>()
+    for (const pair of pairs) {
+      if (pair.in_event_id !== null) claimedIds.add(pair.in_event_id)
+      if (pair.out_event_id !== null) claimedIds.add(pair.out_event_id)
+    }
+
+    // INV-9: the totals are over the WHOLE person-day; only `rows` follows `include_cleaned`.
+    const totals = { kept: 0, collapsed_duplicate: 0, discarded_noise: 0, unpaired: 0 }
+    for (const punch of day) {
+      totals[punch.cleaning_state] += 1
+      if (punch.cleaning_state === 'kept' && !claimedIds.has(punch.id)) totals.unpaired += 1
+    }
+
+    // FR-ATT-14: exact, integer seconds. `punch_pair_duration_is_exact` (0300:343-348) makes
+    // `duration_seconds` NULL exactly when the pair is open, so a closed-pair sum is a null-safe
+    // sum — there is no separate `out_at` guard to test.
+    let deviceSeconds = 0
+    for (const pair of pairs) deviceSeconds += pair.duration_seconds ?? 0
+
+    const rows: PunchEventRow[] = []
+    for (const punch of day) {
+      if (!query.include_cleaned && punch.cleaning_state !== 'kept') continue
+      rows.push({ ...punch, punched_at: punch.punched_at.toISOString(), created_at: punch.created_at.toISOString() })
+    }
+
+    return {
+      rows,
+      total_row_count: rows.length,
+      totals: { ...totals, device_time: { seconds: deviceSeconds } },
+      pairs,
+    }
+  })
 }
 
 type PunchLookup = {

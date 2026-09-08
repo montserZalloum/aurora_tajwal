@@ -11,9 +11,10 @@ import type { ManualPairInput, ManualPairResult, PunchListResponse } from '@tajw
 import { api, type ApiError } from './client'
 
 /**
- * Hooks over `operations/punches` — T-6's inspector (P3-T16). `GET /punches` has a
- * contract (`packages/contracts/src/attendance/punch.ts:471-492`) but no route yet;
- * `POST /punches/pair` is real today.
+ * Hooks over `operations/punches` — T-6's inspector (P3-T16). Both routes are served:
+ * `GET /punches?person=&date=&include_cleaned=` as of P3-T32 (PD-319 — `date` is the ENTRY
+ * day, BR-5; `include_cleaned` is coerced server-side, PD-294/PD-316, so this hook keeps
+ * sending `'true'`) and `POST /punches/pair` since wave 1A.
  *
  * Same shape as `./attendance.ts`, THE REFERENCE MODULE.
  */

@@ -19,17 +19,19 @@ import type { WriteContext } from '../../../platform/db/repository.js'
 import type { DeviceService } from '../index.js'
 import { owedBy } from '../not-implemented.js'
 import { health } from './health.js'
+import { list } from './list.js'
 import { pull } from './pull.js'
 
 /**
- * `POST /devices/{id}/pull` and `GET /devices/health` ONLY (PD-216). The other seven
- * interface methods stay `owedBy(…, 'P3-T31')`: no api spec exercises `list`, `create`,
+ * `POST /devices/{id}/pull`, `GET /devices/health` and `GET /devices` (`list`, PD-320) —
+ * `list` moved to P3-T32 when T16 found T-5's device picker wired to it (PD-316). The other
+ * six interface methods stay `owedBy(…, 'P3-T31')`: no api spec exercises `create`,
  * `update`, `retire`, `alertRules`, `putAlertRules` or `metrics` (PD-216, PD-217), and
  * `attendance-device.module.ts` registers no controller for any of them.
  */
 export class PgDeviceService implements DeviceService {
-  async list(_ctx: ScopeContext, _query: ListDevicesQuery): Promise<DeviceListResponse> {
-    return owedBy('DeviceService.list', 'P3-T31')
+  async list(ctx: ScopeContext, query: ListDevicesQuery): Promise<DeviceListResponse> {
+    return list(ctx, query)
   }
 
   async create(_input: CreateDeviceInput, _ctx: WriteContext): Promise<DeviceRow> {

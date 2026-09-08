@@ -1,24 +1,27 @@
 import { Body, Controller, Get, Post, Query, Req, Res } from '@nestjs/common'
 import {
+  listPunchesQuerySchema,
   manualPairSchema,
   unresolvedPunchesQuerySchema,
+  type ListPunchesQuery,
   type ManualPairInput,
   type ManualPairResult,
+  type PunchListResponse,
   type UnresolvedPunchListResponse,
 } from '@tajwal/contracts'
 import type { HttpRequest, HttpResponse } from '../../../platform/http/http-request.js'
 import { RequirePermission } from '../../../platform/http/permission.guard.js'
 import { requestScope } from '../../../platform/http/session.guard.js'
 import { zodBody } from '../../../platform/http/validation.pipe.js'
-import { manualPair, unresolvedPunches } from './punches.service.js'
+import { listPunches, manualPair, unresolvedPunches } from './punches.service.js'
 import { notFoundOn404, writeContextFrom } from './import-support.js'
 
 /**
- * `/api/punches` — `GET /unresolved` and `POST /pair` (`punch.ts:527-563`, `:806-869`).
- * `attendance.punch.manage` (`authz/matrix.ts:1265-1269`): "the punch inspector: raw
- * punches for a person-day and the pairing decisions over them" — the same code both routes
- * carry below. `GET /` (a person's own day) and `POST /imports/{id}/rerun` are NOT registered
- * here — no spec on this lane's list asserts either (PD-172, R-I(e)'s route list).
+ * `/api/punches` — `GET /unresolved`, `POST /pair` and `GET /` (`punch.ts:470-515, :527-563,
+ * :806-869`). `attendance.punch.manage` (`authz/matrix.ts:1265-1269`): "the punch inspector:
+ * raw punches for a person-day and the pairing decisions over them" — the same code all
+ * three routes carry below (PD-316). `GET /` is declared LAST for readability only — Express
+ * matches by segment count, so there is no shadowing between `/unresolved` and `/`.
  */
 @Controller('punches')
 export class PunchesController {
@@ -63,5 +66,16 @@ export class PunchesController {
       // a genuinely missing id gets — a 404, never a cross-tenant write.
       notFoundOn404(error)
     }
+  }
+
+  /** `GET /punches?person=&date=&include_cleaned=` (PD-319) — T-6's whole read: a person's
+   *  day, the punches and the pairs they did or did not become. */
+  @RequirePermission('attendance.punch.manage')
+  @Get()
+  async day(
+    @Query(zodBody(listPunchesQuerySchema)) query: ListPunchesQuery,
+    @Req() request: HttpRequest,
+  ): Promise<PunchListResponse> {
+    return listPunches(query, requestScope(request))
   }
 }

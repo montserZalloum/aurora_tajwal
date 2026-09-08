@@ -1,4 +1,4 @@
-import { DOMAIN_ERROR_CODES, type ErrorEnvelope, type ImportRerunResult } from '@tajwal/contracts'
+import { DOMAIN_ERROR_CODES, type ErrorEnvelope, type ImportRerunResult, type ImportWarning } from '@tajwal/contracts'
 import type { Agent } from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -135,6 +135,16 @@ const OUT_TIME = '15:05'
 const DEVICE_SECONDS = (15 * 60 + 5 - (7 * 60 + 2)) * 60
 const BADGE = '910'
 const DEVICE_SERIAL = 'T32-RERUN-DEV-01'
+/** `import.service.ts`'s own marker for a row the declared window refused (`OUT_OF_WINDOW_CODE`,
+ *  not exported through the barrel — the literal is pinned here so the spec cannot import the
+ *  SUT's constant and agree with it by construction). */
+const OUT_OF_WINDOW_CODE = 'row_out_of_declared_window'
+/** CASE 3b: the day after the declared window closes. */
+const OUT_OF_WINDOW_DATE = '2026-08-06'
+/** CASE 3c: a serial no `device` row carries (FR-ATT-1 — the batch fails loudly). */
+const UNKNOWN_SERIAL = 'T32-RERUN-NOBODY-01'
+/** Crockford base32, 26 chars — what `ulid()` mints (review C S6). */
+const ULID_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/
 const REASON = 'أُضيف المعرّف بعد الحجر — إعادة تشغيل الاستيراد'
 
 function assertSanity(response: { status: number; text: string }, allowed: readonly number[]): void {
@@ -182,9 +192,18 @@ async function punchesOf(batchId: string): Promise<PunchRow[]> {
   return rows
 }
 
-async function batchRow(batchId: string) {
-  const { rows } = await ownerPool().query<{ job_id: string | null; quarantined_count: number; status: string; inserted_count: number }>(
-    'SELECT job_id, quarantined_count, status, inserted_count FROM import_batch WHERE id = $1',
+type BatchDbRow = {
+  job_id: string | null
+  quarantined_count: number
+  status: string
+  inserted_count: number
+  error: string | null
+  source_file_key: string | null
+  warnings: ImportWarning[]
+}
+async function batchRow(batchId: string): Promise<BatchDbRow | undefined> {
+  const { rows } = await ownerPool().query<BatchDbRow>(
+    'SELECT job_id, quarantined_count, status, inserted_count, error, source_file_key, warnings FROM import_batch WHERE id = $1',
     [batchId],
   )
   return rows[0]
@@ -303,7 +322,7 @@ describe('POST /api/imports/{id}/rerun — P3-T32 (PD-179; PD-316, PD-318; punch
     expect(itemsBefore.rows, 'precondition: INV-18 raised the ticket').toHaveLength(1)
     const uploadJobId = body.batch?.job_id ?? null
     const batchesBefore = await batchCount()
-    expect(await actionCountForBatch(batchId, 1), 'precondition: run 1 itemised the duplicate (same_state_duplicate, run_no = 1)').toBeGreaterThanOrEqual(1)
+    expect(await actionCountForBatch(batchId, 1), 'precondition: run 1 itemised the duplicate — exactly one action (same_state_duplicate, run_no = 1)').toBe(1)
     expect(await actionCountForBatch(batchId, 2), 'precondition: nothing has run twice yet').toBe(0)
 
     // THE EVENT: HR adds the identifier. A fixture creates the SUBJECT of the rerun, never
@@ -314,7 +333,7 @@ describe('POST /api/imports/{id}/rerun — P3-T32 (PD-179; PD-316, PD-318; punch
     assertSanity(rerun, [200])
     const result = rerun.body as ImportRerunResult
     expect(result.reparsed, 'reparse defaults to false (punch.ts:184)').toBe(false)
-    expect(result.job_id).toEqual(expect.any(String))
+    expect(result.job_id, 'a ulid (PD-318)').toMatch(ULID_RE)
     expect(result.job_id, 'a rerun is a NEW job').not.toBe(uploadJobId)
     expect(result.batch.id, 'the SAME batch, never a second one').toBe(batchId)
     expect(result.batch.job_id, 'PD-318: the fresh ulid is written to import_batch.job_id').toBe(result.job_id)
@@ -336,8 +355,8 @@ describe('POST /api/imports/{id}/rerun — P3-T32 (PD-179; PD-316, PD-318; punch
       expect(punch.resolution_status).toBe('resolved')
       expect(punch.resolution_reason, '0300:169-172 — the matched verdict').toBe('matched_identifier')
     }
-    expect(await actionCountForBatch(batchId, 2), 'step 2: clean(batchId, max(run_no) + 1) itemised the duplicate again under run_no = 2').toBeGreaterThanOrEqual(1)
-    expect(await actionCountForBatch(batchId, 1), 'run 1\'s itemisation is append-only evidence, never rewritten').toBeGreaterThanOrEqual(1)
+    expect(await actionCountForBatch(batchId, 2), 'step 2: clean(batchId, max(run_no) + 1) itemised the duplicate again under run_no = 2 — exactly once').toBe(1)
+    expect(await actionCountForBatch(batchId, 1), 'run 1\'s itemisation is append-only evidence, never rewritten').toBe(1)
     expect(await pairCountForBatch(batchId), 'step 4: exactly one pair for the batch').toBe(1)
     const { rows: pairs } = await ownerPool().query<{ duration_seconds: number; person_id: string | null; pairing_method: string }>(
       'SELECT duration_seconds, person_id, pairing_method FROM punch_pair WHERE import_batch_id = $1',
@@ -365,7 +384,7 @@ describe('POST /api/imports/{id}/rerun — P3-T32 (PD-179; PD-316, PD-318; punch
     const first = await agent.post(`/api/imports/${batchId}/rerun`).send({ reason: REASON })
     assertSanity(first, [200])
     const firstJob = (first.body as ImportRerunResult).job_id
-    expect(await actionCountForBatch(batchId, 2)).toBeGreaterThanOrEqual(1)
+    expect(await actionCountForBatch(batchId, 2)).toBe(1)
 
     const second = await agent.post(`/api/imports/${batchId}/rerun`).send({ reason: REASON })
     assertSanity(second, [200])
@@ -380,7 +399,34 @@ describe('POST /api/imports/{id}/rerun — P3-T32 (PD-179; PD-316, PD-318; punch
       'record-upsert.ts:74 — one record per (person, contract, entry_date)',
     ).toBe(1)
     expect((await recordFor(world.contract.id, ENTRY_DATE))?.device_seconds).toBe(DEVICE_SECONDS)
-    expect(await actionCountForBatch(batchId, 3), 'the third cleaning pass is itemised as run_no = 3').toBeGreaterThanOrEqual(1)
+    expect(await actionCountForBatch(batchId, 3), 'the third cleaning pass is itemised as run_no = 3 — exactly once').toBe(1)
+  })
+
+  it('CASE 2b — PD-318 step 1: a STALE cleaning verdict is reset before the re-clean — an OUT punch left `discarded_noise` by an earlier pass comes back `kept`, pairs and pays (the orchestrator\'s kill pass found step 1 unobservable through CASE 1 alone: the duplicate re-itemises whether or not the reset ran)', async () => {
+    const { world, agent, batchId } = await uploadResolved(app)
+    const punches = await punchesOf(batchId)
+    const outPunch = punches.find((punch) => punch.punch_state === 'check_out')
+    if (!outPunch) throw new Error('precondition: the upload wrote no check_out punch')
+    expect(outPunch.cleaning_state, 'precondition: the first run kept the OUT punch').toBe('kept')
+
+    // THE SUBJECT: a verdict an EARLIER cleaning pass could have left (a wider noise window,
+    // since narrowed) — written by the fixture because no landed rule-set fixture can move
+    // `noise_pair_minutes` between two runs cheaply. `cleaning_state` is one of the six
+    // columns the app role may UPDATE (PD-107), so the rerun CAN undo it; whether it DOES is
+    // the claim. Without step 1, `clean()` walks the stream and only ever moves a punch
+    // AWAY from `kept` (`cleaning.engine.ts:178-189` has no `SET cleaning_state = 'kept'`),
+    // so the stale verdict would survive every rerun forever.
+    await ownerPool().query(`UPDATE punch_event SET cleaning_state = 'discarded_noise' WHERE id = $1`, [outPunch.id])
+    expect((await punchesOf(batchId)).find((punch) => punch.id === outPunch.id)?.cleaning_state).toBe('discarded_noise')
+
+    const rerun = await agent.post(`/api/imports/${batchId}/rerun`).send({ reason: REASON })
+    assertSanity(rerun, [200])
+    const after = await punchesOf(batchId)
+    expect(after.find((punch) => punch.id === outPunch.id)?.cleaning_state, 'step 1 reset it; step 2 re-cleaned it and found nothing wrong with it').toBe('kept')
+    expect(after.map((punch) => punch.cleaning_state), 'the duplicate is still the duplicate').toEqual(['kept', 'collapsed_duplicate', 'kept'])
+    expect(await pairCountForBatch(batchId), 'the day still pairs').toBe(1)
+    const record = await recordFor(world.contract.id, ENTRY_DATE)
+    expect(record?.device_seconds, 'and still pays the file\'s own hours').toBe(DEVICE_SECONDS)
   })
 
   it('CASE 3 — reparse: a punch the table lacks but the stored file holds comes back ONLY with reparse=true (PD-318 step 0; punch.ts:169-174; local-volume.store.ts:113) — the control reruns without it first', async () => {
@@ -423,6 +469,11 @@ describe('POST /api/imports/{id}/rerun — P3-T32 (PD-179; PD-316, PD-318; punch
     expect(result.reparsed).toBe(true)
     expect(result.batch.id).toBe(batchId)
     expect(result.batch.inserted_count, 'grown by exactly the one key the table lacked').toBe(insertedBefore + 1)
+    // Review A (M1/M2): `row_count` and `physical_rows` are the FRESH parse's (PD-318 step 0)
+    // — the same file, so the same numbers, and an implementation that zeroed or skipped
+    // them would show here.
+    expect(result.batch.row_count, 'the fresh parse read the same three rows').toBe(3)
+    expect(result.batch.physical_rows, 'the fresh parse counted the same lines').toBe(csvFor(BADGE).physicalRowCount)
     expect(result.batch.status).toBe('completed')
     const restored = await punchesOf(batchId)
     expect(restored.map((punch) => punch.punch_state)).toEqual(['check_in', 'check_in', 'check_out'])
@@ -431,9 +482,107 @@ describe('POST /api/imports/{id}/rerun — P3-T32 (PD-179; PD-316, PD-318; punch
     const record = await recordFor(world.contract.id, ENTRY_DATE)
     expect(record, 'the day is attributed again').toBeDefined()
     expect(record?.device_seconds).toBe(DEVICE_SECONDS)
-    expect(await batchCount(), 'still the same batch — a reparse is never a second upload').toBe(
-      await count('SELECT count(*)::text AS n FROM import_batch WHERE id = $1', [batchId]),
+    expect(await batchCount(), 'still the same batch — a reparse is never a second upload').toBe(1)
+  })
+
+  it('CASE 3b — a reparse re-applies the DECLARED-WINDOW refusal and keeps its evidence: the out-of-window row stays out, its `row_out_of_declared_window` warning stays on the batch (review A finding 1; import.service.ts `ingest()`\'s window loop; AD-3)', async () => {
+    const world = await seedWorld()
+    await claimBadge(world)
+    const { agent } = await app.asStaff()
+    const file = buildCsvUploadFixture(
+      [
+        { biotime_id: BADGE, date: ENTRY_DATE, time: IN_TIME, punch_state: 'Check In', serial: DEVICE_SERIAL },
+        { biotime_id: BADGE, date: ENTRY_DATE, time: OUT_TIME, punch_state: 'Check Out', serial: DEVICE_SERIAL },
+        // Dated the day AFTER the declared window closes — l5's refusal, one row of it.
+        { biotime_id: BADGE, date: OUT_OF_WINDOW_DATE, time: IN_TIME, punch_state: 'Check In', serial: DEVICE_SERIAL },
+      ],
+      { declaredWindow: { start: ENTRY_DATE, end: ENTRY_DATE } },
     )
+    const { response, body } = await postImport(agent, world.device.id, file)
+    expect(response.status, response.text).toBe(201)
+    const batchId = body.batch?.id
+    if (!batchId) throw new Error('upload named no batch')
+    // PRECONDITION (green, l5's own mechanism): two punches landed, one row was refused with
+    // its warning, and the batch says so.
+    expect((await punchesOf(batchId)).map((punch) => punch.punch_state)).toEqual(['check_in', 'check_out'])
+    const before = await batchRow(batchId)
+    expect(before?.status).toBe('completed_with_warnings')
+    const rejectedBefore = (before?.warnings ?? []).filter((w) => w.code === OUT_OF_WINDOW_CODE)
+    expect(rejectedBefore, 'precondition: the refusal is itemised on the batch').toHaveLength(1)
+
+    const reparsed = await agent.post(`/api/imports/${batchId}/rerun`).send({ reason: REASON, reparse: true })
+    assertSanity(reparsed, [200])
+    const result = reparsed.body as ImportRerunResult
+    expect(result.reparsed).toBe(true)
+    expect((await punchesOf(batchId)).map((punch) => punch.punch_state), 'the out-of-window row is refused AGAIN, never inserted by the reparse').toEqual(['check_in', 'check_out'])
+    expect(result.batch.inserted_count, 'no new key — every accepted row was already there').toBe(2)
+    expect(result.batch.warnings.filter((w) => w.code === OUT_OF_WINDOW_CODE), 'the refusal stays on the batch after the reparse (AD-3: `rows_rejected` is recovered from exactly this)').toHaveLength(1)
+    expect(result.batch.status, 'a batch with a warning is completed_with_warnings, before and after').toBe('completed_with_warnings')
+    expect(await recordFor(world.contract.id, OUT_OF_WINDOW_DATE), 'and nobody is paid for the refused day').toBeUndefined()
+  })
+
+  it('CASE 3c — a reparse re-applies the UNKNOWN-SERIAL refusal: a batch `ingest()` failed for a serial no device carries stays failed, inserts nothing and runs no station (review A finding 2; import.service.ts `findUnknownSerials`)', async () => {
+    const world = await seedWorld()
+    await claimBadge(world)
+    const { agent } = await app.asStaff()
+    const file = buildCsvUploadFixture([
+      { biotime_id: BADGE, date: ENTRY_DATE, time: IN_TIME, punch_state: 'Check In', serial: UNKNOWN_SERIAL },
+      { biotime_id: BADGE, date: ENTRY_DATE, time: OUT_TIME, punch_state: 'Check Out', serial: UNKNOWN_SERIAL },
+    ])
+    const { response, body } = await postImport(agent, world.device.id, file)
+    expect(response.status, response.text).toBe(201)
+    const batchId = body.batch?.id
+    if (!batchId) throw new Error('upload named no batch')
+    // PRECONDITION (green, FR-ATT-1's loud refusal): the batch is failed, names the serial,
+    // and holds no punch.
+    expect(body.batch?.status).toBe('failed')
+    expect(body.batch?.error ?? '').toContain('unknown device serial')
+    expect(await punchesOf(batchId)).toHaveLength(0)
+
+    const reparsed = await agent.post(`/api/imports/${batchId}/rerun`).send({ reason: REASON, reparse: true })
+    // The same refusal, as the rerun's own answer: 422 ValidationFailed on the file's
+    // serials — never a 200 that imports what the first run refused.
+    assertSanity(reparsed, [422])
+    expect((reparsed.body as ErrorEnvelope).code).toBe('ValidationFailed')
+    expect(await punchesOf(batchId), 'nothing inserted').toHaveLength(0)
+    expect(await pairCountForBatch(batchId)).toBe(0)
+    const after = await batchRow(batchId)
+    expect(after?.status, 'still failed').toBe('failed')
+    expect(after?.error ?? '', 'still naming the serial').toContain('unknown device serial')
+    expect(await actionCountForBatch(batchId, 1), 'no station ran').toBe(0)
+  })
+
+  it('CASE 4 — a `failed` batch IS rerunnable (PD-318), and a rerun that completes CLEARS the failure text: `status` completed, `error` null (review A finding 3 — `import_batch_failed_has_reason` is one-directional, 0300:95)', async () => {
+    const batch = await seedImportBatchFixture({ status: 'failed', error: 'a station threw after ingest committed (fixture)' })
+    const { agent } = await app.asStaff()
+    expect((await batchRow(batch.id))?.error, 'precondition: the fixture wrote the failure text').toContain('fixture')
+
+    const rerun = await agent.post(`/api/imports/${batch.id}/rerun`).send({ reason: REASON })
+    assertSanity(rerun, [200])
+    const result = rerun.body as ImportRerunResult
+    expect(result.batch.status, 'zero punches, zero warnings: completed').toBe('completed')
+    expect(result.batch.error, 'a green batch carries no failure text').toBeNull()
+    expect(result.batch.job_id).toBe(result.job_id)
+    const stored = await batchRow(batch.id)
+    expect(stored?.status).toBe('completed')
+    expect(stored?.error).toBeNull()
+  })
+
+  it('CASE 5 — a filo_xls reparse is refused UP FRONT as 422 ValidationFailed on `reparse` (no .xls reader exists, P3-T06) and leaves a completed batch completed — never a 200 that marks it failed (review A finding 5)', async () => {
+    const batch = await seedImportBatchFixture({ sourceKind: 'filo_xls', status: 'completed', withStoredObject: true })
+    const { agent } = await app.asStaff()
+    const before = await batchRow(batch.id)
+    expect(before?.source_file_key, 'precondition: the batch names a stored file').not.toBeNull()
+
+    const reparsed = await agent.post(`/api/imports/${batch.id}/rerun`).send({ reason: REASON, reparse: true })
+    assertSanity(reparsed, [422])
+    const envelope = reparsed.body as ErrorEnvelope
+    expect(envelope.code).toBe('ValidationFailed')
+    expect((envelope.details as { fields?: Array<{ path: string }> }).fields?.map((f) => f.path)).toContain('reparse')
+    const after = await batchRow(batch.id)
+    expect(after?.status, 'untouched').toBe('completed')
+    expect(after?.error).toBeNull()
+    expect(after?.job_id, 'no job minted for a refused rerun').toBe(before?.job_id ?? null)
   })
 
   it('reparse=true on a batch with no stored file (a biotime_pull, punch.ts:257-266) is 422 ValidationFailed on `reparse` — never a crash in the object store (PD-318)', async () => {
@@ -456,9 +605,12 @@ describe('POST /api/imports/{id}/rerun — P3-T32 (PD-179; PD-316, PD-318; punch
   it('a superseded batch and a non-terminal one are 409 ImportBatchNotRerunnable (PD-318; errors.ts) — and no station runs', async () => {
     const superseded = await seedImportBatchFixture({ status: 'superseded' })
     const received = await seedImportBatchFixture({ status: 'received' })
+    const parsing = await seedImportBatchFixture({ status: 'parsing' })
+    const cleaning = await seedImportBatchFixture({ status: 'cleaning' })
     const { agent } = await app.asStaff()
 
-    for (const batch of [superseded, received]) {
+    // All three non-terminal statuses PD-318 names, not one of them (review C M1).
+    for (const batch of [superseded, received, parsing, cleaning]) {
       const response = await agent.post(`/api/imports/${batch.id}/rerun`).send({ reason: REASON })
       assertSanity(response, [409])
       const body = response.body as ErrorEnvelope
@@ -511,7 +663,7 @@ describe('POST /api/imports/{id}/rerun — P3-T32 (PD-179; PD-316, PD-318; punch
       assertSanity(control, [200])
       const controlBody = control.body as ImportRerunResult
       expect(controlBody.batch.id).toBe(batch.id)
-      expect(controlBody.job_id).toEqual(expect.any(String))
+      expect(controlBody.job_id, 'a ulid (PD-318)').toMatch(ULID_RE)
       const jobAfterControl = (await batchRow(batch.id))?.job_id
       const actionsAfterControl = await actionCountForBatch(batch.id)
 

@@ -253,8 +253,16 @@ function url(params: Record<string, string>): string {
 
 const dayUrl = (personId: string, extra: Record<string, string> = {}) => url({ person: personId, date: DAY, ...extra })
 
-/** Instants compared as instants: the server renders `timestamptz::text` in its own form. */
-const sameInstant = (actual: string, expected: string) => expect(Date.parse(actual)).toBe(Date.parse(expected))
+/** Instants compared as instants — AND pinned to the contract's own wire form: ISO-8601 with an
+ *  offset or `Z` (`instantString`, `enums.ts:485-490`), so a `punched_at` this route emits can be
+ *  posted straight back as `manualPairSchema.out_at` (PD-106). Review B: `timestamptz::text`
+ *  under the pool's UTC session is `2026-07-31 14:44:00+00`, which that schema refuses. */
+const sameInstant = (actual: string, expected: string) => {
+  expect(actual, 'an instant on the wire is ISO-8601 with an offset (instantString)').toMatch(
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?([.]\d+)?(Z|[+-]\d{2}:\d{2})$/,
+  )
+  expect(Date.parse(actual)).toBe(Date.parse(expected))
+}
 
 describe('GET /api/punches?person=&date=&include_cleaned= — P3-T32 (PD-179; punch.ts:482-515; PD-316, PD-319)', () => {
   let app: TestApp

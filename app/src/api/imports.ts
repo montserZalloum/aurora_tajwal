@@ -19,12 +19,14 @@ import type {
 import { api, type ApiError } from './client'
 
 /**
- * Hooks over `operations/imports` — T-5's console (P3-T16). `GET /imports`,
- * `GET /imports/{id}`, `POST /imports/{id}/rerun` have contracts
- * (`packages/contracts/src/attendance/punch.ts`) but no route yet; every call
- * answers 404 until their server tasks land, and T05ImportConsole.tsx renders
- * that as an `ApiError` callout, never a crash. `POST /imports` and
- * `GET /imports/{id}/cleaning-report` are real routes today.
+ * Hooks over `operations/imports` — T-5's console (P3-T16). All five `/imports*`
+ * routes are served as of P3-T32 (PD-316…PD-318): `GET /imports` (PD-317 — ordered
+ * `imported_at DESC`, paged at 50, `from`/`to` inclusive Amman dates; `page` is coerced
+ * server-side, so this hook keeps sending the string), `GET /imports/{id}`,
+ * `POST /imports/{id}/rerun` (200 `{batch, job_id, reparsed}`; a `superseded` or in-flight
+ * batch answers 409 `ImportBatchNotRerunnable`), `POST /imports` and
+ * `GET /imports/{id}/cleaning-report`. T05ImportConsole.tsx renders an `ApiError` as a
+ * callout, never a crash — the 409 travels that path.
  *
  * Same shape as `./attendance.ts`, THE REFERENCE MODULE — `useAmbientClient` is
  * copied from it verbatim so every hook survives a bare mount with no
@@ -147,7 +149,7 @@ export function useCleaningReport(
       enabled: hasProvider && !!id,
       refetchInterval: (query) => {
         if (!opts.poll) return false
-        // An error answer (a 404 until P3-T32 lands, a 5xx) is not «still running»: stop, and
+        // An error answer (a 404 for a batch that is not ours, a 5xx) is not «still running»: stop, and
         // let the callout say so — a 2 s loop against a missing route is the failure PD-292's
         // poll was chosen to avoid, not to reproduce.
         if (query.state.status === 'error') return false

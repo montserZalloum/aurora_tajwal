@@ -155,7 +155,12 @@ export const listImportsQuerySchema = z.strictObject({
   /** On `imported_at`, not on the declared window — "what did we load last Tuesday". */
   from: dateString.optional(),
   to: dateString.optional(),
-  page: z.int().min(1).default(1),
+  /** PD-294/PD-316: a URL carries only strings — `queueQuerySchema.page`'s preprocessor
+   *  (`queue.ts:501-504`), copied verbatim. */
+  page: z.preprocess(
+    (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v),
+    z.int().min(1).default(1),
+  ),
 })
 export type ListImportsQuery = z.infer<typeof listImportsQuerySchema>
 
@@ -487,7 +492,12 @@ export const listPunchesQuerySchema = z.strictObject({
    * cleaning report is for, and a supervisor checking a man's day should not have to know
    * which of six identical 06:01 rows the engine kept. On, they are the evidence trail.
    */
-  include_cleaned: z.boolean().default(false),
+  /** PD-294/PD-316: a URL carries only strings — `gridQuerySchema.exceptions_only`'s
+   *  preprocessor (`grid.ts:100-103`), copied verbatim. */
+  include_cleaned: z.preprocess(
+    (v) => (v === undefined ? undefined : v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
+    z.boolean().default(false),
+  ),
 })
 export type ListPunchesQuery = z.infer<typeof listPunchesQuerySchema>
 

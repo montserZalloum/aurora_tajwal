@@ -36,9 +36,9 @@ import { fmtDateTime } from '../../lib/format'
  * an upload is a multipart `POST /api/imports`, a rerun is `POST /api/imports/{id}/rerun` —
  * every one against `packages/contracts/src/attendance/punch.ts`'s real types.
  *
- * `GET /imports`, `GET /imports/{id}` and `POST /imports/{id}/rerun` have contracts but no
- * server route yet (the orchestrator's ownership gap, not this screen's) — the real app
- * answers 404 until their tasks land, rendered as an `ApiError` callout, never a crash.
+ * `GET /imports`, `GET /imports/{id}` and `POST /imports/{id}/rerun` landed in P3-T32
+ * (PD-316…PD-318); an `ApiError` still renders as a callout, never a crash — the 409
+ * `ImportBatchNotRerunnable` a superseded or in-flight batch answers travels that path.
  *
  * PD-292 (the owner's ruling, 7 Sep 2026): progress is POLLED, never SSE. After an accepted
  * upload the console selects the new batch and lets `useCleaningReport(id, { poll: true })`

@@ -1,10 +1,13 @@
 import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common'
 import {
   deviceHealthQuerySchema,
+  listDevicesQuerySchema,
   triggerDevicePullSchema,
   type DeviceHealthQuery,
   type DeviceHealthResponse,
+  type DeviceListResponse,
   type DevicePullRow,
+  type ListDevicesQuery,
   type TriggerDevicePullInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../../platform/http/http-request.js'
@@ -16,19 +19,20 @@ import { notFoundOn404 } from './devices-support.js'
 import type { DeviceWriteContext } from './pull.js'
 
 /**
- * `POST /api/devices/{id}/pull` and `GET /api/devices/health` ONLY (PD-216). The other
- * eight `/devices*`/`/metrics/attendance` routes — including `GET /devices/{id}`, which
- * would SHADOW `health` — are P3-T31's (PD-216, PD-217); this controller does not
- * register any of them "while in the neighbourhood".
+ * `POST /api/devices/{id}/pull`, `GET /api/devices/health` and `GET /api/devices` (PD-216,
+ * PD-320). The other seven `/devices*`/`/metrics/attendance` routes — including
+ * `GET /devices/{id}`, which would SHADOW `health` — are P3-T31's (PD-216, PD-217); this
+ * controller does not register any of them "while in the neighbourhood". `list` is
+ * declared LAST, after `health`, so the shadowing hazard stays visible in one place.
  *
  * `pull` is T12's one by-id route and takes the P3-T29 tenancy probe
  * (`tenancy-probe.spec.ts`) — `device.legal_entity_id` is `NOT NULL DEFAULT
  * default_legal_entity_id()` (0304:33), so a foreign id is scoped out (PD-223). `health`
- * is scope-filtered, never by-id, and needs no probe.
+ * and `list` are scope-filtered, never by-id, and need no probe.
  *
- * Both routes answer Nest's own unadorned status for their verb — `201` for `pull` (a
- * `POST` with no `@HttpCode()`, and the row it writes is the response's own identity,
- * PD-219) and `200` for `health` — neither is a pinned decision (DECISIONS.md's
+ * `pull` and `health` answer Nest's own unadorned status for their verb — `201` for `pull`
+ * (a `POST` with no `@HttpCode()`, and the row it writes is the response's own identity,
+ * PD-219) and `200` for `health` and `list` — neither is a pinned decision (DECISIONS.md's
  * unnumbered row right after PD-225).
  *
  * A fresh `createDeviceService()` per handler, never resolved at construction —
@@ -65,5 +69,16 @@ export class DevicesController {
     @Req() request: HttpRequest,
   ): Promise<DeviceHealthResponse> {
     return await createDeviceService().health(requestScope(request), query)
+  }
+
+  /** `GET /devices` (PD-320) — the registry list. PD-316: the guard takes both codes —
+   *  `attendance.device.manage` (A-15) OR `attendance.import.run` (T-5's device picker). */
+  @RequirePermission('attendance.device.manage', 'attendance.import.run')
+  @Get()
+  async list(
+    @Query(zodBody(listDevicesQuerySchema)) query: ListDevicesQuery,
+    @Req() request: HttpRequest,
+  ): Promise<DeviceListResponse> {
+    return await createDeviceService().list(requestScope(request), query)
   }
 }
