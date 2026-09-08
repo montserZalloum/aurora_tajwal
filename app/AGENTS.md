@@ -49,6 +49,10 @@ src/lib/         cn, seeded, formatters    — DO NOT EDIT
 src/api/         the typed client (`client.ts`), the auth boundary, and one
                   hooks module per domain (`auth.ts`, and one per module as it
                   is wired) — TanStack Query, CONVENTIONS.md §6
+src/pwa/         the offline surface (P3-T19): two Dexie databases, the device
+                  row, the outbox and cache stores, the staleness clock, the
+                  capture builder, the replay loop, the worker registration —
+                  DO NOT EDIT from a screen lane; import from `../../pwa`
 src/pages/<module>/<File>.tsx   ← you write ONLY these, plus src/pages/Login.tsx
 ```
 
