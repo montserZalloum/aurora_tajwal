@@ -287,6 +287,13 @@ export const DOMAIN_ERROR_CODES = {
    * a decision. Accepting twice as the SAME actor is a 200 no-op, not this refusal (PD-252).
    */
   NotOutOfRoster: 'NotOutOfRoster',
+  /**
+   * `POST /imports/{id}/rerun` against a batch that cannot be rerun: `superseded` (its
+   * punches belong to the batch that replaced it) or not yet terminal (`received`,
+   * `parsing`, `cleaning` — a rerun racing the first run). 409 (PD-318). A 422 would say
+   * the BODY was wrong, and the body is fine; a 404 would say the batch is not there.
+   */
+  ImportBatchNotRerunnable: 'ImportBatchNotRerunnable',
 } as const
 
 /**
