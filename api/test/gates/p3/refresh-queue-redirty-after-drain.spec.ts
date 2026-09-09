@@ -2,7 +2,12 @@ import type { CreateHolidayInput } from '@tajwal/contracts'
 import type { Agent } from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { drainAttendanceOutOfRoster } from '../../../src/operations/attendance/index.js'
-import { REFRESH_CONSUMERS, outstandingRefreshPairs } from '../../../src/operations/rostering/index.js'
+import {
+  REFRESH_CONSUMERS,
+  outstandingRefreshPairs,
+  registerRefreshDrainHook,
+  unregisterRefreshDrainHook,
+} from '../../../src/operations/rostering/index.js'
 import { drainRefreshQueue, markRefreshConsumed } from '../../../src/operations/rostering/projections/drain.js'
 import { inTransaction, withTransaction } from '../../../src/platform/db/tx.js'
 import { seedContractFixture, seedOrgFixture } from '../../fixtures/p1/index.js'
@@ -18,6 +23,7 @@ import {
   weekdayMonth,
   type DaySpec,
 } from '../../fixtures/p2/index.js'
+import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
@@ -374,13 +380,175 @@ describe('P3-FIX-09 / PD-281 · a drained pair must become outstanding again whe
     })
   })
 
-  describe('3 · the attendance half', () => {
-    it.todo(
-      'after an assignment through the API and a later roster change that makes a captured day rest, ' +
-        'attendance_record.out_of_roster is TRUE without anyone calling the drain by hand — BLOCKED: ' +
-        'drainAttendanceOutOfRoster has no production caller (PD-273’s stated debt; the barrel’s doc ' +
-        'block at operations/attendance/index.ts:579 is its only mention in api/src). Owed with the ' +
-        'row that gives it a caller, and it inherits PD-281’s fix the day it runs.',
-    )
+  describe('3 · the attendance half — P3-T24d, PD-335/PD-336 (a)', () => {
+    /**
+     * PD-335: `drainRefreshQueue` (`projections/drain.ts`) now runs every REGISTERED consumer
+     * hook on its own `tx` after the projection refresh, and the attendance module owes the
+     * registration — `AttendanceGridModule` registering `drainAttendanceOutOfRoster` under
+     * `REFRESH_CONSUMERS.attendanceOutOfRoster` at boot. Today NOTHING is registered, so the
+     * holiday route's own drain (`holiday.service.ts:173`) refreshes the projection and leaves
+     * `attendance_record.out_of_roster` exactly where 0301's INSERT trigger left it. That stale
+     * `false` is where the red comes from; the pre-fix truth is pinned by the premise case
+     * below through a FIXTURE write that drains nothing, and stays true after the fix.
+     *
+     * Reads: `out_of_roster` straight off the row (0301's `attendance_set_out_of_roster()` is
+     * the only writer of the column, PD-109); «outstanding for the attendance consumer» through
+     * rostering's own `outstandingRefreshPairs` (drain.ts:35-52, PD-281's generation compare).
+     */
+    let app: TestApp
+    let agent: Agent
+
+    beforeAll(async () => {
+      app = await createTestApp()
+    })
+    afterAll(async () => {
+      await app.close()
+    })
+    beforeEach(async () => {
+      agent = (await app.asStaff()).agent
+    })
+
+    async function readOutOfRoster(recordId: string): Promise<boolean | undefined> {
+      const { rows } = await ownerPool().query<{ out_of_roster: boolean }>(
+        'SELECT out_of_roster FROM attendance_record WHERE id = $1',
+        [recordId],
+      )
+      return rows[0]?.out_of_roster
+    }
+
+    it('PUT /api/assignments, a record captured on the 15th, then POST /api/holidays on the 15th: out_of_roster is TRUE with nobody calling the drain by hand, and the attendance consumer is caught up (PD-335; PD-281 inherited)', async () => {
+      const world = await buildWorld()
+
+      const put = await agent.put('/api/assignments').send({
+        employment_contract_id: world.contractId,
+        department_id: world.departmentId,
+        roster_pattern_id: world.patternId,
+        valid_from: JULY_START,
+        valid_to: AUGUST_START,
+        reason: 'تعيين تموز — نصف الحضور',
+      })
+      expect(put.status, put.text).toBeLessThan(300)
+
+      // PREMISE (0301's INSERT trigger, PD-109): the 15th is a work day of the assigned
+      // pattern, so the record lands `out_of_roster = false` — computed at INSERT, no drain.
+      const record = await seedAttendanceRecordFixture({
+        employmentContractId: world.contractId,
+        departmentId: world.departmentId,
+        entryDate: THE_HOLIDAY,
+        deviceSeconds: DAY_SECONDS,
+        payableSeconds: DAY_SECONDS,
+      })
+      expect(record.outOfRoster, 'premise — a work day at INSERT time').toBe(false)
+      expect(await readOutOfRoster(record.id)).toBe(false)
+
+      // The roster change, through the real route: `holiday.service.ts:173` converts the 15th
+      // (`pattern_day_enqueue_update`, 0201:280-283, dirties July again) and drains — and the
+      // drain runs the registered attendance hook on the SAME transaction (PD-335).
+      const holiday = await agent.post('/api/holidays').send(holidayBody(world.calendarId, THE_HOLIDAY))
+      expect(holiday.status, holiday.text).toBe(201)
+
+      // WHERE THE RED COMES FROM: no hook is registered today, so the flag still reads the
+      // INSERT-time `false` — the stale cache PD-150 described and PD-273 recorded as debt.
+      expect(
+        await readOutOfRoster(record.id),
+        'the holiday made the 15th a non-work day; the cached flag must follow WITHOUT a manual drain (PD-335)',
+      ).toBe(true)
+      expect(
+        await outstandingFor(REFRESH_CONSUMERS.attendanceOutOfRoster, world.contractId),
+        'the attendance consumer is caught up to the holiday’s generation by the route’s own drain (PD-281 inherited)',
+      ).toBe(false)
+      // And the projection reader agrees about the same write — the two consumers drained on one `tx`.
+      expect(await outstandingFor(REFRESH_CONSUMERS.rosteringProjection, world.contractId)).toBe(false)
+      expect(await requiredSecondsProjected(world.contractId)).toBe(requiredSecondsOf(world.julyDays) - DAY_SECONDS)
+    })
+
+    it('PREMISE (green today and after): a roster change written by a FIXTURE drains nothing, so the flag stays stale and the pair outstanding until the drain runs by hand', async () => {
+      const world = await buildWorld()
+      await seedAssignmentFixture({
+        employmentContractId: world.contractId,
+        departmentId: world.departmentId,
+        rosterPatternId: world.patternId,
+        validFrom: JULY_START,
+        validTo: AUGUST_START,
+      })
+      const record = await seedAttendanceRecordFixture({
+        employmentContractId: world.contractId,
+        departmentId: world.departmentId,
+        entryDate: THE_HOLIDAY,
+        deviceSeconds: DAY_SECONDS,
+        payableSeconds: DAY_SECONDS,
+      })
+      expect(record.outOfRoster, 'premise — a work day at INSERT time').toBe(false)
+
+      // The fixture converts the 15th to rest and drains NOTHING — the queue is dirtied
+      // (0201:280-283) and nobody consumed it. 0301's triggers fire on attendance_record writes
+      // only (PD-150), so the flag is stale by construction here.
+      await seedPatternDays(world.patternId, [{ date: THE_HOLIDAY, day_kind: 'rest', seconds: 0, shift_type_id: null }])
+      expect(await readOutOfRoster(record.id), 'stale — nothing drained').toBe(false)
+      expect(await outstandingFor(REFRESH_CONSUMERS.attendanceOutOfRoster, world.contractId)).toBe(true)
+
+      // Only the drain moves it (out-of-roster.spec.ts clause two's own claim) — by hand here.
+      const moved = await withTransaction((tx) => drainAttendanceOutOfRoster(tx))
+      expect(moved).toBe(1)
+      expect(await readOutOfRoster(record.id)).toBe(true)
+      expect(await outstandingFor(REFRESH_CONSUMERS.attendanceOutOfRoster, world.contractId)).toBe(false)
+    })
+
+    it('the registry (PD-335): a registered hook runs inside drainRefreshQueue’s OWN transaction — a doomed drain rolls the hook’s work back — and the projection consumer may not register', async () => {
+      const world = await buildWorld()
+      await seedAssignmentFixture({
+        employmentContractId: world.contractId,
+        departmentId: world.departmentId,
+        rosterPatternId: world.patternId,
+        validFrom: JULY_START,
+        validTo: AUGUST_START,
+      })
+      expect(await outstandingFor(REFRESH_CONSUMERS.attendanceOutOfRoster, world.contractId)).toBe(true)
+
+      // A spy that does the real drain's work AND records the transaction it ran on.
+      const seen: string[] = []
+      const previous = registerRefreshDrainHook(REFRESH_CONSUMERS.attendanceOutOfRoster, async (tx) => {
+        const { rows } = await tx.query<{ txid: string }>('SELECT txid_current()::text AS txid')
+        seen.push(rows[0]?.txid ?? '')
+        await drainAttendanceOutOfRoster(tx)
+      })
+      try {
+        expect(
+          () => registerRefreshDrainHook(REFRESH_CONSUMERS.rosteringProjection, async () => undefined),
+          'the projection consumer IS drainRefreshQueue',
+        ).toThrow(/projection consumer/)
+
+        // DOOMED: the drain runs, the hook consumes the pair, then the transaction rolls back —
+        // the consumption row must roll back with it (the same `tx`, PD-335), so the pair is
+        // still outstanding and the flag untouched.
+        await expect(
+          withTransaction(async (tx) => {
+            const { rows } = await tx.query<{ txid: string }>('SELECT txid_current()::text AS txid')
+            await drainRefreshQueue(tx)
+            expect(seen, 'the hook ran once, on the caller’s own transaction').toEqual([rows[0]?.txid])
+            throw new Error('doomed on purpose')
+          }),
+        ).rejects.toThrow('doomed on purpose')
+        expect(
+          await outstandingFor(REFRESH_CONSUMERS.attendanceOutOfRoster, world.contractId),
+          'a rolled-back drain leaves the hook’s consumption rolled back too',
+        ).toBe(true)
+
+        // COMMITTED: the same drain, committed, consumes it — once per drain.
+        seen.length = 0
+        await withTransaction((tx) => drainRefreshQueue(tx))
+        expect(seen).toHaveLength(1)
+        expect(await outstandingFor(REFRESH_CONSUMERS.attendanceOutOfRoster, world.contractId)).toBe(false)
+        expect(await outstandingFor(REFRESH_CONSUMERS.rosteringProjection, world.contractId)).toBe(false)
+      } finally {
+        // Put back EXACTLY what was registered before the spy — the production hook once the
+        // module registers it at boot (PD-335), or nothing today — so the end-to-end case
+        // above is red or green for the CODE's reason whatever order vitest runs this
+        // describe in (a `finally` that installed the real drain here would have made that
+        // case green without the lane's registration).
+        if (previous) registerRefreshDrainHook(REFRESH_CONSUMERS.attendanceOutOfRoster, previous)
+        else unregisterRefreshDrainHook(REFRESH_CONSUMERS.attendanceOutOfRoster)
+      }
+    })
   })
 })

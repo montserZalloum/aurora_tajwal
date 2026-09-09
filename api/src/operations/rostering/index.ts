@@ -324,6 +324,8 @@ export {
   REFRESH_CONSUMERS,
   markRefreshConsumed,
   outstandingRefreshPairs,
+  registerRefreshDrainHook,
+  unregisterRefreshDrainHook,
 } from './projections/drain.js'
 export type { RefreshConsumer, RefreshPair } from './projections/drain.js'
 

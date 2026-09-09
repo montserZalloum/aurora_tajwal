@@ -190,23 +190,66 @@ export async function markRefreshConsumed(
  * TRIGGER ... ON rostering_projection` anywhere in `api/db/migrations` that inserts into the
  * queue.
  */
+/**
+ * THE OTHER CONSUMERS' DRAINS (P3-T24d, PD-335). PD-150's boundary is that nothing under
+ * `operations/rostering` imports `operations/attendance`, yet every one of this file's seven
+ * production call sites dirties `attendance_record.out_of_roster` exactly as it dirties the
+ * projection (0298's own header). So the attendance module — which already imports THIS
+ * module's barrel, the allowed direction — REGISTERS its drain here at boot, and
+ * `drainRefreshQueue` runs every registered hook on the SAME `tx` after its own work: a
+ * hook failure rolls the dirtying write back exactly as a projection failure does, and the
+ * call sites never learn a second reader exists. Keyed by consumer name, so registering
+ * twice (`createTestApp()` compiles `AppModule` once per spec file) replaces rather than
+ * duplicates. The projection consumer never registers here — it IS this function.
+ */
+type RefreshDrainHook = (tx: Tx) => Promise<unknown>
+const refreshDrainHooks = new Map<RefreshConsumer, RefreshDrainHook>()
+
+export function registerRefreshDrainHook(
+  consumer: RefreshConsumer,
+  hook: RefreshDrainHook,
+): RefreshDrainHook | undefined {
+  if (consumer === REFRESH_CONSUMERS.rosteringProjection) {
+    throw new Error('registerRefreshDrainHook: the projection consumer is drainRefreshQueue itself')
+  }
+  const previous = refreshDrainHooks.get(consumer)
+  refreshDrainHooks.set(consumer, hook)
+  // The hook this one REPLACED, so a caller that registered a temporary one (a spy in a
+  // spec) can put back exactly what was there — the registry has no other memory.
+  return previous
+}
+
+/** Removes a consumer's hook. A spec that registered a spy over NOTHING restores the
+ *  registry with this; production never calls it. */
+export function unregisterRefreshDrainHook(consumer: RefreshConsumer): void {
+  refreshDrainHooks.delete(consumer)
+}
+
 export async function drainRefreshQueue(tx: Tx): Promise<number> {
   const rows = await outstandingRefreshPairs(tx, REFRESH_CONSUMERS.rosteringProjection)
-  if (rows.length === 0) return 0
 
-  const scope: RefreshScope = {
-    contractIds: [...new Set(rows.map((row) => row.employment_contract_id))],
-    periods: [...new Set(rows.map((row) => row.period))],
+  let written = 0
+  if (rows.length > 0) {
+    const scope: RefreshScope = {
+      contractIds: [...new Set(rows.map((row) => row.employment_contract_id))],
+      periods: [...new Set(rows.map((row) => row.period))],
+    }
+    written = await refreshProjection(tx, scope)
+
+    // Marks exactly the rows this drain just read and refreshed — not "whatever is still
+    // outstanding when the mark runs" — so a row a concurrent enqueue adds between the
+    // SELECT and here (there is none from `refreshProjection` itself; see RECURSION above)
+    // stays outstanding for the next drain rather than being marked consumed unread. A
+    // rolled-back write rolls this INSERT back too, on the same `tx`, so its rows stay
+    // outstanding for the next attempt instead of being silently marked served.
+    await markRefreshConsumed(tx, REFRESH_CONSUMERS.rosteringProjection, rows)
   }
-  const written = await refreshProjection(tx, scope)
 
-  // Marks exactly the rows this drain just read and refreshed — not "whatever is still
-  // outstanding when the mark runs" — so a row a concurrent enqueue adds between the
-  // SELECT and here (there is none from `refreshProjection` itself; see RECURSION above)
-  // stays outstanding for the next drain rather than being marked consumed unread. A
-  // rolled-back write rolls this INSERT back too, on the same `tx`, so its rows stay
-  // outstanding for the next attempt instead of being silently marked served.
-  await markRefreshConsumed(tx, REFRESH_CONSUMERS.rosteringProjection, rows)
+  // The registered consumers drain on the same `tx`, UNCONDITIONALLY — their outstanding
+  // sets are their own (a pair the projection has already consumed may still be outstanding
+  // for a consumer that was not registered when the projection read it), so the early
+  // return above must not skip them.
+  for (const hook of refreshDrainHooks.values()) await hook(tx)
 
   return written
 }
