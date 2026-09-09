@@ -24,7 +24,7 @@ import { scopedByLegalEntity } from './devices-support.js'
  * `totals` are each derived from that one already-sorted, already-scoped array.
  */
 
-type DeviceDbRow = {
+export type DeviceDbRow = {
   id: string
   legal_entity_id: string
   serial: string
@@ -49,7 +49,7 @@ type DeviceDbRow = {
  *  and call `.toISOString()` explicitly — never `::text`, which (session timezone UTC,
  *  `platform/db/pool.ts`) renders a whole-hour offset as `+00`/`+03`, two digits short of
  *  `DeviceRow.enrolled_at`'s own "ISO-8601 with an offset". */
-function mapDeviceRow(row: DeviceDbRow): DeviceRow {
+export function mapDeviceRow(row: DeviceDbRow): DeviceRow {
   return {
     id: row.id,
     legal_entity_id: row.legal_entity_id,
@@ -72,7 +72,7 @@ function mapDeviceRow(row: DeviceDbRow): DeviceRow {
   }
 }
 
-const DEVICE_COLUMNS = `d.id, d.legal_entity_id, d.serial, d.name, d.model, d.site_id,
+export const DEVICE_COLUMNS = `d.id, d.legal_entity_id, d.serial, d.name, d.model, d.site_id,
   s.name_ar AS site_name_ar, d.location, d.badge_source, d.connection, d.ip, d.poll_minutes,
   d.has_credentials, d.enrolled_at, d.retired_at, d.notes, d.created_by, d.created_at`
 

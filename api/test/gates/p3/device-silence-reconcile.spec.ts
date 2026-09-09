@@ -164,18 +164,19 @@ async function insertRule(options: {
   )
 }
 
-/** `device_pull` — `finished_at = started_at`; `error` NULL only on `succeeded`
- *  (`device_pull_failed_has_reason`, 0304:113-114). */
+/** `device_pull` — `finished_at = started_at` unless a real duration is given (the D11 case);
+ *  `error` NULL only on `succeeded` (`device_pull_failed_has_reason`, 0304:113-114). */
 async function insertPull(
   id: string,
   deviceId: string,
   at: string,
   status: 'succeeded' | 'failed' | 'skipped_no_credentials',
+  finishedAt: string = at,
 ): Promise<void> {
   await ownerPool().query(
     `INSERT INTO device_pull (id, device_id, started_at, finished_at, status, punch_count, error)
-     VALUES ($1, $2, $3::timestamptz, $3::timestamptz, $4, 0, $5)`,
-    [id, deviceId, at, status, status === 'succeeded' ? null : `fixture ${status}`],
+     VALUES ($1, $2, $3::timestamptz, $6::timestamptz, $4, 0, $5)`,
+    [id, deviceId, at, status, status === 'succeeded' ? null : `fixture ${status}`, finishedAt],
   )
 }
 
@@ -236,11 +237,21 @@ async function seedWorld(): Promise<World> {
   const d7 = (await ensureDeviceFixture('T31C-D07', { name: 'D7 export file', connection: 'export_file' })).id
   const d8 = (await ensureDeviceFixture('T31C-D08', { name: 'D8 retired' })).id
   const d9 = (await ensureDeviceFixture('T31C-D09', { name: 'D9 clears' })).id
-  await setCredentialed([d1, d2, d3, d4, d5, d8, d9])
+  await setCredentialed([d1, d2, d3, d4, d5, d7, d8, d9])
+
+  // D7 (`export_file`): CREDENTIALED and enrolled 10 h before asOf with no pull — every input
+  // of a `never_succeeded` breach except the connection. The `connection = 'pull'` predicate
+  // is the ONLY thing that keeps it out (review B: with `enrolled_at = now()` the age clamped
+  // to 0 and the predicate was unfalsified).
+  await ownerPool().query('UPDATE device SET enrolled_at = $2::timestamptz WHERE id = $1', [d7, shifted(-10)])
 
   // D5: enrolled 10 h before asOf, never pulled. D8: enrolled 10 d before, retired 3 d before
   // (`device_retired_after_enrolled`, 0304:61-62), never pulled — dark for days and IGNORED.
   await ownerPool().query('UPDATE device SET enrolled_at = $2::timestamptz WHERE id = $1', [d5, shifted(-10)])
+  // D6 enrolled 40 h before asOf: its `awaiting_credentials` silence is then a REAL 30 h+
+  // (measured from the skip, not clamped to 0 by an `enrolled_at` of today), so only PD-154's
+  // rule keeps `silent` off it — the kill pass found the never-raise protected by the clamp.
+  await ownerPool().query('UPDATE device SET enrolled_at = $2::timestamptz WHERE id = $1', [d6, shifted(-40)])
   await ownerPool().query(
     'UPDATE device SET enrolled_at = $2::timestamptz, retired_at = $3::timestamptz WHERE id = $1',
     [d8, new Date(AS_OF_MS - 10 * DAY_MS).toISOString(), new Date(AS_OF_MS - 3 * DAY_MS).toISOString()],
@@ -366,16 +377,55 @@ describe('device-silence-reconcile.spec.ts — P3-T31: reconcileDeviceSilence(tx
       expect((await openAlertsOf(w.d1))[0]?.id, 'the SAME D1 row — DO NOTHING, not a second raise').toBe(d1Alert?.id)
 
       // An hour later, D1 has a fresh success half an hour after asOf → its alert is cleared
-      // at THAT instant; nothing else moves (D4/D5 still breaching, still one alert each).
+      // at THAT instant. D3 — exactly 6 h at asOf and therefore NOT breaching then — is 7 h
+      // silent now and crosses the strict `>`: ONE new raise, and it is D3's (the first serial
+      // run expected 0 here and the implementation was right). D4/D5 still breaching, one each.
       await insertPull('T31C-PULL-D1-NEW', w.d1, new Date(AS_OF_MS + HOUR_MS / 2).toISOString(), 'succeeded')
       const later = shifted(1)
-      expect(await reconcile(later)).toEqual({ raised: 0, cleared: 1 })
+      expect(await reconcile(later)).toEqual({ raised: 1, cleared: 1 })
+      const d3Later = await openAlertsOf(w.d3)
+      expect(d3Later, 'D3 breaches at asOf + 1 h (7 h > 6 h)').toHaveLength(1)
+      expect(d3Later[0]?.raised_at?.getTime(), 'raised at the later asOf').toBe(Date.parse(later))
       const d1After = await alertsOf(w.d1)
       expect(d1After).toHaveLength(1)
       expect(d1After[0]?.cleared_at?.getTime(), 'cleared at the later asOf').toBe(Date.parse(later))
       expect(d1After[0]?.cleared_by).toBeNull()
       expect(await openAlertsOf(w.d4)).toHaveLength(1)
       expect(await openAlertsOf(w.d5)).toHaveLength(1)
+      // The already-cleared D9 row is NOT re-stamped by the later run: `cleared_at` stays the
+      // FIRST asOf (a clearing that rewrote `cleared_at` on every pass would move it here).
+      const d9Later = await alertsOf(w.d9)
+      expect(d9Later).toHaveLength(1)
+      expect(d9Later[0]?.cleared_at?.getTime(), 'cleared once, at the first asOf — never re-stamped').toBe(AS_OF_MS)
+    })
+
+    it('ONE rule for «the last success», the job\'s and the health card\'s alike: the pull with the latest finished_at (0304:122-123\'s own index) — a device whose LATER-started pull finished EARLIER is measured from the earlier-started, later-finished one, raises nothing at 5 h 55 m, and health reports that same last_success_at', async () => {
+      await seedWorld()
+      const d11 = (await ensureDeviceFixture('T31C-D11', { name: 'D11 two successes' })).id
+      await setCredentialed([d11])
+      // Pull A: started asOf − 8 h, finished asOf − 5 h 55 m (a three-hour pull).
+      // Pull B: started asOf − 7 h, finished asOf − 6 h 05 m (a 55-minute pull).
+      // By started_at B is the latest; by finished_at A is. The silence a device has been in
+      // is measured from when data last ARRIVED — A's finish — under the default 6 h rule
+      // 5 h 55 m is NOT a breach. Review B proved the job and health() answered this device
+      // differently (finished_at vs started_at); PD-332 says «exactly as health.ts» — one rule.
+      const pullAFinished = new Date(AS_OF_MS - 5 * HOUR_MS - 55 * 60_000).toISOString()
+      const pullBFinished = new Date(AS_OF_MS - 6 * HOUR_MS - 5 * 60_000).toISOString()
+      await insertPull('T31C-PULL-D11-A', d11, shifted(-8), 'succeeded', pullAFinished)
+      await insertPull('T31C-PULL-D11-B', d11, shifted(-7), 'succeeded', pullBFinished)
+
+      expect(await reconcile(AS_OF)).toEqual({ raised: 3, cleared: 1 }) // the main world's three, D11 not among them
+      expect(await alertsOf(d11), 'D11: 5 h 55 m since the latest FINISH is not a breach').toHaveLength(0)
+
+      const { agent } = await app.asStaff()
+      const health = await agent.get('/api/devices/health')
+      expect(health.status, health.text).toBe(200)
+      const row = (health.body as DeviceHealthResponse).rows.find((r) => r.device_id === d11)
+      expect(row?.silence.state).toBe('succeeded')
+      expect(row?.last_success?.id, 'health: the last success is the latest FINISHED pull, A — the same rule the job applies').toBe('T31C-PULL-D11-A')
+      const lastSuccessAt = row?.silence.state === 'succeeded' ? row.silence.last_success_at : null
+      expect(lastSuccessAt === null ? null : Date.parse(lastSuccessAt), 'health: silence.last_success_at = pull A\'s finished_at').toBe(Date.parse(pullAFinished))
+      expect(row?.open_alerts).toEqual([])
     })
 
     it('GET /api/devices/health reads the raised alert straight off the table (PD-221): D1 shows [silent] with breaches_silent_hours true, D6 shows exactly [no_credentials], and totals.open_alerts moves by raised − cleared', async () => {

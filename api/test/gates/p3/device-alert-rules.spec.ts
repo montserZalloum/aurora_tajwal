@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type { DeviceAlertRuleListResponse, DeviceAlertRuleRow, ErrorEnvelope } from '@tajwal/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ROLE_ID, seedRoles } from '../../../db/seed/access-control.js'
+import { seedUser } from '../../fixtures/p0/index.js'
 import { seedOrgFixture, seedSiteGeoFixture } from '../../fixtures/p1/index.js'
 import { ensureDeviceFixture } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
@@ -266,6 +267,11 @@ describe('device-alert-rules.spec.ts — P3-T31: GET and PUT /api/devices/alert-
   describe('PUT — the whole rule set (RED on the router-miss 404 until T31 registers the route)', () => {
     it('upserts the named rules on (legal_entity_id, site_id), disables the omitted one, creates the new site\'s, recomputes device_count, answers the GET shape (never a `device alert-rules does not exist` — declaration order, PD-328), and writes ONE audit event carrying before and after', async () => {
       const world = await seedWorld()
+      // B's rule is seeded DISABLED for the GET cases; HERE it is enabled first, so the PUT
+      // that omits it is what flips it — `before: enabled true`, `after: enabled false` is
+      // then the write's own doing and not the fixture's (the first serial run found the
+      // fixture and the assertion disagreeing about B's prior state).
+      await ownerPool().query('UPDATE device_alert_rule SET enabled = true WHERE id = $1', [RULE_B_ID])
       const countBefore = (await tableImage()).length
       const { agent, userAccountId } = await app.asStaff()
 
@@ -324,6 +330,42 @@ describe('device-alert-rules.spec.ts — P3-T31: GET and PUT /api/devices/alert-
       const afterB = (JSON.parse(after) as unknown[]).flat().find((row) => (row as RuleImage).id === RULE_B_ID) as RuleImage | undefined
       expect(beforeB?.enabled, 'before: enabled').toBe(true)
       expect(afterB?.enabled, 'after: disabled').toBe(false)
+      // Both arrays in the GET's own order (review A, finding 5): a reader diffing them
+      // positionally must not see phantom changes. Before the PUT the world holds three rules —
+      // default, B «بوابة الشرق», A «موقع 0001» — and after it four, in the response's order.
+      const beforeIds = (JSON.parse(before) as RuleImage[]).map((row) => row.id)
+      const afterIds = (JSON.parse(after) as RuleImage[]).map((row) => row.id)
+      expect(beforeIds, 'before: the GET order (default, B, A), never ORDER BY id').toEqual([RULE_DEFAULT_ID, RULE_B_ID, RULE_A_ID])
+      expect(afterIds, 'after: the response order').toEqual(body.rows.map((row) => row.id))
+    })
+
+    it('a PUT that names ONLY a site rule DISABLES the entity default it omits (PD-330: absent = disabled — `NULL = ANY(non-empty array)` is NULL, not false), leaves it present, and recomputes coverage over the one rule left', async () => {
+      const world = await seedWorld()
+      const countBefore = (await tableImage()).length
+      const { agent } = await app.asStaff()
+
+      const response = await agent.put('/api/devices/alert-rules').send({
+        rules: [{ site_id: world.siteB, silent_hours: 3, escalates_to_role_id: world.opsRoleId }],
+      })
+      assertSanity(response, [200])
+      expect(response.status, response.text).toBe(200)
+      const body = response.body as DeviceAlertRuleListResponse
+      expect(body.total_row_count, 'nothing deleted').toBe(3)
+      expect(rowBy(body, null), 'the OMITTED default is disabled — the NULL-scope row is the one a naive predicate misses').toMatchObject({
+        id: RULE_DEFAULT_ID,
+        enabled: false,
+        device_count: 0,
+      })
+      expect(rowBy(body, world.siteA)).toMatchObject({ id: RULE_A_ID, enabled: false, device_count: 0 })
+      expect(rowBy(body, world.siteB)).toMatchObject({ id: RULE_B_ID, enabled: true, silent_hours: 3, device_count: 1 })
+      // A1, A2 and C1 now resolve to nothing; B1 to B's rule.
+      expect(body.totals).toEqual({ enabled: 1, devices_uncovered: 3 })
+
+      const image = await tableImage()
+      expect(image).toHaveLength(countBefore)
+      expect(image.find((row) => row.id === RULE_DEFAULT_ID)?.enabled, 'the table agrees: the default is disabled').toBe(false)
+      expect(image.find((row) => row.id === RULE_A_ID)?.enabled).toBe(false)
+      expect(image.find((row) => row.id === RULE_B_ID)?.enabled).toBe(true)
     })
 
     it('the same PUT under the same Idempotency-Key twice answers the stored body and produces ONE audit event (CONVENTIONS §4; idempotency.interceptor.ts)', async () => {
@@ -483,6 +525,28 @@ describe('device-alert-rules.spec.ts — P3-T31: GET and PUT /api/devices/alert-
         await ownerPool().query('DELETE FROM device_alert_rule WHERE legal_entity_id <> default_legal_entity_id()')
         await second?.cleanup()
       }
+    })
+  })
+
+  describe('scope (review A, finding 3: the rows are scoped(); the counts must be too)', () => {
+    it('a permitted session with NO legal-entity data scope lists nothing AND counts nothing — devices_uncovered 0, never the principal entity\'s real devices behind an empty list', async () => {
+      await seedWorld()
+      // `seedUser` with a permitted role and NO scopes → `scoped()` fails closed to `WHERE FALSE`
+      // for the rows; the counts must follow the same scope, not `principal.legalEntityId`.
+      const user = await seedUser({
+        login: 't31-rules-scopeless',
+        status: 'active',
+        roles: [{ code: 't31_rules_scopeless_role', permissions: ['attendance.device.manage'] }],
+        scopes: [],
+      })
+      const agent = await app.as(user.id)
+      const response = await agent.get('/api/devices/alert-rules')
+      assertSanity(response, [200])
+      expect(response.status, response.text).toBe(200)
+      const body = response.body as DeviceAlertRuleListResponse
+      expect(body.rows).toEqual([])
+      expect(body.total_row_count).toBe(0)
+      expect(body.totals, 'an empty list carries no count leaked across the scope boundary').toEqual({ enabled: 0, devices_uncovered: 0 })
     })
   })
 

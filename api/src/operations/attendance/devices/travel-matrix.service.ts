@@ -2,6 +2,8 @@ import type {
   PutTravelMatrixInput,
   TravelMatrixQuery,
   TravelMatrixResponse,
+  TravelMatrixRow,
+  TravelMatrixSource,
   TravelMatrixWriteResult,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
@@ -9,11 +11,11 @@ import type { ScopeContext } from '../../../kernel/iam/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { TravelMatrixService } from '../index.js'
-import { owedBy } from '../not-implemented.js'
+import { scopedByLegalEntity } from './devices-support.js'
 
 /**
- * PgTravelMatrixService - PUT /travel-matrix (A-20, PD-222, PD-223). get() stays owedBy -
- * its route (GET /travel-matrix) is P3-T31's (PD-216).
+ * PgTravelMatrixService - PUT /travel-matrix (A-20, PD-222, PD-223) and GET /travel-matrix
+ * (A-20's grid, P3-T31, PD-216/PD-331).
  *
  * legalEntityId threads the caller's own entity into put(), which the shared
  * TravelMatrixService interface (operations/attendance/index.ts) types as a plain
@@ -100,9 +102,96 @@ async function existingMinutesFor(
   return new Map(rows.map((row) => [pairKey(row.site_a_id, row.site_b_id), row.minimum_minutes]))
 }
 
+type TravelMatrixRowDb = {
+  site_a_id: string
+  site_b_id: string
+  site_a_name_ar: string
+  site_b_name_ar: string
+  minimum_minutes: number
+  source: TravelMatrixSource
+  updated_by: string | null
+  updated_at: Date
+}
+
+function mapTravelMatrixRow(row: TravelMatrixRowDb): TravelMatrixRow {
+  return {
+    site_a_id: row.site_a_id,
+    site_b_id: row.site_b_id,
+    site_a_name_ar: row.site_a_name_ar,
+    site_b_name_ar: row.site_b_name_ar,
+    minimum_minutes: row.minimum_minutes,
+    source: row.source,
+    updated_by: row.updated_by,
+    updated_at: row.updated_at.toISOString(),
+  }
+}
+
+const MATRIX_ROW_TEXT = `SELECT m.site_a_id, m.site_b_id, sa.name_ar AS site_a_name_ar,
+         sb.name_ar AS site_b_name_ar, m.minimum_minutes, m.source, m.updated_by, m.updated_at
+    FROM travel_time_matrix m
+    JOIN site sa ON sa.id = m.site_a_id
+    JOIN site sb ON sb.id = m.site_b_id`
+
 export class PgTravelMatrixService implements TravelMatrixService {
-  async get(_ctx: ScopeContext, _query: TravelMatrixQuery): Promise<TravelMatrixResponse> {
-    return owedBy('TravelMatrixService.get', 'P3-T31')
+  /**
+   * `GET /travel-matrix` (PD-331). No `legal_entity_id` on the table itself (0304:183-196) —
+   * scope is `site.legal_entity_id` on BOTH joins (PD-223). `?site=` is a pure filter on
+   * `rows`; `totals` are ENTITY-WIDE and computed from a SEPARATE, unfiltered execution of
+   * the same scoped text (INV-9) plus a scoped read of the entity's LIVE sites.
+   */
+  async get(ctx: ScopeContext, query: TravelMatrixQuery): Promise<TravelMatrixResponse> {
+    return inTransaction(async (tx) => {
+      let base = { text: MATRIX_ROW_TEXT, values: [] as unknown[] }
+      base = scopedByLegalEntity(base, ctx, 'sa.legal_entity_id')
+      base = scopedByLegalEntity(base, ctx, 'sb.legal_entity_id')
+
+      // `rows`: the site filter and ORDER BY are appended OUTSIDE the scoped text, at
+      // execution time — never inside what `scoped()` sees (PD-331/tasks.md P3-T26 F4).
+      let rowsText = base.text
+      const rowsValues = [...base.values]
+      if (query.site) {
+        rowsValues.push(query.site)
+        rowsText += ` AND (m.site_a_id = $${rowsValues.length} OR m.site_b_id = $${rowsValues.length})`
+      }
+      const { rows: rowsDb } = await tx.query<TravelMatrixRowDb>(
+        `${rowsText} ORDER BY sa.name_ar, sb.name_ar, m.site_a_id, m.site_b_id`,
+        rowsValues,
+      )
+      const rows = rowsDb.map(mapTravelMatrixRow)
+
+      // `totals`: entity-wide, never narrowed by the rows the caller asked to see (INV-9).
+      // When `?site=` did NOT narrow `rowsDb`, it already IS the entity-wide set (`rowsText`
+      // is `base.text` plus only an ORDER BY, which does not change which rows come back) —
+      // reused rather than re-executing the byte-identical base query a second time. Only a
+      // real `?site=` filter needs a second, unfiltered execution.
+      const entityRows = query.site ? (await tx.query<TravelMatrixRowDb>(base.text, base.values)).rows : rowsDb
+
+      let siteQuery = { text: 'SELECT id, geo_lat, geo_lng FROM site WHERE archived_at IS NULL', values: [] as unknown[] }
+      siteQuery = scopedByLegalEntity(siteQuery, ctx, 'legal_entity_id')
+      const { rows: liveSites } = await tx.query<{ id: string; geo_lat: string | null; geo_lng: string | null }>(
+        siteQuery.text,
+        siteQuery.values,
+      )
+
+      const liveSiteIds = new Set(liveSites.map((site) => site.id))
+      const rowsWithBothLive = entityRows.filter(
+        (row) => liveSiteIds.has(row.site_a_id) && liveSiteIds.has(row.site_b_id),
+      ).length
+      const n = liveSites.length
+      const pairsPossible = (n * (n - 1)) / 2
+
+      return {
+        rows,
+        total_row_count: rows.length,
+        totals: {
+          computed: entityRows.filter((row) => row.source === 'computed').length,
+          edited: entityRows.filter((row) => row.source === 'edited').length,
+          pairs_possible: pairsPossible,
+          pairs_not_evaluated: pairsPossible - rowsWithBothLive,
+          sites_without_geo: liveSites.filter((site) => site.geo_lat === null || site.geo_lng === null).length,
+        },
+      }
+    })
   }
 
   async put(input: PutTravelMatrixInput, ctx: WriteContext): Promise<TravelMatrixWriteResult> {

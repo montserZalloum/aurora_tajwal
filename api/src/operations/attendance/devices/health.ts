@@ -12,7 +12,7 @@ import {
   type DeviceSilence,
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
-import { inTransaction } from '../../../platform/db/tx.js'
+import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { mapPullRow } from './pull.js'
 import { scopedByLegalEntity } from './devices-support.js'
 
@@ -54,7 +54,15 @@ type DevicePullDbRow = {
   import_batch_id: string | null
 }
 
-type AlertRuleDbRow = { device_id: string; id: string; site_id: string | null; silent_hours: number }
+/** The rule `resolveAppliedRules` resolved for one device — `escalates_to_role_id` rides
+ *  along for `silence.job.ts`'s `notified_role_id`; `health()` itself still only reads
+ *  `id`/`site_id`/`silent_hours` off it, so this is a pure addition, not a behaviour change. */
+export type AppliedDeviceAlertRule = {
+  id: string
+  site_id: string | null
+  silent_hours: number
+  escalates_to_role_id: string | null
+}
 
 type AlertDbRow = {
   id: string
@@ -73,13 +81,26 @@ function secondsSince(instant: string, now: Date): { seconds: number } {
   return { seconds: Math.max(0, Math.floor((now.getTime() - Date.parse(instant)) / 1000)) }
 }
 
+/** The three columns `silenceFor` reads — never the full `DeviceDbRow`, so a caller with no
+ *  site join (`silence.job.ts`, scanning every entity) can build one without selecting a
+ *  `site_name_ar` it has no use for. */
+export type DeviceSilenceSubject = {
+  connection: DeviceConnection
+  has_credentials: boolean
+  enrolled_at: Date
+}
+
 /**
  * The four `DeviceSilence` variants (device.ts:282-314), in the order that decides which
  * one applies: `connection` first (a device that is never polled has no credentials
  * question to ask), then `has_credentials` (PD-154 — this is what makes `silent`
  * unreachable while it is false), then whether any pull has ever succeeded.
+ *
+ * `now` is a parameter, never read from the clock in here — `health()` passes its own
+ * request-time `new Date()`; `silence.job.ts` (P3-T31) passes `asOf` so the job stays
+ * testable without moving the system clock.
  */
-function silenceFor(device: DeviceDbRow, lastSuccess: DevicePullRow | null, now: Date): DeviceSilence {
+export function silenceFor(device: DeviceSilenceSubject, lastSuccess: DevicePullRow | null, now: Date): DeviceSilence {
   if (device.connection !== 'pull') {
     return {
       state: 'not_polled',
@@ -104,6 +125,76 @@ function silenceFor(device: DeviceDbRow, lastSuccess: DevicePullRow | null, now:
   // guess.
   const lastSuccessAt = lastSuccess.finished_at ?? lastSuccess.started_at
   return { state: 'succeeded', last_success_at: lastSuccessAt, silent_for: secondsSince(lastSuccessAt, now) }
+}
+
+type AppliedRuleDbRow = {
+  device_id: string
+  id: string
+  site_id: string | null
+  silent_hours: number
+  escalates_to_role_id: string | null
+}
+
+/**
+ * The site's own ENABLED rule over the entity-wide default (`site_id IS NULL`) — one query,
+ * two callers (`health()` below and `silence.job.ts`, P3-T31): a device's applied rule must
+ * never be computed two ways, or T-12's card and the raiser could disagree about which rule
+ * fired. `r.legal_entity_id = d.legal_entity_id` resolves PER DEVICE, so a caller scanning
+ * devices across every entity (the job) gets each one resolved against its OWN entity's
+ * rules with no scope of its own to pass in.
+ *
+ * A device absent from the returned Map resolved no enabled rule at all.
+ */
+export async function resolveAppliedRules(
+  tx: Tx,
+  deviceIds: readonly string[],
+): Promise<Map<string, AppliedDeviceAlertRule>> {
+  if (deviceIds.length === 0) return new Map()
+  const { rows } = await tx.query<AppliedRuleDbRow>(
+    `SELECT DISTINCT ON (d.id) d.id AS device_id, r.id, r.site_id, r.silent_hours,
+            r.escalates_to_role_id
+       FROM device d
+       JOIN device_alert_rule r
+         ON r.legal_entity_id = d.legal_entity_id
+        AND r.enabled = true
+        AND (r.site_id = d.site_id OR r.site_id IS NULL)
+      WHERE d.id = ANY($1::text[])
+      ORDER BY d.id, (r.site_id IS NULL) ASC`,
+    [deviceIds],
+  )
+  return new Map(
+    rows.map((row) => [
+      row.device_id,
+      { id: row.id, site_id: row.site_id, silent_hours: row.silent_hours, escalates_to_role_id: row.escalates_to_role_id },
+    ]),
+  )
+}
+
+/**
+ * The device's own most recent SUCCESSFUL pull — one reader, two callers (`health()` below
+ * and `silence.job.ts`, P3-T31). Before this export the two computed it two different ways:
+ * `health()` took the first `succeeded` row off a `started_at DESC` list (latest ATTEMPT that
+ * happened to succeed), while the job took `ORDER BY finished_at DESC` (latest FINISH) —
+ * two rules for one fact, and a re-tried pull that started before an earlier one finished
+ * could make them disagree. `finished_at DESC` is the one the schema itself picks out
+ * (`device_pull_last_success`, 0304:122-123, `(device_id, finished_at DESC) WHERE status =
+ * 'succeeded'`); `id DESC` breaks a same-instant tie deterministically. `health()`'s
+ * `last_pull` (whatever happened last, of any status) keeps its own `started_at DESC` list —
+ * this reader only replaces the SUCCESS half.
+ *
+ * A device absent from the returned Map has never succeeded.
+ */
+export async function lastSuccessesFor(tx: Tx, deviceIds: readonly string[]): Promise<Map<string, DevicePullRow>> {
+  if (deviceIds.length === 0) return new Map()
+  const { rows } = await tx.query<DevicePullDbRow>(
+    `SELECT DISTINCT ON (device_id) id, device_id, started_at, finished_at, status, punch_count,
+            window_start, window_end, error, import_batch_id
+       FROM device_pull
+      WHERE status = 'succeeded' AND device_id = ANY($1::text[])
+      ORDER BY device_id, finished_at DESC, id DESC`,
+    [deviceIds],
+  )
+  return new Map(rows.map((row) => [row.device_id, mapPullRow(row)]))
 }
 
 function mapAlertRow(row: AlertDbRow): DeviceAlertRow {
@@ -147,7 +238,7 @@ export async function health(ctx: ScopeContext, query: DeviceHealthQuery): Promi
     // `travel-matrix.service.ts`'s `existingMinutesFor` uses for an identical reason: no id
     // reaching these queries can belong to another entity, because the set was built from a
     // query that already proved that.
-    const [{ rows: pullRows }, { rows: ruleRows }, { rows: alertRows }, { rows: punchRows }] = await Promise.all([
+    const [{ rows: pullRows }, rulesByDevice, lastSuccesses, { rows: alertRows }, { rows: punchRows }] = await Promise.all([
       tx.query<DevicePullDbRow>(
         `SELECT id, device_id, started_at, finished_at, status, punch_count, window_start,
                 window_end, error, import_batch_id
@@ -156,17 +247,8 @@ export async function health(ctx: ScopeContext, query: DeviceHealthQuery): Promi
           ORDER BY device_id, started_at DESC`,
         [deviceIds],
       ),
-      tx.query<AlertRuleDbRow>(
-        `SELECT DISTINCT ON (d.id) d.id AS device_id, r.id, r.site_id, r.silent_hours
-           FROM device d
-           JOIN device_alert_rule r
-             ON r.legal_entity_id = d.legal_entity_id
-            AND r.enabled = true
-            AND (r.site_id = d.site_id OR r.site_id IS NULL)
-          WHERE d.id = ANY($1::text[])
-          ORDER BY d.id, (r.site_id IS NULL) ASC`,
-        [deviceIds],
-      ),
+      resolveAppliedRules(tx, deviceIds),
+      lastSuccessesFor(tx, deviceIds),
       tx.query<AlertDbRow>(
         `SELECT a.id, a.device_id, d.serial AS device_serial, d.name AS device_name, d.site_id,
                 a.kind, a.detail, a.raised_at, a.cleared_at, a.notified_role_id
@@ -191,7 +273,6 @@ export async function health(ctx: ScopeContext, query: DeviceHealthQuery): Promi
       list.push(row)
       pullsByDevice.set(row.device_id, list)
     }
-    const rulesByDevice = new Map(ruleRows.map((row) => [row.device_id, row]))
     const alertsByDevice = new Map<string, AlertDbRow[]>()
     for (const row of alertRows) {
       const list = alertsByDevice.get(row.device_id) ?? []
@@ -214,9 +295,8 @@ export async function health(ctx: ScopeContext, query: DeviceHealthQuery): Promi
     for (const device of deviceRows) {
       const pulls = pullsByDevice.get(device.id) ?? []
       const lastPullDb = pulls[0] ?? null
-      const lastSuccessDb = pulls.find((p) => p.status === 'succeeded') ?? null
       const lastPull = lastPullDb ? mapPullRow(lastPullDb) : null
-      const lastSuccess = lastSuccessDb ? mapPullRow(lastSuccessDb) : null
+      const lastSuccess = lastSuccesses.get(device.id) ?? null
 
       // `consecutive_failures` EXCLUDES `skipped_no_credentials` — 0304 calls it "a
       // first-class outcome, not an error dressed up" (device.ts:350-355) — so a skip is

@@ -21,6 +21,10 @@ import { createBioTimeApiSource, NoCredentialsError } from '../ingestion/punch-s
  * (`has_credentials = false` everywhere) — a skip is reported honestly, never as a fake
  * success, and NO idempotency applies to this route (PD-157): a second `POST` is a second
  * pull, with its own row and its own id.
+ *
+ * `status` here is therefore never `'succeeded'` — 0304's "a successful pull clears the
+ * `silent` alert" is `silence.job.ts`'s alone to do this phase (PD-277/PD-332); this
+ * function does not carry a dead branch for a status it cannot produce.
  */
 
 /** `WriteContext` (`platform/db/repository.ts`) carries no legal entity at all — the same
@@ -230,6 +234,7 @@ export async function pull(
     )
     const row = rows[0]
     if (!row) throw new Error('device_pull: INSERT … RETURNING produced no row')
+
     return mapPullRow(row)
   })
 }

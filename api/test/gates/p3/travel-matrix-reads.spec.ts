@@ -294,6 +294,17 @@ describe('travel-matrix-reads.spec.ts — P3-T31: GET /api/travel-matrix (PD-328
       }
     })
 
+    it('a live site with EXACTLY ONE coordinate (geo_lat set, geo_lng null) is a site without geo — sites_without_geo 2, every other total unchanged (device.ts:641; the check is OR, never AND)', async () => {
+      const world = await seedWorld(app)
+      // The fixture refuses one-null on purpose (0101's columns are a pair); the SUBJECT row
+      // is put into that state by hand — the geographic check treats it as non-participating.
+      await ownerPool().query('UPDATE site SET geo_lng = NULL WHERE id = $1', [world.ids.S5])
+      const { agent } = await app.asStaff()
+      const response = await agent.get('/api/travel-matrix')
+      assertSanity(response, [200])
+      expect((response.body as TravelMatrixResponse).totals).toEqual({ ...ENTITY_TOTALS, sites_without_geo: 2 })
+    })
+
     it('`?page=1` and an empty `?site=` are 422 ValidationFailed — strictObject, and id.min(1) (common.ts:85)', async () => {
       await seedWorld(app)
       const { agent } = await app.asStaff()
@@ -331,6 +342,11 @@ describe('travel-matrix-reads.spec.ts — P3-T31: GET /api/travel-matrix (PD-328
         const f2 = await seedSiteGeoFixture({ code: 'T31D-F2', clientId: world.org.clientId, legalEntityId: second.id, lat: 32.2, lng: 36.2 })
         foreignSites.push(f1.id, f2.id)
         await insertComputed(f1.id, f2.id, 88)
+        // A MIXED row — one live entity-1 site, one entity-2 site (representable: the table
+        // has no entity column and no cross-check, 0304:183-196). Absent from BOTH entities'
+        // reads: PD-223/PD-331 scope BOTH joins, and dropping either one lets this row leak
+        // into one side (review B ran that mutation green before this row existed).
+        await insertComputed(world.ids.S2, f1.id, 77)
 
         // POSITIVE CONTROL FIRST: entity 1 sees exactly its five, and its coverage does not
         // count the two foreign sites (21, not C(9,2) = 36).
@@ -338,16 +354,16 @@ describe('travel-matrix-reads.spec.ts — P3-T31: GET /api/travel-matrix (PD-328
         const control = await own.agent.get('/api/travel-matrix')
         assertSanity(control, [200])
         const controlBody = control.body as TravelMatrixResponse
-        expect(controlBody.total_row_count).toBe(5)
-        expect(pairsOf(controlBody).some(([a, b]) => foreignSites.includes(a) || foreignSites.includes(b)), 'the entity-2 row leaked into entity 1').toBe(false)
-        expect(controlBody.totals).toEqual(ENTITY_TOTALS)
+        expect(controlBody.total_row_count, 'five own rows — neither the entity-2 row nor the MIXED row').toBe(5)
+        expect(pairsOf(controlBody).some(([a, b]) => foreignSites.includes(a) || foreignSites.includes(b)), 'an entity-2 or mixed row leaked into entity 1').toBe(false)
+        expect(controlBody.totals, 'the mixed row evaluates nothing for entity 1').toEqual(ENTITY_TOTALS)
 
         const foreign = await app.asStaffOf(second.id)
         const probe = await foreign.agent.get('/api/travel-matrix')
         assertSanity(probe, [200])
         const probeBody = probe.body as TravelMatrixResponse
         const [lesser, greater] = [f1.id, f2.id].toSorted()
-        expect(pairsOf(probeBody), 'entity 2 sees ONLY its own row').toEqual([[lesser, greater]])
+        expect(pairsOf(probeBody), 'entity 2 sees ONLY its own row — never the mixed one whose other site is entity 1\'s').toEqual([[lesser, greater]])
         expect(probeBody.total_row_count).toBe(1)
         expect(probeBody.totals, 'two live geo sites, one row: fully evaluated').toEqual({
           computed: 1,

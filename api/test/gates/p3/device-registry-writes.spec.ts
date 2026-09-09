@@ -385,6 +385,30 @@ describe('device-registry-writes.spec.ts — P3-T31: POST /api/devices, PUT /api
       expect((await readDeviceBySerial('T31W-NEW-01'))?.name).toBe('بوابة الورشة')
     })
 
+    it('a serial held by a device in the SECOND legal entity is still 409 DeviceSerialExists with details EXACTLY {serial} — the serial is global (0304:33), never a 201 in this entity (review A, mutation 6)', async () => {
+      let second: SecondLegalEntity | null = null
+      const serial = 'T31W-DUP-ENTITY-2'
+      try {
+        second = await seedSecondLegalEntity()
+        const world = await seedWorld()
+        const other = await ensureDeviceFixture(serial, { siteId: world.orgSiteId, connection: 'pull' })
+        await ownerPool().query('UPDATE device SET legal_entity_id = $2 WHERE id = $1', [other.id, second.id])
+        const { agent } = await app.asStaff()
+        const countBefore = await countDevices()
+
+        const response = await agent.post('/api/devices').send(createBody(world, { serial }))
+        assertSanity(response, [409])
+        expect(response.status, `expected 409 — got ${response.status} (${response.text})`).toBe(409)
+        expect((response.body as ErrorEnvelope).code).toBe(DOMAIN_ERROR_CODES.DeviceSerialExists)
+        expect((response.body as ErrorEnvelope).details, 'nothing but the serial — not the other registry').toEqual({ serial })
+        expect(await countDevices()).toBe(countBefore)
+        expect((await readDeviceBySerial(serial))?.legal_entity_id, 'the entity-2 row is untouched').toBe(second.id)
+      } finally {
+        await ownerPool().query('UPDATE device SET legal_entity_id = default_legal_entity_id() WHERE serial = $1', [serial])
+        await second?.cleanup()
+      }
+    })
+
     it('a site in a SECOND legal entity and a site that does not exist answer the SAME 404 text (PD-223/PD-329), and nothing is written either way', async () => {
       let second: SecondLegalEntity | null = null
       try {
@@ -489,7 +513,13 @@ describe('device-registry-writes.spec.ts — P3-T31: POST /api/devices, PUT /api
     it('a RETIRED device is read-only: 409 DeviceRetired with details {device_id, retired_at}, the row byte-for-byte unchanged (PD-329, INV-10)', async () => {
       const world = await seedWorld()
       const device = await ensureDeviceFixture('T31W-UPD-03', { siteId: world.orgSiteId, connection: 'pull' })
-      await ownerPool().query("UPDATE device SET retired_at = '2026-08-20T10:00:00+03:00'::timestamptz WHERE id = $1", [device.id])
+      // `enrolled_at` defaults to now() and `device_retired_after_enrolled` (0304:66-69) refuses
+      // a retirement before it — so the SUBJECT is back-dated on BOTH columns (the first serial
+      // run on 9 Sep 2026 tripped the CHECK inside this fixture line, not in the code under test).
+      await ownerPool().query(
+        "UPDATE device SET enrolled_at = '2026-08-01T08:00:00+03:00'::timestamptz, retired_at = '2026-08-20T10:00:00+03:00'::timestamptz WHERE id = $1",
+        [device.id],
+      )
       const { agent } = await app.asStaff()
       const image = imageOf(await readDevice(device.id))
 
@@ -614,6 +644,54 @@ describe('device-registry-writes.spec.ts — P3-T31: POST /api/devices, PUT /api
       expect(backdated.status, backdated.text).toBe(200)
       expect(Date.parse((backdated.body as DeviceRow).retired_at ?? ''), 'the given instant, exactly').toBe(Date.parse('2026-08-25T14:30:00+03:00'))
       expect((await readDevice(device.id))?.retired_at?.toISOString()).toBe(new Date('2026-08-25T14:30:00+03:00').toISOString())
+    })
+
+    it('the pre-emption is exact to the MICROSECOND (review A, finding 2): enrolled_at .123456 and retired_at .123 (456 µs earlier) is 422 on retired_at — never a 500 on device_retired_after_enrolled; retired_at EQUAL to enrolled_at is 200 at full and at whole-second precision (the DDL allows >=)', async () => {
+      const world = await seedWorld()
+      const micro = await ensureDeviceFixture('T31W-RET-05', { siteId: world.orgSiteId, connection: 'pull' })
+      await ownerPool().query("UPDATE device SET enrolled_at = '2026-08-01T08:00:00.123456+03:00'::timestamptz WHERE id = $1", [micro.id])
+      const whole = await ensureDeviceFixture('T31W-RET-06', { siteId: world.orgSiteId, connection: 'pull' })
+      await ownerPool().query("UPDATE device SET enrolled_at = '2026-08-01T08:00:00+03:00'::timestamptz WHERE id = $1", [whole.id])
+      const { agent } = await app.asStaff()
+      const image = imageOf(await readDevice(micro.id))
+
+      // The same millisecond, 456 µs BEFORE the stored instant: a service comparing the
+      // ms-truncated ISO string lets it through and the DDL CHECK answers 500 — the outcome
+      // assertSanity forbids and PD-329 says the service exists to pre-empt.
+      const earlier = await agent.post(`/api/devices/${micro.id}/retire`).send({ reason: 'أقدم بميكروثوانٍ', retired_at: '2026-08-01T08:00:00.123+03:00' })
+      assertSanity(earlier, [422])
+      expect(earlier.status, `expected 422 — got ${earlier.status} (${earlier.text})`).toBe(422)
+      expect(fieldPaths(earlier.body)).toContain('retired_at')
+      expect(imageOf(await readDevice(micro.id)), 'a 422 writes nothing').toBe(image)
+
+      // EXACTLY equal, full precision: the DDL's `>=` admits it.
+      const equalMicro = await agent.post(`/api/devices/${micro.id}/retire`).send({ reason: 'في اللحظة نفسها', retired_at: '2026-08-01T08:00:00.123456+03:00' })
+      assertSanity(equalMicro, [200])
+      expect(equalMicro.status, `retired_at == enrolled_at (µs) is admitted — got ${equalMicro.status} (${equalMicro.text})`).toBe(200)
+      const { rows: eq } = await ownerPool().query<{ same: boolean }>('SELECT retired_at = enrolled_at AS same FROM device WHERE id = $1', [micro.id])
+      expect(eq[0]?.same, 'stored equal to the microsecond').toBe(true)
+
+      // EXACTLY equal at whole-second precision (kills a `<=` in the service).
+      const equalWhole = await agent.post(`/api/devices/${whole.id}/retire`).send({ reason: 'في اللحظة نفسها', retired_at: '2026-08-01T08:00:00+03:00' })
+      assertSanity(equalWhole, [200])
+      expect(equalWhole.status, equalWhole.text).toBe(200)
+      expect(Date.parse((equalWhole.body as DeviceRow).retired_at ?? '')).toBe(Date.parse('2026-08-01T08:00:00+03:00'))
+    })
+
+    it('two concurrent retires of ONE device: exactly one 200 and one 409, ONE archive event — the FOR UPDATE row lock (review A, mutation 1)', async () => {
+      const world = await seedWorld()
+      const device = await ensureDeviceFixture('T31W-RET-07', { siteId: world.orgSiteId, connection: 'pull' })
+      const { agent } = await app.asStaff()
+      const [first, second] = await Promise.all([
+        agent.post(`/api/devices/${device.id}/retire`).send({ reason: 'السباق الأول' }),
+        agent.post(`/api/devices/${device.id}/retire`).send({ reason: 'السباق الثاني' }),
+      ])
+      const statuses = [first.status, second.status].toSorted()
+      expect(statuses, `${first.text} | ${second.text}`).toEqual([200, 409])
+      const loser = first.status === 409 ? first : second
+      expect((loser.body as ErrorEnvelope).code).toBe(DOMAIN_ERROR_CODES.DeviceRetired)
+      expect(await auditEventsFor(device.id), 'one archive, never two').toHaveLength(1)
+      expect((await readDevice(device.id))?.retired_at).not.toBeNull()
     })
 
     it('a second retire is 409 DeviceRetired and moves nothing; an unknown id is 404; a second-entity session naming an entity-1 device is 404 in the envelope and the device stays active (positive control on a sibling first)', async () => {

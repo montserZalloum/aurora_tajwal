@@ -162,7 +162,15 @@ type QueueWorld = { period: string; siteA: string; siteB: string; now: number }
  */
 const OLD_DETECTED_AT = '2025-03-01T09:00:00+03:00'
 
-async function seedQueueWorld(): Promise<QueueWorld> {
+/**
+ * `reviewC` (the strengthening after review C): the DEFERRED item is 200 h old with a PAST
+ * `due_at` (overdue counts every UNRESOLVED item — PD-333; and `oldest_age` must ignore it
+ * because it is over OPEN items only); the ESCALATED item carries `blocks_close true` (only
+ * OPEN items count toward `blocking_close`); and a second kind (`unpaired_punch`, open) sits
+ * in the SAME period so the rows' `QUEUE_KINDS` order is a real comparison of two rows.
+ */
+async function seedQueueWorld(options: { reviewC?: boolean } = {}): Promise<QueueWorld> {
+  const reviewC = options.reviewC ?? false
   const org = await seedOrgFixture()
   const siteB = await seedSiteGeoFixture({ code: 'T31EQB', clientId: org.clientId, nameAr: 'موقع المقاييس ب' })
   const now = Date.now()
@@ -213,8 +221,8 @@ async function seedQueueWorld(): Promise<QueueWorld> {
     siteId: org.siteId,
     period,
     status: 'deferred',
-    detectedAt: isoAgo(5 * HOUR, now),
-    dueAt: new Date(now + 2 * HOUR).toISOString(),
+    detectedAt: isoAgo(reviewC ? 200 * HOUR : 5 * HOUR, now),
+    dueAt: reviewC ? isoAgo(HOUR, now) : new Date(now + 2 * HOUR).toISOString(),
   })
   await seedReviewQueueItemFixture({
     kind: k1,
@@ -224,7 +232,19 @@ async function seedQueueWorld(): Promise<QueueWorld> {
     status: 'escalated',
     detectedAt: isoAgo(6 * HOUR, now),
     dueAt: new Date(now + 2 * HOUR).toISOString(),
+    blocksClose: reviewC,
   })
+  if (reviewC) {
+    // A SECOND kind in the same period — `unpaired_punch` precedes `over_16h_person_day` in
+    // QUEUE_KINDS (enums.ts:198-203), so the rows' order is falsifiable.
+    await seedReviewQueueItemFixture({
+      kind: 'unpaired_punch',
+      subjectRef: { punch_event_id: 'T31E-PUNCH-NOW' },
+      siteId: org.siteId,
+      period,
+      detectedAt: isoAgo(2 * HOUR, now),
+    })
+  }
   // K2: open, but in ANOTHER period
   await seedReviewQueueItemFixture({
     kind: 'unpaired_punch',
@@ -435,11 +455,34 @@ async function seedImportsWorld(now: number): Promise<void> {
  * the one `no_credentials` alert (PD-220); D3 (polled) with only a 30-h-old failed pull —
  * outside the window, but still a device `health` counts.
  */
-async function seedPullsWorld(app: TestApp, now: number): Promise<{ d1: string; d2: string; d3: string }> {
+async function seedPullsWorld(
+  app: TestApp,
+  now: number,
+  options: { d2AtOtherSite?: boolean } = {},
+): Promise<{ d1: string; d2: string; d3: string; siteA: string; siteB: string | null }> {
   const org = await seedOrgFixture()
+  // Review C: D2 at a SECOND site, so `?site=` has something to narrow the pull counters by;
+  // and a CLEARED `no_credentials` alert on D1, so `open_alerts_by_kind` is falsifiable
+  // against a count that ignores `cleared_at`.
+  const siteB = options.d2AtOtherSite
+    ? (await seedSiteGeoFixture({ code: 'T31EPB', clientId: org.clientId, nameAr: 'موقع السحب ب' })).id
+    : null
   const d1 = await ensureDeviceFixture('T31E-DEV-D1', { siteId: org.siteId })
-  const d2 = await ensureDeviceFixture('T31E-DEV-D2', { siteId: org.siteId })
+  const d2 = await ensureDeviceFixture('T31E-DEV-D2', { siteId: siteB ?? org.siteId })
   const d3 = await ensureDeviceFixture('T31E-DEV-D3', { siteId: org.siteId })
+  if (options.d2AtOtherSite) {
+    await ownerPool().query(
+      `INSERT INTO device_alert (id, device_id, kind, detail, raised_at, cleared_at)
+       VALUES ($1, $2, 'no_credentials', $3::jsonb, $4::timestamptz, $5::timestamptz)`,
+      [
+        'DALF-T31E-CLEARED',
+        d1.id,
+        JSON.stringify({ kind: 'no_credentials', device_pull_id: 'T31E-PULL-D1-OK', since: new Date(now - 48 * HOUR).toISOString() }),
+        new Date(now - 24 * HOUR).toISOString(),
+        new Date(now - 3 * HOUR).toISOString(),
+      ],
+    )
+  }
   const insertPull = async (id: string, deviceId: string, status: 'succeeded' | 'failed', agoMs: number) => {
     const at = new Date(now - agoMs).toISOString()
     await ownerPool().query(
@@ -455,7 +498,126 @@ async function seedPullsWorld(app: TestApp, now: number): Promise<{ d1: string; 
   const pulled = await agent.post(`/api/devices/${d2.id}/pull`).send({})
   expect(pulled.status, `the landed pull route: ${pulled.text}`).toBe(201)
   expect((pulled.body as DevicePullRow).status).toBe('skipped_no_credentials')
-  return { d1: d1.id, d2: d2.id, d3: d3.id }
+  return { d1: d1.id, d2: d2.id, d3: d3.id, siteA: org.siteId, siteB }
+}
+
+/* ------------------------------------------------ worlds added after review C (P3-T31) */
+
+/**
+ * A `punch_pair` in the SECOND legal entity naming entity 1's one UNPAIRED punch as its
+ * `in_event_id`. `punch_pair.legal_entity_id` (0300:292) carries no composite FK to the
+ * event's entity, so the row is representable — and an unscoped pairing subquery would read
+ * the entity-1 punch as paired (T27's blocker pattern, now on `punch_pair`). Returns the pair
+ * id so the case can delete it (owner-privileged) before `second.cleanup()`.
+ */
+async function seedForeignPairOnUnpaired(secondEntityId: string): Promise<string> {
+  const { rows } = await ownerPool().query<{ id: string; punched_at: Date }>(
+    `SELECT id, punched_at FROM punch_event WHERE raw_badge = 'T31E-K' AND punched_at = $1::timestamptz`,
+    [amman('2026-08-05', '07:00')],
+  )
+  const unpaired = rows[0]
+  if (!unpaired) throw new Error('seedForeignPairOnUnpaired: the pairing world has no 05 Aug 07:00 punch')
+  const id = 'PPRF-T31E-FOREIGN-PAIR-0001'
+  await ownerPool().query(
+    `INSERT INTO punch_pair (id, legal_entity_id, in_event_id, in_event_punched_at, in_at, entry_date, pairing_method)
+     VALUES ($1, $2, $3, $4, $4, '2026-08-05'::date, 'state_machine')`,
+    [id, secondEntityId, unpaired.id, unpaired.punched_at],
+  )
+  return id
+}
+
+/**
+ * The Amman period boundary: one quarantined punch at `2026-08-31T22:00:00Z` (1 Sep 01:00 in
+ * Amman — SEPTEMBER) and one at `2026-07-31T21:30:00Z` (1 Aug 00:30 in Amman — AUGUST). A
+ * UTC-bounded read puts both in the wrong month.
+ */
+async function seedBoundaryWorld(): Promise<void> {
+  const device = await ensureDeviceFixture('T31E-DEV-B')
+  const batch = await seedImportBatchFixture({ deviceId: device.id })
+  await seedPunchEventsFixture(batch.id, [
+    { deviceSerial: 'T31E-DEV-B', rawBadge: 'T31E-B1', punchedAt: '2026-08-31T22:00:00Z', punchState: 'check_in' as const, resolutionStatus: 'quarantined' as const, resolutionReason: 'unknown_badge' as const },
+    { deviceSerial: 'T31E-DEV-B', rawBadge: 'T31E-B1', punchedAt: '2026-07-31T21:30:00Z', punchState: 'check_out' as const, resolutionStatus: 'quarantined' as const, resolutionReason: 'unknown_badge' as const },
+  ])
+}
+
+/**
+ * The `0.9900` boundary. `'ninety_nine'`: 100 resolved kept punches, 49 closed pairs (98
+ * punches) plus ONE OPEN pair naming the 99th punch as its in (an in with no out yet is a
+ * paired punch — `punch_pair.out_event_id` is nullable, 0300:297) → 99/100 = `'0.9900'`,
+ * `meets_target true` (`>=`). `'ninety_eight'`: 99 punches, 49 closed pairs → 98/99 =
+ * 0.989898… → `'0.9898'`, false — one punch short of the target, and TRUNCATION keeps it
+ * short (rounding half-up would still say 0.9899, also short; the kill is on `>` vs `>=`).
+ */
+async function seedRateWorld(variant: 'ninety_nine' | 'ninety_eight'): Promise<void> {
+  const serial = variant === 'ninety_nine' ? 'T31E-DEV-R9' : 'T31E-DEV-R8'
+  const device = await ensureDeviceFixture(serial)
+  const batch = await seedImportBatchFixture({ deviceId: device.id })
+  const total = variant === 'ninety_nine' ? 100 : 99
+  const rows = []
+  for (let index = 0; index < total; index += 1) {
+    const day = Math.floor(index / 2)
+    const date = `2026-08-${String((day % 28) + 1).padStart(2, '0')}`
+    const badge = `${serial}-B${Math.floor(day / 28)}`
+    rows.push({
+      deviceSerial: serial,
+      rawBadge: badge,
+      punchedAt: amman(date, index % 2 === 0 ? '07:00' : '15:00'),
+      punchState: index % 2 === 0 ? ('check_in' as const) : ('check_out' as const),
+      resolutionStatus: 'resolved' as const,
+      resolutionReason: 'matched_identifier' as const,
+    })
+  }
+  const seeded = await seedPunchEventsFixture(batch.id, rows)
+  expect(seeded.events, `${total} distinct natural keys`).toHaveLength(total)
+  for (let pair = 0; pair < 49; pair += 1) {
+    const inEvent = seeded.events[pair * 2]
+    const outEvent = seeded.events[pair * 2 + 1]
+    if (!inEvent || !outEvent) throw new Error('seedRateWorld: fewer events than expected')
+    await seedPunchPairFixture({
+      inEventId: inEvent.id,
+      inEventPunchedAt: inEvent.punchedAt,
+      outEventId: outEvent.id,
+      outEventPunchedAt: outEvent.punchedAt,
+      inAt: inEvent.punchedAt,
+      outAt: outEvent.punchedAt,
+      entryDate: inEvent.punchedAt.slice(0, 10),
+      importBatchId: batch.id,
+    })
+  }
+  if (variant === 'ninety_nine') {
+    const open = seeded.events[98]
+    if (!open) throw new Error('seedRateWorld: no 99th event')
+    await seedPunchPairFixture({
+      inEventId: open.id,
+      inEventPunchedAt: open.punchedAt,
+      inAt: open.punchedAt,
+      outAt: null,
+      entryDate: open.punchedAt.slice(0, 10),
+      importBatchId: batch.id,
+    })
+  }
+}
+
+/**
+ * Twenty batches inside the window with durations 0, 10, 20, … 190 s (the first has no
+ * action → 0). Nearest rank: p50 = the `ceil(0.5 × 20)` = 10th ascending = 90; p95 = the
+ * `ceil(0.95 × 20)` = 19th = 180; max = 190 — so `p95` and `max` DIFFER, which the three-batch
+ * world cannot show (`ceil(0.95 × 3)` = 3 = max).
+ */
+async function seedTwentyBatchesWorld(now: number): Promise<void> {
+  const device = await ensureDeviceFixture('T31E-DEV-20')
+  for (let index = 0; index < 20; index += 1) {
+    const batch = await seedImportBatchFixture({ deviceId: device.id, status: 'completed', insertedCount: 1 })
+    const importedAt = new Date(now - (index + 1) * 60_000).toISOString()
+    await ownerPool().query('UPDATE import_batch SET imported_at = $2::timestamptz WHERE id = $1', [batch.id, importedAt])
+    if (index > 0) {
+      const action = await seedCleaningActionFixture({ importBatchId: batch.id, rule: 'orphan', action: 'queued' })
+      await ownerPool().query('UPDATE cleaning_action SET at = $2::timestamptz WHERE id = $1', [
+        action.id,
+        new Date(now - (index + 1) * 60_000 + index * 10_000).toISOString(),
+      ])
+    }
+  }
 }
 
 /* -------------------------------------------------------------------------- specs */
@@ -726,7 +888,8 @@ describe('GET /api/metrics/attendance — P3-T31 (PD-179, PD-217; device.ts:780-
       assertSanity(own, [200])
       expect(own.status, own.text).toBe(200)
       expect((own.body as Body).queue.totals.open_items).toBe(4)
-      expect((own.body as Body).imports.batches).toBe(3)
+      // 3 from seedImportsWorld + the pairing world's own batch (imported now) = 4 in the window.
+      expect((own.body as Body).imports.batches).toBe(4)
       expect((own.body as Body).device_pulls.pulls).toBe(3)
       const ownAugust = await control.agent.get(`/api/metrics/attendance?period=${AUGUST}`)
       expect((ownAugust.body as Body).pairing.punches).toBe(7)
@@ -745,6 +908,178 @@ describe('GET /api/metrics/attendance — P3-T31 (PD-179, PD-217; device.ts:780-
       const august = await agent.get(`/api/metrics/attendance?period=${AUGUST}`)
       expect((august.body as Body).pairing.punches).toBe(0)
       expect((august.body as Body).quarantine.quarantined_punches).toBe(0)
+    })
+  })
+
+  describe('strengthened after review C (P3-T31) — the survivors, killed', () => {
+    let second: SecondLegalEntity | undefined
+    let foreignPairId: string | undefined
+
+    afterAll(async () => {
+      if (foreignPairId) await ownerPool().query('DELETE FROM punch_pair WHERE id = $1', [foreignPairId])
+      await second?.cleanup()
+    })
+
+    it("a punch_pair in a SECOND entity naming entity 1's unpaired punch does not pair it — the pairing subquery scopes punch_pair on its own legal_entity_id (T27's blocker pattern)", async () => {
+      await seedPairingWorld()
+      const { agent } = await app.asStaff()
+      // POSITIVE CONTROL: the world reads 7 / 6 / 1 before the foreign row exists.
+      const before = await agent.get(`/api/metrics/attendance?period=${AUGUST}`)
+      expect(before.status, before.text).toBe(200)
+      expect((before.body as Body).pairing).toMatchObject({ punches: 7, paired_punches: 6, unpaired_punches: 1 })
+
+      second = await seedSecondLegalEntity()
+      foreignPairId = await seedForeignPairOnUnpaired(second.id)
+      const after = await agent.get(`/api/metrics/attendance?period=${AUGUST}`)
+      expect(after.status, after.text).toBe(200)
+      expect((after.body as Body).pairing, 'a foreign pair is not this entity\'s pairing').toMatchObject({
+        punches: 7,
+        paired_punches: 6,
+        unpaired_punches: 1,
+        paired_rate: '0.8571',
+      })
+    })
+
+    it('overdue counts every UNRESOLVED item past due_at (a deferred item too), blocking_close only OPEN ones, oldest_age only OPEN ones, and two kinds come in QUEUE_KINDS order', async () => {
+      const world = await seedQueueWorld({ reviewC: true })
+      const { agent } = await app.asStaff()
+      const response = await agent.get(`/api/metrics/attendance?period=${world.period}`)
+      assertSanity(response, [200])
+      expect(response.status, response.text).toBe(200)
+      const body = response.body as Body
+
+      expect(body.queue.total_row_count).toBe(2)
+      expect(body.queue.rows.map((row) => row.kind), 'QUEUE_KINDS order: unpaired_punch before over_16h_person_day (enums.ts:198-203)').toEqual([
+        'unpaired_punch',
+        'over_16h_person_day',
+      ])
+      const k1 = body.queue.rows[1]
+      expect(k1?.open).toBe(4)
+      expect(k1?.deferred).toBe(1)
+      expect(k1?.escalated).toBe(1)
+      expect(k1?.overdue, 'two open past due + the DEFERRED one past due (PD-333: unresolved)').toBe(3)
+      expect(k1?.blocking_close, 'the escalated item carries blocks_close and is NOT open').toBe(1)
+      expect(k1?.ages).toEqual({ under_24h: 1, from_24h_to_48h: 1, from_48h_to_72h: 0, over_72h: 2 })
+      // The deferred item is 200 h old and the 2025 open item is older still — oldest_age is the
+      // 2025 OPEN item's, not something in between; pinned by the same ±120 s window.
+      const expectedOldest = Math.floor((Date.parse(body.generated_at) - Date.parse(OLD_DETECTED_AT)) / 1000)
+      expect(k1?.oldest_age?.seconds).toBeGreaterThanOrEqual(expectedOldest - 120)
+      expect(k1?.oldest_age?.seconds).toBeLessThanOrEqual(expectedOldest + 120)
+      expect(body.queue.rows[0]).toMatchObject({ kind: 'unpaired_punch', open: 1, overdue: 0, blocking_close: 0 })
+      expect(body.queue.totals).toEqual({
+        open_items: 5,
+        overdue_items: 3,
+        blocking_close: 1,
+        ages: { under_24h: 2, from_24h_to_48h: 1, from_48h_to_72h: 0, over_72h: 2 },
+      })
+
+      // ?site=A: the oldest item at A is the 200 h DEFERRED one — oldest_age must be the oldest
+      // OPEN one (30 h), never the deferred.
+      const bySite = await agent.get(`/api/metrics/attendance?period=${world.period}&site=${world.siteA}`)
+      expect(bySite.status, bySite.text).toBe(200)
+      const siteK1 = (bySite.body as Body).queue.rows.find((row) => row.kind === 'over_16h_person_day')
+      expect(siteK1?.overdue).toBe(3)
+      expect(siteK1?.oldest_age?.seconds).toBeGreaterThanOrEqual(30 * 3600 - 120)
+      expect(siteK1?.oldest_age?.seconds, 'oldest OPEN, not the 200 h deferred item').toBeLessThanOrEqual(30 * 3600 + 120)
+    })
+
+    it('?site= narrows the pull counters through device.site_id while the silence counters and open_alerts_by_kind stay entity-wide; a CLEARED alert is not open', async () => {
+      const now = Date.now()
+      const world = await seedPullsWorld(app, now, { d2AtOtherSite: true })
+      const { agent } = await app.asStaff()
+      const all = await agent.get(`/api/metrics/attendance?period=${AUGUST}`)
+      expect(all.status, all.text).toBe(200)
+      const allBody = all.body as Body
+      expect(allBody.device_pulls.pulls).toBe(3)
+      expect(allBody.device_pulls.devices_polled).toBe(2)
+      expect(allBody.device_pulls.open_alerts_by_kind, 'the cleared no_credentials alert on D1 is not open').toEqual({
+        ...zeroRecord(DEVICE_ALERT_KINDS),
+        no_credentials: 1,
+      })
+
+      const bySite = await agent.get(`/api/metrics/attendance?period=${AUGUST}&site=${world.siteA}`)
+      expect(bySite.status, bySite.text).toBe(200)
+      const siteBody = bySite.body as Body
+      expect(siteBody.device_pulls.pulls, "D1's two pulls only — D2 sits at the other site").toBe(2)
+      expect(siteBody.device_pulls.devices_polled).toBe(1)
+      expect(siteBody.device_pulls.by_status).toEqual({ ...zeroRecord(DEVICE_PULL_STATUSES), succeeded: 1, failed: 1 })
+      expect(siteBody.device_pulls.devices_awaiting_credentials, 'entity-wide, in step with T-12').toBe(allBody.device_pulls.devices_awaiting_credentials)
+      expect(siteBody.device_pulls.devices_never_succeeded).toBe(allBody.device_pulls.devices_never_succeeded)
+      expect(siteBody.device_pulls.devices_breaching_silent_hours).toBe(allBody.device_pulls.devices_breaching_silent_hours)
+      expect(siteBody.device_pulls.open_alerts_by_kind).toEqual(allBody.device_pulls.open_alerts_by_kind)
+    })
+
+    it('oldest_first_seen_at is over the QUARANTINED punches only — an older foreign-candidate punch does not move it', async () => {
+      const world = await seedQuarantineWorld()
+      // The foreign-candidate punch now predates every quarantined one (the SUBJECT column).
+      await ownerPool().query(`UPDATE punch_event SET created_at = $1::timestamptz WHERE raw_badge = 'T31E-F1'`, [
+        new Date(Date.parse(world.oldestCreatedAt) - 24 * HOUR).toISOString(),
+      ])
+      const { agent } = await app.asStaff()
+      const response = await agent.get(`/api/metrics/attendance?period=${AUGUST}`)
+      expect(response.status, response.text).toBe(200)
+      expect(Date.parse((response.body as Body).quarantine.oldest_first_seen_at ?? '')).toBe(Date.parse(world.oldestCreatedAt))
+    })
+
+    it('the period bounds are Asia/Amman: 31 Aug 22:00Z is September, 31 Jul 21:30Z is August', async () => {
+      await seedBoundaryWorld()
+      const { agent } = await app.asStaff()
+      const august = await agent.get(`/api/metrics/attendance?period=${AUGUST}`)
+      expect(august.status, august.text).toBe(200)
+      expect((august.body as Body).quarantine.quarantined_punches, 'the 1 Aug 00:30 Amman punch only').toBe(1)
+      const september = await agent.get('/api/metrics/attendance?period=2026-09')
+      expect((september.body as Body).quarantine.quarantined_punches, 'the 1 Sep 01:00 Amman punch').toBe(1)
+      const july = await agent.get('/api/metrics/attendance?period=2026-07')
+      expect((july.body as Body).quarantine.quarantined_punches).toBe(0)
+    })
+
+    it('the 0.9900 boundary: 99 of 100 (one OPEN pair) meets the target; 98 of 99 → 0.9898 does not', async () => {
+      await seedRateWorld('ninety_nine')
+      const { agent } = await app.asStaff()
+      const nine = await agent.get(`/api/metrics/attendance?period=${AUGUST}`)
+      expect(nine.status, nine.text).toBe(200)
+      expect((nine.body as Body).pairing).toEqual({
+        punches: 100,
+        paired_punches: 99,
+        unpaired_punches: 1,
+        paired_rate: '0.9900',
+        target_rate: PAIRED_RATE_TARGET,
+        meets_target: true,
+      })
+    })
+
+    it('98 of 99 → 0.9898 truncated, meets_target false', async () => {
+      await seedRateWorld('ninety_eight')
+      const { agent } = await app.asStaff()
+      const eight = await agent.get(`/api/metrics/attendance?period=${AUGUST}`)
+      expect(eight.status, eight.text).toBe(200)
+      expect((eight.body as Body).pairing).toEqual({
+        punches: 99,
+        paired_punches: 98,
+        unpaired_punches: 1,
+        paired_rate: '0.9898',
+        target_rate: PAIRED_RATE_TARGET,
+        meets_target: false,
+      })
+    })
+
+    it('twenty batches: p50 = the 10th ascending (90), p95 = the 19th (180), max 190 — nearest rank, and p95 ≠ max', async () => {
+      const now = Date.now()
+      await seedTwentyBatchesWorld(now)
+      const { agent } = await app.asStaff()
+      const response = await agent.get(`/api/metrics/attendance?period=${AUGUST}`)
+      expect(response.status, response.text).toBe(200)
+      const body = response.body as Body
+      expect(body.imports.batches).toBe(20)
+      expect(body.imports.punches_ingested).toBe(20)
+      expect(body.imports.duration).toEqual({ p50: { seconds: 90 }, p95: { seconds: 180 }, max: { seconds: 190 } })
+    })
+
+    it('trace_id is a ulid', async () => {
+      const { agent } = await app.asStaff()
+      const response = await agent.get(`/api/metrics/attendance?period=${AUGUST}`)
+      expect(response.status, response.text).toBe(200)
+      expect((response.body as Body).trace_id).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/)
     })
   })
 
