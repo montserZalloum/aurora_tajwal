@@ -14,6 +14,7 @@
 
 import type {
   DailySheetPrintView,
+  DailySheetRow,
   ListDailySheetsQuery,
   ListDailySheetsResponse,
   SignSheetInput,
@@ -59,13 +60,26 @@ export interface SyncService {
   status(ctx: ScopeContext, query: SyncStatusQuery): Promise<SyncStatusResponse>
 }
 
-/** T-2 and T-9 — the sheet a supervisor signs, and the view it prints from (0305, PD-145).
- *  NOT IMPLEMENTED (PD-179): `createDailySheetService()` throws whole, owed by P3-T26/T27,
- *  whose own falsifying specs land first. */
+/**
+ * T-2 and T-9 — the sheet a supervisor signs, and the view it prints from (0305, PD-145).
+ * P3-T27's, behind the orchestrator's three falsifiers (`test/gates/p3/daily-sheet-list`,
+ * `daily-sheet-print`, `daily-sheet-sign`); `createDailySheetService()` throws until the
+ * lane fills it in (PD-179).
+ *
+ * `list` MATERIALISES the (department, date) row when asked in T-2's exact shape — one
+ * department, one day — and is a pure read in every other shape (PD-323); it therefore
+ * takes the caller's `AuthService`-answerable scope and nothing else, and the writer is the
+ * service, never the controller. `sign` answers the UPDATED `DailySheetRow` — the shape
+ * `app/src/api/sheets.ts`'s `useSignSheet` has typed since P3-T15 (PD-326); it was declared
+ * here as the print view before any spec existed, and the spec, not the interface, decides
+ * (PD-159's rule applied to the tree's own draft). `sign` takes the `ScopeContext` too: the
+ * sheet is read by id under the caller's scope BEFORE anything is written, and
+ * `WriteContext` alone cannot scope a read (`replayOutbox`'s own widening, above).
+ */
 export interface DailySheetService {
   list(ctx: ScopeContext, query: ListDailySheetsQuery): Promise<ListDailySheetsResponse>
   print(id: string, ctx: ScopeContext): Promise<DailySheetPrintView>
-  sign(id: string, input: SignSheetInput, ctx: WriteContext): Promise<DailySheetPrintView>
+  sign(id: string, input: SignSheetInput, ctx: WriteContext, scope: ScopeContext): Promise<DailySheetRow>
 }
 
 export { createSyncService, createDailySheetService } from './sync.factories.js'

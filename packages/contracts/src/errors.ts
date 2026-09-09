@@ -294,6 +294,15 @@ export const DOMAIN_ERROR_CODES = {
    * the BODY was wrong, and the body is fine; a 404 would say the batch is not there.
    */
   ImportBatchNotRerunnable: 'ImportBatchNotRerunnable',
+  /**
+   * `POST /daily-sheets/{id}/sign` against a sheet that is no longer `open` — the supervisor
+   * (or, in phase 6, the client) has already signed it. 409 (PD-326), `details` =
+   * `{ daily_sheet_id, status, supervisor_signed_by }`. A signature is an INSTANT
+   * (`supervisor_signed_at`), so signing twice is not a no-op the way PD-252's second
+   * out-of-roster acceptance is: a second signature would move the moment the sheet was
+   * sealed, and the offline replay refuses the same condition with a `rejected` receipt.
+   */
+  DailySheetAlreadySigned: 'DailySheetAlreadySigned',
 } as const
 
 /**
