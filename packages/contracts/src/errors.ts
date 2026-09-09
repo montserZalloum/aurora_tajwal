@@ -303,6 +303,20 @@ export const DOMAIN_ERROR_CODES = {
    * sealed, and the offline replay refuses the same condition with a `rejected` receipt.
    */
   DailySheetAlreadySigned: 'DailySheetAlreadySigned',
+  /**
+   * `POST /devices` with a serial another device already carries. 409 (PD-329), `details` =
+   * `{ serial }` and nothing else: `device.serial` is UNIQUE across legal entities (0304:33), so
+   * the refusal says the sticker is taken and never which registry holds it. The schema cannot
+   * see the other rows, which is why this is a domain refusal and not a 422 (`device.ts:80-85`).
+   */
+  DeviceSerialExists: 'DeviceSerialExists',
+  /**
+   * `PUT /devices/{id}` or `POST /devices/{id}/retire` against a device already retired. 409
+   * (PD-329), `details` = `{ device_id, retired_at }`. INV-10: a retired device's row is evidence
+   * and leaves the editable registry; the contract's own remedy for a wrong device is «retired
+   * and re-enrolled» (`device.ts:136-144`), never edited in place.
+   */
+  DeviceRetired: 'DeviceRetired',
 } as const
 
 /**

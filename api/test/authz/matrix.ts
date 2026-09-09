@@ -292,6 +292,7 @@ export const PERMISSIONS = [
   'attendance.roster_mismatch.read',
   'attendance.signed_sheet.read',
   'attendance.sync_status.read',
+  'attendance.metrics.read',
 ] as const
 
 export type PermissionCode = (typeof PERMISSIONS)[number]
@@ -1336,6 +1337,16 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
   // unsent for three days" is part of answering when something was recorded.
   'attendance.sync_status.read': {
     super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  // `GET /metrics/attendance` (§7.7, P3-T31, PD-328). PRD §7.7's business metrics — open items
+  // by kind and age, quarantined badges, the paired rate against its target, import and pull
+  // counters — are the operations lead's dashboard and the auditor's evidence, not the field's:
+  // `site_supervisor` reads T-12's device health (above) and never this aggregate. PD-217 named
+  // the missing code; the orchestrator added it in T31's red commit, never a lane (PD-187).
+  'attendance.metrics.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
     internal_auditor: A, data_entry: D,
   },

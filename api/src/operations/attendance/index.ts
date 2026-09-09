@@ -542,6 +542,11 @@ export interface TravelMatrixService {
  * `tasks.md`, and the doc block that explained it moved with it.
  */
 export { escalateOverdueQueueItems } from './queues/escalation.job.js'
+/** §2.16's silent-alert half (P3-T31, PD-332): raises one `silent` alert per breaching polled
+ *  device and clears the ones no longer breaching, at `asOf`. No scheduler (PD-278) and no HTTP
+ *  route — `device-silence-reconcile.spec.ts` calls it here, as `queue-sla-escalation` calls
+ *  the escalation job. Throws `owedBy` until the T31 lane fills it in. */
+export { reconcileDeviceSilence } from './devices/silence.job.js'
 export { otPolicyReport } from './authorisation/policy-report.js'
 
 /**
