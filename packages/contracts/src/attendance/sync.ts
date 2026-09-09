@@ -660,7 +660,13 @@ export const syncStatusQuerySchema = z.strictObject({
   /** Only receipts at or after this instant — the tablet asks for what it missed rather
    *  than re-downloading a table that never deletes. */
   since: instantString.optional(),
-  limit: z.int().min(1).max(500).default(100),
+  /** PD-300 (extending PD-294): a URL carries only strings and `zodBody` does no coercion,
+   *  so the int coerces HERE, the same `z.preprocess` `covers_days` above uses — added by
+   *  P3-T27 before the route was registered. */
+  limit: z.preprocess(
+    (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v),
+    z.int().min(1).max(500).default(100),
+  ),
 })
 export type SyncStatusQuery = z.infer<typeof syncStatusQuerySchema>
 
@@ -815,10 +821,11 @@ export type ListDailySheetsResponse = {
  * One line of the printed sheet — the same four facts a `GridCell` carries (§2.12), plus
  * the from-to a piece of paper has room for and a grid cell does not.
  *
- * `hours` is INV-7's field: **`null` is no record and `"0.0"` is a recorded zero**. On paper
- * that distinction is the difference between «nobody checked» and «somebody checked and he
- * was not there», and a sheet that prints both as an empty cell is precisely the artefact
- * FR-ATT-7 exists to replace.
+ * `hours` is INV-7's field: **`null` is no record and `'0'` is a recorded zero** (the grid's
+ * Decimal rendering drops the trailing `.0`, PD-325). On paper that distinction is the
+ * difference between «nobody checked» and «somebody checked and he was not there», and a
+ * sheet that prints both as an empty cell is precisely the artefact FR-ATT-7 exists to
+ * replace.
  *
  * `basic`, `ot_authorised`, `ot_unauthorised`, `rest` and `holiday` are phase 4's split and
  * are `null` until it lands — rendered «—», never 0.

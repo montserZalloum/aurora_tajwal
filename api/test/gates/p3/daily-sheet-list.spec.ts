@@ -47,9 +47,11 @@ import {
  *      (`T02DailySheet.tsx:53-54`, `:467-470` posts to `/daily-sheets/${sheet.id}/sign`). The
  *      ONE shape that materialises the row is T-2's own — exactly `?department=&date=`, nothing
  *      else on the query — as a session holding `attendance.attendance_record.manage`. Every
- *      other shape is a pure read, and a `signed_sheet.read`-only reader never mints a sheet.
- *      Proved by counting the table before and after, and by the second identical request
- *      handing back the SAME id.
+ *      other shape is a pure read — INCLUDING the schema-valid `?department=&site=&date=`,
+ *      which names the same department and day with one extra key and must still mint
+ *      nothing («that exact shape») — and a `signed_sheet.read`-only reader never mints a
+ *      sheet. Proved by counting the table before and after, and by the second identical
+ *      request handing back the SAME id.
  *   2. **Order (PD-324):** `sheet_date DESC, site.name_ar, department.name_ar, id`. T-9
  *      auto-picks `rows[0]` for the day (`T09SignedSheet.tsx:129`), so the first sheet of a day
  *      must be deterministic. The fixture builds a second site whose `name_ar` sorts BEFORE the
@@ -69,6 +71,22 @@ import {
  *      the department whose `subject_ref.entry_date` is the day (an item on another day, in
  *      another department, or resolved does not count); `signed_offline` ⇔ an `applied`
  *      `sheet_sign` receipt names the sheet. Every subset total is distinct.
+ *      **Strengthened after review (P3-T27, wave 3):** every one of the four numbers is a
+ *      correlated subquery over ANOTHER table (`employment_contract`, `attendance_record`,
+ *      `review_queue_item`), and each of those carries its OWN `legal_entity_id` — the grid
+ *      scopes every one of them (`grid.service.ts:150-165` on `ec.legal_entity_id`,
+ *      `:334-356` on `ar.legal_entity_id`), and the print path of this same task does too. A
+ *      subquery keyed on `ds.department_id` alone counts a contract, a record or a queue item
+ *      that sits in ANOTHER entity while naming this department (nothing in the schema forbids
+ *      it: no composite FK ties `employment_contract.legal_entity_id` to its department's, and
+ *      `contract.repository.ts` never binds the column at all). The card would then say one
+ *      headcount and the printed sheet another. Guarded by moving one contract, its record and
+ *      one queue item to a second legal entity and pinning the entity-1 numbers without them.
+ *      Also: a `rejected` `sheet_sign` receipt must NOT make `signed_offline` true; a
+ *      `deferred` and an `escalated` item both count as unresolved; the ENDED contract's own
+ *      record on the day (a row the fixture can write — it checks no effectivity) is out of
+ *      `headcount`, `actual` AND `exception_count`; the untouched row columns come off the row
+ *      (a `note` set by hand must come back), never hard-coded null.
  *   4. **INV-9 (`totals` over the whole filtered set)**, all four `by_status` keys always.
  *   5. **The guard is the two-code form (PD-322):** `attendance.attendance_record.manage` (T-2,
  *      `matrix.ts:1247`) OR `attendance.signed_sheet.read` (T-9, `matrix.ts:1329`). Proved by a
@@ -210,6 +228,19 @@ async function seedOrderSheets(world: OrderWorld): Promise<Map<string, string>> 
   await seed('A@BEFORE', DEPT_A_ID, world.org.siteId, DAY_BEFORE, 'locked')
   await seed('B@START', DEPT_B_ID, world.org.siteId, DAY_RANGE_START, 'client_signed')
   await seed('A@OUTSIDE', DEPT_A_ID, world.org.siteId, DAY_OUTSIDE, 'open')
+  // THE ID ORDER OPPOSES THE NAME ORDER on DAY in site A (kill pass, P3-T27): the fixture's
+  // digest ids happened to sort «بوابة الحفر» before «مكتب الموقع» on their own, so an
+  // implementation that DROPPED `department_name_ar` from the ORDER BY and fell through to
+  // `id` stayed green (NOT KILLED in the first pass). A's sheet id is now pinned to sort
+  // FIRST among the three, B's and B2's after it in that order — so only the name key puts
+  // A last. `daily_sheet.id` has no dependent row here (no receipt names these sheets).
+  const pin = async (key: string, id: string) => {
+    await ownerPool().query('UPDATE daily_sheet SET id = $2 WHERE id = $1', [ids.get(key), id])
+    ids.set(key, id)
+  }
+  await pin('A@DAY', 'T27LSHEET0A000000000000001')
+  await pin('B@DAY', 'T27LSHEET0B000000000000001')
+  await pin('B2@DAY', 'T27LSHEET0B000000000000002')
   return ids
 }
 
@@ -726,6 +757,192 @@ describe('GET /api/daily-sheets — P3-T27 (PD-179; sync.ts:727-812; PD-322, PD-
       } finally {
         await second?.cleanup()
       }
+    })
+  })
+
+  describe('strengthened after review — the survivors the three reviewers named (P3-T27 wave 3)', () => {
+    it('the four read-time numbers are ENTITY-SCOPED on their own tables: a contract, its record and a queue item moved to a second legal entity vanish from entity 1\'s card (grid.service.ts:150-165, :334-356)', async () => {
+      let second: SecondLegalEntity | null = null
+      const org = await seedOrgFixture()
+      const departmentId = org.openDepartmentId
+      const c1 = await seedContractFixture({ n: 1, siteId: org.siteId, departmentId })
+      const c2 = await seedContractFixture({ n: 2, siteId: org.siteId, departmentId })
+      await seedRosterCoverFixture({ contractIds: [c1.id, c2.id], period: PERIOD, hours: 8 })
+      await seedAttendanceRecordFixture({ employmentContractId: c1.id, departmentId, entryDate: DAY, deviceSeconds: 28_800, payableSeconds: 28_800 })
+      const r2 = await seedAttendanceRecordFixture({ employmentContractId: c2.id, departmentId, entryDate: DAY, deviceSeconds: 10_000, payableSeconds: 10_000 })
+      // c2's record is an EXCEPTION (a correction) and c2's man has an open item on the day —
+      // so `exception_count` and `open_queue_item_count` both move when c2 leaves the entity.
+      await seedAttendanceAdjustmentFixture({ attendanceRecordId: r2.id, kind: 'correction', fromSeconds: 10_000, toSeconds: 10_000 })
+      const stayingItem = await seedReviewQueueItemFixture({
+        kind: 'over_16h_person_day',
+        subjectRef: { person_id: c1.personId, entry_date: DAY },
+        siteId: org.siteId,
+        departmentId,
+        personId: c1.personId,
+      })
+      const movingItem = await seedReviewQueueItemFixture({
+        kind: 'over_16h_person_day',
+        subjectRef: { person_id: c2.personId, entry_date: DAY },
+        siteId: org.siteId,
+        departmentId,
+        personId: c2.personId,
+      })
+      await seedDailySheetFixture({ departmentId, siteId: org.siteId, sheetDate: DAY })
+      const { agent } = await app.asStaff()
+
+      // POSITIVE CONTROL: with everything in entity 1 the card counts both men.
+      const control = await agent.get(`/api/daily-sheets?department=${departmentId}&date=${DAY}`)
+      assertSanity(control, [200])
+      const controlRow = (control.body as ListDailySheetsResponse).rows[0] as DailySheetListRow
+      expect([controlRow.headcount, controlRow.actual.seconds, controlRow.exception_count, controlRow.open_queue_item_count]).toEqual([2, 38_800, 1, 2])
+
+      try {
+        second = await seedSecondLegalEntity()
+        // The subject rows move — the department they NAME stays in entity 1. The schema
+        // permits exactly this (no composite FK on the department's entity), and the tenancy
+        // fixture's own idiom is the same UPDATE (`support/app.ts`, `asStaffOf`).
+        await ownerPool().query('UPDATE employment_contract SET legal_entity_id = $2 WHERE id = $1', [c2.id, second.id])
+        await ownerPool().query('UPDATE attendance_record SET legal_entity_id = $2 WHERE id = $1', [r2.id, second.id])
+        await ownerPool().query('UPDATE review_queue_item SET legal_entity_id = $2 WHERE id = $1', [movingItem.id, second.id])
+
+        const response = await agent.get(`/api/daily-sheets?department=${departmentId}&date=${DAY}`)
+        assertSanity(response, [200])
+        const body = response.body as ListDailySheetsResponse
+        const row = body.rows[0] as DailySheetListRow
+        expect(row.headcount, 'c2 now sits in another entity — the grid would not list it, the card must not count it').toBe(1)
+        expect(row.actual, 'only c1\'s 28 800 — never the foreign record\'s 10 000').toEqual({ seconds: 28_800 })
+        expect(row.exception_count, 'the correction is the foreign record\'s').toBe(0)
+        expect(row.open_queue_item_count, `${stayingItem.id} stays; ${movingItem.id} left`).toBe(1)
+        expect(body.totals).toEqual({
+          by_status: { ...ZERO_BY_STATUS, open: 1 },
+          headcount: 1,
+          actual: { seconds: 28_800 },
+          exception_count: 0,
+        })
+      } finally {
+        // Moved BACK before `cleanup()`: every one of these tables carries
+        // `legal_entity_id REFERENCES legal_entity(id)` with no ON DELETE action, and
+        // `legal_entity` is the one table truncation never empties — a row left in entity 2
+        // makes the entity undeletable and leaks into every file after this one.
+        await ownerPool().query('UPDATE review_queue_item SET legal_entity_id = default_legal_entity_id() WHERE id = $1', [movingItem.id])
+        await ownerPool().query('UPDATE attendance_record SET legal_entity_id = default_legal_entity_id() WHERE id = $1', [r2.id])
+        await ownerPool().query('UPDATE employment_contract SET legal_entity_id = default_legal_entity_id() WHERE id = $1', [c2.id])
+        await second?.cleanup()
+      }
+    })
+
+    it('`signed_offline` needs an APPLIED sheet_sign receipt — a `rejected` one naming the sheet leaves it false', async () => {
+      const org = await seedOrgFixture()
+      const departmentId = org.openDepartmentId
+      const sheet = await seedDailySheetFixture({ departmentId, siteId: org.siteId, sheetDate: DAY })
+      const device = await ensureSyncDeviceClientFixture({ siteId: org.siteId, departmentId })
+      // `sync_outbox_receipt_rejected_has_reason` (0305:194-195) wants the reason;
+      // `target_matches_kind` lets a `sheet_sign` receipt name a sheet whatever its result.
+      await ownerPool().query(
+        `INSERT INTO sync_outbox_receipt
+           (idempotency_key, device_client_id, command_kind, result, daily_sheet_id, captured_at, rejection_reason)
+         VALUES ('p3-t27-list-sheet-sign-rejected-1', $1, 'sheet_sign', 'rejected', $2, $3::timestamptz, 'already signed')`,
+        [device.id, sheet.id, `${DAY}T18:05:00+03:00`],
+      )
+      const { agent } = await app.asStaff()
+      const before = await agent.get(`/api/daily-sheets?department=${departmentId}&date=${DAY}`)
+      assertSanity(before, [200])
+      expect(((before.body as ListDailySheetsResponse).rows[0] as DailySheetListRow).signed_offline, 'a refused signature is not a signature').toBe(false)
+
+      await ownerPool().query(
+        `INSERT INTO sync_outbox_receipt
+           (idempotency_key, device_client_id, command_kind, applied_at, result, daily_sheet_id, captured_at)
+         VALUES ('p3-t27-list-sheet-sign-applied-2', $1, 'sheet_sign', now(), 'applied', $2, $3::timestamptz)`,
+        [device.id, sheet.id, `${DAY}T18:06:00+03:00`],
+      )
+      const after = await agent.get(`/api/daily-sheets?department=${departmentId}&date=${DAY}`)
+      assertSanity(after, [200])
+      expect(((after.body as ListDailySheetsResponse).rows[0] as DailySheetListRow).signed_offline).toBe(true)
+    })
+
+    it('`open_queue_item_count` counts every UNRESOLVED status — open, deferred AND escalated — and not a resolved one', async () => {
+      const org = await seedOrgFixture()
+      const departmentId = org.openDepartmentId
+      const men = await Promise.all([1, 2, 3, 4].map((n) => seedContractFixture({ n, siteId: org.siteId, departmentId })))
+      const [openMan, deferredMan, escalatedMan, resolvedMan] = men as [typeof men[0], typeof men[0], typeof men[0], typeof men[0]]
+      // Four distinct subjects: the partial UNIQUE (0302:133-135) is `(kind, subject_key) WHERE
+      // status <> 'resolved'`, so one man could not hold an open AND a deferred item at once.
+      const item = (man: typeof openMan, status: 'open' | 'deferred' | 'escalated' | 'resolved') =>
+        seedReviewQueueItemFixture({
+          kind: 'over_16h_person_day',
+          subjectRef: { person_id: man.personId, entry_date: DAY },
+          siteId: org.siteId,
+          departmentId,
+          personId: man.personId,
+          status,
+        })
+      await item(openMan, 'open')
+      await item(deferredMan, 'deferred')
+      await item(escalatedMan, 'escalated')
+      await item(resolvedMan, 'resolved')
+      await seedDailySheetFixture({ departmentId, siteId: org.siteId, sheetDate: DAY })
+
+      const { agent } = await app.asStaff()
+      const response = await agent.get(`/api/daily-sheets?department=${departmentId}&date=${DAY}`)
+      assertSanity(response, [200])
+      const row = (response.body as ListDailySheetsResponse).rows[0] as DailySheetListRow
+      expect(row.open_queue_item_count, 'open + deferred + escalated; a deferral does not close a question and an escalation raises it').toBe(3)
+    })
+
+    it('`?department=&site=&date=` — the same department and day with ONE extra key — is a pure read and materialises nothing (PD-323 a: «that exact shape»)', async () => {
+      const org = await seedOrgFixture()
+      const departmentId = org.openDepartmentId
+      const { agent } = await app.asStaff()
+      expect(await countSheets()).toBe(0)
+      const response = await agent.get(`/api/daily-sheets?department=${departmentId}&site=${org.siteId}&date=${DAY}`)
+      assertSanity(response, [200])
+      expect((response.body as ListDailySheetsResponse).rows).toEqual([])
+      expect(await countSheets(), 'schema-valid, and not T-2\'s shape — nothing is minted').toBe(0)
+    })
+
+    it('the row\'s untouched columns come off the row: a `note` set by hand comes back, `legal_entity_id` is the entity\'s, the phase-6 columns are the row\'s nulls', async () => {
+      const org = await seedOrgFixture()
+      const departmentId = org.openDepartmentId
+      const sheet = await seedDailySheetFixture({ departmentId, siteId: org.siteId, sheetDate: DAY })
+      await ownerPool().query("UPDATE daily_sheet SET note = 'ملاحظة على الكشف' WHERE id = $1", [sheet.id])
+      const { agent } = await app.asStaff()
+      const response = await agent.get(`/api/daily-sheets?department=${departmentId}&date=${DAY}`)
+      assertSanity(response, [200])
+      const row = (response.body as ListDailySheetsResponse).rows[0] as DailySheetListRow
+      expect(row.note, 'read off the row, never hard-coded null').toBe('ملاحظة على الكشف')
+      expect(row.legal_entity_id).toBe(org.legalEntityId)
+      expect(row.template_id).toBeNull()
+      expect(row.document_key).toBeNull()
+      expect(row.client_signed_by).toBeNull()
+      expect(row.client_signed_at).toBeNull()
+      expect(Object.keys(row).toSorted()).toEqual([
+        'actual', 'client_signed_at', 'client_signed_by', 'created_at', 'department_id', 'department_name_ar',
+        'document_key', 'exception_count', 'headcount', 'id', 'legal_entity_id', 'note', 'open_queue_item_count',
+        'sheet_date', 'signed_offline', 'site_id', 'site_name_ar', 'status', 'supervisor_signed_at',
+        'supervisor_signed_by', 'template_id', 'updated_at',
+      ])
+    })
+
+    it('a record on the ENDED contract (effective_to = the day) is out of headcount, actual AND exception_count — the population rule applies to every number, not only the count', async () => {
+      const org = await seedOrgFixture()
+      const departmentId = org.openDepartmentId
+      const c1 = await seedContractFixture({ n: 1, siteId: org.siteId, departmentId })
+      const ended = await seedContractFixture({ n: 2, siteId: org.siteId, departmentId, effectiveTo: DAY })
+      // BOTH contracts rostered, so the ended one's record is in roster and carries payable
+      // seconds the fixture may write (the payable layer's trigger refuses a hand UPDATE).
+      await seedRosterCoverFixture({ contractIds: [c1.id, ended.id], period: PERIOD, hours: 8 })
+      await seedAttendanceRecordFixture({ employmentContractId: c1.id, departmentId, entryDate: DAY, deviceSeconds: 28_800, payableSeconds: 28_800 })
+      // The fixture checks no effectivity, so the ended contract CAN carry a record on DAY;
+      // a `correction` makes it an exception too, so all three numbers would move if admitted.
+      const stray = await seedAttendanceRecordFixture({ employmentContractId: ended.id, departmentId, entryDate: DAY, deviceSeconds: 5_400, payableSeconds: 5_400 })
+      await seedAttendanceAdjustmentFixture({ attendanceRecordId: stray.id, kind: 'correction', fromSeconds: 5_400, toSeconds: 5_400 })
+      await seedDailySheetFixture({ departmentId, siteId: org.siteId, sheetDate: DAY })
+
+      const { agent } = await app.asStaff()
+      const response = await agent.get(`/api/daily-sheets?department=${departmentId}&date=${DAY}`)
+      assertSanity(response, [200])
+      const row = (response.body as ListDailySheetsResponse).rows[0] as DailySheetListRow
+      expect([row.headcount, row.actual.seconds, row.exception_count], 'c1 only; the ended contract\'s 5 400 s and its correction are nobody\'s on this sheet').toEqual([1, 28_800, 0])
     })
   })
 

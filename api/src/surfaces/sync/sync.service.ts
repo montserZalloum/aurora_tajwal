@@ -14,11 +14,13 @@ import {
   type SyncCommandInput,
   type SyncCommandKind,
   type SyncOutboxInput,
+  type SyncOutboxReceiptRow,
   type SyncOutboxReplayResponse,
   type SyncOutboxResult,
   type SyncReferenceDataQuery,
   type SyncReferenceSliceResponse,
   type SyncResult,
+  type SyncStatusQuery,
   type SyncStatusResponse,
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
@@ -38,6 +40,12 @@ import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
 import { createLocalVolumeObjectStore } from '../../platform/object-store/index.js'
 import { today } from '../../platform/time.js'
+import {
+  DailySheetAlreadySignedRefusal,
+  signDailySheetRow,
+  UnknownSignerRefusal,
+  type DailySheetDbRow,
+} from './daily-sheet.service.js'
 import type { SyncService } from './index.js'
 import { deriveDayKind, hoursOf, scopedByLegalEntity, sliceStaleness } from './sync-support.js'
 
@@ -189,6 +197,10 @@ type NewReceipt = {
   applied: boolean
   result: SyncResult
   attendanceRecordId: string | null
+  /** The `daily_sheet` an applied `sheet_sign` names (0305:201-206's own CHECK: a
+   *  `sheet_sign` receipt carries no `attendance_record_id`, every other kind carries no
+   *  `daily_sheet_id` — every OTHER command kind passes `null` here). */
+  dailySheetId: string | null
   conflictQueueItemId: string | null
   capturedAt: string
   referenceSliceId: string | null
@@ -204,10 +216,10 @@ async function insertReceipt(tx: Tx, input: NewReceipt): Promise<StoredReceiptRo
   const { rows } = await tx.query<StoredReceiptRow>(
     `INSERT INTO sync_outbox_receipt
        (idempotency_key, device_client_id, command_kind, applied_at, result,
-        conflict_queue_item_id, attendance_record_id, captured_at, reference_slice_id,
-        rejection_reason)
-     VALUES ($1, $2, $3, CASE WHEN $4::boolean THEN now() ELSE NULL END, $5, $6, $7,
-             $8::timestamptz, $9, $10)
+        conflict_queue_item_id, attendance_record_id, daily_sheet_id, captured_at,
+        reference_slice_id, rejection_reason)
+     VALUES ($1, $2, $3, CASE WHEN $4::boolean THEN now() ELSE NULL END, $5, $6, $7, $8,
+             $9::timestamptz, $10, $11)
      RETURNING ${RECEIPT_COLUMNS}`,
     [
       input.idempotencyKey,
@@ -217,6 +229,7 @@ async function insertReceipt(tx: Tx, input: NewReceipt): Promise<StoredReceiptRo
       input.result,
       input.conflictQueueItemId,
       input.attendanceRecordId,
+      input.dailySheetId,
       input.capturedAt,
       input.referenceSliceId,
       input.rejectionReason,
@@ -540,6 +553,7 @@ async function processManualEntry(
         applied: false,
         result: 'conflict_queued',
         attendanceRecordId: null,
+        dailySheetId: null,
         conflictQueueItemId: item.id,
         capturedAt: command.captured_at,
         referenceSliceId: command.reference_slice_id,
@@ -618,6 +632,7 @@ async function processManualEntry(
       applied: true,
       result: 'applied',
       attendanceRecordId: applied.recordId,
+      dailySheetId: null,
       conflictQueueItemId: null,
       capturedAt: command.captured_at,
       referenceSliceId: command.reference_slice_id,
@@ -655,6 +670,7 @@ async function processAdjustment(
         applied: false,
         result: 'conflict_queued',
         attendanceRecordId: null,
+        dailySheetId: null,
         conflictQueueItemId: item.id,
         capturedAt: command.captured_at,
         referenceSliceId: command.reference_slice_id,
@@ -712,6 +728,7 @@ async function processAdjustment(
       applied: true,
       result: 'applied',
       attendanceRecordId: applied.recordId,
+      dailySheetId: null,
       conflictQueueItemId: null,
       capturedAt: command.captured_at,
       referenceSliceId: command.reference_slice_id,
@@ -721,23 +738,121 @@ async function processAdjustment(
   })
 }
 
+/* -------------------------------------------------------------------------- sheet_sign */
+
+/**
+ * PD-323 b / PD-326's offline half — the OTHER act that may create a `daily_sheet` (list's
+ * creating READ, `daily-sheet.service.ts`, is the first). The slice is validated FIRST, the
+ * same way `processManualEntry`/`processAdjustment` validate it (`selectSliceGeneratedAt`,
+ * uncaught — a batch-level 404, not a `rejected` receipt). The department is then resolved
+ * under the DEVICE's legal entity (never the session's `ScopeContext`, which
+ * `dispatchCommand` does not carry at all) — an unknown or foreign department reads exactly
+ * the same way, `SyncCommandRejected`, nothing written. Once resolved, the row is
+ * created-or-found by `(department_id, sheet_date)` and locked, then `signDailySheetRow`
+ * (`daily-sheet.service.ts`) is the SAME signer the online route calls — one signer, two
+ * doors. Its two refusal classes are domain facts read successfully this transaction (a
+ * status, an absent account), never a failure to read one, so turning them into a permanent
+ * `rejected` receipt does not risk receipting a transient failure — the property item 1c's
+ * `SyncCommandRejected` exists to protect.
+ */
+async function processSheetSign(
+  command: Extract<SyncCommandInput, { kind: 'sheet_sign' }>,
+  device: DeviceInfo,
+  ctx: WriteContext,
+): Promise<SyncOutboxResult> {
+  return inTransaction(async (tx) => {
+    // The slice is a CLAIM the server checks the SAME way for every command kind
+    // (`processManualEntry`/`processAdjustment`'s own `selectSliceGeneratedAt`): an unknown
+    // `reference_slice_id`, or one issued to a DIFFERENT device, throws `NotFoundException`
+    // here — UNCAUGHT (the catch below recognises only the two signing refusals), so it
+    // propagates past `dispatchCommand` and out of `replayOutbox`'s loop entirely, answering
+    // 404 for the WHOLE batch exactly as the siblings do. Checked FIRST: without this, an
+    // unknown slice id reached `insertReceipt` below and failed on the FK instead (a 500),
+    // and a slice issued to another device was silently accepted — «the client does not get
+    // to assert its own freshness by naming a slice it was never given» applies here too.
+    await selectSliceGeneratedAt(tx, command.reference_slice_id, device.id, device.legalEntityId)
+
+    const { rows: departmentRows } = await tx.query<{ id: string; site_id: string }>(
+      'SELECT id, site_id FROM department WHERE id = $1 AND legal_entity_id = $2',
+      [command.department_id, device.legalEntityId],
+    )
+    const department = departmentRows[0]
+    if (!department) {
+      throw new SyncCommandRejected(`department ${command.department_id} does not exist`)
+    }
+
+    await tx.query(
+      `INSERT INTO daily_sheet (id, legal_entity_id, site_id, department_id, sheet_date, status)
+       VALUES ($1, $2, $3, $4, $5::date, 'open')
+       ON CONFLICT (department_id, sheet_date) DO NOTHING`,
+      [ulid(), device.legalEntityId, department.site_id, command.department_id, command.sheet_date],
+    )
+    const { rows: sheetRows } = await tx.query<DailySheetDbRow>(
+      `SELECT id, legal_entity_id, site_id, department_id, sheet_date::text AS sheet_date,
+              template_id, status, supervisor_signed_by, supervisor_signed_at,
+              client_signed_by, client_signed_at, document_key, note, created_at, updated_at
+         FROM daily_sheet WHERE department_id = $1 AND sheet_date = $2::date FOR UPDATE`,
+      [command.department_id, command.sheet_date],
+    )
+    const sheet = sheetRows[0]
+    if (!sheet) {
+      throw new Error(
+        `processSheetSign: daily_sheet (${command.department_id}, ${command.sheet_date}) ` +
+          'missing immediately after INSERT … ON CONFLICT DO NOTHING',
+      )
+    }
+
+    try {
+      const after = await signDailySheetRow(tx, sheet, command.payload, command.captured_at, device.legalEntityId, ctx)
+      const receipt = await insertReceipt(tx, {
+        idempotencyKey: command.idempotency_key,
+        deviceClientId: device.id,
+        commandKind: 'sheet_sign',
+        applied: true,
+        result: 'applied',
+        attendanceRecordId: null,
+        dailySheetId: after.id,
+        conflictQueueItemId: null,
+        capturedAt: command.captured_at,
+        referenceSliceId: command.reference_slice_id,
+        rejectionReason: null,
+      })
+      return replyFromReceipt(receipt)
+    } catch (error) {
+      if (error instanceof DailySheetAlreadySignedRefusal) {
+        throw new SyncCommandRejected(`daily_sheet ${sheet.id} is already ${error.details.status}`)
+      }
+      if (error instanceof UnknownSignerRefusal) {
+        throw new SyncCommandRejected(
+          `signed_by ${error.signedBy} does not name an active staff user_account in this legal entity`,
+        )
+      }
+      throw error
+    }
+  })
+}
+
 /* --------------------------------------------------------------------------- dispatch */
 
 /**
- * Item 1c's ENUMERATED SET, in full — thrown ONLY from a condition decidable from the
- * command's own already-validated shape, in memory, with no I/O in the decision itself, so
- * it can never fire on a transient failure:
+ * Item 1c's ENUMERATED SET, in full — thrown ONLY from a condition DECIDED (never merely
+ * attempted) this transaction, so it can never fire on a transient failure:
  *
  *   1. `processAdjustment` — a `to_seconds` (payable-target) correction. Deterministic:
- *      `command.payload.to_seconds !== undefined` is a pure shape check.
- *   2. `dispatchCommand` — a `sheet_sign` command. Deterministic: `command.kind ===
- *      'sheet_sign'` is a pure shape check; `createDailySheetService()` throwing (PD-179) is
- *      not IO either, it is "this feature does not exist yet."
+ *      `command.payload.to_seconds !== undefined` is a pure shape check, no I/O at all.
+ *   2. `processSheetSign` (PD-326) — an unknown/foreign department (a successfully-answered
+ *      scoped read that found no row), an already-signed sheet, or an unresolvable
+ *      `signed_by` (`DailySheetAlreadySignedRefusal`/`UnknownSignerRefusal`,
+ *      `daily-sheet.service.ts` — the SAME two refusals the online route turns into a
+ *      409/422). Each is a domain fact this transaction's own reads answered definitely; a
+ *      pool timeout or a deadlock during one of those reads throws a plain pg error instead,
+ *      caught by none of this, and 500s exactly like every other transient failure below.
  *
  * `replayOutbox`'s loop catches ONLY `instanceof SyncCommandRejected` around the dispatch
  * call — a pool timeout, a deadlock, a serialisation failure or a statement timeout throws
  * a plain `Error`/pg error instead and propagates untouched, 500ing the request so the
- * tablet retries, exactly as today. Not exported: both throw sites live in this file.
+ * tablet retries, exactly as today. Not exported: every throw site lives in this file or in
+ * `daily-sheet.service.ts`'s shared signer, caught here before it can escape as one.
  */
 class SyncCommandRejected extends Error {
   constructor(public readonly rejectionReason: string) {
@@ -747,24 +862,24 @@ class SyncCommandRejected extends Error {
 }
 
 /**
- * PD-210/PD-211: the route door admits a session holding EITHER `attendance.
+ * PD-210/PD-211/PD-283/PD-322: the route door admits a session holding EITHER `attendance.
  * attendance_record.manage` or `attendance.adjustment.create` (`sync.controller.ts`'s own
  * header), exactly the flip/paste pattern (`flip.controller.ts:44-52`, `paste.controller.ts:
  * 81-94`) — an OR at the door, an AND per command. `manual_entry` is a CAPTURE
  * (`manage`, T-10's own code); `adjustment` is the from-to correction PUT `/attendance/{id}`
- * would demand online (`adjustment.create`, PD-210). `sheet_sign` needs neither ADDITIONAL
- * code today — it is unconditionally rejected by `dispatchCommand` for PD-179 (not
- * implemented) before any permission question could matter, and stays gated by the route's
- * own OR alone, same as it is today.
+ * would demand online (`adjustment.create`, PD-210). `sheet_sign` demands `manage` ALONE
+ * (PD-322 — the same code the ONLINE sign is gated on; `attendance.signed_sheet.read` reads
+ * and prints but never signs, online or off), so an `adjustment.create`-only session is
+ * refused as a WHOLE by the pre-scan below before any command in the batch is dispatched.
  */
-function requiredPermissionCodeFor(kind: SyncCommandKind): string | null {
+function requiredPermissionCodeFor(kind: SyncCommandKind): string {
   switch (kind) {
     case 'manual_entry':
       return 'attendance.attendance_record.manage'
     case 'adjustment':
       return 'attendance.adjustment.create'
     case 'sheet_sign':
-      return null
+      return 'attendance.attendance_record.manage'
     default: {
       const exhaustive: never = kind
       throw new Error(`sync.service: unrecognised command kind ${JSON.stringify(exhaustive)}`)
@@ -808,8 +923,7 @@ async function permissionPreScan(
   for (const command of commands) {
     const existing = await findExistingReceipt(command.idempotency_key, scope)
     if (existing) continue
-    const requiredCode = requiredPermissionCodeFor(command.kind)
-    if (requiredCode !== null) requirePermission(auth, scope, requiredCode)
+    requirePermission(auth, scope, requiredPermissionCodeFor(command.kind))
   }
 }
 
@@ -824,13 +938,7 @@ function dispatchCommand(
     case 'adjustment':
       return processAdjustment(command, device, ctx)
     case 'sheet_sign':
-      // PD-179: the signed daily sheet is P3-T26/T27's, and `createDailySheetService()`
-      // throws whole. No spec anywhere sends a `sheet_sign` command through this route.
-      // Item 1c: the second enumerated deterministic refusal — see `SyncCommandRejected`.
-      throw new SyncCommandRejected(
-        'sheet_sign commands are not implemented yet — P3-T26/T27 own the daily sheet ' +
-          '(PD-145/PD-179)',
-      )
+      return processSheetSign(command, device, ctx)
     default: {
       const exhaustive: never = command
       throw new Error(`sync.service: unrecognised command kind ${JSON.stringify(exhaustive)}`)
@@ -859,6 +967,7 @@ async function writeRejectedReceipt(
       applied: false,
       result: 'rejected',
       attendanceRecordId: null,
+      dailySheetId: null,
       conflictQueueItemId: null,
       capturedAt: command.captured_at,
       referenceSliceId: command.reference_slice_id,
@@ -1062,6 +1171,42 @@ async function loadSliceReasonCodes(ctx: ScopeContext): Promise<SliceReasonCode[
     scopedReasons.values,
   )
   return rows.map((row) => ({ id: row.id, code: row.code, name_ar: row.name_ar, applies_to: [row.domain] }))
+}
+
+/* ---------------------------------------------------------------------- the status read */
+
+/** `GET /sync/status`'s own receipt row — instants RAW (`Date`), never the replay's `::text`
+ *  (`RECEIPT_COLUMNS`), per PD-321 §2. */
+type StatusReceiptDbRow = {
+  idempotency_key: string
+  device_client_id: string
+  command_kind: SyncCommandKind
+  received_at: Date
+  applied_at: Date | null
+  result: SyncResult
+  conflict_queue_item_id: string | null
+  attendance_record_id: string | null
+  daily_sheet_id: string | null
+  captured_at: Date
+  reference_slice_id: string | null
+  rejection_reason: string | null
+}
+
+function mapStatusReceiptRow(row: StatusReceiptDbRow): SyncOutboxReceiptRow {
+  return {
+    idempotency_key: row.idempotency_key,
+    device_client_id: row.device_client_id,
+    command_kind: row.command_kind,
+    received_at: row.received_at.toISOString(),
+    applied_at: row.applied_at ? row.applied_at.toISOString() : null,
+    result: row.result,
+    conflict_queue_item_id: row.conflict_queue_item_id,
+    attendance_record_id: row.attendance_record_id,
+    daily_sheet_id: row.daily_sheet_id,
+    captured_at: row.captured_at.toISOString(),
+    reference_slice_id: row.reference_slice_id,
+    rejection_reason: row.rejection_reason,
+  }
 }
 
 /* ------------------------------------------------------------------------- the service */
@@ -1400,13 +1545,112 @@ export class PgSyncService implements SyncService {
     }
   }
 
-  async status(): Promise<SyncStatusResponse> {
-    return owedBy('SyncService.status', 'P3-T27')
-  }
-}
+  /**
+   * `GET /sync/status` (PD-327). The device is a BY-ID read (`loadDevice`, above) — unknown
+   * or foreign is 404, never an empty 200. `rows` is `since`/`limit`-narrowed; `total_row_count`
+   * and every `totals` count (including `open_conflicts`) are over the device's WHOLE
+   * history, so they run as SEPARATE queries against `device_client_id` alone rather than
+   * being derived from the (possibly capped, possibly narrowed) `rows` page. Every instant
+   * is fetched RAW and rendered `toISOString()` (PD-321 §2) — `RECEIPT_COLUMNS`'s `::text`
+   * renderings are for the replay's own reply shape and are not reused here.
+   */
+  async status(ctx: ScopeContext, query: SyncStatusQuery): Promise<SyncStatusResponse> {
+    const device = await loadDevice(query.device_client_id, ctx)
 
-/** Matches `sync.factories.ts`'s own `owedBy` — a phase-3 method with no implementation yet
- *  THROWS and names the task that owes it, rather than returning a plausible empty value. */
-function owedBy(service: string, task: string): never {
-  throw new Error(`${service} is not implemented yet — ${task} owes it`)
+    const rowFilters = ['device_client_id = $1']
+    const rowValues: unknown[] = [device.id]
+    if (query.since !== undefined) {
+      rowValues.push(query.since)
+      rowFilters.push(`received_at >= $${rowValues.length}::timestamptz`)
+    }
+    rowValues.push(query.limit)
+    const { rows: receiptRows } = await appPool().query<StatusReceiptDbRow>(
+      `SELECT idempotency_key, device_client_id, command_kind, received_at, applied_at, result,
+              conflict_queue_item_id, attendance_record_id, daily_sheet_id, captured_at,
+              reference_slice_id, rejection_reason
+         FROM sync_outbox_receipt
+        WHERE ${rowFilters.join(' AND ')}
+        ORDER BY received_at DESC, idempotency_key DESC
+        LIMIT $${rowValues.length}`,
+      rowValues,
+    )
+
+    const { rows: totalsRows } = await appPool().query<{
+      total_row_count: number
+      applied: number
+      duplicate: number
+      conflict_queued: number
+      rejected: number
+      last_synced_at: Date | null
+    }>(
+      `SELECT COUNT(*)::int AS total_row_count,
+              COUNT(*) FILTER (WHERE result = 'applied')::int AS applied,
+              COUNT(*) FILTER (WHERE result = 'duplicate')::int AS duplicate,
+              COUNT(*) FILTER (WHERE result = 'conflict_queued')::int AS conflict_queued,
+              COUNT(*) FILTER (WHERE result = 'rejected')::int AS rejected,
+              MAX(received_at) AS last_synced_at
+         FROM sync_outbox_receipt WHERE device_client_id = $1`,
+      [device.id],
+    )
+    const totals = totalsRows[0]
+    if (!totals) throw new Error(`PgSyncService.status: totals query answered no row for device ${device.id}`)
+
+    // PD-327: BOTH sync kinds count, joined through THIS device's own receipts — a second
+    // device's conflict item must not bleed in, and a resolved item must not count.
+    const { rows: conflictRows } = await appPool().query<{ open_conflicts: number }>(
+      `SELECT COUNT(DISTINCT rqi.id)::int AS open_conflicts
+         FROM review_queue_item rqi
+         JOIN sync_outbox_receipt sor ON sor.conflict_queue_item_id = rqi.id
+        WHERE sor.device_client_id = $1 AND rqi.status <> 'resolved'`,
+      [device.id],
+    )
+    const openConflicts = conflictRows[0]?.open_conflicts ?? 0
+
+    // The freshest slice ISSUED TO THIS DEVICE — `issued_to NULL` (every slice PD-306's
+    // route cuts today) and other devices' slices are excluded by the join column itself.
+    const { rows: sliceRows } = await appPool().query<{
+      id: string
+      generated_at: Date
+      roster_version_hash: string
+      covers_from: string
+      covers_to: string
+    }>(
+      `SELECT id, generated_at, roster_version_hash,
+              covers_from::text AS covers_from, covers_to::text AS covers_to
+         FROM sync_reference_slice
+        WHERE issued_to = $1
+        ORDER BY generated_at DESC, id DESC
+        LIMIT 1`,
+      [device.id],
+    )
+    const sliceRow = sliceRows[0]
+
+    const now = new Date()
+    return {
+      device_client_id: device.id,
+      rows: receiptRows.map(mapStatusReceiptRow),
+      total_row_count: totals.total_row_count,
+      totals: {
+        applied: totals.applied,
+        duplicate: totals.duplicate,
+        conflict_queued: totals.conflict_queued,
+        rejected: totals.rejected,
+        open_conflicts: openConflicts,
+      },
+      last_synced_at: totals.last_synced_at ? totals.last_synced_at.toISOString() : null,
+      server_time: now.toISOString(),
+      latest_reference_slice: sliceRow
+        ? {
+            reference_slice_id: sliceRow.id,
+            generated_at: sliceRow.generated_at.toISOString(),
+            roster_version_hash: sliceRow.roster_version_hash,
+            covers_from: sliceRow.covers_from,
+            covers_to: sliceRow.covers_to,
+            ...sliceStaleness(sliceRow.generated_at, now, device.stalenessWindowDays),
+          }
+        : null,
+      staleness_window_days: device.stalenessWindowDays,
+      warning_at_days: DEFAULT_STALENESS_WARNING_DAYS,
+    }
+  }
 }

@@ -7,8 +7,11 @@ import {
   type SyncStatusResponse,
 } from '@tajwal/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { seedContractFixture } from '../../fixtures/p1/index.js'
 import {
   ensureSyncDeviceClientFixture,
+  seedAttendanceRecordFixture,
+  seedDailySheetFixture,
   seedReferenceSliceFixture,
   seedReviewQueueItemFixture,
   withAttendanceSettings,
@@ -67,6 +70,17 @@ import {
  *   7. **Instants on the wire** (PD-321 §2): every instant matches `instantString`'s own
  *      regex — never `timestamptz::text`, which `RECEIPT_COLUMNS` (`sync.service.ts:152-163`)
  *      still renders for the replay's own use and which this read may NOT reuse.
+ *   8. **Device W — the survivors the review named** (P3-T27 review C, §2.5 B): two receipts
+ *      naming ONE open item count it once (`COUNT(DISTINCT)`, not `COUNT(*)`); a `deferred`
+ *      and an `escalated` item both count (`status <> 'resolved'`, not `= 'open'`); the
+ *      NEWEST receipt is a `rejected` one and `last_synced_at` is ITS instant (a `FILTER
+ *      (WHERE result <> 'rejected')` fails); two slices with the SAME `generated_at` — the
+ *      greater id wins (`generated_at DESC, id DESC`); and the three target ids
+ *      (`attendance_record_id`, `daily_sheet_id`, `reference_slice_id`) are each non-null on
+ *      one row and pinned (a mapper hard-coding null fails). W: seven receipts —
+ *      W1/W2 conflict → the same open item · W3 conflict → deferred · W4 conflict → escalated
+ *      · W5 applied manual_entry (record + slice) · W6 applied sheet_sign (sheet) · W7
+ *      rejected, newest — totals 2/0/4/1, open_conflicts 3, total_row_count 7.
  *
  * ## Pins, sourced
  *
@@ -167,6 +181,10 @@ type Seeded = {
   receivedAt: string
   /** Set on `conflict_queued` rows only. */
   itemId?: string
+  /** `0305:201-206`: a `sheet_sign` carries a sheet and never a record; every other kind the reverse. */
+  recordId?: string
+  sheetId?: string
+  sliceId?: string
 }
 
 /**
@@ -205,7 +223,41 @@ type World = {
   s2: { id: string; generatedAt: string }
   /** Z's only slice, ~9 days old. */
   sZ: { id: string; generatedAt: string }
+  /** Device W (guard 8) — the ids its rows must carry, and the slice that wins the tie. */
+  w: {
+    id: string
+    openItemId: string
+    recordId: string
+    sheetId: string
+    sliceId: string
+    /** Of W's two same-instant slices, the one with the GREATER id. */
+    latestSliceId: string
+    generatedAt: string
+  }
 }
+
+const W_KEY = {
+  W1: 'p3-sync-status-w-w1-conflict-same-item-a',
+  W2: 'p3-sync-status-w-w2-conflict-same-item-b',
+  W3: 'p3-sync-status-w-w3-conflict-deferred',
+  W4: 'p3-sync-status-w-w4-conflict-escalated',
+  W5: 'p3-sync-status-w-w5-applied-record',
+  W6: 'p3-sync-status-w-w6-applied-sheet-sign',
+  W7: 'p3-sync-status-w-w7-rejected-newest',
+} as const
+const W_RECEIVED = {
+  W1: '2026-08-22T08:00:00+03:00',
+  W2: '2026-08-22T08:10:00+03:00',
+  W3: '2026-08-22T08:20:00+03:00',
+  W4: '2026-08-22T08:30:00+03:00',
+  W5: '2026-08-22T08:40:00+03:00',
+  W6: '2026-08-22T08:50:00+03:00',
+  W7: '2026-08-22T09:00:00+03:00',
+} as const
+/** Explicit, so the tie is broken by an id the header can name: `…0002` > `…0001`. */
+const W_SLICE_LOW = 'P3SYNCSTATUSWSLICE0000000001'
+const W_SLICE_HIGH = 'P3SYNCSTATUSWSLICE0000000002'
+const W_DAY = '2026-08-21'
 
 async function insertReceipt(deviceId: string, row: Seeded): Promise<void> {
   await ownerPool().query(
@@ -215,9 +267,20 @@ async function insertReceipt(deviceId: string, row: Seeded): Promise<void> {
         reference_slice_id, rejection_reason)
      VALUES ($1, $2, $3, $4::timestamptz,
              CASE WHEN $5 = 'applied' THEN $4::timestamptz ELSE NULL END,
-             $5, $6, NULL, NULL, $7::timestamptz, NULL,
+             $5, $6, $8, $9, $7::timestamptz, $10,
              CASE WHEN $5 = 'rejected' THEN 'fixture: refused by shape' ELSE NULL END)`,
-    [row.key, deviceId, row.kind, row.receivedAt, row.result, row.itemId ?? null, CAPTURED_AT],
+    [
+      row.key,
+      deviceId,
+      row.kind,
+      row.receivedAt,
+      row.result,
+      row.itemId ?? null,
+      CAPTURED_AT,
+      row.recordId ?? null,
+      row.sheetId ?? null,
+      row.sliceId ?? null,
+    ],
   )
 }
 
@@ -279,6 +342,57 @@ async function seedWorld(): Promise<World> {
   const sZGeneratedAt = isoDaysAgo(9)
   const sZ = await seedReferenceSliceFixture({ siteId: x.siteId, issuedTo: z.id, generatedAt: sZGeneratedAt, ...covers })
 
+  // ---- Device W (guard 8) ----
+  const w = await ensureSyncDeviceClientFixture({ siteId: x.siteId, label: 'W' })
+  const wOpen = await seedReviewQueueItemFixture({
+    kind: 'sync_conflict',
+    subjectRef: { idempotency_key: W_KEY.W1 },
+    siteId: x.siteId,
+  })
+  const wDeferred = await seedReviewQueueItemFixture({
+    kind: 'sync_conflict',
+    subjectRef: { idempotency_key: W_KEY.W3 },
+    siteId: x.siteId,
+    status: 'deferred',
+  })
+  const wEscalated = await seedReviewQueueItemFixture({
+    kind: 'stale_reference_disagreement',
+    subjectRef: { attendance_record_id: 'p3-sync-status-fixture-record-w4' },
+    siteId: x.siteId,
+    status: 'escalated',
+  })
+  // The record W5 names and the sheet W6 names — SUBJECTS (the read renders their ids).
+  const contract = await seedContractFixture()
+  if (contract.departmentId === null) throw new Error('sync-status fixture: seedContractFixture gave no department')
+  const record = await seedAttendanceRecordFixture({
+    employmentContractId: contract.id,
+    departmentId: contract.departmentId,
+    entryDate: W_DAY,
+    deviceSeconds: 28_800,
+    payableSeconds: 28_800,
+  })
+  const sheet = await seedDailySheetFixture({
+    departmentId: contract.departmentId,
+    siteId: contract.siteId,
+    sheetDate: W_DAY,
+    status: 'supervisor_signed',
+  })
+  // Two slices issued to W at the SAME instant; the greater id is the latest.
+  const wGeneratedAt = isoDaysAgo(3)
+  await seedReferenceSliceFixture({ siteId: x.siteId, issuedTo: w.id, generatedAt: wGeneratedAt, id: W_SLICE_LOW, ...covers })
+  await seedReferenceSliceFixture({ siteId: x.siteId, issuedTo: w.id, generatedAt: wGeneratedAt, id: W_SLICE_HIGH, ...covers })
+
+  const wReceipts: Seeded[] = [
+    { key: W_KEY.W1, result: 'conflict_queued', kind: 'manual_entry', receivedAt: W_RECEIVED.W1, itemId: wOpen.id },
+    { key: W_KEY.W2, result: 'conflict_queued', kind: 'manual_entry', receivedAt: W_RECEIVED.W2, itemId: wOpen.id },
+    { key: W_KEY.W3, result: 'conflict_queued', kind: 'adjustment', receivedAt: W_RECEIVED.W3, itemId: wDeferred.id },
+    { key: W_KEY.W4, result: 'conflict_queued', kind: 'adjustment', receivedAt: W_RECEIVED.W4, itemId: wEscalated.id },
+    { key: W_KEY.W5, result: 'applied', kind: 'manual_entry', receivedAt: W_RECEIVED.W5, recordId: record.id, sliceId: W_SLICE_LOW },
+    { key: W_KEY.W6, result: 'applied', kind: 'sheet_sign', receivedAt: W_RECEIVED.W6, sheetId: sheet.id },
+    { key: W_KEY.W7, result: 'rejected', kind: 'manual_entry', receivedAt: W_RECEIVED.W7 },
+  ]
+  for (const row of wReceipts) await insertReceipt(w.id, row)
+
   return {
     x: x.id,
     y: y.id,
@@ -287,6 +401,15 @@ async function seedWorld(): Promise<World> {
     siteId: x.siteId,
     s2: { id: s2.id, generatedAt: s2GeneratedAt },
     sZ: { id: sZ.id, generatedAt: sZGeneratedAt },
+    w: {
+      id: w.id,
+      openItemId: wOpen.id,
+      recordId: record.id,
+      sheetId: sheet.id,
+      sliceId: W_SLICE_LOW,
+      latestSliceId: W_SLICE_HIGH,
+      generatedAt: wGeneratedAt,
+    },
   }
 }
 
@@ -444,6 +567,44 @@ describe('GET /api/sync/status — P3-T27 (PD-179, PD-302; sync.ts:648-715; PD-3
       expect(xBody.totals.conflict_queued, 'a receipt count never moves').toBe(3)
       expect(xBody.totals.open_conflicts, 'the stale_reference_disagreement item is the one left open').toBe(1)
     })
+
+    it('device W (guard 8): one open item named twice counts once, deferred and escalated items count, last_synced_at is the newest REJECTED receipt, the same-instant slice tie goes to the greater id, and the three target ids are rendered', async () => {
+      const world = await seedWorld()
+      const { agent } = await app.asStaff()
+      const response = await agent.get(`/api/sync/status?device_client_id=${world.w.id}`)
+      assertSanity(response, [200])
+      const body = response.body as SyncStatusResponse
+
+      expect(keysOf(body)).toEqual([W_KEY.W7, W_KEY.W6, W_KEY.W5, W_KEY.W4, W_KEY.W3, W_KEY.W2, W_KEY.W1])
+      expect(body.total_row_count).toBe(7)
+      expect(body.totals, 'W1+W2 name ONE item; deferred and escalated are unresolved').toEqual({
+        applied: 2,
+        duplicate: 0,
+        conflict_queued: 4,
+        rejected: 1,
+        open_conflicts: 3,
+      })
+      expect(
+        Date.parse(body.last_synced_at ?? ''),
+        'MAX(received_at) over EVERY result — W7 is rejected and is still the last replay the server recorded',
+      ).toBe(Date.parse(W_RECEIVED.W7))
+
+      const byKey = new Map<string, SyncOutboxReceiptRow>(body.rows.map((row) => [row.idempotency_key, row]))
+      expect(byKey.get(W_KEY.W1)?.conflict_queue_item_id).toBe(world.w.openItemId)
+      expect(byKey.get(W_KEY.W2)?.conflict_queue_item_id).toBe(world.w.openItemId)
+      expect(byKey.get(W_KEY.W5)?.attendance_record_id, 'the record W5 applied').toBe(world.w.recordId)
+      expect(byKey.get(W_KEY.W5)?.reference_slice_id, 'the slice W5 was captured against').toBe(world.w.sliceId)
+      expect(byKey.get(W_KEY.W5)?.daily_sheet_id).toBeNull()
+      expect(byKey.get(W_KEY.W6)?.daily_sheet_id, 'the sheet W6 signed').toBe(world.w.sheetId)
+      expect(byKey.get(W_KEY.W6)?.attendance_record_id).toBeNull()
+      expect(byKey.get(W_KEY.W6)?.command_kind).toBe('sheet_sign')
+      expect(byKey.get(W_KEY.W7)?.rejection_reason).toBe('fixture: refused by shape')
+
+      const slice = body.latest_reference_slice
+      expect(slice?.reference_slice_id, 'generated_at DESC, id DESC — the tie goes to the greater id').toBe(world.w.latestSliceId)
+      expect(Date.parse(slice?.generated_at ?? '')).toBe(Date.parse(world.w.generatedAt))
+      expect(slice?.age_days).toBe(3)
+    })
   })
 
   describe('`since` and `limit` narrow the page and NOTHING else (INV-9; PD-300 coercion)', () => {
@@ -551,6 +712,10 @@ describe('GET /api/sync/status — P3-T27 (PD-179, PD-302; sync.ts:648-715; PD-3
               OR (table_name = 'sync_outbox_receipt' AND column_name = 'legal_entity_id'))`,
       )
       expect(rows).toEqual([])
+    })
+
+    it('DEFAULT_STALENESS_WARNING_DAYS is 5 (PD-306) — the `warning_at_days` pin above reads the constant, so a change here is visible in one place', () => {
+      expect(DEFAULT_STALENESS_WARNING_DAYS).toBe(5)
     })
   })
 })

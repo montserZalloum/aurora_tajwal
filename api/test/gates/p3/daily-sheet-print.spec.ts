@@ -12,6 +12,7 @@ import {
   seedAttendanceRecordFixture,
   seedDailySheetFixture,
 } from '../../fixtures/p3/attendance-records.js'
+import { seedPunchPairFixture } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
 import {
   createTestApp,
@@ -105,6 +106,32 @@ import {
  * (`p1/index.ts:733-734`); `job_title_ar` = `'فني'` (the lookups fixture's JT-01) on every row but
  * row 2, which is `'ميكانيكي'` (JT-02 — the same man's second contract must differ in title,
  * `employment_contract_no_same_post_overlap`, 0103:178-184).
+ *
+ * ## The SECOND world (added after review — the survivors a first green implementation left)
+ *
+ * The first world let seven mutants live (review C ran them): `||` → `&&` on the exception
+ * rule (its one exception is out-of-roster AND adjusted); `matloub`'s `null` branch (every
+ * row is covered); the adjustment order (one non-grace adjustment per record); the pairs
+ * LATERAL (every timed row has `manual_*`); a hardcoded `signed_by_title_ar: null`; and
+ * `crosses_midnight` gated on `times_unknown` (the grid gates only the two CLOCKS —
+ * `grid.service.ts:482-483` reads `manual_out_at ?? pair_out_at` regardless). A second
+ * department, same Friday, its own org (`seedOrgFixture({ n: 2 })`), five contracts:
+ *
+ * | # | person   | cover | record                                                             | expected row |
+ * |---|----------|-------|--------------------------------------------------------------------|--------------|
+ * | W1| أحمد (11)| 8 h   | `times_unknown`, payable 28 800, آلي, AND a pair 20:00→04:00 (+1)   | عمل · '8' · clocks NULL · crosses_midnight TRUE |
+ * | W2| بلال (12)| 8 h   | no manual times, payable 28 800, آلي; TWO pairs 06:00→10:00, 11:00→14:00 | عمل · '8' · in '06:00' (MIN) · out '14:00' (MAX) |
+ * | W3| جمال (13)| NONE  | manual 09:00→13:00, payable 14 400, out_of_roster, NO adjustment    | خارج الروستر · '4' · adjusted FALSE · exception |
+ * | W4| دانا (14)| 8 h   | manual 07:00→15:00, payable 28 800; TWO `correction` adjustments: `at` 16:00 seq 5 «أول», `at` 17:00 seq 1 «ثانٍ» | عمل · '8' · adjusted TRUE · note «ثانٍ» (at DESC wins over seq) · exception |
+ * | W5| هادي (15)| 8 h   | none                                                               | عمل · null · ABSENT |
+ *
+ * `total_row_count` 5; `actual` = hoursOf(28 800 × 3 + 14 400 = 100 800) = `'28'`; `matloub`
+ * = hoursOf(4 × 28 800) = `'32'` (W3 uncovered); `headcount_present` 4 (W1–W4 — W1's
+ * recorded 28 800 with no clocks is present); `absent_count` 1 (W5); `exception_count` 2 (W3
+ * out-of-roster ONLY, W4 adjusted ONLY — an implementation counting the conjunction answers
+ * 0). The sheet is `supervisor_signed` and `supervisor_signed_title_ar` is set by a raw
+ * UPDATE (no fixture option — a SUBJECT column, 0305:48), pinned on the block. A third,
+ * one-contract world with NO cover pins `matloub: null` («null when none», PD-325).
  *
  * ## Pins, sourced
  *
@@ -616,6 +643,244 @@ describe('GET /api/daily-sheets/{id}/print — P3-T27 (PD-179; sync.ts:815-931; 
       )
       expect(view.totals.actual).toBe('24')
       expect(view.totals.headcount_present).toBe(2)
+    })
+
+    it('the SECOND world — pair-derived clocks (MIN in, MAX out), crosses_midnight from the pairs even on a times_unknown row, the two halves of the exception rule counted separately, the LATEST adjustment’s note, the signer’s title', async () => {
+      const org = await seedOrgFixture({ n: 2 })
+      const siteId = org.siteId
+      const departmentId = org.openDepartmentId
+      const person = async (n: number, nameAr: string) => seedPersonFixture({ n, nameAr })
+      const ahmad = await person(11, 'أحمد')
+      const bilal = await person(12, 'بلال')
+      const jamal = await person(13, 'جمال')
+      const dana = await person(14, 'دانا')
+      const hadi = await person(15, 'هادي')
+      const contract = async (n: number, personId: string) => {
+        const row = await seedContractFixture({ n, personId, siteId, departmentId })
+        return { id: row.id, personId: row.personId }
+      }
+      const w1 = await contract(11, ahmad.id)
+      const w2 = await contract(12, bilal.id)
+      const w3 = await contract(13, jamal.id)
+      const w4 = await contract(14, dana.id)
+      const w5 = await contract(15, hadi.id)
+      // W3 gets NO cover: out-of-roster with NO adjustment is the half of the exception rule
+      // the first world never isolates.
+      await seedRosterCoverFixture({ contractIds: [w1.id, w2.id, w4.id, w5.id], period: PERIOD, hours: 8 })
+
+      // W1: a totals-only row (no clocks printed) whose person-contract-day ALSO holds a pair
+      // ending the next day — `attendance_record_times_unknown_has_no_times` (0301:105-106)
+      // forbids `manual_in_at` and `punch_pair_id`, not a pair keyed on the same
+      // (person, contract, entry_date) — so the grid reads `pair_out_at` and marks the crossing.
+      const rw1 = await seedAttendanceRecordFixture({
+        employmentContractId: w1.id,
+        departmentId,
+        entryDate: SHEET_DATE,
+        deviceSeconds: 28_800,
+        payableSeconds: 28_800,
+        timesUnknown: true,
+      })
+      if (rw1.outOfRoster) throw new Error('world 2: W1 came back out of roster — the cover did not apply (PD-137)')
+      await seedPunchPairFixture({
+        inAt: amman(SHEET_DATE, '20:00'),
+        outAt: amman(NEXT_DAY, '04:00'),
+        entryDate: SHEET_DATE,
+        personId: w1.personId,
+        employmentContractId: w1.id,
+      })
+
+      // W2: no manual times at all — the clocks come from the day's pairs, MIN in / MAX out.
+      const rw2 = await seedAttendanceRecordFixture({
+        employmentContractId: w2.id,
+        departmentId,
+        entryDate: SHEET_DATE,
+        deviceSeconds: 28_800,
+        payableSeconds: 28_800,
+      })
+      if (rw2.outOfRoster) throw new Error('world 2: W2 came back out of roster — the cover did not apply (PD-137)')
+      await seedPunchPairFixture({
+        inAt: amman(SHEET_DATE, '11:00'),
+        outAt: amman(SHEET_DATE, '14:00'),
+        entryDate: SHEET_DATE,
+        personId: w2.personId,
+        employmentContractId: w2.id,
+      })
+      await seedPunchPairFixture({
+        inAt: amman(SHEET_DATE, '06:00'),
+        outAt: amman(SHEET_DATE, '10:00'),
+        entryDate: SHEET_DATE,
+        personId: w2.personId,
+        employmentContractId: w2.id,
+      })
+
+      // W3: out-of-roster ONLY.
+      const rw3 = await seedAttendanceRecordFixture({
+        employmentContractId: w3.id,
+        departmentId,
+        entryDate: SHEET_DATE,
+        deviceSeconds: 14_400,
+        payableSeconds: 14_400,
+        sourceFlag: 'يدوي',
+        manualInAt: amman(SHEET_DATE, '09:00'),
+        manualOutAt: amman(SHEET_DATE, '13:00'),
+      })
+      if (!rw3.outOfRoster) throw new Error('world 2: W3 was rostered — the out-of-roster-only control is unreachable')
+
+      // W4: adjusted ONLY, twice — the LATEST by `at` carries the printed note, and its `seq`
+      // is the LOWER one so an implementation ordering by `seq` alone (or `at ASC`) prints «أول».
+      const rw4 = await seedAttendanceRecordFixture({
+        employmentContractId: w4.id,
+        departmentId,
+        entryDate: SHEET_DATE,
+        deviceSeconds: 28_800,
+        payableSeconds: 28_800,
+        sourceFlag: 'يدوي',
+        manualInAt: amman(SHEET_DATE, '07:00'),
+        manualOutAt: amman(SHEET_DATE, '15:00'),
+      })
+      if (rw4.outOfRoster) throw new Error('world 2: W4 came back out of roster — the cover did not apply (PD-137)')
+      const first = await seedAttendanceAdjustmentFixture({
+        attendanceRecordId: rw4.id,
+        kind: 'correction',
+        fromSeconds: 27_000,
+        toSeconds: 28_800,
+        note: 'تصحيح أول',
+        seq: 5,
+      })
+      const latest = await seedAttendanceAdjustmentFixture({
+        attendanceRecordId: rw4.id,
+        kind: 'correction',
+        fromSeconds: 28_800,
+        toSeconds: 28_800,
+        note: 'تصحيح ثانٍ',
+        seq: 1,
+      })
+      // `at` defaults to `now()` (0301:186) and takes no fixture option — a SUBJECT column, set
+      // so the two instants are distinct and their order is the REVERSE of the seq order.
+      await ownerPool().query('UPDATE attendance_adjustment SET at = $2::timestamptz WHERE id = $1', [first.id, amman(SHEET_DATE, '16:00')])
+      await ownerPool().query('UPDATE attendance_adjustment SET at = $2::timestamptz WHERE id = $1', [latest.id, amman(SHEET_DATE, '17:00')])
+
+      const signer = await seedUser({ login: 't27-print-signer-2' })
+      const sheet = await seedDailySheetFixture({
+        departmentId,
+        siteId,
+        sheetDate: SHEET_DATE,
+        status: 'supervisor_signed',
+        supervisorSignedBy: signer.id,
+        supervisorSignedAt: SUPERVISOR_SIGNED_AT,
+      })
+      // The title T-9 prints under the name (0305:44-48) — no fixture option, no writer in
+      // phase 3 (PD-326 leaves the column untouched), so a hardcoded `null` would pass without it.
+      const TITLE = 'مشرف موقع — تجوال'
+      await ownerPool().query('UPDATE daily_sheet SET supervisor_signed_title_ar = $2 WHERE id = $1', [sheet.id, TITLE])
+
+      const { agent } = await app.asStaff()
+      const response = await agent.get(printPath(sheet.id))
+      assertSanity(response, [200])
+      const view = response.body as DailySheetPrintView
+
+      const byContract = new Map(view.rows.map((row) => [row.employment_contract_id, row]))
+      expect(view.rows.map((row) => row.name_ar)).toEqual(['أحمد', 'بلال', 'جمال', 'دانا', 'هادي'])
+      expect(view.total_row_count).toBe(5)
+      for (const row of view.rows) {
+        expect(Object.keys(row).toSorted(), `row ${row.employment_contract_id}`).toEqual([...ROW_KEYS])
+        // The five phase-4 fields are null on EVERY ROW, not only in the footer (sync.ts:825-826).
+        expect({ basic: row.basic, ot_authorised: row.ot_authorised, ot_unauthorised: row.ot_unauthorised, rest: row.rest, holiday: row.holiday }).toEqual(PHASE_4_NULLS)
+      }
+
+      expect(byContract.get(w1.id), 'W1 — clocks null on times_unknown, crossing read off the pair regardless (grid.service.ts:482-483)').toMatchObject({
+        kind: 'عمل',
+        hours: '8',
+        in_at: null,
+        out_at: null,
+        crosses_midnight: true,
+        source: 'آلي',
+        adjusted: false,
+        out_of_roster: false,
+        record_id: rw1.id,
+      })
+      expect(byContract.get(w2.id), 'W2 — the pairs LATERAL: MIN(in_at), MAX(out_at) (grid.service.ts:340-346)').toMatchObject({
+        kind: 'عمل',
+        hours: '8',
+        in_at: '06:00',
+        out_at: '14:00',
+        crosses_midnight: false,
+        source: 'آلي',
+        adjusted: false,
+        record_id: rw2.id,
+      })
+      expect(byContract.get(w3.id), 'W3 — out of roster and NOT adjusted').toMatchObject({
+        kind: 'خارج الروستر',
+        hours: '4',
+        in_at: '09:00',
+        out_at: '13:00',
+        adjusted: false,
+        out_of_roster: true,
+        note: null,
+        record_id: rw3.id,
+      })
+      expect(byContract.get(w4.id), 'W4 — adjusted and NOT out of roster; the note is the LATEST adjustment’s (at DESC, seq DESC — grid.service.ts:374-391)').toMatchObject({
+        kind: 'عمل',
+        hours: '8',
+        adjusted: true,
+        out_of_roster: false,
+        note: 'تصحيح ثانٍ',
+        record_id: rw4.id,
+      })
+      expect(byContract.get(w5.id), 'W5 — rostered, no record').toMatchObject({ kind: 'عمل', hours: null, record_id: null })
+
+      expect(view.totals).toEqual({
+        actual: '28',
+        matloub: '32',
+        ...PHASE_4_NULLS,
+        headcount_present: 4,
+        absent_count: 1,
+        // out_of_roster OR adjusted — one row each; a conjunction answers 0.
+        exception_count: 2,
+      })
+
+      expect(view.signatures.supervisor).toEqual({
+        party: 'supervisor',
+        signed_by: signer.id,
+        signed_by_name_ar: 't27-print-signer-2',
+        signed_by_title_ar: TITLE,
+        signed_at: expect.stringMatching(INSTANT) as unknown as string,
+      })
+    })
+
+    it('a department whose only contract has NO roster cover on the day prints matloub null — «null when none», never «0» (PD-325; grid.service.ts:534-538)', async () => {
+      const org = await seedOrgFixture({ n: 3 })
+      const departmentId = org.openDepartmentId
+      const walid = await seedPersonFixture({ n: 16, nameAr: 'وليد' })
+      const only = await seedContractFixture({ n: 16, personId: walid.id, siteId: org.siteId, departmentId })
+      const record = await seedAttendanceRecordFixture({
+        employmentContractId: only.id,
+        departmentId,
+        entryDate: SHEET_DATE,
+        deviceSeconds: 18_000,
+        payableSeconds: 18_000,
+        sourceFlag: 'يدوي',
+        manualInAt: amman(SHEET_DATE, '08:00'),
+        manualOutAt: amman(SHEET_DATE, '13:00'),
+      })
+      if (!record.outOfRoster) throw new Error('matloub-null world: the contract was rostered — the uncovered case is unreachable')
+      const sheet = await seedDailySheetFixture({ departmentId, siteId: org.siteId, sheetDate: SHEET_DATE, status: 'open' })
+
+      const { agent } = await app.asStaff()
+      const response = await agent.get(printPath(sheet.id))
+      assertSanity(response, [200])
+      const view = response.body as DailySheetPrintView
+
+      expect(view.total_row_count).toBe(1)
+      expect(view.rows[0]).toMatchObject({ kind: 'خارج الروستر', hours: '5', out_of_roster: true, record_id: record.id })
+      expect(view.totals).toEqual({
+        actual: '5',
+        matloub: null,
+        ...PHASE_4_NULLS,
+        headcount_present: 1,
+        absent_count: 0,
+        exception_count: 1,
+      })
     })
 
     it('an id nobody has is 404 in the one error envelope — NotFoundException, «does not exist», a trace id', async () => {

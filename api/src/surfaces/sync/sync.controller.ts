@@ -2,10 +2,13 @@ import { Body, Controller, Get, Post, Query, Req, Res } from '@nestjs/common'
 import {
   syncOutboxSchema,
   syncReferenceDataQuerySchema,
+  syncStatusQuerySchema,
   type SyncOutboxInput,
   type SyncOutboxReplayResponse,
   type SyncReferenceDataQuery,
   type SyncReferenceSliceResponse,
+  type SyncStatusQuery,
+  type SyncStatusResponse,
 } from '@tajwal/contracts'
 import type { HttpRequest, HttpResponse } from '../../platform/http/http-request.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
@@ -15,12 +18,14 @@ import { createSyncService } from './index.js'
 import { writeContextFrom } from './sync-support.js'
 
 /**
- * `POST /api/sync/outbox` — the offline replay (§2.15, P3-T13) — and `GET
- * /api/sync/reference-data` — the reference slice (§2.15:414, P3-T26). The slice landed
- * behind the orchestrator's falsifier `test/gates/p3/reference-slice.spec.ts` (PD-179's
- * «spec FIRST» satisfied rather than waived); `GET /sync/status` and the three PD-145
- * daily-sheet routes remain P3-T27's and stay off this controller until their own
- * falsifiers land.
+ * `POST /api/sync/outbox` — the offline replay (§2.15, P3-T13); `GET /api/sync/reference-data`
+ * — the reference slice (§2.15:414, P3-T26); `GET /api/sync/status` — the tablet's status
+ * read (§4:471, P3-T27, PD-327). The three PD-145 daily-sheet routes are a SIBLING
+ * controller (`DailySheetsController`, registered alongside this one on `SyncModule`) —
+ * `0305` is one migration but this controller's own noun is `sync`, not `daily-sheets`.
+ *
+ * `GET /sync/status`'S GUARD is `attendance.sync_status.read` ALONE (PD-322): `useSyncStatus`
+ * has one caller (T-11), so — unlike the slice's pair below — this route takes one code.
  *
  * THE SLICE'S GUARD is `attendance.attendance_record.manage` OR
  * `attendance.sync_status.read`, OR-ed at the door exactly as the outbox's pair below is
@@ -63,6 +68,15 @@ export class SyncController {
     @Req() req: HttpRequest,
   ): Promise<SyncReferenceSliceResponse> {
     return await createSyncService().referenceSlice(requestScope(req), query)
+  }
+
+  @RequirePermission('attendance.sync_status.read')
+  @Get('status')
+  async status(
+    @Query(zodBody(syncStatusQuerySchema)) query: SyncStatusQuery,
+    @Req() req: HttpRequest,
+  ): Promise<SyncStatusResponse> {
+    return await createSyncService().status(requestScope(req), query)
   }
 
   @RequirePermission('attendance.attendance_record.manage', 'attendance.adjustment.create')

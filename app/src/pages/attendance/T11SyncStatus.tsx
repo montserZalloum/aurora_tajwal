@@ -57,8 +57,9 @@ import { useSites } from '../../api/org'
  *   §7.2 — degrade, never refuse: the stale callout keeps «الالتقاط لا يتوقف» verbatim.
  *
  * `GET /api/sync/reference-data` and `GET /api/review-queue` landed under P3-T26; `GET
- * /api/sync/status` (P3-T27) still answers 404 in the error envelope today — the screen
- * renders its LOCAL numbers regardless and shows a callout naming the owing task.
+ * /api/sync/status` landed under P3-T27 (9 Sep 2026, PD-327). The screen renders its LOCAL
+ * numbers regardless of the server call's own outcome — an unknown or foreign
+ * `device_client_id` is a real 404 now (PD-327), not a route that is merely owed.
  */
 
 /** Provider-less escape hatch, mirrored from app/src/api/queues.ts so render.test.tsx's
@@ -344,13 +345,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
       )}
 
-      {/* Until P3-T27 lands the status route this is the 404 answer — a callout naming the
-          owing task, never a crash; the LOCAL numbers below render regardless. */}
+      {/* A 404 here names a real device, unknown or foreign (PD-327) — never a crash; the
+          LOCAL numbers below render regardless. */}
       {statusQuery.isError && (
         <Callout tone="red" title="تعذّر تحميل حالة المزامنة من الخادم" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
           {statusQuery.error.messageAr || statusQuery.error.messageEn || 'تعذّر الاتصال بالخادم'}
           {statusQuery.error.status === 404 && (
-            <span className="block mt-1">المسار لم يُنفَّذ بعد — <Code>GET /api/sync/status</Code> يعود إلى P3-T27. الأرقام المحلية أدناه تستمر في العرض من هذا الجهاز.</span>
+            <span className="block mt-1">الجهاز غير معروف — تحقّق من معرّف الجهاز.</span>
           )}
           {statusQuery.error.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {statusQuery.error.traceId}</span>}
         </Callout>

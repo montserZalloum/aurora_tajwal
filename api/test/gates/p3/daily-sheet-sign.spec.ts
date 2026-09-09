@@ -599,6 +599,116 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
       expect(allowed.status, `manage alone: expected 200 — got ${allowed.status} (${allowed.text})`).toBe(200)
       expect((allowed.body as DailySheetRow).supervisor_signed_by).toBe(manager.userAccountId)
     })
+
+    it('case 13 — a note already on the sheet is KEPT when the body carries none (PD-326: «note when given»); a given note replaces it', async () => {
+      const world = await seedWorld()
+      const sheet = await seedDailySheetFixture({
+        departmentId: world.departmentId,
+        siteId: world.siteId,
+        sheetDate: SHEET_DATE,
+      })
+      // The SUBJECT: a note written before the signature (the fixture has no option; the
+      // column is the sheet's own, 0305:53).
+      await ownerPool().query('UPDATE daily_sheet SET note = $2 WHERE id = $1', [sheet.id, 'ملاحظة سابقة'])
+      const { agent } = await app.asStaff()
+      const response = await agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({})
+      assertSanity(response, [404, 200])
+      expect(response.status, `expected 200 — got ${response.status} (${response.text})`).toBe(200)
+      expect((response.body as DailySheetRow).note, 'a null body note is «none given», not «erase»').toBe('ملاحظة سابقة')
+      expect((await readSheet(sheet.id))?.note).toBe('ملاحظة سابقة')
+
+      const other = await seedDailySheetFixture({
+        departmentId: world.departmentId,
+        siteId: world.siteId,
+        sheetDate: OFFLINE_DATE,
+      })
+      await ownerPool().query('UPDATE daily_sheet SET note = $2 WHERE id = $1', [other.id, 'ملاحظة سابقة'])
+      const replaced = await agent.post(`/api/daily-sheets/${other.id}/sign`).send({ signed_by: null, note: 'ملاحظة التوقيع' })
+      assertSanity(replaced, [404, 200])
+      expect(replaced.status, replaced.text).toBe(200)
+      expect((replaced.body as DailySheetRow).note).toBe('ملاحظة التوقيع')
+    })
+
+    it('case 14 — signed_by must be STAFF and ACTIVE: an external-realm account and a suspended staff account in the entity are 422 on `signed_by`, the row untouched', async () => {
+      const world = await seedWorld()
+      const sheet = await seedDailySheetFixture({
+        departmentId: world.departmentId,
+        siteId: world.siteId,
+        sheetDate: SHEET_DATE,
+      })
+      const before = await readSheet(sheet.id)
+      const { agent } = await app.asStaff()
+
+      const external = await seedUser({ login: 't27-external-rep', realm: 'external', status: 'active' })
+      const externalAttempt = await agent
+        .post(`/api/daily-sheets/${sheet.id}/sign`)
+        .send({ signed_by: external.id, note: null })
+      assertSanity(externalAttempt, [404, 422])
+      expect(externalAttempt.status, `external realm: expected 422 — got ${externalAttempt.status} (${externalAttempt.text})`).toBe(422)
+      expect((externalAttempt.body as ErrorEnvelope).code).toBe(DOMAIN_ERROR_CODES.ValidationFailed)
+      expect(fieldErrors(externalAttempt).map((f) => f.path)).toContain('signed_by')
+
+      const suspended = await seedUser({ login: 't27-suspended-staff', realm: 'staff', status: 'suspended' })
+      const suspendedAttempt = await agent
+        .post(`/api/daily-sheets/${sheet.id}/sign`)
+        .send({ signed_by: suspended.id, note: null })
+      assertSanity(suspendedAttempt, [404, 422])
+      expect(suspendedAttempt.status, `suspended staff: expected 422 — got ${suspendedAttempt.status} (${suspendedAttempt.text})`).toBe(422)
+      expect((suspendedAttempt.body as ErrorEnvelope).code).toBe(DOMAIN_ERROR_CODES.ValidationFailed)
+      expect(fieldErrors(suspendedAttempt).map((f) => f.path)).toContain('signed_by')
+
+      expect(await readSheet(sheet.id), 'two refusals wrote nothing').toEqual(before)
+      expect(await auditEventsFor(sheet.id)).toEqual([])
+    })
+
+    it('case 15 — every non-open status refuses: a client_signed sheet and a locked sheet are 409 DailySheetAlreadySigned, rows unchanged', async () => {
+      const world = await seedWorld()
+      const { agent } = await app.asStaff()
+      for (const [status, day] of [
+        ['client_signed', SHEET_DATE],
+        ['locked', OFFLINE_DATE],
+      ] as const) {
+        const sheet = await seedDailySheetFixture({
+          departmentId: world.departmentId,
+          siteId: world.siteId,
+          sheetDate: day,
+          status,
+        })
+        const before = await readSheet(sheet.id)
+        expect(before?.status, 'the fixture wrote the status it was asked for (0305:66-72)').toBe(status)
+        const response = await agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({})
+        assertSanity(response, [404, 409])
+        expect(response.status, `${status}: expected 409 — got ${response.status} (${response.text})`).toBe(409)
+        const envelope = response.body as ErrorEnvelope
+        expect(envelope.code).toBe(DOMAIN_ERROR_CODES.DailySheetAlreadySigned)
+        expect((envelope.details ?? {})['status'], 'the refusal names the ACTUAL status, not a guessed one').toBe(status)
+        expect(await readSheet(sheet.id)).toEqual(before)
+        expect(await auditEventsFor(sheet.id)).toEqual([])
+      }
+    })
+
+    it('case 16 — the audit event carries the row images: `before.status` open, `after.status` supervisor_signed with the signer', async () => {
+      const world = await seedWorld()
+      const sheet = await seedDailySheetFixture({
+        departmentId: world.departmentId,
+        siteId: world.siteId,
+        sheetDate: SHEET_DATE,
+      })
+      const { agent, userAccountId } = await app.asStaff()
+      const response = await agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({})
+      assertSanity(response, [404, 200])
+      expect(response.status, response.text).toBe(200)
+      const { rows } = await ownerPool().query<{ before: Record<string, unknown> | null; after: Record<string, unknown> | null }>(
+        `SELECT before, after FROM audit_event WHERE entity_type = 'daily_sheet' AND entity_id = $1`,
+        [sheet.id],
+      )
+      expect(rows).toHaveLength(1)
+      expect(rows[0]?.before?.['status'], 'the image BEFORE the signature (0004_audit.sql:55)').toBe('open')
+      expect(rows[0]?.before?.['supervisor_signed_by']).toBeNull()
+      expect(rows[0]?.after?.['status']).toBe('supervisor_signed')
+      expect(rows[0]?.after?.['supervisor_signed_by']).toBe(userAccountId)
+      expect(rows[0]?.after?.['id']).toBe(sheet.id)
+    })
   })
 
   describe('OFFLINE — the sheet_sign command through POST /api/sync/outbox (RED on today\'s «not implemented» rejection)', () => {
@@ -827,6 +937,96 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
           [tablet.id],
         )
       }
+    })
+
+    it('case 17 — the slice is a CLAIM the server checks the SAME way for every command kind (selectSliceGeneratedAt, sync.service.ts:283-300): an unknown reference_slice_id, or a slice issued to ANOTHER device, is the batch-level 404 a manual_entry gets today — never a 500 on the FK, never an applied sign — and nothing is written: no receipt, no sheet', async () => {
+      // THE RULE IS THE SIBLINGS' (orchestrator's ruling on the fork's question): `processManualEntry`
+      // and `processAdjustment` answer a slice that is not this device's with `NotFoundException`
+      // from `selectSliceGeneratedAt`, which the envelope renders as a 404 for the WHOLE batch
+      // (the tablet keeps its outbox; the key is not burnt). One condition, one answer across
+      // the three kinds — a `sheet_sign` that receipted the same miss as `rejected` would burn
+      // a key its sibling preserves.
+      const world = await seedWorld()
+      const sheetsBefore = await countSheets()
+      const { agent } = await app.asStaff()
+
+      // (a) a slice id that names nothing — today a 500 on sync_outbox_receipt_reference_slice_id_fkey.
+      const unknownKey = 'p3-t27-sheet-sign-unknown-slice-key-1'
+      const unknown = await agent.post('/api/sync/outbox').send({
+        device_client_id: world.deviceId,
+        commands: [sheetSignCommand({ departmentId: world.departmentId, sliceId: 'SLICE-T27-DOES-NOT-EXIST' }, unknownKey, OFFLINE_DATE)],
+      })
+      expect(unknown.status, `a decidable refusal is never a 500 — got ${unknown.status} (${unknown.text})`).not.toBe(500)
+      expect(unknown.status, `the siblings' own answer for a slice that is not this device's — got ${unknown.status} (${unknown.text})`).toBe(404)
+      expect((unknown.body as ErrorEnvelope).code).toBe('NotFoundException')
+      expect((unknown.body as ErrorEnvelope).message_en).toMatch(/does not exist/)
+      expect(await readReceipt(unknownKey), 'a 404 batch writes NO receipt — the key is not burnt').toBeUndefined()
+      expect(await readSheetByKey(world.departmentId, OFFLINE_DATE), 'nothing created').toBeUndefined()
+
+      // (b) a REAL slice, issued to a DIFFERENT tablet in the same entity — «the client does not
+      // get to assert its own freshness by naming a slice it was never given».
+      const otherDevice = await ensureSyncDeviceClientFixture({ siteId: world.siteId, departmentId: world.departmentId, n: 917, label: 'the other tablet' })
+      const foreignSlice = await seedReferenceSliceFixture({
+        siteId: world.siteId,
+        departmentId: world.departmentId,
+        issuedTo: otherDevice.id,
+        coversFrom: dateOf(JULY, 1),
+        coversTo: dateOf(JULY, 31),
+      })
+      const foreignKey = 'p3-t27-sheet-sign-foreign-slice-key-1'
+      const foreign = await agent.post('/api/sync/outbox').send({
+        device_client_id: world.deviceId,
+        commands: [sheetSignCommand({ departmentId: world.departmentId, sliceId: foreignSlice.id }, foreignKey, OFFLINE_DATE)],
+      })
+      expect(foreign.status, `another device's slice: expected 404 — got ${foreign.status} (${foreign.text})`).toBe(404)
+      expect((foreign.body as ErrorEnvelope).code).toBe('NotFoundException')
+      expect(await readReceipt(foreignKey), 'no receipt on the foreign slice either').toBeUndefined()
+      expect(await readSheetByKey(world.departmentId, OFFLINE_DATE), 'nothing created on the foreign slice either').toBeUndefined()
+      expect(await countSheets()).toBe(sheetsBefore)
+
+      // POSITIVE CONTROL last: the device's OWN slice still signs.
+      const ownKey = 'p3-t27-sheet-sign-own-slice-key-1'
+      const own = await agent.post('/api/sync/outbox').send({
+        device_client_id: world.deviceId,
+        commands: [sheetSignCommand(world, ownKey, OFFLINE_DATE)],
+      })
+      expect(own.status, own.text).toBe(201)
+      expect(rowFor(own, ownKey)?.result, `control: ${JSON.stringify(rowFor(own, ownKey))}`).toBe('applied')
+    })
+
+    it('case 18 — offline signed_by is resolved the same way as online: another active staff account is recorded; an unknown id is a rejected receipt (never a 500) and, its transaction rolled back, no sheet row exists', async () => {
+      const world = await seedWorld()
+      const { agent } = await app.asStaff()
+
+      const signer = await seedUser({ login: 't27-offline-named-signer', status: 'active', realm: 'staff' })
+      const namedKey = 'p3-t27-sheet-sign-named-signer-key-1'
+      const named = await agent.post('/api/sync/outbox').send({
+        device_client_id: world.deviceId,
+        commands: [sheetSignCommand(world, namedKey, OFFLINE_DATE, { signed_by: signer.id, note: 'وقّع نيابةً' })],
+      })
+      assertSanity(named, [201])
+      expect(named.status, named.text).toBe(201)
+      const namedRow = rowFor(named, namedKey)
+      expect(namedRow?.result, `named signer: ${JSON.stringify(namedRow)}`).toBe('applied')
+      const signed = await readSheetByKey(world.departmentId, OFFLINE_DATE)
+      expect(signed?.supervisor_signed_by, 'the CLAIM resolved to the named account').toBe(signer.id)
+      expect(signed?.note).toBe('وقّع نيابةً')
+
+      const sheetsBefore = await countSheets()
+      const badKey = 'p3-t27-sheet-sign-unknown-signer-key-1'
+      const bad = await agent.post('/api/sync/outbox').send({
+        device_client_id: world.deviceId,
+        commands: [sheetSignCommand(world, badKey, BATCH_DATE, { signed_by: 'no-such-account', note: null })],
+      })
+      expect(bad.status, `a decidable refusal is a receipt — got ${bad.status} (${bad.text})`).not.toBe(500)
+      expect([201], bad.text).toContain(bad.status)
+      const badRow = rowFor(bad, badKey)
+      expect(badRow?.result, `unknown signer: ${JSON.stringify(badRow)}`).toBe('rejected')
+      expect(badRow?.rejection_reason).not.toMatch(/not implemented/)
+      expect(badRow?.rejection_reason, 'the signer is the refusal').toMatch(/signed_by/)
+      expect(await readSheetByKey(world.departmentId, BATCH_DATE), 'the create-or-find rolled back with the rejected command').toBeUndefined()
+      expect(await countSheets()).toBe(sheetsBefore)
+      expect(await auditEventsFor('never')).toEqual([])
     })
   })
 })

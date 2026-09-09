@@ -47,10 +47,10 @@ import { fmtDate, dayOfWeekAr } from '../../lib/format'
  * `cells[day - 1]` of each contract row (dense, index 0 = day 1 — grid.ts:118-121).
  * One row per CONTRACT (grid.ts:299). The day sign-off reads the day's `daily_sheet`
  * row from `useDailySheets({ department, date })` and signs through `useSignSheet` —
- * `GET /api/daily-sheets` and `POST …/{id}/sign` are P3-T27's routes (PD-179) and the
- * real app answers 404 until then; that renders as an `ApiError` callout with
- * `messageAr` + trace id, never a crash, and with no sheet row for the day the sign
- * button is disabled («لا كشف لهذا اليوم بعد»).
+ * `GET /api/daily-sheets` and `POST …/{id}/sign` landed under P3-T27 (PD-322…PD-326).
+ * A failed call renders as an `ApiError` callout with `messageAr` + trace id, never a
+ * crash, and with no sheet row for the day the sign button is disabled («لا كشف لهذا
+ * اليوم بعد»).
  *
  * Suggested fill is PRE-LOADED (spec.md:355, :464): an effect keyed on
  * (department, date) posts `POST /attendance/suggest` once and puts each row's
@@ -614,8 +614,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {reasonCodesError}
         </Callout>
       )}
-      {/* The daily-sheet routes are P3-T27's (PD-179): until they land the real app
-          answers 404, and that answer is a callout here, never a crash. */}
+      {/* The daily-sheet routes landed under P3-T27 (PD-322…PD-326). A failed call is
+          a callout here, never a crash. */}
       {sheetsQuery.isError && (
         <Callout tone="amber" title="تعذّر تحميل كشف اليوم" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
           {sheetsQuery.error.messageAr || sheetsQuery.error.messageEn || 'تعذّر الاتصال بالخادم'}

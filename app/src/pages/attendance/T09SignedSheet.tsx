@@ -41,9 +41,9 @@ import { fmtDate, fmtDateTime } from '../../lib/format'
  * A printed page has no «show more»: every fetched row renders at once, with
  * nothing hover-only and nothing collapsed.
  *
- * THE SERVER SIDE IS P3-T27's (PD-179) and does not exist yet: until it lands
- * both calls answer 404 and this screen renders that as an `ApiError` callout
- * with `messageAr` + trace id — never a crash, never a fabricated sheet.
+ * THE SERVER SIDE LANDED under P3-T27 (9 Sep 2026, PD-322…PD-326). A failed
+ * call still renders as an `ApiError` callout with `messageAr` + trace id —
+ * never a crash, never a fabricated sheet.
  */
 
 const DEFAULT_DATE = '2026-08-18'
@@ -166,7 +166,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'hours', header: 'الساعات', align: 'center', width: '84px',
       // INV-7 crosses the print boundary: null is NO RECORD and prints nothing;
-      // "0.0" is a recorded zero and prints its own string. Never a reformat.
+      // '0' is a recorded zero and prints its own string. Never a reformat.
       total: () => (view ? <span className="num">{view.totals.actual}</span> : null),
       render: (r) => (
         <span className={cn('relative inline-flex min-w-[36px] min-h-[24px] items-center justify-center rounded px-1', KIND_TINT[r.kind])}>

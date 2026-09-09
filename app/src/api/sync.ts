@@ -12,10 +12,8 @@ import { api, type ApiError } from './client'
  * from T-11's button.
  *
  * `GET /sync/reference-data` LANDED under P3-T26 (8 Sep 2026, guard = T-10's
- * `attendance_record.manage` OR T-11's `sync_status.read`, PD-305). `GET /sync/status` is
- * still P3-T27's (PD-302) and answers a 404 in the error envelope today; T-11 renders a
- * callout naming the owing task, and T-10 renders from the CACHE regardless (that is the
- * whole point of it).
+ * `attendance_record.manage` OR T-11's `sync_status.read`, PD-305). `GET /sync/status`
+ * LANDED under P3-T27 (9 Sep 2026, guard = `sync_status.read` alone, PD-322/PD-327).
  *
  * Same shape as `./attendance.ts`, THE REFERENCE MODULE.
  */
@@ -113,8 +111,9 @@ export function useReferenceSlice(
  * `GET /sync/status?device_client_id=&since=&limit=` — `syncStatusQuerySchema`
  * (`sync.ts:653-660`). Disabled until the device id is known (`pwa/device.ts`).
  *
- * PD-294 PRECONDITION FOR P3-T27: `limit` is `z.int()` with no coercion; this hook never
- * sends it today, but the day it does the route must already coerce it.
+ * `limit`'s `z.preprocess` (PD-300, added by P3-T27 before the route was registered)
+ * coerces the URL string the same way `covers_days` above does; this hook never sends it
+ * today, but may now.
  */
 export function useSyncStatus(
   params: SyncStatusParams,

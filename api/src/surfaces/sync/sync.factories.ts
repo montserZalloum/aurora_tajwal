@@ -1,4 +1,5 @@
 import type { DailySheetService, SyncService } from './index.js'
+import { PgDailySheetService } from './daily-sheet.service.js'
 import { PgSyncService } from './sync.service.js'
 
 /**
@@ -8,11 +9,9 @@ import { PgSyncService } from './sync.service.js'
  * a factory that threw at module-load time would fail every one of them, not only this
  * lane's three).
  *
- * `createDailySheetService()` STILL THROWS (PD-179). `GET /api/daily-sheets`,
- * `/{id}/print` and `POST /{id}/sign` are P3-T26/T27's routes; no spec in the repository
- * asserts any of them, `SyncModule` registers no controller for them, and this lane's own
- * brief says so by name: leave it throwing rather than returning a plausible empty object,
- * which is how a control ends up present, green and dead.
+ * `createDailySheetService()` LANDED under P3-T27 (9 Sep 2026): `GET /api/daily-sheets`,
+ * `/{id}/print` and `POST /{id}/sign` are registered on `DailySheetsController`
+ * (PD-322…PD-326).
  */
 
 export function createSyncService(): SyncService {
@@ -20,14 +19,5 @@ export function createSyncService(): SyncService {
 }
 
 export function createDailySheetService(): DailySheetService {
-  return owedBy('DailySheetService', 'P3-T26/T27')
-}
-
-/**
- * The one place a phase-3 factory in this module with no implementation yet says so. It
- * THROWS and names the task that owes the implementation rather than returning a plausible
- * empty object, which is how a control comes to be present, green and dead.
- */
-function owedBy(service: string, task: string): never {
-  throw new Error(`${service} is not implemented yet — ${task} owes it`)
+  return new PgDailySheetService()
 }

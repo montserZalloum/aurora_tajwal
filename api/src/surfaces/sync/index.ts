@@ -8,9 +8,8 @@
 //
 // The daily-sheet routes (`GET /api/daily-sheets`, `/{id}/print`, `POST /{id}/sign`) live here
 // rather than under `operations/attendance` because `0305` is one migration and PD-145 assigns
-// all three to P3-T13 with `SyncModule`. They are NOT registered yet (PD-179): no spec in the
-// repository asserts any of the three, and `createDailySheetService()` still throws, owed by
-// P3-T26/T27, which owe their own falsifying specs first.
+// all three to `SyncModule`. They LANDED under P3-T27 (9 Sep 2026, PD-322…PD-326) on their own
+// `DailySheetsController`, alongside `GET /sync/status` (PD-327) on `SyncController`.
 
 import type {
   DailySheetPrintView,
@@ -39,12 +38,9 @@ import type { WriteContext } from '../../platform/db/repository.js'
  * risk this route may run.
  *
  * `referenceSlice` is implemented (P3-T26, behind `reference-slice.spec.ts`'s falsifier);
- * `status` is declared and NOT implemented (PD-179): `GET /sync/status` is P3-T27's route
- * and is not registered on `SyncModule` today. It stays on this interface, throwing, for
- * the same reason `createDailySheetService()` throws whole — a control with no spec
- * behind it is how a route ends up present, green and dead, and the alternative
- * (removing the method) would make the next lane redesign the interface instead of
- * filling it in.
+ * `status` is implemented (P3-T27, PD-327, behind `sync-status.spec.ts`'s falsifier) —
+ * `GET /sync/status` is registered on `SyncController` behind `attendance.sync_status.read`
+ * alone.
  */
 export interface SyncService {
   referenceSlice(
@@ -62,9 +58,9 @@ export interface SyncService {
 
 /**
  * T-2 and T-9 — the sheet a supervisor signs, and the view it prints from (0305, PD-145).
- * P3-T27's, behind the orchestrator's three falsifiers (`test/gates/p3/daily-sheet-list`,
- * `daily-sheet-print`, `daily-sheet-sign`); `createDailySheetService()` throws until the
- * lane fills it in (PD-179).
+ * LANDED under P3-T27 (9 Sep 2026, PD-322…PD-326), behind the orchestrator's three
+ * falsifiers (`test/gates/p3/daily-sheet-list`, `daily-sheet-print`, `daily-sheet-sign`) —
+ * `createDailySheetService()` returns `PgDailySheetService` (`daily-sheet.service.ts`).
  *
  * `list` MATERIALISES the (department, date) row when asked in T-2's exact shape — one
  * department, one day — and is a pure read in every other shape (PD-323); it therefore

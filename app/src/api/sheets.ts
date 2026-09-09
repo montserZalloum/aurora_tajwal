@@ -27,16 +27,15 @@ import { api, type ApiError } from './client'
  * `app/test/render.test.tsx`'s bare mount (no `<QueryClientProvider>`, and
  * `enabled: hasProvider` keeps a bare mount from firing any fetch).
  *
- * THE SERVER SIDE OF THESE ROUTES DOES NOT EXIST YET. `GET /api/daily-sheets`,
- * `GET /api/daily-sheets/{id}/print` and `POST /api/daily-sheets/{id}/sign` are
- * P3-T27's (PD-179: a route ships only where an api spec asserts it, and none
- * does yet — `createDailySheetService()` still throws). These hooks are wired
- * against the CONTRACTS, so in the real app every call answers 404 until T27
- * lands; the screens render that as an `ApiError` callout with `messageAr` +
- * trace id, never a crash.
+ * THE SERVER SIDE OF THESE ROUTES LANDED under P3-T27 (9 Sep 2026): `GET
+ * /api/daily-sheets`, `GET /api/daily-sheets/{id}/print` and `POST
+ * /api/daily-sheets/{id}/sign` are registered on `DailySheetsController`
+ * (PD-322…PD-326). These hooks were wired against the CONTRACTS ahead of the
+ * route, so no client change was needed once it landed.
  *
  * `hours` on the print view are STRINGS or null (INV-7 crosses the print
- * boundary too: `null` is no record, `"0.0"` is a recorded zero), and
+ * boundary too: `null` is no record, `'0'` is a recorded zero — the grid's
+ * Decimal rendering drops the trailing `.0`, PD-325), and
  * `DailySheetListRow.actual` is integer `{ seconds }` — neither is ever parsed
  * into a float here (CONVENTIONS §6; `pnpm lint:money` enforces).
  */
