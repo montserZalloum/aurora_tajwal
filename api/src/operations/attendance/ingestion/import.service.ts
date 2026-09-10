@@ -10,6 +10,7 @@ import type {
   CleaningRuleGroup,
   CleaningSummary,
   CreateImportInput,
+  GeographicCheckOutcome,
   ImportBatchListResponse,
   ImportBatchRow,
   ImportResult,
@@ -34,10 +35,10 @@ import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { toBusinessDate } from '../../../platform/time.js'
 import { createCleaningEngine, createPairingService, createResolutionService } from '../cleaning.factories.js'
-import { resolveCleaningParameters, resolveQueueSlaFor } from '../cleaning/parameters.js'
+import { resolveCleaningParameters, resolveQueueSlaFor, resolveQueueSlaForEntity } from '../cleaning/parameters.js'
 import { runPairingMachine } from '../cleaning/state-machine.js'
 import { loadBatchStreams } from '../cleaning/streams.js'
-import { createAttributionService, createPayableService } from '../records.factories.js'
+import { createAlertsService, createAttributionService, createPayableService } from '../records.factories.js'
 import { scopedByLegalEntity } from './import-support.js'
 import { parseCsvUpload } from './csv-upload.parser.js'
 import { parseBioTimeText } from './biotime-export.parser.js'
@@ -752,11 +753,28 @@ async function roleIdForCode(code: string): Promise<string | null> {
 }
 
 /**
- * Station C then D, over every pair of the batch that names a person — `upload()`'s own
- * sequence, extracted so `rerun()` (PD-318 step 5) re-enters the SAME code rather than a
- * copy. `punch_pair.person_id` is nullable (a pair can form among punches `resolve()` just
- * quarantined), and there is no person here for attribution to guess at — the quarantine's
- * own `review_queue_item` (raised by `resolveBatch`) is already the review path for it.
+ * Station C then D then E, over every pair of the batch that names a person —
+ * `upload()`'s own sequence, extracted so `rerun()` (PD-318 step 5) re-enters the SAME
+ * code rather than a copy. `punch_pair.person_id` is nullable (a pair can form among
+ * punches `resolve()` just quarantined), and there is no person here for attribution to
+ * guess at — the quarantine's own `review_queue_item` (raised by `resolveBatch`) is
+ * already the review path for it.
+ *
+ * STATION E (PD-334). `personDay()`/`geographic()` had no production caller before this
+ * task — this is that caller. Runs once, AFTER the whole C/D loop, over every DISTINCT
+ * `(person_id, entry_date)` station D just paid, read back from `attendance_record` by the
+ * `record_id`s the loop collected — the RECORD's own day (BR-5), never a pair's, because
+ * two contracts of one man can land two records for one calendar day and each needs the
+ * SAME day-sum computed once rather than twice with half the evidence. `geographic()`
+ * raises nothing on its own (verified: `alerts.service.ts` calls `raiseQueueItems` only
+ * from `personDay`), so an `implausible` verdict is raised here — exactly ONE
+ * `geographic_implausibility` item per person-day, for the FIRST implausible hop
+ * `geographic()` itself reports (its own contract: one verdict per call, never every pair
+ * of the day). The kind's `queue_sla` is batch-invariant (same entity, same kind, for the
+ * whole call) and is resolved ONCE below, entity-only — never the batch's own site, because
+ * the two records a finding compares can sit at two DIFFERENT sites and no single one is
+ * the right one to resolve the rule against (PD-122; mirrors `alerts.service.ts`'s own
+ * `queueItemSlaFor` for `over_16h_person_day`/`over_24h_person_day`).
  */
 async function attributeAndPay(batchId: string, legalEntityId: string): Promise<void> {
   const { rows: pairRows } = await appPool().query<{ id: string }>(
@@ -766,13 +784,206 @@ async function attributeAndPay(batchId: string, legalEntityId: string): Promise<
   )
   const attribution = createAttributionService()
   const payable = createPayableService()
+  const paidRecordIds: string[] = []
   for (const { id: pairId } of pairRows) {
     const outcome = await attribution.attribute(pairId)
     // An 'ambiguous' outcome raised its own review_queue_item and produced no record —
     // correct, not an error (spec.md §2.7 step 4's fallback is OFFERED, never applied).
     // Station D has nothing to compute on it.
-    if (outcome.outcome === 'attributed') await payable.payable(outcome.record_id)
+    if (outcome.outcome === 'attributed') {
+      await payable.payable(outcome.record_id)
+      paidRecordIds.push(outcome.record_id)
+    }
   }
+  if (paidRecordIds.length === 0) return
+
+  const { rows: personDays } = await appPool().query<{ person_id: string; entry_date: string }>(
+    `SELECT DISTINCT person_id, entry_date::text AS entry_date
+       FROM attendance_record
+      WHERE id = ANY($1) AND legal_entity_id = $2
+      ORDER BY entry_date, person_id`,
+    [paidRecordIds, legalEntityId],
+  )
+  const alerts = createAlertsService()
+  const geoSla = await resolveGeographicImplausibilitySla(await legalEntityCodeById(legalEntityId))
+  for (const { person_id, entry_date } of personDays) {
+    await alerts.personDay(person_id, entry_date, legalEntityId)
+    const outcome = await alerts.geographic(person_id, entry_date, legalEntityId)
+    if (outcome.verdict === 'implausible') {
+      await raiseGeographicImplausibility(outcome, legalEntityId, batchId, geoSla)
+    }
+  }
+}
+
+/** `geographic_implausibility`'s `queue_sla`, resolved ONCE per `attributeAndPay` call
+ *  (batch-invariant: same entity, same kind) rather than once per implausible person-day. */
+async function resolveGeographicImplausibilitySla(legalEntityCode: string): Promise<QueueItemSla> {
+  const resolved = await resolveQueueSlaForEntity(legalEntityCode, 'geographic_implausibility')
+  if (!resolved) return { dueAfterHours: null, escalatesToRoleId: null, blocksClose: false, queueSlaRuleId: null }
+  return {
+    dueAfterHours: resolved.sla.due_after_hours,
+    escalatesToRoleId: await roleIdForCode(resolved.sla.escalates_to_role),
+    blocksClose: resolved.sla.blocks_close,
+    queueSlaRuleId: resolved.ruleId,
+  }
+}
+
+/**
+ * The item an `implausible` verdict owes (PD-334) — `geographic()` itself only answers,
+ * never raises. `subject_ref.punch_event_id` is the LATER record's day-pair in-event (the
+ * punch that arrived too soon), falling back to the earlier's. When NEITHER carries one —
+ * two MANUAL records of the same day, which IS reachable on the import path because
+ * `geographic()` evaluates the WHOLE day and not merely the records this run touched (PD-334
+ * amended after review: the first draft's «not the import path's case» was the
+ * orchestrator's error) — no item can be subjected under the contract's `{punch_event_id}`
+ * shape, so the finding is recorded as a batch `ImportWarning` instead of dropped silently
+ * (INV-18); `personDay` above has already run for the day regardless. `evidence` is the
+ * verdict's own `GeographicSeparationEvidence` fields, exactly as `device.ts:718-731` types
+ * them — nothing added, nothing dropped. `importBatchId` binds the item to the run that
+ * raised it, the same way `resolveBatch`'s own items are bound.
+ */
+async function raiseGeographicImplausibility(
+  outcome: Extract<GeographicCheckOutcome, { verdict: 'implausible' }>,
+  legalEntityId: string,
+  batchId: string,
+  sla: QueueItemSla,
+): Promise<void> {
+  const laterInEvent = await inEventIdForDayPair(
+    outcome.person_id,
+    outcome.later.employment_contract_id,
+    outcome.entry_date,
+    legalEntityId,
+  )
+  const earlierInEvent =
+    laterInEvent === null
+      ? await inEventIdForDayPair(outcome.person_id, outcome.earlier.employment_contract_id, outcome.entry_date, legalEntityId)
+      : null
+  const punchEventId = laterInEvent ?? earlierInEvent
+  if (!punchEventId) {
+    await recordUnsubjectedGeographicFinding(outcome, batchId, legalEntityId)
+    return
+  }
+
+  const departmentId = await departmentIdForRecord(outcome.later.attendance_record_id, legalEntityId)
+  const evidence = {
+    person_id: outcome.person_id,
+    entry_date: outcome.entry_date,
+    earlier: outcome.earlier,
+    later: outcome.later,
+    observed_separation: outcome.observed_separation,
+    required_minimum: outcome.required_minimum,
+    shortfall: outcome.shortfall,
+    matrix: outcome.matrix,
+  }
+
+  await inTransaction((tx) =>
+    raiseQueueItems(
+      tx,
+      [
+        {
+          kind: 'geographic_implausibility',
+          subjectRef: { punch_event_id: punchEventId },
+          evidence,
+          personId: outcome.person_id,
+          siteId: outcome.later.site_id,
+          departmentId,
+          importBatchId: batchId,
+          period: outcome.entry_date.slice(0, 7),
+          legalEntityId,
+          severity: 'normal',
+        },
+      ],
+      () => sla,
+    ),
+  )
+}
+
+/**
+ * INV-18: a finding that cannot be subjected under the contract's `{punch_event_id}` shape
+ * (`queue.ts:139` — a manual pair carries no in-event, `punch_pair_manual_has_no_events`) is
+ * never dropped silently; it is recorded as a warning on the batch instead. Station E runs
+ * AFTER `ingest()` (or, on a rerun, the reparse step) already decided `status` from ITS OWN
+ * warnings, so this flips a `'completed'` batch to `'completed_with_warnings'` — never any
+ * other status, and never twice into two different ones — and the existing PD-285 re-read
+ * after the last station is what puts both the new warning and the flipped status on the
+ * response body (`upload()`'s own re-read; `rerun()`'s own re-read does the same).
+ */
+async function recordUnsubjectedGeographicFinding(
+  outcome: Extract<GeographicCheckOutcome, { verdict: 'implausible' }>,
+  batchId: string,
+  legalEntityId: string,
+): Promise<void> {
+  const warning: ImportWarning = {
+    code: 'geographic_implausibility_unsubjected',
+    message_ar: warningAr(
+      `تباعد جغرافي غير معقول بتاريخ ${outcome.entry_date} — لا توجد بصمة دخول على أي من ` +
+        'السجلّين لتعليق الإشعار عليها',
+    ),
+    message_en:
+      `geographic_implausibility on ${outcome.entry_date}: neither the earlier nor the later ` +
+      'record has an in-punch to subject the finding to (two manual entries) — recorded as a ' +
+      'batch warning instead of a review-queue item',
+    source_row_no: null,
+    detail: {
+      person_id: outcome.person_id,
+      entry_date: outcome.entry_date,
+      earlier_attendance_record_id: outcome.earlier.attendance_record_id,
+      later_attendance_record_id: outcome.later.attendance_record_id,
+      observed_separation: outcome.observed_separation,
+      required_minimum: outcome.required_minimum,
+    },
+  }
+  await appPool().query(
+    `UPDATE import_batch
+        SET warnings = warnings || $2::jsonb,
+            status = CASE WHEN status = 'completed' THEN 'completed_with_warnings' ELSE status END
+      WHERE id = $1 AND legal_entity_id = $3`,
+    [batchId, JSON.stringify([warning]), legalEntityId],
+  )
+}
+
+/** The day-pair's arriving punch for one side of a geographic verdict, entity-scoped —
+ *  `punch_pair` carries its own `legal_entity_id` (PD-231's reason for scoping every read
+ *  applies here too: `person_id` is global and could otherwise answer from a foreign row). */
+async function inEventIdForDayPair(
+  personId: string,
+  employmentContractId: string,
+  entryDate: string,
+  legalEntityId: string,
+): Promise<string | null> {
+  const { rows } = await appPool().query<{ in_event_id: string | null }>(
+    `SELECT in_event_id FROM punch_pair
+      WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date
+        AND legal_entity_id = $4
+      ORDER BY in_at LIMIT 1`,
+    [personId, employmentContractId, entryDate, legalEntityId],
+  )
+  return rows[0]?.in_event_id ?? null
+}
+
+/** The later record's own department, for the raised item's `department_id` — not part of
+ *  `GeographicEvidenceRecord` (`device.ts:685-701`), so a second, equally scoped read. */
+async function departmentIdForRecord(recordId: string, legalEntityId: string): Promise<string | null> {
+  const { rows } = await appPool().query<{ department_id: string | null }>(
+    `SELECT department_id FROM attendance_record WHERE id = $1 AND legal_entity_id = $2`,
+    [recordId, legalEntityId],
+  )
+  return rows[0]?.department_id ?? null
+}
+
+/** `legal_entity.id` -> its `code`, the shape `resolveQueueSlaForEntity` wants —
+ *  `records-support.ts`'s own small read (private to `records/`), copied rather than
+ *  reached for across that boundary: the same per-module duplication CONVENTIONS §4
+ *  already tolerates, and the one this file's own `roleIdForCode` above already uses. */
+async function legalEntityCodeById(legalEntityId: string): Promise<string> {
+  const { rows } = await appPool().query<{ code: string }>('SELECT code FROM legal_entity WHERE id = $1', [
+    legalEntityId,
+  ])
+  const code = rows[0]?.code
+  if (code === undefined) {
+    throw new Error(`import.service: no legal_entity row for id ${legalEntityId}`)
+  }
+  return code
 }
 
 /** Terminal statuses PD-318 allows a rerun over — `superseded` (its punches belong to the

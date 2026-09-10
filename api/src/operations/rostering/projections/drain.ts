@@ -249,7 +249,16 @@ export async function drainRefreshQueue(tx: Tx): Promise<number> {
   // sets are their own (a pair the projection has already consumed may still be outstanding
   // for a consumer that was not registered when the projection read it), so the early
   // return above must not skip them.
-  for (const hook of refreshDrainHooks.values()) await hook(tx)
+  for (const [consumer, hook] of refreshDrainHooks.entries()) {
+    try {
+      await hook(tx)
+    } catch (error) {
+      // The failing CONSUMER is named — a `POST /holidays` that 500s because the attendance
+      // drain threw must not read like a projection failure (review B); the cause travels
+      // with it, and the throw still rolls the whole `tx` back.
+      throw new Error(`drainRefreshQueue: consumer ${consumer}'s drain hook failed`, { cause: error })
+    }
+  }
 
   return written
 }

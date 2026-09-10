@@ -3,6 +3,8 @@ import { ComparisonController } from './grid/comparison.controller.js'
 import { GridController } from './grid/grid.controller.js'
 import { ManualEntryController } from './grid/manual-entry.controller.js'
 import { PasteController } from './grid/paste.controller.js'
+import { drainAttendanceOutOfRoster } from './grid/out-of-roster-drain.js'
+import { REFRESH_CONSUMERS, registerRefreshDrainHook } from '../rostering/index.js'
 
 /**
  * P3-T11 — GET /attendance/grid · POST /attendance/manual · PUT /attendance/{id}
@@ -25,4 +27,19 @@ import { PasteController } from './grid/paste.controller.js'
  * comparison reads; PD-214's deferral closed).
  */
 @Module({ controllers: [GridController, ManualEntryController, PasteController, ComparisonController] })
-export class AttendanceGridModule {}
+export class AttendanceGridModule {
+  /**
+   * P3-T24d, PD-335: `drainAttendanceOutOfRoster`'s only production caller is this
+   * registration, made ONCE per process, at boot — never from a request. PD-150's
+   * boundary stays exactly as drawn: nothing under `operations/rostering` imports
+   * `operations/attendance`; this module already imports rostering's barrel (attendance →
+   * rostering is the allowed direction) and hands ITS hook to rostering's own
+   * `drainRefreshQueue`, which runs every registered hook on its own transaction after its
+   * own work. The registry is a `Map` keyed by consumer name, so a second construction
+   * (`createTestApp()` compiles `AppModule` once per spec file) replaces rather than
+   * duplicates.
+   */
+  constructor() {
+    registerRefreshDrainHook(REFRESH_CONSUMERS.attendanceOutOfRoster, drainAttendanceOutOfRoster)
+  }
+}

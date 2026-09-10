@@ -32,14 +32,19 @@ export async function drainAttendanceOutOfRoster(tx: Tx): Promise<number> {
   // The rows this batch of pairs covers, and their flag BEFORE the refresh — read first, in
   // its own round trip, because the trigger below fires as an AFTER STATEMENT trigger and its
   // write is not reliably visible to a later part of the SAME statement (a data-modifying CTE
-  // gives no such guarantee; two statements do).
+  // gives no such guarantee; two statements do). `ORDER BY ar.id` so the UPDATE below always
+  // locks an overlapping row set in the SAME order across two concurrent drains — 0309's own
+  // rationale for its triggers' `ORDER BY 1, 2` (`0309:36-42`), one table over: without a
+  // deterministic order, two sessions' UPDATEs can lock the same rows in different sequence
+  // and deadlock (`40P01`) with nothing on this path to retry it.
   const { rows: targets } = await tx.query<{ id: string; out_of_roster: boolean }>(
     `SELECT ar.id, ar.out_of_roster
        FROM attendance_record ar
        JOIN unnest($1::text[], $2::text[]) AS pair(employment_contract_id, period)
          ON pair.employment_contract_id = ar.employment_contract_id
         AND ar.entry_date >= to_date(pair.period || '-01', 'YYYY-MM-DD')
-        AND ar.entry_date <  to_date(pair.period || '-01', 'YYYY-MM-DD') + interval '1 month'`,
+        AND ar.entry_date <  to_date(pair.period || '-01', 'YYYY-MM-DD') + interval '1 month'
+      ORDER BY ar.id`,
     [pairs.map((pair) => pair.employment_contract_id), pairs.map((pair) => pair.period)],
   )
 

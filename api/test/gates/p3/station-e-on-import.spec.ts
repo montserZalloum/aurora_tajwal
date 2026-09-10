@@ -1,7 +1,7 @@
 import type { GeographicCheckOutcome, ReviewQueueListResponse } from '@tajwal/contracts'
 import type { Agent } from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createAlertsService } from '../../../src/operations/attendance/index.js'
+import { createAlertsService, resolveQueueSlaForEntity } from '../../../src/operations/attendance/index.js'
 import {
   defaultLegalEntityId,
   seedContractFixture,
@@ -12,7 +12,7 @@ import {
   type OrgFixture,
 } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
-import { buildCsvUploadFixture, ensureDeviceFixture, seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
+import { buildCsvUploadFixture, ensureDeviceFixture, seedAttendanceRecordFixture, seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
 import {
   createTestApp,
@@ -121,6 +121,8 @@ import {
 
 const PERIOD = '2026-08'
 const DAY = '2026-08-12'
+/** A second day in the same file — two DISTINCT person-days in ONE batch (review B's M3/M4). */
+const DAY_2 = '2026-08-13'
 const BADGE_A = '921'
 const BADGE_B = '922'
 const WORK_CODE_A = 'SEA'
@@ -152,12 +154,28 @@ const GEO_SHORTFALL_SECONDS = IMPLAUSIBLE_MINIMUM_MINUTES * 60 - GEO_OBSERVED_SE
 /** Two real points ~150 km apart (Amman ↔ Aqaba-ish), so `site_missing_geo` never fires. */
 const SITE_A_GEO = { lat: 31.95, lng: 35.93 }
 const SITE_B_GEO = { lat: 29.53, lng: 35.0 }
+/** The third site of the unsubjected case (review A) — far from both in space and, in the CSV, in time. */
+const SITE_C_GEO = { lat: 32.55, lng: 35.85 }
+const BADGE_C = '923'
+const WORK_CODE_C = 'SEC'
+const DEVICE_C = 'T24D-SE-DEV-C'
+/** 105 minutes (in_at to in_at) between two MANUAL records under this minimum → implausible with no punch to subject. */
+const UNSUBJECTED_MINIMUM_MINUTES = 120
 
 type Punches = { a: { in: string; out: string }; b: { in: string; out: string } }
 
+type ImportWarningRow = { code: string; message_ar: string; message_en: string; source_row_no: number | null; detail: Record<string, unknown> }
+
 type ImportPostBody = {
   result?: 'accepted' | 'duplicate'
-  batch?: { id?: string; status?: string; error?: string | null; inserted_count?: number; quarantined_count?: number }
+  batch?: {
+    id?: string
+    status?: string
+    error?: string | null
+    inserted_count?: number
+    quarantined_count?: number
+    warnings?: ImportWarningRow[]
+  }
 }
 
 type RecordRow = {
@@ -178,8 +196,15 @@ type QueueItemRow = {
   subject_ref: Record<string, unknown>
   evidence: Record<string, unknown>
   site_id: string | null
+  department_id: string | null
   person_id: string | null
   period: string | null
+  detected_at: Date
+  due_at: Date | null
+  escalates_to_role_id: string | null
+  blocks_close: boolean
+  queue_sla_rule_id: string | null
+  import_batch_id: string | null
 }
 
 type World = {
@@ -215,7 +240,9 @@ async function recordsOf(personId: string, entryDate: string): Promise<RecordRow
 
 async function itemsOf(kind: string, personId: string): Promise<QueueItemRow[]> {
   const { rows } = await ownerPool().query<QueueItemRow>(
-    `SELECT id, legal_entity_id, kind, status, severity, subject_ref, evidence, site_id, person_id, period
+    `SELECT id, legal_entity_id, kind, status, severity, subject_ref, evidence, site_id, department_id,
+            person_id, period, detected_at, due_at, escalates_to_role_id, blocks_close, queue_sla_rule_id,
+            import_batch_id
        FROM review_queue_item WHERE kind = $1 AND person_id = $2 ORDER BY detected_at`,
     [kind, personId],
   )
@@ -247,6 +274,41 @@ function csvFor(punches: Punches, extra: readonly { badge: string; time: string;
       work_code: row.work_code,
     })),
   ])
+}
+
+type CsvRow = { badge: string; date?: string; time: string; state: 'Check In' | 'Check Out'; serial: string; work_code: string }
+
+/** Any rows at all — a second day, a single badge, a second pair — the fixture's own shape. */
+function csvRows(rows: readonly CsvRow[]) {
+  return buildCsvUploadFixture(
+    rows.map((row) => ({
+      biotime_id: row.badge,
+      date: row.date ?? DAY,
+      time: row.time,
+      punch_state: row.state,
+      serial: row.serial,
+      work_code: row.work_code,
+    })),
+  )
+}
+
+/** The in-punch a CSV row became — found by the ROW's own identity (serial, badge, instant),
+ *  never by the day-pair query the implementation runs (review B: an oracle that reuses the
+ *  code's own query cannot catch a wrong pair chosen). */
+async function inPunchAt(serial: string, badge: string, date: string, time: string): Promise<string> {
+  const { rows } = await ownerPool().query<{ id: string }>(
+    `SELECT id FROM punch_event
+      WHERE device_serial = $1 AND raw_badge = $2 AND punched_at = $3::timestamptz AND punch_state = 'check_in'`,
+    [serial, badge, `${date}T${time}:00+03:00`],
+  )
+  const id = rows[0]?.id
+  if (!id) throw new Error(`inPunchAt: no check_in on ${serial}/${badge} at ${date} ${time}`)
+  return id
+}
+
+async function roleIdOf(code: string): Promise<string | null> {
+  const { rows } = await ownerPool().query<{ id: string }>('SELECT id FROM role WHERE code = $1', [code])
+  return rows[0]?.id ?? null
 }
 
 async function postImport(agent: Agent, deviceId: string, file: ReturnType<typeof csvFor>) {
@@ -422,6 +484,29 @@ describe('station-e-on-import.spec.ts — P3-T24d: personDay() and geographic() 
       expect((hidden.body as ReviewQueueListResponse).rows, 'scoped by the caller (PD-304)').toHaveLength(0)
     })
 
+    it('TWO person-days in one file (the same man, two 17 h days) → TWO items, one per day — station E walks EVERY distinct person-day the batch paid (review B: M3/M4)', async () => {
+      const world = await seedTwoSiteWorld()
+      const { agent } = await app.asStaff()
+      const rows: CsvRow[] = []
+      for (const date of [DAY, DAY_2]) {
+        rows.push(
+          { badge: BADGE_A, date, time: OVER_16H_PUNCHES.a.in, state: 'Check In', serial: DEVICE_A, work_code: WORK_CODE_A },
+          { badge: BADGE_A, date, time: OVER_16H_PUNCHES.a.out, state: 'Check Out', serial: DEVICE_A, work_code: WORK_CODE_A },
+          { badge: BADGE_B, date, time: OVER_16H_PUNCHES.b.in, state: 'Check In', serial: DEVICE_B, work_code: WORK_CODE_B },
+          { badge: BADGE_B, date, time: OVER_16H_PUNCHES.b.out, state: 'Check Out', serial: DEVICE_B, work_code: WORK_CODE_B },
+        )
+      }
+      const { response, body } = await postImport(agent, world.deviceA, csvRows(rows))
+      assertSanity(response, [201])
+      expect(response.status, response.text).toBe(201)
+      expect(body.batch?.status, body.batch?.error ?? '').toMatch(/^completed/)
+      expect((await recordsOf(world.personId, DAY)).length, 'premise — day one paid').toBe(2)
+      expect((await recordsOf(world.personId, DAY_2)).length, 'premise — day two paid').toBe(2)
+
+      const items = await itemsOf('over_16h_person_day', world.personId)
+      expect(items.map((item) => item.subject_ref.entry_date).toSorted(), 'one item PER person-day — the second is not skipped').toEqual([DAY, DAY_2])
+    })
+
     it('a 12 h day over the same two contracts raises nothing', async () => {
       const world = await seedTwoSiteWorld()
       const { agent } = await app.asStaff()
@@ -450,6 +535,23 @@ describe('station-e-on-import.spec.ts — P3-T24d: personDay() and geographic() 
       expect(item.site_id, 'the later record\'s site').toBe(world.orgB.siteId)
       expect(item.period).toBe(PERIOD)
       expect(item.legal_entity_id).toBe(await defaultLegalEntityId())
+      expect(item.severity, 'PD-334 — a finding, never an automatic reject; normal like the 16 h alert').toBe('normal')
+      expect(item.department_id, 'the LATER record\'s department (PD-334)').toBe(world.orgB.openDepartmentId)
+      // Review A: the item names the RUN that raised it — `resolveBatch`'s own items bind it, and
+      // the queue screen filters by batch. RED today: the raise omits `importBatchId`.
+      expect(item.import_batch_id, 'PD-334 (amended): the item is traceable to the batch that raised it').toBe(batchId)
+
+      // The SLA resolved AT DETECTION (P3-FIX-05, `queue-item-sla-at-detection.spec.ts`'s own
+      // oracle): the rule layer's `geographic_implausibility` rule sets all four columns.
+      const resolved = await resolveQueueSlaForEntity('TAJWAL', 'geographic_implausibility')
+      expect(resolved, 'premise — the seeded rule layer resolves a queue_sla for the kind').not.toBeNull()
+      if (!resolved) return
+      expect(item.queue_sla_rule_id, '0302:10-12 — the rule that set the SLA').toBe(resolved.ruleId)
+      expect(item.due_at?.getTime(), 'due_at = detected_at + due_after_hours, from the row\'s own detected_at').toBe(
+        item.detected_at.getTime() + resolved.sla.due_after_hours * 3600 * 1000,
+      )
+      expect(item.blocks_close).toBe(resolved.sla.blocks_close)
+      expect(item.escalates_to_role_id, 'the rule\'s escalation role, resolved to its id').toBe(await roleIdOf(resolved.sla.escalates_to_role))
 
       // The CONTRACT's evidence shape (device.ts:718-731), never the seed's.
       expect(Object.keys(item.evidence).toSorted()).toEqual([
@@ -500,8 +602,195 @@ describe('station-e-on-import.spec.ts — P3-T24d: personDay() and geographic() 
         .send({ reason: 'إعادة تشغيل للتحقق من عدم التكرار', reparse: false })
       assertSanity(rerun, [200])
       expect(rerun.status, rerun.text).toBe(200)
-      expect(await itemsOf('geographic_implausibility', world.personId), 'one open item per subject after the rerun').toHaveLength(1)
+      const afterRerun = await itemsOf('geographic_implausibility', world.personId)
+      expect(afterRerun, 'one open item per subject after the rerun').toHaveLength(1)
+      expect(afterRerun[0]?.id, 'the SAME row — DO NOTHING, not a second raise').toBe(item.id)
+      expect(afterRerun[0]?.import_batch_id, 'a rerun re-enters the loop but the open item keeps the batch that first raised it').toBe(batchId)
       expect(await itemsOf('over_16h_person_day', world.personId), '7.5 h is not a day-sum finding').toHaveLength(0)
+    })
+
+    it('the LATER record has TWO day pairs (a second IN/OUT on badge B): the subject is the EARLIEST in_at\'s in-punch — found by the CSV row\'s own identity, never by the code\'s query (review B: M10)', async () => {
+      const world = await seedTwoSiteWorld({ geo: true })
+      const { agent } = await app.asStaff()
+      await putMatrix(agent, world.orgA.siteId, world.orgB.siteId, IMPLAUSIBLE_MINIMUM_MINUTES)
+      const { response, body } = await postImport(
+        agent,
+        world.deviceA,
+        csvRows([
+          { badge: BADGE_A, time: '07:00', state: 'Check In', serial: DEVICE_A, work_code: WORK_CODE_A },
+          { badge: BADGE_A, time: '11:00', state: 'Check Out', serial: DEVICE_A, work_code: WORK_CODE_A },
+          { badge: BADGE_B, time: '11:30', state: 'Check In', serial: DEVICE_B, work_code: WORK_CODE_B },
+          { badge: BADGE_B, time: '13:00', state: 'Check Out', serial: DEVICE_B, work_code: WORK_CODE_B },
+          { badge: BADGE_B, time: '13:30', state: 'Check In', serial: DEVICE_B, work_code: WORK_CODE_B },
+          { badge: BADGE_B, time: '15:00', state: 'Check Out', serial: DEVICE_B, work_code: WORK_CODE_B },
+        ]),
+      )
+      assertSanity(response, [201])
+      expect(response.status, response.text).toBe(201)
+      expect(body.batch?.status, body.batch?.error ?? '').toMatch(/^completed/)
+      const pairs = await count(
+        'SELECT count(*)::text AS n FROM punch_pair WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date',
+        [world.personId, world.contractB, DAY],
+      )
+      expect(pairs, 'premise — two pairs on the later contract\'s day').toBe(2)
+
+      const items = await itemsOf('geographic_implausibility', world.personId)
+      expect(items).toHaveLength(1)
+      expect(items[0]?.subject_ref, 'the FIRST arrival at site B — the 11:30 in-punch, never the 13:30 one').toEqual({
+        punch_event_id: await inPunchAt(DEVICE_B, BADGE_B, DAY, '11:30'),
+      })
+    })
+
+    it('the LATER record is a MANUAL from-to entry with no day pair: the subject falls back to the EARLIER record\'s in-punch, and site_id stays the later site (PD-334\'s fallback; review B: M9)', async () => {
+      const world = await seedTwoSiteWorld({ geo: true })
+      const { agent } = await app.asStaff()
+      await putMatrix(agent, world.orgA.siteId, world.orgB.siteId, IMPLAUSIBLE_MINIMUM_MINUTES)
+      // The later record exists BEFORE the upload, typed by a supervisor (PD-12): 11:30 → 15:00
+      // at site B, no punch pair anywhere behind it.
+      const manual = await seedAttendanceRecordFixture({
+        employmentContractId: world.contractB,
+        departmentId: world.orgB.openDepartmentId,
+        siteId: world.orgB.siteId,
+        entryDate: DAY,
+        deviceSeconds: 3.5 * 3600,
+        payableSeconds: 3.5 * 3600,
+        sourceFlag: 'يدوي',
+        manualInAt: `${DAY}T11:30:00+03:00`,
+        manualOutAt: `${DAY}T15:00:00+03:00`,
+      })
+      expect(manual.outOfRoster, 'premise — covered (PD-137)').toBe(false)
+      // Only site A's punches arrive by file.
+      const { response, body } = await postImport(
+        agent,
+        world.deviceA,
+        csvRows([
+          { badge: BADGE_A, time: '07:00', state: 'Check In', serial: DEVICE_A, work_code: WORK_CODE_A },
+          { badge: BADGE_A, time: '11:00', state: 'Check Out', serial: DEVICE_A, work_code: WORK_CODE_A },
+        ]),
+      )
+      assertSanity(response, [201])
+      expect(response.status, response.text).toBe(201)
+      expect(body.batch?.status, body.batch?.error ?? '').toMatch(/^completed/)
+      const records = await recordsOf(world.personId, DAY)
+      expect(records.map((row) => row.employment_contract_id).toSorted(), 'premise — the imported A record beside the manual B one').toEqual([world.contractA, world.contractB].toSorted())
+      expect(await inEventOfDayPair(world.personId, world.contractB, DAY), 'premise — the later record has NO day pair').toBeNull()
+
+      const items = await itemsOf('geographic_implausibility', world.personId)
+      expect(items, 'the verdict is implausible (07:00 → 11:30 under 300 min) and the item is still raised').toHaveLength(1)
+      expect(items[0]?.subject_ref, 'the fallback — the EARLIER record\'s in-punch').toEqual({
+        punch_event_id: await inPunchAt(DEVICE_A, BADGE_A, DAY, '07:00'),
+      })
+      expect(items[0]?.site_id, 'site_id is still the LATER record\'s site').toBe(world.orgB.siteId)
+      const laterSide = items[0]?.evidence?.later as { source_flag: string } | undefined
+      expect(laterSide?.source_flag, 'the later record is the manual one').toBe('يدوي')
+    })
+
+    it('BOTH records of the implausible pair are MANUAL (no in-punch on either side) while the import pays a THIRD contract that day: no item can be subjected, so the batch ends completed_with_warnings carrying ONE geographic_implausibility_unsubjected warning naming the two records — never a silent drop (INV-18; PD-334 amended after review A)', async () => {
+      const world = await seedTwoSiteWorld({ geo: true })
+      const { agent } = await app.asStaff()
+      await putMatrix(agent, world.orgA.siteId, world.orgB.siteId, UNSUBJECTED_MINIMUM_MINUTES)
+
+      // A THIRD contract at a THIRD site, far from both in TIME (20:00 → 23:00 — 13 h after A's
+      // 07:00, so no pair involving C can be the FIRST implausible one; `geographic()` reports
+      // the first implausible CONSECUTIVE pair, `alerts.service.ts:396-440`). Its punches are the
+      // only thing the file carries, so station E runs for this person-day because of C alone.
+      const orgC = await seedOrgFixture({ n: 3 })
+      await seedSiteGeoFixture({ code: orgC.siteCode, clientId: orgC.clientId, lat: SITE_C_GEO.lat, lng: SITE_C_GEO.lng })
+      const contractC = await seedContractFixture({
+        n: 3,
+        personId: world.personId,
+        siteId: orgC.siteId,
+        departmentId: orgC.openDepartmentId,
+        deviceWorkCode: WORK_CODE_C,
+      })
+      await seedIdentifierFixture({ n: 3, personId: world.personId, kind: 'biotime_id', value: BADGE_C, scopeSiteId: orgC.siteId, scopeDeviceSerial: null })
+      await seedRosterCoverFixture({ contractIds: [contractC.id], period: PERIOD, hours: 12, siteId: orgC.siteId })
+      const deviceC = await ensureDeviceFixture(DEVICE_C, { siteId: orgC.siteId })
+
+      // The two MANUAL records: 07:00–08:30 at A, 08:45–15:00 at B — the check measures in_at to
+      // in_at (`alerts.service.ts`'s own measure, the main case's 16 200 s), so 105 min under a
+      // 120 min minimum → implausible, and NEITHER has a punch pair with an in-event behind it
+      // (a manual pair carries `in_event_id NULL` by CHECK, `punch_pair_manual_has_no_events`).
+      const manualA = await seedAttendanceRecordFixture({
+        employmentContractId: world.contractA,
+        departmentId: world.orgA.openDepartmentId,
+        siteId: world.orgA.siteId,
+        entryDate: DAY,
+        deviceSeconds: 1.5 * 3600,
+        payableSeconds: 1.5 * 3600,
+        sourceFlag: 'يدوي',
+        manualInAt: `${DAY}T07:00:00+03:00`,
+        manualOutAt: `${DAY}T08:30:00+03:00`,
+      })
+      const manualB = await seedAttendanceRecordFixture({
+        employmentContractId: world.contractB,
+        departmentId: world.orgB.openDepartmentId,
+        siteId: world.orgB.siteId,
+        entryDate: DAY,
+        deviceSeconds: 6.25 * 3600,
+        payableSeconds: 6.25 * 3600,
+        sourceFlag: 'يدوي',
+        manualInAt: `${DAY}T08:45:00+03:00`,
+        manualOutAt: `${DAY}T15:00:00+03:00`,
+      })
+      expect(manualA.outOfRoster, 'premise — covered (PD-137)').toBe(false)
+      expect(manualB.outOfRoster, 'premise — covered (PD-137)').toBe(false)
+      expect(await inEventOfDayPair(world.personId, world.contractA, DAY), 'premise — no in-event behind A').toBeNull()
+      expect(await inEventOfDayPair(world.personId, world.contractB, DAY), 'premise — no in-event behind B').toBeNull()
+
+      const { response, body } = await postImport(
+        agent,
+        deviceC.id,
+        csvRows([
+          { badge: BADGE_C, time: '20:00', state: 'Check In', serial: DEVICE_C, work_code: WORK_CODE_C },
+          { badge: BADGE_C, time: '23:00', state: 'Check Out', serial: DEVICE_C, work_code: WORK_CODE_C },
+        ]),
+      )
+      assertSanity(response, [201])
+      expect(response.status, response.text).toBe(201)
+      expect(body.result).toBe('accepted')
+      const batchId = body.batch?.id
+      if (!batchId) throw new Error('premise: the 201 body carries the batch id')
+      const records = await recordsOf(world.personId, DAY)
+      expect(records.map((row) => row.employment_contract_id).toSorted(), 'premise — three records: two manual, one imported').toEqual(
+        [world.contractA, world.contractB, contractC.id].toSorted(),
+      )
+      // The premise the whole case rests on: the verdict IS implausible on (A, B) — by hand.
+      const verdict = await createAlertsService().geographic(world.personId, DAY, await defaultLegalEntityId())
+      expect(verdict.verdict, 'premise — geographic() by hand: the first implausible pair is the two manual records').toBe('implausible')
+      if (verdict.verdict !== 'implausible') return
+      expect(verdict.earlier.attendance_record_id).toBe(manualA.id)
+      expect(verdict.later.attendance_record_id).toBe(manualB.id)
+
+      // No item CAN be subjected (`queue.ts:139` — the subject is a punch_event_id, and there is
+      // none), so nothing is raised …
+      expect(await itemsOf('geographic_implausibility', world.personId), 'no in-punch on either side — nothing to subject').toHaveLength(0)
+      // … and INV-18 forbids the silence: the batch says so. RED today: `completed`, no warning.
+      expect(body.batch?.status, 'PD-334 (amended): an unsubjected finding is a batch WARNING').toBe('completed_with_warnings')
+      const warnings = (body.batch?.warnings ?? []).filter((warning) => warning.code === 'geographic_implausibility_unsubjected')
+      expect(warnings, 'exactly one warning for the one unsubjected verdict').toHaveLength(1)
+      const warning = warnings[0]
+      if (!warning) return
+      expect(warning.source_row_no, 'not a row of the file — a finding over the day').toBeNull()
+      expect(warning.message_ar.length).toBeGreaterThan(0)
+      expect(warning.message_en.length).toBeGreaterThan(0)
+      expect(warning.detail).toMatchObject({
+        person_id: world.personId,
+        entry_date: DAY,
+        earlier_attendance_record_id: manualA.id,
+        later_attendance_record_id: manualB.id,
+        observed_separation: { seconds: 105 * 60 },
+        required_minimum: { seconds: UNSUBJECTED_MINIMUM_MINUTES * 60 },
+      })
+
+      // The same on the batch READ (PD-285: the row after the last station is the truth).
+      const read = await agent.get(`/api/imports/${batchId}`)
+      expect(read.status, read.text).toBe(200)
+      const readBody = read.body as { status?: string; warnings?: ImportWarningRow[] }
+      expect(readBody.status).toBe('completed_with_warnings')
+      expect((readBody.warnings ?? []).filter((warning) => warning.code === 'geographic_implausibility_unsubjected')).toHaveLength(1)
+      // And the day-sum stayed under 16 h (1.5 + 6.25 + 3 = 10.75 h): station E's OTHER half raised nothing.
+      expect(await itemsOf('over_16h_person_day', world.personId)).toHaveLength(0)
     })
 
     it('the same two records under a 240-minute minimum are plausible and raise nothing', async () => {

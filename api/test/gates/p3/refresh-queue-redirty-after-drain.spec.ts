@@ -550,5 +550,71 @@ describe('P3-FIX-09 / PD-281 · a drained pair must become outstanding again whe
         else unregisterRefreshDrainHook(REFRESH_CONSUMERS.attendanceOutOfRoster)
       }
     })
+
+    it('the registry (PD-335, review B): the hooks run even when the PROJECTION has nothing outstanding — a consumer registered late still gets its pair — and a hook that throws names its consumer and leaves the pair outstanding', async () => {
+      const world = await buildWorld()
+      await seedAssignmentFixture({
+        employmentContractId: world.contractId,
+        departmentId: world.departmentId,
+        rosterPatternId: world.patternId,
+        validFrom: JULY_START,
+        validTo: AUGUST_START,
+      })
+      // Whatever is registered today (the production hook once the module registers it at
+      // boot; nothing before that) is taken OUT for this case, so the first drain serves the
+      // projection ONLY and the attendance pair stays outstanding — exactly the state a
+      // consumer registered late (or a drain run before boot finished) leaves behind.
+      const previous = registerRefreshDrainHook(REFRESH_CONSUMERS.attendanceOutOfRoster, async () => undefined)
+      unregisterRefreshDrainHook(REFRESH_CONSUMERS.attendanceOutOfRoster)
+      try {
+        await withTransaction((tx) => drainRefreshQueue(tx))
+        expect(await outstandingFor(REFRESH_CONSUMERS.rosteringProjection, world.contractId), 'the projection consumed July').toBe(false)
+        expect(
+          await outstandingFor(REFRESH_CONSUMERS.attendanceOutOfRoster, world.contractId),
+          'nobody drained the attendance consumer — its pair is still outstanding',
+        ).toBe(true)
+
+        // Now the hook is registered and the drain has NOTHING outstanding for the projection:
+        // the hook must still run (the early `rows.length === 0` path must not skip it —
+        // review B's mutation M1) and consume the attendance pair.
+        const seen: string[] = []
+        registerRefreshDrainHook(REFRESH_CONSUMERS.attendanceOutOfRoster, async (tx) => {
+          seen.push('ran')
+          await drainAttendanceOutOfRoster(tx)
+        })
+        const written = await withTransaction((tx) => drainRefreshQueue(tx))
+        expect(written, 'the projection had nothing to refresh').toBe(0)
+        expect(seen, 'the hook ran although the projection had zero outstanding pairs').toEqual(['ran'])
+        expect(await outstandingFor(REFRESH_CONSUMERS.attendanceOutOfRoster, world.contractId)).toBe(false)
+
+        // A hook that THROWS: the drain rejects with the CONSUMER named (review B: a holiday
+        // route that 500s because the attendance drain failed must not read like a projection
+        // failure), and the pair it would have consumed stays outstanding — re-dirty first so
+        // there is a pair to leave behind.
+        await seedPatternDays(world.patternId, [{ date: dateOf(JULY, 20), day_kind: 'rest', seconds: 0, shift_type_id: null }])
+        expect(await outstandingFor(REFRESH_CONSUMERS.attendanceOutOfRoster, world.contractId)).toBe(true)
+        registerRefreshDrainHook(REFRESH_CONSUMERS.attendanceOutOfRoster, async () => {
+          throw new Error('attendance drain exploded on purpose')
+        })
+        const failure = await withTransaction((tx) => drainRefreshQueue(tx)).then(
+          () => null,
+          (error: unknown) => error,
+        )
+        expect(failure, 'a throwing hook rejects the whole drain').toBeInstanceOf(Error)
+        expect((failure as Error).message, 'the CONSUMER is named').toMatch(/attendance_out_of_roster/)
+        expect(((failure as Error).cause as Error | undefined)?.message, 'the hook\'s own error travels as the cause').toMatch(/exploded on purpose/)
+        expect(
+          await outstandingFor(REFRESH_CONSUMERS.attendanceOutOfRoster, world.contractId),
+          'the throw rolled the drain back — the pair is still outstanding for the next attempt',
+        ).toBe(true)
+        expect(
+          await outstandingFor(REFRESH_CONSUMERS.rosteringProjection, world.contractId),
+          'and the projection\'s own consumption rolled back with it — one tx',
+        ).toBe(true)
+      } finally {
+        if (previous) registerRefreshDrainHook(REFRESH_CONSUMERS.attendanceOutOfRoster, previous)
+        else unregisterRefreshDrainHook(REFRESH_CONSUMERS.attendanceOutOfRoster)
+      }
+    })
   })
 })
