@@ -1,5 +1,5 @@
 import type { Agent } from 'supertest'
-import { PASTE_ROW_STATUSES, type PasteDiffPreview, type PasteInput } from '@tajwal/contracts'
+import type { PasteDiffPreview, PasteInput } from '@tajwal/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   PERF_HEADCOUNT,
@@ -93,14 +93,13 @@ import { createTestApp, type TestApp } from '../support/app.js'
  * is falsifiable at all: `diff.rows` has exactly `TOTAL_CELLS` (`456 × 31 = 14,136`) entries,
  * `diff.total_row_count` (INV-9) agrees, and `PASTE_ROW_STATUSES` (`enums.ts:422` — same,
  * change, locked_conflict, invalid) SUM to that same `TOTAL_CELLS` with no residue. This file
- * deliberately does NOT assert the four counts individually: with zero seeded
- * `attendance_record` rows and no signed `daily_sheet`, a plausible future implementation
- * classifies all 14,136 as `change` (creating a record on a blank day, `record.ts` /
- * PD-140), but that DISTRIBUTION is a business-rule detail this file has no corpus or contract
- * backing for (`CONVENTIONS.md:88` — "golden numbers come from the corpus, never from the
- * implementation"). The SUM is not a business rule; it is `PasteRowStatus`'s own closed
- * four-value vocabulary applied once per requested cell, and it is what a service that
- * dropped or double-counted a row would fail on.
+ * now also checks the individual verdicts and exact contract/day coverage. The input is
+ * valid numeric hours pasted into unlocked blank days: spec §2.12's validation rules and
+ * `PasteDiffRow.before` / `after` therefore require `change`, null → 8, at every position.
+ * PD-226 requires at most one decimal place with no trailing zero, superseding the
+ * older one-decimal-place prose in the contract header.
+ * A count-only check allowed an all-invalid response or duplicated positions to pass.
+ * These expectations come from the input and contract, not the implementation's totals.
  *
  * ## The contract wins over the prose (R-24, `DECISIONS.md` T03a ruling)
  *
@@ -160,7 +159,7 @@ const ANCHOR_DAY = 1
 
 /** Row-major, `PERF_HEADCOUNT` rows × 31 columns, every cell a plain valid decimal-hours
  *  string (`grid.ts:423-427` — a bare number is one of the shapes a cell may legally hold).
- *  The exact text is not a golden number: only ITS COUNT (`TOTAL_CELLS`) is asserted below. */
+ *  The response must preserve this input and propose 8 hours for each blank cell (PD-226). */
 function buildFullMonthBlock(): string[][] {
   return Array.from({ length: PERF_HEADCOUNT }, () => Array.from({ length: 31 }, () => '8'))
 }
@@ -195,6 +194,12 @@ describe('phase-3 gate §4 · paste 456 × 31 → confirm-diff, under 3 s (gate.
         Number(contractRows[0]?.n ?? '0'),
         'seedPerfCohort() must seed PERF_HEADCOUNT contracts — TOTAL_CELLS is derived from that count',
       ).toBe(PERF_HEADCOUNT)
+
+      const { rows: attendanceRows } = await ownerPool().query<{ n: string }>(
+        'SELECT count(*)::text AS n FROM attendance_record WHERE employment_contract_id = ANY($1::text[])',
+        [cohort.contractIds],
+      )
+      expect(Number(attendanceRows[0]?.n), 'the measured paste starts with blank cells').toBe(0)
 
       const body: PasteInput = {
         department: cohort.departmentId,
@@ -232,18 +237,34 @@ describe('phase-3 gate §4 · paste 456 × 31 → confirm-diff, under 3 s (gate.
       expect(diff.rows, 'one diff row per pasted cell — no fewer, no more').toHaveLength(TOTAL_CELLS)
       expect(diff.total_row_count, 'INV-9: cells in the block, not rows on a page').toBe(TOTAL_CELLS)
 
-      // THE CONSERVATION LAW — same + change + locked_conflict + invalid = every cell
-      // pasted, with no residue. Deliberately not asserted per-bucket (see header: that
-      // distribution is a business-rule detail with no corpus/contract backing here).
-      const classified = PASTE_ROW_STATUSES.reduce(
-        (total, status) => total + (diff.totals[status] ?? 0),
-        0,
+      expect(diff.totals).toEqual({
+        same: 0,
+        change: TOTAL_CELLS,
+        locked_conflict: 0,
+        invalid: 0,
+      })
+      const expectedPositions = new Set(
+        cohort.contractIds.flatMap((id) =>
+          Array.from({ length: 31 }, (_, day) => `${id}:${day + 1}`),
+        ),
       )
-      expect(
-        classified,
-        `PASTE_ROW_STATUSES must sum to every cell pasted (${TOTAL_CELLS}) — a paste diff ` +
-          'that classified nothing, or double-counted a cell, must not pass this budget',
-      ).toBe(TOTAL_CELLS)
+      for (const row of diff.rows) {
+        expect(
+          expectedPositions.delete(`${row.employment_contract_id}:${row.day}`),
+          'every requested position appears exactly once',
+        ).toBe(true)
+        expect(row).toMatchObject({
+          date: `${PERF_PERIOD}-${String(row.day).padStart(2, '0')}`,
+          raw: '8',
+          before: null,
+          after: '8',
+          status: 'change',
+          record_id: null,
+          parsed_in_at: null,
+          parsed_out_at: null,
+        })
+      }
+      expect(expectedPositions.size).toBe(0)
 
       // TIME SECOND (PD-149) — asserted last, and only after the response is known to be
       // the real 14,136-cell diff this budget is about, never a fast, empty, or 404 one.
