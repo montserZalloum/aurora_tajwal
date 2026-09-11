@@ -175,7 +175,13 @@ export async function searchPersons(
   const personInScope = personInScopeClause(ctx, values, asOfIdx)
   if (personInScope) conditions.push(personInScope)
 
-  const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
+  // PD-310 / P3-FIX-10: `scoped()` decides WHERE vs AND with a /\bwhere\b/i test over
+  // the whole text, and the aggregate `FILTER (WHERE ...)` tokens above satisfy it even
+  // when there is no real top-level WHERE (e.g. `?include_drafts=true` with no other
+  // filters) — the tenancy predicate then lands on the final LEFT JOIN's ON clause and
+  // the person rows leak across legal entities. `WHERE TRUE` guarantees a genuine
+  // top-level WHERE without changing any filtered behavior.
+  const where = `WHERE TRUE${conditions.length > 0 ? ` AND ${conditions.join(' AND ')}` : ''}`
 
   const baseText = `
     SELECT p.id, p.master_job_number, p.name_ar, p.status, p.merged_into_person_id,
