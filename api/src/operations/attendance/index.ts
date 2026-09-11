@@ -547,6 +547,9 @@ export { escalateOverdueQueueItems } from './queues/escalation.job.js'
  *  route — `device-silence-reconcile.spec.ts` calls it here, as `queue-sla-escalation` calls
  *  the escalation job. Throws `owedBy` until the T31 lane fills it in. */
 export { reconcileDeviceSilence } from './devices/silence.job.js'
+/** §2.13's contract-month `roster_mismatch` detector (P3-T33, PD-312). A job/post-
+ * ingestion surface, never a comparison GET side effect. */
+export { detectRosterMismatches } from './grid/roster-mismatch-detector.job.js'
 export { otPolicyReport } from './authorisation/policy-report.js'
 
 /**

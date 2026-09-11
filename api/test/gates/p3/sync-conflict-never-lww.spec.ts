@@ -615,6 +615,11 @@ describe(
               "0302:63 defaults evidence to '{}' — sync.ts:560-565 promises a real conflict " +
                 'holds BOTH versions, so it must not be the empty default',
             ).not.toEqual({})
+            expect(
+              queueItem.evidence.entry_date,
+              "PD-324/P3-T33: the daily-sheet card cannot recover a sync conflict's exact day " +
+                'from its idempotency-key subject, so the writer persists the record day as evidence',
+            ).toBe(entryDate)
 
             // ---- A RESEND of the identical command: ONE item, never two (sync.ts:560-565's
             // "a tablet replaying ten times over a bad connection raises ONE item", PD-113). ----
