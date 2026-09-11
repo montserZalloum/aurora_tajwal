@@ -39,6 +39,7 @@ import { resolveCleaningParameters, resolveQueueSlaFor, resolveQueueSlaForEntity
 import { runPairingMachine } from '../cleaning/state-machine.js'
 import { loadBatchStreams } from '../cleaning/streams.js'
 import { createAlertsService, createAttributionService, createPayableService } from '../records.factories.js'
+import { importWorkerLimit, runImportGroups } from './import-work.js'
 import { scopedByLegalEntity } from './import-support.js'
 import { parseCsvUpload } from './csv-upload.parser.js'
 import { parseBioTimeText } from './biotime-export.parser.js'
@@ -618,94 +619,103 @@ async function resolveBatch(batchId: string, legalEntityId: string, siteId: stri
   const slaFor = (kind: QueueKind): QueueItemSla =>
     slaByKind.get(kind) ?? { dueAfterHours: null, escalatesToRoleId: null, blocksClose: false, queueSlaRuleId: null }
 
-  const items: QueueItemWrite<QueueKind>[] = []
-  let quarantinedCount = 0
-
-  for (const stream of streams.values()) {
-    const onByPunchId = new Map<string, string>()
-    const machine = runPairingMachine(
-      stream,
-      PIPELINE_PAIRING_RULE,
-      params.pairingWindowHours,
-      params.maxSpanHours,
-    )
-    for (const shift of machine.shifts) {
-      onByPunchId.set(shift.inPunch.id, shift.entryDate)
-      onByPunchId.set(shift.outPunch.id, shift.entryDate)
-    }
-    for (const punch of [...machine.orphanIn, ...machine.orphanOut, ...machine.strayIn]) {
-      onByPunchId.set(punch.id, toBusinessDate(new Date(punch.punchedAt)))
-    }
-
-    for (const punch of stream) {
-      const event = eventById.get(punch.id)
-      if (!event) {
-        throw new Error(
-          `import.service: punch_event ${punch.id} was in batch ${batchId}'s kept stream but missing ` +
-            'from its own read-back',
-        )
+  const streamResults = await runImportGroups(
+    [...streams.values()],
+    importWorkerLimit(appPool().options.max),
+    async (stream) => {
+      const items: QueueItemWrite<QueueKind>[] = []
+      let quarantinedCount = 0
+      const onByPunchId = new Map<string, string>()
+      const machine = runPairingMachine(
+        stream,
+        PIPELINE_PAIRING_RULE,
+        params.pairingWindowHours,
+        params.maxSpanHours,
+      )
+      for (const shift of machine.shifts) {
+        onByPunchId.set(shift.inPunch.id, shift.entryDate)
+        onByPunchId.set(shift.outPunch.id, shift.entryDate)
       }
-      const on = onByPunchId.get(punch.id) ?? toBusinessDate(new Date(punch.punchedAt))
-      const verdict = await resolutionService.resolve(event, on)
+      for (const punch of [...machine.orphanIn, ...machine.orphanOut, ...machine.strayIn]) {
+        onByPunchId.set(punch.id, toBusinessDate(new Date(punch.punchedAt)))
+      }
 
-      if (verdict.resolution_status === 'quarantined') quarantinedCount += 1
-      const period = on.slice(0, 7)
-
-      if (verdict.resolution_status === 'quarantined' && verdict.resolution_reason === 'unknown_badge') {
-        items.push({
-          kind: 'unknown_badge',
-          subjectRef: { raw_badge: event.raw_badge, device_serial: event.device_serial, period },
-          evidence: { punch_event_id: event.id },
-          personId: null,
-          siteId,
-          importBatchId: batchId,
-          period,
-          legalEntityId,
-        })
-      } else if (verdict.resolution_status === 'quarantined' && verdict.resolution_reason === 'ambiguous_badge') {
-        items.push({
-          kind: 'ambiguous_badge',
-          subjectRef: { raw_badge: event.raw_badge, device_serial: event.device_serial, period },
-          evidence: { punch_event_id: event.id },
-          personId: null,
-          siteId,
-          importBatchId: batchId,
-          period,
-          legalEntityId,
-        })
-      } else if (verdict.resolution_status === 'foreign_candidate') {
-        items.push({
-          kind: 'foreign_candidate',
-          subjectRef: { raw_badge: event.raw_badge, device_serial: event.device_serial, period },
-          evidence: { punch_event_id: event.id },
-          personId: null,
-          siteId,
-          importBatchId: batchId,
-          period,
-          legalEntityId,
-        })
-      } else if (verdict.resolution_status === 'resolved' && verdict.resolution_reason === 'department_string_mismatch') {
-        const rawDepartment = claimedDepartmentOf(event)
-        if (rawDepartment === null) {
+      for (const punch of stream) {
+        const event = eventById.get(punch.id)
+        if (!event) {
           throw new Error(
-            `import.service: punch_event ${event.id} resolved department_string_mismatch with no ` +
-              'claimed department on its own foreign_evidence — resolution.service.ts only sets ' +
-              'this reason when one is present, so this contradicts that invariant',
+            `import.service: punch_event ${punch.id} was in batch ${batchId}'s kept stream but missing ` +
+              'from its own read-back',
           )
         }
-        items.push({
-          kind: 'department_string_mismatch',
-          subjectRef: { device_serial: event.device_serial, raw_department: rawDepartment, period },
-          evidence: { punch_event_id: event.id },
-          personId: verdict.person_id,
-          siteId,
-          importBatchId: batchId,
-          period,
-          legalEntityId,
-        })
+        const on = onByPunchId.get(punch.id) ?? toBusinessDate(new Date(punch.punchedAt))
+        const verdict = await resolutionService.resolve(event, on)
+
+        if (verdict.resolution_status === 'quarantined') quarantinedCount += 1
+        const period = on.slice(0, 7)
+
+        if (verdict.resolution_status === 'quarantined' && verdict.resolution_reason === 'unknown_badge') {
+          items.push({
+            kind: 'unknown_badge',
+            subjectRef: { raw_badge: event.raw_badge, device_serial: event.device_serial, period },
+            evidence: { punch_event_id: event.id },
+            personId: null,
+            siteId,
+            importBatchId: batchId,
+            period,
+            legalEntityId,
+          })
+        } else if (verdict.resolution_status === 'quarantined' && verdict.resolution_reason === 'ambiguous_badge') {
+          items.push({
+            kind: 'ambiguous_badge',
+            subjectRef: { raw_badge: event.raw_badge, device_serial: event.device_serial, period },
+            evidence: { punch_event_id: event.id },
+            personId: null,
+            siteId,
+            importBatchId: batchId,
+            period,
+            legalEntityId,
+          })
+        } else if (verdict.resolution_status === 'foreign_candidate') {
+          items.push({
+            kind: 'foreign_candidate',
+            subjectRef: { raw_badge: event.raw_badge, device_serial: event.device_serial, period },
+            evidence: { punch_event_id: event.id },
+            personId: null,
+            siteId,
+            importBatchId: batchId,
+            period,
+            legalEntityId,
+          })
+        } else if (verdict.resolution_status === 'resolved' && verdict.resolution_reason === 'department_string_mismatch') {
+          const rawDepartment = claimedDepartmentOf(event)
+          if (rawDepartment === null) {
+            throw new Error(
+              `import.service: punch_event ${event.id} resolved department_string_mismatch with no ` +
+                'claimed department on its own foreign_evidence — resolution.service.ts only sets ' +
+                'this reason when one is present, so this contradicts that invariant',
+            )
+          }
+          items.push({
+            kind: 'department_string_mismatch',
+            subjectRef: { device_serial: event.device_serial, raw_department: rawDepartment, period },
+            evidence: { punch_event_id: event.id },
+            personId: verdict.person_id,
+            siteId,
+            importBatchId: batchId,
+            period,
+            legalEntityId,
+          })
+        }
       }
-    }
-  }
+      return { items, quarantinedCount }
+    },
+  )
+
+  // Queue evidence is intentionally combined in the source stream order, never whichever
+  // worker happened to finish first: a department-mismatch subject can span badges.
+  const items = streamResults.flatMap((result) => result.items)
+  const quarantinedCount = streamResults.reduce((count, result) => count + result.quarantinedCount, 0)
 
   await inTransaction(async (tx) => {
     if (items.length > 0) await raiseQueueItems(tx, items, slaFor)
@@ -777,24 +787,41 @@ async function roleIdForCode(code: string): Promise<string | null> {
  * `queueItemSlaFor` for `over_16h_person_day`/`over_24h_person_day`).
  */
 async function attributeAndPay(batchId: string, legalEntityId: string): Promise<void> {
-  const { rows: pairRows } = await appPool().query<{ id: string }>(
-    `SELECT id FROM punch_pair WHERE import_batch_id = $1 AND legal_entity_id = $2
+  const { rows: pairRows } = await appPool().query<{ id: string; person_id: string }>(
+    `SELECT id, person_id FROM punch_pair WHERE import_batch_id = $1 AND legal_entity_id = $2
        AND person_id IS NOT NULL ORDER BY in_at`,
     [batchId, legalEntityId],
   )
   const attribution = createAttributionService()
   const payable = createPayableService()
-  const paidRecordIds: string[] = []
-  for (const { id: pairId } of pairRows) {
-    const outcome = await attribution.attribute(pairId)
-    // An 'ambiguous' outcome raised its own review_queue_item and produced no record —
-    // correct, not an error (spec.md §2.7 step 4's fallback is OFFERED, never applied).
-    // Station D has nothing to compute on it.
-    if (outcome.outcome === 'attributed') {
-      await payable.payable(outcome.record_id)
-      paidRecordIds.push(outcome.record_id)
-    }
+  const pairsByPerson = new Map<string, string[]>()
+  for (const pair of pairRows) {
+    const pairs = pairsByPerson.get(pair.person_id)
+    if (pairs) pairs.push(pair.id)
+    else pairsByPerson.set(pair.person_id, [pair.id])
   }
+  const paidRecordGroups = await runImportGroups(
+    [...pairsByPerson.values()],
+    importWorkerLimit(appPool().options.max),
+    async (pairIds) => {
+      const paidRecordIds: string[] = []
+      // The service factories return stateless transaction-per-call adapters. Pairs for one
+      // person nevertheless remain serial, preserving their original in_at order.
+      for (const pairId of pairIds) {
+        const outcome = await attribution.attribute(pairId)
+        // An 'ambiguous' outcome raised its own review_queue_item and produced no record —
+        // correct, not an error (spec.md §2.7 step 4's fallback is OFFERED, never applied).
+        // Station D has nothing to compute on it.
+        if (outcome.outcome === 'attributed') {
+          await payable.payable(outcome.record_id)
+          paidRecordIds.push(outcome.record_id)
+        }
+      }
+      return paidRecordIds
+    },
+  )
+  // The completed C/D scheduling run is the barrier: no person-day can observe a partly paid import.
+  const paidRecordIds = paidRecordGroups.flat()
   if (paidRecordIds.length === 0) return
 
   const { rows: personDays } = await appPool().query<{ person_id: string; entry_date: string }>(
@@ -806,13 +833,25 @@ async function attributeAndPay(batchId: string, legalEntityId: string): Promise<
   )
   const alerts = createAlertsService()
   const geoSla = await resolveGeographicImplausibilitySla(await legalEntityCodeById(legalEntityId))
-  for (const { person_id, entry_date } of personDays) {
-    await alerts.personDay(person_id, entry_date, legalEntityId)
-    const outcome = await alerts.geographic(person_id, entry_date, legalEntityId)
-    if (outcome.verdict === 'implausible') {
-      await raiseGeographicImplausibility(outcome, legalEntityId, batchId, geoSla)
-    }
+  const daysByPerson = new Map<string, Array<{ person_id: string; entry_date: string }>>()
+  for (const personDay of personDays) {
+    const days = daysByPerson.get(personDay.person_id)
+    if (days) days.push(personDay)
+    else daysByPerson.set(personDay.person_id, [personDay])
   }
+  await runImportGroups(
+    [...daysByPerson.values()],
+    importWorkerLimit(appPool().options.max),
+    async (days) => {
+      for (const { person_id, entry_date } of days) {
+        await alerts.personDay(person_id, entry_date, legalEntityId)
+        const outcome = await alerts.geographic(person_id, entry_date, legalEntityId)
+        if (outcome.verdict === 'implausible') {
+          await raiseGeographicImplausibility(outcome, legalEntityId, batchId, geoSla)
+        }
+      }
+    },
+  )
 }
 
 /** `geographic_implausibility`'s `queue_sla`, resolved ONCE per `attributeAndPay` call

@@ -1,0 +1,25 @@
+-- 0310 · function-local JIT off for rostering_day (P3-T20, PD-338)
+--
+-- Measured on 55f30c6 (`tajwal_test_t20`, Postgres 16, warm buffers, session jit=on):
+--   · rostering_day(40 contracts, 2026-08, 'payroll'): 532 ms; with SET jit=off: 27 ms.
+--   · rostering_day(1 contract, 1 day) — the shape the attendance_set_out_of_roster()
+--     trigger pays on EVERY attendance_record write statement: 519 ms; jit=off: 4.2 ms.
+--   · A separate EXPLAIN (ANALYZE, TIMING) of the walk body shows where it goes: JIT
+--     total 536 ms (Generation 3.9 + Inlining 45.1 + Optimization 253.6 + Emission 233.8)
+--     against single-digit ms of data work. The plan prices the walk at ~200,000 rows /
+--     cost ~1.72M because the dates CTE's generate_series bounds are parameter-derived, so
+--     cost ≫ jit_above_cost (100k) and compilation runs for a query returning 2,480 rows.
+-- Consequence before this migration: cell-edit 971/958 ms against gate.md:167's 300 ms,
+-- small-grid paint 552 ms against 600 ms — both JIT-bound, both green after it (30/16 ms,
+-- 57/223 ms, measured on this scratch DB with global jit on).
+--
+-- Function-local per PD-338: no ALTER ROLE / ALTER DATABASE. rostering_projection_walk is
+-- deliberately NOT set: its hot callers reach it through rostering_day and inherit the
+-- GUC; its direct callers (projections/walk.ts:36) carry their own phase-2 budgets.
+-- Post-apply evidence: session SHOW jit = on; pg_proc.proconfig = {jit=off} on
+-- rostering_day only; the observed plan stays a Function Scan, unchanged in shape.
+--
+-- Scope: no index (the hot cost was compilation, not access), no trigger skip, no function
+-- body change; the out-of-roster refresh's updated_at-only re-entry (PD-273) is untouched.
+
+ALTER FUNCTION rostering_day(text[], date, date, text) SET jit = off;
