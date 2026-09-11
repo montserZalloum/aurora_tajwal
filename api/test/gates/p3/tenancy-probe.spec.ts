@@ -2,7 +2,12 @@ import { AUTHORIZATION_DOCUMENT_PART } from '@tajwal/contracts'
 import type { ApplyPasteInput, ErrorEnvelope, PasteDiffPreview, PasteInput } from '@tajwal/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
-import { seedContractFixture, seedOrgFixture, seedSiteGeoFixture } from '../../fixtures/p1/index.js'
+import {
+  seedContractFixture,
+  seedOrgFixture,
+  seedPersonFixture,
+  seedSiteGeoFixture,
+} from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import {
   ensureDeviceFixture,
@@ -131,6 +136,47 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
     ).toMatch(/does not exist/)
     expect(envelope.trace_id, `${where}: a failure with no trace id cannot be looked up later`).toBeTruthy()
   }
+
+  it('GET /api/persons?include_drafts=true — an unfiltered list contains only the caller legal entity (P3-FIX-10, PD-310)', async () => {
+    const own = await seedPersonFixture({
+      n: 310,
+      nameAr: 'عامل الكيان الأول',
+      masterJobNumber: 'P3-FIX-10-OWN',
+      nationalId: '9931000000',
+    })
+    const foreignId = 'P3-FIX-10-FOREIGN-PERSON'
+    await ownerPool().query(
+      `INSERT INTO person
+         (id, legal_entity_id, master_job_number, name_ar, hire_date, status)
+       VALUES ($1, $2, 'P3-FIX-10-FOREIGN', 'عامل الكيان الثاني', '2026-01-01'::date, 'active')`,
+      [foreignId, second.id],
+    )
+
+    try {
+      // POSITIVE CONTROL: the same unfiltered shape must return entity 1's own row.
+      const control = await app.asStaff()
+      const controlResponse = await control.agent.get('/api/persons').query({ include_drafts: 'true' })
+      expect(controlResponse.status, controlResponse.text).toBe(200)
+      expect(controlResponse.body).toMatchObject({
+        rows: [{ id: own.id }],
+        total_row_count: 1,
+      })
+
+      // PD-310: `FILTER (WHERE ...)` must not trick `scoped()` into attaching this
+      // entity predicate to the final LEFT JOIN. The second caller sees only its row.
+      const { agent } = await app.asStaffOf(second.id)
+      const response = await agent.get('/api/persons').query({ include_drafts: 'true' })
+      expect(response.status, response.text).toBe(200)
+      expect(response.body).toMatchObject({
+        rows: [{ id: foreignId }],
+        total_row_count: 1,
+      })
+    } finally {
+      // `legal_entity` survives the per-test truncation; do not leave a person that
+      // would block `second.cleanup()` if this happens to be the file's last test.
+      await ownerPool().query('DELETE FROM person WHERE id = $1', [foreignId])
+    }
+  })
 
   it('POST /api/punches/pair — an in_event_id in the first entity is 404 to a caller in the second (findPunchById, punches.service.ts:141-150)', async () => {
     const batch = await seedImportBatchFixture()
