@@ -1,217 +1,309 @@
 import { useState } from 'react'
 import {
   FileCheck2, Plus, Save, AlertTriangle, Paperclip, User, Users, Building2,
-  PackageOpen, FileSignature, CheckCircle2, ShieldAlert,
+  PackageOpen, FileSignature, CheckCircle2, ShieldAlert, XCircle,
 } from 'lucide-react'
+import { Hours, type OtAuthorizationStatus, type OtScopeKind, type OtUnauthorisedReason } from '@tajwal/contracts'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
-import { Field, Input, Select, Textarea, Checkbox } from '../../ui/Field'
+import { Field, Input, Select, Textarea } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { Segmented } from '../../ui/Tabs'
-import { cn } from '../../lib/utils'
 import { fmtDate } from '../../lib/format'
 import {
-  SITES, siteById, USERS, EMPLOYEES, WORK_PACKAGES, QUEUE_KINDS, buildQueueItems, type QueueItem,
+  SITES, siteById, EMPLOYEES, WORK_PACKAGES, CURRENT_PERIOD,
 } from '../../data'
 import type { ScreenDef } from '../../nav/screens'
+import { ApiError } from '../../api/client'
+import {
+  useCreateAuthorization,
+  useOvertimeAuthorizations,
+  useRevokeAuthorization,
+  useUnauthorisedOvertime,
+  type OvertimeAuthorizationRow,
+  type UnauthorisedOvertimeRow,
+} from '../../api/authorisations'
+import { useReasonCodes } from '../../api/identity'
 
-// ── Screen-local fake data (A-17) ────────────────────────────────────────────
+/**
+ * A-17 «تفويضات العمل الإضافي» — the mouse half of INV-21 (FR-ATT-6, PRD §5.3.8,
+ * spec §2.14), wired by P3-T18 to `GET/POST /overtime-authorizations`,
+ * `POST /overtime-authorizations/{id}/revoke` and `GET /overtime/unauthorised`.
+ *
+ * The three rules this screen exists to keep:
+ *
+ *   NO AUTHORISATION WITHOUT A DOCUMENT (PRD-INV-21). The «مستند مساند» is a real
+ *   file input and a MANDATORY one: the save button stays disabled and the red
+ *   hint stays visible until bytes are attached — the form refuses BEFORE it
+ *   sends, because `document_key NOT NULL` means a documentless create can never
+ *   succeed. The create travels as multipart: the fields under
+ *   `createAuthorizationSchema`'s snake_case names (all strings), the bytes under
+ *   `AUTHORIZATION_DOCUMENT_PART`.
+ *
+ *   THE AUTHORISER IS THE SESSION. `authorised_by` is never a form field — the
+ *   API takes it from the signed-in user (§7.3 segregation of duties). The form
+ *   names «المفوَّض عليه» (`requested_by`) instead: the man the hours are FOR.
+ *
+ *   THE OUTSTANDING LIST IS THE SERVER'S TRUTH. `GET /overtime/unauthorised`
+ *   ships EMPTY in phase 3 by design (the detector is phase 4's,
+ *   `authorisation.ts:413-415`), and the screen renders that honest zero with the
+ *   period it asked about — never a client-computed count.
+ */
 
-type OtScope = 'شخص-يوم' | 'شخص-فترة' | 'عقد' | 'قسم' | 'حزمة عمل'
-type AuthStatus = 'نشط' | 'منتهٍ' | 'ملغى'
-
-type Authorisation = {
-  id: string
-  scope: OtScope
-  siteId: string
-  targetLabel: string
-  from: string
-  to: string
-  ceilingHours: number
-  consumedHours: number
-  document: boolean
-  documentName?: string
-  reason: string
-  authoriser: string
-  status: AuthStatus
+const SCOPE_AR: Record<OtScopeKind, string> = {
+  person_day: 'شخص-يوم',
+  person_period: 'شخص-فترة',
+  contract_period: 'عقد',
+  department_period: 'قسم',
+  work_package: 'حزمة عمل',
+}
+const SCOPE_TONE: Record<OtScopeKind, 'blue' | 'cyan' | 'purple' | 'amber' | 'orange'> = {
+  person_day: 'blue', person_period: 'cyan', contract_period: 'purple', department_period: 'amber', work_package: 'orange',
+}
+const SCOPE_ICON: Record<OtScopeKind, typeof User> = {
+  person_day: User, person_period: Users, contract_period: FileSignature, department_period: Building2, work_package: PackageOpen,
+}
+const STATUS_AR: Record<OtAuthorizationStatus, string> = { authorised: 'نشط', revoked: 'ملغى', expired: 'منتهٍ' }
+const STATUS_TONE: Record<OtAuthorizationStatus, 'emerald' | 'red' | 'slate'> = { authorised: 'emerald', revoked: 'red', expired: 'slate' }
+const UNAUTH_REASON_AR: Record<OtUnauthorisedReason, string> = {
+  ceiling_exhausted: 'تجاوز سقف التفويض',
+  no_authorisation: 'بلا تفويض',
 }
 
-const SCOPE_TONE: Record<OtScope, 'blue' | 'cyan' | 'purple' | 'amber' | 'orange'> = {
-  'شخص-يوم': 'blue', 'شخص-فترة': 'cyan', 'عقد': 'purple', 'قسم': 'amber', 'حزمة عمل': 'orange',
-}
-const SCOPE_ICON: Record<OtScope, typeof User> = {
-  'شخص-يوم': User, 'شخص-فترة': Users, 'عقد': FileSignature, 'قسم': Building2, 'حزمة عمل': PackageOpen,
-}
-
-const shutdownPkg = WORK_PACKAGES.find((w) => w.title.includes('الشت داون') && w.clientId === 'CL-01')
-const goldenPkg = WORK_PACKAGES.find((w) => w.clientId === 'CL-03')
-const empCEM = EMPLOYEES.find((e) => e.siteId === 'CEM')!
-const empJPMC = EMPLOYEES.find((e) => e.siteId === 'JPMC')!
-const empGAS = EMPLOYEES.find((e) => e.siteId === 'GAS')!
-const empTAD = EMPLOYEES.find((e) => e.siteId === 'TAD')!
-const empATR = EMPLOYEES.find((e) => e.siteId === 'ATR')!
-const empCEM2 = EMPLOYEES.find((e) => e.siteId === 'CEM' && e.jobNo !== empCEM.jobNo)!
-
-const AUTH_SEED: Authorisation[] = [
-  { id: 'OTA-2601', scope: 'قسم', siteId: 'CEM', targetLabel: 'الصيانة الميكانيكية — سمنترا', from: '2026-08-01', to: '2026-08-31', ceilingHours: 400, consumedHours: 362, document: true, documentName: 'خطاب مدير العمليات #114', reason: 'ذروة صيانة دورية قبل موسم الشت داون', authoriser: 'ريم الشوابكة', status: 'نشط' },
-  { id: 'OTA-2602', scope: 'حزمة عمل', siteId: 'SHD', targetLabel: shutdownPkg ? `${shutdownPkg.id} — ${shutdownPkg.title}` : 'حزمة الشت داون السنوي', from: shutdownPkg?.from ?? '2026-07-01', to: shutdownPkg?.to ?? '2026-09-30', ceilingHours: 1200, consumedHours: 1180, document: true, documentName: 'أمر تشغيل SHD-OT-08', reason: 'العمل على مدار الساعة خلال نافذة الإيقاف الاضطراري', authoriser: 'أحمد الرياحي', status: 'نشط' },
-  { id: 'OTA-2603', scope: 'شخص-فترة', siteId: 'JPMC', targetLabel: `${empJPMC.jobNo} — ${empJPMC.name}`, from: '2026-08-01', to: '2026-08-15', ceilingHours: 60, consumedHours: 71, document: true, documentName: 'موافقة مهندس القسم', reason: 'تغطية نقص كادر شفت B', authoriser: 'م. خلدون المجالي', status: 'منتهٍ' },
-  { id: 'OTA-2604', scope: 'شخص-يوم', siteId: 'GAS', targetLabel: `${empGAS.jobNo} — ${empGAS.name}`, from: '2026-08-20', to: '2026-08-20', ceilingHours: 4, consumedHours: 4, document: true, documentName: 'إفادة مشرف الموقع', reason: 'إصلاح عطل طارئ بمولد الطاقة', authoriser: 'سامي العبادي', status: 'نشط' },
-  { id: 'OTA-2605', scope: 'عقد', siteId: 'TAD', targetLabel: `${empTAD.contracts[0].id} — خط الإنتاج 2`, from: empTAD.contracts[0].from, to: '2026-12-31', ceilingHours: 150, consumedHours: 64, document: true, documentName: 'ملحق عقد OT-التضامن-03', reason: 'إضافي تعاقدي دائم لخط الإنتاج 2', authoriser: 'فادي النسور', status: 'نشط' },
-  { id: 'OTA-2606', scope: 'قسم', siteId: 'AMCO', targetLabel: 'الخدمات الفندقية — AMCO', from: '2026-08-01', to: '2026-08-31', ceilingHours: 250, consumedHours: 198, document: true, documentName: 'خطاب عميل AMCO', reason: 'موسم إشغال الفنادق الصيفي', authoriser: 'ريم الشوابكة', status: 'نشط' },
-  { id: 'OTA-2607', scope: 'شخص-فترة', siteId: 'ATR', targetLabel: `${empATR.jobNo} — ${empATR.name}`, from: '2026-07-15', to: '2026-07-31', ceilingHours: 40, consumedHours: 40, document: false, reason: 'تغطية غياب مفاجئ لأحد الفنيين', authoriser: '—', status: 'ملغى' },
-  { id: 'OTA-2608', scope: 'حزمة عمل', siteId: 'GLD', targetLabel: goldenPkg ? `${goldenPkg.id} — ${goldenPkg.title}` : 'حزمة المثلث الذهبي', from: goldenPkg?.from ?? '2026-04-01', to: goldenPkg?.to ?? '2026-06-30', ceilingHours: 300, consumedHours: 340, document: true, documentName: 'أمر شراء PO-2026-1214', reason: 'ذروة مناولة قبل نهاية الربع', authoriser: 'هبة القضاة', status: 'نشط' },
-  { id: 'OTA-2609', scope: 'شخص-يوم', siteId: 'CEM', targetLabel: `${empCEM2.jobNo} — ${empCEM2.name}`, from: '2026-08-25', to: '2026-08-25', ceilingHours: 6, consumedHours: 2, document: true, documentName: 'طلب استثنائي موقّع', reason: 'دعم فريق الصيانة الكهربائية بعد عطل مفاجئ', authoriser: 'سامي العبادي', status: 'نشط' },
-]
+/** «الفترة» the outstanding list is asked about — the current prototype period, آب 2026. */
+const PERIOD = `${CURRENT_PERIOD.year}-${String(CURRENT_PERIOD.month).padStart(2, '0')}`
 
 const DEPT_OPTIONS = SITES.flatMap((s) => s.departments.map((d) => ({ site: s.id, dept: d, label: `${d} — ${s.name}` })))
 const CONTRACT_OPTIONS = EMPLOYEES.flatMap((e) => e.contracts.map((c) => ({ id: c.id, site: c.siteId, label: `${c.id} — ${e.name} — ${e.jobTitle}` }))).slice(0, 80)
 
-const Q_OTAUTH = QUEUE_KINDS.find((k) => k.code === 'Q-OTAUTH')!
-const OUTSTANDING = buildQueueItems('Q-OTAUTH')
+const firstEmpOfSite = (siteId: string) => EMPLOYEES.find((e) => e.siteId === siteId)?.jobNo ?? ''
+const firstDeptOfSite = (siteId: string) => DEPT_OPTIONS.find((o) => o.site === siteId)?.label ?? ''
+const firstContractOfSite = (siteId: string) => CONTRACT_OPTIONS.find((c) => c.site === siteId)?.id ?? ''
 
-function unauthorisedHours(item: QueueItem, i: number): number {
-  return +(2 + ((Number(item.jobNo) + i * 11) % 9) * 0.75).toFixed(1)
+/** `consumed`/`unauthorised` cross the wire as integer seconds (CONVENTIONS §3);
+ *  `Hours` converts once for display — never a bare `seconds / 3600` (INV-5). */
+function hoursText(seconds: { seconds: number }): string {
+  return Hours.fromSeconds(seconds.seconds).toDecimalHours().toDecimalPlaces(1).toString()
 }
 
-function ConsumedBar({ consumed, ceiling }: { consumed: number; ceiling: number }) {
-  const pct = Math.min(100, Math.round((consumed / ceiling) * 100))
-  const over = consumed > ceiling
-  return (
-    <div className="w-28">
-      <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-        <div className={cn('h-full rounded-full', over ? 'bg-red-500' : pct > 80 ? 'bg-amber-500' : 'bg-blue-500')} style={{ width: `${pct}%` }} />
-      </div>
-      <div className="text-[9px] text-slate-500 mt-0.5">
-        <span className="num font-semibold">{consumed}/{ceiling}</span> ساعة {over && <span className="text-red-600 font-bold">· تجاوز</span>}
-      </div>
-    </div>
-  )
+/** The Arabic the supervisor reads when the server refuses (PD-44). */
+function refusalOf(error: unknown): string {
+  if (error instanceof ApiError) return error.messageAr || error.messageEn || 'تعذّر إتمام الإجراء'
+  return 'تعذّر إتمام الإجراء'
 }
 
 type Draft = {
-  scope: OtScope
+  scope: OtScopeKind
   siteId: string
+  /** The employee the hours are FOR (`requested_by`) — and the scope ref on the person kinds. */
   targetJobNo: string
-  targetDept: string
   targetContract: string
+  targetDept: string
   targetPkg: string
   from: string
   to: string
-  ceilingHours: number
-  reason: string
-  authoriser: string
-  document: boolean
-  documentName: string
+  /** Decimal hours as the supervisor typed them — '' means UNCAPPED (omitted, never '0'). */
+  ceilingHours: string
+  reasonCodeId: string
+  note: string
 }
+
 const EMPTY_DRAFT: Draft = {
-  scope: 'شخص-يوم', siteId: SITES[0].id, targetJobNo: EMPLOYEES[0].jobNo, targetDept: DEPT_OPTIONS[0].label,
-  targetContract: CONTRACT_OPTIONS[0]?.id ?? '', targetPkg: WORK_PACKAGES[0]?.id ?? '',
-  from: '2026-08-26', to: '2026-08-26', ceilingHours: 8, reason: '', authoriser: USERS[0].name,
-  document: false, documentName: '',
+  scope: 'person_day',
+  siteId: SITES[0].id,
+  targetJobNo: firstEmpOfSite(SITES[0].id),
+  targetContract: firstContractOfSite(SITES[0].id),
+  targetDept: firstDeptOfSite(SITES[0].id),
+  targetPkg: WORK_PACKAGES[0]?.id ?? '',
+  from: '2026-08-26',
+  to: '2026-08-26',
+  ceilingHours: '8',
+  reasonCodeId: '',
+  note: '',
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [auths, setAuths] = useState<Authorisation[]>(AUTH_SEED)
   const [siteFilter, setSiteFilter] = useState('الكل')
-  const [scopeFilter, setScopeFilter] = useState('الكل')
-  const [statusFilter, setStatusFilter] = useState('الكل')
+  const [scopeFilter, setScopeFilter] = useState<'الكل' | OtScopeKind>('الكل')
+  const [statusFilter, setStatusFilter] = useState<'الكل' | OtAuthorizationStatus>('الكل')
   const [modalOpen, setModalOpen] = useState(false)
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
+  const [file, setFile] = useState<File | null>(null)
+  const [revokeId, setRevokeId] = useState<string | null>(null)
+  const [revokeReasonCodeId, setRevokeReasonCodeId] = useState('')
+  const [revokeNote, setRevokeNote] = useState('')
   const [toast, setToast] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const authsQuery = useOvertimeAuthorizations(
+    siteFilter === 'الكل' ? undefined : siteFilter,
+    scopeFilter === 'الكل' ? undefined : scopeFilter,
+    statusFilter === 'الكل' ? undefined : statusFilter,
+  )
+  const unauthorisedQuery = useUnauthorisedOvertime(PERIOD)
+  const reasonCodesQuery = useReasonCodes('overtime_authorization')
+  const createAuthorization = useCreateAuthorization()
+  const revokeAuthorization = useRevokeAuthorization()
+
+  const rows = [...(authsQuery.data?.rows ?? [])]
+  const authTotals = authsQuery.data?.totals
+  const outstanding = [...(unauthorisedQuery.data?.rows ?? [])]
+  const outstandingTotals = unauthorisedQuery.data?.totals
+  const reasonCodes = reasonCodesQuery.data?.rows ?? []
+  // Once the vocabulary has loaded the select shows its first entry. The ''
+  // fallback is display-only: `submit()` resolves a real id (awaiting the query
+  // if needed) before any payload is built, so an empty reason_code_id can
+  // never leave this screen.
+  const effectiveReasonCodeId = draft.reasonCodeId || reasonCodes[0]?.id || ''
 
   const flash = (msg: string) => { setToast(msg); window.setTimeout(() => setToast(null), 2600) }
 
-  const filtered = auths.filter((a) =>
-    (siteFilter === 'الكل' || a.siteId === siteFilter)
-    && (scopeFilter === 'الكل' || a.scope === scopeFilter)
-    && (statusFilter === 'الكل' || a.status === statusFilter),
-  )
-
-  function targetLabelFor(d: Draft): string {
-    if (d.scope === 'شخص-يوم' || d.scope === 'شخص-فترة') {
-      const e = EMPLOYEES.find((x) => x.jobNo === d.targetJobNo)
-      return e ? `${e.jobNo} — ${e.name}` : d.targetJobNo
-    }
-    if (d.scope === 'عقد') {
-      const c = CONTRACT_OPTIONS.find((x) => x.id === d.targetContract)
-      return c ? c.label : d.targetContract
-    }
-    if (d.scope === 'قسم') return d.targetDept
-    const p = WORK_PACKAGES.find((x) => x.id === d.targetPkg)
-    return p ? `${p.id} — ${p.title}` : d.targetPkg
+  function scopeRefFor(d: Draft): string {
+    if (d.scope === 'person_day' || d.scope === 'person_period') return d.targetJobNo
+    if (d.scope === 'contract_period') return d.targetContract
+    if (d.scope === 'department_period') return d.targetDept
+    return d.targetPkg
   }
 
-  function submit() {
-    if (!draft.document || !draft.reason.trim() || draft.ceilingHours <= 0) return
-    const id = `OTA-${2610 + auths.length}`
-    const row: Authorisation = {
-      id, scope: draft.scope, siteId: draft.siteId, targetLabel: targetLabelFor(draft),
-      from: draft.from, to: draft.scope === 'شخص-يوم' ? draft.from : draft.to,
-      ceilingHours: draft.ceilingHours, consumedHours: 0, document: true, documentName: draft.documentName || 'مستند مرفق',
-      reason: draft.reason.trim(), authoriser: draft.authoriser, status: 'نشط',
-    }
-    setAuths((prev) => [row, ...prev])
-    setModalOpen(false)
+  function openCreate() {
     setDraft(EMPTY_DRAFT)
-    flash('تم حفظ التفويض')
+    setFile(null)
+    setNotice(null)
+    setModalOpen(true)
   }
 
-  const authCols: Col<Authorisation>[] = [
+  async function submit() {
+    // INV-21's refusal happens HERE, before anything is sent: no document, no request.
+    if (!file) return
+    setNotice(null)
+    // `createAuthorizationSchema` requires a non-empty `reason_code_id`, and a
+    // multipart create is the one request that cannot be retried cheaply (the
+    // document is already stored by the time a 422 answers) — so the id is
+    // resolved BEFORE the payload is built, never sent empty. Fast path: the
+    // supervisor's pick, or the first row of the already-loaded vocabulary.
+    let reasonCodeId = effectiveReasonCodeId
+    if (!reasonCodeId) {
+      // The query fired at mount; refetch() joins the in-flight fetch if one is
+      // still running, so a quick attach-and-submit simply awaits it.
+      const result = await reasonCodesQuery.refetch()
+      reasonCodeId = result.data?.rows[0]?.id ?? ''
+      if (!reasonCodeId) {
+        setNotice(
+          result.error
+            ? refusalOf(result.error)
+            : 'تعذّر تحميل رموز أسباب التفويض من الخادم — أعد المحاولة قبل حفظ التفويض.',
+        )
+        return
+      }
+    }
+    createAuthorization.mutate(
+      {
+        fields: {
+          scope_kind: draft.scope,
+          scope_ref: scopeRefFor(draft),
+          department_id: draft.targetDept,
+          from_date: draft.from,
+          to_date: draft.scope === 'person_day' ? draft.from : draft.to,
+          hours_ceiling: draft.ceilingHours.trim() === '' ? undefined : draft.ceilingHours.trim(),
+          reason_code_id: reasonCodeId,
+          requested_by: draft.targetJobNo,
+          note: draft.note.trim() === '' ? undefined : draft.note.trim(),
+        },
+        file,
+      },
+      {
+        onSuccess: (created) => {
+          setModalOpen(false)
+          setDraft(EMPTY_DRAFT)
+          setFile(null)
+          flash(`حُفظ التفويض ${created.id}`)
+        },
+        onError: (error) => setNotice(refusalOf(error)),
+      },
+    )
+  }
+
+  function openRevoke(id: string) {
+    setRevokeId(id)
+    setRevokeReasonCodeId('')
+    setRevokeNote('')
+    setNotice(null)
+  }
+
+  function confirmRevoke() {
+    if (!revokeId || !revokeReasonCodeId) return
+    setNotice(null)
+    revokeAuthorization.mutate(
+      { id: revokeId, body: { reason_code_id: revokeReasonCodeId, note: revokeNote.trim() === '' ? null : revokeNote.trim() } },
+      {
+        onSuccess: () => {
+          setRevokeId(null)
+          flash('أُلغي التفويض — يبقى السطر في السجل بحالته الجديدة')
+        },
+        onError: (error) => setNotice(refusalOf(error)),
+      },
+    )
+  }
+
+  const authCols: Col<OvertimeAuthorizationRow>[] = [
     { key: 'id', header: 'المرجع', width: '90px', render: (a) => <Code>{a.id}</Code> },
     {
       key: 'scope', header: 'النطاق', render: (a) => {
-        const Icon = SCOPE_ICON[a.scope]
-        return <Badge tone={SCOPE_TONE[a.scope]}><Icon className="w-2.5 h-2.5" />{a.scope}</Badge>
+        const Icon = SCOPE_ICON[a.scope_kind]
+        return <Badge tone={SCOPE_TONE[a.scope_kind]}><Icon className="w-2.5 h-2.5" />{SCOPE_AR[a.scope_kind]}</Badge>
       },
     },
     {
       key: 'target', header: 'الهدف', render: (a) => (
         <div>
-          <div className="font-bold text-slate-800 truncate max-w-[220px]">{a.targetLabel}</div>
-          <div className="text-[10px] text-slate-400">{siteById(a.siteId).name}</div>
+          <div className="font-bold text-slate-800 truncate max-w-[220px]"><Code>{a.scope_ref}</Code></div>
+          <div className="text-[10px] text-slate-400"><Code>{a.department_id}</Code></div>
         </div>
       ),
     },
-    { key: 'period', header: 'الفترة', render: (a) => <span className="num text-[10px] text-slate-600">{fmtDate(a.from)}{a.from !== a.to && <> – {fmtDate(a.to)}</>}</span> },
-    { key: 'consumed', header: 'المستهلك / السقف', render: (a) => <ConsumedBar consumed={a.consumedHours} ceiling={a.ceilingHours} /> },
+    { key: 'period', header: 'الفترة', render: (a) => <span className="num text-[10px] text-slate-600">{fmtDate(a.from_date)}{a.from_date !== a.to_date && <> – {fmtDate(a.to_date)}</>}</span> },
     {
-      key: 'doc', header: 'المستند المساند', render: (a) => a.document
-        ? <Badge tone="emerald" dot><Paperclip className="w-2.5 h-2.5" />{a.documentName ?? 'مرفق'}</Badge>
-        : <Badge tone="red" dot>غير مرفق</Badge>,
+      key: 'consumed', header: 'المستهلك / السقف', render: (a) => (
+        <span className="num text-[11px] font-semibold">
+          {hoursText(a.consumed)}
+          {' / '}
+          {a.hours_ceiling ?? <span className="text-slate-400">بلا سقف</span>}
+        </span>
+      ),
     },
-    { key: 'reason', header: 'السبب', render: (a) => <span className="text-[11px] text-slate-600 truncate block max-w-[160px]">{a.reason}</span> },
-    { key: 'authoriser', header: 'المفوِّض', render: (a) => a.authoriser },
     {
-      key: 'status', header: 'الحالة', render: (a) => (
-        <Badge tone={a.status === 'نشط' ? 'emerald' : a.status === 'منتهٍ' ? 'slate' : 'red'}>{a.status}</Badge>
+      key: 'doc', header: 'المستند المساند', render: (a) => (
+        <Badge tone="emerald" dot><Paperclip className="w-2.5 h-2.5" />{a.document_name ?? 'مرفق'}</Badge>
+      ),
+    },
+    { key: 'reason', header: 'السبب', render: (a) => <span className="text-[11px] text-slate-600 truncate block max-w-[160px]">{a.reason_code_name_ar}</span> },
+    { key: 'authoriser', header: 'المفوِّض', render: (a) => <Code>{a.authorised_by}</Code> },
+    {
+      key: 'status', header: 'الحالة', render: (a) => <Badge tone={STATUS_TONE[a.status]}>{STATUS_AR[a.status]}</Badge>,
+    },
+    {
+      key: 'action', header: '', width: '90px', render: (a) => (
+        a.status === 'authorised'
+          ? <Button variant="danger" onClick={() => openRevoke(a.id)}>إلغاء التفويض</Button>
+          : null
       ),
     },
   ]
 
-  const outCols: Col<QueueItem>[] = [
-    { key: 'jobNo', header: 'الرقم الوظيفي', width: '80px', render: (r) => <Code>{r.jobNo}</Code> },
-    { key: 'name', header: 'الموظف', render: (r) => r.name },
-    { key: 'site', header: 'الموقع', render: (r) => siteById(r.siteId).name },
-    { key: 'dept', header: 'القسم', render: (r) => <span className="text-[11px]">{r.department}</span> },
-    { key: 'date', header: 'التاريخ', render: (r) => <span className="num text-[10px]">{fmtDate(r.date)}</span> },
-    { key: 'detail', header: 'التفصيل', render: (r) => <span className="text-[11px] text-slate-500 truncate block max-w-[220px]">{r.detail}</span> },
-    {
-      key: 'hours', header: 'ساعات غير مفوَّضة', numeric: true,
-      render: (r, i) => <Num value={unauthorisedHours(r, i)} kind="hours" tone="bad" bold />,
-      total: (rows) => <Num value={rows.reduce((s, r, i) => s + unauthorisedHours(r, i), 0)} kind="hours" tone="total" />,
-    },
-    { key: 'age', header: 'العمر', numeric: true, render: (r) => <Num value={r.ageHours} kind="int" suffix=" س" /> },
-    { key: 'overdue', header: 'الحالة', render: (r) => (r.overdue ? <Badge tone="red">متأخر</Badge> : <Badge tone="amber">ضمن المهلة</Badge>) },
-    { key: 'assignee', header: 'المسؤول', render: (r) => r.assignee },
+  const outCols: Col<UnauthorisedOvertimeRow>[] = [
+    { key: 'person', header: 'الموظف', render: (r) => <div><div className="font-bold text-slate-800">{r.person_name_ar}</div><div className="text-[10px] text-slate-400"><Code>{r.person_id}</Code></div></div> },
+    { key: 'dept', header: 'القسم', render: (r) => <span className="text-[11px]">{r.department_name_ar ?? '—'}</span> },
+    { key: 'site', header: 'الموقع', render: (r) => siteById(r.site_id).name },
+    { key: 'date', header: 'التاريخ', render: (r) => <span className="num text-[10px]">{fmtDate(r.entry_date)}</span> },
+    { key: 'hours', header: 'ساعات غير مفوَّضة', numeric: true, render: (r) => <Num value={hoursText(r.unauthorised)} tone="bad" bold /> },
+    { key: 'reason', header: 'السبب', render: (r) => <Badge tone="amber">{UNAUTH_REASON_AR[r.reason]}</Badge> },
+    { key: 'blocks', header: 'يمسك الإقفال', render: (r) => (r.blocks_close ? <Badge tone="red">نعم</Badge> : <Badge tone="slate">لا</Badge>) },
+    { key: 'due', header: 'المهلة', render: (r) => (r.due_at ? <span className="num text-[10px]">{fmtDate(r.due_at)}</span> : <span className="text-slate-400">—</span>) },
   ]
-
-  const overdueCount = OUTSTANDING.filter((o) => o.overdue).length
-  const totalUnauth = OUTSTANDING.reduce((s, r, i) => s + unauthorisedHours(r, i), 0)
 
   return (
     <Page
@@ -220,7 +312,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       actions={
         <>
           {toast && <span className="text-emerald-600 text-xs font-bold flex items-center gap-1"><CheckCircle2 className="w-4 h-4" />{toast}</span>}
-          <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => setModalOpen(true)}>تفويض جديد</Button>
+          <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openCreate}>تفويض جديد</Button>
         </>
       }
       toolbar={
@@ -232,42 +324,61 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </ControlSelect>
           </Control>
           <Control label="النطاق">
-            <ControlSelect value={scopeFilter} onChange={(e) => setScopeFilter(e.target.value)}>
+            <ControlSelect value={scopeFilter} onChange={(e) => setScopeFilter(e.target.value as 'الكل' | OtScopeKind)}>
               <option value="الكل">الكل</option>
-              {(['شخص-يوم', 'شخص-فترة', 'عقد', 'قسم', 'حزمة عمل'] as OtScope[]).map((s) => <option key={s} value={s}>{s}</option>)}
+              {(Object.keys(SCOPE_AR) as OtScopeKind[]).map((s) => <option key={s} value={s}>{SCOPE_AR[s]}</option>)}
             </ControlSelect>
           </Control>
           <Control label="الحالة">
-            <ControlSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <ControlSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as 'الكل' | OtAuthorizationStatus)}>
               <option value="الكل">الكل</option>
-              <option value="نشط">نشط</option>
-              <option value="منتهٍ">منتهٍ</option>
-              <option value="ملغى">ملغى</option>
+              {(Object.keys(STATUS_AR) as OtAuthorizationStatus[]).map((s) => <option key={s} value={s}>{STATUS_AR[s]}</option>)}
             </ControlSelect>
           </Control>
         </>
       }
     >
+      {notice && <Callout className="shrink-0" tone="red" icon={<XCircle className="w-3.5 h-3.5" />} title="رفض الخادم الإجراء">{notice}</Callout>}
+
       <Callout className="shrink-0" tone="blue" icon={<ShieldAlert className="w-3.5 h-3.5" />} title="لا سعر مضاعف بلا تفويض، ولا تفويض بلا مستند" right={<RefTag>FR-ATT-6 · PRD-INV-21 · §5.3.8</RefTag>}>
         الساعات الإضافية لا تُختفي أبدًا — تُصنَّف دائمًا مفوَّضة/غير مفوَّضة وتبقى ظاهرة للفوترة وتقارير الامتثال. ما يتحكم به التفويض هو
         <b> علاوة السعر فقط</b>، لا وجود الساعة نفسها. حقل المستند المساند (<span className="num">document_key</span>) قيد إلزامي على مستوى قاعدة البيانات —
-        تفويض بلا مستند لا يمكن حفظه (سطر OTA-2607 أدناه أُلغي لهذا السبب بالضبط). والإضافي غير المفوَّض <b>يمنع إقفال الشهر افتراضيًا</b>
-        (سقف <Num value={Q_OTAUTH.dueAfterHours} kind="int" suffix=" ساعة" bold className="text-blue-900" /> قبل التصعيد إلى {Q_OTAUTH.escalatesTo}).
+        تفويض بلا مستند لا يمكن حفظه. والإضافي غير المفوَّض <b>يمنع إقفال الشهر افتراضيًا</b> — القائمة أدناه هي ما يقرأه بوّاب الإقفال.
       </Callout>
 
-      <Card className="shrink-0" title="سجل التفويضات" refId="FR-ATT-6" dense footer={<RowCount n={filtered.length} label="تفويض" />}>
-        <DataTable cols={authCols} rows={filtered} rowKey={(a) => a.id} footer countLabel="تفويض" />
+      <Card className="shrink-0" title="سجل التفويضات" refId="FR-ATT-6" dense footer={<RowCount n={authsQuery.data?.total_row_count ?? 0} label="تفويض" />}>
+        <DataTable
+          cols={authCols}
+          rows={rows}
+          rowKey={(a) => a.id}
+          footer
+          countLabel="تفويض"
+          empty={authsQuery.isError ? 'تعذّر تحميل السجل — أعد المحاولة' : 'لا تفويضات مطابقة'}
+        />
       </Card>
 
       <div className="shrink-0 grid grid-cols-4 gap-3">
-        <KpiCard label="سجلات غير مفوَّضة" value={<Num value={OUTSTANDING.length} kind="int" />} icon={<AlertTriangle className="w-4 h-4" />} tone="amber" context="من طابور Q-OTAUTH" />
-        <KpiCard label="متأخرة عن المهلة" value={<Num value={overdueCount} kind="int" tone="bad" />} icon={<AlertTriangle className="w-4 h-4" />} tone="red" context={<span>{'> '}<Num value={Q_OTAUTH.dueAfterHours} kind="int" /> ساعة</span>} />
-        <KpiCard label="إجمالي الساعات غير المفوَّضة" value={<Num value={totalUnauth} kind="hours" />} icon={<FileCheck2 className="w-4 h-4" />} tone="orange" context="بلا علاوة سعر إلى حين التغطية" />
-        <KpiCard label="يمنع إقفال الشهر" value={Q_OTAUTH.blocksClose ? 'نعم' : 'لا'} icon={<ShieldAlert className="w-4 h-4" />} tone="blue" context={`تصعيد إلى ${Q_OTAUTH.escalatesTo}`} />
+        <KpiCard label="سجلات غير مفوَّضة" value={<Num value={unauthorisedQuery.data?.total_row_count ?? 0} kind="int" />} icon={<AlertTriangle className="w-4 h-4" />} tone="amber" context={`الفترة ${PERIOD} — من الخادم مباشرة`} />
+        <KpiCard label="يمسك إقفال الشهر" value={<Num value={outstandingTotals?.blocking_count ?? 0} kind="int" tone={(outstandingTotals?.blocking_count ?? 0) > 0 ? 'bad' : 'auto'} />} icon={<ShieldAlert className="w-4 h-4" />} tone="red" context="سجلات تمنع الإقفال" />
+        <KpiCard label="إجمالي الساعات غير المفوَّضة" value={<Num value={hoursText(outstandingTotals?.unauthorised ?? { seconds: 0 })} />} icon={<FileCheck2 className="w-4 h-4" />} tone="orange" context="بلا علاوة سعر إلى حين التغطية" />
+        <KpiCard
+          label="تفويضات نشطة"
+          value={<Num value={authTotals?.authorised_count ?? 0} kind="int" />}
+          icon={<FileCheck2 className="w-4 h-4" />}
+          tone="blue"
+          context={<span>ملغى <Num value={authTotals?.revoked_count ?? 0} kind="int" /> · منتهٍ <Num value={authTotals?.expired_count ?? 0} kind="int" /></span>}
+        />
       </div>
 
-      <Card className="shrink-0" title="قائمة الإضافي غير المفوَّض — بانتظار تغطية" refId="§5.3.8" dense footer={<RowCount n={OUTSTANDING.length} label="سجل" />}>
-        <DataTable cols={outCols} rows={OUTSTANDING} rowKey={(r) => r.id} rowTone={(r) => (r.overdue ? 'danger' : 'warn')} footer countLabel="سجل" />
+      <Card className="shrink-0" title="قائمة الإضافي غير المفوَّض — بانتظار تغطية" refId="§5.3.8" dense footer={<RowCount n={unauthorisedQuery.data?.total_row_count ?? 0} label="سجل" />}>
+        <DataTable
+          cols={outCols}
+          rows={outstanding}
+          rowKey={(r) => r.queue_item_id}
+          footer
+          countLabel="سجل"
+          empty={`لا إضافي غير مفوَّض عن ${PERIOD} — القائمة تأتي من الخادم، ومصنِّفها يصل في المرحلة الرابعة`}
+        />
       </Card>
 
       <Modal
@@ -280,94 +391,141 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <>
             <Button variant="secondary" onClick={() => setModalOpen(false)}>إلغاء</Button>
-            <Button variant="primary" icon={<Save className="w-3.5 h-3.5" />} disabled={!draft.document || !draft.reason.trim() || draft.ceilingHours <= 0} onClick={submit}>حفظ التفويض</Button>
+            <Button variant="primary" icon={<Save className="w-3.5 h-3.5" />} disabled={!file || createAuthorization.isPending} onClick={submit}>حفظ التفويض</Button>
           </>
         }
       >
         <Field label="النطاق" required>
           <Segmented
-            options={(['شخص-يوم', 'شخص-فترة', 'عقد', 'قسم', 'حزمة عمل'] as OtScope[]).map((s) => ({ value: s, label: s }))}
+            options={(Object.keys(SCOPE_AR) as OtScopeKind[]).map((s) => ({ value: s, label: SCOPE_AR[s] }))}
             value={draft.scope}
-            onChange={(scope) => setDraft((d) => ({ ...d, scope }))}
+            onChange={(scope) => setDraft((d) => ({ ...d, scope: scope as OtScopeKind }))}
           />
         </Field>
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="الموقع" required>
-            <Select value={draft.siteId} onChange={(e) => setDraft((d) => ({ ...d, siteId: e.target.value }))}>
+            <Select
+              value={draft.siteId}
+              onChange={(e) => {
+                const siteId = e.target.value
+                setDraft((d) => ({
+                  ...d,
+                  siteId,
+                  targetJobNo: firstEmpOfSite(siteId),
+                  targetDept: firstDeptOfSite(siteId),
+                  targetContract: firstContractOfSite(siteId),
+                }))
+              }}
+            >
               {SITES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </Select>
           </Field>
 
-          {(draft.scope === 'شخص-يوم' || draft.scope === 'شخص-فترة') && (
-            <Field label="الموظف" required>
+          {/* `department_id` is required on EVERY scope kind (third meeting §1.2:
+              recognition is configured per department), not only on «قسم». */}
+          <Field label="القسم — يُقيَّد به الاعتراف" required>
+            <Select value={draft.targetDept} onChange={(e) => setDraft((d) => ({ ...d, targetDept: e.target.value }))}>
+              {DEPT_OPTIONS.filter((o) => o.site === draft.siteId).map((o) => <option key={o.label} value={o.label}>{o.label}</option>)}
+            </Select>
+          </Field>
+
+          {(draft.scope === 'person_day' || draft.scope === 'person_period') && (
+            <Field label="الموظف المفوَّض عليه" required>
               <Select value={draft.targetJobNo} onChange={(e) => setDraft((d) => ({ ...d, targetJobNo: e.target.value }))}>
                 {EMPLOYEES.filter((e) => e.siteId === draft.siteId).map((e) => <option key={e.jobNo} value={e.jobNo}>{e.jobNo} — {e.name}</option>)}
               </Select>
             </Field>
           )}
-          {draft.scope === 'عقد' && (
+          {draft.scope === 'contract_period' && (
             <Field label="العقد" required>
               <Select value={draft.targetContract} onChange={(e) => setDraft((d) => ({ ...d, targetContract: e.target.value }))}>
                 {CONTRACT_OPTIONS.filter((c) => c.site === draft.siteId).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
               </Select>
             </Field>
           )}
-          {draft.scope === 'قسم' && (
-            <Field label="القسم" required>
-              <Select value={draft.targetDept} onChange={(e) => setDraft((d) => ({ ...d, targetDept: e.target.value }))}>
-                {DEPT_OPTIONS.filter((o) => o.site === draft.siteId).map((o) => <option key={o.label} value={o.label}>{o.label}</option>)}
-              </Select>
-            </Field>
-          )}
-          {draft.scope === 'حزمة عمل' && (
+          {draft.scope === 'work_package' && (
             <Field label="حزمة العمل" required>
               <Select value={draft.targetPkg} onChange={(e) => setDraft((d) => ({ ...d, targetPkg: e.target.value }))}>
                 {WORK_PACKAGES.map((p) => <option key={p.id} value={p.id}>{p.id} — {p.title}</option>)}
               </Select>
             </Field>
           )}
+          {draft.scope !== 'person_day' && draft.scope !== 'person_period' && (
+            <Field label="المفوَّض عليه (الموظف)" required hint="الشخص الذي تُحسب له الساعات">
+              <Select value={draft.targetJobNo} onChange={(e) => setDraft((d) => ({ ...d, targetJobNo: e.target.value }))}>
+                {EMPLOYEES.filter((e) => e.siteId === draft.siteId).map((e) => <option key={e.jobNo} value={e.jobNo}>{e.jobNo} — {e.name}</option>)}
+              </Select>
+            </Field>
+          )}
 
-          <Field label={draft.scope === 'شخص-يوم' ? 'التاريخ' : 'من تاريخ'} required>
+          <Field label={draft.scope === 'person_day' ? 'التاريخ' : 'من تاريخ'} required>
             <Input type="date" numeric value={draft.from} onChange={(e) => setDraft((d) => ({ ...d, from: e.target.value }))} />
           </Field>
-          {draft.scope !== 'شخص-يوم' && (
+          {draft.scope !== 'person_day' && (
             <Field label="إلى تاريخ" required>
               <Input type="date" numeric value={draft.to} onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value }))} />
             </Field>
           )}
-          <Field label="سقف الساعات" required>
-            <Input type="number" numeric value={draft.ceilingHours} onChange={(e) => setDraft((d) => ({ ...d, ceilingHours: +e.target.value }))} />
+          <Field label="سقف الساعات" hint="اتركه فارغًا لتفويض مفتوح السقف — الصفر حظر وليس سقفًا">
+            <Input type="number" numeric min={0} value={draft.ceilingHours} onChange={(e) => setDraft((d) => ({ ...d, ceilingHours: e.target.value }))} />
           </Field>
-          <Field label="المفوِّض" required>
-            <Select value={draft.authoriser} onChange={(e) => setDraft((d) => ({ ...d, authoriser: e.target.value }))}>
-              {USERS.map((u) => <option key={u.id} value={u.name}>{u.name} — {u.role}</option>)}
+          <Field label="رمز السبب" required>
+            <Select value={effectiveReasonCodeId} onChange={(e) => setDraft((d) => ({ ...d, reasonCodeId: e.target.value }))}>
+              {reasonCodes.length === 0 && <option value="">…تُحمَّل الرموز</option>}
+              {reasonCodes.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
             </Select>
           </Field>
         </div>
 
-        <Field label="السبب" required>
-          <Textarea value={draft.reason} onChange={(e) => setDraft((d) => ({ ...d, reason: e.target.value }))} placeholder="سبب الحاجة للعمل الإضافي…" />
+        <Field label="ملاحظة" hint="تُحفظ مع القيد ولا يمكن تحريرها لاحقًا">
+          <Textarea value={draft.note} onChange={(e) => setDraft((d) => ({ ...d, note: e.target.value }))} placeholder="سبب الحاجة للعمل الإضافي…" />
         </Field>
 
         <div className="border border-dashed border-slate-300 rounded p-2.5 bg-slate-50">
-          <Checkbox
-            label="تم إرفاق المستند المساند (إلزامي — لا يُحفظ التفويض بدونه، PRD-INV-21)"
-            checked={draft.document}
-            onChange={(e) => setDraft((d) => ({ ...d, document: e.target.checked }))}
-          />
-          {draft.document && (
-            <Input
-              className="mt-2"
-              value={draft.documentName}
-              onChange={(e) => setDraft((d) => ({ ...d, documentName: e.target.value }))}
-              placeholder="اسم الملف المرفق — مثال: خطاب مدير العمليات #114"
+          {/* INV-21: a REAL file input. The document is the other half of the
+              multipart create — without it the form refuses before it sends. */}
+          <Field label="المستند المساند (إلزامي — لا يُحفظ التفويض بدونه، PRD-INV-21)" required>
+            <input
+              type="file"
+              accept="application/pdf,image/*"
+              className="fld text-[11px]"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
-          )}
-          {!draft.document && (
+          </Field>
+          {file ? (
+            <div className="text-[10px] text-emerald-700 mt-1.5 flex items-center gap-1"><Paperclip className="w-3 h-3" />{file.name}</div>
+          ) : (
             <div className="text-[10px] text-red-600 mt-1.5 flex items-center gap-1"><AlertTriangle className="w-3 h-3" />لا يمكن حفظ التفويض قبل إرفاق مستند مساند.</div>
           )}
         </div>
+      </Modal>
+
+      <Modal
+        open={revokeId !== null}
+        onClose={() => setRevokeId(null)}
+        title={revokeId ? `إلغاء التفويض ${revokeId}` : 'إلغاء التفويض'}
+        icon={<XCircle className="w-4 h-4" />}
+        refId="INV-10"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setRevokeId(null)}>تراجع</Button>
+            <Button variant="danger" disabled={!revokeReasonCodeId || revokeAuthorization.isPending} onClick={confirmRevoke}>تأكيد الإلغاء</Button>
+          </>
+        }
+      >
+        <p className="text-xs text-slate-600 leading-relaxed">
+          الإلغاء تغيير حالة لا حذف (INV-10): يبقى التفويض في السجل بمستنده وفترته وفاعلَيه، ويُحفَظ رمز السبب معه.
+        </p>
+        <Field label="رمز سبب الإلغاء" required>
+          <Select value={revokeReasonCodeId} onChange={(e) => setRevokeReasonCodeId(e.target.value)}>
+            <option value="">— اختر —</option>
+            {reasonCodes.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
+          </Select>
+        </Field>
+        <Field label="ملاحظة" hint="اختيارية — تُحفَظ في سجل التدقيق مع الإلغاء">
+          <Textarea value={revokeNote} onChange={(e) => setRevokeNote(e.target.value)} placeholder="سبب إلغاء التفويض…" />
+        </Field>
       </Modal>
     </Page>
   )
