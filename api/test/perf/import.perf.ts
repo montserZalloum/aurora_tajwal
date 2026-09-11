@@ -91,12 +91,12 @@ describe('P3-T20: real BioTime month upload against three years of punch history
               (SELECT count(*)::int FROM punch_pair WHERE import_batch_id = $1) AS pairs,
               (SELECT count(*)::int FROM punch_pair WHERE import_batch_id = $1
                 AND person_id IS NOT NULL AND employment_contract_id IS NOT NULL) AS attributed,
-              (SELECT count(*)::int FROM attendance_record ar
+              (SELECT count(DISTINCT ar.id)::int FROM attendance_record ar
                 JOIN punch_pair pp ON pp.person_id = ar.person_id
                  AND pp.employment_contract_id = ar.employment_contract_id
                  AND pp.entry_date = ar.entry_date AND pp.legal_entity_id = ar.legal_entity_id
                WHERE pp.import_batch_id = $1) AS records,
-              (SELECT count(*)::int FROM attendance_record ar
+              (SELECT count(DISTINCT ar.id)::int FROM attendance_record ar
                 JOIN punch_pair pp ON pp.person_id = ar.person_id
                  AND pp.employment_contract_id = ar.employment_contract_id
                  AND pp.entry_date = ar.entry_date AND pp.legal_entity_id = ar.legal_entity_id
@@ -114,6 +114,37 @@ describe('P3-T20: real BioTime month upload against three years of punch history
       // 08:00–16:00 on day 1 of the canonical cohort's 27-day working stretch.
       paid_seconds: 28_800,
     })
+    // PD-338 preserves the canonical first 456 contracts: shutdownDays() supplies
+    // August 1–27, with no coverage on 28–31. The added 844 have all 31 days covered.
+    // Check every input key and payable value: aggregate pair joins can count one
+    // record repeatedly, and a first-record-only check cannot detect skipped payment.
+    const records = await ownerPool().query<{
+      contract_id: string; day: string; legal_entity_id: string; person_matches: boolean
+      device_seconds: number; payable_seconds: number; out_of_roster: boolean
+    }>(
+      `SELECT ar.employment_contract_id AS contract_id, ar.entry_date::text AS day,
+              ar.legal_entity_id, ar.person_id = ec.person_id AS person_matches,
+              ar.device_seconds, ar.payable_seconds, ar.out_of_roster
+         FROM attendance_record ar
+         JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+        WHERE ar.employment_contract_id = ANY($1::text[])
+          AND ar.entry_date >= $2::date AND ar.entry_date < $2::date + interval '1 month'`,
+      [data.contractIds, `${data.period}-01`],
+    )
+    const expectedRecords = new Map(data.contractIds.flatMap((contractId, index) =>
+      Array.from({ length: 31 }, (_, dayIndex) => {
+        const day = `${data.period}-${String(dayIndex + 1).padStart(2, '0')}`
+        const outOfRoster = index < 456 && dayIndex >= 27
+        return [`${contractId}/${day}`, {
+          contract_id: contractId, day, legal_entity_id: data.legalEntityId,
+          person_matches: true, device_seconds: 28_800,
+          payable_seconds: outOfRoster ? 0 : 28_800, out_of_roster: outOfRoster,
+        }] as const
+      }),
+    ))
+    expect(records.rows).toHaveLength(data.expected.pairs)
+    expect(new Map(records.rows.map((row) => [`${row.contract_id}/${row.day}`, row])))
+      .toEqual(expectedRecords)
     const marker = await ownerPool().query<{ cleaning_state: string; logged: boolean }>(
       `SELECT pe.cleaning_state, EXISTS(
          SELECT 1 FROM cleaning_action ca WHERE ca.import_batch_id = pe.import_batch_id
