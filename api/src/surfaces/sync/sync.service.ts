@@ -439,6 +439,11 @@ async function raiseSyncConflictItem(
       kind: 'sync_conflict',
       subjectRef: { idempotency_key: idempotencyKey },
       evidence: {
+        // PD-337 closes PD-324's debt: the subject stays the idempotency key, but the
+        // daily-sheet card cannot recover the conflict's exact day from it, so the writer
+        // persists the record day as evidence (`existing.entryDate` is `entry_date::text`
+        // — already the 'YYYY-MM-DD' the count predicate compares against).
+        entry_date: existing.entryDate,
         offline: offlineEvidence,
         server: {
           version: existing.version,

@@ -390,8 +390,9 @@ function patternCodeOf(rosterByDate: Map<string, RosterDay> | undefined): string
 
 /** One computed row and its integer seconds, so `rollup`/`totals` never re-parse the
  *  rendered hour strings to sum them (the subtraction-of-two-decimal-strings class
- *  `MismatchRollupRow`'s own doc bans). */
-type ComputedMismatchRow = {
+ *  `MismatchRollupRow`'s own doc bans). Exported for P3-T33's detector job, which raises
+ *  its queue items off this same computation (`computeMismatchRows` below). */
+export type ComputedMismatchRow = {
   row: MismatchRow
   siteNameAr: string
   rosterSeconds: number
@@ -450,12 +451,24 @@ function mismatchTotals(sums: MismatchSums): MismatchResponse['totals'] {
   }
 }
 
-async function mismatch(ctx: ScopeContext, query: MismatchQuery): Promise<MismatchResponse> {
-  const { start, end, lastDay, daysInMonth } = periodBounds(query.period)
-  // PD-311: the request's band when named, the constant when not — echoed either way.
-  const toleranceSeconds = query.tolerance_seconds ?? DEFAULT_MISMATCH_TOLERANCE_SECONDS
+/**
+ * The ONE integer-seconds contract-month walk T-13's GET and P3-T33's detector job share
+ * (PD-337 — never a second roster/actual/declaration computation): the scoped population,
+ * the roster, the actuals, the declarations and the open-item join, reduced to one
+ * `ComputedMismatchRow` per contract at the caller's band. `row` is already the T-13 wire
+ * row; the filters narrow the population, `mismatch_only` narrowing, rollup, totals and
+ * the trace id are the GET's alone (below). The detector calls this with no filters and
+ * `DEFAULT_MISMATCH_TOLERANCE_SECONDS` (PD-312: never a request's slider).
+ */
+export async function computeMismatchRows(
+  ctx: ScopeContext,
+  period: string,
+  filters: ComparisonFilters,
+  toleranceSeconds: number,
+): Promise<ComputedMismatchRow[]> {
+  const { start, end, lastDay, daysInMonth } = periodBounds(period)
 
-  const contracts = await fetchContracts(ctx, query, start, end)
+  const contracts = await fetchContracts(ctx, filters, start, end)
   const contractIds = contracts.map((contract) => contract.employment_contract_id)
   // The two department reads are bounded to the departments the page actually shows
   // (review C) — never a whole-entity scan for a one-department request.
@@ -470,14 +483,14 @@ async function mismatch(ctx: ScopeContext, query: MismatchQuery): Promise<Mismat
   const [roster, actuals, declaredByDepartment, departmentCounts, openItems] = await Promise.all([
     rosterDays(contractIds, start, lastDay, 'payroll'),
     fetchActuals(ctx, contractIds, start, lastDay),
-    fetchDeclaredSecondsByDepartment(ctx, query.period, daysInMonth, departmentIds),
+    fetchDeclaredSecondsByDepartment(ctx, period, daysInMonth, departmentIds),
     fetchDepartmentContractCounts(ctx, start, end, departmentIds),
-    fetchOpenMismatchItems(ctx, query.period, contractIds),
+    fetchOpenMismatchItems(ctx, period, contractIds),
   ])
   const rosterByContract = groupRosterByContract(roster)
   const actualsByContract = groupActualsByContract(actuals)
 
-  const computed: ComputedMismatchRow[] = contracts.map((contract) => {
+  return contracts.map((contract) => {
     const contractId = contract.employment_contract_id
     const rosterByDate = rosterByContract.get(contractId)
     const actualsByDate = actualsByContract.get(contractId)
@@ -525,7 +538,7 @@ async function mismatch(ctx: ScopeContext, query: MismatchQuery): Promise<Mismat
         site_id: contract.site_id,
         department_id: contract.department_id,
         department_name_ar: contract.department_name_ar,
-        period: query.period,
+        period,
         pattern_code: patternCodeOf(rosterByDate),
         pattern_label_ar: null,
         roster_hours: hoursOf(rosterSeconds),
@@ -544,6 +557,12 @@ async function mismatch(ctx: ScopeContext, query: MismatchQuery): Promise<Mismat
       actualSeconds,
     }
   })
+}
+
+async function mismatch(ctx: ScopeContext, query: MismatchQuery): Promise<MismatchResponse> {
+  // PD-311: the request's band when named, the constant when not — echoed either way.
+  const toleranceSeconds = query.tolerance_seconds ?? DEFAULT_MISMATCH_TOLERANCE_SECONDS
+  const computed = await computeMismatchRows(ctx, query.period, query, toleranceSeconds)
 
   const bySite = new Map<string, { siteNameAr: string; entries: ComputedMismatchRow[] }>()
   for (const entry of computed) {

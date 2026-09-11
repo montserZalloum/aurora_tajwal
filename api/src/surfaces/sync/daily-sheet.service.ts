@@ -327,7 +327,14 @@ async function queryDailySheetList(ctx: ScopeContext, query: ListDailySheetsQuer
                  WHERE rqi.department_id = ds.department_id
                    AND rqi.legal_entity_id = ds.legal_entity_id
                    AND rqi.status <> 'resolved'
-                   AND rqi.subject_ref ->> 'entry_date' = ds.sheet_date::text) AS open_queue_item_count,
+                   -- PD-337 (closing PD-324's debt): the person-day kinds carry the day in
+                   -- their subject; sync_conflict (keyed by idempotency key) and
+                   -- stale_reference_disagreement (keyed by record id) carry it in
+                   -- evidence instead. The month-wide period is NEVER matched — that
+                   -- would count one item on every sheet in the month.
+                   AND (rqi.subject_ref ->> 'entry_date' = ds.sheet_date::text
+                     OR (rqi.kind IN ('sync_conflict', 'stale_reference_disagreement')
+                       AND rqi.evidence ->> 'entry_date' = ds.sheet_date::text))) AS open_queue_item_count,
                EXISTS (SELECT 1 FROM sync_outbox_receipt sor
                         WHERE sor.daily_sheet_id = ds.id AND sor.result = 'applied') AS signed_offline
           FROM daily_sheet ds
