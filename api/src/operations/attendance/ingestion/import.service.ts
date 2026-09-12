@@ -42,7 +42,8 @@ import { createAlertsService, createAttributionService, createPayableService } f
 import { importWorkerLimit, runImportGroups } from './import-work.js'
 import { scopedByLegalEntity } from './import-support.js'
 import { parseCsvUpload } from './csv-upload.parser.js'
-import { parseBioTimeText } from './biotime-export.parser.js'
+import { parseBioTimeText, type ParsedFile } from './biotime-export.parser.js'
+import { parseFiloXlsFile } from './filo-xls.parser.js'
 
 /**
  * `ingestion/import.service.ts` — the station-A writer behind `PunchSourceRunner.ingest()`
@@ -147,6 +148,20 @@ function applyDeclaredWindow(
     accepted.push(row)
   }
   return { accepted, rejectionWarnings }
+}
+
+/**
+ * The ONE source-kind parse dispatch `upload()` and `rerun()`'s reparse share (PD-341):
+ * every file-backed `source_kind` parses to the same `ParsedFile` shape — `filo_xls`
+ * included, through the landed BIFF8 reader's `parseFiloXlsFile` — so neither caller grows
+ * a second, divergent parser path. `batch_error` is how every one of them reports a file
+ * that cannot be trusted at all; the callers' existing failure vocabularies take it from
+ * there.
+ */
+function parseImportFile(sourceKind: ImportSourceKind, bytes: Uint8Array | Buffer): ParsedFile {
+  if (sourceKind === 'csv_upload') return parseCsvUpload(bytes)
+  if (sourceKind === 'filo_xls') return parseFiloXlsFile(Buffer.from(bytes))
+  return { ...parseBioTimeText(Buffer.from(bytes).toString('utf8')) }
 }
 
 const ZERO_CLEANING_SUMMARY: CleaningSummary = {
@@ -1259,20 +1274,10 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
     // cross-module edit this lane's brief does not authorise.
     const stored = await objects.put({ bucket: 'imports', file, uploadedBy: writeCtx.actorId })
 
-    let parsed
-    if (input.source_kind === 'filo_xls') {
-      // No `.xls`/BIFF reader exists in this workspace this wave (P3-T06's own choice to
-      // make) — no spec in this lane's list uploads a filo_xls file over HTTP, so this
-      // branch is honestly refused rather than silently mis-parsed.
-      throw new Error(
-        'import.service: POST /imports for source_kind=filo_xls has no parser yet — ' +
-          'P3-T06 owns ingestion/filo-xls.parser.ts',
-      )
-    } else if (input.source_kind === 'csv_upload') {
-      parsed = parseCsvUpload(file.bytes)
-    } else {
-      parsed = { ...parseBioTimeText(Buffer.from(file.bytes).toString('utf8')) }
-    }
+    // PD-341: one dispatch for every file-backed source_kind, FILO's landed BIFF8 reader
+    // included. A structural FILO refusal arrives as `batch_error` and is answered by the
+    // SAME 'failed'-batch vocabulary below that a malformed BioTime/CSV file gets.
+    const parsed = parseImportFile(input.source_kind, file.bytes)
 
     const ctx: IngestContext = {
       legalEntityId,
@@ -1715,9 +1720,14 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
 
   /**
    * `POST /imports/{id}/rerun` (PD-318), in order: (a) one scoped read of the WHOLE row →
-   * 404; (b) the reparse SHAPE refusals — no `source_file_key`, `source_kind = 'filo_xls'` —
-   * 422 on `reparse`, before any write, so a healthy batch a bad request names is never
-   * flipped to `'failed'`; (c) if `reparse`, the object read, the parse, the declared-window
+   * 404; (b) the reparse SHAPE refusal — no `source_file_key` — 422 on `reparse`, before
+   * any write, so a healthy batch a bad request names is never flipped to `'failed'`
+   * (PD-341 removed the second refusal PD-321 listed here, `source_kind = 'filo_xls'`: its
+   * sole premise was that no `.xls` reader existed, and P3-T23 landed it); (c) if
+   * `reparse`, the object read, the parse through the batch's OWN source_kind parser
+   * (`parseImportFile`, the dispatch `upload()` shares — with a FILO batch's documented
+   * empty row serials replaced by the batch's own device serial, PD-341), the
+   * declared-window
    * refusal (`applyDeclaredWindow`, review A finding 1) and the unknown-serial refusal
    * (`findUnknownSerials`, review A finding 2) — ALL before any write, the same two refusals
    * `ingest()` gives a fresh upload; (d) ONE conditional UPDATE mints the job and marks the
@@ -1751,7 +1761,9 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
     if (!existingRow) throw new Error(`import.service: import_batch ${id} does not exist`)
     const batch = mapBatchRow(existingRow)
 
-    // (b) the reparse SHAPE refusals — before any write.
+    // (b) the reparse SHAPE refusal — before any write. PD-341: the `filo_xls` refusal PD-321
+    // listed here is gone — its only premise was that no `.xls` reader existed; P3-T23 landed
+    // it, so a FILO batch reparses through its own parser like every other source kind.
     if (input.reparse && !batch.source_file_key) {
       throw new DomainError({
         code: DOMAIN_ERROR_CODES.ValidationFailed,
@@ -1770,30 +1782,6 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
         },
       })
     }
-    if (input.reparse && batch.source_kind === 'filo_xls') {
-      // The same refusal `upload()` gives a fresh filo_xls upload — P3-T06's parser does not
-      // exist yet. A SHAPE refusal, not a station failure: thrown here, before any write, so
-      // a healthy batch is never flipped to 'failed' by a request that was wrong on its face.
-      throw new DomainError({
-        code: DOMAIN_ERROR_CODES.ValidationFailed,
-        status: 422,
-        messageAr: 'لا يوجد قارئ لملفات FILO بعد',
-        messageEn:
-          `import_batch ${id} reparse refused: source_kind=filo_xls has no parser yet — ` +
-          'P3-T06 owns ingestion/filo-xls.parser.ts',
-        details: {
-          fields: [
-            {
-              path: 'reparse',
-              code: 'no_parser',
-              message_en: 'no .xls/BIFF parser exists for source_kind=filo_xls yet',
-              message_ar: 'لا يوجد قارئ لملفات FILO بعد',
-            },
-          ],
-        },
-      })
-    }
-
     // (c) if reparse: the object read, the parse, the window and the serial refusal — ALL
     // before any write.
     let reparsePlan: {
@@ -1804,10 +1792,11 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
     } | null = null
     if (input.reparse) {
       const stored = await objects.get(batch.source_file_key as string)
-      const parsed =
-        batch.source_kind === 'csv_upload'
-          ? parseCsvUpload(stored.bytes)
-          : { ...parseBioTimeText(Buffer.from(stored.bytes).toString('utf8')) }
+      // PD-318: the batch's OWN source_kind parser, through the ONE dispatch `upload()`
+      // shares. A FILO structural refusal arrives as `batch_error` exactly like a malformed
+      // BioTime/CSV file's, and the 422 `parse_failed` envelope below answers it before any
+      // batch/punch write (PD-341).
+      const parsed = parseImportFile(batch.source_kind, stored.bytes)
       if (parsed.batch_error) {
         throw new DomainError({
           code: DOMAIN_ERROR_CODES.ValidationFailed,
@@ -1827,10 +1816,34 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
         })
       }
 
+      // PD-341: the FILO sheet carries no serial in any of its ten columns, so the parser
+      // returns every row with the documented EMPTY `device_serial` — here it becomes the
+      // BATCH's own device's serial, BEFORE the window and unknown-serial validation and
+      // before the insertion below (the same substitution `ingest()`'s `effectiveSerialOf`
+      // gives a fresh upload). CSV/BioTime rows keep the serial their own file declared, so
+      // their unknown-serial refusal below is byte-for-byte the old behaviour.
+      let sourceRows = parsed.result.rows
+      if (batch.source_kind === 'filo_xls') {
+        // `import_batch_filo_names_a_device` (0300) makes `device_id` non-null on a FILO
+        // batch; the entity-scoped read turns a foreign or vanished device into a loud
+        // invariant break rather than a serial synthesised from nothing.
+        const device = batch.device_id
+          ? await getDeviceById(pool, batch.device_id, batch.legal_entity_id)
+          : null
+        if (!device) {
+          throw new Error(
+            `import.service: filo_xls import_batch ${id} carries no resolvable device — ` +
+              'import_batch_filo_names_a_device (0300) makes this an invariant break, and ' +
+              'the FILO sheet itself declares no serial to fall back to',
+          )
+        }
+        sourceRows = parsed.result.rows.map((row) => ({ ...row, device_serial: device.serial }))
+      }
+
       // review A finding 1: the SAME declared-window refusal `ingest()` gives a fresh
       // upload — the fresh parse's OWN declared window (its header row, re-read), never the
       // batch's stored `window_start`/`window_end` (the same fact, but this is the direct one).
-      const { accepted, rejectionWarnings } = applyDeclaredWindow(parsed.result.rows, parsed.result.declared_window)
+      const { accepted, rejectionWarnings } = applyDeclaredWindow(sourceRows, parsed.result.declared_window)
 
       // review A finding 2: the SAME unknown-serial refusal `ingest()` gives a fresh upload
       // — over the ACCEPTED rows' serials, `ingest()`'s own order (window first, then serials).
@@ -1860,7 +1873,7 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
         accepted,
         warnings: [...parsed.result.warnings, ...rejectionWarnings],
         physicalRows: parsed.physical_rows,
-        rowCount: computeRowCount(parsed.result.rows),
+        rowCount: computeRowCount(sourceRows),
       }
     }
 

@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx'
 import type { ImportWarning, PunchRow, PunchSourceResult } from '@tajwal/contracts'
 import type { FiloParser } from '../index.js'
+import type { ParsedFile } from './biotime-export.parser.js'
 
 /**
  * The BIFF8 `.xls` reader for FILO's `First In Last Out` sheet (§2.3), implemented in
@@ -119,7 +120,7 @@ function stripNbsp(value: string): { value: string; hadNbsp: boolean } {
   return { value: value.replaceAll(NBSP, '').trim(), hadNbsp: true }
 }
 
-function parseFiloXls(buffer: Buffer): PunchSourceResult {
+function parseFiloXlsBuffer(buffer: Buffer): { result: PunchSourceResult; physical_rows: number } {
   // Structural refusal, the container: BIFF8 lives in an OLE/CFB file, so the signature is
   // checked before SheetJS's format auto-detection can accept an OOXML `.xlsx` (or anything
   // else) carrying the same sheet and header.
@@ -274,9 +275,47 @@ function parseFiloXls(buffer: Buffer): PunchSourceResult {
     }
   }
 
-  return { rows, declared_window: null, warnings }
+  // `physical_rows` is the used worksheet's row count — the A1:J1 header plus EVERY used
+  // data row, whether that row emitted zero, one, or two punches (PD-341). Only this file
+  // ever saw the worksheet range; `PunchSourceResult` has no channel for the count, so
+  // `parseFiloXlsFile` carries it to production alongside the result.
+  return {
+    result: { rows, declared_window: null, warnings },
+    physical_rows: range.e.r - range.s.r + 1,
+  }
+}
+
+function parseFiloXls(buffer: Buffer): PunchSourceResult {
+  return parseFiloXlsBuffer(buffer).result
 }
 
 export function createFiloXlsParser(): FiloParser {
   return { parse: parseFiloXls }
+}
+
+/**
+ * PD-341/P3-T34 — the PRODUCTION entry point `import.service.ts` wires: the SAME reader
+ * `createFiloXlsParser().parse()` exposes (the CRITICAL barrel contract is untouched), plus
+ * the two things `PunchSourceResult` cannot carry and only this file knows:
+ *
+ * - `physical_rows`: the used worksheet-row count above, computed where the range is known.
+ * - `batch_error`: a STRUCTURAL refusal (the container, the sheet list, the header) THROWS
+ *   from `parseFiloXlsBuffer` — the unit contract `filo-verification-unit.spec.ts` pins —
+ *   but a production upload answers with `ParsedFile`'s own failure vocabulary instead: the
+ *   throw is rendered as `batch_error`, so `upload()`'s existing batch_error branch writes
+ *   the same `'failed'` batch a malformed BioTime file gets (the bytes already retained,
+ *   AD-3), and `rerun()`'s reparse turns the same `batch_error` into its existing 422
+ *   `parse_failed` envelope before any batch/punch write.
+ */
+export function parseFiloXlsFile(buffer: Buffer): ParsedFile {
+  try {
+    const { result, physical_rows } = parseFiloXlsBuffer(buffer)
+    return { result, physical_rows, batch_error: null }
+  } catch (error) {
+    return {
+      result: { rows: [], declared_window: null, warnings: [] },
+      physical_rows: 0,
+      batch_error: error instanceof Error ? error.message : String(error),
+    }
+  }
 }

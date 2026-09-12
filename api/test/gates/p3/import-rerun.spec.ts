@@ -10,6 +10,7 @@ import {
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { buildCsvUploadFixture, ensureDeviceFixture, seedImportBatchFixture } from '../../fixtures/p3/index.js'
 import { ownerPool, truncateAll } from '../../setup.js'
+import { createLocalVolumeObjectStore } from '../../../src/platform/object-store/index.js'
 import {
   createTestApp,
   seedSecondLegalEntity,
@@ -568,17 +569,39 @@ describe('POST /api/imports/{id}/rerun — P3-T32 (PD-179; PD-316, PD-318; punch
     expect(stored?.error).toBeNull()
   })
 
-  it('CASE 5 — a filo_xls reparse is refused UP FRONT as 422 ValidationFailed on `reparse` (no .xls reader exists, P3-T06) and leaves a completed batch completed — never a 200 that marks it failed (review A finding 5)', async () => {
-    const batch = await seedImportBatchFixture({ sourceKind: 'filo_xls', status: 'completed', withStoredObject: true })
+  it('CASE 5 — a filo_xls reparse whose stored bytes fail the BIFF8 reader is refused UP FRONT as 422 ValidationFailed `parse_failed` on `reparse` (PD-341: PD-321\'s `no_parser` refusal is removed, its premise ended with P3-T23) and leaves a completed batch completed — never a 200 that marks it failed (review A finding 5)', async () => {
+    // The up-front refusal still reachable for a FILO batch is the STRUCTURAL one, so the
+    // stored object must hold REAL bytes that are not a BIFF8 workbook — the old fixture
+    // named a ledger-only object, which sufficed only while the refusal ran before the
+    // object read. Written through the real store so the ledger row and the volume bytes
+    // agree (`local-volume.store.ts`'s `put`).
+    const objects = createLocalVolumeObjectStore()
+    const stored = await objects.put({
+      bucket: 'imports',
+      file: {
+        bytes: Buffer.from('not a BIFF8 workbook — the OLE/CFB signature is absent'),
+        contentType: 'application/vnd.ms-excel',
+        originalName: 't32-not-biff8.xls',
+      },
+      uploadedBy: 'fixture',
+    })
+    const batch = await seedImportBatchFixture({ sourceKind: 'filo_xls', status: 'completed' })
+    await ownerPool().query('UPDATE import_batch SET source_file_key = $2, source_file_name = $3 WHERE id = $1', [
+      batch.id,
+      stored.key,
+      't32-not-biff8.xls',
+    ])
     const { agent } = await app.asStaff()
     const before = await batchRow(batch.id)
-    expect(before?.source_file_key, 'precondition: the batch names a stored file').not.toBeNull()
+    expect(before?.source_file_key, 'precondition: the batch names a stored file').toBe(stored.key)
 
     const reparsed = await agent.post(`/api/imports/${batch.id}/rerun`).send({ reason: REASON, reparse: true })
     assertSanity(reparsed, [422])
     const envelope = reparsed.body as ErrorEnvelope
     expect(envelope.code).toBe('ValidationFailed')
-    expect((envelope.details as { fields?: Array<{ path: string }> }).fields?.map((f) => f.path)).toContain('reparse')
+    const fields = (envelope.details as { fields?: Array<{ path: string; code: string }> }).fields ?? []
+    expect(fields.map((f) => f.path)).toContain('reparse')
+    expect(fields.map((f) => f.code), 'the parse_failed vocabulary, never the removed no_parser').toContain('parse_failed')
     const after = await batchRow(batch.id)
     expect(after?.status, 'untouched').toBe('completed')
     expect(after?.error).toBeNull()
