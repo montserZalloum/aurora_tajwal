@@ -7,7 +7,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { beforeEach, describe, expect, it } from 'vitest'
+import * as XLSX from 'xlsx'
 import { createFiloParser, createFiloRepairer } from '../../../src/operations/attendance/index.js'
+import { FILO_HEADER, FILO_SHEET_NAME } from '../../../src/operations/attendance/ingestion/filo-xls.parser.js'
 import { FILO_AUG, TEJ465_NOISE, ammanInstant, filoPairsBy } from '../../fixtures/corpus/index.js'
 import { seedFiloPunchesFixture } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
@@ -69,29 +71,14 @@ const execFileAsync = promisify(execFile)
  * `filo_row` test below reads `filoPairsBy('filo_row')` and `TEJ465_NOISE`, both already
  * GREEN at `fixtures.spec.ts:195,:234`, and asserts nothing through a service.
  *
- * ## Where the red comes from, and the one place this half stops short
+ * ## Where the red comes from, and the raw-workbook boundary
  *
- * `createFiloRepairer()` and `createFiloParser()` each throw `owedBy('…', 'P3-T06')`
- * (`filo.factories.ts:7-10`) the INSTANT they are called — before `.repair()` / `.parse()`
- * ever runs. Every assertion below the throw line documents the call P3-T06 must satisfy —
- * exactly the shape `operations/attendance/index.ts`'s own doc comments already commit to
- * (`FiloRepairedPair`, `FiloRepairResult`, `PunchSourceResult`) — and is unreached today by
- * construction; it turns green the day P3-T06 lands, with no edit here.
- *
- * `FiloParser.parse(buffer: Buffer)` is declared but NOT exercised against real bytes here,
- * and that is a deliberate, reported gap rather than an oversight: its only real input is
- * the raw `.xls`, and R-38 reserves the workbook for HALF TWO's Python invocation alone —
- * not for any TypeScript call in this file. Feeding it the committed workbook would violate
- * R-38; feeding it fabricated BIFF bytes would make this test flip from today's owedBy
- * throw to a real parse failure the day P3-T06 lands — the exact "asserts today's absence
- * AND tomorrow's presence" trap this task's brief warns against, since exactly one of those
- * two reds could ever pass. So `createFiloParser` is exercised only for the part of its
- * contract that is true independent of any buffer's content (it exists, and it has a
- * `.parse` method) and the full pair-for-pair proof is carried entirely by
- * `createFiloRepairer`, whose input — `PunchEventRow[]` — is plain data this file builds
- * from the committed JSON through an existing fixture helper. Reported to the orchestrator
- * as a contradiction between B.1's justification for declaring `FiloParser` ("must import
- * the parser directly to compare its output … pair for pair") and R-38's binding rule.
+ * `createFiloRepairer()` landed in P3-T06. P3-T23 owns the remaining red: byte-fed tests
+ * below reach `FiloParser.parse()` with a tiny BIFF8 workbook fabricated in memory, proving
+ * the ten-column mapping without coupling the TypeScript reader to a customer file that the
+ * repository plans to remove. PD-162 still binds: HALF TWO's audited Python invocation is
+ * the only code here that opens the tracked customer workbook. The TypeScript pair-for-pair
+ * proof remains over committed `filo-aug.json` through `createFiloRepairer()`.
  *
  * ## PD-147 / R-21 — why this file does NOT need the one-`it()` escape hatch
  *
@@ -252,22 +239,145 @@ describe('HALF ONE · createFiloRepairer() vs. filo-aug.json\'s 15 night pairs (
   )
 })
 
-describe('HALF ONE, continued · createFiloParser() — the BIFF reader (P3-T06 owes it)', () => {
+function filoBiff8(
+  rows: readonly (readonly string[])[],
+  options: {
+    header?: readonly string[]
+    extraSheet?: boolean
+    origin?: string
+    bookType?: 'biff8' | 'xlsx'
+  } = {},
+): Buffer {
+  const workbook = XLSX.utils.book_new()
+  const data = [
+    [...(options.header ?? FILO_HEADER)],
+    ...rows.map((row) => [...row]),
+  ]
+  let sheet = XLSX.utils.aoa_to_sheet(data)
+  if (options.origin === 'B2') {
+    const shifted: XLSX.WorkSheet = {}
+    for (const [address, cell] of Object.entries(sheet)) {
+      if (address.startsWith('!')) continue
+      const point = XLSX.utils.decode_cell(address)
+      shifted[XLSX.utils.encode_cell({ r: point.r + 1, c: point.c + 1 })] = cell
+    }
+    shifted['!ref'] = `B2:K${data.length + 1}`
+    sheet = shifted
+  }
+  XLSX.utils.book_append_sheet(
+    workbook,
+    sheet,
+    FILO_SHEET_NAME,
+  )
+  if (options.extraSheet) {
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([['unexpected']]), 'Other')
+  }
+  return Buffer.from(XLSX.write(workbook, { type: 'buffer', bookType: options.bookType ?? 'biff8' }))
+}
+
+describe('HALF ONE, continued · createFiloParser() — the BIFF reader (P3-T23)', () => {
   it(
-    'exists with the shape the ingestion pipeline will call — RED, P3-T06 owes FiloParser ' +
-      '(.parse() is not exercised against bytes here; see this file\'s header for why)',
+    'parses fabricated BIFF8 bytes into exact FILO punch rows and reports an unparseable row',
     () => {
-      // THE RED: `createFiloParser()` throws `owedBy('FiloParser', 'P3-T06')` the instant it
-      // is called (`filo.factories.ts:6-8`) — before any `Buffer` would even be needed.
       const parser = createFiloParser()
-      // The one assertion this file can make about `.parse()` WITHOUT a buffer whose content
-      // this file cannot legitimately choose (see the header): the interface's own shape.
-      // True once P3-T06 lands, for any correct implementation, regardless of which `.xls`
-      // reader it picks (CONVENTIONS §2 leaves that dependency to P3-T06).
-      expect(parser).toHaveProperty('parse')
-      expect(typeof parser.parse).toBe('function')
+      const result = parser.parse(
+        filoBiff8([
+          ['007', 'أحمد', 'العبادي', 'D-01', 'العمليات', '2026-08-14', 'Friday', '08:05', '17:10', '09:05'],
+          ['008', 'ليلى', '', 'D-02', 'الدعم', '2026-08-15', 'Saturday', '06:30', '', ''],
+          ['009', '', 'الحسن', 'D-03', 'الأمن', '2026-08-15', 'Saturday', '', '19:45', ''],
+          ['010', 'بلا', 'بصمة', 'D-04', 'المالية', '2026-08-15', 'Saturday', '', '', ''],
+        ]),
+      )
+
+      expect(result.declared_window).toBeNull()
+      expect(result.rows).toEqual([
+        {
+          device_serial: '',
+          device_name: null,
+          raw_badge: '007',
+          punched_at_local: '2026-08-14T08:05',
+          punch_state: 'check_in',
+          work_code: null,
+          work_code_alias: null,
+          temperature: null,
+          mask: null,
+          data_source: 'filo',
+          source_evidence: { department_code: 'D-01', department: 'العمليات', name: 'أحمد العبادي' },
+          source_row_no: 2,
+        },
+        {
+          device_serial: '',
+          device_name: null,
+          raw_badge: '007',
+          punched_at_local: '2026-08-14T17:10',
+          punch_state: 'check_out',
+          work_code: null,
+          work_code_alias: null,
+          temperature: null,
+          mask: null,
+          data_source: 'filo',
+          source_evidence: { department_code: 'D-01', department: 'العمليات', name: 'أحمد العبادي' },
+          source_row_no: 2,
+        },
+        {
+          device_serial: '',
+          device_name: null,
+          raw_badge: '008',
+          punched_at_local: '2026-08-15T06:30',
+          punch_state: 'check_in',
+          work_code: null,
+          work_code_alias: null,
+          temperature: null,
+          mask: null,
+          data_source: 'filo',
+          source_evidence: { department_code: 'D-02', department: 'الدعم', name: 'ليلى' },
+          source_row_no: 3,
+        },
+        {
+          device_serial: '',
+          device_name: null,
+          raw_badge: '009',
+          punched_at_local: '2026-08-15T19:45',
+          punch_state: 'check_out',
+          work_code: null,
+          work_code_alias: null,
+          temperature: null,
+          mask: null,
+          data_source: 'filo',
+          source_evidence: { department_code: 'D-03', department: 'الأمن', name: 'الحسن' },
+          source_row_no: 4,
+        },
+      ])
+      expect(result.warnings).toHaveLength(1)
+      expect(result.warnings[0]).toMatchObject({ source_row_no: 5 })
     },
   )
+
+  it('refuses a workbook whose sheet list or ten-column header is not exact', () => {
+    const parser = createFiloParser()
+    const row = [['007', 'أحمد', '', 'D-01', 'العمليات', '2026-08-14', 'Friday', '08:05', '', '']]
+
+    expect(() => parser.parse(filoBiff8(row, { extraSheet: true }))).toThrow(/sheet/i)
+    expect(() =>
+      parser.parse(filoBiff8(row, { header: [...FILO_HEADER.slice(0, 9), 'Wrong Total'] })),
+    ).toThrow(/header/i)
+    expect(() => parser.parse(filoBiff8(row, { origin: 'B2' }))).toThrow(/header/i)
+    expect(() => parser.parse(filoBiff8(row, { bookType: 'xlsx' }))).toThrow(/BIFF|xls/i)
+  })
+
+  it('warns and emits no punch for impossible dates, empty badges, or malformed clocks', () => {
+    const result = createFiloParser().parse(
+      filoBiff8([
+        ['011', 'تاريخ', '', 'D-01', 'العمليات', '2026-02-30', 'Monday', '08:05', '', ''],
+        ['', 'بلا', 'رقم', 'D-02', 'الدعم', '2026-08-15', 'Saturday', '06:30', '', ''],
+        ['013', 'وقت', 'تالف', 'D-03', 'الأمن', '2026-08-15', 'Saturday', '25:61', '', ''],
+      ]),
+    )
+
+    expect(result.rows).toEqual([])
+    expect(result.warnings).toHaveLength(3)
+    expect(result.warnings.map((warning) => warning.source_row_no)).toEqual([2, 3, 4])
+  })
 })
 
 it(
