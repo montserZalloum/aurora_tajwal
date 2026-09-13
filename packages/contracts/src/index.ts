@@ -516,3 +516,20 @@ export * from './rostering/index.js'
 // so a screen renders «—» rather than a zero somebody could believe.
 
 export * from './attendance/index.js'
+
+// ------------------------------------------------------------------ phase 4
+//
+// Classification (phase-4 spec §1, §2.10 and §4): the BR-1 buckets in integer
+// seconds with the continuity invariant asserted at the edge, the `DayInput` every
+// classification source is handed, the closed vocabularies migrations 0400–0402
+// CHECK against, the classification trace step kinds, and the wire schemas of the
+// `/classification/*` endpoints — rows mirroring the DDL, the midnight decision,
+// the run, and the summary that states its `total_row_count` (INV-9).
+//
+// Note what is NOT here: `Money`. Nothing in this module prices — the midnight
+// choice is priced in multiplier-weighted hours and JOD arrives through phase 5's
+// `ClassificationPricer` as an opaque payload (spec §8). The phase-3 banner above
+// made the same promise for the buckets' inputs; this module keeps it for the
+// buckets themselves.
+
+export * from './classification/index.js'

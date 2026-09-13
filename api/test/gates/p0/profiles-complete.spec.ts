@@ -80,6 +80,42 @@ function describeRow(row: CompletenessRow): string {
   return `${row.code}${kind}${parameter} cohort=${JSON.stringify(row.cohort)} rules=[${row.rules.join(', ')}]`
 }
 
+/**
+ * Guardrail 1's SQL, shared by the four profile cases and the nullable negative control.
+ *
+ * PD-346: an explicitly present JSON null is FILLED only when the parameter's own schema
+ * BOTH declares `default: null` AND admits null (a `null` `type`, a `["…","null"]` type
+ * array, or an `anyOf`/`oneOf` branch whose type is null). A missing key is unfilled; a null
+ * whose schema does not admit null — or whose default is not null — is unfilled. The
+ * null-admission half is the load-bearing one: a property can carry `default: null` while
+ * excluding null from its type, and such a null is a hole, not a value.
+ */
+async function unfilledParameters(ruleSetId: string): Promise<string[]> {
+  const { rows } = await ownerPool().query<{
+    rule_id: string
+    kind: string
+    parameter: string
+  }>(
+    `SELECT r.id AS rule_id, r.kind, p.key AS parameter
+       FROM rule r
+       JOIN rule_template t ON t.id = r.template_id
+ CROSS JOIN LATERAL jsonb_each(t.parameter_schema -> 'properties') AS p(key, value)
+      WHERE r.rule_set_id = $1
+        AND r.archived_at IS NULL
+        AND (NOT jsonb_exists(r.parameters, p.key)
+             OR (r.parameters -> p.key = 'null'::jsonb
+                 AND NOT (jsonb_exists(p.value, 'default')
+                          AND p.value -> 'default' = 'null'::jsonb
+                          AND (COALESCE(p.value ->> 'type' = 'null', false)
+                               OR COALESCE(p.value -> 'type' @> '["null"]'::jsonb, false)
+                               OR COALESCE(p.value -> 'anyOf' @> '[{"type":"null"}]'::jsonb, false)
+                               OR COALESCE(p.value -> 'oneOf' @> '[{"type":"null"}]'::jsonb, false)))))
+      ORDER BY r.kind, p.key`,
+    [ruleSetId],
+  )
+  return rows.map((row) => `${row.kind}.${row.parameter} (rule ${row.rule_id})`)
+}
+
 describe('phase-0 gate · the four shipped site profiles', () => {
   beforeEach(async () => {
     // Phase 0 only (P3-FIX-03): `seedAll()` now loads a full generated attendance month, and
@@ -143,28 +179,66 @@ describe('phase-0 gate · the four shipped site profiles', () => {
       // specified. A rule that omits a parameter is not "using the default" in any
       // way a reader can see — it is a value that will be decided later, by whoever
       // reads the code, in a month nobody remembers.
-      const { rows } = await ownerPool().query<{
-        rule_id: string
-        kind: string
-        parameter: string
-      }>(
-        `SELECT r.id AS rule_id, r.kind, p.key AS parameter
-           FROM rule r
-           JOIN rule_template t ON t.id = r.template_id
-     CROSS JOIN LATERAL jsonb_each(t.parameter_schema -> 'properties') AS p(key, value)
-          WHERE r.rule_set_id = $1
-            AND r.archived_at IS NULL
-            AND (NOT jsonb_exists(r.parameters, p.key)
-                 OR r.parameters -> p.key = 'null'::jsonb)
-          ORDER BY r.kind, p.key`,
-        [await ruleSetIdOf(profile.code)],
-      )
+      //
+      // NULL is the one value that needs the schema to read, and PD-346 settles it: an
+      // explicitly present JSON null is FILLED when, and only when, the parameter's own
+      // schema admits null AND declares `default: null` (see `unfilledParameters`). A
+      // MISSING key is still unfilled, and a null where the schema does not admit null (or
+      // declares a non-null default, or no default) is still reported. PD-346 NARROWLY
+      // supersedes PD-121's blanket «a null counts as unfilled» for exactly this case;
+      // PD-121 remains the rule everywhere else. Phase 4's
+      // `classification_source.standard_day_hours` is the first such parameter (BR-20,
+      // spec §2.5): null means «no fallback» and is the correct value for the three
+      // profiles that are not the shutdown's flat cycle.
       expect(
-        rows.map((row) => `${row.kind}.${row.parameter} (rule ${row.rule_id})`),
+        await unfilledParameters(await ruleSetIdOf(profile.code)),
         `${profile.code} has unfilled parameters`,
       ).toEqual([])
     },
   )
+
+  it('still reports a null whose schema declares a null default but does NOT admit null', async () => {
+    // PD-346's second half, and the reason the predicate is not just `default: null`. A
+    // property can declare `default: null` while its allowed TYPE excludes null. GOLDEN's
+    // `standard_day_hours` is a real explicit null; mutate only the property's schema to
+    // drop the null branch and prove the same null is now unfilled.
+    const ruleSetId = await ruleSetIdOf('GOLDEN')
+    expect(
+      await unfilledParameters(ruleSetId),
+      'the seeded profile is clean before the mutation',
+    ).toEqual([])
+
+    await ownerPool().query(
+      `UPDATE rule_template
+          SET parameter_schema = jsonb_set(
+                parameter_schema, '{properties,standard_day_hours}',
+                '{"type":"string","default":null}'::jsonb)
+        WHERE kind = 'classification_source' AND template_version = 2`,
+    )
+
+    const reported = await unfilledParameters(ruleSetId)
+    expect(
+      reported.some((entry) => entry.startsWith('classification_source.standard_day_hours')),
+      `a null default with no null-admitting type must stay unfilled — got [${reported.join(' · ')}]`,
+    ).toBe(true)
+  })
+
+  it('still reports a missing key even when the schema admits null', async () => {
+    // The other negative control: deleting the explicit null from a nullable parameter makes
+    // it an omission, which is unfilled regardless of the schema.
+    const ruleSetId = await ruleSetIdOf('GOLDEN')
+    await ownerPool().query(
+      `UPDATE rule
+          SET parameters = parameters - 'standard_day_hours'
+        WHERE rule_set_id = $1 AND kind = 'classification_source'`,
+      [ruleSetId],
+    )
+    const reported = await unfilledParameters(ruleSetId)
+    expect(
+      reported.some((entry) => entry.startsWith('classification_source.standard_day_hours')),
+      'an omitted parameter must be reported',
+    ).toBe(true)
+  })
 
   it.each(UNCONFIRMED)(
     '$decision ships its default in every profile, tagged unconfirmed rather than left out',

@@ -1,3 +1,5 @@
+import { DOMAIN_ERROR_CODES, DomainError } from '@tajwal/contracts'
+import { ulid } from 'ulid'
 import { appPool } from '../../../platform/db/pool.js'
 import type { Mover, MoverPreview, MoverRegistry } from '../index.js'
 
@@ -290,6 +292,259 @@ const PHASE_3_MOVERS: readonly Mover[] = [
   tableMover({ entity: 'review_queue_items', table: 'review_queue_item', personColumn: 'person_id' }),
 ]
 
+/**
+ * The merged man's CURRENT person-day rows the survivor already holds for the same legal
+ * entity and day — the collisions the mover must COMBINE rather than repoint. Everything
+ * needed to build the replacement travels with them, BOTH statutory bounds included: a
+ * differing bound is the one collision this layer cannot reconcile (PD-347).
+ */
+const PERSON_DAY_COLLISION_SQL = `
+  SELECT m.id AS merged_id, s.id AS survivor_id,
+         m.entry_date,
+         s.legal_entity_id,
+         s.total_actual_seconds        AS survivor_total,
+         m.total_actual_seconds        AS merged_total,
+         s.statutory_day_seconds       AS survivor_bound,
+         m.statutory_day_seconds       AS merged_bound,
+         s.contract_count              AS survivor_contracts,
+         m.contract_count              AS merged_contracts,
+         s.contributing_contract_ids   AS survivor_contract_ids,
+         m.contributing_contract_ids   AS merged_contract_ids
+    FROM person_day_classification m
+    JOIN person_day_classification s
+      ON s.legal_entity_id = m.legal_entity_id
+     AND s.person_id = $2
+     AND s.entry_date = m.entry_date
+     AND s.superseded_at IS NULL
+   WHERE m.person_id = $1
+     AND m.superseded_at IS NULL
+   ORDER BY m.entry_date
+`
+
+type PersonDayCollision = {
+  merged_id: string
+  survivor_id: string
+  entry_date: string
+  legal_entity_id: string
+  survivor_total: number
+  merged_total: number
+  survivor_bound: number
+  merged_bound: number
+  survivor_contracts: number
+  merged_contracts: number
+  survivor_contract_ids: string[]
+  merged_contract_ids: string[]
+}
+
+const SIXTEEN_HOURS = 16 * 3600
+const TWENTY_FOUR_HOURS = 24 * 3600
+
+/** A collision is irreconcilable when the two rows were judged against different bounds. */
+const differingBound = (collision: PersonDayCollision): boolean =>
+  collision.survivor_bound !== collision.merged_bound
+
+function irreconcilableBoundConflict(
+  collisions: readonly PersonDayCollision[],
+  mergedPersonId: string,
+  survivorPersonId: string,
+): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.MergeConflict,
+    status: 409,
+    messageAr:
+      'لا يمكن دمج الملفّين: الرجلان يحملان سجلّ يوم-الشخص نفسه بحدّ يوم نظامي مختلف — ' +
+      'الحدّ معامل امتثال لا يختاره الدمج؛ صحّح أحدهما ثم أعد الدمج',
+    messageEn:
+      'these two files cannot be merged: for the same person-day they carry different ' +
+      'statutory_day_seconds values. The statutory bound is a compliance parameter, not a ' +
+      'merge decision — reconcile one side, then merge',
+    details: {
+      survivor: survivorPersonId,
+      merged: mergedPersonId,
+      constraint: 'person_day_classification_statutory_bound',
+      entries: collisions.map((collision) => ({
+        entry_date: collision.entry_date,
+        survivor_bound: collision.survivor_bound,
+        merged_bound: collision.merged_bound,
+      })),
+    },
+  })
+}
+
+/**
+ * `person_day_classification`'s mover is NOT a plain `tableMover`, and the reason is its
+ * lifecycle. The table is APPEND-ONLY SUPERSESSION (0401, PD-347): a surrogate `id` key,
+ * `superseded_at`/`superseded_by`, and a partial unique index that admits exactly one
+ * CURRENT row per `(legal_entity, person, date)` while superseded rows stay as evidence.
+ *
+ * A same-day duplicate-person merge routinely collides — both files hold a current row for
+ * the same day — and the generic repoint would hit that partial index (a raw 23505, a 500
+ * on the most dangerous write in the module). The rows cannot be merged by deleting one:
+ * INV-10 gives the application role no DELETE and `inv-10.spec.ts` forbids the
+ * SECURITY DEFINER that could reach past it. So the mover does what the lifecycle was
+ * built for:
+ *
+ *   - a merged current row the survivor does not hold for that day is repointed (there is
+ *     no collision, so the row simply follows him);
+ *   - a true same-day collision with the SAME `statutory_day_seconds` is COMBINED into ONE
+ *     new current row for the survivor — the sum of the two `total_actual_seconds`, the
+ *     statutory split re-derived from that shared bound, the contract counts summed and the
+ *     contract ids unioned — and BOTH originals are stamped `superseded_at`/`superseded_by`
+ *     at the replacement. The partial unique index never sees two current rows: the
+ *     originals are stamped before the replacement is inserted, in the merge's one
+ *     transaction, and `superseded_by`'s self-FK is deferred to commit.
+ *   - a collision whose two rows were judged against DIFFERENT bounds is IRRECONCILABLE at
+ *     this layer: `statutory_day_seconds` is a compliance parameter (Art. 57/59, spec §3),
+ *     not something a merge may pick between. `preview` reports it and `move` refuses with
+ *     `MergeConflict` BEFORE any write, so nothing is repointed or superseded.
+ *
+ * The combined row's `concurrency_check_kind` is `day_sum_only` UNCONDITIONALLY, even when
+ * both originals were `time_overlap`: the merge sums two already-aggregated person-day rows
+ * and never re-evaluates the underlying punch intervals, so claiming a `time_overlap` check
+ * would be a stored fact nobody performed (PRD §5.4.5).
+ */
+const personDayMover: Mover = {
+  entity: 'person_day_classifications',
+  table: 'person_day_classification',
+  personColumns: ['person_id'],
+
+  async preview(mergedPersonId, survivorPersonId): Promise<MoverPreview> {
+    const [{ rows: mergedRows }, { rows: collisions }] = await Promise.all([
+      appPool().query<{ entry_date: string }>(
+        `SELECT entry_date FROM person_day_classification
+          WHERE person_id = $1 AND superseded_at IS NULL ORDER BY entry_date`,
+        [mergedPersonId],
+      ),
+      appPool().query<PersonDayCollision>(PERSON_DAY_COLLISION_SQL, [
+        mergedPersonId,
+        survivorPersonId,
+      ]),
+    ])
+
+    const irreconcilable = collisions.filter(differingBound)
+    return {
+      entity: 'person_day_classifications',
+      count: mergedRows.length,
+      sample: mergedRows.slice(0, SAMPLE_LIMIT).map((row) => row.entry_date),
+      // Only the differing-bound collisions are a conflict; a same-bound collision is
+      // reconciled by the move itself and is not something the operator has to settle.
+      conflicts: irreconcilable.length
+        ? [
+            {
+              reason:
+                'both files carry a current person-day row for the same legal entity and date ' +
+                'with DIFFERENT statutory_day_seconds; the statutory bound is a compliance ' +
+                'parameter the merge cannot choose, so the merge will be refused until one ' +
+                'side is reconciled',
+              sample: irreconcilable.slice(0, SAMPLE_LIMIT).map((collision) => collision.entry_date),
+            },
+          ]
+        : [],
+    }
+  },
+
+  async move(mergedPersonId, survivorPersonId, tx): Promise<number> {
+    // 0. Read the collisions FIRST and refuse an irreconcilable one before any write, so a
+    //    refusal leaves every row exactly where it was. The read is stable: the repoint in
+    //    step 1 only affects rows with no survivor counterpart, and this query is filtered
+    //    to the merged man's current rows.
+    const { rows: collisions } = await tx.query<PersonDayCollision>(PERSON_DAY_COLLISION_SQL, [
+      mergedPersonId,
+      survivorPersonId,
+    ])
+    const irreconcilable = collisions.filter(differingBound)
+    if (irreconcilable.length > 0) {
+      throw irreconcilableBoundConflict(irreconcilable, mergedPersonId, survivorPersonId)
+    }
+
+    // 1. Repoint every current merged row the survivor does not already hold for that day.
+    const repointed = await tx.query(
+      `UPDATE person_day_classification m
+          SET person_id = $2
+        WHERE m.person_id = $1
+          AND m.superseded_at IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM person_day_classification s
+             WHERE s.legal_entity_id = m.legal_entity_id
+               AND s.person_id = $2
+               AND s.entry_date = m.entry_date
+               AND s.superseded_at IS NULL)`,
+      [mergedPersonId, survivorPersonId],
+    )
+
+    // 2. Combine each same-bound collision into one current row and supersede both originals.
+    for (const collision of collisions) {
+      const replacementId = ulid()
+      const total = collision.survivor_total + collision.merged_total
+      const basic = Math.min(total, collision.survivor_bound)
+      const overtime = Math.max(total - collision.survivor_bound, 0)
+      const contributing = [...collision.survivor_contract_ids, ...collision.merged_contract_ids]
+
+      // Stamp BOTH originals first — this frees the survivor's key for the partial unique
+      // index. `superseded_by`'s self-FK is DEFERRABLE INITIALLY DEFERRED (0401), so naming
+      // the replacement before it exists is checked at COMMIT.
+      await tx.query(
+        `UPDATE person_day_classification
+            SET superseded_at = now(), superseded_by = $2
+          WHERE id = ANY($1::text[])`,
+        [[collision.merged_id, collision.survivor_id], replacementId],
+      )
+      await tx.query(
+        `INSERT INTO person_day_classification
+           (id, legal_entity_id, person_id, entry_date, total_actual_seconds,
+            statutory_basic_seconds, statutory_overtime_seconds, contract_count,
+            contributing_contract_ids, trace_id, concurrency_check_kind, over_16h, over_24h,
+            statutory_day_seconds, computed_at)
+         VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8, $9::text[], NULL, $10, $11, $12,
+                 $13, now())`,
+        [
+          replacementId,
+          collision.legal_entity_id,
+          survivorPersonId,
+          collision.entry_date,
+          total,
+          basic,
+          overtime,
+          collision.survivor_contracts + collision.merged_contracts,
+          contributing,
+          // NEVER `time_overlap`: the merge does not re-evaluate punch intervals.
+          'day_sum_only',
+          total > SIXTEEN_HOURS,
+          total > TWENTY_FOUR_HOURS,
+          collision.survivor_bound,
+        ],
+      )
+    }
+
+    // Each collision moved exactly one merged row, into the combined replacement.
+    return (repointed.rowCount ?? 0) + collisions.length
+  },
+}
+
+/**
+ * Phase 4's movers (P4-T02). Two classification tables key on a person and both must
+ * follow him; declared here for the same two reasons the phase-2/3 blocks give (the
+ * `operations → identity` arrow, and «is it registered?» staying one file long).
+ *
+ * `day_classification` takes the ordinary `tableMover` and that is correct rather than
+ * lazy: its unique key is `attendance_record_id` (0400), which is NOT person-keyed, so
+ * repointing `person_id` can never collide. It is assessed independently of its
+ * person-day sibling for exactly this reason — the PK that makes the sibling collide
+ * is absent here.
+ *
+ * `person_day_classification` needs the bespoke mover above. `midnight_ph_decision`
+ * and `classification_run` carry no person column and need no mover; the classification
+ * trace lives in the partitioned `resolution_trace`, which has none either.
+ */
+const PHASE_4_MOVERS: readonly Mover[] = [
+  tableMover({
+    entity: 'day_classifications',
+    table: 'day_classification',
+    personColumn: 'person_id',
+  }),
+  personDayMover,
+]
+
 class InMemoryMoverRegistry implements MoverRegistry {
   /** Keyed by table, which is what makes the second registration for one table a throw. */
   private readonly movers = new Map<string, Mover>()
@@ -333,6 +588,7 @@ const REGISTRY = new InMemoryMoverRegistry()
 for (const mover of PHASE_1_MOVERS) REGISTRY.register(mover)
 for (const mover of PHASE_2_MOVERS) REGISTRY.register(mover)
 for (const mover of PHASE_3_MOVERS) REGISTRY.register(mover)
+for (const mover of PHASE_4_MOVERS) REGISTRY.register(mover)
 
 export function registry(): MoverRegistry {
   return REGISTRY

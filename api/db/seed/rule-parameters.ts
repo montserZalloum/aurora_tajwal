@@ -109,6 +109,18 @@ function flavorOverride(kind: RuleKind, flavor: ProfileFlavor): Record<string, u
   if (kind === 'ot_rule') return { premium_denominator: '1.0000' }
   if (kind === 'income_tax') return { brackets: JORDAN_2026_INCOME_TAX_BRACKETS }
 
+  // BR-20 (phase-4 spec §2.5 and §6): the shutdown's flat cycle is the cohort whose pay
+  // ignores the roster, so its site profile declares the 12 h standard day. The other
+  // three keep the template default `null` — «no fallback» — and an unassigned day on
+  // those sites stays rest-day work (spec §2.2). This is a PROFILE flavour, not a
+  // system-wide default: the system rule set must keep `null` so a new site is not
+  // silently given a declared day (spec §3's completeness warning is about a مقطوع
+  // cohort WITHOUT one).
+  if (kind === 'classification_source') {
+    if (flavor === 'SHUTDOWN') return { standard_day_hours: '12.0000' }
+    return {}
+  }
+
   if (kind === 'rest_day_multiplier') {
     if (flavor === 'PHOSPHATE') return { multiplier: '1.2500' } // shifts
     if (flavor === 'MAINT' || flavor === 'GOLDEN') return { multiplier: '1.0000' } // daily

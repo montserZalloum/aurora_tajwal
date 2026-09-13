@@ -55,16 +55,26 @@ day_classification(id, legal_entity_id, attendance_record_id, employment_contrac
 ### 1.2 Per-person-day classification (PRD §3.2.5, comments kept)
 
 ```
-person_day_classification(legal_entity_id, person_id, entry_date date,
+person_day_classification(id, legal_entity_id, person_id, entry_date date,
                           total_actual_seconds int,
                           statutory_basic_seconds int, statutory_overtime_seconds int,
                           contract_count int, contributing_contract_ids uuid[],
                           trace_id,
-                          PRIMARY KEY (person_id, entry_date))
+                          superseded_at timestamptz NULL, superseded_by text NULL,
+                          UNIQUE (legal_entity_id, person_id, entry_date)
+                            WHERE superseded_at IS NULL)
     -- FR-EMP-16. عتويل: 248 + 248 = 496 h = 16 h/day for 31 days with ZERO overtime
     -- under per-contract measurement. Jordanian labour law bounds the PERSON's hours
     -- (Art. 57/59). Pay and bill per contract; retain this layer as the compliance view.
     -- Same single pass, and this is the figure a labour inspector asks for.
+    --
+    -- APPEND-ONLY SUPERSESSION (PD-347), not a composite primary key. Exactly one row per
+    -- (legal_entity, person, date) is CURRENT (`superseded_at IS NULL`), guaranteed by the
+    -- partial unique index; superseded rows stay as evidence. A same-day duplicate-person
+    -- merge (FR-EMP-5) cannot delete two rows into one — INV-10 gives the application role
+    -- no DELETE and no SECURITY DEFINER is allowed — so it supersedes the pair and inserts
+    -- the combined row (`id` is the surrogate key; `superseded_by` names the replacement).
+    -- Every read filters `superseded_at IS NULL`; the row's `id` is what history points at.
 
     -- PLAN additions:
     concurrency_check_kind,             -- time_overlap | day_sum_only  (PRD §5.4.5: on totals-only sites the
@@ -88,10 +98,17 @@ midnight_ph_decision(id, legal_entity_id, day_classification_id, review_item_id,
                      chosen_source,                    -- overtime_first | basic_first  (may equal the default —
                                                        --   the case is surfaced even when the default applies)
                      decided_by, decided_at, reason_code_id, note,
-                     UNIQUE (day_classification_id))
+                     superseded_at timestamptz NULL, superseded_by text NULL,
+                     UNIQUE (day_classification_id) WHERE superseded_at IS NULL)
     -- PRD §5.4.3: "A choice is mandatory at every occurrence … recorded with a reason and enters
     -- the audit log." The audit_event is written by the repository base (phase 0); this row is the
     -- decision itself, so it can be reported and so the reclassification knows which source to apply.
+    --
+    -- APPEND-ONLY SUPERSESSION (PD-348). A later decision INSERTs a NEW row carrying a NEW queue
+    -- item and stamps the previous current row's `superseded_at`/`superseded_by`; the old row stays
+    -- as immutable evidence. Exactly one row per day_classification is CURRENT
+    -- (`superseded_at IS NULL`), guaranteed by the partial unique index; `GET /classification/day`
+    -- and `day_classification.midnight_decision_id` name the current row.
 
 classification_run(id, legal_entity_id, scope_kind, scope_ref, period text,
                    trigger_kind,                      -- manual | attendance_change | roster_change |
@@ -103,7 +120,7 @@ classification_run(id, legal_entity_id, scope_kind, scope_ref, period text,
                    queue_items_opened int, queue_items_closed int)
 ```
 
-Grants: the application role has no `DELETE` on any of these (`INV-10`); `midnight_ph_decision` has no `UPDATE` either (a wrong decision is superseded by a new queue item and a new row, the old one stays as evidence).
+Grants: the application role has no `DELETE` on any of these (`INV-10`); `midnight_ph_decision` has a column-level `UPDATE` on `superseded_at`/`superseded_by` alone — the supersession stamp — so a wrong decision is superseded by a new queue item and a new row, and every decided field on the old row stays as evidence (PD-348).
 
 ## 2. Behaviour
 
@@ -177,7 +194,7 @@ Worked example (PRD §5.4.3, a gate test): `A = 14 h, R = 12 h` ⇒ first pass b
 
 1. applies the resolved default (`midnight_ph.bucket_source`) so the row is valid and visible, sets `midnight_split_applied = true`, `midnight_split_source = <default>`;
 2. opens `review_queue_item(kind = midnight_ph_choice)` carrying both distributions and their **weighted-hours delta** — `(ph_multiplier − ot_multiplier) × moved_hours` per source, computed from `resolved_multipliers` — which is the classification-side price. Phase 5 registers a `ClassificationPricer` that attaches JOD to the item and to `midnight_ph_decision.priced_delta`; until then T-7 shows weighted hours and says so;
-3. on `POST /classification/midnight-ph/{item}/decide` writes `midnight_ph_decision` (reason mandatory), reclassifies the record with `chosen_source`, closes the item, and the audit event carries the decision. **The case is surfaced even when the default applies** (PRD §5.4.3); phase 5's close treats an undecided item as `blocks_close` per the `queue_sla` rule.
+3. on `POST /classification/midnight-ph/{item}/decide` INSERTS a new current `midnight_ph_decision` (reason mandatory) and stamps the previous current row `superseded_at`/`superseded_by` (PD-348 — exactly one current decision per day_classification, the old row immutable evidence), reclassifies the record with `chosen_source`, repoints `day_classification.midnight_decision_id` at the new decision, closes the item, and the audit event carries the decision. **The case is surfaced even when the default applies** (PRD §5.4.3); phase 5's close treats an undecided item as `blocks_close` per the `queue_sla` rule.
 
 ### 2.4 Third pass — authorised and unauthorised overtime (`FR-ATT-6`, `INV-21`, PRD §5.3.8)
 
@@ -232,7 +249,7 @@ person_day(person, entry_date):
 ```
 
 - **Reconciliation with phase 3's alerts:** phase 3 raises `over_16h_person_day` / `over_24h_person_day` at record-write time from `attendance_record` sums; this pass is the authoritative re-evaluation — it opens a missing item and closes an open one whose condition no longer holds, keyed on `subject_ref = (person, date)` so the two never duplicate. Geographic implausibility stays in phase 3 (it needs punch times at pairing); its open items are referenced in the trace, not recomputed.
-- `person_day_classification` is the source for `COUNT(DISTINCT entry_date)` in phase 5's SS assessment (`BR-9b`) — one row per person-day regardless of contract count is what makes the count a count.
+- `person_day_classification` is the source for `COUNT(DISTINCT entry_date)` in phase 5's SS assessment (`BR-9b`) — one CURRENT row per person-day regardless of contract count is what makes the count a count (`superseded_at IS NULL`; superseded rows are evidence, PD-347). A same-day duplicate-person merge combines the two current rows when they share a `statutory_day_seconds` and refuses (409) when they differ, because the bound is a compliance parameter, not a merge decision; the combined row's `concurrency_check_kind` is `day_sum_only`, since summing two aggregates is not a re-evaluation of punch intervals.
 - عتويل / النجار (D2): two contracts × 8 h × 31 days ⇒ per-contract overtime **0** on both rows; person-day `total = 16 h`, `statutory_overtime = 8 h` × 31 = **248 h**; `over_16h = false` (16 h is not > 16 h), `concurrency_check_kind = day_sum_only` (Cementra has no times).
 
 ### 2.8 Concurrency plausibility (PRD §5.4.5, §7-2)
@@ -275,6 +292,8 @@ The frontend adapter (`app/src/api/traces.ts`, created in phase 0 for rule trace
 | `qualifying_day` | `any_basic_hours` (default) · `min_hours_threshold(threshold_hours)` (DD-3) | the flag (§2.6) | resolves for every cohort |
 | `fingerprint_exempt_policy` | phase 5 | — | classification runs unchanged for the exempt cohort; the policy declines premiums downstream |
 
+`standard_day_hours` is nullable **by design** (BR-20): its template `default` is JSON `null`, and three of the four seeded profiles store that null — only Shutdown declares `12`. For profile completeness an explicitly present null is a **filled** value when, and only when, the parameter's own schema admits `null` and declares `default: null` (PD-346, which narrowly supersedes PD-121's blanket «a null counts as unfilled» for this case alone); a missing key is still unfilled, and null remains unfilled everywhere else. The completeness warning for a مقطوع cohort without a declared day is phase 5's cross-kind assertion, not this gate.
+
 `INV-16` (D6) is exercised here as a **configuration** test through phase 0's completeness: a shifts profile whose `pay_model.shifts.premium_denominator = 248` while the basic denominator is المطلوب (156 / 144 at GAS) must be rejected with `denominator_inversion`; the plan default (premium = basic denominator) passes; the daily-wage flat 1 JD/h below basic 1.75 raises the acknowledgement warning. The template schema exists since phase 0; the arithmetic that consumes it is phase 5's.
 
 ## 4. API
@@ -286,7 +305,7 @@ Envelope, idempotency, trace ids, pagination as `CONVENTIONS.md` §4. All under 
 | `POST /classification/run?scope=department\|site\|person\|contract&ref=&period=YYYY-MM` | → `{run_id}`; progress and the summary on `/events` | PRD §12.1. pg-boss job; `Idempotency-Key`; permission `classification.run.execute`. Summary: `record_count`, `changed`, `unchanged`, `halts[]` (subject + both rule ids), `queue_items_opened/closed`, `locked_skipped` |
 | `POST /classification/reclassify` | `{attendance_record_id}` → `day_classification` + `trace_id` | synchronous, the path phase 3's `PUT /attendance/{id}` calls in-process; < 300 ms |
 | `GET /classification/day?record=` | → row + `resolved_multipliers` + open queue item refs + `trace_id` | field visibility applies to nothing here (hours are not sensitive) but the scope predicate does |
-| `GET /classification/person-day?person=&date=` · `?person=&period=` | → `person_day_classification` row(s) with `total_row_count` | PRD §12.1 |
+| `GET /classification/person-day?person=&date=` · `?person=&period=` | → `person_day_classification` row(s) with `total_row_count`; CURRENT rows (`superseded_at IS NULL`) unless `include_superseded=true` | PRD §12.1; PD-347 |
 | `GET /classification/summary?department=&period=` (also `?contract=`, `?site=`) | → per contract `{actual, basic, overtime_authorised, overtime_unauthorised, rest_day, holiday, ph_allowance, qualifying_days}` as `Hours` strings **and** seconds, plus `totals` and `total_row_count` | computed server-side over the full set (`INV-9`); T-1's totals row and T-4 read this |
 | `POST /classification/midnight-ph/{queue_item_id}/decide` | `{chosen_source, reason_code_id, note}` → decision + reclassified row | 422 without reason; 409 if the item is closed or the period locked; audited as sensitive |
 | `GET /classification/runs?scope=&period=` · `GET /classification/runs/{id}` | → runs with halts | |
