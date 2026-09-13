@@ -14,6 +14,7 @@ import {
   ensureSyncDeviceClientFixture,
   seedAttendanceRecordFixture,
   seedImportBatchFixture,
+  seedOvertimeAuthorizationFixture,
   seedPunchEventsFixture,
   seedReferenceSliceFixture,
   seedReviewQueueItemFixture,
@@ -95,8 +96,8 @@ import {
  * ROUTES CONSIDERED AND DELIBERATELY NOT PROBED (not addressed by a path id, or not
  * registered — PD-179): `GET /api/punches/unresolved`, `POST /api/imports`,
  * `GET /api/overtime-authorizations`, `GET /api/overtime-authorizations/policy-report`,
- * `POST /api/overtime-authorizations/{id}/revoke` (unregistered), `GET /api/overtime/unauthorised`
- * (unregistered).
+ * `GET /api/overtime/unauthorised` (not by id). P3-T28 adds the revoke probe below when it
+ * registers `POST /api/overtime-authorizations/{id}/revoke` (PD-343).
  */
 describe('tenancy probes — a session in a SECOND legal entity, against the FIRST entity\'s row id (PD-191)', () => {
   let app: TestApp
@@ -592,6 +593,37 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
         ).toBe(second.id)
       })
     })
+  })
+
+  it('POST /api/overtime-authorizations/{id}/revoke — CONTROL then a second-entity caller gets the same 404 as a missing id (P3-T28, PD-343)', async () => {
+    const org = await seedOrgFixture()
+    const authorisation = await seedOvertimeAuthorizationFixture({
+      departmentId: org.openDepartmentId,
+      fromDate: '2026-08-01',
+      toDate: '2026-08-31',
+      requestedBy: 'p3-t29-revoke-requester',
+      authorisedBy: 'p3-t29-revoke-authoriser',
+    })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'T29PROBEREVOKE' })
+    const body = { reason_code_id: reasonCodeId, note: 'entity-one control' }
+
+    // POSITIVE CONTROL FIRST (PD-191): the route exists and its own entity can mutate the row.
+    const control = await app.asStaff()
+    const controlResponse = await control.agent
+      .post(`/api/overtime-authorizations/${authorisation.id}/revoke`)
+      .send(body)
+    expect(
+      controlResponse.status,
+      `control: expected 200 — got ${controlResponse.status} (${controlResponse.text})`,
+    ).toBe(200)
+
+    // The same id remains a real entity-1 row after revocation (INV-10). An unscoped reader
+    // can therefore still see it; only the legal-entity predicate makes this a 404.
+    const { agent } = await app.asStaffOf(second.id)
+    const response = await agent
+      .post(`/api/overtime-authorizations/${authorisation.id}/revoke`)
+      .send(body)
+    expectTenancy404(response, 'POST /api/overtime-authorizations/{id}/revoke')
   })
 
   /**
