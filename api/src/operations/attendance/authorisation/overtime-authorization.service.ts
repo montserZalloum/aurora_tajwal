@@ -1,15 +1,20 @@
 import { ulid } from 'ulid'
-import type {
-  CreateAuthorizationRequest,
-  ListAuthorizationsQuery,
-  OvertimeAuthorizationListResponse,
-  OvertimeAuthorizationRow,
+import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  type CreateAuthorizationRequest,
+  type FieldError,
+  type ListAuthorizationsQuery,
+  type OvertimeAuthorizationListResponse,
+  type OvertimeAuthorizationRow,
+  type RevokeAuthorizationInput,
+  type UnauthorisedOvertimeListResponse,
 } from '@tajwal/contracts'
+import { createAuditWriter } from '../../../kernel/audit/index.js'
 import type { ObjectStore } from '../../../kernel/identity/onboarding/index.js'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { inTransaction } from '../../../platform/db/tx.js'
-import { owedBy } from '../not-implemented.js'
 import type { OvertimeAuthorizationService } from '../index.js'
 import {
   AUTHORIZATION_DOCUMENT_BUCKET,
@@ -27,9 +32,12 @@ import {
  * `authorisation.factories.ts`'s `createOvertimeAuthorizationService()`, which resolves the
  * `ObjectStore` per call (house rule: never in a constructor or a module provider).
  *
- * `revoke()` and `unauthorised()` are P3-T28/P3-T26's own falsifiers to write first
- * (PD-179 — no route in this wave calls either), so they stay `owedBy(...)` stubs; the
- * interface still declares them because `index.ts` is not this lane's to edit.
+ * `revoke()` is P3-T28 (PD-343): a status change on an EXISTING row, never a delete
+ * (INV-10), in one transaction with its one `audit_event`. `unauthorised()` is the honest
+ * phase-3 zero (PD-343): `UnauthorisedOvertimeRow.unauthorised` comes from phase 4's
+ * `day_classification.unauthorised_overtime_hours` and its detector, neither of which
+ * exists yet — phase 4 replaces the empty reader with the contract's queue/classification
+ * join, and nothing here may infer the quantity from `attendance_record` or a ceiling.
  */
 
 const PAGE_SIZE = 50
@@ -123,8 +131,154 @@ export function buildOvertimeAuthorizationService(deps: { objects: ObjectStore }
       })
     },
 
-    async revoke(): Promise<OvertimeAuthorizationRow> {
-      return owedBy('OvertimeAuthorizationService.revoke', 'P3-T28')
+    /**
+     * `POST /overtime-authorizations/{id}/revoke` (P3-T28, PD-343; PD-344 review deltas). An
+     * existing-row mutation — 200, never a delete (INV-10; the app role holds no DELETE grant
+     * and its UPDATE grant covers exactly the five columns set below plus `consumed_seconds`,
+     * which revocation never moves). ONE transaction: lock the row, resolve the reason code,
+     * check the source state, set the five revocation fields, re-read the shared projection,
+     * write the ONE `audit_event` carrying the full mapped before/after images.
+     *
+     * The LOCKING read is scoped by the caller's legal entity (`ctx.legalEntityId`, filled by
+     * the controller from the session principal — `queue.service.ts`'s `performQueueAction`
+     * is the landed precedent for this exact shape): a row in another entity comes back as no
+     * row, the same repository-style "does not exist" a genuinely missing id throws, and the
+     * controller's `notFoundOn404` renders both as the one 404 — never a 403. The context
+     * MUST carry the entity: an unscoped locking read here would be the `findPunchById`
+     * defect class, so a missing `legalEntityId` throws loudly instead of building one.
+     *
+     * `reason_code_id` IS RESOLVED IN THE SAME LEGAL ENTITY, in this transaction, BEFORE any
+     * UPDATE or audit write (PD-344): `revokeAuthorizationSchema` validates the body's SHAPE
+     * and cannot see the tenant boundary, and 0303's FK would accept a reason code belonging
+     * to another legal entity — the same hole `assertCreateReferencesResolve` closes for
+     * `create` (P3-FIX-06). A foreign or missing reason is the same per-field 422
+     * `ValidationFailed` a create-time reference gets, with exactly one `not_found` entry at
+     * `reason_code_id`; nothing has been written when it fires, so no rollback debris.
+     *
+     * NON-`authorised` SOURCE STATES ARE REFUSED, not re-written. `expired` would trip 0303's
+     * `overtime_authorization_live_is_clean` CHECK (23514 → 500) the moment `revoked_*` moved
+     * onto it; a second `revoked` hits no CHECK at all and would silently overwrite who
+     * revoked the authorisation, and when — `queue.service.ts`'s `resolve()` documents the
+     * identical hazard. Both answer the same 409 that lane's `assertQueueItemStatusAdmits`
+     * settled on for a refusal about the ROW'S OWN state: `DatedRowStarted`, the established
+     * reuse when `packages/contracts` is out of scope and no closer code exists.
+     *
+     * The request's `note` lands TWICE, by design (`authorisation.ts:263-267`): as the row's
+     * `revoke_note` (the migration's revocation-only column — `note` itself is insert-only
+     * by grant) and as the `audit_event`'s `reason`, beside the request's `reason_code_id`.
+     * The audit's `before`/`after` are the FULL MAPPED rows (PD-344) — the same
+     * `OvertimeAuthorizationRow` projection the response returns, so the event shows the
+     * document, scope, period and actors beside the revocation fields, not a one-key diff.
+     */
+    async revoke(
+      id: string,
+      input: RevokeAuthorizationInput,
+      ctx: AuthorisationWriteContext,
+    ): Promise<OvertimeAuthorizationRow> {
+      // PD-344: REQUIRED, exactly as `create` requires it — never an unscoped query built
+      // from an absent entity.
+      if (!ctx.legalEntityId) {
+        throw new Error('overtime-authorization.service: revoke() called with no legalEntityId on ctx')
+      }
+      const legalEntityId = ctx.legalEntityId
+
+      return inTransaction(async (tx) => {
+        const { rows: lockedRows } = await tx.query<OvertimeAuthorizationRawRow>(
+          `SELECT ${AUTHORIZATION_ROW_COLUMNS}
+             FROM overtime_authorization oa
+             ${AUTHORIZATION_ROW_JOINS}
+            WHERE oa.id = $1 AND oa.legal_entity_id = $2
+            FOR UPDATE OF oa`,
+          [id, legalEntityId],
+        )
+        const before = lockedRows[0]
+        if (!before) {
+          throw new Error(`overtime_authorization ${id} does not exist`)
+        }
+
+        // PD-344: the reason code must resolve in the CALLER's legal entity before anything
+        // moves — the schema cannot see tenancy and 0303's FK does not enforce it.
+        const { rows: reasonRows } = await tx.query<{ id: string }>(
+          'SELECT id FROM reason_code WHERE id = $1 AND legal_entity_id = $2',
+          [input.reason_code_id, legalEntityId],
+        )
+        if (!reasonRows[0]) {
+          const fields: FieldError[] = [
+            {
+              path: 'reason_code_id',
+              code: 'not_found',
+              message_en: 'no reason_code row named by reason_code_id',
+              message_ar: 'سبب الإلغاء غير موجود',
+            },
+          ]
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 422,
+            messageAr: 'مرجع غير صالح في طلب إلغاء التفويض',
+            messageEn: 'the revoke reason code does not resolve in the caller’s legal entity',
+            details: { fields },
+          })
+        }
+
+        if (before.status !== 'authorised') {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.DatedRowStarted,
+            status: 409,
+            messageAr: `التفويض ${id} ليس في حالة «معتمد» — لا يمكن إلغاؤه`,
+            messageEn:
+              `overtime_authorization ${id} is '${before.status}' — only an 'authorised' ` +
+              'row can be revoked',
+            details: { authorization_id: id, status: before.status },
+          })
+        }
+
+        await tx.query(
+          `UPDATE overtime_authorization
+              SET status = 'revoked',
+                  revoked_by = $2,
+                  revoked_at = now(),
+                  revoke_reason_code_id = $3,
+                  revoke_note = $4
+            WHERE id = $1`,
+          [id, ctx.actorId, input.reason_code_id, input.note],
+        )
+
+        // Domain constraint 6: the SAME projection `create` and `list` return — re-read
+        // inside the transaction so both the audit's after image and the response are what
+        // was committed.
+        const { rows } = await tx.query<OvertimeAuthorizationRawRow>(
+          `SELECT ${AUTHORIZATION_ROW_COLUMNS}
+             FROM overtime_authorization oa
+             ${AUTHORIZATION_ROW_JOINS}
+            WHERE oa.id = $1`,
+          [id],
+        )
+        const afterRow = rows[0]
+        if (!afterRow) {
+          throw new Error(`overtime_authorization ${id} does not exist after revoke`)
+        }
+        const after = mapAuthorizationRow(afterRow)
+
+        // The audit event carries the REQUEST's note and reason code — never `ctx.reason`:
+        // the revoke body is where the authoriser's «لماذا» lives (`authorisation.ts:263-267`).
+        await createAuditWriter().write({
+          actorId: ctx.actorId,
+          actorRole: ctx.actorRole,
+          realm: ctx.realm,
+          entityType: 'overtime_authorization',
+          entityId: id,
+          action: 'update',
+          before: mapAuthorizationRow(before),
+          after,
+          reason: input.note,
+          reasonCodeId: input.reason_code_id,
+          ip: ctx.ip ?? null,
+          station: ctx.station ?? null,
+          requestId: ctx.requestId,
+        })
+
+        return after
+      })
     },
 
     /**
@@ -199,8 +353,28 @@ export function buildOvertimeAuthorizationService(deps: { objects: ObjectStore }
       }
     },
 
-    async unauthorised() {
-      return owedBy('OvertimeAuthorizationService.unauthorised', 'P3-T26')
+    /**
+     * `GET /overtime/unauthorised` (P3-T28, PD-343) — THE HONEST PHASE-3 ZERO, exactly. The
+     * quantity on every `UnauthorisedOvertimeRow` comes from phase 4's
+     * `day_classification.unauthorised_overtime_hours` via the `unauthorised_overtime` queue
+     * detector, and both are phase 4's (`authorisation.ts:417-426`: "PHASE 3 SHIPS THIS
+     * ENDPOINT EMPTY, and that is correct rather than unfinished"). Inferring the number from
+     * `attendance_record.payable_seconds`, an authorisation ceiling, or queue evidence is
+     * exactly what PD-343 forbids — the gate spec seeds a 12 h payable record beside a 1 h
+     * ceiling so a synthetic `payable − ceiling` proxy cannot pass by accident. The query is
+     * still fully validated at the controller (`unauthorisedOvertimeQuerySchema`) so the
+     * contract the phase-4 reader will honour is exercised today.
+     */
+    async unauthorised(): Promise<UnauthorisedOvertimeListResponse> {
+      return {
+        rows: [],
+        total_row_count: 0,
+        totals: {
+          unauthorised: { seconds: 0 },
+          contract_count: 0,
+          blocking_count: 0,
+        },
+      }
     },
   }
 }

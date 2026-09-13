@@ -12,7 +12,11 @@ import {
   seedOvertimeAuthorizationFixture,
 } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
-import { createTestApp, type TestApp } from '../../support/app.js'
+import {
+  createTestApp,
+  seedSecondLegalEntity,
+  type TestApp,
+} from '../../support/app.js'
 
 /**
  * P3-T28 — the two A-17 routes deferred by PD-179 until this falsifier existed.
@@ -116,8 +120,10 @@ describe('P3-T28 · overtime revoke and unauthorised routes (PD-179, PD-343)', (
       action: string
       reason: string | null
       reason_code_id: string | null
+      before: Record<string, unknown>
+      after: Record<string, unknown>
     }>(
-      `SELECT actor_id, action, reason, reason_code_id
+      `SELECT actor_id, action, reason, reason_code_id, before, after
          FROM audit_event
         WHERE entity_type = 'overtime_authorization' AND entity_id = $1
         ORDER BY at DESC`,
@@ -129,6 +135,22 @@ describe('P3-T28 · overtime revoke and unauthorised routes (PD-179, PD-343)', (
         action: 'update',
         reason: note,
         reason_code_id: reasonCodeId,
+        before: expect.objectContaining({
+          id: authorisation.id,
+          document_key: authorisation.documentKey,
+          status: 'authorised',
+          revoked_by: null,
+          revoked_at: null,
+          revoke_reason_code_id: null,
+        }),
+        after: expect.objectContaining({
+          id: authorisation.id,
+          document_key: authorisation.documentKey,
+          status: 'revoked',
+          revoked_by: userAccountId,
+          revoked_at: expect.any(String),
+          revoke_reason_code_id: reasonCodeId,
+        }),
       },
     ])
 
@@ -138,6 +160,111 @@ describe('P3-T28 · overtime revoke and unauthorised routes (PD-179, PD-343)', (
     expect(list.status, list.text).toBe(200)
     const listBody = list.body as OvertimeAuthorizationListResponse
     expect(listBody.rows.map((row) => row.id)).toContain(authorisation.id)
+  })
+
+  it('revoke refuses a foreign reason code before any row or audit write (PD-344)', async () => {
+    const org = await seedOrgFixture()
+    const authorisation = await seedOvertimeAuthorizationFixture({
+      departmentId: org.openDepartmentId,
+      fromDate: '2026-08-01',
+      toDate: '2026-08-31',
+      requestedBy: 'p3-t28-foreign-reason-requester',
+      authorisedBy: 'p3-t28-foreign-reason-authoriser',
+    })
+    const second = await seedSecondLegalEntity()
+    const foreignReasonCodeId = 'P3-T28-E2-REVOKE-REASON'
+
+    try {
+      await ownerPool().query(
+        `INSERT INTO reason_code
+           (id, legal_entity_id, domain, code, name_ar, requires_note)
+         VALUES ($1, $2, 'attendance', 'P3T28E2REVOKE', 'سبب من الكيان الثاني', false)`,
+        [foreignReasonCodeId, second.id],
+      )
+      const { agent } = await app.asStaff()
+      const response = await agent
+        .post(`/api/overtime-authorizations/${authorisation.id}/revoke`)
+        .send({ reason_code_id: foreignReasonCodeId, note: 'must not cross tenant boundary' })
+
+      expect(response.status, response.text).toBe(422)
+      const envelope = response.body as ErrorEnvelope
+      expect(envelope.code).toBe('ValidationFailed')
+      const details = envelope.details as { fields: Array<{ path: string; code: string }> }
+      expect(details.fields).toEqual([
+        expect.objectContaining({ path: 'reason_code_id', code: 'not_found' }),
+      ])
+
+      const { rows } = await ownerPool().query<{
+        status: string
+        revoked_by: string | null
+        audit_count: string
+      }>(
+        `SELECT oa.status, oa.revoked_by,
+                (SELECT count(*)::text FROM audit_event ae
+                  WHERE ae.entity_type = 'overtime_authorization' AND ae.entity_id = oa.id) AS audit_count
+           FROM overtime_authorization oa WHERE oa.id = $1`,
+        [authorisation.id],
+      )
+      expect(rows).toEqual([{ status: 'authorised', revoked_by: null, audit_count: '0' }])
+    } finally {
+      // The pre-fix implementation reaches the UPDATE and audit write with the foreign id;
+      // remove those entity-1 outcomes before deleting the entity-2 reason fixture, so the
+      // intended 200-vs-422 assertion is not masked by cleanup's FK refusal.
+      await ownerPool().query('DELETE FROM audit_event WHERE reason_code_id = $1', [
+        foreignReasonCodeId,
+      ])
+      await ownerPool().query('DELETE FROM overtime_authorization WHERE id = $1', [
+        authorisation.id,
+      ])
+      await second.cleanup()
+    }
+  })
+
+  it('a second revoke is 409 and cannot overwrite the first revocation or add an audit event (PD-344)', async () => {
+    const org = await seedOrgFixture()
+    const authorisation = await seedOvertimeAuthorizationFixture({
+      departmentId: org.openDepartmentId,
+      fromDate: '2026-08-01',
+      toDate: '2026-08-31',
+      requestedBy: 'p3-t28-repeat-requester',
+      authorisedBy: 'p3-t28-repeat-authoriser',
+    })
+    const firstReason = await seedReasonCode({ domain: 'attendance', code: 'P3T28FIRST' })
+    const secondReason = await seedReasonCode({ domain: 'attendance', code: 'P3T28SECOND' })
+    const first = await app.asStaff()
+    const second = await app.asStaff()
+
+    const firstResponse = await first.agent
+      .post(`/api/overtime-authorizations/${authorisation.id}/revoke`)
+      .send({ reason_code_id: firstReason, note: 'first and final' })
+    expect(firstResponse.status, firstResponse.text).toBe(200)
+
+    const secondResponse = await second.agent
+      .post(`/api/overtime-authorizations/${authorisation.id}/revoke`)
+      .send({ reason_code_id: secondReason, note: 'must not overwrite' })
+    expect(secondResponse.status, secondResponse.text).toBe(409)
+    expect((secondResponse.body as ErrorEnvelope).code).toBe('DatedRowStarted')
+
+    const { rows } = await ownerPool().query<{
+      revoked_by: string
+      revoke_reason_code_id: string
+      revoke_note: string
+      audit_count: string
+    }>(
+      `SELECT oa.revoked_by, oa.revoke_reason_code_id, oa.revoke_note,
+              (SELECT count(*)::text FROM audit_event ae
+                WHERE ae.entity_type = 'overtime_authorization' AND ae.entity_id = oa.id) AS audit_count
+         FROM overtime_authorization oa WHERE oa.id = $1`,
+      [authorisation.id],
+    )
+    expect(rows).toEqual([
+      {
+        revoked_by: first.userAccountId,
+        revoke_reason_code_id: firstReason,
+        revoke_note: 'first and final',
+        audit_count: '1',
+      },
+    ])
   })
 
   it('GET /api/overtime/unauthorised returns the honest phase-3 zero instead of inferring hours from attendance or ceilings', async () => {
@@ -196,5 +323,34 @@ describe('P3-T28 · overtime revoke and unauthorised routes (PD-179, PD-343)', (
     const envelope = response.body as ErrorEnvelope
     expect(envelope.code).toBe('ValidationFailed')
     expect(envelope.trace_id).toBeTruthy()
+  })
+
+  it('GET /api/overtime/unauthorised coerces its boolean and page URL strings, but still rejects malformed values (PD-345)', async () => {
+    const { agent } = await app.asStaff()
+    const valid = await agent
+      .get('/api/overtime/unauthorised')
+      .query({ period: PERIOD, blocks_close: 'true', page: '2' })
+    expect(valid.status, valid.text).toBe(200)
+    expect(valid.body as UnauthorisedOvertimeListResponse).toEqual({
+      rows: [],
+      total_row_count: 0,
+      totals: {
+        unauthorised: { seconds: 0 },
+        contract_count: 0,
+        blocking_count: 0,
+      },
+    })
+
+    const invalidBoolean = await agent
+      .get('/api/overtime/unauthorised')
+      .query({ period: PERIOD, blocks_close: 'maybe' })
+    expect(invalidBoolean.status, invalidBoolean.text).toBe(422)
+    expect((invalidBoolean.body as ErrorEnvelope).code).toBe('ValidationFailed')
+
+    const invalidPage = await agent
+      .get('/api/overtime/unauthorised')
+      .query({ period: PERIOD, page: '1.5' })
+    expect(invalidPage.status, invalidPage.text).toBe(422)
+    expect((invalidPage.body as ErrorEnvelope).code).toBe('ValidationFailed')
   })
 })

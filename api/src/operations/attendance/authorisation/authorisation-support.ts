@@ -11,6 +11,7 @@ import {
   type OtScopeKind,
   type OvertimeAuthorizationRow,
 } from '@tajwal/contracts'
+import { NotFoundException } from '@nestjs/common'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { scoped } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
@@ -274,6 +275,25 @@ export async function assertCreateReferencesResolve(
 /** Everything this lane puts in the object store goes in one bucket, named for what it is —
  *  `document.service.ts`'s own `DOCUMENT_BUCKET` convention. */
 export const AUTHORIZATION_DOCUMENT_BUCKET = 'overtime-authorization-documents'
+
+/**
+ * The repository-style "… does not exist" the service's scoped locking read throws for a
+ * missing OR foreign `overtime_authorization` id (P3-T28, PD-343) — translated to a 404 the
+ * same way every other controller in this module does (`queue-support.ts`'s own
+ * `notFoundOn404`, copied rather than imported across the lane boundary). A foreign id must
+ * be indistinguishable from a missing one — never a 403 (`tenancy-probe.spec.ts`'s revoke
+ * probe).
+ */
+export async function notFoundOn404<T>(attempt: () => Promise<T>): Promise<T> {
+  try {
+    return await attempt()
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('does not exist')) {
+      throw new NotFoundException(error.message)
+    }
+    throw error
+  }
+}
 
 /**
  * `overtime_authorization`, column for column, JOINED with `stored_object` (`document_name`,

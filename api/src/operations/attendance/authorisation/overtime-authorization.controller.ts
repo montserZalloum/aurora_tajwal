@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query, Req, UploadedFile as FilePart, UseInterceptors } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, UploadedFile as FilePart, UseInterceptors } from '@nestjs/common'
 import { FileInterceptor } from '@nestjs/platform-express'
 import {
   AUTHORIZATION_DOCUMENT_PART,
@@ -7,6 +7,8 @@ import {
   createAuthorizationSchema,
   listAuthorizationsQuerySchema,
   otPolicyReportQuerySchema,
+  revokeAuthorizationSchema,
+  unauthorisedOvertimeQuerySchema,
   type CreateAuthorizationInput,
   type CreateAuthorizationRequest,
   type ListAuthorizationsQuery,
@@ -14,6 +16,9 @@ import {
   type OtPolicyReportResponse,
   type OvertimeAuthorizationListResponse,
   type OvertimeAuthorizationRow,
+  type RevokeAuthorizationInput,
+  type UnauthorisedOvertimeListResponse,
+  type UnauthorisedOvertimeQuery,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../../platform/http/http-request.js'
 import { RequirePermission } from '../../../platform/http/permission.guard.js'
@@ -25,6 +30,7 @@ import { otPolicyReport } from './policy-report.js'
 import {
   assertCreateReferencesResolve,
   multipartPart,
+  notFoundOn404,
   writeContextFrom,
   type AuthorisationWriteContext,
   type MultipartPart,
@@ -34,14 +40,12 @@ import {
 const OT_AUTHORISATION_PERMISSION = 'attendance.ot_authorisation.manage'
 
 /**
- * `/api/overtime-authorizations[/policy-report]` (spec §2.14, §4; P3-T10).
+ * `/api/overtime-authorizations[/policy-report|/:id/revoke]` (spec §2.14, §4; P3-T10, P3-T28).
  *
- * REGISTERS EXACTLY THREE ROUTES (PD-179): `POST /`, `GET /`, `GET /policy-report`.
- * `POST /:id/revoke` and `GET /api/overtime/unauthorised` are P3-T26/P3-T28's own falsifiers
- * to write first — `attendance-import.module.ts`'s own ruling: "a route with no spec behind it
- * is how a control ends up present, green and dead." `OvertimeAuthorizationService` still
- * declares `revoke`/`unauthorised` (the interface lives in `../index.ts`, not this lane's to
- * edit) but this controller never reaches either.
+ * FOUR ROUTES, the original three in their landed declaration order (PD-179) plus
+ * `POST /:id/revoke` (PD-343), added once its falsifier existed (`overtime-routes.spec.ts`).
+ * `GET /api/overtime/unauthorised` lives on the sibling `OvertimeController` below — a
+ * different path root, the same permission and the same per-request service factory.
  *
  * A FRESH SERVICE PER REQUEST (`unresolved-badge.controller.ts`'s own precedent): `createTestApp()`
  * compiles the whole `AppModule` for every HTTP spec in the repository, so a factory resolved
@@ -118,6 +122,32 @@ export class OvertimeAuthorizationController {
     return this.service().create(command, writeCtx)
   }
 
+  /**
+   * `POST /:id/revoke` (P3-T28, PD-343) — a STATUS CHANGE on an existing row answering 200,
+   * never a delete (INV-10). The body is `revokeAuthorizationSchema`; the note it carries
+   * lands on the row as `revoke_note` and on the one `audit_event` as `reason`
+   * (`authorisation.ts:263-267` — 0303's UPDATE grant deliberately excludes `note`).
+   *
+   * `legalEntityId` is the SESSION principal's own entity, not a resolved reference's (unlike
+   * `create` above): it scopes the service's locking read, so a foreign or missing id is the
+   * one repository-style 404 `notFoundOn404` renders (`tenancy-probe.spec.ts`'s probe 10).
+   */
+  @RequirePermission(OT_AUTHORISATION_PERMISSION)
+  @Post(':id/revoke')
+  @HttpCode(200) // PD-343: an existing-row mutation answers 200 — Nest's POST default is 201.
+  async revoke(
+    @Param('id') id: string,
+    @Body(zodBody(revokeAuthorizationSchema)) body: RevokeAuthorizationInput,
+    @Req() request: HttpRequest,
+  ): Promise<OvertimeAuthorizationRow> {
+    const scope = requestScope(request)
+    const writeCtx: AuthorisationWriteContext = {
+      ...writeContextFrom(request),
+      legalEntityId: scope.principal.legalEntityId,
+    }
+    return notFoundOn404(() => this.service().revoke(id, body, writeCtx))
+  }
+
   /** `GET /` — the filter is `department`, never `department_id`, and never spec.md §4's
    *  `?scope=&period=` shorthand (PD-159: the contract wins over stale prose). */
   @RequirePermission(OT_AUTHORISATION_PERMISSION)
@@ -138,5 +168,31 @@ export class OvertimeAuthorizationController {
     @Req() request: HttpRequest,
   ): Promise<OtPolicyReportResponse> {
     return otPolicyReport(requestScope(request), query.period)
+  }
+}
+
+/**
+ * `/api/overtime` (P3-T28, PD-343) — the path root spec §2.14 gives the outstanding list.
+ * Phase 3 registers exactly ONE route under it: `GET /overtime/unauthorised`, which validates
+ * `unauthorisedOvertimeQuerySchema` in full (a missing `period` is the contract's 422) and
+ * then returns the typed EMPTY list — `UnauthorisedOvertimeRow.unauthorised` is phase 4's
+ * `day_classification.unauthorised_overtime_hours` and nowhere else (`authorisation.ts:
+ * 417-426`), so no quantity is inferred from attendance records, ceilings or queue evidence.
+ * Phase 4 replaces the service's empty reader with the queue/classification join without
+ * this route's shape moving.
+ */
+@Controller('overtime')
+export class OvertimeController {
+  @RequirePermission(OT_AUTHORISATION_PERMISSION)
+  @Get('unauthorised')
+  async unauthorised(
+    @Query(zodBody(unauthorisedOvertimeQuerySchema)) query: UnauthorisedOvertimeQuery,
+    @Req() request: HttpRequest,
+  ): Promise<UnauthorisedOvertimeListResponse> {
+    // A fresh service per request, same as `OvertimeAuthorizationController` above.
+    return buildOvertimeAuthorizationService({ objects: createLocalVolumeObjectStore() }).unauthorised(
+      requestScope(request),
+      query,
+    )
   }
 }

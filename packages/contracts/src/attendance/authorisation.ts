@@ -322,6 +322,13 @@ export type ListAuthorizationsQuery = z.infer<typeof listAuthorizationsQuerySche
  * `period` is REQUIRED. This list is what P-11 reads to refuse a close («بيبين بس يكون غير
  * مفوّض، وبسكّر عليك الإقفال»), the close is per department × month, and an outstanding list
  * with no month is a number nobody can act on.
+ *
+ * `blocks_close` and `page` coerce HERE, in the schema (PD-345 — PD-294/PD-303's rule,
+ * applied where P3-T28's falsifier found it missing): both arrive as STRINGS on a URL and
+ * `zodBody` does no coercion, so a bare `z.boolean()`/`z.int()` would 422 every valid
+ * request. The shapes are `queueQuerySchema`'s exactly (`queue.ts:490-504`): the boolean
+ * takes «true»/«1» and «false»/«0», the int takes a string of decimal digits to `Number(v)`,
+ * and anything else passes THROUGH for Zod to refuse with the same 422.
  */
 export const unauthorisedOvertimeQuerySchema = z.object({
   period: periodString,
@@ -330,10 +337,16 @@ export const unauthorisedOvertimeQuerySchema = z.object({
   person: id.optional(),
   contract: id.optional(),
   /** Only the items that actually hold the close open — P-11's own filter. */
-  blocks_close: z.boolean().optional(),
+  blocks_close: z.preprocess(
+    (v) => (v === undefined ? undefined : v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
+    z.boolean().optional(),
+  ),
   /** Paged like every other list (see `listAuthorizationsQuerySchema`); the totals below
    *  stay over the whole filtered set, which is the half INV-9 is about. */
-  page: z.int().min(1).default(1),
+  page: z.preprocess(
+    (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v),
+    z.int().min(1).default(1),
+  ),
 })
 export type UnauthorisedOvertimeQuery = z.infer<typeof unauthorisedOvertimeQuerySchema>
 
