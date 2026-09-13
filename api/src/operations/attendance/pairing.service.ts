@@ -5,13 +5,17 @@ import { currentTx, inTransaction } from '../../platform/db/tx.js'
 import { toBusinessDate } from '../../platform/time.js'
 import { type CleaningActionWrite, writeCleaningActions } from './cleaning/cleaning-action.js'
 import { resolveCleaningParameters, resolveQueueSlaFor } from './cleaning/parameters.js'
-import { rosterWindowEndFor } from './cleaning/roster-window.js'
+import { rosterShiftWindowsFor, rosterWindowEndFor } from './cleaning/roster-window.js'
 import {
   raiseQueueItems,
   type QueueItemSla,
   type QueueItemWrite,
 } from './cleaning/review-queue-writer.js'
-import { runPairingMachine, type FormedShift } from './cleaning/state-machine.js'
+import {
+  runPairingMachine,
+  type FormedShift,
+  type RosterWindowLookup,
+} from './cleaning/state-machine.js'
 import { loadBatchStreams, type StreamPunch } from './cleaning/streams.js'
 import type { PairingRule, PairingService, PairingSummary } from './index.js'
 
@@ -46,22 +50,29 @@ async function batchIdentity(batchId: string): Promise<BatchIdentity> {
  * `punch_pair_one_per_out_event`, not a silent double count, so `pair()` must skip them
  * entirely — they never enter the machine.
  *
- * `pairing_method = 'state_machine'` rows — this method's OWN prior output — are
- * DELIBERATELY NOT excluded here (PD-168's idempotency requirement): the machine re-forms
- * them from the same input on every call, and the `INSERT … ON CONFLICT (in_event_id) …
- * DO UPDATE` below reconciles the re-formed shift onto the row that already claims that
- * in-event rather than raising a 23505. Excluding them instead — as an earlier version of
- * this file did — would strip the very rows a rerun needs to see, run the machine over only
- * the residue a first run correctly queued, and fabricate NEW pairs out of a stray check-in
- * and a later orphan check-out that were never adjacent in the real stream.
+ * `pairing_method = 'state_machine'` AND `'roster_window'` rows — this method's OWN prior
+ * output, machine-formed and roster-assisted alike — are DELIBERATELY NOT excluded here
+ * (PD-168's idempotency requirement): given the SAME input, the machine re-forms the same
+ * shifts on every call, and the `INSERT … ON CONFLICT (in_event_id) … DO UPDATE` below
+ * reconciles the re-formed shift onto the row that already claims that in-event rather than
+ * raising a 23505. The claim ends there. PD-172 is explicit that `punch_pair` has no DELETE
+ * grant and no status/reversal column, so a rerun whose INPUT moved — a cleaning-parameter
+ * change, a roster change that flips a rescue — can re-form rows it re-forms, but cannot
+ * retire a pair its predecessor wrote and nothing may claim that it can. Excluding own rows
+ * instead — as an earlier version of this file did — would strip the very rows a same-input
+ * rerun needs to see, run the machine over only the residue a first run correctly queued,
+ * and fabricate NEW pairs out of a stray check-in and a later orphan check-out that were
+ * never adjacent in the real stream.
  */
 async function alreadyPairedPunchIds(batchId: string): Promise<Set<string>> {
   const { rows } = await queryable().query<{ id: string }>(
     `SELECT in_event_id AS id FROM punch_pair
-      WHERE import_batch_id = $1 AND in_event_id IS NOT NULL AND pairing_method <> 'state_machine'
+      WHERE import_batch_id = $1 AND in_event_id IS NOT NULL
+        AND pairing_method NOT IN ('state_machine', 'roster_window')
       UNION
      SELECT out_event_id AS id FROM punch_pair
-      WHERE import_batch_id = $1 AND out_event_id IS NOT NULL AND pairing_method <> 'state_machine'`,
+      WHERE import_batch_id = $1 AND out_event_id IS NOT NULL
+        AND pairing_method NOT IN ('state_machine', 'roster_window')`,
     [batchId],
   )
   return new Set(rows.map((row) => row.id))
@@ -86,8 +97,14 @@ function outDateOf(shift: FormedShift): string {
  *
  * This is the ONLY writer of `punch_pair` and of the `unpaired_punch` / `orphan_out` /
  * `over_20h_span` review-queue rows (PD-167). It must run correctly on an UNCLEANED batch —
- * `loadBatchStreams(batchId, { keptOnly: true })` reads `cleaning_state = 'kept'`, which is
- * every punch on a batch `CleaningEngine` never touched.
+ * `loadBatchStreams(batchId)` returns every punch, and on a batch `CleaningEngine` never
+ * touched every punch is `kept`, so the filter below passes everything through.
+ *
+ * On a CLEANED batch the machine sees the `discarded_noise` punches beside the kept ones
+ * (never the `collapsed_duplicate` ones — a collapsed duplicate is a second recording of the
+ * same act, while a noise pair may be a mis-stated exit the roster can still vouch for).
+ * §2.6's `roster_window` rule (state-machine.ts) decides which of them close or open a
+ * shift; the rest stay noise and never reach a pair, a queue item, or a summary count.
  *
  * The whole write half — the `punch_pair` upserts, the `cleaning_action` itemisation and the
  * `review_queue_item` raises — runs inside ONE transaction (AD-7): a failure part-way must
@@ -101,19 +118,55 @@ export class PgPairingService implements PairingService {
         resolveCleaningParameters(batchId),
         alreadyPairedPunchIds(batchId),
       ])
-      const streams = await loadBatchStreams(batchId, { keptOnly: true })
+      const streams = await loadBatchStreams(batchId)
+
+      // The machine's input: kept punches plus, on a cleaned batch, the discarded-noise ones
+      // §2.6's roster disambiguation reads. On an uncleaned batch this filter is a no-op.
+      const candidatesByStream = new Map<string, StreamPunch[]>()
+      for (const [badge, stream] of streams) {
+        candidatesByStream.set(
+          badge,
+          stream.filter(
+            (punch) => punch.cleaningState !== 'collapsed_duplicate' && !alreadyPaired.has(punch.id),
+          ),
+        )
+      }
+
+      // §2.6's roster, batch-loaded once (the machine is synchronous and pure). Only built
+      // when a discarded punch exists to disambiguate — and only `oldest_plausible` takes it
+      // (PD-168: `naive` is the computation-only one-slot baseline).
+      let roster: RosterWindowLookup | undefined
+      if (rule === 'oldest_plausible') {
+        const personIds = new Set<string>()
+        let fromDate: string | null = null
+        let toDate: string | null = null
+        let hasDiscarded = false
+        for (const candidates of candidatesByStream.values()) {
+          for (const punch of candidates) {
+            if (punch.personId) personIds.add(punch.personId)
+            if (punch.cleaningState === 'discarded_noise') hasDiscarded = true
+            const date = toBusinessDate(new Date(punch.punchedAt))
+            if (fromDate === null || date < fromDate) fromDate = date
+            if (toDate === null || date > toDate) toDate = date
+          }
+        }
+        if (hasDiscarded && fromDate !== null && toDate !== null) {
+          const windows = await rosterShiftWindowsFor([...personIds], fromDate, toDate)
+          roster = (personId, entryDate) => windows.get(personId)?.get(entryDate) ?? null
+        }
+      }
 
       const allShifts: FormedShift[] = []
       const allOrphanOut: StreamPunch[] = []
       const allUnpaired: StreamPunch[] = []
 
-      for (const stream of streams.values()) {
-        const candidates = stream.filter((punch) => !alreadyPaired.has(punch.id))
+      for (const candidates of candidatesByStream.values()) {
         const result = runPairingMachine(
           candidates,
           rule,
           params.pairingWindowHours,
           params.maxSpanHours,
+          roster,
         )
         allShifts.push(...result.shifts)
         allOrphanOut.push(...result.orphanOut)
@@ -121,7 +174,22 @@ export class PgPairingService implements PairingService {
         // folding it in here costs that branch nothing and gives `naive`'s summary the
         // residue PD-134 says it owns (10 end-of-stream + 80 overwritten = 90 on the July
         // corpus, not 10).
-        allUnpaired.push(...result.orphanIn, ...result.strayIn, ...result.overwrittenIn)
+        //
+        // KEPT residue only: a `discarded_noise` punch the machine readmitted and later
+        // displaced is not §2.5's «orphan … review queue with aging» — cleaning already
+        // disposed of it as noise with its own `noise_pair`/`discarded` row, and a second
+        // `unpaired_punch` ticket would mis-state that verdict as «awaiting repair» (and
+        // double-count it in this run's own residue counts). That is a statement about what
+        // the punch IS, not about row cardinality: no-silent-cleaning's SQL requires an
+        // explaining row for every punch that left `kept` and does not forbid additional
+        // rows — the `roster_aware_pair`/`paired` itemisation above names these same events
+        // again on purpose. On an uncleaned batch every punch is `kept` and this filter
+        // changes nothing.
+        allUnpaired.push(
+          ...[...result.orphanIn, ...result.strayIn, ...result.overwrittenIn].filter(
+            (punch) => punch.cleaningState === 'kept',
+          ),
+        )
       }
 
       const pairsCreated = allShifts.length
@@ -148,6 +216,13 @@ export class PgPairingService implements PairingService {
 
       const pairIdByShift = new Map<FormedShift, string>()
       for (const shift of persistable) {
+        // §2.6 (PD-177): a pair the roster's expected window had to vouch for persists as
+        // `roster_window`/`roster_assisted`; an ordinary machine pair stays
+        // `state_machine`/`machine`. The DO UPDATE carries both columns so a same-input
+        // rerun that re-forms this row refreshes them too — PD-172's boundary applies:
+        // nothing here retires a pair a changed roster would no longer form.
+        const pairingMethod = shift.rosterAssisted ? 'roster_window' : 'state_machine'
+        const confidence = shift.rosterAssisted ? 'roster_assisted' : 'machine'
         const { rows } = await queryable().query<{ id: string }>(
           `INSERT INTO punch_pair
              (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id,
@@ -156,14 +231,16 @@ export class PgPairingService implements PairingService {
            VALUES ($1, $2, $3, $4::timestamptz, $5, $6::timestamptz, $4::timestamptz,
                    $6::timestamptz, $7::date,
                    EXTRACT(EPOCH FROM ($6::timestamptz - $4::timestamptz))::int,
-                   'state_machine', 'machine', $8, $9)
+                   $10, $11, $8, $9)
            ON CONFLICT (in_event_id) WHERE in_event_id IS NOT NULL DO UPDATE SET
              out_event_id = EXCLUDED.out_event_id,
              out_event_punched_at = EXCLUDED.out_event_punched_at,
              out_at = EXCLUDED.out_at,
              duration_seconds = EXCLUDED.duration_seconds,
              entry_date = EXCLUDED.entry_date,
-             person_id = EXCLUDED.person_id
+             person_id = EXCLUDED.person_id,
+             pairing_method = EXCLUDED.pairing_method,
+             confidence = EXCLUDED.confidence
            RETURNING id`,
           [
             ulid(),
@@ -175,6 +252,8 @@ export class PgPairingService implements PairingService {
             shift.entryDate,
             shift.inPunch.personId,
             batchId,
+            pairingMethod,
+            confidence,
           ],
         )
         const persistedId = rows[0]?.id
@@ -188,6 +267,29 @@ export class PgPairingService implements PairingService {
       // when `clean()` ran first (`pairing-rate.spec.ts`'s clean()-then-pair() composition)
       // and what makes a second `pair()` call not re-duplicate its own prior row either. ----
       const actions: CleaningActionWrite[] = []
+      // §2.5's own table row: roster-aware pairing is itemised as `roster_aware_pair` /
+      // `paired`, naming the exact two events of every pair the roster's expected window
+      // vouched for. This is NOT interchangeable with the `noise_pair`/`discarded` row
+      // `clean()` wrote for the same events: that row records the generic 5-minute
+      // cleaning verdict; this one records the roster-aware override that paired them
+      // anyway (spec.md §2.5 keeps both — «never dropped» is about an explaining row, and
+      // a second row naming the override is exactly that). One row per run, so a rerun is
+      // a no-op under the writer's existing (batch, run, rule, action) skip.
+      const rosterAssistedIds = persistable
+        .filter((shift) => shift.rosterAssisted)
+        .flatMap((shift) => [shift.inPunch.id, shift.outPunch.id])
+      if (rosterAssistedIds.length > 0) {
+        actions.push({
+          batchId,
+          legalEntityId: identity.legalEntityId,
+          runNo: 1,
+          rule: 'roster_aware_pair',
+          action: 'paired',
+          parameterValue: null,
+          ruleId: params.ruleId,
+          punchEventIds: [...new Set(rosterAssistedIds)],
+        })
+      }
       const orphanActionIds = [...allUnpaired, ...allOrphanOut].map((punch) => punch.id)
       if (orphanActionIds.length > 0) {
         actions.push({

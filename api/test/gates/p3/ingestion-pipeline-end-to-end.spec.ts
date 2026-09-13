@@ -86,6 +86,11 @@ import {
  *     close A and dates D as an orphan on 1 Aug. The golden dates are the review's, never the
  *     SUT's. (The catch block around the stations is still unasserted — reachable only by
  *     fault injection; owed, not written.)
+ *   · CASE 6 (P3-T25): a real upload can need a discarded-noise check-in as the opening
+ *     event of the next roster-assisted shift. Resolution must therefore cover every event
+ *     the roster-aware pairer can rescue, while CASE 5 continues to prove that ordinary
+ *     mid-shift noise stays discarded. The case pins the rescued events' identity/date, both
+ *     roster-window pairs, both audit verdicts, and the full duration reaching the record.
  *
  * GUC note: `payable()` sets `tajwal.payable_recompute` with `is_local = true`
  * (`payable.service.ts`'s `setPayableRecomputeSql`), so it cannot outlive the transaction;
@@ -496,5 +501,89 @@ describe('ingestion-pipeline-end-to-end — the falsifier for P3-T24 / T24b / T2
       outPunch[0]?.entry_date_provisional,
       'PD-284: resolve() must see the stream pair() will see — D belongs to 31 Jul, never 1 Aug',
     ).toBe(NIGHT_IN_DATE)
+  })
+
+  it('CASE 6 — POST /imports resolves and re-dates discarded punches rescued into two roster shifts, so both pairs reach attendance (P3-T25)', async () => {
+    const world = await seedEntityOneWorld()
+    const { agent } = await app.asStaff()
+    const nextDate = '2026-08-06'
+    const file = buildCsvUploadFixture([
+      { biotime_id: BADGE, date: ENTRY_DATE, time: '07:02', punch_state: 'Check In', serial: DEVICE_SERIAL },
+      { biotime_id: BADGE, date: ENTRY_DATE, time: '15:04', punch_state: 'Check In', serial: DEVICE_SERIAL },
+      { biotime_id: BADGE, date: ENTRY_DATE, time: '15:04:30', punch_state: 'Check Out', serial: DEVICE_SERIAL },
+      { biotime_id: BADGE, date: nextDate, time: '06:59', punch_state: 'Check In', serial: DEVICE_SERIAL },
+      { biotime_id: BADGE, date: nextDate, time: '06:59:30', punch_state: 'Check Out', serial: DEVICE_SERIAL },
+    ])
+
+    const { response, body } = await postImport(agent, world.device.id, file)
+    expect(response.status, response.text).toBe(201)
+    const batchId = body.batch?.id
+    if (!batchId) throw new Error('upload named no batch')
+
+    const { rows: punches } = await ownerPool().query<{
+      id: string
+      punched_at: string
+      cleaning_state: string
+      resolution_status: string
+      person_id: string | null
+      entry_date_provisional: string | null
+    }>(
+      `SELECT id, punched_at::text AS punched_at, cleaning_state, resolution_status, person_id,
+              entry_date_provisional::text AS entry_date_provisional
+         FROM punch_event
+        WHERE import_batch_id = $1
+        ORDER BY punched_at`,
+      [batchId],
+    )
+    expect(punches).toHaveLength(5)
+    expect(punches.filter((punch) => punch.cleaning_state === 'discarded_noise')).toHaveLength(4)
+    for (const punch of punches) {
+      expect(punch.resolution_status, `punch ${punch.punched_at} must be resolved before pairing`).toBe('resolved')
+      expect(punch.person_id).toBe(world.worker.id)
+    }
+    expect(
+      punches.map((punch) => punch.entry_date_provisional),
+      'the second discarded OUT closes the prior-day rescued IN; the final discarded IN remains next-day residue',
+    ).toEqual([ENTRY_DATE, ENTRY_DATE, ENTRY_DATE, nextDate, ENTRY_DATE])
+
+    const { rows: pairs } = await ownerPool().query<{
+      in_at: string
+      out_at: string
+      person_id: string | null
+      pairing_method: string
+      confidence: string
+    }>(
+      `SELECT in_at::text AS in_at, out_at::text AS out_at, person_id, pairing_method, confidence
+         FROM punch_pair
+        WHERE import_batch_id = $1
+        ORDER BY in_at`,
+      [batchId],
+    )
+    expect(pairs).toHaveLength(2)
+    expect(pairs.map((pair) => pair.person_id)).toEqual([world.worker.id, world.worker.id])
+    expect(pairs.map((pair) => pair.pairing_method)).toEqual(['roster_window', 'roster_window'])
+    expect(pairs.map((pair) => pair.confidence)).toEqual(['roster_assisted', 'roster_assisted'])
+
+    const noiseIds = punches.filter((punch) => punch.cleaning_state === 'discarded_noise').map((punch) => punch.id)
+    const { rows: actions } = await ownerPool().query<{ rule: string; action: string; punch_event_ids: string[] }>(
+      `SELECT rule, action, punch_event_ids
+         FROM cleaning_action
+        WHERE import_batch_id = $1 AND rule IN ('noise_pair', 'roster_aware_pair')
+        ORDER BY rule`,
+      [batchId],
+    )
+    expect(actions.map((action) => [action.rule, action.action])).toEqual([
+      ['noise_pair', 'discarded'],
+      ['roster_aware_pair', 'paired'],
+    ])
+    expect(new Set(actions.find((action) => action.rule === 'noise_pair')?.punch_event_ids)).toEqual(new Set(noiseIds))
+    expect(new Set(actions.find((action) => action.rule === 'roster_aware_pair')?.punch_event_ids)).toEqual(
+      new Set([punches[0]!.id, punches[1]!.id, punches[2]!.id, punches[4]!.id]),
+    )
+
+    const record = await recordFor(world.contract.id, ENTRY_DATE)
+    expect(record, 'both person-owned pairs must reach the day record').toBeDefined()
+    expect(record?.device_seconds, '(07:02→15:04:30) + (15:04→next-day 06:59:30)').toBe(86_280)
+    expect(record?.payable_seconds ?? 0).toBeGreaterThan(0)
   })
 })

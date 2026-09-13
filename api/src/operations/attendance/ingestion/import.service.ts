@@ -25,7 +25,7 @@ import type {
   QuarantinedPunch,
   RerunImportInput,
 } from '@tajwal/contracts'
-import type { IngestContext, PairingRule, PunchSourceRunner } from '../index.js'
+import type { IngestContext, PairingRule, PunchSourceRunner, Resolution } from '../index.js'
 import { raiseQueueItems, type QueueItemSla, type QueueItemWrite } from '../index.js'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import type { ObjectStore, UploadedFile } from '../../../kernel/identity/onboarding/index.js'
@@ -36,8 +36,9 @@ import type { WriteContext } from '../../../platform/db/repository.js'
 import { toBusinessDate } from '../../../platform/time.js'
 import { createCleaningEngine, createPairingService, createResolutionService } from '../cleaning.factories.js'
 import { resolveCleaningParameters, resolveQueueSlaFor, resolveQueueSlaForEntity } from '../cleaning/parameters.js'
+import { rosterShiftWindowsFor } from '../cleaning/roster-window.js'
 import { runPairingMachine } from '../cleaning/state-machine.js'
-import { loadBatchStreams } from '../cleaning/streams.js'
+import { loadBatchStreams, type StreamPunch } from '../cleaning/streams.js'
 import { createAlertsService, createAttributionService, createPayableService } from '../records.factories.js'
 import { importWorkerLimit, runImportGroups } from './import-work.js'
 import { scopedByLegalEntity } from './import-support.js'
@@ -62,10 +63,12 @@ import { parseFiloXlsFile } from './filo-xls.parser.js'
  *
  * `upload()`, below, is the call site PD-176 always meant: PAST where `ingest()` returns,
  * and only on an `'accepted'` result (never `'duplicate'`, never inside `ingest()`'s own
- * transaction). It runs `clean()` → resolve (`resolveBatch`, over the KEPT stream `clean()`
- * left behind, one `ResolutionService.resolve()` call per punch — PD-284: `on` must be
- * computed over the SAME input `pair()` will see, and `clean()` never reads `person_id`, so
- * it can run before identity is known) → `pair()`, then `AttributionService.attribute()` on
+ * transaction). It runs `clean()` → resolve (`resolveBatch`, one `ResolutionService.resolve()`
+ * call per punch — PD-284: `on` must be computed over the SAME input `pair()` will see, and
+ * `clean()` never reads `person_id`, so it can run before identity is known; P3-T25 extends
+ * the pass to the discarded-noise punches `pair()`'s `roster_window` rule can readmit —
+ * see `resolveBatch`'s own doc for the staged bootstrap) → `pair()`, then
+ * `AttributionService.attribute()` on
  * every pair `pair()` created that names a person, then `PayableService.payable()` on every
  * record `attribute()` upserted. See `upload()`'s own comment for the transaction-boundary
  * argument and this lane's report for the rest.
@@ -569,52 +572,183 @@ const QUARANTINE_QUEUE_KINDS = [
   'department_string_mismatch',
 ] as const satisfies readonly QueueKind[]
 
+/** `pairing.service.ts`'s `alreadyPairedPunchIds`, copied (CONVENTIONS §1 — a private helper
+ *  in a sibling file is never imported across it): the punches a `punch_pair` this pipeline
+ *  did NOT author already claims (the importer's `filo_row`/`filo_night_repair`, a
+ *  supervisor's `manual`/`manual_pair`). resolveBatch's stage 3 dates punches by the same
+ *  candidate set `pair()` will see — kept plus discarded-noise minus these — never by a
+ *  shift `pair()` will not form. */
+async function alreadyPairedByOtherMethods(batchId: string): Promise<Set<string>> {
+  const { rows } = await appPool().query<{ id: string }>(
+    `SELECT in_event_id AS id FROM punch_pair
+      WHERE import_batch_id = $1 AND in_event_id IS NOT NULL
+        AND pairing_method NOT IN ('state_machine', 'roster_window')
+      UNION
+     SELECT out_event_id AS id FROM punch_pair
+      WHERE import_batch_id = $1 AND out_event_id IS NOT NULL
+        AND pairing_method NOT IN ('state_machine', 'roster_window')`,
+    [batchId],
+  )
+  return new Set(rows.map((row) => row.id))
+}
+
+/** The verdict → queue-item mapping PD-285 owes (INV-18: never a dropped ticket), in ONE
+ *  place for every resolution stage below — a kept punch, a discarded punch's bootstrap,
+ *  and a stage-3 re-resolution raise items by the same rule, and `raiseQueueItems`'s
+ *  `ON CONFLICT (kind, subject_key) WHERE status <> 'resolved' DO NOTHING` collapses
+ *  repeats across stages and punches into one open item per subject. */
+function queueItemForVerdict(
+  event: PunchEventRow,
+  verdict: Resolution,
+  on: string,
+  siteId: string | null,
+  batchId: string,
+  legalEntityId: string,
+): QueueItemWrite<QueueKind> | null {
+  const period = on.slice(0, 7)
+  if (verdict.resolution_status === 'quarantined' && verdict.resolution_reason === 'unknown_badge') {
+    return {
+      kind: 'unknown_badge',
+      subjectRef: { raw_badge: event.raw_badge, device_serial: event.device_serial, period },
+      evidence: { punch_event_id: event.id },
+      personId: null,
+      siteId,
+      importBatchId: batchId,
+      period,
+      legalEntityId,
+    }
+  }
+  if (verdict.resolution_status === 'quarantined' && verdict.resolution_reason === 'ambiguous_badge') {
+    return {
+      kind: 'ambiguous_badge',
+      subjectRef: { raw_badge: event.raw_badge, device_serial: event.device_serial, period },
+      evidence: { punch_event_id: event.id },
+      personId: null,
+      siteId,
+      importBatchId: batchId,
+      period,
+      legalEntityId,
+    }
+  }
+  if (verdict.resolution_status === 'foreign_candidate') {
+    return {
+      kind: 'foreign_candidate',
+      subjectRef: { raw_badge: event.raw_badge, device_serial: event.device_serial, period },
+      evidence: { punch_event_id: event.id },
+      personId: null,
+      siteId,
+      importBatchId: batchId,
+      period,
+      legalEntityId,
+    }
+  }
+  if (verdict.resolution_status === 'resolved' && verdict.resolution_reason === 'department_string_mismatch') {
+    const rawDepartment = claimedDepartmentOf(event)
+    if (rawDepartment === null) {
+      throw new Error(
+        `import.service: punch_event ${event.id} resolved department_string_mismatch with no ` +
+          'claimed department on its own foreign_evidence — resolution.service.ts only sets ' +
+          'this reason when one is present, so this contradicts that invariant',
+      )
+    }
+    return {
+      kind: 'department_string_mismatch',
+      subjectRef: { device_serial: event.device_serial, raw_department: rawDepartment, period },
+      evidence: { punch_event_id: event.id },
+      personId: verdict.person_id,
+      siteId,
+      importBatchId: batchId,
+      period,
+      legalEntityId,
+    }
+  }
+  return null
+}
+
 /**
- * §2.4/BR-5 — the resolution pass PD-176 wires: one `resolve()` call per KEPT punch the batch
- * holds, AFTER `clean()` and BEFORE `pair()` (PD-284, correcting this file's own first cut).
- * Nothing else calls `ResolutionService` in production (`resolution.service.ts:38-40`'s own
- * «who calls `resolve()` per punch … is `import.service.ts` to wire» — this is that wiring).
+ * §2.4/BR-5 — the resolution pass PD-176 wires: one `ResolutionService.resolve()` call per
+ * punch the batch holds, AFTER `clean()` and BEFORE `pair()` (PD-284, correcting this file's
+ * own first cut). Nothing else calls `ResolutionService` in production
+ * (`resolution.service.ts:38-40`'s own «who calls `resolve()` per punch … is
+ * `import.service.ts` to wire» — this is that wiring).
  *
  * ORDER (PD-284, MUST-FIX): `clean()` runs FIRST. `CleaningEngine.clean()` never reads
  * `person_id` — its rules key on the raw `(device_serial, raw_badge)` stream (PD-167) — so it
  * does not need identity to run correctly, while `pairing.service.ts` copies
- * `punch_pair.person_id` straight off the in-punch's own `punch_event.person_id` and reads its
- * stream with `{ keptOnly: true }`. `on`, the provisional entry date §2.4's algorithm asks
- * for, is therefore computed here over the SAME kept-only input `pair()` will see —
- * `loadBatchStreams(batchId, { keptOnly: true })` — by running the SAME
+ * `punch_pair.person_id` straight off the in-punch's own `punch_event.person_id`. `on`, the
+ * provisional entry date §2.4's algorithm asks for, is computed by running the SAME
  * `runPairingMachine(…, 'oldest_plausible', …)` pure function `PairingService.pair()` itself
  * uses. Doing this over the UNCLEANED stream (this file's first cut) let a noise pair discarded
  * by `clean()` close a real check-in and re-date the real check-out as an orphan on the wrong
- * day — the defect the reviewer's CASE 5 pins. A discarded/collapsed punch is therefore never
- * resolved by this pass (it left the kept stream at `clean()`), which is consistent with §2.5's
- * own shape: a punch `clean()` removed from consideration will never be paired or attributed
- * either, so an identity verdict on it buys nothing and is left `unresolved`, stated here as a
- * boundary rather than silently assumed.
+ * day — the defect the reviewer's CASE 5 pins.
+ *
+ * THE THREE STAGES (P3-T25, CASE 6) — §2.6's `roster_window` broke the old boundary «a
+ * discarded/collapsed punch is never resolved»: `pair()` can now readmit a discarded-noise
+ * punch into a real pair, and that pair copies `person_id` off the punch itself. A discarded
+ * punch left `unresolved` would silently strip its pair of person and payable seconds. The
+ * circularity — the pairer needs identity to load roster windows, while a rescued punch's
+ * correct BR-5 entry date comes only from the roster-aware machine, which needs the roster —
+ * is broken STAGED and deterministically:
+ *
+ *   1. KEPT punches, exactly as PD-284 landed: the plain machine over the kept stream dates
+ *      them, then each is resolved with that `on`.
+ *   2. BOOTSTRAP: every `discarded_noise` punch is resolved through the same service on its
+ *      own LOCAL day — identity first, with no roster, and never copied from an adjacent
+ *      punch (badge ownership can turn at a date/month boundary). Collapsed duplicates stay
+ *      unresolved: a collapsed punch is a second recording of an act whose surviving punch
+ *      is resolved, and no station ever pairs it.
+ *   3. FINAL DATING: with identity known batch-wide, the roster-aware machine runs once more
+ *      over exactly the candidate set `pair()` will use (kept + discarded-noise, minus
+ *      collapsed, minus punches another pairing method already claims), with the same batch
+ *      roster lookup `pair()` builds. The stream was loaded BEFORE any resolution ran, so
+ *      each candidate's `personId` is hydrated from its own stage-1/2 verdict first —
+ *      without that the machine's roster consult is blind. Only punches whose shift entry
+ *      date DISAGREES with the
+ *      `on` they were resolved with are resolved again — through `resolve()`, as-of the
+ *      corrected date (§2.4 resolves on entry_date), never by rewriting the date column
+ *      behind the verdict's back. Residue punches (orphan/stray) keep their own local day,
+ *      the same day `pair()` puts on their queue items.
+ *
+ * A punch `clean()` discarded and the roster never vouches for (CASE 5's 02:00/02:00:30
+ * pair) is now resolved for identity — with its own local day, which is all the queue
+ * evidence needs — and still never paired, because `pair()`'s PD-284 gate refuses a rescue
+ * while a kept exit can still close the open shift.
  *
  * QUEUE ITEMS OWED (PD-285, tasks.md P3-T24 item (c)): INV-18 forbids a quarantine that raises
  * no ticket. Each verdict maps to AT MOST one `review_queue_item` kind, read straight off
- * `resolution.service.ts`'s own `toResolution` (:130-178):
+ * `resolution.service.ts`'s own `toResolution` (:130-178) and mapped in ONE place
+ * (`queueItemForVerdict`, which every stage's verdicts pass through). Only each punch's FINAL
+ * outcome is raised: stages record their item per punch (including `null`) and the single
+ * `raiseQueueItems` call below flattens the final non-null ones in stream order, so a
+ * provisional item a stage-3 re-resolution superseded — a changed reason, or a changed period
+ * and with it a changed subject key — never reaches the queue at all. For genuinely shared
+ * final subjects, `raiseQueueItems`'s own
+ * `ON CONFLICT (kind, subject_key) WHERE status <> 'resolved' DO
+ * NOTHING` still turns several punches on one subject into exactly one open item (CASE 4).
+ * The mapping itself:
  *   - `resolution_status = 'quarantined'`, `resolution_reason = 'unknown_badge'`  → `unknown_badge`
  *   - `resolution_status = 'quarantined'`, `resolution_reason = 'ambiguous_badge'` → `ambiguous_badge`
  *   - `resolution_status = 'foreign_candidate'` (reason always null on this status)  → `foreign_candidate`
- *   - `resolution_status = 'resolved'`, `resolution_reason = 'department_string_mismatch'` → `department_string_mismatch`
+ *   - `resolution_status = 'resolved'`, `resolution_reason = 'department_string_mismatch'`  → `department_string_mismatch`
  *   - `resolution_status = 'resolved'`, `resolution_reason = 'matched_identifier'` → no ticket
  *   - `resolution_status = 'quarantined'`, `resolution_reason = 'no_device'` → no `QueueKind`
  *     exists for it (`queue.ts`'s `SUBJECT_REF_KEYS` names four, not five) and it cannot be
  *     reached from `upload()`: `ingest()` already refuses the whole batch loudly
  *     (`findUnknownSerials`) before any punch reaches this pass, for every source kind
  *     `upload()` accepts. Stated rather than silently handled.
- * `raiseQueueItems`'s own `ON CONFLICT (kind, subject_key) WHERE status <> 'resolved' DO
- * NOTHING` is what turns several punches on one subject into exactly one open item (CASE 4).
  * `import_batch.quarantined_count` (`resolution_status = 'quarantined'` only — never
  * `foreign_candidate`, a DIFFERENT status `cleaning.engine.ts`'s own `loadResolutionCounts`
- * already keeps apart) is written from the same pass; `import_batch` has no
+ * already keeps apart) is written from this pass's FINAL verdict per punch — a stage-3
+ * re-resolution updates the set rather than counting a second time; `import_batch` has no
  * `foreign_candidates` column (checked 0300 and 0307 — neither adds one), so that count is not
  * persisted, per this delta's own instruction.
  */
 async function resolveBatch(batchId: string, legalEntityId: string, siteId: string | null): Promise<void> {
   const [streams, params, events] = await Promise.all([
-    loadBatchStreams(batchId, { keptOnly: true }),
+    // ALL punches, not kept-only: stages 2/3 below resolve the `discarded_noise` ones too
+    // (P3-T25). Stage 1's machine still runs over a kept-only in-memory filter, exactly the
+    // input `{ keptOnly: true }` used to return.
+    loadBatchStreams(batchId),
     resolveCleaningParameters(batchId),
     loadPunchEventsForBatch(batchId, legalEntityId),
   ])
@@ -634,103 +768,154 @@ async function resolveBatch(batchId: string, legalEntityId: string, siteId: stri
   const slaFor = (kind: QueueKind): QueueItemSla =>
     slaByKind.get(kind) ?? { dueAfterHours: null, escalatesToRoleId: null, blocksClose: false, queueSlaRuleId: null }
 
+  /** One stream's pass output, carried into stage 3 (see this function's doc block). */
+  type StreamPass = {
+    stream: StreamPunch[]
+    /** The LATEST queue-item outcome per punch — `null` included: a provisional verdict's
+     *  item is replaced, never accumulated, when a stage-3 re-resolution changes the verdict
+     *  (or its period, and with it the subject key `ON CONFLICT` can no longer merge). Only
+     *  final non-null outcomes are raised, flattened in stream order after stage 3. */
+    itemByPunchId: Map<string, QueueItemWrite<QueueKind> | null>
+    /** The `on` each punch was last resolved with. */
+    onByPunchId: Map<string, string>
+    personIdByPunchId: Map<string, string | null>
+    /** Punches whose LAST verdict was `quarantined` — a SET per punch, never a count per
+     *  call, so a stage-3 re-resolution cannot double-count. */
+    quarantinedPunchIds: Set<string>
+  }
+
+  /** One `resolve()` call and its bookkeeping — the same record-keeping for a kept punch,
+   *  a discarded punch's bootstrap and a stage-3 re-resolution. */
+  const resolveAndRecord = async (acc: Omit<StreamPass, 'stream'>, punchId: string, on: string): Promise<void> => {
+    const event = eventById.get(punchId)
+    if (!event) {
+      throw new Error(
+        `import.service: punch_event ${punchId} was in batch ${batchId}'s stream but missing ` +
+          'from its own read-back',
+      )
+    }
+    const verdict = await resolutionService.resolve(event, on)
+    acc.onByPunchId.set(punchId, on)
+    acc.personIdByPunchId.set(punchId, verdict.person_id)
+    if (verdict.resolution_status === 'quarantined') acc.quarantinedPunchIds.add(punchId)
+    else acc.quarantinedPunchIds.delete(punchId)
+    acc.itemByPunchId.set(punchId, queueItemForVerdict(event, verdict, on, siteId, batchId, legalEntityId))
+  }
+
   const streamResults = await runImportGroups(
     [...streams.values()],
     importWorkerLimit(appPool().options.max),
-    async (stream) => {
-      const items: QueueItemWrite<QueueKind>[] = []
-      let quarantinedCount = 0
-      const onByPunchId = new Map<string, string>()
+    async (stream): Promise<StreamPass> => {
+      const acc: Omit<StreamPass, 'stream'> = {
+        itemByPunchId: new Map(),
+        onByPunchId: new Map(),
+        personIdByPunchId: new Map(),
+        quarantinedPunchIds: new Set(),
+      }
+      const kept = stream.filter((punch) => punch.cleaningState === 'kept')
+
+      // Stage 1 (PD-284, unchanged): `on` for every KEPT punch from the plain machine over
+      // the kept stream, so a discarded noise pair can never re-date a real punch.
       const machine = runPairingMachine(
-        stream,
+        kept,
         PIPELINE_PAIRING_RULE,
         params.pairingWindowHours,
         params.maxSpanHours,
       )
+      const keptOnByPunchId = new Map<string, string>()
       for (const shift of machine.shifts) {
-        onByPunchId.set(shift.inPunch.id, shift.entryDate)
-        onByPunchId.set(shift.outPunch.id, shift.entryDate)
+        keptOnByPunchId.set(shift.inPunch.id, shift.entryDate)
+        keptOnByPunchId.set(shift.outPunch.id, shift.entryDate)
       }
       for (const punch of [...machine.orphanIn, ...machine.orphanOut, ...machine.strayIn]) {
-        onByPunchId.set(punch.id, toBusinessDate(new Date(punch.punchedAt)))
+        keptOnByPunchId.set(punch.id, toBusinessDate(new Date(punch.punchedAt)))
+      }
+      for (const punch of kept) {
+        await resolveAndRecord(acc, punch.id, keptOnByPunchId.get(punch.id) ?? toBusinessDate(new Date(punch.punchedAt)))
       }
 
+      // Stage 2 (P3-T25): identity bootstrap for the punches `clean()` discarded as noise.
+      // Each is resolved through the same service on its OWN local day — never by copying an
+      // adjacent punch's identity, because badge ownership can turn at a date/month
+      // boundary. The date is provisional; stage 3 corrects it for the punches the
+      // roster-aware machine actually pairs.
       for (const punch of stream) {
-        const event = eventById.get(punch.id)
-        if (!event) {
-          throw new Error(
-            `import.service: punch_event ${punch.id} was in batch ${batchId}'s kept stream but missing ` +
-              'from its own read-back',
-          )
-        }
-        const on = onByPunchId.get(punch.id) ?? toBusinessDate(new Date(punch.punchedAt))
-        const verdict = await resolutionService.resolve(event, on)
-
-        if (verdict.resolution_status === 'quarantined') quarantinedCount += 1
-        const period = on.slice(0, 7)
-
-        if (verdict.resolution_status === 'quarantined' && verdict.resolution_reason === 'unknown_badge') {
-          items.push({
-            kind: 'unknown_badge',
-            subjectRef: { raw_badge: event.raw_badge, device_serial: event.device_serial, period },
-            evidence: { punch_event_id: event.id },
-            personId: null,
-            siteId,
-            importBatchId: batchId,
-            period,
-            legalEntityId,
-          })
-        } else if (verdict.resolution_status === 'quarantined' && verdict.resolution_reason === 'ambiguous_badge') {
-          items.push({
-            kind: 'ambiguous_badge',
-            subjectRef: { raw_badge: event.raw_badge, device_serial: event.device_serial, period },
-            evidence: { punch_event_id: event.id },
-            personId: null,
-            siteId,
-            importBatchId: batchId,
-            period,
-            legalEntityId,
-          })
-        } else if (verdict.resolution_status === 'foreign_candidate') {
-          items.push({
-            kind: 'foreign_candidate',
-            subjectRef: { raw_badge: event.raw_badge, device_serial: event.device_serial, period },
-            evidence: { punch_event_id: event.id },
-            personId: null,
-            siteId,
-            importBatchId: batchId,
-            period,
-            legalEntityId,
-          })
-        } else if (verdict.resolution_status === 'resolved' && verdict.resolution_reason === 'department_string_mismatch') {
-          const rawDepartment = claimedDepartmentOf(event)
-          if (rawDepartment === null) {
-            throw new Error(
-              `import.service: punch_event ${event.id} resolved department_string_mismatch with no ` +
-                'claimed department on its own foreign_evidence — resolution.service.ts only sets ' +
-                'this reason when one is present, so this contradicts that invariant',
-            )
-          }
-          items.push({
-            kind: 'department_string_mismatch',
-            subjectRef: { device_serial: event.device_serial, raw_department: rawDepartment, period },
-            evidence: { punch_event_id: event.id },
-            personId: verdict.person_id,
-            siteId,
-            importBatchId: batchId,
-            period,
-            legalEntityId,
-          })
-        }
+        if (punch.cleaningState !== 'discarded_noise') continue
+        await resolveAndRecord(acc, punch.id, toBusinessDate(new Date(punch.punchedAt)))
       }
-      return { items, quarantinedCount }
+
+      return { stream, ...acc }
     },
   )
 
+  // Stage 3 (P3-T25): FINAL entry dates, computed over the input `pair()` actually runs on —
+  // kept + discarded-noise, minus collapsed and minus punches a non-pipeline pairing method
+  // already claims, with the batch roster lookup `pair()` builds. Only a punch whose shift
+  // entry date disagrees with the `on` it was resolved with is resolved again, as-of the
+  // corrected date (§2.4 resolves on entry_date — identity is re-asked, never copied).
+  const hasDiscarded = streamResults.some((result) =>
+    result.stream.some((punch) => punch.cleaningState === 'discarded_noise'),
+  )
+  if (hasDiscarded) {
+    const personIds = new Set<string>()
+    let fromDate: string | null = null
+    let toDate: string | null = null
+    for (const result of streamResults) {
+      for (const punch of result.stream) {
+        const personId = result.personIdByPunchId.get(punch.id)
+        if (personId) personIds.add(personId)
+        const date = toBusinessDate(new Date(punch.punchedAt))
+        if (fromDate === null || date < fromDate) fromDate = date
+        if (toDate === null || date > toDate) toDate = date
+      }
+    }
+    const windows = await rosterShiftWindowsFor([...personIds], fromDate!, toDate!)
+    const roster = (personId: string, entryDate: string) => windows.get(personId)?.get(entryDate) ?? null
+    const alreadyPaired = await alreadyPairedByOtherMethods(batchId)
+    for (const result of streamResults) {
+      // Hydrate each candidate's `personId` from ITS OWN stage-1/2 verdict: the stream was
+      // loaded before any resolution ran, so every `StreamPunch.personId` is still the
+      // pre-resolution value (normally null) and the machine's roster consult would be
+      // blind. This is a read of the verdict map, never a copy from an adjacent punch.
+      const candidates = result.stream
+        .filter((punch) => punch.cleaningState !== 'collapsed_duplicate' && !alreadyPaired.has(punch.id))
+        .map((punch) => {
+          const personId = result.personIdByPunchId.get(punch.id)
+          return personId === undefined || personId === punch.personId
+            ? punch
+            : Object.assign({}, punch, { personId })
+        })
+      if (candidates.length === 0) continue
+      const machine = runPairingMachine(
+        candidates,
+        PIPELINE_PAIRING_RULE,
+        params.pairingWindowHours,
+        params.maxSpanHours,
+        roster,
+      )
+      for (const shift of machine.shifts) {
+        for (const punchId of [shift.inPunch.id, shift.outPunch.id]) {
+          if (result.onByPunchId.get(punchId) === shift.entryDate) continue
+          await resolveAndRecord(result, punchId, shift.entryDate)
+        }
+      }
+    }
+  }
+
   // Queue evidence is intentionally combined in the source stream order, never whichever
-  // worker happened to finish first: a department-mismatch subject can span badges.
-  const items = streamResults.flatMap((result) => result.items)
-  const quarantinedCount = streamResults.reduce((count, result) => count + result.quarantinedCount, 0)
+  // worker happened to finish first: a department-mismatch subject can span badges. Only
+  // each punch's FINAL outcome is raised — a provisional item superseded by a stage-3
+  // re-resolution was never sent (the raise below is this pass's only write), so nothing
+  // obsolete ever reaches the queue; several punches genuinely sharing one final subject
+  // still collapse into one open item through `raiseQueueItems`'s ON CONFLICT (CASE 4).
+  const items: QueueItemWrite<QueueKind>[] = []
+  for (const result of streamResults) {
+    for (const punch of result.stream) {
+      const item = result.itemByPunchId.get(punch.id)
+      if (item) items.push(item)
+    }
+  }
+  const quarantinedCount = streamResults.reduce((count, result) => count + result.quarantinedPunchIds.size, 0)
 
   await inTransaction(async (tx) => {
     if (items.length > 0) await raiseQueueItems(tx, items, slaFor)
@@ -1922,8 +2107,9 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
         }
 
         // PD-318 step 1: reset every punch of the batch back to `kept`, EXCEPT one claimed
-        // by a pair whose `pairing_method` is not `state_machine` — `pairing.service.ts`'s
-        // own `alreadyPairedPunchIds` shape, copied (CONVENTIONS §1: a private helper in a
+        // by a pair whose `pairing_method` is not this pipeline's own (`state_machine` or,
+        // since P3-T25, `roster_window`) — `pairing.service.ts`'s own
+        // `alreadyPairedPunchIds` shape, copied (CONVENTIONS §1: a private helper in a
         // sibling file is never imported across it). `legal_entity_id` bound alongside
         // `import_batch_id` (review A: `attributeAndPay` binds it, this UPDATE did not).
         await tx.query(
@@ -1931,10 +2117,12 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
             WHERE import_batch_id = $1 AND legal_entity_id = $2
               AND id NOT IN (
                 SELECT in_event_id FROM punch_pair
-                 WHERE import_batch_id = $1 AND in_event_id IS NOT NULL AND pairing_method <> 'state_machine'
+                 WHERE import_batch_id = $1 AND in_event_id IS NOT NULL
+                   AND pairing_method NOT IN ('state_machine', 'roster_window')
                 UNION
                 SELECT out_event_id FROM punch_pair
-                 WHERE import_batch_id = $1 AND out_event_id IS NOT NULL AND pairing_method <> 'state_machine'
+                 WHERE import_batch_id = $1 AND out_event_id IS NOT NULL
+                   AND pairing_method NOT IN ('state_machine', 'roster_window')
               )`,
           [id, batch.legal_entity_id],
         )
