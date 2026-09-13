@@ -1,0 +1,39 @@
+{
+ "origin": "authored",
+ "fixture": "overlapping-timed-records",
+ "authored_by": "P4-T01",
+ "why_authored": "The time_overlap leg of concurrency plausibility (PRD §5.4.5, spec.md §2.7–2.8): two timed records of one person-day that share an instant. The corpus has no usable instance (the only timed corpus, Phosphate July, is single-contract), so this is authored. Not corpus-derived.",
+ "expectation_source": "spec.md §2.7 (same-instant overlap across rows ⇒ review_queue attribution_ambiguous; never a rejection — §2.8) and gate.md §2 (person-day-layer)",
+ "timezone": "Asia/Amman",
+ "person_ref": "P4OV-0001",
+ "overlap_case": {
+  "entry_date": "2026-07-14",
+  "records": [
+   { "record_ref": "P4OV-REC-01", "contract_ref": "P4OV-CNT-01", "punch_in": "2026-07-14T06:00:00+03:00", "punch_out": "2026-07-14T14:00:00+03:00", "actual_hours": 8 },
+   { "record_ref": "P4OV-REC-02", "contract_ref": "P4OV-CNT-02", "punch_in": "2026-07-14T13:00:00+03:00", "punch_out": "2026-07-14T21:00:00+03:00", "actual_hours": 8 }
+  ],
+  "expected": {
+   "concurrency_check_kind": "time_overlap",
+   "overlap_seconds": 3600,
+   "overlap_window": { "from": "2026-07-14T13:00:00+03:00", "to": "2026-07-14T14:00:00+03:00" },
+   "queue_item": "attribution_ambiguous",
+   "person_day_total_hours": 16,
+   "over_16h": false
+  }
+ },
+ "non_overlapping_control": {
+  "entry_date": "2026-07-15",
+  "records": [
+   { "record_ref": "P4OV-REC-03", "contract_ref": "P4OV-CNT-01", "punch_in": "2026-07-15T06:00:00+03:00", "punch_out": "2026-07-15T12:00:00+03:00", "actual_hours": 6 },
+   { "record_ref": "P4OV-REC-04", "contract_ref": "P4OV-CNT-02", "punch_in": "2026-07-15T13:00:00+03:00", "punch_out": "2026-07-15T19:00:00+03:00", "actual_hours": 6 }
+  ],
+  "expected": {
+   "concurrency_check_kind": "time_overlap",
+   "overlap_seconds": 0,
+   "queue_item": null,
+   "person_day_total_hours": 12,
+   "over_16h": false
+  },
+  "note": "The negative control: the check RAN (every row has times, so the kind is time_overlap, not day_sum_only) and found no overlap. Without this pair a green overlap test says nothing about whether the check can ever say no (ORCHESTRATION §2.5 A: the negative branch must be reachable)."
+ }
+}

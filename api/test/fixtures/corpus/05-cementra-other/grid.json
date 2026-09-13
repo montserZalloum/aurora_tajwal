@@ -1,0 +1,5045 @@
+{
+ "unit": "05-cementra-other",
+ "origin": "corpus",
+ "generated_by": "tools/corpus/extract-grid.py",
+ "period": "2026-05",
+ "source": {
+  "workbook": "Cementra Other Salary_5_2026.xlsx",
+  "workbook_sha256": "6e27761a03559be875c1088c56f8d3f9121dfbcebe060da92f862e9a8285da5c",
+  "workbook_path": "docs/files-sent-from-them/Cementra Other Salary_5_2026.xlsx",
+  "salary_sheet": "SALARY",
+  "engine_sheet": "الدوام",
+  "note": "Customer workbook: read-only extraction input, never copied, never committed (CONVENTIONS.md §7). The JSON is the test input."
+ },
+ "provenance": {
+  "salary_columns": {
+   "serial": "A",
+   "name": "B",
+   "rate": "C",
+   "allowance": "D",
+   "pattern": "E",
+   "days": "F:AJ (pasted constants; null = blank, 0 = written zero)",
+   "total_actual": "AK",
+   "required": "AL",
+   "basic": "AM",
+   "overtime": "AN",
+   "holiday": "AO",
+   "rest_day": "AQ",
+   "continuity_flag": "AR",
+   "department": "AS",
+   "job": "AT",
+   "attendance_type": "AU"
+  },
+  "engine_blocks": {
+   "raw_days": "D:AH, total AI («Original») — an INDEX pull of SALARY, so a blank reads as 0 here; actual_hours uses SALARY instead",
+   "basic": "AK:BO, total BP",
+   "overtime": "BR:CV, total CW",
+   "rest_day": "CY:EC, total ED",
+   "holiday": "EF:FJ, total FK",
+   "roster": "FM:GQ, total GR — the roster the engine actually used («PH» text, a number, or a rest-day 0)"
+  },
+  "label_warning": "SALARY AO/AQ header labels are crossed relative to their hour sources and differ across files; the fixture keys follow the engine blocks (Over_1 = overtime, Over_2 = rest_day, Over-ph = holiday), never the header text.",
+  "header_notes": [],
+  "bucket_meaning": "overtime = Over_1 (daily excess over roster), rest_day = Over_2 (work on a zero/blank roster day), holiday = Over-ph (work on a «PH» roster day) — the one invariant across every payroll file (verification-analysis §13)."
+ },
+ "patterns": {
+  "KK": {
+   "helper_row": 5,
+   "scheduled_days": 31,
+   "required_hours": 248,
+   "template_days": [
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8
+   ]
+  },
+  "M": {
+   "helper_row": 4,
+   "scheduled_days": 21,
+   "required_hours": 168,
+   "template_days": [
+    null,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    null,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    null,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    null,
+    8,
+    8,
+    "PH",
+    "PH",
+    "PH",
+    "PH",
+    "PH",
+    "PH",
+    8
+   ]
+  }
+ },
+ "rows": [
+  {
+   "row": 28,
+   "engine_row": 2,
+   "serial": 1,
+   "person": "احمد متولي حجازي متولي",
+   "department": "الراجحي-اقسام",
+   "job": "التشدير",
+   "contract": "الراجحي-اقسام / التشدير",
+   "attendance_type": "يوميات",
+   "pattern": "KK",
+   "rate": 1.125,
+   "allowance": null,
+   "days": [
+    {
+     "date": "2026-05-01",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-02",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-03",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-04",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-05",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-06",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-07",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-08",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-09",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-10",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-11",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-12",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-13",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-14",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-15",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-16",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-17",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-18",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-19",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-20",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-21",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-22",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-23",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-24",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-25",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-26",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-27",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-28",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-29",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-30",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-31",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    }
+   ],
+   "expected_totals": {
+    "actual": 216,
+    "required": 248,
+    "basic": 192,
+    "overtime": 24,
+    "rest_day": 0,
+    "holiday": 0
+   },
+   "salary_row": {
+    "total_actual": 216,
+    "required": 248,
+    "basic": 192,
+    "overtime": 24,
+    "holiday": 0,
+    "rest_day": 0,
+    "continuity_flag": true,
+    "cell_kinds": {
+     "basic": "formula",
+     "overtime": "formula",
+     "holiday": "formula",
+     "rest_day": "formula"
+    }
+   }
+  },
+  {
+   "row": 29,
+   "engine_row": 3,
+   "serial": 2,
+   "person": "سعيد جمعة ابوالوفا حسنين",
+   "department": "الراجحي-اقسام",
+   "job": "الشافطه",
+   "contract": "الراجحي-اقسام / الشافطه",
+   "attendance_type": "يوميات",
+   "pattern": "KK",
+   "rate": 1.125,
+   "allowance": 25,
+   "days": [
+    {
+     "date": "2026-05-01",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-02",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-03",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-04",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-05",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-06",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-07",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-08",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-09",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-10",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-11",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-12",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-13",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-14",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-15",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-16",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-17",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-18",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-19",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-20",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-21",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-22",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-23",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-24",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-25",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-26",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-27",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-28",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-29",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-30",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-31",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    }
+   ],
+   "expected_totals": {
+    "actual": 168,
+    "required": 248,
+    "basic": 168,
+    "overtime": 0,
+    "rest_day": 0,
+    "holiday": 0
+   },
+   "salary_row": {
+    "total_actual": 168,
+    "required": 248,
+    "basic": 168,
+    "overtime": 0,
+    "holiday": 0,
+    "rest_day": 0,
+    "continuity_flag": true,
+    "cell_kinds": {
+     "basic": "formula",
+     "overtime": "formula",
+     "holiday": "formula",
+     "rest_day": "formula"
+    }
+   }
+  },
+  {
+   "row": 30,
+   "engine_row": 4,
+   "serial": 3,
+   "person": "سعيد جمعة ابوالوفا حسنين 1",
+   "department": "الراجحي-اقسام",
+   "job": "التشدير",
+   "contract": "الراجحي-اقسام / التشدير",
+   "attendance_type": "يوميات",
+   "pattern": "KK",
+   "rate": 1.125,
+   "allowance": 25,
+   "days": [
+    {
+     "date": "2026-05-01",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-02",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-03",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-04",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-05",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-06",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-07",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-08",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-09",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-10",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-11",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-12",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-13",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-14",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-15",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-16",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-17",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-18",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-19",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-20",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-21",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-22",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-23",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 10,
+     "expected": {
+      "basic": 8,
+      "overtime": 2,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-24",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-25",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-26",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-27",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-28",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-29",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-30",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-31",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    }
+   ],
+   "expected_totals": {
+    "actual": 178,
+    "required": 248,
+    "basic": 168,
+    "overtime": 10,
+    "rest_day": 0,
+    "holiday": 0
+   },
+   "salary_row": {
+    "total_actual": 178,
+    "required": 248,
+    "basic": 168,
+    "overtime": 10,
+    "holiday": 0,
+    "rest_day": 0,
+    "continuity_flag": true,
+    "cell_kinds": {
+     "basic": "formula",
+     "overtime": "formula",
+     "holiday": "formula",
+     "rest_day": "formula"
+    }
+   }
+  },
+  {
+   "row": 31,
+   "engine_row": 5,
+   "serial": 4,
+   "person": "طلعت عبده محمد مصطفى",
+   "department": "الراجحي-اقسام",
+   "job": "الشافطه",
+   "contract": "الراجحي-اقسام / الشافطه",
+   "attendance_type": "يوميات",
+   "pattern": "KK",
+   "rate": 1.125,
+   "allowance": 25,
+   "days": [
+    {
+     "date": "2026-05-01",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-02",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-03",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-04",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-05",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-06",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-07",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-08",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-09",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-10",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-11",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-12",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-13",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-14",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-15",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-16",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-17",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-18",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-19",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-20",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-21",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-22",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-23",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-24",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-25",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-26",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-27",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-28",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-29",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-30",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-31",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    }
+   ],
+   "expected_totals": {
+    "actual": 8,
+    "required": 248,
+    "basic": 8,
+    "overtime": 0,
+    "rest_day": 0,
+    "holiday": 0
+   },
+   "salary_row": {
+    "total_actual": 8,
+    "required": 248,
+    "basic": 8,
+    "overtime": 0,
+    "holiday": 0,
+    "rest_day": 0,
+    "continuity_flag": true,
+    "cell_kinds": {
+     "basic": "formula",
+     "overtime": "formula",
+     "holiday": "formula",
+     "rest_day": "formula"
+    }
+   }
+  },
+  {
+   "row": 32,
+   "engine_row": 6,
+   "serial": 5,
+   "person": "عتويل علي سالم",
+   "department": "الراجحي-اقسام",
+   "job": "صيانه الاليات غسيل تشحيم",
+   "contract": "الراجحي-اقسام / صيانه الاليات غسيل تشحيم",
+   "attendance_type": "يوميات",
+   "pattern": "KK",
+   "rate": 1.25,
+   "allowance": 25,
+   "days": [
+    {
+     "date": "2026-05-01",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-02",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-03",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-04",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-05",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-06",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-07",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-08",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-09",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-10",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-11",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-12",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-13",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-14",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-15",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-16",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-17",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-18",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-19",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-20",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-21",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-22",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-23",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-24",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-25",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-26",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-27",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-28",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-29",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-30",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-31",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    }
+   ],
+   "expected_totals": {
+    "actual": 248,
+    "required": 248,
+    "basic": 248,
+    "overtime": 0,
+    "rest_day": 0,
+    "holiday": 0
+   },
+   "salary_row": {
+    "total_actual": 248,
+    "required": 248,
+    "basic": 248,
+    "overtime": 0,
+    "holiday": 0,
+    "rest_day": 0,
+    "continuity_flag": true,
+    "cell_kinds": {
+     "basic": "formula",
+     "overtime": "formula",
+     "holiday": "formula",
+     "rest_day": "formula"
+    }
+   }
+  },
+  {
+   "row": 33,
+   "engine_row": 7,
+   "serial": 6,
+   "person": "عتويل علي سالم 1",
+   "department": "الراجحي-اقسام",
+   "job": "صيانه الاليات غسيل بناشر",
+   "contract": "الراجحي-اقسام / صيانه الاليات غسيل بناشر",
+   "attendance_type": "يوميات",
+   "pattern": "KK",
+   "rate": 2.25,
+   "allowance": 25,
+   "days": [
+    {
+     "date": "2026-05-01",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-02",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-03",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-04",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-05",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-06",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-07",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-08",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-09",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-10",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-11",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-12",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-13",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-14",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-15",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-16",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-17",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-18",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-19",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-20",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-21",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-22",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-23",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-24",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-25",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-26",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-27",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-28",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-29",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-30",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-31",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    }
+   ],
+   "expected_totals": {
+    "actual": 248,
+    "required": 248,
+    "basic": 248,
+    "overtime": 0,
+    "rest_day": 0,
+    "holiday": 0
+   },
+   "salary_row": {
+    "total_actual": 248,
+    "required": 248,
+    "basic": 248,
+    "overtime": 0,
+    "holiday": 0,
+    "rest_day": 0,
+    "continuity_flag": true,
+    "cell_kinds": {
+     "basic": "formula",
+     "overtime": "formula",
+     "holiday": "formula",
+     "rest_day": "formula"
+    }
+   }
+  },
+  {
+   "row": 34,
+   "engine_row": 8,
+   "serial": 7,
+   "person": "علي عوض مصطفى علي",
+   "department": "الراجحي-اقسام",
+   "job": "التشدير",
+   "contract": "الراجحي-اقسام / التشدير",
+   "attendance_type": "يوميات",
+   "pattern": "KK",
+   "rate": 1.125,
+   "allowance": null,
+   "days": [
+    {
+     "date": "2026-05-01",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-02",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-03",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-04",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-05",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-06",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-07",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-08",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-09",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-10",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-11",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-12",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-13",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-14",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-15",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-16",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-17",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-18",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-19",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-20",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-21",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-22",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-23",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-24",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-25",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-26",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-27",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-28",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-29",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-30",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-31",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    }
+   ],
+   "expected_totals": {
+    "actual": 200,
+    "required": 248,
+    "basic": 192,
+    "overtime": 8,
+    "rest_day": 0,
+    "holiday": 0
+   },
+   "salary_row": {
+    "total_actual": 200,
+    "required": 248,
+    "basic": 192,
+    "overtime": 8,
+    "holiday": 0,
+    "rest_day": 0,
+    "continuity_flag": true,
+    "cell_kinds": {
+     "basic": "formula",
+     "overtime": "formula",
+     "holiday": "formula",
+     "rest_day": "formula"
+    }
+   }
+  },
+  {
+   "row": 35,
+   "engine_row": 9,
+   "serial": 8,
+   "person": "محمد احمد محمد النجار",
+   "department": "الراجحي-اقسام",
+   "job": "سلامه عامه",
+   "contract": "الراجحي-اقسام / سلامه عامه",
+   "attendance_type": "يوميات",
+   "pattern": "KK",
+   "rate": 1.125,
+   "allowance": 50,
+   "days": [
+    {
+     "date": "2026-05-01",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-02",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-03",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-04",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-05",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-06",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-07",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-08",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-09",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-10",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-11",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-12",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-13",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-14",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-15",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-16",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-17",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-18",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-19",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-20",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-21",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-22",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-23",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-24",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-25",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-26",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-27",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-28",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-29",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-30",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-31",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    }
+   ],
+   "expected_totals": {
+    "actual": 496,
+    "required": 248,
+    "basic": 248,
+    "overtime": 248,
+    "rest_day": 0,
+    "holiday": 0
+   },
+   "salary_row": {
+    "total_actual": 496,
+    "required": 248,
+    "basic": 248,
+    "overtime": 248,
+    "holiday": 0,
+    "rest_day": 0,
+    "continuity_flag": true,
+    "cell_kinds": {
+     "basic": "formula",
+     "overtime": "formula",
+     "holiday": "formula",
+     "rest_day": "formula"
+    }
+   }
+  },
+  {
+   "row": 36,
+   "engine_row": 10,
+   "serial": 9,
+   "person": "محمد شعبان رجب",
+   "department": "الراجحي-اقسام",
+   "job": "التشدير",
+   "contract": "الراجحي-اقسام / التشدير",
+   "attendance_type": "يوميات",
+   "pattern": "KK",
+   "rate": 1.125,
+   "allowance": null,
+   "days": [
+    {
+     "date": "2026-05-01",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-02",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-03",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-04",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-05",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-06",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-07",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-08",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-09",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-10",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-11",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-12",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-13",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-14",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-15",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-16",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-17",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-18",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-19",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-20",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-21",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-22",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-23",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-24",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-25",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-26",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-27",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-28",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-29",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-30",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-31",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    }
+   ],
+   "expected_totals": {
+    "actual": 16,
+    "required": 248,
+    "basic": 16,
+    "overtime": 0,
+    "rest_day": 0,
+    "holiday": 0
+   },
+   "salary_row": {
+    "total_actual": 16,
+    "required": 248,
+    "basic": 16,
+    "overtime": 0,
+    "holiday": 0,
+    "rest_day": 0,
+    "continuity_flag": true,
+    "cell_kinds": {
+     "basic": "formula",
+     "overtime": "formula",
+     "holiday": "formula",
+     "rest_day": "formula"
+    }
+   }
+  },
+  {
+   "row": 37,
+   "engine_row": 11,
+   "serial": 10,
+   "person": "محمد عبدالرحمن فرج",
+   "department": "الراجحي-اقسام",
+   "job": "التشدير",
+   "contract": "الراجحي-اقسام / التشدير",
+   "attendance_type": "يوميات",
+   "pattern": "KK",
+   "rate": 1.125,
+   "allowance": 25,
+   "days": [
+    {
+     "date": "2026-05-01",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-02",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-03",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-04",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-05",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-06",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-07",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-08",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-09",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-10",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-11",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-12",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-13",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-14",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-15",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-16",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-17",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-18",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-19",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-20",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-21",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-22",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-23",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-24",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-25",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-26",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-27",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-28",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-29",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-30",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-31",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    }
+   ],
+   "expected_totals": {
+    "actual": 32,
+    "required": 248,
+    "basic": 32,
+    "overtime": 0,
+    "rest_day": 0,
+    "holiday": 0
+   },
+   "salary_row": {
+    "total_actual": 32,
+    "required": 248,
+    "basic": 32,
+    "overtime": 0,
+    "holiday": 0,
+    "rest_day": 0,
+    "continuity_flag": true,
+    "cell_kinds": {
+     "basic": "formula",
+     "overtime": "formula",
+     "holiday": "formula",
+     "rest_day": "formula"
+    }
+   }
+  },
+  {
+   "row": 38,
+   "engine_row": 12,
+   "serial": 11,
+   "person": "محمد عبدالعزيز عبدالوهاب محمد",
+   "department": "الراجحي-اقسام",
+   "job": "صيانه الاليات غسيل",
+   "contract": "الراجحي-اقسام / صيانه الاليات غسيل",
+   "attendance_type": "يوميات",
+   "pattern": "KK",
+   "rate": 1.25,
+   "allowance": 25,
+   "days": [
+    {
+     "date": "2026-05-01",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-02",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-03",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-04",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-05",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-06",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-07",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-08",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-09",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-10",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-11",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-12",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-13",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-14",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-15",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-16",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-17",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-18",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-19",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-20",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-21",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-22",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-23",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-24",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-25",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-26",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-27",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-28",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-29",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-30",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-31",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    }
+   ],
+   "expected_totals": {
+    "actual": 208,
+    "required": 248,
+    "basic": 208,
+    "overtime": 0,
+    "rest_day": 0,
+    "holiday": 0
+   },
+   "salary_row": {
+    "total_actual": 208,
+    "required": 248,
+    "basic": 208,
+    "overtime": 0,
+    "holiday": 0,
+    "rest_day": 0,
+    "continuity_flag": true,
+    "cell_kinds": {
+     "basic": "formula",
+     "overtime": "formula",
+     "holiday": "formula",
+     "rest_day": "formula"
+    }
+   }
+  },
+  {
+   "row": 39,
+   "engine_row": 13,
+   "serial": 12,
+   "person": "هاني الهادي عبد الغني عبدالغني",
+   "department": "الراجحي-اقسام",
+   "job": "التشدير",
+   "contract": "الراجحي-اقسام / التشدير",
+   "attendance_type": "يوميات",
+   "pattern": "KK",
+   "rate": 1.125,
+   "allowance": null,
+   "days": [
+    {
+     "date": "2026-05-01",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-02",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-03",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-04",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-05",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-06",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-07",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-08",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-09",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-10",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-11",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-12",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-13",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-14",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-15",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-16",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-17",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-18",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-19",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-20",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-21",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-22",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-23",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-24",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-25",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-26",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-27",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-28",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-29",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": null,
+     "expected": {
+      "basic": 0,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-30",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 16,
+     "expected": {
+      "basic": 8,
+      "overtime": 8,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    },
+    {
+     "date": "2026-05-31",
+     "roster_kind": "work",
+     "roster_hours": 8,
+     "actual_hours": 8,
+     "expected": {
+      "basic": 8,
+      "overtime": 0,
+      "rest_day": 0,
+      "holiday": 0
+     }
+    }
+   ],
+   "expected_totals": {
+    "actual": 296,
+    "required": 248,
+    "basic": 184,
+    "overtime": 112,
+    "rest_day": 0,
+    "holiday": 0
+   },
+   "salary_row": {
+    "total_actual": 296,
+    "required": 248,
+    "basic": 184,
+    "overtime": 112,
+    "holiday": 0,
+    "rest_day": 0,
+    "continuity_flag": true,
+    "cell_kinds": {
+     "basic": "formula",
+     "overtime": "formula",
+     "holiday": "formula",
+     "rest_day": "formula"
+    }
+   }
+  }
+ ]
+}

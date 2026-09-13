@@ -1,0 +1,51 @@
+{
+ "origin": "authored",
+ "fixture": "authorisation-cases",
+ "authored_by": "P4-T01",
+ "why_authored": "FR-ATT-6 / PRD-INV-21 split behaviour has no corpus instance: in the workbooks every OT authorisation decision is a deleted formula cell, not an `overtime_authorization` row. Authored per spec.md §2.4 and gate.md's authorised-split / authorisation-gate-from rows. Not corpus-derived.",
+ "expectation_source": "spec.md §2.4 third-pass pseudocode; docs/phases/phase-4-classification/gate.md §2 (authorised-split, authorisation-gate-from); PD-13 (the gate-from date)",
+ "gate_from": "2026-06-01",
+ "gate_rule": "entry_date < ot_authorization_gate_from ⇒ fully authorised with policy_note gate_off_before_effective_date; entry_date >= gate_from needs cover",
+ "cases": [
+  {
+   "key": "no_cover",
+   "record": { "record_ref": "P4AU-REC-01", "person_ref": "P4AU-0001", "contract_ref": "P4AU-CNT-01", "department_ref": "P4AU-DEPT-A", "entry_date": "2026-07-10", "overtime_hours": 4 },
+   "cover": null,
+   "expected": { "authorised_hours": 0, "unauthorised_hours": 4, "queue_item": "unauthorised_overtime" }
+  },
+  {
+   "key": "partial_cover_with_ceiling",
+   "records": [
+    { "record_ref": "P4AU-REC-02", "person_ref": "P4AU-0002", "contract_ref": "P4AU-CNT-02", "department_ref": "P4AU-DEPT-B", "entry_date": "2026-07-10", "overtime_hours": 4 },
+    { "record_ref": "P4AU-REC-03", "person_ref": "P4AU-0003", "contract_ref": "P4AU-CNT-03", "department_ref": "P4AU-DEPT-B", "entry_date": "2026-07-11", "overtime_hours": 4 },
+    { "record_ref": "P4AU-REC-04", "person_ref": "P4AU-0004", "contract_ref": "P4AU-CNT-04", "department_ref": "P4AU-DEPT-B", "entry_date": "2026-07-12", "overtime_hours": 4 }
+   ],
+   "cover": { "kind": "department", "department_ref": "P4AU-DEPT-B", "status": "authorised", "ceiling_hours": 10, "document_key": "P4AU-DOC-10H" },
+   "expected": {
+    "consumption_order": "entry-date order, per authorisation, re-derived from scratch on every run (spec.md §2.4)",
+    "authorised_hours": [4, 4, 2],
+    "unauthorised_hours": [0, 0, 2],
+    "queue_item_on": "P4AU-REC-04"
+   }
+  },
+  {
+   "key": "department_not_required",
+   "record": { "record_ref": "P4AU-REC-05", "person_ref": "P4AU-0005", "contract_ref": "P4AU-CNT-05", "department_ref": "P4AU-DEPT-C", "entry_date": "2026-07-10", "overtime_hours": 4 },
+   "policy": "not_required",
+   "expected": { "authorised_hours": 4, "unauthorised_hours": 0, "queue_item": null, "reported": "the CHOICE is reported in the run summary; never silent (spec.md §2.4, third meeting §1.2)" }
+  },
+  {
+   "key": "before_gate",
+   "record": { "record_ref": "P4AU-REC-06", "person_ref": "P4AU-0006", "contract_ref": "P4AU-CNT-06", "department_ref": "P4AU-DEPT-A", "entry_date": "2026-05-31", "overtime_hours": 4 },
+   "cover": null,
+   "expected": { "authorised_hours": 4, "unauthorised_hours": 0, "policy_note": "gate_off_before_effective_date", "queue_item": null }
+  },
+  {
+   "key": "after_gate_needs_cover",
+   "record": { "record_ref": "P4AU-REC-07", "person_ref": "P4AU-0006", "contract_ref": "P4AU-CNT-06", "department_ref": "P4AU-DEPT-A", "entry_date": "2026-06-02", "overtime_hours": 4 },
+   "cover": null,
+   "expected": { "authorised_hours": 0, "unauthorised_hours": 4, "queue_item": "unauthorised_overtime" }
+  }
+ ],
+ "invariant": "authorised + unauthorised = overtime on every record (the CHECK of spec.md §1.1; PRD-INV-21)"
+}
