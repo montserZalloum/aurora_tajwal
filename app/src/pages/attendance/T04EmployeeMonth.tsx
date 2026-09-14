@@ -12,11 +12,13 @@ import {
   Hours,
   type AttendanceDayKind,
   type AttendanceType,
+  type ConcurrencyCheckKind,
   type PersonDayTotal,
   type SecondsObject,
   type SourceFlag,
 } from '@tajwal/contracts'
 import { usePersonMonth, type PersonMonthContractStrip } from '../../api/attendance'
+import { usePersonDay } from '../../api/classification'
 import { usePersonByJobNumber } from '../../api/identity'
 import { CURRENT_PERIOD } from '../../data/core'
 import { cn } from '../../lib/utils'
@@ -111,6 +113,16 @@ const ALERT_TONE: Record<'over_16h_person_day' | 'over_24h_person_day', Tone> = 
 function hoursDisplay(s: SecondsObject): string {
   return Hours.fromSeconds(s.seconds).toDecimalHours().toDecimalPlaces(1).toString()
 }
+
+/**
+ * §5.4.5 — the person-day concurrency check is a STORED FACT, not prose: on a
+ * totals-only site the check degrades to the day sum and the UI must say which one
+ * ran. The label map is the screen's only vocabulary for it.
+ */
+const CONCURRENCY_CHECK_LABEL: Record<ConcurrencyCheckKind, string> = {
+  time_overlap: 'فحص التداخل الزمني',
+  day_sum_only: 'فحص مجموع اليوم فقط — لا أوقات بصمة في هذا الموقع',
+}
 function secondsCell(s: SecondsObject | null) {
   return s === null
     ? <span className="text-slate-300">—</span>
@@ -149,6 +161,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // ── the month, once the person is known ──────────────────────────────────
   const monthQuery = usePersonMonth(personId, period)
   const monthData = monthQuery.data ?? null
+
+  /**
+   * Phase 4's person-day layer (spec §4, §5): the statutory basic/overtime split and
+   * the concurrency check actually run. It is the authoritative compliance view
+   * (FR-EMP-16), read from `GET /classification/person-day` and rendered verbatim —
+   * nothing here re-splits the month's hours or assumes which check ran.
+   */
+  const personDayQuery = usePersonDay(personId ?? null, period)
+  const personDayRows = personDayQuery.data?.rows ?? []
 
   const loading = trimmedJobNo !== '' && (personQuery.isPending || (!!personId && monthQuery.isPending))
   // PD-286's shape: the dead end shows only for a settled 404, never while a request is
@@ -402,6 +423,51 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Field label="عطلة">{secondsCell(monthData.totals.holiday)}</Field>
             </div>
           </Card>
+
+          {/*
+            Phase 4's person-day layer (spec §5, FR-EMP-16): the statutory split and the
+            concurrency check actually run. Rendered only when the server supplied rows —
+            an unavailable or empty answer is never turned into a client-computed zero.
+          */}
+          {personDayRows.length > 0 && (
+            <Card
+              title="التصنيف على مستوى الشخص-اليوم"
+              icon={<UserCheck className="w-3.5 h-3.5" />}
+              refId="§5.4.4 · FR-EMP-16 · §5.4.5"
+              dense
+              bodyClass="p-2.5 space-y-2"
+            >
+              <div data-testid="person-day-classification" className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] text-slate-500">الفحص المطبَّق:</span>
+                  {Array.from(new Set(personDayRows.map((row) => row.concurrency_check_kind))).map((kind) => (
+                    <Badge key={kind} tone={kind === 'day_sum_only' ? 'amber' : 'blue'}>
+                      {CONCURRENCY_CHECK_LABEL[kind]}
+                    </Badge>
+                  ))}
+                  <span className="text-[10px] text-slate-400">
+                    عدد الأيام: <span className="num">{personDayQuery.data?.total_row_count ?? personDayRows.length}</span> — من GET /classification/person-day
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2">
+                  {personDayRows.map((row) => (
+                    <div key={row.entry_date} className="border border-slate-200 rounded p-1.5 bg-slate-50">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="num text-[10px] text-slate-500">{fmtDate(row.entry_date)}</span>
+                        <Badge tone={row.concurrency_check_kind === 'day_sum_only' ? 'amber' : 'blue'}>
+                          {row.concurrency_check_kind === 'day_sum_only' ? 'مجموع اليوم' : 'تداخل زمني'}
+                        </Badge>
+                      </div>
+                      <div className="flex flex-wrap gap-x-2 gap-y-0.5 mt-1 text-[10px] text-slate-600">
+                        <span>أساسي نظامي <span className="num font-bold text-slate-700">{hoursDisplay({ seconds: row.statutory_basic_seconds })}</span></span>
+                        <span>إضافي نظامي <span className={cn('num font-bold', row.statutory_overtime_seconds > 0 ? 'text-amber-700' : 'text-slate-400')}>{hoursDisplay({ seconds: row.statutory_overtime_seconds })}</span></span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Card>
+          )}
         </>
       ) : null}
 

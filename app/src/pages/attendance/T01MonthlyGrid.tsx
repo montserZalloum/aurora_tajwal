@@ -46,6 +46,7 @@ import {
 } from '../../api/attendance'
 import { useDepartments, useSites } from '../../api/org'
 import { useReasonCodes } from '../../api/identity'
+import { useClassificationSummary, type ClassificationSummaryRow } from '../../api/classification'
 import { ApiError } from '../../api/client'
 import { CURRENT_PERIOD } from '../../data/core'
 import { cn } from '../../lib/utils'
@@ -129,6 +130,53 @@ const TOTALS_COLS: { key: keyof GridTotals; header: string; title: string }[] = 
   { key: 'rest', header: 'راحة', title: 'ساعات الراحة' },
   { key: 'holiday', header: 'عطلة', title: 'ساعات العطلة الرسمية' },
 ]
+
+/**
+ * The phase-4 classification totals bar (spec §5): the same seven columns as
+ * `TOTALS_COLS`, but sourced from `GET /classification/summary` rather than the
+ * attendance grid. `matloub` has no classification counterpart — it is phase 2's
+ * projection, and the bar renders «—» there rather than a fabricated zero. Every
+ * classification cell renders «—» until the summary answers, never 0 (grid.ts:256).
+ */
+const CLASSIFICATION_TOTALS_COLS: {
+  key: ClassificationBucketKey | null
+  header: string
+  title: string
+}[] = [
+  { key: 'actual', header: 'فعلي', title: 'الساعات الفعلية — من التصنيف' },
+  { key: null, header: 'مطلوب', title: 'المطلوب — مشتق وليس مخزَّناً، وليس من التصنيف (FR-ROS-3b)' },
+  { key: 'basic', header: 'أساسي', title: 'الساعات الأساسية — من التصنيف' },
+  { key: 'overtime_authorised', header: 'إض. مفوَّض', title: 'إضافي مفوَّض (§5.3.8) — من التصنيف' },
+  { key: 'overtime_unauthorised', header: 'إض. غ.مفوَّض', title: 'إضافي غير مفوَّض (§5.3.8) — من التصنيف' },
+  { key: 'rest_day', header: 'راحة', title: 'ساعات الراحة — من التصنيف' },
+  { key: 'holiday', header: 'عطلة', title: 'ساعات العطلة الرسمية — من التصنيف' },
+]
+
+/** The bucket columns the classification summary carries (`matloub` is phase 2's projection). */
+type ClassificationBucketKey =
+  | 'actual'
+  | 'basic'
+  | 'overtime_authorised'
+  | 'overtime_unauthorised'
+  | 'rest_day'
+  | 'holiday'
+
+/**
+ * A contract row's classification columns come from the summary row the server
+ * returned for that contract ID — never re-derived from the rendered grid rows.
+ * Without a summary row the grid payload's own (nullable) values stand.
+ */
+function withClassification(totals: GridTotals, summaryRow: ClassificationSummaryRow | undefined): GridTotals {
+  if (!summaryRow) return totals
+  return {
+    ...totals,
+    basic: summaryRow.basic.hours,
+    ot_authorised: summaryRow.overtime_authorised.hours,
+    ot_unauthorised: summaryRow.overtime_unauthorised.hours,
+    rest: summaryRow.rest_day.hours,
+    holiday: summaryRow.holiday.hours,
+  }
+}
 
 /** DS-57 — cell tint per day kind. The strings `packages/seed-data`'s table has always used. */
 const KIND_TINT: Record<AttendanceDayKind, string> = {
@@ -384,6 +432,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // no server behind it, and useGrid is disabled until an id is chosen.
   const gridQuery = useGrid({ department: departmentId || undefined, period, exceptionsOnly })
   const grid = gridQuery.data ?? null
+
+  /**
+   * Phase 4's classification totals are computed SERVER-SIDE over the full set (spec §4,
+   * INV-9). The department scope is exact (`useClassificationSummary` is disabled while
+   * no department is chosen, exactly like `useGrid`), and both the department totals row
+   * and each contract row's classification columns read it — the grid rows are never
+   * summed on the client.
+   */
+  const classificationQuery = useClassificationSummary({
+    department: departmentId || undefined,
+    period,
+  })
+  const classification = classificationQuery.data ?? null
+  const classificationByContract = useMemo(() => {
+    const map = new Map<string, ClassificationSummaryRow>()
+    for (const summaryRow of classification?.rows ?? []) {
+      map.set(summaryRow.employment_contract_id, summaryRow)
+    }
+    return map
+  }, [classification])
 
   const manualEntry = useManualEntry()
   // Ctrl+D's fill-down writes N entries: no per-write invalidation, one at the end.
@@ -754,7 +822,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); void applySuggested(entry, day) }
   }
 
-  function cellTooltip(name: string, cell: GridCell, locked: boolean): string {
+  function cellTooltip(name: string, cell: GridCell, locked: boolean, classificationRow?: ClassificationSummaryRow): string {
     const parts = [`${name} — يوم ${cell.day} (${dayOfWeekAr(cell.date)})`, cell.kind]
     parts.push(cell.hours === null ? 'بلا سجل (blank)' : `${cell.hours} ساعة`)
     if (cell.source !== null) parts.push(`المصدر: ${cell.source}`)
@@ -770,6 +838,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (cell.suggested_hours !== null) parts.push(`المقترح: ${cell.suggested_hours} ساعة`)
     if (cell.out_of_roster) parts.push(cell.out_of_roster_accepted_at === null ? 'خارج الروستر — بانتظار القبول (FR-ATT-6)' : 'خارج الروستر — مقبول')
     if (locked) parts.push('مقفل (DS-59)')
+    // Phase 4: the day's classification totals for this contract, straight from the
+    // server summary — the same numbers this cell's row is grouped under (spec §5).
+    if (classificationRow) {
+      parts.push(
+        `التصنيف: أساسي ${classificationRow.basic.hours} · إض. مفوَّض ${classificationRow.overtime_authorised.hours} · إض. غ.مفوَّض ${classificationRow.overtime_unauthorised.hours} · راحة ${classificationRow.rest_day.hours} · عطلة ${classificationRow.holiday.hours}`,
+      )
+    }
     if (cell.note) parts.push(cell.note)
     return parts.join(' · ')
   }
@@ -989,6 +1064,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         ) : grid && flatItems.length === 0 ? (
           <EmptyState title="لا توجد صفوف" hint="لا عقود مطابقة في هذا القسم لهذا الشهر — ولا حتى مع إيقاف «الاستثناءات فقط» بالضرورة." />
         ) : grid ? (
+          <>
           <div dir="ltr" ref={scrollRef} className="flex-1 min-h-0 overflow-auto relative">
             {/* header */}
             <div dir="ltr" className="flex w-max sticky top-0 z-30 bg-slate-50 border-b border-slate-200">
@@ -1064,7 +1140,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         return (
                           <div dir="ltr" className="flex w-max border-b border-slate-100 bg-white" style={{ height: m.ROW_H }}>
                             <div className="sticky left-0 z-10 bg-white flex" style={{ width: totalsW }}>
-                              <TotalsCells values={row.totals} colW={m.TOTALS_COL_W} />
+                              <TotalsCells values={withClassification(row.totals, classificationByContract.get(row.employment_contract_id))} colW={m.TOTALS_COL_W} />
                             </div>
                             <div className="flex" style={{ width: dim * m.DAY_W }}>
                               {row.cells.map((cell) => {
@@ -1078,7 +1154,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                                     cell={cell}
                                     locked={locked}
                                     focused={focusedKey === key}
-                                    tooltip={cellTooltip(item.group.name_ar, cell, locked)}
+                                    tooltip={cellTooltip(item.group.name_ar, cell, locked, classificationByContract.get(row.employment_contract_id))}
                                     onFocus={() => setFocusedKey(key)}
                                     onDoubleClick={() => { const el = cellRefs.current.get(key); if (el) openEditor(entry, day, el) }}
                                     onKeyDown={(e) => handleCellKeyDown(e, entry, day)}
@@ -1124,6 +1200,40 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </div>
             </div>
           </div>
+          {/*
+            Phase-4 classification totals (spec §5): a DEPARTMENT row whose every value
+            arrives on `GET /classification/summary`, computed server-side over the full
+            set (INV-9). It is never summed from the contract rows above, and while the
+            summary is unavailable every classification cell is «—», never 0 (grid.ts:256).
+          */}
+          <div dir="ltr" data-testid="classification-totals" className="shrink-0 flex w-max border-t-2 border-blue-200 bg-blue-50">
+            <div className="sticky left-0 z-20 bg-blue-50 flex" style={{ width: totalsW }}>
+              {CLASSIFICATION_TOTALS_COLS.map((c) => {
+                const amount = classification && c.key !== null ? classification.totals[c.key] : null
+                return (
+                  <div key={c.header} title={c.title} style={{ width: m.TOTALS_COL_W }} className="shrink-0 flex items-center justify-center border-l border-blue-100">
+                    {amount === null ? (
+                      <span className="text-[10px] text-slate-300">—</span>
+                    ) : (
+                      <span className="num text-[10px] font-bold text-blue-700">{amount.hours}</span>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+            <div className="flex items-center gap-2 px-2 overflow-hidden" style={{ width: dim * m.DAY_W }}>
+              <span className="text-[9px] font-bold text-blue-800">إجماليات التصنيف — محسوبة مركزياً (PRD-INV-9)</span>
+              {classification ? (
+                <span className="text-[9px] text-slate-500">أيام مؤهلة: <span className="num font-bold">{classification.totals.qualifying_days}</span></span>
+              ) : (
+                <span className="text-[9px] text-slate-400">{classificationQuery.isError ? 'تعذّر تحميل إجماليات التصنيف — تبقى «—»' : 'جارٍ التحميل…'}</span>
+              )}
+            </div>
+            <div className="sticky right-0 z-20 bg-blue-50 border-r border-blue-200 px-2 flex items-center" style={{ width: m.NAME_W }}>
+              <RowCount n={classification?.total_row_count ?? grid.total_row_count} label="عقد" />
+            </div>
+          </div>
+          </>
         ) : null}
       </Card>
 

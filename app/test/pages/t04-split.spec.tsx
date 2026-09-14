@@ -1,0 +1,326 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type {
+  PersonDayClassificationRow,
+  PersonDayResponse,
+  PersonDayTotal,
+  PersonMonthContractStrip,
+  PersonMonthDayCell,
+  PersonMonthResponse,
+  PersonMonthTotals,
+  PersonRow,
+} from '@tajwal/contracts'
+import T04EmployeeMonth from '../../src/pages/attendance/T04EmployeeMonth'
+import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+
+/**
+ * Phase-4, `app/test/pages/t04-split.spec.tsx` (P4-T12's focused page spec):
+ * T-4 renders the person-day classification split and the concurrency check from
+ * `GET /classification/person-day`, verbatim and only when the server supplies them
+ * (spec §5; gate.md §2's `t04-split.spec.tsx` row; FR-EMP-16; §5.4.5).
+ *
+ * ## §2.5 A — the checks this file answers
+ *
+ * - **Red for the right reason (before P4-T12).** The assertions read the
+ *   `[data-testid="person-day-classification"]` card the wiring lane adds; before it the
+ *   `getByTestId` fails against a real missing render, not a missing module.
+ * - **Reaches the writer.** The stub answers the classification route; the statutory
+ *   values are the server's, so a client that re-splits the month cannot fake them.
+ * - **Golden not from the SUT.** The chosen seconds give hours (`6.5`, `2.5`) that are
+ *   NOT day-of-month labels and NOT the month's own totals — a client-side invention
+ *   cannot land on them by accident.
+ * - **Negative control is reachable.** With the person-day route ABSENT the card must
+ *   not exist at all (the second test) — an unavailable compliance view is never
+ *   rendered as a zero.
+ * - **Pins sourced.** spec §5 (T-4), `gate.md` §2, §5.4.5 (the UI says which check ran).
+ */
+
+function screenDef(id: string): ScreenDef {
+  const found = SCREENS.find((entry) => entry.id === id)
+  if (!found) throw new Error(`${id} is missing from the screen registry`)
+  return found
+}
+
+const T4 = screenDef('T-4')
+
+const JOB_NO = '90001'
+const PERSON_ID = '01PERSON00000000T12T04STUB1'
+const PERSON_NAME_AR = 'اختبار تقسيم الشخص-اليوم'
+const CONTRACT_ID = '01CONTRACT0000000T12T04ST1'
+const JOB_TITLE_AR = 'فني اختبار'
+const SITE_ID = '01SITE00000000000T12T04ST1'
+const SITE_NAME_AR = 'موقع الاختبار'
+const DEPARTMENT_ID = '01DEPT0000000000T12T04ST1'
+const DEPARTMENT_NAME_AR = 'قسم الاختبار'
+const PERIOD = '2026-08'
+const DAYS = 3
+
+function dateOf(day: number): string {
+  return `${PERIOD}-${String(day).padStart(2, '0')}`
+}
+
+const BASE_CELL: Omit<PersonMonthDayCell, 'day' | 'date'> = {
+  attendance_record_id: null,
+  payable_seconds: null,
+  hours: null,
+  day_kind: 'عمل',
+  source: null,
+  adjusted: false,
+  crosses_midnight: false,
+  out_of_roster: false,
+  out_of_roster_accepted: false,
+  times_unknown: false,
+  locked: false,
+  suggested_seconds: null,
+}
+
+const CELLS: readonly PersonMonthDayCell[] = Array.from({ length: DAYS }, (_, i) => ({
+  ...BASE_CELL,
+  day: i + 1,
+  date: dateOf(i + 1),
+  attendance_record_id: `RECORD-DAY-${i + 1}`,
+  payable_seconds: { seconds: 28800 },
+  hours: '8.0',
+  source: 'آلي',
+}))
+
+const TOTALS: PersonMonthTotals = {
+  device: { seconds: 28800 },
+  payable: { seconds: 28800 },
+  required: { seconds: 28800 },
+  basic: null,
+  ot_authorised: null,
+  ot_unauthorised: null,
+  rest: null,
+  holiday: null,
+  recorded_days: 3,
+  zero_days: 0,
+  out_of_roster_days: 0,
+  unaccepted_out_of_roster_days: 0,
+  adjusted_days: 0,
+}
+
+const STRIP: PersonMonthContractStrip = {
+  employment_contract_id: CONTRACT_ID,
+  job_title_ar: JOB_TITLE_AR,
+  department_id: DEPARTMENT_ID,
+  department_name_ar: DEPARTMENT_NAME_AR,
+  site_id: SITE_ID,
+  site_name_ar: SITE_NAME_AR,
+  attendance_type: 'شهري',
+  employed_days: DAYS,
+  cells: CELLS,
+  totals: TOTALS,
+}
+
+const PERSON_DAYS: readonly PersonDayTotal[] = Array.from({ length: DAYS }, (_, i) => ({
+  day: i + 1,
+  date: dateOf(i + 1),
+  payable_seconds: { seconds: 28800 },
+  hours: '8.0',
+  claimant_contract_count: 1,
+  record_count: 1,
+  alert: null,
+}))
+
+function buildMonthResponse(): PersonMonthResponse {
+  return {
+    person_id: PERSON_ID,
+    person_name_ar: PERSON_NAME_AR,
+    job_no: JOB_NO,
+    period: PERIOD,
+    days_in_month: DAYS,
+    rows: [STRIP],
+    total_row_count: 1,
+    totals: TOTALS,
+    person_days: PERSON_DAYS,
+    alerts: [],
+    locked_days: [],
+    trace_id: '01TRACE0000000000T12T04ST1',
+  }
+}
+
+/**
+ * The statutory split the server supplies: day 1 is 6.5 h basic + 2.5 h statutory
+ * overtime (a totals-only site, so `day_sum_only`); day 2 is 8 h basic + 8 h overtime
+ * over the 8 h statutory day (a timed site, `time_overlap`). `23400`/`9000` seconds —
+ * distinctive hours a client re-split of the month's 8 h days cannot produce.
+ */
+function buildPersonDayResponse(): PersonDayResponse {
+  const rows: PersonDayClassificationRow[] = [
+    {
+      id: 'PDC-1',
+      legal_entity_id: 'TAJWAL',
+      person_id: PERSON_ID,
+      entry_date: dateOf(1),
+      total_actual_seconds: 23400,
+      statutory_basic_seconds: 23400,
+      statutory_overtime_seconds: 9000,
+      contract_count: 1,
+      contributing_contract_ids: [CONTRACT_ID],
+      trace_id: null,
+      concurrency_check_kind: 'day_sum_only',
+      over_16h: false,
+      over_24h: false,
+      statutory_day_seconds: 28800,
+      computed_at: '2026-09-01T06:00:00.000Z',
+      superseded_at: null,
+      superseded_by: null,
+    },
+    {
+      id: 'PDC-2',
+      legal_entity_id: 'TAJWAL',
+      person_id: PERSON_ID,
+      entry_date: dateOf(2),
+      total_actual_seconds: 57600,
+      statutory_basic_seconds: 28800,
+      statutory_overtime_seconds: 28800,
+      contract_count: 1,
+      contributing_contract_ids: [CONTRACT_ID],
+      trace_id: null,
+      concurrency_check_kind: 'time_overlap',
+      over_16h: false,
+      over_24h: false,
+      statutory_day_seconds: 28800,
+      computed_at: '2026-09-01T06:00:00.000Z',
+      superseded_at: null,
+      superseded_by: null,
+    },
+  ]
+  return { rows, total_row_count: rows.length }
+}
+
+type Reply = { status?: number; body: unknown }
+type Route = { method: string; path: RegExp; reply: Reply | ((match: RegExpExecArray) => Reply) }
+
+let routes: Route[] = []
+let calls: Array<{ method: string; url: string }> = []
+
+function serve(method: string, path: RegExp, reply: Route['reply']) {
+  routes.unshift({ method, path, reply })
+}
+
+beforeEach(() => {
+  routes = []
+  calls = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: unknown, init: RequestInit = {}) => {
+      const url = String(input)
+      const method = (init.method ?? 'GET').toUpperCase()
+      calls.push({ method, url })
+      for (const route of routes) {
+        if (route.method !== method) continue
+        const match = route.path.exec(url)
+        if (!match) continue
+        const reply = typeof route.reply === 'function' ? route.reply(match) : route.reply
+        return Promise.resolve(
+          new Response(JSON.stringify(reply.body), {
+            status: reply.status ?? 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        )
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({ code: 'NoRouteInSpec', message_en: `${method} ${url}` }),
+          { status: 501, headers: { 'content-type': 'application/json' } },
+        ),
+      )
+    }),
+  )
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+const PERSON_ROW: PersonRow = {
+  id: PERSON_ID,
+  legal_entity_id: 'TAJWAL',
+  master_job_number: JOB_NO,
+  name_ar: PERSON_NAME_AR,
+  name_en: null,
+  nationality_id: null,
+  hire_date: '2020-01-01',
+  gender: null,
+  status: 'active',
+  ss_enrolled: false,
+  ss_number: null,
+  fingerprint_exempt: false,
+  primary_contract_id: null,
+  phone: null,
+  notes: null,
+  merged_into_person_id: null,
+  merged: false,
+  archived_at: null,
+  created_at: '2020-01-01T00:00:00+03:00',
+}
+
+function mount() {
+  serve('GET', /^\/api\/persons\/by-job-number\/([^/?]+)/, { body: PERSON_ROW })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[T4.path]}>
+        <T04EmployeeMonth screen={T4} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+async function openMonth() {
+  mount()
+  fireEvent.change(screen.getByPlaceholderText('80000'), { target: { value: JOB_NO } })
+  return waitFor(
+    () => {
+      const code = screen.queryByText(CONTRACT_ID)
+      const strip = code?.closest<HTMLElement>('[dir="ltr"]')
+      if (!strip) throw new Error('T-4 never rendered the person-month strip')
+      return strip
+    },
+    { timeout: 500 },
+  )
+}
+
+describe('P4 · T-4 renders the person-day classification split from the server', () => {
+  it('asks for the person-day layer and renders the statutory split and the check actually run', async () => {
+    serve('GET', /^\/api\/attendance\/person-month/, { body: buildMonthResponse() })
+    serve('GET', /^\/api\/classification\/person-day/, { body: buildPersonDayResponse() })
+    await openMonth()
+
+    const [call] = await waitFor(
+      () => {
+        const found = calls.filter((entry) => /^\/api\/classification\/person-day/.test(entry.url))
+        if (found.length === 0) throw new Error('T-4 sent no GET /api/classification/person-day')
+        return found
+      },
+      { timeout: 500 },
+    )
+    const url = new URL(call.url, 'http://t04.test')
+    expect(url.searchParams.get('person')).toBe(PERSON_ID)
+    expect(url.searchParams.get('period')).toBe(PERIOD)
+
+    const card = await waitFor(() => screen.getByTestId('person-day-classification'), { timeout: 500 })
+    // Day 1: 6.5 h statutory basic + 2.5 h statutory overtime (23400 / 9000 seconds).
+    expect(within(card).getAllByText('6.5').length, 'the statutory basic split is missing').toBeGreaterThan(0)
+    expect(within(card).getAllByText('2.5').length, 'the statutory overtime split is missing').toBeGreaterThan(0)
+    // §5.4.5: the screen says WHICH check ran, in the contract's own vocabulary.
+    expect(within(card).getByText(/فحص مجموع اليوم فقط/)).toBeTruthy()
+    expect(within(card).getAllByText('مجموع اليوم').length, 'the totals-only per-day badge is missing').toBeGreaterThan(0)
+  })
+
+  it('renders no person-day card at all when the classification layer is unavailable', async () => {
+    serve('GET', /^\/api\/attendance\/person-month/, { body: buildMonthResponse() })
+    // No person-day route served.
+    await openMonth()
+
+    expect(screen.queryByTestId('person-day-classification'), 'T-4 invented a compliance view').toBeNull()
+    // The month itself still renders — the missing classification layer is not fatal.
+    expect(screen.getAllByText(JOB_TITLE_AR).length).toBeGreaterThan(0)
+  })
+})
