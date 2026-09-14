@@ -292,7 +292,7 @@ Three legs where times exist — same-instant overlap (this phase, §2.7), impos
 | `authorisation` | policy, cover found (`overtime_authorization#…`, remaining before/after), authorised / unauthorised |
 | `output` | the five buckets in seconds and hours (`Hours.toDecimalHours()` as a string), `qualifies_as_worked_day`, `concurrency_check_kind` |
 
-The frontend adapter (`app/src/api/traces.ts`, created in phase 0 for rule traces) maps these onto `TraceStep.layer`: `input → مدخل`, `rule → استهداف/أولوية` (two steps when `matched` has more than one rule), `formula/split/authorisation → قالب`, a decision that overrode the default → `تجاوز`, `output → ناتج`. `app/src/ui/Trace.tsx` is not edited.
+The frontend adapter (`app/src/api/traces.ts`) maps these onto `TraceStep.layer`: `input → مدخل`, `rule → استهداف/أولوية` (two steps when `matched` has more than one rule), `formula/split/authorisation → قالب`, a decision that overrode the default → `تجاوز`, `output → ناتج`. The file was **not** created in phase 0 — phase 0's rule-trace adapter is `app/src/api/rules.ts` (via contracts' `toDisplayTrace`); P4-FIX-02 lands `app/src/api/traces.ts` as a throwing seam and P4-T12 implements the classification mapping. `app/src/ui/Trace.tsx` is not edited.
 
 ## 3. Rules engine touch points
 

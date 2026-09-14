@@ -5,16 +5,27 @@ import type {
   ClassificationSourceParameters,
   ClassificationSummaryQuery,
   ClassificationSummaryResponse,
+  ClassificationTraceStep,
+  CoverageSubject,
+  DayClassificationRow,
   DayInput,
   DecideMidnightPhInput,
   DecideMidnightPhResponse,
   FirstPassResult,
+  MidnightSplitSource,
+  OtCoverageReason,
+  OtPolicyMode,
+  OvertimeCoverageReader,
+  PersonDayClassificationRow,
   ReclassifyResponse,
+  ResolvedMultipliers,
   RunClassificationQuery,
   RunClassificationResponse,
+  TargetingSubject,
   WeightedHoursDelta,
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../kernel/iam/index.js'
+import type { Resolver } from '../../kernel/rules/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { owedBy } from './not-implemented.js'
 
@@ -41,11 +52,15 @@ import { owedBy } from './not-implemented.js'
  * returned a plausible empty object would be a control that is present, green
  * and dead.
  *
- * What is deliberately NOT here: the second and third passes, the multiplier
- * resolution, the person-day layer and the trace builder are INTERNALS of the
- * runner (P4-T04…T08) and have no cross-module callers; the HTTP surface is
- * P4-T10's controllers, which import the factories below. Nothing in a wave has
- * a reason to edit this barrel.
+ * What is NOT here: the runner's ORCHESTRATION (P4-T09). The second and third
+ * passes, the multiplier resolution, the person-day layer and the trace builder
+ * are its INTERNALS — but their PURE, task-owned seams ARE exposed below, because
+ * P4-T03's specs reach the unit under test through this barrel rather than a
+ * private module (ORCHESTRATION §2.3). Each seam's factory throws `owedBy` naming
+ * its owner until the owning lane (P4-T05…T08) replaces the body; the signature is
+ * the test API and does not change when it does. The HTTP surface is P4-T10's
+ * controllers, which import the factories below. Nothing in a wave has a reason
+ * to edit the declarations above the factories.
  */
 
 /* ─────────────────────────────────── T04 · the source interface and the guard */
@@ -145,6 +160,197 @@ export interface MidnightPhDecisionService {
   ): Promise<DecideMidnightPhResponse>
 }
 
+/**
+ * The entry-day covers the midnight/PH second pass can legally read (spec §2.3):
+ * a `work` cover, or the `public_holiday` cover a converted work day produces and
+ * which carries that day's scheduled seconds (PD-349). A `rest` cover is
+ * deliberately EXCLUDED — it carries zero seconds, and the implemented algorithm's
+ * two orientations (entry WORK crossing into the PH; entry PUBLIC_HOLIDAY crossing
+ * out) have nothing to subtract it from. A date no pattern day covers has no cover
+ * at all, so `null` is not a member either. `seconds` is positive for both kinds.
+ */
+export type MidnightPhEntryCover = {
+  kind: 'work' | 'public_holiday'
+  seconds: number
+}
+
+/**
+ * What the midnight/PH second pass is handed (spec §2.3). The entry day's
+ * `MidnightPhEntryCover` carries the physical precondition: a work cover is the
+ * forward orientation (a work day crossing INTO the PH), the PH cover is PD-349's
+ * reverse orientation (a PH day crossing OUT, read against its carried `R`).
+ * `phSeconds` / `nonPhSeconds` are the physical segments at Asia/Amman local
+ * midnight.
+ */
+export type MidnightPhSplitInput = {
+  firstPass: FirstPassResult
+  roster: MidnightPhEntryCover
+  phSeconds: number
+  nonPhSeconds: number
+  defaultSource: MidnightSplitSource
+  multipliers: ResolvedMultipliers
+}
+
+/**
+ * Both candidate distributions for one crossing (spec §2.3): what the record
+ * becomes under `overtime_first` and under `basic_first`, plus the
+ * `(ph_multiplier − ot_multiplier) × moved_seconds` delta the choice is priced in.
+ * PD-349's reverse orientation (the entry day IS the PH) yields two IDENTICAL
+ * distributions and a zero delta, and is still a choice that must be recorded.
+ *
+ * `firstPass` is carried so `buildChoicePayload` is a PURE function of this result:
+ * the stored first pass is the queue item's own payload field, and a builder that
+ * had to be handed it separately could not be called from the split alone.
+ */
+export type MidnightPhSplitResult = {
+  firstPass: FirstPassResult
+  overtimeFirst: BucketDistribution
+  basicFirst: BucketDistribution
+  weightedHoursDelta: WeightedHoursDelta
+  defaultSource: MidnightSplitSource
+}
+
+/**
+ * The `midnight_ph_choice` queue item's payload (spec §2.3): both distributions,
+ * the weighted-hours delta and the default the item marks. No JOD: phase 5's
+ * `ClassificationPricer` attaches it (spec §8, the dependency law).
+ */
+export type MidnightPhChoicePayload = {
+  firstPass: FirstPassResult
+  computedOvertimeFirst: BucketDistribution
+  computedBasicFirst: BucketDistribution
+  weightedHoursDelta: WeightedHoursDelta
+  defaultSource: MidnightSplitSource
+}
+
+/**
+ * The midnight/PH second pass and its choice-payload builder (P4-T05), separate
+ * from `MidnightPhDecisionService` above: this is the PURE computation the runner
+ * (P4-T09) calls before any write, so P4-T03's gate specs reach it without a run.
+ */
+export interface MidnightPhSecondPass {
+  /** §2.3 for BOTH `bucket_source` candidates, and the weighted-hours delta. */
+  compute(input: MidnightPhSplitInput): MidnightPhSplitResult
+  /** Build the queue item's payload from the (self-contained) computed split. */
+  buildChoicePayload(result: MidnightPhSplitResult): MidnightPhChoicePayload
+}
+
+/* ─────────────────── T06 · the third pass: the authorisation split */
+
+/**
+ * The sourced vocabulary of `policyNote` (spec §2.4, PD-13): the coverage reader's
+ * own `OtCoverageReason`, or the note the spec persists on the pre-gate branch.
+ * A typo-shaped policy note cannot typecheck through this public test API.
+ */
+export type AuthorisationPolicyNote = OtCoverageReason | 'gate_off_before_effective_date'
+
+/**
+ * The third pass's verdict (spec §2.4, FR-ATT-6): the overtime split into
+ * authorised and unauthorised integer seconds, the policy that resolved, and the
+ * note the trace and the run summary carry. `policyNote` is
+ * `gate_off_before_effective_date` on a pre-gate record (PD-13), the coverage
+ * reason otherwise, or null when cover applied cleanly. No JOD: only the split.
+ */
+export type AuthorisationSplit = {
+  authorisedSeconds: number
+  unauthorisedSeconds: number
+  policy: OtPolicyMode
+  policyNote: AuthorisationPolicyNote | null
+  authorisationId: string | null
+}
+
+/**
+ * The third pass (P4-T06): splits a record-day's overtime against phase 3's
+ * `OvertimeCoverageReader`. `date` is the PRICED date and may differ from
+ * `subject.entry_date` across midnight (the coverage reader's own contract); the
+ * gate is judged on `record.entry_date`.
+ */
+export interface AuthorisationSplitService {
+  split(
+    subject: CoverageSubject,
+    date: string,
+    cover: OvertimeCoverageReader,
+  ): Promise<AuthorisationSplit>
+}
+
+/* ────────────── T07 · multiplier resolution and the classification trace */
+
+/**
+ * The resolved rules for one contract-day (spec §2.6): the `ot`, `rest_day` and
+ * `ph` winners stored on `resolved_multipliers`, and the `qualifying_day` rule's
+ * verdict. A multiplier `value` is a RATIO string, never a JOD amount (the
+ * dinar-denominated rules are phase 5's); the qualifying flag is the rule's
+ * comparison against the day's basic seconds.
+ */
+export type MultiplierResolution = {
+  multipliers: ResolvedMultipliers
+  qualifiesAsWorkedDay: boolean
+}
+
+/**
+ * Resolves `ot_rule`, `rest_day_multiplier`, `ph_multiplier` and
+ * `qualifying_day` through the phase-0 resolver (P4-T07, spec §2.6). Person-scope
+ * deals win as ordinary rules; nothing is priced here.
+ */
+export interface MultiplierResolver {
+  resolve(
+    subject: TargetingSubject,
+    entryDate: string,
+    basicSeconds: number,
+    resolver: Resolver,
+  ): Promise<MultiplierResolution>
+}
+
+/** What the trace builder is handed: the landed row plus the passes it recorded. */
+export type ClassificationTraceInput = {
+  dayClassification: DayClassificationRow
+  firstPass: FirstPassResult
+  resolvedMultipliers: ResolvedMultipliers
+  midnightSplit: MidnightPhSplitResult | null
+  authorisation: AuthorisationSplit | null
+}
+
+/**
+ * Assembles the classification trace's steps (spec §2.10) as the landed
+ * `ClassificationTraceStep[]` contract — classification shares phase 0's
+ * `resolution_trace` table and `GET /traces/{id}` endpoint (spec §4).
+ */
+export interface ClassificationTraceBuilder {
+  build(input: ClassificationTraceInput): ClassificationTraceStep[]
+}
+
+/* ───────────────────────── T08 · the person-day layer */
+
+/**
+ * What the person-day pass is handed (spec §2.7): the subject person-day and the
+ * compliance bound (Art. 57's 8 h/day by default). The service LOADS the current
+ * `day_classification` rows for the person-day itself — one per contract, across
+ * sites and statements — because the over-16h/over-24h reconciliation and the
+ * same-instant overlap check both need the attendance windows behind those rows,
+ * which a caller cannot reasonably pre-load. Passing rows in is deliberately not
+ * part of the API.
+ */
+export type PersonDayClassificationInput = {
+  personId: string
+  entryDate: string
+  statutoryDaySeconds: number
+}
+
+/**
+ * The person-day compliance layer (P4-T08, FR-EMP-16, PRD §5.4.4–5.4.5): one
+ * CURRENT row per (entity, person, date), superseding by append-only insertion
+ * (PD-347), never COUNT-summing. Asynchronous and `WriteContext`-carrying because
+ * it PERSISTS the row and RECONCILES phase 3's over-16h/over-24h queue items
+ * (opening a missing item, closing one whose condition no longer holds) — the
+ * reconciliation needs the attendance windows, so it is not a pure row builder.
+ */
+export interface PersonDayClassificationService {
+  classify(
+    input: PersonDayClassificationInput,
+    ctx: WriteContext,
+  ): Promise<PersonDayClassificationRow>
+}
+
 /* ─────────────────────────────────────── T09 · the runner and the period lock */
 
 /**
@@ -217,6 +423,31 @@ export function createContinuityGuard(): ContinuityGuard {
 /** T05 — the midnight/PH decision writer. */
 export function createMidnightPhDecisionService(): MidnightPhDecisionService {
   return owedBy('MidnightPhDecisionService', 'P4-T05')
+}
+
+/** T05 — the second pass and the choice-payload builder. */
+export function createMidnightPhSecondPass(): MidnightPhSecondPass {
+  return owedBy('MidnightPhSecondPass', 'P4-T05')
+}
+
+/** T06 — the third pass's authorised/unauthorised split. */
+export function createAuthorisationSplitService(): AuthorisationSplitService {
+  return owedBy('AuthorisationSplitService', 'P4-T06')
+}
+
+/** T07 — the multiplier resolution. */
+export function createMultiplierResolver(): MultiplierResolver {
+  return owedBy('MultiplierResolver', 'P4-T07')
+}
+
+/** T07 — the classification trace assembly. */
+export function createClassificationTraceBuilder(): ClassificationTraceBuilder {
+  return owedBy('ClassificationTraceBuilder', 'P4-T07')
+}
+
+/** T08 — the person-day layer. */
+export function createPersonDayClassificationService(): PersonDayClassificationService {
+  return owedBy('PersonDayClassificationService', 'P4-T08')
 }
 
 /** T09 — the runner: jobs, triggers, idempotency, locks, the single-record path. */
