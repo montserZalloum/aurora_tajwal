@@ -30,7 +30,6 @@ import {
   createClassificationRunner,
   createClassificationTraceBuilder,
   createClassificationTriggerDispatcher,
-  createMidnightPhSecondPass,
   createMultiplierResolver,
   createPersonDayClassificationService,
   NeverLocked,
@@ -48,7 +47,6 @@ import type { WriteContext } from '../../../src/platform/db/repository.js'
  * annotation cannot assert a throw message.
  */
 const SEAMS: ReadonlyArray<[service: string, factory: () => unknown, task: string]> = [
-  ['MidnightPhSecondPass', createMidnightPhSecondPass, 'P4-T05'],
   ['AuthorisationSplitService', createAuthorisationSplitService, 'P4-T06'],
   ['MultiplierResolver', createMultiplierResolver, 'P4-T07'],
   ['ClassificationTraceBuilder', createClassificationTraceBuilder, 'P4-T07'],

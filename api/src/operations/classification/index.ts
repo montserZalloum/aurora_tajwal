@@ -31,7 +31,9 @@ import type { ScopeContext } from '../../kernel/iam/index.js'
 import type { ExplainableResolver } from '../../kernel/rules/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { buildContinuityGuard } from './continuity-guard.js'
+import { buildMidnightPhDecisionService } from './midnight-decision.service.js'
 import { owedBy } from './not-implemented.js'
+import { buildMidnightPhSecondPass } from './second-pass-midnight-ph.js'
 import { buildClassificationSourceRegistry } from './sources/index.js'
 
 /**
@@ -148,6 +150,17 @@ export class NoPricer implements ClassificationPricer {
 }
 
 /**
+ * The write context the decision writer accepts: the shared `WriteContext` plus the
+ * caller's legal entity. T10's controller MUST supply `legalEntityId` from the
+ * session principal (the same scope discipline every entity-scoped write follows);
+ * the field stays OPTIONAL only so the existing in-process fixtures that predate it
+ * keep compiling, and a caller WITHOUT it resolves the transaction's
+ * `default_legal_entity_id()` — the entity those fixtures seed into. Caller scope is
+ * never inferred from the row being addressed.
+ */
+export type MidnightPhDecisionWriteContext = WriteContext & { legalEntityId?: string }
+
+/**
  * The mandatory per-occurrence choice (PRD §5.4.3), settled:
  * `POST /classification/midnight-ph/{queue_item_id}/decide` (spec §4). The
  * reason is mandatory (422 without it), the item must be open and the period
@@ -156,13 +169,28 @@ export class NoPricer implements ClassificationPricer {
  * (append-only, PD-348 — exactly one current decision per day_classification),
  * reclassifies the record with the chosen source, closes the item, and repoints
  * `day_classification.midnight_decision_id` at the new current decision.
+ *
+ * `ctx` carries the CALLER's legal entity (`MidnightPhDecisionWriteContext`); the
+ * item, day, decision and reason relations are all scoped to it.
  */
 export interface MidnightPhDecisionService {
   decide(
     queueItemId: string,
     input: DecideMidnightPhInput,
-    ctx: WriteContext,
+    ctx: MidnightPhDecisionWriteContext,
   ): Promise<DecideMidnightPhResponse>
+}
+
+/**
+ * The decision writer's injectable dependencies — the composition seam phase 5
+ * registers through: its real `ClassificationPricer` attaches JOD to the choice and
+ * its real `PeriodLock` replaces phase 4's honest `NeverLocked`. Both are OPTIONAL,
+ * the `createClassificationRunner({ periodLock })` pattern, so every zero-argument
+ * caller keeps working and the defaults (`NoPricer`, `NeverLocked`) are unchanged.
+ */
+export type MidnightPhDecisionDependencies = {
+  pricer?: ClassificationPricer
+  periodLock?: PeriodLock
 }
 
 /**
@@ -613,14 +641,23 @@ export function createContinuityGuard(): ContinuityGuard {
   return buildContinuityGuard(ContinuityViolation)
 }
 
-/** T05 — the midnight/PH decision writer. */
-export function createMidnightPhDecisionService(): MidnightPhDecisionService {
-  return owedBy('MidnightPhDecisionService', 'P4-T05')
+/**
+ * T05 — the midnight/PH decision writer. Deps are optional so phase 5 can register
+ * the real pricer/period lock through this seam; the phase-4 defaults are `NoPricer`
+ * (a null `priced_delta`) and `NeverLocked` (nothing closes yet).
+ */
+export function createMidnightPhDecisionService(
+  deps: MidnightPhDecisionDependencies = {},
+): MidnightPhDecisionService {
+  return buildMidnightPhDecisionService({
+    pricer: deps.pricer ?? new NoPricer(),
+    periodLock: deps.periodLock ?? new NeverLocked(),
+  })
 }
 
 /** T05 — the second pass and the choice-payload builder. */
 export function createMidnightPhSecondPass(): MidnightPhSecondPass {
-  return owedBy('MidnightPhSecondPass', 'P4-T05')
+  return buildMidnightPhSecondPass()
 }
 
 /** T06 — the third pass's authorised/unauthorised split. */
