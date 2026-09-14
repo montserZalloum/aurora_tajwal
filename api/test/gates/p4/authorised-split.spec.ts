@@ -83,7 +83,7 @@ async function seedSplitWorld(): Promise<World> {
     id: 'RS-P4-AUTHSPLIT',
     name: 'p4 authorised split',
     rules: [
-      { id: 'RULE-P4-AUTHSPLIT-REQUIRED', kind: 'ot_authorization', targeting: { all: [{ attr: 'legal_entity', op: 'eq', value: org.legalEntityId }] }, scopeLevel: SCOPE_LEVELS.system, templateId: templateId('ot_authorization'), parameters: { enabled: true, mode: 'required' } },
+      { id: 'RULE-P4-AUTHSPLIT-REQUIRED', kind: 'ot_authorization', targeting: { all: [{ attr: 'legal_entity', op: 'eq', value: 'TAJWAL' }] }, scopeLevel: SCOPE_LEVELS.system, templateId: templateId('ot_authorization'), parameters: { enabled: true, mode: 'required' } },
       { id: 'RULE-P4-AUTHSPLIT-NOTREQ', kind: 'ot_authorization', targeting: { all: [{ attr: 'department', op: 'eq', value: departmentB }] }, scopeLevel: SCOPE_LEVELS.department, templateId: templateId('ot_authorization'), parameters: { enabled: true, mode: 'not_required' } },
     ],
   })

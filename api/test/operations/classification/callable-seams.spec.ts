@@ -26,7 +26,6 @@ import type {
   PersonDayClassificationInput,
 } from '../../../src/operations/classification/index.js'
 import {
-  createAuthorisationSplitService,
   createClassificationRunner,
   createClassificationTraceBuilder,
   createClassificationTriggerDispatcher,
@@ -47,7 +46,6 @@ import type { WriteContext } from '../../../src/platform/db/repository.js'
  * annotation cannot assert a throw message.
  */
 const SEAMS: ReadonlyArray<[service: string, factory: () => unknown, task: string]> = [
-  ['AuthorisationSplitService', createAuthorisationSplitService, 'P4-T06'],
   ['MultiplierResolver', createMultiplierResolver, 'P4-T07'],
   ['ClassificationTraceBuilder', createClassificationTraceBuilder, 'P4-T07'],
   ['PersonDayClassificationService', createPersonDayClassificationService, 'P4-T08'],

@@ -35,6 +35,7 @@ import { buildMidnightPhDecisionService } from './midnight-decision.service.js'
 import { owedBy } from './not-implemented.js'
 import { buildMidnightPhSecondPass } from './second-pass-midnight-ph.js'
 import { buildClassificationSourceRegistry } from './sources/index.js'
+import { buildAuthorisationSplitService } from './third-pass-authorisation.js'
 
 /**
  * operations/classification — the module's PUBLIC API (PRD §2.3, CONVENTIONS §1,
@@ -662,7 +663,7 @@ export function createMidnightPhSecondPass(): MidnightPhSecondPass {
 
 /** T06 — the third pass's authorised/unauthorised split. */
 export function createAuthorisationSplitService(): AuthorisationSplitService {
-  return owedBy('AuthorisationSplitService', 'P4-T06')
+  return buildAuthorisationSplitService()
 }
 
 /** T07 — the multiplier resolution. */
