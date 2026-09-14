@@ -99,6 +99,9 @@ async function seedWorld(): Promise<World> {
     payableSeconds: 10 * HOUR,
   })
   await seedAttendanceRuleLayer()
+  await ownerPool().query(
+    `UPDATE rule_set SET effective_from = '2026-01-01' WHERE kind = 'system' AND status = 'active'`,
+  )
   return {
     personId: person.id,
     contractId: contract.id,
@@ -299,10 +302,24 @@ describe('reclassify-triggers-idempotent · the §2.9 triggers, idempotency and 
     const first = await runner.reclassify(world.recordId, CTX)
     const afterFirstTrace = Number(await traceCount())
 
-    await ownerPool().query(
-      `UPDATE attendance_record SET payable_seconds = payable_seconds + 3600 WHERE id = $1`,
-      [world.recordId],
-    )
+    // The payable-only trigger forbids a bare UPDATE, including from the owner role. This is
+    // the same transaction-local writer flag the production payable service uses; the case is
+    // changing one real §2.1 input, not bypassing the database invariant.
+    const client = await ownerPool().connect()
+    try {
+      await client.query('BEGIN')
+      await client.query(`SELECT set_config('tajwal.payable_recompute', 'on', true)`)
+      await client.query(
+        `UPDATE attendance_record SET payable_seconds = payable_seconds + 3600 WHERE id = $1`,
+        [world.recordId],
+      )
+      await client.query('COMMIT')
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {})
+      throw error
+    } finally {
+      client.release()
+    }
     const second = await runner.reclassify(world.recordId, CTX)
 
     expect(second.day_classification.id, 'same row, updated in place').toBe(first.day_classification.id)

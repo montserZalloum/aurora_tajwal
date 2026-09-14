@@ -1,0 +1,1771 @@
+import {
+  AmbiguousRuleResolution,
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  Hours,
+  NoRuleResolves,
+  SCOPE_NAME_BY_LEVEL,
+  classificationSourceParameters,
+  dayClassificationRowSchema,
+  midnightPhParameters,
+  otAuthorizationParameters,
+  type BucketDistribution,
+  type ClassificationRunScopeKind,
+  type ClassificationRunTriggerKind,
+  type ClassificationSourceKey,
+  type CoverageSubject,
+  type DayClassificationRow,
+  type FirstPassResult,
+  type MatchedRule,
+  type MidnightSplitSource,
+  type OtCoverageReason,
+  type OtPolicyMode,
+  type OvertimeCoverageReader,
+  type ReclassifyResponse,
+  type ResolutionTraceStep,
+  type ResolvedMultipliers,
+  type ResolvedRule,
+  type RunClassificationQuery,
+  type RunClassificationResponse,
+  type TargetingSubject,
+} from '@tajwal/contracts'
+import { ulid } from 'ulid'
+import type { ExplainableResolution, ExplainableResolver } from '../../kernel/rules/index.js'
+import { createResolver, createTraceStore } from '../../kernel/rules/index.js'
+import type { WriteContext } from '../../platform/db/repository.js'
+import { Repository } from '../../platform/db/repository.js'
+import { currentTx, inTransaction, withTransaction, type Tx } from '../../platform/db/tx.js'
+import { toBusinessDate } from '../../platform/time.js'
+import { createOvertimeCoverageReader, raiseQueueItems } from '../attendance/index.js'
+import { legalEntityCodeById, queueItemSlaFor } from '../attendance/records/records-support.js'
+import { buildContinuityGuard } from './continuity-guard.js'
+import { buildDayInput } from './day-input.js'
+import { classificationInputHash } from './input-hash.js'
+import { buildMultiplierResolver } from './multipliers.js'
+import { buildPersonDayClassificationService } from './person-day.js'
+import { buildMidnightPhSecondPass } from './second-pass-midnight-ph.js'
+import { createSnapshotResolver } from './snapshot-resolver.js'
+import {
+  buildClassificationSourceRegistry,
+  UnregisteredClassificationSourceError,
+} from './sources/index.js'
+import { buildAuthorisationSplitService } from './third-pass-authorisation.js'
+import { buildClassificationTraceBuilder } from './trace-builder.js'
+
+/**
+ * P4-T09 — the classification runner (spec §2.9, §4). `runner.ts` owns the ORCHESTRATION
+ * the T04–T08 modules deliberately do not: it opens the `classification_run`, processes
+ * every matching contract-day through the passes in their governed order, applies the
+ * `input_hash` idempotency rule, halts a subject without halting the run, honours the
+ * `PeriodLock`, reconciles the person-day layer, and returns the strict `{run_id}`.
+ *
+ * THE DEPENDENCY LAW HOLDS HERE TOO. Nothing in this file prices: seconds are integers,
+ * there is no import from `api/src/money/**` and no `Money`/JOD token.
+ *
+ * NOT THE BARREL. Like T04–T08 this file never imports `classification/index.ts` (runtime
+ * OR type-only), so the barrel → runner → barrel graph stays acyclic.
+ *
+ * DURABLE RUN EVIDENCE AND ATOMIC DAY WRITES. When the runner is called STANDALONE (no
+ * ambient transaction — the HTTP/job and synchronous grid-edit paths) the `classification_run`
+ * row is committed FIRST and updated LAST in its own transaction, so a subject halt or an
+ * unexpected defect still leaves the run and its `halts` behind for §4's report. The day
+ * rows, traces and queue items for one run commit or roll back together in between. When
+ * the runner is called INSIDE an ambient transaction (phase 5's payroll re-run) it joins
+ * that transaction for everything, exactly as the spec requires, and ownership of the
+ * rollback passes to the caller.
+ */
+
+/** The barrel's `PeriodLock` (spec §2.9), declared locally to avoid the barrel cycle. */
+export type PeriodLockShape = {
+  isLocked(contractId: string, entryDate: string): Promise<boolean>
+}
+
+/** The barrel's `ClassificationRunner`, declared locally. */
+export type ClassificationRunnerShape = {
+  run(query: RunClassificationQuery, ctx: WriteContext): Promise<RunClassificationResponse>
+  reclassify(attendanceRecordId: string, ctx: WriteContext): Promise<ReclassifyResponse>
+}
+
+/**
+ * The EXACT records a trigger affects (spec §2.9): a scope plus the period-clipped date
+ * window / date set / relation filter the typed trigger named. `runWithTrigger` selects
+ * against this instead of the whole scope × period, so a roster edit does not reclassify
+ * the month and a holiday does not reclassify the entity.
+ */
+export type RunSelection = {
+  scopeKind: ClassificationRunScopeKind
+  scopeRef: string
+  period: string
+  /** Inclusive entry-date window (`yyyy-MM-dd`); omitted means the whole period. */
+  fromDate?: string
+  toDate?: string
+  /** Exact entry dates (`yyyy-MM-dd`); omitted means no date-set restriction. */
+  dates?: readonly string[]
+  /** Restrict to these employment contracts; omitted means the whole scope. */
+  contractIds?: readonly string[]
+  /** Restrict to contracts under this commercial contract (`client_holiday_recognition`). */
+  commercialContractId?: string
+  /** Restrict to contracts carrying this work package. */
+  workPackageId?: string
+  /** Restrict to the holiday dates of this calendar (`holiday.calendar_id`). */
+  holidayCalendarId?: string
+}
+
+/**
+ * The trigger-aware surface `triggers.ts` calls: the same runner with the `trigger_kind`
+ * and selection the public `run`/`reclassify` do not carry. Not part of the barrel's
+ * public API — `index.ts` exposes only `run`/`reclassify`.
+ */
+export type ClassificationRunnerPort = ClassificationRunnerShape & {
+  runWithTrigger(
+    triggerKind: ClassificationRunTriggerKind,
+    selection: RunSelection,
+    ctx: WriteContext,
+  ): Promise<RunClassificationResponse>
+  reclassifyWithTrigger(
+    triggerKind: ClassificationRunTriggerKind,
+    attendanceRecordId: string,
+    ctx: WriteContext,
+  ): Promise<ReclassifyResponse>
+  /**
+   * Phase 5's in-transaction entry point (spec §2.9): re-run a scope × period against an
+   * EXPLICIT `rule_snapshot_id` from INSIDE the caller's transaction. Never opens or
+   * commits its own transaction; resolves the snapshot's own rule set, not whichever
+   * system set is active now.
+   */
+  runInTransaction(
+    query: RunClassificationQuery,
+    ruleSnapshotId: string,
+    ctx: WriteContext,
+  ): Promise<RunClassificationResponse>
+}
+
+/** The runner's injectable dependencies (spec §2.9); `index.ts` supplies the defaults. */
+export type ClassificationRunnerDependenciesShape = {
+  periodLock: PeriodLockShape
+}
+
+/** The statutory person-day bound (spec §2.7): 8 h/day until a rule carries it in phase 5. */
+const STATUTORY_DAY_SECONDS = 8 * 3600
+
+type RosterSourceRefShape = { kind: 'pattern_day' | 'transition_day_override'; id: string }
+
+type RuleEvidenceEntryShape = {
+  winner: ResolvedRule
+  matched: MatchedRule[]
+  ruleSetVersion: number
+}
+
+type RuleEvidenceShape = {
+  classification_source: RuleEvidenceEntryShape
+  midnight_ph: RuleEvidenceEntryShape
+  ot_authorization: RuleEvidenceEntryShape
+  ot_rule: RuleEvidenceEntryShape
+  rest_day_multiplier: RuleEvidenceEntryShape
+  ph_multiplier: RuleEvidenceEntryShape
+  qualifying_day: RuleEvidenceEntryShape
+}
+
+type AuthorisationSplitShape = {
+  authorisedSeconds: number
+  unauthorisedSeconds: number
+  policy: OtPolicyMode
+  policyNote: OtCoverageReason | 'gate_off_before_effective_date' | null
+  authorisationId: string | null
+}
+
+type MidnightSplitResultShape = {
+  firstPass: FirstPassResult
+  overtimeFirst: BucketDistribution
+  basicFirst: BucketDistribution
+  weightedHoursDelta: { overtime_first: string; basic_first: string }
+  defaultSource: MidnightSplitSource
+}
+
+type AttendanceRow = {
+  id: string
+  person_id: string
+  employment_contract_id: string
+  site_id: string
+  department_id: string | null
+  entry_date: string
+  payable_seconds: number
+  source_flag: string
+  status: string
+  out_of_roster: boolean
+  times_unknown: boolean
+  manual_in_at: Date | null
+  manual_out_at: Date | null
+  legal_entity_id: string
+  attendance_type: string
+  job_title_id: string | null
+  grade_id: string | null
+  contract_type_id: string | null
+  client_id: string | null
+  work_package_id: string | null
+  overtime_eligible: boolean
+  punch_in_at: Date | null
+  punch_out_at: Date | null
+}
+
+type DayRow = {
+  id: string
+  legal_entity_id: string
+  attendance_record_id: string
+  employment_contract_id: string
+  person_id: string
+  entry_date: string
+  roster_seconds: number | null
+  roster_day_kind: 'work' | 'rest' | 'public_holiday' | 'unassigned'
+  actual_seconds: number
+  basic_seconds: number
+  overtime_seconds: number
+  rest_day_seconds: number
+  holiday_seconds: number
+  ph_allowance_seconds: number
+  authorised_overtime_seconds: number
+  unauthorised_overtime_seconds: number
+  midnight_split_applied: boolean
+  midnight_split_source: MidnightSplitSource | null
+  rule_set_id: string
+  rule_set_version: number
+  trace_id: string | null
+  classification_source: string
+  standard_day_applied: boolean
+  qualifies_as_worked_day: boolean
+  resolved_multipliers: unknown
+  midnight_decision_id: string | null
+  input_hash: string
+  computed_at: Date
+  computed_by_run_id: string
+}
+
+const DAY_COLUMNS = `
+  id, legal_entity_id, attendance_record_id, employment_contract_id, person_id, entry_date,
+  roster_seconds, roster_day_kind, actual_seconds, basic_seconds, overtime_seconds,
+  rest_day_seconds, holiday_seconds, ph_allowance_seconds, authorised_overtime_seconds,
+  unauthorised_overtime_seconds, midnight_split_applied, midnight_split_source, rule_set_id,
+  rule_set_version, trace_id, classification_source, standard_day_applied,
+  qualifies_as_worked_day, resolved_multipliers, midnight_decision_id, input_hash, computed_at,
+  computed_by_run_id
+`
+
+type ClassifyOutcome =
+  | { unchanged: true; row: DayClassificationRow; traceId: string | null }
+  | { unchanged: false; row: DayClassificationRow; traceId: string; opened: number }
+
+type RunCounters = {
+  recordCount: number
+  changedCount: number
+  unchangedCount: number
+  haltedCount: number
+  lockedSkipped: number
+  queueOpened: number
+}
+
+/** The midnight/PH decision state one record carries into the persist phase (spec §2.3). */
+type MidnightOutcome = {
+  applied: boolean
+  source: MidnightSplitSource
+  splitResult: MidnightSplitResultShape | null
+  decisionId: string | null
+  openChoice: boolean
+  choicePayload: Record<string, unknown> | null
+}
+
+/**
+ * Everything a record's §2.1 inputs and all seven resolved rule kinds produced, before any
+ * write. The preflight builds one per record so a subject that halts on ANY record can be
+ * excluded from the persist phase with nothing written for it (spec §2.9: the subject
+ * halts, its prior classification is untouched).
+ */
+type PreparedRecord = {
+  record: AttendanceRow
+  dayInput: Awaited<ReturnType<typeof buildDayInput>>
+  firstPass: FirstPassResult
+  finalBuckets: BucketDistribution
+  classificationSource: ClassificationSourceKey
+  standardDaySeconds: number | null
+  standardDayApplied: boolean
+  multipliers: ResolvedMultipliers
+  qualifiesAsWorkedDay: boolean
+  midnight: MidnightOutcome
+  rules: RuleEvidenceShape
+  ruleSetId: string
+  ruleSetVersion: number
+  rosterSource: RosterSourceRefShape | null
+}
+
+/**
+ * The day rows, through the repository base so `before`/`after` and the caller's
+ * `WriteContext` are captured in the SAME transaction as the row (spec §2.9, the
+ * repository-base rule). The audit event's legal entity still defaults through the shared
+ * `createAuditWriter` — the separately recorded carried-forward limitation — and is not
+ * forked here into an ad-hoc INSERT.
+ */
+class DayClassificationRepository extends Repository<DayClassificationRow> {
+  protected readonly table = 'day_classification'
+
+  async insert(ctx: WriteContext, row: DayClassificationRow): Promise<DayClassificationRow> {
+    return this.writeAudited({ ...ctx, action: 'create' }, async (tx) => {
+      await tx.query(
+        `INSERT INTO day_classification
+           (id, legal_entity_id, attendance_record_id, employment_contract_id, person_id, entry_date,
+            roster_seconds, roster_day_kind, actual_seconds, basic_seconds, overtime_seconds,
+            rest_day_seconds, holiday_seconds, ph_allowance_seconds, authorised_overtime_seconds,
+            unauthorised_overtime_seconds, midnight_split_applied, midnight_split_source, rule_set_id,
+            rule_set_version, trace_id, classification_source, standard_day_applied,
+            qualifies_as_worked_day, resolved_multipliers, midnight_decision_id, input_hash,
+            computed_by_run_id)
+         VALUES ($1, $2, $3, $4, $5, $6::date, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
+                 $18, $19, $20, $21, $22, $23, $24, $25::jsonb, $26, $27, $28)`,
+        valuesOf(row),
+      )
+      return row
+    })
+  }
+
+  async update(
+    ctx: WriteContext,
+    row: DayClassificationRow,
+    before: DayClassificationRow | null,
+  ): Promise<DayClassificationRow> {
+    return this.writeAudited(
+      { ...ctx, action: 'update', before: before as Record<string, unknown> | null },
+      async (tx) => {
+        await tx.query(
+          `UPDATE day_classification
+              SET roster_seconds = $3, roster_day_kind = $4, actual_seconds = $5, basic_seconds = $6,
+                  overtime_seconds = $7, rest_day_seconds = $8, holiday_seconds = $9,
+                  ph_allowance_seconds = $10, authorised_overtime_seconds = $11,
+                  unauthorised_overtime_seconds = $12, midnight_split_applied = $13,
+                  midnight_split_source = $14, rule_set_id = $15, rule_set_version = $16, trace_id = $17,
+                  classification_source = $18, standard_day_applied = $19,
+                  qualifies_as_worked_day = $20, resolved_multipliers = $21::jsonb,
+                  midnight_decision_id = $22, input_hash = $23, computed_by_run_id = $24,
+                  computed_at = now()
+            WHERE id = $1 AND legal_entity_id = $2`,
+          [
+            row.id,
+            row.legal_entity_id,
+            row.roster_seconds,
+            row.roster_day_kind,
+            row.actual_seconds,
+            row.basic_seconds,
+            row.overtime_seconds,
+            row.rest_day_seconds,
+            row.holiday_seconds,
+            row.ph_allowance_seconds,
+            row.authorised_overtime_seconds,
+            row.unauthorised_overtime_seconds,
+            row.midnight_split_applied,
+            row.midnight_split_source,
+            row.rule_set_id,
+            row.rule_set_version,
+            row.trace_id,
+            row.classification_source,
+            row.standard_day_applied,
+            row.qualifies_as_worked_day,
+            JSON.stringify(row.resolved_multipliers),
+            row.midnight_decision_id,
+            row.input_hash,
+            row.computed_by_run_id,
+          ],
+        )
+        return row
+      },
+    )
+  }
+}
+
+export function buildClassificationRunner(
+  deps: ClassificationRunnerDependenciesShape,
+): ClassificationRunnerPort {
+  const registry = buildClassificationSourceRegistry()
+  const guard = buildContinuityGuard(ContinuityViolationShape)
+  const secondPass = buildMidnightPhSecondPass()
+  const multiplierResolver = buildMultiplierResolver()
+  const traceBuilder = buildClassificationTraceBuilder()
+  const personDay = buildPersonDayClassificationService()
+  const traceStore = createTraceStore()
+  const coverageReader: OvertimeCoverageReader = createOvertimeCoverageReader()
+  const dayRepo = new DayClassificationRepository()
+
+  return {
+    async run(query: RunClassificationQuery, ctx: WriteContext): Promise<RunClassificationResponse> {
+      return runWithTrigger(
+        'manual',
+        { scopeKind: query.scope, scopeRef: query.ref, period: query.period },
+        ctx,
+      )
+    },
+
+    async reclassify(attendanceRecordId: string, ctx: WriteContext): Promise<ReclassifyResponse> {
+      return reclassifyWithTrigger('attendance_change', attendanceRecordId, ctx)
+    },
+
+    runWithTrigger,
+
+    reclassifyWithTrigger,
+
+    runInTransaction,
+  }
+
+  async function runWithTrigger(
+    triggerKind: ClassificationRunTriggerKind,
+    selection: RunSelection,
+    ctx: WriteContext,
+  ): Promise<RunClassificationResponse> {
+    if (currentTx() !== undefined) {
+      return inTransaction(async (tx) => {
+        const legalEntityId = await resolveCallerLegalEntity(tx, ctx)
+        const records = await loadScopeRecords(tx, legalEntityId, selection)
+        const ruleSet = await resolveActiveRuleSet(tx, legalEntityId, `${selection.period}-01`)
+        const runId = ulid()
+        await insertRun(tx, {
+          runId,
+          legalEntityId,
+          triggerKind,
+          scopeKind: selection.scopeKind,
+          scopeRef: resolvedScopeRef(selection, legalEntityId),
+          period: selection.period,
+          ruleSetId: ruleSet.id,
+          actorId: ctx.actorId,
+        })
+        const { counters, halts } = await processRecords(
+          tx,
+          legalEntityId,
+          records,
+          runId,
+          ctx,
+          createSerializedResolver(createResolver()),
+        )
+        await finishRun(tx, runId, counters, halts)
+        return { run_id: runId }
+      })
+    }
+
+    const prep = await withTransaction(async (tx) => {
+      const legalEntityId = await resolveCallerLegalEntity(tx, ctx)
+      const records = await loadScopeRecords(tx, legalEntityId, selection)
+      const ruleSet = await resolveActiveRuleSet(tx, legalEntityId, `${selection.period}-01`)
+      const runId = ulid()
+      await insertRun(tx, {
+        runId,
+        legalEntityId,
+        triggerKind,
+        scopeKind: selection.scopeKind,
+        scopeRef: resolvedScopeRef(selection, legalEntityId),
+        period: selection.period,
+        ruleSetId: ruleSet.id,
+        actorId: ctx.actorId,
+      })
+      return { legalEntityId, records, runId }
+    })
+
+    try {
+      const { counters, halts } = await withTransaction((tx) =>
+        processRecords(
+          tx,
+          prep.legalEntityId,
+          prep.records,
+          prep.runId,
+          ctx,
+          createSerializedResolver(createResolver()),
+        ),
+      )
+      await withTransaction((tx) => finishRun(tx, prep.runId, counters, halts))
+      return { run_id: prep.runId }
+    } catch (error) {
+      await withTransaction((tx) => failRun(tx, prep.runId)).catch(() => {})
+      throw error
+    }
+  }
+
+  /**
+   * Phase 5's in-transaction entry point (spec §2.9). Callable ONLY when an ambient
+   * transaction is already open: payroll re-runs classification inside its own
+   * transaction with the rule snapshot it recorded, so this method never opens or commits
+   * a transaction of its own. It resolves all seven kinds from the EXACT snapshot set
+   * (active or superseded), not from whichever system set is active by date, and records
+   * that same id on the run, the day rows, the input hashes and the traces.
+   */
+  async function runInTransaction(
+    query: RunClassificationQuery,
+    ruleSnapshotId: string,
+    ctx: WriteContext,
+  ): Promise<RunClassificationResponse> {
+    if (currentTx() === undefined) {
+      throw new Error(
+        'classification runner: runInTransaction requires an ambient transaction — it is ' +
+          "payroll's in-transaction re-run entry point and never opens or commits its own " +
+          '(spec §2.9)',
+      )
+    }
+    return inTransaction(async (tx) => {
+      const legalEntityId = await resolveCallerLegalEntity(tx, ctx)
+      const snapshot = await validateRuleSnapshot(tx, legalEntityId, ruleSnapshotId)
+      const selection: RunSelection = {
+        scopeKind: query.scope,
+        scopeRef: query.ref,
+        period: query.period,
+      }
+      const records = await loadScopeRecords(tx, legalEntityId, selection)
+      const runId = ulid()
+      await insertRun(tx, {
+        runId,
+        legalEntityId,
+        triggerKind: 'payroll_run',
+        scopeKind: query.scope,
+        scopeRef: resolvedScopeRef(selection, legalEntityId),
+        period: query.period,
+        ruleSetId: snapshot.id,
+        actorId: ctx.actorId,
+      })
+      const { counters, halts } = await processRecords(
+        tx,
+        legalEntityId,
+        records,
+        runId,
+        ctx,
+        createSerializedResolver(createSnapshotResolver(snapshot.id)),
+      )
+      await finishRun(tx, runId, counters, halts)
+      return { run_id: runId }
+    })
+  }
+
+  async function reclassifyWithTrigger(
+    triggerKind: ClassificationRunTriggerKind,
+    attendanceRecordId: string,
+    ctx: WriteContext,
+  ): Promise<ReclassifyResponse> {
+    if (currentTx() !== undefined) {
+      return inTransaction(async (tx) => {
+        const legalEntityId = await resolveCallerLegalEntity(tx, ctx)
+        const record = await loadOneRecord(tx, legalEntityId, attendanceRecordId)
+        const ruleSet = await resolveActiveRuleSet(tx, legalEntityId, record.entry_date)
+        const runId = ulid()
+        await insertRun(tx, {
+          runId,
+          legalEntityId,
+          triggerKind,
+          scopeKind: 'record',
+          scopeRef: attendanceRecordId,
+          period: record.entry_date.slice(0, 7),
+          ruleSetId: ruleSet.id,
+          actorId: ctx.actorId,
+        })
+        if (await deps.periodLock.isLocked(record.employment_contract_id, record.entry_date)) {
+          await finishRun(tx, runId, lockedCounters(), [])
+          throw lockedPeriodError(record)
+        }
+        const outcome = await classifySingleRecord(tx, legalEntityId, record, runId, ctx)
+        await finishRun(tx, runId, countersOf(outcome), [])
+        return { day_classification: outcome.row, trace_id: outcome.traceId }
+      })
+    }
+
+    const prep = await withTransaction(async (tx) => {
+      const legalEntityId = await resolveCallerLegalEntity(tx, ctx)
+      const record = await loadOneRecord(tx, legalEntityId, attendanceRecordId)
+      const ruleSet = await resolveActiveRuleSet(tx, legalEntityId, record.entry_date)
+      const runId = ulid()
+      await insertRun(tx, {
+        runId,
+        legalEntityId,
+        triggerKind,
+        scopeKind: 'record',
+        scopeRef: attendanceRecordId,
+        period: record.entry_date.slice(0, 7),
+        ruleSetId: ruleSet.id,
+        actorId: ctx.actorId,
+      })
+      return { legalEntityId, record, runId }
+    })
+
+    try {
+      if (await deps.periodLock.isLocked(prep.record.employment_contract_id, prep.record.entry_date)) {
+        await withTransaction((tx) => finishRun(tx, prep.runId, lockedCounters(), []))
+        throw lockedPeriodError(prep.record)
+      }
+      const outcome = await withTransaction((tx) =>
+        classifySingleRecord(tx, prep.legalEntityId, prep.record, prep.runId, ctx),
+      )
+      await withTransaction((tx) => finishRun(tx, prep.runId, countersOf(outcome), []))
+      return { day_classification: outcome.row, trace_id: outcome.traceId }
+    } catch (error) {
+      if (isLockedPeriodError(error)) {
+        throw error
+      }
+      if (isSubjectHalt(error)) {
+        await withTransaction((tx) =>
+          finishRun(
+            tx,
+            prep.runId,
+            { recordCount: 1, changedCount: 0, unchangedCount: 0, haltedCount: 1, lockedSkipped: 0, queueOpened: 0 },
+            [haltOf(prep.record.person_id, error)],
+          ),
+        ).catch(() => {})
+      } else {
+        await withTransaction((tx) => failRun(tx, prep.runId)).catch(() => {})
+      }
+      throw error
+    }
+  }
+
+  async function classifySingleRecord(
+    tx: Tx,
+    legalEntityId: string,
+    record: AttendanceRow,
+    runId: string,
+    ctx: WriteContext,
+  ): Promise<ClassifyOutcome> {
+    const split = buildAuthorisationSplitService()
+    const resolver = createSerializedResolver(createResolver())
+    const prepared = await prepareRecord(tx, resolver, record)
+    const outcome = await persistPrepared(tx, legalEntityId, prepared, runId, split, ctx)
+    if (!outcome.unchanged) {
+      await personDay.classify(
+        {
+          personId: record.person_id,
+          entryDate: record.entry_date,
+          statutoryDaySeconds: STATUTORY_DAY_SECONDS,
+        },
+        { ...ctx, legalEntityId },
+      )
+    }
+    return outcome
+  }
+
+  async function processRecords(
+    tx: Tx,
+    legalEntityId: string,
+    records: readonly AttendanceRow[],
+    runId: string,
+    ctx: WriteContext,
+    resolver: ExplainableResolver,
+  ): Promise<{ counters: RunCounters; halts: unknown[] }> {
+    const counters: RunCounters = {
+      recordCount: 0,
+      changedCount: 0,
+      unchangedCount: 0,
+      haltedCount: 0,
+      lockedSkipped: 0,
+      queueOpened: 0,
+    }
+    const halts: unknown[] = []
+    const haltedSubjects = new Set<string>()
+    const touched = new Set<string>()
+    const prepared = new Map<string, PreparedRecord>()
+    const locked = new Set<string>()
+    // The third pass consumes ceilings and the period threshold in ENTRY-DATE order
+    // (spec §2.4); one splitter instance per run, fed the records in that order.
+    const split = buildAuthorisationSplitService()
+
+    const ordered = [...records].toSorted(
+      (a, b) =>
+        a.entry_date.localeCompare(b.entry_date) ||
+        a.employment_contract_id.localeCompare(b.employment_contract_id) ||
+        a.id.localeCompare(b.id),
+    )
+
+    // PREFLIGHT — resolve every record's rules/source with NO WRITE. A subject that halts
+    // on ANY record is then excluded from the persist phase entirely, so none of this
+    // run's rows, traces or queue effects land for it (spec §2.9: the subject halts, its
+    // prior classification is untouched). A halt is decided by rule/source resolution
+    // alone; the stateful third pass is deliberately not touched here, so its ceiling and
+    // period-threshold consumption keeps its entry-date-order semantics.
+    for (const record of ordered) {
+      counters.recordCount += 1
+      if (await deps.periodLock.isLocked(record.employment_contract_id, record.entry_date)) {
+        counters.lockedSkipped += 1
+        locked.add(record.id)
+        continue
+      }
+      try {
+        prepared.set(record.id, await prepareRecord(tx, resolver, record))
+      } catch (error) {
+        if (isSubjectHalt(error)) {
+          // A subject halts ONCE per run, however many of its records carried the tie:
+          // `halted_count` counts subjects, not records (spec §2.9).
+          if (!haltedSubjects.has(record.person_id)) {
+            haltedSubjects.add(record.person_id)
+            counters.haltedCount += 1
+            halts.push(haltOf(record.person_id, error))
+          }
+          continue
+        }
+        throw error
+      }
+    }
+
+    // PERSIST — entry-date order, skipped subjects excluded.
+    for (const record of ordered) {
+      if (locked.has(record.id) || haltedSubjects.has(record.person_id)) continue
+      const recordToPersist = prepared.get(record.id)
+      if (recordToPersist === undefined) continue
+      const outcome = await persistPrepared(tx, legalEntityId, recordToPersist, runId, split, ctx)
+      if (outcome.unchanged) {
+        counters.unchangedCount += 1
+      } else {
+        counters.changedCount += 1
+        counters.queueOpened += outcome.opened
+      }
+      touched.add(`${record.person_id}|${record.entry_date}`)
+    }
+
+    // §2.7: reconcile the person-day layer ONCE per (person, date), after every contract
+    // of that person-day in this run has been classified. A halted subject with no
+    // current rows is absent from `touched` and its prior classification is untouched.
+    for (const key of touched) {
+      const separator = key.indexOf('|')
+      const personId = key.slice(0, separator)
+      const entryDate = key.slice(separator + 1)
+      await personDay.classify(
+        { personId, entryDate, statutoryDaySeconds: STATUTORY_DAY_SECONDS },
+        { ...ctx, legalEntityId },
+      )
+    }
+
+    return { counters, halts }
+  }
+
+  /**
+   * One contract-day's §2.1 inputs and all seven resolved kinds, with NO WRITE. Throws a
+   * subject halt (`AmbiguousRuleResolution` / `NoRuleResolves` / an unregistered source)
+   * — the preflight records it and the subject is skipped in the persist phase; any other
+   * error is a defect and propagates.
+   */
+  async function prepareRecord(
+    tx: Tx,
+    resolver: ExplainableResolver,
+    record: AttendanceRow,
+  ): Promise<PreparedRecord> {
+    const subject = await buildSubject(record)
+
+    const sourceResolution = await resolver.resolve('classification_source', subject, record.entry_date)
+    const midnightResolution = await resolver.resolve('midnight_ph', subject, record.entry_date)
+    const otAuthorizationResolution = await resolver.resolve('ot_authorization', subject, record.entry_date)
+
+    const sourceParams = classificationSourceParameters.parse(sourceResolution.parameters)
+    const midnightParams = midnightPhParameters.parse(midnightResolution.parameters)
+    otAuthorizationParameters.parse(otAuthorizationResolution.parameters)
+
+    const standardDaySeconds =
+      sourceParams.standard_day_hours === null
+        ? null
+        : Hours.fromDecimalHours(sourceParams.standard_day_hours).seconds
+
+    const dayInput = await buildDayInput(
+      {
+        employmentContractId: record.employment_contract_id,
+        entryDate: record.entry_date,
+        payableSeconds: record.payable_seconds,
+        inAt: record.punch_in_at ?? record.manual_in_at,
+        outAt: record.punch_out_at ?? record.manual_out_at,
+      },
+      { standardDaySeconds },
+      tx,
+    )
+
+    const source = registry.forKey(sourceParams.source)
+    const firstPassBuckets = source.firstPass(dayInput, sourceParams)
+    guard.check(dayInput, firstPassBuckets)
+    const firstPass: FirstPassResult = { actualSeconds: dayInput.actualSeconds, buckets: firstPassBuckets }
+
+    const multiplierResolution = await multiplierResolver.resolve(
+      subject,
+      record.entry_date,
+      firstPassBuckets.basic,
+      resolver,
+    )
+
+    const midnight = await resolveMidnight(
+      tx,
+      record,
+      dayInput,
+      firstPass,
+      midnightParams.bucket_source,
+      multiplierResolution.multipliers,
+    )
+
+    const finalBuckets = midnight.applied
+      ? selectedDistribution(midnight.splitResult, midnight.source)
+      : firstPassBuckets
+    guard.check(dayInput, finalBuckets)
+
+    const ruleSetId = sourceResolution.rule.ruleSetId
+    const ruleSetVersion = requireVersion(sourceResolution)
+    const rules: RuleEvidenceShape = {
+      classification_source: evidenceOf(sourceResolution),
+      midnight_ph: evidenceOf(midnightResolution),
+      ot_authorization: evidenceOf(otAuthorizationResolution),
+      ...multiplierResolution.evidence,
+    }
+    assertEvidenceVersions(rules, ruleSetVersion)
+
+    const standardDayApplied =
+      sourceParams.source === 'roster_comparison' &&
+      dayInput.roster === null &&
+      dayInput.standardDaySeconds !== null
+
+    const rosterSource = await loadRosterSource(tx, record.employment_contract_id, record.entry_date)
+
+    return {
+      record,
+      dayInput,
+      firstPass,
+      finalBuckets,
+      classificationSource: sourceParams.source,
+      standardDaySeconds,
+      standardDayApplied,
+      multipliers: multiplierResolution.multipliers,
+      qualifiesAsWorkedDay: multiplierResolution.qualifiesAsWorkedDay,
+      midnight,
+      rules,
+      ruleSetId,
+      ruleSetVersion,
+      rosterSource,
+    }
+  }
+
+  /**
+   * The write half of one prepared contract-day: the third pass, the idempotency hash, and
+   * (only when the hash changed) the row, the trace and the queue items.
+   */
+  async function persistPrepared(
+    tx: Tx,
+    legalEntityId: string,
+    prepared: PreparedRecord,
+    runId: string,
+    split: ReturnType<typeof buildAuthorisationSplitService>,
+    ctx: WriteContext,
+  ): Promise<ClassifyOutcome> {
+    const { record, dayInput, firstPass, finalBuckets, midnight, rules } = prepared
+
+    const coverageSubject: CoverageSubject = {
+      attendance_record_id: record.id,
+      person_id: record.person_id,
+      employment_contract_id: record.employment_contract_id,
+      department_id: record.department_id,
+      work_package_id: record.work_package_id,
+      entry_date: record.entry_date,
+      overtime_eligible: record.overtime_eligible,
+      overtime: { seconds: finalBuckets.overtime },
+    }
+    const authorisation = (await split.split(
+      coverageSubject,
+      record.entry_date,
+      coverageReader,
+    )) as AuthorisationSplitShape
+
+    const existing = await lockDayRow(tx, legalEntityId, record.id)
+    const inputHash = classificationInputHash({
+      attendanceRecordId: record.id,
+      entryDate: record.entry_date,
+      actualSeconds: dayInput.actualSeconds,
+      sourceFlag: record.source_flag,
+      status: record.status,
+      outOfRoster: record.out_of_roster,
+      inAt: instantString(dayInput.inAt),
+      outAt: instantString(dayInput.outAt),
+      roster: dayInput.roster === null ? null : { kind: dayInput.roster.kind, seconds: dayInput.roster.seconds },
+      rosterSource: prepared.rosterSource,
+      standardDaySeconds: prepared.standardDaySeconds,
+      standardDayApplied: prepared.standardDayApplied,
+      recognisedPublicHoliday: dayInput.calendarFlags.recognisedPublicHoliday,
+      classificationSource: prepared.classificationSource,
+      midnightSplitApplied: midnight.applied,
+      midnightSplitSource: midnight.applied ? midnight.source : null,
+      resolvedRuleIds: {
+        classification_source: rules.classification_source.winner.rule_id,
+        midnight_ph: rules.midnight_ph.winner.rule_id,
+        ot_authorization: rules.ot_authorization.winner.rule_id,
+        ot_rule: rules.ot_rule.winner.rule_id,
+        rest_day_multiplier: rules.rest_day_multiplier.winner.rule_id,
+        ph_multiplier: rules.ph_multiplier.winner.rule_id,
+        qualifying_day: rules.qualifying_day.winner.rule_id,
+      },
+      ruleSetId: prepared.ruleSetId,
+      ruleSetVersion: prepared.ruleSetVersion,
+      authorisedSeconds: authorisation.authorisedSeconds,
+      unauthorisedSeconds: authorisation.unauthorisedSeconds,
+      authorisationId: authorisation.authorisationId,
+    })
+
+    if (existing && existing.input_hash === inputHash) {
+      return { unchanged: true, row: mapDayRow(existing), traceId: existing.trace_id }
+    }
+
+    const rowId = existing?.id ?? ulid()
+    const rowForTrace = buildDayRow({
+      id: rowId,
+      legalEntityId,
+      record,
+      dayInput,
+      finalBuckets,
+      authorisation,
+      sourceParams: { source: prepared.classificationSource },
+      standardDayApplied: prepared.standardDayApplied,
+      midnight,
+      ruleSetId: prepared.ruleSetId,
+      ruleSetVersion: prepared.ruleSetVersion,
+      multipliers: prepared.multipliers,
+      qualifiesAsWorkedDay: prepared.qualifiesAsWorkedDay,
+      inputHash,
+      runId,
+      traceId: null,
+    })
+
+    const steps = traceBuilder.build({
+      dayClassification: rowForTrace,
+      firstPass,
+      resolvedMultipliers: prepared.multipliers,
+      midnightSplit: midnight.applied ? midnight.splitResult : null,
+      authorisation,
+      sources: {
+        attendanceRecordId: record.id,
+        rosterSource: prepared.rosterSource,
+        overtimeAuthorizationId: authorisation.authorisationId,
+      },
+      rules,
+    })
+
+    const traceId = await traceStore.record({
+      subject: { attendance_record_id: record.id },
+      producedValue: {
+        actual_seconds: rowForTrace.actual_seconds,
+        basic_seconds: rowForTrace.basic_seconds,
+        overtime_seconds: rowForTrace.overtime_seconds,
+        rest_day_seconds: rowForTrace.rest_day_seconds,
+        holiday_seconds: rowForTrace.holiday_seconds,
+        ph_allowance_seconds: rowForTrace.ph_allowance_seconds,
+      },
+      // `resolution_trace.steps` is shared JSONB; the classification step union is a
+      // STRICTER contract than phase 0's `ResolutionTraceStep` and validates itself
+      // through `classificationTraceStepSchema` in the builder. The cast is the seam
+      // between the two wire vocabularies, not a relaxation of either.
+      steps: steps as unknown as ResolutionTraceStep[],
+      ruleSetId: prepared.ruleSetId,
+      ruleSetVersion: prepared.ruleSetVersion,
+    })
+
+    const persisted: DayClassificationRow = { ...rowForTrace, trace_id: traceId }
+    if (existing) {
+      await dayRepo.update(ctx, persisted, mapDayRow(existing))
+    } else {
+      await dayRepo.insert(ctx, persisted)
+    }
+
+    let opened = 0
+    if (authorisation.unauthorisedSeconds > 0) {
+      opened += await openUnauthorisedOvertime(tx, legalEntityId, record, authorisation)
+    }
+    if (midnight.applied && midnight.openChoice) {
+      opened += await openMidnightChoice(tx, legalEntityId, record, midnight.choicePayload)
+    }
+
+    return {
+      unchanged: false,
+      row: mapDayRow({ ...persisted, computed_at: new Date() }),
+      traceId,
+      opened,
+    }
+  }
+
+  async function resolveMidnight(
+    tx: Tx,
+    record: AttendanceRow,
+    dayInput: Awaited<ReturnType<typeof buildDayInput>>,
+    firstPass: FirstPassResult,
+    defaultSource: MidnightSplitSource,
+    multipliers: ResolvedMultipliers,
+  ): Promise<{
+    applied: boolean
+    source: MidnightSplitSource
+    splitResult: MidnightSplitResultShape | null
+    decisionId: string | null
+    openChoice: boolean
+    choicePayload: Record<string, unknown> | null
+  }> {
+    const inAt = dayInput.inAt === undefined ? null : new Date(dayInput.inAt)
+    const outAt = dayInput.outAt === undefined ? null : new Date(dayInput.outAt)
+    if (inAt === null || outAt === null || dayInput.roster === null) {
+      return { applied: false, source: defaultSource, splitResult: null, decisionId: null, openChoice: false, choicePayload: null }
+    }
+
+    const inDate = toBusinessDate(inAt)
+    const outDate = toBusinessDate(outAt)
+    if (outDate <= inDate) {
+      return { applied: false, source: defaultSource, splitResult: null, decisionId: null, openChoice: false, choicePayload: null }
+    }
+
+    // The entry-day cover is the only one §2.3 reads: a work cover crosses INTO the PH,
+    // the converted public_holiday cover crosses OUT of it (PD-349). A rest cover has
+    // nothing to subtract.
+    const crossing =
+      dayInput.roster.kind === 'public_holiday'
+        ? 'reverse'
+        : dayInput.roster.kind === 'work'
+          ? 'forward'
+          : null
+    if (crossing === null) {
+      return { applied: false, source: defaultSource, splitResult: null, decisionId: null, openChoice: false, choicePayload: null }
+    }
+
+    // Amman's local midnight after the entry day, as an instant. Jordan is UTC+03, the
+    // same fixed offset the phase-2/3 fixtures and their spans use.
+    const nextDate = addDays(inDate, 1)
+    const midnightInstant = new Date(`${nextDate}T00:00:00+03:00`)
+    const actual = firstPass.actualSeconds
+    const rawPhSeconds =
+      crossing === 'reverse'
+        ? Math.max(Math.min(outAt.getTime(), midnightInstant.getTime()) - inAt.getTime(), 0)
+        : Math.max(outAt.getTime() - Math.max(midnightInstant.getTime(), inAt.getTime()), 0)
+    const phSeconds = Math.floor(rawPhSeconds / 1000)
+    const nonPhSeconds = actual - phSeconds
+    if (phSeconds <= 0 || nonPhSeconds < 0) {
+      return { applied: false, source: defaultSource, splitResult: null, decisionId: null, openChoice: false, choicePayload: null }
+    }
+
+    const splitResult = secondPass.compute({
+      firstPass,
+      roster: {
+        kind: dayInput.roster.kind === 'public_holiday' ? 'public_holiday' : 'work',
+        seconds: dayInput.roster.seconds,
+      },
+      phSeconds,
+      nonPhSeconds,
+      defaultSource,
+      multipliers,
+    }) as MidnightSplitResultShape
+
+    const currentDecision = await currentDecisionId(tx, record.id)
+    const chosen = currentDecision?.chosen_source ?? defaultSource
+    const payload = secondPass.buildChoicePayload(splitResult)
+    // The queue item carries the choice payload in BOTH vocabularies: the snake_case
+    // keys `midnight-decision.service.ts` reads back, and the camelCase shape T05's
+    // `buildChoicePayload` produces for the renderer. The decision schema is
+    // non-strict, so the extra members are inert.
+    const choiceEvidence: Record<string, unknown> = {
+      first_pass: payload.firstPass,
+      computed_overtime_first: payload.computedOvertimeFirst,
+      computed_basic_first: payload.computedBasicFirst,
+      weighted_hours_delta: payload.weightedHoursDelta,
+      default_source: payload.defaultSource,
+      firstPass: payload.firstPass,
+      computedOvertimeFirst: payload.computedOvertimeFirst,
+      computedBasicFirst: payload.computedBasicFirst,
+      weightedHoursDelta: payload.weightedHoursDelta,
+      defaultSource: payload.defaultSource,
+    }
+
+    return {
+      applied: true,
+      source: chosen,
+      splitResult,
+      decisionId: currentDecision?.id ?? null,
+      openChoice: currentDecision === null,
+      choicePayload: choiceEvidence,
+    }
+  }
+
+}
+
+/* ─────────────────────────────────────────────────────────────────────── helpers */
+
+/** Opens the `unauthorised_overtime` item for one record's uncovered overtime (spec §2.4). */
+async function openUnauthorisedOvertime(
+  tx: Tx,
+  legalEntityId: string,
+  record: AttendanceRow,
+  authorisation: AuthorisationSplitShape,
+): Promise<number> {
+  const code = await legalEntityCodeById(tx, legalEntityId)
+  const sla = await queueItemSlaFor(tx, code, 'unauthorised_overtime')
+  return raiseQueueItems(
+    tx,
+    [
+      {
+        kind: 'unauthorised_overtime',
+        subjectRef: {
+          employment_contract_id: record.employment_contract_id,
+          entry_date: record.entry_date,
+        },
+        evidence: {
+          attendance_record_id: record.id,
+          unauthorised_seconds: authorisation.unauthorisedSeconds,
+          authorised_seconds: authorisation.authorisedSeconds,
+          policy: authorisation.policy,
+          policy_note: authorisation.policyNote,
+          authorization_id: authorisation.authorisationId,
+        },
+        personId: record.person_id,
+        siteId: record.site_id,
+        departmentId: record.department_id,
+        period: record.entry_date.slice(0, 7),
+        legalEntityId,
+      },
+    ],
+    () => sla,
+  )
+}
+
+/** Opens the mandatory per-occurrence `midnight_ph_choice` item (spec §2.3). */
+async function openMidnightChoice(
+  tx: Tx,
+  legalEntityId: string,
+  record: AttendanceRow,
+  payload: Record<string, unknown> | null,
+): Promise<number> {
+  if (payload === null) return 0
+  const code = await legalEntityCodeById(tx, legalEntityId)
+  const sla = await queueItemSlaFor(tx, code, 'midnight_ph_choice')
+  return raiseQueueItems(
+    tx,
+    [
+      {
+        kind: 'midnight_ph_choice',
+        subjectRef: { attendance_record_id: record.id },
+        evidence: payload,
+        personId: record.person_id,
+        siteId: record.site_id,
+        departmentId: record.department_id,
+        period: record.entry_date.slice(0, 7),
+        legalEntityId,
+        severity: 'critical',
+      },
+    ],
+    () => sla,
+  )
+}
+
+/** The rule-targeting subject for one contract-day (PD-238: every contract-grain fact). */
+async function buildSubject(record: AttendanceRow): Promise<TargetingSubject> {
+  const legalEntity = await inTransaction((tx) => legalEntityCodeById(tx, record.legal_entity_id))
+  return {
+    legal_entity: legalEntity,
+    client: record.client_id ?? undefined,
+    site: record.site_id,
+    department: record.department_id ?? undefined,
+    contract_type: record.contract_type_id ?? undefined,
+    attendance_type: record.attendance_type,
+    job_title: record.job_title_id ?? undefined,
+    grade: record.grade_id ?? undefined,
+    person_id: record.person_id,
+    tags: [],
+    date: record.entry_date,
+  }
+}
+
+/**
+ * A runner-local serialized `ExplainableResolver`. T07's multiplier pass resolves four
+ * kinds with `Promise.all`; on an ambient transaction all four would share one
+ * `PoolClient` and `pg` refuses concurrent queries on it. The wrapper chains the calls
+ * onto one tail promise, so the SAME resolver semantics run strictly sequentially
+ * without leaving the transaction (which would lose the run's snapshot/atomicity).
+ */
+function createSerializedResolver(inner: ExplainableResolver): ExplainableResolver {
+  let tail: Promise<unknown> = Promise.resolve()
+  return {
+    resolve(kind, subject, date): Promise<ExplainableResolution> {
+      const result = tail.then(() => inner.resolve(kind, subject, date))
+      tail = result.then(
+        () => undefined,
+        () => undefined,
+      )
+      return result
+    },
+  }
+}
+
+function resolvedScopeRef(selection: RunSelection, legalEntityId: string): string {
+  return selection.scopeKind === 'legal_entity' ? legalEntityId : selection.scopeRef
+}
+
+function selectedDistribution(
+  splitResult: MidnightSplitResultShape | null,
+  source: MidnightSplitSource,
+): BucketDistribution {
+  if (splitResult === null) {
+    throw new Error('classification runner: a midnight split was applied without a result')
+  }
+  return source === 'overtime_first' ? splitResult.overtimeFirst : splitResult.basicFirst
+}
+
+function evidenceOf(resolution: ExplainableResolution): RuleEvidenceEntryShape {
+  const winner = resolution.matched.find((candidate) => candidate.won)
+  if (!winner) {
+    throw new Error(
+      `classification runner: the ${resolution.rule.kind} resolution returned no winning candidate`,
+    )
+  }
+  return {
+    winner: {
+      rule_id: resolution.rule.id,
+      kind: resolution.rule.kind,
+      scope: SCOPE_NAME_BY_LEVEL[resolution.rule.scopeLevel],
+      because: winner.because,
+    },
+    matched: resolution.matched.map((candidate) => ({
+      rule_id: candidate.ruleId,
+      scope: candidate.scope,
+      priority: candidate.priority,
+      because: candidate.because,
+      won: candidate.won,
+    })),
+    ruleSetVersion: requireVersion(resolution),
+  }
+}
+
+function requireVersion(resolution: ExplainableResolution): number {
+  const version = resolution.step.ruleSetVersion
+  if (version === undefined || !Number.isSafeInteger(version) || version <= 0) {
+    throw new Error(
+      `classification runner: the ${resolution.rule.kind} resolution carried no usable ` +
+        'rule-set version (spec §2.10)',
+    )
+  }
+  return version
+}
+
+function assertEvidenceVersions(rules: RuleEvidenceShape, version: number): void {
+  for (const [kind, entry] of Object.entries(rules)) {
+    if (entry.ruleSetVersion !== version) {
+      throw new Error(
+        `classification runner: the ${kind} evidence ran against rule-set version ` +
+          `${entry.ruleSetVersion} but the row is version ${version}`,
+      )
+    }
+  }
+}
+
+function isSubjectHalt(error: unknown): boolean {
+  return (
+    error instanceof AmbiguousRuleResolution ||
+    error instanceof NoRuleResolves ||
+    error instanceof UnregisteredClassificationSourceError
+  )
+}
+
+function haltOf(personId: string, error: unknown): Record<string, unknown> {
+  const name = error instanceof Error ? error.name : 'Error'
+  const details =
+    error instanceof AmbiguousRuleResolution || error instanceof NoRuleResolves
+      ? (error.details as Record<string, unknown>)
+      : {}
+  const rules = Array.isArray(details.rules) ? details.rules : []
+  return { subject: personId, code: name, rules }
+}
+
+/** The run counters for a synchronous reclassify the period lock declined (spec §2.9). */
+function lockedCounters(): RunCounters {
+  return {
+    recordCount: 1,
+    changedCount: 0,
+    unchangedCount: 0,
+    haltedCount: 0,
+    lockedSkipped: 1,
+    queueOpened: 0,
+  }
+}
+
+/** The 409 the synchronous path returns for a locked contract-day (spec §2.9, §4). */
+class LockedPeriodError extends DomainError {}
+
+function lockedPeriodError(record: AttendanceRow): LockedPeriodError {
+  return new LockedPeriodError({
+    code: DOMAIN_ERROR_CODES.DatedRowStarted,
+    status: 409,
+    messageAr: `الفترة المحاسبية للعقد ${record.employment_contract_id} في ${record.entry_date} مقفلة`,
+    messageEn:
+      `the period covering contract ${record.employment_contract_id} on ${record.entry_date} ` +
+      'is locked — the record is not reclassified',
+    details: {
+      attendance_record_id: record.id,
+      employment_contract_id: record.employment_contract_id,
+      entry_date: record.entry_date,
+    },
+  })
+}
+
+function isLockedPeriodError(error: unknown): boolean {
+  return error instanceof LockedPeriodError
+}
+
+function countersOf(outcome: ClassifyOutcome): RunCounters {
+  return {
+    recordCount: 1,
+    changedCount: outcome.unchanged ? 0 : 1,
+    unchangedCount: outcome.unchanged ? 1 : 0,
+    haltedCount: 0,
+    lockedSkipped: 0,
+    queueOpened: outcome.unchanged ? 0 : outcome.opened,
+  }
+}
+
+function instantString(value: string | undefined): string | null {
+  return value === undefined ? null : value
+}
+
+function addDays(date: string, days: number): string {
+  const at = new Date(`${date}T00:00:00Z`)
+  at.setUTCDate(at.getUTCDate() + days)
+  return at.toISOString().slice(0, 10)
+}
+
+/** The barrel's `ContinuityViolation` shape, declared locally (the barrel is not imported). */
+class ContinuityViolationShape extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'ContinuityViolation'
+  }
+}
+
+async function resolveCallerLegalEntity(
+  tx: Tx,
+  ctx: WriteContext & { legalEntityId?: string },
+): Promise<string> {
+  const supplied = (ctx as { legalEntityId?: string }).legalEntityId
+  if (typeof supplied === 'string' && supplied.length > 0) return supplied
+  const { rows } = await tx.query<{ legal_entity_id: string }>(
+    'SELECT default_legal_entity_id() AS legal_entity_id',
+  )
+  const fallback = rows[0]?.legal_entity_id
+  if (!fallback) throw new Error('classification runner: default_legal_entity_id() returned no row')
+  return fallback
+}
+
+const RECORD_COLUMNS = `
+  ar.id, ar.person_id, ar.employment_contract_id, ar.site_id, ar.department_id,
+  to_char(ar.entry_date, 'YYYY-MM-DD') AS entry_date, ar.payable_seconds, ar.source_flag,
+  ar.status, ar.out_of_roster, ar.times_unknown, ar.manual_in_at, ar.manual_out_at,
+  ec.legal_entity_id, ec.attendance_type, ec.job_title_id, ec.grade_id, ec.contract_type_id,
+  ec.work_package_id, ec.overtime_eligible, s.client_id,
+  pp.in_at AS punch_in_at, pp.out_at AS punch_out_at
+`
+
+const RECORD_JOINS = `
+  FROM attendance_record ar
+  JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+  LEFT JOIN site s ON s.id = ar.site_id
+  LEFT JOIN LATERAL (
+    SELECT MIN(p.in_at) AS in_at, MAX(p.out_at) AS out_at
+      FROM punch_pair p
+     WHERE p.person_id = ar.person_id
+       AND p.employment_contract_id = ar.employment_contract_id
+       AND p.entry_date = ar.entry_date
+  ) pp ON TRUE
+`
+
+async function loadOneRecord(
+  tx: Tx,
+  legalEntityId: string,
+  attendanceRecordId: string,
+): Promise<AttendanceRow> {
+  const { rows } = await tx.query<AttendanceRow>(
+    `SELECT ${RECORD_COLUMNS} ${RECORD_JOINS}
+      WHERE ar.id = $1 AND ec.legal_entity_id = $2`,
+    [attendanceRecordId, legalEntityId],
+  )
+  const row = rows[0]
+  if (!row) {
+    throw new Error(
+      `classification runner: no attendance_record ${attendanceRecordId} in legal_entity ${legalEntityId}`,
+    )
+  }
+  return row
+}
+
+/**
+ * The EXACT scope × period slice a run processes (spec §2.9). The scope predicate is
+ * mandatory; the trigger's own date window / exact dates / relation filters are ANDed
+ * on top, so a roster edit reclassifies only the touched contract-dates and a holiday
+ * change only the affected contracts' dates.
+ */
+async function loadScopeRecords(
+  tx: Tx,
+  legalEntityId: string,
+  selection: RunSelection,
+): Promise<AttendanceRow[]> {
+  const { rows } = await tx.query<AttendanceRow>(
+    `SELECT ${RECORD_COLUMNS} ${RECORD_JOINS}
+      WHERE ec.legal_entity_id = $1
+        AND to_char(ar.entry_date, 'YYYY-MM') = $2
+        AND (
+          ($3 = 'department' AND ar.department_id = $4)
+          OR ($3 = 'site' AND ar.site_id = $4)
+          OR ($3 = 'person' AND ar.person_id = $4)
+          OR ($3 = 'contract' AND ar.employment_contract_id = $4)
+          OR ($3 = 'record' AND ar.id = $4)
+          OR ($3 = 'legal_entity')
+        )
+        AND ($5::date IS NULL OR ar.entry_date >= $5::date)
+        AND ($6::date IS NULL OR ar.entry_date <= $6::date)
+        AND ($7::date[] IS NULL OR ar.entry_date = ANY($7::date[]))
+        AND ($8::text[] IS NULL OR ar.employment_contract_id = ANY($8::text[]))
+        AND ($9::text IS NULL OR ec.work_package_id = $9)
+        AND (
+          $10::text IS NULL
+          OR EXISTS (
+            SELECT 1
+              FROM site s2
+              JOIN commercial_contract cc ON cc.client_id = s2.client_id
+             WHERE s2.id = ec.site_id AND cc.id = $10
+               AND s2.legal_entity_id = $1 AND cc.legal_entity_id = $1
+          )
+        )
+        AND (
+          $11::text IS NULL
+          OR EXISTS (
+            SELECT 1
+              FROM holiday h
+              JOIN holiday_calendar hc ON hc.id = h.calendar_id
+             WHERE h.calendar_id = $11::text AND h.date = ar.entry_date
+               AND hc.legal_entity_id = $1
+          )
+        )
+      ORDER BY ar.entry_date, ar.employment_contract_id, ar.id`,
+    [
+      legalEntityId,
+      selection.period,
+      selection.scopeKind,
+      selection.scopeRef,
+      selection.fromDate ?? null,
+      selection.toDate ?? null,
+      selection.dates === undefined ? null : [...selection.dates],
+      selection.contractIds === undefined ? null : [...selection.contractIds],
+      selection.workPackageId ?? null,
+      selection.commercialContractId ?? null,
+      selection.holidayCalendarId ?? null,
+    ],
+  )
+  return rows
+}
+
+async function resolveActiveRuleSet(
+  tx: Tx,
+  legalEntityId: string,
+  date: string,
+): Promise<{ id: string }> {
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT id FROM rule_set
+      WHERE legal_entity_id = $1 AND kind = 'system' AND status = 'active'
+        AND effective_from <= $2::date AND (effective_to IS NULL OR $2::date < effective_to)
+      LIMIT 1`,
+    [legalEntityId, date],
+  )
+  const row = rows[0]
+  if (!row) {
+    throw new Error(
+      `classification runner: no active system rule set for legal_entity ${legalEntityId} on ${date} ` +
+        '— classification cannot resolve a rule set or reference one (spec §2.9)',
+    )
+  }
+  return row
+}
+
+/**
+ * Validates a payroll's explicit `rule_snapshot_id` (spec §2.9): the exact `rule_set` must
+ * belong to the CALLER's legal entity, be `kind = 'system'`, and be a usable immutable
+ * snapshot — `active` or `superseded`, never a draft, dry-run-ready, retired or
+ * site-profile set. The snapshot resolver is then authoritative for the record's date.
+ */
+async function validateRuleSnapshot(
+  tx: Tx,
+  legalEntityId: string,
+  ruleSnapshotId: string,
+): Promise<{ id: string }> {
+  if (typeof ruleSnapshotId !== 'string' || ruleSnapshotId.length === 0) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'معرّف لقطة القواعد مطلوب',
+      messageEn: 'rule_snapshot_id must be a nonempty rule set id',
+      details: { legal_entity_id: legalEntityId },
+    })
+  }
+  const { rows } = await tx.query<{ id: string; kind: string; status: string }>(
+    `SELECT id, kind, status FROM rule_set WHERE id = $1 AND legal_entity_id = $2`,
+    [ruleSnapshotId, legalEntityId],
+  )
+  const row = rows[0]
+  if (!row) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'لقطة القواعد غير موجودة في الكيان القانوني نفسه',
+      messageEn:
+        `rule_set ${ruleSnapshotId} does not exist in legal_entity ${legalEntityId} — a payroll ` +
+        'run may only snapshot its own entity’s rules (spec §2.9)',
+      details: { rule_snapshot_id: ruleSnapshotId, legal_entity_id: legalEntityId },
+    })
+  }
+  if (row.kind !== 'system') {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'لقطة القواعد يجب أن تكون من نوع النظام',
+      messageEn:
+        `rule_set ${ruleSnapshotId} is kind '${row.kind}', not 'system' — a site profile is ` +
+        'configuration, not a payroll snapshot (spec §2.9)',
+      details: { rule_snapshot_id: ruleSnapshotId, kind: row.kind },
+    })
+  }
+  if (row.status !== 'active' && row.status !== 'superseded') {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'لقطة القواعد يجب أن تكون فعّالة أو مستبدلة',
+      messageEn:
+        `rule_set ${ruleSnapshotId} is '${row.status}' — a payroll snapshot must be an ` +
+        'activated, immutable rule set (active or superseded), spec §2.9',
+      details: { rule_snapshot_id: ruleSnapshotId, status: row.status },
+    })
+  }
+  return { id: row.id }
+}
+
+type InsertRunInput = {
+  runId: string
+  legalEntityId: string
+  triggerKind: ClassificationRunTriggerKind
+  scopeKind: ClassificationRunScopeKind
+  scopeRef: string
+  period: string
+  ruleSetId: string
+  actorId: string
+}
+
+async function insertRun(tx: Tx, input: InsertRunInput): Promise<void> {
+  await tx.query(
+    `INSERT INTO classification_run
+       (id, legal_entity_id, scope_kind, scope_ref, period, trigger_kind, triggered_by, status,
+        rule_set_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, 'running', $8)`,
+    [
+      input.runId,
+      input.legalEntityId,
+      input.scopeKind,
+      input.scopeRef,
+      input.period,
+      input.triggerKind,
+      input.actorId,
+      input.ruleSetId,
+    ],
+  )
+}
+
+async function finishRun(
+  tx: Tx,
+  runId: string,
+  counters: RunCounters,
+  halts: unknown[],
+): Promise<void> {
+  await tx.query(
+    `UPDATE classification_run
+        SET status = 'complete', finished_at = now(), record_count = $2, changed_count = $3,
+            unchanged_count = $4, halted_count = $5, halts = $6::jsonb,
+            queue_items_opened = $7, locked_skipped = $8
+      WHERE id = $1`,
+    [
+      runId,
+      counters.recordCount,
+      counters.changedCount,
+      counters.unchangedCount,
+      counters.haltedCount,
+      JSON.stringify(halts),
+      counters.queueOpened,
+      counters.lockedSkipped,
+    ],
+  )
+}
+
+async function failRun(tx: Tx, runId: string): Promise<void> {
+  await tx.query(
+    `UPDATE classification_run SET status = 'failed', finished_at = now() WHERE id = $1`,
+    [runId],
+  )
+}
+
+async function loadRosterSource(
+  tx: Tx,
+  contractId: string,
+  date: string,
+): Promise<RosterSourceRefShape | null> {
+  const override = await tx.query<{ id: string }>(
+    `SELECT id FROM transition_day_override
+      WHERE employment_contract_id = $1 AND date = $2::date
+      LIMIT 1`,
+    [contractId, date],
+  )
+  if (override.rows[0]) {
+    return { kind: 'transition_day_override', id: override.rows[0].id }
+  }
+  const pattern = await tx.query<{ roster_pattern_id: string }>(
+    `SELECT pa.roster_pattern_id
+       FROM pattern_assignment pa
+       JOIN pattern_day pd ON pd.roster_pattern_id = pa.roster_pattern_id AND pd.date = $2::date
+      WHERE pa.employment_contract_id = $1
+        AND pa.valid_from <= $2::date
+        AND (pa.valid_to IS NULL OR $2::date < pa.valid_to)
+      LIMIT 1`,
+    [contractId, date],
+  )
+  const row = pattern.rows[0]
+  if (!row) return null
+  // `pattern_day` has no surrogate key (its PK is `(roster_pattern_id, date)`); the
+  // trace's source ref names the pattern and the day it covered.
+  return { kind: 'pattern_day', id: `${row.roster_pattern_id}@${date}` }
+}
+
+async function currentDecisionId(
+  tx: Tx,
+  attendanceRecordId: string,
+): Promise<{ id: string; chosen_source: MidnightSplitSource } | null> {
+  const { rows } = await tx.query<{ id: string; chosen_source: MidnightSplitSource }>(
+    `SELECT d.id, d.chosen_source
+       FROM midnight_ph_decision d
+       JOIN day_classification dc ON dc.id = d.day_classification_id
+      WHERE dc.attendance_record_id = $1 AND d.superseded_at IS NULL
+      LIMIT 1`,
+    [attendanceRecordId],
+  )
+  return rows[0] ?? null
+}
+
+async function lockDayRow(
+  tx: Tx,
+  legalEntityId: string,
+  attendanceRecordId: string,
+): Promise<DayRow | null> {
+  const { rows } = await tx.query<DayRow>(
+    `SELECT ${DAY_COLUMNS} FROM day_classification
+      WHERE attendance_record_id = $1 AND legal_entity_id = $2
+      FOR UPDATE`,
+    [attendanceRecordId, legalEntityId],
+  )
+  return rows[0] ?? null
+}
+
+type BuildDayRowInput = {
+  id: string
+  legalEntityId: string
+  record: AttendanceRow
+  dayInput: Awaited<ReturnType<typeof buildDayInput>>
+  finalBuckets: BucketDistribution
+  authorisation: AuthorisationSplitShape
+  sourceParams: { source: ClassificationSourceKey }
+  standardDayApplied: boolean
+  midnight: { applied: boolean; source: MidnightSplitSource; decisionId: string | null }
+  ruleSetId: string
+  ruleSetVersion: number
+  multipliers: ResolvedMultipliers
+  qualifiesAsWorkedDay: boolean
+  inputHash: string
+  runId: string
+  traceId: string | null
+}
+
+function buildDayRow(input: BuildDayRowInput): DayClassificationRow {
+  const { dayInput, finalBuckets, authorisation, record, midnight } = input
+  return {
+    id: input.id,
+    legal_entity_id: input.legalEntityId,
+    attendance_record_id: record.id,
+    employment_contract_id: record.employment_contract_id,
+    person_id: record.person_id,
+    entry_date: record.entry_date,
+    roster_seconds: dayInput.roster === null ? null : dayInput.roster.seconds,
+    roster_day_kind: dayInput.roster === null ? 'unassigned' : dayInput.roster.kind,
+    actual_seconds: dayInput.actualSeconds,
+    basic_seconds: finalBuckets.basic,
+    overtime_seconds: finalBuckets.overtime,
+    rest_day_seconds: finalBuckets.restDay,
+    holiday_seconds: finalBuckets.holiday,
+    ph_allowance_seconds: finalBuckets.phAllowance,
+    authorised_overtime_seconds: authorisation.authorisedSeconds,
+    unauthorised_overtime_seconds: authorisation.unauthorisedSeconds,
+    midnight_split_applied: midnight.applied,
+    midnight_split_source: midnight.applied ? midnight.source : null,
+    rule_set_id: input.ruleSetId,
+    rule_set_version: input.ruleSetVersion,
+    trace_id: input.traceId,
+    classification_source: input.sourceParams.source,
+    standard_day_applied: input.standardDayApplied,
+    qualifies_as_worked_day: input.qualifiesAsWorkedDay,
+    resolved_multipliers: input.multipliers,
+    midnight_decision_id: midnight.applied ? midnight.decisionId : null,
+    input_hash: input.inputHash,
+    computed_at: new Date().toISOString(),
+    computed_by_run_id: input.runId,
+  }
+}
+
+function valuesOf(row: DayClassificationRow): unknown[] {
+  return [
+    row.id,
+    row.legal_entity_id,
+    row.attendance_record_id,
+    row.employment_contract_id,
+    row.person_id,
+    row.entry_date,
+    row.roster_seconds,
+    row.roster_day_kind,
+    row.actual_seconds,
+    row.basic_seconds,
+    row.overtime_seconds,
+    row.rest_day_seconds,
+    row.holiday_seconds,
+    row.ph_allowance_seconds,
+    row.authorised_overtime_seconds,
+    row.unauthorised_overtime_seconds,
+    row.midnight_split_applied,
+    row.midnight_split_source,
+    row.rule_set_id,
+    row.rule_set_version,
+    row.trace_id,
+    row.classification_source,
+    row.standard_day_applied,
+    row.qualifies_as_worked_day,
+    JSON.stringify(row.resolved_multipliers),
+    row.midnight_decision_id,
+    row.input_hash,
+    row.computed_by_run_id,
+  ]
+}
+
+function mapDayRow(row: DayRow): DayClassificationRow {
+  return dayClassificationRowSchema.parse({
+    id: row.id,
+    legal_entity_id: row.legal_entity_id,
+    attendance_record_id: row.attendance_record_id,
+    employment_contract_id: row.employment_contract_id,
+    person_id: row.person_id,
+    entry_date: row.entry_date,
+    roster_seconds: row.roster_seconds,
+    roster_day_kind: row.roster_day_kind,
+    actual_seconds: row.actual_seconds,
+    basic_seconds: row.basic_seconds,
+    overtime_seconds: row.overtime_seconds,
+    rest_day_seconds: row.rest_day_seconds,
+    holiday_seconds: row.holiday_seconds,
+    ph_allowance_seconds: row.ph_allowance_seconds,
+    authorised_overtime_seconds: row.authorised_overtime_seconds,
+    unauthorised_overtime_seconds: row.unauthorised_overtime_seconds,
+    midnight_split_applied: row.midnight_split_applied,
+    midnight_split_source: row.midnight_split_source,
+    rule_set_id: row.rule_set_id,
+    rule_set_version: row.rule_set_version,
+    trace_id: row.trace_id,
+    classification_source: row.classification_source,
+    standard_day_applied: row.standard_day_applied,
+    qualifies_as_worked_day: row.qualifies_as_worked_day,
+    resolved_multipliers: row.resolved_multipliers,
+    midnight_decision_id: row.midnight_decision_id,
+    input_hash: row.input_hash,
+    computed_at: row.computed_at.toISOString(),
+    computed_by_run_id: row.computed_by_run_id,
+  })
+}

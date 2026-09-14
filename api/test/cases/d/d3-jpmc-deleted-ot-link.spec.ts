@@ -13,6 +13,7 @@ import {
   seedPatternFixture,
   type DaySpec,
 } from '../../fixtures/p2/index.js'
+import { seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
 import { GRID_JPMC_SHADEEH, dayBucketSums, type GridRow } from '../../fixtures/p4/index.js'
 
@@ -119,6 +120,10 @@ describe('D3 · the seven deleted-link rows hold 385.5 h of engine overtime', ()
 
   it('a department-scope run classifies the seven subjects to 385.5 h overtime', async () => {
     const org = await seedOrgFixture()
+    await seedAttendanceRuleLayer()
+    await ownerPool().query(
+      `UPDATE rule_set SET effective_from = '2026-01-01' WHERE kind = 'system' AND status = 'active'`,
+    )
     const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
     const dropped = droppedRows()
     const records: RecordTuple[] = []

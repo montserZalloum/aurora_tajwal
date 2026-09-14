@@ -89,7 +89,7 @@ async function seedHaltWorld(): Promise<World> {
   })
 
   await seedRuleTemplates()
-  const legalEntityTarget = { all: [{ attr: 'legal_entity' as const, op: 'eq' as const, value: org.legalEntityId }] }
+  const legalEntityTarget = { all: [{ attr: 'legal_entity' as const, op: 'eq' as const, value: 'TAJWAL' }] }
   const { id } = await seedDraftRuleSet({
     id: 'RS-P4-HALT',
     name: 'p4 halt by tie',

@@ -26,40 +26,18 @@ import type {
   PersonDayClassificationInput,
 } from '../../../src/operations/classification/index.js'
 import {
-  createClassificationRunner,
   createClassificationTriggerDispatcher,
   NeverLocked,
 } from '../../../src/operations/classification/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 
 /**
- * P4-FIX-02's focused proof that every seam P4-T03's red suite reaches through the
- * classification barrel is CALLABLE, type-safe and throws `owedBy` naming its EXACT
- * owner — the red ORCHESTRATION §2.5 A asks for («an `owedBy()` throw»), never a
- * `404`, a fixture error or an uncollectable suite.
- *
- * This is deliberately NOT the P4-T03 suite: it exercises the seam contract only,
- * not the behaviour each owner will implement. It exists because a TypeScript
- * annotation cannot assert a throw message.
+ * P4-FIX-02's throwing-seam controls for the P4-T09 runner and trigger dispatcher were
+ * RETIRED when P4-T09 landed them (the P4-T08 retirement of
+ * `PersonDayClassificationService` is the precedent): a factory that now returns a
+ * working service cannot also be asserted to throw. The compile-time contract blocks
+ * below remain — they are what the seam review still guards.
  */
-const SEAMS: ReadonlyArray<[service: string, factory: () => unknown, task: string]> = [
-  [
-    'ClassificationRunner',
-    () => createClassificationRunner({ periodLock: new NeverLocked() }),
-    'P4-T09',
-  ],
-  ['ClassificationTriggerDispatcher', createClassificationTriggerDispatcher, 'P4-T09'],
-]
-
-describe('P4-FIX-02 · classification seams throw owedBy naming their owner', () => {
-  for (const [service, factory, task] of SEAMS) {
-    it(`${service} names ${task}`, () => {
-      expect(() => factory(), service).toThrow(
-        `${service} is not implemented yet — ${task} owes it`,
-      )
-    })
-  }
-})
 
 /**
  * P4-FIX-02 review fixes, asserted by the compiler (the api `tsconfig.json` includes
@@ -393,11 +371,5 @@ describe('P4-FIX-04 · the resolver/runner/trigger seams are complete and closed
       midnightTrigger,
       badMidnight,
     ]).toBeDefined()
-  })
-
-  it('names the exact P4-T09 owner for the trigger dispatcher', () => {
-    expect(() => createClassificationTriggerDispatcher(), 'ClassificationTriggerDispatcher').toThrow(
-      'ClassificationTriggerDispatcher is not implemented yet — P4-T09 owes it',
-    )
   })
 })

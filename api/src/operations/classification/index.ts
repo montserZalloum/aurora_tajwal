@@ -35,10 +35,12 @@ import { buildMidnightPhDecisionService } from './midnight-decision.service.js'
 import { buildMultiplierResolver } from './multipliers.js'
 import { owedBy } from './not-implemented.js'
 import { buildPersonDayClassificationService } from './person-day.js'
+import { buildClassificationRunner } from './runner.js'
 import { buildMidnightPhSecondPass } from './second-pass-midnight-ph.js'
 import { buildClassificationSourceRegistry } from './sources/index.js'
 import { buildAuthorisationSplitService } from './third-pass-authorisation.js'
 import { buildClassificationTraceBuilder } from './trace-builder.js'
+import { buildClassificationTriggerDispatcher } from './triggers.js'
 
 /**
  * operations/classification — the module's PUBLIC API (PRD §2.3, CONVENTIONS §1,
@@ -501,13 +503,26 @@ export class NeverLocked implements PeriodLock {
  * trace), halts SUBJECTS never the run (`AmbiguousRuleResolution` /
  * `NoRuleResolves` land in `halts` with both rule ids), and honours the
  * `PeriodLock`. `reclassify` is the synchronous single-record path the phase-3
- * grid edit calls in-process (< 300 ms, spec §7) — the one phase 5's payroll
- * run also drives inside its own transaction, with ITS rule snapshot; the
- * snapshot-id entry point is T09's to add when that call site exists.
+ * grid edit calls in-process (< 300 ms, spec §7). `runInTransaction` is the
+ * additive in-transaction entry point phase 5's payroll run drives with ITS own
+ * rule snapshot (see below).
  */
 export interface ClassificationRunner {
   run(query: RunClassificationQuery, ctx: WriteContext): Promise<RunClassificationResponse>
   reclassify(attendanceRecordId: string, ctx: WriteContext): Promise<ReclassifyResponse>
+  /**
+   * Phase 5's IN-TRANSACTION entry point (spec §2.9): re-run a scope × period against an
+   * explicit `rule_snapshot_id` from inside the caller's (payroll's) transaction. It
+   * requires an ambient transaction, never opens or commits its own, resolves all seven
+   * kinds from that exact snapshot set (not the active-by-date lookup), and records the
+   * snapshot id on the run, the day rows, the hashes and the traces. Additive: the
+   * ordinary `run`/`reclassify` paths are unchanged.
+   */
+  runInTransaction(
+    query: RunClassificationQuery,
+    ruleSnapshotId: string,
+    ctx: WriteContext,
+  ): Promise<RunClassificationResponse>
 }
 
 /**
@@ -684,20 +699,43 @@ export function createPersonDayClassificationService(): PersonDayClassificationS
   return buildPersonDayClassificationService()
 }
 
-/** T09 — the runner: jobs, triggers, idempotency, locks, the single-record path. */
+/**
+ * T09 — the runner: jobs, triggers, idempotency, locks, the single-record path.
+ *
+ * The phase's honest `PeriodLock` default is selected HERE, in the public factory, so
+ * the implementation can never be handed a lock that is absent by accident:
+ * `deps.periodLock ?? new NeverLocked()` (P4-FIX-04, spec §2.9).
+ */
 export function createClassificationRunner(
   deps: ClassificationRunnerDependencies = {},
 ): ClassificationRunner {
-  return owedBy('ClassificationRunner', 'P4-T09', deps)
+  return buildClassificationRunner({ periodLock: deps.periodLock ?? new NeverLocked() })
 }
 
 /**
- * T09 — the §2.9 trigger dispatcher `triggers.ts` calls. Throws until T09 lands; the
- * typed trigger union above is the subscription contract T09 implements against.
+ * T09 — the §2.9 trigger dispatcher `triggers.ts` implements against the closed union
+ * above. It builds its own runner with the same `NeverLocked` default (the dispatcher's
+ * own call sites supply no lock; phase 5's real lock arrives through a second phase-5
+ * registration).
  */
 export function createClassificationTriggerDispatcher(): ClassificationTriggerDispatcher {
-  return owedBy('ClassificationTriggerDispatcher', 'P4-T09')
+  return buildClassificationTriggerDispatcher(
+    buildClassificationRunner({ periodLock: new NeverLocked() }),
+  )
 }
+
+/**
+ * T09 — the pg-boss surface for the asynchronous `POST /classification/run`: the queue
+ * name and the worker registration. T10's controller enqueues the payload; the boot
+ * sequence calls `registerClassificationRunJob(boss)` with the phase's runner. The
+ * synchronous `reclassify` needs none of this (spec §7's < 300 ms in-process path).
+ */
+export {
+  CLASSIFICATION_RUN_QUEUE,
+  handleClassificationRunJob,
+  registerClassificationRunJob,
+} from './run.job.js'
+export type { ClassificationRunJobData } from './run.job.js'
 
 /** T10 — the server-side summary over the full set. */
 export function createClassificationSummaryService(): ClassificationSummaryService {

@@ -9,6 +9,7 @@ import {
   seedPersonFixture,
 } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
+import { seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
 import { GRID_JPMC_SHADEEH, gridRowByName } from '../../fixtures/p4/index.js'
 
@@ -102,6 +103,10 @@ describe('D1 · Ahmad Akram’s July grid classifies to 240 h basic / 96 h overt
 
   it('a contract-scope run produces 240 h basic and 96 h overtime with every day summing', async () => {
     const org = await seedOrgFixture()
+    await seedAttendanceRuleLayer()
+    await ownerPool().query(
+      `UPDATE rule_set SET effective_from = '2026-01-01' WHERE kind = 'system' AND status = 'active'`,
+    )
     const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
     const person = await seedPersonFixture({ n: 1, nameAr: PERSON })
     const contract = await seedContractFixture({

@@ -9,7 +9,7 @@ import {
   seedPersonFixture,
 } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
-import { seedAttendanceMonthFixture } from '../../fixtures/p3/index.js'
+import { seedAttendanceMonthFixture, seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -55,6 +55,10 @@ const CTX: WriteContext = {
 describe('atwil-496h · two contracts of 8 h/day through the runner', () => {
   it('the runner writes 62 contract-day rows with 0 OT and 31 person-days with 8 h statutory OT', async () => {
     const org = await seedOrgFixture()
+    await seedAttendanceRuleLayer()
+    await ownerPool().query(
+      `UPDATE rule_set SET effective_from = '2026-01-01' WHERE kind = 'system' AND status = 'active'`,
+    )
     const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
     const person = await seedPersonFixture({ n: 1, nameAr: 'عتويل علي سالم' })
     const contractA = await seedContractFixture({
