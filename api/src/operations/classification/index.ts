@@ -19,6 +19,7 @@ import type {
   PersonDayClassificationRow,
   ReclassifyResponse,
   ResolvedMultipliers,
+  ResolvedRule,
   RunClassificationQuery,
   RunClassificationResponse,
   TargetingSubject,
@@ -277,14 +278,52 @@ export interface AuthorisationSplitService {
 
 /**
  * The resolved rules for one contract-day (spec §2.6): the `ot`, `rest_day` and
- * `ph` winners stored on `resolved_multipliers`, and the `qualifying_day` rule's
- * verdict. A multiplier `value` is a RATIO string, never a JOD amount (the
- * dinar-denominated rules are phase 5's); the qualifying flag is the rule's
- * comparison against the day's basic seconds.
+ * `ph` winners stored on `resolved_multipliers`, the `qualifying_day` rule's
+ * verdict, and the `qualifying_day` rule itself. A multiplier `value` is a RATIO
+ * string, never a JOD amount (the dinar-denominated rules are phase 5's); the
+ * qualifying flag is the rule's comparison against the day's basic seconds.
+ *
+ * `qualifyingDay` is carried as the existing `ResolvedRule` contract because the
+ * row stores only the boolean `qualifies_as_worked_day`: without the winner's
+ * `rule_id`, scope and `because`, the trace cannot name the rule that decided the
+ * flag (spec §2.10). P4-FIX-03 added it.
  */
 export type MultiplierResolution = {
   multipliers: ResolvedMultipliers
   qualifiesAsWorkedDay: boolean
+  qualifyingDay: ResolvedRule
+}
+
+/**
+ * Which phase-2 row supplied the day's roster cover (spec §2.1, §5.2.3): a
+ * `transition_day_override` is read FIRST, else the dated `pattern_day` covering
+ * the contract-day. `null` exactly when no pattern day covers the date — the
+ * unassigned case whose `roster_seconds` is null (PD-349); a `rest` cover is still
+ * a `pattern_day` carrying zero seconds, never null.
+ */
+export type RosterSourceRef = {
+  kind: 'pattern_day' | 'transition_day_override'
+  id: string
+}
+
+/**
+ * The source rows the trace's `from` strings name (spec §2.10). A
+ * `DayClassificationRow` stores each pass's RESULT but not always the row it read,
+ * so the builder is handed the references instead of inventing them:
+ *
+ *   - `attendanceRecordId` → `attendance_record#…` (a row exists, so never null);
+ *   - `rosterSource`       → `pattern_day#…` / `transition_day_override#…` (null
+ *                            only for an unassigned date — PD-349);
+ *   - `overtimeAuthorizationId` → `overtime_authorization#…` (null when no cover
+ *                            applied: `not_required`, a pre-gate date, or no cover).
+ *
+ * P4-FIX-03 added this surface; it is REQUIRED on `ClassificationTraceInput`, so the
+ * builder is always handed a subject for every `from` string §2.10 names.
+ */
+export type ClassificationTraceSources = {
+  attendanceRecordId: string
+  rosterSource: RosterSourceRef | null
+  overtimeAuthorizationId: string | null
 }
 
 /**
@@ -301,13 +340,26 @@ export interface MultiplierResolver {
   ): Promise<MultiplierResolution>
 }
 
-/** What the trace builder is handed: the landed row plus the passes it recorded. */
+/**
+ * What the trace builder is handed: the landed row plus the passes it recorded,
+ * and — since P4-FIX-03 — the source references and the `qualifying_day` evidence
+ * the row does not store. The inputs are the SUBJECTS of the trace (the rows each
+ * value was read from); the builder remains the only producer of the
+ * `ClassificationTraceStep[]` OUTPUT.
+ *
+ * `sources` and `qualifyingDay` are REQUIRED: the row lacks the roster/overtime
+ * source references and the qualifying rule, so a builder without them would have
+ * to invent a `from` value or drop a §2.10 rule step. T07/T09 are their producers,
+ * never a fixture pre-writing trace output.
+ */
 export type ClassificationTraceInput = {
   dayClassification: DayClassificationRow
   firstPass: FirstPassResult
   resolvedMultipliers: ResolvedMultipliers
   midnightSplit: MidnightPhSplitResult | null
   authorisation: AuthorisationSplit | null
+  sources: ClassificationTraceSources
+  qualifyingDay: ResolvedRule
 }
 
 /**
