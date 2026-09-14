@@ -32,10 +32,12 @@ import type { ExplainableResolver } from '../../kernel/rules/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { buildContinuityGuard } from './continuity-guard.js'
 import { buildMidnightPhDecisionService } from './midnight-decision.service.js'
+import { buildMultiplierResolver } from './multipliers.js'
 import { owedBy } from './not-implemented.js'
 import { buildMidnightPhSecondPass } from './second-pass-midnight-ph.js'
 import { buildClassificationSourceRegistry } from './sources/index.js'
 import { buildAuthorisationSplitService } from './third-pass-authorisation.js'
+import { buildClassificationTraceBuilder } from './trace-builder.js'
 
 /**
  * operations/classification — the module's PUBLIC API (PRD §2.3, CONVENTIONS §1,
@@ -668,12 +670,12 @@ export function createAuthorisationSplitService(): AuthorisationSplitService {
 
 /** T07 — the multiplier resolution. */
 export function createMultiplierResolver(): MultiplierResolver {
-  return owedBy('MultiplierResolver', 'P4-T07')
+  return buildMultiplierResolver()
 }
 
 /** T07 — the classification trace assembly. */
 export function createClassificationTraceBuilder(): ClassificationTraceBuilder {
-  return owedBy('ClassificationTraceBuilder', 'P4-T07')
+  return buildClassificationTraceBuilder()
 }
 
 /** T08 — the person-day layer. */

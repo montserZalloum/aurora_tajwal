@@ -27,9 +27,7 @@ import type {
 } from '../../../src/operations/classification/index.js'
 import {
   createClassificationRunner,
-  createClassificationTraceBuilder,
   createClassificationTriggerDispatcher,
-  createMultiplierResolver,
   createPersonDayClassificationService,
   NeverLocked,
 } from '../../../src/operations/classification/index.js'
@@ -46,8 +44,6 @@ import type { WriteContext } from '../../../src/platform/db/repository.js'
  * annotation cannot assert a throw message.
  */
 const SEAMS: ReadonlyArray<[service: string, factory: () => unknown, task: string]> = [
-  ['MultiplierResolver', createMultiplierResolver, 'P4-T07'],
-  ['ClassificationTraceBuilder', createClassificationTraceBuilder, 'P4-T07'],
   ['PersonDayClassificationService', createPersonDayClassificationService, 'P4-T08'],
   [
     'ClassificationRunner',

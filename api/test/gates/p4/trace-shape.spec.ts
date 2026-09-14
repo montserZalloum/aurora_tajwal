@@ -180,7 +180,7 @@ const AUTHORISATION: AuthorisationSplit = {
   authorisedSeconds: 1 * HOUR,
   unauthorisedSeconds: 1 * HOUR,
   policy: 'required',
-  policyNote: 'no_authorisation',
+  policyNote: 'ceiling_exhausted',
   authorisationId: AUTH_ID,
 }
 
@@ -201,13 +201,13 @@ function dayRow(world: World): DayClassificationRow {
     roster_seconds: 12 * HOUR,
     roster_day_kind: 'work',
     actual_seconds: 14 * HOUR,
-    basic_seconds: 8 * HOUR,
-    overtime_seconds: 0,
+    basic_seconds: 6 * HOUR,
+    overtime_seconds: 2 * HOUR,
     rest_day_seconds: 0,
     holiday_seconds: 6 * HOUR,
     ph_allowance_seconds: 0,
-    authorised_overtime_seconds: 0,
-    unauthorised_overtime_seconds: 0,
+    authorised_overtime_seconds: 1 * HOUR,
+    unauthorised_overtime_seconds: 1 * HOUR,
     midnight_split_applied: true,
     midnight_split_source: 'basic_first',
     rule_set_id: 'RS-P4-TRACE',
@@ -311,5 +311,28 @@ describe('trace-shape · the classification trace steps (spec §2.10, FIX-03/04 
     const output = steps.find((step) => step.kind === 'output')!
     expect(output.value).toBeDefined()
     expect(JSON.stringify(steps)).not.toMatch(/JOD|JD|دينار/)
+  })
+
+  it('accepts free-pool hours when threshold excess has no authorisation cover', async () => {
+    const world = await seedTraceWorld()
+    const input = inputFor(world)
+    input.authorisation = {
+      ...AUTHORISATION,
+      policy: 'required_above_threshold',
+      policyNote: 'no_authorisation',
+      authorisationId: null,
+    }
+    input.sources = { ...SOURCES, overtimeAuthorizationId: null }
+
+    const steps = createClassificationTraceBuilder().build(input)
+    const authorisation = steps.find((step) => step.kind === 'authorisation')
+
+    expect(authorisation).toMatchObject({
+      kind: 'authorisation',
+      from: 'no cover (policy=required_above_threshold, note=no_authorisation)',
+      value: String(HOUR),
+      unit: 's',
+    })
+    expect(authorisation?.expr).toContain('authorised=3600s; unauthorised=3600s')
   })
 })
