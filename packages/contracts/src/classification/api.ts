@@ -237,6 +237,13 @@ export const classificationRunRowSchema = z.strictObject({
   halts: z.array(z.unknown()),
   queue_items_opened: z.int().nonnegative(),
   queue_items_closed: z.int().nonnegative(),
+  /**
+   * Contract-days the run declined to reclassify because `PeriodLock.isLocked` held
+   * (spec §2.9, §4). `NeverLocked` keeps this 0 in phase 4; phase 5's `accounting_period`
+   * lock makes it real and routes each skipped change through فروقات. Mirrors 0404's
+   * `NOT NULL DEFAULT 0` non-negative column.
+   */
+  locked_skipped: z.int().nonnegative(),
 })
 export type ClassificationRunRow = z.infer<typeof classificationRunRowSchema>
 
