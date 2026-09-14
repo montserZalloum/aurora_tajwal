@@ -1,0 +1,143 @@
+import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Query, Req } from '@nestjs/common'
+import {
+  classificationSummaryQuerySchema,
+  decideMidnightPhInputSchema,
+  runClassificationQuerySchema,
+  type ClassificationRunRow,
+  type ClassificationSummaryQuery,
+  type ClassificationSummaryResponse,
+  type DecideMidnightPhInput,
+  type DecideMidnightPhResponse,
+  type RunClassificationQuery,
+  type RunClassificationResponse,
+} from '@tajwal/contracts'
+import type { HttpRequest } from '../../platform/http/http-request.js'
+import { RequirePermission } from '../../platform/http/permission.guard.js'
+import { requestScope } from '../../platform/http/session.guard.js'
+import { zodBody } from '../../platform/http/validation.pipe.js'
+import type { WriteContext } from '../../platform/db/repository.js'
+import { publishEvent } from '../../platform/sse.js'
+import {
+  createClassificationRunner,
+  createClassificationRunsQueryService,
+  createClassificationSummaryService,
+  createMidnightPhDecisionService,
+  type MidnightPhDecisionWriteContext,
+} from './index.js'
+
+/**
+ * `/api/classification` — the phase-4 spec §4 surface (P4-T10).
+ *
+ * FOUR routes, each gated by one of the module's two permissions (spec §7):
+ *
+ *   · `POST /run`                    — asynchronous in shape, synchronous in this phase:
+ *                                      it returns the strict `{run_id}` and publishes
+ *                                      progress (including the persisted `locked_skipped`)
+ *                                      on the phase-0 `/events` transport. `classification.run.execute`.
+ *   · `GET /summary`                 — the server-side totals over the full scope (INV-9). `classification.run.execute`.
+ *   · `GET /runs/{runId}`            — one run with its halts and counters. `classification.run.execute`.
+ *   · `POST /midnight-ph/{item}/decide` — reason-mandatory, sensitive, audited. `classification.midnight_ph.decide`.
+ *
+ * A FRESH SERVICE PER REQUEST, the attendance modules' own precedent: `createTestApp()`
+ * compiles the whole `AppModule` for every HTTP spec, so a factory resolved at
+ * construction time takes every one of them down at bootstrap if it is unfinished.
+ */
+@Controller('classification')
+export class ClassificationController {
+  @RequirePermission('classification.run.execute')
+  @Post('run')
+  @HttpCode(200) // spec §4: the POST opens a run and returns `{run_id}` — an existing-resource-style 200, not Nest's 201.
+  async run(
+    @Query(zodBody(runClassificationQuerySchema)) query: RunClassificationQuery,
+    @Req() request: HttpRequest,
+  ): Promise<RunClassificationResponse> {
+    const scope = requestScope(request)
+    const ctx = writeContextFor(request)
+
+    // Published BEFORE the runner executes, so a subscriber still sees progress when a
+    // later halt or defect stops the run — the bounded SSE contract cannot depend on a
+    // successful finish.
+    publishEvent({
+      type: 'classification.run.started',
+      scope_kind: query.scope,
+      scope_ref: query.ref,
+      period: query.period,
+    })
+
+    const result = await createClassificationRunner().run(query, ctx)
+
+    // The persisted run row is the summary source: `locked_skipped` and the halts are
+    // run-row facts (0404, P4-FIX-05), never re-derived here.
+    const run = await createClassificationRunsQueryService().get(scope, result.run_id)
+    publishEvent({
+      type: 'classification.run.completed',
+      run_id: result.run_id,
+      summary: run,
+    })
+
+    return result
+  }
+
+  @RequirePermission('classification.run.execute')
+  @Get('summary')
+  async summary(
+    @Query(zodBody(classificationSummaryQuerySchema)) query: ClassificationSummaryQuery,
+    @Req() request: HttpRequest,
+  ): Promise<ClassificationSummaryResponse> {
+    return createClassificationSummaryService().summary(requestScope(request), query)
+  }
+
+  @RequirePermission('classification.run.execute')
+  @Get('runs/:runId')
+  async runById(
+    @Param('runId') runId: string,
+    @Req() request: HttpRequest,
+  ): Promise<ClassificationRunRow> {
+    try {
+      return await createClassificationRunsQueryService().get(requestScope(request), runId)
+    } catch (error) {
+      // A run in another entity is the SAME does-not-exist a missing id is (the scoped
+      // read finds no row for either). Never a 403.
+      if (error instanceof Error && error.message.includes('does not exist')) {
+        throw new NotFoundException(error.message)
+      }
+      throw error
+    }
+  }
+
+  @RequirePermission('classification.midnight_ph.decide')
+  @Post('midnight-ph/:queueItemId/decide')
+  @HttpCode(200)
+  async decide(
+    @Param('queueItemId') queueItemId: string,
+    @Body(zodBody(decideMidnightPhInputSchema)) body: DecideMidnightPhInput,
+    @Req() request: HttpRequest,
+  ): Promise<DecideMidnightPhResponse> {
+    const scope = requestScope(request)
+    const ctx: MidnightPhDecisionWriteContext = {
+      ...writeContextFor(request),
+      legalEntityId: scope.principal.legalEntityId,
+    }
+    try {
+      return await createMidnightPhDecisionService().decide(queueItemId, body, ctx)
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('does not exist')) {
+        throw new NotFoundException(error.message)
+      }
+      throw error
+    }
+  }
+}
+
+/** The `WriteContext` every write uses, from the request's own session and request id. */
+function writeContextFor(request: HttpRequest): WriteContext & { legalEntityId: string } {
+  const scope = requestScope(request)
+  return {
+    actorId: scope.principal.userAccountId,
+    actorRole: scope.principal.roles[0] ?? '',
+    realm: scope.principal.realm,
+    requestId: request.requestId,
+    ip: request.ip,
+    legalEntityId: scope.principal.legalEntityId,
+  }
+}

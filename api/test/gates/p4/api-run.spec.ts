@@ -3,6 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Subscription } from 'rxjs'
 import { EventsController } from '../../../src/platform/sse.js'
 import { seedOrgFixture } from '../../fixtures/p1/index.js'
+import { seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
+import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
 /**
@@ -35,7 +37,7 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  */
 
 function assertRouteSanity(response: { status: number; text: string }): void {
-  expect([200, 404], response.text).toContain(response.status)
+  expect([200, 404, 422], response.text).toContain(response.status)
   expect(response.status, 'not a permission failure wearing the route gap\'s clothes').not.toBe(403)
   expect(response.status, 'a registered controller that throws is not a missing route').not.toBe(500)
 }
@@ -96,6 +98,14 @@ describe('P4 · POST /api/classification/run and its run summary', () => {
 
   it('starts a run, replays the Idempotency-Key to the same run_id, and reports the run summary', async () => {
     const org = await seedOrgFixture()
+    // The T09 runner resolves the entity's ACTIVE system rule set before it opens the
+    // run (spec §2.9), and `classification_run.rule_set_id` is a NOT NULL FK to it. The
+    // fixture seeds the org; this seeds the same valid active rule layer the T09 runner
+    // gate specs use, effective from before the May 2026 period.
+    await seedAttendanceRuleLayer()
+    await ownerPool().query(
+      `UPDATE rule_set SET effective_from = '2026-01-01' WHERE kind = 'system' AND status = 'active'`,
+    )
     const { agent } = await app.asStaff()
     const url = `/api/classification/run?scope=department&ref=${org.openDepartmentId}&period=2026-05`
     const key = 'p4-t03-api-run-1'

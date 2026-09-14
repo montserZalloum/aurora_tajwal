@@ -292,6 +292,7 @@ describe('the authorisation matrix is well formed', () => {
     // because it cannot be undone by editing anything — the correction is another flip.
     expect(SENSITIVE_PERMISSIONS.toSorted()).toEqual([
       'audit.override.approve',
+      'classification.midnight_ph.decide',
       'iam.external.offboard',
       'iam.role.set_field_visibility',
       'iam.users.grant_role',

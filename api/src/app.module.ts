@@ -19,6 +19,7 @@ import { AttendanceQueueModule } from './operations/attendance/attendance-queue.
 import { AttendanceAuthorisationModule } from './operations/attendance/attendance-authorisation.module.js'
 import { AttendanceGridModule } from './operations/attendance/attendance-grid.module.js'
 import { AttendanceDeviceModule } from './operations/attendance/attendance-device.module.js'
+import { ClassificationModule } from './operations/classification/classification.module.js'
 import { SyncModule } from './surfaces/sync/sync.module.js'
 import { LookupsModule } from './kernel/lookups/lookups.module.js'
 import { PriceListModule } from './kernel/org/price-list.module.js'
@@ -118,6 +119,7 @@ import { EventsController } from './platform/sse.js'
     AttendanceAuthorisationModule,
     AttendanceGridModule,
     AttendanceDeviceModule,
+    ClassificationModule,
     SyncModule,
   ],
   controllers: [

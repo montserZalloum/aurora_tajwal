@@ -5,6 +5,7 @@ import type {
   ClassificationSourceParameters,
   ClassificationSummaryQuery,
   ClassificationSummaryResponse,
+  ClassificationRunRow,
   ClassificationTraceStep,
   CoverageSubject,
   DayClassificationRow,
@@ -33,11 +34,14 @@ import type { WriteContext } from '../../platform/db/repository.js'
 import { buildContinuityGuard } from './continuity-guard.js'
 import { buildMidnightPhDecisionService } from './midnight-decision.service.js'
 import { buildMultiplierResolver } from './multipliers.js'
-import { owedBy } from './not-implemented.js'
 import { buildPersonDayClassificationService } from './person-day.js'
 import { buildClassificationRunner } from './runner.js'
 import { buildMidnightPhSecondPass } from './second-pass-midnight-ph.js'
 import { buildClassificationSourceRegistry } from './sources/index.js'
+import {
+  buildClassificationRunsQueryService,
+  buildClassificationSummaryService,
+} from './summary.query.js'
 import { buildAuthorisationSplitService } from './third-pass-authorisation.js'
 import { buildClassificationTraceBuilder } from './trace-builder.js'
 import { buildClassificationTriggerDispatcher } from './triggers.js'
@@ -643,6 +647,15 @@ export interface ClassificationSummaryService {
   ): Promise<ClassificationSummaryResponse>
 }
 
+/**
+ * `GET /classification/runs/{id}` (spec §4): one run with its halts and its
+ * `locked_skipped` counter (0404, P4-FIX-05). SCOPED by the caller's legal entity, so a
+ * foreign run id is the same `does-not-exist` a missing one is.
+ */
+export interface ClassificationRunsQueryService {
+  get(ctx: ScopeContext, runId: string): Promise<ClassificationRunRow>
+}
+
 /* ─────────────────────────────────────────────────────────────── the factories */
 //
 // One factory per owning task, throwing `owedBy` until the lane lands — the
@@ -737,7 +750,12 @@ export {
 } from './run.job.js'
 export type { ClassificationRunJobData } from './run.job.js'
 
-/** T10 — the server-side summary over the full set. */
+/** T10 — the server-side summary over the full set (INV-9). */
 export function createClassificationSummaryService(): ClassificationSummaryService {
-  return owedBy('ClassificationSummaryService', 'P4-T10')
+  return buildClassificationSummaryService()
+}
+
+/** T10 — the scoped single-run read behind `GET /classification/runs/{id}`. */
+export function createClassificationRunsQueryService(): ClassificationRunsQueryService {
+  return buildClassificationRunsQueryService()
 }

@@ -293,6 +293,12 @@ export const PERMISSIONS = [
   'attendance.signed_sheet.read',
   'attendance.sync_status.read',
   'attendance.metrics.read',
+
+  // classification — phase-4 spec §7 names exactly two: running a scope × period
+  // classification (and reading its summary/runs) and settling the mandatory midnight/PH
+  // choice. The decide code is sensitive (the reason is mandatory and the write is audited).
+  'classification.run.execute',
+  'classification.midnight_ph.decide',
 ] as const
 
 export type PermissionCode = (typeof PERMISSIONS)[number]
@@ -324,6 +330,11 @@ export const SENSITIVE_PERMISSIONS = [
   // cannot be undone by editing anything — the correction is another flip — and a change
   // of that shape with no reason recorded is one nobody can explain in the month it lands in.
   'rostering.flip.confirm',
+  // Phase 4. Settling the mandatory midnight/PH choice changes what a night of work is paid
+  // as (holiday vs overtime), cannot be undone by editing the decision — a correction is
+  // another queue item and a superseding row (PD-348) — and the spec makes the reason
+  // mandatory and the write audited. Running a classification is recomputable and excluded.
+  'classification.midnight_ph.decide',
 ] as const satisfies readonly PermissionCode[]
 
 export type PermissionExpectation = 'allow' | 'deny'
@@ -1349,6 +1360,22 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
     super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
     internal_auditor: A, data_entry: D,
+  },
+  // Phase 4, spec §7. Running a scope × period classification (and reading its summary and
+  // runs) is the recomputation engine payroll and the grid rely on: held by the roles that
+  // answer for the month rather than the field. The external rep and the entry roles never.
+  'classification.run.execute': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // The midnight/PH choice is reason-mandatory and audited (sensitive). HR joins payroll and
+  // the project management because the split is an employment-condition decision, not a
+  // field-capture one.
+  'classification.midnight_ph.decide': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
   },
 }
 
