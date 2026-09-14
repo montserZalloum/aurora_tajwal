@@ -30,7 +30,9 @@ import type {
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import type { ExplainableResolver } from '../../kernel/rules/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
+import { buildContinuityGuard } from './continuity-guard.js'
 import { owedBy } from './not-implemented.js'
+import { buildClassificationSourceRegistry } from './sources/index.js'
 
 /**
  * operations/classification — the module's PUBLIC API (PRD §2.3, CONVENTIONS §1,
@@ -603,12 +605,12 @@ export interface ClassificationSummaryService {
 
 /** T04 — the registry and the roster_comparison source behind it. */
 export function createClassificationSourceRegistry(): ClassificationSourceRegistry {
-  return owedBy('ClassificationSourceRegistry', 'P4-T04')
+  return buildClassificationSourceRegistry()
 }
 
 /** T04 — the guard every source's output passes before persist. */
 export function createContinuityGuard(): ContinuityGuard {
-  return owedBy('ContinuityGuard', 'P4-T04')
+  return buildContinuityGuard(ContinuityViolation)
 }
 
 /** T05 — the midnight/PH decision writer. */
