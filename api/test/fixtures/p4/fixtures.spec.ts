@@ -50,7 +50,7 @@ describe('p4 fixtures', () => {
     expect(GRID_PHOSPHATE_SHA256).toBe('08d9c75da9f04a5ecd231dba5bf93269c584e4bc0be9269e89a7337b789dca12')
     expect(GRID_GAS_SHA256).toBe('d618956577c1a3bf7c8db2ec8e9b8dc5f43fbed3adf7349e7b0b3e95c761bc19')
     expect(GRID_CEMENTRA_MAIN_SHA256).toBe('9a75dcdee162317df214968dfac162200d3bf116f781a3d538cde7aa3aebb192')
-    expect(PH_CROSSING_NIGHT_SHA256).toBe('51168ddb761502f7dbe9508f6059137b916941edcf04cfaf3b242b620366c70f')
+    expect(PH_CROSSING_NIGHT_SHA256).toBe('abc34ceff63757171b88cd123bd78220e145dc84a3470ac743d88509db3cec67')
     expect(STANDARD_DAY_COHORT_SHA256).toBe('7f707a38b9033ccf76273abfd2aa2a555f34ca72af1a7a8c062556c8d0ff0baf')
     expect(AUTHORISATION_CASES_SHA256).toBe('59c44bcc0ebd2fddc4900af38f94d525763bb22c39d4b38ab081fc4b5067f02c')
     expect(TOTALS_ONLY_DAY_SHA256).toBe('ad7bcea5152c0f665f0c12a9684bf4358d8495873ca79ad1ff40d2f19f2e833c')
@@ -223,27 +223,44 @@ describe('p4 fixtures', () => {
       }
     })
 
-    it('the PH-crossing night carries both pinned computations — and names the unpinned orientation', () => {
+    it('the PH-crossing night pins both orientations: forward bucket order and the reverse physical-segment split', () => {
       expect(PH_CROSSING_NIGHT.default_bucket_source).toBe('overtime_first') // DD-17
       expect(PH_CROSSING_NIGHT.cases.map((c) => c.key)).toEqual(['next_day_is_ph', 'entry_day_is_ph'])
-      const pinned = PH_CROSSING_NIGHT.cases[0]
+
+      const forward = PH_CROSSING_NIGHT.cases[0]
       // PRD §5.4.3: A = 14, R = 12, 6 h inside the PH ⇒ 8/0/6 and 6/2/6.
-      expect(pinned?.actual_hours).toBe(14)
-      expect(pinned?.roster_hours).toBe(12)
-      expect(pinned?.ph_seconds_inside).toBe(6 * 3600)
-      expect(pinned?.first_pass).toEqual({ basic_hours: 12, overtime_hours: 2, rest_day_hours: 0, holiday_hours: 0 })
-      expect(pinned?.expected?.overtime_first).toEqual({ basic_hours: 8, overtime_hours: 0, rest_day_hours: 0, holiday_hours: 6 })
-      expect(pinned?.expected?.basic_first).toEqual({ basic_hours: 6, overtime_hours: 2, rest_day_hours: 0, holiday_hours: 6 })
-      for (const dist of Object.values(pinned?.expected ?? {})) {
-        expect(dist.basic_hours + dist.overtime_hours + dist.rest_day_hours + dist.holiday_hours).toBe(14)
+      expect(forward?.actual_hours).toBe(14)
+      expect(forward?.roster_hours).toBe(12)
+      expect(forward?.ph_seconds_inside).toBe(6 * 3600)
+      expect(forward?.first_pass).toEqual({ basic_hours: 12, overtime_hours: 2, rest_day_hours: 0, holiday_hours: 0 })
+      expect(forward?.expected.overtime_first).toEqual({ basic_hours: 8, overtime_hours: 0, rest_day_hours: 0, holiday_hours: 6 })
+      expect(forward?.expected.basic_first).toEqual({ basic_hours: 6, overtime_hours: 2, rest_day_hours: 0, holiday_hours: 6 })
+
+      // P4-Q1 / PD-349: the entry day IS the PH and the shift crosses OUT. The PH
+      // pattern day was converted from a work day and carries R = 12, so the 8
+      // post-midnight non-PH hours classify as ordinary work against it and both
+      // bucket_source candidates coincide — the delta is zero, and the mandatory
+      // choice item is still opened (spec.md §2.3).
+      const reverse = PH_CROSSING_NIGHT.cases[1]
+      expect(reverse?.entry_day_kind).toBe('public_holiday')
+      expect(reverse?.roster_hours).toBe(12)
+      expect(reverse?.ph_seconds_inside).toBe(6 * 3600)
+      expect(reverse?.first_pass).toEqual({ basic_hours: 0, overtime_hours: 0, rest_day_hours: 0, holiday_hours: 14 })
+      expect(reverse?.expected.overtime_first).toEqual({ basic_hours: 8, overtime_hours: 0, rest_day_hours: 0, holiday_hours: 6 })
+      expect(reverse?.expected.basic_first).toEqual({ basic_hours: 8, overtime_hours: 0, rest_day_hours: 0, holiday_hours: 6 })
+      expect(reverse?.expected.overtime_first).toEqual(reverse?.expected.basic_first)
+      expect(reverse?.weighted_hours_delta_hours).toBe(0)
+
+      // Continuity holds for every orientation and both candidates: the four
+      // buckets sum to that day's actual hours (PRD-INV-1).
+      for (const c of PH_CROSSING_NIGHT.cases) {
+        for (const dist of Object.values(c.expected)) {
+          expect(
+            dist.basic_hours + dist.overtime_hours + dist.rest_day_hours + dist.holiday_hours,
+            `${c.key}: buckets sum to A`,
+          ).toBe(c.actual_hours)
+        }
       }
-      // The symmetric orientation ships its inputs and an HONEST null: spec.md
-      // §2.3's redistribution has nothing to draw from when the first pass is
-      // all-holiday. A fixture that invented the split would be golden data the
-      // implementation could agree with while being wrong.
-      const symmetric = PH_CROSSING_NIGHT.cases[1]
-      expect(symmetric?.expected).toBeNull()
-      expect(symmetric?.first_pass.holiday_hours).toBe(14)
     })
 
     it('the standard-day cohort is 40 authored rows of the documented day shape', () => {

@@ -1535,7 +1535,7 @@ PH marked on the pattern flows to everyone on it; daily-wage patterns are never 
 Attribution and classification are **separated**:
 
 - the **date** stays the entry day, so المطلوب, absence and roster matching are untouched;
-- **classification splits at local midnight** — hours falling calendar-wise inside the PH are classified as holiday work, the remainder keeps the entry day's classification;
+- **classification splits at local midnight** — hours falling calendar-wise inside the PH are classified as holiday work, and the remainder is classified against the entry day's own pattern day (ordinary work when the entry day is not the PH; the reverse orientation below when it is);
 - the continuity invariant survives unchanged, because the day's buckets still sum to that day's actual hours. Only the distribution changes.
 
 **Which bucket the holiday hours are drawn from is a parameter (`midnight_ph.bucket_source`)** *(v1.1 — unstated in v1.0, and it changes the money)*. The split is a **second pass over the output of §5.4.1**, not a replacement for it:
@@ -1553,6 +1553,19 @@ PRD-INV-1 holds either way: 8+0+6 = 6+2+6 = 14.
 ```
 
 The holiday hours are physically the *last* hours worked — the same hours the overtime bucket claims — so without a stated order two engineers implement two different payslips. The difference is `hours × (ph_multiplier − ot_multiplier) × rate`, at every 24/7 site on every public holiday. `overtime_first` ships as the default because it does not silently promote ordinary overtime into holiday premium; the resolved source is stored on `day_classification.midnight_split_source` and appears in the trace.
+
+**The reverse orientation — the entry day is the PH and the shift crosses out of it — has no bucket-order ambiguity** *(v1.1, `PD-349`; resolves `P4-Q1`)*. Attribution stays on the entry date (`BR-5`), but `BR-5a` classifies by the **physical local-midnight segments**: only the seconds physically inside the PH are holiday work, and the post-midnight non-PH seconds are ordinary work measured against the entry PH pattern day's **carried roster hours `R`**. A recognised PH roster day is *converted from an underlying work day* and retains that day's scheduled seconds (`PRD-INV-22`, §5.2.3) — only an unassigned day has no roster cover (a rest day is a cover of zero seconds), so a PH day is never `R = null`. With the same `A = 14`, `R = 12`, and `PH = 6`:
+
+```
+# the entry day is the PH; its pattern day was converted from a work day and carries R = 12
+holiday  := 6                       # the seconds physically inside the PH
+basic    := MIN(8, R) = 8           # the post-midnight non-PH segment against the carried R
+overtime := MAX(8 − R, 0) = 0
+rest_day := 0
+# overtime_first and basic_first are identical ⇒ weighted-hours delta = 0
+```
+
+Both `bucket_source` candidates therefore equal **basic 8 · overtime 0 · rest 0 · holiday 6**, and the mandatory per-occurrence choice is still queued recording both identical distributions. `bucket_source` orders the draw **only** when a work day's first pass crosses *into* a PH; it never invents a next-day roster attribution.
 
 **A choice is mandatory at every occurrence.** The system detects each crossing touching a holiday, queues it (`midnight_ph_choice`), and presents **both computations, priced** to an authorized user before close. The choice is recorded with a reason and enters the audit log. A site/contract default exists, **and the case is still surfaced for confirmation even when the default applies.**
 

@@ -30,6 +30,18 @@ export type RosterDayKind = (typeof ROSTER_DAY_KINDS)[number]
 export const rosterDayKind = z.enum(ROSTER_DAY_KINDS)
 
 /**
+ * The kinds a DayInput `roster` cover may carry (spec §2.2, PD-349). A `rest` cover
+ * carries ZERO scheduled seconds and a `work` / `public_holiday` cover carries
+ * POSITIVE seconds — the phase-2 `pattern_day` constraint (`pattern_day_rest_is_empty`,
+ * 0200; the same pair in `transition_day_override_rest_is_empty`). `unassigned` is NOT
+ * a cover: a date no pattern day covers is `roster: null`. `day_classification.roster_day_kind`
+ * keeps `unassigned` for the persisted row (0400); this is the DayInput-side subset.
+ */
+export const ROSTER_COVER_KINDS = ['work', 'rest', 'public_holiday'] as const
+export type RosterCoverKind = (typeof ROSTER_COVER_KINDS)[number]
+export const rosterCoverKind = z.enum(ROSTER_COVER_KINDS)
+
+/**
  * BR-5a (§5.4.3): WHICH BUCKET the in-PH seconds are drawn from when a shift
  * crosses local midnight onto a holiday. DD-17 ships `overtime_first` as the
  * default; the per-occurrence choice is mandatory and recorded.

@@ -3,7 +3,7 @@
  "fixture": "ph-crossing-night",
  "authored_by": "P4-T01",
  "why_authored": "The corpus contains no PH-crossing night (PRD §5.4.3, requirements §4.4); phase-4 README §3 names this gate case authored, and the acceptance report must say so. This is authored data, not corpus-derived.",
- "expectation_source": "PRD §5.4.3 worked example (A = 14 h, R = 12 h, 6 h inside the PH) and spec.md §2.2–2.3; DD-17 default bucket_source = overtime_first",
+ "expectation_source": "PRD §5.4.3 worked example (A = 14 h, R = 12 h, 6 h inside the PH) for the forward orientation and PD-349 for the reverse orientation (physical-segment classification against the entry PH day's carried R); spec.md §2.2–2.3; DD-17 default bucket_source = overtime_first",
  "timezone": "Asia/Amman",
  "default_bucket_source": "overtime_first",
  "cases": [
@@ -30,7 +30,7 @@
   },
   {
    "key": "entry_day_is_ph",
-   "orientation": "the entry day IS the recognised public holiday and the shift crosses OUT of it",
+   "orientation": "the entry day IS the recognised public holiday and the shift crosses OUT of it; the PH pattern day is a work day converted to PH and CARRIES R = 12 h (PRD-INV-22)",
    "person_ref": "P4PH-0002",
    "contract_ref": "P4PH-CNT-0002",
    "entry_date": "2026-05-30",
@@ -40,11 +40,15 @@
    "punch_in": "2026-05-30T18:00:00+03:00",
    "punch_out": "2026-05-31T08:00:00+03:00",
    "actual_hours": 14,
-   "roster_hours": null,
+   "roster_hours": 12,
    "ph_seconds_inside": 21600,
    "first_pass": { "basic_hours": 0, "overtime_hours": 0, "rest_day_hours": 0, "holiday_hours": 14 },
-   "expected": null,
-   "expected_note": "UNPINNED — reported, not invented. The first pass follows spec.md §2.2's PH branch (roster_kind = public_holiday ⇒ holiday := A = 14). But §2.3's redistribution draws ph_seconds from basic/overtime INTO holiday, and this orientation's first pass holds basic = overtime = 0, so the pseudocode has nothing to draw from; running it literally would drive basic negative. The PRD worked example covers only the next_day_is_ph orientation. The gate (ph-crossing-night-bucket-source.spec.ts) demands both orientations — the expected split for THIS orientation is an open decision for the phase-4 orchestrator (P4-T03/T05), to be pinned before the test is written."
+   "expected": {
+    "overtime_first": { "basic_hours": 8, "overtime_hours": 0, "rest_day_hours": 0, "holiday_hours": 6 },
+    "basic_first": { "basic_hours": 8, "overtime_hours": 0, "rest_day_hours": 0, "holiday_hours": 6 }
+   },
+   "weighted_hours_delta_hours": 0,
+   "expected_note": "RESOLVED (P4-Q1, PD-349). The first pass follows spec.md §2.2's PH branch (roster_kind = public_holiday ⇒ holiday := A = 14), but the PH pattern day is a converted work day carrying R = 12 h, so the shift's physical segments are 6 h inside the PH and 8 h after local midnight. Holiday is the physically in-PH seconds (6); the post-midnight non-PH 8 h are ordinary work against the carried R: basic = MIN(8,12) = 8, overtime = MAX(8−12,0) = 0, rest = 0. Both bucket_source candidates are therefore identical (8/0/0/6), the weighted-hours delta is 0, and the midnight_ph_choice queue item is still opened recording both distributions (spec.md §2.3, PD-349). No next-day roster is invented."
   }
  ]
 }

@@ -24,10 +24,11 @@ import {
  * totals are bucket sums, and `priced_delta` is phase 5's opaque payload,
  * `unknown` here by design (spec §8 — the dependency law, not an oversight).
  *
- * Null-vs-zero follows the DDL: `roster_seconds` NULL means «no work-day covers
- * the date», `midnight_split_source` NULL means «no split was applied»,
- * `priced_delta` NULL means «no pricer has run» — while a bucket of zero seconds
- * is a recorded fact (INV-7). Nothing nullable silently defaults away.
+ * Null-vs-zero follows the DDL: `roster_seconds` is POSITIVE for a work or
+ * public_holiday cover, ZERO for a rest cover, and NULL only when no pattern day
+ * covers the date (unassigned — PD-349); `midnight_split_source` NULL means «no split
+ * was applied», `priced_delta` NULL means «no pricer has run» — while a bucket of zero
+ * seconds is a recorded fact (INV-7). Nothing nullable silently defaults away.
  */
 
 /**

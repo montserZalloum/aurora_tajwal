@@ -208,12 +208,18 @@ export type PhCrossingCase = {
   ph_seconds_inside: number
   first_pass: PhCrossingDistribution
   /**
-   * `null` where the documentation pins NO distribution: the entry-day-is-PH
-   * orientation is uncovered by spec.md §2.3's pseudocode (its first pass holds
-   * basic = overtime = 0, so the redistribution has nothing to draw from). The
-   * fixture reports the gap instead of inventing a split — see expected_note.
+   * Both `bucket_source` candidates. The forward orientation (a work day crossing
+   * INTO the PH) differs by construction (PRD §5.4.3: 8/0/6 versus 6/2/6); the
+   * entry-day-is-PH orientation classifies by physical segment against the entry
+   * PH day's carried `R` (PD-349), so its two candidates coincide at 8/0/0/6.
    */
-  expected: { overtime_first: PhCrossingDistribution; basic_first: PhCrossingDistribution } | null
+  expected: { overtime_first: PhCrossingDistribution; basic_first: PhCrossingDistribution }
+  /**
+   * The weighted-hours delta between the two candidates, where the shape records
+   * it: `0` for the entry-day-is-PH orientation, because a PH day carries `R` and
+   * the split is by physical segment, not bucket order (PD-349).
+   */
+  weighted_hours_delta_hours?: number
   expected_note: string
 }
 

@@ -10,8 +10,12 @@ Types and naming follow `../CONVENTIONS.md` §3–§4. Everything marked `PLAN:`
 day_classification(id, legal_entity_id, attendance_record_id, employment_contract_id, person_id,
                    entry_date date,
                    roster_seconds int NULL,            -- the pattern_day's hours for this contract-day
-                                                       --   (transition_day_override read FIRST, §5.2.3);
-                                                       --   NULL = no work-day covers it (rest, PH, unassigned)
+                                                       --   (transition_day_override read FIRST, §5.2.3).
+                                                       --   POSITIVE for a work or public_holiday cover (a PH
+                                                       --   day is a WORK day converted to PH and CARRIES its
+                                                       --   scheduled seconds — PRD-INV-22, PD-349); ZERO for a
+                                                       --   rest cover; NULL only when NO pattern day covers the
+                                                       --   date (unassigned). Corrected by 0403 (P4-FIX-01)
                    roster_day_kind,                    -- work | rest | public_holiday | unassigned
                    actual_seconds int,                 -- = attendance_record.payable_seconds (rounded at D, never here)
                    basic_seconds int, overtime_seconds int, rest_day_seconds int, holiday_seconds int,
@@ -156,6 +160,7 @@ classify_first_pass(A: seconds, roster: {kind, seconds} | null, std_day: seconds
 - `A = 0` on a work day is an absence: a row with all buckets zero **is written** (a recorded zero-hour day, `INV-7`: the record's existence and `day_kind` carry the meaning, never the numeric value). No `attendance_record` ⇒ no `day_classification` row.
 - `out_of_roster = true` records (rest/PH/unassigned day with hours) are classified exactly as above; they become *payable* only after a station accepts them (phase 3/6). Classification does not suppress them (PRD §5.3.8 property 1).
 - Attendance type plays **no role** in the identity (D7: Phosphate's «يوميات» branch is textually identical to shifts — type semantics live in the rules, not here).
+- A recognised PH pattern day is a **work day converted to PH and carries its scheduled seconds**, so `roster.seconds` is always present on a PH day (PRD-INV-22, PD-349). The first pass still classifies the whole day `holiday := A`; §2.3's reverse orientation reads the carried `roster.seconds` as `R`. A PH day is never `roster = null` and never a zero cover: a **rest** cover carries zero seconds, and only a date no pattern day covers is `roster = null` (the phase-2 `pattern_day_rest_is_empty` split, 0200).
 
 The `ClassificationSource` interface (`api/src/operations/classification/sources/`):
 
@@ -172,23 +177,33 @@ interface ClassificationSource {
 
 ### 2.3 Second pass — midnight crossing onto a public holiday (`BR-5a`, PRD §5.4.3)
 
-Applies when the record's shift crosses local midnight (punch times or manual in/out available, `outAt` on a later local date than `inAt`) **and** the calendar date after midnight is a recognised PH for this contract while the entry day is not (or vice versa — the symmetric case where the entry day is the PH and the crossing leaves it).
+Applies when the record's shift crosses local midnight (punch times or manual in/out available, `outAt` on a later local date than `inAt`) **and** one side of local midnight is a recognised PH for this contract — either the next-day-is-PH orientation (a work day crosses *into* a PH) or the entry-day-is-PH orientation (the crossing leaves it).
+
+**Precondition (both orientations).** A recognised PH roster day is converted from an underlying WORK pattern day and carries that day's scheduled seconds, so `roster.kind = public_holiday` supplies `roster.seconds` (PRD-INV-22, PD-349); a rest cover carries zero seconds and only an unassigned date has no carried seconds. The second pass reads the entry day's own pattern day and never invents next-day roster attribution.
 
 ```
-second_pass(buckets, ph_seconds, bucket_source) -> buckets':
-    # ph_seconds = the seconds of the shift falling calendar-wise inside the PH (Asia/Amman midnight)
-    move := ph_seconds
-    if bucket_source = overtime_first:      # default (DD-17)
-        take := MIN(move, overtime); overtime −= take; move −= take
-        basic −= move                        # the remainder from basic
-    else:                                    # basic_first
-        take := MIN(move, basic);   basic −= take;   move −= take
-        overtime −= move
-    holiday += ph_seconds
-    assert continuity                        # 8+0+6 = 6+2+6 = 14 in the PRD's example
+second_pass(buckets, roster_kind, roster_seconds, ph_seconds, non_ph_seconds, bucket_source) -> buckets':
+    # ph_seconds     = the seconds falling calendar-wise INSIDE the PH (Asia/Amman midnight)
+    # non_ph_seconds = the shift's other physical segment
+    if roster_kind = public_holiday:                 # entry day IS the PH — crossing OUT (PD-349)
+        holiday  := ph_seconds                       # only the physically in-PH segment is holiday work
+        basic    := MIN(non_ph_seconds, roster_seconds)    # the non-PH segment against the CARRIED R
+        overtime := MAX(non_ph_seconds − roster_seconds, 0)
+        rest_day := 0
+        # overtime_first and basic_first are identical here ⇒ weighted-hours delta = 0
+    else:                                            # entry day is a work day — crossing INTO the PH
+        move := ph_seconds
+        if bucket_source = overtime_first:      # default (DD-17)
+            take := MIN(move, overtime); overtime −= take; move −= take
+            basic −= move                        # the remainder from basic
+        else:                                    # basic_first
+            take := MIN(move, basic);   basic −= take;   move −= take
+            overtime −= move
+        holiday += ph_seconds
+    assert continuity                        # 8+0+6 = 6+2+6 = 14 in the PRD's forward example
 ```
 
-Worked example (PRD §5.4.3, a gate test): `A = 14 h, R = 12 h` ⇒ first pass basic 12, overtime 2; 6 h inside the PH ⇒ `overtime_first` gives **basic 8 · overtime 0 · holiday 6**, `basic_first` gives **basic 6 · overtime 2 · holiday 6**.
+Worked example (PRD §5.4.3, a gate test): `A = 14 h, R = 12 h` ⇒ first pass basic 12, overtime 2; 6 h inside the PH ⇒ `overtime_first` gives **basic 8 · overtime 0 · holiday 6**, `basic_first` gives **basic 6 · overtime 2 · holiday 6**. **Reverse orientation (PD-349):** the entry day is the PH with carried `R = 12 h`; of `A = 14 h`, 6 h fall inside the PH and 8 h after midnight ⇒ **both** `overtime_first` and `basic_first` give **basic 8 · overtime 0 · rest 0 · holiday 6**, the weighted-hours delta is **0**, and the `midnight_ph_choice` item is still opened recording the two identical distributions.
 
 **The choice is mandatory at every occurrence.** On detection the runner:
 

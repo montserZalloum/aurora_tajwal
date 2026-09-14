@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { dateString } from '../common.js'
 import { instantString } from '../attendance/enums.js'
-import { rosterDayKind } from './source.js'
+import { rosterCoverKind } from './source.js'
 
 /**
  * What a `ClassificationSource.firstPass` is handed (phase-4 spec §2.2):
@@ -15,11 +15,17 @@ import { rosterDayKind } from './source.js'
  * schemas in `api.ts` mirror the DDL in snake_case.
  *
  * UNITS ARE EXPLICIT: every duration is INTEGER SECONDS (CONVENTIONS §3). The two
- * NULLABLES carry meaning, per 0400's comments:
+ * NULLABLES carry meaning, and the roster cover mirrors the phase-2 constraint both
+ * of its sources enforce (`pattern_day_rest_is_empty` / `transition_day_override_rest_is_empty`,
+ * 0200):
  *
- *   - `roster: null`        — no work-day covers the date (rest, PH, unassigned).
- *                             Distinct from a cover of zero seconds, which no
- *                             pattern day may carry.
+ *   - `roster` — a cover a pattern day lays on the date. Its `kind` is `work`, `rest`
+ *                or `public_holiday`; `unassigned` is never a cover. A WORK or
+ *                PUBLIC_HOLIDAY cover carries POSITIVE scheduled seconds — a PH day
+ *                is a work day converted to PH and KEEPS those seconds (PD-66,
+ *                PRD-INV-22, PD-349). A REST cover is a real cover of ZERO seconds.
+ *                A date no pattern day covers is `roster: null` — never a cover, and
+ *                never the rest zero.
  *   - `standardDaySeconds`  — BR-20's declared standard day; `null` means the
  *                             parameter is unset and an unassigned day is
  *                             rest-day work (spec §2.5).
@@ -30,11 +36,37 @@ import { rosterDayKind } from './source.js'
  * `manual_out_at` (PD-12) for manual entry.
  */
 
-/** The roster cover for the contract-day: `transition_day_override` first (§5.2.3). */
-export const rosterCoverSchema = z.strictObject({
-  kind: rosterDayKind,
-  seconds: z.int().nonnegative(),
-})
+/**
+ * The roster cover for the contract-day: `transition_day_override` first (§5.2.3).
+ * The phase-2 constraints both sources enforce (0200) are mirrored here so a builder
+ * cannot hand the classifier a cover the database would refuse: a REST cover carries
+ * ZERO seconds, a WORK or PUBLIC_HOLIDAY cover carries POSITIVE seconds, and a date no
+ * pattern day covers is `roster: null` (PD-349). A PH cover is a converted work day and
+ * is therefore positive — never the rest zero and never null.
+ */
+export const rosterCoverSchema = z
+  .strictObject({
+    kind: rosterCoverKind,
+    seconds: z.int().nonnegative(),
+  })
+  .superRefine((cover, ctx) => {
+    if (cover.kind === 'rest' && cover.seconds !== 0) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'a rest cover carries zero seconds (pattern_day_rest_is_empty, 0200)',
+        path: ['seconds'],
+      })
+    }
+    if (cover.kind !== 'rest' && cover.seconds === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          'a work or public-holiday cover carries positive seconds — a PH day keeps the ' +
+          'hours of the work day it converted (PRD-INV-22, PD-349)',
+        path: ['seconds'],
+      })
+    }
+  })
 export type RosterCover = z.infer<typeof rosterCoverSchema>
 
 /**

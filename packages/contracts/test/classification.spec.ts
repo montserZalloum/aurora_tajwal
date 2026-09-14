@@ -9,8 +9,9 @@ import * as classification from '../src/classification/index.js'
  * The golden shapes are the PRD's own, not the implementer's: §5.4.3's worked
  * night (A = 14 h, R = 12 h, 6 h inside the PH) is the corpus the first-pass and
  * distribution assertions come from, and the schema constraints asserted here
- * are the ones migrations 0400–0402 enforce on persist — so a contract that
- * accepted what the database refuses would be caught before any service exists.
+ * are the ones migrations 0200 (`pattern_day`) and 0400–0402 enforce on persist —
+ * so a contract that accepted what the database refuses would be caught before
+ * any service exists.
  */
 
 const H = 3600
@@ -109,11 +110,51 @@ describe('classification · day input (spec §2.2)', () => {
     expect(parsed.inAt, 'absent on totals-only sites — optional, not null').toBeUndefined()
   })
 
-  it('distinguishes «no cover» from «a cover of zero» — roster null vs seconds', () => {
-    const noCover = classification.dayInputSchema.parse({ ...workDay, roster: null })
-    expect(noCover.roster, 'rest / PH / unassigned: NULL is the fact (0400)').toBeNull()
-    const covered = classification.dayInputSchema.parse(workDay)
-    expect(covered.roster?.seconds).toBe(8 * H)
+  it('pins the roster-cover split: work/PH positive, rest zero, unassigned null', () => {
+    // The phase-2 `pattern_day` constraint (`pattern_day_rest_is_empty`, 0200; the same
+    // pair in `transition_day_override_rest_is_empty`) fixes the split the contract
+    // mirrors: a rest cover is ZERO seconds, a work or PH cover is POSITIVE seconds, and a
+    // date no pattern day covers is `roster: null`. The old «rest / PH / unassigned: NULL»
+    // reading let a PH day — a work day converted to PH carrying its scheduled seconds
+    // (PD-66, PRD-INV-22, PD-349) — be modelled as no cover at all.
+    const unassigned = classification.dayInputSchema.parse({ ...workDay, roster: null })
+    expect(unassigned.roster, 'no pattern day covers the date — unassigned is the null').toBeNull()
+
+    for (const kind of ['work', 'public_holiday'] as const) {
+      const cover = classification.dayInputSchema.parse({
+        ...workDay,
+        roster: { kind, seconds: 8 * H },
+      })
+      expect(cover.roster?.kind, `${kind} is a roster cover`).toBe(kind)
+      expect(cover.roster?.seconds, `${kind} carries positive scheduled seconds`).toBe(8 * H)
+      expect(
+        classification.dayInputSchema.safeParse({ ...workDay, roster: { kind, seconds: 0 } })
+          .success,
+        `a ${kind} cover must be positive; no cover is roster:null, and 0200 refuses zero`,
+      ).toBe(false)
+    }
+
+    const rest = classification.dayInputSchema.parse({
+      ...workDay,
+      roster: { kind: 'rest', seconds: 0 },
+    })
+    expect(rest.roster?.kind, 'rest is a real cover').toBe('rest')
+    expect(rest.roster?.seconds, 'a rest cover carries zero seconds').toBe(0)
+    expect(
+      classification.dayInputSchema.safeParse({ ...workDay, roster: { kind: 'rest', seconds: 1 } })
+        .success,
+      'a rest cover with hours is the defect pattern_day_rest_is_empty closes',
+    ).toBe(false)
+
+    // `unassigned` is the null, not a fourth cover kind: a cover named unassigned would let
+    // a builder record «no pattern» as a positive-hours day (or worse, a zero one).
+    expect(
+      classification.dayInputSchema.safeParse({
+        ...workDay,
+        roster: { kind: 'unassigned', seconds: 0 },
+      }).success,
+      'unassigned is roster: null, never a cover',
+    ).toBe(false)
   })
 
   it('keeps standardDaySeconds null when BR-20\'s parameter is unset', () => {
@@ -271,7 +312,7 @@ describe('classification · the API surface (spec §4)', () => {
       employment_contract_id: 'CON-01',
       person_id: 'PER-01',
       entry_date: '2026-05-14',
-      roster_seconds: null, // no work-day covers the date — NOT zero
+      roster_seconds: 12 * H, // a PH cover is a converted work day: POSITIVE, never null (PD-349)
       roster_day_kind: 'public_holiday',
       actual_seconds: 0,
       basic_seconds: 0,
@@ -296,6 +337,17 @@ describe('classification · the API surface (spec §4)', () => {
       computed_by_run_id: 'RUN-01',
     }
     expect(classification.dayClassificationRowSchema.safeParse(day).success).toBe(true)
+    // Null is reserved for an unassigned date — no pattern day at all. A PH row is never
+    // the null and a rest row is never the null: respectively positive and zero (PD-349).
+    expect(
+      classification.dayClassificationRowSchema.safeParse({
+        ...day,
+        roster_seconds: null,
+        roster_day_kind: 'unassigned',
+        ph_allowance_seconds: 0,
+      }).success,
+      'roster_seconds is null only when no pattern day covers the date',
+    ).toBe(true)
     expect(
       classification.dayClassificationRowSchema.safeParse({
         ...day,
