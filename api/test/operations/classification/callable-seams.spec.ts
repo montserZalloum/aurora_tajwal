@@ -28,7 +28,6 @@ import type {
 import {
   createClassificationRunner,
   createClassificationTriggerDispatcher,
-  createPersonDayClassificationService,
   NeverLocked,
 } from '../../../src/operations/classification/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
@@ -44,7 +43,6 @@ import type { WriteContext } from '../../../src/platform/db/repository.js'
  * annotation cannot assert a throw message.
  */
 const SEAMS: ReadonlyArray<[service: string, factory: () => unknown, task: string]> = [
-  ['PersonDayClassificationService', createPersonDayClassificationService, 'P4-T08'],
   [
     'ClassificationRunner',
     () => createClassificationRunner({ periodLock: new NeverLocked() }),

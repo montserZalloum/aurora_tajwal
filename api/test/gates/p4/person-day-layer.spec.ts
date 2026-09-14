@@ -151,12 +151,21 @@ describe('person-day-layer · one CURRENT compliance row per person-day (FR-EMP-
     expect(row.over_24h).toBe(false)
   })
 
-  it('24 h 1 s crosses the 24 h line', async () => {
+  it('24 h 1 s crosses the 24 h line, opening BOTH independent alerts', async () => {
     const { personId } = await seedPersonDayWorld([{ seconds: 12 * HOUR }, { seconds: 12 * HOUR + 1 }])
     const row = await classify(personId)
     expect(row.total_actual_seconds).toBe(24 * HOUR + 1)
     expect(row.over_16h).toBe(true)
     expect(row.over_24h).toBe(true)
+
+    // PD-165: the two thresholds are INDEPENDENT, both raised at 25 h, never a ladder.
+    // Removing either reconciliation call leaves one kind missing here.
+    const items = await queueItemKindFor(personId)
+    expect(items.map((item) => item.kind)).toEqual(['over_16h_person_day', 'over_24h_person_day'])
+    for (const item of items) {
+      expect(item.n, `${item.kind} opens exactly once`).toBe('1')
+      expect(item.status).toBe('open')
+    }
   })
 
   it('two timed rows sharing an instant ⇒ time_overlap and an attribution_ambiguous item', async () => {
@@ -177,7 +186,30 @@ describe('person-day-layer · one CURRENT compliance row per person-day (FR-EMP-
     expect(items.map((item) => item.kind)).toContain('attribution_ambiguous')
   })
 
-  it('opens the missing over_16h item, exactly once, when the total rises above 16 h', async () => {
+  it('two fully timed rows that only TOUCH at an endpoint run time_overlap and open NO item', async () => {
+    // The interval check DID run (both rows carry instants), but 14:00 is both the first
+    // row's out and the second's in: a shared boundary is not positive-duration overlap.
+    // An always-true detector fails this negative control.
+    const { personId } = await seedPersonDayWorld([
+      { seconds: 8 * HOUR, inAt: `${DAY}T06:00:00+03:00`, outAt: `${DAY}T14:00:00+03:00` },
+      { seconds: 8 * HOUR, inAt: `${DAY}T14:00:00+03:00`, outAt: `${DAY}T22:00:00+03:00` },
+    ])
+    const row = await classify(personId)
+    expect(row.concurrency_check_kind, 'both rows have times ⇒ the interval check ran').toBe(
+      'time_overlap',
+    )
+
+    const { rows: items } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM review_queue_item
+        WHERE kind = 'attribution_ambiguous'
+          AND subject_ref->>'person_id' = $1
+          AND subject_ref->>'entry_date' = $2`,
+      [personId, DAY],
+    )
+    expect(items[0]?.n, 'touching endpoints are not an overlap').toBe('0')
+  })
+
+  it('opens the missing over_16h item, exactly once, with reader-compatible evidence', async () => {
     const { personId } = await seedPersonDayWorld([{ seconds: 9 * HOUR }, { seconds: 8 * HOUR }])
     await classify(personId)
     const items = await queueItemKindFor(personId)
@@ -185,6 +217,39 @@ describe('person-day-layer · one CURRENT compliance row per person-day (FR-EMP-
     expect(over16, 'the missing alert is opened by the pass').toBeDefined()
     expect(over16?.n, 'one open item, never a duplicate').toBe('1')
     expect(over16?.status).toBe('open')
+
+    // T08 is authoritative on `day_classification.actual_seconds`, but the phase-3
+    // person-month reader (`grid/person-month.service.ts:323-327,383-396`) consumes PD-199's
+    // legacy evidence shape verbatim: assert every key and value it maps, not just the kind.
+    const { rows: evidenceRows } = await ownerPool().query<{ evidence: Record<string, unknown> }>(
+      `SELECT evidence FROM review_queue_item
+        WHERE kind = 'over_16h_person_day'
+          AND subject_ref->>'person_id' = $1
+          AND subject_ref->>'entry_date' = $2
+          AND status <> 'resolved'`,
+      [personId, DAY],
+    )
+    const evidence = evidenceRows[0]?.evidence
+    expect(evidence?.total_payable_seconds, 'the legacy-named authoritative total').toBe(17 * HOUR)
+    expect(evidence?.threshold_seconds).toBe(16 * HOUR)
+    expect(evidence?.degraded_to_day_sum).toBe(true)
+
+    const contributions = (evidence?.contributions ?? []) as Array<Record<string, unknown>>
+    expect(contributions).toHaveLength(2)
+    expect(contributions.map((c) => Number(c.payable_seconds)).toSorted((a, b) => a - b)).toEqual([
+      8 * HOUR,
+      9 * HOUR,
+    ])
+    for (const contribution of contributions) {
+      expect(typeof contribution.attendance_record_id).toBe('string')
+      expect(typeof contribution.employment_contract_id).toBe('string')
+      expect(typeof contribution.site_id).toBe('string')
+      expect((contribution.site_id as string).length).toBeGreaterThan(0)
+      expect(typeof contribution.payable_seconds).toBe('number')
+      expect(contribution.in_at).toBeNull()
+      expect(contribution.out_at).toBeNull()
+      expect(contribution.times_unknown).toBe(true)
+    }
   })
 
   it('re-classifying an unchanged >16 h day keeps exactly ONE open over_16h item (idempotent)', async () => {
@@ -210,13 +275,26 @@ describe('person-day-layer · one CURRENT compliance row per person-day (FR-EMP-
       status: 'open',
     })
     await classify(personId)
-    const { rows } = await ownerPool().query<{ status: string }>(
-      `SELECT status FROM review_queue_item WHERE id = $1`,
+    // A close must satisfy 0302's `review_queue_item_resolved_is_complete`, not merely set
+    // `status` — the CHECK names resolution_kind, resolved_by and resolved_at together.
+    const { rows } = await ownerPool().query<{
+      status: string
+      resolution_kind: string | null
+      resolved_by: string | null
+      resolved_at: Date | null
+    }>(
+      `SELECT status, resolution_kind, resolved_by, resolved_at
+         FROM review_queue_item WHERE id = $1`,
       [stale.id],
     )
     expect(rows[0]?.status, 'the stale phase-3 alert is closed by the authoritative pass').toBe(
       'resolved',
     )
+    expect(rows[0]?.resolution_kind, 'resolved_is_complete needs a resolution kind').toBe(
+      'acknowledged',
+    )
+    expect(rows[0]?.resolved_by, 'and the acting writer').toBe(CTX.actorId)
+    expect(rows[0]?.resolved_at, 'and a resolution instant').not.toBeNull()
   })
 
   it('re-classifying supersedes the prior current row, leaving exactly one CURRENT (PD-347)', async () => {

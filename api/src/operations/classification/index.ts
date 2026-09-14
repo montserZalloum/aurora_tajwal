@@ -34,6 +34,7 @@ import { buildContinuityGuard } from './continuity-guard.js'
 import { buildMidnightPhDecisionService } from './midnight-decision.service.js'
 import { buildMultiplierResolver } from './multipliers.js'
 import { owedBy } from './not-implemented.js'
+import { buildPersonDayClassificationService } from './person-day.js'
 import { buildMidnightPhSecondPass } from './second-pass-midnight-ph.js'
 import { buildClassificationSourceRegistry } from './sources/index.js'
 import { buildAuthorisationSplitService } from './third-pass-authorisation.js'
@@ -680,7 +681,7 @@ export function createClassificationTraceBuilder(): ClassificationTraceBuilder {
 
 /** T08 — the person-day layer. */
 export function createPersonDayClassificationService(): PersonDayClassificationService {
-  return owedBy('PersonDayClassificationService', 'P4-T08')
+  return buildPersonDayClassificationService()
 }
 
 /** T09 — the runner: jobs, triggers, idempotency, locks, the single-record path. */

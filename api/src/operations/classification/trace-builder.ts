@@ -151,7 +151,7 @@ export function buildClassificationTraceBuilder(): ClassificationTraceBuilderSha
       }
       steps.push(formulaStep(input))
       if (input.midnightSplit !== null) steps.push(splitStep(input, input.midnightSplit))
-      if (input.authorisation !== null) steps.push(authorisationStep(input, input.authorisation))
+      if (input.authorisation !== null) steps.push(authorisationStep(input.authorisation))
       steps.push(outputStep(input))
 
       // The strict contract is the last word: every step this builder emits must be
@@ -322,10 +322,7 @@ function splitStep(
 }
 
 /** `authorisation` — the cover (or the exemption), the policy, the integer-second split. */
-function authorisationStep(
-  input: ClassificationTraceInputShape,
-  authorisation: LocalAuthorisationSplit,
-): ClassificationTraceStep {
+function authorisationStep(authorisation: LocalAuthorisationSplit): ClassificationTraceStep {
   const from =
     authorisation.authorisationId !== null
       ? `overtime_authorization#${authorisation.authorisationId}`
