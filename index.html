@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>نظام إدارة العمليات اللوجستية — شركة المثلث الذهبي للخدمات اللوجستية</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Cairo & IBM Plex Sans Arabic -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+              800: '#1e40af',
+              900: '#1e3a8a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom Scrollbars adhering to DS-46 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Strict Desktop Application Mode: No document scrolling */
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+  </style>
+</head>
+
+<body class="bg-slate-100 text-slate-800 font-sans text-xs antialiased flex flex-col h-screen overflow-hidden">
+
+  <!-- ========================================================================= -->
+  <!-- 1. شريط العنوان العلوي الغامق (DS-02)                                        -->
+  <!-- ========================================================================= -->
+  <header class="bg-slate-900 text-slate-200 border-b border-slate-800 h-10 px-3 flex items-center justify-between shrink-0 select-none">
+    <div class="flex items-center gap-3">
+      <!-- الشعار وهوية النظام -->
+      <div class="flex items-center gap-2">
+        <div class="w-6 h-6 bg-blue-600 rounded flex items-center justify-center font-black text-white text-[11px] shadow-sm">
+          ▲
+        </div>
+        <div class="flex flex-col leading-tight">
+          <span class="font-bold text-[12px] text-white tracking-wide">نظام المثلث الذهبي اللوجستي <span class="text-blue-400 font-mono text-[10px]">v3.4-PROD</span></span>
+        </div>
+      </div>
+
+      <div class="h-4 w-[1px] bg-slate-700 mx-1"></div>
+
+      <!-- محول الشركات المتعددة (Multi-Company Architecture) -->
+      <div class="flex items-center gap-1.5 bg-slate-800/80 px-2 py-1 rounded border border-slate-700/60">
+        <span class="text-[10px] text-slate-400 font-semibold">الكيان المؤسسي:</span>
+        <select id="company-selector" onchange="switchCompany(this.value)" class="bg-transparent text-white text-xs font-bold focus:outline-none cursor-pointer">
+          <option value="golden" selected class="bg-slate-900 text-white">شركة المثلث الذهبي للخدمات اللوجستية (العقبة)</option>
+          <option value="tejwal" class="bg-slate-900 text-white">مجموعة تجوال للاستثمار (المقر العام)</option>
+          <option value="musallam" class="bg-slate-900 text-white">شركة مسلم للخدمات الشاملة</option>
+        </select>
+        <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse ml-1" title="قاعدة بيانات مستقلة ونشطة"></span>
+      </div>
+    </div>
+
+    <!-- شريط القوائم المنسدلة المكتبي مع الاختصارات (DS-03) -->
+    <nav class="hidden md:flex items-center gap-1 text-[11px]">
+      <button class="px-2 py-1 hover:bg-slate-800 rounded text-slate-300">ملف <span class="text-slate-500 text-[9px] font-mono">Alt+F</span></button>
+      <button onclick="navigateTo('gate')" class="px-2 py-1 hover:bg-slate-800 rounded text-slate-300">حركة البوابة <span class="text-slate-500 text-[9px] font-mono">F2</span></button>
+      <button onclick="navigateTo('ops')" class="px-2 py-1 hover:bg-slate-800 rounded text-slate-300">العمليات والساحات <span class="text-slate-500 text-[9px] font-mono">F3</span></button>
+      <button onclick="navigateTo('matching')" class="px-2 py-1 hover:bg-slate-800 rounded text-slate-300">مطابقة التكاليف <span class="text-slate-500 text-[9px] font-mono">F4</span></button>
+      <button onclick="navigateTo('billing')" class="px-2 py-1 hover:bg-slate-800 rounded text-slate-300">الفوترة وجو فوترة <span class="text-slate-500 text-[9px] font-mono">F7</span></button>
+    </nav>
+
+    <!-- مؤشر الاتصال المباشر والوقت الحقيقي -->
+    <div class="flex items-center gap-3 text-slate-400">
+      <div class="flex items-center gap-1.5 text-[11px] font-mono bg-slate-800 px-2 py-0.5 rounded border border-slate-700">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span class="text-slate-200">ميناء العقبة — الساحة 150,000م²</span>
+      </div>
+      <div class="font-mono text-[11px] text-slate-300 font-bold" id="live-clock">--:--:--</div>
+    </div>
+  </header>
+
+  <!-- ========================================================================= -->
+  <!-- 2. شريط الأدوات السريع مع الإحصائيات الحية (DS-04)                           -->
+  <!-- ========================================================================= -->
+  <div class="bg-white border-b border-slate-200 h-11 px-3 flex items-center justify-between shrink-0 shadow-sm z-10">
+    <div class="flex items-center gap-1.5 overflow-x-auto">
+      <button onclick="openModal('modal-new-gate')" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-3 py-1.5 rounded flex items-center gap-1.5 shadow-sm text-xs transition">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+        تسجيل دخول بوابة (Gate-In)
+      </button>
+
+      <button onclick="openModal('modal-weighbridge')" class="bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 font-bold px-2.5 py-1.5 rounded flex items-center gap-1.5 text-xs transition">
+        <svg class="w-3.5 h-3.5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>
+        وزن القبان المزدوج
+      </button>
+
+      <button onclick="openModal('modal-asycuda-viewer')" class="bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 font-bold px-2.5 py-1.5 rounded flex items-center gap-1.5 text-xs transition">
+        <svg class="w-3.5 h-3.5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        فحص البيان الجمركي (54 حقل)
+      </button>
+
+      <button onclick="batchPostToJoFotara()" class="bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 font-bold px-2.5 py-1.5 rounded flex items-center gap-1.5 text-xs transition">
+        <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+        ترحيل فوري لـ جو فوترة
+      </button>
+    </div>
+
+    <!-- إحصائيات حية (Micro-Stats separated by vertical rules) -->
+    <div class="hidden lg:flex items-center gap-3 text-[11px] font-mono pl-2">
+      <div class="flex flex-col text-left">
+        <span class="text-[9px] uppercase tracking-wider text-slate-400 font-sans">الحاويات بالساحة</span>
+        <span class="font-bold text-slate-800 text-xs">142 / 500 TEU</span>
+      </div>
+      <div class="h-6 w-[1px] bg-slate-200"></div>
+      <div class="flex flex-col text-left">
+        <span class="text-[9px] uppercase tracking-wider text-slate-400 font-sans">سيارات التخزين</span>
+        <span class="font-bold text-blue-700 text-xs">834 مركبة</span>
+      </div>
+      <div class="h-6 w-[1px] bg-slate-200"></div>
+      <div class="flex flex-col text-left">
+        <span class="text-[9px] uppercase tracking-wider text-slate-400 font-sans">ساحة الانتظار</span>
+        <span class="font-bold text-amber-600 text-xs">13 شاحنة</span>
+      </div>
+      <div class="h-6 w-[1px] bg-slate-200"></div>
+      <div class="flex flex-col text-left">
+        <span class="text-[9px] uppercase tracking-wider text-slate-400 font-sans">إيراد اليوم التقديري</span>
+        <span class="font-bold text-emerald-600 text-xs">14,250.00 JOD</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- الهيكل الأوسط: السايدبار + مساحة العمل الرئيسية                                -->
+  <!-- ========================================================================= -->
+  <div class="flex flex-1 overflow-hidden">
+
+    <!-- 3. السايدبار الغامق ثابت العرض ~240px (DS-05, DS-06) -->
+    <aside class="w-60 bg-slate-800 border-l border-slate-700/60 flex flex-col justify-between shrink-0 select-none">
+      <div class="overflow-y-auto py-3 space-y-4">
+
+        <!-- مجموعة: برج المراقبة والتحكم -->
+        <div>
+          <div class="px-3 mb-1 text-[10px] uppercase font-bold tracking-widest text-slate-400">برج التحكم الميداني</div>
+          <nav class="space-y-0.5 px-2">
+            <button onclick="navigateTo('dashboard')" id="nav-dashboard" class="nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded text-white bg-blue-600 font-bold transition">
+              <span class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                الداشبورد والرقابة
+              </span>
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            </button>
+
+            <button onclick="navigateTo('gate')" id="nav-gate" class="nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded text-slate-300 hover:bg-slate-700/60 transition">
+              <span class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                البوابات والحجز المسبق
+              </span>
+              <span class="text-[9px] font-mono font-bold bg-slate-700 text-slate-300 px-1.5 py-0.2 rounded-full">13 بالانتظار</span>
+            </button>
+
+            <button onclick="navigateTo('ops')" id="nav-ops" class="nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded text-slate-300 hover:bg-slate-700/60 transition">
+              <span class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                نقاط العمليات والساحات
+              </span>
+              <span class="text-[9px] font-mono font-bold bg-blue-900/60 text-blue-300 px-1.5 py-0.2 rounded-full">4 نقاط</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- مجموعة: النماذج والبيانات الجمركية -->
+        <div>
+          <div class="px-3 mb-1 text-[10px] uppercase font-bold tracking-widest text-slate-400">الجمارك والأنظمة (4 Modals)</div>
+          <nav class="space-y-0.5 px-2">
+            <button onclick="navigateTo('customs')" id="nav-customs" class="nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded text-slate-300 hover:bg-slate-700/60 transition">
+              <span class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                البيانات الجمركية (ASYCUDA)
+              </span>
+              <span class="text-[9px] font-mono font-bold bg-amber-900/60 text-amber-300 px-1.5 py-0.2 rounded-full">54 حقل</span>
+            </button>
+
+            <button onclick="navigateTo('contracts')" id="nav-contracts" class="nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded text-slate-300 hover:bg-slate-700/60 transition">
+              <span class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                عقود العملاء والتسعير
+              </span>
+              <span class="text-[9px] font-mono font-bold bg-slate-700 text-slate-300 px-1.5 py-0.2 rounded-full">ديناميكي</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- مجموعة: الإدارة المالية ومجلس الإدارة -->
+        <div>
+          <div class="px-3 mb-1 text-[10px] uppercase font-bold tracking-widest text-slate-400">المحاسبة ومجلس الإدارة</div>
+          <nav class="space-y-0.5 px-2">
+            <button onclick="navigateTo('matching')" id="nav-matching" class="nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded text-slate-300 hover:bg-slate-700/60 transition">
+              <span class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                مطابقة التكاليف بالإيرادات
+              </span>
+              <span class="text-[9px] font-mono font-bold bg-emerald-900/60 text-emerald-300 px-1.5 py-0.2 rounded-full">مطلب الإدارة</span>
+            </button>
+
+            <button onclick="navigateTo('billing')" id="nav-billing" class="nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded text-slate-300 hover:bg-slate-700/60 transition">
+              <span class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                الفوترة ومنظومة جو فوترة
+              </span>
+              <span class="text-[9px] font-mono font-bold bg-purple-900/60 text-purple-300 px-1.5 py-0.2 rounded-full">إعفاء ضريبي</span>
+            </button>
+          </nav>
+        </div>
+
+      </div>
+
+      <!-- تذييل السايدبار (DS-06): هوية المستخدم الحالي والموقع -->
+      <div class="p-3 bg-slate-900/80 border-t border-slate-700/60 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-200 border border-slate-600">
+            ح.ط
+          </div>
+          <div class="flex flex-col leading-tight">
+            <span class="text-xs font-bold text-white">حسن الطهات</span>
+            <span class="text-[10px] text-slate-400">مدير العمليات اللوجستية</span>
+          </div>
+        </div>
+        <span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-blue-900/80 text-blue-300 border border-blue-700">العقبة</span>
+      </div>
+    </aside>
+
+    <!-- ========================================================================= -->
+    <!-- 4. منطقة المحتوى الفاتحة والتمرير الداخلي (DS-07)                           -->
+    <!-- ========================================================================= -->
+    <main class="flex-1 bg-slate-100 overflow-y-auto p-3.5 space-y-3.5" id="main-content-viewport">
+
+      <!-- =================================================================== -->
+      <!-- VIEW 1: الداشبورد الرقابي للعمليات اللوجستية (Dashboard View)         -->
+      <!-- =================================================================== -->
+      <div id="view-dashboard" class="space-y-3.5">
+        <!-- ترويسة الشاشة -->
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-base font-bold text-slate-900">برج الرقابة والتحكم اللوجستي العام</h1>
+            <p class="text-[11px] text-slate-500">متابعة فورية للحاويات والسيارات والشاحنات ومطابقة التكاليف بساحة العقبة (150 دونم)</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-bold text-slate-500">حالة الربط الجمركي:</span>
+            <span class="inline-flex items-center gap-1 text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded border border-emerald-300">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+              ASYCUDA ONLINE
+            </span>
+            <button onclick="refreshData()" class="px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-50 rounded text-xs font-bold text-slate-700 shadow-sm flex items-center gap-1">
+              <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              تحديث
+            </button>
+          </div>
+        </div>
+
+        <!-- بطاقات KPI الرقمية الكثيفة (DS-40) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <!-- بطاقة 1: الحاويات النشطة -->
+          <div class="bg-white p-3 rounded border border-slate-200 shadow-sm flex items-start justify-between">
+            <div>
+              <div class="text-[10px] uppercase font-bold tracking-widest text-slate-500">الحاويات الفعالة بالساحة</div>
+              <div class="text-2xl font-bold font-mono text-slate-900 mt-1">142 <span class="text-xs font-sans text-slate-500 font-normal">حاوية</span></div>
+              <div class="text-[10px] text-slate-500 mt-1 flex items-center gap-1.5">
+                <span class="text-blue-600 font-mono font-bold">20ft: 58</span> ·
+                <span class="text-indigo-600 font-mono font-bold">40ft: 84</span>
+              </div>
+            </div>
+            <div class="w-9 h-9 rounded bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-200">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+            </div>
+          </div>
+
+          <!-- بطاقة 2: رصيد السيارات -->
+          <div class="bg-white p-3 rounded border border-slate-200 shadow-sm flex items-start justify-between">
+            <div>
+              <div class="text-[10px] uppercase font-bold tracking-widest text-slate-500">سيارات الرورو والتخزين</div>
+              <div class="text-2xl font-bold font-mono text-slate-900 mt-1">834 <span class="text-xs font-sans text-slate-500 font-normal">مركبة</span></div>
+              <div class="text-[10px] text-slate-500 mt-1">
+                <span class="text-emerald-600 font-mono font-bold">215 ترانزيت</span> ·
+                <span class="text-purple-600 font-mono font-bold">619 بيان تخزين</span>
+              </div>
+            </div>
+            <div class="w-9 h-9 rounded bg-purple-50 text-purple-600 flex items-center justify-center shrink-0 border border-purple-200">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"/></svg>
+            </div>
+          </div>
+
+          <!-- بطاقة 3: البيانات الجمركية المفتوحة ومطابقة التكاليف -->
+          <div class="bg-white p-3 rounded border border-slate-200 shadow-sm flex items-start justify-between">
+            <div>
+              <div class="text-[10px] uppercase font-bold tracking-widest text-slate-500">البيانات الجمركية الجارية</div>
+              <div class="text-2xl font-bold font-mono text-amber-600 mt-1">19 <span class="text-xs font-sans text-slate-500 font-normal">بيان جمركي</span></div>
+              <div class="text-[10px] text-slate-500 mt-1 flex items-center gap-1 font-mono">
+                <span>تفريغ تدريجي:</span>
+                <span class="text-amber-700 font-bold">11 قيد التنفيذ</span>
+              </div>
+            </div>
+            <div class="w-9 h-9 rounded bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-200">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+          </div>
+
+          <!-- بطاقة 4: تسريع الإغلاق المالي وربحية البيانات -->
+          <div class="bg-white p-3 rounded border border-slate-200 shadow-sm flex items-start justify-between">
+            <div>
+              <div class="text-[10px] uppercase font-bold tracking-widest text-slate-500">هامش ربح البيانات المغلقة</div>
+              <div class="text-2xl font-bold font-mono text-emerald-600 mt-1">74.2%</div>
+              <div class="text-[10px] text-slate-500 mt-1">
+                إغلاق فوري خلال <span class="font-bold text-slate-700 font-mono">24 ساعة</span> بدلاً من 10 أيام
+              </div>
+            </div>
+            <div class="w-9 h-9 rounded bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-200">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- جدول الحركات التشغيلية الحية بالساحة -->
+        <div class="bg-white rounded border border-slate-200 shadow-sm overflow-hidden">
+          <div class="bg-slate-50 border-b border-slate-200 px-3 py-2 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-slate-800 text-xs">الشاحنات والحاويات النشطة حالياً داخل الموقع (Gate-In / Yard)</span>
+              <span class="text-[10px] font-mono bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-bold">5 حركات حية</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <input type="text" placeholder="بحث برقم الحاوية، القاطرة، البيان..." class="text-xs border border-slate-300 rounded px-2 py-1 w-64 focus:ring-1 focus:ring-blue-500 focus:outline-none">
+              <select class="text-xs border border-slate-300 rounded px-2 py-1 bg-white focus:outline-none">
+                <option>كافة العمليات</option>
+                <option>المستودعات</option>
+                <option>الرامبات (Cross-dock)</option>
+                <option>ساحة السيارات</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- الجدول المؤسسي عالي الكثافة (DS-20 -> DS-25) -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-right">
+              <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 text-[10px] uppercase font-bold tracking-wider">
+                <tr>
+                  <th class="p-2.5">رقم الحركة</th>
+                  <th class="p-2.5">الشاحنة / السائق</th>
+                  <th class="p-2.5">رقم الحاوية / السيارة</th>
+                  <th class="p-2.5">البيان الجمركي / النظام</th>
+                  <th class="p-2.5">البضاعة والعميل</th>
+                  <th class="p-2.5">نقطة التشغيل</th>
+                  <th class="p-2.5">الوزن (قائم / فارغ)</th>
+                  <th class="p-2.5">الحالة والتوقيت</th>
+                  <th class="p-2.5 text-center">إجراءات</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 font-sans" id="live-ops-tbody">
+                <!-- صف 1 -->
+                <tr class="hover:bg-slate-50 transition">
+                  <td class="p-2.5 font-mono font-bold text-blue-600">#MOV-8841</td>
+                  <td class="p-2.5">
+                    <div class="font-mono font-bold text-slate-900">41-90214</div>
+                    <div class="text-[10px] text-slate-500">محمد العبادي (0795551234)</div>
+                  </td>
+                  <td class="p-2.5 font-mono font-bold text-slate-800">
+                    MSKU-901844-2 <span class="text-[9px] text-blue-600 bg-blue-50 px-1 rounded border border-blue-200">40ft HC</span>
+                  </td>
+                  <td class="p-2.5">
+                    <div class="font-mono font-bold text-slate-900">4603 / وارد</div>
+                    <div class="text-[10px] text-slate-500">بوليسة: MEDU882109</div>
+                  </td>
+                  <td class="p-2.5">
+                    <div class="font-bold text-slate-800">أرز مصري (عمال / فرط)</div>
+                    <div class="text-[10px] text-slate-500">شركة الشرق للتجارة</div>
+                  </td>
+                  <td class="p-2.5">
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200">الرامبات (ترجمة لسيارة)</span>
+                  </td>
+                  <td class="p-2.5 font-mono text-[11px]">
+                    <span class="text-slate-900 font-bold">38,420</span> / <span class="text-slate-400">14,100 كغ</span>
+                  </td>
+                  <td class="p-2.5">
+                    <span class="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                      <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                      قيد التفريغ (دور 13)
+                    </span>
+                  </td>
+                  <td class="p-2.5 text-center">
+                    <button onclick="viewMovementDetails('MOV-8841')" class="px-2 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded text-[11px] font-bold text-slate-700 shadow-sm">
+                      معاينة
+                    </button>
+                  </td>
+                </tr>
+
+                <!-- صف 2 -->
+                <tr class="hover:bg-slate-50 transition">
+                  <td class="p-2.5 font-mono font-bold text-blue-600">#MOV-8840</td>
+                  <td class="p-2.5">
+                    <div class="font-mono font-bold text-slate-900">12-88732</div>
+                    <div class="text-[10px] text-slate-500">خالد الرواشدة (0772228899)</div>
+                  </td>
+                  <td class="p-2.5 font-mono font-bold text-slate-800">
+                    CMAU-110293-8 <span class="text-[9px] text-indigo-600 bg-indigo-50 px-1 rounded border border-indigo-200">20ft Dry</span>
+                  </td>
+                  <td class="p-2.5">
+                    <div class="font-mono font-bold text-slate-900">4603 / وارد</div>
+                    <div class="text-[10px] text-slate-500">بوليسة: CMA99120</div>
+                  </td>
+                  <td class="p-2.5">
+                    <div class="font-bold text-slate-800">أجهزة تكييف (طبالي)</div>
+                    <div class="text-[10px] text-slate-500">الشركة الأردنية للأجهزة</div>
+                  </td>
+                  <td class="p-2.5">
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">مستودع A-2 (تخزين)</span>
+                  </td>
+                  <td class="p-2.5 font-mono text-[11px]">
+                    <span class="text-slate-900 font-bold">24,180</span> / <span class="text-slate-400">12,200 كغ</span>
+                  </td>
+                  <td class="p-2.5">
+                    <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                      مكتمل التخزين
+                    </span>
+                  </td>
+                  <td class="p-2.5 text-center">
+                    <button onclick="viewMovementDetails('MOV-8840')" class="px-2 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded text-[11px] font-bold text-slate-700 shadow-sm">
+                      معاينة
+                    </button>
+                  </td>
+                </tr>
+
+                <!-- صف 3: قطاع السيارات -->
+                <tr class="hover:bg-slate-50 transition bg-purple-50/20">
+                  <td class="p-2.5 font-mono font-bold text-purple-600">#MOV-8839</td>
+                  <td class="p-2.5">
+                    <div class="font-mono font-bold text-slate-900">ناقلة رورو 18</div>
+                    <div class="text-[10px] text-slate-500">شركة الفارس للتخليص</div>
+                  </td>
+                  <td class="p-2.5 font-mono font-bold text-slate-800">
+                    25 مركبة كهربائية <span class="text-[9px] text-purple-700 bg-purple-100 px-1 rounded">EV BATCH</span>
+                  </td>
+                  <td class="p-2.5">
+                    <div class="font-mono font-bold text-slate-900">9914 / ترانزيت</div>
+                    <div class="text-[10px] text-slate-500">بيان ترانزيت العراق</div>
+                  </td>
+                  <td class="p-2.5">
+                    <div class="font-bold text-slate-800">فولكسفاجن ID4 + BYD</div>
+                    <div class="text-[10px] text-slate-500">شركة النماء لتجارة السيارات</div>
+                  </td>
+                  <td class="p-2.5">
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-800 border border-purple-200">ساحة C-3 تخزين سيارات</span>
+                  </td>
+                  <td class="p-2.5 font-mono text-[11px] text-slate-400">
+                    وزن رورو / فحص
+                  </td>
+                  <td class="p-2.5">
+                    <span class="inline-flex items-center gap-1 text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-200">
+                      خدمة شحن وفحص
+                    </span>
+                  </td>
+                  <td class="p-2.5 text-center">
+                    <button onclick="viewMovementDetails('MOV-8839')" class="px-2 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded text-[11px] font-bold text-slate-700 shadow-sm">
+                      معاينة
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- قسم التنبيهات الميدانية ومطابقة الإغلاق المالي الشهري -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <!-- بطاقة الربط المالي المباشر -->
+          <div class="bg-white p-3 rounded border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-2">
+              <div class="font-bold text-slate-800 text-xs flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-blue-600"></span>
+                مطلب مجلس الإدارة: مطابقة تكاليف العمالة والتشغيل بالبيانات الجمركية
+              </div>
+              <span class="text-[10px] font-mono text-emerald-600 font-bold">Auto-Allocated</span>
+            </div>
+            <p class="text-[11px] text-slate-600 leading-relaxed">
+              وفقاً لتوجيهات الإدارة، تم تجاوز التأخير الشهري (10 أيام) عبر ترحيل التكاليف اليومية (عمال المياومة، شفتات الرافعات، وقود الديزل) وحجزها مباشرة على رقم البيان الجمركي مع تعليق احتساب الإيراد حتى خروج آخر حاوية من الموقع.
+            </p>
+            <div class="mt-3 flex items-center justify-between text-xs bg-slate-50 p-2 rounded border border-slate-200 font-mono">
+              <span>البيان الجمركي المرجعي: <b class="text-blue-700">#4603 (50 حاوية)</b></span>
+              <span>المتبقي للإقفال: <b class="text-amber-600">4 حاويات فقط</b></span>
+            </div>
+          </div>
+
+          <!-- بطاقة جاهزية جو فوترة والأرقام فوق 10,000 دينار -->
+          <div class="bg-white p-3 rounded border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-2">
+              <div class="font-bold text-slate-800 text-xs flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+                منظومة الفوترة الوطنية (جو فوترة) — حالة الإعفاء الضريبي بالعقبة
+              </div>
+              <span class="text-[10px] font-mono bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-200 font-bold">جاهزية الربط</span>
+            </div>
+            <p class="text-[11px] text-slate-600 leading-relaxed">
+              جميع خدمات المناولة والتفريغ والتخزين معفاة من الضريبة العامة على المبيعات لوقوعها ضمن منطقة سلطة العقبة الخاصة (ASEZA)، ويتم إرسال الفواتير بصيغة <span class="font-mono text-blue-700">Tax Exempt Services</span> عبر تكامل الـ API بنقرة زر بدون أي إدخال يدوي.
+            </p>
+            <div class="mt-3 flex items-center justify-between text-xs bg-emerald-50/60 p-2 rounded border border-emerald-200 font-mono text-emerald-900">
+              <span>الفواتير المرحلة لليوم: <b>14 فاتورة</b></span>
+              <span>فواتير &gt; 10,000 د.أ: <b>3 فواتير (موافقة إلكترونية)</b></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- VIEW 2: حركة البوابات والقبان وبرج المراقبة (Gate & Pre-Gate)           -->
+      <!-- =================================================================== -->
+      <div id="view-gate" class="space-y-3.5 hidden">
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-base font-bold text-slate-900">بوابة الدخول وبرج المراقبة والقبان (Gate-In Control Tower)</h1>
+            <p class="text-[11px] text-slate-500">إدارة الحجز المسبق للشاحنات، تسجيل البيانات، أوزان القبان، وتوجيه الحركة لساحة الانتظار</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openModal('modal-new-gate')" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-3 py-1.5 rounded flex items-center gap-1 text-xs">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+              دخول شاحنة جديدة
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          <!-- ساحة الانتظار والدور الآلي -->
+          <div class="bg-white p-3 rounded border border-slate-200 shadow-sm lg:col-span-1">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-2">
+              <span class="font-bold text-xs text-slate-900">طابور ساحة الانتظار (Queue Management)</span>
+              <span class="text-[10px] font-mono bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold">13 شاحنة</span>
+            </div>
+            <div class="space-y-2 max-h-96 overflow-y-auto pr-1" id="waiting-queue-list">
+              <!-- عنصر دور 13 المذكور بالاجتماع -->
+              <div class="p-2.5 rounded bg-blue-50 border border-blue-200 flex items-center justify-between">
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center font-mono font-bold text-[10px]">13</span>
+                    <span class="font-bold text-slate-900 text-xs">شاحنة 41-90214</span>
+                  </div>
+                  <div class="text-[10px] text-slate-600 mt-1">سائق: محمد العبادي · حاوية MSKU-901844</div>
+                  <div class="text-[9px] font-mono text-blue-700 mt-0.5">الوجهة: الرامبات (Cross-docking)</div>
+                </div>
+                <button onclick="callTruckToOps('13')" class="px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded font-bold text-[10px] shadow-sm">
+                  استدعاء
+                </button>
+              </div>
+
+              <!-- عنصر دور 14 -->
+              <div class="p-2 rounded bg-slate-50 border border-slate-200 flex items-center justify-between">
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="w-5 h-5 rounded-full bg-slate-400 text-white flex items-center justify-center font-mono font-bold text-[10px]">14</span>
+                    <span class="font-bold text-slate-800 text-xs">شاحنة 18-50012</span>
+                  </div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">سائق: أحمد الحنيطي · حاوية TGHU-441029</div>
+                  <div class="text-[9px] font-mono text-slate-500">الوجهة: مستودع B-1 (أرز)</div>
+                </div>
+                <span class="text-[9px] font-mono text-slate-400">بالانتظار</span>
+              </div>
+
+              <!-- عنصر دور 15 -->
+              <div class="p-2 rounded bg-slate-50 border border-slate-200 flex items-center justify-between">
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="w-5 h-5 rounded-full bg-slate-400 text-white flex items-center justify-center font-mono font-bold text-[10px]">15</span>
+                    <span class="font-bold text-slate-800 text-xs">تريلا 22-99014</span>
+                  </div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">سائق: عمر المصري · صادر فوسفات/كبريت</div>
+                  <div class="text-[9px] font-mono text-slate-500">الوجهة: قبان الصادر</div>
+                </div>
+                <span class="text-[9px] font-mono text-slate-400">بالانتظار</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- جدول حركة البوابات والقبان -->
+          <div class="bg-white rounded border border-slate-200 shadow-sm lg:col-span-2 overflow-hidden flex flex-col justify-between">
+            <div>
+              <div class="bg-slate-50 border-b border-slate-200 px-3 py-2 flex items-center justify-between">
+                <span class="font-bold text-slate-800 text-xs">سجل البوابة والقبان الإلكتروني (Weighbridge & Gate Log)</span>
+                <span class="text-[10px] font-mono text-slate-500">توثيق الكاميرات والأوزان التلقائي</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs text-right">
+                  <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 text-[10px] uppercase font-bold">
+                    <tr>
+                      <th class="p-2">رقم القيد</th>
+                      <th class="p-2">الشاحنة / المخلص</th>
+                      <th class="p-2">البيان / البوليسة</th>
+                      <th class="p-2">القبان (فارغ/قائم)</th>
+                      <th class="p-2">الصافي المنقول</th>
+                      <th class="p-2">الصورة والتوثيق</th>
+                      <th class="p-2 text-center">إجراء</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-200" id="gate-records-table">
+                    <tr class="hover:bg-slate-50">
+                      <td class="p-2 font-mono font-bold text-blue-600">GT-G8841</td>
+                      <td class="p-2">
+                        <div class="font-mono font-bold">41-90214</div>
+                        <div class="text-[10px] text-slate-500">شركة النسر للتخليص</div>
+                      </td>
+                      <td class="p-2">
+                        <div class="font-mono">4603 (وارد)</div>
+                        <div class="text-[10px] text-slate-500">MEDU882109</div>
+                      </td>
+                      <td class="p-2 font-mono text-[11px]">
+                        <div>قائم: <span class="font-bold text-slate-900">38,420 كغ</span></div>
+                        <div class="text-slate-400">فارغ: 14,100 كغ</div>
+                      </td>
+                      <td class="p-2 font-mono font-bold text-emerald-600">24,320 كغ</td>
+                      <td class="p-2">
+                        <span class="inline-flex items-center gap-1 text-[9px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded border border-slate-300 font-mono">
+                          <svg class="w-3 h-3 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/></svg>
+                          CAM-GATE1.jpg
+                        </span>
+                      </td>
+                      <td class="p-2 text-center">
+                        <button onclick="printScaleTicket('GT-G8841')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded text-[10px] font-bold">تذكرة وزن</button>
+                      </td>
+                    </tr>
+                    <tr class="hover:bg-slate-50">
+                      <td class="p-2 font-mono font-bold text-blue-600">GT-G8840</td>
+                      <td class="p-2">
+                        <div class="font-mono font-bold">12-88732</div>
+                        <div class="text-[10px] text-slate-500">مكتب العقبة الموحد</div>
+                      </td>
+                      <td class="p-2">
+                        <div class="font-mono">4603 (وارد)</div>
+                        <div class="text-[10px] text-slate-500">CMA99120</div>
+                      </td>
+                      <td class="p-2 font-mono text-[11px]">
+                        <div>قائم: <span class="font-bold text-slate-900">24,180 كغ</span></div>
+                        <div class="text-slate-400">فارغ: 12,200 كغ</div>
+                      </td>
+                      <td class="p-2 font-mono font-bold text-emerald-600">11,980 كغ</td>
+                      <td class="p-2">
+                        <span class="inline-flex items-center gap-1 text-[9px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded border border-slate-300 font-mono">
+                          <svg class="w-3 h-3 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/></svg>
+                          CAM-GATE2.jpg
+                        </span>
+                      </td>
+                      <td class="p-2 text-center">
+                        <button onclick="printScaleTicket('GT-G8840')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded text-[10px] font-bold">تذكرة وزن</button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="p-2 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">
+              <span>القبان الإلكتروني: متصل ومطابق لمواصفات وزارة النقل والموانئ</span>
+              <button onclick="openModal('modal-weighbridge')" class="text-blue-600 font-bold hover:underline">تسجيل حركة وزن جديدة &larr;</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- VIEW 3: مطابقة التكاليف بالإيرادات للبيانات الجمركية (Matching View)   -->
+      <!-- =================================================================== -->
+      <div id="view-matching" class="space-y-3.5 hidden">
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-base font-bold text-slate-900">نظام مطابقة التكاليف المباشرة بالإيرادات (Customs Cost Allocator)</h1>
+            <p class="text-[11px] text-slate-500">ربط نفقات العمالة، الرافعات الشوكية، الشفتات، وتخزين الحاويات بكل بيان جمركي (المطلب الحيوي لمجلس الإدارة)</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-slate-600 font-bold">اختيار البيان:</span>
+            <select id="bayan-selector-cost" onchange="loadBayanCostDetails(this.value)" class="text-xs border border-slate-300 rounded px-2 py-1 bg-white font-mono font-bold focus:outline-none">
+              <option value="4603" selected>بيان جمركي رقم 4603 (وارد — 50 حاوية أرز ومكيفات)</option>
+              <option value="9914">بيان جمركي رقم 9914 (ترانزيت — 25 سيارة كهرباء)</option>
+              <option value="1208">بيان جمركي رقم 1208 (صادر — 12 حاوية معسل وكبريت)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- تحليل ربحية وتكلفة البيان المحدد (مثل بيان 4603 المذكور في المكالمة) -->
+        <div class="bg-white p-3 rounded border border-slate-200 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-slate-900">تقرير تكاليف وأرباح البيان الجمركي:</span>
+                <span class="font-mono text-sm font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">#4603 / وارد العقبة</span>
+              </div>
+              <div class="text-[11px] text-slate-500 mt-0.5">
+                تاريخ فتح البيان: <span class="font-mono">2026/08/28</span> · مدة التشغيل: <span class="font-mono font-bold text-amber-600">14 يوماً</span> · إجمالي الحاويات: <span class="font-mono font-bold">50 حاوية</span> (خرج 46 · متبقي 4)
+              </div>
+            </div>
+            <!-- النتيجة المالية للبيان -->
+            <div class="flex items-center gap-4 bg-slate-50 px-3 py-1.5 rounded border border-slate-200 font-mono">
+              <div class="text-left">
+                <div class="text-[9px] text-slate-400 font-sans">إجمالي النفقات (التكلفة)</div>
+                <div class="text-xs font-bold text-red-600">520.00 JOD</div>
+              </div>
+              <div class="h-6 w-[1px] bg-slate-300"></div>
+              <div class="text-left">
+                <div class="text-[9px] text-slate-400 font-sans">إجمالي الإيراد المستحق</div>
+                <div class="text-xs font-bold text-blue-700">2,450.00 JOD</div>
+              </div>
+              <div class="h-6 w-[1px] bg-slate-300"></div>
+              <div class="text-left">
+                <div class="text-[9px] text-slate-400 font-sans">صافي ربح البيان</div>
+                <div class="text-sm font-bold text-emerald-600">+1,930.00 JOD</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- جدول تفصيل النفقات المباشرة المرتبطة بالبيان -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <div class="font-bold text-slate-800 text-xs mb-1.5 flex items-center justify-between">
+                <span>1. التكاليف التشغيلية الفعلية المحملة على البيان (Costs Incurred)</span>
+                <button onclick="openModal('modal-add-cost')" class="text-[10px] text-blue-600 font-bold hover:underline">+ قيد تكلفة</button>
+              </div>
+              <table class="w-full text-xs text-right border border-slate-200">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 text-[10px] font-bold">
+                  <tr>
+                    <th class="p-1.5">بند التكلفة</th>
+                    <th class="p-1.5">البيان / اليوم</th>
+                    <th class="p-1.5">الكمية/الساعات</th>
+                    <th class="p-1.5 text-left font-mono">المبلغ (د.أ)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 font-sans">
+                  <tr>
+                    <td class="p-1.5 font-bold text-slate-800">عمالة تفريغ يدوية (أرز فرط)</td>
+                    <td class="p-1.5 text-slate-500">يوم 2026/08/29 (50 عامل)</td>
+                    <td class="p-1.5 font-mono">60 حاوية/عمال</td>
+                    <td class="p-1.5 text-left font-mono font-bold text-red-600">200.00</td>
+                  </tr>
+                  <tr>
+                    <td class="p-1.5 font-bold text-slate-800">رافعات شوكية + وقود ديزل</td>
+                    <td class="p-1.5 text-slate-500">يوم 2026/08/30 (طبالي مكيفات)</td>
+                    <td class="p-1.5 font-mono">8 ساعات تشغيل</td>
+                    <td class="p-1.5 text-left font-mono font-bold text-red-600">180.00</td>
+                  </tr>
+                  <tr>
+                    <td class="p-1.5 font-bold text-slate-800">مناولة وشفتات داخلية (Shifting)</td>
+                    <td class="p-1.5 text-slate-500">نقل بين الساحة ورامب 2</td>
+                    <td class="p-1.5 font-mono">14 حركة</td>
+                    <td class="p-1.5 text-left font-mono font-bold text-red-600">60.00</td>
+                  </tr>
+                  <tr>
+                    <td class="p-1.5 font-bold text-slate-800">تزويد كهربائي لحاويات مبردة</td>
+                    <td class="p-1.5 text-slate-500">مقبس تبريد ساحة B</td>
+                    <td class="p-1.5 font-mono">48 ساعة</td>
+                    <td class="p-1.5 text-left font-mono font-bold text-red-600">80.00</td>
+                  </tr>
+                  <tr class="bg-red-50/50 font-bold border-t border-slate-300">
+                    <td class="p-1.5" colspan="3">إجمالي تكاليف البيان الجمركي المباشرة</td>
+                    <td class="p-1.5 text-left font-mono text-red-700">520.00 JOD</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- تفصيل الإيرادات المستحقة والاعتراف بالإيراد -->
+            <div>
+              <div class="font-bold text-slate-800 text-xs mb-1.5 flex items-center justify-between">
+                <span>2. بنود الإيرادات والاعتراف المالي (Revenue Recognition)</span>
+                <span class="text-[10px] text-amber-700 font-bold">يُعترف بالإيراد عند خروج البضاعة</span>
+              </div>
+              <table class="w-full text-xs text-right border border-slate-200">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 text-[10px] font-bold">
+                  <tr>
+                    <th class="p-1.5">الخدمة التعاقدية</th>
+                    <th class="p-1.5">الكمية / الحجم</th>
+                    <th class="p-1.5">سعر الوحدة</th>
+                    <th class="p-1.5 text-left font-mono">الإجمالي (د.أ)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 font-sans">
+                  <tr>
+                    <td class="p-1.5 font-bold text-slate-800">تفريغ حاويات أرز (عمال مياومة)</td>
+                    <td class="p-1.5 font-mono">20 حاوية 40ft</td>
+                    <td class="p-1.5 font-mono">40.00 د.أ</td>
+                    <td class="p-1.5 text-left font-mono font-bold text-slate-900">800.00</td>
+                  </tr>
+                  <tr>
+                    <td class="p-1.5 font-bold text-slate-800">تفريغ أجهزة تكييف (طبالي 40 قدم)</td>
+                    <td class="p-1.5 font-mono">15 حاوية 40ft</td>
+                    <td class="p-1.5 font-mono">80.00 د.أ</td>
+                    <td class="p-1.5 text-left font-mono font-bold text-slate-900">1,200.00</td>
+                  </tr>
+                  <tr>
+                    <td class="p-1.5 font-bold text-slate-800">رسوم وزن قبان مزدوج</td>
+                    <td class="p-1.5 font-mono">45 شاحنة</td>
+                    <td class="p-1.5 font-mono">5.00 د.أ</td>
+                    <td class="p-1.5 text-left font-mono font-bold text-slate-900">225.00</td>
+                  </tr>
+                  <tr>
+                    <td class="p-1.5 font-bold text-slate-800">تخزين ساحات (فوق فترة السماح 5 أيام)</td>
+                    <td class="p-1.5 font-mono">25 يوم تراكمي</td>
+                    <td class="p-1.5 font-mono">9.00 د.أ</td>
+                    <td class="p-1.5 text-left font-mono font-bold text-slate-900">225.00</td>
+                  </tr>
+                  <tr class="bg-blue-50/50 font-bold border-t border-slate-300">
+                    <td class="p-1.5" colspan="3">إجمالي إيراد البيان التعاقدي</td>
+                    <td class="p-1.5 text-left font-mono text-blue-700">2,450.00 JOD</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- VIEW 4: الفوترة والربط مع منظومة جو فوترة (Billing & JoFotara)         -->
+      <!-- =================================================================== -->
+      <div id="view-billing" class="space-y-3.5 hidden">
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-base font-bold text-slate-900">إدارة الفوترة الإلكترونية ومنظومة جو فوترة (JoFotara Gateway)</h1>
+            <p class="text-[11px] text-slate-500">إصدار واعتماد الفواتير والترحيل المباشر لمنظومة الفوترة الوطنية لخدمات العقبة المعفاة ضريبياً</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="batchPostToJoFotara()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded flex items-center gap-1.5 text-xs shadow-sm transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              ترحيل الفواتير المحددة (Right-Click Post)
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded border border-slate-200 shadow-sm overflow-hidden">
+          <div class="bg-slate-50 border-b border-slate-200 px-3 py-2 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <input type="checkbox" id="select-all-invoices" onclick="toggleSelectAllInvoices(this)" class="rounded text-blue-600 focus:ring-0">
+              <span class="font-bold text-slate-800 text-xs">قائمة الفواتير الجاهزة والمرحلة لضريبة الدخل والمبيعات</span>
+            </div>
+            <div class="text-[11px] text-slate-500">
+              مجموع الفواتير غير المرحلة: <span class="font-bold text-amber-600 font-mono">1 فاتورة (1,250.00 JOD)</span>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-right">
+              <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 text-[10px] uppercase font-bold">
+                <tr>
+                  <th class="p-2.5 text-center w-8">#</th>
+                  <th class="p-2.5">رقم الفاتورة</th>
+                  <th class="p-2.5">العميل / شركة التخليص</th>
+                  <th class="p-2.5">البيان الجمركي</th>
+                  <th class="p-2.5">طبيعة الخدمة اللوجستية</th>
+                  <th class="p-2.5 font-mono text-left">المبلغ الصافي (د.أ)</th>
+                  <th class="p-2.5">حالة الضريبة</th>
+                  <th class="p-2.5">معرف جو فوترة (UUID)</th>
+                  <th class="p-2.5 text-center">إجراءات</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200" id="invoices-tbody">
+                <!-- فاتورة 1: مرحلة بنجاح -->
+                <tr class="hover:bg-slate-50 transition bg-emerald-50/20">
+                  <td class="p-2.5 text-center"><input type="checkbox" class="inv-checkbox" checked disabled></td>
+                  <td class="p-2.5 font-mono font-bold text-blue-700">INV-2026-0901</td>
+                  <td class="p-2.5">
+                    <div class="font-bold text-slate-900">شركة الشرق لتجارة المواد الغذائية</div>
+                    <div class="text-[10px] text-slate-500">الرقم الضريبي: 12093481</div>
+                  </td>
+                  <td class="p-2.5 font-mono">بيان 4603 / وارد</td>
+                  <td class="p-2.5">مناولة وتفريغ 20 حاوية أرز (فرط)</td>
+                  <td class="p-2.5 font-mono font-bold text-slate-900 text-left">1,450.00</td>
+                  <td class="p-2.5">
+                    <span class="text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-300">
+                      معفى (العقبة ASEZA)
+                    </span>
+                  </td>
+                  <td class="p-2.5 font-mono text-[10px] text-emerald-700 font-bold">
+                    c4b8-9910-4f2a-88a1
+                  </td>
+                  <td class="p-2.5 text-center">
+                    <button onclick="printInvoicePDF('INV-2026-0901')" class="px-2 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded text-[10px] font-bold text-slate-700 shadow-sm">
+                      طباعة QR
+                    </button>
+                  </td>
+                </tr>
+
+                <!-- فاتورة 2: معلقة تحتاج ترحيل بالزر الأيمن -->
+                <tr class="hover:bg-slate-50 transition" id="row-inv-0902">
+                  <td class="p-2.5 text-center"><input type="checkbox" class="inv-checkbox" value="INV-2026-0902"></td>
+                  <td class="p-2.5 font-mono font-bold text-blue-700">INV-2026-0902</td>
+                  <td class="p-2.5">
+                    <div class="font-bold text-slate-900">شركة النماء لتجارة السيارات</div>
+                    <div class="text-[10px] text-slate-500">الرقم الضريبي: 18840192</div>
+                  </td>
+                  <td class="p-2.5 font-mono">بيان 9914 / ترانزيت</td>
+                  <td class="p-2.5">مناولة وتخزين 25 سيارة كهرباء + شحن بطاريات</td>
+                  <td class="p-2.5 font-mono font-bold text-slate-900 text-left">1,250.00</td>
+                  <td class="p-2.5">
+                    <span class="text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-300">
+                      معفى (العقبة ASEZA)
+                    </span>
+                  </td>
+                  <td class="p-2.5 font-mono text-[10px] text-amber-600 font-bold" id="uuid-cell-0902">
+                    قيد الاعتماد
+                  </td>
+                  <td class="p-2.5 text-center">
+                    <button onclick="postSingleInvoice('INV-2026-0902')" class="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[10px] font-bold shadow-sm">
+                      ترحيل لـ جو فوترة
+                    </button>
+                  </td>
+                </tr>
+
+                <!-- فاتورة 3: أكبر من 10,000 دينار (تتطلب تدقيق خاص) -->
+                <tr class="hover:bg-slate-50 transition bg-emerald-50/20">
+                  <td class="p-2.5 text-center"><input type="checkbox" class="inv-checkbox" checked disabled></td>
+                  <td class="p-2.5 font-mono font-bold text-blue-700">INV-2026-0899</td>
+                  <td class="p-2.5">
+                    <div class="font-bold text-slate-900">مجموعة مناجم الفوسفات الأردنية</div>
+                    <div class="text-[10px] text-slate-500">الرقم الضريبي: 10002931</div>
+                  </td>
+                  <td class="p-2.5 font-mono">بيان 1004 / صادر</td>
+                  <td class="p-2.5">مناولة وتخزين بضائع صب (كبريت وحديد) 1,500 طن</td>
+                  <td class="p-2.5 font-mono font-bold text-emerald-700 text-left">18,500.00</td>
+                  <td class="p-2.5">
+                    <span class="text-[9px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-300 font-mono">
+                      &gt; 10,000 د.أ (معفى)
+                    </span>
+                  </td>
+                  <td class="p-2.5 font-mono text-[10px] text-emerald-700 font-bold">
+                    8f19-a102-441b-bf88
+                  </td>
+                  <td class="p-2.5 text-center">
+                    <button onclick="printInvoicePDF('INV-2026-0899')" class="px-2 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded text-[10px] font-bold text-slate-700 shadow-sm">
+                      طباعة QR
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- VIEW 5: العمليات والساحات الأربعة (Yard & Ops Nodes)                   -->
+      <!-- =================================================================== -->
+      <div id="view-ops" class="space-y-3.5 hidden">
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-base font-bold text-slate-900">نقاط العمليات الأربعة والساحات اللوجستية (150,000م²)</h1>
+            <p class="text-[11px] text-slate-500">المستودعات المغلقة، الرامبات المزدوجة، ساحات تفريغ الحاويات، وساحات تخزين وفحص السيارات</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+          <!-- نقطة 1: المستودعات -->
+          <div class="bg-white p-3 rounded border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-2">
+              <span class="font-bold text-xs text-slate-900">1. المستودعات (Warehouses)</span>
+              <span class="text-[10px] font-mono bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-bold">إشغال 68%</span>
+            </div>
+            <div class="text-[11px] text-slate-600 space-y-1">
+              <div>تفريغ الحاوية وتخزين البضائع في المستودعات (Option B).</div>
+              <div class="font-mono text-slate-800 font-bold mt-2">المخزون الحالي:</div>
+              <div class="text-[10px] text-slate-500 font-mono">1,400 طن أرز · 350 مكيف · 80 طن ملح</div>
+            </div>
+          </div>
+
+          <!-- نقطة 2: الرامبات -->
+          <div class="bg-white p-3 rounded border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-2">
+              <span class="font-bold text-xs text-slate-900">2. الرامبات (Cross-Docking)</span>
+              <span class="text-[10px] font-mono bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">4 رامبات نشطة</span>
+            </div>
+            <div class="text-[11px] text-slate-600 space-y-1">
+              <div>الترجمة المباشرة من الحاوية لشاحنة العميل دون تخزين (Option A).</div>
+              <div class="font-mono text-slate-800 font-bold mt-2">معدل دوران الشاحنة:</div>
+              <div class="text-[10px] text-emerald-600 font-bold font-mono">45 دقيقة للحاوية الـ 40 قدم</div>
+            </div>
+          </div>
+
+          <!-- نقطة 3: ساحات الحاويات -->
+          <div class="bg-white p-3 rounded border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-2">
+              <span class="font-bold text-xs text-slate-900">3. ساحات الحاويات (Yard)</span>
+              <span class="text-[10px] font-mono bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded font-bold">142 TEU</span>
+            </div>
+            <div class="text-[11px] text-slate-600 space-y-1">
+              <div>تخزين الحاويات المليئة، الفارغة، والريفير المبرد (Reefer Plugs).</div>
+              <div class="font-mono text-slate-800 font-bold mt-2">السعة المتاحة:</div>
+              <div class="text-[10px] text-indigo-700 font-bold font-mono">358 موقع حاوية متاح للتخزين</div>
+            </div>
+          </div>
+
+          <!-- نقطة 4: ساحات السيارات -->
+          <div class="bg-white p-3 rounded border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-2">
+              <span class="font-bold text-xs text-slate-900">4. ساحات السيارات (Automotive)</span>
+              <span class="text-[10px] font-mono bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded font-bold">834 سيارة</span>
+            </div>
+            <div class="text-[11px] text-slate-600 space-y-1">
+              <div>تخزين بوالص السيارات، شحن الكهرباء، الغسيل، وتجزئة البوالص.</div>
+              <div class="font-mono text-slate-800 font-bold mt-2">محطات الخدمة:</div>
+              <div class="text-[10px] text-purple-700 font-bold font-mono">4 شواحن EV + مغسلة نشطة</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- VIEW 6: عقود العملاء ومحرك التسعير الديناميكي (Contracts & Rates)        -->
+      <!-- =================================================================== -->
+      <div id="view-contracts" class="space-y-3.5 hidden">
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-base font-bold text-slate-900">عقود العملاء ومحرك التسعير الديناميكي (Dynamic Contracts Engine)</h1>
+            <p class="text-[11px] text-slate-500">تحديد أسعار التفريغ والمناولة والتخزين لكل عميل ولكل مادة (أرز، موز، ملح، سيارات، أجهزة تكييف)</p>
+          </div>
+          <button onclick="openModal('modal-new-contract')" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-3 py-1.5 rounded text-xs">
+            + إضافة عقد شحنة جديد
+          </button>
+        </div>
+
+        <div class="bg-white rounded border border-slate-200 shadow-sm overflow-hidden">
+          <table class="w-full text-xs text-right">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 text-[10px] uppercase font-bold">
+              <tr>
+                <th class="p-2.5">كود العقد</th>
+                <th class="p-2.5">اسم العميل / المستفيد</th>
+                <th class="p-2.5">المادة / نوع البضاعة</th>
+                <th class="p-2.5">أسلوب المناولة</th>
+                <th class="p-2.5">حجم الحاوية / الوحدة</th>
+                <th class="p-2.5 font-mono text-left">أجرة الحركة (د.أ)</th>
+                <th class="p-2.5">شرائح التخزين (Storage Slabs)</th>
+                <th class="p-2.5 text-center">الصلاحيات</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              <tr>
+                <td class="p-2.5 font-mono font-bold text-blue-600">CTR-EAST-01</td>
+                <td class="p-2.5 font-bold">شركة الشرق للتجارة</td>
+                <td class="p-2.5">أرز مصري / هندي</td>
+                <td class="p-2.5"><span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">تفريغ عمال (فرط)</span></td>
+                <td class="p-2.5 font-mono">حاوية 20 / 40 قدم</td>
+                <td class="p-2.5 font-mono font-bold text-slate-900 text-left">40.00 د.أ</td>
+                <td class="p-2.5 text-[10px] text-slate-600">5 أيام مجاناً، ثم 1 د.أ/طن/يوم</td>
+                <td class="p-2.5 text-center"><span class="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">المالية فقط</span></td>
+              </tr>
+              <tr>
+                <td class="p-2.5 font-mono font-bold text-blue-600">CTR-EAST-02</td>
+                <td class="p-2.5 font-bold">شركة الشرق للتجارة</td>
+                <td class="p-2.5">موز / فواكه مبردة</td>
+                <td class="p-2.5"><span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold">طبالي + رافعة شوكية</span></td>
+                <td class="p-2.5 font-mono">حاوية 40 قدم ريفير</td>
+                <td class="p-2.5 font-mono font-bold text-slate-900 text-left">60.00 د.أ</td>
+                <td class="p-2.5 text-[10px] text-slate-600">3 أيام مجاناً، ثم 15 د.أ/يوم كهرباء</td>
+                <td class="p-2.5 text-center"><span class="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">المالية فقط</span></td>
+              </tr>
+              <tr>
+                <td class="p-2.5 font-mono font-bold text-blue-600">CTR-AUTO-99</td>
+                <td class="p-2.5 font-bold">شركة النماء لتجارة السيارات</td>
+                <td class="p-2.5">مركبات كهرباء وهجين</td>
+                <td class="p-2.5"><span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 text-[10px] font-bold">دخول وخروج سيارات</span></td>
+                <td class="p-2.5 font-mono">لكل سيارة (Per Car)</td>
+                <td class="p-2.5 font-mono font-bold text-slate-900 text-left">10.00 د.أ مناولة</td>
+                <td class="p-2.5 text-[10px] text-slate-600">5 أيام مجاناً، أسبوع أول: 1د، أسبوع ثان: 2د</td>
+                <td class="p-2.5 text-center"><span class="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">المالية فقط</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- VIEW 7: عارض الـ 54 حقلاً للبيان الجمركي ASYCUDA (Customs View)        -->
+      <!-- =================================================================== -->
+      <div id="view-customs" class="space-y-3.5 hidden">
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-base font-bold text-slate-900">الأرشيف الجمركي وعارض بنية بيانات الأسيكودا (ASYCUDA 54 Fields)</h1>
+            <p class="text-[11px] text-slate-500">قراءة وتخزين الحقول الجمركية الرسمية للبيانات وربط مرفقات الـ PDF (بوالص الشحن، المنفست، صور البضاعة)</p>
+          </div>
+          <button onclick="openModal('modal-asycuda-viewer')" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-3 py-1.5 rounded text-xs">
+            معاينة النموذج الرسمي الكامل
+          </button>
+        </div>
+
+        <div class="bg-white p-3 rounded border border-slate-200 shadow-sm space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+            <span class="font-bold text-xs text-slate-900">أحدث البيانات الجمركية المسجلة بالنظام ومرفقاتها الرقمية</span>
+            <span class="text-[10px] font-mono text-blue-600 font-bold">Standard S-Code Model</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <!-- كرت بيان 4603 -->
+            <div class="p-2.5 rounded border border-slate-200 bg-slate-50/60 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-mono font-bold text-blue-700 text-xs">بيان رقم: 4603</span>
+                <span class="text-[9px] bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-bold">وارد العقبة</span>
+              </div>
+              <div class="text-[11px] text-slate-600 space-y-0.5">
+                <div>المصدر: <span class="font-mono text-slate-800">الصين (Shanghai Port)</span></div>
+                <div>المرسل إليه: <span class="text-slate-800 font-bold">شركة الشرق / تجوال</span></div>
+                <div>الطرود: <span class="font-mono font-bold">50 حاوية</span> (أرز مصري ومكيفات)</div>
+                <div>المسرب الجمركي: <span class="text-amber-700 font-bold">أصفر (معاينة وثائق)</span></div>
+              </div>
+              <div class="pt-2 border-t border-slate-200 flex items-center justify-between">
+                <span class="text-[10px] text-slate-500 font-mono">3 مرفقات PDF</span>
+                <button onclick="openModal('modal-asycuda-viewer')" class="text-blue-600 font-bold text-[10px] hover:underline">عرض الـ 54 حقل &larr;</button>
+              </div>
+            </div>
+
+            <!-- كرت بيان 9914 -->
+            <div class="p-2.5 rounded border border-slate-200 bg-slate-50/60 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-mono font-bold text-purple-700 text-xs">بيان رقم: 9914</span>
+                <span class="text-[9px] bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded font-bold">ترانزيت حدودي</span>
+              </div>
+              <div class="text-[11px] text-slate-600 space-y-0.5">
+                <div>المصدر: <span class="font-mono text-slate-800">ألمانيا (Bremerhaven)</span></div>
+                <div>الوجهة: <span class="text-slate-800 font-bold">جمهورية العراق (طريبيل)</span></div>
+                <div>الطرود: <span class="font-mono font-bold">25 سيارة رورو</span></div>
+                <div>المسرب الجمركي: <span class="text-emerald-700 font-bold">أخضر (عبور سريع)</span></div>
+              </div>
+              <div class="pt-2 border-t border-slate-200 flex items-center justify-between">
+                <span class="text-[10px] text-slate-500 font-mono">2 مرفقات PDF</span>
+                <button onclick="openModal('modal-asycuda-viewer')" class="text-blue-600 font-bold text-[10px] hover:underline">عرض الـ 54 حقل &larr;</button>
+              </div>
+            </div>
+
+            <!-- كرت بيان تخزين 200 سيارة -->
+            <div class="p-2.5 rounded border border-slate-200 bg-slate-50/60 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-mono font-bold text-slate-800 text-xs">بيان رقم: 8812</span>
+                <span class="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold">بيان تخزين مجزأ</span>
+              </div>
+              <div class="text-[11px] text-slate-600 space-y-0.5">
+                <div>المستفيد: <span class="text-slate-800 font-bold">شركة المثلث الذهبي للخدمات</span></div>
+                <div>الدفعة الكلية: <span class="font-mono font-bold">200 سيارة</span></div>
+                <div>التجزئة: <span class="text-blue-700 font-bold">مجزأ إلى 4 بوالص (10، 15، 50..)</span></div>
+                <div>المسرب الجمركي: <span class="text-slate-700 font-bold">إيداع مستودعات عامة</span></div>
+              </div>
+              <div class="pt-2 border-t border-slate-200 flex items-center justify-between">
+                <span class="text-[10px] text-slate-500 font-mono">5 مرفقات وصور</span>
+                <button onclick="openModal('modal-asycuda-viewer')" class="text-blue-600 font-bold text-[10px] hover:underline">عرض الـ 54 حقل &larr;</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 5. شريط الحالة السفلي المكتبي الغامق (DS-08)                                 -->
+  <!-- ========================================================================= -->
+  <footer class="bg-slate-900 text-slate-400 border-t border-slate-800 h-6 px-3 flex items-center justify-between text-[10px] font-mono shrink-0 select-none">
+    <div class="flex items-center gap-3">
+      <span class="flex items-center gap-1">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+        <span class="text-slate-300">نظام الربط مع جو فوترة (Tax-Exempt): نشط</span>
+      </span>
+      <span class="text-slate-600">|</span>
+      <span>قاعدة البيانات: <span class="text-slate-200">DB_GOLDEN_TRIANGLE_AQABA</span></span>
+      <span class="text-slate-600">|</span>
+      <span>معدل معالجة البوابة: <span class="text-blue-400 font-bold">18 دقيقة/شاحنة</span></span>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <span>مستخدم: <span class="text-slate-200 font-bold">حسن الطهات (مدير الموقع)</span></span>
+      <span class="text-slate-600">|</span>
+      <span>الذاكرة: <span class="text-slate-300">42MB</span></span>
+    </div>
+  </footer>
+
+  <!-- ========================================================================= -->
+  <!-- النوافذ المنبثقة التفاعلية (Modals adhering to DS-43)                        -->
+  <!-- ========================================================================= -->
+
+  <!-- نافذة 1: تسجيل دخول بوابة وقبان جديد (Gate-In Modal) -->
+  <div id="modal-new-gate" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded border border-slate-400 shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <!-- رأس النافذة الغامق -->
+      <div class="bg-slate-800 text-white px-3.5 py-2.5 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 bg-blue-500 rounded-sm"></span>
+          <span class="font-bold text-xs">تسجيل شاحنة جديدة عند البوابة (Gate-In Control Tower)</span>
+        </div>
+        <button onclick="closeModal('modal-new-gate')" class="text-slate-400 hover:text-white font-mono text-sm">&times;</button>
+      </div>
+
+      <!-- جسم النموذج الكثيف (DS-30 -> DS-33) -->
+      <form onsubmit="handleGateInSubmit(event)" class="p-3.5 overflow-y-auto space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-[10px] uppercase font-bold tracking-widest text-slate-500 mb-1">رقم لوحة القاطرة *</label>
+            <input type="text" id="gate-in-truck" required placeholder="مثال: 41-90214" class="w-full text-xs font-mono border border-slate-300 rounded p-1.5 focus:ring-1 focus:ring-blue-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase font-bold tracking-widest text-slate-500 mb-1">اسم السائق بالكامل *</label>
+            <input type="text" id="gate-in-driver" required placeholder="محمد العبادي" class="w-full text-xs border border-slate-300 rounded p-1.5 focus:ring-1 focus:ring-blue-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase font-bold tracking-widest text-slate-500 mb-1">رقم هاتف السائق *</label>
+            <input type="text" id="gate-in-phone" required placeholder="0795551234" class="w-full text-xs font-mono border border-slate-300 rounded p-1.5 focus:ring-1 focus:ring-blue-500 focus:outline-none">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-[10px] uppercase font-bold tracking-widest text-slate-500 mb-1">شركة التخليص الجمركي</label>
+            <input type="text" id="gate-in-agent" placeholder="شركة النسر للتخليص" class="w-full text-xs border border-slate-300 rounded p-1.5 focus:ring-1 focus:ring-blue-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase font-bold tracking-widest text-slate-500 mb-1">رقم البيان الجمركي *</label>
+            <input type="text" id="gate-in-bayan" required placeholder="4603" class="w-full text-xs font-mono border border-slate-300 rounded p-1.5 focus:ring-1 focus:ring-blue-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase font-bold tracking-widest text-slate-500 mb-1">نوع البيان (Regime)</label>
+            <select id="gate-in-regime" class="w-full text-xs border border-slate-300 rounded p-1.5 bg-white focus:ring-1 focus:ring-blue-500 focus:outline-none">
+              <option value="وارد">وارد (Import)</option>
+              <option value="ترانزيت">ترانزيت (Transit)</option>
+              <option value="صادر">صادر (Export)</option>
+              <option value="بيان تخزين">بيان تخزين (Bonded Storage)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-[10px] uppercase font-bold tracking-widest text-slate-500 mb-1">رقم الحاوية / بوليصة السيارات</label>
+            <input type="text" id="gate-in-container" placeholder="MSKU-901844-2" class="w-full text-xs font-mono border border-slate-300 rounded p-1.5 focus:ring-1 focus:ring-blue-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase font-bold tracking-widest text-slate-500 mb-1">نوع البضاعة والوحدة</label>
+            <input type="text" id="gate-in-cargo" placeholder="أرز مصري (فرط/عمال)" class="w-full text-xs border border-slate-300 rounded p-1.5 focus:ring-1 focus:ring-blue-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase font-bold tracking-widest text-slate-500 mb-1">وجهة التشغيل الميداني *</label>
+            <select id="gate-in-destination" class="w-full text-xs border border-slate-300 rounded p-1.5 bg-white font-bold text-blue-700 focus:ring-1 focus:ring-blue-500 focus:outline-none">
+              <option value="الرامبات (Cross-dock)">الرامبات (Option A: ترجمة مباشرة لسيارة)</option>
+              <option value="المستودعات">المستودعات (Option B: تفريغ وتخزين)</option>
+              <option value="ساحات الحاويات">ساحات الحاويات (تخزين ورص)</option>
+              <option value="ساحات السيارات">ساحات السيارات (رورو وتخزين)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="p-2.5 bg-slate-50 rounded border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-800">الوزن الأولي للقبان (Weighbridge Inbound)</span>
+            <span class="text-[10px] text-slate-500">القبان التلقائي #1</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[9px] uppercase font-bold text-slate-500 mb-0.5">الوزن القائم للمحمل (Gross Kg)</label>
+              <input type="number" id="gate-in-gross" value="38420" class="w-full text-xs font-mono font-bold text-slate-900 border border-slate-300 rounded p-1.5 focus:outline-none text-right">
+            </div>
+            <div>
+              <label class="block text-[9px] uppercase font-bold text-slate-500 mb-0.5">الوزن الفارغ المتوقع (Tare Kg)</label>
+              <input type="number" id="gate-in-tare" value="14100" class="w-full text-xs font-mono border border-slate-300 rounded p-1.5 focus:outline-none text-right">
+            </div>
+          </div>
+        </div>
+
+        <!-- تذييل وحفظ -->
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-200">
+          <button type="button" onclick="closeModal('modal-new-gate')" class="px-3 py-1.5 border border-slate-300 rounded text-xs font-bold text-slate-700 hover:bg-slate-50">إلغاء</button>
+          <button type="submit" class="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-bold shadow-sm">حفظ وإصدار دور الانتظار</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- نافذة 2: عارض نموذج البيان الجمركي الرسمي 54 حقل (ASYCUDA Model) -->
+  <div id="modal-asycuda-viewer" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded border border-slate-400 shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="bg-slate-800 text-white px-3.5 py-2.5 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 bg-amber-500 rounded-sm"></span>
+          <span class="font-bold text-xs">وثيقة البيان الجمركي الموحد (ASYCUDA 54-Fields Standard Form)</span>
+        </div>
+        <button onclick="closeModal('modal-asycuda-viewer')" class="text-slate-400 hover:text-white font-mono text-sm">&times;</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-3 font-sans text-xs">
+        <div class="bg-amber-50 p-2.5 rounded border border-amber-200 text-[11px] text-amber-900 leading-tight">
+          هذه الشاشة تمثل الحقول الـ 54 القياسية لنظام الجمارك الأردنية (الأسيكودا) كما ورد بنقاش د. حازم وحسن الطهات، وتتيح تخزين أرقام الحقول ومطابقتها آلياً.
+        </div>
+
+        <!-- مصفوفة الحقول الـ 54 مصغرة ومكثفة -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-4 gap-2 font-mono">
+          <div class="p-1.5 bg-slate-50 border border-slate-200 rounded">
+            <span class="text-[9px] text-slate-400 block font-sans">حقل 1: نوع البيان الجمركي</span>
+            <span class="font-bold text-slate-800">IM4 / وارد محلي</span>
+          </div>
+          <div class="p-1.5 bg-slate-50 border border-slate-200 rounded">
+            <span class="text-[9px] text-slate-400 block font-sans">حقل 2: المصدر / المرسل</span>
+            <span class="font-bold text-slate-800">SHANGHAI CARGO LTD</span>
+          </div>
+          <div class="p-1.5 bg-slate-50 border border-slate-200 rounded">
+            <span class="text-[9px] text-slate-400 block font-sans">حقل 8: المستورد / المرسل إليه</span>
+            <span class="font-bold text-slate-800">شركة المثلث الذهبي (تجوال)</span>
+          </div>
+          <div class="p-1.5 bg-slate-50 border border-slate-200 rounded">
+            <span class="text-[9px] text-slate-400 block font-sans">حقل 10: بلد الوجهة الأولى</span>
+            <span class="font-bold text-slate-800">الأردن (جمارك العقبة)</span>
+          </div>
+
+          <div class="p-1.5 bg-slate-50 border border-slate-200 rounded">
+            <span class="text-[9px] text-slate-400 block font-sans">حقل 18: هوية وسيلة النقل</span>
+            <span class="font-bold text-slate-800">باخرة: MAERSK MC-KINNEY</span>
+          </div>
+          <div class="p-1.5 bg-slate-50 border border-slate-200 rounded">
+            <span class="text-[9px] text-slate-400 block font-sans">حقل 31: الطرود وعلامات الحاويات</span>
+            <span class="font-bold text-slate-800">MSKU-901844-2 (40ft)</span>
+          </div>
+          <div class="p-1.5 bg-slate-50 border border-slate-200 rounded">
+            <span class="text-[9px] text-slate-400 block font-sans">حقل 33: البند الجمركي (HS Code)</span>
+            <span class="font-bold text-slate-800">1006.30.00 (أرز)</span>
+          </div>
+          <div class="p-1.5 bg-slate-50 border border-slate-200 rounded">
+            <span class="text-[9px] text-slate-400 block font-sans">حقل 34: رمز بلد المنشأ</span>
+            <span class="font-bold text-slate-800">EG (جمهورية مصر العربية)</span>
+          </div>
+
+          <div class="p-1.5 bg-slate-50 border border-slate-200 rounded">
+            <span class="text-[9px] text-slate-400 block font-sans">حقل 38: الوزن الصافي (كغ)</span>
+            <span class="font-bold text-slate-800">24,320.00 KG</span>
+          </div>
+          <div class="p-1.5 bg-slate-50 border border-slate-200 rounded">
+            <span class="text-[9px] text-slate-400 block font-sans">حقل 44: وثائق إضافية ومسرب</span>
+            <span class="font-bold text-amber-600 font-sans">المسرب الأصفر (Doc Check)</span>
+          </div>
+          <div class="p-1.5 bg-slate-50 border border-slate-200 rounded">
+            <span class="text-[9px] text-slate-400 block font-sans">حقل 48: الدفع المؤجل والضمان</span>
+            <span class="font-bold text-slate-800">ضمانة بنكية رقم B-901</span>
+          </div>
+          <div class="p-1.5 bg-slate-50 border border-slate-200 rounded">
+            <span class="text-[9px] text-slate-400 block font-sans">حقل 54: التوقيع والمخلص</span>
+            <span class="font-bold text-slate-800">رواد — شركة النسر</span>
+          </div>
+        </div>
+
+        <!-- المرفقات الرقمية للبيان -->
+        <div class="p-3 bg-slate-50 rounded border border-slate-200 space-y-2">
+          <span class="font-bold text-slate-800 text-xs block font-sans">المستندات الممسوحة ضوئياً (PDF & Images Attached):</span>
+          <div class="flex flex-wrap gap-2 text-[11px] font-mono">
+            <span class="px-2 py-1 bg-white border border-slate-300 rounded flex items-center gap-1.5 shadow-sm text-slate-700">
+              <svg class="w-3.5 h-3.5 text-red-600" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z"/></svg>
+              Customs_Declaration_4603.pdf (1.8 MB)
+            </span>
+            <span class="px-2 py-1 bg-white border border-slate-300 rounded flex items-center gap-1.5 shadow-sm text-slate-700">
+              <svg class="w-3.5 h-3.5 text-blue-600" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z"/></svg>
+              Bill_Of_Lading_MEDU882.pdf (840 KB)
+            </span>
+            <span class="px-2 py-1 bg-white border border-slate-300 rounded flex items-center gap-1.5 shadow-sm text-slate-700">
+              <svg class="w-3.5 h-3.5 text-emerald-600" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z"/></svg>
+              Gate_Inspection_Camera_Front.jpg (2.1 MB)
+            </span>
+          </div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end border-t border-slate-200">
+          <button onclick="closeModal('modal-asycuda-viewer')" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded text-xs font-bold">إغلاق</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة 3: محاكاة تذكرة القبان الإلكتروني -->
+  <div id="modal-weighbridge" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded border border-slate-400 shadow-2xl w-full max-w-md overflow-hidden flex flex-col">
+      <div class="bg-slate-800 text-white px-3.5 py-2.5 flex items-center justify-between shrink-0">
+        <span class="font-bold text-xs">تذكرة وزن قبان معتمدة (Weighbridge Scale Ticket)</span>
+        <button onclick="closeModal('modal-weighbridge')" class="text-slate-400 hover:text-white font-mono text-sm">&times;</button>
+      </div>
+
+      <div class="p-4 space-y-3 font-mono text-xs">
+        <div class="border-2 border-dashed border-slate-300 p-3 rounded bg-slate-50 space-y-2">
+          <div class="text-center border-b border-slate-300 pb-2">
+            <div class="font-bold text-sm text-slate-900 font-sans">شركة المثلث الذهبي للخدمات اللوجستية</div>
+            <div class="text-[10px] text-slate-500">قبان ميناء العقبة اللوجستي — الساحة 150 ألف متر</div>
+          </div>
+
+          <div class="flex justify-between">
+            <span class="text-slate-500">رقم التذكرة:</span>
+            <span class="font-bold text-blue-700">SCALE-2026-9912</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">الشاحنة / المقطورة:</span>
+            <span class="font-bold">41-90214</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">الحاوية:</span>
+            <span class="font-bold">MSKU-901844-2 (40ft)</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">الوزن القائم (Gross):</span>
+            <span class="font-bold text-slate-900">38,420 كغ</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">الوزن الفارغ (Tare):</span>
+            <span class="font-bold text-slate-400">14,100 كغ</span>
+          </div>
+          <div class="flex justify-between border-t border-slate-300 pt-1.5 text-sm">
+            <span class="font-bold text-slate-900">الوزن الصافي (Net Cargo):</span>
+            <span class="font-bold text-emerald-700">24,320 كغ</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button onclick="closeModal('modal-weighbridge')" class="px-3 py-1 border border-slate-300 rounded font-sans text-xs">إلغاء</button>
+          <button onclick="alert('جاري إرسال أمر الطباعة لطابعة القبان...'); closeModal('modal-weighbridge');" class="px-3 py-1 bg-blue-600 text-white rounded font-sans font-bold text-xs shadow-sm">طباعة التذكرة</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- المنطق البرمجي التفاعلي (JavaScript Application Logic)                      -->
+  <!-- ========================================================================= -->
+  <script>
+    // 1. إدارة الوقت الحقيقي بالشريط العلوي
+    function updateClock() {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString('en-GB', { hour12: false });
+      const dateStr = now.toISOString().split('T')[0];
+      const clockEl = document.getElementById('live-clock');
+      if (clockEl) {
+        clockEl.innerText = `${dateStr}  ${timeStr}`;
+      }
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // 2. التنقل بين الشاشات المؤسسية (View Router)
+    function navigateTo(viewId) {
+      const views = ['dashboard', 'gate', 'matching', 'billing', 'ops', 'contracts', 'customs'];
+      views.forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        const navEl = document.getElementById(`nav-${v}`);
+        if (el) el.classList.add('hidden');
+        if (navEl) {
+          navEl.classList.remove('bg-blue-600', 'text-white');
+          navEl.classList.add('text-slate-300');
+        }
+      });
+
+      const activeEl = document.getElementById(`view-${viewId}`);
+      const activeNav = document.getElementById(`nav-${viewId}`);
+      if (activeEl) activeEl.classList.remove('hidden');
+      if (activeNav) {
+        activeNav.classList.add('bg-blue-600', 'text-white');
+        activeNav.classList.remove('text-slate-300');
+      }
+    }
+
+    // 3. إدارة النوافذ المنبثقة (Modals)
+    function openModal(modalId) {
+      const m = document.getElementById(modalId);
+      if (m) m.classList.remove('hidden');
+    }
+
+    function closeModal(modalId) {
+      const m = document.getElementById(modalId);
+      if (m) m.classList.add('hidden');
+    }
+
+    // 4. تبديل الشركات (Multi-Company Switcher)
+    function switchCompany(companyKey) {
+      const compNames = {
+        'golden': 'شركة المثلث الذهبي للخدمات اللوجستية (العقبة)',
+        'tejwal': 'مجموعة تجوال للاستثمار (المقر العام)',
+        'musallam': 'شركة مسلم للخدمات الشاملة'
+      };
+      alert(`تم التبديل بنجاح إلى: ${compNames[companyKey]}\nتم عزل الصلاحيات والسجل التجاري وقاعدة البيانات بحسب المعمارية المعتمدة.`);
+    }
+
+    // 5. إضافة شاحنة عبر البوابة وقبان الدخول
+    function handleGateInSubmit(e) {
+      e.preventDefault();
+      const truck = document.getElementById('gate-in-truck').value;
+      const driver = document.getElementById('gate-in-driver').value;
+      const phone = document.getElementById('gate-in-phone').value;
+      const bayan = document.getElementById('gate-in-bayan').value;
+      const regime = document.getElementById('gate-in-regime').value;
+      const container = document.getElementById('gate-in-container').value || 'رورو / بضاعة عامة';
+      const dest = document.getElementById('gate-in-destination').value;
+      const gross = document.getElementById('gate-in-gross').value || '0';
+      const tare = document.getElementById('gate-in-tare').value || '0';
+
+      const tbody = document.getElementById('live-ops-tbody');
+      const newTr = document.createElement('tr');
+      newTr.className = 'hover:bg-slate-50 transition bg-blue-50/30';
+      newTr.innerHTML = `
+        <td class="p-2.5 font-mono font-bold text-blue-600">#MOV-${Math.floor(8842 + Math.random() * 50)}</td>
+        <td class="p-2.5">
+          <div class="font-mono font-bold text-slate-900">${truck}</div>
+          <div class="text-[10px] text-slate-500">${driver} (${phone})</div>
+        </td>
+        <td class="p-2.5 font-mono font-bold text-slate-800">${container}</td>
+        <td class="p-2.5">
+          <div class="font-mono font-bold text-slate-900">${bayan} / ${regime}</div>
+        </td>
+        <td class="p-2.5 font-bold text-slate-800">بضاعة جديدة / عميل تجوال</td>
+        <td class="p-2.5">
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200">${dest}</span>
+        </td>
+        <td class="p-2.5 font-mono text-[11px]">
+          <span class="text-slate-900 font-bold">${Number(gross).toLocaleString()}</span> / <span class="text-slate-400">${Number(tare).toLocaleString()} كغ</span>
+        </td>
+        <td class="p-2.5">
+          <span class="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+            قيد الانتظار (دور جديد)
+          </span>
+        </td>
+        <td class="p-2.5 text-center">
+          <button onclick="alert('معاينة تفاصيل الحركة الحية')" class="px-2 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded text-[11px] font-bold text-slate-700 shadow-sm">معاينة</button>
+        </td>
+      `;
+      if (tbody) tbody.prepend(newTr);
+
+      closeModal('modal-new-gate');
+      alert(`تم تسجيل دخول الشاحنة بنجاح وحفظ أوزان القبان.\nتم منح الشاحنة ${truck} دوراً بساحة الانتظار وتوجيهها إلى: ${dest}`);
+    }
+
+    // 6. ترحيل الفواتير لمنظومة جو فوترة الأردنية (JoFotara Batch Posting)
+    function batchPostToJoFotara() {
+      const checkboxes = document.querySelectorAll('.inv-checkbox:checked');
+      if (checkboxes.length === 0) {
+        alert('يرجى اختيار فاتورة واحدة على الأقل لترحيلها إلى جو فوترة.');
+        return;
+      }
+
+      const confirmed = confirm(`هل تؤكد ترحيل ${checkboxes.length} فاتورة إلكترونياً إلى منظومة الفوترة الوطنية (جو فوترة)؟\nسيتم إرسالها كخدمات لوجستية معفاة ضريبياً لمنطقة العقبة الاقتصادية.`);
+      if (!confirmed) return;
+
+      const uuidCell = document.getElementById('uuid-cell-0902');
+      if (uuidCell) {
+        uuidCell.innerText = '7e90-11fa-89c0-9921';
+        uuidCell.className = 'p-2.5 font-mono text-[10px] text-emerald-700 font-bold';
+      }
+      alert('اكتمل الترحيل بنجاح!\nتم استلام الأختام الرقمية وأكواد QR من خوادم ضريبة الدخل والمبيعات الأردنية وتحديث سجل الفواتير.');
+    }
+
+    function postSingleInvoice(invId) {
+      alert(`جاري ترحيل الفاتورة ${invId} إلى جو فوترة...\nتم التحقق: خدمات معفاة من الضريبة (عقبة ASEZA)\nالرمز: c912-881a-0021-fa10\nتم الترحيل بنجاح.`);
+      const uuidCell = document.getElementById('uuid-cell-0902');
+      if (uuidCell) {
+        uuidCell.innerText = 'c912-881a-0021-fa10';
+        uuidCell.className = 'p-2.5 font-mono text-[10px] text-emerald-700 font-bold';
+      }
+    }
+
+    // 7. استدعاء شاحنة من ساحة الانتظار للعمليات
+    function callTruckToOps(roleId) {
+      alert(`تم إرسال إشعار SMS وشاشة ساحة الانتظار:\nاستدعاء شاحنة دور رقم (${roleId}) للتوجه فوراً إلى رامب التفريغ رقم 1.`);
+    }
+
+    function refreshData() {
+      alert('تم تحديث البيانات الميدانية والجمركية في الوقت الفعلي.');
+    }
+
+    function printInvoicePDF(invId) {
+      alert(`طباعة فاتورة ضريبية رسمية (${invId}) متضمنة رمز الاستجابة السريع (QR Code) وبيانات جو فوترة.`);
+    }
+
+    function printScaleTicket(ticketId) {
+      openModal('modal-weighbridge');
+    }
+
+    function viewMovementDetails(movId) {
+      alert(`تفاصيل الحركة ${movId}:\nالموقع: ساحة التفريغ 150 ألف متر\nالوزن الصافي: موثق بالقبان المزدوج\nالحالة الجمركية: بوليصة شحن وبيان جمركي مطابق`);
+    }
+
+    // اختصارات لوحة المفاتيح المكتبية (DS-03, DS-55)
+    window.addEventListener('keydown', function(e) {
+      if (e.key === 'F2') {
+        e.preventDefault();
+        navigateTo('gate');
+      } else if (e.key === 'F3') {
+        e.preventDefault();
+        navigateTo('ops');
+      } else if (e.key === 'F4') {
+        e.preventDefault();
+        navigateTo('matching');
+      } else if (e.key === 'F7') {
+        e.preventDefault();
+        navigateTo('billing');
+      } else if (e.key === 'Escape') {
+        closeModal('modal-new-gate');
+        closeModal('modal-asycuda-viewer');
+        closeModal('modal-weighbridge');
+      }
+    });
+  </script>
+</body>
+</html>
