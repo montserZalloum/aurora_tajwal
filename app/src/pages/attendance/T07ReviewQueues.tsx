@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ComponentType } from 'react'
 import {
   ListChecks, ShieldAlert, Clock3, CheckCircle2, PauseCircle, ArrowUpRight,
   ChevronRight, Scale, Users, AlertTriangle,
 } from 'lucide-react'
-import { Hours, QUEUE_KINDS } from '@tajwal/contracts'
+import { Hours, QUEUE_KINDS, type MidnightSplitSource } from '@tajwal/contracts'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, type Col } from '../../ui/DataTable'
@@ -31,6 +31,8 @@ import {
 import { useUsers } from '../../api/users'
 import { useSites } from '../../api/org'
 import { useReasonCodes } from '../../api/identity'
+import MidnightPhChoice from './queue-payloads/MidnightPhChoice'
+import UnauthorisedOvertime from './queue-payloads/UnauthorisedOvertime'
 import type { ScreenDef } from '../../nav/screens'
 
 /**
@@ -137,6 +139,19 @@ const RESOLUTION_LABEL_AR: Record<ResolutionKind, string> = {
   offline_version_applied: 'تطبيق النسخة غير المتصلة',
 }
 
+/** P4-T11 — the two classification kinds own their payload rendering (spec §5). The
+ *  map is intentionally PARTIAL: every other queue kind keeps the generic evidence +
+ *  candidates + actions rendering below, and a kind is added here only when a renderer
+ *  exists for it. */
+type ClassificationPayloadProps = {
+  item: ReviewQueueItemRow
+  onDecided?: (chosen: MidnightSplitSource) => void
+}
+const CLASSIFICATION_PAYLOADS: Partial<Record<QueueKind, ComponentType<ClassificationPayloadProps>>> = {
+  midnight_ph_choice: MidnightPhChoice,
+  unauthorised_overtime: UnauthorisedOvertime,
+}
+
 /** The defer reason-code domain — «تعديل دوام»'s slug (PD-286, `api/db/seed/catalog.ts:38`),
  *  the same domain T-1/T-2/T-6's pickers read. */
 const REASON_DOMAIN = 'attendance_correction'
@@ -229,6 +244,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const itemQuery = useReviewQueueItem(selectedItemId)
   const detail = itemQuery.data ?? null
   const detailRail = detail ? (kinds.find((k) => k.kind === detail.kind) ?? null) : null
+  /** The selected list row — it already carries `evidence`/`candidates`, so a
+   *  classification payload can render the moment a row is picked, before the detail
+   *  round-trip lands (P4-T11; the list and detail answer the same row). */
+  const selectedRow = selectedItemId ? (rows.find((r) => r.id === selectedItemId) ?? null) : null
+  const payloadItem = detail ?? selectedRow
+  /** The kind's dedicated payload renderer, when one exists (P4-T11). */
+  const PayloadRenderer = payloadItem ? CLASSIFICATION_PAYLOADS[payloadItem.kind] : undefined
 
   // ── the four writes (each invalidates the ['review-queue'] prefix on success) ──
   const assignMutation = useAssignQueueItem()
@@ -330,6 +352,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const value = refText.trim()
     if (!refField || !value) return
     postResolve(item, resolvingWith, { [refField]: value } as ResolutionRef)
+  }
+
+  /** P4-T11 — a midnight decision closes its own item; `useDecideMidnightPh` invalidates
+   *  the queue prefix, so the list refetch drops the row and the pane returns to empty. */
+  function handleMidnightDecided(chosen: MidnightSplitSource) {
+    setFlash(`تم اعتماد اختيار الاحتساب (${chosen}) مع تسجيل السبب`)
+    setSelectedItemId(null)
   }
 
   const actionError = assignMutation.error ?? escalateMutation.error ?? resolveMutation.error
@@ -532,6 +561,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <ChevronRight className="w-4 h-4" /> رجوع للقائمة
               </button>
 
+              {/* P4-T11 — a classification kind's payload renders from the selected row
+                  immediately (its evidence/candidates are already in the list answer),
+                  not only after the detail round-trip. */}
+              {PayloadRenderer && payloadItem && (
+                <PayloadRenderer key={payloadItem.id} item={payloadItem} onDecided={handleMidnightDecided} />
+              )}
+
               {itemQuery.isPending ? (
                 <Card className="flex-1 min-h-0"><p className="text-[11px] text-slate-400">جارٍ تحميل البند…</p></Card>
               ) : itemQuery.isError ? (
@@ -585,7 +621,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     )}
                   </Card>
 
-                  {detail.candidates && (
+                  {/* P4-T11 — the classification kinds render their own payloads above;
+                      a kind without a renderer keeps the generic priced-candidates card. */}
+                  {!PayloadRenderer && detail.candidates && (
                     <Card title="اختيار الاحتساب المُسعّر" icon={<Scale className="w-3.5 h-3.5" />} refId="BR-5 / BR-5a">
                       <div className="grid grid-cols-1 gap-2">
                         {detail.candidates.map((c) => {
