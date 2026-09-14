@@ -4,6 +4,7 @@ import type {
   ResolutionTraceStep,
   RuleKind,
   ScopeLevel,
+  ScopeName,
   Targeting,
   TargetingSubject,
 } from '@tajwal/contracts'
@@ -70,6 +71,38 @@ export type Resolution = {
   step: ResolutionTraceStep
 }
 
+/**
+ * One targeting-matched candidate the resolver considered (P4-FIX-04), in the
+ * resolver's deterministic order (scope_level DESC, priority DESC, rule_id ASC).
+ * This is the audit evidence a classification `MatchedRule` (spec §2.10) is built
+ * from: `ruleId`, the winning scope vocabulary (`ScopeName`, the same `scopeName`
+ * `ResolvedRule` uses), the candidate's declared `priority` (the second sort key,
+ * PRD §4.2), a nonempty `because` explanation, and `won` — exactly one entry per
+ * resolution is the winner.
+ *
+ * The winner's `because` is the scope comparison that decided it
+ * (`scope=person(…) > scope=site(…)`, spec §2.6); a runner-up's is the scope it was
+ * found at (`scope=site(…)`). Both are nonempty, so no consumer has to invent one.
+ */
+export type RuleMatchEvidence = {
+  ruleId: string
+  scope: ScopeName
+  /** The rule's declared priority — the sort key below scope level (PRD §4.2). */
+  priority: number
+  because: string
+  won: boolean
+}
+
+/**
+ * The explainable resolution (P4-FIX-04): the base `Resolution` plus every
+ * targeting-matched candidate, so a caller can name the rules that did NOT win
+ * without re-running the resolver's candidate query. `matched` is nonempty, in
+ * deterministic resolver order, and `matched[0].ruleId` is `rule.id`.
+ */
+export type ExplainableResolution = Resolution & {
+  matched: RuleMatchEvidence[]
+}
+
 // ------------------------------------------------------------------ P0-T09
 export interface TargetingCompiler {
   /** Does this subject match? Used by the resolver. */
@@ -90,6 +123,20 @@ export interface Resolver {
    * tiebreak.
    */
   resolve(kind: RuleKind, subject: TargetingSubject, date: string): Promise<Resolution>
+}
+
+/**
+ * The additive explainable resolver surface (P4-FIX-04). It narrows `resolve`'s
+ * return type to `ExplainableResolution` — a subtype of `Resolution` — so an
+ * `ExplainableResolver` stays assignable wherever a `Resolver` is accepted, while an
+ * inferred caller (e.g. `const r = createResolver()`) sees the candidate evidence.
+ * The base `Resolver` interface and every existing resolution behaviour are
+ * unchanged: winner selection, ambiguity/no-rule errors, merged parameters,
+ * effective-date logic and the legacy trace step are the same; `matched` is
+ * additional.
+ */
+export interface ExplainableResolver extends Resolver {
+  resolve(kind: RuleKind, subject: TargetingSubject, date: string): Promise<ExplainableResolution>
 }
 
 export interface TraceStore {

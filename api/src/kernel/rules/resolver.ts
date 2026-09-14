@@ -13,7 +13,13 @@ import {
 import type pg from 'pg'
 import { appPool } from '../../platform/db/pool.js'
 import { currentTx } from '../../platform/db/tx.js'
-import type { Resolution, Resolver, RuleRow, TargetingCompiler } from './index.js'
+import type {
+  ExplainableResolution,
+  ExplainableResolver,
+  RuleMatchEvidence,
+  RuleRow,
+  TargetingCompiler,
+} from './index.js'
 
 /**
  * The resolver (PRD §4.2, spec §2.2), verbatim in behaviour:
@@ -177,13 +183,13 @@ function scopeRef(rule: Candidate, subject: TargetingSubject): string {
   return value === undefined ? `scope=${scope}` : `scope=${scope}(${value})`
 }
 
-export function createPgResolver(compiler: TargetingCompiler): Resolver {
+export function createPgResolver(compiler: TargetingCompiler): ExplainableResolver {
   return {
     async resolve(
       kind: RuleKind,
       subject: TargetingSubject,
       date: string,
-    ): Promise<Resolution> {
+    ): Promise<ExplainableResolution> {
       const candidates = (await loadCandidates(kind, subject, date)).filter((rule) =>
         compiler.matches(rule.targeting, subject),
       )
@@ -206,6 +212,18 @@ export function createPgResolver(compiler: TargetingCompiler): Resolver {
       const from = runnerUp
         ? `${scopeRef(winner, subject)} > ${scopeRef(runnerUp, subject)}`
         : scopeRef(winner, subject)
+
+      // The same candidate list the winner was chosen from, in the same
+      // deterministic order (scope_level DESC, priority DESC, rule_id ASC), so the
+      // trace can name every rule that matched and the one that won without a second
+      // query (P4-FIX-04). Exactly one entry is the winner.
+      const matched: RuleMatchEvidence[] = candidates.map((candidate, index) => ({
+        ruleId: candidate.id,
+        scope: SCOPE_NAME_BY_LEVEL[candidate.scopeLevel],
+        priority: candidate.priority,
+        because: index === 0 ? from : scopeRef(candidate, subject),
+        won: index === 0,
+      }))
 
       return {
         rule: {
@@ -232,6 +250,7 @@ export function createPgResolver(compiler: TargetingCompiler): Resolver {
           templateCode: winner.templateCode,
           templateVersion: winner.templateVersion,
         },
+        matched,
       }
     },
   }

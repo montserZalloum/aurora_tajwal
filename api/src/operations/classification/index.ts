@@ -12,9 +12,11 @@ import type {
   DecideMidnightPhInput,
   DecideMidnightPhResponse,
   FirstPassResult,
+  MatchedRule,
   MidnightSplitSource,
   OtCoverageReason,
   OtPolicyMode,
+  OtScopeKind,
   OvertimeCoverageReader,
   PersonDayClassificationRow,
   ReclassifyResponse,
@@ -26,7 +28,7 @@ import type {
   WeightedHoursDelta,
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../kernel/iam/index.js'
-import type { Resolver } from '../../kernel/rules/index.js'
+import type { ExplainableResolver } from '../../kernel/rules/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { owedBy } from './not-implemented.js'
 
@@ -277,21 +279,56 @@ export interface AuthorisationSplitService {
 /* ────────────── T07 · multiplier resolution and the classification trace */
 
 /**
+ * One resolved rule kind's full audit evidence (P4-FIX-04, spec §2.10): the winning
+ * `ResolvedRule`, every targeting-matched candidate with exactly one winner (the
+ * `MatchedRule` the strict `rule` trace step requires) and the rule-set version the
+ * resolution ran against. Built from the resolver's `ExplainableResolution.matched`;
+ * classification never re-queries the resolver's candidates.
+ */
+export type ClassificationRuleEvidenceEntry = {
+  winner: ResolvedRule
+  matched: MatchedRule[]
+  ruleSetVersion: number
+}
+
+/**
+ * The seven resolved kinds every classified record-day traces (spec §2.1, §2.10). It
+ * is REQUIRED on `ClassificationTraceInput`, so every `rule` step is expressible from
+ * the input. The four multiplier kinds arrive together on
+ * `MultiplierResolution.evidence` (T07); `classification_source`, `midnight_ph` and
+ * `ot_authorization` are supplied by the pass that resolved them (T09's runner).
+ */
+export type ClassificationRuleEvidence = {
+  classification_source: ClassificationRuleEvidenceEntry
+  midnight_ph: ClassificationRuleEvidenceEntry
+  ot_authorization: ClassificationRuleEvidenceEntry
+  ot_rule: ClassificationRuleEvidenceEntry
+  rest_day_multiplier: ClassificationRuleEvidenceEntry
+  ph_multiplier: ClassificationRuleEvidenceEntry
+  qualifying_day: ClassificationRuleEvidenceEntry
+}
+
+/** The four kinds T07 resolves in one pass (spec §2.6). */
+export type MultiplierRuleEvidence = Pick<
+  ClassificationRuleEvidence,
+  'ot_rule' | 'rest_day_multiplier' | 'ph_multiplier' | 'qualifying_day'
+>
+
+/**
  * The resolved rules for one contract-day (spec §2.6): the `ot`, `rest_day` and
- * `ph` winners stored on `resolved_multipliers`, the `qualifying_day` rule's
- * verdict, and the `qualifying_day` rule itself. A multiplier `value` is a RATIO
+ * `ph` winners stored on `resolved_multipliers`, the `qualifying_day` rule's verdict,
+ * and the four-kind evidence the trace is built from. A multiplier `value` is a RATIO
  * string, never a JOD amount (the dinar-denominated rules are phase 5's); the
  * qualifying flag is the rule's comparison against the day's basic seconds.
  *
- * `qualifyingDay` is carried as the existing `ResolvedRule` contract because the
- * row stores only the boolean `qualifies_as_worked_day`: without the winner's
- * `rule_id`, scope and `because`, the trace cannot name the rule that decided the
- * flag (spec §2.10). P4-FIX-03 added it.
+ * P4-FIX-03 exposed only the `qualifying_day` winner; P4-FIX-04 replaces that
+ * standalone field with `evidence` — all four resolved kinds with their candidates —
+ * so T07 can hand the trace every rule step without inventing ids or candidates.
  */
 export type MultiplierResolution = {
   multipliers: ResolvedMultipliers
   qualifiesAsWorkedDay: boolean
-  qualifyingDay: ResolvedRule
+  evidence: MultiplierRuleEvidence
 }
 
 /**
@@ -336,21 +373,21 @@ export interface MultiplierResolver {
     subject: TargetingSubject,
     entryDate: string,
     basicSeconds: number,
-    resolver: Resolver,
+    resolver: ExplainableResolver,
   ): Promise<MultiplierResolution>
 }
 
 /**
- * What the trace builder is handed: the landed row plus the passes it recorded,
- * and — since P4-FIX-03 — the source references and the `qualifying_day` evidence
- * the row does not store. The inputs are the SUBJECTS of the trace (the rows each
- * value was read from); the builder remains the only producer of the
- * `ClassificationTraceStep[]` OUTPUT.
+ * What the trace builder is handed: the landed row plus the passes it recorded, the
+ * source references (P4-FIX-03) and — since P4-FIX-04 — the complete seven-kind rule
+ * evidence a strict `rule` step is built from. The inputs are the SUBJECTS of the
+ * trace (the rows each value was read from); the builder remains the only producer of
+ * the `ClassificationTraceStep[]` OUTPUT.
  *
- * `sources` and `qualifyingDay` are REQUIRED: the row lacks the roster/overtime
- * source references and the qualifying rule, so a builder without them would have
- * to invent a `from` value or drop a §2.10 rule step. T07/T09 are their producers,
- * never a fixture pre-writing trace output.
+ * `sources` and `rules` are REQUIRED: the row lacks the roster/overtime source
+ * references and most of the resolved rules, so a builder without them would have to
+ * invent a `from` value or drop a §2.10 rule step. T07/T09 are their producers, never
+ * a fixture pre-writing trace output.
  */
 export type ClassificationTraceInput = {
   dayClassification: DayClassificationRow
@@ -359,7 +396,7 @@ export type ClassificationTraceInput = {
   midnightSplit: MidnightPhSplitResult | null
   authorisation: AuthorisationSplit | null
   sources: ClassificationTraceSources
-  qualifyingDay: ResolvedRule
+  rules: ClassificationRuleEvidence
 }
 
 /**
@@ -439,6 +476,108 @@ export interface ClassificationRunner {
   reclassify(attendanceRecordId: string, ctx: WriteContext): Promise<ReclassifyResponse>
 }
 
+/**
+ * What the runner factory accepts (P4-FIX-04, spec §2.9). The only dependency this
+ * phase can inject is the `PeriodLock`: `createClassificationRunner()` is still an
+ * `owedBy('ClassificationRunner', 'P4-T09')` stub, but the seam now accepts the lock
+ * so `locked_skipped` is testable and implementable honestly. T09's implementation
+ * MUST select this phase's honest default, `deps.periodLock ?? new NeverLocked()`,
+ * and never a lock that is absent by accident.
+ */
+export type ClassificationRunnerDependencies = {
+  periodLock?: PeriodLock
+}
+
+/**
+ * The §2.9 event triggers T09's `triggers.ts` dispatches — a CLOSED discriminated
+ * union with one member per subscribed writer. `manual`, `payroll_run` and
+ * `rule_activation` are runner ENTRY POINTS rather than subscriptions and are absent
+ * by design (spec §2.9). A new subscription is a new member here — no repository-wide
+ * event bus, and no phase-2/3 writer is edited to add one.
+ */
+export type ClassificationTrigger =
+  | AttendanceChangeTrigger
+  | RosterChangeTrigger
+  | HolidayChangeTrigger
+  | AuthorisationChangeTrigger
+  | MidnightDecisionTrigger
+
+/** An attendance record write or adjustment — the synchronous single-record path. */
+export type AttendanceChangeTrigger = {
+  kind: 'attendance_change'
+  attendanceRecordId: string
+}
+
+/** Pattern assignment / transition day / flip, over a contract × date range. */
+export type RosterChangeTrigger = {
+  kind: 'roster_change'
+  employmentContractId: string
+  fromDate: string
+  toDate: string
+}
+
+/**
+ * A holiday recognition (one client-contract date), a calendar change (a calendar ×
+ * date range) or an explicit date set — the three scopes spec §2.9 names.
+ */
+export type HolidayChangeScope =
+  | { scope: 'recognition'; commercialContractId: string; date: string }
+  | { scope: 'calendar'; holidayCalendarId: string; fromDate: string; toDate: string }
+  | { scope: 'date'; dates: readonly string[] }
+
+export type HolidayChangeTrigger = { kind: 'holiday_change' } & HolidayChangeScope
+
+/**
+ * An overtime authorisation create/revoke. `scope.kind` is the REAL
+ * `OtScopeKind` vocabulary of the authorisation contract (`person_day`,
+ * `person_period`, `contract_period`, `department_period`, `work_package`), and the
+ * affected `fromDate`/`toDate` are the exact range the authorisation covers — it may
+ * cross months, so a single `period` would lose it.
+ */
+export type AuthorisationChangeTrigger = {
+  kind: 'authorisation_change'
+  authorisationId: string
+  scope: { kind: OtScopeKind; ref: string }
+  fromDate: string
+  toDate: string
+}
+
+/** A midnight/PH decision on the one attendance record it reclassifies. */
+export type MidnightDecisionTrigger = {
+  kind: 'midnight_decision'
+  attendanceRecordId: string
+}
+
+/**
+ * What a trigger dispatch produced. A roster / holiday / authorisation range can
+ * cross months and open one run per affected scope × period, so the result is a
+ * strict wrapper holding EVERY response — while the one-record cases
+ * (`attendance_change`, `midnight_decision`) are a single-element `reclassified`
+ * list. Callers never have to guess whether a bare union hid a second run.
+ */
+export type ClassificationTriggerDispatchResult = {
+  /** The runs opened, one per affected scope × period; a range may cross months. */
+  runs: readonly RunClassificationResponse[]
+  /** The records reclassified synchronously (attendance / midnight: exactly one). */
+  reclassified: readonly ReclassifyResponse[]
+}
+
+/** One runner response — the single-element case of a dispatch result. */
+export type ClassificationTriggerResponse = RunClassificationResponse | ReclassifyResponse
+
+/**
+ * The event/subscription boundary (`triggers.ts`, P4-T09): a writer's typed trigger
+ * in, the runner responses for the affected scope out. It is NOT a repository-wide
+ * event bus — T09's subscriptions call this seam, and `triggers.ts` owns the mapping
+ * from each phase-2/3 write to its trigger.
+ */
+export interface ClassificationTriggerDispatcher {
+  dispatch(
+    trigger: ClassificationTrigger,
+    ctx: WriteContext,
+  ): Promise<ClassificationTriggerDispatchResult>
+}
+
 /* ─────────────────────────────────────────────────── T10 · the summary query */
 
 /**
@@ -503,8 +642,18 @@ export function createPersonDayClassificationService(): PersonDayClassificationS
 }
 
 /** T09 — the runner: jobs, triggers, idempotency, locks, the single-record path. */
-export function createClassificationRunner(): ClassificationRunner {
-  return owedBy('ClassificationRunner', 'P4-T09')
+export function createClassificationRunner(
+  deps: ClassificationRunnerDependencies = {},
+): ClassificationRunner {
+  return owedBy('ClassificationRunner', 'P4-T09', deps)
+}
+
+/**
+ * T09 — the §2.9 trigger dispatcher `triggers.ts` calls. Throws until T09 lands; the
+ * typed trigger union above is the subscription contract T09 implements against.
+ */
+export function createClassificationTriggerDispatcher(): ClassificationTriggerDispatcher {
+  return owedBy('ClassificationTriggerDispatcher', 'P4-T09')
 }
 
 /** T10 — the server-side summary over the full set. */

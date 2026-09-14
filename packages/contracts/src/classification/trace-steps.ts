@@ -39,9 +39,14 @@ export const classificationTraceStepKind = z.enum(CLASSIFICATION_TRACE_STEP_KIND
 /**
  * One candidate a `rule` step's resolution considered (spec §2.10, §2.6): the
  * rule's id, the scope level it was found at (`scopeName`, the vocabulary
- * `ResolvedRule` already uses), the `because` chain, and whether it is the winner.
+ * `ResolvedRule` already uses), the candidate's declared `priority` (the second sort
+ * key after scope level, PRD §4.2), the `because` chain, and whether it is the winner.
  * The step carries the whole list in `matched`; more than one entry is what makes
  * the frontend emit a second استهداف/أولوية pair (spec §2.10, §5).
+ *
+ * `priority` is required and integer: without it the step says a rule won the scope
+ * comparison but not the priority order that decided same-scope candidates, which is
+ * exactly the audit question a tie investigation asks (P4-FIX-04).
  *
  * Strict on purpose: an unknown field is a schema the resolver believed it wrote,
  * not one a renderer should be taught to guess at.
@@ -49,6 +54,7 @@ export const classificationTraceStepKind = z.enum(CLASSIFICATION_TRACE_STEP_KIND
 export const matchedRuleSchema = z.strictObject({
   rule_id: id,
   scope: scopeName,
+  priority: z.int(),
   because: z.string().min(1),
   won: z.boolean(),
 })

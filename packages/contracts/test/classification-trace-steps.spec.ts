@@ -10,8 +10,9 @@ import * as classification from '../src/classification/index.js'
  * FIX-03 makes the step a KIND-DISCRIMINATED union so the audit contract is enforced
  * by construction:
  *
- *   - a `rule` step REQUIRES `matched` (nonempty, exactly one winner) and a `ruleId`
- *     equal to that winner; `ruleSetVersion` stays optional as the trace contract has it;
+ *   - a `rule` step REQUIRES `matched` (nonempty, exactly one winner, each candidate
+ *     carrying `rule_id`/`scope`/`priority`/`because`/`won`) and a `ruleId` equal to
+ *     that winner; `ruleSetVersion` stays optional as the trace contract has it;
  *   - a `split` step REQUIRES both `defaultSource` and `chosenSource`;
  *   - every other kind carries neither, and the strict member shape refuses them;
  *   - unknown fields, malformed entries and out-of-vocabulary sources stay refused.
@@ -22,6 +23,7 @@ const t = (step: unknown) => classification.classificationTraceStepSchema.safePa
 const WINNER = {
   rule_id: 'RULE-OT-PERSON',
   scope: 'person',
+  priority: 20,
   because: 'scope=person(P1) > scope=site(JPMC)',
   won: true,
 } as const
@@ -29,6 +31,7 @@ const WINNER = {
 const LOSER = {
   rule_id: 'RULE-OT-SITE',
   scope: 'site',
+  priority: 0,
   because: 'scope=site(JPMC)',
   won: false,
 } as const
@@ -63,7 +66,7 @@ describe('classification · trace step metadata (P4-FIX-03, spec §2.10)', () =>
         from: 'scope=system',
         ruleId: 'RULE-REST',
         matched: [
-          { rule_id: 'RULE-REST', scope: 'system', because: 'scope=system', won: true },
+          { rule_id: 'RULE-REST', scope: 'system', priority: 0, because: 'scope=system', won: true },
         ],
       }).success,
       'one resolved rule is a matched list of one, not a missing field',
@@ -216,15 +219,15 @@ describe('classification · trace step metadata (P4-FIX-03, spec §2.10)', () =>
 
   it('rejects a malformed matched entry and a source outside the midnight vocabulary', () => {
     expect(
-      t(ruleStep({ rule_id: 'R1', scope: 'galaxy', because: 'b', won: true })).success,
+      t(ruleStep({ rule_id: 'R1', scope: 'galaxy', priority: 0, because: 'b', won: true })).success,
       'scope is the ResolvedRule vocabulary, not any string',
     ).toBe(false)
     expect(
-      t(ruleStep({ rule_id: 'R1', scope: 'system', because: '', won: true })).success,
+      t(ruleStep({ rule_id: 'R1', scope: 'system', priority: 0, because: '', won: true })).success,
       'because is a non-empty chain',
     ).toBe(false)
     expect(
-      t(ruleStep({ rule_id: 'R1', scope: 'system', because: 'b', won: 'yes' })).success,
+      t(ruleStep({ rule_id: 'R1', scope: 'system', priority: 0, because: 'b', won: 'yes' })).success,
       'won is a boolean, not a truthy string',
     ).toBe(false)
     expect(
@@ -237,6 +240,23 @@ describe('classification · trace step metadata (P4-FIX-03, spec §2.10)', () =>
       }).success,
       'the split source vocabulary has exactly two members',
     ).toBe(false)
+  })
+
+  it('requires an integer priority on every matched candidate', () => {
+    expect(
+      t(ruleStep({ rule_id: 'R1', scope: 'system', because: 'b', won: true }, 'R1')).success,
+      'priority is required on a matched candidate (P4-FIX-04)',
+    ).toBe(false)
+    expect(
+      t(ruleStep({ rule_id: 'R1', scope: 'system', priority: 1.5, because: 'b', won: true }, 'R1'))
+        .success,
+      'priority is an integer, not a float',
+    ).toBe(false)
+    expect(
+      t(ruleStep({ rule_id: 'R1', scope: 'system', priority: 0, because: 'b', won: true }, 'R1'))
+        .success,
+      'zero is a real priority (the default)',
+    ).toBe(true)
   })
 
   it('rejects internally contradictory matched metadata', () => {

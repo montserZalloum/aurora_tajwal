@@ -3,25 +3,39 @@ import type {
   ClassificationTraceStep,
   DayClassificationRow,
   FirstPassResult,
+  MatchedRule,
+  ReclassifyResponse,
   ResolvedRule,
+  RunClassificationResponse,
 } from '@tajwal/contracts'
 import type {
   AuthorisationPolicyNote,
+  ClassificationRuleEvidence,
+  ClassificationRuleEvidenceEntry,
+  ClassificationRunnerDependencies,
   ClassificationTraceInput,
   ClassificationTraceSources,
+  ClassificationTrigger,
+  ClassificationTriggerDispatchResult,
+  ClassificationTriggerResponse,
   MidnightPhChoicePayload,
   MidnightPhEntryCover,
   MidnightPhSplitResult,
   MultiplierResolution,
+  MultiplierRuleEvidence,
   PersonDayClassificationInput,
 } from '../../../src/operations/classification/index.js'
 import {
   createAuthorisationSplitService,
+  createClassificationRunner,
   createClassificationTraceBuilder,
+  createClassificationTriggerDispatcher,
   createMidnightPhSecondPass,
   createMultiplierResolver,
   createPersonDayClassificationService,
+  NeverLocked,
 } from '../../../src/operations/classification/index.js'
+import type { WriteContext } from '../../../src/platform/db/repository.js'
 
 /**
  * P4-FIX-02's focused proof that every seam P4-T03's red suite reaches through the
@@ -39,6 +53,12 @@ const SEAMS: ReadonlyArray<[service: string, factory: () => unknown, task: strin
   ['MultiplierResolver', createMultiplierResolver, 'P4-T07'],
   ['ClassificationTraceBuilder', createClassificationTraceBuilder, 'P4-T07'],
   ['PersonDayClassificationService', createPersonDayClassificationService, 'P4-T08'],
+  [
+    'ClassificationRunner',
+    () => createClassificationRunner({ periodLock: new NeverLocked() }),
+    'P4-T09',
+  ],
+  ['ClassificationTriggerDispatcher', createClassificationTriggerDispatcher, 'P4-T09'],
 ]
 
 describe('P4-FIX-02 · classification seams throw owedBy naming their owner', () => {
@@ -88,38 +108,73 @@ describe('P4-FIX-02 · the fixed seam contracts are implementable and narrowed',
 })
 
 /**
- * P4-FIX-03's compile-time proof that the trace builder can be handed every
- * SUBJECT spec §2.10's `from` strings name: the source references and the
- * `qualifying_day` rule the landed row does not store, plus the
- * `MultiplierResolution` that now exposes that rule. As in the FIX-02 block, the api
- * `tsconfig.json` includes `test/`, so `pnpm typecheck` is the judge; the runtime
- * below is inert.
+ * P4-FIX-04's compile-time proof that the surfaces the red suite reported
+ * unexpressible are now expressible: the complete SEVEN-kind rule evidence a strict
+ * `rule` trace step is built from, the FOUR-kind evidence `MultiplierResolution`
+ * exposes, the runner's injectable `PeriodLock`, and the closed trigger union with its
+ * exact-owner dispatcher. As in the FIX-02 block, the api `tsconfig.json` includes
+ * `test/`, so `pnpm typecheck` is the judge; the runtime below is inert.
  */
-const QUALIFYING_DAY: ResolvedRule = {
-  rule_id: 'RULE-P4-FIX03-QUALIFYING',
-  kind: 'qualifying_day',
-  scope: 'system',
-  because: 'scope=system',
+const rule = (
+  ruleId: string,
+  kind: string,
+  scope: ResolvedRule['scope'] = 'system',
+): ResolvedRule => ({
+  rule_id: ruleId,
+  kind,
+  scope,
+  because: `scope=${scope}`,
+})
+
+const entry = (winner: ResolvedRule, priority = 0): ClassificationRuleEvidenceEntry => ({
+  winner,
+  matched: [
+    {
+      rule_id: winner.rule_id,
+      scope: winner.scope,
+      priority,
+      because: winner.because,
+      won: true,
+    },
+  ],
+  ruleSetVersion: 1,
+})
+
+const RULE_EVIDENCE: ClassificationRuleEvidence = {
+  classification_source: entry(rule('RULE-P4-FIX04-CS', 'classification_source')),
+  midnight_ph: entry(rule('RULE-P4-FIX04-MP', 'midnight_ph')),
+  ot_authorization: entry(rule('RULE-P4-FIX04-OTA', 'ot_authorization')),
+  ot_rule: entry(rule('RULE-P4-FIX04-OT', 'ot_rule')),
+  rest_day_multiplier: entry(rule('RULE-P4-FIX04-REST', 'rest_day_multiplier')),
+  ph_multiplier: entry(rule('RULE-P4-FIX04-PH', 'ph_multiplier')),
+  qualifying_day: entry(rule('RULE-P4-FIX04-QUAL', 'qualifying_day')),
+}
+
+const MULTIPLIER_EVIDENCE: MultiplierRuleEvidence = {
+  ot_rule: RULE_EVIDENCE.ot_rule,
+  rest_day_multiplier: RULE_EVIDENCE.rest_day_multiplier,
+  ph_multiplier: RULE_EVIDENCE.ph_multiplier,
+  qualifying_day: RULE_EVIDENCE.qualifying_day,
 }
 
 const MULTIPLIER_RESOLUTION: MultiplierResolution = {
   multipliers: {},
   qualifiesAsWorkedDay: true,
-  qualifyingDay: QUALIFYING_DAY,
+  evidence: MULTIPLIER_EVIDENCE,
 }
 
 const TRACE_SOURCES: ClassificationTraceSources = {
-  attendanceRecordId: 'ATR-P4-FIX03',
-  rosterSource: { kind: 'transition_day_override', id: 'TDO-P4-FIX03' },
-  overtimeAuthorizationId: 'AUTH-P4-FIX03',
+  attendanceRecordId: 'ATR-P4-FIX04',
+  rosterSource: { kind: 'transition_day_override', id: 'TDO-P4-FIX04' },
+  overtimeAuthorizationId: 'AUTH-P4-FIX04',
 }
 
 const TRACE_DAY: DayClassificationRow = {
-  id: 'DC-P4-FIX03',
+  id: 'DC-P4-FIX04',
   legal_entity_id: 'LE-P4',
-  attendance_record_id: 'ATR-P4-FIX03',
-  employment_contract_id: 'EMPC-P4-FIX03',
-  person_id: 'PRSN-P4-FIX03',
+  attendance_record_id: 'ATR-P4-FIX04',
+  employment_contract_id: 'EMPC-P4-FIX04',
+  person_id: 'PRSN-P4-FIX04',
   entry_date: '2026-05-14',
   roster_seconds: 28800,
   roster_day_kind: 'work',
@@ -133,17 +188,17 @@ const TRACE_DAY: DayClassificationRow = {
   unauthorised_overtime_seconds: 0,
   midnight_split_applied: false,
   midnight_split_source: null,
-  rule_set_id: 'RS-P4-FIX03',
+  rule_set_id: 'RS-P4-FIX04',
   rule_set_version: 1,
-  trace_id: 'TR-P4-FIX03',
+  trace_id: 'TR-P4-FIX04',
   classification_source: 'roster_comparison',
   standard_day_applied: false,
   qualifies_as_worked_day: true,
   resolved_multipliers: MULTIPLIER_RESOLUTION.multipliers,
   midnight_decision_id: null,
-  input_hash: 'p4-fix03-hash',
+  input_hash: 'p4-fix04-hash',
   computed_at: '2026-05-14T20:00:00+03:00',
-  computed_by_run_id: 'CRUN-P4-FIX03',
+  computed_by_run_id: 'CRUN-P4-FIX04',
 }
 
 const TRACE_FIRST_PASS: FirstPassResult = {
@@ -158,7 +213,7 @@ const FULL_TRACE_INPUT: ClassificationTraceInput = {
   midnightSplit: null,
   authorisation: null,
   sources: TRACE_SOURCES,
-  qualifyingDay: MULTIPLIER_RESOLUTION.qualifyingDay,
+  rules: RULE_EVIDENCE,
 }
 
 const RULE_STEP: ClassificationTraceStep = {
@@ -166,7 +221,7 @@ const RULE_STEP: ClassificationTraceStep = {
   label: 'l',
   from: 'scope=system',
   ruleId: 'R1',
-  matched: [{ rule_id: 'R1', scope: 'system', because: 'b', won: true }],
+  matched: [{ rule_id: 'R1', scope: 'system', priority: 0, because: 'b', won: true }],
 }
 
 const SPLIT_STEP: ClassificationTraceStep = {
@@ -177,8 +232,88 @@ const SPLIT_STEP: ClassificationTraceStep = {
   chosenSource: 'basic_first',
 }
 
-describe('P4-FIX-03 · the trace input and step metadata are required by kind', () => {
+const MATCHED: MatchedRule[] = [
+  {
+    rule_id: 'R-PERSON',
+    scope: 'person',
+    priority: 20,
+    because: 'scope=person(P) > scope=site(S)',
+    won: true,
+  },
+  { rule_id: 'R-SITE', scope: 'site', priority: 0, because: 'scope=site(S)', won: false },
+]
+
+/** The runner factory accepts the §2.9 lock through `ClassificationRunnerDependencies`. */
+const RUNNER_DEPS: ClassificationRunnerDependencies = { periodLock: new NeverLocked() }
+
+/** One runner response — the single-element case of a dispatch result. */
+const RUN_RESPONSE: RunClassificationResponse = { run_id: 'CRUN-1' }
+const RECLASSIFY_RESPONSE: ReclassifyResponse = {
+  day_classification: TRACE_DAY,
+  trace_id: null,
+}
+const ONE_RESPONSE: ClassificationTriggerResponse = RUN_RESPONSE
+
+/** The dispatcher returns EVERY response: a range can open more than one run. */
+const DISPATCH_RESULT: ClassificationTriggerDispatchResult = {
+  runs: [RUN_RESPONSE, { run_id: 'CRUN-2' }],
+  reclassified: [RECLASSIFY_RESPONSE],
+}
+
+async function dispatchOne(
+  trigger: ClassificationTrigger,
+  ctx: WriteContext,
+): Promise<ClassificationTriggerDispatchResult> {
+  return createClassificationTriggerDispatcher().dispatch(trigger, ctx)
+}
+
+/** Exhaustive over the closed union: the `never` arm fails to compile if a member is added. */
+function scopeRef(trigger: ClassificationTrigger): string {
+  switch (trigger.kind) {
+    case 'attendance_change':
+      return trigger.attendanceRecordId
+    case 'roster_change':
+      return `${trigger.employmentContractId}:${trigger.fromDate}..${trigger.toDate}`
+    case 'holiday_change':
+      return trigger.scope
+    case 'authorisation_change':
+      return `${trigger.authorisationId}:${trigger.scope.kind}:${trigger.fromDate}..${trigger.toDate}`
+    case 'midnight_decision':
+      return trigger.attendanceRecordId
+    default: {
+      const exhaustive: never = trigger
+      return exhaustive
+    }
+  }
+}
+
+describe('P4-FIX-04 · the resolver/runner/trigger seams are complete and closed', () => {
   it('holds at compile time', () => {
+    const extraRuleKind: MultiplierRuleEvidence = {
+      ...MULTIPLIER_EVIDENCE,
+      // @ts-expect-error the multiplier evidence carries the four resolved kinds only
+      classification_source: RULE_EVIDENCE.classification_source,
+    }
+
+    const noRules: ClassificationTraceInput = {
+      ...FULL_TRACE_INPUT,
+      // @ts-expect-error rules is required on ClassificationTraceInput
+      rules: undefined,
+    }
+
+    const badTrigger: ClassificationTrigger = {
+      kind: 'attendance_change',
+      attendanceRecordId: 'ATR-1',
+      // @ts-expect-error attendance_change carries no contract range
+      employmentContractId: 'c',
+    }
+
+    const unknownTrigger: ClassificationTrigger = {
+      // @ts-expect-error the trigger union is closed; payroll_run is not a subscription
+      kind: 'payroll_run',
+      attendanceRecordId: 'ATR-1',
+    }
+
     const badSource: ClassificationTraceSources = {
       attendanceRecordId: 'ATR-1',
       // @ts-expect-error a roster source is pattern_day or transition_day_override
@@ -186,39 +321,93 @@ describe('P4-FIX-03 · the trace input and step metadata are required by kind', 
       overtimeAuthorizationId: null,
     }
 
-    const badResolution: MultiplierResolution = {
-      multipliers: {},
-      qualifiesAsWorkedDay: false,
-      // @ts-expect-error qualifyingDay is the ResolvedRule contract, not a bare id
-      qualifyingDay: 'RULE-P4-FIX03-QUALIFYING',
-    }
-
-    // @ts-expect-error sources and qualifyingDay are required on ClassificationTraceInput
-    const incompleteInput: ClassificationTraceInput = { ...FULL_TRACE_INPUT, sources: undefined, qualifyingDay: undefined }
-
     // @ts-expect-error a rule step requires matched
-    const ruleWithoutMatched: ClassificationTraceStep = { kind: 'rule', label: 'l', from: 'x', ruleId: 'R1' }
+    const ruleWithoutMatched: ClassificationTraceStep = {
+      kind: 'rule',
+      label: 'l',
+      from: 'x',
+      ruleId: 'R1',
+    }
 
     // @ts-expect-error a split step requires defaultSource and chosenSource
     const splitWithoutSources: ClassificationTraceStep = { kind: 'split', label: 'l', from: 'x' }
 
     // @ts-expect-error a rule step cannot carry the split source pair
-    const ruleWithSplitMetadata: ClassificationTraceStep = { kind: 'rule', label: 'l', from: 'x', ruleId: 'R1', matched: [{ rule_id: 'R1', scope: 'system', because: 'b', won: true }], defaultSource: 'overtime_first', chosenSource: 'basic_first' }
+    const ruleWithSplitMetadata: ClassificationTraceStep = { kind: 'rule', label: 'l', from: 'x', ruleId: 'R1', matched: [{ rule_id: 'R1', scope: 'system', priority: 0, because: 'b', won: true }], defaultSource: 'overtime_first', chosenSource: 'basic_first' }
 
     // @ts-expect-error a split step cannot carry matched
-    const splitWithMatched: ClassificationTraceStep = { kind: 'split', label: 'l', from: 'x', defaultSource: 'overtime_first', chosenSource: 'basic_first', matched: [{ rule_id: 'R1', scope: 'system', because: 'b', won: true }] }
+    const splitWithMatched: ClassificationTraceStep = { kind: 'split', label: 'l', from: 'x', defaultSource: 'overtime_first', chosenSource: 'basic_first', matched: [{ rule_id: 'R1', scope: 'system', priority: 0, because: 'b', won: true }] }
+
+    // @ts-expect-error a matched candidate carries its declared priority
+    const matchedWithoutPriority: MatchedRule = {
+      rule_id: 'R1',
+      scope: 'system',
+      because: 'b',
+      won: true,
+    }
+
+    const authTrigger: ClassificationTrigger = {
+      kind: 'authorisation_change',
+      authorisationId: 'AUTH-1',
+      scope: { kind: 'department_period', ref: 'DEPT-1' },
+      fromDate: '2026-01-15',
+      toDate: '2026-03-31',
+    }
+
+    const badAuthScope: ClassificationTrigger = {
+      kind: 'authorisation_change',
+      authorisationId: 'AUTH-1',
+      // @ts-expect-error the scope vocabulary is the real OtScopeKind
+      scope: { kind: 'department', ref: 'DEPT-1' },
+      fromDate: '2026-01-15',
+      toDate: '2026-03-31',
+    }
+
+    const midnightTrigger: ClassificationTrigger = {
+      kind: 'midnight_decision',
+      attendanceRecordId: 'ATR-1',
+    }
+
+    const badMidnight: ClassificationTrigger = {
+      kind: 'midnight_decision',
+      attendanceRecordId: 'ATR-1',
+      // @ts-expect-error a midnight decision names the attendance record, not the day row
+      dayClassificationId: 'DC-1',
+    }
 
     expect([
+      MULTIPLIER_EVIDENCE,
       FULL_TRACE_INPUT,
       RULE_STEP,
       SPLIT_STEP,
+      MATCHED,
+      RUNNER_DEPS,
+      RUN_RESPONSE,
+      RECLASSIFY_RESPONSE,
+      ONE_RESPONSE,
+      DISPATCH_RESULT,
+      dispatchOne,
+      scopeRef,
+      extraRuleKind,
+      noRules,
+      badTrigger,
+      unknownTrigger,
       badSource,
-      badResolution,
-      incompleteInput,
       ruleWithoutMatched,
       splitWithoutSources,
       ruleWithSplitMetadata,
       splitWithMatched,
+      matchedWithoutPriority,
+      authTrigger,
+      badAuthScope,
+      midnightTrigger,
+      badMidnight,
     ]).toBeDefined()
+  })
+
+  it('names the exact P4-T09 owner for the trigger dispatcher', () => {
+    expect(() => createClassificationTriggerDispatcher(), 'ClassificationTriggerDispatcher').toThrow(
+      'ClassificationTriggerDispatcher is not implemented yet — P4-T09 owes it',
+    )
   })
 })
