@@ -1,0 +1,20 @@
+{
+  "name": "tajwal",
+  "interface": {
+    "displayName": "Tajwal"
+  },
+  "plugins": [
+    {
+      "name": "gitnexus-freshness",
+      "source": {
+        "source": "local",
+        "path": "./.agents/plugins/gitnexus-freshness"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

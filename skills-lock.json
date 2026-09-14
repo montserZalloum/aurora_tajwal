@@ -1,6 +1,12 @@
 {
   "version": 1,
   "skills": {
+    "codex-delegate": {
+      "source": "amElnagdy/delegate-skills",
+      "sourceType": "github",
+      "skillPath": "skills/codex-delegate/SKILL.md",
+      "computedHash": "87c96212defd327acf6f2865b120c8ab4b37925bb4e5f6ddc67d46dce9b6292f"
+    },
     "nestjs-expert": {
       "source": "sickn33/antigravity-awesome-skills",
       "sourceType": "github",

@@ -1,0 +1,3 @@
+[mcp_servers.gitnexus]
+command = "/Users/montaser/.nvm/versions/node/v24.15.0/bin/gitnexus"
+args = ["mcp"]

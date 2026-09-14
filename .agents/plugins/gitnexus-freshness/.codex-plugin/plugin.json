@@ -1,0 +1,16 @@
+{
+  "name": "gitnexus-freshness",
+  "version": "1.0.0",
+  "description": "Refreshes Tajwal's shared GitNexus index when a Codex task ends.",
+  "author": {
+    "name": "Tajwal"
+  },
+  "interface": {
+    "displayName": "GitNexus Freshness",
+    "shortDescription": "Keeps the Tajwal GitNexus index current",
+    "longDescription": "Runs GitNexus analysis with embeddings when a Codex task ends.",
+    "developerName": "Tajwal",
+    "category": "Productivity",
+    "capabilities": ["Write"]
+  }
+}
