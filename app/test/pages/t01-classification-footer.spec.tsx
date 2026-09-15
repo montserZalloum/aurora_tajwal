@@ -270,14 +270,16 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function mount() {
+function mount({ withSummary = true }: { withSummary?: boolean } = {}) {
   serve('GET', /^\/api\/sites$/, { body: { rows: [SITE_ROW], total_row_count: 1, totals: {} } })
   serve('GET', /^\/api\/sites\/[^/]+\/departments$/, {
     body: { rows: [DEPARTMENT_ROW], total_row_count: 1, totals: {} },
   })
   serve('GET', /^\/api\/reason-codes/, { body: { rows: [], total_row_count: 0, totals: {} } })
   serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
-  serve('GET', /^\/api\/classification\/summary/, { body: buildSummaryResponse() })
+  // `withSummary: false` leaves the summary route unserved, so the hook 501s and the bar
+  // must stay unavailable — never borrow the grid payload's contract count.
+  if (withSummary) serve('GET', /^\/api\/classification\/summary/, { body: buildSummaryResponse() })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
@@ -351,5 +353,28 @@ describe('P4-FIX-09 · the classification footer names classified day rows, neve
     const label = dayCount.parentElement?.textContent ?? ''
     expect(label, 'the classification footer must describe classified DAY rows').toMatch(/يوم|أيام/)
     expect(label, 'the classification footer must not call classified day rows contracts').not.toMatch(/عقد/)
+  })
+
+  it('leaves the classification count unavailable — never the grid contract count — when the summary is absent', async () => {
+    mount({ withSummary: false })
+    await chooseDepartment(DEPARTMENT_NAME)
+
+    const bar = await waitFor(() => screen.getByTestId('classification-totals'), { timeout: 500 })
+    // The bar says it failed before the count is judged — the summary request 501s and the
+    // hook settles into its error state, never a silent zero.
+    await waitFor(() => within(bar).getByText(/تعذّر تحميل إجماليات التصنيف/), { timeout: 500 })
+
+    // An unavailable summary must NOT fall back to `grid.total_row_count` (3): that is a
+    // CONTRACT-row count and cannot truthfully stand in for classified-day rows.
+    expect(
+      within(bar).queryByText(String(GRID_CONTRACTS)),
+      'the classification bar repeated the grid contract count as if it were classified days',
+    ).toBeNull()
+
+    // Unavailable means NO row-count declaration at all — never the grid's 3 relabelled.
+    expect(
+      within(bar).queryByText(/محسوب عن/),
+      'the classification footer declared a row count borrowed from the grid payload',
+    ).toBeNull()
   })
 })
