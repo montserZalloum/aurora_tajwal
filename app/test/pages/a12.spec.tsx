@@ -395,6 +395,16 @@ describe('A-12 runs the completeness check against the server', () => {
     // a double-submitted run would otherwise leave two reports and repoint the set
     // at the second.
     expect(posts[0]!.headers.get('Idempotency-Key')).toBeTruthy()
+    // The button calls `runCheck.mutate(undefined, …)` (A12Completeness.tsx:178): no
+    // variables means the hook must send NO body at all, not `{}` and not
+    // `{ period: null }` (rules.ts:378-382 sends the payload only when a period is
+    // supplied). The server's handler dereferences `body.period`, so a body this
+    // side quietly invents is what turns an accepted run into a 500 — P4-FIX-10.
+    expect(posts[0]!.body, 'the completeness POST must carry no JSON body').toBeUndefined()
+    expect(
+      posts[0]!.headers.get('content-type'),
+      'a bodyless POST must not announce a JSON body it does not have',
+    ).toBeNull()
   })
 
   it('renders one row per finding the server returned, and none it did not', async () => {
