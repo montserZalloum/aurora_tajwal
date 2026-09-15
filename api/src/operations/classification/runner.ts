@@ -272,8 +272,8 @@ const DAY_COLUMNS = `
 `
 
 type ClassifyOutcome =
-  | { unchanged: true; row: DayClassificationRow; traceId: string | null }
-  | { unchanged: false; row: DayClassificationRow; traceId: string; opened: number }
+  | { unchanged: true; row: DayClassificationRow; traceId: string | null; opened: number; closed: number }
+  | { unchanged: false; row: DayClassificationRow; traceId: string; opened: number; closed: number }
 
 type RunCounters = {
   recordCount: number
@@ -282,6 +282,7 @@ type RunCounters = {
   haltedCount: number
   lockedSkipped: number
   queueOpened: number
+  queueClosed: number
 }
 
 /** The midnight/PH decision state one record carries into the persist phase (spec §2.3). */
@@ -623,7 +624,7 @@ export function buildClassificationRunner(
           finishRun(
             tx,
             prep.runId,
-            { recordCount: 1, changedCount: 0, unchangedCount: 0, haltedCount: 1, lockedSkipped: 0, queueOpened: 0 },
+            { recordCount: 1, changedCount: 0, unchangedCount: 0, haltedCount: 1, lockedSkipped: 0, queueOpened: 0, queueClosed: 0 },
             [haltOf(prep.record.person_id, error)],
           ),
         ).catch(() => {})
@@ -684,6 +685,7 @@ export function buildClassificationRunner(
       haltedCount: 0,
       lockedSkipped: 0,
       queueOpened: 0,
+      queueClosed: 0,
     }
     const halts: unknown[] = []
     const haltedSubjects = new Set<string>()
@@ -773,8 +775,9 @@ export function buildClassificationRunner(
         counters.unchangedCount += 1
       } else {
         counters.changedCount += 1
-        counters.queueOpened += outcome.opened
       }
+      counters.queueOpened += outcome.opened
+      counters.queueClosed += outcome.closed
       touched.add(`${record.person_id}|${record.entry_date}`)
     }
 
@@ -967,8 +970,22 @@ export function buildClassificationRunner(
       authorisationId: authorisation.authorisationId,
     })
 
+    const closed = await reconcileUnauthorisedOvertime(
+      tx,
+      legalEntityId,
+      record,
+      authorisation,
+      ctx.actorId,
+    )
+
     if (existing && existing.input_hash === inputHash) {
-      return { unchanged: true, row: mapDayRow(existing), traceId: existing.trace_id }
+      return {
+        unchanged: true,
+        row: mapDayRow(existing),
+        traceId: existing.trace_id,
+        opened: 0,
+        closed,
+      }
     }
 
     const rowId = existing?.id ?? ulid()
@@ -1044,6 +1061,7 @@ export function buildClassificationRunner(
       row: mapDayRow({ ...persisted, computed_at: new Date() }),
       traceId,
       opened,
+      closed,
     }
   }
 
@@ -1147,6 +1165,47 @@ export function buildClassificationRunner(
 }
 
 /* ─────────────────────────────────────────────────────────────────────── helpers */
+
+/**
+ * Resolves the exact-subject `unauthorised_overtime` item once a real authorisation covers
+ * the record's overtime (spec §2.4): the covered split leaves the item's exception moot.
+ * The resolution is ONE atomic exact-subject UPDATE (the unresolved uniqueness rule caps
+ * `rowCount` at 0 or 1), so it never overwrites another transaction's resolution and runs
+ * even on an unchanged input hash, inside the caller's transaction.
+ */
+async function reconcileUnauthorisedOvertime(
+  tx: Tx,
+  legalEntityId: string,
+  record: AttendanceRow,
+  authorisation: AuthorisationSplitShape,
+  actorId: string,
+): Promise<number> {
+  if (authorisation.unauthorisedSeconds > 0 || authorisation.authorisationId === null) return 0
+  const { rowCount } = await tx.query(
+    `UPDATE review_queue_item
+        SET status = 'resolved',
+            resolution_kind = 'authorisation_attached',
+            resolution_ref = $3::jsonb,
+            resolution_note = $4,
+            resolved_by = $5,
+            resolved_at = now()
+      WHERE kind = 'unauthorised_overtime'
+        AND legal_entity_id = $1
+        AND status <> 'resolved'
+        AND subject_ref = $2::jsonb`,
+    [
+      legalEntityId,
+      JSON.stringify({
+        employment_contract_id: record.employment_contract_id,
+        entry_date: record.entry_date,
+      }),
+      JSON.stringify({ overtime_authorization_id: authorisation.authorisationId }),
+      'أُغلق البند بأثر رجعي — اعتماد الساعات الإضافية أزال الاستثناء',
+      actorId,
+    ],
+  )
+  return rowCount ?? 0
+}
 
 /** Opens the `unauthorised_overtime` item for one record's uncovered overtime (spec §2.4). */
 async function openUnauthorisedOvertime(
@@ -1345,6 +1404,7 @@ function lockedCounters(): RunCounters {
     haltedCount: 0,
     lockedSkipped: 1,
     queueOpened: 0,
+    queueClosed: 0,
   }
 }
 
@@ -1378,7 +1438,8 @@ function countersOf(outcome: ClassifyOutcome): RunCounters {
     unchangedCount: outcome.unchanged ? 1 : 0,
     haltedCount: 0,
     lockedSkipped: 0,
-    queueOpened: outcome.unchanged ? 0 : outcome.opened,
+    queueOpened: outcome.opened,
+    queueClosed: outcome.closed,
   }
 }
 
@@ -1644,7 +1705,7 @@ async function finishRun(
     `UPDATE classification_run
         SET status = 'complete', finished_at = now(), record_count = $2, changed_count = $3,
             unchanged_count = $4, halted_count = $5, halts = $6::jsonb,
-            queue_items_opened = $7, locked_skipped = $8
+            queue_items_opened = $7, queue_items_closed = $8, locked_skipped = $9
       WHERE id = $1`,
     [
       runId,
@@ -1654,6 +1715,7 @@ async function finishRun(
       counters.haltedCount,
       JSON.stringify(halts),
       counters.queueOpened,
+      counters.queueClosed,
       counters.lockedSkipped,
     ],
   )
