@@ -61,3 +61,12 @@
 ## 5. Evidence to record in `STATUS.md`
 
 Test counts per group (`cases/d`, `gates/p4`, invariants, app), the four perf lines with the dataset, the two run summaries from manual check 1 (gate-from before and after May 2026), the commit hash of the gate run, the statement that the PH-crossing case is **authored** (no corpus instance) and D6 is a configuration-time assertion (pricing arithmetic lands in phase 5), and any `unconfirmed` parameter touched (none expected; DD-17 ships `overtime_first`).
+
+## 6. Execution record — 15 Sep 2026
+
+**RED at gate base `9c4972e` (code `0956ac6`); no Phase-5 handoff.**
+The orchestrator reviewed OpenCode DeepSeek V4.1 Flash/high evidence, exercised
+the running UI and independently re-ran checks. The existing acceptance criteria
+above remain unchanged. See [P4-T14 gate review](../../handoffs/2026-09-15-p4-t14-gate.md)
+for counts, manual item verdicts, service-performance measurements, root-gate
+limitations, configuration restoration and the concrete repair scopes.
