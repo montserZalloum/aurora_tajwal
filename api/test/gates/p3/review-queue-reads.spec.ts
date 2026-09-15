@@ -1,4 +1,5 @@
 import {
+  CLASSIFICATION_QUEUE_KINDS,
   PHASE_3_QUEUE_KINDS,
   QUEUE_KINDS,
   RESOLUTION_REF_FIELD,
@@ -37,11 +38,12 @@ import {
  *   1. **The rail's three properties** (`tasks.md` P3-T26; `queue.ts:670-696`): it counts
  *      ALL TWENTY `QUEUE_KINDS`, in that order; it is scoped by the CALLER and explicitly
  *      NOT by the `?kind=` filter beside it («a rail that honoured its own selection would
- *      empty every bar but the one the user just clicked»); and the five phase-4/5 kinds
- *      are drawn `detector_shipped: false` rather than omitted. Every SLA number on a rail
- *      entry comes from the RESOLVED `queue_sla` rule — asserted against what
- *      `seedReviewQueueItemFixture` itself resolved (`sla`, `queueSlaRuleId` — the
- *      fixture's own reader over the `rule` row, never `resolveQueueSla()`), and never
+ *      empty every bar but the one the user just clicked»); and the fifteen phase-3 kinds
+ *      plus the two landed phase-4 classification kinds are drawn `detector_shipped: true`
+ *      while the three not-yet-shipped kinds are `false`, rather than omitted (P4-FIX-07).
+ *      Every SLA number on a rail entry comes from the RESOLVED `queue_sla` rule — asserted
+ *      against what `seedReviewQueueItemFixture` itself resolved (`sla`, `queueSlaRuleId` —
+ *      the fixture's own reader over the `rule` row, never `resolveQueueSla()`), and never
  *      against a literal 48 (PD-122).
  *   2. **INV-9 on the list**: `total_row_count` and `totals` are computed over the FULL
  *      filtered set and not over the page (`queue.ts:698-701`, «متأخر عن الموعد: 17 must be
@@ -117,9 +119,14 @@ function assertSanity(response: { status: number; text: string }, allowed: reado
 }
 
 const PAGE_SIZE = 50
-const PHASE_4_5_KINDS = QUEUE_KINDS.filter(
-  (kind) => !(PHASE_3_QUEUE_KINDS as readonly QueueKind[]).includes(kind),
-)
+
+/** The kinds whose detectors have landed: phase 3's fifteen plus the two classification kinds
+ *  phase 4 shipped (P4-FIX-07). The three remaining `QUEUE_KINDS` are not yet shipped. */
+const SHIPPED_QUEUE_KINDS = new Set<QueueKind>([
+  ...PHASE_3_QUEUE_KINDS,
+  ...CLASSIFICATION_QUEUE_KINDS,
+])
+const NOT_YET_SHIPPED_QUEUE_KINDS = QUEUE_KINDS.filter((kind) => !SHIPPED_QUEUE_KINDS.has(kind))
 
 /** `detected_at` values that ORDER deterministically and sit in the past — `age` is measured
  *  from `aged_since`, and `?age=` is «older than N hours». */
@@ -176,14 +183,18 @@ describe('GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745)'
         unassigned: 2,
       })
 
-      // The rail: all twenty, in QUEUE_KINDS order, the five phase-4/5 kinds greyed.
+      // The rail: all twenty, in QUEUE_KINDS order, the fifteen phase-3 kinds and the two
+      // landed phase-4 classification kinds shipped, the three not-yet-shipped kinds greyed
+      // (P4-FIX-07).
       expect(body.kinds.map((entry) => entry.kind)).toEqual([...QUEUE_KINDS])
       for (const entry of body.kinds) {
-        expect(entry.detector_shipped, entry.kind).toBe(
-          (PHASE_3_QUEUE_KINDS as readonly QueueKind[]).includes(entry.kind),
-        )
+        expect(entry.detector_shipped, entry.kind).toBe(SHIPPED_QUEUE_KINDS.has(entry.kind))
       }
-      expect(PHASE_4_5_KINDS, 'sanity: the contract still names five unshipped kinds').toHaveLength(5)
+      expect(NOT_YET_SHIPPED_QUEUE_KINDS, 'sanity: the contract still names three unshipped kinds').toEqual([
+        'cross_statement_duplicate',
+        'negative_rest_gap',
+        'advance_recovery',
+      ])
 
       // Every SLA number on the rail is the RESOLVED rule's — what the fixture's own reader
       // answered, never 48 (PD-122). `queue_sla_rule_id` is the rule row it came from.
