@@ -7,6 +7,7 @@ import {
   type GridCell,
   type GridColumnTotal,
   type GridContractRow,
+  type GridMidnightSplit,
   type GridPersonGroup,
   type GridQuery,
   type GridResponse,
@@ -14,6 +15,7 @@ import {
   type ManualEntryInput,
   type PersonMonthQuery,
   type PersonMonthResponse,
+  type RosterDayKind,
   type SourceFlag,
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
@@ -99,6 +101,11 @@ type RecordDbRow = {
   times_unknown: boolean
   manual_out_at: Date | null
   pair_out_at: Date | null
+  /** P4-FIX-09 — the record's CURRENT `day_classification` row, or nulls when none exists. */
+  dc_midnight_split_applied: boolean | null
+  dc_holiday_seconds: number | null
+  dc_basic_seconds: number | null
+  dc_roster_day_kind: RosterDayKind | null
 }
 
 type AdjustmentInfo = { note: string | null }
@@ -337,8 +344,15 @@ async function fetchRecords(
         SELECT ar.id, ar.employment_contract_id, ar.person_id, ar.entry_date::text AS entry_date,
                ar.device_seconds, ar.payable_seconds, ar.source_flag, ar.out_of_roster,
                ar.out_of_roster_accepted_at, ar.version, ar.suggested_seconds, ar.times_unknown,
-               ar.manual_out_at, pp.out_at AS pair_out_at
+               ar.manual_out_at, pp.out_at AS pair_out_at,
+               dc.midnight_split_applied AS dc_midnight_split_applied,
+               dc.holiday_seconds AS dc_holiday_seconds,
+               dc.basic_seconds AS dc_basic_seconds,
+               dc.roster_day_kind AS dc_roster_day_kind
           FROM attendance_record ar
+          LEFT JOIN day_classification dc
+            ON dc.attendance_record_id = ar.id
+           AND dc.legal_entity_id = ar.legal_entity_id
           LEFT JOIN LATERAL (
             SELECT MIN(p.in_at) AS in_at, MAX(p.out_at) AS out_at
               FROM punch_pair p
@@ -450,6 +464,38 @@ function dateOf(period: string, day: number): string {
   return `${period}-${String(day).padStart(2, '0')}`
 }
 
+/** `2026-05-24` → `2026-05-25`: the calendar day a forward BR-5a crossing lands on. */
+function followingDate(date: string): string {
+  const at = new Date(`${date}T00:00:00Z`)
+  at.setUTCDate(at.getUTCDate() + 1)
+  return at.toISOString().slice(0, 10)
+}
+
+/**
+ * P4-FIX-09 — project the record's CURRENT persisted `day_classification` row into
+ * `GridCell.midnight_split`. The CLASSIFICATION, not `crosses_midnight`, is the source of
+ * truth: a record whose classification did not apply a split (`midnight_split_applied`
+ * false) or has no classification row at all keeps a null split, even when it crossed
+ * midnight. The holiday date is the orientation the classification itself recorded — a
+ * `public_holiday` entry day crosses OUT of the PH and its holiday half falls on the ENTRY
+ * day (PD-349); any other kind crosses INTO the following PH day (BR-5a). No human
+ * `midnight_ph_decision` is required: the classifier persists the active/default split
+ * before one exists.
+ */
+function projectMidnightSplit(record: RecordDbRow): GridMidnightSplit | null {
+  if (!record.dc_midnight_split_applied) return null
+  if (record.dc_holiday_seconds === null || record.dc_basic_seconds === null) return null
+  const holidayDate =
+    record.dc_roster_day_kind === 'public_holiday'
+      ? record.entry_date
+      : followingDate(record.entry_date)
+  return {
+    holiday_hours: hoursOf(record.dc_holiday_seconds),
+    basic_hours: hoursOf(record.dc_basic_seconds),
+    holiday_date: holidayDate,
+  }
+}
+
 function buildRow(
   contract: ContractDbRow,
   departmentId: string,
@@ -499,7 +545,7 @@ function buildRow(
       version: record?.version ?? null,
       suggested_hours: record?.suggested_seconds != null ? hoursOf(record.suggested_seconds) : null,
       times_unknown: record?.times_unknown ?? false,
-      midnight_split: null,
+      midnight_split: record ? projectMidnightSplit(record) : null,
       note: adjustment?.note ?? null,
     })
 

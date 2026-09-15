@@ -1354,7 +1354,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               )}
             </div>
             <div className="sticky right-0 z-20 bg-blue-50 border-r border-blue-200 px-2 flex items-center" style={{ width: m.NAME_W }}>
-              <RowCount n={classification?.total_row_count ?? grid.total_row_count} label="عقد" />
+              {/*
+                The classification footer's count is `classification.total_row_count` — the
+                number of underlying `day_classification` rows — and it is UNAVAILABLE until
+                the summary answers. It must never fall back to `grid.total_row_count`: that
+                is a CONTRACT-row count (PRD §6.4.1) and cannot stand in for classified days.
+              */}
+              {classification ? (
+                <RowCount n={classification.total_row_count} label="يوم مصنّف" />
+              ) : (
+                <span className="text-[10px] text-slate-400">غير متاح</span>
+              )}
             </div>
           </div>
           </>
