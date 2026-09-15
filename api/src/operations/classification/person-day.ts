@@ -65,6 +65,17 @@ export type PersonDayClassificationServiceShape = {
     input: PersonDayClassificationInputShape,
     ctx: PersonDayWriteContext,
   ): Promise<PersonDayClassificationRow>
+  /**
+   * P4-T13 — the set-oriented path the multi-record runner uses. It computes the SAME
+   * per-`(person, date)` result as `classify` and writes the SAME rows, but loads the
+   * contributing day rows, locks the current person-day rows, supersedes, inserts and
+   * reconciles the alerts with a fixed number of statements for the WHOLE batch instead of
+   * ~6 per group. The single-day `classify` remains the public/synchronous path.
+   */
+  classifyMany(
+    inputs: readonly PersonDayClassificationInputShape[],
+    ctx: PersonDayWriteContext,
+  ): Promise<PersonDayClassificationRow[]>
 }
 
 type DayRow = {
@@ -125,58 +136,16 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
         // global person id cannot pull another entity's rows in.
         const rows = await loadCurrentDayRows(tx, personId, entryDate, legalEntityId)
         if (rows.length === 0) {
-          throw new Error(
-            `person-day ${personId} on ${entryDate} has no CURRENT day_classification rows ` +
-              `in legal_entity ${legalEntityId} — a person-day is not invented from zero rows`,
-          )
+          throw noCurrentDayRows(personId, entryDate, legalEntityId)
         }
 
-        let total = 0
-        for (const row of rows) {
-          const seconds = assertNonNegativeSafeInteger(
-            Number(row.actual_seconds),
-            `day_classification.actual_seconds for contract ${row.employment_contract_id}`,
-          )
-          total += seconds
-          assertNonNegativeSafeInteger(total, 'total_actual_seconds')
-        }
-
-        const statutoryBasic = Math.min(total, statutoryDaySeconds)
-        const statutoryOvertime = Math.max(total - statutoryDaySeconds, 0)
-        // The identity the 0401 CHECK enforces at the last line; asserted here so a
-        // redistribution defect is a named failure before any write.
-        if (statutoryBasic + statutoryOvertime !== total) {
-          throw new Error(
-            `person-day statutory continuity violated: ${statutoryBasic} + ${statutoryOvertime} ` +
-              `!= ${total} (PRD-INV-1)`,
-          )
-        }
-
-        // Deterministic and unique: ascending is what a human and a re-run both read, and
-        // an unordered `Set` iteration would move `contributing_contract_ids` (and the md5
-        // of nothing here, but the evidence) between runs.
-        const contributingContractIds = [...new Set(rows.map((row) => row.employment_contract_id))]
-          .toSorted()
-        const contractCount = contributingContractIds.length
-
-        const over16h = total > OVER_16H_SECONDS
-        const over24h = total > OVER_24H_SECONDS
-
-        // §2.7: `time_overlap` is allowed only when EVERY contributing row has BOTH
-        // resolvable instants and is not times-unknown; anything else is the honest
-        // `day_sum_only` the UI states (PD-198/PD-240's rule, applied here).
-        const everyRowTimed = rows.every(
-          (row) => !row.times_unknown && row.in_at !== null && row.out_at !== null,
-        )
-        const concurrencyCheckKind: PersonDayClassificationRow['concurrency_check_kind'] =
-          everyRowTimed ? 'time_overlap' : 'day_sum_only'
-        const degradedToDaySum = concurrencyCheckKind === 'day_sum_only'
+        const group = computeGroup(rows, statutoryDaySeconds)
 
         // §2.8 / §2.7: a genuine positive-duration same-instant overlap across two
         // DIFFERENT contributing rows opens one idempotent `attribution_ambiguous` item.
         // Touching endpoints are not an overlap. Geographic implausibility stays phase 3's
         // (it needs punch times at pairing) and is deliberately not recomputed here.
-        if (concurrencyCheckKind === 'time_overlap' && hasPositiveOverlap(rows)) {
+        if (group.hasOverlap) {
           await openAttributionAmbiguous(tx, {
             personId,
             entryDate,
@@ -211,14 +180,14 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
             legalEntityId,
             personId,
             entryDate,
-            total,
-            statutoryBasic,
-            statutoryOvertime,
-            contractCount,
-            contributingContractIds,
-            concurrencyCheckKind,
-            over16h,
-            over24h,
+            group.total,
+            group.statutoryBasic,
+            group.statutoryOvertime,
+            group.contractCount,
+            group.contributingContractIds,
+            group.concurrencyCheckKind,
+            group.over16h,
+            group.over24h,
             statutoryDaySeconds,
           ],
         )
@@ -230,9 +199,9 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
           kind: 'over_16h_person_day',
           thresholdSeconds: OVER_16H_SECONDS,
           severity: 'normal',
-          shouldBeOpen: over16h,
-          total,
-          degradedToDaySum,
+          shouldBeOpen: group.over16h,
+          total: group.total,
+          degradedToDaySum: group.degradedToDaySum,
           personId,
           entryDate,
           legalEntityId,
@@ -242,9 +211,9 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
           kind: 'over_24h_person_day',
           thresholdSeconds: OVER_24H_SECONDS,
           severity: 'critical',
-          shouldBeOpen: over24h,
-          total,
-          degradedToDaySum,
+          shouldBeOpen: group.over24h,
+          total: group.total,
+          degradedToDaySum: group.degradedToDaySum,
           personId,
           entryDate,
           legalEntityId,
@@ -254,6 +223,133 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
         const inserted = await selectPersonDay(tx, newId, legalEntityId)
         if (!inserted) throw new Error(`person-day ${newId} missing after insert`)
         return mapPersonDay(inserted)
+      })
+    },
+
+    async classifyMany(
+      inputs: readonly PersonDayClassificationInputShape[],
+      ctx: PersonDayWriteContext,
+    ): Promise<PersonDayClassificationRow[]> {
+      if (inputs.length === 0) return []
+
+      // Deduplicate by `(person, date)` while validating every input the single path
+      // validates — a bad id/date/statutory bound must fail the whole batch, not be
+      // silently dropped from it.
+      const groups = new Map<string, NormalizedGroup>()
+      for (const input of inputs) {
+        const personId = assertId(input.personId, 'personId')
+        const entryDate = assertDate(input.entryDate)
+        const statutoryDaySeconds = assertPositiveSafeInteger(
+          input.statutoryDaySeconds,
+          'statutoryDaySeconds',
+        )
+        const key = personDayKey(personId, entryDate)
+        if (!groups.has(key)) groups.set(key, { personId, entryDate, statutoryDaySeconds })
+      }
+      const ordered = [...groups.values()]
+
+      return inTransaction(async (tx) => {
+        const legalEntityId = await resolveCallerLegalEntity(tx, ctx)
+        const personIds = [...new Set(ordered.map((group) => group.personId))]
+        const dates = [...new Set(ordered.map((group) => group.entryDate))]
+
+        const dayRows = await loadDayRowsForGroups(tx, personIds, dates, legalEntityId)
+        const rowsByGroup = new Map<string, GroupDayRow[]>()
+        for (const group of ordered) rowsByGroup.set(personDayKey(group.personId, group.entryDate), [])
+        for (const row of dayRows) {
+          rowsByGroup.get(personDayKey(row.person_id, row.entry_date))?.push(row)
+        }
+
+        const computed: ComputedGroup[] = ordered.map((group) => {
+          const rows = rowsByGroup.get(personDayKey(group.personId, group.entryDate)) ?? []
+          if (rows.length === 0) {
+            throw noCurrentDayRows(group.personId, group.entryDate, legalEntityId)
+          }
+          return { group, rows, computation: computeGroup(rows, group.statutoryDaySeconds), newId: ulid() }
+        })
+
+        // Overlap items stay per group: they are rare (only timed multi-contract days) and
+        // the idempotent writer is phase 3's, unchanged.
+        for (const entry of computed) {
+          if (entry.computation.hasOverlap) {
+            await openAttributionAmbiguous(tx, {
+              personId: entry.group.personId,
+              entryDate: entry.group.entryDate,
+              legalEntityId,
+              rows: entry.rows,
+            })
+          }
+        }
+
+        // PD-347: stamp every prior CURRENT row, then insert the replacements. The stamp
+        // MUST precede the inserts, because the partial unique index only tolerates one
+        // CURRENT row per `(legal_entity, person, date)` at any statement boundary.
+        const priors = await loadCurrentPersonDays(tx, legalEntityId, personIds, dates)
+        const priorIdByKey = new Map(priors.map((prior) => [personDayKey(prior.person_id, prior.entry_date), prior.id]))
+        const supersede = computed.flatMap((entry) => {
+          const priorId = priorIdByKey.get(personDayKey(entry.group.personId, entry.group.entryDate))
+          return priorId === undefined ? [] : [{ priorId, newId: entry.newId }]
+        })
+        await supersedePersonDays(tx, supersede)
+        const inserted = await insertPersonDays(
+          tx,
+          computed.map((entry) => ({
+            id: entry.newId,
+            legalEntityId,
+            personId: entry.group.personId,
+            entryDate: entry.group.entryDate,
+            statutoryDaySeconds: entry.group.statutoryDaySeconds,
+            computation: entry.computation,
+          })),
+        )
+        const insertedById = new Map(inserted.map((row) => [row.id, row]))
+
+        // §2.7 alert reconciliation, set-oriented: one lookup for every group's open
+        // items, close the stale ones in one UPDATE, and only open the (rare) missing ones
+        // through phase 3's idempotent writer.
+        const openItems = await loadOpenPersonDayItems(tx, legalEntityId, personIds, dates)
+        const stale: string[] = []
+        const results: PersonDayClassificationRow[] = []
+        for (const entry of computed) {
+          const key = personDayKey(entry.group.personId, entry.group.entryDate)
+          const specs: readonly PersonDayAlertSpec[] = [
+            {
+              kind: 'over_16h_person_day',
+              thresholdSeconds: OVER_16H_SECONDS,
+              severity: 'normal',
+              shouldBeOpen: entry.computation.over16h,
+            },
+            {
+              kind: 'over_24h_person_day',
+              thresholdSeconds: OVER_24H_SECONDS,
+              severity: 'critical',
+              shouldBeOpen: entry.computation.over24h,
+            },
+          ]
+          for (const spec of specs) {
+            const openId = openItems.get(`${spec.kind}|${key}`) ?? null
+            if (spec.shouldBeOpen) {
+              if (openId === null) {
+                await raisePersonDayAlert(tx, {
+                  ...spec,
+                  total: entry.computation.total,
+                  degradedToDaySum: entry.computation.degradedToDaySum,
+                  personId: entry.group.personId,
+                  entryDate: entry.group.entryDate,
+                  legalEntityId,
+                  rows: entry.rows,
+                })
+              }
+            } else if (openId !== null) {
+              stale.push(openId)
+            }
+          }
+          const row = insertedById.get(entry.newId)
+          if (!row) throw new Error(`person-day ${entry.newId} missing after insert`)
+          results.push(mapPersonDay(row))
+        }
+        await closePersonDayItems(tx, [...new Set(stale)], ctx.actorId, legalEntityId)
+        return results
       })
     },
   }
@@ -353,6 +449,287 @@ async function selectPersonDay(
     [id, legalEntityId],
   )
   return rows[0] ?? null
+}
+
+/* ─────────────────────────────────────────── P4-T13 set-oriented person-day path */
+
+/** One `(person, date)` group the batch path processes. */
+type NormalizedGroup = {
+  personId: string
+  entryDate: string
+  statutoryDaySeconds: number
+}
+
+/** A contributing day row plus the group keys `loadDayRowsForGroups` selects. */
+type GroupDayRow = DayRow & { person_id: string; entry_date: string }
+
+/** The per-group statutory verdict `computeGroup` produces — shared by both paths. */
+type GroupComputation = {
+  total: number
+  statutoryBasic: number
+  statutoryOvertime: number
+  contributingContractIds: string[]
+  contractCount: number
+  over16h: boolean
+  over24h: boolean
+  concurrencyCheckKind: PersonDayClassificationRow['concurrency_check_kind']
+  degradedToDaySum: boolean
+  hasOverlap: boolean
+}
+
+type ComputedGroup = {
+  group: NormalizedGroup
+  rows: GroupDayRow[]
+  computation: GroupComputation
+  newId: string
+}
+
+type PersonDayAlertSpec = {
+  kind: 'over_16h_person_day' | 'over_24h_person_day'
+  thresholdSeconds: number
+  severity: 'normal' | 'critical'
+  shouldBeOpen: boolean
+}
+
+type PersonDayInsert = {
+  id: string
+  legalEntityId: string
+  personId: string
+  entryDate: string
+  statutoryDaySeconds: number
+  computation: GroupComputation
+}
+
+function personDayKey(personId: string, entryDate: string): string {
+  return `${personId}|${entryDate}`
+}
+
+function noCurrentDayRows(personId: string, entryDate: string, legalEntityId: string): Error {
+  return new Error(
+    `person-day ${personId} on ${entryDate} has no CURRENT day_classification rows ` +
+      `in legal_entity ${legalEntityId} — a person-day is not invented from zero rows`,
+  )
+}
+
+/**
+ * The §2.7 statutory arithmetic and §2.8 concurrency verdict for one person-day, shared by
+ * the single-day and batch paths so the two cannot drift. Returns the exact fields the row
+ * and both alert reconciliations read.
+ */
+function computeGroup(rows: readonly DayRow[], statutoryDaySeconds: number): GroupComputation {
+  let total = 0
+  for (const row of rows) {
+    const seconds = assertNonNegativeSafeInteger(
+      Number(row.actual_seconds),
+      `day_classification.actual_seconds for contract ${row.employment_contract_id}`,
+    )
+    total += seconds
+    assertNonNegativeSafeInteger(total, 'total_actual_seconds')
+  }
+
+  const statutoryBasic = Math.min(total, statutoryDaySeconds)
+  const statutoryOvertime = Math.max(total - statutoryDaySeconds, 0)
+  // The identity the 0401 CHECK enforces at the last line; asserted here so a
+  // redistribution defect is a named failure before any write.
+  if (statutoryBasic + statutoryOvertime !== total) {
+    throw new Error(
+      `person-day statutory continuity violated: ${statutoryBasic} + ${statutoryOvertime} ` +
+        `!= ${total} (PRD-INV-1)`,
+    )
+  }
+
+  const contributingContractIds = [...new Set(rows.map((row) => row.employment_contract_id))].toSorted()
+  const contractCount = contributingContractIds.length
+  const over16h = total > OVER_16H_SECONDS
+  const over24h = total > OVER_24H_SECONDS
+
+  const everyRowTimed = rows.every(
+    (row) => !row.times_unknown && row.in_at !== null && row.out_at !== null,
+  )
+  const concurrencyCheckKind: PersonDayClassificationRow['concurrency_check_kind'] = everyRowTimed
+    ? 'time_overlap'
+    : 'day_sum_only'
+
+  return {
+    total,
+    statutoryBasic,
+    statutoryOvertime,
+    contributingContractIds,
+    contractCount,
+    over16h,
+    over24h,
+    concurrencyCheckKind,
+    degradedToDaySum: concurrencyCheckKind === 'day_sum_only',
+    hasOverlap: concurrencyCheckKind === 'time_overlap' && hasPositiveOverlap(rows),
+  }
+}
+
+/** Every contributing day row for the whole batch, in one scoped query. */
+async function loadDayRowsForGroups(
+  tx: Tx,
+  personIds: readonly string[],
+  dates: readonly string[],
+  legalEntityId: string,
+): Promise<GroupDayRow[]> {
+  const { rows } = await tx.query<GroupDayRow>(
+    `SELECT dc.person_id, to_char(dc.entry_date, 'YYYY-MM-DD') AS entry_date,
+            dc.employment_contract_id, dc.attendance_record_id, ar.site_id, dc.actual_seconds,
+            ar.times_unknown,
+            COALESCE(pp.in_at, ar.manual_in_at) AS in_at,
+            COALESCE(pp.out_at, ar.manual_out_at) AS out_at
+       FROM day_classification dc
+       JOIN attendance_record ar ON ar.id = dc.attendance_record_id
+       LEFT JOIN LATERAL (
+         SELECT MIN(p.in_at) AS in_at, MAX(p.out_at) AS out_at
+           FROM punch_pair p
+          WHERE p.person_id = ar.person_id
+            AND p.employment_contract_id = ar.employment_contract_id
+            AND p.entry_date = ar.entry_date
+       ) pp ON TRUE
+      WHERE dc.person_id = ANY($1::text[])
+        AND dc.entry_date = ANY($2::date[])
+        AND dc.legal_entity_id = $3
+        AND ar.legal_entity_id = $3
+      ORDER BY dc.person_id, dc.entry_date, dc.employment_contract_id, dc.attendance_record_id`,
+    [personIds, dates, legalEntityId],
+  )
+  return rows
+}
+
+/** The CURRENT person-day rows for the whole batch, locked, in one query. */
+async function loadCurrentPersonDays(
+  tx: Tx,
+  legalEntityId: string,
+  personIds: readonly string[],
+  dates: readonly string[],
+): Promise<Array<{ id: string; person_id: string; entry_date: string }>> {
+  const { rows } = await tx.query<{ id: string; person_id: string; entry_date: string }>(
+    `SELECT id, person_id, to_char(entry_date, 'YYYY-MM-DD') AS entry_date
+       FROM person_day_classification
+      WHERE legal_entity_id = $1 AND superseded_at IS NULL
+        AND person_id = ANY($2::text[]) AND entry_date = ANY($3::date[])
+      ORDER BY person_id, entry_date, id
+      FOR UPDATE`,
+    [legalEntityId, personIds, dates],
+  )
+  return rows
+}
+
+/** Stamp every prior CURRENT row in one statement (PD-347). */
+async function supersedePersonDays(
+  tx: Tx,
+  pairs: readonly { priorId: string; newId: string }[],
+): Promise<void> {
+  if (pairs.length === 0) return
+  await tx.query(
+    `UPDATE person_day_classification AS p
+        SET superseded_at = now(), superseded_by = m.new_id
+       FROM unnest($1::text[], $2::text[]) AS m(id, new_id)
+      WHERE p.id = m.id`,
+    [pairs.map((pair) => pair.priorId), pairs.map((pair) => pair.newId)],
+  )
+}
+
+/** Insert every replacement row in one statement, returning the stored shape. */
+async function insertPersonDays(
+  tx: Tx,
+  inserts: readonly PersonDayInsert[],
+): Promise<PersonDayDbRow[]> {
+  if (inserts.length === 0) return []
+  const payload = inserts.map((insert) => ({
+    id: insert.id,
+    legal_entity_id: insert.legalEntityId,
+    person_id: insert.personId,
+    entry_date: insert.entryDate,
+    total_actual_seconds: insert.computation.total,
+    statutory_basic_seconds: insert.computation.statutoryBasic,
+    statutory_overtime_seconds: insert.computation.statutoryOvertime,
+    contract_count: insert.computation.contractCount,
+    contributing_contract_ids: insert.computation.contributingContractIds,
+    concurrency_check_kind: insert.computation.concurrencyCheckKind,
+    over_16h: insert.computation.over16h,
+    over_24h: insert.computation.over24h,
+    statutory_day_seconds: insert.statutoryDaySeconds,
+  }))
+  const { rows } = await tx.query<PersonDayDbRow>(
+    `INSERT INTO person_day_classification
+       (id, legal_entity_id, person_id, entry_date, total_actual_seconds, statutory_basic_seconds,
+        statutory_overtime_seconds, contract_count, contributing_contract_ids, trace_id,
+        concurrency_check_kind, over_16h, over_24h, statutory_day_seconds)
+     SELECT m.id, m.legal_entity_id, m.person_id, m.entry_date::date, m.total_actual_seconds,
+            m.statutory_basic_seconds, m.statutory_overtime_seconds, m.contract_count,
+            m.contributing_contract_ids, NULL, m.concurrency_check_kind, m.over_16h, m.over_24h,
+            m.statutory_day_seconds
+       FROM jsonb_to_recordset($1::jsonb) AS m(
+         id text, legal_entity_id text, person_id text, entry_date text,
+         total_actual_seconds int, statutory_basic_seconds int, statutory_overtime_seconds int,
+         contract_count int, contributing_contract_ids text[], concurrency_check_kind text,
+         over_16h boolean, over_24h boolean, statutory_day_seconds int)
+     RETURNING ${PERSON_DAY_COLUMNS}`,
+    [JSON.stringify(payload)],
+  )
+  return rows
+}
+
+/**
+ * The unresolved over-16/24 items for the whole batch, newest first so the map keeps the
+ * item `openQueueItemId` would return (`ORDER BY detected_at DESC LIMIT 1`).
+ */
+async function loadOpenPersonDayItems(
+  tx: Tx,
+  legalEntityId: string,
+  personIds: readonly string[],
+  dates: readonly string[],
+): Promise<Map<string, string>> {
+  const { rows } = await tx.query<{
+    id: string
+    kind: string
+    person_id: string
+    entry_date: string
+  }>(
+    `SELECT id, kind, subject_ref ->> 'person_id' AS person_id,
+            subject_ref ->> 'entry_date' AS entry_date
+       FROM review_queue_item
+      WHERE legal_entity_id = $1
+        AND kind = ANY($2::text[])
+        AND status <> 'resolved'
+        AND subject_ref ->> 'person_id' = ANY($3::text[])
+        AND subject_ref ->> 'entry_date' = ANY($4::text[])
+      ORDER BY detected_at DESC`,
+    [legalEntityId, ['over_16h_person_day', 'over_24h_person_day'], personIds, dates],
+  )
+  const byKey = new Map<string, string>()
+  for (const row of rows) {
+    const key = `${row.kind}|${personDayKey(row.person_id, row.entry_date)}`
+    if (!byKey.has(key)) byKey.set(key, row.id)
+  }
+  return byKey
+}
+
+/** Resolve every stale alert in one scoped UPDATE, satisfying 0302's resolution CHECKs. */
+async function closePersonDayItems(
+  tx: Tx,
+  ids: readonly string[],
+  actorId: string,
+  legalEntityId: string,
+): Promise<void> {
+  if (ids.length === 0) return
+  await tx.query(
+    `UPDATE review_queue_item
+        SET status = 'resolved',
+            resolution_kind = 'acknowledged',
+            resolution_ref = NULL,
+            resolution_note = $2,
+            resolved_by = $3,
+            resolved_at = now()
+      WHERE id = ANY($1::text[]) AND legal_entity_id = $4`,
+    [
+      ids,
+      'البند لم يعد قائماً — إعادة التقييم المرجعية على مستوى يوم الشخص',
+      actorId,
+      legalEntityId,
+    ],
+  )
 }
 
 type ReconcileParams = {

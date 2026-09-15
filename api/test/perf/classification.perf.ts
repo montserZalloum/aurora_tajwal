@@ -1,0 +1,309 @@
+import type { ClassificationSummaryQuery, RunClassificationQuery } from '@tajwal/contracts'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { ScopeContext } from '../../src/kernel/iam/index.js'
+import {
+  createClassificationRunner,
+  createClassificationRunsQueryService,
+  createClassificationSummaryService,
+} from '../../src/operations/classification/index.js'
+import type { WriteContext } from '../../src/platform/db/repository.js'
+import {
+  PERF_HEADCOUNT,
+  PERF_PERIOD,
+  seedPerfCohort,
+  type PerfCohort,
+} from '../fixtures/p2/perf-shutdown-456.js'
+import { seedAttendanceMonthFixture, seedAttendanceRuleLayer } from '../fixtures/p3/index.js'
+import { ownerPool } from '../setup.js'
+
+/**
+ * Phase-4 gate §4 (`gate.md:52-60`) — the classification budgets, measured against the
+ * seeded shutdown department rather than assumed:
+ *
+ *   | Single-record reclassification (the grid edit path) | any seeded department | < 300 ms |
+ *   | Department-month run                                | 456 × 31 = 14,136 records | < 20 s |
+ *   | Person-day pass                                     | same                 | included |
+ *   | Summary query                                       | same                 | < 600 ms |
+ *
+ * ## Which call each budget measures, and why
+ *
+ * `spec.md` §4 and §7 name the synchronous single-record path
+ * `POST /classification/reclassify` (< 300 ms) as "the path phase 3's `PUT /attendance/{id}`
+ * calls in-process". It is not a registered route: `classification.controller.ts`'s own
+ * header says it ships FOUR routes (`run`, `summary`, `runs/{id}`, `midnight-ph/{id}/decide`)
+ * and the phase-3 `PUT /attendance/{id}` handler
+ * (`attendance/grid/manual-entry.controller.ts:62-69`) reaches
+ * `createGridService().adjust(...)`, which does not invoke the classification runner. Timing
+ * a `POST /classification/reclassify` would measure a 404, which is exactly the vacuous
+ * timing this file's own discipline forbids. So the single-record budget is measured at the
+ * REAL service the route and the grid edit would call — `createClassificationRunner()
+ * .reclassify(recordId, ctx)` — the same way `atwil-496h.spec.ts` measures the runner.
+ *
+ * The department-month run, the person-day pass it performs in the same call, and the
+ * server-side summary are all real service calls through the module's public factories.
+ *
+ * ## Correctness BEFORE the clock (PD-149 / R-15)
+ *
+ * `api/vitest.config.ts` excludes `test/perf/**` from `pnpm gate` (and this is `*.perf.ts`,
+ * not `*.spec.ts`, so the ordinary `include` never collects it either). A timing-only
+ * assertion would therefore pass forever against a stub. Every `it()` below asserts the
+ * RESPONSE shape and the row counts/values first, then the elapsed time — and it checks the
+ * database read-back independently of the service so a fast answer over fewer rows is caught.
+ *
+ * ## The dataset
+ *
+ * `seedPerfCohort()` (P2's own `perf-shutdown-456.ts:39`) is the single seeded source of the
+ * 456-person shutdown cohort: 456 persons and contracts, `PERF_PERIOD = 2026-08`, and the
+ * `SHD-12` pattern (12 h on the first 27 days, nothing declared after). This file composes
+ * it with `seedAttendanceMonthFixture` (`p3/attendance-records.ts:558`) — one `unnest`
+ * INSERT, never a loop — to add a whole month of `attendance_record` rows: 456 × 31 = 14,136
+ * (the literal is pinned in its own `it()`). No new fixture file and no hand-rolled dataset.
+ *
+ * `test/perf-setup.ts` migrates once and truncates ONCE in its own `beforeAll`, then leaves
+ * the database alone, so this file seeds everything in ONE `beforeAll` and all four `it()`s
+ * share it, exactly as `matloob-recompute.perf.ts:61-63` and `grid.perf.ts:235-244` do.
+ *
+ * ## Ordering
+ *
+ * Tests run in declaration order in one fork. The single-record case runs first, while the
+ * two records it touches are still unclassified, so it times the real insertion path; the
+ * department run then finds those two rows unchanged (`input_hash`) and classifies the other
+ * 14,134. The summary reads the state the run just produced.
+ */
+
+const HOUR = 3600
+const DAYS_IN_MONTH = 31
+/** 456 × 31 — gate.md §4's own literal, pinned beside the product so a fixture edit cannot drag it. */
+const RECORDS = PERF_HEADCOUNT * DAYS_IN_MONTH
+/** The `SHD-12` pattern's own shift length (perf-shutdown-456.ts:33-37). */
+const SHUTDOWN_SECONDS_PER_DAY = 12 * HOUR
+
+const SINGLE_RECLASSIFY_BUDGET_MS = 300
+const DEPARTMENT_RUN_BUDGET_MS = 20_000
+const SUMMARY_BUDGET_MS = 600
+
+const CTX: WriteContext = {
+  actorId: 'p4-t13',
+  actorRole: 'system',
+  realm: 'staff',
+  requestId: 'p4-t13-classification',
+}
+
+/** One raw `attendance_record` row this file edits (a read-back, not a fixture write). */
+type PersistedRecord = { id: string; entry_date: string; payable_seconds: number }
+
+async function recordsForDepartment(departmentId: string, limit: number): Promise<PersistedRecord[]> {
+  const { rows } = await ownerPool().query<PersistedRecord>(
+    `SELECT id, to_char(entry_date, 'YYYY-MM-DD') AS entry_date, payable_seconds
+       FROM attendance_record
+      WHERE department_id = $1 AND to_char(entry_date, 'YYYY-MM') = $2
+      ORDER BY entry_date, employment_contract_id, id
+      LIMIT $3`,
+    [departmentId, PERF_PERIOD, limit],
+  )
+  return rows
+}
+
+/**
+ * The database's own count for the seeded cohort, read independently of any service — the
+ * "denominator, asserted before the timing" discipline (`matloob-recompute.perf.ts:85-92`).
+ * Scoped to the cohort's contracts so a sibling perf file's fixtures cannot flatter it.
+ */
+async function dayRowCount(contractIds: readonly string[]): Promise<number> {
+  const { rows } = await ownerPool().query<{ n: string }>(
+    `SELECT count(*)::text AS n FROM day_classification WHERE employment_contract_id = ANY($1::text[])`,
+    [contractIds],
+  )
+  return Number(rows[0]?.n ?? '0')
+}
+
+async function personDayRowCount(personIds: readonly string[]): Promise<number> {
+  const { rows } = await ownerPool().query<{ n: string }>(
+    `SELECT count(*)::text AS n
+       FROM person_day_classification
+      WHERE person_id = ANY($1::text[]) AND superseded_at IS NULL`,
+    [personIds],
+  )
+  return Number(rows[0]?.n ?? '0')
+}
+
+function scopeContext(legalEntityId: string): ScopeContext {
+  return {
+    principal: {
+      userAccountId: 'p4-t13',
+      realm: 'staff',
+      roles: [],
+      permissions: [],
+      legalEntityId,
+    },
+    scopes: [{ kind: 'legal_entity', ref: legalEntityId }],
+    asOf: `${PERF_PERIOD}-${DAYS_IN_MONTH}`,
+  }
+}
+
+describe(`phase-4 gate §4 · classification performance (${PERF_HEADCOUNT} × ${DAYS_IN_MONTH} = ${RECORDS})`, () => {
+  let cohort: PerfCohort
+  let legalEntityId: string
+
+  beforeAll(async () => {
+    cohort = await seedPerfCohort()
+    await seedAttendanceRuleLayer()
+    // The active system set must be effective for the shutdown month or the runner throws
+    // "no active system rule set for … on 2026-08-01" (runner.ts:1460) — the same one-line
+    // fixture adjustment atwil-496h.spec.ts:59-61 performs for its own period.
+    await ownerPool().query(
+      `UPDATE rule_set SET effective_from = '2026-01-01' WHERE kind = 'system' AND status = 'active'`,
+    )
+    const { rows } = await ownerPool().query<{ id: string }>('SELECT default_legal_entity_id() AS id')
+    legalEntityId = rows[0]!.id
+
+    // ONE statement over `unnest` for the whole month (attendance-records.ts:530-540).
+    const { recordCount } = await seedAttendanceMonthFixture({
+      contractIds: cohort.contractIds,
+      period: PERF_PERIOD,
+      secondsPerDay: SHUTDOWN_SECONDS_PER_DAY,
+    })
+    expect(recordCount, 'seedAttendanceMonthFixture: one row per contract per day').toBe(RECORDS)
+  }, 600_000)
+
+  afterAll(async () => {
+    // The perf harness owns its pool lifecycle; nothing to close here because
+    // `perf-setup.ts`'s own afterAll closes every pool this file opened. Kept for symmetry
+    // with the sibling perf files.
+  })
+
+  describe('golden numbers — pinned literally, not merely self-consistent (gate.md §4)', () => {
+    it('456 × 31 is 14,136', () => {
+      expect(RECORDS).toBe(14_136)
+    })
+  })
+
+  it(`reclassifies one record end to end in under ${SINGLE_RECLASSIFY_BUDGET_MS} ms`, async () => {
+    const runner = createClassificationRunner()
+    const [warmUp, target] = await recordsForDepartment(cohort.departmentId, 2)
+    expect(warmUp, 'the seeded month must contain at least two records').toBeDefined()
+    expect(target, 'the seeded month must contain at least two records').toBeDefined()
+    if (!warmUp || !target) return
+
+    // Warm the resolver/compiler and the prepared statements on an untimed record: the
+    // budget is the steady state the grid edit meets, not the first query after a cold start
+    // (`matloob-recompute.perf.ts:66-70`).
+    await runner.reclassify(warmUp.id, CTX)
+
+    const started = performance.now()
+    const result = await runner.reclassify(target.id, CTX)
+    const elapsed = performance.now() - started
+
+    console.log(`single-record reclassify: ${elapsed.toFixed(1)} ms`)
+
+    // RESPONSE FIRST. The row the runner returned is the classified record, and its buckets
+    // satisfy the identity the production CHECK enforces (spec §1.1).
+    const row = result.day_classification
+    expect(row.attendance_record_id).toBe(target.id)
+    expect(row.actual_seconds, 'actual = the seeded payable_seconds, exactly').toBe(
+      SHUTDOWN_SECONDS_PER_DAY,
+    )
+    expect(
+      row.basic_seconds + row.overtime_seconds + row.rest_day_seconds + row.holiday_seconds,
+      'BR-1: the buckets sum to actual — the CHECK the row passed on insert',
+    ).toBe(row.actual_seconds)
+    expect(typeof result.trace_id, 'CONVENTIONS §4: every classified row has a trace').toBe('string')
+
+    // PERSISTED, not merely returned — read the row back by primary key, independently.
+    const { rows: persisted } = await ownerPool().query<{
+      actual_seconds: number
+      basic_seconds: number
+      attendance_record_id: string
+    }>(
+      `SELECT attendance_record_id, actual_seconds, basic_seconds
+         FROM day_classification WHERE attendance_record_id = $1`,
+      [target.id],
+    )
+    expect(persisted[0]?.attendance_record_id).toBe(target.id)
+    expect(persisted[0]?.actual_seconds).toBe(SHUTDOWN_SECONDS_PER_DAY)
+    expect(persisted[0]?.basic_seconds).toBeGreaterThan(0)
+
+    expect(elapsed).toBeLessThan(SINGLE_RECLASSIFY_BUDGET_MS)
+  }, 120_000)
+
+  it(
+    `classifies the shutdown department ${RECORDS} records (person-day pass included) in under ${DEPARTMENT_RUN_BUDGET_MS} ms`,
+    async () => {
+      const runner = createClassificationRunner()
+      const query: RunClassificationQuery = {
+        scope: 'department',
+        ref: cohort.departmentId,
+        period: PERF_PERIOD,
+      }
+
+      const started = performance.now()
+      const { run_id } = await runner.run(query, CTX)
+      const elapsed = performance.now() - started
+
+      console.log(
+        `department-month classification run (${RECORDS} records, person-day pass included): ${elapsed.toFixed(0)} ms`,
+      )
+
+      expect(run_id).toBeTruthy()
+
+      // The persisted run row states what the run actually processed (INV-9's row count).
+      const run = await createClassificationRunsQueryService().get(scopeContext(legalEntityId), run_id)
+      expect(run.record_count, 'every seeded contract-day was selected').toBe(RECORDS)
+      expect(run.halted_count, 'the shipped rule layer resolves for every cohort').toBe(0)
+      expect(run.locked_skipped, 'NeverLocked skips none in phase 4').toBe(0)
+      expect(
+        run.changed_count + run.unchanged_count,
+        'processed = changed + unchanged; the two reclassified records are the unchanged pair',
+      ).toBe(RECORDS)
+
+      // The database's own counts, independent of the run row and the services.
+      expect(await dayRowCount(cohort.contractIds), 'one day row per contract-day').toBe(RECORDS)
+      expect(
+        await personDayRowCount(cohort.personIds),
+        'the person-day pass ran in the same call: one CURRENT row per person-day (PD-347)',
+      ).toBe(RECORDS)
+
+      expect(elapsed).toBeLessThan(DEPARTMENT_RUN_BUDGET_MS)
+    },
+    300_000,
+  )
+
+  it(`summarises the department-month in under ${SUMMARY_BUDGET_MS} ms`, async () => {
+    const query: ClassificationSummaryQuery = { department: cohort.departmentId, period: PERF_PERIOD }
+
+    const started = performance.now()
+    const summary = await createClassificationSummaryService().summary(
+      scopeContext(legalEntityId),
+      query,
+    )
+    const elapsed = performance.now() - started
+
+    console.log(`department-month summary (${RECORDS} rows): ${elapsed.toFixed(0)} ms`)
+
+    // SHAPE AND TOTALS FIRST. The service aggregates the full set, states the row count, and
+    // returns one group per contract (spec §4, INV-9).
+    expect(summary.total_row_count, 'the count of underlying day rows, not contract groups').toBe(
+      RECORDS,
+    )
+    expect(summary.rows).toHaveLength(PERF_HEADCOUNT)
+
+    const summedActual = summary.rows.reduce((sum, row) => sum + row.actual.seconds, 0)
+    expect(summary.totals.actual.seconds, 'totals sum the groups').toBe(summedActual)
+    expect(
+      summary.totals.actual.seconds,
+      'every seeded record is 12 h, so the whole month is 14,136 × 12 h',
+    ).toBe(RECORDS * SHUTDOWN_SECONDS_PER_DAY)
+
+    // An independent read of the same underlying rows, so a summary over a page is caught.
+    const { rows } = await ownerPool().query<{ n: string; actual: string }>(
+      `SELECT count(*)::text AS n, COALESCE(sum(actual_seconds), 0)::text AS actual
+         FROM day_classification
+        WHERE employment_contract_id = ANY($1::text[])`,
+      [cohort.contractIds],
+    )
+    expect(Number(rows[0]?.n ?? '0')).toBe(RECORDS)
+    expect(Number(rows[0]?.actual ?? '0')).toBe(summedActual)
+
+    expect(elapsed).toBeLessThan(SUMMARY_BUDGET_MS)
+  }, 120_000)
+})

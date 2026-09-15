@@ -38,9 +38,11 @@ import { currentTx, inTransaction, withTransaction, type Tx } from '../../platfo
 import { toBusinessDate } from '../../platform/time.js'
 import { createOvertimeCoverageReader, raiseQueueItems } from '../attendance/index.js'
 import { legalEntityCodeById, queueItemSlaFor } from '../attendance/records/records-support.js'
+import { type RosterDay, rosterDays } from '../rostering/index.js'
 import { buildContinuityGuard } from './continuity-guard.js'
 import { buildDayInput } from './day-input.js'
 import { classificationInputHash } from './input-hash.js'
+import { createCachedLiveResolver } from './live-resolver.js'
 import { buildMultiplierResolver } from './multipliers.js'
 import { buildPersonDayClassificationService } from './person-day.js'
 import { buildMidnightPhSecondPass } from './second-pass-midnight-ph.js'
@@ -149,6 +151,25 @@ export type ClassificationRunnerDependenciesShape = {
 const STATUTORY_DAY_SECONDS = 8 * 3600
 
 type RosterSourceRefShape = { kind: 'pattern_day' | 'transition_day_override'; id: string }
+
+/**
+ * P4-T13 — the run-scoped reads the multi-record runner performs ONCE instead of per record:
+ * the whole run's roster days (`rosterDays`, one set-oriented call), the whole run's
+ * `rosterSource` identities (transition override first, then the covering pattern day) and
+ * the run's legal-entity code. The synchronous single-record path passes no preload and
+ * keeps the per-record reads unchanged, so both paths yield the same `DayInput`,
+ * `rosterSource`, rule subject and `input_hash`.
+ */
+type RunPreload = {
+  roster: Map<string, RosterDay | null>
+  rosterSource: Map<string, RosterSourceRefShape | null>
+  legalEntityCode: string
+}
+
+/** The `(contract, entry-date)` key both preload maps are indexed by. */
+function runKey(contractId: string, entryDate: string): string {
+  return `${contractId}|${entryDate}`
+}
 
 type RuleEvidenceEntryShape = {
   winner: ResolvedRule
@@ -388,7 +409,6 @@ export function buildClassificationRunner(
   const traceBuilder = buildClassificationTraceBuilder()
   const personDay = buildPersonDayClassificationService()
   const traceStore = createTraceStore()
-  const coverageReader: OvertimeCoverageReader = createOvertimeCoverageReader()
   const dayRepo = new DayClassificationRepository()
 
   return {
@@ -438,7 +458,7 @@ export function buildClassificationRunner(
           records,
           runId,
           ctx,
-          createSerializedResolver(createResolver()),
+          createSerializedResolver(createCachedLiveResolver()),
         )
         await finishRun(tx, runId, counters, halts)
         return { run_id: runId }
@@ -471,7 +491,7 @@ export function buildClassificationRunner(
           prep.records,
           prep.runId,
           ctx,
-          createSerializedResolver(createResolver()),
+          createSerializedResolver(createCachedLiveResolver()),
         ),
       )
       await withTransaction((tx) => finishRun(tx, prep.runId, counters, halts))
@@ -622,9 +642,20 @@ export function buildClassificationRunner(
     ctx: WriteContext,
   ): Promise<ClassifyOutcome> {
     const split = buildAuthorisationSplitService()
+    const coverageReader: OvertimeCoverageReader = createOvertimeCoverageReader()
     const resolver = createSerializedResolver(createResolver())
     const prepared = await prepareRecord(tx, resolver, record)
-    const outcome = await persistPrepared(tx, legalEntityId, prepared, runId, split, ctx)
+    const existing = await lockDayRow(tx, legalEntityId, record.id)
+    const outcome = await persistPrepared(
+      tx,
+      legalEntityId,
+      prepared,
+      runId,
+      split,
+      coverageReader,
+      existing,
+      ctx,
+    )
     if (!outcome.unchanged) {
       await personDay.classify(
         {
@@ -660,8 +691,11 @@ export function buildClassificationRunner(
     const prepared = new Map<string, PreparedRecord>()
     const locked = new Set<string>()
     // The third pass consumes ceilings and the period threshold in ENTRY-DATE order
-    // (spec §2.4); one splitter instance per run, fed the records in that order.
+    // (spec §2.4); one splitter instance per run, fed the records in that order. The
+    // coverage reader is also one per run, so its transaction-stable gate/policy memo is
+    // scoped to this run and cannot go stale across runs on a reused runner.
     const split = buildAuthorisationSplitService()
+    const coverageReader: OvertimeCoverageReader = createOvertimeCoverageReader()
 
     const ordered = [...records].toSorted(
       (a, b) =>
@@ -669,6 +703,13 @@ export function buildClassificationRunner(
         a.employment_contract_id.localeCompare(b.employment_contract_id) ||
         a.id.localeCompare(b.id),
     )
+
+    // ONE run-scoped set of reads for the whole batch (P4-T13): the roster projection, the
+    // transition-override-first `rosterSource` identities and the legal-entity code. The
+    // per-record reads these replace are the run's dominant cost (`rostering_day` computes a
+    // contract's whole month on every call). Read-only, before any write, so the subject
+    // preflight stays atomic.
+    const preload = ordered.length === 0 ? undefined : await loadRunInputs(tx, legalEntityId, ordered)
 
     // PREFLIGHT — resolve every record's rules/source with NO WRITE. A subject that halts
     // on ANY record is then excluded from the persist phase entirely, so none of this
@@ -684,7 +725,7 @@ export function buildClassificationRunner(
         continue
       }
       try {
-        prepared.set(record.id, await prepareRecord(tx, resolver, record))
+        prepared.set(record.id, await prepareRecord(tx, resolver, record, preload))
       } catch (error) {
         if (isSubjectHalt(error)) {
           // A subject halts ONCE per run, however many of its records carried the tie:
@@ -701,11 +742,33 @@ export function buildClassificationRunner(
     }
 
     // PERSIST — entry-date order, skipped subjects excluded.
+    // P4-T13: ONE `FOR UPDATE` read for the whole run instead of one per record. Each
+    // `attendance_record` has at most one `day_classification` row and only this loop
+    // writes them, so the preloaded map holds exactly the row each per-record
+    // `lockDayRow` would have returned. The lock is taken for every row the run will
+    // touch, in the same transaction, before any write.
+    const persistable = ordered.filter(
+      (record) => !locked.has(record.id) && !haltedSubjects.has(record.person_id),
+    )
+    const existingByRecord = await lockDayRows(
+      tx,
+      legalEntityId,
+      persistable.map((record) => record.id),
+    )
     for (const record of ordered) {
       if (locked.has(record.id) || haltedSubjects.has(record.person_id)) continue
       const recordToPersist = prepared.get(record.id)
       if (recordToPersist === undefined) continue
-      const outcome = await persistPrepared(tx, legalEntityId, recordToPersist, runId, split, ctx)
+      const outcome = await persistPrepared(
+        tx,
+        legalEntityId,
+        recordToPersist,
+        runId,
+        split,
+        coverageReader,
+        existingByRecord.get(record.id) ?? null,
+        ctx,
+      )
       if (outcome.unchanged) {
         counters.unchangedCount += 1
       } else {
@@ -718,15 +781,17 @@ export function buildClassificationRunner(
     // §2.7: reconcile the person-day layer ONCE per (person, date), after every contract
     // of that person-day in this run has been classified. A halted subject with no
     // current rows is absent from `touched` and its prior classification is untouched.
-    for (const key of touched) {
+    // P4-T13: the whole touched set is reconciled in the set-oriented `classifyMany`, which
+    // computes and writes the same rows as `classify` with a fixed number of statements.
+    const personDayInputs = [...touched].map((key) => {
       const separator = key.indexOf('|')
-      const personId = key.slice(0, separator)
-      const entryDate = key.slice(separator + 1)
-      await personDay.classify(
-        { personId, entryDate, statutoryDaySeconds: STATUTORY_DAY_SECONDS },
-        { ...ctx, legalEntityId },
-      )
-    }
+      return {
+        personId: key.slice(0, separator),
+        entryDate: key.slice(separator + 1),
+        statutoryDaySeconds: STATUTORY_DAY_SECONDS,
+      }
+    })
+    await personDay.classifyMany(personDayInputs, { ...ctx, legalEntityId })
 
     return { counters, halts }
   }
@@ -741,8 +806,10 @@ export function buildClassificationRunner(
     tx: Tx,
     resolver: ExplainableResolver,
     record: AttendanceRow,
+    preload?: RunPreload,
   ): Promise<PreparedRecord> {
-    const subject = await buildSubject(record)
+    const key = runKey(record.employment_contract_id, record.entry_date)
+    const subject = await buildSubject(record, preload?.legalEntityCode)
 
     const sourceResolution = await resolver.resolve('classification_source', subject, record.entry_date)
     const midnightResolution = await resolver.resolve('midnight_ph', subject, record.entry_date)
@@ -757,6 +824,7 @@ export function buildClassificationRunner(
         ? null
         : Hours.fromDecimalHours(sourceParams.standard_day_hours).seconds
 
+    const preloadedRoster = preload === undefined ? undefined : (preload.roster.get(key) ?? null)
     const dayInput = await buildDayInput(
       {
         employmentContractId: record.employment_contract_id,
@@ -767,6 +835,7 @@ export function buildClassificationRunner(
       },
       { standardDaySeconds },
       tx,
+      preloadedRoster,
     )
 
     const source = registry.forKey(sourceParams.source)
@@ -810,7 +879,10 @@ export function buildClassificationRunner(
       dayInput.roster === null &&
       dayInput.standardDaySeconds !== null
 
-    const rosterSource = await loadRosterSource(tx, record.employment_contract_id, record.entry_date)
+    const rosterSource =
+      preload === undefined
+        ? await loadRosterSource(tx, record.employment_contract_id, record.entry_date)
+        : (preload.rosterSource.get(key) ?? null)
 
     return {
       record,
@@ -840,6 +912,8 @@ export function buildClassificationRunner(
     prepared: PreparedRecord,
     runId: string,
     split: ReturnType<typeof buildAuthorisationSplitService>,
+    coverageReader: OvertimeCoverageReader,
+    existing: DayRow | null,
     ctx: WriteContext,
   ): Promise<ClassifyOutcome> {
     const { record, dayInput, firstPass, finalBuckets, midnight, rules } = prepared
@@ -860,7 +934,6 @@ export function buildClassificationRunner(
       coverageReader,
     )) as AuthorisationSplitShape
 
-    const existing = await lockDayRow(tx, legalEntityId, record.id)
     const inputHash = classificationInputHash({
       attendanceRecordId: record.id,
       entryDate: record.entry_date,
@@ -1142,8 +1215,12 @@ async function openMidnightChoice(
 }
 
 /** The rule-targeting subject for one contract-day (PD-238: every contract-grain fact). */
-async function buildSubject(record: AttendanceRow): Promise<TargetingSubject> {
-  const legalEntity = await inTransaction((tx) => legalEntityCodeById(tx, record.legal_entity_id))
+async function buildSubject(
+  record: AttendanceRow,
+  legalEntityCode?: string,
+): Promise<TargetingSubject> {
+  const legalEntity =
+    legalEntityCode ?? (await inTransaction((tx) => legalEntityCodeById(tx, record.legal_entity_id)))
   return {
     legal_entity: legalEntity,
     client: record.client_id ?? undefined,
@@ -1589,6 +1666,86 @@ async function failRun(tx: Tx, runId: string): Promise<void> {
   )
 }
 
+/**
+ * P4-T13 — the whole run's per-record reads, in a fixed number of set-oriented queries
+ * instead of ~4 per record. The answers are byte-for-byte what the per-record `rosterDay`
+ * / `loadRosterSource` / `legalEntityCodeById` calls return, so `DayInput`, `rosterSource`
+ * and every `input_hash` are unchanged:
+ *
+ *   - `rosterDays` is the SAME `rostering_day()` the single-record path calls, over all the
+ *     run's contracts × its date window (the function computes a month per call anyway, so
+ *     the batch is strictly less work);
+ *   - `transition_day_override` is read FIRST and wins the source identity, exactly as
+ *     `loadRosterSource` does, then the covering `pattern_assignment` supplies the
+ *     `${roster_pattern_id}@${date}` identity;
+ *   - the legal-entity code is read once (every scoped record shares the run's entity).
+ */
+async function loadRunInputs(
+  tx: Tx,
+  legalEntityId: string,
+  records: readonly AttendanceRow[],
+): Promise<RunPreload> {
+  const contracts = [...new Set(records.map((record) => record.employment_contract_id))].toSorted()
+  let from = records[0]!.entry_date
+  let to = records[0]!.entry_date
+  for (const record of records) {
+    if (record.entry_date < from) from = record.entry_date
+    if (record.entry_date > to) to = record.entry_date
+  }
+
+  const roster = new Map<string, RosterDay | null>()
+  const rosterSource = new Map<string, RosterSourceRefShape | null>()
+  for (const record of records) {
+    const key = runKey(record.employment_contract_id, record.entry_date)
+    roster.set(key, null)
+    rosterSource.set(key, null)
+  }
+
+  const rosterRows = await rosterDays(contracts, from, to, 'payroll', tx)
+  for (const day of rosterRows) {
+    const key = runKey(day.employment_contract_id, day.date)
+    if (roster.has(key)) roster.set(key, day)
+  }
+
+  const overrides = await tx.query<{ employment_contract_id: string; date: string; id: string }>(
+    `SELECT employment_contract_id, to_char(date, 'YYYY-MM-DD') AS date, id
+       FROM transition_day_override
+      WHERE employment_contract_id = ANY($1::text[])
+        AND date >= $2::date AND date <= $3::date`,
+    [contracts, from, to],
+  )
+  for (const row of overrides.rows) {
+    const key = runKey(row.employment_contract_id, row.date)
+    if (rosterSource.has(key)) {
+      rosterSource.set(key, { kind: 'transition_day_override', id: row.id })
+    }
+  }
+
+  const patterns = await tx.query<{
+    employment_contract_id: string
+    date: string
+    roster_pattern_id: string
+  }>(
+    `SELECT pa.employment_contract_id, to_char(pd.date, 'YYYY-MM-DD') AS date, pa.roster_pattern_id
+       FROM pattern_assignment pa
+       JOIN pattern_day pd ON pd.roster_pattern_id = pa.roster_pattern_id
+      WHERE pa.employment_contract_id = ANY($1::text[])
+        AND pd.date >= $2::date AND pd.date <= $3::date
+        AND pa.valid_from <= pd.date
+        AND (pa.valid_to IS NULL OR pd.date < pa.valid_to)`,
+    [contracts, from, to],
+  )
+  for (const row of patterns.rows) {
+    const key = runKey(row.employment_contract_id, row.date)
+    if (rosterSource.get(key) === null) {
+      rosterSource.set(key, { kind: 'pattern_day', id: `${row.roster_pattern_id}@${row.date}` })
+    }
+  }
+
+  const legalEntityCode = await legalEntityCodeById(tx, legalEntityId)
+  return { roster, rosterSource, legalEntityCode }
+}
+
 async function loadRosterSource(
   tx: Tx,
   contractId: string,
@@ -1647,6 +1804,27 @@ async function lockDayRow(
     [attendanceRecordId, legalEntityId],
   )
   return rows[0] ?? null
+}
+
+/**
+ * P4-T13 — the batch form of `lockDayRow`: every existing `day_classification` row the run
+ * will touch, locked in one statement and keyed by `attendance_record_id` (the row is
+ * unique on that column). Absent records simply have no row yet.
+ */
+async function lockDayRows(
+  tx: Tx,
+  legalEntityId: string,
+  attendanceRecordIds: readonly string[],
+): Promise<Map<string, DayRow>> {
+  if (attendanceRecordIds.length === 0) return new Map()
+  const { rows } = await tx.query<DayRow>(
+    `SELECT ${DAY_COLUMNS} FROM day_classification
+      WHERE attendance_record_id = ANY($1::text[]) AND legal_entity_id = $2
+      ORDER BY id
+      FOR UPDATE`,
+    [attendanceRecordIds, legalEntityId],
+  )
+  return new Map(rows.map((row) => [row.attendance_record_id, row]))
 }
 
 type BuildDayRowInput = {

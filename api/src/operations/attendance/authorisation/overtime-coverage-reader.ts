@@ -63,7 +63,95 @@ async function readLegalEntityGate(employmentContractId: string): Promise<LegalE
   return row
 }
 
-async function resolvePolicy(record: CoverageSubject): Promise<OvertimePolicyResolution> {
+/**
+ * P4-T13 — ONE memoized read behind `resolvePolicy`, per reader instance: the resolved
+ * `ot_authorization` parameters, keyed by `(legal_entity, department, date)` — the exact
+ * `(legal_entity, department, tags, date)` subject `resolvePolicy` passes to the resolver
+ * (tags are always `[]` here). The winning rule for a subject on a date is a property of
+ * the rule set, so re-resolving it for every record of the same cohort is pure waste.
+ *
+ * WHAT IS DELIBERATELY NOT CACHED: **the legal-entity gate** and **mutable consumption.**
+ *
+ *   - `readLegalEntityGate` is Domain Constraint 14's fresh read (see its own comment) and
+ *     is NOT memoized here. `tx.ts` opens every transaction at PostgreSQL's DEFAULT
+ *     isolation, READ COMMITTED — not REPEATABLE READ — so a value read once is not even
+ *     stable inside one run transaction; and `legal_entity.ot_authorization_gate_from` is
+ *     precisely the preserved global a `withAttendanceSettings` caller moves between
+ *     calls. `resolvePolicy` calls it directly, once per record.
+ *   - `findCoveringAuthorization` reads `overtime_authorization.status`/`consumed_seconds`
+ *     fresh on every `cover()`, and the per-record `required_above_threshold` reason is
+ *     derived from that record's own overtime — never reused.
+ */
+function buildPolicyCache(): {
+  otAuthorizationRule(
+    legalEntityCode: string,
+    departmentId: string | null,
+    date: string,
+  ): Promise<OvertimePolicyRule>
+} {
+  const ruleByKey = new Map<string, Promise<OvertimePolicyRule>>()
+
+  return {
+    otAuthorizationRule(legalEntityCode, departmentId, date) {
+      const key = `${legalEntityCode}|${departmentId ?? ''}|${date}`
+      let pending = ruleByKey.get(key)
+      if (pending === undefined) {
+        pending = loadOtAuthorizationRule(legalEntityCode, departmentId, date)
+        ruleByKey.set(key, pending)
+      }
+      return pending
+    },
+  }
+}
+
+/** The winner's policy mode, rule id and (for the threshold policy) the period threshold. */
+type OvertimePolicyRule = {
+  mode: 'required' | 'required_above_threshold' | 'not_required'
+  ruleId: string | null
+  thresholdSeconds: number | null
+}
+
+type PolicyCache = ReturnType<typeof buildPolicyCache>
+
+/** One `ot_authorization` resolution for a `(legal_entity, department, date)` subject. */
+async function loadOtAuthorizationRule(
+  legalEntityCode: string,
+  departmentId: string | null,
+  date: string,
+): Promise<OvertimePolicyRule> {
+  // Domain constraint 10: `legal_entity` is the CODE, `department` is the RECORD's own
+  // department_id (nullable — a record with none matches only the kept system default),
+  // `tags: []` is required.
+  const resolution = await createResolver().resolve(
+    'ot_authorization',
+    {
+      legal_entity: legalEntityCode,
+      department: departmentId ?? undefined,
+      tags: [],
+      date,
+    },
+    date,
+  )
+  const params = otAuthorizationParameters.parse(resolution.parameters)
+  const ruleId = resolution.rule.id
+  if (params.mode === 'not_required') {
+    return { mode: 'not_required', ruleId, thresholdSeconds: null }
+  }
+  if (params.mode === 'required_above_threshold') {
+    // Domain constraint 9: converted ONCE, via `Hours.fromDecimalHours` — never decimal-hour
+    // comparison, never `Number(s) * 3600`. A misconfigured rule (not a whole number of
+    // seconds) throws `RangeError` here and is NOT caught (domain constraint 9, PD-188).
+    const threshold = Hours.fromDecimalHours(params.threshold_hours_per_period)
+    return { mode: 'required_above_threshold', ruleId, thresholdSeconds: threshold.seconds }
+  }
+  return { mode: 'required', ruleId, thresholdSeconds: null }
+}
+
+async function resolvePolicy(
+  record: CoverageSubject,
+  cache: PolicyCache,
+): Promise<OvertimePolicyResolution> {
+  // Domain Constraint 14: read FRESH on every call, never memoized (`buildPolicyCache`).
   const gate = await readLegalEntityGate(record.employment_contract_id)
 
   // THE GATE HAS A DATE (domain constraint 7, PD-13). Strict `<`: an entry dated exactly ON
@@ -80,48 +168,40 @@ async function resolvePolicy(record: CoverageSubject): Promise<OvertimePolicyRes
     return { policy: 'not_required', reason: 'contract_not_eligible', rule_id: null, threshold: null }
   }
 
-  // Domain constraint 10: `legal_entity` is the CODE, `department` is the RECORD's own
-  // department_id (nullable — a record with none matches only the kept system default),
-  // `tags: []` is required.
-  const resolution = await createResolver().resolve(
-    'ot_authorization',
-    {
-      legal_entity: gate.code,
-      department: record.department_id ?? undefined,
-      tags: [],
-      date: record.entry_date,
-    },
+  // The resolved `ot_authorization` rule for `(legal_entity, department, date)` — the same
+  // subject for every record sharing them, so it is memoized (never the gate or the
+  // mutable consumption).
+  const rule = await cache.otAuthorizationRule(
+    gate.code,
+    record.department_id,
     record.entry_date,
   )
-  const params = otAuthorizationParameters.parse(resolution.parameters)
 
-  if (params.mode === 'not_required') {
+  if (rule.mode === 'not_required') {
     return {
       policy: 'not_required',
       reason: 'department_not_required',
-      rule_id: resolution.rule.id,
+      rule_id: rule.ruleId,
       threshold: null,
     }
   }
 
-  if (params.mode === 'required_above_threshold') {
-    // Domain constraint 9: converted ONCE, via `Hours.fromDecimalHours` — never decimal-hour
-    // comparison, never `Number(s) * 3600`. A misconfigured rule (not a whole number of
-    // seconds) throws `RangeError` here and is NOT caught (domain constraint 9, PD-188).
-    const threshold = Hours.fromDecimalHours(params.threshold_hours_per_period)
-    // Domain constraint 8: strict `>` — AT the threshold is NOT above it (PD-183).
-    const reason = record.overtime.seconds > threshold.seconds ? 'no_authorisation' : 'below_threshold'
+  if (rule.mode === 'required_above_threshold') {
+    // Domain constraint 8: strict `>` — AT the threshold is NOT above it (PD-183). The
+    // threshold itself is resolution-stable; only this record's overtime decides the reason.
+    const thresholdSeconds = rule.thresholdSeconds as number
+    const reason = record.overtime.seconds > thresholdSeconds ? 'no_authorisation' : 'below_threshold'
     return {
       policy: 'required_above_threshold',
       reason,
-      rule_id: resolution.rule.id,
-      threshold: { seconds: threshold.seconds },
+      rule_id: rule.ruleId,
+      threshold: { seconds: thresholdSeconds },
     }
   }
 
   // mode === 'required'. No authorisation has been looked up yet — `no_authorisation` is the
   // placeholder `cover()` overwrites once it actually searches `overtime_authorization`.
-  return { policy: 'required', reason: 'no_authorisation', rule_id: resolution.rule.id, threshold: null }
+  return { policy: 'required', reason: 'no_authorisation', rule_id: rule.ruleId, threshold: null }
 }
 
 type MatchedAuthorization = {
@@ -173,8 +253,12 @@ async function findCoveringAuthorization(
  * full per `authorisation.ts:600-620`'s own contract rather than left throwing, since
  * `OvertimeCoverageReader` is this task's named deliverable.
  */
-async function cover(record: CoverageSubject, date: string): Promise<OvertimeCoverage> {
-  const resolution = await resolvePolicy(record)
+async function cover(
+  record: CoverageSubject,
+  date: string,
+  cache: PolicyCache,
+): Promise<OvertimeCoverage> {
+  const resolution = await resolvePolicy(record, cache)
 
   if (
     resolution.reason === 'pre_gate_date' ||
@@ -250,5 +334,9 @@ async function cover(record: CoverageSubject, date: string): Promise<OvertimeCov
 }
 
 export function buildOvertimeCoverageReader(): OvertimeCoverageReader {
-  return { resolvePolicy, cover }
+  const cache = buildPolicyCache()
+  return {
+    resolvePolicy: (record) => resolvePolicy(record, cache),
+    cover: (record, date) => cover(record, date, cache),
+  }
 }

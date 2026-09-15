@@ -11,7 +11,11 @@ import {
   seedPersonFixture,
 } from '../../fixtures/p1/index.js'
 import { seedDepartmentFixture, seedRosterCoverFixture } from '../../fixtures/p2/index.js'
-import { seedAttendanceRecordFixture, seedOvertimeAuthorizationFixture } from '../../fixtures/p3/index.js'
+import {
+  seedAttendanceRecordFixture,
+  seedOvertimeAuthorizationFixture,
+  withAttendanceSettings,
+} from '../../fixtures/p3/index.js'
 
 /**
  * `gate.md` §2, `gates/p4/authorised-split.spec.ts`:
@@ -136,52 +140,64 @@ async function seedSplitWorld(): Promise<World> {
 
 describe('authorised-split · the FR-ATT-6 split against the real phase-3 cover', () => {
   it('a 4 h overtime with no matching cover is wholly unauthorised, note names the reason', async () => {
-    const world = await seedSplitWorld()
-    const reader = createOvertimeCoverageReader()
+    // PD-148: `legal_entity.ot_authorization_gate_from` survives truncation and is left at
+    // the seeded `2026-08-01` by a prior p3 file in the same process. Pin it OFF for the
+    // whole case; the helper restores the pre-image on success AND on throw.
+    await withAttendanceSettings({ otAuthorizationGateFrom: null }, async () => {
+      const world = await seedSplitWorld()
+      const reader = createOvertimeCoverageReader()
 
-    // RED HERE: the factory throws `owedBy('AuthorisationSplitService', 'P4-T06')`.
-    const split = await createAuthorisationSplitService().split(
-      world.noCoverSubject,
-      world.noCoverSubject.entry_date,
-      reader,
-    )
-    expect(split.authorisedSeconds).toBe(0)
-    expect(split.unauthorisedSeconds).toBe(4 * HOUR)
-    expect(split.policyNote).toBe('no_authorisation')
-    expect(split.authorisedSeconds + split.unauthorisedSeconds).toBe(world.noCoverSubject.overtime.seconds)
+      const split = await createAuthorisationSplitService().split(
+        world.noCoverSubject,
+        world.noCoverSubject.entry_date,
+        reader,
+      )
+      expect(split.authorisedSeconds).toBe(0)
+      expect(split.unauthorisedSeconds).toBe(4 * HOUR)
+      expect(split.policyNote).toBe('no_authorisation')
+      expect(split.authorisedSeconds + split.unauthorisedSeconds).toBe(
+        world.noCoverSubject.overtime.seconds,
+      )
+    })
   })
 
   it('a 10 h ceiling over three 4 h days consumes 4 / 4 / 2 in entry-date order', async () => {
-    const world = await seedSplitWorld()
-    const reader = createOvertimeCoverageReader()
-    // ONE service instance: it owns the per-run ceiling consumption (tasks.md T06).
-    const service = createAuthorisationSplitService()
+    await withAttendanceSettings({ otAuthorizationGateFrom: null }, async () => {
+      const world = await seedSplitWorld()
+      const reader = createOvertimeCoverageReader()
+      // ONE service instance: it owns the per-run ceiling consumption (tasks.md T06).
+      const service = createAuthorisationSplitService()
 
-    const authorised: number[] = []
-    const unauthorised: number[] = []
-    for (const subject of world.ceilingSubjects.toSorted((a, b) => a.entry_date.localeCompare(b.entry_date))) {
-      const split = await service.split(subject, subject.entry_date, reader)
-      authorised.push(split.authorisedSeconds)
-      unauthorised.push(split.unauthorisedSeconds)
-      // Continuity on every day: the halves sum to the overtime.
-      expect(split.authorisedSeconds + split.unauthorisedSeconds).toBe(subject.overtime.seconds)
-    }
+      const authorised: number[] = []
+      const unauthorised: number[] = []
+      for (const subject of world.ceilingSubjects.toSorted((a, b) =>
+        a.entry_date.localeCompare(b.entry_date),
+      )) {
+        const split = await service.split(subject, subject.entry_date, reader)
+        authorised.push(split.authorisedSeconds)
+        unauthorised.push(split.unauthorisedSeconds)
+        // Continuity on every day: the halves sum to the overtime.
+        expect(split.authorisedSeconds + split.unauthorisedSeconds).toBe(subject.overtime.seconds)
+      }
 
-    expect(authorised).toEqual([4 * HOUR, 4 * HOUR, 2 * HOUR])
-    expect(unauthorised).toEqual([0, 0, 2 * HOUR])
+      expect(authorised).toEqual([4 * HOUR, 4 * HOUR, 2 * HOUR])
+      expect(unauthorised).toEqual([0, 0, 2 * HOUR])
+    })
   })
 
   it('a department not_required policy authorises all overtime and reports the reason', async () => {
-    const world = await seedSplitWorld()
-    const reader = createOvertimeCoverageReader()
-    const split = await createAuthorisationSplitService().split(
-      world.notRequiredSubject,
-      world.notRequiredSubject.entry_date,
-      reader,
-    )
-    expect(split.authorisedSeconds).toBe(4 * HOUR)
-    expect(split.unauthorisedSeconds).toBe(0)
-    expect(split.policy).toBe('not_required')
-    expect(split.policyNote).toBe('department_not_required')
+    await withAttendanceSettings({ otAuthorizationGateFrom: null }, async () => {
+      const world = await seedSplitWorld()
+      const reader = createOvertimeCoverageReader()
+      const split = await createAuthorisationSplitService().split(
+        world.notRequiredSubject,
+        world.notRequiredSubject.entry_date,
+        reader,
+      )
+      expect(split.authorisedSeconds).toBe(4 * HOUR)
+      expect(split.unauthorisedSeconds).toBe(0)
+      expect(split.policy).toBe('not_required')
+      expect(split.policyNote).toBe('department_not_required')
+    })
   })
 })

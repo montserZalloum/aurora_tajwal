@@ -73,11 +73,19 @@ export type DayInputOptions = {
  * through `rosterDay()` on the caller's transaction when one is open, the pool otherwise — so
  * a runner inside its own write transaction sees its own uncommitted roster, exactly as
  * `rosterDay()` documents.
+ *
+ * BATCHED RUNNER (P4-T13). The multi-record runner preloads the whole run's roster in ONE
+ * set-oriented `rosterDays()` call and hands each record its exact `RosterDay` through
+ * `preloadedRoster`. `undefined` means "not preloaded — query it" (the synchronous
+ * single-record path); a `RosterDay` or `null` is the authoritative preloaded answer,
+ * including the null "no pattern day covers this date" case. The mapping below is
+ * unchanged either way, so a run and a single reclassify produce the SAME `DayInput`.
  */
 export async function buildDayInput(
   row: AttendanceDayRow,
   options: DayInputOptions,
   tx?: Tx,
+  preloadedRoster?: RosterDay | null,
 ): Promise<DayInput> {
   if (!Number.isSafeInteger(row.payableSeconds) || row.payableSeconds < 0) {
     throw new Error(
@@ -86,7 +94,10 @@ export async function buildDayInput(
     )
   }
 
-  const day = await rosterDay(row.employmentContractId, row.entryDate, 'payroll', tx)
+  const day =
+    preloadedRoster !== undefined
+      ? preloadedRoster
+      : await rosterDay(row.employmentContractId, row.entryDate, 'payroll', tx)
   const roster = rosterCoverOf(day, row.entryDate)
   const inAt = instantOf(row.inAt)
   const outAt = instantOf(row.outAt)
