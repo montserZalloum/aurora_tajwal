@@ -1,13 +1,19 @@
 import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Query, Req } from '@nestjs/common'
 import {
+  classificationDayQuerySchema,
   classificationSummaryQuerySchema,
   decideMidnightPhInputSchema,
+  personDayQuerySchema,
   runClassificationQuerySchema,
+  type ClassificationDayQuery,
+  type ClassificationDayResponse,
   type ClassificationRunRow,
   type ClassificationSummaryQuery,
   type ClassificationSummaryResponse,
   type DecideMidnightPhInput,
   type DecideMidnightPhResponse,
+  type PersonDayQuery,
+  type PersonDayResponse,
   type RunClassificationQuery,
   type RunClassificationResponse,
 } from '@tajwal/contracts'
@@ -18,6 +24,8 @@ import { zodBody } from '../../platform/http/validation.pipe.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { publishEvent } from '../../platform/sse.js'
 import {
+  createClassificationDayService,
+  createClassificationPersonDayService,
   createClassificationRunner,
   createClassificationRunsQueryService,
   createClassificationSummaryService,
@@ -28,13 +36,15 @@ import {
 /**
  * `/api/classification` — the phase-4 spec §4 surface (P4-T10).
  *
- * FOUR routes, each gated by one of the module's two permissions (spec §7):
+ * SIX routes, each gated by one of the module's two permissions (spec §7):
  *
  *   · `POST /run`                    — asynchronous in shape, synchronous in this phase:
  *                                      it returns the strict `{run_id}` and publishes
  *                                      progress (including the persisted `locked_skipped`)
  *                                      on the phase-0 `/events` transport. `classification.run.execute`.
  *   · `GET /summary`                 — the server-side totals over the full scope (INV-9). `classification.run.execute`.
+ *   · `GET /day?record=`             — one record's day row, its trace and its open classification refs. `classification.run.execute`.
+ *   · `GET /person-day?person=&date=|period=` — the current person-day rows (PD-347). `classification.run.execute`.
  *   · `GET /runs/{runId}`            — one run with its halts and counters. `classification.run.execute`.
  *   · `POST /midnight-ph/{item}/decide` — reason-mandatory, sensitive, audited. `classification.midnight_ph.decide`.
  *
@@ -85,6 +95,33 @@ export class ClassificationController {
     @Req() request: HttpRequest,
   ): Promise<ClassificationSummaryResponse> {
     return createClassificationSummaryService().summary(requestScope(request), query)
+  }
+
+  @RequirePermission('classification.run.execute')
+  @Get('day')
+  async day(
+    @Query(zodBody(classificationDayQuerySchema)) query: ClassificationDayQuery,
+    @Req() request: HttpRequest,
+  ): Promise<ClassificationDayResponse> {
+    try {
+      return await createClassificationDayService().day(requestScope(request), query.record)
+    } catch (error) {
+      // A record in another entity is the SAME does-not-exist a missing id is (the scoped
+      // read finds no row for either). Never a 403.
+      if (error instanceof Error && error.message.includes('does not exist')) {
+        throw new NotFoundException(error.message)
+      }
+      throw error
+    }
+  }
+
+  @RequirePermission('classification.run.execute')
+  @Get('person-day')
+  async personDay(
+    @Query(zodBody(personDayQuerySchema)) query: PersonDayQuery,
+    @Req() request: HttpRequest,
+  ): Promise<PersonDayResponse> {
+    return createClassificationPersonDayService().personDay(requestScope(request), query)
   }
 
   @RequirePermission('classification.run.execute')

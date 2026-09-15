@@ -1,6 +1,7 @@
 import type {
   BucketDistribution,
   Buckets,
+  ClassificationDayResponse,
   ClassificationSourceKey,
   ClassificationSourceParameters,
   ClassificationSummaryQuery,
@@ -20,6 +21,8 @@ import type {
   OtScopeKind,
   OvertimeCoverageReader,
   PersonDayClassificationRow,
+  PersonDayQuery,
+  PersonDayResponse,
   ReclassifyResponse,
   ResolvedMultipliers,
   ResolvedRule,
@@ -32,6 +35,7 @@ import type { ScopeContext } from '../../kernel/iam/index.js'
 import type { ExplainableResolver } from '../../kernel/rules/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { buildContinuityGuard } from './continuity-guard.js'
+import { buildClassificationDayService, buildPersonDayQueryService } from './day.query.js'
 import { buildMidnightPhDecisionService } from './midnight-decision.service.js'
 import { buildMultiplierResolver } from './multipliers.js'
 import { buildPersonDayClassificationService } from './person-day.js'
@@ -656,6 +660,26 @@ export interface ClassificationRunsQueryService {
   get(ctx: ScopeContext, runId: string): Promise<ClassificationRunRow>
 }
 
+/**
+ * P4-FIX-08 — `GET /classification/day?record=` (spec §4): the caller-entity
+ * `day_classification`, its `trace_id`, and the record's UNRESOLVED classification
+ * queue refs. A record outside the caller's entity is the same does-not-exist a
+ * missing id is.
+ */
+export interface ClassificationDayService {
+  day(ctx: ScopeContext, recordId: string): Promise<ClassificationDayResponse>
+}
+
+/**
+ * P4-FIX-08 — `GET /classification/person-day?person=&date=|period=` (spec §4): the
+ * CURRENT person-day rows (PD-347) unless `include_superseded` requests the retained
+ * evidence, with `total_row_count` stating the scope (INV-9). SCOPED by the caller's
+ * legal entity, so a foreign person reads the normal empty list.
+ */
+export interface ClassificationPersonDayService {
+  personDay(ctx: ScopeContext, query: PersonDayQuery): Promise<PersonDayResponse>
+}
+
 /* ─────────────────────────────────────────────────────────────── the factories */
 //
 // One factory per owning task, throwing `owedBy` until the lane lands — the
@@ -758,4 +782,14 @@ export function createClassificationSummaryService(): ClassificationSummaryServi
 /** T10 — the scoped single-run read behind `GET /classification/runs/{id}`. */
 export function createClassificationRunsQueryService(): ClassificationRunsQueryService {
   return buildClassificationRunsQueryService()
+}
+
+/** P4-FIX-08 — the scoped day read behind `GET /classification/day?record=`. */
+export function createClassificationDayService(): ClassificationDayService {
+  return buildClassificationDayService()
+}
+
+/** P4-FIX-08 — the scoped person-day read behind `GET /classification/person-day`. */
+export function createClassificationPersonDayService(): ClassificationPersonDayService {
+  return buildPersonDayQueryService()
 }

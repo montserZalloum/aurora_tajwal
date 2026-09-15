@@ -20,8 +20,10 @@ import {
   Hours,
   MANUAL_ENTRY_MAX_SECONDS,
   PASTE_ROW_STATUS_LABELS,
+  classificationTraceStepSchema,
   type AttendanceDayKind,
   type AttendanceType,
+  type ClassificationTraceStep,
   type PasteRowStatus,
   type SecondsObject,
   type SourceFlag,
@@ -46,7 +48,15 @@ import {
 } from '../../api/attendance'
 import { useDepartments, useSites } from '../../api/org'
 import { useReasonCodes } from '../../api/identity'
-import { useClassificationSummary, type ClassificationSummaryRow } from '../../api/classification'
+import {
+  useClassificationSummary,
+  useDayClassification,
+  type ClassificationDayResponse,
+  type ClassificationSummaryRow,
+} from '../../api/classification'
+import { useTrace } from '../../api/rules'
+import { classificationTraceToDisplaySteps } from '../../api/traces'
+import { WhyThisNumber } from '../../ui/Trace'
 import { ApiError } from '../../api/client'
 import { CURRENT_PERIOD } from '../../data/core'
 import { cn } from '../../lib/utils'
@@ -300,13 +310,16 @@ function TotalsCells({ values, bold, tone, colW }: { values: GridTotals; bold?: 
 }
 
 function DayCellView({
-  cell, locked, focused, tooltip, onFocus, onDoubleClick, onKeyDown, onPaste, setRef, m,
+  cell, locked, focused, selected, tooltip, onFocus, onClick, onDoubleClick, onKeyDown, onPaste, setRef, m,
 }: {
   cell: GridCell
   locked: boolean
   focused: boolean
+  /** The cell is the one whose day detail is open (P4-FIX-08) — a second, distinct ring. */
+  selected: boolean
   tooltip: string
   onFocus: () => void
+  onClick: () => void
   onDoubleClick: () => void
   onKeyDown: (e: RKeyboardEvent<HTMLDivElement>) => void
   onPaste: (e: RClipboardEvent<HTMLDivElement>) => void
@@ -318,6 +331,7 @@ function DayCellView({
       ref={setRef}
       tabIndex={locked ? -1 : 0}
       onFocus={onFocus}
+      onClick={onClick}
       onDoubleClick={onDoubleClick}
       onKeyDown={onKeyDown}
       onPaste={onPaste}
@@ -330,6 +344,7 @@ function DayCellView({
         cell.source === null ? NO_SOURCE_UNDERLINE : SOURCE_UNDERLINE[cell.source],
         locked ? 'opacity-45 cursor-not-allowed bg-slate-100' : 'cursor-pointer hover:ring-1 hover:ring-inset hover:ring-blue-300',
         focused && 'ring-2 ring-inset ring-blue-600 z-10',
+        selected && 'ring-2 ring-inset ring-indigo-600 z-10',
       )}
     >
       {cell.adjusted && (
@@ -346,8 +361,84 @@ function DayCellView({
   )
 }
 
+/**
+ * T-1's «لماذا هذا الرقم؟» action (P4-FIX-08, spec §4, §5). The trace is fetched ONLY
+ * once the operator opens the action (`useTrace` is disabled until then), its steps are
+ * read as the classification step vocabulary, mapped by the shared
+ * `classificationTraceToDisplaySteps`, and drawn by the existing `<WhyThisNumber>` —
+ * this never clones that component's disclosure markup.
+ */
+function DayDetailWhy({ traceId, value }: { traceId: string; value: number }) {
+  const [open, setOpen] = useState(false)
+  const trace = useTrace(open ? traceId : undefined)
+  const steps = useMemo(() => {
+    const raw = trace.data?.steps ?? []
+    const parsed: ClassificationTraceStep[] = []
+    for (const step of raw) {
+      const result = classificationTraceStepSchema.safeParse(step)
+      if (result.success) parsed.push(result.data)
+    }
+    return classificationTraceToDisplaySteps(parsed)
+  }, [trace.data])
+
+  return (
+    <div className="pt-1.5 mt-1.5 border-t border-slate-200 flex items-center gap-2">
+      <button
+        type="button"
+        data-testid="day-detail-why"
+        onClick={() => setOpen(true)}
+        className="text-[10px] font-bold text-blue-700 hover:underline"
+      >
+        لماذا هذا الرقم؟
+      </button>
+      {open && <WhyThisNumber value={value} kind="hours" steps={steps} />}
+    </div>
+  )
+}
+
+/**
+ * The operator-visible day set (spec §5): actual, basic, authorised OT, unauthorised OT,
+ * rest and holiday. EVERY value comes from the `GET /classification/day` response and
+ * renders through `<Num kind="hours">`; the labels are authored Arabic with no numeric
+ * literal in them (DS-11/DS-51).
+ */
+function DayDetailBody({ data }: { data: ClassificationDayResponse }) {
+  const dc = data.day_classification
+  const buckets: { label: string; seconds: number }[] = [
+    { label: 'فعلي', seconds: dc.actual_seconds },
+    { label: 'أساسي', seconds: dc.basic_seconds },
+    { label: 'إضافي مفوَّض', seconds: dc.authorised_overtime_seconds },
+    { label: 'إضافي غير مفوَّض', seconds: dc.unauthorised_overtime_seconds },
+    { label: 'راحة', seconds: dc.rest_day_seconds },
+    { label: 'عطلة', seconds: dc.holiday_seconds },
+  ]
+  return (
+    <div className="p-2.5">
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
+        {buckets.map((bucket) => (
+          <div key={bucket.label} className="flex items-center justify-between gap-1">
+            <dt className="text-[10px] text-slate-500">{bucket.label}</dt>
+            <dd>
+              <Num kind="hours" value={bucket.seconds / 3600} bold />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {data.trace_id !== null && (
+        // A stable key on the returned trace id remounts the disclosure when the operator
+        // selects a different day, so its `open` state (and any auto-fetch of the new
+        // day's trace) can never survive — each day needs its own explicit why action.
+        <DayDetailWhy key={data.trace_id} traceId={data.trace_id} value={dc.actual_seconds / 3600} />
+      )}
+    </div>
+  )
+}
+
 type RowEntry = { group: GridPersonGroup; row: GridContractRow }
 type FlatItem = { kind: 'group'; group: GridPersonGroup } | { kind: 'row'; group: GridPersonGroup; row: GridContractRow }
+
+/** The recorded day whose classification detail is open — record id plus its cell coordinates. */
+type DaySelection = { recordId: string; contractId: string; day: number }
 
 type EditorState = {
   contractId: string
@@ -379,6 +470,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [density, setDensity] = useState<'auto' | 'desktop' | 'touch'>('auto')
   const [focusedKey, setFocusedKey] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  /**
+   * The day cell whose classification detail is open (P4-FIX-08). ONLY the selected
+   * record is read — the screen never prefetches every visible cell — and a blank cell
+   * (no `record_id`) clears it rather than opening a stale panel (INV-7).
+   */
+  const [selectedDay, setSelectedDay] = useState<DaySelection | null>(null)
 
   const [editor, setEditor] = useState<EditorState | null>(null)
   const [editorMode, setEditorMode] = useState<'hours' | 'fromto'>('hours')
@@ -452,6 +549,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }
     return map
   }, [classification])
+
+  /**
+   * P4-FIX-08 — the SELECTED recorded day's classification, read through the published
+   * `useDayClassification` hook. `null` disables the query: no selection, no request.
+   */
+  const dayQuery = useDayClassification(selectedDay?.recordId ?? null)
+
+  // A department or period change is a different world: the open detail would name a
+  // record no longer on screen, so any selected day is cleared.
+  useEffect(() => {
+    setSelectedDay(null)
+  }, [departmentId, period])
 
   const manualEntry = useManualEntry()
   // Ctrl+D's fill-down writes N entries: no per-write invalidation, one at the end.
@@ -822,7 +931,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); void applySuggested(entry, day) }
   }
 
-  function cellTooltip(name: string, cell: GridCell, locked: boolean, classificationRow?: ClassificationSummaryRow): string {
+  /**
+   * A single CLICK or FOCUS on a recorded day cell opens the day detail for EXACTLY that
+   * record (P4-FIX-08); focusing via keyboard (Tab/arrows) therefore also selects, but
+   * only ever the focused cell — never every visible record. A blank cell
+   * (`record_id === null`, INV-7) clears any open detail: no request leaves, and no stale
+   * record stays on screen.
+   */
+  function selectDay(entry: RowEntry, day: number) {
+    const cell = entry.row.cells[day - 1]
+    if (!cell || cell.record_id === null) {
+      setSelectedDay(null)
+      return
+    }
+    setSelectedDay({ recordId: cell.record_id, contractId: entry.row.employment_contract_id, day })
+  }
+
+  function cellTooltip(name: string, cell: GridCell, locked: boolean): string {
     const parts = [`${name} — يوم ${cell.day} (${dayOfWeekAr(cell.date)})`, cell.kind]
     parts.push(cell.hours === null ? 'بلا سجل (blank)' : `${cell.hours} ساعة`)
     if (cell.source !== null) parts.push(`المصدر: ${cell.source}`)
@@ -838,13 +963,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (cell.suggested_hours !== null) parts.push(`المقترح: ${cell.suggested_hours} ساعة`)
     if (cell.out_of_roster) parts.push(cell.out_of_roster_accepted_at === null ? 'خارج الروستر — بانتظار القبول (FR-ATT-6)' : 'خارج الروستر — مقبول')
     if (locked) parts.push('مقفل (DS-59)')
-    // Phase 4: the day's classification totals for this contract, straight from the
-    // server summary — the same numbers this cell's row is grouped under (spec §5).
-    if (classificationRow) {
-      parts.push(
-        `التصنيف: أساسي ${classificationRow.basic.hours} · إض. مفوَّض ${classificationRow.overtime_authorised.hours} · إض. غ.مفوَّض ${classificationRow.overtime_unauthorised.hours} · راحة ${classificationRow.rest_day.hours} · عطلة ${classificationRow.holiday.hours}`,
-      )
-    }
+    // P4-FIX-08: the MONTHLY `ClassificationSummaryRow` values were removed from the cell
+    // tooltip. The tooltip keeps the crossing and ordinary attendance facts; the day's own
+    // buckets live in the day-detail panel (GET /classification/day), and the summary is
+    // kept solely for the department/contract totals (INV-9).
     if (cell.note) parts.push(cell.note)
     return parts.join(' · ')
   }
@@ -1154,8 +1276,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                                     cell={cell}
                                     locked={locked}
                                     focused={focusedKey === key}
-                                    tooltip={cellTooltip(item.group.name_ar, cell, locked, classificationByContract.get(row.employment_contract_id))}
-                                    onFocus={() => setFocusedKey(key)}
+                                    selected={selectedDay?.contractId === row.employment_contract_id && selectedDay.day === day}
+                                    tooltip={cellTooltip(item.group.name_ar, cell, locked)}
+                                    onFocus={() => { setFocusedKey(key); selectDay(entry, day) }}
+                                    onClick={() => selectDay(entry, day)}
                                     onDoubleClick={() => { const el = cellRefs.current.get(key); if (el) openEditor(entry, day, el) }}
                                     onKeyDown={(e) => handleCellKeyDown(e, entry, day)}
                                     onPaste={(e) => handlePaste(e, row, day)}
@@ -1310,6 +1434,37 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Button variant="primary" disabled={writePending || (reasonCodesError !== null && editor.recordId !== null)} onClick={() => closeEditor(true, 'down')}>حفظ</Button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/*
+        P4-FIX-08 — the selected day's classification detail. Fixed-positioned so the
+        virtualized grid never reflows; its values come ONLY from GET /classification/day
+        (never the monthly summary) and its «لماذا هذا الرقم؟» action lazily fetches the
+        record's trace.
+      */}
+      {selectedDay && (
+        <div
+          // The detail is addressable (`day-detail`) only once the day read has answered:
+          // its body — including the «لماذا هذا الرقم؟» action — is present with it, so a
+          // consumer never reads a half-rendered panel.
+          data-testid={dayQuery.data ? 'day-detail' : undefined}
+          dir="rtl"
+          className="fixed bottom-4 right-4 z-50 w-80 bg-white border border-slate-400 rounded shadow-2xl text-xs animate-zoomIn"
+        >
+          <div className="bg-slate-800 text-white px-2.5 py-1.5 flex items-center justify-between rounded-t">
+            <span className="font-bold">تفصيل اليوم — يوم <span className="num">{selectedDay.day}</span></span>
+            <button type="button" onClick={() => setSelectedDay(null)} className="text-[10px] text-slate-300 hover:text-white">إغلاق</button>
+          </div>
+          {dayQuery.isPending ? (
+            <div className="p-2.5 text-[10px] text-slate-400">جارٍ تحميل تفصيل اليوم…</div>
+          ) : dayQuery.isError ? (
+            <div className="p-2.5 text-[10px] text-red-600">
+              {dayQuery.error.messageAr || dayQuery.error.messageEn || 'تعذّر تحميل تفصيل اليوم'}
+            </div>
+          ) : dayQuery.data ? (
+            <DayDetailBody data={dayQuery.data} />
+          ) : null}
         </div>
       )}
 
