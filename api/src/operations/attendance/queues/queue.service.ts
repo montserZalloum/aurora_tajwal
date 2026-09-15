@@ -1,4 +1,5 @@
 import {
+  CLASSIFICATION_QUEUE_KINDS,
   DOMAIN_ERROR_CODES,
   DomainError,
   PHASE_3_QUEUE_KINDS,
@@ -454,7 +455,10 @@ async function kindsRail(ctx: ScopeContext): Promise<ReviewQueueKindRailEntry[]>
     throw new Error(`kindsRail: no legal_entity row for id ${ctx.principal.legalEntityId}`)
   }
 
-  const shipped = new Set<QueueKind>(PHASE_3_QUEUE_KINDS as readonly QueueKind[])
+  const shipped = new Set<QueueKind>([
+    ...(PHASE_3_QUEUE_KINDS as readonly QueueKind[]),
+    ...(CLASSIFICATION_QUEUE_KINDS as readonly QueueKind[]),
+  ])
   const rail: ReviewQueueKindRailEntry[] = []
   for (const kind of QUEUE_KINDS) {
     const counts = countsByKind.get(kind)
