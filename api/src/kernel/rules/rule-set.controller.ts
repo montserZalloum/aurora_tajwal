@@ -133,10 +133,10 @@ export class RuleSetController {
   @Post(':id/completeness-check')
   async completenessCheck(
     @Param('id') id: string,
-    @Body() body: Record<string, unknown>,
+    @Body() body: { period?: string } | undefined,
     @Req() request: HttpRequest,
   ): Promise<CompletenessReport> {
-    const period = typeof body.period === 'string' ? body.period : today().slice(0, 7)
+    const period = typeof body?.period === 'string' ? body.period : today().slice(0, 7)
     return createCompletenessChecker({ cohorts: createContractCohortSource() }).check(
       id,
       period,
