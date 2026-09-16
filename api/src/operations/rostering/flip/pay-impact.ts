@@ -85,7 +85,13 @@ async function subjectFor(contractId: string, date: string): Promise<TargetingSu
   }
 }
 
-/** The ACTIVE system rule set for the subject's legal entity, as of `date` — resolver.ts's own query, scoped to one id. */
+/**
+ * The system rule set GOVERNING `date` for the subject's legal entity — resolver.ts's own
+ * query, scoped to one id. `status IN ('active', 'superseded')`: a superseded set still
+ * governs the window it closed at (PD-351, PRD AD-2). `ORDER BY s.version DESC LIMIT 1` is
+ * now redundant under `rule_set_system_windows_disjoint` (0406) — at most one row can
+ * govern a date — but it is kept so the query's intent survives the constraint.
+ */
 async function activeSystemRuleSetId(legalEntityCode: string, date: string): Promise<string | undefined> {
   const { rows } = await queryable().query<{ id: string }>(
     `SELECT s.id
@@ -93,7 +99,7 @@ async function activeSystemRuleSetId(legalEntityCode: string, date: string): Pro
        JOIN legal_entity le ON le.id = s.legal_entity_id
       WHERE le.code = $1
         AND s.kind = 'system'
-        AND s.status = 'active'
+        AND s.status IN ('active', 'superseded')
         AND s.effective_from <= $2::date
         AND (s.effective_to IS NULL OR $2::date < s.effective_to)
       ORDER BY s.version DESC

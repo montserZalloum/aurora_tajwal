@@ -425,14 +425,22 @@ export async function supersedeActiveSystemRuleSetFixture(
     rules: [...rules],
   })
 
+  // PD-351: the successor's start is read ONCE and used for BOTH the incumbent's closed
+  // window and the successor's `effective_from`. Closing the incumbent without using the
+  // successor's exact date would leave two system sets governing one date and trip
+  // `rule_set_system_windows_disjoint` (0406). `activateSeededRuleSet`'s own default is
+  // `2026-01-01`, so this mirrors it exactly rather than inventing a second default.
+  const successorEffectiveFrom = options.effectiveFrom ?? '2026-01-01'
+
   if (supersededId !== null) {
     await ownerPool().query(
-      `UPDATE rule_set SET status = 'superseded', superseded_by = $2 WHERE id = $1`,
-      [supersededId, draft.id],
+      `UPDATE rule_set SET status = 'superseded', superseded_by = $2, effective_to = $3::date
+        WHERE id = $1`,
+      [supersededId, draft.id, successorEffectiveFrom],
     )
   }
 
-  await activateSeededRuleSet(draft.id, { effectiveFrom: options.effectiveFrom })
+  await activateSeededRuleSet(draft.id, { effectiveFrom: successorEffectiveFrom })
 
   return { ruleSetId: draft.id, ruleIds: draft.ruleIds, supersededId }
 }

@@ -167,16 +167,24 @@ export class PgRuleSetService implements RuleSetService {
   }
 
   /**
-   * The system set active on `date` for the entity — decision time (PRD §3.4).
-   * The partial unique index (`rule_set_one_active_system`) makes a second answer
-   * impossible; finding one anyway means the invariant broke, so say so.
+   * The system set GOVERNING `date` for the entity — decision time (PRD §3.4, PD-351).
+   * «Active on a date» is a window test: `[effective_from, effective_to)` for
+   * `status IN ('active', 'superseded')`, because a superseded set still governs the
+   * window it closed at (PRD AD-2; phase-0 spec §1.2). The window is the law, the status
+   * is the lifecycle.
+   *
+   * `rule_set_system_windows_disjoint` (0406) now makes a second answer at one date
+   * structurally impossible, and `rule_set_one_active_system` keeps exactly one CURRENT
+   * set. The «more than one row» defence below is retained as a canary: reaching it means
+   * one of those two rails was dropped, and an invariant that fails silently is worse than
+   * one that says so.
    */
   async activeFor(legalEntityId: string, date: string): Promise<RuleSetRow> {
     const { rows } = await appPool().query<RuleSetDbRow>(
       `SELECT ${SET_COLUMNS} FROM rule_set
         WHERE legal_entity_id = $1
           AND kind = 'system'
-          AND status = 'active'
+          AND status IN ('active', 'superseded')
           AND effective_from <= $2::date
           AND (effective_to IS NULL OR $2::date < effective_to)`,
       [legalEntityId, date],
@@ -187,8 +195,9 @@ export class PgRuleSetService implements RuleSetService {
     }
     if (rows.length > 1) {
       throw new Error(
-        `multiple active system rule sets for legal entity ${legalEntityId} on ${date} — ` +
-          'the rule_set_one_active_system index should make this impossible',
+        `multiple system rule sets govern legal entity ${legalEntityId} on ${date} — ` +
+          'rule_set_system_windows_disjoint and rule_set_one_active_system should make this ' +
+          'impossible',
       )
     }
     return mapRuleSet(row)

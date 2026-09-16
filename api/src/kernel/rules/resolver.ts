@@ -70,9 +70,17 @@ function queryable(): Queryable {
 }
 
 /**
- * Candidates for `(kind, subject, date)`: every rule of the kind in a rule set that
- * is ACTIVE on `date` for the subject's legal entity, effective window half-open
- * `[effective_from, effective_to)` like every dated table in the schema. The set
+ * Candidates for `(kind, subject, date)`: every rule of the kind in a system rule set
+ * that GOVERNS `date` for the subject's legal entity — effective window half-open
+ * `[effective_from, effective_to)` like every dated table in the schema, with
+ * `status IN ('active', 'superseded')`.
+ *
+ * The window is the law, the status is the lifecycle (PD-351, PRD AD-2; phase-0 spec
+ * §1.2). «ACTIVE on `date`» means the date falls inside the set's window, not that the
+ * set's status is the word `active`: a `superseded` set is the immutable evidence of
+ * what governed the window it closed at, and a record dated inside that window must
+ * still resolve it (INV-15 freezes its rules for exactly this reason). A date before
+ * the FIRST activated set's `effective_from` resolves nothing — the truthful answer.
  * Only the SYSTEM set resolves. A `site_profile` is a configuration template, not a
  * live rule set: spec §1.4 applies one by COPYING its rules into the successor draft
  * of the system set, which then goes through the normal fork -> dry run -> activate
@@ -97,7 +105,7 @@ async function loadCandidates(
        JOIN rule_template t ON t.id = r.template_id
       WHERE le.code = $1
         AND s.kind = 'system'
-        AND s.status = 'active'
+        AND s.status IN ('active', 'superseded')
         AND s.effective_from <= $2::date
         AND (s.effective_to IS NULL OR $2::date < s.effective_to)
         AND r.kind = $3

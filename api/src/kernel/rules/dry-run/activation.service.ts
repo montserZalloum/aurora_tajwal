@@ -191,19 +191,30 @@ export function createPgActivationService(): ActivationService {
           }
         }
 
+        // The successor's start is read ONCE, before either UPDATE writes, so the
+        // supersede and the activate cannot disagree about the boundary date.
+        const effectiveFrom = today()
+
         // The supersede runs FIRST: rule_set_one_active_system admits one active
         // system set per legal entity, so the new one cannot go live before the
         // old one leaves. Both halves commit or neither does.
+        //
+        // PD-351: the same UPDATE CLOSES the predecessor's window at the successor's
+        // `effective_from`. This is the single write path for the lifecycle (spec §2.5),
+        // and it is the only place that knows both dates at once — the window closes
+        // here and nowhere else. Without it a superseded set keeps `effective_to = NULL`
+        // and claims every date from its start through the successor, while every as-of
+        // resolver now treats `superseded` as governing; `rule_set_system_windows_disjoint`
+        // (0406) makes the overlap structurally impossible from here on.
         if (set.kind === 'system') {
           await tx.query(
             `UPDATE rule_set
-                SET status = 'superseded', superseded_by = $2
+                SET status = 'superseded', superseded_by = $2, effective_to = $3::date
               WHERE legal_entity_id = $1 AND kind = 'system' AND status = 'active' AND id <> $2`,
-            [set.legalEntityId, ruleSetId],
+            [set.legalEntityId, ruleSetId, effectiveFrom],
           )
         }
 
-        const effectiveFrom = today()
         await tx.query(
           `UPDATE rule_set
               SET status = 'active', effective_from = $2::date,

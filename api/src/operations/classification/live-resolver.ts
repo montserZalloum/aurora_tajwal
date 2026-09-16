@@ -36,8 +36,9 @@ function queryable(): Queryable {
 }
 
 /**
- * Candidates for `(legalEntityCode, date, kind)` in the rule set ACTIVE on `date`, in
- * resolver order — byte-for-byte the kernel resolver's predicate, ordering and mapping
+ * Candidates for `(legalEntityCode, date, kind)` in the rule set GOVERNING `date`
+ * (`status IN ('active', 'superseded')` — the window is the law, PD-351), in resolver
+ * order — byte-for-byte the kernel resolver's predicate, ordering and mapping
  * (`scope_level DESC, priority DESC, id ASC`; a tie HALTS in the law, so `id ASC` fixes
  * only the listing order).
  */
@@ -59,7 +60,7 @@ async function loadLiveCandidates(
        JOIN rule_template t ON t.id = r.template_id
       WHERE le.code = $1
         AND s.kind = 'system'
-        AND s.status = 'active'
+        AND s.status IN ('active', 'superseded')
         AND s.effective_from <= $2::date
         AND (s.effective_to IS NULL OR $2::date < s.effective_to)
         AND r.kind = $3

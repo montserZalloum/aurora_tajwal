@@ -1612,7 +1612,7 @@ async function loadScopeRecords(
 }
 
 /**
- * The record's date has no effective active system rule set (spec §2.9). A TYPED error so the
+ * The record's date has no governing system rule set (spec §2.9, PD-351). A TYPED error so the
  * attendance write hook can separate «no set ⇒ a run cannot exist (`rule_set_id` is NOT NULL)
  * ⇒ commit the write and classify nothing» from a genuine defect. `POST /classification/run`
  * does not catch it — as a plain `Error` it already answered 500, and it still does.
@@ -1630,7 +1630,7 @@ export class NoActiveRuleSetError extends Error {
  * day: a rule set activated on the 16th is effective from the 16th (activation.service.ts
  * stamps `effective_from = today()`), and the whole-population run it opens for the current
  * month must resolve the set that IS effective on the window it classifies. For every
- * existing trigger the window sits inside one active set, so `fromDate` and `${period}-01`
+ * existing trigger the window sits inside one governing set, so `fromDate` and `${period}-01`
  * name the same set; a `fromDate` carried by a rule-activation window is the only date that
  * resolves at all. The runner already clips the records to `fromDate`/`toDate`
  * (`loadScopeRecords`), so the window and the rule set agree.
@@ -1639,6 +1639,14 @@ function ruleSetDate(selection: RunSelection): string {
   return selection.fromDate ?? `${selection.period}-01`
 }
 
+/**
+ * The system set that GOVERNS `date` (spec §2.9, PD-351). The window is the law and the
+ * status is the lifecycle (PRD AD-2; phase-0 spec §1.2): a `superseded` set still governs
+ * the closed window it left behind, so a record dated before the currently active set's
+ * `effective_from` resolves the predecessor that was in force — the defect Q-P4-2
+ * (16 Sep 2026 handoff) named. `NoActiveRuleSetError` is kept for a date NO window covers
+ * (before the first activation), which is the truthful answer, not a defect.
+ */
 async function resolveActiveRuleSet(
   tx: Tx,
   legalEntityId: string,
@@ -1646,7 +1654,7 @@ async function resolveActiveRuleSet(
 ): Promise<{ id: string }> {
   const { rows } = await tx.query<{ id: string }>(
     `SELECT id FROM rule_set
-      WHERE legal_entity_id = $1 AND kind = 'system' AND status = 'active'
+      WHERE legal_entity_id = $1 AND kind = 'system' AND status IN ('active', 'superseded')
         AND effective_from <= $2::date AND (effective_to IS NULL OR $2::date < effective_to)
       LIMIT 1`,
     [legalEntityId, date],
@@ -1654,7 +1662,7 @@ async function resolveActiveRuleSet(
   const row = rows[0]
   if (!row) {
     throw new NoActiveRuleSetError(
-      `classification runner: no active system rule set for legal_entity ${legalEntityId} on ${date} ` +
+      `classification runner: no system rule set governs legal_entity ${legalEntityId} on ${date} ` +
         '— classification cannot resolve a rule set or reference one (spec §2.9)',
     )
   }
