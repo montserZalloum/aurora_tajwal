@@ -1,7 +1,18 @@
 import { Module } from '@nestjs/common'
+import { ulid } from 'ulid'
+import type { ScopeContext } from '../../kernel/iam/index.js'
+import { ruleSetActivationHooks } from '../../kernel/rules/index.js'
+import type { WriteContext } from '../../platform/db/repository.js'
+import type { Tx } from '../../platform/db/tx.js'
+import { today } from '../../platform/time.js'
 import { attendanceRecordWriteHooks } from '../attendance/index.js'
 import { ClassificationController } from './classification.controller.js'
-import { createClassificationTriggerDispatcher } from './index.js'
+import {
+  createClassificationRunnerPort,
+  createClassificationRunsQueryService,
+  createClassificationTriggerDispatcher,
+} from './index.js'
+import { publishClassificationRunEvent } from './run-events.js'
 import { NoActiveRuleSetError, isLockedPeriodError, isSubjectHalt } from './runner.js'
 
 /**
@@ -18,6 +29,15 @@ import { NoActiveRuleSetError, isLockedPeriodError, isSubjectHalt } from './runn
  * transaction — so the write and its classification commit together (spec §2.9). The
  * direction is classification → attendance (the allowed one): nothing under
  * `operations/attendance` imports this module.
+ *
+ * P4-FIX-12b — the SAME boot hook, on the other side of the same transaction. The kernel
+ * declares `ruleSetActivationHooks` (`kernel/rules/activation-hooks.ts`) and `activate()`
+ * runs it inside the activation's transaction; the consumer registered here opens one
+ * `legal_entity` whole-population `rule_activation` run per period that has records, so the
+ * supersede, the activation, the runs and the `activate` audit event commit together
+ * (spec §2.9, gate §3 item 8, 0402's `legal_entity` scope comment). The consumer returns the
+ * run ids so `activate()` can REPORT them on the audit event rather than leaving the run
+ * silent. The direction stays operations → kernel: the kernel never imports this module.
  *
  * `AttendanceGridModule`'s registration of the out-of-roster drain is the precedent
  * (PD-335): the registry is keyed by consumer name, so the second `AppModule` construction
@@ -56,5 +76,101 @@ export class ClassificationModule {
         }
       }
     })
+
+    // P4-FIX-12b — the rule-activation whole-population run (spec §2.9, gate §3 item 8).
+    // `activate()` calls this ON ITS OWN TRANSACTION (`event.tx`), so `runWithTrigger` joins
+    // it and the runs commit with the activation. A subject halt is recorded on the run row
+    // by `processRecords` and never thrown, so nothing here catches it; a `NoActiveRuleSetError`
+    // cannot occur either — the run window starts at the new set's own `effective_from`.
+    ruleSetActivationHooks.register('classification', async (event) => {
+      const realm = event.realm ?? 'staff'
+      // The same shape `run.job.ts` builds from a payload: the hook has no session, so the
+      // activator named on the event is the accountable actor (`triggered_by`, audit actor).
+      const ctx: WriteContext & { legalEntityId: string } = {
+        actorId: event.activatedBy,
+        actorRole: '',
+        realm,
+        requestId: ulid(),
+        legalEntityId: event.legalEntityId,
+      }
+      const runner = createClassificationRunnerPort()
+      const runsQuery = createClassificationRunsQueryService()
+      // The scope context the run read is scoped by (kernel/iam `scoped()`), built from the
+      // activation's own entity — the hook has no request principal to inherit.
+      const scope: ScopeContext = {
+        principal: {
+          userAccountId: event.activatedBy,
+          realm,
+          roles: [],
+          permissions: [],
+          legalEntityId: event.legalEntityId,
+        },
+        scopes: [{ kind: 'legal_entity', ref: event.legalEntityId }],
+        asOf: event.effectiveFrom,
+      }
+
+      const runIds: string[] = []
+      for (const period of await activationPeriods(
+        event.tx,
+        event.legalEntityId,
+        event.effectiveFrom,
+      )) {
+        const fromDate = periodStartAtOrAfter(period, event.effectiveFrom)
+        publishClassificationRunEvent({
+          phase: 'started',
+          scopeKind: 'legal_entity',
+          scopeRef: event.legalEntityId,
+          period,
+        })
+        const { run_id } = await runner.runWithTrigger(
+          'rule_activation',
+          { scopeKind: 'legal_entity', scopeRef: event.legalEntityId, period, fromDate },
+          ctx,
+        )
+        // Read the persisted run row on the activation's own connection (summary.query.ts
+        // joins the ambient transaction) and publish the SAME payload shape the controller
+        // does, so the two producers cannot drift.
+        const summary = await runsQuery.get(scope, run_id)
+        publishClassificationRunEvent({ phase: 'completed', runId: run_id, summary })
+        runIds.push(run_id)
+      }
+      return runIds
+    })
   }
+}
+
+/**
+ * The `YYYY-MM` periods a whole-population activation must run (spec §2.9, gate §3 item 8):
+ * every month from the newly activated set's `effective_from` month through the CURRENT
+ * business month (`today()`, Asia/Amman) that has at least one `attendance_record` in the
+ * entity. The `entry_date >= effective_from` floor both starts the range and excludes an
+ * earlier month's records — a period with no records opens no run at all.
+ */
+async function activationPeriods(
+  tx: Tx,
+  legalEntityId: string,
+  effectiveFrom: string,
+): Promise<string[]> {
+  const { rows } = await tx.query<{ period: string }>(
+    `SELECT DISTINCT to_char(entry_date, 'YYYY-MM') AS period
+       FROM attendance_record
+      WHERE legal_entity_id = $1
+        AND entry_date >= $2::date
+        AND to_char(entry_date, 'YYYY-MM') <= $3
+      ORDER BY 1`,
+    [legalEntityId, effectiveFrom, today().slice(0, 7)],
+  )
+  return rows.map((row) => row.period)
+}
+
+/**
+ * The later of a period's first day and the set's `effective_from` — the start of the run
+ * window for that period. A set activated on the 16th is effective from the 16th, so the
+ * current month's run must start there: the runner resolves the effective set at this date
+ * (`ruleSetDate`) and clips the records to it (`loadScopeRecords`). ISO dates compare
+ * lexicographically.
+ */
+function periodStartAtOrAfter(period: string, effectiveFrom: string): string {
+  const first = `${period}-01`
+  return first >= effectiveFrom ? first : effectiveFrom
 }

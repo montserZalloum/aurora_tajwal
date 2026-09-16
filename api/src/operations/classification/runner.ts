@@ -441,7 +441,7 @@ export function buildClassificationRunner(
       return inTransaction(async (tx) => {
         const legalEntityId = await resolveCallerLegalEntity(tx, ctx)
         const records = await loadScopeRecords(tx, legalEntityId, selection)
-        const ruleSet = await resolveActiveRuleSet(tx, legalEntityId, `${selection.period}-01`)
+        const ruleSet = await resolveActiveRuleSet(tx, legalEntityId, ruleSetDate(selection))
         const runId = ulid()
         await insertRun(tx, {
           runId,
@@ -469,7 +469,7 @@ export function buildClassificationRunner(
     const prep = await withTransaction(async (tx) => {
       const legalEntityId = await resolveCallerLegalEntity(tx, ctx)
       const records = await loadScopeRecords(tx, legalEntityId, selection)
-      const ruleSet = await resolveActiveRuleSet(tx, legalEntityId, `${selection.period}-01`)
+      const ruleSet = await resolveActiveRuleSet(tx, legalEntityId, ruleSetDate(selection))
       const runId = ulid()
       await insertRun(tx, {
         runId,
@@ -1622,6 +1622,21 @@ export class NoActiveRuleSetError extends Error {
     super(message)
     this.name = 'NoActiveRuleSetError'
   }
+}
+
+/**
+ * The date a run resolves its rule set as of (P4-FIX-12b). A trigger that names an exact
+ * window resolves against the set EFFECTIVE ON THE WINDOW'S START, not the period's first
+ * day: a rule set activated on the 16th is effective from the 16th (activation.service.ts
+ * stamps `effective_from = today()`), and the whole-population run it opens for the current
+ * month must resolve the set that IS effective on the window it classifies. For every
+ * existing trigger the window sits inside one active set, so `fromDate` and `${period}-01`
+ * name the same set; a `fromDate` carried by a rule-activation window is the only date that
+ * resolves at all. The runner already clips the records to `fromDate`/`toDate`
+ * (`loadScopeRecords`), so the window and the rule set agree.
+ */
+function ruleSetDate(selection: RunSelection): string {
+  return selection.fromDate ?? `${selection.period}-01`
 }
 
 async function resolveActiveRuleSet(

@@ -2,6 +2,7 @@ import { DOMAIN_ERROR_CODES, DomainError } from '@tajwal/contracts'
 import { createAuditWriter } from '../../audit/index.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { today } from '../../../platform/time.js'
+import { ruleSetActivationHooks } from '../activation-hooks.js'
 import type { ActivationService, RuleSetRow, RuleSetStatus } from '../index.js'
 
 /**
@@ -212,20 +213,46 @@ export function createPgActivationService(): ActivationService {
         )
 
         // Sensitive and audited (spec §2.5): the reason travels with the event, in
-        // the same transaction as the change it justifies.
+        // the same transaction as the change it justifies. The realm travels to BOTH the
+        // classification hook and the audit event, so it is read once, before either.
         const { rows: accountRows } = await tx.query<{ realm: 'staff' | 'external' }>(
           'SELECT realm FROM user_account WHERE id = $1',
           [by],
         )
+        const realm = accountRows[0]?.realm ?? null
+
+        // P4-FIX-12b — the whole-population run a rule-set activation owes (spec §2.9,
+        // gate §3 item 8). The kernel declares the hook point and never imports
+        // `operations/*`; the classification module registers the one consumer at boot. It
+        // runs ON THIS TRANSACTION, so the supersede, the activation, every run it opens and
+        // this audit event commit together or not at all. The consumer returns the run ids
+        // it opened; they are REPORTED on the audit event rather than left silent.
+        const runIds = (
+          await ruleSetActivationHooks.run({
+            tx,
+            legalEntityId: set.legalEntityId,
+            ruleSetId,
+            ruleSetKind: set.kind,
+            effectiveFrom,
+            activatedBy: by,
+            realm,
+          })
+        ).flat()
+
         await createAuditWriter().write({
           actorId: by,
           actorRole: null,
-          realm: accountRows[0]?.realm ?? null,
+          realm,
           entityType: 'rule_set',
           entityId: ruleSetId,
           action: 'activate',
           before: { status: set.status },
-          after: { status: 'active', effective_from: effectiveFrom, activated_by: by },
+          after: {
+            status: 'active',
+            effective_from: effectiveFrom,
+            activated_by: by,
+            classification_run_ids: runIds,
+          },
           reason,
           reasonCodeId: null,
           ip: null,

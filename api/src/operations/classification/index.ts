@@ -39,7 +39,7 @@ import { buildClassificationDayService, buildPersonDayQueryService } from './day
 import { buildMidnightPhDecisionService } from './midnight-decision.service.js'
 import { buildMultiplierResolver } from './multipliers.js'
 import { buildPersonDayClassificationService } from './person-day.js'
-import { buildClassificationRunner } from './runner.js'
+import { buildClassificationRunner, type ClassificationRunnerPort } from './runner.js'
 import { buildMidnightPhSecondPass } from './second-pass-midnight-ph.js'
 import { buildClassificationSourceRegistry } from './sources/index.js'
 import {
@@ -769,14 +769,23 @@ export function createClassificationRunner(
 }
 
 /**
+ * The runner port WITH `runWithTrigger` and its trigger kinds, built on the installed lock —
+ * what the trigger dispatcher and the rule-activation hook drive. `buildClassificationRunner`
+ * returns this; the barrel's `ClassificationRunner` deliberately exposes only
+ * `run`/`reclassify`. One construction for both consumers keeps the lock process-wide
+ * (P4-FIX-12b, spec §2.9).
+ */
+export function createClassificationRunnerPort(): ClassificationRunnerPort {
+  return buildClassificationRunner({ periodLock: installedPeriodLock })
+}
+
+/**
  * T09 — the §2.9 trigger dispatcher `triggers.ts` implements against the closed union
  * above. It builds its own runner with the installed lock, so the attendance write hook
  * honours a lock a later phase installed through `setPeriodLock`.
  */
 export function createClassificationTriggerDispatcher(): ClassificationTriggerDispatcher {
-  return buildClassificationTriggerDispatcher(
-    buildClassificationRunner({ periodLock: installedPeriodLock }),
-  )
+  return buildClassificationTriggerDispatcher(createClassificationRunnerPort())
 }
 
 /**

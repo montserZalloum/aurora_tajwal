@@ -25,7 +25,6 @@ import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import type { WriteContext } from '../../platform/db/repository.js'
-import { publishEvent } from '../../platform/sse.js'
 import {
   createClassificationDayService,
   createClassificationPersonDayService,
@@ -35,6 +34,7 @@ import {
   createMidnightPhDecisionService,
   type MidnightPhDecisionWriteContext,
 } from './index.js'
+import { publishClassificationRunEvent } from './run-events.js'
 
 /**
  * `/api/classification` — the phase-4 spec §4 surface (P4-T10).
@@ -72,11 +72,12 @@ export class ClassificationController {
 
     // Published BEFORE the runner executes, so a subscriber still sees progress when a
     // later halt or defect stops the run — the bounded SSE contract cannot depend on a
-    // successful finish.
-    publishEvent({
-      type: 'classification.run.started',
-      scope_kind: query.scope,
-      scope_ref: query.ref,
+    // successful finish. The payload lives in `run-events.ts`, shared with the
+    // rule-activation hook so the two producers cannot drift (P4-FIX-12b).
+    publishClassificationRunEvent({
+      phase: 'started',
+      scopeKind: query.scope,
+      scopeRef: query.ref,
       period: query.period,
     })
 
@@ -85,11 +86,7 @@ export class ClassificationController {
     // The persisted run row is the summary source: `locked_skipped` and the halts are
     // run-row facts (0404, P4-FIX-05), never re-derived here.
     const run = await createClassificationRunsQueryService().get(scope, result.run_id)
-    publishEvent({
-      type: 'classification.run.completed',
-      run_id: result.run_id,
-      summary: run,
-    })
+    publishClassificationRunEvent({ phase: 'completed', runId: result.run_id, summary: run })
 
     return result
   }

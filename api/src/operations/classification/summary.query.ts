@@ -11,6 +11,7 @@ import {
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import { scoped } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
+import { inTransaction } from '../../platform/db/tx.js'
 
 /**
  * P4-T10 — the classification module's SERVER-SIDE reads (phase-4 spec §4).
@@ -208,39 +209,45 @@ export function buildClassificationSummaryService(): ClassificationSummaryServic
 export function buildClassificationRunsQueryService(): ClassificationRunsQueryServiceShape {
   return {
     async get(ctx: ScopeContext, runId: string): Promise<ClassificationRunRow> {
-      const statement = scoped(
-        {
-          text: `SELECT ${RUN_COLUMNS} FROM classification_run WHERE id = $1`,
-          values: [runId],
-        },
-        ctx,
-        { legal_entity: 'legal_entity_id' },
-      )
-      const { rows } = await appPool().query<RunRow>(statement.text, statement.values)
-      const row = rows[0]
-      if (!row) {
-        throw new Error(`classification_run ${runId} does not exist`)
-      }
-      return classificationRunRowSchema.parse({
-        id: row.id,
-        legal_entity_id: row.legal_entity_id,
-        scope_kind: row.scope_kind,
-        scope_ref: row.scope_ref,
-        period: row.period,
-        trigger_kind: row.trigger_kind,
-        triggered_by: row.triggered_by,
-        started_at: row.started_at,
-        finished_at: row.finished_at,
-        status: row.status,
-        rule_set_id: row.rule_set_id,
-        record_count: row.record_count,
-        changed_count: row.changed_count,
-        unchanged_count: row.unchanged_count,
-        halted_count: row.halted_count,
-        halts: row.halts,
-        queue_items_opened: row.queue_items_opened,
-        queue_items_closed: row.queue_items_closed,
-        locked_skipped: row.locked_skipped,
+      // JOINS THE AMBIENT TRANSACTION when there is one (P4-FIX-12b): the rule-activation
+      // hook reads a run it just opened back on the activation's own connection, meaning the
+      // row is uncommitted and invisible to a sibling pool connection. Outside a request the
+      // read opens its own short transaction exactly as before.
+      return inTransaction(async (tx) => {
+        const statement = scoped(
+          {
+            text: `SELECT ${RUN_COLUMNS} FROM classification_run WHERE id = $1`,
+            values: [runId],
+          },
+          ctx,
+          { legal_entity: 'legal_entity_id' },
+        )
+        const { rows } = await tx.query<RunRow>(statement.text, statement.values)
+        const row = rows[0]
+        if (!row) {
+          throw new Error(`classification_run ${runId} does not exist`)
+        }
+        return classificationRunRowSchema.parse({
+          id: row.id,
+          legal_entity_id: row.legal_entity_id,
+          scope_kind: row.scope_kind,
+          scope_ref: row.scope_ref,
+          period: row.period,
+          trigger_kind: row.trigger_kind,
+          triggered_by: row.triggered_by,
+          started_at: row.started_at,
+          finished_at: row.finished_at,
+          status: row.status,
+          rule_set_id: row.rule_set_id,
+          record_count: row.record_count,
+          changed_count: row.changed_count,
+          unchanged_count: row.unchanged_count,
+          halted_count: row.halted_count,
+          halts: row.halts,
+          queue_items_opened: row.queue_items_opened,
+          queue_items_closed: row.queue_items_closed,
+          locked_skipped: row.locked_skipped,
+        })
       })
     },
   }

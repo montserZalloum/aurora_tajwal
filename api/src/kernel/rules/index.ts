@@ -319,3 +319,11 @@ export {
   createDryRunner,
   createMonthlyEvaluator,
 } from './dry-run.factories.js'
+
+/**
+ * P4-FIX-12b — the activation hook point (spec §2.9). The kernel declares it; the
+ * classification module registers its consumer at boot; `activate()` runs it inside the
+ * activation's transaction and reports the run ids it returns.
+ */
+export { ruleSetActivationHooks } from './activation-hooks.js'
+export type { RuleSetActivationEvent } from './activation-hooks.js'
