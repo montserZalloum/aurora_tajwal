@@ -1646,6 +1646,24 @@ decision rather than a technical one. Nothing else is blocked: the other 62 spec
 either way, and the FILO importer already keeps the check-out clock (`0300`), so phase 7 inherits
 what it needs whichever way this goes.
 
+**Q-P4-2 · After a v2 rule set activates, what resolves a record dated before its `effective_from`?**
+Found while scoping P4-FIX-12b (16 Sep 2026), not by a test. Both live resolvers —
+`kernel/rules/resolver.ts`'s `loadCandidates` and the runner's `resolveActiveRuleSet` — consult
+only the system set with `status = 'active'`, and `activate()` (`dry-run/activation.service.ts`)
+marks the previous set `superseded` WITHOUT closing its `effective_to`. So the moment v2 goes
+live on the 16th, every record dated the 1st–15th resolves no set at all: `POST /classification/run`
+for that month answers 500 (`NoActiveRuleSetError`), and an attendance edit on such a record now
+classifies nothing (P4-FIX-12a's «no set ⇒ no run» rule). The P4-T14 gate review met this on the
+dev seed and P4-FIX-11 patched the SEED (window normalised to the corpus year start), not the
+resolver. AD-2 («recomputing May 2026 in 2027 uses May's rules») is honoured in phase 5 by the
+explicit `rule_snapshot_id`, and P4-FIX-12b's activation run sidesteps it by starting its window at
+`effective_from` — which is also why gate §3 item 8 on the dev seed needs a current-month record
+before the activation shows a non-empty run. The fix is date-correct resolution across active AND
+superseded sets (close `effective_to` on supersede; resolve by the window that covers the date) —
+a kernel change with every resolver caller in its blast radius, outside P4-T14's recorded repair
+scopes. Nothing in phase 4 is blocked; the owner decides whether it lands in phase 4's remaining
+work or as a phase-5 precondition.
+
 ## Carried forward (not blockers, but do not lose them)
 
 1. **`api/Dockerfile` does not exist.** `docker-compose.prod.yml`'s `build: ./api` fails until it lands. No phase-0 task owned it.
