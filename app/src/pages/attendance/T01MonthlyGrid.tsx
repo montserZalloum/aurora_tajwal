@@ -104,7 +104,13 @@ const DESKTOP_METRICS: Metrics = { DAY_W: 44, TOTALS_COL_W: 52, NAME_W: 236, cel
 const TOUCH_METRICS: Metrics = { DAY_W: 56, TOTALS_COL_W: 66, NAME_W: 210, cellH: 'h-11', cellText: 'text-sm', ROW_H: 44, GROUP_H: 40 }
 const TOUCH_BREAKPOINT = 900
 
-const MONTH_OPTIONS = [6, 7, 8] as const
+/**
+ * Every month of the year, not the three the mockup shipped (P4-FIX-16). The gate walks the
+ * seeded May 2026 Cementra witnesses (phase-4 `gate.md` §3 items 2, 3 and 5) and the picker
+ * offered June–August only — a control that hid the data the running-app check exists to
+ * show. The server accepts any `YYYY-MM`; the picker now lets the reader ask for one.
+ */
+const MONTH_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const
 const DENSITY_OPTIONS = [
   { value: 'auto' as const, label: 'تلقائي' },
   { value: 'desktop' as const, label: 'سطح مكتب' },
@@ -391,7 +397,7 @@ function DayDetailWhy({ traceId, value }: { traceId: string; value: number }) {
       >
         لماذا هذا الرقم؟
       </button>
-      {open && <WhyThisNumber value={value} kind="hours" steps={steps} />}
+      {open && <WhyThisNumber value={value} kind="hours" steps={steps} placement="above" />}
     </div>
   )
 }

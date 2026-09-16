@@ -68,7 +68,13 @@ function useNarrowViewport(maxWidth: number) {
   return narrow
 }
 
-const MONTH_OPTIONS = [6, 7, 8] as const
+/**
+ * Every month of the year, not the three the mockup shipped (P4-FIX-16). The gate walks the
+ * seeded May 2026 Cementra witnesses (phase-4 `gate.md` §3 items 2, 3 and 5) and the picker
+ * offered June–August only — a control that hid the data the running-app check exists to
+ * show. The server accepts any `YYYY-MM`; the picker now lets the reader ask for one.
+ */
+const MONTH_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const
 
 /** DS-57 — cell tint per day kind. Copied byte-identical from
  *  `packages/seed-data/src/attendance.ts` (T-1's own `KIND_TINT`, verbatim). */

@@ -17,13 +17,21 @@ export type { TraceStep, TraceStepLayer } from '@tajwal/contracts'
  * resolution trace that produced the number.
  */
 export function WhyThisNumber({
-  value, kind = 'money', steps, title = 'لماذا هذا الرقم؟', className,
+  value, kind = 'money', steps, title = 'لماذا هذا الرقم؟', className, placement = 'below',
 }: {
   value: number
   kind?: 'money' | 'hours' | 'num'
   steps: TraceStep[]
   title?: string
   className?: string
+  /**
+   * Where the popover opens. `below` (the default) hangs it under the trigger, which is right
+   * for a figure in the flow of a page. A trigger inside a panel pinned to the viewport's
+   * bottom-right corner — T-1's day detail (P4-FIX-08) — needs `above`: the phase-4 gate walk
+   * (16 Sep 2026) found the twelve steps rendered 600 px below the fold and 270 px past the
+   * right edge, present in the DOM and visible to nobody (P4-FIX-16).
+   */
+  placement?: 'below' | 'above'
 }) {
   const [open, setOpen] = useState(false)
   return (
@@ -39,7 +47,12 @@ export function WhyThisNumber({
       {open && (
         <>
           <span className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute z-50 top-5 left-0 w-[420px] bg-white border border-slate-400 rounded shadow-2xl text-right animate-zoomIn">
+          <div
+            className={cn(
+              'absolute z-50 w-[420px] bg-white border border-slate-400 rounded shadow-2xl text-right animate-zoomIn',
+              placement === 'above' ? 'bottom-5 right-0' : 'top-5 left-0',
+            )}
+          >
             <div className="bg-slate-800 text-white px-2.5 py-1.5 text-[11px] font-bold flex items-center justify-between rounded-t">
               <span>{title}</span>
               <span className="num text-[9px] text-slate-400">§4.5 · G1</span>
