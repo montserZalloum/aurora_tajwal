@@ -6,6 +6,7 @@ import {
   loadSyncClients,
   loadTravelMatrix,
 } from './estate.js'
+import { loadHistoricalWitnesses } from './historical.js'
 import { loadImportBatches } from './imports.js'
 import { loadAttendanceMonth } from './month.js'
 import { loadReviewQueue } from './queue.js'
@@ -52,6 +53,12 @@ import { loadReviewQueue } from './queue.js'
  *                            and records, so it must run after step 7.
  *   9. authorisations      — `overtime_authorization` needs its `stored_object` document
  *                            (INV-21) and a department; both exist by now.
+ *  10. historical witnesses — the May 2026 Cementra and July 2026 JPMC SOURCE rows the phase-4
+ *                            gate's manual checklist runs against (`p3/historical.ts`, T14
+ *                            repair). LAST, so a source row added for a manual scenario can
+ *                            never change what an earlier step — or the generated August
+ *                            month — wrote; it needs only phase 1's contracts and phase 2's
+ *                            roster, both of which exist the moment step 7 runs.
  *
  * Idempotent means IDENTICAL, not merely non-duplicating: `pnpm db:seed` twice leaves the
  * same rows with the same ids, and so does `pnpm db:reset && pnpm db:seed`. Nothing here
@@ -70,4 +77,5 @@ export async function seedPhase3(): Promise<void> {
   await loadAttendanceMonth()
   await loadReviewQueue()
   await loadOvertimeAuthorizations()
+  await loadHistoricalWitnesses()
 }

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { seedAll } from '../../../db/seed/index.js'
+import { seedId } from '../../../db/seed/ids.js'
 import { WITNESS_KEYS, witnessPersonId } from '../../../db/seed/p1/witnesses.js'
 import { ownerPool } from '../../setup.js'
 
@@ -378,5 +379,59 @@ describe('P4 · the dev seed carries the historical May/July gate witnesses', ()
       Number(row?.classification_items),
       'seeded classification queue items — the run must open them',
     ).toBe(0)
+  })
+
+  it('the window normalisation is audited exactly once, continuous with the activation', async () => {
+    const systemSetId = seedId('rule_set', 'system-v1')
+
+    const normalisations = async () =>
+      (
+        await ownerPool().query<{
+          actor_id: string | null
+          after_effective_from: string | null
+          after_effective_to: string | null
+          before_effective_from: string | null
+        }>(
+          `SELECT actor_id,
+                  after->>'effective_from' AS after_effective_from,
+                  after->>'effective_to' AS after_effective_to,
+                  before->>'effective_from' AS before_effective_from
+             FROM audit_event
+            WHERE entity_type = 'rule_set' AND entity_id = $1 AND action = 'update'`,
+          [systemSetId],
+        )
+      ).rows
+
+    const updates = await normalisations()
+    expect(
+      updates,
+      'the seeded window normalisation was not audited exactly once — the trail and the row disagree',
+    ).toHaveLength(1)
+    const update = updates[0]
+    expect(update?.actor_id, 'the normalisation was not attributed to the reserved `system` actor').toBe('system')
+    expect(update?.after_effective_from).toBe('2026-01-01')
+    expect(update?.after_effective_to, 'the normalised window is not open-ended').toBeNull()
+
+    const { rows: activations } = await ownerPool().query<{ after_effective_from: string | null }>(
+      `SELECT after->>'effective_from' AS after_effective_from
+         FROM audit_event
+        WHERE entity_type = 'rule_set' AND entity_id = $1 AND action = 'activate'`,
+      [systemSetId],
+    )
+    expect(
+      activations,
+      'the system set carries no activation event to be continuous with',
+    ).toHaveLength(1)
+    expect(
+      update?.before_effective_from,
+      "the normalisation's before is not the activation's after — the audit trail is discontinuous",
+    ).toBe(activations[0]?.after_effective_from)
+
+    // The early-return path a second seed takes must not re-audit a write it did not perform.
+    await seedAll()
+    expect(
+      await normalisations(),
+      'a second seed re-audited a normalisation it did not perform — the no-op is not audited',
+    ).toHaveLength(1)
   })
 })

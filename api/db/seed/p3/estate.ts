@@ -447,28 +447,28 @@ export async function loadSyncClients(): Promise<void> {
 // --------------------------------------------------------------- loadAttendanceSettings()
 
 /**
- * The overtime gate's go-live date (PD-13, migration 0303) — **1 August 2026, and not
- * `gate.md` §2's stated 2026-09-01** (PD-125, recorded as a §2a correction rather than
- * edited in place).
+ * The overtime gate's go-live date (PD-13, migration 0303) — **1 January 2026, the corpus
+ * year start**, and not `gate.md` §2's stated 2026-09-01 (PD-125, recorded as a §2a
+ * correction rather than edited in place).
  *
- * `gate.md`'s requirement for `gate-from-date.spec.ts` is that a July `entry_date`
- * resolves `not_required` / `pre_gate_date` and a September one `required`. Both hold
- * for either date — July is before 1 August and September is after it — so the row's
- * own two cases can still be written verbatim.
+ * The gate must be ON or before the FIRST day the seeded database has records for, or
+ * FR-ATT-6 is switched off exactly where somebody would look for it — step 1 of
+ * `seedPhase3()` disabling what step 9 seeds. `gates/p3/seed-idempotent.spec.ts` asserts
+ * `ot_authorization_gate_from <= min(attendance_record.entry_date)` over the SEEDED estate.
  *
- * What does NOT hold for 2026-09-01 is the demo. `CURRENT_PERIOD` is آب 2026: the
- * seeded month, every punch, every pair, every record, and the month T-1 opens on. A
- * gate on 1 September puts **every day the demo has data before it**, so FR-ATT-6 is
- * switched off exactly where somebody would look for it, and the eight authorisations
- * seeded nine steps later demonstrate a control that is inert for all of them — step 1
- * of `seedPhase3()` disabling what step 9 seeds. One month back is the smallest change
- * that leaves the gate's own assertions true and puts the control where the data is.
+ * The generated month is آب 2026, but phase 3 now also seeds the phase-4 gate's historical
+ * witness rows — May 2026 Cementra and July 2026 JPMC (`p3/historical.ts`, the P4-T14
+ * repair) — so the earliest record is 2026-05-24 and the go-live has to cover May too. The
+ * corpus year start is the honest floor: it is the same date the system rule set's own
+ * effective window is normalised to (`system-rule-set.ts`'s `SYSTEM_EFFECTIVE_FROM`), and
+ * it is before every record any phase seeds, so the invariant holds for the whole demo
+ * window rather than only for August.
  *
  * It stays a LITERAL rather than `CURRENT_PERIOD`-derived arithmetic: the gate is a
  * go-live decision, not a rolling offset, and "current period − 0 months" would move
  * it silently every time the seeded period does.
  */
-const OT_AUTHORIZATION_GATE_FROM = '2026-08-01'
+const OT_AUTHORIZATION_GATE_FROM = '2026-01-01'
 
 /** §7.2's default window, restated explicitly rather than left to ride 0305's column
  *  default — so a reader of this seed sees the decision, not an absence of one. */

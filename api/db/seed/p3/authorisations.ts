@@ -47,11 +47,12 @@ import { placeholderSha256, placeholderSizeBytes } from './placeholders.js'
  * example of it — and `OTA-2602`'s `authorised_at` (2026-07-02) landed AFTER its own `to_date`
  * (2026-06-30). Both now carry real windows inside the demo period instead (see `buildPlans()`).
  *
- * THE GATE MOVED (PD-125): `ot_authorization_gate_from` is `2026-08-01`, not the `2026-09-01`
- * this loader was written against — so every authorisation below whose own window starts at or
- * after 1 August now demonstrates a LIVE control, not an inert one sitting entirely pre-gate.
- * Seven of the eight do; `OTA-2607` (revoked) is the one deliberately historical, pre-gate
- * example — see its own entry.
+ * THE GATE MOVED TWICE. PD-125 dropped it to `2026-08-01`; the P4-T14 repair then moved it to
+ * `2026-01-01` (the corpus year start) because the seed now also carries May/July historical
+ * witness rows (`p3/estate.ts`'s `OT_AUTHORIZATION_GATE_FROM`). With the gate at the year
+ * start EVERY authorisation below — `OTA-2607` (July) included — sits inside the control, so
+ * the loader demonstrates one revoked grant (its own story) rather than a pre-gate example;
+ * the pre-gate behaviour itself is owned by `gate-from-date.spec.ts`, which sets its own date.
  *
  * `reason_code_id` HAS NO GOOD ANSWER HERE, AND RC-03 IS THE LEAST-BAD ONE. `REASON_CODES`
  * (`packages/seed-data/src/core.ts`, RC-01..RC-10) is entirely `تعديل دوام` / `تسوية` /
@@ -312,9 +313,9 @@ function buildPlans(): AuthPlan[] {
     },
     // 8. person_period — Attarat, REVOKED. A real document exists (INV-21 leaves no other
     //    option); the grant itself was withdrawn after the fact — see header on why this
-    //    replaces the prototype's `document: false` OTA-2607. Deliberately the one
-    //    PRE-GATE row (July, before the 1 August control) — a historical example the gate
-    //    was never meant to reach, not a control demonstration.
+    //    replaces the prototype's `document: false` OTA-2607. The one deliberately
+    //    HISTORICAL row (a July window): with the gate at the 2026 year start it is inside
+    //    the control, so its story is the revocation itself, not a pre-gate exemption.
     {
       code: 'OTA-2607',
       scopeKind: 'person_period',
