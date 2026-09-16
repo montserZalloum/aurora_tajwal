@@ -72,8 +72,14 @@ export async function handleClassificationRunJob(
  * Registers the classification-run queue and its worker on an already-started
  * `PgBoss`. Deliberately not invoked in this tree — constructing and starting the
  * process-wide instance is an application-bootstrap concern, exactly as
- * `registerPartitionMaintenance` documents. Any later phase that has a real
- * `PeriodLock` supplies its runner here.
+ * `registerPartitionMaintenance` documents.
+ *
+ * A later phase that has a real `PeriodLock` installs it process-wide with
+ * `setPeriodLock` (`index.ts`), which is what the zero-argument
+ * `createClassificationRunner()`, the trigger dispatcher and the attendance write hook then
+ * use. This worker still takes an explicit runner, so a bootstrap that wants that same
+ * installed lock passes `createClassificationRunner()`; the phase-4 honest default stays
+ * `NeverLocked`.
  */
 export async function registerClassificationRunJob(
   boss: PgBoss,

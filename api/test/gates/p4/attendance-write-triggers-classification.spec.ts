@@ -1,0 +1,793 @@
+import { SCOPE_LEVELS } from '@tajwal/contracts'
+import type { Agent } from 'supertest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { seedRuleTemplates, templateId } from '../../../db/seed/templates.js'
+import {
+  applyOfflineAdjustment,
+  applyOfflineManualEntry,
+} from '../../../src/operations/attendance/index.js'
+import {
+  setPeriodLock,
+  type PeriodLock,
+} from '../../../src/operations/classification/index.js'
+import type { WriteContext } from '../../../src/platform/db/repository.js'
+import { withTransaction } from '../../../src/platform/db/tx.js'
+import {
+  activateSeededRuleSet,
+  seedDraftRuleSet,
+  seedReasonCode,
+} from '../../fixtures/p0/index.js'
+import {
+  defaultLegalEntityId,
+  seedContractFixture,
+  seedLookupsFixture,
+  seedOrgFixture,
+  seedPersonFixture,
+} from '../../fixtures/p1/index.js'
+import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
+import {
+  seedAttendanceRecordFixture,
+  seedAttendanceRuleLayer,
+  seedReferenceSliceFixture,
+} from '../../fixtures/p3/index.js'
+import { ownerPool } from '../../setup.js'
+import { createTestApp, type TestApp } from '../../support/app.js'
+
+/**
+ * `P4-FIX-12a` — the phase-4 spec §2.9 attendance trigger is a SUBSCRIPTION that
+ * production never calls. `createClassificationTriggerDispatcher()` exists and
+ * `gates/p4/reclassify-triggers-idempotent.spec.ts` proves that CALLING it reclassifies a
+ * record, but nothing in `api/src` calls `.dispatch(` — the phase-3 writers
+ * (`grid/manual-entry.service.ts`, `grid/paste.service.ts`,
+ * `offline/offline-capture.ts`) write the record and return. The 15 Sep 2026 gate review
+ * (`docs/handoffs/2026-09-15-p4-t14-gate.md`, repair scope 6) names this: «a callable
+ * dispatcher or unregistered worker is not evidence of automatic execution».
+ *
+ * This file pins the BEHAVIOUR the implementation must meet, not a mechanism. After any
+ * attendance write succeeds:
+ *
+ *   1. the record carries a CURRENT `day_classification` row, and a `classification_run`
+ *      with `trigger_kind = 'attendance_change'`, `scope_kind = 'record'`,
+ *      `scope_ref = <the record id>`, `triggered_by = <the writing actor>`, status
+ *      `complete` and `record_count = 1` — committed with the write (spec §2.9,
+ *      «synchronous»);
+ *   2. a second, identical adjustment opens a run whose counters report
+ *      `unchanged_count = 1` and writes NO new `resolution_trace` (the `input_hash`
+ *      idempotency, gate.md §2);
+ *   3. classification NEVER refuses the write — a halting subject (3a), a date with no
+ *      effective active system rule set (3b) and a locked contract-day (3c) all leave the
+ *      write succeeding, and the run row (when one exists) reports the outcome.
+ *
+ * ## Where the red comes from
+ *
+ * Every `it()` below drives a REAL writer today and asserts the FUTURE classification
+ * artefacts. On the current tree the write succeeds but no `classification_run` /
+ * `day_classification` row appears, so the first assertion that reads for one fails with
+ * this file's own message («… did not dispatch the classification trigger …») — never a
+ * fixture or HTTP error. The one deliberate positive CONTROL (3b) is inside its own `it`
+ * for the same reason: a negative «no run» is vacuously true while the feature is absent,
+ * so the control makes the case red for the right reason.
+ *
+ * ## Seams (see the report)
+ *
+ * - **3c (lock)** uses the classification module's PROCESS-LEVEL seam, `setPeriodLock(lock)`
+ *   (exported from `operations/classification/index.ts`): the phase-5 `accounting_period`
+ *   lock is installed the same way into the production runner (`run.job.ts`'s «a later phase
+ *   supplies its runner here»), and `createClassificationRunner()`'s default period lock is
+ *   the installed one (`NeverLocked` until installed). The case installs `AlwaysLocked`,
+ *   drives the REAL HTTP `PUT /attendance/{id}` like the first `it`, and restores the
+ *   previous lock in `finally` — the attendance module never learns classification's
+ *   `PeriodLock`. **`setPeriodLock` does not exist yet, so `pnpm typecheck` is RED on this
+ *   one import until P4-FIX-12a lands** — accepted for this file only.
+ * - **Offline replay** is driven through the exported shared writers
+ *   `applyOfflineManualEntry` / `applyOfflineAdjustment` inside `withTransaction`, per the
+ *   task's stated fallback: they are the single seam both channels (`grid/manual-entry
+ *   .service.ts` online, `surfaces/sync` offline) build on (PD-180), so a trigger wired
+ *   there covers the offline sync path without this file reproducing the sync fixtures.
+ */
+
+const PERIOD = '2026-05'
+const DATE = '2026-05-14'
+const MANUAL_DATE = '2026-05-15'
+const PASTE_DATE = '2026-05-16'
+const OUT_OF_ROSTER_DATE = '2026-05-20'
+/** Before `EFFECTIVE_FROM`, so no active system set resolves for this day (3b). */
+const PRE_EFFECTIVE_DATE = '2026-02-14'
+const EFFECTIVE_FROM = '2026-03-01'
+
+const HOUR = 3600
+
+type World = {
+  legalEntityId: string
+  personId: string
+  contractId: string
+  siteId: string
+  departmentId: string
+}
+
+type RunRow = {
+  id: string
+  scope_kind: string
+  scope_ref: string
+  trigger_kind: string
+  triggered_by: string | null
+  status: string
+  record_count: number
+  changed_count: number
+  unchanged_count: number
+  halted_count: number
+  locked_skipped: number
+  halts: unknown[]
+}
+
+async function runsForRecord(recordId: string): Promise<RunRow[]> {
+  const { rows } = await ownerPool().query<RunRow>(
+    `SELECT id, scope_kind, scope_ref, trigger_kind, triggered_by, status, record_count,
+            changed_count, unchanged_count, halted_count, locked_skipped, halts
+       FROM classification_run
+      WHERE scope_ref = $1 AND trigger_kind = 'attendance_change'
+      ORDER BY started_at, id`,
+    [recordId],
+  )
+  return rows
+}
+
+async function dayRowsForRecord(recordId: string): Promise<number> {
+  const { rows } = await ownerPool().query<{ n: string }>(
+    `SELECT count(*)::text AS n FROM day_classification WHERE attendance_record_id = $1`,
+    [recordId],
+  )
+  return Number(rows[0]?.n ?? '0')
+}
+
+async function traceCount(): Promise<number> {
+  const { rows } = await ownerPool().query<{ n: string }>(
+    `SELECT count(*)::text AS n FROM resolution_trace`,
+  )
+  return Number(rows[0]?.n ?? '0')
+}
+
+/** The shared assertion for the §2.9 single-record contract (behaviour 1). */
+async function expectWrittenRecordClassified(recordId: string, actorId: string): Promise<void> {
+  const runs = await runsForRecord(recordId)
+  expect(
+    runs.length,
+    `no classification_run with trigger_kind='attendance_change' and scope_ref=${recordId} — ` +
+      'the attendance write did not dispatch the classification trigger (P4-FIX-12a)',
+  ).toBe(1)
+  const run = runs[0]!
+  expect(run.scope_kind, 'the single-record trigger must open a record-scoped run').toBe('record')
+  expect(run.scope_ref, 'the run must name the written record').toBe(recordId)
+  expect(run.trigger_kind, 'the write/adjust trigger is attendance_change').toBe('attendance_change')
+  expect(
+    run.triggered_by,
+    'the run actor must be the writing session user, never system (spec §2.9)',
+  ).toBe(actorId)
+  expect(run.status, 'the synchronous single-record run must complete with the write').toBe('complete')
+  expect(run.record_count, 'a single-record run processes exactly one record').toBe(1)
+  expect(
+    await dayRowsForRecord(recordId),
+    'the written record has no CURRENT day_classification row — classification did not run',
+  ).toBe(1)
+}
+
+/** The world every HTTP case starts from: a covered contract and the shipped rule layer. */
+async function seedWorld(): Promise<World> {
+  await seedAttendanceRuleLayer()
+  // PD-148: `rule_set` is truncated per test, but the activation service stamps
+  // `effective_from = today()`; the fixtures used across phase 4 backdate the active system
+  // set so the seeded entry dates resolve (the runner's `resolveActiveRuleSet` filters by date).
+  await ownerPool().query(
+    `UPDATE rule_set SET effective_from = $1 WHERE kind = 'system' AND status = 'active'`,
+    [EFFECTIVE_FROM],
+  )
+
+  const org = await seedOrgFixture()
+  const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
+  const person = await seedPersonFixture({ n: 1 })
+  const contract = await seedContractFixture({
+    n: 1,
+    personId: person.id,
+    siteId: org.siteId,
+    departmentId: org.openDepartmentId,
+    jobTitleId: lookups.jobTitleIds[0],
+    gradeId: lookups.gradeIds[0],
+  })
+  await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8 })
+
+  return {
+    legalEntityId: await defaultLegalEntityId(),
+    personId: person.id,
+    contractId: contract.id,
+    siteId: org.siteId,
+    departmentId: org.openDepartmentId,
+  }
+}
+
+/** A second person + contract on the SAME site, deliberately with no roster cover so the
+ *  record lands `out_of_roster` and the accept route has something to accept. The catalogue is
+ *  left to `seedContractFixture` (it seeds its own when no job title is named). */
+async function seedUncoveredContract(world: World): Promise<{ contractId: string }> {
+  const person = await seedPersonFixture({ n: 2 })
+  const contract = await seedContractFixture({
+    n: 2,
+    personId: person.id,
+    siteId: world.siteId,
+    departmentId: world.departmentId,
+  })
+  return { contractId: contract.id }
+}
+
+class AlwaysLocked implements PeriodLock {
+  isLocked(_contractId: string, _entryDate: string): Promise<boolean> {
+    return Promise.resolve(true)
+  }
+}
+
+const READ_CTX: WriteContext = {
+  actorId: 'p4-fix12a-offline',
+  actorRole: 'staff',
+  realm: 'staff',
+  requestId: 'p4-fix12a-offline',
+}
+
+describe('attendance writes trigger a synchronous attendance_change classification run (P4-FIX-12a)', () => {
+  let app: TestApp
+
+  beforeAll(async () => {
+    app = await createTestApp()
+  })
+
+  afterAll(async () => {
+    await app?.close()
+  })
+
+  it('PUT /attendance/{id} (an adjustment) commits a completed record-scoped attendance_change run with the write', async () => {
+    const world = await seedWorld()
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FIX12AADJ' })
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: world.contractId,
+      departmentId: world.departmentId,
+      entryDate: DATE,
+      deviceSeconds: 10 * HOUR,
+      payableSeconds: 10 * HOUR,
+    })
+    const { agent, userAccountId } = await app.asStaff()
+
+    const response = await (agent as Agent)
+      .put(`/api/attendance/${record.id}`)
+      .send({
+        kind: 'correction',
+        to_seconds: { seconds: 9 * HOUR },
+        reason_code_id: reasonCodeId,
+        expected_version: record.version,
+      })
+    expect(
+      response.status,
+      `PUT /api/attendance/{id} failed before classification could run: ${response.text}`,
+    ).toBe(200)
+
+    await expectWrittenRecordClassified(record.id, userAccountId)
+
+    // Same-transaction pin: an adjustment the route REFUSES writes no run either. A
+    // classification call living in its own transaction would leave a run behind here.
+    const refused = await (agent as Agent)
+      .put(`/api/attendance/${record.id}`)
+      .send({
+        kind: 'correction',
+        to_seconds: { seconds: 8 * HOUR },
+        reason_code_id: reasonCodeId,
+        expected_version: record.version + 999,
+      })
+    expect(refused.status, 'a stale version must still be a 409, before classification').toBe(409)
+    expect(
+      (await runsForRecord(record.id)).length,
+      'a refused write must not leave a classification_run behind — the write and its run commit together',
+    ).toBe(1)
+  })
+
+  it('POST /attendance/manual commits a completed record-scoped attendance_change run with the created record', async () => {
+    const world = await seedWorld()
+    const { agent, userAccountId } = await app.asStaff()
+
+    const response = await (agent as Agent)
+      .post('/api/attendance/manual')
+      .send({
+        contract_id: world.contractId,
+        entry_date: MANUAL_DATE,
+        seconds: { seconds: 8 * HOUR },
+      })
+    expect(
+      response.status,
+      `POST /api/attendance/manual failed before classification could run: ${response.text}`,
+    ).toBe(201)
+    const recordId = (response.body as { record?: { id?: string } }).record?.id
+    expect(typeof recordId, 'the manual-entry response must name the created record').toBe('string')
+    if (typeof recordId !== 'string') return
+
+    await expectWrittenRecordClassified(recordId, userAccountId)
+  })
+
+  it('POST /attendance/{id}/accept-out-of-roster commits a completed record-scoped attendance_change run', async () => {
+    const world = await seedWorld()
+    const uncovered = await seedUncoveredContract(world)
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: uncovered.contractId,
+      departmentId: world.departmentId,
+      entryDate: OUT_OF_ROSTER_DATE,
+      deviceSeconds: 8 * HOUR,
+      payableSeconds: 8 * HOUR,
+    })
+    expect(
+      record.outOfRoster,
+      'fixture precondition: the uncovered contract-day must be out_of_roster for the accept route to apply',
+    ).toBe(true)
+    const { agent, userAccountId } = await app.asStaff()
+
+    const response = await (agent as Agent)
+      .post(`/api/attendance/${record.id}/accept-out-of-roster`)
+      .send({ note: 'قبول يوم خارج الروستر — P4-FIX-12a' })
+    expect(
+      response.status,
+      `POST /api/attendance/{id}/accept-out-of-roster failed before classification could run: ${response.text}`,
+    ).toBe(200)
+
+    await expectWrittenRecordClassified(record.id, userAccountId)
+  })
+
+  it('POST /attendance/paste/{diff_id}/apply commits a completed record-scoped attendance_change run for the cell it writes', async () => {
+    const world = await seedWorld()
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: world.contractId,
+      departmentId: world.departmentId,
+      entryDate: PASTE_DATE,
+      deviceSeconds: 10 * HOUR,
+      payableSeconds: 10 * HOUR,
+    })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FIX12APASTE' })
+    const { agent, userAccountId } = await app.asStaff()
+
+    const preview = await (agent as Agent).post('/api/attendance/paste').send({
+      department: world.departmentId,
+      period: PERIOD,
+      anchor: { employment_contract_id: world.contractId, day: Number(PASTE_DATE.slice(-2)) },
+      // 8 h over a 10 h device day is a CORRECTION (not a discretion), so no grace ceiling is
+      // resolved and the write's own rule set is the only thing in play.
+      block: [['8']],
+      exceptions_only: false,
+    })
+    expect(preview.status, `POST /api/attendance/paste failed: ${preview.text}`).toBe(200)
+    const diff = preview.body as { diff_id: string; totals: { change: number } }
+    expect(diff.totals.change, 'the pasted cell must be the one change row').toBe(1)
+
+    const applied = await (agent as Agent)
+      .post(`/api/attendance/paste/${diff.diff_id}/apply`)
+      .send({ reason_code_id: reasonCodeId, note: 'لصق — P4-FIX-12a', expected_change_count: 1 })
+    expect(applied.status, `POST /api/attendance/paste/{diff_id}/apply failed: ${applied.text}`).toBe(200)
+    const appliedRecordId = (applied.body as { rows?: { record_id?: string }[] }).rows?.[0]?.record_id
+    expect(appliedRecordId, 'the apply response must name the record it wrote').toBe(record.id)
+    if (typeof appliedRecordId !== 'string') return
+
+    await expectWrittenRecordClassified(appliedRecordId, userAccountId)
+  })
+
+  it('an offline-sync manual-entry / adjustment replay commits completed attendance_change runs', async () => {
+    const world = await seedWorld()
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FIX12AOFF' })
+    // `attendance_record.reference_slice_id` has a foreign key, so the replay names a REAL
+    // slice (the fixture also ensures the tablet it was issued to).
+    const slice = await seedReferenceSliceFixture({
+      siteId: world.siteId,
+      departmentId: world.departmentId,
+      issuedTo: 'DEV-FIX12A',
+      generatedAt: `${MANUAL_DATE}T07:00:00+03:00`,
+      coversFrom: `${PERIOD}-01`,
+      coversTo: `${PERIOD}-31`,
+      employeeCount: 1,
+    })
+    const offline = {
+      channel: 'offline' as const,
+      deviceClientId: slice.issuedTo ?? 'DEV-FIX12A',
+      legalEntityId: world.legalEntityId,
+      referenceSliceId: slice.id,
+      capturedAt: `${MANUAL_DATE}T08:00:00+03:00`,
+      staleReference: false,
+    }
+
+    const created = await withTransaction(() =>
+      // The writer function itself joins `withTransaction`'s ambient transaction via
+      // `inTransaction`, so the replay and its classification commit together.
+      applyOfflineManualEntry(
+        {
+          contract_id: world.contractId,
+          entry_date: MANUAL_DATE,
+          seconds: { seconds: 8 * HOUR },
+          accepted_suggestion: false,
+          suggested_seconds: null,
+          reason_code_id: null,
+          note: null,
+        },
+        offline,
+        READ_CTX,
+      ),
+    )
+    expect(typeof created.recordId, 'the offline replay must return the record it wrote').toBe('string')
+    await expectWrittenRecordClassified(created.recordId, READ_CTX.actorId)
+
+    const adjusted = await withTransaction(() =>
+      applyOfflineAdjustment(
+        created.recordId,
+        {
+          kind: 'correction',
+          in_at: '08:00',
+          out_at: '16:00',
+          reason_code_id: reasonCodeId,
+          note: 'تصحيح من الميدان — P4-FIX-12a',
+          override_id: null,
+          expected_version: 1,
+        },
+        offline,
+        READ_CTX,
+      ),
+    )
+    expect(adjusted.recordId, 'the offline adjustment must name the record it moved').toBe(
+      created.recordId,
+    )
+    const runs = await runsForRecord(created.recordId)
+    expect(
+      runs.length,
+      'the offline adjustment is a second attendance_change trigger — it must open a second run',
+    ).toBe(2)
+    expect(
+      runs[1]?.scope_ref,
+      'the adjustment run must name the record it reclassified',
+    ).toBe(created.recordId)
+  })
+
+  it('a second identical adjustment opens a run reporting unchanged_count = 1 and writes no new resolution_trace', async () => {
+    const world = await seedWorld()
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FIX12AIDEM' })
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: world.contractId,
+      departmentId: world.departmentId,
+      entryDate: DATE,
+      deviceSeconds: 10 * HOUR,
+      payableSeconds: 10 * HOUR,
+    })
+    const { agent } = await app.asStaff()
+    const body = {
+      kind: 'correction',
+      to_seconds: { seconds: 9 * HOUR },
+      reason_code_id: reasonCodeId,
+      expected_version: record.version,
+    }
+
+    const first = await (agent as Agent).put(`/api/attendance/${record.id}`).send(body)
+    expect(first.status, `the first adjustment must succeed: ${first.text}`).toBe(200)
+    const traceAfterFirst = await traceCount()
+    expect(
+      (await runsForRecord(record.id)).length,
+      'the first adjustment did not open an attendance_change run (P4-FIX-12a)',
+    ).toBe(1)
+
+    // Identical input: `to_seconds` does not move `version` (PD-156), so the same stale-guard
+    // value is still current and the classification input hash is unchanged.
+    const second = await (agent as Agent).put(`/api/attendance/${record.id}`).send(body)
+    expect(second.status, `the second adjustment must still succeed: ${second.text}`).toBe(200)
+
+    const runs = await runsForRecord(record.id)
+    expect(
+      runs.length,
+      'the second adjustment must open its OWN run even when the classification is unchanged',
+    ).toBe(2)
+    expect(
+      runs[1]?.unchanged_count,
+      'an equal input_hash is counted as unchanged (spec §2.9, gate.md §2)',
+    ).toBe(1)
+    expect(runs[1]?.changed_count, 'an unchanged reclassification changes nothing').toBe(0)
+    expect(
+      await traceCount(),
+      'an equal input_hash writes NO new resolution_trace (append-only, spec §2.9)',
+    ).toBe(traceAfterFirst)
+  })
+
+  it('a halting subject never refuses the write: the run reports halted_count = 1 with both rule ids', async () => {
+    const world = await seedHaltWorld()
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FIX12AHALT' })
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: world.contractId,
+      departmentId: world.departmentId,
+      entryDate: DATE,
+      deviceSeconds: 10 * HOUR,
+      payableSeconds: 10 * HOUR,
+    })
+    const { agent, userAccountId } = await app.asStaff()
+
+    const response = await (agent as Agent)
+      .put(`/api/attendance/${record.id}`)
+      .send({
+        kind: 'correction',
+        to_seconds: { seconds: 9 * HOUR },
+        reason_code_id: reasonCodeId,
+        expected_version: record.version,
+      })
+    expect(
+      response.status,
+      `a subject halt must never refuse the attendance write (spec §2.9) — got ${response.status}: ${response.text}`,
+    ).toBe(200)
+
+    const persisted = await ownerPool().query<{ n: string }>(
+      'SELECT count(*)::text AS n FROM attendance_record WHERE id = $1',
+      [record.id],
+    )
+    expect(persisted.rows[0]?.n, 'the halted classification must still leave the record persisted').toBe(
+      '1',
+    )
+
+    const runs = await runsForRecord(record.id)
+    expect(
+      runs.length,
+      'a subject halt is recorded as a classification_run row, not an error (P4-FIX-12a)',
+    ).toBe(1)
+    const run = runs[0]!
+    expect(run.status, 'a halt halts the subject, never the run').toBe('complete')
+    expect(run.halted_count, 'the halt is reported on the run').toBe(1)
+    const halts = run.halts as Array<{ subject?: string; code?: string; rules?: string[] }>
+    expect(Array.isArray(halts) && halts.length, 'the run must carry its halt record').toBe(1)
+    const halt = halts[0]
+    expect(halt?.subject, 'the halted subject is the writer’s person').toBe(world.personId)
+    expect((halt?.rules ?? []).toSorted(), 'the ambiguity names BOTH tied rule ids').toEqual(
+      [TIE_OT_A, TIE_OT_B].toSorted(),
+    )
+    expect(run.triggered_by, 'the halt run still carries the session actor').toBe(userAccountId)
+  })
+
+  it('a date with no effective active system rule set writes the record and opens NO run (positive control first)', async () => {
+    const world = await seedWorld()
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FIX12ANOSET' })
+    const { agent, userAccountId } = await app.asStaff()
+
+    // POSITIVE CONTROL — the same world and rule layer DO classify a date inside the active
+    // window. This makes the case red on a tree where no write triggers classification at all,
+    // instead of the absence assertion below passing vacuously.
+    const effective = await seedAttendanceRecordFixture({
+      employmentContractId: world.contractId,
+      departmentId: world.departmentId,
+      entryDate: DATE,
+      deviceSeconds: 10 * HOUR,
+      payableSeconds: 10 * HOUR,
+    })
+    const effectiveWrite = await (agent as Agent)
+      .put(`/api/attendance/${effective.id}`)
+      .send({
+        kind: 'correction',
+        to_seconds: { seconds: 9 * HOUR },
+        reason_code_id: reasonCodeId,
+        expected_version: effective.version,
+      })
+    expect(effectiveWrite.status, `the control write must succeed: ${effectiveWrite.text}`).toBe(200)
+    await expectWrittenRecordClassified(effective.id, userAccountId)
+
+    // THE CASE — 2026-02-14 precedes EFFECTIVE_FROM, so `resolveActiveRuleSet` finds no
+    // effective system set. A run cannot exist without a `rule_set_id`, so the write must
+    // succeed with no run and no day row (spec §2.9).
+    const nothing = await seedAttendanceRecordFixture({
+      employmentContractId: world.contractId,
+      departmentId: world.departmentId,
+      entryDate: PRE_EFFECTIVE_DATE,
+      deviceSeconds: 10 * HOUR,
+      payableSeconds: 10 * HOUR,
+    })
+    const earlyWrite = await (agent as Agent)
+      .put(`/api/attendance/${nothing.id}`)
+      .send({
+        kind: 'correction',
+        to_seconds: { seconds: 9 * HOUR },
+        reason_code_id: reasonCodeId,
+        expected_version: nothing.version,
+      })
+    expect(
+      earlyWrite.status,
+      `a write outside the active rule set must still succeed — got ${earlyWrite.status}: ${earlyWrite.text}`,
+    ).toBe(200)
+    expect(
+      (await runsForRecord(nothing.id)).length,
+      'no effective rule set ⇒ no classification_run can exist (rule_set_id is NOT NULL)',
+    ).toBe(0)
+    expect(
+      await dayRowsForRecord(nothing.id),
+      'no effective rule set ⇒ no day_classification row is written',
+    ).toBe(0)
+  })
+
+  it('a locked contract-day still answers the HTTP write and reports locked_skipped = 1 with no day_classification', async () => {
+    const world = await seedWorld()
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FIX12ALOCK' })
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: world.contractId,
+      departmentId: world.departmentId,
+      entryDate: DATE,
+      deviceSeconds: 10 * HOUR,
+      payableSeconds: 10 * HOUR,
+    })
+    const { agent, userAccountId } = await app.asStaff()
+
+    // SEAM (see the file header): the lock is installed PROCESS-WIDE in the classification
+    // module — exactly how phase 5 installs its `accounting_period` lock into the production
+    // runner — so the REAL HTTP route exercises it, and the attendance module never learns
+    // classification's `PeriodLock`. `setPeriodLock` does not exist yet: typecheck is RED on
+    // this one import until P4-FIX-12a lands.
+    const previous = setPeriodLock(new AlwaysLocked())
+    try {
+      const response = await (agent as Agent).put(`/api/attendance/${record.id}`).send({
+        kind: 'correction',
+        to_seconds: { seconds: 9 * HOUR },
+        reason_code_id: reasonCodeId,
+        expected_version: record.version,
+      })
+      expect(
+        response.status,
+        `a locked period must not refuse the HTTP attendance write (spec §2.9) — got ${response.status}: ${response.text}`,
+      ).toBe(200)
+
+      const persisted = await ownerPool().query<{ n: string }>(
+        'SELECT count(*)::text AS n FROM attendance_record WHERE id = $1',
+        [record.id],
+      )
+      expect(persisted.rows[0]?.n, 'the write must persist the adjusted record').toBe('1')
+
+      const runs = await runsForRecord(record.id)
+      expect(
+        runs.length,
+        'a locked contract-day is reported ON a classification_run row, never by refusing the write',
+      ).toBe(1)
+      expect(runs[0]?.scope_kind, 'the lock report is the same record-scoped run').toBe('record')
+      expect(runs[0]?.triggered_by, 'the locked run still carries the session actor').toBe(userAccountId)
+      expect(runs[0]?.locked_skipped, 'the run reports the locked skip (spec §2.9/§4)').toBe(1)
+      expect(
+        await dayRowsForRecord(record.id),
+        'a locked contract-day is not reclassified — no day_classification row',
+      ).toBe(0)
+    } finally {
+      setPeriodLock(previous)
+    }
+  })
+})
+
+// ─────────────────────────────────────────────────────────── the halt world (3a)
+
+const TIE_OT_A = 'RULE-P4-FIX12A-OT-A'
+const TIE_OT_B = 'RULE-P4-FIX12A-OT-B'
+
+/**
+ * A world whose one subject has a REAL `ot_rule` ambiguity: two person-scope rules at the
+ * same priority both match, so the resolver raises `AmbiguousRuleResolution` and the runner
+ * halts the subject. `gates/p4/run-halts.spec.ts` builds the same ambiguity; this version
+ * seeds one covered contract and the record the HTTP PUT adjusts.
+ */
+async function seedHaltWorld(): Promise<World> {
+  await seedRuleTemplates()
+  const legalEntityTarget = {
+    all: [{ attr: 'legal_entity' as const, op: 'eq' as const, value: 'TAJWAL' }],
+  }
+  const org = await seedOrgFixture()
+  const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
+  const person = await seedPersonFixture({ n: 1, nameAr: 'صاحب قاعدة متعارضة P4-FIX-12A' })
+  const contract = await seedContractFixture({
+    n: 1,
+    personId: person.id,
+    siteId: org.siteId,
+    departmentId: org.openDepartmentId,
+    jobTitleId: lookups.jobTitleIds[0],
+    gradeId: lookups.gradeIds[0],
+  })
+  await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8 })
+
+  const { id } = await seedDraftRuleSet({
+    id: 'RS-P4-FIX12A-HALT',
+    name: 'p4 fix12a halt by tie',
+    rules: [
+      {
+        id: 'RULE-P4-FIX12A-CS',
+        kind: 'classification_source',
+        targeting: legalEntityTarget,
+        scopeLevel: SCOPE_LEVELS.system,
+        templateId: templateId('classification_source'),
+        parameters: { enabled: true, source: 'roster_comparison', standard_day_hours: null },
+      },
+      {
+        id: 'RULE-P4-FIX12A-MIDNIGHT',
+        kind: 'midnight_ph',
+        targeting: legalEntityTarget,
+        scopeLevel: SCOPE_LEVELS.system,
+        templateId: templateId('midnight_ph'),
+        parameters: { enabled: true, split: 'split_at_midnight', bucket_source: 'overtime_first' },
+      },
+      {
+        id: 'RULE-P4-FIX12A-OTAUTH',
+        kind: 'ot_authorization',
+        targeting: legalEntityTarget,
+        scopeLevel: SCOPE_LEVELS.system,
+        templateId: templateId('ot_authorization'),
+        parameters: { enabled: true, mode: 'required' },
+      },
+      {
+        id: 'RULE-P4-FIX12A-OT-BASE',
+        kind: 'ot_rule',
+        targeting: legalEntityTarget,
+        scopeLevel: SCOPE_LEVELS.system,
+        templateId: templateId('ot_rule'),
+        parameters: {
+          enabled: true,
+          basic_denominator: '1.0000',
+          premium_denominator: '1.0000',
+          basic_hourly: '1.0000',
+          premium_flat_hourly: '1.2500',
+        },
+      },
+      {
+        id: TIE_OT_A,
+        kind: 'ot_rule',
+        targeting: { all: [{ attr: 'person', op: 'in', value: [person.id] }] },
+        scopeLevel: SCOPE_LEVELS.person,
+        priority: 0,
+        templateId: templateId('ot_rule'),
+        parameters: {
+          enabled: true,
+          basic_denominator: '1.0000',
+          premium_denominator: '1.0000',
+          basic_hourly: '2.0000',
+          premium_flat_hourly: '2.0000',
+        },
+      },
+      {
+        id: TIE_OT_B,
+        kind: 'ot_rule',
+        targeting: { all: [{ attr: 'person', op: 'in', value: [person.id] }] },
+        scopeLevel: SCOPE_LEVELS.person,
+        priority: 0,
+        templateId: templateId('ot_rule'),
+        parameters: {
+          enabled: true,
+          basic_denominator: '1.0000',
+          premium_denominator: '1.0000',
+          basic_hourly: '3.0000',
+          premium_flat_hourly: '3.0000',
+        },
+      },
+      {
+        id: 'RULE-P4-FIX12A-REST',
+        kind: 'rest_day_multiplier',
+        targeting: legalEntityTarget,
+        scopeLevel: SCOPE_LEVELS.system,
+        templateId: templateId('rest_day_multiplier'),
+        parameters: { enabled: true, multiplier: '1.2500' },
+      },
+      {
+        id: 'RULE-P4-FIX12A-PH',
+        kind: 'ph_multiplier',
+        targeting: legalEntityTarget,
+        scopeLevel: SCOPE_LEVELS.system,
+        templateId: templateId('ph_multiplier'),
+        parameters: { enabled: true, multiplier: '1.5000' },
+      },
+      {
+        id: 'RULE-P4-FIX12A-QUAL',
+        kind: 'qualifying_day',
+        targeting: legalEntityTarget,
+        scopeLevel: SCOPE_LEVELS.system,
+        templateId: templateId('qualifying_day'),
+        parameters: { enabled: true, rule: 'any_basic_hours' },
+      },
+    ],
+  })
+  await activateSeededRuleSet(id, { effectiveFrom: EFFECTIVE_FROM })
+
+  return {
+    legalEntityId: await defaultLegalEntityId(),
+    personId: person.id,
+    contractId: contract.id,
+    siteId: org.siteId,
+    departmentId: org.openDepartmentId,
+  }
+}

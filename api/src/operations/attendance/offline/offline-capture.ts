@@ -3,6 +3,7 @@ import type { AdjustRecordInput, ManualEntryInput, SourceFlag } from '@tajwal/co
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
 
 /**
  * P3-T13 owns this file, and it lives HERE rather than in `surfaces/sync` for one reason:
@@ -400,6 +401,20 @@ export async function applyOfflineManualEntry(
       requestId: ctx.requestId,
     })
 
+    // P4-FIX-12a: the record, its punch_pair and its audit event are written. Only the
+    // OFFLINE channel hooks here — the online caller (`grid/manual-entry.service.ts`) hooks
+    // itself after it has computed the payable trace, so hooking both would classify twice
+    // and the first pass would classify against a record whose payable seconds did not exist
+    // yet (spec §2.9).
+    if (offline.channel === 'offline') {
+      await attendanceRecordWriteHooks.run({
+        tx,
+        legalEntityId: offline.legalEntityId,
+        attendanceRecordIds: [recordId],
+        ctx,
+      })
+    }
+
     return {
       recordId,
       punchPairId,
@@ -409,7 +424,6 @@ export async function applyOfflineManualEntry(
     }
   })
 }
-
 type AdjustmentBeforeRow = {
   entry_date: string
   person_id: string
@@ -601,6 +615,18 @@ export async function applyOfflineAdjustment(
       station: ctx.station ?? null,
       requestId: ctx.requestId,
     })
+
+    // P4-FIX-12a: the corrected record and its audit event are written. The OFFLINE channel
+    // hooks here; the online `PUT /attendance/{id}` from-to path hooks after its own payable
+    // recompute (see the manual-entry note above), so a recurrence is never double-classified.
+    if (offline.channel === 'offline') {
+      await attendanceRecordWriteHooks.run({
+        tx,
+        legalEntityId: offline.legalEntityId,
+        attendanceRecordIds: [recordId],
+        ctx,
+      })
+    }
 
     return { recordId }
   })

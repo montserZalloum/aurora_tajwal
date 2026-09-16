@@ -13,8 +13,10 @@ import {
   seedPerfCohort,
   type PerfCohort,
 } from '../fixtures/p2/perf-shutdown-456.js'
+import { seedReasonCode } from '../fixtures/p0/index.js'
 import { seedAttendanceMonthFixture, seedAttendanceRuleLayer } from '../fixtures/p3/index.js'
 import { ownerPool } from '../setup.js'
+import { createTestApp, type TestApp } from '../support/app.js'
 
 /**
  * Phase-4 gate §4 (`gate.md:52-60`) — the classification budgets, measured against the
@@ -33,11 +35,16 @@ import { ownerPool } from '../setup.js'
  * header says it ships FOUR routes (`run`, `summary`, `runs/{id}`, `midnight-ph/{id}/decide`)
  * and the phase-3 `PUT /attendance/{id}` handler
  * (`attendance/grid/manual-entry.controller.ts:62-69`) reaches
- * `createGridService().adjust(...)`, which does not invoke the classification runner. Timing
- * a `POST /classification/reclassify` would measure a 404, which is exactly the vacuous
- * timing this file's own discipline forbids. So the single-record budget is measured at the
- * REAL service the route and the grid edit would call — `createClassificationRunner()
- * .reclassify(recordId, ctx)` — the same way `atwil-496h.spec.ts` measures the runner.
+ * `createGridService().adjust(...)`, which — as of P4-FIX-12a — dispatches the classification
+ * trigger synchronously (`attendance_change`, one record). **The route now triggers the
+ * runner**, so the `http` case below times the REAL `PUT /attendance/{id}` over HTTP — the
+ * budget row's own measurement point — and asserts a `classification_run` followed it. Timing
+ * a `POST /classification/reclassify` would still measure a 404, which is exactly the vacuous
+ * timing this file's own discipline forbids; the `http` case therefore asserts the run row
+ * BEFORE it reads the clock, so neither a 404 nor a write that classified nothing can pass.
+ * The runner-only case is retained as the in-process steady-state measurement at the REAL
+ * service the route calls — `createClassificationRunner().reclassify(recordId, ctx)` — the
+ * same way `atwil-496h.spec.ts` measures the runner.
  *
  * The department-month run, the person-day pass it performs in the same call, and the
  * server-side summary are all real service calls through the module's public factories.
@@ -90,11 +97,11 @@ const CTX: WriteContext = {
 }
 
 /** One raw `attendance_record` row this file edits (a read-back, not a fixture write). */
-type PersistedRecord = { id: string; entry_date: string; payable_seconds: number }
+type PersistedRecord = { id: string; entry_date: string; payable_seconds: number; version: number }
 
 async function recordsForDepartment(departmentId: string, limit: number): Promise<PersistedRecord[]> {
   const { rows } = await ownerPool().query<PersistedRecord>(
-    `SELECT id, to_char(entry_date, 'YYYY-MM-DD') AS entry_date, payable_seconds
+    `SELECT id, to_char(entry_date, 'YYYY-MM-DD') AS entry_date, payable_seconds, version
        FROM attendance_record
       WHERE department_id = $1 AND to_char(entry_date, 'YYYY-MM') = $2
       ORDER BY entry_date, employment_contract_id, id
@@ -144,6 +151,7 @@ function scopeContext(legalEntityId: string): ScopeContext {
 describe(`phase-4 gate §4 · classification performance (${PERF_HEADCOUNT} × ${DAYS_IN_MONTH} = ${RECORDS})`, () => {
   let cohort: PerfCohort
   let legalEntityId: string
+  let app: TestApp
 
   beforeAll(async () => {
     cohort = await seedPerfCohort()
@@ -164,12 +172,15 @@ describe(`phase-4 gate §4 · classification performance (${PERF_HEADCOUNT} × $
       secondsPerDay: SHUTDOWN_SECONDS_PER_DAY,
     })
     expect(recordCount, 'seedAttendanceMonthFixture: one row per contract per day').toBe(RECORDS)
+
+    // The real HTTP app, once — `cell-edit.perf.ts`'s own harness for timing this same route.
+    app = await createTestApp()
   }, 600_000)
 
   afterAll(async () => {
-    // The perf harness owns its pool lifecycle; nothing to close here because
-    // `perf-setup.ts`'s own afterAll closes every pool this file opened. Kept for symmetry
-    // with the sibling perf files.
+    // The perf harness owns its pool lifecycle; `perf-setup.ts`'s own afterAll closes every
+    // pool this file opened. The test app is this file's to close.
+    await app?.close()
   })
 
   describe('golden numbers — pinned literally, not merely self-consistent (gate.md §4)', () => {
@@ -225,6 +236,87 @@ describe(`phase-4 gate §4 · classification performance (${PERF_HEADCOUNT} × $
 
     expect(elapsed).toBeLessThan(SINGLE_RECLASSIFY_BUDGET_MS)
   }, 120_000)
+
+  it(
+    `the REAL PUT /attendance/{id} reclassifies the record and answers in under ${SINGLE_RECLASSIFY_BUDGET_MS} ms`,
+    async () => {
+      const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'P4_FIX12A_PERF' })
+      const { agent } = await app.asStaff()
+      // The case above already classified records [0],[1]; use [2],[3] so this case times the
+      // real insertion path through the route rather than a re-run of an already-classified row.
+      const [, , warmUp, target] = await recordsForDepartment(cohort.departmentId, 4)
+      expect(warmUp, 'the seeded month must contain at least four records').toBeDefined()
+      expect(target, 'the seeded month must contain at least four records').toBeDefined()
+      if (!warmUp || !target) return
+
+      // 14 h is an exact multiple of every ROUNDING_STEP_SECONDS, so rounding is a no-op and
+      // the write (a correction, `to_seconds`) does not trip a discretion ceiling.
+      const correctedSeconds = 14 * HOUR
+      try {
+        const warmUpResponse = await agent.put(`/api/attendance/${warmUp.id}`).send({
+          kind: 'correction',
+          to_seconds: { seconds: correctedSeconds },
+          reason_code_id: reasonCodeId,
+          expected_version: warmUp.version,
+        })
+        expect(
+          warmUpResponse.status,
+          `warm-up PUT /attendance/{id} failed: ${warmUpResponse.text}`,
+        ).toBe(200)
+
+        const started = performance.now()
+        const response = await agent.put(`/api/attendance/${target.id}`).send({
+          kind: 'correction',
+          to_seconds: { seconds: correctedSeconds },
+          reason_code_id: reasonCodeId,
+          expected_version: target.version,
+        })
+        const elapsed = performance.now() - started
+
+        console.log(
+          `single-record PUT /attendance/{id} -> persisted + reclassified: ${elapsed.toFixed(1)} ms`,
+        )
+
+        // CORRECTNESS BEFORE THE CLOCK (the file header's own discipline): the route must have
+        // followed the write with a classification_run for THAT record, or the timing above is
+        // vacuous — a fast 404 or a write that classified nothing must not pass.
+        expect(response.status, `PUT /attendance/{id} failed: ${response.text}`).toBe(200)
+        const { rows } = await ownerPool().query<{ n: string }>(
+          `SELECT count(*)::text AS n FROM classification_run
+            WHERE scope_ref = $1 AND trigger_kind = 'attendance_change' AND status = 'complete'`,
+          [target.id],
+        )
+        expect(
+          Number(rows[0]?.n ?? '0'),
+          'the PUT must be followed by a completed attendance_change classification_run for that record',
+        ).toBe(1)
+        const { rows: dayRows } = await ownerPool().query<{ n: string }>(
+          'SELECT count(*)::text AS n FROM day_classification WHERE attendance_record_id = $1',
+          [target.id],
+        )
+        expect(
+          Number(dayRows[0]?.n ?? '0'),
+          'the PUT must leave a CURRENT day_classification row for the adjusted record',
+        ).toBe(1)
+
+        expect(elapsed).toBeLessThan(SINGLE_RECLASSIFY_BUDGET_MS)
+      } finally {
+        // RESTORE the seeded 12 h so the department-run and summary cases below still see the
+        // dataset they were written against (the summary totals assert every record is 12 h).
+        // In `finally`, so the restore also runs while this case is RED on the missing run.
+        for (const record of [warmUp, target]) {
+          const restored = await agent.put(`/api/attendance/${record.id}`).send({
+            kind: 'correction',
+            to_seconds: { seconds: SHUTDOWN_SECONDS_PER_DAY },
+            reason_code_id: reasonCodeId,
+            expected_version: record.version,
+          })
+          expect(restored.status, `restore PUT /attendance/{id} failed: ${restored.text}`).toBe(200)
+        }
+      }
+    },
+    300_000,
+  )
 
   it(
     `classifies the shutdown department ${RECORDS} records (person-day pass included) in under ${DEPARTMENT_RUN_BUDGET_MS} ms`,

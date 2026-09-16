@@ -567,6 +567,18 @@ export { orderedGridContracts } from './grid/grid.service.js'
 export type { OfflineCaptureContext } from './offline/offline-capture.js'
 
 /**
+ * The attendance write subscription (P4-FIX-12a): the five interactive/replay writers run
+ * this inside their own transaction, and the classification module registers the one
+ * consumer at boot — so attendance never imports classification (the allowed direction is
+ * classification → attendance). Deliberately NOT the batch import
+ * (`records/record-upsert.ts` / `records/attribution.service.ts`): a device file is
+ * thousands of records and is classified by a scoped run, not one run per record
+ * (spec §2.9).
+ */
+export { attendanceRecordWriteHooks } from './records/write-hooks.js'
+export type { AttendanceRecordWriteEvent } from './records/write-hooks.js'
+
+/**
  * Raising a review-queue item, and resolving the `queue_sla` behind it.
  *
  * EXPORTED BECAUSE A SECOND MODULE NOW DETECTS. `raiseQueueItems` was `cleaning/`'s private

@@ -4,6 +4,7 @@ import {
   classificationSummaryQuerySchema,
   decideMidnightPhInputSchema,
   personDayQuerySchema,
+  reclassifyInputSchema,
   runClassificationQuerySchema,
   type ClassificationDayQuery,
   type ClassificationDayResponse,
@@ -14,6 +15,8 @@ import {
   type DecideMidnightPhResponse,
   type PersonDayQuery,
   type PersonDayResponse,
+  type ReclassifyInput,
+  type ReclassifyResponse,
   type RunClassificationQuery,
   type RunClassificationResponse,
 } from '@tajwal/contracts'
@@ -36,12 +39,15 @@ import {
 /**
  * `/api/classification` — the phase-4 spec §4 surface (P4-T10).
  *
- * SIX routes, each gated by one of the module's two permissions (spec §7):
+ * SEVEN routes, each gated by one of the module's two permissions (spec §7):
  *
  *   · `POST /run`                    — asynchronous in shape, synchronous in this phase:
  *                                      it returns the strict `{run_id}` and publishes
  *                                      progress (including the persisted `locked_skipped`)
  *                                      on the phase-0 `/events` transport. `classification.run.execute`.
+ *   · `POST /reclassify`             — the synchronous single-record path (< 300 ms, spec §4);
+ *                                      the same runner `PUT /attendance/{id}` reaches in-process
+ *                                      through the write hook (P4-FIX-12a). `classification.run.execute`.
  *   · `GET /summary`                 — the server-side totals over the full scope (INV-9). `classification.run.execute`.
  *   · `GET /day?record=`             — one record's day row, its trace and its open classification refs. `classification.run.execute`.
  *   · `GET /person-day?person=&date=|period=` — the current person-day rows (PD-347). `classification.run.execute`.
@@ -86,6 +92,21 @@ export class ClassificationController {
     })
 
     return result
+  }
+
+  @RequirePermission('classification.run.execute')
+  @Post('reclassify')
+  @HttpCode(200) // spec §4: synchronous, returns the row + trace, not Nest's 201 for a POST.
+  async reclassify(
+    @Body(zodBody(reclassifyInputSchema)) body: ReclassifyInput,
+    @Req() request: HttpRequest,
+  ): Promise<ReclassifyResponse> {
+    // The same in-process path the attendance write hook drives; a caller reaching this
+    // route directly gets the halt/409 envelope `reclassify()` already answers with.
+    return createClassificationRunner().reclassify(
+      body.attendance_record_id,
+      writeContextFor(request),
+    )
   }
 
   @RequirePermission('classification.run.execute')

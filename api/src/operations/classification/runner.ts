@@ -581,7 +581,37 @@ export function buildClassificationRunner(
           await finishRun(tx, runId, lockedCounters(), [])
           throw lockedPeriodError(record)
         }
-        const outcome = await classifySingleRecord(tx, legalEntityId, record, runId, ctx)
+        // A SUBJECT HALT MUST NOT ROLL BACK THE CALLER'S WRITE (P4-FIX-12a). The write hook
+        // runs inside the attendance write's own transaction, so a halt thrown straight
+        // through would abort the very record it is reporting on. The SAVEPOINT is the same
+        // defence `grid/manual-entry.service.ts` uses for its race arm: roll back only the
+        // classification's own writes, stamp the run row, then rethrow so `reclassify()`'s
+        // existing callers still receive the halt.
+        await tx.query('SAVEPOINT classification_subject')
+        let outcome: ClassifyOutcome
+        try {
+          outcome = await classifySingleRecord(tx, legalEntityId, record, runId, ctx)
+        } catch (error) {
+          if (isSubjectHalt(error)) {
+            await tx.query('ROLLBACK TO SAVEPOINT classification_subject')
+            await finishRun(
+              tx,
+              runId,
+              {
+                recordCount: 1,
+                changedCount: 0,
+                unchangedCount: 0,
+                haltedCount: 1,
+                lockedSkipped: 0,
+                queueOpened: 0,
+                queueClosed: 0,
+              },
+              [haltOf(record.person_id, error)],
+            )
+          }
+          throw error
+        }
+        await tx.query('RELEASE SAVEPOINT classification_subject')
         await finishRun(tx, runId, countersOf(outcome), [])
         return { day_classification: outcome.row, trace_id: outcome.traceId }
       })
@@ -1377,14 +1407,13 @@ function assertEvidenceVersions(rules: RuleEvidenceShape, version: number): void
   }
 }
 
-function isSubjectHalt(error: unknown): boolean {
+export function isSubjectHalt(error: unknown): boolean {
   return (
     error instanceof AmbiguousRuleResolution ||
     error instanceof NoRuleResolves ||
     error instanceof UnregisteredClassificationSourceError
   )
 }
-
 function haltOf(personId: string, error: unknown): Record<string, unknown> {
   const name = error instanceof Error ? error.name : 'Error'
   const details =
@@ -1427,7 +1456,7 @@ function lockedPeriodError(record: AttendanceRow): LockedPeriodError {
   })
 }
 
-function isLockedPeriodError(error: unknown): boolean {
+export function isLockedPeriodError(error: unknown): boolean {
   return error instanceof LockedPeriodError
 }
 
@@ -1582,6 +1611,19 @@ async function loadScopeRecords(
   return rows
 }
 
+/**
+ * The record's date has no effective active system rule set (spec §2.9). A TYPED error so the
+ * attendance write hook can separate «no set ⇒ a run cannot exist (`rule_set_id` is NOT NULL)
+ * ⇒ commit the write and classify nothing» from a genuine defect. `POST /classification/run`
+ * does not catch it — as a plain `Error` it already answered 500, and it still does.
+ */
+export class NoActiveRuleSetError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'NoActiveRuleSetError'
+  }
+}
+
 async function resolveActiveRuleSet(
   tx: Tx,
   legalEntityId: string,
@@ -1596,7 +1638,7 @@ async function resolveActiveRuleSet(
   )
   const row = rows[0]
   if (!row) {
-    throw new Error(
+    throw new NoActiveRuleSetError(
       `classification runner: no active system rule set for legal_entity ${legalEntityId} on ${date} ` +
         '— classification cannot resolve a rule set or reference one (spec §2.9)',
     )

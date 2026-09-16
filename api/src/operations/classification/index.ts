@@ -739,25 +739,43 @@ export function createPersonDayClassificationService(): PersonDayClassificationS
 /**
  * T09 — the runner: jobs, triggers, idempotency, locks, the single-record path.
  *
- * The phase's honest `PeriodLock` default is selected HERE, in the public factory, so
- * the implementation can never be handed a lock that is absent by accident:
- * `deps.periodLock ?? new NeverLocked()` (P4-FIX-04, spec §2.9).
+ * The phase's honest `PeriodLock` default is the PROCESS-LEVEL installed lock — so the
+ * runner, the trigger dispatcher, the attendance write hook and the controller all share one
+ * lock, and a later phase installs its own with `setPeriodLock` instead of having to reach
+ * every zero-argument caller (P4-FIX-04/P4-FIX-12a, spec §2.9): `deps.periodLock ??
+ * installedPeriodLock`.
  */
+let installedPeriodLock: PeriodLock = new NeverLocked()
+
+/**
+ * Installs the lock every zero-argument `createClassificationRunner()` uses from then on,
+ * returning the lock it replaced. This is the seam phase 5 drives: `run.job.ts` records that
+ * a later phase «supplies its runner here», and «here» is this process-level install, so its
+ * `accounting_period` lock reaches the runner, the dispatcher and the attendance write hook
+ * without threading a dependency through the attendance module (which must never import
+ * classification). Phase 4 ships `NeverLocked`; a caller that wants a one-off lock still
+ * passes `deps.periodLock` explicitly.
+ */
+export function setPeriodLock(lock: PeriodLock): PeriodLock {
+  const previous = installedPeriodLock
+  installedPeriodLock = lock
+  return previous
+}
+
 export function createClassificationRunner(
   deps: ClassificationRunnerDependencies = {},
 ): ClassificationRunner {
-  return buildClassificationRunner({ periodLock: deps.periodLock ?? new NeverLocked() })
+  return buildClassificationRunner({ periodLock: deps.periodLock ?? installedPeriodLock })
 }
 
 /**
  * T09 — the §2.9 trigger dispatcher `triggers.ts` implements against the closed union
- * above. It builds its own runner with the same `NeverLocked` default (the dispatcher's
- * own call sites supply no lock; phase 5's real lock arrives through a second phase-5
- * registration).
+ * above. It builds its own runner with the installed lock, so the attendance write hook
+ * honours a lock a later phase installed through `setPeriodLock`.
  */
 export function createClassificationTriggerDispatcher(): ClassificationTriggerDispatcher {
   return buildClassificationTriggerDispatcher(
-    buildClassificationRunner({ periodLock: new NeverLocked() }),
+    buildClassificationRunner({ periodLock: installedPeriodLock }),
   )
 }
 

@@ -23,6 +23,7 @@ import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import {
   applyOfflineAdjustment,
   applyOfflineManualEntry,
+  attendanceRecordWriteHooks,
   createPayableService,
   type GridService,
   type OfflineCaptureContext,
@@ -364,6 +365,15 @@ async function manualEntry(input: ManualEntryInput, rawCtx: WriteContext): Promi
     const trace = await createPayableService().payable(applied.recordId)
     const record = await loadFullRecordRow(tx, applied.recordId, ctx.legalEntityId)
 
+    // P4-FIX-12a: the record and its payable trace are written; the classification module's
+    // registered consumer reclassifies the record on THIS transaction (spec §2.9).
+    await attendanceRecordWriteHooks.run({
+      tx,
+      legalEntityId: ctx.legalEntityId,
+      attendanceRecordIds: [applied.recordId],
+      ctx,
+    })
+
     return { record, adjustment: null, payable: trace, trace_id: trace.trace_id }
   })
 }
@@ -533,6 +543,15 @@ async function adjust(
 
     const record = await loadFullRecordRow(tx, recordId, ctx.legalEntityId)
 
+    // P4-FIX-12a: the adjustment, its payable trace and its audit event are written; the
+    // registered consumer reclassifies the record on THIS transaction (spec §2.9).
+    await attendanceRecordWriteHooks.run({
+      tx,
+      legalEntityId: ctx.legalEntityId,
+      attendanceRecordIds: [recordId],
+      ctx,
+    })
+
     return { record, adjustment, payable: trace, trace_id: trace.trace_id }
   })
 }
@@ -626,6 +645,15 @@ async function acceptOutOfRoster(
 
     const trace = await createPayableService().payable(recordId)
     const record = await loadFullRecordRow(tx, recordId, ctx.legalEntityId)
+
+    // P4-FIX-12a: the acceptance and its audit event are written; the registered consumer
+    // reclassifies the record on THIS transaction (spec §2.9).
+    await attendanceRecordWriteHooks.run({
+      tx,
+      legalEntityId: ctx.legalEntityId,
+      attendanceRecordIds: [recordId],
+      ctx,
+    })
 
     return { record, adjustment: null, payable: trace, trace_id: trace.trace_id }
   })
