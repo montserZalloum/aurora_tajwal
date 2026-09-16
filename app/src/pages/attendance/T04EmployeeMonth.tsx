@@ -354,6 +354,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <span>فعلي <span className="num font-bold text-slate-700">{hoursDisplay(row.totals.payable)}</span></span>
                       <span>جهاز <span className="num font-bold text-slate-700">{hoursDisplay(row.totals.device)}</span></span>
                     </div>
+                    {/*
+                      Phase 4's five per-contract buckets, server-side in the person-month
+                      response (PD-352; spec §5's T-4 bullet; gate.md §3 item 5). `null` renders
+                      «—», never a fabricated 0.0 — «not computed yet» is a different statement
+                      from «zero» (INV-7/INV-9). DS-11: every figure carries `.num`, and the
+                      Arabic label stays outside it.
+                    */}
+                    <div data-testid="strip-buckets" className="flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] text-slate-500">
+                      <span>أساسي {secondsCell(row.totals.basic)}</span>
+                      <span>إض. مفوَّض {secondsCell(row.totals.ot_authorised)}</span>
+                      <span>إض. غ.مفوَّض {secondsCell(row.totals.ot_unauthorised)}</span>
+                      <span>راحة {secondsCell(row.totals.rest)}</span>
+                      <span>عطلة {secondsCell(row.totals.holiday)}</span>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -418,7 +432,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="border border-amber-200 rounded p-2 bg-amber-50"><div className="micro">بانتظار قبول خارج الروستر</div><Num kind="int" value={monthData.totals.unaccepted_out_of_roster_days} bold className="text-base" tone={monthData.totals.unaccepted_out_of_roster_days ? 'bad' : 'good'} /></div>
               <div className="border border-slate-200 rounded p-2 bg-slate-50"><div className="micro">أيام مُعدَّلة</div><Num kind="int" value={monthData.totals.adjusted_days} bold className="text-base" /></div>
             </div>
-            <div className="grid grid-cols-3 sm:grid-cols-8 gap-2 mt-2">
+            <div data-testid="month-totals" className="grid grid-cols-3 sm:grid-cols-8 gap-2 mt-2">
               <Field label="جهاز">{secondsCell(monthData.totals.device)}</Field>
               <Field label="فعلي (مدفوع)">{secondsCell(monthData.totals.payable)}</Field>
               <Field label="مطلوب">{secondsCell(monthData.totals.required)}</Field>

@@ -82,11 +82,12 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
     ...new Set(contractRows.map((row) => row.department_id).filter((id): id is string => id !== null)),
   ]
 
-  const [roster, records, sheetsByDepartment, alerts] = await Promise.all([
+  const [roster, records, sheetsByDepartment, alerts, contractBuckets] = await Promise.all([
     rosterDays(contractIds, start, lastDay, 'payroll'),
     fetchRecords(pool, ctx, contractIds, start, lastDay),
     fetchDailySheetStatuses(pool, ctx, departmentIds, start, lastDay),
     fetchPersonDayAlerts(pool, ctx, query.person, start, lastDay),
+    fetchContractBuckets(pool, ctx, contractIds, start, lastDay),
   ])
   const recordIds = records.map((record) => record.id)
   const adjusted = await fetchAdjustedRecordIds(pool, recordIds)
@@ -109,6 +110,7 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
       recordsByContract.get(contract.employment_contract_id),
       adjusted,
       sheetsByDate,
+      contractBuckets.get(contract.employment_contract_id),
     )
     rows.push(strip)
     rowTotalsList.push(totals)
@@ -158,11 +160,18 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
     device: { seconds: deviceTotal },
     payable: { seconds: payableTotal },
     required: sumNullableSecondsObject(rowTotalsList.map((row) => (row.required ? row.required.seconds : null))),
-    basic: null,
-    ot_authorised: null,
-    ot_unauthorised: null,
-    rest: null,
-    holiday: null,
+    // Phase 4's five buckets, server-side over the person's contracts (PD-352). `null` when
+    // no contract has a classified day — the same «not computed yet» the strips carry, never
+    // a fabricated zero (INV-7/INV-9) — and the exact sum when at least one does.
+    basic: sumNullableSecondsObject(rowTotalsList.map((row) => (row.basic ? row.basic.seconds : null))),
+    ot_authorised: sumNullableSecondsObject(
+      rowTotalsList.map((row) => (row.ot_authorised ? row.ot_authorised.seconds : null)),
+    ),
+    ot_unauthorised: sumNullableSecondsObject(
+      rowTotalsList.map((row) => (row.ot_unauthorised ? row.ot_unauthorised.seconds : null)),
+    ),
+    rest: sumNullableSecondsObject(rowTotalsList.map((row) => (row.rest ? row.rest.seconds : null))),
+    holiday: sumNullableSecondsObject(rowTotalsList.map((row) => (row.holiday ? row.holiday.seconds : null))),
     recorded_days: recordedDays,
     zero_days: zeroDays,
     out_of_roster_days: outOfRosterDays,
@@ -250,6 +259,83 @@ async function fetchRecords(
 /** F2 — see `grid.service.ts`'s identical note: `punch_pair_id` is written by no caller in
  *  this tree, so the join must aggregate `punch_pair` by its own (person, contract, entry
  *  date) key rather than follow a column nothing sets. */
+
+/** Phase 4's five per-contract buckets, in integer seconds (`record.ts`'s `PersonMonthTotals`). */
+type ContractBuckets = {
+  basic_seconds: number
+  ot_authorised_seconds: number
+  ot_unauthorised_seconds: number
+  rest_seconds: number
+  holiday_seconds: number
+}
+
+/**
+ * Phase 4's five per-contract buckets (P4-FIX-17, PD-352): the person-month READ fills them
+ * from `day_classification`, not from N client calls to `/classification/summary?contract=`
+ * (`spec.md` §5's T-4 bullet, «per-contract bucket columns from the summary filtered by
+ * contract», routed through the response the screen already reads).
+ *
+ * ONE aggregate statement grouped by `employment_contract_id` — scoped INNER, aggregated
+ * OUTER, the same shape the contract query above uses, because `scoped()` appends its
+ * predicate at the very end of the text and a trailing `GROUP BY` cannot carry it.
+ *
+ * A contract with NO classified day in the period is ABSENT from the map — the LEFT JOIN's
+ * semantics — so `buildStrip` keeps its five fields `null`. That is deliberate and load-
+ * bearing: `day_classification`'s own contract documents these fields as «Phase 4's», and a
+ * zero would be the claim «the man worked no overtime», which is a different statement from
+ * «this system has not classified the day» (INV-7/INV-9). A contract that HAS a classified
+ * day carries `{ seconds: 0 }` for a bucket that summed to zero, which is a real statement.
+ */
+async function fetchContractBuckets(
+  pool: ReturnType<typeof appPool>,
+  ctx: ScopeContext,
+  contractIds: readonly string[],
+  start: string,
+  lastDay: string,
+): Promise<Map<string, ContractBuckets>> {
+  const map = new Map<string, ContractBuckets>()
+  if (contractIds.length === 0) return map
+  const inner = scopedByLegalEntity(
+    {
+      text: `
+        SELECT dc.employment_contract_id,
+               dc.basic_seconds, dc.authorised_overtime_seconds, dc.unauthorised_overtime_seconds,
+               dc.rest_day_seconds, dc.holiday_seconds
+          FROM day_classification dc
+         WHERE dc.employment_contract_id = ANY($1)
+           AND dc.entry_date BETWEEN $2 AND $3
+      `,
+      values: [contractIds, start, lastDay],
+    },
+    ctx,
+    'dc.legal_entity_id',
+  )
+  const statement = {
+    text: `SELECT employment_contract_id,
+                  SUM(basic_seconds)::int AS basic_seconds,
+                  SUM(authorised_overtime_seconds)::int AS ot_authorised_seconds,
+                  SUM(unauthorised_overtime_seconds)::int AS ot_unauthorised_seconds,
+                  SUM(rest_day_seconds)::int AS rest_seconds,
+                  SUM(holiday_seconds)::int AS holiday_seconds
+             FROM (${inner.text}) classified
+            GROUP BY employment_contract_id`,
+    values: inner.values,
+  }
+  const { rows } = await pool.query<ContractBuckets & { employment_contract_id: string }>(
+    statement.text,
+    statement.values,
+  )
+  for (const row of rows) {
+    map.set(row.employment_contract_id, {
+      basic_seconds: row.basic_seconds,
+      ot_authorised_seconds: row.ot_authorised_seconds,
+      ot_unauthorised_seconds: row.ot_unauthorised_seconds,
+      rest_seconds: row.rest_seconds,
+      holiday_seconds: row.holiday_seconds,
+    })
+  }
+  return map
+}
 
 /** Not scoped separately — see `grid.service.ts`'s identical note: every row here belongs
  *  to a record the scoped query above already read back. */
@@ -498,6 +584,7 @@ function buildStrip(
   recordsByDate: Map<string, RecordDbRow> | undefined,
   adjustedRecordIds: Set<string>,
   sheetsByDate: Map<string, DailySheetStatus>,
+  buckets: ContractBuckets | undefined,
 ): { strip: PersonMonthContractStrip; totals: PersonMonthTotals } {
   const cells: PersonMonthDayCell[] = []
   let deviceSeconds = 0
@@ -563,11 +650,16 @@ function buildStrip(
     device: { seconds: deviceSeconds },
     payable: { seconds: payableSeconds },
     required: anyCovered ? { seconds: requiredSeconds } : null,
-    basic: null,
-    ot_authorised: null,
-    ot_unauthorised: null,
-    rest: null,
-    holiday: null,
+    // PD-352: `null` when no day of this contract in the period has a `day_classification`
+    // row — «not computed yet», never a zero (INV-7/INV-9) — and the contract's own sums
+    // otherwise. The mapping is `basic ← basic_seconds`, `ot_authorised ←
+    // authorised_overtime_seconds`, `ot_unauthorised ← unauthorised_overtime_seconds`,
+    // `rest ← rest_day_seconds`, `holiday ← holiday_seconds`.
+    basic: buckets ? { seconds: buckets.basic_seconds } : null,
+    ot_authorised: buckets ? { seconds: buckets.ot_authorised_seconds } : null,
+    ot_unauthorised: buckets ? { seconds: buckets.ot_unauthorised_seconds } : null,
+    rest: buckets ? { seconds: buckets.rest_seconds } : null,
+    holiday: buckets ? { seconds: buckets.holiday_seconds } : null,
     recorded_days: recordedDays,
     zero_days: zeroDays,
     out_of_roster_days: outOfRosterDays,

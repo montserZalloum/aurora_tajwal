@@ -324,3 +324,130 @@ describe('P4 · T-4 renders the person-day classification split from the server'
     expect(screen.getAllByText(JOB_TITLE_AR).length).toBeGreaterThan(0)
   })
 })
+
+/**
+ * Phase-4, `t04-split.spec.tsx` (P4-FIX-17, PD-352): T-4's PER-CONTRACT Phase-4 buckets.
+ *
+ * `gate.md` §3 item 5 asks T-4 for «two contract rows with 0 overtime each»; `spec.md` §5's
+ * T-4 bullet asks for «per-contract bucket columns from the summary filtered by contract».
+ * PD-352 routes that through the response the screen already reads — the person-month READ
+ * fills `PersonMonthTotals.{basic, ot_authorised, ot_unauthorised, rest, holiday}` from
+ * `day_classification` — so the screen renders them beside «فعلي / جهاز» in each strip's
+ * label block (`data-testid="strip-buckets"`) and in the «إجماليات الشهر» card
+ * (`data-testid="month-totals"`).
+ *
+ * ## §2.5 A — the checks this file answers
+ *
+ * - **Red for the right reason (before P4-FIX-17).** The strip's `[data-testid="strip-buckets"]`
+ *   does not exist, so the `getByTestId` fails against a real missing render, not a missing
+ *   module.
+ * - **Reaches the writer.** The stub carries the server's numbers; a client that invents a
+ *   bucket cannot land on these decimals (whole-hour values chosen to be `toString()`-stable).
+ * - **Negative control is reachable.** The second strip carries `null` buckets and must render
+ *   «—» for each of the five — never «0.0» — while its `payable` is still its own number.
+ * - **Pins sourced.** `gate.md` §3 item 5, `spec.md` §5 (T-4), PD-352, INV-7/INV-9.
+ */
+
+const CONTRACT_ID_2 = '01CONTRACT0000000T12T04ST2'
+const JOB_TITLE_AR_2 = 'فني اختبار T-4 (٢)'
+
+/** Whole hours, so `hoursDisplay`'s one-decimal render is the exact string, not a rounding. */
+const CLASSIFIED_STRIP_TOTALS: PersonMonthTotals = {
+  ...TOTALS,
+  basic: { seconds: 28800 }, // 8
+  ot_authorised: { seconds: 3600 }, // 1
+  ot_unauthorised: { seconds: 7200 }, // 2
+  rest: { seconds: 10800 }, // 3
+  holiday: { seconds: 14400 }, // 4
+}
+
+/** The contract's classification has not run: all five stay «—», never a fabricated 0. */
+const UNCLASSIFIED_STRIP_TOTALS: PersonMonthTotals = {
+  ...TOTALS,
+  basic: null,
+  ot_authorised: null,
+  ot_unauthorised: null,
+  rest: null,
+  holiday: null,
+}
+
+/** Distinct from every strip value, so the card's binding is the card's own. */
+const BUCKET_MONTH_TOTALS: PersonMonthTotals = {
+  ...TOTALS,
+  basic: { seconds: 36000 }, // 10
+  ot_authorised: { seconds: 25200 }, // 7
+  ot_unauthorised: { seconds: 32400 }, // 9
+  rest: { seconds: 39600 }, // 11
+  holiday: { seconds: 43200 }, // 12
+}
+
+function buildBucketsResponse(): PersonMonthResponse {
+  return {
+    ...buildMonthResponse(),
+    rows: [
+      { ...STRIP, employment_contract_id: CONTRACT_ID, totals: CLASSIFIED_STRIP_TOTALS },
+      {
+        ...STRIP,
+        employment_contract_id: CONTRACT_ID_2,
+        job_title_ar: JOB_TITLE_AR_2,
+        totals: UNCLASSIFIED_STRIP_TOTALS,
+      },
+    ],
+    total_row_count: 2,
+    totals: BUCKET_MONTH_TOTALS,
+  }
+}
+
+/** The strip element for a contract id — the same «find the id, climb to `dir="ltr"`» walk. */
+function stripEl(contractId: string): HTMLElement {
+  const code = screen.getByText(contractId)
+  const el = code.closest<HTMLElement>('[dir="ltr"]')
+  if (!el) throw new Error(`no dir="ltr" strip contains ${contractId}`)
+  return el
+}
+
+describe('P4 · T-4 renders the per-contract Phase-4 buckets from the server (PD-352)', () => {
+  it('renders the five values on a classified strip, «—» on an unclassified one, and the month card totals', async () => {
+    serve('GET', /^\/api\/attendance\/person-month/, { body: buildBucketsResponse() })
+    await openMonth()
+
+    const classifiedBuckets = within(stripEl(CONTRACT_ID)).getByTestId('strip-buckets')
+    for (const [value, field] of [
+      ['8', 'basic'],
+      ['1', 'ot_authorised'],
+      ['2', 'ot_unauthorised'],
+      ['3', 'rest'],
+      ['4', 'holiday'],
+    ] as const) {
+      expect(
+        within(classifiedBuckets).getAllByText(value).length,
+        `the strip does not render its ${field} bucket (${value})`,
+      ).toBeGreaterThan(0)
+    }
+
+    const unclassifiedBuckets = within(stripEl(CONTRACT_ID_2)).getByTestId('strip-buckets')
+    expect(
+      within(unclassifiedBuckets).getAllByText('—').length,
+      'an unclassified strip must render «—» for each of the five buckets',
+    ).toBe(5)
+    expect(
+      within(unclassifiedBuckets).queryByText('0'),
+      'an unclassified bucket is «not computed yet», never a zero',
+    ).toBeNull()
+    expect(within(unclassifiedBuckets).queryByText('0.0')).toBeNull()
+
+    const card = screen.getByTestId('month-totals')
+    for (const [value, field] of [
+      ['10', 'basic'],
+      ['7', 'ot_authorised'],
+      ['9', 'ot_unauthorised'],
+      ['11', 'rest'],
+      ['12', 'holiday'],
+    ] as const) {
+      expect(
+        within(card).getAllByText(value).length,
+        `the «إجماليات الشهر» card does not render the total ${field} (${value})`,
+      ).toBeGreaterThan(0)
+    }
+  })
+})
