@@ -57,6 +57,13 @@ export type QueueItemWrite<K extends QueueKind> = {
  * extra key is a different `subject_key` (`md5(subject_ref::text)`) and therefore a
  * duplicate open item under a different digest.
  *
+ * P4-FIX-15 — ONE INSERT for the whole batch. The per-item round trip was the point the
+ * 62-record red spec measured; a classification run that opens 62 items now pays one
+ * statement, and `due_at` is still computed against the row's own `detected_at`-clock
+ * (`now()`), never a JS instant (P3-FIX-05). `slaFor` is still called per item, but the
+ * run's caller hands it a memoized map, so the `queue_sla` rule and its role are resolved
+ * once per kind per run rather than once per item.
+ *
  * This lane does NOT own reading, assigning, deferring, escalating or resolving items — that
  * is P3-T09's `QueueService`.
  */
@@ -65,44 +72,51 @@ export async function raiseQueueItems(
   items: readonly QueueItemWrite<QueueKind>[],
   slaFor: (kind: QueueKind) => QueueItemSla,
 ): Promise<number> {
-  let raised = 0
-  for (const item of items) {
+  if (items.length === 0) return 0
+
+  const payload = items.map((item) => {
     const keys = subjectRefKeysFor(item.kind)
     const subjectRef: Record<string, unknown> = {}
     for (const key of keys) {
       subjectRef[key as string] = (item.subjectRef as Record<string, unknown>)[key as string]
     }
     const sla = slaFor(item.kind)
+    return {
+      id: ulid(),
+      legal_entity_id: item.legalEntityId,
+      kind: item.kind,
+      subject_ref: subjectRef,
+      evidence: item.evidence,
+      person_id: item.personId ?? null,
+      site_id: item.siteId ?? null,
+      department_id: item.departmentId ?? null,
+      import_batch_id: item.importBatchId ?? null,
+      period: item.period ?? null,
+      severity: item.severity ?? 'normal',
+      due_after_hours: sla.dueAfterHours,
+      escalates_to_role_id: sla.escalatesToRoleId,
+      blocks_close: sla.blocksClose,
+      queue_sla_rule_id: sla.queueSlaRuleId,
+    }
+  })
 
-    const result = await tx.query(
-      `INSERT INTO review_queue_item
-         (id, legal_entity_id, kind, subject_ref, evidence, person_id, site_id, department_id,
-          import_batch_id, period, severity, due_at, escalates_to_role_id, blocks_close,
-          queue_sla_rule_id)
-       VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, $8, $9, $10, $11,
-               CASE WHEN $12::numeric IS NULL THEN NULL
-                    ELSE now() + make_interval(secs => $12::numeric * 3600) END,
-               $13, $14, $15)
-       ON CONFLICT (legal_entity_id, kind, subject_key) WHERE status <> 'resolved' DO NOTHING`,
-      [
-        ulid(),
-        item.legalEntityId,
-        item.kind,
-        JSON.stringify(subjectRef),
-        JSON.stringify(item.evidence),
-        item.personId ?? null,
-        item.siteId ?? null,
-        item.departmentId ?? null,
-        item.importBatchId ?? null,
-        item.period ?? null,
-        item.severity ?? 'normal',
-        sla.dueAfterHours,
-        sla.escalatesToRoleId,
-        sla.blocksClose,
-        sla.queueSlaRuleId,
-      ],
-    )
-    raised += result.rowCount ?? 0
-  }
-  return raised
+  const result = await tx.query(
+    `INSERT INTO review_queue_item
+       (id, legal_entity_id, kind, subject_ref, evidence, person_id, site_id, department_id,
+        import_batch_id, period, severity, due_at, escalates_to_role_id, blocks_close,
+        queue_sla_rule_id)
+     SELECT m.id, m.legal_entity_id, m.kind, m.subject_ref::jsonb, m.evidence::jsonb,
+            m.person_id, m.site_id, m.department_id, m.import_batch_id, m.period, m.severity,
+            CASE WHEN m.due_after_hours IS NULL THEN NULL
+                 ELSE now() + make_interval(secs => m.due_after_hours * 3600) END,
+            m.escalates_to_role_id, m.blocks_close, m.queue_sla_rule_id
+       FROM jsonb_to_recordset($1::jsonb) AS m(
+         id text, legal_entity_id text, kind text, subject_ref jsonb, evidence jsonb,
+         person_id text, site_id text, department_id text, import_batch_id text, period text,
+         severity text, due_after_hours numeric, escalates_to_role_id text, blocks_close boolean,
+         queue_sla_rule_id text)
+     ON CONFLICT (legal_entity_id, kind, subject_key) WHERE status <> 'resolved' DO NOTHING`,
+    [JSON.stringify(payload)],
+  )
+  return result.rowCount ?? 0
 }

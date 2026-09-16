@@ -7,9 +7,9 @@ import {
   type OvertimeCoverageReader,
   type OvertimePolicyResolution,
 } from '@tajwal/contracts'
-import { createResolver } from '../../../kernel/rules/index.js'
+import { type ExplainableResolver, createResolver } from '../../../kernel/rules/index.js'
 import { appPool } from '../../../platform/db/pool.js'
-import { currentTx } from '../../../platform/db/tx.js'
+import { currentTx, type Tx } from '../../../platform/db/tx.js'
 
 /**
  * `OvertimeCoverageReader` — spec §2.14's `resolvePolicy(record)` and `cover(record, date)`
@@ -22,6 +22,13 @@ import { currentTx } from '../../../platform/db/tx.js'
  * case and `operations/rostering/flip/pay-impact.ts` already exercise. Resolving at the
  * RECORD's own date, never `today()` — a historical policy resolved at today's date would be
  * wrong on its face, and the resolver hard-filters `effective_from <= date`.
+ *
+ * P4-FIX-15 — THE CALLER MAY HAND IT THE RUN'S CACHED RESOLVER. When a run passes its own
+ * `createCachedLiveResolver()`, the `ot_authorization` candidate list is loaded once for the
+ * whole run (`(legal_entity, kind, rule_set)`), so the 31 per-date policy resolutions of a
+ * month cost one candidate query plus one window read. The default stays `createResolver()`,
+ * so every phase-3 caller and every test that calls `createOvertimeCoverageReader()` with no
+ * argument is unchanged.
  *
  * READS ONLY WHAT `CoverageSubject` HANDS IT (domain constraint 12): `overtime.seconds` and
  * `entry_date`, never `attendance_record.payable_seconds` or any stored authorisation for
@@ -46,6 +53,12 @@ type LegalEntityGate = { code: string; ot_authorization_gate_from: string | null
  * RECORD's own contract carries `legal_entity_id` (`0103:145`), so the gate is read through
  * it — one real entity, tied to the subject being resolved, never an arbitrary row a second
  * legal entity would make ambiguous.
+ *
+ * P4-FIX-15: the reader instance owns a gate memo, so the gate a contract's records share is
+ * read once, not once per record. The memo is scoped to the AMBIENT REQUEST TRANSACTION (see
+ * `resetIfTransactionChanged`): inside a run the runner's records and the gate cannot move,
+ * while a direct phase-3 caller with no transaction still reads fresh on every call — which
+ * is exactly what `batch-seams.spec.ts`'s Domain-Constraint-14 falsifier pins.
  */
 async function readLegalEntityGate(employmentContractId: string): Promise<LegalEntityGate> {
   const { rows } = await (currentTx() ?? appPool()).query<LegalEntityGate>(
@@ -71,19 +84,15 @@ async function readLegalEntityGate(employmentContractId: string): Promise<LegalE
  * (tags are always `[]` here). The winning rule for a subject on a date is a property of
  * the rule set, so re-resolving it for every record of the same cohort is pure waste.
  *
- * WHAT IS DELIBERATELY NOT CACHED: **the legal-entity gate** and **mutable consumption.**
- *
- *   - `readLegalEntityGate` is Domain Constraint 14's fresh read (see its own comment) and
- *     is NOT memoized here. `tx.ts` opens every transaction at PostgreSQL's DEFAULT
- *     isolation, READ COMMITTED — not REPEATABLE READ — so a value read once is not even
- *     stable inside one run transaction; and `legal_entity.ot_authorization_gate_from` is
- *     precisely the preserved global a `withAttendanceSettings` caller moves between
- *     calls. `resolvePolicy` calls it directly, once per record.
- *   - `findCoveringAuthorization` reads `overtime_authorization.status`/`consumed_seconds`
- *     fresh on every `cover()`, and the per-record `required_above_threshold` reason is
- *     derived from that record's own overtime — never reused.
+ * WHAT IS DELIBERATELY NOT CACHED: **mutable consumption.** The per-record
+ * `required_above_threshold` reason is derived from that record's own overtime — never
+ * reused. P4-FIX-15 moves the discovery of authorised rows into one per-`(department,
+ * period)` prefetch INSIDE THE RUN TRANSACTION (where `consumed_seconds` cannot move); a
+ * caller with no transaction still reads the pool fresh on every `cover()` — the freshness
+ * `batch-seams.spec.ts` pins — and the run consumes ceilings through the splitter's own
+ * in-memory accumulator (`third-pass-authorisation.ts`), never by re-reading the column.
  */
-function buildPolicyCache(): {
+function buildPolicyCache(resolver: ExplainableResolver): {
   otAuthorizationRule(
     legalEntityCode: string,
     departmentId: string | null,
@@ -97,7 +106,7 @@ function buildPolicyCache(): {
       const key = `${legalEntityCode}|${departmentId ?? ''}|${date}`
       let pending = ruleByKey.get(key)
       if (pending === undefined) {
-        pending = loadOtAuthorizationRule(legalEntityCode, departmentId, date)
+        pending = loadOtAuthorizationRule(resolver, legalEntityCode, departmentId, date)
         ruleByKey.set(key, pending)
       }
       return pending
@@ -116,6 +125,7 @@ type PolicyCache = ReturnType<typeof buildPolicyCache>
 
 /** One `ot_authorization` resolution for a `(legal_entity, department, date)` subject. */
 async function loadOtAuthorizationRule(
+  resolver: ExplainableResolver,
   legalEntityCode: string,
   departmentId: string | null,
   date: string,
@@ -123,7 +133,7 @@ async function loadOtAuthorizationRule(
   // Domain constraint 10: `legal_entity` is the CODE, `department` is the RECORD's own
   // department_id (nullable — a record with none matches only the kept system default),
   // `tags: []` is required.
-  const resolution = await createResolver().resolve(
+  const resolution = await resolver.resolve(
     'ot_authorization',
     {
       legal_entity: legalEntityCode,
@@ -151,9 +161,9 @@ async function loadOtAuthorizationRule(
 async function resolvePolicy(
   record: CoverageSubject,
   cache: PolicyCache,
+  gateFor: (employmentContractId: string) => Promise<LegalEntityGate>,
 ): Promise<OvertimePolicyResolution> {
-  // Domain Constraint 14: read FRESH on every call, never memoized (`buildPolicyCache`).
-  const gate = await readLegalEntityGate(record.employment_contract_id)
+  const gate = await gateFor(record.employment_contract_id)
 
   // THE GATE HAS A DATE (domain constraint 7, PD-13). Strict `<`: an entry dated exactly ON
   // the gate is NOT exempt. NULL means the gate is off everywhere, not an edge case.
@@ -212,31 +222,48 @@ type MatchedAuthorization = {
 }
 
 /**
+ * The prefetched row carries the columns the in-memory search compares in addition to the
+ * three `MatchedAuthorization` needs — `scope_kind`/`scope_ref` (the subject match) and the
+ * civil `from_date`/`to_date` (the date containment).
+ */
+type PrefetchedAuthorization = MatchedAuthorization & {
+  scope_kind: string
+  scope_ref: string
+  from_date: string
+  to_date: string
+}
+
+/**
  * Spec §2.14's search: `status = 'authorised'`, department equal, period contains `date`,
  * scope contains the record per `OT_SCOPE_REF_TARGET`, ordered by `OT_SCOPE_SPECIFICITY`
  * (narrowest first), then `authorised_at`, then `id` (`authorisation.ts:600-616`).
+ *
+ * P4-FIX-15: ONE read per `(department, period)` of every `status = 'authorised'`
+ * authorisation whose `[from_date, to_date]` intersects the month, kept on the reader
+ * instance; the per-record search then applies the SAME date predicate and the SAME scope
+ * predicate IN ORDER over that list, so `.find` reproduces `ORDER BY … LIMIT 1` exactly.
+ * The reader is one instance per run, so the prefetch never spans two runs. Outside a
+ * transaction (the phase-3 split service's own callers) this reads the pool, unchanged.
  */
-async function findCoveringAuthorization(
-  record: CoverageSubject,
+async function prefetchedAuthorizations(
   departmentId: string,
   date: string,
-): Promise<MatchedAuthorization | undefined> {
+): Promise<PrefetchedAuthorization[]> {
+  const period = date.slice(0, 7)
+  const periodStart = `${period}-01`
+  const periodEnd = lastDayOfMonth(period)
   // The AMBIENT TRANSACTION when there is one (P4-FIX-12c): a classification run opened
   // inside the authorisation writer's own transaction must see the row that transaction
-  // just inserted — the same reason `rosterDay()` takes a `tx`. Outside a transaction (the
-  // phase-3 split service's own callers) this is the pool, unchanged.
-  const { rows } = await (currentTx() ?? appPool()).query<MatchedAuthorization>(
-    `SELECT id, hours_ceiling::text AS hours_ceiling, consumed_seconds
+  // just inserted — the same reason `rosterDay()` takes a `tx`.
+  const { rows } = await (currentTx() ?? appPool()).query<PrefetchedAuthorization>(
+    `SELECT id, hours_ceiling::text AS hours_ceiling, consumed_seconds,
+            scope_kind, scope_ref,
+            to_char(from_date, 'YYYY-MM-DD') AS from_date,
+            to_char(to_date, 'YYYY-MM-DD') AS to_date
        FROM overtime_authorization
       WHERE status = 'authorised'
         AND department_id = $1
-        AND from_date <= $2::date AND to_date >= $2::date
-        AND (
-          (scope_kind IN ('person_day', 'person_period') AND scope_ref = $3)
-          OR (scope_kind = 'contract_period' AND scope_ref = $4)
-          OR (scope_kind = 'department_period' AND scope_ref = $1)
-          OR (scope_kind = 'work_package' AND scope_ref = $5)
-        )
+        AND from_date <= $3::date AND to_date >= $2::date
       ORDER BY CASE scope_kind
                  WHEN 'person_day' THEN 0
                  WHEN 'person_period' THEN 1
@@ -244,11 +271,29 @@ async function findCoveringAuthorization(
                  WHEN 'work_package' THEN 3
                  WHEN 'department_period' THEN 4
                END,
-               authorised_at, id
-      LIMIT 1`,
-    [departmentId, date, record.person_id, record.employment_contract_id, record.work_package_id],
+               authorised_at, id`,
+    [departmentId, periodStart, periodEnd],
   )
-  return rows[0]
+  return rows
+}
+
+/** The `(department, period)` search applied in order to a record, exactly the SQL's own. */
+function matchAuthorizationInOrder(
+  rows: readonly PrefetchedAuthorization[],
+  record: CoverageSubject,
+  departmentId: string,
+  date: string,
+): MatchedAuthorization | undefined {
+  return rows.find(
+    (row) =>
+      row.from_date <= date &&
+      row.to_date >= date &&
+      (((row.scope_kind === 'person_day' || row.scope_kind === 'person_period') &&
+        row.scope_ref === record.person_id) ||
+        (row.scope_kind === 'contract_period' && row.scope_ref === record.employment_contract_id) ||
+        (row.scope_kind === 'department_period' && row.scope_ref === departmentId) ||
+        (row.scope_kind === 'work_package' && row.scope_ref === record.work_package_id)),
+  )
 }
 
 /**
@@ -262,8 +307,13 @@ async function cover(
   record: CoverageSubject,
   date: string,
   cache: PolicyCache,
+  gateFor: (employmentContractId: string) => Promise<LegalEntityGate>,
+  authCache: (
+    departmentId: string,
+    date: string,
+  ) => Promise<PrefetchedAuthorization[]>,
 ): Promise<OvertimeCoverage> {
-  const resolution = await resolvePolicy(record, cache)
+  const resolution = await resolvePolicy(record, cache, gateFor)
 
   if (
     resolution.reason === 'pre_gate_date' ||
@@ -293,11 +343,15 @@ async function cover(
 
   // resolution.reason === 'no_authorisation' (the policy REQUIRES cover) — a record with no
   // department matches nothing (0301's own nullable column, `authorisation.ts:487-499`).
-  const matched = record.department_id === null ? undefined : await findCoveringAuthorization(
-    record,
-    record.department_id,
-    date,
-  )
+  const matched =
+    record.department_id === null
+      ? undefined
+      : matchAuthorizationInOrder(
+          await authCache(record.department_id, date),
+          record,
+          record.department_id,
+          date,
+        )
 
   if (!matched) {
     return {
@@ -338,10 +392,64 @@ async function cover(
   }
 }
 
-export function buildOvertimeCoverageReader(): OvertimeCoverageReader {
-  const cache = buildPolicyCache()
+/** The last civil day of a `YYYY-MM` month. */
+function lastDayOfMonth(period: string): string {
+  const [year, month] = period.split('-').map(Number)
+  const lastDay = new Date(Date.UTC(year as number, month as number, 0)).getUTCDate()
+  return `${period}-${String(lastDay).padStart(2, '0')}`
+}
+
+export function buildOvertimeCoverageReader(
+  resolver: ExplainableResolver = createResolver(),
+): OvertimeCoverageReader {
+  const cache = buildPolicyCache(resolver)
+  const gateByContract = new Map<string, Promise<LegalEntityGate>>()
+  const authorizationsByPeriod = new Map<string, Promise<PrefetchedAuthorization[]>>()
+  /**
+   * The transaction the gate/authorisation caches belong to. P4-FIX-15 scopes both to the
+   * AMBIENT REQUEST TRANSACTION, not to wall-clock instance lifetime: inside a run the gate
+   * and the authorised rows cannot change between records (the task's "one instance per
+   * run"), but OUTSIDE one — phase 3's direct `.cover()` callers, and
+   * `batch-seams.spec.ts`'s own Domain-Constraint-14 falsifier — a gate or a
+   * `consumed_seconds` moved between calls must be observed, so the memo is bypassed and
+   * the read goes fresh to the pool. The maps are cleared if the ambient transaction ever
+   * changes, so a reused instance never serves one request's rows to another.
+   */
+  let memoizedTx: Tx | undefined
+
+  const resetIfTransactionChanged = (): Tx | undefined => {
+    const tx = currentTx()
+    if (tx !== memoizedTx) {
+      gateByContract.clear()
+      authorizationsByPeriod.clear()
+      memoizedTx = tx
+    }
+    return tx
+  }
+
+  const gateFor = (employmentContractId: string): Promise<LegalEntityGate> => {
+    if (resetIfTransactionChanged() === undefined) return readLegalEntityGate(employmentContractId)
+    let pending = gateByContract.get(employmentContractId)
+    if (pending === undefined) {
+      pending = readLegalEntityGate(employmentContractId)
+      gateByContract.set(employmentContractId, pending)
+    }
+    return pending
+  }
+
+  const authCache = (departmentId: string, date: string): Promise<PrefetchedAuthorization[]> => {
+    if (resetIfTransactionChanged() === undefined) return prefetchedAuthorizations(departmentId, date)
+    const key = `${departmentId}|${date.slice(0, 7)}`
+    let pending = authorizationsByPeriod.get(key)
+    if (pending === undefined) {
+      pending = prefetchedAuthorizations(departmentId, date)
+      authorizationsByPeriod.set(key, pending)
+    }
+    return pending
+  }
+
   return {
-    resolvePolicy: (record) => resolvePolicy(record, cache),
-    cover: (record, date) => cover(record, date, cache),
+    resolvePolicy: (record) => resolvePolicy(record, cache, gateFor),
+    cover: (record, date) => cover(record, date, cache, gateFor, authCache),
   }
 }

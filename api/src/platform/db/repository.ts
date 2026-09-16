@@ -92,4 +92,48 @@ export abstract class Repository<Row extends EntityRow> {
 
     return row
   }
+
+  /**
+   * P4-FIX-15 — the batched form of `writeAudited`: `apply` writes every row of one chunk
+   * and returns each row with the `before` it replaced (absent/null for a create), and the
+   * base writes ONE `audit_event` per row through `AuditWriter.writeMany` — one INSERT, one
+   * `isSensitive` lookup per distinct `(entity_type, action)`, and the same
+   * reason/scope/actor capture as `writeAudited`. The rows and their audit events commit or
+   * roll back together in the same ambient transaction.
+   *
+   * The per-row `entityId` follows `writeAudited`'s rule exactly: `ctx.entityId` when the
+   * caller supplied one, otherwise the row's own string `id`.
+   */
+  protected async writeAuditedMany(
+    ctx: WriteContext,
+    apply: (tx: Tx) => Promise<{ row: Row; before?: Record<string, unknown> | null }[]>,
+  ): Promise<Row[]> {
+    const tx = this.tx()
+    const written = await apply(tx)
+
+    await createAuditWriter().writeMany(
+      written.map(({ row, before }) => {
+        const rowId = row['id']
+        const entityId =
+          ctx.entityId !== undefined ? ctx.entityId : typeof rowId === 'string' ? rowId : null
+        return {
+          actorId: ctx.actorId,
+          actorRole: ctx.actorRole,
+          realm: ctx.realm,
+          entityType: this.table,
+          entityId,
+          action: ctx.action ?? 'update',
+          before: before ?? null,
+          after: row,
+          reason: ctx.reason ?? null,
+          reasonCodeId: null,
+          ip: ctx.ip ?? null,
+          station: ctx.station ?? null,
+          requestId: ctx.requestId,
+        }
+      }),
+    )
+
+    return written.map((entry) => entry.row)
+  }
 }

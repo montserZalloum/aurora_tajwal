@@ -21,6 +21,7 @@ import {
   type OtCoverageReason,
   type OtPolicyMode,
   type OvertimeCoverageReader,
+  type QueueKind,
   type ReclassifyResponse,
   type ResolutionTraceStep,
   type ResolvedMultipliers,
@@ -30,13 +31,18 @@ import {
   type TargetingSubject,
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
-import type { ExplainableResolution, ExplainableResolver } from '../../kernel/rules/index.js'
-import { createResolver, createTraceStore } from '../../kernel/rules/index.js'
+import type { ExplainableResolution, ExplainableResolver, TraceInsert } from '../../kernel/rules/index.js'
+import { createTraceStore } from '../../kernel/rules/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { Repository } from '../../platform/db/repository.js'
 import { currentTx, inTransaction, withTransaction, type Tx } from '../../platform/db/tx.js'
 import { toBusinessDate } from '../../platform/time.js'
-import { createOvertimeCoverageReader, raiseQueueItems } from '../attendance/index.js'
+import {
+  createOvertimeCoverageReader,
+  raiseQueueItems,
+  type QueueItemSla,
+  type QueueItemWrite,
+} from '../attendance/index.js'
 import { legalEntityCodeById, queueItemSlaFor } from '../attendance/records/records-support.js'
 import { type RosterDay, rosterDays } from '../rostering/index.js'
 import { buildContinuityGuard } from './continuity-guard.js'
@@ -275,6 +281,30 @@ type ClassifyOutcome =
   | { unchanged: true; row: DayClassificationRow; traceId: string | null; opened: number; closed: number }
   | { unchanged: false; row: DayClassificationRow; traceId: string; opened: number; closed: number }
 
+/** P4-FIX-15 — the chunk size the persist phase writes in (gate §4's own plan figure). */
+const PERSIST_CHUNK = 500
+
+/** The two queue kinds a classified changed record can open (spec §2.3, §2.4). */
+type QueueItemPlan =
+  | QueueItemWrite<'unauthorised_overtime'>
+  | QueueItemWrite<'midnight_ph_choice'>
+
+/**
+ * P4-FIX-15 — one prepared record's complete write plan: the unchanged decision, the row
+ * to write (and the row to hand back), its trace (null when unchanged), the queue items to
+ * open and the reconcile to perform. Built with NO write; the batched writer consumes it.
+ */
+type PlannedRecord = {
+  existing: DayRow | null
+  unchanged: boolean
+  persisted: DayClassificationRow
+  row: DayClassificationRow
+  trace: TraceInsert | null
+  traceId: string | null
+  queueItems: QueueItemPlan[]
+  reconcile: PersistReconcile | null
+}
+
 type RunCounters = {
   recordCount: number
   changedCount: number
@@ -328,8 +358,16 @@ type PreparedRecord = {
 class DayClassificationRepository extends Repository<DayClassificationRow> {
   protected readonly table = 'day_classification'
 
-  async insert(ctx: WriteContext, row: DayClassificationRow): Promise<DayClassificationRow> {
-    return this.writeAudited({ ...ctx, action: 'create' }, async (tx) => {
+  /**
+   * P4-FIX-15 — ONE `INSERT … SELECT FROM jsonb_to_recordset` for the chunk's new rows,
+   * `action: 'create'`, through `writeAuditedMany` so each row still gets its own
+   * `audit_event` (the spine the red spec asserts). The typed recordset columns and the
+   * selected expressions carry exactly the casts the per-row INSERT used; `computed_at` is
+   * still left to the column default, as before.
+   */
+  async insertMany(ctx: WriteContext, rows: readonly DayClassificationRow[]): Promise<void> {
+    if (rows.length === 0) return
+    await this.writeAuditedMany({ ...ctx, action: 'create' }, async (tx) => {
       await tx.query(
         `INSERT INTO day_classification
            (id, legal_entity_id, attendance_record_id, employment_contract_id, person_id, entry_date,
@@ -339,64 +377,75 @@ class DayClassificationRepository extends Repository<DayClassificationRow> {
             rule_set_version, trace_id, classification_source, standard_day_applied,
             qualifies_as_worked_day, resolved_multipliers, midnight_decision_id, input_hash,
             computed_by_run_id)
-         VALUES ($1, $2, $3, $4, $5, $6::date, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-                 $18, $19, $20, $21, $22, $23, $24, $25::jsonb, $26, $27, $28)`,
-        valuesOf(row),
+         SELECT m.id, m.legal_entity_id, m.attendance_record_id, m.employment_contract_id,
+                m.person_id, m.entry_date::date, m.roster_seconds, m.roster_day_kind,
+                m.actual_seconds, m.basic_seconds, m.overtime_seconds, m.rest_day_seconds,
+                m.holiday_seconds, m.ph_allowance_seconds, m.authorised_overtime_seconds,
+                m.unauthorised_overtime_seconds, m.midnight_split_applied, m.midnight_split_source,
+                m.rule_set_id, m.rule_set_version, m.trace_id, m.classification_source,
+                m.standard_day_applied, m.qualifies_as_worked_day, m.resolved_multipliers::jsonb,
+                m.midnight_decision_id, m.input_hash, m.computed_by_run_id
+           FROM jsonb_to_recordset($1::jsonb) AS m(
+             id text, legal_entity_id text, attendance_record_id text, employment_contract_id text,
+             person_id text, entry_date text, roster_seconds int, roster_day_kind text,
+             actual_seconds int, basic_seconds int, overtime_seconds int, rest_day_seconds int,
+             holiday_seconds int, ph_allowance_seconds int, authorised_overtime_seconds int,
+             unauthorised_overtime_seconds int, midnight_split_applied boolean,
+             midnight_split_source text, rule_set_id text, rule_set_version int, trace_id text,
+             classification_source text, standard_day_applied boolean, qualifies_as_worked_day boolean,
+             resolved_multipliers jsonb, midnight_decision_id text, input_hash text,
+             computed_by_run_id text)`,
+        [JSON.stringify(rows.map(dayRowPayload))],
       )
-      return row
+      return rows.map((row) => ({ row }))
     })
   }
 
-  async update(
+  /**
+   * P4-FIX-15 — ONE `UPDATE … FROM jsonb_to_recordset` for the chunk's existing rows,
+   * `action: 'update'`, with each row's OWN `before` (spec §2.9's idempotency audit), the
+   * same columns as the per-row UPDATE and `computed_at = now()` exactly as before.
+   */
+  async updateMany(
     ctx: WriteContext,
-    row: DayClassificationRow,
-    before: DayClassificationRow | null,
-  ): Promise<DayClassificationRow> {
-    return this.writeAudited(
-      { ...ctx, action: 'update', before: before as Record<string, unknown> | null },
-      async (tx) => {
-        await tx.query(
-          `UPDATE day_classification
-              SET roster_seconds = $3, roster_day_kind = $4, actual_seconds = $5, basic_seconds = $6,
-                  overtime_seconds = $7, rest_day_seconds = $8, holiday_seconds = $9,
-                  ph_allowance_seconds = $10, authorised_overtime_seconds = $11,
-                  unauthorised_overtime_seconds = $12, midnight_split_applied = $13,
-                  midnight_split_source = $14, rule_set_id = $15, rule_set_version = $16, trace_id = $17,
-                  classification_source = $18, standard_day_applied = $19,
-                  qualifies_as_worked_day = $20, resolved_multipliers = $21::jsonb,
-                  midnight_decision_id = $22, input_hash = $23, computed_by_run_id = $24,
-                  computed_at = now()
-            WHERE id = $1 AND legal_entity_id = $2`,
-          [
-            row.id,
-            row.legal_entity_id,
-            row.roster_seconds,
-            row.roster_day_kind,
-            row.actual_seconds,
-            row.basic_seconds,
-            row.overtime_seconds,
-            row.rest_day_seconds,
-            row.holiday_seconds,
-            row.ph_allowance_seconds,
-            row.authorised_overtime_seconds,
-            row.unauthorised_overtime_seconds,
-            row.midnight_split_applied,
-            row.midnight_split_source,
-            row.rule_set_id,
-            row.rule_set_version,
-            row.trace_id,
-            row.classification_source,
-            row.standard_day_applied,
-            row.qualifies_as_worked_day,
-            JSON.stringify(row.resolved_multipliers),
-            row.midnight_decision_id,
-            row.input_hash,
-            row.computed_by_run_id,
-          ],
-        )
-        return row
-      },
-    )
+    entries: readonly { row: DayClassificationRow; before: DayRow | null }[],
+  ): Promise<void> {
+    if (entries.length === 0) return
+    await this.writeAuditedMany({ ...ctx, action: 'update' }, async (tx) => {
+      await tx.query(
+        `UPDATE day_classification AS d
+            SET roster_seconds = m.roster_seconds, roster_day_kind = m.roster_day_kind,
+                actual_seconds = m.actual_seconds, basic_seconds = m.basic_seconds,
+                overtime_seconds = m.overtime_seconds, rest_day_seconds = m.rest_day_seconds,
+                holiday_seconds = m.holiday_seconds, ph_allowance_seconds = m.ph_allowance_seconds,
+                authorised_overtime_seconds = m.authorised_overtime_seconds,
+                unauthorised_overtime_seconds = m.unauthorised_overtime_seconds,
+                midnight_split_applied = m.midnight_split_applied,
+                midnight_split_source = m.midnight_split_source, rule_set_id = m.rule_set_id,
+                rule_set_version = m.rule_set_version, trace_id = m.trace_id,
+                classification_source = m.classification_source,
+                standard_day_applied = m.standard_day_applied,
+                qualifies_as_worked_day = m.qualifies_as_worked_day,
+                resolved_multipliers = m.resolved_multipliers::jsonb,
+                midnight_decision_id = m.midnight_decision_id, input_hash = m.input_hash,
+                computed_by_run_id = m.computed_by_run_id, computed_at = now()
+           FROM jsonb_to_recordset($1::jsonb) AS m(
+             id text, legal_entity_id text, roster_seconds int, roster_day_kind text,
+             actual_seconds int, basic_seconds int, overtime_seconds int, rest_day_seconds int,
+             holiday_seconds int, ph_allowance_seconds int, authorised_overtime_seconds int,
+             unauthorised_overtime_seconds int, midnight_split_applied boolean,
+             midnight_split_source text, rule_set_id text, rule_set_version int, trace_id text,
+             classification_source text, standard_day_applied boolean, qualifies_as_worked_day boolean,
+             resolved_multipliers jsonb, midnight_decision_id text, input_hash text,
+             computed_by_run_id text)
+          WHERE d.id = m.id AND d.legal_entity_id = m.legal_entity_id`,
+        [JSON.stringify(entries.map(({ row }) => dayRowPayload(row)))],
+      )
+      return entries.map(({ row, before }) => ({
+        row,
+        before: before as Record<string, unknown> | null,
+      }))
+    })
   }
 }
 
@@ -672,22 +721,23 @@ export function buildClassificationRunner(
     runId: string,
     ctx: WriteContext,
   ): Promise<ClassifyOutcome> {
+    // P4-FIX-15: the SAME plan + batched writer the multi-record run uses, with a chunk of
+    // one — there is no second persist path to drift. The run-scoped cached resolver is used
+    // here too (guardrail: the single-record path must not resolve rules differently).
     const split = buildAuthorisationSplitService()
-    const coverageReader: OvertimeCoverageReader = createOvertimeCoverageReader()
-    const resolver = createSerializedResolver(createResolver())
+    const resolver = createSerializedResolver(createCachedLiveResolver())
+    const coverageReader: OvertimeCoverageReader = createOvertimeCoverageReader(resolver)
     const prepared = await prepareRecord(tx, resolver, record)
     const existing = await lockDayRow(tx, legalEntityId, record.id)
-    const outcome = await persistPrepared(
+    const plan = await planPrepared(legalEntityId, prepared, runId, split, coverageReader, existing)
+    const legalEntityCode = await legalEntityCodeById(tx, legalEntityId)
+    const slaByKind = await resolveQueueSlaByKind(
       tx,
-      legalEntityId,
-      prepared,
-      runId,
-      split,
-      coverageReader,
-      existing,
-      ctx,
+      legalEntityCode,
+      plan.queueItems.map((item) => item.kind),
     )
-    if (!outcome.unchanged) {
+    const { opened, closed } = await writePlans(tx, legalEntityId, [plan], slaByKind, ctx)
+    if (!plan.unchanged) {
       await personDay.classify(
         {
           personId: record.person_id,
@@ -696,8 +746,9 @@ export function buildClassificationRunner(
         },
         { ...ctx, legalEntityId },
       )
+      return { unchanged: false, row: plan.row, traceId: plan.traceId as string, opened, closed }
     }
-    return outcome
+    return { unchanged: true, row: plan.row, traceId: plan.traceId, opened, closed }
   }
 
   async function processRecords(
@@ -727,7 +778,10 @@ export function buildClassificationRunner(
     // coverage reader is also one per run, so its transaction-stable gate/policy memo is
     // scoped to this run and cannot go stale across runs on a reused runner.
     const split = buildAuthorisationSplitService()
-    const coverageReader: OvertimeCoverageReader = createOvertimeCoverageReader()
+    // P4-FIX-15: the reader shares the run's cached resolver, so the month's
+    // `ot_authorization` policy candidates load once for the whole run instead of once per
+    // date. Its gate memo and authorisation prefetch stay scoped to this instance/run.
+    const coverageReader: OvertimeCoverageReader = createOvertimeCoverageReader(resolver)
 
     const ordered = [...records].toSorted(
       (a, b) =>
@@ -787,28 +841,54 @@ export function buildClassificationRunner(
       legalEntityId,
       persistable.map((record) => record.id),
     )
+
+    // P4-FIX-15: build a PLAN for every record first — the third pass still runs
+    // sequentially in entry-date order because it consumes ceilings — then write the plans
+    // in CHUNKS. Each chunk is ONE trace insert, ONE day insert, ONE day update, ONE
+    // batched audit write, ONE queue-item insert and ONE queue reconcile, so the month pays
+    // a fixed number of round trips instead of six per record (gate §4's 87,328-statement
+    // measurement; P4-T13's set-oriented read precedent).
+    const plans: PlannedRecord[] = []
     for (const record of ordered) {
       if (locked.has(record.id) || haltedSubjects.has(record.person_id)) continue
       const recordToPersist = prepared.get(record.id)
       if (recordToPersist === undefined) continue
-      const outcome = await persistPrepared(
-        tx,
+      const plan = await planPrepared(
         legalEntityId,
         recordToPersist,
         runId,
         split,
         coverageReader,
         existingByRecord.get(record.id) ?? null,
-        ctx,
       )
-      if (outcome.unchanged) {
+      if (plan.unchanged) {
         counters.unchangedCount += 1
       } else {
         counters.changedCount += 1
       }
-      counters.queueOpened += outcome.opened
-      counters.queueClosed += outcome.closed
+      plans.push(plan)
       touched.add(`${record.person_id}|${record.entry_date}`)
+    }
+
+    if (plans.length > 0) {
+      // The queue kind's SLA and role resolve ONCE per kind for the whole run (P4-FIX-15);
+      // `writePlans` then only looks them up per chunk.
+      const slaByKind = await resolveQueueSlaByKind(
+        tx,
+        preload?.legalEntityCode ?? (await legalEntityCodeById(tx, legalEntityId)),
+        plans.flatMap((plan) => plan.queueItems.map((item) => item.kind)),
+      )
+      for (let index = 0; index < plans.length; index += PERSIST_CHUNK) {
+        const { opened, closed } = await writePlans(
+          tx,
+          legalEntityId,
+          plans.slice(index, index + PERSIST_CHUNK),
+          slaByKind,
+          ctx,
+        )
+        counters.queueOpened += opened
+        counters.queueClosed += closed
+      }
     }
 
     // §2.7: reconcile the person-day layer ONCE per (person, date), after every contract
@@ -936,19 +1016,19 @@ export function buildClassificationRunner(
   }
 
   /**
-   * The write half of one prepared contract-day: the third pass, the idempotency hash, and
-   * (only when the hash changed) the row, the trace and the queue items.
+   * P4-FIX-15 — the PURE half of the write: everything one prepared contract-day computes
+   * today (the third pass, the idempotency hash, the unchanged decision, the day row, the
+   * trace steps, the queue items to open and the reconcile to perform), with NO write.
+   * `split.split` is called here and still consumes ceilings in entry-date order.
    */
-  async function persistPrepared(
-    tx: Tx,
+  async function planPrepared(
     legalEntityId: string,
     prepared: PreparedRecord,
     runId: string,
     split: ReturnType<typeof buildAuthorisationSplitService>,
     coverageReader: OvertimeCoverageReader,
     existing: DayRow | null,
-    ctx: WriteContext,
-  ): Promise<ClassifyOutcome> {
+  ): Promise<PlannedRecord> {
     const { record, dayInput, firstPass, finalBuckets, midnight, rules } = prepared
 
     const coverageSubject: CoverageSubject = {
@@ -1000,21 +1080,19 @@ export function buildClassificationRunner(
       authorisationId: authorisation.authorisationId,
     })
 
-    const closed = await reconcileUnauthorisedOvertime(
-      tx,
-      legalEntityId,
-      record,
-      authorisation,
-      ctx.actorId,
-    )
+    const reconcile = reconcilePlanOf(record, authorisation)
 
     if (existing && existing.input_hash === inputHash) {
+      const unchangedRow = mapDayRow(existing)
       return {
+        existing,
         unchanged: true,
-        row: mapDayRow(existing),
+        persisted: unchangedRow,
+        row: unchangedRow,
+        trace: null,
         traceId: existing.trace_id,
-        opened: 0,
-        closed,
+        queueItems: [],
+        reconcile,
       }
     }
 
@@ -1052,7 +1130,15 @@ export function buildClassificationRunner(
       rules,
     })
 
-    const traceId = await traceStore.record({
+    // One `at` per row: the ULID's time prefix IS `computed_at`, so `get()` can aim at the
+    // row's monthly partition (spec §2.3, `trace.ts`'s comment). The id is minted HERE
+    // because the day row names its trace before the batched INSERT runs.
+    const at = new Date()
+    const traceId = ulid(at.getTime())
+
+    const trace: TraceInsert = {
+      id: traceId,
+      computedAt: at.toISOString(),
       subject: { attendance_record_id: record.id },
       producedValue: {
         actual_seconds: rowForTrace.actual_seconds,
@@ -1069,30 +1155,68 @@ export function buildClassificationRunner(
       steps: steps as unknown as ResolutionTraceStep[],
       ruleSetId: prepared.ruleSetId,
       ruleSetVersion: prepared.ruleSetVersion,
-    })
+    }
 
     const persisted: DayClassificationRow = { ...rowForTrace, trace_id: traceId }
-    if (existing) {
-      await dayRepo.update(ctx, persisted, mapDayRow(existing))
-    } else {
-      await dayRepo.insert(ctx, persisted)
-    }
 
-    let opened = 0
+    const queueItems: QueueItemPlan[] = []
     if (authorisation.unauthorisedSeconds > 0) {
-      opened += await openUnauthorisedOvertime(tx, legalEntityId, record, authorisation)
+      queueItems.push(unauthorisedOvertimeItem(legalEntityId, record, authorisation))
     }
-    if (midnight.applied && midnight.openChoice) {
-      opened += await openMidnightChoice(tx, legalEntityId, record, midnight.choicePayload)
+    if (midnight.applied && midnight.openChoice && midnight.choicePayload !== null) {
+      queueItems.push(midnightChoiceItem(legalEntityId, record, midnight.choicePayload))
     }
 
     return {
+      existing,
       unchanged: false,
-      row: mapDayRow({ ...persisted, computed_at: new Date() }),
+      persisted,
+      row: mapDayRow({ ...persisted, computed_at: at }),
+      trace,
       traceId,
-      opened,
-      closed,
+      queueItems,
+      reconcile,
     }
+  }
+
+  /**
+   * P4-FIX-15 — the batched write half. All the plans are already computed; this issues
+   * the chunk's fixed statements: traces, new day rows, updated day rows (each with its
+   * `before`), the queue items and the reconciles. Returns the chunk's opened/closed
+   * counts, which the caller sums into the run counters (or, for a chunk of one, into the
+   * single-record outcome).
+   */
+  async function writePlans(
+    tx: Tx,
+    legalEntityId: string,
+    plans: readonly PlannedRecord[],
+    slaByKind: ReadonlyMap<QueueKind, QueueItemSla>,
+    ctx: WriteContext,
+  ): Promise<{ opened: number; closed: number }> {
+    const changed = plans.filter((plan) => !plan.unchanged)
+    const inserts = changed.filter((plan) => plan.existing === null)
+    const updates = changed.filter((plan) => plan.existing !== null)
+    const traces = changed.flatMap((plan) => (plan.trace === null ? [] : [plan.trace]))
+    const queueItems = changed.flatMap((plan) => plan.queueItems)
+    const reconciles = plans.flatMap((plan) => (plan.reconcile === null ? [] : [plan.reconcile]))
+
+    if (traces.length > 0) await traceStore.insertMany(traces)
+    await dayRepo.insertMany(ctx, inserts.map((plan) => plan.persisted))
+    await dayRepo.updateMany(
+      ctx,
+      updates.map((plan) => ({ row: plan.persisted, before: plan.existing })),
+    )
+
+    const opened =
+      queueItems.length === 0
+        ? 0
+        : await raiseQueueItems(
+            tx,
+            queueItems,
+            (kind) => slaByKind.get(kind) ?? EMPTY_QUEUE_ITEM_SLA,
+          )
+    const closed = await reconcileQueuedAuthorisations(tx, legalEntityId, reconciles, ctx.actorId)
+    return { opened, closed }
   }
 
   async function resolveMidnight(
@@ -1196,111 +1320,141 @@ export function buildClassificationRunner(
 
 /* ─────────────────────────────────────────────────────────────────────── helpers */
 
+/** The reconcile one plan carries: close the exact-subject item a real cover made moot. */
+type PersistReconcile = {
+  subjectRef: Record<string, unknown>
+  authorisationId: string
+}
+
 /**
- * Resolves the exact-subject `unauthorised_overtime` item once a real authorisation covers
- * the record's overtime (spec §2.4): the covered split leaves the item's exception moot.
- * The resolution is ONE atomic exact-subject UPDATE (the unresolved uniqueness rule caps
- * `rowCount` at 0 or 1), so it never overwrites another transaction's resolution and runs
- * even on an unchanged input hash, inside the caller's transaction.
+ * The exact-subject `unauthorised_overtime` item a real authorisation makes moot (spec
+ * §2.4): the covered split leaves no exception. Recorded on the plan so the chunk closes
+ * it in ONE statement; it runs even on an unchanged input hash, as before.
  */
-async function reconcileUnauthorisedOvertime(
-  tx: Tx,
-  legalEntityId: string,
+function reconcilePlanOf(
   record: AttendanceRow,
   authorisation: AuthorisationSplitShape,
+): PersistReconcile | null {
+  if (authorisation.unauthorisedSeconds > 0 || authorisation.authorisationId === null) return null
+  return {
+    subjectRef: {
+      employment_contract_id: record.employment_contract_id,
+      entry_date: record.entry_date,
+    },
+    authorisationId: authorisation.authorisationId,
+  }
+}
+
+/**
+ * P4-FIX-15 — the chunk's reconciles in ONE exact-subject UPDATE. The unresolved
+ * uniqueness rule (`review_queue_item_one_open_per_subject`) permits at most one open item
+ * per `(legal_entity, kind, subject)`, and each plan contributes one subject, so the
+ * statement closes at most one row per plan: `rowCount ≤ entries.length`.
+ */
+async function reconcileQueuedAuthorisations(
+  tx: Tx,
+  legalEntityId: string,
+  entries: readonly PersistReconcile[],
   actorId: string,
 ): Promise<number> {
-  if (authorisation.unauthorisedSeconds > 0 || authorisation.authorisationId === null) return 0
+  if (entries.length === 0) return 0
+  const payload = entries.map((entry) => ({
+    subject_ref: entry.subjectRef,
+    resolution_ref: { overtime_authorization_id: entry.authorisationId },
+  }))
   const { rowCount } = await tx.query(
-    `UPDATE review_queue_item
+    `UPDATE review_queue_item AS q
         SET status = 'resolved',
             resolution_kind = 'authorisation_attached',
-            resolution_ref = $3::jsonb,
-            resolution_note = $4,
-            resolved_by = $5,
+            resolution_ref = m.resolution_ref::jsonb,
+            resolution_note = $2,
+            resolved_by = $3,
             resolved_at = now()
-      WHERE kind = 'unauthorised_overtime'
-        AND legal_entity_id = $1
-        AND status <> 'resolved'
-        AND subject_ref = $2::jsonb`,
+       FROM jsonb_to_recordset($1::jsonb) AS m(subject_ref jsonb, resolution_ref jsonb)
+      WHERE q.kind = 'unauthorised_overtime'
+        AND q.legal_entity_id = $4
+        AND q.status <> 'resolved'
+        AND q.subject_ref = m.subject_ref`,
     [
-      legalEntityId,
-      JSON.stringify({
-        employment_contract_id: record.employment_contract_id,
-        entry_date: record.entry_date,
-      }),
-      JSON.stringify({ overtime_authorization_id: authorisation.authorisationId }),
+      JSON.stringify(payload),
       'أُغلق البند بأثر رجعي — اعتماد الساعات الإضافية أزال الاستثناء',
       actorId,
+      legalEntityId,
     ],
   )
   return rowCount ?? 0
 }
 
-/** Opens the `unauthorised_overtime` item for one record's uncovered overtime (spec §2.4). */
-async function openUnauthorisedOvertime(
-  tx: Tx,
+/** The `unauthorised_overtime` item for one record's uncovered overtime (spec §2.4). */
+function unauthorisedOvertimeItem(
   legalEntityId: string,
   record: AttendanceRow,
   authorisation: AuthorisationSplitShape,
-): Promise<number> {
-  const code = await legalEntityCodeById(tx, legalEntityId)
-  const sla = await queueItemSlaFor(tx, code, 'unauthorised_overtime')
-  return raiseQueueItems(
-    tx,
-    [
-      {
-        kind: 'unauthorised_overtime',
-        subjectRef: {
-          employment_contract_id: record.employment_contract_id,
-          entry_date: record.entry_date,
-        },
-        evidence: {
-          attendance_record_id: record.id,
-          unauthorised_seconds: authorisation.unauthorisedSeconds,
-          authorised_seconds: authorisation.authorisedSeconds,
-          policy: authorisation.policy,
-          policy_note: authorisation.policyNote,
-          authorization_id: authorisation.authorisationId,
-        },
-        personId: record.person_id,
-        siteId: record.site_id,
-        departmentId: record.department_id,
-        period: record.entry_date.slice(0, 7),
-        legalEntityId,
-      },
-    ],
-    () => sla,
-  )
+): QueueItemWrite<'unauthorised_overtime'> {
+  return {
+    kind: 'unauthorised_overtime',
+    subjectRef: {
+      employment_contract_id: record.employment_contract_id,
+      entry_date: record.entry_date,
+    },
+    evidence: {
+      attendance_record_id: record.id,
+      unauthorised_seconds: authorisation.unauthorisedSeconds,
+      authorised_seconds: authorisation.authorisedSeconds,
+      policy: authorisation.policy,
+      policy_note: authorisation.policyNote,
+      authorization_id: authorisation.authorisationId,
+    },
+    personId: record.person_id,
+    siteId: record.site_id,
+    departmentId: record.department_id,
+    period: record.entry_date.slice(0, 7),
+    legalEntityId,
+  }
 }
 
-/** Opens the mandatory per-occurrence `midnight_ph_choice` item (spec §2.3). */
-async function openMidnightChoice(
-  tx: Tx,
+/** The mandatory per-occurrence `midnight_ph_choice` item (spec §2.3). */
+function midnightChoiceItem(
   legalEntityId: string,
   record: AttendanceRow,
-  payload: Record<string, unknown> | null,
-): Promise<number> {
-  if (payload === null) return 0
-  const code = await legalEntityCodeById(tx, legalEntityId)
-  const sla = await queueItemSlaFor(tx, code, 'midnight_ph_choice')
-  return raiseQueueItems(
-    tx,
-    [
-      {
-        kind: 'midnight_ph_choice',
-        subjectRef: { attendance_record_id: record.id },
-        evidence: payload,
-        personId: record.person_id,
-        siteId: record.site_id,
-        departmentId: record.department_id,
-        period: record.entry_date.slice(0, 7),
-        legalEntityId,
-        severity: 'critical',
-      },
-    ],
-    () => sla,
-  )
+  payload: Record<string, unknown>,
+): QueueItemWrite<'midnight_ph_choice'> {
+  return {
+    kind: 'midnight_ph_choice',
+    subjectRef: { attendance_record_id: record.id },
+    evidence: payload,
+    personId: record.person_id,
+    siteId: record.site_id,
+    departmentId: record.department_id,
+    period: record.entry_date.slice(0, 7),
+    legalEntityId,
+    severity: 'critical',
+  }
+}
+
+/**
+ * P4-FIX-15 — every kind's SLA for one run, resolved ONCE (the `queue_sla` rule and its
+ * escalation role are per legal entity + kind, not per item), so `writePlans` only looks
+ * them up. `queueItemSlaFor` is the same phase-3 resolution the per-item path used.
+ */
+async function resolveQueueSlaByKind(
+  tx: Tx,
+  legalEntityCode: string,
+  kinds: readonly QueueKind[],
+): Promise<Map<QueueKind, QueueItemSla>> {
+  const byKind = new Map<QueueKind, QueueItemSla>()
+  for (const kind of new Set(kinds)) {
+    byKind.set(kind, await queueItemSlaFor(tx, legalEntityCode, kind))
+  }
+  return byKind
+}
+
+/** The all-null SLA a kind absent from the resolved map falls back to (never reached). */
+const EMPTY_QUEUE_ITEM_SLA: QueueItemSla = {
+  dueAfterHours: null,
+  escalatesToRoleId: null,
+  blocksClose: false,
+  queueSlaRuleId: null,
 }
 
 /** The rule-targeting subject for one contract-day (PD-238: every contract-grain fact). */
@@ -2013,37 +2167,38 @@ function buildDayRow(input: BuildDayRowInput): DayClassificationRow {
   }
 }
 
-function valuesOf(row: DayClassificationRow): unknown[] {
-  return [
-    row.id,
-    row.legal_entity_id,
-    row.attendance_record_id,
-    row.employment_contract_id,
-    row.person_id,
-    row.entry_date,
-    row.roster_seconds,
-    row.roster_day_kind,
-    row.actual_seconds,
-    row.basic_seconds,
-    row.overtime_seconds,
-    row.rest_day_seconds,
-    row.holiday_seconds,
-    row.ph_allowance_seconds,
-    row.authorised_overtime_seconds,
-    row.unauthorised_overtime_seconds,
-    row.midnight_split_applied,
-    row.midnight_split_source,
-    row.rule_set_id,
-    row.rule_set_version,
-    row.trace_id,
-    row.classification_source,
-    row.standard_day_applied,
-    row.qualifies_as_worked_day,
-    JSON.stringify(row.resolved_multipliers),
-    row.midnight_decision_id,
-    row.input_hash,
-    row.computed_by_run_id,
-  ]
+/** The JSON key shape `jsonb_to_recordset` decodes the day-row batch from. */
+function dayRowPayload(row: DayClassificationRow): Record<string, unknown> {
+  return {
+    id: row.id,
+    legal_entity_id: row.legal_entity_id,
+    attendance_record_id: row.attendance_record_id,
+    employment_contract_id: row.employment_contract_id,
+    person_id: row.person_id,
+    entry_date: row.entry_date,
+    roster_seconds: row.roster_seconds,
+    roster_day_kind: row.roster_day_kind,
+    actual_seconds: row.actual_seconds,
+    basic_seconds: row.basic_seconds,
+    overtime_seconds: row.overtime_seconds,
+    rest_day_seconds: row.rest_day_seconds,
+    holiday_seconds: row.holiday_seconds,
+    ph_allowance_seconds: row.ph_allowance_seconds,
+    authorised_overtime_seconds: row.authorised_overtime_seconds,
+    unauthorised_overtime_seconds: row.unauthorised_overtime_seconds,
+    midnight_split_applied: row.midnight_split_applied,
+    midnight_split_source: row.midnight_split_source,
+    rule_set_id: row.rule_set_id,
+    rule_set_version: row.rule_set_version,
+    trace_id: row.trace_id,
+    classification_source: row.classification_source,
+    standard_day_applied: row.standard_day_applied,
+    qualifies_as_worked_day: row.qualifies_as_worked_day,
+    resolved_multipliers: row.resolved_multipliers,
+    midnight_decision_id: row.midnight_decision_id,
+    input_hash: row.input_hash,
+    computed_by_run_id: row.computed_by_run_id,
+  }
 }
 
 function mapDayRow(row: DayRow): DayClassificationRow {

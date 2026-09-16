@@ -1,5 +1,6 @@
 import type { OvertimeAuthorizationService } from './index.js'
 import type { OvertimeCoverageReader } from '@tajwal/contracts'
+import type { ExplainableResolver } from '../../kernel/rules/index.js'
 import { buildOvertimeAuthorizationService } from './authorisation/overtime-authorization.service.js'
 import { buildOvertimeCoverageReader } from './authorisation/overtime-coverage-reader.js'
 import { createLocalVolumeObjectStore } from '../../platform/object-store/index.js'
@@ -18,6 +19,13 @@ export function createOvertimeAuthorizationService(): OvertimeAuthorizationServi
   return buildOvertimeAuthorizationService({ objects: createLocalVolumeObjectStore() })
 }
 
-export function createOvertimeCoverageReader(): OvertimeCoverageReader {
-  return buildOvertimeCoverageReader()
+/**
+ * P4-FIX-15: the optional resolver lets a classification run hand the reader its run-scoped
+ * cached resolver, so the `ot_authorization` candidate list is loaded once for the month
+ * instead of once per date. Bare callers keep phase 3's `createResolver()`.
+ */
+export function createOvertimeCoverageReader(
+  resolver?: ExplainableResolver,
+): OvertimeCoverageReader {
+  return buildOvertimeCoverageReader(resolver)
 }

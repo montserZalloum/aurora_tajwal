@@ -3,7 +3,7 @@ import type pg from 'pg'
 import { decodeTime, ulid } from 'ulid'
 import { appPool } from '../../platform/db/pool.js'
 import { currentTx } from '../../platform/db/tx.js'
-import type { TraceStore } from './index.js'
+import type { TraceInsert, TraceStore } from './index.js'
 
 /**
  * The trace store (PRD §4.5, spec §2.3). Not logging: a first-class, queryable,
@@ -59,28 +59,59 @@ function toTrace(row: TraceRow): ResolutionTrace {
 }
 
 export function createPgTraceStore(): TraceStore {
+  /**
+   * P4-FIX-15 — the one trace write path: `record` mints the id and `computed_at` from ONE
+   * instant and delegates here, so the batched and single forms cannot drift. One statement
+   * for the whole batch; each row keeps the id↔`computed_at` identity the partition lookup
+   * depends on (spec §2.3).
+   */
+  async function insertMany(traces: readonly TraceInsert[]): Promise<void> {
+    if (traces.length === 0) return
+    await queryable().query(
+      `INSERT INTO resolution_trace
+         (id, computed_at, subject_ref, produced_value, steps, rule_set_id, rule_set_version)
+       SELECT m.id, m.computed_at::timestamptz, m.subject_ref::jsonb, m.produced_value::jsonb,
+              m.steps::jsonb, m.rule_set_id, m.rule_set_version
+         FROM jsonb_to_recordset($1::jsonb) AS m(
+           id text, computed_at text, subject_ref jsonb, produced_value jsonb, steps jsonb,
+           rule_set_id text, rule_set_version int)`,
+      [
+        JSON.stringify(
+          traces.map((trace) => ({
+            id: trace.id,
+            computed_at: trace.computedAt,
+            subject_ref: trace.subject,
+            produced_value: trace.producedValue ?? null,
+            steps: trace.steps,
+            rule_set_id: trace.ruleSetId,
+            rule_set_version: trace.ruleSetVersion,
+          })),
+        ),
+      ],
+    )
+  }
+
   return {
     async record(trace: Omit<ResolutionTrace, 'id' | 'computedAt'>): Promise<string> {
       // One instant for both the id's time prefix and computed_at: that identity is
       // what makes the id double as the partition key (spec §2.3).
       const at = new Date()
       const id = ulid(at.getTime())
-      await queryable().query(
-        `INSERT INTO resolution_trace
-           (id, computed_at, subject_ref, produced_value, steps, rule_set_id, rule_set_version)
-         VALUES ($1, $2::timestamptz, $3::jsonb, $4::jsonb, $5::jsonb, $6, $7)`,
-        [
+      await insertMany([
+        {
           id,
-          at.toISOString(),
-          JSON.stringify(trace.subject),
-          JSON.stringify(trace.producedValue ?? null),
-          JSON.stringify(trace.steps),
-          trace.ruleSetId,
-          trace.ruleSetVersion,
-        ],
-      )
+          computedAt: at.toISOString(),
+          subject: trace.subject,
+          producedValue: trace.producedValue,
+          steps: trace.steps,
+          ruleSetId: trace.ruleSetId,
+          ruleSetVersion: trace.ruleSetVersion,
+        },
+      ])
       return id
     },
+
+    insertMany,
 
     async get(id: string): Promise<ResolutionTrace | undefined> {
       let window: [Date, Date] | undefined

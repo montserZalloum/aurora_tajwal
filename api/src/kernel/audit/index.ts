@@ -66,6 +66,15 @@ export interface AuditWriter {
    * rather than recording a deviation nobody explained.
    */
   write(event: Omit<AuditEvent, 'id' | 'at'>): Promise<string>
+  /**
+   * P4-FIX-15 — the batched form: ONE `INSERT INTO audit_event` over
+   * `jsonb_to_recordset` for N events, with the SAME reason/sensitivity law as `write`.
+   * `isSensitive` is looked up once per distinct `(entityType, action)` in the batch, and
+   * a sensitive pair missing a reason refuses the WHOLE batch (422, BR-16) before any row
+   * is written — half an explained decision is worse than none. The ids are returned in
+   * the input order.
+   */
+  writeMany(events: readonly Omit<AuditEvent, 'id' | 'at'>[]): Promise<string[]>
   query(filter: {
     entityType?: string
     entityId?: string
@@ -228,19 +237,44 @@ async function isSensitive(tx: Tx, entityType: string, action: AuditAction): Pro
 }
 
 export function createAuditWriter(): AuditWriter {
-  return {
-    async write(event) {
-      // INV-8 / BR-16: whitespace is not a reason. A form that submits a space
-      // satisfies a NOT NULL check and satisfies nobody who reads the row later.
-      const reason = event.reason && event.reason.trim() !== '' ? event.reason : null
+  /**
+   * The one audit write path (P4-FIX-15): `write` is the one-event case, so the two
+   * cannot drift. Sensitivity is judged per distinct `(entity_type, action)` pair and
+   * every event is checked BEFORE the batch inserts, so a refused batch writes nothing.
+   */
+  async function writeMany(
+    events: readonly Omit<AuditEvent, 'id' | 'at'>[],
+  ): Promise<string[]> {
+    if (events.length === 0) return []
 
-      // Runs in the caller's ambient transaction if one is open (Repository.
-      // writeAudited joins it via AsyncLocalStorage), or opens its own single-
-      // statement transaction otherwise — which is exactly what every gate spec
-      // here does, calling the writer directly with no request in flight.
-      return inTransaction(async (tx) => {
-        if (await isSensitive(tx, event.entityType, event.action)) {
-          if (!reason) {
+    // INV-8 / BR-16: whitespace is not a reason. A form that submits a space
+    // satisfies a NOT NULL check and satisfies nobody who reads the row later.
+    const normalized = events.map((event) => ({
+      ...event,
+      reason: event.reason && event.reason.trim() !== '' ? event.reason : null,
+    }))
+
+    // Runs in the caller's ambient transaction if one is open (Repository.
+    // writeAudited joins it via AsyncLocalStorage), or opens its own single-
+    // statement transaction otherwise — which is exactly what every gate spec
+    // here does, calling the writer directly with no request in flight.
+    return inTransaction(async (tx) => {
+      // ONE `isSensitive` lookup per distinct `(entity_type, action)` in the batch.
+      const pairs = new Map<string, { entityType: string; action: AuditAction }>()
+      for (const event of normalized) {
+        pairs.set(`${event.entityType}\u0000${event.action}`, {
+          entityType: event.entityType,
+          action: event.action,
+        })
+      }
+      const sensitiveByPair = new Map<string, boolean>()
+      for (const [key, pair] of pairs) {
+        sensitiveByPair.set(key, await isSensitive(tx, pair.entityType, pair.action))
+      }
+
+      for (const event of normalized) {
+        if (sensitiveByPair.get(`${event.entityType}\u0000${event.action}`)) {
+          if (!event.reason) {
             throw new DomainError({
               code: DOMAIN_ERROR_CODES.ReasonRequired,
               status: 422,
@@ -252,33 +286,50 @@ export function createAuditWriter(): AuditWriter {
             })
           }
         }
+      }
 
-        const id = ulid()
-        await tx.query(
-          `INSERT INTO audit_event
-             (id, actor_id, actor_role, realm, entity_type, entity_id, action,
-              before, after, reason, reason_code_id, ip, station, request_id)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10, $11, $12::inet, $13, $14)`,
-          [
-            id,
-            event.actorId,
-            event.actorRole,
-            event.realm,
-            event.entityType,
-            event.entityId,
-            event.action,
-            event.before === null ? null : JSON.stringify(event.before),
-            event.after === null ? null : JSON.stringify(event.after),
-            reason,
-            event.reasonCodeId,
-            event.ip,
-            event.station,
-            event.requestId,
-          ],
-        )
-        return id
-      })
+      const payload = normalized.map((event) => ({
+        id: ulid(),
+        actor_id: event.actorId,
+        actor_role: event.actorRole,
+        realm: event.realm,
+        entity_type: event.entityType,
+        entity_id: event.entityId,
+        action: event.action,
+        before: event.before,
+        after: event.after,
+        reason: event.reason,
+        reason_code_id: event.reasonCodeId,
+        ip: event.ip,
+        station: event.station,
+        request_id: event.requestId,
+      }))
+
+      await tx.query(
+        `INSERT INTO audit_event
+           (id, actor_id, actor_role, realm, entity_type, entity_id, action,
+            before, after, reason, reason_code_id, ip, station, request_id)
+         SELECT m.id, m.actor_id, m.actor_role, m.realm, m.entity_type, m.entity_id, m.action,
+                m.before::jsonb, m.after::jsonb, m.reason, m.reason_code_id, m.ip::inet,
+                m.station, m.request_id
+           FROM jsonb_to_recordset($1::jsonb) AS m(
+             id text, actor_id text, actor_role text, realm text, entity_type text,
+             entity_id text, action text, before jsonb, after jsonb, reason text,
+             reason_code_id text, ip text, station text, request_id text)`,
+        [JSON.stringify(payload)],
+      )
+
+      return payload.map((event) => event.id)
+    })
+  }
+
+  return {
+    async write(event) {
+      const [id] = await writeMany([event])
+      return id as string
     },
+
+    writeMany,
 
     async query(filter) {
       const { where, values } = buildAuditFilter(filter)

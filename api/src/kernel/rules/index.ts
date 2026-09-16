@@ -139,8 +139,30 @@ export interface ExplainableResolver extends Resolver {
   resolve(kind: RuleKind, subject: TargetingSubject, date: string): Promise<ExplainableResolution>
 }
 
+/**
+ * P4-FIX-15 — a fully-specified trace row for the batched path. The caller mints the ULID
+ * and its `computedAt` from ONE instant (spec §2.3: the id's time prefix IS `computed_at`,
+ * so `get()` reaches one partition), because the day row it is about to write needs the
+ * trace id before the batch INSERT can run.
+ */
+export type TraceInsert = {
+  id: string
+  computedAt: string
+  subject: Record<string, unknown>
+  producedValue: unknown
+  steps: ResolutionTraceStep[]
+  ruleSetId: string
+  ruleSetVersion: number
+}
+
 export interface TraceStore {
   record(trace: Omit<ResolutionTrace, 'id' | 'computedAt'>): Promise<string>
+  /**
+   * P4-FIX-15 — ONE `INSERT INTO resolution_trace` over `jsonb_to_recordset` for many
+   * rows, with ids/`computed_at` supplied by the caller so a row can name its trace
+   * before the batch runs. `record` is the one-row case, so the two cannot drift.
+   */
+  insertMany(traces: readonly TraceInsert[]): Promise<void>
   get(id: string): Promise<ResolutionTrace | undefined>
 }
 
