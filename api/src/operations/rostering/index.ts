@@ -329,6 +329,18 @@ export {
 } from './projections/drain.js'
 export type { RefreshConsumer, RefreshPair } from './projections/drain.js'
 
+/**
+ * The holiday recognition hook point (P4-FIX-12c, spec §2.9, PD-349).
+ *
+ * `setRecognition()` writes `client_holiday_recognition` and nothing the refresh queue can
+ * see, so it cannot ride the (contract, period) fan-out; it declares this registry instead
+ * and `operations/classification` registers the one consumer at boot — the same shape as
+ * the attendance write subscription above. Re-exported here because a module that wants to
+ * subscribe goes through this barrel (CONVENTIONS §1).
+ */
+export { holidayRecognitionHooks } from './holiday-hooks.js'
+export type { HolidayRecognitionEvent } from './holiday-hooks.js'
+
 export type GenerateRequest = {
   cycleId: string
   from: string

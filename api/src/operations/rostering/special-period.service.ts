@@ -92,8 +92,9 @@ class SpecialPeriodRepository extends Repository<SpecialPeriodRow> {
           )
           // spec §2.4: 0201's trigger enqueues `(contract, period)` for every assignment
           // whose pattern falls inside this window's scope — drain on this tx before the
-          // request returns, same as the holiday path.
-          await drainRefreshQueue(tx)
+          // request returns, same as the holiday path. `ctx` reaches the classification
+          // consumer's run (P4-FIX-12c).
+          await drainRefreshQueue(tx, ctx)
           return await readSpecialPeriodRow(tx, id)
         },
         {
@@ -139,7 +140,7 @@ class SpecialPeriodRepository extends Repository<SpecialPeriodRow> {
               input.unconfirmed,
             ],
           )
-          await drainRefreshQueue(tx)
+          await drainRefreshQueue(tx, ctx)
           return await readSpecialPeriodRow(tx, id)
         },
         {

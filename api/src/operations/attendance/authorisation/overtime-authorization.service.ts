@@ -16,6 +16,7 @@ import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { inTransaction } from '../../../platform/db/tx.js'
 import type { OvertimeAuthorizationService } from '../index.js'
+import { overtimeAuthorisationHooks } from './authorisation-hooks.js'
 import {
   AUTHORIZATION_DOCUMENT_BUCKET,
   AUTHORIZATION_ROW_COLUMNS,
@@ -127,6 +128,25 @@ export function buildOvertimeAuthorizationService(deps: { objects: ObjectStore }
         if (!row) {
           throw new Error(`overtime-authorization.service: no overtime_authorization ${id} after insert`)
         }
+
+        // P4-FIX-12c (spec §2.9): a create is a classification trigger. It writes
+        // `overtime_authorization` — not one of 0201's enqueue tables — so the refresh queue
+        // never sees it; the hook point is declared in `authorisation-hooks.ts` and the
+        // classification module registers the consumer at boot. Run on THIS tx, after the
+        // row, so the authorisation, its document and every run the consumer opens commit
+        // together. `scope` is the real `OtScopeKind`; `triggers.ts` opens one run per month
+        // the window spans.
+        await overtimeAuthorisationHooks.run({
+          tx,
+          legalEntityId,
+          authorisationId: id,
+          change: 'created',
+          scope: { kind: body.scope_kind, ref: body.scope_ref },
+          fromDate: body.from_date,
+          toDate: body.to_date,
+          ctx,
+        })
+
         return mapAuthorizationRow(row)
       })
     },
@@ -275,6 +295,21 @@ export function buildOvertimeAuthorizationService(deps: { objects: ObjectStore }
           ip: ctx.ip ?? null,
           station: ctx.station ?? null,
           requestId: ctx.requestId,
+        })
+
+        // P4-FIX-12c (spec §2.9): a revoke is a classification trigger too. The scope and
+        // window are the ROW's own (the request carries no scope), and the run it opens
+        // moves the affected records' split back to unauthorised — the reverse of the
+        // create above. Same transaction, after the revocation and its audit event.
+        await overtimeAuthorisationHooks.run({
+          tx,
+          legalEntityId,
+          authorisationId: id,
+          change: 'revoked',
+          scope: { kind: before.scope_kind, ref: before.scope_ref },
+          fromDate: before.from_date,
+          toDate: before.to_date,
+          ctx,
         })
 
         return after

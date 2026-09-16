@@ -278,7 +278,9 @@ export class PgAssignmentService implements AssignmentService {
       // spec §2.4: a shrink-and-open (split) or a plain open both dirty
       // `pattern_assignment`, which 0201's trigger enqueues for the touched contract's
       // months — drain on the SAME tx the write just used, before the request returns.
-      await drainRefreshQueue(tx)
+      // `ctx` travels through so the classification consumer's run carries the writing
+      // actor (P4-FIX-12c).
+      await drainRefreshQueue(tx, ctx)
       return result
     })
   }
@@ -288,8 +290,8 @@ export class PgAssignmentService implements AssignmentService {
       const result = await this.repo.close(id, input, ctx)
       // Closing shortens a segment, which the `_old` trigger variant enqueues for the
       // months the segment USED to cover — the same reason the create path enqueues for
-      // the months it now covers.
-      await drainRefreshQueue(tx)
+      // the months it now covers. `ctx` reaches the classification consumer (P4-FIX-12c).
+      await drainRefreshQueue(tx, ctx)
       return result
     })
   }

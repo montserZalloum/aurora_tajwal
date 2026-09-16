@@ -9,6 +9,7 @@ import {
 } from '@tajwal/contracts'
 import { createResolver } from '../../../kernel/rules/index.js'
 import { appPool } from '../../../platform/db/pool.js'
+import { currentTx } from '../../../platform/db/tx.js'
 
 /**
  * `OvertimeCoverageReader` — spec §2.14's `resolvePolicy(record)` and `cover(record, date)`
@@ -47,7 +48,7 @@ type LegalEntityGate = { code: string; ot_authorization_gate_from: string | null
  * legal entity would make ambiguous.
  */
 async function readLegalEntityGate(employmentContractId: string): Promise<LegalEntityGate> {
-  const { rows } = await appPool().query<LegalEntityGate>(
+  const { rows } = await (currentTx() ?? appPool()).query<LegalEntityGate>(
     `SELECT le.code, le.ot_authorization_gate_from::text AS ot_authorization_gate_from
        FROM employment_contract ec
        JOIN legal_entity le ON le.id = ec.legal_entity_id
@@ -220,7 +221,11 @@ async function findCoveringAuthorization(
   departmentId: string,
   date: string,
 ): Promise<MatchedAuthorization | undefined> {
-  const { rows } = await appPool().query<MatchedAuthorization>(
+  // The AMBIENT TRANSACTION when there is one (P4-FIX-12c): a classification run opened
+  // inside the authorisation writer's own transaction must see the row that transaction
+  // just inserted — the same reason `rosterDay()` takes a `tx`. Outside a transaction (the
+  // phase-3 split service's own callers) this is the pool, unchanged.
+  const { rows } = await (currentTx() ?? appPool()).query<MatchedAuthorization>(
     `SELECT id, hours_ceiling::text AS hours_ceiling, consumed_seconds
        FROM overtime_authorization
       WHERE status = 'authorised'

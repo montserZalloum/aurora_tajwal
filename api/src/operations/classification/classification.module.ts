@@ -5,13 +5,19 @@ import { ruleSetActivationHooks } from '../../kernel/rules/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import type { Tx } from '../../platform/db/tx.js'
 import { today } from '../../platform/time.js'
-import { attendanceRecordWriteHooks } from '../attendance/index.js'
+import { attendanceRecordWriteHooks, overtimeAuthorisationHooks } from '../attendance/index.js'
+import {
+  REFRESH_CONSUMERS,
+  holidayRecognitionHooks,
+  registerRefreshDrainHook,
+} from '../rostering/index.js'
 import { ClassificationController } from './classification.controller.js'
 import {
   createClassificationRunnerPort,
   createClassificationRunsQueryService,
   createClassificationTriggerDispatcher,
 } from './index.js'
+import { drainClassificationRefresh } from './roster-refresh-drain.js'
 import { publishClassificationRunEvent } from './run-events.js'
 import { NoActiveRuleSetError, isLockedPeriodError, isSubjectHalt } from './runner.js'
 
@@ -136,7 +142,76 @@ export class ClassificationModule {
       }
       return runIds
     })
+
+    // P4-FIX-12c — the roster refresh queue's THIRD consumer (spec §2.9, PD-335, 0405).
+    // A roster write (assignment, transition-day override, flip, holiday conversion, special
+    // period, generator) dirties the same (contract, period) pairs the projection and
+    // `out_of_roster` read; `drainRefreshQueue` runs this hook on the writer's own
+    // transaction, so the write and its classification runs commit together, and the writing
+    // actor reaches `triggered_by` through the queue's new `ctx` parameter.
+    registerRefreshDrainHook(REFRESH_CONSUMERS.classification, drainClassificationRefresh)
+
+    // P4-FIX-12c — the holiday recognition subscription (spec §2.9, PD-349). A recognition
+    // edit writes no `pattern_day`, so it never reaches the queue; `setRecognition()` runs
+    // this registry inside its own transaction. One `holiday_change` per commercial contract,
+    // whose selection `triggers.ts` restricts to that contract's contracts on that date. By
+    // PD-349 the run reports the affected records unchanged — a run that says so rather than
+    // a writer that stays silent — so nothing here feeds `client_holiday_recognition` into
+    // the day input.
+    holidayRecognitionHooks.register('classification', async (event) => {
+      const dispatcher = createClassificationTriggerDispatcher()
+      const ctx = { ...event.ctx, legalEntityId: event.legalEntityId }
+      for (const commercialContractId of event.commercialContractIds) {
+        try {
+          await dispatcher.dispatch(
+            { kind: 'holiday_change', scope: 'recognition', commercialContractId, date: event.date },
+            ctx,
+          )
+        } catch (error) {
+          if (isClassificationSkip(error)) continue
+          throw error
+        }
+      }
+    })
+
+    // P4-FIX-12c — the overtime authorisation subscription (spec §2.9). `overtime_authorization`
+    // is not an enqueue table and its scope × range is finer than (contract, period), so
+    // `create`/`revoke` run this registry inside their own transaction. `triggers.ts` maps the
+    // real `OtScopeKind` and opens one `authorisation_change` run per month the window spans;
+    // a create authorises the covered overtime (resolving its queue item) and a revoke moves
+    // the split back.
+    overtimeAuthorisationHooks.register('classification', async (event) => {
+      const dispatcher = createClassificationTriggerDispatcher()
+      const ctx = { ...event.ctx, legalEntityId: event.legalEntityId }
+      try {
+        await dispatcher.dispatch(
+          {
+            kind: 'authorisation_change',
+            authorisationId: event.authorisationId,
+            scope: event.scope,
+            fromDate: event.fromDate,
+            toDate: event.toDate,
+          },
+          ctx,
+        )
+      } catch (error) {
+        if (isClassificationSkip(error)) return
+        throw error
+      }
+    })
   }
+}
+
+/**
+ * The three «classification never refuses the write» outcomes (spec §2.9, P4-FIX-12a/b/c):
+ * no effective rule set, a subject halt, a locked contract-day. The runner persists each on
+ * the run row (or opens none where a run cannot exist) and never expects the writer to fail;
+ * any OTHER error is a genuine defect and propagates.
+ */
+function isClassificationSkip(error: unknown): boolean {
+  return (
+    error instanceof NoActiveRuleSetError || isSubjectHalt(error) || isLockedPeriodError(error)
+  )
 }
 
 /**

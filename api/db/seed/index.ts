@@ -9,6 +9,7 @@ import { seedRuleTemplates } from './templates.js'
 import { seedSystemRuleSet } from './system-rule-set.js'
 import { seedSiteProfiles } from './site-profiles.js'
 import { closeOwnerPool } from './owner-pool.js'
+import { markSeedRefreshConsumedForClassification } from './refresh-consumers.js'
 import { seedPhase1 } from './p1/index.js'
 import { seedPhase2 } from './p2/index.js'
 import { seedPhase3 } from './p3/index.js'
@@ -149,6 +150,13 @@ export async function seedThrough(phase: SeedPhase): Promise<void> {
   // does: every table it writes points at something phase 1 loaded.
   await seedPhase2()
 
+  // P4-FIX-12c: phase 2's generation and flips enqueued every touched (contract, period)
+  // pair while no Nest process was running, so nothing drained them. Mark them consumed for
+  // the classification consumer before returning — a seeded estate must not make the first
+  // roster edit reclassify its history (see `refresh-consumers.ts`). `seedAll()` repeats the
+  // mark after phase 3 as its last step; this call is what covers `seedThrough('p2')`.
+  await markSeedRefreshConsumedForClassification()
+
   if (phase === 'p2') return
 
   // 14. the phase-3 attendance load (P3-T04): the estate's alert rule, pulls and alerts, the
@@ -159,6 +167,12 @@ export async function seedThrough(phase: SeedPhase): Promise<void> {
   // every table it writes points at something phases 1 and 2 loaded — and because
   // `attendance_record`'s insert trigger walks the roster, which must exist first.
   await seedPhase3()
+
+  // P4-FIX-12c, last: the whole seed's roster generation is served to the classification
+  // consumer, so the first roster edit in the running app classifies ITS OWN pair rather
+  // than the backlog the seed left. Idempotent — a re-seed's newly bumped generations are
+  // simply re-marked — and the reason `classification_run = 0` holds after a seed.
+  await markSeedRefreshConsumedForClassification()
 }
 
 /**

@@ -1,3 +1,4 @@
+import type { WriteContext } from '../../../platform/db/repository.js'
 import type { Tx } from '../../../platform/db/tx.js'
 import type { RefreshScope } from '../index.js'
 import { refreshProjection } from './refresh.js'
@@ -18,6 +19,12 @@ import { refreshProjection } from './refresh.js'
 export const REFRESH_CONSUMERS = {
   rosteringProjection: 'rostering_projection',
   attendanceOutOfRoster: 'attendance_out_of_roster',
+  /**
+   * Phase 4's classification (0405, P4-FIX-12c): a day_classification's roster input is the
+   * same `roster_day()` walk the projection and `out_of_roster` read (spec §2.2, §2.9), so a
+   * roster write stalenesses it on exactly the pairs the five enqueue triggers record.
+   */
+  classification: 'classification',
 } as const
 export type RefreshConsumer = (typeof REFRESH_CONSUMERS)[keyof typeof REFRESH_CONSUMERS]
 
@@ -202,7 +209,15 @@ export async function markRefreshConsumed(
  * twice (`createTestApp()` compiles `AppModule` once per spec file) replaces rather than
  * duplicates. The projection consumer never registers here — it IS this function.
  */
-type RefreshDrainHook = (tx: Tx) => Promise<unknown>
+/**
+ * A registered consumer's drain. `ctx` is the WRITING request's context when the caller has
+ * one (`drainRefreshQueue`'s own parameter), so a consumer that opens a `classification_run`
+ * can record who clicked — the writer's actor, never a synthetic one. It is optional because
+ * every caller has a `Tx` and most do not have a session: a generator's own drain and a
+ * spec's direct `withTransaction((tx) => drainRefreshQueue(tx))` pass nothing, and a
+ * consumer must treat that as «no accountable actor» rather than inventing one.
+ */
+type RefreshDrainHook = (tx: Tx, ctx?: WriteContext) => Promise<unknown>
 const refreshDrainHooks = new Map<RefreshConsumer, RefreshDrainHook>()
 
 export function registerRefreshDrainHook(
@@ -225,7 +240,7 @@ export function unregisterRefreshDrainHook(consumer: RefreshConsumer): void {
   refreshDrainHooks.delete(consumer)
 }
 
-export async function drainRefreshQueue(tx: Tx): Promise<number> {
+export async function drainRefreshQueue(tx: Tx, ctx?: WriteContext): Promise<number> {
   const rows = await outstandingRefreshPairs(tx, REFRESH_CONSUMERS.rosteringProjection)
 
   let written = 0
@@ -251,7 +266,7 @@ export async function drainRefreshQueue(tx: Tx): Promise<number> {
   // return above must not skip them.
   for (const [consumer, hook] of refreshDrainHooks.entries()) {
     try {
-      await hook(tx)
+      await hook(tx, ctx)
     } catch (error) {
       // The failing CONSUMER is named — a `POST /holidays` that 500s because the attendance
       // drain threw must not read like a projection failure (review B); the cause travels

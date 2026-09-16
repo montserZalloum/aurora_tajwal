@@ -10,9 +10,9 @@ import { appPool } from '../../../platform/db/pool.js'
 import { Repository, type WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { ApprovalReopenSource, PayImpactEvaluator } from '../index.js'
-import { refreshRosteringProjection } from '../index.js'
+import { drainRefreshQueue } from '../projections/drain.js'
 import { UlidRowIds, type RowIdSource } from '../row-ids.js'
-import { computeFlipPreview, periodOf } from './preview.js'
+import { computeFlipPreview } from './preview.js'
 import { setFlipConfirmFlag } from './transition.js'
 
 /**
@@ -361,10 +361,15 @@ export async function confirmFlip(
       await setFlipConfirmFlag(tx, false)
     }
 
-    await refreshRosteringProjection(tx, {
-      contractIds: [...report.affected_contract_ids],
-      periods: [periodOf(report.effective_from)],
-    })
+    // spec §2.4: the interactive path awaits its own refresh. The closed and opened
+    // `pattern_assignment` segments (and the transition-day override) above are exactly the
+    // writes 0201's triggers enqueue, so the flip drains the queue on THIS tx — the same
+    // call the assignment and holiday writers make — rather than recomputing a scoped
+    // projection directly. `drainRefreshQueue` refreshes the projection for every
+    // outstanding pair (the flip's among them) AND runs each registered consumer, so the
+    // classification run the flip owes commits with the flip (P4-FIX-12c). `ctx` travels
+    // through so the run carries the confirming actor.
+    await drainRefreshQueue(tx, ctx)
 
     for (const contractId of report.affected_contract_ids) {
       await deps.approvals.reopen(contractId, report.effective_from, flipEventId)

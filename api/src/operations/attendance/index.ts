@@ -579,6 +579,18 @@ export { attendanceRecordWriteHooks } from './records/write-hooks.js'
 export type { AttendanceRecordWriteEvent } from './records/write-hooks.js'
 
 /**
+ * The overtime authorisation hook point (P4-FIX-12c, spec §2.9).
+ *
+ * `overtime_authorization` is not one of 0201's enqueue tables and its scope × date range is
+ * finer than the queue's (contract, period) grain, so a create/revoke declares this registry
+ * and the classification module registers the one consumer at boot — the same shape as the
+ * record write subscription above. Re-exported here because a module that wants to subscribe
+ * goes through this barrel (CONVENTIONS §1).
+ */
+export { overtimeAuthorisationHooks } from './authorisation/authorisation-hooks.js'
+export type { OvertimeAuthorisationEvent } from './authorisation/authorisation-hooks.js'
+
+/**
  * Raising a review-queue item, and resolving the `queue_sla` behind it.
  *
  * EXPORTED BECAUSE A SECOND MODULE NOW DETECTS. `raiseQueueItems` was `cleaning/`'s private

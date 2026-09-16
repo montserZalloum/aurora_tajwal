@@ -17,6 +17,7 @@ import {
   withUniqueMapped,
   type Queryable,
 } from './calendar-support.js'
+import { holidayRecognitionHooks } from './holiday-hooks.js'
 import type { HolidayService, ListResult } from './index.js'
 import { drainRefreshQueue } from './projections/drain.js'
 
@@ -169,8 +170,10 @@ class HolidayRepository extends Repository<HolidayRow> {
           // dirtied `pattern_day`, which 0201's trigger enqueued as
           // `(contract, period)` pairs for every contract assigned to an affected pattern
           // on that date — drain them on THIS tx before the request returns, or the caller
-          // gets 200 with the stored المطلوب still holding the old number.
-          await drainRefreshQueue(tx)
+          // gets 200 with the stored المطلوب still holding the old number. `ctx` travels
+          // through so the classification consumer's run carries the writing actor
+          // (P4-FIX-12c).
+          await drainRefreshQueue(tx, ctx)
           return await readHolidayRow(tx, id)
         },
         async () => findExistingHoliday(input.calendar_id, input.date),
@@ -216,8 +219,9 @@ class HolidayRepository extends Repository<HolidayRow> {
           await convertPatternDaysToHoliday(tx, legalEntityId, input.date)
           // spec §2.4: both the revert (old date) and the conversion (new date) above
           // dirty `pattern_day`, so one drain after both — same tx — catches whichever
-          // (or both) actually moved a day's kind.
-          await drainRefreshQueue(tx)
+          // (or both) actually moved a day's kind. `ctx` reaches the classification
+          // consumer (P4-FIX-12c).
+          await drainRefreshQueue(tx, ctx)
           return await readHolidayRow(tx, id)
         },
         async () => findExistingHoliday(input.calendar_id, input.date),
@@ -252,6 +256,22 @@ class HolidayRepository extends Repository<HolidayRow> {
           ],
         )
       }
+      // P4-FIX-12c (spec §2.9): a client recognition change is a classification trigger in
+      // its own right, and it writes no `pattern_day`, so the refresh queue never sees it —
+      // `holiday-hooks.ts` declares the hook point and `operations/classification` registers
+      // the consumer at boot (the same shape as the attendance write subscription). Run on
+      // THIS tx, after the upserts, so the recognition rows, the audit event and every run
+      // the consumer opens commit together.
+      await holidayRecognitionHooks.run({
+        tx,
+        legalEntityId: await readCalendarLegalEntityId(tx, before.calendar_id),
+        holidayId: id,
+        date: before.date,
+        commercialContractIds: input.recognitions.map(
+          (recognition) => recognition.commercial_contract_id,
+        ),
+        ctx,
+      })
       return await readHolidayRow(tx, id)
     })
   }
@@ -270,8 +290,9 @@ class HolidayRepository extends Repository<HolidayRow> {
       ])
       await revertPatternDaysFromHoliday(tx, legalEntityId, before.date)
       // spec §2.4: archival reverts pattern_day just as surely as create/update convert
-      // it, so it dirties the same queue rows and owes the same drain.
-      await drainRefreshQueue(tx)
+      // it, so it dirties the same queue rows and owes the same drain. `ctx` reaches the
+      // classification consumer (P4-FIX-12c).
+      await drainRefreshQueue(tx, ctx)
       return await readHolidayRow(tx, id)
     })
   }

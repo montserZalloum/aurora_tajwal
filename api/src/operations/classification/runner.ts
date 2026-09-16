@@ -1738,7 +1738,7 @@ async function insertRun(tx: Tx, input: InsertRunInput): Promise<void> {
     `INSERT INTO classification_run
        (id, legal_entity_id, scope_kind, scope_ref, period, trigger_kind, triggered_by, status,
         rule_set_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, 'running', $8)`,
+     VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), 'running', $8)`,
     [
       input.runId,
       input.legalEntityId,
@@ -1746,6 +1746,11 @@ async function insertRun(tx: Tx, input: InsertRunInput): Promise<void> {
       input.scopeRef,
       input.period,
       input.triggerKind,
+      // `triggered_by` is nullable by design (0402), and an empty actor is stored as that
+      // absence rather than as a name nobody can look up. Every HTTP writer passes a real
+      // actor; a hook-originated run with no session is attributed to the reserved `system`
+      // actor by its drain (`roster-refresh-drain.ts`), so in practice the NULL is reserved
+      // for a caller that deliberately passes ''.
       input.actorId,
       input.ruleSetId,
     ],
