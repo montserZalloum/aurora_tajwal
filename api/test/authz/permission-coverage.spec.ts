@@ -51,7 +51,19 @@ const QUOTED = /'([^'\\\n]*)'|"([^"\\\n]*)"|`([^`\\$\n]*)`/g
  * rather than by loosening the pattern, so that adding to this list is a decision
  * somebody makes in a review.
  */
-const NOT_PERMISSIONS = new Set<string>([])
+const NOT_PERMISSIONS = new Set<string>([
+  // Phase 4 (reviewed 16 Sep 2026, P4-FIX-13). The two SSE event types
+  // `classification.controller.ts` publishes on the in-process bus, and the five labels
+  // `third-pass-authorisation.ts` hands `assertSeconds()` so a non-integer seconds value
+  // names the quantity that carried it. None is asked of `@RequirePermission`.
+  'classification.run.started',
+  'classification.run.completed',
+  'subject.overtime.seconds',
+  'coverage.covered.seconds',
+  'coverage.uncovered.seconds',
+  'coverage.remaining.seconds',
+  'coverage.threshold.seconds',
+])
 
 /**
  * Blanks comments while preserving offsets, so a code named in prose is not mistaken for
