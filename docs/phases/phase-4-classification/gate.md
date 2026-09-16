@@ -49,6 +49,18 @@
 7. A-12 on a clone of the Phosphate profile with `premium_denominator = 248`: `denominator_inversion` error naming the shifts cohort (D6).
 8. Change a rounding parameter in a draft and activate it: a whole-population run starts (`trigger_kind = rule_activation`) and the summary reports changed vs unchanged records.
 
+## 3a. Corrections to §3, found by walking it (P4-T14, 16 Sep 2026)
+
+Phase 2's `gate.md` §3a did this for its own manual checklist: a row is left as it was written so
+the change is visible, and beside it stands what the running system does and why. Every «measured»
+value below came out of an HTTP response or a read-only `SELECT` against a freshly seeded
+`tajwal_dev`, never out of a test.
+
+| §3 item | What it says | What the running system does, and why |
+|---|---|---|
+| **6** (A-12, Shutdown clone) | «the completeness report warns for the مقطوع cohort with a fix link to the parameter» | The report answers **201 with 281 cohorts and no مقطوع warning**. `spec.md` §3 (the `classification_source` row, and the paragraph under it) rules that `standard_day_hours` is nullable **by design** (BR-20): its template default is JSON `null`, three of the four seeded profiles store that null, and an explicitly present null is a FILLED value for profile completeness when the parameter's schema admits null and declares `default: null` — **PD-346**, which narrowly supersedes PD-121 for this case. The same paragraph assigns the مقطوع-without-a-day warning to **phase 5's cross-kind assertion**, «not this gate». The row was written before PD-346 and asks phase 4 to show a warning phase 4 deliberately does not raise. What phase 4 owns of item 6 is walked and passes: the fork, the site-targeted `classification_source` rule with `standard_day_hours: null`, and A-12's bodyless `POST /rule-sets/{id}/completeness-check` (P4-FIX-10 closed its 500). Phase 5's gate inherits the warning and the fix link. |
+| **8** (rounding activation) | «a whole-population run starts» | It does — but only for records dated on or after the new set's `effective_from`, which `activate()` stamps as `today()`. On the dev seed the first activation opened **no run** (`classification_run_ids: []`) because September's only record was dated the 10th; a record dated the activation day made the second activation open one run (1 record / 1 changed). And after the activation, every record dated BEFORE `effective_from` resolved no set at all — `POST /classification/run` for 2026-09 answered 500 — because every as-of resolver read `status = 'active'` beside the window. That is **Q-P4-2**, ruled by **PD-351** from AD-2 and phase-0 spec §1.2 (a superseded set governs its closed window) and repaired by P4-FIX-14. A walker of item 8 should expect the run to cover the activation day onward and the earlier days of the month to keep resolving the superseded set. |
+
 ## 4. Performance (PRD §7.1, plan budgets)
 
 | Target | Dataset | Budget | How |
@@ -61,6 +73,18 @@
 ## 5. Evidence to record in `STATUS.md`
 
 Test counts per group (`cases/d`, `gates/p4`, invariants, app), the four perf lines with the dataset, the two run summaries from manual check 1 (gate-from before and after May 2026), the commit hash of the gate run, the statement that the PH-crossing case is **authored** (no corpus instance) and D6 is a configuration-time assertion (pricing arithmetic lands in phase 5), and any `unconfirmed` parameter touched (none expected; DD-17 ships `overtime_first`).
+
+## 6a. Execution record — 16–17 Sep 2026 (close-out)
+
+**GREEN at `c5bd8be`** — automated: api full suite `228 files · 3,541 passed / 1 failed / 1 todo` (a09 the recorded baseline
+only), app 64 files / 934 tests, contracts 5 / 83, `gate:phase 4` incl. the five red-first specs of
+this close-out (`rule-set-window-resolution` 15, `run-statement-count` 3, `person-month-buckets` 4,
+`t01-t04-month-picker` 4 on the app side); §3 items 1–8 walked — 1, 4, 6, 7, 8 through the API on
+16 Sep (`../../handoffs/2026-09-16-p4-t14-gate-rerun.md`), **2, 3 and 5 in a browser** on 16–17 Sep
+(`../../handoffs/2026-09-16-p4-close-out.md`, with the three UI defects the walk found fixed first:
+P4-FIX-16, P4-FIX-17); §4 on a quiet machine: single-record 20.0 ms, `PUT /attendance/{id}` 43.3 ms,
+**department-month 14,136 records 4,500 ms**, summary 21 ms. Q-P4-2 closed by PD-351 / P4-FIX-14.
+Items 6 and 8 as corrected in §3a.
 
 ## 6. Execution record — 15 Sep 2026
 

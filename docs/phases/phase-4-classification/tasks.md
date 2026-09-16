@@ -39,7 +39,7 @@ Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implem
 
 | Id | Title | Owner | Depends | Done when |
 |---|---|---|---|---|
-| P4-T14 | **Gate attempted 15 Sep 2026 at `9c4972e`: RED; not complete.** Run `gate.md`, record, hand off | orchestrator | all | every automated item green, manual items checked in the running app on the seeded May/July data, perf lines recorded, `STATUS.md` updated with the handoff paragraph (incl. the note that the PH-crossing case is authored, not corpus-derived) |
+| P4-T14 | **LANDED `c5bd8be` (17 Sep 2026 — GREEN; `gate.md` §6a; the 15 Sep attempt at `9c4972e` was RED and the 16 Sep re-run AMBER; closed by P4-FIX-14…17 and PD-351/PD-352, `docs/handoffs/2026-09-16-p4-close-out.md`)** Run `gate.md`, record, hand off | orchestrator | all | every automated item green, manual items checked in the running app on the seeded May/July data, perf lines recorded, `STATUS.md` updated with the handoff paragraph (incl. the note that the PH-crossing case is authored, not corpus-derived) |
 
 ## Notes on sequencing
 
