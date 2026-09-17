@@ -200,6 +200,19 @@ def _weekdays(days: list[int]) -> list[int]:
     return sorted({date(2026, 7, day).isoweekday() for day in days})
 
 
+def _typical_hours(hours_by_day: dict[str, int]) -> int:
+    """The pattern's per-WORK-DAY hours (its modal positive seconds cell), in hours.
+
+    PD-413: `employees[].hours_per_day` is always this, never the pattern's monthly
+    `required_hours` (which stays on `roster_patterns[].required_hours`). A pattern
+    with no positive cell falls back to 8.
+    """
+    values = [seconds for seconds in hours_by_day.values() if seconds > 0]
+    if not values:
+        return 8
+    return int(round(max(set(values), key=values.count) / 3600))
+
+
 def _patterns(formula_ws: Any, dropped: list[dict[str, Any]]) -> list[dict[str, Any]]:
     patterns: list[dict[str, Any]] = []
     for row in range(PAT_FIRST, PAT_LAST + 1):
@@ -228,7 +241,10 @@ def _employees(
     dropped: list[dict[str, Any]],
     person_map: dict[str, Any],
 ) -> list[dict[str, Any]]:
-    pattern_hours = {pattern["pattern_code"]: pattern["required_hours"] for pattern in patterns}
+    pattern_hours = {
+        pattern["pattern_code"]: _typical_hours(pattern["hours_by_day"])
+        for pattern in patterns
+    }
     employees: list[dict[str, Any]] = []
     for row in range(EMP_FIRST, EMP_LAST + 1):
         raw_name = formula_ws.cell(row=row, column=C_NAME).value
@@ -252,7 +268,7 @@ def _employees(
                 "pay_rate": as_text(salary) or "0",
                 "pay_allowance": "0",
                 "pattern_code": pattern_code,
-                "hours_per_day": pattern_hours.get(pattern_code or "", 10),
+                "hours_per_day": pattern_hours.get(pattern_code or "", 8),
                 "rest_weekdays": _weekdays(pat["rest_days"] if pat else []),
                 "worked_days": sorted(int(day) for day, seconds in grid.items() if seconds > 0),
                 "hours_by_day": grid,

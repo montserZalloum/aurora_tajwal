@@ -426,7 +426,7 @@
       "reason": "dead_or_scratch_cell"
     }
   ],
-  "extracted_at": "2026-09-17T13:50:49.213474+00:00",
+  "extracted_at": "2026-09-17T17:14:10.612196+00:00",
   "extractor_sha256": "54909d14889fac5af34e4bbfd4a1ebfdd50114557397db3b669a744eed29a63b",
   "script_version": "P5-T24:05/golden:full",
   "unit": "05/golden",

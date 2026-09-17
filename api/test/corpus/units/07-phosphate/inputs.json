@@ -390,7 +390,7 @@
         "31": 43200,
         "4": 43200
       },
-      "hours_per_day": 204,
+      "hours_per_day": 12,
       "pattern_code": "B2",
       "pay_allowance": "0",
       "pay_rate": "1496.2",
@@ -451,7 +451,7 @@
         "4": 43200,
         "5": 21600
       },
-      "hours_per_day": 204,
+      "hours_per_day": 12,
       "pattern_code": "B1",
       "pay_allowance": "0",
       "pay_rate": "939.6",
@@ -505,7 +505,7 @@
         "6": 43200,
         "7": 43200
       },
-      "hours_per_day": 168,
+      "hours_per_day": 12,
       "pattern_code": "A1",
       "pay_allowance": "0",
       "pay_rate": "1124.4",
@@ -571,7 +571,7 @@
         "8": 39600,
         "9": 39600
       },
-      "hours_per_day": 208,
+      "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": "0",
       "pay_rate": "990.2",
@@ -641,7 +641,7 @@
         "8": 43200,
         "9": 43200
       },
-      "hours_per_day": 228,
+      "hours_per_day": 12,
       "pattern_code": "F",
       "pay_allowance": "0",
       "pay_rate": "1170",
@@ -702,7 +702,7 @@
         "4": 64800,
         "5": 21600
       },
-      "hours_per_day": 204,
+      "hours_per_day": 12,
       "pattern_code": "B1",
       "pay_allowance": "0",
       "pay_rate": "1252.5",
@@ -759,7 +759,7 @@
         "8": 43200,
         "9": 43200
       },
-      "hours_per_day": 168,
+      "hours_per_day": 12,
       "pattern_code": "A2",
       "pay_allowance": "0",
       "pay_rate": "1436.6000000000001",
@@ -829,7 +829,7 @@
         "8": 28800,
         "9": 28800
       },
-      "hours_per_day": 248,
+      "hours_per_day": 8,
       "pattern_code": "MM",
       "pay_allowance": "0",
       "pay_rate": "581.707",
@@ -892,7 +892,7 @@
         "8": 43200,
         "9": 43200
       },
-      "hours_per_day": 168,
+      "hours_per_day": 12,
       "pattern_code": "A4",
       "pay_allowance": "0",
       "pay_rate": "1118.3000000000002",
@@ -950,7 +950,7 @@
         "8": 43200,
         "9": 43200
       },
-      "hours_per_day": 168,
+      "hours_per_day": 12,
       "pattern_code": "A1",
       "pay_allowance": "0",
       "pay_rate": "1088.1000000000001",
@@ -1007,7 +1007,7 @@
         "8": 43200,
         "9": 43200
       },
-      "hours_per_day": 168,
+      "hours_per_day": 12,
       "pattern_code": "A3",
       "pay_allowance": "0",
       "pay_rate": "1234.4",
@@ -1078,7 +1078,7 @@
         "8": 43200,
         "9": 43200
       },
-      "hours_per_day": 324,
+      "hours_per_day": 12,
       "pattern_code": "T",
       "pay_allowance": "0",
       "pay_rate": "758",
@@ -1162,7 +1162,7 @@
         "8": 28800,
         "9": 28800
       },
-      "hours_per_day": 248,
+      "hours_per_day": 8,
       "pattern_code": "MM",
       "pay_allowance": "0",
       "pay_rate": "400",
@@ -1225,7 +1225,7 @@
         "8": 50400,
         "9": 43200
       },
-      "hours_per_day": 168,
+      "hours_per_day": 12,
       "pattern_code": "A1",
       "pay_allowance": "0",
       "pay_rate": "1051.8000000000002",
@@ -1284,7 +1284,7 @@
         "8": 43200,
         "9": 43200
       },
-      "hours_per_day": 168,
+      "hours_per_day": 12,
       "pattern_code": "A1",
       "pay_allowance": "0",
       "pay_rate": "1391.1000000000001",
@@ -1327,7 +1327,7 @@
       "attendance_type": "يوميات",
       "channel": "نقدي",
       "hours_by_day": {},
-      "hours_per_day": 324,
+      "hours_per_day": 12,
       "pattern_code": "T",
       "pay_allowance": "0",
       "pay_rate": "450",
@@ -1364,7 +1364,7 @@
         "8": 43200,
         "9": 43200
       },
-      "hours_per_day": 168,
+      "hours_per_day": 12,
       "pattern_code": "A1",
       "pay_allowance": "0",
       "pay_rate": "1194.2",
@@ -1427,7 +1427,7 @@
         "6": 43200,
         "7": 21600
       },
-      "hours_per_day": 204,
+      "hours_per_day": 12,
       "pattern_code": "B1",
       "pay_allowance": "0",
       "pay_rate": "945.6",
@@ -1489,7 +1489,7 @@
         "8": 43200,
         "9": 43200
       },
-      "hours_per_day": 168,
+      "hours_per_day": 12,
       "pattern_code": "A4",
       "pay_allowance": "0",
       "pay_rate": "908.8000000000001",
@@ -1543,7 +1543,7 @@
         "8": 43200,
         "9": 43200
       },
-      "hours_per_day": 168,
+      "hours_per_day": 12,
       "pattern_code": "A1",
       "pay_allowance": "0",
       "pay_rate": "780.1",
@@ -1598,7 +1598,7 @@
         "4": 43200,
         "5": 18000
       },
-      "hours_per_day": 204,
+      "hours_per_day": 12,
       "pattern_code": "B4",
       "pay_allowance": "0",
       "pay_rate": "1324.6000000000001",
@@ -1671,7 +1671,7 @@
         "8": 28800,
         "9": 28800
       },
-      "hours_per_day": 248,
+      "hours_per_day": 8,
       "pattern_code": "MM",
       "pay_allowance": "0",
       "pay_rate": "2882.0000000000005",
@@ -1737,7 +1737,7 @@
         "31": 41400,
         "4": 43200
       },
-      "hours_per_day": 204,
+      "hours_per_day": 12,
       "pattern_code": "B3",
       "pay_allowance": "0",
       "pay_rate": "934.1",
@@ -1797,7 +1797,7 @@
         "4": 41400,
         "5": 21600
       },
-      "hours_per_day": 204,
+      "hours_per_day": 12,
       "pattern_code": "B4",
       "pay_allowance": "0",
       "pay_rate": "1010.0000000000001",
@@ -1853,7 +1853,7 @@
         "30": 43200,
         "31": 43200
       },
-      "hours_per_day": 204,
+      "hours_per_day": 12,
       "pattern_code": "B3",
       "pay_allowance": "0",
       "pay_rate": "955.5000000000001",
@@ -1907,7 +1907,7 @@
         "31": 43200,
         "4": 21600
       },
-      "hours_per_day": 204,
+      "hours_per_day": 12,
       "pattern_code": "B1",
       "pay_allowance": "0",
       "pay_rate": "1177.2",
@@ -1977,7 +1977,7 @@
         "8": 0,
         "9": 0
       },
-      "hours_per_day": 324,
+      "hours_per_day": 12,
       "pattern_code": "T",
       "pay_allowance": "0",
       "pay_rate": "795",
@@ -2023,7 +2023,7 @@
         "7": 43200,
         "8": 32400
       },
-      "hours_per_day": 204,
+      "hours_per_day": 12,
       "pattern_code": "B1",
       "pay_allowance": "0",
       "pay_rate": "928.0000000000001",
@@ -2089,7 +2089,7 @@
         "31": 43200,
         "4": 43200
       },
-      "hours_per_day": 204,
+      "hours_per_day": 12,
       "pattern_code": "B2",
       "pay_allowance": "0",
       "pay_rate": "909.9000000000001",
@@ -2150,7 +2150,7 @@
         "4": 64800,
         "5": 21600
       },
-      "hours_per_day": 204,
+      "hours_per_day": 12,
       "pattern_code": "B1",
       "pay_allowance": "0",
       "pay_rate": "1244.8000000000002",
@@ -2207,7 +2207,7 @@
         "8": 43200,
         "9": 43200
       },
-      "hours_per_day": 168,
+      "hours_per_day": 12,
       "pattern_code": "A2",
       "pay_allowance": "0",
       "pay_rate": "763",
@@ -2261,7 +2261,7 @@
         "8": 43200,
         "9": 43200
       },
-      "hours_per_day": 168,
+      "hours_per_day": 12,
       "pattern_code": "A2",
       "pay_allowance": "0",
       "pay_rate": "770.2",
@@ -2317,7 +2317,7 @@
         "8": 43200,
         "9": 43200
       },
-      "hours_per_day": 168,
+      "hours_per_day": 12,
       "pattern_code": "A1",
       "pay_allowance": "0",
       "pay_rate": "923.1",
@@ -2372,7 +2372,7 @@
         "8": 43200,
         "9": 43200
       },
-      "hours_per_day": 168,
+      "hours_per_day": 12,
       "pattern_code": "A3",
       "pay_allowance": "0",
       "pay_rate": "846.6",
@@ -2427,7 +2427,7 @@
         "7": 43200,
         "8": 43200
       },
-      "hours_per_day": 168,
+      "hours_per_day": 12,
       "pattern_code": "A1",
       "pay_allowance": "0",
       "pay_rate": "1044.6",
@@ -2484,7 +2484,7 @@
         "4": 43200,
         "5": 21600
       },
-      "hours_per_day": 204,
+      "hours_per_day": 12,
       "pattern_code": "B1",
       "pay_allowance": "0",
       "pay_rate": "998.4000000000001",
@@ -2548,7 +2548,7 @@
         "6": 43200,
         "7": 43200
       },
-      "hours_per_day": 264,
+      "hours_per_day": 12,
       "pattern_code": "KK",
       "pay_allowance": "0",
       "pay_rate": "872.5000000000001",
@@ -2609,7 +2609,7 @@
         "8": 43200,
         "9": 43200
       },
-      "hours_per_day": 168,
+      "hours_per_day": 12,
       "pattern_code": "A1",
       "pay_allowance": "0",
       "pay_rate": "1106.8000000000002",
@@ -2663,7 +2663,7 @@
         "31": 43200,
         "4": 43200
       },
-      "hours_per_day": 204,
+      "hours_per_day": 12,
       "pattern_code": "B2",
       "pay_allowance": "0",
       "pay_rate": "996.8000000000001",
@@ -2733,7 +2733,7 @@
         "8": 28800,
         "9": 28800
       },
-      "hours_per_day": 248,
+      "hours_per_day": 8,
       "pattern_code": "MM",
       "pay_allowance": "0",
       "pay_rate": "1131",

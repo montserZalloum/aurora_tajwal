@@ -9,6 +9,7 @@ number is refused, a 3-dp hours cell is a load error, an unmapped name is refuse
 
 from __future__ import annotations
 
+import json
 import pathlib
 import sys
 
@@ -116,3 +117,27 @@ def test_dropped_entry_without_a_reason_is_refused() -> None:
     extract.dropped = [{"cell": "Q940", "file_value": "40/12"}]
     errors = validate(extract)
     assert any("manifest.dropped[0].reason" in error for error in errors)
+
+
+def test_hours_per_day_is_a_per_work_day_cover_for_every_employee() -> None:
+    """PD-413: `hours_per_day` is the pattern's per-WORK-DAY hours, not its monthly total.
+
+    The seeded legal cover set is 8/12/16. A 10 h pattern day (Tadamon's shift) is
+    snapped UP to a 12 h cover by the TypeScript side (`cover-hours.ts`), so 10 is a
+    legal fixture value too. The punch-only `07/transaction-fingerprint` rows carry no
+    grid and no `hours_per_day`; they are skipped, not defaulted.
+    """
+    units_dir = pathlib.Path(__file__).resolve().parents[2] / "api" / "test" / "corpus" / "units"
+    legal = {8, 10, 12, 16}
+    checked = 0
+    for inputs_path in sorted(units_dir.glob("*/inputs.json")):
+        inputs = json.loads(inputs_path.read_text(encoding="utf-8"))
+        for employee in inputs.get("employees", []):
+            if "hours_per_day" not in employee:
+                continue
+            checked += 1
+            assert employee["hours_per_day"] in legal, (
+                f"{inputs_path.parent.name} {employee.get('person_key')!r}: hours_per_day "
+                f"{employee['hours_per_day']!r} is not in {sorted(legal)}"
+            )
+    assert checked > 0, "no employees carry hours_per_day — the unit fixtures are missing"

@@ -369,7 +369,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "350",
@@ -443,7 +443,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 260,
+      "hours_per_day": 10,
       "pattern_code": "T",
       "pay_allowance": "0",
       "pay_rate": "600",
@@ -514,7 +514,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 260,
+      "hours_per_day": 10,
       "pattern_code": "T",
       "pay_allowance": "0",
       "pay_rate": "600",
@@ -590,7 +590,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "500",
@@ -669,7 +669,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "450",
@@ -748,7 +748,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "650",
@@ -822,7 +822,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 260,
+      "hours_per_day": 10,
       "pattern_code": "T",
       "pay_allowance": "0",
       "pay_rate": "600",
@@ -898,7 +898,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "600",
@@ -972,7 +972,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 260,
+      "hours_per_day": 10,
       "pattern_code": "T",
       "pay_allowance": "0",
       "pay_rate": "650",
@@ -1043,7 +1043,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 260,
+      "hours_per_day": 10,
       "pattern_code": "T",
       "pay_allowance": "0",
       "pay_rate": "350",
@@ -1119,7 +1119,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "450",
@@ -1193,7 +1193,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 260,
+      "hours_per_day": 10,
       "pattern_code": "T",
       "pay_allowance": "0",
       "pay_rate": "450",
@@ -1237,7 +1237,7 @@
       "attendance_type": "شهري",
       "channel": "نقدي",
       "hours_by_day": {},
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "650",
@@ -1284,7 +1284,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "450",
@@ -1363,7 +1363,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "400",
@@ -1442,7 +1442,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "500",
@@ -1521,7 +1521,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "450",
@@ -1590,7 +1590,7 @@
         "6": 36000,
         "7": 36000
       },
-      "hours_per_day": 210,
+      "hours_per_day": 10,
       "pattern_code": "BB",
       "pay_allowance": "0",
       "pay_rate": "550",
@@ -1657,7 +1657,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 260,
+      "hours_per_day": 10,
       "pattern_code": "T",
       "pay_allowance": "0",
       "pay_rate": "600",
@@ -1733,7 +1733,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "450",
@@ -1812,7 +1812,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "450",
@@ -1886,7 +1886,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 260,
+      "hours_per_day": 10,
       "pattern_code": "T",
       "pay_allowance": "0",
       "pay_rate": "450",
@@ -1962,7 +1962,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "450",
@@ -2036,7 +2036,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 260,
+      "hours_per_day": 10,
       "pattern_code": "T",
       "pay_allowance": "0",
       "pay_rate": "1300",
@@ -2107,7 +2107,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 260,
+      "hours_per_day": 10,
       "pattern_code": "T",
       "pay_allowance": "0",
       "pay_rate": "650",
@@ -2183,7 +2183,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "400",
@@ -2257,7 +2257,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 260,
+      "hours_per_day": 10,
       "pattern_code": "T",
       "pay_allowance": "0",
       "pay_rate": "350",
@@ -2333,7 +2333,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "600",
@@ -2407,7 +2407,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 260,
+      "hours_per_day": 10,
       "pattern_code": "T",
       "pay_allowance": "0",
       "pay_rate": "900",
@@ -2483,7 +2483,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "450",
@@ -2557,7 +2557,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 260,
+      "hours_per_day": 10,
       "pattern_code": "T",
       "pay_allowance": "0",
       "pay_rate": "400",
@@ -2633,7 +2633,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "600",
@@ -2712,7 +2712,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "600",
@@ -2791,7 +2791,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "600",
@@ -2870,7 +2870,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 310,
+      "hours_per_day": 10,
       "pattern_code": "TT",
       "pay_allowance": "0",
       "pay_rate": "450",
@@ -2944,7 +2944,7 @@
         "8": 36000,
         "9": 36000
       },
-      "hours_per_day": 260,
+      "hours_per_day": 10,
       "pattern_code": "T",
       "pay_allowance": "0",
       "pay_rate": "1000",

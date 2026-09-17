@@ -312,12 +312,21 @@ def _expected(
     return cells
 
 
-def _leave_ledgers(formula_wb: Any, employees: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """`Annual` and `SICK` day-grid ledgers rows 4..17 (↔ SALARY rows 27..40)."""
+def _leave_ledgers(
+    formula_wb: Any, value_wb: Any, employees: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """`Annual` and `SICK` ledgers rows 4..17 (↔ SALARY rows 27..40).
+
+    These sheets carry no day grid, so `hours_by_day` is `{}`. PD-413: `hours` is the
+    CACHED value of the hours-used cell (AH) read from the VALUE load — the number the
+    ledger actually pays on — beside the formula strings (`hours_used`/`paid_hours`)
+    kept for provenance.
+    """
     by_row = {employee["source_row"] - 23: employee for employee in employees}
     ledgers: list[dict[str, Any]] = []
     for sheet_name, leave_type in (("Annual", "annual"), ("SICK", "sick")):
         sheet = formula_wb[sheet_name]
+        value_sheet = value_wb[sheet_name]
         for row in range(4, 18):
             employee = by_row.get(row)
             if employee is None:
@@ -329,6 +338,11 @@ def _leave_ledgers(formula_wb: Any, employees: list[dict[str, Any]]) -> list[dic
                     "leave_type": leave_type,
                     "source_sheet": sheet_name,
                     "source_row": row,
+                    "hours": fixture_contract.as_text(
+                        value_sheet.cell(row=row, column=34).value  # AH cached
+                    )
+                    or "0",
+                    "hours_by_day": {},
                     "hours_used": fixture_contract.as_text(
                         sheet.cell(row=row, column=34).value  # AH
                     )
@@ -616,7 +630,7 @@ def extract(workbook_path: Path) -> UnitExtract:
             inputs={
                 "roster_patterns": patterns,
                 "employees": employees,
-                "leave_ledgers": _leave_ledgers(formula_wb, employees),
+                "leave_ledgers": _leave_ledgers(formula_wb, value_wb, employees),
                 "advances": [],
                 "ss_pots": _ss_pots(formula_sheet, employees),
                 "channels": _channels(formula_sheet, employees),

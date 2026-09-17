@@ -957,6 +957,8 @@
   ],
   "leave_ledgers": [
     {
+      "hours": "8",
+      "hours_by_day": {},
       "hours_used": "=SUM(C4:AG4)",
       "leave_type": "annual",
       "opening_balance": "71.2966",
@@ -966,6 +968,8 @@
       "source_sheet": "Annual"
     },
     {
+      "hours": "8",
+      "hours_by_day": {},
       "hours_used": "=SUM(C5:AG5)",
       "leave_type": "annual",
       "opening_balance": "197.33333333333334",
@@ -975,6 +979,8 @@
       "source_sheet": "Annual"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C6:AG6)",
       "leave_type": "annual",
       "opening_balance": "407.33333333333337",
@@ -984,6 +990,8 @@
       "source_sheet": "Annual"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C7:AG7)",
       "leave_type": "annual",
       "opening_balance": "0",
@@ -993,6 +1001,8 @@
       "source_sheet": "Annual"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C8:AG8)",
       "leave_type": "annual",
       "opening_balance": "0",
@@ -1002,6 +1012,8 @@
       "source_sheet": "Annual"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C9:AG9)",
       "leave_type": "annual",
       "opening_balance": null,
@@ -1011,6 +1023,8 @@
       "source_sheet": "Annual"
     },
     {
+      "hours": "24",
+      "hours_by_day": {},
       "hours_used": "=SUM(C10:AG10)",
       "leave_type": "annual",
       "opening_balance": "59.332899999999995",
@@ -1020,6 +1034,8 @@
       "source_sheet": "Annual"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C11:AG11)",
       "leave_type": "annual",
       "opening_balance": "113.3329",
@@ -1029,6 +1045,8 @@
       "source_sheet": "Annual"
     },
     {
+      "hours": "8",
+      "hours_by_day": {},
       "hours_used": "=SUM(C12:AG12)",
       "leave_type": "annual",
       "opening_balance": "229.3329",
@@ -1038,6 +1056,8 @@
       "source_sheet": "Annual"
     },
     {
+      "hours": "8",
+      "hours_by_day": {},
       "hours_used": "=SUM(C13:AG13)",
       "leave_type": "annual",
       "opening_balance": "85.3329",
@@ -1047,6 +1067,8 @@
       "source_sheet": "Annual"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C14:AG14)",
       "leave_type": "annual",
       "opening_balance": "113.3329",
@@ -1056,6 +1078,8 @@
       "source_sheet": "Annual"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C15:AG15)",
       "leave_type": "annual",
       "opening_balance": "0",
@@ -1065,6 +1089,8 @@
       "source_sheet": "Annual"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C16:AG16)",
       "leave_type": "annual",
       "opening_balance": "0",
@@ -1074,6 +1100,8 @@
       "source_sheet": "Annual"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C17:AG17)",
       "leave_type": "annual",
       "opening_balance": "0",
@@ -1083,6 +1111,8 @@
       "source_sheet": "Annual"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C4:AG4)",
       "leave_type": "sick",
       "opening_balance": "96",
@@ -1092,6 +1122,8 @@
       "source_sheet": "SICK"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C5:AG5)",
       "leave_type": "sick",
       "opening_balance": "112",
@@ -1101,6 +1133,8 @@
       "source_sheet": "SICK"
     },
     {
+      "hours": "16",
+      "hours_by_day": {},
       "hours_used": "=SUM(C6:AG6)",
       "leave_type": "sick",
       "opening_balance": "112",
@@ -1110,6 +1144,8 @@
       "source_sheet": "SICK"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C7:AG7)",
       "leave_type": "sick",
       "opening_balance": "112",
@@ -1119,6 +1155,8 @@
       "source_sheet": "SICK"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C8:AG8)",
       "leave_type": "sick",
       "opening_balance": "112",
@@ -1128,6 +1166,8 @@
       "source_sheet": "SICK"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C9:AG9)",
       "leave_type": "sick",
       "opening_balance": "112",
@@ -1137,6 +1177,8 @@
       "source_sheet": "SICK"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C10:AG10)",
       "leave_type": "sick",
       "opening_balance": "112",
@@ -1146,6 +1188,8 @@
       "source_sheet": "SICK"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C11:AG11)",
       "leave_type": "sick",
       "opening_balance": "112",
@@ -1155,6 +1199,8 @@
       "source_sheet": "SICK"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C12:AG12)",
       "leave_type": "sick",
       "opening_balance": "112",
@@ -1164,6 +1210,8 @@
       "source_sheet": "SICK"
     },
     {
+      "hours": "24",
+      "hours_by_day": {},
       "hours_used": "=SUM(C13:AG13)",
       "leave_type": "sick",
       "opening_balance": "112",
@@ -1173,6 +1221,8 @@
       "source_sheet": "SICK"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C14:AG14)",
       "leave_type": "sick",
       "opening_balance": "112",
@@ -1182,6 +1232,8 @@
       "source_sheet": "SICK"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C15:AG15)",
       "leave_type": "sick",
       "opening_balance": "112",
@@ -1191,6 +1243,8 @@
       "source_sheet": "SICK"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C16:AG16)",
       "leave_type": "sick",
       "opening_balance": "0",
@@ -1200,6 +1254,8 @@
       "source_sheet": "SICK"
     },
     {
+      "hours": "0",
+      "hours_by_day": {},
       "hours_used": "=SUM(C17:AG17)",
       "leave_type": "sick",
       "opening_balance": "0",
