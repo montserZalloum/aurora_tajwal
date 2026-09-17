@@ -3,30 +3,34 @@ import type {
   AdvanceRecoveryService,
   AdvanceService,
 } from './index.js'
-import { owedBy } from './not-implemented.js'
+import { createAdvanceService as createService } from './advances/service.js'
+import { createAdvanceReconciliationService as createReconciliation } from './advances/reconciliation.js'
+import { createAdvanceRecoveryService as createRecovery } from './advances/recovery.service.js'
 
 /**
- * P5-T11 owes this file — advances, installments, reconciliation, recovery
- * (spec §1.5, §2.12; BR-12/INV-17; tasks.md T11).
+ * P5-T11 — the advances lane's factories (spec §1.5, §2.12; BR-12/INV-17/INV-20).
  *
- * `INV-17` is at the schema: `voucher_no NOT NULL` + non-empty, `person_id NOT NULL`. A
- * write-off needs a reason code and a SECOND approver (`advance_recovery_write_off_*`).
- * Balance = approved − Σ POSTED installments, never future-scheduled ones (H6).
+ * `INV-17` is at the schema: `person_id NOT NULL`, `voucher_no` non-empty at any status
+ * and required from `disbursed` (0507's `advance_voucher_not_blank` /
+ * `advance_voucher_has_key`), plus the partial unique `advance_voucher_unique` for a
+ * duplicate voucher inside one entity. Balance = approved − Σ POSTED instalments, never
+ * the future-scheduled mirage (H6). A write-off needs a reason code and a SECOND
+ * approver (`advance_recovery_write_off_*`, 0507) and posts through the phase-0
+ * override trigger.
  *
- * Routes `PayrollAdvanceModule` will register: `POST /advance-windows`,
- * `POST /advances`, `POST /advances/{id}/review`, `…/approve`, `…/voucher`, `…/disburse`,
- * `GET /advances/reconciliation?cycle=`, `POST /advances/{id}/recovery`,
- * `…/recovery/stage`, `…/write-off`.
+ * `createAdvanceRecoveryService` also exposes `detect` (the run's post-person-pass
+ * sweep), which is not on the `AdvanceRecoveryService` interface because no spec drives
+ * it through the barrel yet.
  */
 
 export function createAdvanceService(): AdvanceService {
-  return owedBy('AdvanceService', 'P5-T11')
+  return createService()
 }
 
 export function createAdvanceReconciliationService(): AdvanceReconciliationService {
-  return owedBy('AdvanceReconciliationService', 'P5-T11')
+  return createReconciliation()
 }
 
 export function createAdvanceRecoveryService(): AdvanceRecoveryService {
-  return owedBy('AdvanceRecoveryService', 'P5-T11')
+  return createRecovery()
 }

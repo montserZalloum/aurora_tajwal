@@ -25,6 +25,7 @@ import {
   createRestEntitlementCalculator,
 } from '../rest.factories.js'
 import { createSsAssessmentService } from '../ss.factories.js'
+import { SsPotMissing, SsWageBoundMissing } from '../ss/assessment.service.js'
 import { createIncomeTaxCalculator } from '../tax-eos.factories.js'
 import { toPayslipLine } from '../templates/line-builder.js'
 import type {
@@ -47,12 +48,13 @@ import { readPayrollInputs, type PayrollInputs } from './inputs.js'
  * (commit e418f71), so the calculators are real; the seam still exists so a later pay-model
  * change cannot reach into the run.
  *
- * THE SCAFFOLD. T10 (SS) and T11 (advances) have not landed and their factories throw
- * `owedBy`. The person-level pass calls them behind the resolved cohort's `enabled` flag and
- * records an `owedBy` throw as a per-person `pending_task:<task>` halt — the ONE place the
- * run catches that error. T12 (tax) LANDED: its step is no longer behind the scaffold — it
- * maps the calculator's `TaxBracketsMissing` to the `tax_brackets_empty` halt and the
- * `tax_brackets_missing` queue item itself (spec §2.10, DD-5).
+ * THE PERSON-LEVEL STEPS. T10 (SS), T11 (advances) and T12 (tax) all LANDED: their steps
+ * call the real services directly. T10's `assess` writes the `ss_assessment` and the
+ * `person_month_deduction` reservation and returns the lines to append; a covered person
+ * with no registered pot throws `SsPotMissing` and the run halts that person. T12 maps the
+ * calculator's `TaxBracketsMissing` to the `tax_brackets_empty` halt and the
+ * `tax_brackets_missing` queue item (spec §2.10, DD-5); T11 posts the person's capped
+ * repayment line and then names the instalments' posting line via `markPosted` (BR-12).
  */
 
 const BATCH_SIZE = 50
@@ -104,6 +106,7 @@ const REAL_HALT_REASONS = new Set([
   'roster_exceeds_nominal',
   'ss_reservation_pending',
   'denominator_inversion',
+  'ss_pot_missing',
 ])
 
 type RunHalt = {
@@ -620,28 +623,6 @@ async function raiseHaltQueue(
   return after.rows[0]?.id ?? null
 }
 
-type PendingStep = { lines: EvaluatedLine[]; halt: string | null }
-
-/**
- * Runs one person-level step, catching ONLY the `owedBy` scaffolding throw.
- *
- * // P5-T05 SCAFFOLD — removed when T10/T11 land (their briefs delete this branch).
- * // T12 deleted its use of this helper: the tax step has a real halt mapping below.
- */
-async function runPersonStep(
-  task: string,
-  step: () => Promise<EvaluatedLine[]>,
-): Promise<PendingStep> {
-  try {
-    return { lines: await step(), halt: null }
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('is not implemented yet')) {
-      return { lines: [], halt: `pending_task:${task}` }
-    }
-    throw error
-  }
-}
-
 type RunScope = {
   runId: string
   legalEntityId: string
@@ -705,19 +686,28 @@ async function runPersonLevelPass(
 
     const ssEnabled = anchor.input.resolved.ss_policy?.parameters['enabled'] !== false
     const taxEnabled = anchor.input.resolved.income_tax?.parameters['applies'] !== false
-    const advanceDue = anchor.input.advanceInstalments.length > 0
 
     let appended = false
 
     if (ssEnabled) {
-      const result = await runPersonStep('P5-T10', async () =>
-        (await createSsAssessmentService().assess(passInput, ctx)).lines,
-      )
-      if (result.halt !== null) {
-        halts.push({ person_id: personId, reason: result.halt })
-      } else if (result.lines.length > 0) {
-        await appendLines(tx, legalEntityId, anchor.input, requirePrimary(primary, 'ss'), result.lines, runId)
-        appended = true
+      try {
+        const outcome = await createSsAssessmentService().assess(passInput, ctx)
+        if (outcome.lines.length > 0) {
+          await appendLines(tx, legalEntityId, anchor.input, requirePrimary(primary, 'ss'), outcome.lines, runId)
+          appended = true
+        }
+      } catch (error) {
+        // A covered person whose registered pot is missing is a data defect: the run
+        // halts the person, never posts a silent zero (spec §2.9, BR-9d).
+        if (!(error instanceof SsPotMissing || error instanceof SsWageBoundMissing)) throw error
+        // 0516: the pot (or the bound that validates it) is missing — the person halts
+        // under its own name and the P-8 row says which.
+        halts.push({ person_id: personId, reason: 'ss_pot_missing' })
+        await tx.query(
+          `UPDATE payslip SET status = 'halted', halt_reason = 'ss_pot_missing'
+            WHERE id = ANY($1::text[]) AND status = 'computed'`,
+          [personSlips.map((slip) => slip.payslipId)],
+        )
       }
     }
 
@@ -743,15 +733,46 @@ async function runPersonLevelPass(
       }
     }
 
-    if (advanceDue) {
-      const result = await runPersonStep('P5-T11', async () =>
-        createAdvanceService().repaymentLines(passInput, ctx),
+    // T11 LANDED (no scaffold): the person's due instalments — current and OVERDUE — capped
+    // by the net so far. A shortfall stays unposted and due next month with a stated reason
+    // (BR-9e); the line's own trace steps ride the person-level trace (PD-390).
+    // PD-394: the cap is the person's summed net BEFORE the advance — i.e. AFTER the SS
+    // and tax lines just appended — so the slips' net is re-read here, never the figure
+    // the pass started with.
+    if (appended && primary) {
+      const totals = await recomputeSlipTotals(tx, primary.payslipId)
+      for (const slip of passInput.slips) {
+        if (slip.payslipId === primary.payslipId) slip.netSoFar = totals.net
+      }
+    }
+    const advanceLines = await createAdvanceService().repaymentLines(passInput, ctx)
+    if (advanceLines.length > 0) {
+      await appendLines(
+        tx,
+        legalEntityId,
+        anchor.input,
+        requirePrimary(primary, 'advances'),
+        advanceLines,
+        runId,
       )
-      if (result.halt !== null) {
-        halts.push({ person_id: personId, reason: result.halt })
-      } else if (result.lines.length > 0) {
-        await appendLines(tx, legalEntityId, anchor.input, requirePrimary(primary, 'advances'), result.lines, runId)
-        appended = true
+      appended = true
+      // PD-388 / BR-12: after the lines are persisted, name the line that withheld each
+      // instalment, so `balance = approved − Σ POSTED` follows what actually posted.
+      const instalmentIds = advanceLines.flatMap((line) => line.advanceInstallmentIds)
+      if (primary && instalmentIds.length > 0) {
+        const { rows: minted } = await tx.query<{ id: string }>(
+          `SELECT id FROM payslip_line
+            WHERE payslip_id = $1 AND line_type = 'advance_repayment'
+            ORDER BY sequence DESC LIMIT 1`,
+          [primary.payslipId],
+        )
+        const lineId = minted[0]?.id
+        if (lineId) {
+          await createAdvanceService().markPosted(
+            [{ advanceInstallmentIds: instalmentIds, payslipLineId: lineId }],
+            ctx,
+          )
+        }
       }
     }
 

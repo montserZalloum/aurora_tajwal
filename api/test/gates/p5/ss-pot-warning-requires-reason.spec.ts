@@ -6,6 +6,10 @@ import {
   type SecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { seedReasonCode } from '../../fixtures/p0/index.js'
+import { seedPersonFixture } from '../../fixtures/p1/index.js'
+import { seedSsAssessmentFixture } from '../../fixtures/p5/index.js'
+import { ownerPool } from '../../setup.js'
 
 /**
  * `gates/p5/ss-pot-warning-requires-reason.spec.ts` — `gate.md:101` (§2.3):
@@ -39,7 +43,22 @@ import {
  *   `asStaffOf(second.legalEntityId)` against the first entity's person asserts 404.
  */
 
-const ACK_PATH = '/api/ss-assessments/P5-FIRST-ENTITY-PERSON/2026-05/acknowledge-warning'
+/** A first-entity person whose May assessment carries a real `pot_below_actual` warning. */
+async function warnedSubject(n: number): Promise<{ path: string }> {
+  const person = await seedPersonFixture({ n, nameAr: `شخص تحذير الوعاء ${n}` })
+  await seedSsAssessmentFixture({
+    personId: person.id,
+    yearMonth: '2026-05',
+    aggregatedDays: 22,
+    covered: true,
+    coverageBasis: 'monthly_salaried',
+    pot: '300.0000',
+    potWarning: 'pot_below_actual',
+    employeeShare: '22.5000',
+    employerShare: '42.7500',
+  })
+  return { path: `/api/ss-assessments/${person.id}/2026-05/acknowledge-warning` }
+}
 
 describe('gate p5 · ss-pot-warning-requires-reason: acknowledging a pot warning without a reason is 422', () => {
   let app: TestApp
@@ -64,42 +83,40 @@ describe('gate p5 · ss-pot-warning-requires-reason: acknowledging a pot warning
   }
 
   it('a missing reason_code_id is refused 422 — an acknowledgement is never silent', async () => {
+    const { path } = await warnedSubject(8701)
     const staff = await app.asStaff()
     // No reason_code_id: the one field the contract requires for an acknowledgement.
-    const response = await staff.agent.post(ACK_PATH).send({ note: 'بدون سبب' })
-
-    // RED HERE: the route is not registered yet; the control asserts not-404 and today's
-    // real answer (404) fails it.
-    expect(
-      response.status,
-      'route not registered yet — red for the right reason until P5-T10 lands it',
-    ).not.toBe(404)
+    const response = await staff.agent.post(path).send({ note: 'بدون سبب' })
     expect(response.status, `a Zod refusal is 422 — got ${response.status} (${response.text})`).toBe(422)
+    const { rows } = await ownerPool().query<{ warning_acknowledged_by: string | null }>(
+      `SELECT warning_acknowledged_by FROM ss_assessment WHERE year_month = '2026-05' AND pot_warning = 'pot_below_actual'`,
+    )
+    expect(rows.every((row) => row.warning_acknowledged_by === null), 'nothing was acknowledged').toBe(true)
   })
 
   it('the admissible shape carries a reason_code_id (negative control for the 422)', async () => {
+    const { path } = await warnedSubject(8702)
+    const reasonCodeId = await seedReasonCode({ domain: 'payroll', code: 'SSPOTACK' })
     const staff = await app.asStaff()
-    const response = await staff.agent.post(ACK_PATH).send({ reason_code_id: 'P5-RC-P03', note: 'فارق الوعاء' })
-
-    // RED HERE: unregistered route (403 would be the permission layer, which is not what this
-    // file is about — the account is fully permitted on purpose, PD-164).
-    expect(
-      response.status,
-      'route not registered yet — red for the right reason until P5-T10 lands it',
-    ).not.toBe(404)
-    expect(response.status, `expected 200/201, never 403 — got ${response.status} (${response.text})`).not.toBe(403)
+    const response = await staff.agent.post(path).send({ reason_code_id: reasonCodeId, note: 'فارق الوعاء' })
+    expect(response.status, `expected 200, never 403 — got ${response.status} (${response.text})`).toBe(200)
+    const { rows } = await ownerPool().query<{ warning_acknowledged_by: string | null; warning_reason_code_id: string | null }>(
+      `SELECT warning_acknowledged_by, warning_reason_code_id FROM ss_assessment
+        WHERE year_month = '2026-05' AND pot_warning = 'pot_below_actual'`,
+    )
+    expect(rows[0]?.warning_reason_code_id, '0508: the acknowledgement triple lands with its reason').toBe(reasonCodeId)
+    expect(rows[0]?.warning_acknowledged_by).not.toBeNull()
   })
 
   it('TENANCY — a first-entity person in the path is 404 to a caller in the second legal entity', async () => {
-    const control = await app.asStaff()
-    const controlResponse = await control.agent.post(ACK_PATH).send({ reason_code_id: 'P5-RC-P03', note: 'control' })
-    expect(
-      controlResponse.status,
-      'route not registered yet — red for the right reason until P5-T10 lands it',
-    ).not.toBe(404)
-
+    const { path } = await warnedSubject(8703)
+    const reasonCodeId = await seedReasonCode({ domain: 'payroll', code: 'SSPOTACK2' })
     const { agent } = await app.asStaffOf(second.id)
-    const response = await agent.post(ACK_PATH).send({ reason_code_id: 'P5-RC-P03', note: 'foreign' })
+    const response = await agent.post(path).send({ reason_code_id: reasonCodeId, note: 'foreign' })
     expectTenancy404(response, 'POST /api/ss-assessments/{person}/{month}/acknowledge-warning')
+    // The control: the first entity's own caller succeeds on the same path.
+    const control = await app.asStaff()
+    const controlResponse = await control.agent.post(path).send({ reason_code_id: reasonCodeId, note: 'control' })
+    expect(controlResponse.status, `the first entity's caller is 200 — got ${controlResponse.status} (${controlResponse.text})`).toBe(200)
   })
 })

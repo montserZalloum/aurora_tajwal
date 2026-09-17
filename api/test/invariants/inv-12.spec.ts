@@ -54,6 +54,9 @@ const CTX: WriteContext = {
 describe('INV-12 · negative net is evaluated across sibling slips, never on one slip', () => {
   it('halts only the person whose SUMMED net is negative, into negative_net with three options (RED: P5-T05 owes the run)', async () => {
     await seedPayrollRuleLayer()
+    // Four worked days on 600 ⇒ ≈ 92 JOD of earnings; a registered SSC pot of 3,000 ⇒ an
+    // employee share of 225.0000 (BR-9d: the pot is the base, whatever the month paid), so
+    // the person's summed net is negative and INV-12 must halt him — never post a negative.
     const first = await seedPayrollMonthFixture({
       period: P5_PERIOD_MAY,
       attendanceType: 'شهري',
@@ -61,6 +64,7 @@ describe('INV-12 · negative net is evaluated across sibling slips, never on one
       payRate: '600.0000',
       hoursPerDay: 8,
       workedDays: [4, 5, 6, 7],
+      ssRegisteredWage: '3000.0000',
     })
     const secondOrg = await seedOrgFixture({ n: 2 })
     const second = await seedPayrollMonthFixture({

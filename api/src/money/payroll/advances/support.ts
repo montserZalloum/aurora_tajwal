@@ -1,0 +1,312 @@
+import { ulid } from 'ulid'
+import {
+  Money,
+  type AdvanceInstallmentRow,
+  type AdvanceRecoveryRow,
+  type AdvanceRow,
+} from '@tajwal/contracts'
+import type { Tx } from '../../../platform/db/tx.js'
+import type { WriteContext } from '../../../platform/db/repository.js'
+
+/**
+ * P5-T11 — the advances lane's shared shapes (spec §1.5, §2.12; BR-12, INV-17, INV-20).
+ *
+ * `advance_installment` has NO `id` column (0507:102-115): its natural key is
+ * `(advance_id, sequence)`. `repaymentLines` therefore names an instalment with the
+ * composite string `${advance_id}:${sequence}` and `markPosted` decodes it. The row
+ * schemas on the wire carry the two columns, never the composite.
+ */
+
+export type EntityWriteContext = WriteContext & { legalEntityId?: string }
+
+export function entityIdOf(ctx: WriteContext): string | null {
+  return (ctx as EntityWriteContext).legalEntityId ?? null
+}
+
+/**
+ * The actor FK floor. `advance_recovery.opened_by`, `advance_reviewed_by` and the
+ * write-off pair all reference `user_account`; the route's actor is a real session,
+ * but a direct service call in a test carries a plain string. The same ON CONFLICT
+ * DO NOTHING shape `run/compute.ts` uses, copied rather than imported so this lane
+ * never reaches into the run (which imports the advances factories — a cycle).
+ */
+export async function ensureActor(
+  tx: Pick<Tx, 'query'>,
+  actorId: string,
+  realm: 'staff' | 'external',
+): Promise<void> {
+  await tx.query(
+    `INSERT INTO user_account (id, realm, login, display_name, status, created_by)
+     VALUES ($1, $2, $1, $1, 'active', 'p5-t11')
+     ON CONFLICT (id) DO NOTHING`,
+    [actorId, realm],
+  )
+}
+
+export function instantOrNull(value: Date | string | null | undefined): string | null {
+  if (value === null || value === undefined) return null
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString()
+}
+
+/** A `NUMERIC(18,4)` value as its exact 4-dp string. */
+export function moneyStr(value: string | Money): string {
+  return value instanceof Money ? value.toString() : Money.of(value, 4).toString()
+}
+
+/** PD-390: `Money` at its declared scale, the only string a trace may carry. */
+export function traceMoney(value: Money): string {
+  return value.toString()
+}
+
+export const ADVANCE_COLUMNS = `
+  id, legal_entity_id, person_id, requested_amount::text AS requested_amount,
+  approved_amount::text AS approved_amount, voucher_no, pay_cycle_id, channel,
+  disbursed_at, status, recovery_status, recovery_opened_at, requested_at,
+  reviewed_by, approved_by, statement_ref, request_window_id, created_at`
+
+export type AdvanceDbRow = {
+  id: string
+  legal_entity_id: string
+  person_id: string
+  requested_amount: string
+  approved_amount: string | null
+  voucher_no: string | null
+  pay_cycle_id: string | null
+  channel: string | null
+  disbursed_at: Date | string | null
+  status: string
+  recovery_status: string
+  recovery_opened_at: Date | string | null
+  requested_at: Date | string
+  reviewed_by: string | null
+  approved_by: string | null
+  statement_ref: string | null
+  request_window_id: string | null
+  created_at: Date | string
+}
+
+export function mapAdvanceRow(row: AdvanceDbRow): AdvanceRow {
+  return {
+    id: row.id,
+    legal_entity_id: row.legal_entity_id,
+    person_id: row.person_id,
+    requested_amount: moneyStr(row.requested_amount),
+    approved_amount: row.approved_amount === null ? null : moneyStr(row.approved_amount),
+    voucher_no: row.voucher_no,
+    pay_cycle_id: row.pay_cycle_id,
+    channel: row.channel as AdvanceRow['channel'],
+    disbursed_at: instantOrNull(row.disbursed_at),
+    status: row.status as AdvanceRow['status'],
+    recovery_status: row.recovery_status as AdvanceRow['recovery_status'],
+    recovery_opened_at: instantOrNull(row.recovery_opened_at),
+    requested_at: instantOrNull(row.requested_at)!,
+    reviewed_by: row.reviewed_by,
+    approved_by: row.approved_by,
+    statement_ref: row.statement_ref,
+    request_window_id: row.request_window_id,
+    created_at: instantOrNull(row.created_at)!,
+  }
+}
+
+export function mapInstallmentRow(row: {
+  advance_id: string
+  legal_entity_id: string
+  sequence: number
+  due_period: string
+  amount: string
+  posted_payslip_line_id: string | null
+}): AdvanceInstallmentRow {
+  return {
+    advance_id: row.advance_id,
+    legal_entity_id: row.legal_entity_id,
+    sequence: row.sequence,
+    due_period: row.due_period,
+    amount: moneyStr(row.amount),
+    posted_payslip_line_id: row.posted_payslip_line_id,
+  }
+}
+
+export type RecoveryDbRow = {
+  id: string
+  legal_entity_id: string
+  advance_id: string
+  opened_at: Date | string
+  opened_by: string | null
+  last_known_contact: string | null
+  stage: string
+  next_action_due: string | null
+  actor_id: string | null
+  outcome: string | null
+  written_off_by: string | null
+  write_off_reason_code_id: string | null
+  write_off_approved_by: string | null
+}
+
+export const RECOVERY_COLUMNS = `
+  id, legal_entity_id, advance_id, opened_at, opened_by, last_known_contact, stage,
+  next_action_due::text AS next_action_due, actor_id, outcome, written_off_by,
+  write_off_reason_code_id, write_off_approved_by`
+
+export function mapRecoveryRow(row: RecoveryDbRow): AdvanceRecoveryRow {
+  return {
+    id: row.id,
+    legal_entity_id: row.legal_entity_id,
+    advance_id: row.advance_id,
+    opened_at: instantOrNull(row.opened_at)!,
+    opened_by: row.opened_by,
+    last_known_contact: row.last_known_contact,
+    stage: row.stage as AdvanceRecoveryRow['stage'],
+    next_action_due: row.next_action_due,
+    actor_id: row.actor_id,
+    outcome: row.outcome as AdvanceRecoveryRow['outcome'],
+    written_off_by: row.written_off_by,
+    write_off_reason_code_id: row.write_off_reason_code_id,
+    write_off_approved_by: row.write_off_approved_by,
+  }
+}
+
+export async function loadAdvance(
+  tx: Pick<Tx, 'query'>,
+  id: string,
+  legalEntityId: string | null,
+): Promise<AdvanceDbRow> {
+  const { rows } = await tx.query<AdvanceDbRow>(
+    `SELECT ${ADVANCE_COLUMNS} FROM advance
+      WHERE id = $1 AND legal_entity_id = COALESCE($2::text, default_legal_entity_id())`,
+    [id, legalEntityId],
+  )
+  const row = rows[0]
+  if (!row) throw new Error(`advance ${id} does not exist`)
+  return row
+}
+
+export function encodeInstalmentId(advanceId: string, sequence: number): string {
+  return `${advanceId}:${sequence}`
+}
+
+export function decodeInstalmentId(value: string): { advanceId: string; sequence: number } {
+  const separator = value.lastIndexOf(':')
+  const advanceId = value.slice(0, separator)
+  const sequence = Number(value.slice(separator + 1))
+  if (separator <= 0 || !Number.isInteger(sequence)) {
+    throw new Error(`advance instalment id ${JSON.stringify(value)} is not <advance_id>:<sequence>`)
+  }
+  return { advanceId, sequence }
+}
+
+/**
+ * The balance of one advance (BR-12): `approved − Σ POSTED`. Always the value the
+ * voucher RELEASED, never the requested figure (K-4's «سلم لم توزع» reconciliation is
+ * computed against what actually left the company).
+ */
+export function advanceAmountOf(row: Pick<AdvanceDbRow, 'approved_amount' | 'requested_amount'>): Money {
+  return Money.of(row.approved_amount ?? row.requested_amount, 4)
+}
+
+/** A stable, Asia/Amman `yyyy-MM` for an instant the caller holds (or `now`). */
+export async function ammanMonthOf(
+  queryable: Pick<Tx, 'query'>,
+  instant: string | null,
+): Promise<string> {
+  const { rows } = await queryable.query<{ month: string }>(
+    `SELECT to_char(COALESCE($1::timestamptz, now()) AT TIME ZONE 'Asia/Amman', 'YYYY-MM') AS month`,
+    [instant],
+  )
+  return rows[0]?.month ?? ''
+}
+
+/**
+ * The `advance_recovery` row for one advance, opening it at `detected` when absent.
+ * `open()` and `detect()` share it so the two entry points cannot disagree about the
+ * first stage, the queue item or the `recovery_status` flip (spec §2.12, H2).
+ */
+export async function openRecovery(
+  tx: Pick<Tx, 'query'>,
+  advance: Pick<AdvanceDbRow, 'id' | 'person_id' | 'legal_entity_id'>,
+  input: { last_known_contact: string | null; note: string | null },
+  ctx: WriteContext,
+): Promise<RecoveryDbRow> {
+  const { rows: open } = await tx.query<RecoveryDbRow>(
+    `SELECT ${RECOVERY_COLUMNS} FROM advance_recovery
+      WHERE advance_id = $1 AND stage <> 'closed' LIMIT 1`,
+    [advance.id],
+  )
+  if (open[0]) return open[0]
+
+  await ensureActor(tx, ctx.actorId, ctx.realm)
+  const id = ulid()
+  const { rows } = await tx.query<RecoveryDbRow>(
+    `INSERT INTO advance_recovery
+       (id, legal_entity_id, advance_id, opened_by, last_known_contact, stage, actor_id)
+     VALUES ($1, $2, $3, $4, $5, 'detected', $4)
+     RETURNING ${RECOVERY_COLUMNS}`,
+    [id, advance.legal_entity_id, advance.id, ctx.actorId, input.last_known_contact],
+  )
+  await tx.query(
+    `INSERT INTO advance_recovery_event
+       (id, legal_entity_id, recovery_id, actor_id, from_stage, to_stage, note)
+     VALUES ($1, $2, $3, $4, NULL, 'detected', $5)`,
+    [ulid(), advance.legal_entity_id, id, ctx.actorId, input.note],
+  )
+  await tx.query(
+    `UPDATE advance SET recovery_status = 'in_recovery', recovery_opened_at = now() WHERE id = $1`,
+    [advance.id],
+  )
+  const row = rows[0]
+  if (!row) throw new Error(`advance_recovery for advance ${advance.id} was not created`)
+  return row
+}
+
+/**
+ * Case H2 re-entry (spec §2.12): the person reappeared on a payroll, so every open
+ * recovery on their advances closes `recovered` — the deduction resumes automatically.
+ * Called by `repaymentLines` the moment it finds due instalments for an in-recovery
+ * advance.
+ */
+export async function closeRecoveriesOnReentry(
+  tx: Pick<Tx, 'query'>,
+  personId: string,
+  ctx: WriteContext,
+): Promise<void> {
+  const { rows } = await tx.query<{ id: string; advance_id: string; stage: string; legal_entity_id: string }>(
+    `SELECT r.id, r.advance_id, r.stage, r.legal_entity_id
+       FROM advance_recovery r
+       JOIN advance a ON a.id = r.advance_id
+      WHERE a.person_id = $1 AND r.stage <> 'closed' AND a.recovery_status = 'in_recovery'`,
+    [personId],
+  )
+  for (const recovery of rows) {
+    await tx.query(
+      `UPDATE advance_recovery
+          SET stage = 'closed', outcome = 'recovered', actor_id = $2
+        WHERE id = $1`,
+      [recovery.id, ctx.actorId],
+    )
+    await tx.query(
+      `INSERT INTO advance_recovery_event
+         (id, legal_entity_id, recovery_id, actor_id, from_stage, to_stage, note)
+       VALUES ($1, $2, $3, $4, $5, 'closed', $6)`,
+      [
+        ulid(),
+        recovery.legal_entity_id,
+        recovery.id,
+        ctx.actorId,
+        recovery.stage,
+        're-entry: the person reappeared on a payroll (spec §2.12)',
+      ],
+    )
+    await tx.query(`UPDATE advance SET recovery_status = 'recovered' WHERE id = $1`, [
+      recovery.advance_id,
+    ])
+  }
+}
+
+/** The person-level sum the run hands in, as the repayment cap (BR-9e). */
+export function netSoFarOf(slips: readonly { netSoFar: string }[]): Money {
+  return Money.sum(
+    slips.map((slip) => Money.of(slip.netSoFar, 4)),
+    4,
+  )
+}
+
+

@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { createAdvanceRecoveryService } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
-import { seedPersonFixture } from '../../fixtures/p1/index.js'
-import { seedReasonCode } from '../../fixtures/p0/index.js'
-import { seedAdvanceFixture } from '../../fixtures/p5/index.js'
+import { seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
+import { seedReasonCode, seedUser } from '../../fixtures/p0/index.js'
+import {
+  seedAccountingPeriodFixture,
+  seedAdvanceFixture,
+  seedPayrollSettingsFixture,
+} from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -53,8 +57,9 @@ describe('gate p5 · advance-recovery-state-machine: detected → … → closed
       channel: 'cash',
     })
 
-    // RED HERE: `AdvanceRecoveryService is not implemented yet — P5-T11 owes it`.
+    // A human opens the recovery on the NAMED advance (H2's P-6 button).
     const recovery = await createAdvanceRecoveryService().open(
+      advanceId,
       { last_known_contact: null, note: null },
       CTX,
     )
@@ -68,7 +73,7 @@ describe('gate p5 · advance-recovery-state-machine: detected → … → closed
 
   it('the stage walk reaches closed and re-entry closes as recovered', async () => {
     const person = await seedPersonFixture({ n: 8202, nameAr: 'ابراهيم السبايله' })
-    await seedAdvanceFixture({
+    const { id: advanceId } = await seedAdvanceFixture({
       personId: person.id,
       requestedAmount: '700.0000',
       approvedAmount: '700.0000',
@@ -76,19 +81,63 @@ describe('gate p5 · advance-recovery-state-machine: detected → … → closed
       voucherNo: 'GATE-H2-VOUCHER-2',
       channel: 'cash',
     })
+    const opened = await createAdvanceRecoveryService().open(
+      advanceId,
+      { last_known_contact: null, note: null },
+      CTX,
+    )
 
-    // RED HERE: owedBy('AdvanceRecoveryService', 'P5-T11').
+    // The advance id is the route's reference for the open recovery.
     const walked = await createAdvanceRecoveryService().stage(
-      'GATE-H2-RECOVERY',
+      advanceId,
       { stage: 'contacted', note: null, next_action_due: null },
       CTX,
     )
+    expect(walked.recovery.id).toBe(opened.recovery.id)
     expect(walked.recovery.stage).toBe('contacted')
+    // A skipped stage is refused (spec §2.12: the walk is in ORDER).
+    await expect(
+      createAdvanceRecoveryService().stage(opened.recovery.id, { stage: 'legal', note: null, next_action_due: null }, CTX),
+    ).rejects.toMatchObject({ status: 409 })
+    // A reference that is neither a recovery nor an advance does not exist.
+    await expect(
+      createAdvanceRecoveryService().stage('GATE-H2-NOWHERE', { stage: 'deduction_scheduled', note: null, next_action_due: null }, CTX),
+    ).rejects.toThrow(/does not exist/)
+  })
+
+  it('detect opens a recovery after N = 2 closed months with no payslip — and not after one', async () => {
+    await seedPayrollSettingsFixture({ advanceRecoveryDetectAfterPeriods: 2 })
+    const org = await seedOrgFixture({ n: 3 })
+    const person = await seedPersonFixture({ n: 8204, nameAr: 'ابراهيم السبايله' })
+    const { id: advanceId } = await seedAdvanceFixture({
+      personId: person.id,
+      requestedAmount: '400.0000',
+      approvedAmount: '400.0000',
+      status: 'disbursed',
+      voucherNo: 'GATE-H2-VOUCHER-4',
+      channel: 'cash',
+      disbursedAt: '2026-02-10T09:00:00Z',
+    })
+    // One closed month: the question cannot be answered yet.
+    await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: '2026-03', status: 'closed' })
+    const first = await createAdvanceRecoveryService().detect(CTX)
+    expect(first.recoveryIds, 'N = 2 needs two closed months').toEqual([])
+    // Two closed months after the disbursement with no payslip for the person: detected.
+    await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: '2026-04', status: 'closed' })
+    const second = await createAdvanceRecoveryService().detect(CTX)
+    expect(second.recoveryIds).toHaveLength(1)
+    const { rows } = await ownerPool().query<{ recovery_status: string }>(
+      `SELECT recovery_status FROM advance WHERE id = $1`,
+      [advanceId],
+    )
+    expect(rows[0]?.recovery_status).toBe('in_recovery')
+    // Idempotent: a second sweep opens nothing more.
+    expect((await createAdvanceRecoveryService().detect(CTX)).recoveryIds).toEqual([])
   })
 
   it('a write-off approved by the writer is refused 409 SameActor', async () => {
     const person = await seedPersonFixture({ n: 8203, nameAr: 'ابراهيم السبايله' })
-    await seedAdvanceFixture({
+    const { id: advanceId } = await seedAdvanceFixture({
       personId: person.id,
       requestedAmount: '300.0000',
       approvedAmount: '300.0000',
@@ -97,14 +146,40 @@ describe('gate p5 · advance-recovery-state-machine: detected → … → closed
       channel: 'cash',
     })
     const reasonCodeId = await seedReasonCode({ domain: 'payroll', code: 'GATEH2WO' })
+    const opened = await createAdvanceRecoveryService().open(
+      advanceId,
+      { last_known_contact: null, note: null },
+      CTX,
+    )
 
-    // RED HERE: owedBy('AdvanceRecoveryService', 'P5-T11') — before the 409 is reached.
+    // The writer naming HIMSELF as the second approver: 409 SameActor (spec §2.12 «second approver»).
     await expect(
       createAdvanceRecoveryService().writeOff(
-        'GATE-H2-RECOVERY',
-        { reason_code_id: reasonCodeId, second_approver_id: 'GATE-H2-WRITER', note: null },
+        opened.recovery.id,
+        { reason_code_id: reasonCodeId, second_approver_id: CTX.actorId, note: null },
         CTX,
       ),
     ).rejects.toMatchObject({ code: 'SameActor' })
+    // An approver that is not a registered account is a 422, never a silent signature.
+    await expect(
+      createAdvanceRecoveryService().writeOff(
+        opened.recovery.id,
+        { reason_code_id: reasonCodeId, second_approver_id: 'GATE-H2-NOBODY', note: null },
+        CTX,
+      ),
+    ).rejects.toMatchObject({ status: 422 })
+    // A registered, different approver: the write-off lands and the balance is the override's effect.
+    const approver = await seedUser({ id: 'GATE-H2-APPROVER', login: 'gate-h2-approver' })
+    const written = await createAdvanceRecoveryService().writeOff(
+      opened.recovery.id,
+      { reason_code_id: reasonCodeId, second_approver_id: approver.id, note: 'شطب' },
+      CTX,
+    )
+    expect(written.recovery.stage).toBe('closed')
+    const { rows } = await ownerPool().query<{ recovery_status: string }>(
+      `SELECT recovery_status FROM advance WHERE id = $1`,
+      [advanceId],
+    )
+    expect(rows[0]?.recovery_status).toBe('written_off')
   })
 })

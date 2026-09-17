@@ -114,7 +114,9 @@ describe('G4 · zero-vs-blank decides money (INV-7, BR-9e)', () => {
       ssRegisteredWage: '794.9333',
       workedDays: [],
       // A typed zero IS a record (INV-7): the reachable shape that a naive counter mis-pays.
-      zeroSecondDays: [1, 2, 3, 4, 5, 6, 7, 8],
+      // Eight WORK days (May 2026, Friday rest): a typed zero on a rest cover is not a day
+      // (spec §2.9: «counts as a day only if the classification says day_kind = work»).
+      zeroSecondDays: [2, 3, 4, 5, 6, 7, 9, 10],
     })
     const { rows: records } = await ownerPool().query<{ n: string }>(
       `SELECT count(*)::text AS n FROM attendance_record WHERE person_id = $1`,

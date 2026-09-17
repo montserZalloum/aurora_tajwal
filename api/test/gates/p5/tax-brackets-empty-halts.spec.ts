@@ -65,7 +65,7 @@ describe('gate p5 · tax-brackets-empty-halts: an empty bracket set halts the ta
   })
 
   it('the run halts the slip `tax_brackets_empty` and raises queue item `tax_brackets_missing`', async () => {
-    await seedPayrollRuleLayer()
+    await seedPayrollRuleLayer({ taxBrackets: false })
     await seedTaxBracketsFixture({ empty: true })
     const month = await seedPayrollMonthFixture({
       period: P5_PERIOD_MAY,

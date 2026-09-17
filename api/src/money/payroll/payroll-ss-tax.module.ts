@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common'
+import { PayrollSsController } from './payroll-ss.controller.js'
 import { PayrollTaxEosController } from './payroll-tax-eos.controller.js'
 
 /**
@@ -18,5 +19,5 @@ import { PayrollTaxEosController } from './payroll-tax-eos.controller.js'
  *
  * Registered EMPTY by the orchestrator before the wave starts (`ORCHESTRATION.md` §2.3).
  */
-@Module({ controllers: [PayrollTaxEosController] })
+@Module({ controllers: [PayrollTaxEosController, PayrollSsController] })
 export class PayrollSsTaxModule {}

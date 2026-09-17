@@ -68,10 +68,11 @@ export const PAYSLIP_STATUSES = ['computed', 'halted', 'approved', 'settled', 'h
 export type PayslipStatus = (typeof PAYSLIP_STATUSES)[number]
 
 /**
- * Spec §1.2 PLAN / §2.1 — the per-subject halt reasons. Eight values, matching
+ * Spec §1.2 PLAN / §2.1 — the per-subject halt reasons. Nine values, matching
  * `payslip.halt_reason` and `payroll_run.halt_reasons` (the run stores reasons, the
  * slip stores the one its own evaluation raised). `denominator_inversion` (0515) is
- * INV-16 refused at run time (spec §2.4).
+ * INV-16 refused at run time (spec §2.4); `ss_pot_missing` (0516) is a covered person
+ * whose registered pot or wage bound is missing (BR-9d).
  */
 export const PAYSLIP_HALT_REASONS = [
   'negative_net',
@@ -82,6 +83,7 @@ export const PAYSLIP_HALT_REASONS = [
   'roster_exceeds_nominal',
   'ss_reservation_pending',
   'denominator_inversion',
+  'ss_pot_missing',
 ] as const
 export type PayslipHaltReason = (typeof PAYSLIP_HALT_REASONS)[number]
 

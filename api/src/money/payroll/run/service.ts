@@ -362,6 +362,7 @@ function parseHalts(haltReasons: unknown): Array<{
     'roster_exceeds_nominal',
     'ss_reservation_pending',
     'denominator_inversion',
+    'ss_pot_missing',
   ])
   if (!Array.isArray(haltReasons)) return []
   const halts: Array<{

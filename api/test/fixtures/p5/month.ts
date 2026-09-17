@@ -154,10 +154,13 @@ export async function seedPayrollMonthFixture(
         n,
         ...(options.nameAr === undefined ? {} : { nameAr: options.nameAr }),
         ...(options.hireDate === undefined ? {} : { hireDate: options.hireDate }),
-        ...(options.ssRegisteredWage === undefined
-          ? {}
-          : { ssRegisteredWage: options.ssRegisteredWage }),
-        ...(options.ssEnrolled === undefined ? {} : { ssEnrolled: options.ssEnrolled }),
+        // PD-395: a payroll subject is an ENROLLED person with a registered pot unless the
+        // case says otherwise — the registered wage defaults to the contract's pay rate
+        // (a monthly salary; a day/hour rate × its divisor is a case's own statement).
+        ssRegisteredWage:
+          options.ssRegisteredWage ??
+          (options.payRateKind === 'monthly' ? options.payRate : null),
+        ssEnrolled: options.ssEnrolled ?? true,
       })
 
   const departmentId = options.departmentId ?? org.openDepartmentId

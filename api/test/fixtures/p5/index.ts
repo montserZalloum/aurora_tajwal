@@ -117,6 +117,13 @@ export type SeedPayrollRuleLayerOptions = {
   /** Per-kind parameter patches over the v2 templates' defaults. */
   parameters?: Partial<Record<RuleKind, Record<string, unknown>>>
   effectiveFrom?: string
+  /**
+   * PD-395: the statutory tables every run reads — `income_tax_bracket` (+ the taxable
+   * base) and `ss_wage_bound` — are seeded with the layer; a case whose SUBJECT is their
+   * absence (`tax-brackets-empty-halts`) switches one off.
+   */
+  taxBrackets?: boolean
+  ssBounds?: boolean
 }
 
 export type PayrollRuleLayer = {
@@ -140,6 +147,8 @@ export async function seedPayrollRuleLayer(
   options: SeedPayrollRuleLayerOptions = {},
 ): Promise<PayrollRuleLayer> {
   await seedAttendanceRuleLayer()
+  if (options.taxBrackets !== false) await loadTaxBrackets()
+  if (options.ssBounds !== false) await loadSsWageBounds()
   const effectiveFrom = options.effectiveFrom ?? '2026-01-01'
   await ownerPool().query(
     `UPDATE rule_set SET effective_from = $1::date WHERE kind = 'system' AND status = 'active'`,
@@ -1284,7 +1293,10 @@ export async function seedEosSubjectFixture(
     payRate: options.payRate,
     hireDate: options.hireDate,
     classify: false,
-    ...(options.enrolmentDate ? { ssEnrolled: true } : {}),
+    // The EOS subject states its enrolment explicitly: an enrolment DATE splits the span
+    // (PD-372); no date means NOT enrolled — the whole span accrues at 1. (PD-395's default
+    // «enrolled, date unknown» would accrue the whole span at the shipped share of 0.)
+    ssEnrolled: Boolean(options.enrolmentDate),
   })
   if (options.enrolmentDate) {
     await ownerPool().query(

@@ -622,10 +622,28 @@ export interface SsAssessmentService {
   /** The person-level pass step (BR-9a…9e): COUNT(DISTINCT entry_date) across EVERY statement first, then coverage, pot vs bounds, one subscription, allocation, reservation. */
   assess(input: PersonLevelPassInput, ctx: WriteContext): Promise<SsAssessmentOutcome>
   list(ctx: ScopeContext, query: SsAssessmentsQuery): Promise<SsAssessmentsResponse>
-  /** `POST /ss-assessments/{person}/{month}/override`. */
-  override(input: OverrideSsAssessmentInput, ctx: WriteContext): Promise<unknown>
-  /** `POST /ss-assessments/{person}/{month}/acknowledge-warning` — reason is mandatory. */
-  acknowledgeWarning(input: AcknowledgeSsWarningInput, ctx: WriteContext): Promise<unknown>
+  /**
+   * `POST /ss-assessments/{person}/{month}/override` — PROPOSES a person-month enrolment /
+   * pot override through the phase-0 override service (PD-396); the run honours it once
+   * APPROVED by a different actor (BR-16). Never person-less: the subject is the path.
+   */
+  override(
+    personId: string,
+    yearMonth: string,
+    input: OverrideSsAssessmentInput,
+    ctx: WriteContext,
+  ): Promise<{ override_id: string; status: string }>
+  /**
+   * `POST /ss-assessments/{person}/{month}/acknowledge-warning` — reason is mandatory. An
+   * unknown or foreign person «does not exist» (404); an assessment without a warning is
+   * a 409 (nothing to acknowledge).
+   */
+  acknowledgeWarning(
+    personId: string,
+    yearMonth: string,
+    input: AcknowledgeSsWarningInput,
+    ctx: WriteContext,
+  ): Promise<{ acknowledged: true }>
 }
 
 /** T10 — resolves WHICH slip carries the deduction (§2.9). */
@@ -669,12 +687,22 @@ export interface AdvanceReconciliationService {
 
 /** T11 — the H2 recovery state machine and its second-approver write-off. */
 export interface AdvanceRecoveryService {
-  open(input: OpenAdvanceRecoveryInput, ctx: WriteContext): Promise<AdvanceRecoveryResponse>
+  /** A human opens a recovery on ONE named advance (H2; `POST /advances/{id}/recovery`). */
+  open(advanceId: string, input: OpenAdvanceRecoveryInput, ctx: WriteContext): Promise<AdvanceRecoveryResponse>
+  /**
+   * The sweep (spec §2.12): every disbursed advance with a balance whose person had NO
+   * payslip in the latest `payroll_setting.advance_recovery_detect_after_periods` closed
+   * months (distinct months, all after the disbursement) opens a recovery at `detected`
+   * with its queue item. Called by the run after the person-level pass, or standalone.
+   */
+  detect(ctx: WriteContext): Promise<{ recoveryIds: string[] }>
+  /** `recoveryId` is the recovery's id or the ADVANCE's id (the route shape); anything else is 404. */
   stage(
     recoveryId: string,
     input: AdvanceRecoveryStageInput,
     ctx: WriteContext,
   ): Promise<AdvanceRecoveryResponse>
+  /** 409 SameActor when `second_approver_id` is the writer; an unknown approver is a 422. */
   writeOff(
     recoveryId: string,
     input: AdvanceWriteOffInput,

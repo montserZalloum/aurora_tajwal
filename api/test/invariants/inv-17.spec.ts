@@ -3,6 +3,7 @@ import type { WriteContext } from '../../src/platform/db/repository.js'
 import { createAdvanceService } from '../../src/money/payroll/index.js'
 import { appRolePool } from '../setup.js'
 import { seedPersonFixture } from '../fixtures/p1/index.js'
+import { seedAdvanceFixture } from '../fixtures/p5/index.js'
 
 /**
  * PRD-INV-17. `gate.md` §2.1 row 9:
@@ -101,15 +102,22 @@ describe('INV-17 · every voucher carries a person key and a non-empty number', 
     }
   })
 
-  it('refuses a blank voucher through the service with a 422 (RED: P5-T11 owes it)', async () => {
-    // RED HERE: `createAdvanceService()` throws
-    // `AdvanceService is not implemented yet — P5-T11 owes it`.
+  it('refuses a blank voucher through the service with a 422', async () => {
+    const person = await seedPersonFixture({ n: 8618, nameAr: 'شخص INV-17 ب' })
+    const { id } = await seedAdvanceFixture({
+      personId: person.id,
+      requestedAmount: '200.0000',
+      approvedAmount: '200.0000',
+      status: 'approved',
+    })
     const advances = createAdvanceService()
-    const refused = await advances.voucher(
-      'INV17-ANY',
-      { voucher_no: '', statement_ref: null },
-      CTX,
-    )
-    expect(refused).toBeTruthy()
+    await expect(
+      advances.voucher(id, { voucher_no: '', statement_ref: null }, CTX),
+      'INV-17: a voucher number is non-empty — the service throws the 422 the route would',
+    ).rejects.toMatchObject({ status: 422, code: 'ValidationFailed' })
+    // The positive control: a real number lands and names the person.
+    const vouched = await advances.voucher(id, { voucher_no: 'INV17-V-1', statement_ref: null }, CTX)
+    expect(vouched.advance.voucher_no).toBe('INV17-V-1')
+    expect(vouched.advance.person_id).toBe(person.id)
   })
 })

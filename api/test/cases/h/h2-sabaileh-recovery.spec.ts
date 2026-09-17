@@ -97,8 +97,10 @@ describe('H2 · Sabaileh — two advances in 8 days, no earnings row anywhere', 
       channel: 'cash',
     })
 
-    // RED HERE: `AdvanceRecoveryService is not implemented yet — P5-T11 owes it`.
+    // The P-6 button opens the recovery on the NAMED advance (the N = 2 sweep is
+    // `detect`, witnessed in gates/p5/advance-recovery-state-machine.spec.ts).
     const recovery = await createAdvanceRecoveryService().open(
+      advanceId,
       { last_known_contact: 'غير معروف', note: 'لا يوجد صف راتب' },
       CTX,
     )
@@ -112,7 +114,7 @@ describe('H2 · Sabaileh — two advances in 8 days, no earnings row anywhere', 
 
   it('the stage walk reaches closed, and a re-entry closes the recovery as recovered', async () => {
     const person = await seedPersonFixture({ n: 204, nameAr: 'ابراهيم السبايله' })
-    await seedAdvanceFixture({
+    const { id: advanceId } = await seedAdvanceFixture({
       personId: person.id,
       requestedAmount: '700.0000',
       approvedAmount: '700.0000',
@@ -120,11 +122,11 @@ describe('H2 · Sabaileh — two advances in 8 days, no earnings row anywhere', 
       voucherNo: 'H2-VOUCHER-3',
       channel: 'cash',
     })
+    await createAdvanceRecoveryService().open(advanceId, { last_known_contact: null, note: null }, CTX)
 
-    // RED HERE: owedBy('AdvanceRecoveryService', 'P5-T11').
     for (const stage of ['contacted', 'deduction_scheduled', 'escalated', 'legal', 'closed'] as const) {
       const stepped = await createAdvanceRecoveryService().stage(
-        'P5-H2-RECOVERY',
+        advanceId,
         { stage, note: null, next_action_due: null },
         CTX,
       )
@@ -134,7 +136,7 @@ describe('H2 · Sabaileh — two advances in 8 days, no earnings row anywhere', 
 
   it('a write-off by the same actor as the writer is refused 409 SameActor', async () => {
     const person = await seedPersonFixture({ n: 205, nameAr: 'ابراهيم السبايله' })
-    await seedAdvanceFixture({
+    const { id: advanceId } = await seedAdvanceFixture({
       personId: person.id,
       requestedAmount: '300.0000',
       approvedAmount: '300.0000',
@@ -143,12 +145,13 @@ describe('H2 · Sabaileh — two advances in 8 days, no earnings row anywhere', 
       channel: 'cash',
     })
     const reasonCodeId = await seedReasonCode({ domain: 'payroll', code: 'H2WRITEOFF' })
+    const opened = await createAdvanceRecoveryService().open(advanceId, { last_known_contact: null, note: null }, CTX)
 
-    // RED HERE: owedBy('AdvanceRecoveryService', 'P5-T11') — before the 409 is ever reached.
+    // The writer naming himself as the second approver is the refusal (spec §2.12).
     await expect(
       createAdvanceRecoveryService().writeOff(
-        'P5-H2-RECOVERY',
-        { reason_code_id: reasonCodeId, second_approver_id: 'P5-H2-WRITER', note: null },
+        opened.recovery.id,
+        { reason_code_id: reasonCodeId, second_approver_id: CTX.actorId, note: null },
         CTX,
       ),
     ).rejects.toMatchObject({ code: 'SameActor' })

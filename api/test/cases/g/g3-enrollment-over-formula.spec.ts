@@ -5,6 +5,7 @@ import {
   createPayrollRunService,
   createSsAssessmentService,
 } from '../../../src/money/payroll/index.js'
+import { createOverrideService } from '../../../src/kernel/audit/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import {
@@ -113,8 +114,10 @@ describe('G3 · enrolment decides coverage over the day formula (BR-9a/BR-9e)', 
       reason_code_id: reasonCodeId,
       note: 'قائمة الشمول الخارجية — نديم',
     }
-    // RED HERE: `SsAssessmentService is not implemented yet — P5-T10 owes it`.
-    await createSsAssessmentService().override(body, CTX)
+    // The P-8 action PROPOSES the person-month override; a second actor approves it
+    // (BR-16) and only then does the run honour it (PD-396).
+    const proposed = await createSsAssessmentService().override(month.person.id, '2026-05', body, CTX)
+    await createOverrideService().approve(proposed.override_id, 'p5-g3-approver', 'قائمة الشمول الخارجية')
 
     await runPayment(month.department.id)
 
