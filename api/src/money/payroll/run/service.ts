@@ -49,17 +49,39 @@ type SubjectScope = {
 }
 
 async function resolveSubjectScope(input: StartPayrollRunInput, tx: Tx): Promise<SubjectScope> {
-  if (input.accounting_period_id) {
+  // PD-400: a month named by (department, year_month) is created on its first run — P-1
+  // shows such a month as `open` before any row exists, and P-2 starts it from there.
+  let periodId = input.accounting_period_id ?? null
+  if (periodId === null && input.department_id && input.year_month) {
+    const { rows: existing } = await tx.query<{ id: string }>(
+      `SELECT id FROM accounting_period WHERE department_id = $1 AND year_month = $2`,
+      [input.department_id, input.year_month],
+    )
+    periodId = existing[0]?.id ?? null
+    if (periodId === null) {
+      const { rows: departments } = await tx.query<{ legal_entity_id: string }>(
+        `SELECT legal_entity_id FROM department WHERE id = $1`,
+        [input.department_id],
+      )
+      if (!departments[0]) throw new Error(`start: department ${input.department_id} does not exist`)
+      const created = ulid()
+      await tx.query(
+        `INSERT INTO accounting_period (id, legal_entity_id, department_id, year_month, status, reopened_count)
+         VALUES ($1, $2, $3, $4, 'open', 0)`,
+        [created, departments[0].legal_entity_id, input.department_id, input.year_month],
+      )
+      periodId = created
+    }
+  }
+  if (periodId) {
     const { rows } = await tx.query<{
       id: string
       legal_entity_id: string
       year_month: string
       status: string
-    }>(`SELECT id, legal_entity_id, year_month, status FROM accounting_period WHERE id = $1`, [
-      input.accounting_period_id,
-    ])
+    }>(`SELECT id, legal_entity_id, year_month, status FROM accounting_period WHERE id = $1`, [periodId])
     const period = rows[0]
-    if (!period) throw new Error(`start: no accounting_period ${input.accounting_period_id}`)
+    if (!period) throw new Error(`start: no accounting_period ${periodId}`)
     if (period.status !== 'open' && period.status !== 'reopened') {
       throw new PeriodClosed({
         periodId: period.id,

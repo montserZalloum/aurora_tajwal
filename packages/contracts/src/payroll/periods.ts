@@ -30,6 +30,8 @@ export type PayrollPeriodBlocking = z.infer<typeof payrollPeriodBlockingSchema>
 
 /** One `department × month` cell of P-1. */
 export const payrollPeriodRowSchema = z.strictObject({
+  /** PD-400: null until the department-month's first run creates its row. */
+  accounting_period_id: id.nullable(),
   department_id: id,
   year_month: periodString,
   status: accountingPeriodStatus,

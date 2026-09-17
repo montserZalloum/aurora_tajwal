@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import { CalendarOff, Plus, Save, FileText, Search, X, CheckCircle2, Info } from 'lucide-react'
-import { Page, Control } from '../../ui/Page'
+import { useEffect, useState } from 'react'
+import { CalendarOff, Plus, Save, FileText, Search, X, CheckCircle2, Info, AlertTriangle } from 'lucide-react'
+import { Page, Control, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
@@ -8,139 +8,276 @@ import { Badge, RefTag } from '../../ui/Badge'
 import { Button, IconButton } from '../../ui/Button'
 import { Field, Input, Select, Checkbox, Stat } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
-import { LEAVE_TYPES, type LeaveType } from '../../data'
+import { useCreateLeaveType, useLeaveType, useLeaveTypes, useUpdateLeaveType } from '../../api/leave'
+import type {
+  LeaveAccrualRule,
+  LeaveAccrualWindow,
+  LeaveContiguityError,
+  LeaveTierRow,
+  LeaveTypeResponse,
+  LeaveTypeRow,
+} from '../../api/leave'
 import type { ScreenDef } from '../../nav/screens'
 
-// ── Screen-local fake data (A-7) ─────────────────────────────────────────────
+// ── condition_kind is <extensible> on the wire; this is the editor's affordance,
+//    and an unrecognised served value is rendered as its raw code, never guessed. ──
 
-type Condition = 'none' | 'hospitalised' | 'medical_committee'
+const KNOWN_CONDITIONS: { value: string; label: string }[] = [
+  { value: 'none', label: 'بلا شرط' },
+  { value: 'hospitalised', label: 'دخول مستشفى' },
+  { value: 'medical_committee', label: 'قرار لجنة طبية' },
+]
 
-type TierRow = {
-  seq: number
+const CONDITION_LABEL: Record<string, string> = Object.fromEntries(
+  KNOWN_CONDITIONS.map((c) => [c.value, c.label]),
+)
+
+const ACCRUAL_LABEL: Record<LeaveAccrualRule, string> = {
+  monthly_pro_rata: 'شهري',
+  annual_grant: 'سنوي',
+  none: 'منحة مباشرة',
+}
+
+const ACCRUAL_TONE: Record<LeaveAccrualRule, 'blue' | 'purple' | 'slate'> = {
+  monthly_pro_rata: 'blue',
+  annual_grant: 'purple',
+  none: 'slate',
+}
+
+const WINDOW_LABEL: Record<LeaveAccrualWindow, string> = {
+  per_contract_year: 'سنة العقد',
+  per_request: 'لكل طلب',
+  lifetime: 'مدى الخدمة',
+}
+
+/** The editor's working row — `pay_percentage` stays the STRING the wire uses (INV-5). */
+type TierDraft = {
+  sequence: number
   fromDay: number
   toDay: number | null
-  pct: number
-  condition: Condition
+  pct: string
+  conditionKind: string
   evidenceRequired: boolean
-  evidenceLabel?: string
 }
 
-const CONDITION_LABEL: Record<Condition, string> = {
-  none: 'بلا شرط',
-  hospitalised: 'دخول مستشفى',
-  medical_committee: 'قرار لجنة طبية',
+function toDraft(tier: LeaveTierRow): TierDraft {
+  return {
+    sequence: tier.sequence,
+    fromDay: tier.from_day,
+    toDay: tier.to_day,
+    pct: tier.pay_percentage,
+    conditionKind: tier.condition_kind,
+    evidenceRequired: tier.condition_evidence_required,
+  }
 }
 
-const CONDITION_TONE: Record<Condition, 'slate' | 'red' | 'amber'> = {
-  none: 'slate',
-  hospitalised: 'red',
-  medical_committee: 'amber',
+/**
+ * PD-178: a 422's `details.errors[]` / `details.fields[]` are rendered INLINE by
+ * field. The contiguity refusal is one finding per `condition_kind`; the screen
+ * never swallows it into a generic top line.
+ */
+function contiguityErrors(details: Record<string, unknown> | undefined): LeaveContiguityError[] {
+  const raw = details?.['errors']
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((entry): LeaveContiguityError[] => {
+    if (typeof entry !== 'object' || entry === null) return []
+    const e = entry as Record<string, unknown>
+    if (typeof e['condition_kind'] !== 'string' || typeof e['message_ar'] !== 'string') return []
+    return [
+      {
+        condition_kind: e['condition_kind'],
+        gap_from_day: typeof e['gap_from_day'] === 'number' ? e['gap_from_day'] : null,
+        gap_to_day: typeof e['gap_to_day'] === 'number' ? e['gap_to_day'] : null,
+        message_ar: e['message_ar'],
+        message_en: typeof e['message_en'] === 'string' ? e['message_en'] : '',
+      },
+    ]
+  })
 }
 
-/** The v1.1 tier tables — sick leave carries the three statutory rows the corpus never modelled. */
-const TIERS_BY_CODE: Record<string, TierRow[]> = {
-  'LV-01': [
-    { seq: 1, fromDay: 1, toDay: 14, pct: 100, condition: 'none', evidenceRequired: false },
-  ],
-  'LV-02': [
-    { seq: 1, fromDay: 1, toDay: 14, pct: 100, condition: 'none', evidenceRequired: true, evidenceLabel: 'تقرير طبي من طبيب مرخّص' },
-    { seq: 2, fromDay: 15, toDay: 28, pct: 100, condition: 'hospitalised', evidenceRequired: true, evidenceLabel: 'إفادة دخول مستشفى' },
-    { seq: 3, fromDay: 15, toDay: 28, pct: 50, condition: 'medical_committee', evidenceRequired: true, evidenceLabel: 'قرار اللجنة الطبية' },
-  ],
+/** The inline contiguity findings the last PUT returned (422) or answered (200 completeness). */
+function inlineFindings(
+  error: { details?: Record<string, unknown> } | undefined,
+  response: LeaveTypeResponse | undefined,
+): LeaveContiguityError[] {
+  const fromError = contiguityErrors(error?.details)
+  if (fromError.length > 0) return fromError
+  return response?.contiguity_errors ?? []
 }
 
-const CAP_DAYS: Record<string, number | null> = {
-  'LV-01': 45, 'LV-02': 28, 'LV-03': 90, 'LV-04': 70, 'LV-05': 14, 'LV-06': 3, 'LV-07': 3,
-}
-
-function expiryText(t: LeaveType): React.ReactNode {
-  if (t.code === 'LV-02') return 'لا يُرحَّل — يسقط الرصيد غير المستخدم بانتهاء سنة العقد بنص القانون (خلافًا لملفات المصدر التي رحّلت رصيدًا افتتاحيًا سنويًا خطأً)'
-  if (t.accrual === 'منحة مباشرة') return 'لا مفهوم للترحيل — تُمنح دفعة مباشرة عند تحقق الشرط أو الواقعة'
-  if (t.carryOver > 0) return <>يُرحَّل حتى <Num value={t.carryOver} kind="int" bold /> يومًا للسنة التالية، وينتهي الرصيد المُرحَّل خلال <Num value={12} kind="int" /> شهرًا من تاريخ الترحيل</>
+function expiryText(t: LeaveTypeRow): React.ReactNode {
+  if (t.expires_with_contract_year)
+    return 'لا يُرحَّل — يسقط الرصيد غير المستخدم بانتهاء سنة العقد بنص القانون (خلافًا لملفات المصدر التي رحّلت رصيدًا افتتاحياً سنوياً خطأً)'
+  if (t.direct_grant) return 'لا مفهوم للترحيل — تُمنح دفعة مباشرة عند تحقق الشرط أو الواقعة'
+  if (t.carries_over)
+    return 'يُرحَّل الرصيد غير المستخدم للسنة التالية، وينتهي الرصيد المُرحَّل خلال 12 شهراً من تاريخ الترحيل'
   return 'لا يُرحَّل — يسقط الرصيد غير المستخدم في نهاية السنة'
 }
 
-function cloneTiers(): Record<string, TierRow[]> {
-  const out: Record<string, TierRow[]> = {}
-  for (const t of LEAVE_TYPES) out[t.code] = (TIERS_BY_CODE[t.code] ?? []).map((r) => ({ ...r }))
-  return out
-}
-
-type Draft = {
+type CreateDraft = {
+  code: string
   name: string
-  annualDays: number
-  accrual: LeaveType['accrual']
-  carryOver: number
-  requiresDoc: boolean
+  annualEntitlement: string
+  accrualRule: LeaveAccrualRule
+  windowKind: LeaveAccrualWindow
+  carriesOver: boolean
+  expiresWithContractYear: boolean
+  balanceCap: string
+  requiresDocument: boolean
+  directGrant: boolean
   countsTowardRest: boolean
-  paid: boolean
 }
 
-const EMPTY_DRAFT: Draft = { name: '', annualDays: 7, accrual: 'منحة مباشرة', carryOver: 0, requiresDoc: true, countsTowardRest: true, paid: true }
+const EMPTY_DRAFT: CreateDraft = {
+  code: '',
+  name: '',
+  annualEntitlement: '14.00',
+  accrualRule: 'monthly_pro_rata',
+  windowKind: 'per_contract_year',
+  carriesOver: true,
+  expiresWithContractYear: false,
+  balanceCap: '45.00',
+  requiresDocument: false,
+  directGrant: false,
+  countsTowardRest: true,
+}
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [types, setTypes] = useState<LeaveType[]>(LEAVE_TYPES)
+  const typesQuery = useLeaveTypes()
   const [query, setQuery] = useState('')
-  const [selected, setSelected] = useState(types[0].code)
-  const [tiers, setTiers] = useState<Record<string, TierRow[]>>(cloneTiers)
-  const [toast, setToast] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+
+  const rows = typesQuery.data?.rows ?? []
+  const total = typesQuery.data?.total_row_count ?? 0
+  const current = rows.find((t) => t.id === selectedId) ?? rows[0] ?? null
+  const currentId = current?.id ?? null
+
+  const detailQuery = useLeaveType(currentId)
+  const update = useUpdateLeaveType()
+  const create = useCreateLeaveType()
+
+  const [tiers, setTiers] = useState<TierDraft[]>([])
+  const [windowKind, setWindowKind] = useState<LeaveAccrualWindow>('per_contract_year')
   const [modalOpen, setModalOpen] = useState(false)
-  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
+  const [draft, setDraft] = useState<CreateDraft>(EMPTY_DRAFT)
 
-  const flash = (msg: string) => {
-    setToast(msg)
-    window.setTimeout(() => setToast(null), 2400)
+  // The server's ladder is the source of truth: a successful save refetches this and
+  // the editor is reset from the answer, never patched locally.
+  useEffect(() => {
+    const data = detailQuery.data
+    if (!data) return
+    setTiers(data.tiers.map(toDraft))
+    setWindowKind(data.window_kind)
+  }, [detailQuery.data])
+
+  const filtered = rows.filter(
+    (t) => t.name_ar.includes(query) || t.code.toUpperCase().includes(query.toUpperCase()),
+  )
+
+  const error = update.error ?? undefined
+  const findings = inlineFindings(error, update.data)
+  const saved = update.isSuccess && update.data?.leave_type.id === currentId
+
+  function updateTierField(sequence: number, patch: Partial<TierDraft>) {
+    setTiers((prev) => prev.map((r) => (r.sequence === sequence ? { ...r, ...patch } : r)))
   }
 
-  const current = types.find((t) => t.code === selected) ?? types[0]
-  const currentTiers = tiers[current.code] ?? []
-  const filtered = types.filter((t) => t.name.includes(query) || t.code.toUpperCase().includes(query.toUpperCase()))
-
-  function updateTierField(seq: number, patch: Partial<TierRow>) {
-    setTiers((prev) => ({ ...prev, [current.code]: (prev[current.code] ?? []).map((r) => (r.seq === seq ? { ...r, ...patch } : r)) }))
-  }
   function addTierRow() {
     setTiers((prev) => {
-      const rows = prev[current.code] ?? []
-      const last = rows[rows.length - 1]
+      const last = prev[prev.length - 1]
       const nextFrom = last?.toDay ? last.toDay + 1 : 1
-      const row: TierRow = { seq: (last?.seq ?? 0) + 1, fromDay: nextFrom, toDay: nextFrom + 13, pct: 100, condition: 'none', evidenceRequired: true }
-      return { ...prev, [current.code]: [...rows, row] }
+      return [
+        ...prev,
+        {
+          sequence: (last?.sequence ?? 0) + 1,
+          fromDay: nextFrom,
+          toDay: nextFrom + 13,
+          pct: '100.00',
+          conditionKind: 'none',
+          evidenceRequired: true,
+        },
+      ]
     })
   }
-  function removeTierRow(seq: number) {
-    setTiers((prev) => ({ ...prev, [current.code]: (prev[current.code] ?? []).filter((r) => r.seq !== seq) }))
+
+  function removeTierRow(sequence: number) {
+    setTiers((prev) => prev.filter((r) => r.sequence !== sequence))
   }
+
+  /** PUT carries the full ladder and the accrual window (`updateLeaveTypeSchema`). */
   function saveTiers() {
-    flash('تم حفظ جدول الشرائح')
+    if (!current) return
+    update.mutate({
+      id: current.id,
+      body: {
+        name_ar: current.name_ar,
+        annual_entitlement_days: current.annual_entitlement_days,
+        accrual_rule: current.accrual_rule,
+        carries_over: current.carries_over,
+        expires_with_contract_year: current.expires_with_contract_year,
+        balance_cap_days: current.balance_cap_days,
+        requires_document: current.requires_document,
+        direct_grant: current.direct_grant,
+        counts_toward_rest_week: current.counts_toward_rest_week,
+        window_kind: windowKind,
+        tiers: tiers.map((r) => ({
+          sequence: r.sequence,
+          from_day: r.fromDay,
+          to_day: r.toDay,
+          pay_percentage: r.pct,
+          condition_kind: r.conditionKind,
+          condition_evidence_required: r.evidenceRequired,
+        })),
+      },
+    })
   }
 
   function submitNewType() {
-    if (!draft.name.trim()) return
-    const code = `LV-${String(types.length + 1).padStart(2, '0')}`
-    const t: LeaveType = {
-      code, name: draft.name.trim(), annualDays: draft.annualDays, accrual: draft.accrual,
-      carryOver: draft.carryOver, requiresDoc: draft.requiresDoc, countsTowardRest: draft.countsTowardRest,
-      paid: draft.paid, tiered: false,
-    }
-    setTypes((prev) => [...prev, t])
-    setTiers((prev) => ({ ...prev, [code]: [] }))
-    setSelected(code)
-    setModalOpen(false)
-    setDraft(EMPTY_DRAFT)
-    flash('تم إضافة نوع الإجازة')
+    if (!draft.name.trim() || !draft.code.trim()) return
+    create.mutate(
+      {
+        code: draft.code.trim().toUpperCase(),
+        name_ar: draft.name.trim(),
+        annual_entitlement_days: draft.annualEntitlement.trim() || '0',
+        accrual_rule: draft.accrualRule,
+        carries_over: draft.carriesOver,
+        expires_with_contract_year: draft.expiresWithContractYear,
+        balance_cap_days: draft.balanceCap.trim() ? draft.balanceCap.trim() : null,
+        requires_document: draft.requiresDocument,
+        direct_grant: draft.directGrant,
+        counts_toward_rest_week: draft.countsTowardRest,
+        window_kind: draft.windowKind,
+        tiers: [],
+      },
+      {
+        onSuccess: (response) => {
+          setSelectedId(response.leave_type.id)
+          setModalOpen(false)
+          setDraft(EMPTY_DRAFT)
+        },
+      },
+    )
   }
 
-  const cols: Col<LeaveType>[] = [
-    { key: 'code', header: 'الكود', width: '68px', render: (t) => <Code>{t.code}</Code> },
-    { key: 'name', header: 'النوع', render: (t) => <span className="font-bold text-slate-800">{t.name}</span> },
+  const cols: Col<LeaveTypeRow>[] = [
+    { key: 'code', header: 'الكود', width: '72px', render: (t) => <Code>{t.code}</Code> },
+    { key: 'name', header: 'النوع', render: (t) => <span className="font-bold text-slate-800">{t.name_ar}</span> },
     {
-      key: 'accrual', header: 'التراكم', render: (t) => (
-        <Badge tone={t.accrual === 'شهري' ? 'blue' : t.accrual === 'سنوي' ? 'purple' : 'slate'}>{t.accrual}</Badge>
-      ),
+      key: 'accrual',
+      header: 'التراكم',
+      render: (t) => <Badge tone={ACCRUAL_TONE[t.accrual_rule]}>{ACCRUAL_LABEL[t.accrual_rule]}</Badge>,
     },
-    { key: 'annualDays', header: 'الاستحقاق', numeric: true, render: (t) => <Num value={t.annualDays} kind="int" suffix=" يوم" bold /> },
-    { key: 'doc', header: 'مستند', render: (t) => (t.requiresDoc ? <Badge tone="amber">مطلوب</Badge> : <Badge tone="slate">غير مطلوب</Badge>) },
+    {
+      key: 'annualDays',
+      header: 'الاستحقاق',
+      numeric: true,
+      render: (t) => <Num value={t.annual_entitlement_days} suffix=" يوم" bold />,
+    },
+    {
+      key: 'doc',
+      header: 'مستند',
+      render: (t) => (t.requires_document ? <Badge tone="amber">مطلوب</Badge> : <Badge tone="slate">غير مطلوب</Badge>),
+    },
   ]
 
   return (
@@ -150,12 +287,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       scroll={false}
       actions={
         <>
-          {toast && (
+          {saved && (
             <span className="text-emerald-600 text-xs font-bold flex items-center gap-1">
-              <CheckCircle2 className="w-4 h-4" />{toast}
+              <CheckCircle2 className="w-4 h-4" />تم حفظ الجدول — اكتمل التحقق من leave_policy
             </span>
           )}
-          <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => setModalOpen(true)}>نوع إجازة جديد</Button>
+          <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => setModalOpen(true)}>
+            نوع إجازة جديد
+          </Button>
         </>
       }
       toolbar={
@@ -176,120 +315,257 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           className="w-72 shrink-0 flex flex-col min-h-0"
           dense
           bodyClass="flex-1 min-h-0 flex flex-col"
-          footer={<RowCount n={filtered.length} label="نوع إجازة" />}
+          footer={<RowCount n={total} label="نوع إجازة" />}
         >
+          {typesQuery.isError && (
+            <div className="p-2">
+              <Callout tone="red" title="تعذّر جلب أنواع الإجازات">
+                {typesQuery.error.messageAr || typesQuery.error.messageEn}
+              </Callout>
+            </div>
+          )}
           <DataTable
             cols={cols}
             rows={filtered}
-            rowKey={(t) => t.code}
-            onRowClick={(t) => setSelected(t.code)}
-            selectedKey={current.code}
+            rowKey={(t) => t.id}
+            onRowClick={(t) => setSelectedId(t.id)}
+            selectedKey={currentId ?? undefined}
             className="flex-1 min-h-0"
           />
         </Card>
 
         <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-3">
-          <Card
-            title={<span className="flex items-center gap-2">{current.name}<RefTag>{current.code}</RefTag></span>}
-            refId="FR-PAY-15"
-          >
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <Stat label="الاستحقاق السنوي" value={<Num value={current.annualDays} kind="int" suffix=" يوم" bold />} />
-              <Stat label="طريقة التراكم" value={<Badge tone={current.accrual === 'شهري' ? 'blue' : current.accrual === 'سنوي' ? 'purple' : 'slate'}>{current.accrual}</Badge>} />
-              <Stat label="السقف" value={CAP_DAYS[current.code] != null ? <Num value={CAP_DAYS[current.code]!} kind="int" suffix=" يوم" /> : 'بلا سقف'} />
-              <Stat label="التوثيق" value={current.requiresDoc ? <Badge tone="amber">مستند مطلوب</Badge> : <Badge tone="slate">بلا مستند</Badge>} />
-              <Stat label="ضمن أيام الراحة" value={current.countsTowardRest ? <Badge tone="emerald">يُحتسب</Badge> : <Badge tone="red">لا يُحتسب</Badge>} />
-              <Stat label="مدفوعة الأجر" value={current.paid ? <Badge tone="emerald">مدفوعة</Badge> : <Badge tone="slate">بدون أجر</Badge>} />
-              <Stat label="منح مباشر" value={current.accrual === 'منحة مباشرة' ? <Badge tone="purple">بلا استحقاق تراكمي</Badge> : <Badge tone="slate">تراكمية</Badge>} />
-              <Stat label="جدول شرائح" value={current.tiered ? <Badge tone="cyan">متدرّجة</Badge> : <Badge tone="slate">نسبة موحدة</Badge>} />
-            </div>
-            <div className="mt-3 flex items-start gap-1.5 text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded p-2">
-              <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-slate-400" />
-              <span><span className="font-bold text-slate-700">الترحيل والانتهاء: </span>{expiryText(current)}</span>
-            </div>
-          </Card>
+          {!current ? (
+            <Card className="flex-1">
+              <EmptyState
+                icon={<CalendarOff className="w-5 h-5" />}
+                title={typesQuery.isLoading ? 'جارٍ التحميل…' : 'لا توجد أنواع إجازات'}
+                hint="حين يُسجَّل نوع إجازة على الخادم يظهر هنا لتحرير جدول شرائحه ونافذة استحقاقه."
+              />
+            </Card>
+          ) : (
+            <>
+              <Card
+                title={
+                  <span className="flex items-center gap-2">
+                    {current.name_ar}
+                    <RefTag>{current.code}</RefTag>
+                  </span>
+                }
+                refId="FR-PAY-15"
+              >
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <Stat label="الاستحقاق السنوي" value={<Num value={current.annual_entitlement_days} suffix=" يوم" bold />} />
+                  <Stat label="طريقة التراكم" value={<Badge tone={ACCRUAL_TONE[current.accrual_rule]}>{ACCRUAL_LABEL[current.accrual_rule]}</Badge>} />
+                  <Stat
+                    label="السقف"
+                    value={
+                      current.balance_cap_days != null ? (
+                        <Num value={current.balance_cap_days} suffix=" يوم" />
+                      ) : (
+                        'بلا سقف'
+                      )
+                    }
+                  />
+                  <Stat
+                    label="التوثيق"
+                    value={
+                      current.requires_document ? <Badge tone="amber">مستند مطلوب</Badge> : <Badge tone="slate">بلا مستند</Badge>
+                    }
+                  />
+                  <Stat
+                    label="ضمن أيام الراحة"
+                    value={
+                      current.counts_toward_rest_week ? <Badge tone="emerald">يُحتسب</Badge> : <Badge tone="red">لا يُحتسب</Badge>
+                    }
+                  />
+                  <Stat
+                    label="منح مباشر"
+                    value={current.direct_grant ? <Badge tone="purple">بلا استحقاق تراكمي</Badge> : <Badge tone="slate">تراكمية</Badge>}
+                  />
+                  <Stat
+                    label="ينتهي مع سنة العقد"
+                    value={
+                      current.expires_with_contract_year ? <Badge tone="red">ينتهي</Badge> : <Badge tone="emerald">لا ينتهي</Badge>
+                    }
+                  />
+                  <Stat label="نافذة الاستحقاق" value={<Badge tone="cyan">{WINDOW_LABEL[windowKind]}</Badge>} />
+                </div>
+                <div className="mt-3 flex items-start gap-1.5 text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded p-2">
+                  <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-slate-400" />
+                  <span>
+                    <span className="font-bold text-slate-700">الترحيل والانتهاء: </span>
+                    {expiryText(current)}
+                  </span>
+                </div>
+              </Card>
 
-          <Card
-            title="جدول الشرائح"
-            icon={<FileText className="w-3.5 h-3.5" />}
-            refId="FR-PAY-15"
-            actions={
-              <>
-                <Button variant="ghost" icon={<Plus className="w-3.5 h-3.5" />} onClick={addTierRow}>إضافة شريحة</Button>
-                <Button variant="primary" icon={<Save className="w-3.5 h-3.5" />} onClick={saveTiers}>حفظ الجدول</Button>
-              </>
-            }
-          >
-            {currentTiers.length === 0 ? (
-              <div className="text-center py-8 text-slate-400">
-                <FileText className="w-6 h-6 mx-auto mb-2" />
-                <div className="text-xs font-bold text-slate-500">بلا جدول شرائح</div>
-                <div className="text-[11px] mt-1">هذا النوع يُصرف بنسبة موحدة <Num value={100} kind="int" suffix="%" /> دون تدرّج بالأيام أو شروط.</div>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs border-collapse">
-                  <thead>
-                    <tr className="bg-slate-50 text-[10px] text-slate-600 border-b border-slate-200">
-                      <th className="p-2 text-right font-semibold">تسلسل</th>
-                      <th className="p-2 text-right font-semibold">من يوم</th>
-                      <th className="p-2 text-right font-semibold">إلى يوم</th>
-                      <th className="p-2 text-right font-semibold">النسبة</th>
-                      <th className="p-2 text-right font-semibold">الشرط</th>
-                      <th className="p-2 text-right font-semibold">المستند المساند</th>
-                      <th className="p-2 w-8" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {currentTiers.map((r) => (
-                      <tr key={r.seq} className="border-b border-slate-100 hover:bg-slate-50/60">
-                        <td className="p-2 num font-bold text-slate-500">{r.seq}</td>
-                        <td className="p-2">
-                          <Input numeric type="number" value={r.fromDay} onChange={(e) => updateTierField(r.seq, { fromDay: +e.target.value })} className="w-16" />
-                        </td>
-                        <td className="p-2">
-                          <Input
-                            numeric type="number" value={r.toDay ?? ''} placeholder="مفتوح"
-                            onChange={(e) => updateTierField(r.seq, { toDay: e.target.value ? +e.target.value : null })}
-                            className="w-16"
-                          />
-                        </td>
-                        <td className="p-2">
-                          <div className="flex items-center gap-1">
-                            <Input numeric type="number" value={r.pct} onChange={(e) => updateTierField(r.seq, { pct: +e.target.value })} className="w-14" />
-                            <span className="text-[10px] text-slate-400">%</span>
-                          </div>
-                        </td>
-                        <td className="p-2">
-                          <Select value={r.condition} onChange={(e) => updateTierField(r.seq, { condition: e.target.value as Condition })} className="text-[11px] w-36">
-                            <option value="none">بلا شرط</option>
-                            <option value="hospitalised">دخول مستشفى</option>
-                            <option value="medical_committee">قرار لجنة طبية</option>
-                          </Select>
-                          {r.condition !== 'none' && <Badge tone={CONDITION_TONE[r.condition]} className="mt-1">{CONDITION_LABEL[r.condition]}</Badge>}
-                        </td>
-                        <td className="p-2">
-                          <Checkbox
-                            checked={r.evidenceRequired}
-                            onChange={(e) => updateTierField(r.seq, { evidenceRequired: e.target.checked })}
-                            label={r.evidenceLabel ?? 'مستند'}
-                          />
-                        </td>
-                        <td className="p-2">
-                          <IconButton icon={<X className="w-3.5 h-3.5" />} onClick={() => removeTierRow(r.seq)} />
-                        </td>
-                      </tr>
+              <Card
+                title="جدول الشرائح"
+                icon={<FileText className="w-3.5 h-3.5" />}
+                refId="leave_policy"
+                actions={
+                  <>
+                    <Button variant="ghost" icon={<Plus className="w-3.5 h-3.5" />} onClick={addTierRow}>
+                      إضافة شريحة
+                    </Button>
+                    <Button variant="primary" icon={<Save className="w-3.5 h-3.5" />} onClick={saveTiers} disabled={update.isPending}>
+                      حفظ الجدول
+                    </Button>
+                  </>
+                }
+              >
+                <div className="mb-2 flex flex-wrap items-end gap-2">
+                  <Field label="نافذة الاستحقاق" className="w-48">
+                    <Select value={windowKind} onChange={(e) => setWindowKind(e.target.value as LeaveAccrualWindow)}>
+                      <option value="per_contract_year">سنة العقد</option>
+                      <option value="per_request">لكل طلب</option>
+                      <option value="lifetime">مدى الخدمة</option>
+                    </Select>
+                  </Field>
+                  {update.isPending && <span className="text-[11px] text-slate-500">جارٍ الحفظ…</span>}
+                </div>
+
+                {tiers.length === 0 ? (
+                  <div className="text-center py-8 text-slate-400">
+                    <FileText className="w-6 h-6 mx-auto mb-2" />
+                    <div className="text-xs font-bold text-slate-500">بلا جدول شرائح</div>
+                    <div className="text-[11px] mt-1">
+                      هذا النوع يُصرف بنسبة موحدة <Num value={100} kind="int" suffix="%" /> دون تدرّج بالأيام أو شروط.
+                    </div>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50 text-[10px] text-slate-600 border-b border-slate-200">
+                          <th className="p-2 text-right font-semibold">تسلسل</th>
+                          <th className="p-2 text-right font-semibold">من يوم</th>
+                          <th className="p-2 text-right font-semibold">إلى يوم</th>
+                          <th className="p-2 text-right font-semibold">النسبة</th>
+                          <th className="p-2 text-right font-semibold">الشرط</th>
+                          <th className="p-2 text-right font-semibold">المستند المساند</th>
+                          <th className="p-2 w-8" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {tiers.map((r) => {
+                          const conditions = KNOWN_CONDITIONS.some((c) => c.value === r.conditionKind)
+                            ? KNOWN_CONDITIONS
+                            : [{ value: r.conditionKind, label: r.conditionKind }, ...KNOWN_CONDITIONS]
+                          return (
+                            <tr key={r.sequence} className="border-b border-slate-100 hover:bg-slate-50/60">
+                              <td className="p-2 num font-bold text-slate-500">{r.sequence}</td>
+                              <td className="p-2">
+                                <Input
+                                  numeric
+                                  type="number"
+                                  value={r.fromDay}
+                                  onChange={(e) => updateTierField(r.sequence, { fromDay: Number(e.target.value) })}
+                                  className="w-16"
+                                />
+                              </td>
+                              <td className="p-2">
+                                <Input
+                                  numeric
+                                  type="number"
+                                  value={r.toDay ?? ''}
+                                  placeholder="مفتوح"
+                                  onChange={(e) =>
+                                    updateTierField(r.sequence, { toDay: e.target.value ? Number(e.target.value) : null })
+                                  }
+                                  className="w-16"
+                                />
+                              </td>
+                              <td className="p-2">
+                                <div className="flex items-center gap-1">
+                                  <Input
+                                    numeric
+                                    type="number"
+                                    value={r.pct}
+                                    onChange={(e) => updateTierField(r.sequence, { pct: e.target.value })}
+                                    className="w-20"
+                                  />
+                                  <span className="text-[10px] text-slate-400">%</span>
+                                </div>
+                              </td>
+                              <td className="p-2">
+                                <Select
+                                  value={r.conditionKind}
+                                  onChange={(e) => updateTierField(r.sequence, { conditionKind: e.target.value })}
+                                  className="text-[11px] w-36"
+                                >
+                                  {conditions.map((c) => (
+                                    <option key={c.value} value={c.value}>
+                                      {c.label}
+                                    </option>
+                                  ))}
+                                </Select>
+                                {r.conditionKind !== 'none' && (
+                                  <Badge tone="purple" className="mt-1">
+                                    {CONDITION_LABEL[r.conditionKind] ?? r.conditionKind}
+                                  </Badge>
+                                )}
+                              </td>
+                              <td className="p-2">
+                                <Checkbox
+                                  checked={r.evidenceRequired}
+                                  onChange={(e) => updateTierField(r.sequence, { evidenceRequired: e.target.checked })}
+                                  label="مستند مطلوب"
+                                />
+                              </td>
+                              <td className="p-2">
+                                <IconButton icon={<X className="w-3.5 h-3.5" />} onClick={() => removeTierRow(r.sequence)} />
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {findings.length > 0 && (
+                  <div className="mt-3 space-y-1">
+                    {findings.map((finding, i) => (
+                      <div
+                        key={`${finding.condition_kind}-${i}`}
+                        className="flex items-start gap-1.5 text-[11px] text-red-700 bg-red-50 border border-red-300 rounded p-2"
+                      >
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                        <span>
+                          <span className="font-bold">{finding.message_ar}</span>
+                          <span className="num block text-[10px] text-red-600 mt-0.5">
+                            {finding.condition_kind} · {finding.gap_from_day ?? '—'}–{finding.gap_to_day ?? '—'}
+                          </span>
+                        </span>
+                      </div>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <Callout tone="amber" className="mt-3" title="التبويب داخل كل شرط لا عبر الجدول كله">
-              الشريحتان <span className="num">2</span> و<span className="num">3</span> لنوع «إجازة مرضية» تغطيان نفس مدى الأيام (<span className="num">15–28</span>) بشرطين متعارضين، لا بمدى زمني متتابع.
-              التحقق من التتابع (contiguity) يُجرى داخل كل <span className="num">condition_kind</span> على حدة، وليس عبر الجدول ككل —
-              وإلا فإن موظفًا بلا دخول مستشفى وبلا قرار لجنة يُصرف له كامل الراتب حتى اليوم <span className="num">28</span> بالخطأ.
-            </Callout>
-          </Card>
+                  </div>
+                )}
+
+                {error && findings.length === 0 && (
+                  <Callout tone="red" className="mt-3" title="تعذّر الحفظ">
+                    {error.messageAr || error.messageEn}
+                  </Callout>
+                )}
+
+                {saved && findings.length === 0 && (
+                  <Callout tone="emerald" className="mt-3" title="تم حفظ الجدول — اكتمل التحقق من leave_policy">
+                    الشرائح متصلة داخل كل <Code>condition_kind</Code> وتغطي المدى كاملاً؛ حُفظت النافذة{' '}
+                    <Code>{windowKind}</Code>.
+                  </Callout>
+                )}
+
+                <Callout tone="amber" className="mt-3" title="التبويب داخل كل شرط لا عبر الجدول كله">
+                  الشريحتان <span className="num">2</span> و<span className="num">3</span> لنوع «إجازة مرضية» تغطيان نفس مدى الأيام (
+                  <span className="num">15–28</span>) بشرطين متعارضين، لا بمدى زمني متتابع. التحقق من التتابع (contiguity) يُجرى داخل كل{' '}
+                  <span className="num">condition_kind</span> على حدة، وليس عبر الجدول ككل — وإلا فإن موظفًا بلا دخول مستشفى وبلا قرار لجنة
+                  يُصرف له كامل الراتب حتى اليوم <span className="num">28</span> بالخطأ.
+                </Callout>
+              </Card>
+            </>
+          )}
         </div>
       </div>
 
@@ -301,34 +577,104 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="FR-PAY-15"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setModalOpen(false)}>إلغاء</Button>
-            <Button variant="primary" icon={<Save className="w-3.5 h-3.5" />} disabled={!draft.name.trim()} onClick={submitNewType}>حفظ</Button>
+            <Button variant="secondary" onClick={() => setModalOpen(false)}>
+              إلغاء
+            </Button>
+            <Button
+              variant="primary"
+              icon={<Save className="w-3.5 h-3.5" />}
+              disabled={!draft.name.trim() || !draft.code.trim() || create.isPending}
+              onClick={submitNewType}
+            >
+              حفظ
+            </Button>
           </>
         }
       >
-        <Field label="اسم النوع" required>
-          <Input value={draft.name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} placeholder="مثال: إجازة تفرغ رياضي" />
-        </Field>
         <div className="grid grid-cols-2 gap-3">
+          <Field label="الكود" required>
+            <Input
+              value={draft.code}
+              onChange={(e) => setDraft((d) => ({ ...d, code: e.target.value }))}
+              placeholder="SPORT"
+              className="num"
+            />
+          </Field>
+          <Field label="اسم النوع" required>
+            <Input
+              value={draft.name}
+              onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
+              placeholder="مثال: إجازة تفرغ رياضي"
+            />
+          </Field>
           <Field label="الاستحقاق السنوي (يوم)">
-            <Input numeric type="number" value={draft.annualDays} onChange={(e) => setDraft((d) => ({ ...d, annualDays: +e.target.value }))} />
+            <Input
+              numeric
+              value={draft.annualEntitlement}
+              onChange={(e) => setDraft((d) => ({ ...d, annualEntitlement: e.target.value }))}
+            />
           </Field>
           <Field label="طريقة التراكم">
-            <Select value={draft.accrual} onChange={(e) => setDraft((d) => ({ ...d, accrual: e.target.value as LeaveType['accrual'] }))}>
-              <option value="شهري">شهري</option>
-              <option value="سنوي">سنوي</option>
-              <option value="منحة مباشرة">منحة مباشرة</option>
+            <Select
+              value={draft.accrualRule}
+              onChange={(e) => setDraft((d) => ({ ...d, accrualRule: e.target.value as LeaveAccrualRule }))}
+            >
+              <option value="monthly_pro_rata">شهري</option>
+              <option value="annual_grant">سنوي</option>
+              <option value="none">منحة مباشرة</option>
             </Select>
           </Field>
-          <Field label="أيام الترحيل" hint="0 = لا يُرحَّل">
-            <Input numeric type="number" value={draft.carryOver} onChange={(e) => setDraft((d) => ({ ...d, carryOver: +e.target.value }))} />
+          <Field label="نافذة الاستحقاق">
+            <Select
+              value={draft.windowKind}
+              onChange={(e) => setDraft((d) => ({ ...d, windowKind: e.target.value as LeaveAccrualWindow }))}
+            >
+              <option value="per_contract_year">سنة العقد</option>
+              <option value="per_request">لكل طلب</option>
+              <option value="lifetime">مدى الخدمة</option>
+            </Select>
+          </Field>
+          <Field label="سقف الرصيد (يوم)" hint="اتركه فارغاً = بلا سقف">
+            <Input
+              numeric
+              value={draft.balanceCap}
+              onChange={(e) => setDraft((d) => ({ ...d, balanceCap: e.target.value }))}
+              placeholder="بلا سقف"
+            />
           </Field>
         </div>
         <div className="flex flex-wrap gap-4 pt-1">
-          <Checkbox label="يتطلب مستند مساند" checked={draft.requiresDoc} onChange={(e) => setDraft((d) => ({ ...d, requiresDoc: e.target.checked }))} />
-          <Checkbox label="يُحتسب ضمن أيام الراحة" checked={draft.countsTowardRest} onChange={(e) => setDraft((d) => ({ ...d, countsTowardRest: e.target.checked }))} />
-          <Checkbox label="مدفوعة الأجر" checked={draft.paid} onChange={(e) => setDraft((d) => ({ ...d, paid: e.target.checked }))} />
+          <Checkbox
+            label="يُرحَّل الرصيد غير المستخدم"
+            checked={draft.carriesOver}
+            onChange={(e) => setDraft((d) => ({ ...d, carriesOver: e.target.checked }))}
+          />
+          <Checkbox
+            label="ينتهي مع سنة العقد"
+            checked={draft.expiresWithContractYear}
+            onChange={(e) => setDraft((d) => ({ ...d, expiresWithContractYear: e.target.checked }))}
+          />
+          <Checkbox
+            label="يتطلب مستند مساند"
+            checked={draft.requiresDocument}
+            onChange={(e) => setDraft((d) => ({ ...d, requiresDocument: e.target.checked }))}
+          />
+          <Checkbox
+            label="يُحتسب ضمن أيام الراحة"
+            checked={draft.countsTowardRest}
+            onChange={(e) => setDraft((d) => ({ ...d, countsTowardRest: e.target.checked }))}
+          />
+          <Checkbox
+            label="منح مباشر"
+            checked={draft.directGrant}
+            onChange={(e) => setDraft((d) => ({ ...d, directGrant: e.target.checked }))}
+          />
         </div>
+        {create.isError && (
+          <Callout tone="red" className="mt-2" title="تعذّر إنشاء النوع">
+            {create.error.messageAr || create.error.messageEn}
+          </Callout>
+        )}
       </Modal>
     </Page>
   )

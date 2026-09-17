@@ -1,144 +1,274 @@
-import { useEffect, useState } from 'react'
 import {
-  Play, Loader2, ShieldAlert, Users, Wallet, Ban, Link2Off, HelpCircle, ArrowLeft, CheckCircle2, Lock,
+  Play, Loader2, ShieldAlert, Users, Wallet, Ban, ArrowLeft, CheckCircle2,
+  CalendarClock, Clock3,
 } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
-import { Badge, RefTag, type Tone } from '../../ui/Badge'
+import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
-import { WhyThisNumber } from '../../ui/Trace'
-import type { TraceStep } from '../../ui/Trace'
-import { PAYSLIPS, siteById, EMPLOYEES, CYCLE_MATRIX, type Payslip } from '../../data'
-import { seeded } from '../../lib/utils'
+import { PAYROLL_VERSION_KINDS, PAYSLIP_HALT_REASONS } from '@tajwal/contracts'
+import type { PayrollVersionKind, PayslipHaltReason, PayslipRow, PayslipStatus } from '@tajwal/contracts'
+import {
+  usePayrollPeriods,
+  usePayrollRun,
+  usePayrollRunPayslips,
+  useStartPayrollRun,
+} from '../../api/payroll'
+import { useDepartments, useSites } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
 
-// ── run control options — screen-local, deterministic ───────────────────────
-const DEPT_OPTIONS = Array.from(new Map(PAYSLIPS.map((p) => [`${p.siteId}::${p.department}`, { siteId: p.siteId, department: p.department }])).values())
+/**
+ * P-2 «تشغيل الرواتب» — WIRED (P5-T19). The start is `POST /payroll/runs`
+ * `{accounting_period_id, version_kind}` (spec §4, §5 P-2); progress and results are
+ * read back by POLLING `GET /payroll/runs/{id}` (PD-292 — no `EventSource` anywhere in
+ * `app/src`, and `p02.spec.tsx` asserts the poll), then `GET /payroll/runs/{id}/payslips`
+ * (whose `total_row_count` the footer declares, INV-9).
+ *
+ * The prototype's `PAYSLIPS` / `CYCLE_MATRIX` / `EMPLOYEES` / `siteById` and its 900 ms
+ * `setTimeout` are DELETED, not commented out (CONVENTIONS §6). The halted list is the
+ * wire's `run.halts`, one row per `PAYSLIP_HALT_REASONS` member when the server sends
+ * them, each with the T-7 link its `queue_item_id` points at; `KIND_LEGEND` covers the
+ * nine closed halt reasons (the prototype's four-member `BlockKind` is gone). The
+ * legend is a `Record<PayslipHaltReason, …>`, so a tenth reason in the contract is a
+ * compile error, never a raw server value at a clerk.
+ *
+ * THE PERIOD (PD-400): the toolbar picks a department × month from the P-1 matrix
+ * (`GET /payroll/periods`); a month that already has its `accounting_period` row is
+ * started by `accounting_period_id`, a month with no row yet by `{department_id,
+ * year_month}` — the first run creates the row, so P-1's «open with no row» and this
+ * start agree.
+ */
 
-const RULE_SET_OPTIONS = [
-  { version: 7, label: 'الإصدار 7 — قيد المراجعة (تجريبي)' },
-  { version: 6, label: 'الإصدار 6 — نشط' },
-  { version: 5, label: 'الإصدار 5 — مؤرشف' },
-] as const
-
-// ── blocked/error taxonomy — layered on PAYSLIPS + screen-local synthetic rows ─
-type BlockKind = 'صافي سالب' | 'خرق استمرارية' | 'قاعدة مفقودة' | 'موقف للصرف'
-const KIND_TONE: Record<BlockKind, Tone> = {
-  'صافي سالب': 'red', 'خرق استمرارية': 'orange', 'قاعدة مفقودة': 'purple', 'موقف للصرف': 'slate',
+/** The matrix window the picker offers: the current month and the two before it. */
+function monthsBack(count: number): { from: string; to: string } {
+  const now = new Date()
+  const to = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (count - 1), 1))
+  const from = `${start.getUTCFullYear()}-${String(start.getUTCMonth() + 1).padStart(2, '0')}`
+  return { from, to }
 }
-type BlockedRow = { id: string; jobNo: string; name: string; kind: BlockKind; rule: string; detail: string; amount: number; fixScreen: string }
+const PICKER_WINDOW = monthsBack(3)
 
-const KIND_LEGEND: { kind: BlockKind; rule: string; meaning: string }[] = [
-  { kind: 'صافي سالب', rule: 'BR-9e', meaning: 'استقطاع مستحَق قانوناً يتجاوز مستحقات الشهر — يُحجب ولا يُحتسَب بالسالب أبداً، وتُفتح دورة قرار (ترحيل / تحمّل صاحب العمل / إيقاف موثَّق)' },
-  { kind: 'خرق استمرارية', rule: 'BR-21', meaning: 'رابط تصنيف مفقود بين البصمة وساعات اليوم — كان عموداً يُقرأ أحياناً، وأصبح حاجباً صلباً بعد أن أخفى 1,185 د.أ عند JPMC' },
-  { kind: 'قاعدة مفقودة', rule: '§4.6', meaning: 'مسمى أو موقع أو نوع دوام بلا قالب احتساب نشِط — التشغيل لا يخترع قيمة صفرية بديلاً' },
-  { kind: 'موقف للصرف', rule: 'FR-PAY-17(b)', meaning: 'الصافي محتسَب وصحيح، لكنه يُحوَّل لحساب أمانات ولا يدخل ملف الدفع حتى رفع الإيقاف' },
-]
-
-function netTrace(p: Payslip): TraceStep[] {
-  return [
-    { layer: 'مدخل', label: 'إجمالي الاستحقاقات', detail: `${p.lines.filter((l) => l.kind === 'استحقاق').length} بند استحقاق`, value: p.gross },
-    { layer: 'قالب', label: 'إجمالي الاستقطاعات', detail: `${p.lines.filter((l) => l.kind === 'استقطاع').length} بند استقطاع، منها الضمان الاجتماعي`, value: -p.deductions },
-    { layer: 'ناتج', label: 'الصافي', value: p.net },
-  ]
-}
-
-/** BR-9e / FR-PAY-17(b) — already encoded on the shared payslip (negative net + «موقف»). */
-function fromPayslips(dept: { siteId: string; department: string }): BlockedRow[] {
-  const rows = PAYSLIPS.filter((p) => p.siteId === dept.siteId && p.department === dept.department)
-  const out: BlockedRow[] = []
-  for (const p of rows) {
-    if (p.held) {
-      out.push({ id: `${p.jobNo}-held`, jobNo: p.jobNo, name: p.name, kind: 'موقف للصرف', rule: 'FR-PAY-17(b)', detail: p.blockReason ?? 'الموظف موقف للصرف — الصافي يُحوَّل لحساب الأمانات', amount: p.net, fixScreen: 'P-10 — الصرف' })
-    } else if (p.net < 0) {
-      out.push({ id: `${p.jobNo}-neg`, jobNo: p.jobNo, name: p.name, kind: 'صافي سالب', rule: 'BR-9e', detail: p.blockReason ?? 'صافٍ سالب — محجوب هيكلياً حتى قرار مسبَّب', amount: p.net, fixScreen: 'P-7 — تسويات وفروقات' })
-    }
-  }
-  return out
+const VERSION_KIND_LABEL: Record<PayrollVersionKind, string> = {
+  audit: 'تدقيق',
+  post_audit: 'ما بعد التدقيق',
+  payment: 'الصرف',
 }
 
-/** BR-21 — continuity is a hard block, not a column; JPMC's deleted OT link cost 1,185 JOD unpaid for seven months. */
-function continuityRows(dept: { siteId: string; department: string }): BlockedRow[] {
-  const site = siteById(dept.siteId)
-  const pool = EMPLOYEES.filter((e) => e.siteId === dept.siteId && e.department === dept.department)
-  if (pool.length === 0) return []
-  const rnd = seeded(dept.department.length * 71 + dept.siteId.charCodeAt(0) * 19)
-  const n = dept.siteId === 'JPMC' ? 1 + Math.floor(rnd() * 2) : rnd() < 0.35 ? 1 : 0
-  const out: BlockedRow[] = []
-  for (let i = 0; i < n; i++) {
-    const e = pool[Math.floor(rnd() * pool.length)]
-    const isNamedCase = dept.siteId === 'JPMC' && i === 0
-    out.push({
-      id: `${e.jobNo}-cont-${i}`, jobNo: e.jobNo, name: e.name, kind: 'خرق استمرارية', rule: 'BR-21',
-      detail: isNamedCase
-        ? `رابط الإضافي محذوف بين البصمة والتصنيف — نمط ${site.name} نفسه الذي أخفى 1,185 د.أ غير مدفوعة سبعة أشهر متتالية قبل أن يصبح الفحص حاجباً`
-        : 'ساعات اليوم لا تُجمَع إلى إجمالي اليوم — رابط تصنيف مفقود بين البصمة والتوزيع',
-      amount: isNamedCase ? 1185.000 : +(30 + rnd() * 210).toFixed(3),
-      fixScreen: 'T-6 — مدقّق البصمات',
-    })
-  }
-  return out
+const RUN_STATUS_LABEL: Record<string, string> = {
+  queued: 'بالانتظار',
+  running: 'جارٍ',
+  halted: 'محجوب',
+  completed: 'مكتمل',
+  failed: 'فشل',
+  frozen: 'مجمَّد',
 }
 
-/** §4.6 — configuration completeness: a cohort with no rule resolved for it. */
-function missingRuleRows(dept: { siteId: string; department: string }): BlockedRow[] {
-  const pool = EMPLOYEES.filter((e) => e.siteId === dept.siteId && e.department === dept.department)
-  if (pool.length === 0) return []
-  const rnd = seeded(dept.department.length * 53 + dept.siteId.charCodeAt(0) * 31 + 909)
-  if (rnd() > 0.4) return []
-  const e = pool[Math.floor(rnd() * pool.length)]
-  return [{
-    id: `${e.jobNo}-rule`, jobNo: e.jobNo, name: e.name, kind: 'قاعدة مفقودة', rule: '§4.6',
-    detail: `لا توجد قاعدة محتسَبة لمسمى «${e.jobTitle}» ضمن هذا الموقع — الفئة غير مغطاة بأي قالب نشِط`,
-    amount: 0, fixScreen: 'A-12 — اكتمال الإعدادات',
-  }]
+/** The five slip statuses (`PAYSLIP_STATUSES`) in Arabic — never the raw enum. */
+const SLIP_STATUS_LABEL: Record<PayslipStatus, string> = {
+  computed: 'محتسَبة',
+  halted: 'محجوبة',
+  approved: 'معتمدة',
+  settled: 'مُسدَّدة',
+  held: 'موقفة',
+}
+
+/**
+ * The nine closed halt reasons (spec §2.1, §1.2) with the rule each enforces and why the
+ * run halts instead of inventing a value. Keyed by `PayslipHaltReason`, so the contract
+ * and this table must move together.
+ */
+const HALT_LEGEND: Record<PayslipHaltReason, { label: string; rule: string; meaning: string }> = {
+  negative_net: {
+    label: 'صافي سالب',
+    rule: 'BR-9e · INV-12',
+    meaning:
+      'استقطاع مستحَق قانوناً يتجاوز مستحقات الشهر — تُحجب الكشوف وتُفتح دورة قرار (ترحيل / تحمّل صاحب العمل / إيقاف موثَّق)، ولا يُحتسَب بالسالب أبداً.',
+  },
+  continuity: {
+    label: 'خرق استمرارية',
+    rule: 'BR-21',
+    meaning:
+      'ساعات اليوم لا تُجمَع إلى إجمالي اليوم — رابط تصنيف مفقود بين البصمة والتوزيع؛ صار حاجباً صلباً بعد أن أخفى 1,185 د.أ عند JPMC.',
+  },
+  no_rule: {
+    label: 'قاعدة مفقودة',
+    rule: '§4.6',
+    meaning: 'مسمى أو موقع أو نوع دوام بلا قالب احتساب نشِط — التشغيل لا يخترع قيمة صفرية بديلاً.',
+  },
+  ambiguous_rule: {
+    label: 'قاعدة ملتبسة',
+    rule: '§4.6',
+    meaning:
+      'أكثر من قاعدة تنطبق على الفئة نفسها بأولوية متساوية — يُحجب حتى يُحسم الاختيار، ويُعاد التشغيل بنسخة قواعد جديدة.',
+  },
+  tax_brackets_empty: {
+    label: 'شرائح الضريبة مفقودة',
+    rule: '§2.10 · FR-PAY-4',
+    meaning:
+      'لا مجموعة شرائح ضريبة فعّالة لهذه الفترة — لا يُدفع أي مبلغ بلا ضريبة افتراضاً، ويُحجب بند الضريبة حتى تُضاف الشرائح.',
+  },
+  roster_exceeds_nominal: {
+    label: 'الروستر يتجاوز اليوم الاسمي',
+    rule: '§2.5 · BR-6a',
+    meaning:
+      'ساعات الروستر أكبر من اليوم الاسمي × أيام التوظيف — نموذج «شهري» خاطئ لهذا العقد، ويُحجب بدل أن يُقدَّر.',
+  },
+  ss_reservation_pending: {
+    label: 'حجز ضمان معلّق',
+    rule: '§2.9 · INV-20',
+    meaning:
+      'الفترة المحاسبية للعقد الهدف لم تُشغَّل بعد، فخرج الاشتراك كحجز (reserved) لا كبند مُرحَّل — يُحجب حتى تُشغَّل الفترة الهدف.',
+  },
+  denominator_inversion: {
+    label: 'انعكاس المقام',
+    rule: 'INV-16',
+    meaning:
+      'مقام العلاوة أعلى من المقام الأساسي — انعكاس في المعاملات يُحجب عند التشغيل بدل أن يُنتج مبلغاً مضلِّلاً.',
+  },
+  ss_pot_missing: {
+    label: 'وعاء ضمان مفقود',
+    rule: 'BR-9d',
+    meaning:
+      'شخص مشمول بالضمان بلا وعاء مسجَّل أو بلا حدّ أجور فعّال للشهر — لا اشتراك بلا وعاء، ويُحجب حتى يكتمل الإعداد.',
+  },
+}
+
+const HALT_TONE: Record<PayslipHaltReason, 'red' | 'orange' | 'purple' | 'amber' | 'cyan'> = {
+  negative_net: 'red',
+  continuity: 'orange',
+  no_rule: 'purple',
+  ambiguous_rule: 'purple',
+  tax_brackets_empty: 'amber',
+  roster_exceeds_nominal: 'cyan',
+  ss_reservation_pending: 'amber',
+  denominator_inversion: 'orange',
+  ss_pot_missing: 'red',
+}
+
+/** The envelope's row count, declared the way the table footer does (INV-9). */
+function EnvelopeFooter({ n, label }: { n: number; label: string }) {
+  return (
+    <div className="px-2.5 py-1.5 bg-slate-100 border-t-2 border-slate-300 text-[10px] text-slate-600 font-semibold">
+      الإجمالي عن <Num value={n} kind="int" bold /> {label}
+    </div>
+  )
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [dept, setDept] = useState(DEPT_OPTIONS[0])
-  const [ruleSet, setRuleSet] = useState<number>(RULE_SET_OPTIONS[1].version)
-  const [run, setRun] = useState<'idle' | 'running' | 'done'>('idle')
+  const [versionKind, setVersionKind] = useState<PayrollVersionKind>('audit')
+  const [runId, setRunId] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (run !== 'running') return
-    const t = window.setTimeout(() => setRun('done'), 900)
-    return () => window.clearTimeout(t)
-  }, [run])
+  const start = useStartPayrollRun()
+  const periodsQuery = usePayrollPeriods({ from: PICKER_WINDOW.from, to: PICKER_WINDOW.to })
+  const sitesQuery = useSites()
+  const departmentsQuery = useDepartments(sitesQuery.data?.rows[0]?.id)
+  const departmentName = new Map((departmentsQuery.data?.rows ?? []).map((d) => [d.id, d.name_ar]))
+  const cells = periodsQuery.data?.rows ?? []
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const selectedCell =
+    cells.find((cell) => `${cell.department_id}|${cell.year_month}` === selectedKey) ?? cells[0] ?? null
+  const runQuery = usePayrollRun(runId)
+  const run = runQuery.data?.run
+  const terminal = run !== undefined && ['completed', 'failed', 'halted', 'frozen'].includes(run.status)
+  const payslipsQuery = usePayrollRunPayslips(terminal ? runId : null)
 
-  const changeDept = (key: string) => {
-    const found = DEPT_OPTIONS.find((d) => `${d.siteId}::${d.department}` === key)
-    if (found) { setDept(found); setRun('idle') }
+  const halts = runQuery.data?.halts ?? []
+  const counts = runQuery.data?.counts
+  const slips = payslipsQuery.data?.rows ?? []
+  const totalRowCount = payslipsQuery.data?.total_row_count ?? 0
+  const totals = payslipsQuery.data?.totals
+
+  const progressPct =
+    run && run.progress_total > 0
+      ? Math.min(100, Math.round((run.progress_done / run.progress_total) * 100))
+      : 0
+
+  const startRun = () => {
+    if (!selectedCell) return
+    start.mutate(
+      selectedCell.accounting_period_id
+        ? { accounting_period_id: selectedCell.accounting_period_id, version_kind: versionKind }
+        : { department_id: selectedCell.department_id, year_month: selectedCell.year_month, version_kind: versionKind },
+      { onSuccess: (reply) => setRunId(reply.run_id) },
+    )
   }
 
-  // DS-59 — a department whose accounting period is already closed reads as locked at a
-  // glance (dark header + «مقفل» badge + disabled action), never as an error on click.
-  const cycle = CYCLE_MATRIX.find((c) => c.siteId === dept.siteId && c.department === dept.department)
-  const locked = cycle?.state === 'مقفل'
-  const showResults = locked || run === 'done'
-
-  const results = PAYSLIPS.filter((p) => p.siteId === dept.siteId && p.department === dept.department)
-  const blocked: BlockedRow[] = [...fromPayslips(dept), ...continuityRows(dept), ...missingRuleRows(dept)]
-
-  const totalNet = results.reduce((a, p) => a + p.net, 0)
-  const continuityLoss = blocked.filter((b) => b.kind === 'خرق استمرارية').reduce((a, b) => a + b.amount, 0)
-
-  const resCols: Col<Payslip>[] = [
-    { key: 'emp', header: 'الموظف', sticky: true, render: (p) => <div><div className="font-bold text-slate-800">{p.name}</div><Code className="text-[10px] text-slate-400">{p.jobNo}</Code></div> },
-    { key: 'gross', header: 'الإجمالي', numeric: true, render: (p) => <Num value={p.gross} kind="money" />, total: (rs) => <Num value={rs.reduce((a, r) => a + r.gross, 0)} kind="money" tone="total" /> },
-    { key: 'ded', header: 'الاستقطاعات', numeric: true, render: (p) => <Num value={p.deductions} kind="money" />, total: (rs) => <Num value={rs.reduce((a, r) => a + r.deductions, 0)} kind="money" tone="total" /> },
-    { key: 'net', header: 'الصافي', numeric: true, render: (p) => <WhyThisNumber value={p.net} kind="money" steps={netTrace(p)} />, total: (rs) => <Num value={rs.reduce((a, r) => a + r.net, 0)} kind="money" tone="total" /> },
-    { key: 'status', header: 'الحالة', render: (p) => <Badge tone={p.status === 'محجوبة' ? 'red' : p.status === 'معتمدة' ? 'emerald' : 'slate'}>{p.status}</Badge> },
+  const slipCols: Col<PayslipRow>[] = [
+    {
+      key: 'person',
+      header: 'الموظف',
+      sticky: true,
+      render: (p) => (
+        <div>
+          <Code className="text-[10px] text-slate-500">{p.person_id}</Code>
+          {p.is_person_primary && <Badge tone="blue" className="mr-1">أساسي</Badge>}
+        </div>
+      ),
+    },
+    { key: 'contract', header: 'العقد', render: (p) => <Code className="text-[10px] text-slate-400">{p.employment_contract_id}</Code> },
+    {
+      key: 'gross',
+      header: 'الإجمالي',
+      numeric: true,
+      render: (p) => <Num value={p.gross} kind="money" />,
+    },
+    {
+      key: 'deductions',
+      header: 'الاستقطاعات',
+      numeric: true,
+      render: (p) => <Num value={p.deductions} kind="money" />,
+    },
+    {
+      key: 'net',
+      header: 'الصافي',
+      numeric: true,
+      render: (p) => <Num value={p.net} kind="money" tone="total" bold />,
+    },
+    {
+      key: 'status',
+      header: 'الحالة',
+      render: (p) => (
+        <Badge tone={p.status === 'halted' ? 'red' : p.status === 'held' ? 'amber' : 'emerald'}>
+          {SLIP_STATUS_LABEL[p.status]}
+        </Badge>
+      ),
+    },
   ]
 
-  const blkCols: Col<BlockedRow>[] = [
-    { key: 'emp', header: 'الموظف', sticky: true, render: (b) => <div><div className="font-bold text-slate-800">{b.name}</div><Code className="text-[10px] text-slate-400">{b.jobNo}</Code></div> },
-    { key: 'kind', header: 'الفئة', render: (b) => <Badge tone={KIND_TONE[b.kind]}>{b.kind}</Badge> },
-    { key: 'rule', header: 'القاعدة الحاجبة', render: (b) => <RefTag>{b.rule}</RefTag> },
-    { key: 'detail', header: 'التفصيل', width: '320px', render: (b) => <span className="text-[11px] text-slate-600 leading-snug">{b.detail}</span> },
-    { key: 'amount', header: 'القيمة المتأثرة', numeric: true, render: (b) => b.amount ? <Num value={b.amount} kind="money" tone="bad" bold /> : <span className="text-slate-300">—</span>, total: (rs) => <Num value={rs.reduce((a, r) => a + r.amount, 0)} kind="money" tone="total" /> },
-    { key: 'fix', header: 'الشاشة المقترحة', render: (b) => <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700"><ArrowLeft className="w-3 h-3" />{b.fixScreen}</span> },
+  const haltCols: Col<(typeof halts)[number]>[] = [
+    {
+      key: 'reason',
+      header: 'سبب الحجب',
+      sticky: true,
+      render: (h) => <Badge tone={HALT_TONE[h.reason]}>{HALT_LEGEND[h.reason].label}</Badge>,
+    },
+    { key: 'rule', header: 'القاعدة', render: (h) => <RefTag>{HALT_LEGEND[h.reason].rule}</RefTag> },
+    {
+      key: 'person',
+      header: 'الشخص',
+      render: (h) => <Code className="text-[10px] text-slate-500">{h.person_id}</Code>,
+    },
+    {
+      key: 'queue',
+      header: 'طابور المراجعة',
+      render: (h) =>
+        h.queue_item_id ? (
+          <Link
+            to={`/attendance/queues?item=${h.queue_item_id}`}
+            className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 hover:underline"
+          >
+            <ArrowLeft className="w-3 h-3" />
+            فتح العنصر
+          </Link>
+        ) : (
+          <span className="text-slate-400 text-[10px]">بلا عنصر طابور</span>
+        ),
+    },
   ]
 
   return (
@@ -147,93 +277,158 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<Play className="w-4 h-4" />}
       toolbar={
         <>
-          <Control label="القسم">
-            <ControlSelect value={`${dept.siteId}::${dept.department}`} onChange={(e) => changeDept(e.target.value)}>
-              {DEPT_OPTIONS.map((d) => <option key={`${d.siteId}::${d.department}`} value={`${d.siteId}::${d.department}`}>{siteById(d.siteId).name} — {d.department}</option>)}
+          <Control label="نوع الإصدار">
+            <ControlSelect
+              value={versionKind}
+              onChange={(e) => setVersionKind(e.target.value as PayrollVersionKind)}
+            >
+              {PAYROLL_VERSION_KINDS.map((kind) => (
+                <option key={kind} value={kind}>
+                  {VERSION_KIND_LABEL[kind]}
+                </option>
+              ))}
             </ControlSelect>
           </Control>
-          <Control label="الشهر"><span className="text-xs font-bold text-slate-700">آب <span className="num">2026</span></span></Control>
-          <Control label="إصدار مجموعة القواعد">
-            <ControlSelect value={ruleSet} onChange={(e) => { setRuleSet(Number(e.target.value)); setRun('idle') }}>
-              {RULE_SET_OPTIONS.map((r) => <option key={r.version} value={r.version}>{r.label}</option>)}
+          <Control label="القسم × الشهر">
+            <ControlSelect
+              value={selectedCell ? `${selectedCell.department_id}|${selectedCell.year_month}` : ''}
+              onChange={(e) => setSelectedKey(e.target.value)}
+              aria-label="القسم × الشهر"
+            >
+              {cells.map((cell) => (
+                <option key={`${cell.department_id}|${cell.year_month}`} value={`${cell.department_id}|${cell.year_month}`}>
+                  {departmentName.get(cell.department_id) ?? cell.department_id} · {cell.year_month}
+                </option>
+              ))}
             </ControlSelect>
           </Control>
+          {selectedCell && (
+            <Control label="الفترة">
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-700">
+                <CalendarClock className="w-3.5 h-3.5 text-slate-400" />
+                <Code className="text-slate-700">{selectedCell.accounting_period_id ?? 'تُنشأ عند أول تشغيل'}</Code>
+              </span>
+            </Control>
+          )}
         </>
       }
       actions={
         <>
-          {locked && <Badge tone="slate" dot>مقفل</Badge>}
-          <Button variant="primary" icon={run === 'running' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : locked ? <Lock className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />} disabled={run === 'running' || locked} onClick={() => setRun('running')}>
-            {run === 'running' ? 'جارٍ الاحتساب…' : locked ? 'الاحتساب مقفل' : 'احتساب الرواتب'}
+          {run && <Badge tone={run.status === 'halted' ? 'red' : run.status === 'completed' ? 'emerald' : 'blue'} dot>{RUN_STATUS_LABEL[run.status] ?? run.status}</Badge>}
+          <Button
+            variant="primary"
+            icon={start.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
+            disabled={start.isPending || !selectedCell}
+            onClick={startRun}
+          >
+            {start.isPending ? 'جارٍ الاحتساب…' : 'احتساب الرواتب'}
           </Button>
         </>
       }
     >
-      {locked && (
-        <div className="bg-slate-800 text-white rounded border border-slate-700 px-3 py-2 flex items-center justify-between gap-2 shrink-0">
-          <span className="flex items-center gap-2 text-xs font-bold">
-            <Lock className="w-4 h-4 shrink-0" />
-            {dept.department} — {siteById(dept.siteId).name} — الفترة المحاسبية مقفلة لشهر آب 2026. النتائج أدناه هي النسخة المجمَّدة (v3) للقراءة فقط.
-          </span>
-          <span className="flex items-center gap-1.5 shrink-0">
-            <Badge tone="slate">مقفل</Badge>
-            <span className="text-[10px] text-slate-300">التصحيح عبر فروقات (P-7) أو إعادة فتح مسبَّبة (P-11)</span>
-          </span>
+      {start.isError && (
+        <Callout tone="red" title="تعذّر بدء التشغيل" icon={<Ban className="w-3.5 h-3.5" />}>
+          {start.error.messageAr || start.error.messageEn}
+        </Callout>
+      )}
+      {runQuery.isError && (
+        <Callout tone="red" title="تعذّرت قراءة حالة التشغيل" icon={<Ban className="w-3.5 h-3.5" />}>
+          {runQuery.error.messageAr || runQuery.error.messageEn}
+        </Callout>
+      )}
+
+      {!run && !start.isPending && (
+        <Callout tone="blue" icon={<Play className="w-3.5 h-3.5" />} title="بانتظار التشغيل">
+          اختر نوع الإصدار («تدقيق» عادةً) ثم اضغط «احتساب الرواتب» — التشغيل ينتج نسخة
+          قابلة للتدقيق (§5.5.9) ويُقرأ تقدّمه بالاستقصاء حتى ينتهي.
+        </Callout>
+      )}
+
+      {(start.isPending || (run && (run.status === 'queued' || run.status === 'running'))) && (
+        <Callout
+          tone="blue"
+          icon={<Loader2 className="w-3.5 h-3.5 animate-spin" />}
+          title={run ? `جارٍ الاحتساب — ${RUN_STATUS_LABEL[run.status] ?? run.status}` : 'جارٍ بدء التشغيل…'}
+        >
+          {run && (
+            <>
+              <div className="h-1.5 bg-blue-100 rounded overflow-hidden mt-1 mb-1">
+                <div className="h-full bg-blue-600 transition-all" style={{ width: `${progressPct}%` }} />
+              </div>
+              <span className="text-[11px]">
+                <Num value={run.progress_done} kind="int" /> من <Num value={run.progress_total} kind="int" /> عقداً
+              </span>
+            </>
+          )}
+        </Callout>
+      )}
+
+      {counts && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
+          <KpiCard label="عقود مفحوصة" value={<Num value={counts.contracts} kind="int" />} tone="blue" icon={<Users className="w-4 h-4" />} />
+          <KpiCard label="كشوف محتسَبة" value={<Num value={counts.slips} kind="int" />} tone="emerald" icon={<Wallet className="w-4 h-4" />} />
+          <KpiCard label="بنود" value={<Num value={counts.lines} kind="int" />} tone="purple" icon={<Wallet className="w-4 h-4" />} />
+          <KpiCard label="محجوب" value={<Num value={counts.halted} kind="int" tone={counts.halted ? 'bad' : 'plain'} />} tone="red" icon={<Ban className="w-4 h-4" />} context={<RowCount n={halts.length} label="حالة حجب" />} />
         </div>
       )}
 
-      {!locked && run === 'idle' && (
-        <Callout tone="blue" icon={<HelpCircle className="w-3.5 h-3.5" />} title="بانتظار التشغيل">
-          اختر القسم وإصدار مجموعة القواعد ثم اضغط «احتساب الرواتب» — التشغيل ينتج نسخة قابلة للتدقيق (§5.5.9) ولا يُعتمد تلقائياً.
-        </Callout>
+      {terminal && (
+        <Card title="نتائج التشغيل — لكل موظف" refId="§5.5.9 · INV-9" bodyClass="p-0">
+          {payslipsQuery.isLoading ? (
+            <div className="p-4 text-[11px] text-slate-500 flex items-center gap-2">
+              <Loader2 className="w-3.5 h-3.5 animate-spin" /> جارٍ تحميل الكشوف…
+            </div>
+          ) : (
+            <>
+              <DataTable cols={slipCols} rows={slips} rowKey={(p) => p.id} rowTone={(p) => (p.status === 'halted' ? 'danger' : undefined)} />
+              <EnvelopeFooter n={totalRowCount} label="كشف" />
+              {totals && (
+                <div className="flex flex-wrap gap-4 px-3 py-1.5 text-[10px] text-slate-500">
+                  <span>إجمالي الاستحقاقات <Num value={totals.gross} kind="money" tone="total" /></span>
+                  <span>إجمالي الاستقطاعات <Num value={totals.deductions} kind="money" tone="total" /></span>
+                  <span>إجمالي الصافي <Num value={totals.net} kind="money" tone="total" /></span>
+                </div>
+              )}
+            </>
+          )}
+        </Card>
       )}
-      {!locked && run === 'running' && (
-        <Callout tone="blue" icon={<Loader2 className="w-3.5 h-3.5 animate-spin" />} title={`جارٍ احتساب ${dept.department} — ${siteById(dept.siteId).name}`}>
-          <div className="h-1.5 bg-blue-100 rounded overflow-hidden mt-1 mb-1"><div className="h-full bg-blue-600 animate-pulse w-2/3" /></div>
-          تطبيق {RULE_SET_OPTIONS.find((r) => r.version === ruleSet)?.label} على <Num value={results.length} kind="int" /> كشفاً…
-        </Callout>
+
+      {terminal && halts.length > 0 && (
+        <Card
+          title="قائمة الحجب — لماذا لا يُحسب النظام قيمة بدلاً منها"
+          icon={<ShieldAlert className="w-3.5 h-3.5" />}
+          refId="BR-9e · §4.6 · §2.10"
+          bodyClass="p-0"
+        >
+          <DataTable cols={haltCols} rows={halts} rowKey={(h) => `${h.person_id}-${h.reason}`} rowTone={() => 'danger'} />
+          <EnvelopeFooter n={counts?.halted ?? halts.length} label="حالة حجب" />
+        </Card>
       )}
 
-      {showResults && (
-        <>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
-            <KpiCard label="كشوف محتسَبة" value={<Num value={results.length} kind="int" />} tone="blue" icon={<Users className="w-4 h-4" />} context={`${siteById(dept.siteId).name} — ${dept.department}`} />
-            <KpiCard label="صافي الرواتب" value={<Num value={totalNet} kind="money" tone="total" />} tone="emerald" icon={<Wallet className="w-4 h-4" />} context={<RowCount n={results.length} label="كشف بهذا التشغيل" />} />
-            <KpiCard label="محجوب عن الصرف" value={<Num value={blocked.length} kind="int" tone={blocked.length ? 'bad' : 'plain'} />} tone="red" icon={<Ban className="w-4 h-4" />} context={<RowCount n={results.length} label="كشف مفحوص" />} />
-            <KpiCard label="خسارة استمرارية غير مدفوعة" value={<Num value={continuityLoss} kind="money" tone={continuityLoss ? 'bad' : 'plain'} />} tone="orange" icon={<Link2Off className="w-4 h-4" />} context={<RowCount n={blocked.filter((b) => b.kind === 'خرق استمرارية').length} label="خرق استمرارية" />} />
-          </div>
-
-          <Card title="نتائج التشغيل — لكل موظف" refId="§5.5.9" bodyClass="p-0" footer={<RowCount n={results.length} label="كشف" />}>
-            <DataTable cols={resCols} rows={results} rowKey={(p) => p.id} footer countLabel="كشف" rowTone={(p) => (p.status === 'محجوبة' ? 'danger' : undefined)} />
-          </Card>
-
-          <Card
-            title="قائمة الأخطاء والحجب — القسم الحاسم في هذه الشاشة"
-            icon={<ShieldAlert className="w-3.5 h-3.5" />}
-            refId="BR-9e · BR-21 · §4.6"
-            bodyClass="p-0"
-            footer={blocked.length ? <RowCount n={blocked.length} label="حالة محجوبة" /> : undefined}
-          >
-            {blocked.length === 0 ? (
-              <div className="p-4 flex items-center gap-2 text-[11px] text-emerald-700"><CheckCircle2 className="w-4 h-4" /> لا حالات محجوبة لهذا القسم في هذا التشغيل.</div>
-            ) : (
-              <DataTable cols={blkCols} rows={blocked} rowKey={(b) => b.id} footer countLabel="حالة محجوبة" rowTone={() => 'danger'} />
-            )}
-          </Card>
-
-          <Card title="دليل فئات الحجب — لماذا لا يُحسب النظام قيمة بدلاً منها" bodyClass="p-0">
-            <DataTable
-              cols={[
-                { key: 'kind', header: 'الفئة', render: (r) => <Badge tone={KIND_TONE[r.kind]}>{r.kind}</Badge> },
-                { key: 'rule', header: 'القاعدة', render: (r) => <RefTag>{r.rule}</RefTag> },
-                { key: 'meaning', header: 'لماذا يُحجب لا يُقدَّر', render: (r) => <span className="text-[11px] text-slate-600 leading-relaxed">{r.meaning}</span> },
-              ]}
-              rows={KIND_LEGEND}
-              rowKey={(r) => r.kind}
-            />
-          </Card>
-        </>
+      {terminal && halts.length === 0 && (
+        <div className="p-3 flex items-center gap-2 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded">
+          <CheckCircle2 className="w-4 h-4" /> لا حالات محجوبة في هذا التشغيل.
+        </div>
       )}
+
+      {/* The legend is always on screen — it is the vocabulary, not a result. */}
+      <Card title="دليل فئات الحجب — لماذا يُحجب لا يُقدَّر" bodyClass="p-0">
+        <DataTable
+          cols={[
+            { key: 'kind', header: 'الفئة', render: (r) => <Badge tone={HALT_TONE[r.reason]}>{HALT_LEGEND[r.reason].label}</Badge> },
+            { key: 'rule', header: 'القاعدة', render: (r) => <RefTag>{HALT_LEGEND[r.reason].rule}</RefTag> },
+            { key: 'meaning', header: 'لماذا يُحجب لا يُقدَّر', width: '520px', render: (r) => <span className="text-[11px] text-slate-600 leading-relaxed">{HALT_LEGEND[r.reason].meaning}</span> },
+          ]}
+          rows={PAYSLIP_HALT_REASONS.map((reason) => ({ reason }))}
+          rowKey={(r) => r.reason}
+        />
+      </Card>
+
+      <div className="flex items-center gap-1.5 text-[10px] text-slate-400 shrink-0">
+        <Clock3 className="w-3 h-3" />
+        يُقرأ تقدّم التشغيل بالاستقصاء من <Code className="text-slate-500">GET /payroll/runs/&#123;id&#125;</Code> حتى حالة نهائية (PD-292) — لا يوجد SSE في التطبيق.
+      </div>
     </Page>
   )
 }

@@ -104,6 +104,43 @@ describe('p5 gate · run lifecycle', () => {
     expect(typeof rows[0]?.row_counts, 'and per-table row counts').toBe('object')
   })
 
+  it('a month named by {department_id, year_month} is created open on its first run and reused after (PD-400)', async () => {
+    await seedPayrollRuleLayer()
+    const org = await seedOrgFixture()
+    const { agent } = await app.asStaff()
+    const first = await agent
+      .post('/api/payroll/runs')
+      .set('Idempotency-Key', 'p5-run-lifecycle-by-month-1')
+      .send({ department_id: org.openDepartmentId, year_month: P5_PERIOD_MAY, version_kind: 'audit' })
+    expect(first.status, first.text).toBe(201)
+    const { rows: periods } = await ownerPool().query<{ id: string; status: string }>(
+      `SELECT id, status FROM accounting_period WHERE department_id = $1 AND year_month = $2`,
+      [org.openDepartmentId, P5_PERIOD_MAY],
+    )
+    expect(periods, 'the first run created the department-month row').toHaveLength(1)
+    expect(periods[0]?.status).toBe('open')
+    const run = payrollRunResponseSchema.parse((await agent.get(`/api/payroll/runs/${first.body.run_id}`)).body)
+    expect(run.run.accounting_period_id).toBe(periods[0]?.id)
+
+    // The second run of the same month names the SAME row (never a second period).
+    const second = await agent
+      .post('/api/payroll/runs')
+      .set('Idempotency-Key', 'p5-run-lifecycle-by-month-2')
+      .send({ department_id: org.openDepartmentId, year_month: P5_PERIOD_MAY, version_kind: 'audit' })
+    expect(second.status, second.text).toBe(201)
+    const { rows: again } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM accounting_period WHERE department_id = $1 AND year_month = $2`,
+      [org.openDepartmentId, P5_PERIOD_MAY],
+    )
+    expect(again[0]?.n).toBe('1')
+    // Naming both the id and the month is refused (exactly one way names a month).
+    const both = await agent
+      .post('/api/payroll/runs')
+      .set('Idempotency-Key', 'p5-run-lifecycle-by-month-3')
+      .send({ accounting_period_id: periods[0]?.id, department_id: org.openDepartmentId, year_month: P5_PERIOD_MAY, version_kind: 'audit' })
+    expect(both.status, both.text).toBe(422)
+  })
+
   it('answers 409 on a closed period (RED: route unregistered)', async () => {
     const org = await seedOrgFixture()
     const closed = await seedAccountingPeriodFixture({

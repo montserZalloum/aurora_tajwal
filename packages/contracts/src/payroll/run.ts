@@ -12,17 +12,29 @@ import { payrollRunRowSchema, payslipRowSchema } from './rows.js'
  */
 
 /** `POST /payroll/runs`: `{accounting_period_id | pay_cycle_id, version_kind}` (spec §4). */
+/**
+ * PD-400: a month is named by its `accounting_period_id` OR by `{department_id, year_month}`
+ * — the first run of a department-month CREATES its `accounting_period` row (`open`), so
+ * P-1's «a month with no row is open» and P-2's start agree; a cycle is named by its id.
+ */
 export const startPayrollRunSchema = z
   .strictObject({
     accounting_period_id: id.optional(),
+    department_id: id.optional(),
+    year_month: periodString.optional(),
     pay_cycle_id: id.optional(),
     version_kind: payrollVersionKind,
   })
   .superRefine((body, ctx) => {
-    if ((body.accounting_period_id === undefined) === (body.pay_cycle_id === undefined)) {
+    const byMonth = body.department_id !== undefined || body.year_month !== undefined
+    if (byMonth && (body.department_id === undefined || body.year_month === undefined)) {
+      ctx.addIssue({ code: 'custom', message: 'department_id and year_month name a month together' })
+    }
+    const named = [body.accounting_period_id !== undefined, byMonth, body.pay_cycle_id !== undefined].filter(Boolean).length
+    if (named !== 1) {
       ctx.addIssue({
         code: 'custom',
-        message: 'exactly one of accounting_period_id (a month) or pay_cycle_id (a cycle)',
+        message: 'exactly one of accounting_period_id (a month), department_id + year_month (a month), or pay_cycle_id (a cycle)',
       })
     }
   })

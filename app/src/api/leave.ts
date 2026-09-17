@@ -1,0 +1,330 @@
+import { useContext } from 'react'
+import {
+  QueryClient,
+  QueryClientContext,
+  useMutation,
+  useQuery,
+  type UseMutationResult,
+  type UseQueryResult,
+} from '@tanstack/react-query'
+import type {
+  CreateLeaveBalanceOpeningInput,
+  CreateLeaveRequestInput,
+  CreateLeaveTypeInput,
+  DecideLeaveRequestInput,
+  DocumentKind,
+  LeaveBalanceOpeningResponse,
+  LeaveBalancesResponse,
+  LeaveRequestApproveResponse,
+  LeaveRequestResponse,
+  LeaveRequestsResponse,
+  LeaveTypeResponse,
+  LeaveTypesResponse,
+  PersonDocument,
+  UpdateLeaveTypeInput,
+} from '@tajwal/contracts'
+import { api, type ApiError } from './client'
+
+/**
+ * Hooks over `/leave-types`, `/leave-balances` and `/leave-requests` (phase-5
+ * spec §4; A-7, P-5). The shapes are `packages/contracts/src/payroll/leave.ts`'s
+ * and `rows.ts`'s verbatim — leave days and percentages cross the wire as decimal
+ * STRINGS (INV-5) and are never reparsed here or in a caller.
+ *
+ * Same shape as `./classification.ts` / `./queues.ts`, THE REFERENCE MODULES —
+ * `useAmbientClient` is copied from them verbatim so every hook survives
+ * `app/test/render.test.tsx`'s bare mount (no `<QueryClientProvider>`, and
+ * `enabled: hasProvider` keeps a bare mount from firing any fetch).
+ *
+ * Every list is the CONVENTIONS §4 envelope (`{rows, total_row_count}`); a screen
+ * renders `total_row_count`, never `rows.length` (PD-94).
+ *
+ * Two reads the landing controller does not yet expose are served under
+ * P5-FIX-01 and are targeted here anyway: `GET /leave-types/{id}` (the A-7 tier
+ * editor's single-type read — the landed controller has list/POST/PUT only) and
+ * `GET /leave-requests?person=&as_of=` (P-5's worklist — the landed controller has
+ * POST plus the three decisions only). `LeaveRequestsResponse` is the envelope
+ * CONVENTIONS §4 prescribes for that read; no Zod schema for it exists in
+ * `packages/contracts` yet, so the type lives here and is reported.
+ *
+ * The evidence document rides the PHASE-0 object store: the only HTTP surface
+ * over it is `POST /persons/{id}/documents` (multipart, `packages/contracts`'s
+ * `uploadDocumentSchema` metadata beside the `file` part), which answers a
+ * `PersonDocument` whose `object_key` is the key the approval states in its
+ * `document_key`. `useUploadLeaveDocument` wraps exactly that route through the
+ * shared `client.ts` `postMultipart` (same Idempotency-Key / ApiError handling).
+ */
+
+// ── the provider-less render-smoke-test escape hatch (mirrors ./classification.ts) ──
+
+const FALLBACK_QUERY_CLIENT = new QueryClient({
+  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+})
+
+function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
+  const ctx = useContext(QueryClientContext)
+  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
+}
+
+// ── the contracts' payload shapes, re-exported so the page imports one module ─
+
+export type {
+  CreateLeaveBalanceOpeningInput,
+  CreateLeaveRequestInput,
+  CreateLeaveTypeInput,
+  DecideLeaveRequestInput,
+  DocumentKind,
+  LeaveAccrualRule,
+  LeaveAccrualWindow,
+  LeaveBalanceOpeningResponse,
+  LeaveBalanceRow,
+  LeaveBalancesResponse,
+  LeaveContiguityError,
+  LeaveRequestApproveResponse,
+  LeaveRequestResponse,
+  LeaveRequestRow,
+  LeaveRequestStatus,
+  LeaveRequestsResponse,
+  LeaveTierInput,
+  LeaveTierRow,
+  LeaveTypeResponse,
+  LeaveTypeRow,
+  LeaveTypesResponse,
+  PersonDocument,
+  UpdateLeaveTypeInput,
+} from '@tajwal/contracts'
+
+/**
+ * `GET /leave-requests?person=&as_of=` — P-5's worklist, added under P5-FIX-01.
+ * The list envelope is the contract's `LeaveRequestsResponse` (CONVENTIONS §4).
+ */
+
+// ── query keys ───────────────────────────────────────────────────────────────
+
+const KEYS = {
+  types: () => ['leave', 'types'] as const,
+  type: (id: string | null | undefined) => ['leave', 'type', id ?? null] as const,
+  balances: (person: string | null | undefined, asOf: string | null | undefined) =>
+    ['leave', 'balances', person ?? null, asOf ?? null] as const,
+  requests: (person: string | null | undefined, asOf: string | null | undefined) =>
+    ['leave', 'requests', person ?? null, asOf ?? null] as const,
+  /** The prefix every leave read shares — a write invalidates them together. */
+  all: () => ['leave'] as const,
+}
+
+// ── the reads ────────────────────────────────────────────────────────────────
+
+/** `GET /leave-types` → `{rows, total_row_count}` (spec §4; A-7). */
+export function useLeaveTypes(): UseQueryResult<LeaveTypesResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.types(),
+      queryFn: () => api.get<LeaveTypesResponse>('/leave-types'),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+/**
+ * `GET /leave-types/{id}` → `{leave_type, tiers, window_kind, contiguity_errors}`
+ * (P5-FIX-01; the PUT sibling's schema). A-7's tier editor reads its ladder from
+ * here — the list carries no tiers. No request leaves while no type is chosen.
+ */
+export function useLeaveType(
+  id: string | null | undefined,
+): UseQueryResult<LeaveTypeResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.type(id),
+      queryFn: () => api.get<LeaveTypeResponse>(`/leave-types/${id}`),
+      enabled: hasProvider && !!id,
+    },
+    client,
+  )
+}
+
+/**
+ * `GET /leave-balances?person=&as_of=` → `{rows, total_row_count}` (spec §4; P-5).
+ * Both parameters are required by `leaveBalancesQuerySchema`, so no request leaves
+ * until both are named.
+ */
+export function useLeaveBalances(
+  person: string | null | undefined,
+  asOf: string | null | undefined,
+): UseQueryResult<LeaveBalancesResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const search = new URLSearchParams()
+  if (person) search.set('person', person)
+  if (asOf) search.set('as_of', asOf)
+  const query = search.toString()
+  return useQuery(
+    {
+      queryKey: KEYS.balances(person, asOf),
+      queryFn: () =>
+        api.get<LeaveBalancesResponse>(`/leave-balances${query ? `?${query}` : ''}`),
+      enabled: hasProvider && !!person && !!asOf,
+    },
+    client,
+  )
+}
+
+/** `GET /leave-requests?person=&as_of=` — the worklist (P5-FIX-01). */
+export function useLeaveRequests(
+  person: string | null | undefined,
+  asOf: string | null | undefined,
+): UseQueryResult<LeaveRequestsResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const search = new URLSearchParams()
+  if (person) search.set('person', person)
+  if (asOf) search.set('as_of', asOf)
+  const query = search.toString()
+  return useQuery(
+    {
+      queryKey: KEYS.requests(person, asOf),
+      queryFn: () =>
+        api.get<LeaveRequestsResponse>(`/leave-requests${query ? `?${query}` : ''}`),
+      enabled: hasProvider && !!person && !!asOf,
+    },
+    client,
+  )
+}
+
+// ── the writes ───────────────────────────────────────────────────────────────
+
+/** `POST /leave-types` (`createLeaveTypeSchema`) → the saved type, tiers and window. */
+export function useCreateLeaveType(): UseMutationResult<
+  LeaveTypeResponse,
+  ApiError,
+  CreateLeaveTypeInput
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: CreateLeaveTypeInput) =>
+        api.post<LeaveTypeResponse>('/leave-types', body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.all() })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `PUT /leave-types/{id}` (`updateLeaveTypeSchema`: the full type minus the
+ * immutable code, its ladder and its window) → the saved type. A save is one
+ * transaction; the server replaces the ladder as a set and answers 422 with
+ * `details.errors[]` when a condition's days are not contiguous.
+ */
+export function useUpdateLeaveType(): UseMutationResult<
+  LeaveTypeResponse,
+  ApiError,
+  { id: string; body: UpdateLeaveTypeInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: UpdateLeaveTypeInput }) =>
+        api.put<LeaveTypeResponse>(`/leave-types/${id}`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.all() })
+      },
+    },
+    client,
+  )
+}
+
+/** `POST /leave-balances/opening` (`createLeaveBalanceOpeningSchema`) — phase 8. */
+export function useCreateLeaveBalanceOpening(): UseMutationResult<
+  LeaveBalanceOpeningResponse,
+  ApiError,
+  CreateLeaveBalanceOpeningInput
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: CreateLeaveBalanceOpeningInput) =>
+        api.post<LeaveBalanceOpeningResponse>('/leave-balances/opening', body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.all() })
+      },
+    },
+    client,
+  )
+}
+
+/** `POST /leave-requests` (`createLeaveRequestSchema`) → the created request. */
+export function useCreateLeaveRequest(): UseMutationResult<
+  LeaveRequestResponse,
+  ApiError,
+  CreateLeaveRequestInput
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: CreateLeaveRequestInput) =>
+        api.post<LeaveRequestResponse>('/leave-requests', body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.all() })
+      },
+    },
+    client,
+  )
+}
+
+/** The three decisions share one route shape and one body (`decideLeaveRequestSchema`). */
+export type LeaveDecision = 'approve' | 'reject' | 'cancel'
+
+/**
+ * `POST /leave-requests/{id}/approve | reject | cancel`
+ * (`decideLeaveRequestSchema`: `{note, document_key, condition_kind}`) → the
+ * request, the tier applied PER DAY and the cap-at-balance flag. PD-372: an
+ * approval STATES the `condition_kind` its evidence supports; an evidence-requiring
+ * condition with no `document_key` is a 422 that the screen renders verbatim.
+ */
+export function useDecideLeaveRequest(): UseMutationResult<
+  LeaveRequestApproveResponse,
+  ApiError,
+  { id: string; decision: LeaveDecision; body: DecideLeaveRequestInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, decision, body }: { id: string; decision: LeaveDecision; body: DecideLeaveRequestInput }) =>
+        api.post<LeaveRequestApproveResponse>(`/leave-requests/${id}/${decision}`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.all() })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * The evidence document: `POST /persons/{id}/documents` — multipart over the
+ * PHASE-0 object store (`FileInterceptor('file')`, `uploadDocumentSchema`'s `kind`
+ * beside it), answering the `PersonDocument` row whose `object_key` the approval
+ * then states. This is the landed phase-0 upload surface; a leave-specific one
+ * does not exist. The key is the SERVER's; the screen never guesses it.
+ */
+export function useUploadLeaveDocument(): UseMutationResult<
+  PersonDocument,
+  ApiError,
+  { personId: string; file: File; kind?: DocumentKind }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ personId, file, kind }: { personId: string; file: File; kind?: DocumentKind }) => {
+        const form = new FormData()
+        form.append('file', file)
+        form.append('kind', kind ?? 'other')
+        return api.postMultipart<PersonDocument>(`/persons/${personId}/documents`, form)
+      },
+    },
+    client,
+  )
+}

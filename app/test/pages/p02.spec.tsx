@@ -217,6 +217,25 @@ afterEach(() => {
 })
 
 function serveP2(start: Reply = { status: 202, body: START_RESPONSE }) {
+  // PD-400: the picker reads the P-1 matrix; this row already has its period id.
+  serve('GET', /^\/api\/payroll\/periods(\?.*)?$/, {
+    body: {
+      rows: [
+        {
+          accounting_period_id: PERIOD_ID,
+          department_id: '01DEPT0000000000000P02001',
+          year_month: '2026-05',
+          status: 'open',
+          blocking: [],
+          target_day: null,
+          days_late: 0,
+          alert: false,
+        },
+      ],
+      total_row_count: 1,
+    },
+  })
+  serve('GET', /^\/api\/sites(\?.*)?$/, { body: { rows: [], total_row_count: 0 } })
   serve('POST', /^\/api\/payroll\/runs$/, start)
   serve('GET', new RegExp(`^/api/payroll/runs/${RUN_ID}$`), () => {
     runPolls += 1
@@ -262,10 +281,23 @@ async function startRun() {
     }, { timeout: 1200 })
     fireEvent.change(select, { target: { value: 'audit' } })
 
-    const action = screen
-      .queryAllByRole('button')
-      .find((button) => /احتساب الرواتب|تشغيل|بدء/.test(button.textContent ?? ''))
-    if (action) fireEvent.click(action)
+    // PD-400: the start needs a picked department × month from the served matrix; wait
+    // for the picker to offer the served row before pressing the action.
+    await waitFor(() => {
+      const picker = [...document.querySelectorAll('select')].find((candidate) =>
+        [...candidate.options].some((option) => option.value.includes('|2026-05')),
+      )
+      if (!picker) throw new Error('no department × month picker yet')
+    }, { timeout: 1200 })
+
+    const action = await waitFor(() => {
+      const found = screen
+        .queryAllByRole('button')
+        .find((button) => /احتساب الرواتب|تشغيل|بدء/.test(button.textContent ?? ''))
+      if (!found || (found as HTMLButtonElement).disabled) throw new Error('the start action is not ready')
+      return found
+    }, { timeout: 1200 })
+    fireEvent.click(action)
   } catch {
     // The case's own assertion is the red.
   }
@@ -286,8 +318,9 @@ describe('P-2 starts a run and polls its progress', () => {
       ).toBeGreaterThan(0),
     )
     const body = JSON.parse(String(callsTo('POST', /^\/api\/payroll\/runs$/)[0].init.body ?? '{}')) as Record<string, unknown>
-    expect(typeof body.accounting_period_id, 'the start body names no accounting_period_id').toBe('string')
-    expect(String(body.accounting_period_id).length).toBeGreaterThan(0)
+    // PD-400: the picked matrix row carries its period id, so the start names it (a row
+    // with none would name {department_id, year_month} and the first run creates it).
+    expect(body.accounting_period_id, 'the start body names the picked period').toBe(PERIOD_ID)
     expect(
       PAYROLL_VERSION_KINDS as readonly string[],
       'the start body carries a version_kind outside the closed enum',

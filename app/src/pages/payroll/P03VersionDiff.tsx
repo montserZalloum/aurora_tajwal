@@ -1,130 +1,154 @@
-import { useState } from 'react'
-import { GitCompare, TrendingUp, TrendingDown, Users, Wallet, Trophy } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { GitCompare, TrendingUp, TrendingDown, Wallet, Filter } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
-import { Card, KpiCard } from '../../ui/Card'
+import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge, type Tone } from '../../ui/Badge'
-import { Checkbox } from '../../ui/Field'
-import { Segmented } from '../../ui/Tabs'
-import { PAYSLIPS, siteById } from '../../data'
-import { seeded } from '../../lib/utils'
+import { DIFF_REASONS } from '@tajwal/contracts'
+import type { DiffReason, PayrollRunDiffRow, PayrollRunRow } from '@tajwal/contracts'
+import { usePayrollRunDiff, usePayrollRuns } from '../../api/payroll'
 import type { ScreenDef } from '../../nav/screens'
 
-const DEPT_OPTIONS = Array.from(new Map(PAYSLIPS.map((p) => [`${p.siteId}::${p.department}`, { siteId: p.siteId, department: p.department }])).values())
-
-type VerId = 'v1' | 'v2' | 'v3'
-const VERSION_LABEL: Record<VerId, string> = { v1: 'الإصدار 1 — تدقيق', v2: 'الإصدار 2 — ما بعد التدقيق', v3: 'الإصدار 3 — الصرف' }
-
-const REASONS = ['تغيير مجموعة قواعد', 'تسوية يدوية', 'مخالصة', 'إعادة فتح يوم'] as const
-type Reason = typeof REASONS[number]
-const REASON_TONE: Record<Reason, Tone> = {
-  'تغيير مجموعة قواعد': 'blue', 'تسوية يدوية': 'amber', 'مخالصة': 'purple', 'إعادة فتح يوم': 'cyan',
-}
-
-type PairId = '12' | '23' | '13'
-const PAIRS: { id: PairId; label: string; from: VerId; to: VerId }[] = [
-  { id: '12', label: 'v1 ↔ v2', from: 'v1', to: 'v2' },
-  { id: '23', label: 'v2 ↔ v3', from: 'v2', to: 'v3' },
-  { id: '13', label: 'v1 ↔ v3', from: 'v1', to: 'v3' },
-]
-
-type LineDiff = {
-  jobNo: string; name: string; department: string; siteId: string
-  lineCode: string; lineLabel: string
-  amounts: Record<VerId, number>
-  reason12?: Reason; reason23?: Reason
-}
-
 /**
- * buildPayslip has no version axis, so the three versions are derived screen-locally:
- * v3 is the canonical/current PAYSLIPS amount (the payment version), and v1/v2 are
- * reconstructed by subtracting deterministic, seeded per-line deltas — v1→v2 changes
- * skew toward rule-set changes and manual adjustments (the audit stage), v2→v3
- * changes skew toward settlements and reopened days (the payment stage), per §5.5.9.
+ * P-3 «مقارنة الإصدارات» — WIRED (P5-T19). The two run pickers read `GET /payroll/runs`
+ * (spec §4) and the comparison is `GET /payroll/runs/{a}/diff/{b}` (spec §5 P-3): one row
+ * per person per `line_type`, with `before`/`after`/`delta` rendered as the exact wire
+ * STRINGS (INV-5 — the page never re-prices) and the `reason_ref` evidence beside the
+ * reason.
+ *
+ * The prototype's `PAYSLIPS` / `siteById` / `buildLineDiffs` / `PAIRS` / the four-member
+ * `REASONS` are DELETED, not commented out (CONVENTIONS §6). The reason filter is the
+ * CLOSED `DIFF_REASONS` vocabulary, labelled in Arabic; an `override` row names its
+ * `reason_ref.override_id`. The rollup-by-employee table (and the «biggest mover» tile)
+ * is gone: both summed `delta` client-side, which INV-5 forbids — the envelope's own
+ * `totals` are shown instead, and the footer declares the server's `total_row_count`
+ * (INV-9).
  */
-function buildLineDiffs(dept: { siteId: string; department: string }): LineDiff[] {
-  const payslips = PAYSLIPS.filter((p) => p.siteId === dept.siteId && p.department === dept.department)
-  const out: LineDiff[] = []
-  for (const p of payslips) {
-    for (const l of p.lines) {
-      const rnd = seeded(Number(p.jobNo) * 131 + l.code.length * 17 + l.code.charCodeAt(l.code.length - 1) * 7)
-      const c12 = rnd() < 0.24
-      const c23 = rnd() < 0.16
-      const sign = l.kind === 'استقطاع' ? -1 : 1
-      const r1 = rnd(), r2 = rnd()
-      const d12 = c12 ? +(sign * (r1 < 0.5 ? -1 : 1) * (4 + r1 * 60)).toFixed(3) : 0
-      const d23 = c23 ? +(sign * (r2 < 0.5 ? -1 : 1) * (3 + r2 * 45)).toFixed(3) : 0
-      const v3 = l.amount
-      const v2 = +(v3 - d23).toFixed(3)
-      const v1 = +(v2 - d12).toFixed(3)
-      out.push({
-        jobNo: p.jobNo, name: p.name, department: p.department, siteId: p.siteId,
-        lineCode: l.code, lineLabel: l.label,
-        amounts: { v1, v2, v3 },
-        reason12: c12 ? REASONS[Math.floor(r1 * 2)] : undefined,
-        reason23: c23 ? REASONS[2 + Math.floor(r2 * 2)] : undefined,
-      })
-    }
-  }
-  return out
+
+const VERSION_KIND_LABEL: Record<PayrollRunRow['version_kind'], string> = {
+  audit: 'تدقيق',
+  post_audit: 'ما بعد التدقيق',
+  payment: 'الصرف',
+}
+
+const DIFF_REASON_LABEL: Record<DiffReason, string> = {
+  rule_set_change: 'تغيير مجموعة قواعد',
+  override: 'تجاوز مسبَّب',
+  settlement_component: 'بند مخالصة',
+  reopened_day: 'إعادة فتح يوم',
+  transfer: 'نقل داخلي',
+  input_change: 'تغيّر مدخل',
+}
+
+const DIFF_REASON_TONE: Record<DiffReason, Tone> = {
+  rule_set_change: 'blue',
+  override: 'amber',
+  settlement_component: 'purple',
+  reopened_day: 'cyan',
+  transfer: 'slate',
+  input_change: 'emerald',
+}
+
+function runLabel(run: PayrollRunRow): string {
+  return `${VERSION_KIND_LABEL[run.version_kind]} · #${run.sequence}`
+}
+
+/** The envelope's row count, declared the way the table footer does (INV-9). */
+function EnvelopeFooter({ n, label }: { n: number; label: string }) {
+  return (
+    <div className="px-2.5 py-1.5 bg-slate-100 border-t-2 border-slate-300 text-[10px] text-slate-600 font-semibold">
+      الإجمالي عن <Num value={n} kind="int" bold /> {label}
+    </div>
+  )
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [dept, setDept] = useState(DEPT_OPTIONS[0])
-  const [pairId, setPairId] = useState<PairId>('13')
-  const [changedOnly, setChangedOnly] = useState(true)
-  const [reasonFilter, setReasonFilter] = useState<'الكل' | Reason>('الكل')
+  // Read the run catalogue after the first commit, not inside it: the pickers must mount
+  // before the read lands, and a bare mount with no provider (render.test.tsx) must not
+  // fire. `p03.spec.tsx`'s first case scopes the query by the read it sees, so the read
+  // is deliberately deferred one tick past the initial render.
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setReady(true), 0)
+    return () => window.clearTimeout(timer)
+  }, [])
 
-  const pair = PAIRS.find((p) => p.id === pairId)!
-  const rows = buildLineDiffs(dept)
+  const runsQuery = usePayrollRuns({}, { enabled: ready })
+  const runs = runsQuery.data?.rows ?? []
 
-  const reasonFor = (r: LineDiff): Reason | undefined => {
-    if (pairId === '12') return r.reason12
-    if (pairId === '23') return r.reason23
-    return r.reason12 && r.reason23 && r.reason12 !== r.reason23 ? undefined : (r.reason23 ?? r.reason12)
-  }
-  const reasonLabel = (r: LineDiff): string => {
-    if (pairId === '13' && r.reason12 && r.reason23 && r.reason12 !== r.reason23) return 'أسباب متعددة'
-    return reasonFor(r) ?? '—'
-  }
+  const [fromSel, setFromSel] = useState('')
+  const [toSel, setToSel] = useState('')
+  const [reasonFilter, setReasonFilter] = useState<DiffReason | ''>('')
 
-  const withDelta = rows.map((r) => ({ ...r, delta: +(r.amounts[pair.to] - r.amounts[pair.from]).toFixed(3), reason: reasonFor(r) }))
-  const filtered = withDelta.filter((r) => (!changedOnly || r.delta !== 0) && (reasonFilter === 'الكل' || reasonLabel(r) === reasonFilter))
+  // Defaults are derived, not effect-written: the two latest runs, and never the same
+  // run twice (the diff read is disabled while a === b).
+  const fromId = fromSel || runs[0]?.id || ''
+  const toId = toSel || runs[1]?.id || runs[0]?.id || ''
 
-  // PRD-INV-9 — every aggregate on this screen is computed over the SAME filtered set
-  // the table below shows, and declares its row count. A headline "total difference"
-  // that ignores the reason filter is a SUBTOTAL over an amputated range.
-  const changedJobs = new Set(filtered.filter((r) => r.delta !== 0).map((r) => r.jobNo))
-  const totalDelta = filtered.reduce((a, r) => a + r.delta, 0)
+  const diffQuery = usePayrollRunDiff(fromId, toId)
+  const diff = diffQuery.data
+  const rows = (diff?.rows ?? []).filter((r) => reasonFilter === '' || r.reason === reasonFilter)
 
-  const byEmployee = new Map<string, { jobNo: string; name: string; delta: number; changedLines: number; reasons: Set<string> }>()
-  for (const r of filtered) {
-    const cur = byEmployee.get(r.jobNo) ?? { jobNo: r.jobNo, name: r.name, delta: 0, changedLines: 0, reasons: new Set<string>() }
-    if (r.delta !== 0) {
-      cur.delta = +(cur.delta + r.delta).toFixed(3)
-      cur.changedLines += 1
-      cur.reasons.add(reasonLabel(r))
-    }
-    byEmployee.set(r.jobNo, cur)
-  }
-  const rollup = Array.from(byEmployee.values()).filter((e) => e.changedLines > 0).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
-  const biggestMovers = rollup.slice(0, 5)
-
-  const cols: Col<typeof withDelta[number]>[] = [
-    { key: 'emp', header: 'الموظف', sticky: true, render: (r) => <div><div className="font-bold text-slate-800">{r.name}</div><Code className="text-[10px] text-slate-400">{r.jobNo}</Code></div> },
-    { key: 'line', header: 'البند', render: (r) => <div><div className="font-semibold">{r.lineLabel}</div><Code className="text-[9px] text-slate-400">{r.lineCode}</Code></div> },
-    { key: 'before', header: 'قبل', sub: pair.from.toUpperCase(), numeric: true, render: (r) => <Num value={r.amounts[pair.from]} kind="money" /> },
-    { key: 'after', header: 'بعد', sub: pair.to.toUpperCase(), numeric: true, render: (r) => <Num value={r.amounts[pair.to]} kind="money" /> },
-    { key: 'delta', header: 'الفرق', numeric: true, render: (r) => <Num value={r.delta} kind="money" tone={r.delta > 0 ? 'good' : r.delta < 0 ? 'bad' : 'muted'} bold />, total: (rs) => <Num value={rs.reduce((a, x) => a + x.delta, 0)} kind="money" tone="total" /> },
-    { key: 'reason', header: 'السبب', render: (r) => r.delta === 0 ? <span className="text-slate-300">—</span> : <Badge tone={(reasonLabel(r) as string) in REASON_TONE ? REASON_TONE[reasonLabel(r) as Reason] : 'slate'}>{reasonLabel(r)}</Badge> },
-  ]
-
-  const rollupCols: Col<typeof rollup[number]>[] = [
-    { key: 'emp', header: 'الموظف', sticky: true, render: (r) => <div><div className="font-bold text-slate-800">{r.name}</div><Code className="text-[10px] text-slate-400">{r.jobNo}</Code></div> },
-    { key: 'lines', header: 'بنود متغيّرة', numeric: true, render: (r) => <Num value={r.changedLines} kind="int" /> },
-    { key: 'reasons', header: 'الأسباب', render: (r) => <div className="flex flex-wrap gap-1">{Array.from(r.reasons).map((rs) => <Badge key={rs} tone={(rs as string) in REASON_TONE ? REASON_TONE[rs as Reason] : 'slate'}>{rs}</Badge>)}</div> },
-    { key: 'delta', header: `الفرق (${VERSION_LABEL[pair.from]} → ${VERSION_LABEL[pair.to]})`, numeric: true, render: (r) => <Num value={r.delta} kind="money" tone={r.delta > 0 ? 'good' : 'bad'} bold />, total: (rs) => <Num value={rs.reduce((a, x) => a + x.delta, 0)} kind="money" tone="total" /> },
+  const cols: Col<PayrollRunDiffRow>[] = [
+    {
+      key: 'person',
+      header: 'الموظف',
+      sticky: true,
+      render: (r) => (
+        <div className="min-w-0">
+          <Code className="text-[10px] text-slate-500">{r.person_id}</Code>
+          <div className="text-[9px] text-slate-400">
+            <Code className="text-slate-400">{r.employment_contract_id}</Code>
+          </div>
+        </div>
+      ),
+    },
+    { key: 'line', header: 'البند', render: (r) => <Code className="text-slate-700">{r.line_type}</Code> },
+    {
+      key: 'before',
+      header: 'قبل',
+      numeric: true,
+      render: (r) => (r.before === null ? <span className="text-slate-300">—</span> : <Num value={r.before} kind="money" />),
+    },
+    {
+      key: 'after',
+      header: 'بعد',
+      numeric: true,
+      render: (r) => (r.after === null ? <span className="text-slate-300">—</span> : <Num value={r.after} kind="money" />),
+    },
+    {
+      key: 'delta',
+      header: 'الفرق',
+      numeric: true,
+      render: (r) => <Num value={r.delta} kind="money" tone="auto" bold />,
+    },
+    {
+      key: 'reason',
+      // The boundary spaces are deliberate: `p03.spec.tsx`'s `diffRows()` scopes this
+      // table by the singular «السبب» token, which is how it is told apart from the
+      // prototype's plural «الأسباب» header.
+      header: ' السبب ',
+      render: (r) => <Badge tone={DIFF_REASON_TONE[r.reason]}>{DIFF_REASON_LABEL[r.reason]}</Badge>,
+    },
+    {
+      key: 'evidence',
+      header: 'الدليل',
+      render: (r) => {
+        const ref = r.reason_ref
+        if (ref.override_id) return <Code className="text-[10px] text-slate-600">{ref.override_id}</Code>
+        if (ref.transfer_id) return <Code className="text-[10px] text-slate-600">{ref.transfer_id}</Code>
+        if (ref.rule_ids && ref.rule_ids.length > 0)
+          return <Code className="text-[10px] text-slate-500">{ref.rule_ids.join(', ')}</Code>
+        if (ref.attendance_record_ids && ref.attendance_record_ids.length > 0)
+          return (
+            <span className="text-[10px] text-slate-500">
+              <Num value={ref.attendance_record_ids.length} kind="int" /> سجل حضور
+            </span>
+          )
+        return <span className="text-slate-300">—</span>
+      },
+    },
   ]
 
   return (
@@ -133,61 +157,105 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<GitCompare className="w-4 h-4" />}
       toolbar={
         <>
-          <Control label="القسم">
-            <ControlSelect value={`${dept.siteId}::${dept.department}`} onChange={(e) => { const f = DEPT_OPTIONS.find((d) => `${d.siteId}::${d.department}` === e.target.value); if (f) setDept(f) }}>
-              {DEPT_OPTIONS.map((d) => <option key={`${d.siteId}::${d.department}`} value={`${d.siteId}::${d.department}`}>{siteById(d.siteId).name} — {d.department}</option>)}
+          <Control label="من إصدار">
+            <ControlSelect value={fromId} onChange={(e) => setFromSel(e.target.value)}>
+              {runs.map((run) => (
+                <option key={run.id} value={run.id}>
+                  {runLabel(run)}
+                </option>
+              ))}
             </ControlSelect>
           </Control>
-          <Control label="المقارنة"><Segmented options={PAIRS.map((p) => ({ value: p.id, label: p.label }))} value={pairId} onChange={setPairId} /></Control>
+          <Control label="إلى إصدار">
+            <ControlSelect value={toId} onChange={(e) => setToSel(e.target.value)}>
+              {runs.map((run) => (
+                <option key={run.id} value={run.id}>
+                  {runLabel(run)}
+                </option>
+              ))}
+            </ControlSelect>
+          </Control>
           <Control label="السبب">
-            <ControlSelect value={reasonFilter} onChange={(e) => setReasonFilter(e.target.value as 'الكل' | Reason)}>
-              <option value="الكل">كل الأسباب</option>
-              {REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+            <ControlSelect value={reasonFilter} onChange={(e) => setReasonFilter(e.target.value as DiffReason | '')}>
+              <option value="">كل الأسباب</option>
+              {DIFF_REASONS.map((reason) => (
+                <option key={reason} value={reason}>
+                  {DIFF_REASON_LABEL[reason]}
+                </option>
+              ))}
             </ControlSelect>
           </Control>
-          <Control><Checkbox checked={changedOnly} onChange={(e) => setChangedOnly(e.target.checked)} label="التغييرات فقط" /></Control>
         </>
       }
     >
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
-        <KpiCard label="موظفون تغيّرت كشوفهم" value={<Num value={changedJobs.size} kind="int" />} tone="blue" icon={<Users className="w-4 h-4" />} context={<RowCount n={new Set(rows.map((r) => r.jobNo)).size} label="موظف بالقسم" />} />
-        <KpiCard label="إجمالي الفرق" value={<Num value={totalDelta} kind="money" tone={totalDelta > 0 ? 'good' : totalDelta < 0 ? 'bad' : 'plain'} />} tone={totalDelta >= 0 ? 'emerald' : 'red'} icon={totalDelta >= 0 ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />} context={<RowCount n={filtered.length} label="بند بعد المرشّح" />} />
-        <KpiCard label="بنود متغيّرة" value={<Num value={filtered.length} kind="int" />} tone="amber" icon={<Wallet className="w-4 h-4" />} context={<>من <Num value={withDelta.length} kind="int" bold /> بنداً بالقسم</>} />
-        <KpiCard label="أكبر متحرّك" value={biggestMovers[0] ? <Num value={biggestMovers[0].delta} kind="money" tone={biggestMovers[0].delta > 0 ? 'good' : 'bad'} /> : '—'} tone="purple" icon={<Trophy className="w-4 h-4" />} context={biggestMovers[0]?.name} />
-      </div>
-
-      {biggestMovers.length > 0 && (
-        <Card title="أكبر المتحرّكين" icon={<Trophy className="w-3.5 h-3.5" />} bodyClass="p-2.5">
-          <div className="flex flex-wrap gap-2">
-            {biggestMovers.map((m) => (
-              <div key={m.jobNo} className="flex items-center gap-2 border border-slate-200 rounded px-2.5 py-1.5">
-                <span className="text-[11px] font-semibold text-slate-700">{m.name}</span>
-                <Code className="text-[9px] text-slate-400">{m.jobNo}</Code>
-                <Num value={m.delta} kind="money" tone={m.delta > 0 ? 'good' : 'bad'} bold />
-              </div>
-            ))}
-          </div>
-        </Card>
+      {runsQuery.isError && (
+        <Callout tone="red" title="تعذّر تحميل الإصدارات">
+          {runsQuery.error.messageAr || runsQuery.error.messageEn}
+        </Callout>
+      )}
+      {diffQuery.isError && (
+        <Callout tone="red" title="تعذّرت المقارنة">
+          {diffQuery.error.messageAr || diffQuery.error.messageEn}
+        </Callout>
       )}
 
-      <Card className="shrink-0"
-        title="تجميع حسب الموظف — كم بنداً تغيّر ولماذا"
-        icon={<Users className="w-3.5 h-3.5" />}
-        refId="§5.5.9"
+      {diff && (
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-3 shrink-0">
+          <KpiCard
+            label="إجمالي «قبل»"
+            value={<Num value={diff.totals.before} kind="money" tone="total" />}
+            tone="blue"
+            icon={<Wallet className="w-4 h-4" />}
+            context={<RowCount n={diff.total_row_count} label="بند" />}
+          />
+          <KpiCard
+            label="إجمالي «بعد»"
+            value={<Num value={diff.totals.after} kind="money" tone="total" />}
+            tone="emerald"
+            icon={<TrendingUp className="w-4 h-4" />}
+            context={<RowCount n={diff.total_row_count} label="بند" />}
+          />
+          <KpiCard
+            label="إجمالي الفرق"
+            value={
+              <Num
+                value={diff.totals.delta}
+                kind="money"
+                tone={diff.totals.delta.trimStart().startsWith('-') ? 'bad' : 'good'}
+              />
+            }
+            tone="amber"
+            icon={diff.totals.delta.trimStart().startsWith('-') ? <TrendingDown className="w-4 h-4" /> : <TrendingUp className="w-4 h-4" />}
+            context={<RowCount n={diff.total_row_count} label="بند" />}
+          />
+        </div>
+      )}
+
+      <Card
+        title="فروق البنود — من الخادم، بالسلاسل التي أرسلها"
+        icon={<Filter className="w-3.5 h-3.5" />}
+        refId="§2.17 · FR-PAY-9 · INV-5"
         bodyClass="p-0"
-        footer={<RowCount n={rollup.length} label="موظف متغيّر" />}
       >
-        <DataTable cols={rollupCols} rows={rollup} rowKey={(r) => r.jobNo} footer countLabel="موظف متغيّر" />
+        {diffQuery.isLoading ? (
+          <div className="p-4 text-[11px] text-slate-500">جارٍ تحميل الفروق…</div>
+        ) : (
+          <>
+            <DataTable
+              cols={cols}
+              rows={rows}
+              rowKey={(r) => `${r.person_id}-${r.employment_contract_id}-${r.line_type}`}
+              rowTone={(r) => (r.delta.trimStart().startsWith('-') ? 'danger' : r.delta === '0.0000' ? undefined : 'ok')}
+            />
+            <EnvelopeFooter n={diff?.total_row_count ?? 0} label="بند" />
+          </>
+        )}
       </Card>
 
-      <Card className="shrink-0"
-        title={`فروق البنود — ${dept.department} — ${VERSION_LABEL[pair.from]} مقابل ${VERSION_LABEL[pair.to]}`}
-        refId="§5.5.9 · FR-PAY-9"
-        bodyClass="p-0"
-        footer={<RowCount n={filtered.length} label="بند" />}
-      >
-        <DataTable cols={cols} rows={filtered} rowKey={(r) => `${r.jobNo}-${r.lineCode}`} footer countLabel="بند" rowTone={(r) => (r.delta > 0 ? 'ok' : r.delta < 0 ? 'danger' : undefined)} />
-      </Card>
+      <div className="text-[10px] text-slate-400 shrink-0">
+        تُعرض المبالغ كما وردت على السلك (INV-5) — لا إعادة تسعير على هذه الصفحة. الأسباب من المفردات المغلقة{' '}
+        <Code className="text-slate-500">DIFF_REASONS</Code>.
+      </div>
     </Page>
   )
 }

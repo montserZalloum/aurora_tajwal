@@ -124,6 +124,7 @@ export function createPeriodMatrixQuery(): PeriodMatrixQuery {
             if (entry) blockingRows.push({ kind, owner_role: entry.owner, count: entry.count })
           }
           rows.push({
+            accounting_period_id: period?.id ?? null,
             department_id: departmentId,
             year_month: month,
             status,
