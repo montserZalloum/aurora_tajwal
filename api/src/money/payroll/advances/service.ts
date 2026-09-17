@@ -6,6 +6,8 @@ import {
   voucherAdvanceSchema,
   type AdvanceInstallmentInput,
   type AdvanceInstallmentsResponse,
+  type AdvanceListQuery,
+  type AdvanceListResponse,
   type AdvanceResponse,
   type ApproveAdvanceInput,
   type CreateAdvanceInput,
@@ -384,6 +386,39 @@ export function createAdvanceService(): AdvanceService {
         rows: ordered.map(mapInstallmentRow),
         total_row_count: ordered.length,
       }
+    },
+
+    /**
+     * P5-FIX-01 — `GET /advances?cycle=&person=` (PD-94): the scoped advance list, both
+     * filters optional, ordered `created_at DESC, id`. `scoped()` appends its predicate at
+     * the END of the text, so the ORDER BY is appended AFTER it, never before.
+     */
+    async list(ctx: ScopeContext, query: AdvanceListQuery): Promise<AdvanceListResponse> {
+      const conditions: string[] = []
+      const values: unknown[] = []
+      if (query.cycle !== undefined) {
+        values.push(query.cycle)
+        conditions.push(`pay_cycle_id = $${values.length}`)
+      }
+      if (query.person !== undefined) {
+        values.push(query.person)
+        conditions.push(`person_id = $${values.length}`)
+      }
+      const scopedQuery = scoped(
+        {
+          text: `SELECT ${ADVANCE_COLUMNS} FROM advance${
+            conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''
+          }`,
+          values,
+        },
+        ctx,
+        { legal_entity: 'legal_entity_id' },
+      )
+      const { rows } = await appPool().query<AdvanceDbRow>(
+        `${scopedQuery.text} ORDER BY created_at DESC, id`,
+        scopedQuery.values,
+      )
+      return { rows: rows.map(mapAdvanceRow), total_row_count: rows.length }
     },
 
     async repaymentLines(

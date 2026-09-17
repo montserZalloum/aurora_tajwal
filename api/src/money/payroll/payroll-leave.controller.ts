@@ -5,6 +5,7 @@ import {
   createLeaveTypeSchema,
   decideLeaveRequestSchema,
   leaveBalancesQuerySchema,
+  leaveRequestsQuerySchema,
   updateLeaveTypeSchema,
   type CreateLeaveBalanceOpeningInput,
   type CreateLeaveRequestInput,
@@ -14,6 +15,8 @@ import {
   type LeaveBalancesResponse,
   type LeaveRequestApproveResponse,
   type LeaveRequestResponse,
+  type LeaveRequestsQuery,
+  type LeaveRequestsResponse,
   type LeaveTypeResponse,
   type LeaveTypesResponse,
   type UpdateLeaveTypeInput,
@@ -73,6 +76,13 @@ export class LeaveTypeController {
     return await createLeaveTypeService().list(requestScope(req))
   }
 
+  /** P5-FIX-01 — `GET /leave-types/{id}` (PD-94): the type with its tiers and window. */
+  @RequirePermission('payroll.leave.read')
+  @Get(':id')
+  async get(@Param('id') id: string, @Req() req: HttpRequest): Promise<LeaveTypeResponse> {
+    return await notFoundOn404(() => createLeaveTypeService().get(requestScope(req), id))
+  }
+
   @RequirePermission('payroll.leave.manage_types')
   @Post()
   async create(
@@ -119,6 +129,16 @@ export class LeaveBalanceController {
 
 @Controller('leave-requests')
 export class LeaveRequestController {
+  /** P5-FIX-01 — `GET /leave-requests?person=&as_of=` (PD-94), the P-5 request list. */
+  @RequirePermission('payroll.leave.read')
+  @Get()
+  async list(
+    @Query(zodBody(leaveRequestsQuerySchema)) query: LeaveRequestsQuery,
+    @Req() req: HttpRequest,
+  ): Promise<LeaveRequestsResponse> {
+    return await createLeaveRequestService().list(requestScope(req), query)
+  }
+
   @RequirePermission('payroll.leave.request')
   @Post()
   async create(

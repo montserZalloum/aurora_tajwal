@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { id, moneyString, reasonText } from '../common.js'
+import { id, moneyString, periodString, reasonText } from '../common.js'
 import { payslipLineType, transferKind } from './enums.js'
 import { internalTransferRowSchema } from './rows.js'
 
@@ -59,6 +59,22 @@ export const internalTransferResponseSchema = z.strictObject({
   transfer: internalTransferRowSchema,
 })
 export type InternalTransferResponse = z.infer<typeof internalTransferResponseSchema>
+
+/**
+ * `GET /internal-transfers?person=&period=` — P-13's transfer LIST (PD-94). `period`
+ * matches the ref's own `period` key or the source/target payslip's `period_ref`.
+ */
+export const internalTransfersQuerySchema = z.strictObject({
+  person: id.optional(),
+  period: periodString.optional(),
+})
+export type InternalTransfersQuery = z.infer<typeof internalTransfersQuerySchema>
+
+export const internalTransfersResponseSchema = z.strictObject({
+  rows: z.array(internalTransferRowSchema),
+  total_row_count: z.int().nonnegative(),
+})
+export type InternalTransfersResponse = z.infer<typeof internalTransfersResponseSchema>
 
 /** `POST /internal-transfers/{id}/void` — reverses both lines, so it needs a reason. */
 export const voidInternalTransferSchema = z.strictObject({ reason: reasonText })

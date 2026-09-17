@@ -1,9 +1,12 @@
-import { Body, Controller, NotFoundException, Param, Post, Put, Req } from '@nestjs/common'
+import { Body, Controller, Get, NotFoundException, Param, Post, Put, Query, Req } from '@nestjs/common'
 import {
   createSettlementComponentInputSchema,
+  settlementComponentsListQuerySchema,
   updateSettlementComponentInputSchema,
   DomainError,
   type CreateSettlementComponentInput,
+  type SettlementComponentsListQuery,
+  type SettlementComponentsListResponse,
   type UpdateSettlementComponentInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
@@ -27,6 +30,21 @@ import type { SettlementComponentWriteContext } from './allowances/components.se
  */
 @Controller('settlement-components')
 export class PayrollComponentController {
+  /**
+   * P5-FIX-01 — `GET /settlement-components?person=&period=` (PD-94). Guarded by
+   * `payroll.settlement_component.write`: the authz matrix has NO `…component.read`
+   * code and the task forbids inventing one, so the module's existing read door is
+   * the write code that already gates every component route.
+   */
+  @RequirePermission('payroll.settlement_component.write')
+  @Get()
+  async list(
+    @Query(zodBody(settlementComponentsListQuerySchema)) query: SettlementComponentsListQuery,
+    @Req() request: HttpRequest,
+  ): Promise<SettlementComponentsListResponse> {
+    return createSettlementComponentService().list(requestScope(request), query)
+  }
+
   @RequirePermission('payroll.settlement_component.write')
   @Post()
   async create(

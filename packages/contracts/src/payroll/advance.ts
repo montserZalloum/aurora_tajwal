@@ -75,6 +75,22 @@ export type AdvanceInstallmentInput = z.infer<typeof advanceInstallmentSchema>
 export const advanceResponseSchema = z.strictObject({ advance: advanceRowSchema })
 export type AdvanceResponse = z.infer<typeof advanceResponseSchema>
 
+/**
+ * `GET /advances?cycle=&person=` — P-6's advance LIST (PD-94). Both filters are
+ * optional; the response is the one list envelope (`rows` + `total_row_count`).
+ */
+export const advanceListQuerySchema = z.strictObject({
+  cycle: id.optional(),
+  person: id.optional(),
+})
+export type AdvanceListQuery = z.infer<typeof advanceListQuerySchema>
+
+export const advanceListResponseSchema = z.strictObject({
+  rows: z.array(advanceRowSchema),
+  total_row_count: z.int().nonnegative(),
+})
+export type AdvanceListResponse = z.infer<typeof advanceListResponseSchema>
+
 export const advanceInstallmentsResponseSchema = z.strictObject({
   advance_id: id,
   rows: z.array(advanceInstallmentRowSchema),

@@ -245,18 +245,46 @@ export function createLeaveTypeService(): LeaveTypeService {
   const repo = new LeaveTypeRepository()
 
   return {
+    /**
+     * P5-FIX-01 — `GET /leave-types/{id}` (PD-94): the type with its live tiers, accrual
+     * window and contiguity findings — the same `LeaveTypeResponse` the PUT sibling
+     * returns. A foreign-entity id is the same does-not-exist a missing id is (404).
+     */
+    async get(ctx: ScopeContext, id: string): Promise<LeaveTypeResponse> {
+      return await inTransaction(async (tx) => {
+        const query = scoped(
+          {
+            text: `SELECT ${TYPE_COLUMNS} FROM leave_type lt
+                    WHERE lt.id = $1 AND lt.archived_at IS NULL`,
+            values: [id],
+          },
+          ctx,
+          { legal_entity: 'lt.legal_entity_id' },
+        )
+        const { rows } = await tx.query<LeaveTypeDbRow>(query.text, query.values)
+        const row = rows[0]
+        if (!row) throw missingRow('leave type', id)
+        return await responseOf(tx, row)
+      })
+    },
+
     async list(ctx: ScopeContext): Promise<LeaveTypesResponse> {
       const query = scoped(
         {
           text: `SELECT ${TYPE_COLUMNS} FROM leave_type lt
-                  WHERE lt.archived_at IS NULL
-                  ORDER BY lt.code`,
+                  WHERE lt.archived_at IS NULL`,
           values: [],
         },
         ctx,
         LEAVE_SCOPE_COLUMNS,
       )
-      const { rows } = await appPool().query<LeaveTypeDbRow>(query.text, query.values)
+      // `scoped()` appends its predicate at the END, so the ORDER BY is appended AFTER
+      // it — an ORDER BY inside the base text would swallow the scope clause into its
+      // own expression (the same hazard `installments()` documents).
+      const { rows } = await appPool().query<LeaveTypeDbRow>(
+        `${query.text} ORDER BY lt.code`,
+        query.values,
+      )
       return { rows: rows.map(mapLeaveTypeRow), total_row_count: rows.length }
     },
 

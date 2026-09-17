@@ -1,5 +1,7 @@
 import type {
   AdvanceInstallmentsResponse,
+  AdvanceListQuery,
+  AdvanceListResponse,
   AdvanceRecoveryResponse,
   AdvanceRecoveryStageInput,
   AdvanceReconciliationResponse,
@@ -27,11 +29,15 @@ import type {
   IncomeTaxBracketRow,
   InternalTransferPreviewResponse,
   InternalTransferResponse,
+  InternalTransfersQuery,
+  InternalTransfersResponse,
   LeaveBalancesQuery,
   LeaveBalanceOpeningResponse,
   LeaveBalancesResponse,
   LeaveRequestApproveResponse,
   LeaveRequestResponse,
+  LeaveRequestsQuery,
+  LeaveRequestsResponse,
   LeaveTypeResponse,
   LeaveTypesResponse,
   OpenAdvanceRecoveryInput,
@@ -58,6 +64,8 @@ import type {
   PutTaxBracketsInput,
   ReopenPeriodInput,
   ReviewAdvanceInput,
+  SettlementComponentsListQuery,
+  SettlementComponentsListResponse,
   SsAssessmentsQuery,
   SsAssessmentsResponse,
   SsWageBoundsResponse,
@@ -463,6 +471,8 @@ export interface HolidayAllowanceCalculator {
 /** T08 — leave types and their tiers/windows (A-7, FR-PAY-15). */
 export interface LeaveTypeService {
   list(ctx: ScopeContext): Promise<LeaveTypesResponse>
+  /** P5-FIX-01: `GET /leave-types/{id}` — the type with its tiers and window (PD-94). */
+  get(ctx: ScopeContext, id: string): Promise<LeaveTypeResponse>
   create(input: CreateLeaveTypeInput, ctx: WriteContext): Promise<LeaveTypeResponse>
   update(id: string, input: UpdateLeaveTypeInput, ctx: WriteContext): Promise<LeaveTypeResponse>
 }
@@ -476,6 +486,8 @@ export interface LeaveBalanceService {
 
 /** T08 — leave requests and their approval, tiers resolved at approval (§2.7). */
 export interface LeaveRequestService {
+  /** P5-FIX-01: `GET /leave-requests?person=&as_of=` — the scoped request list (PD-94). */
+  list(ctx: ScopeContext, query: LeaveRequestsQuery): Promise<LeaveRequestsResponse>
   create(input: CreateLeaveRequestInput, ctx: WriteContext): Promise<LeaveRequestResponse>
   /**
    * `POST /leave-requests/{id}/approve | reject | cancel`. `decision` defaults to 'approve'
@@ -544,6 +556,11 @@ export interface AllowanceCalculator {
 
 /** T09 — فروقات components: typed categories, signed amounts (§2.13, A-6). */
 export interface SettlementComponentService {
+  /** P5-FIX-01: `GET /settlement-components?person=&period=` — فروقات lines (PD-94). */
+  list(
+    ctx: ScopeContext,
+    query: SettlementComponentsListQuery,
+  ): Promise<SettlementComponentsListResponse>
   create(input: CreateSettlementComponentInput, ctx: WriteContext): Promise<{ id: string }>
   update(
     id: string,
@@ -678,6 +695,8 @@ export interface AdvanceService {
   voucher(id: string, input: VoucherAdvanceInput, ctx: WriteContext): Promise<AdvanceResponse>
   disburse(id: string, input: DisburseAdvanceInput, ctx: WriteContext): Promise<AdvanceResponse>
   installments(ctx: ScopeContext, advanceId: string): Promise<AdvanceInstallmentsResponse>
+  /** P5-FIX-01: `GET /advances?cycle=&person=` — the scoped advance list (PD-94). */
+  list(ctx: ScopeContext, query: AdvanceListQuery): Promise<AdvanceListResponse>
 }
 
 /** T11 — Σ vouchers per cycle vs Σ withheld on slips (§2.12, H3). */
@@ -750,6 +769,8 @@ export interface EosService {
 
 /** T14 — internal transfers that MOVE rather than copy (IR-8, BR-18, §2.15). */
 export interface InternalTransferService {
+  /** P5-FIX-01: `GET /internal-transfers?person=&period=` — the scoped transfer list (PD-94). */
+  list(ctx: ScopeContext, query: InternalTransfersQuery): Promise<InternalTransfersResponse>
   preview(
     input: CreateInternalTransferInput,
     ctx: ScopeContext,

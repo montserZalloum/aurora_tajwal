@@ -7,11 +7,14 @@ import {
   type CreateInternalTransferInput,
   type InternalTransferPreviewResponse,
   type InternalTransferResponse,
+  type InternalTransfersQuery,
+  type InternalTransfersResponse,
   type TransferPreviewLine,
   type VoidInternalTransferInput,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
-import type { ScopeContext } from '../../../kernel/iam/index.js'
+import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
+import { appPool } from '../../../platform/db/pool.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { EvaluatedLine, InternalTransferService } from '../index.js'
@@ -256,6 +259,43 @@ async function insertTransferLine(
 
 export function createInternalTransferService(): InternalTransferService {
   return {
+    /**
+     * P5-FIX-01 — `GET /internal-transfers?person=&period=` (PD-94): the scoped transfer
+     * list. `period` matches the ref's own `period` key or the source/target payslip's
+     * `period_ref`. Ordered `decided_at DESC, id`.
+     */
+    async list(ctx: ScopeContext, query: InternalTransfersQuery): Promise<InternalTransfersResponse> {
+      const conditions: string[] = []
+      const values: unknown[] = []
+      if (query.person !== undefined) {
+        values.push(query.person)
+        conditions.push(`it.person_id = $${values.length}`)
+      }
+      if (query.period !== undefined) {
+        values.push(query.period)
+        const ref = `$${values.length}`
+        conditions.push(
+          `(it.from_ref->>'period' = ${ref} OR it.to_ref->>'period' = ${ref}` +
+            ` OR EXISTS (SELECT 1 FROM payslip ps WHERE ps.id IN (it.source_payslip_id, it.target_payslip_id) AND ps.period_ref = ${ref}))`,
+        )
+      }
+      const scopedQuery = scoped(
+        {
+          text: `SELECT ${TRANSFER_COLUMNS} FROM internal_transfer it${
+            conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''
+          }`,
+          values,
+        },
+        ctx,
+        { legal_entity: 'it.legal_entity_id' },
+      )
+      const { rows } = await appPool().query<TransferDbRow>(
+        `${scopedQuery.text} ORDER BY it.decided_at DESC, it.id`,
+        scopedQuery.values,
+      )
+      return { rows: rows.map(mapTransferRow), total_row_count: rows.length }
+    },
+
     async preview(
       input: CreateInternalTransferInput,
       _ctx: ScopeContext,

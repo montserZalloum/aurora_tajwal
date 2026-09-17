@@ -9,8 +9,12 @@ import {
   type DecimalValue,
   type LeaveRequestApproveResponse,
   type LeaveRequestResponse,
+  type LeaveRequestsQuery,
+  type LeaveRequestsResponse,
 } from '@tajwal/contracts'
 import { createResolver } from '../../../kernel/rules/index.js'
+import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
+import { appPool } from '../../../platform/db/pool.js'
 import { today } from '../../../platform/time.js'
 import { loadContract } from '../allowances/support.js'
 import { Repository, type WriteContext } from '../../../platform/db/repository.js'
@@ -54,6 +58,8 @@ type AppliedDay = {
   date: string
   day_index: number
   day_counter: number
+  /** Why the day pays what it pays — the P-5 row's text (gate §3.4: «days 15–20 show 0 % with the reason»). */
+  reason_ar: string
   sequence: number | null
   tier_sequence: number | null
   pct: string
@@ -340,6 +346,43 @@ export function createLeaveRequestService(): LeaveRequestService {
   const repo = new LeaveRequestRepository()
 
   return {
+    /**
+     * P5-FIX-01 — `GET /leave-requests?person=&as_of=` (PD-94): the scoped request list.
+     * `as_of` keeps requests whose `from_date` had begun by that date. Ordered
+     * `requested_at DESC, id`.
+     */
+    async list(ctx: ScopeContext, query: LeaveRequestsQuery): Promise<LeaveRequestsResponse> {
+      const conditions: string[] = []
+      const values: unknown[] = []
+      if (query.person !== undefined) {
+        values.push(query.person)
+        conditions.push(`person_id = $${values.length}`)
+      }
+      if (query.as_of !== undefined) {
+        values.push(query.as_of)
+        conditions.push(`from_date <= $${values.length}::date`)
+      }
+      const scopedQuery = scoped(
+        {
+          text: `SELECT id, legal_entity_id, person_id, employment_contract_id, leave_type_id,
+                        from_date, to_date, days::text AS days, status, document_key, approved_by,
+                        capped_at_balance, tier_applied, requested_at, decided_at,
+                        counts_toward_rest_week
+                   FROM leave_request${
+                     conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''
+                   }`,
+          values,
+        },
+        ctx,
+        { legal_entity: 'legal_entity_id' },
+      )
+      const { rows } = await appPool().query<LeaveRequestDbRow>(
+        `${scopedQuery.text} ORDER BY requested_at DESC, id`,
+        scopedQuery.values,
+      )
+      return { rows: rows.map(mapLeaveRequestRow), total_row_count: rows.length }
+    },
+
     async create(input: CreateLeaveRequestInput, ctx: WriteContext): Promise<LeaveRequestResponse> {
       if (input.to_date < input.from_date) {
         throw new DomainError({
@@ -424,6 +467,9 @@ export function createLeaveRequestService(): LeaveRequestService {
             date,
             day_index: index + 1,
             day_counter: counter,
+            reason_ar: tier
+              ? `الشريحة ${tier.sequence} (${tier.from_day}–${tier.to_day ?? '∞'}) بنسبة ${tier.pay_percentage}٪ — الشرط «${condition}»`
+              : `اليوم ${counter} خارج شرائح الشرط «${condition}» — لا نسبة`,
             sequence: tier?.sequence ?? null,
             tier_sequence: tier?.sequence ?? null,
             pct: tier?.pay_percentage ?? '0.00',
@@ -467,6 +513,7 @@ export function createLeaveRequestService(): LeaveRequestService {
             if (new Dec(entry.day_index).greaterThan(credited)) {
               entry.pct = '0.00'
               entry.pay_percentage = '0.00'
+              entry.reason_ar = `مسقوف عند الرصيد (${daysText(credited)} يوم متاح) — لا نسبة`
             }
           }
         }

@@ -1,10 +1,13 @@
-import { Body, Controller, NotFoundException, Param, Post, Req } from '@nestjs/common'
+import { Body, Controller, Get, NotFoundException, Param, Post, Query, Req } from '@nestjs/common'
 import {
   createInternalTransferSchema,
+  internalTransfersQuerySchema,
   voidInternalTransferSchema,
   type CreateInternalTransferInput,
   type InternalTransferPreviewResponse,
   type InternalTransferResponse,
+  type InternalTransfersQuery,
+  type InternalTransfersResponse,
   type VoidInternalTransferInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
@@ -28,6 +31,20 @@ import { createInternalTransferService } from './index.js'
  */
 @Controller()
 export class PayrollTransferController {
+  /**
+   * P5-FIX-01 — `GET /internal-transfers?person=&period=` (PD-94). Guarded by
+   * `payroll.transfer.write`: the authz matrix has NO `payroll.transfer.read` code, and
+   * the task forbids inventing one.
+   */
+  @RequirePermission('payroll.transfer.write')
+  @Get('internal-transfers')
+  async list(
+    @Query(zodBody(internalTransfersQuerySchema)) query: InternalTransfersQuery,
+    @Req() request: HttpRequest,
+  ): Promise<InternalTransfersResponse> {
+    return createInternalTransferService().list(requestScope(request), query)
+  }
+
   @RequirePermission('payroll.transfer.write')
   @Post('internal-transfers/preview')
   async preview(

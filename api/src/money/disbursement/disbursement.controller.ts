@@ -14,6 +14,7 @@ import {
   createSettlementInputSchema,
   heldPaymentsQuerySchema,
   holdPaymentInstructionSchema,
+  paymentsQuerySchema,
   putPaymentChannelDataSchema,
   recallPaymentFileSchema,
   type CreatePaymentFileInput,
@@ -24,6 +25,8 @@ import {
   type HoldPaymentInstructionInput,
   type PaymentFileResponse,
   type PaymentInstructionRow,
+  type PaymentsQuery,
+  type PaymentsResponse,
   type PutPaymentChannelDataInput,
   type RecallPaymentFileInput,
   type SettleSettlementResponse,
@@ -149,6 +152,20 @@ export class DisbursementController {
     return notFound(() =>
       createPaymentInstructionService().setChannelData(instructionId, body, writeContextFor(request)),
     )
+  }
+
+  /**
+   * P5-FIX-01 — `GET /payments?scope=&channel=&status=` (PD-94). Declared BEFORE
+   * `GET /payments/held` so the class registers it first; the gate spec also requests
+   * `/payments/held` to prove the literal route is not shadowed.
+   */
+  @RequirePermission('disbursement.instruction.read')
+  @Get('payments')
+  async list(
+    @Query(zodBody(paymentsQuerySchema)) query: PaymentsQuery,
+    @Req() request: HttpRequest,
+  ): Promise<PaymentsResponse> {
+    return createPaymentInstructionService().list(requestScope(request), query)
   }
 
   @RequirePermission('disbursement.instruction.read')

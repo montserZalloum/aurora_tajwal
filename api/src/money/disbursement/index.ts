@@ -6,6 +6,8 @@ import type {
   HeldPaymentsResponse,
   HoldPaymentInstructionInput,
   PaymentFileResponse,
+  PaymentsQuery,
+  PaymentsResponse,
   PutPaymentChannelDataInput,
   RecallPaymentFileInput,
   SettleSettlementResponse,
@@ -64,6 +66,8 @@ export type SuspenseBalance = import('@tajwal/contracts').SuspenseBalanceRow
 
 /** T13 — `POST /payments/{id}/hold`, `…/release`, `PUT /payments/{id}/channel-data`. */
 export interface PaymentInstructionService {
+  /** P5-FIX-01: `GET /payments?scope=&channel=&status=` — the instruction list (PD-94). */
+  list(ctx: ScopeContext, query: PaymentsQuery): Promise<PaymentsResponse>
   /** Creates the instruction whose amount IS the settlement's `net_payable` (P5003). */
   create(settlement: SettlementRow, ctx: WriteContext): Promise<PaymentInstruction>
   /** status → موقف, a `suspense_balance` row, excluded from every file by construction. */

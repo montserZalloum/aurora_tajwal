@@ -174,6 +174,22 @@ export type LeaveRequestApproveResponse = z.infer<typeof leaveRequestApproveResp
 export const leaveRequestResponseSchema = z.strictObject({ request: leaveRequestRowSchema })
 export type LeaveRequestResponse = z.infer<typeof leaveRequestResponseSchema>
 
+/**
+ * `GET /leave-requests?person=&as_of=` — P-5's request LIST (PD-94). `person` narrows on
+ * the request's person; `as_of` keeps requests whose `from_date` had begun by that date.
+ */
+export const leaveRequestsQuerySchema = z.strictObject({
+  person: id.optional(),
+  as_of: dateString.optional(),
+})
+export type LeaveRequestsQuery = z.infer<typeof leaveRequestsQuerySchema>
+
+export const leaveRequestsResponseSchema = z.strictObject({
+  rows: z.array(leaveRequestRowSchema),
+  total_row_count: z.int().nonnegative(),
+})
+export type LeaveRequestsResponse = z.infer<typeof leaveRequestsResponseSchema>
+
 /** Reason text is used by the reject/cancel path when the caller explains the decision. */
 export const leaveDecisionReasonSchema = z.strictObject({
   reason: reasonText,

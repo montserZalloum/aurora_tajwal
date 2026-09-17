@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { id } from '../common.js'
 import { validateChannelData } from './channels.js'
-import { paymentChannel } from './enums.js'
+import { paymentChannel, paymentInstructionStatus } from './enums.js'
 import {
   netPayableString,
   paymentFileRowSchema,
@@ -83,3 +83,21 @@ export const heldPaymentsResponseSchema = z.strictObject({
   total_row_count: z.int().nonnegative(),
 })
 export type HeldPaymentsResponse = z.infer<typeof heldPaymentsResponseSchema>
+
+/**
+ * `GET /payments?scope=&channel=&status=` — P-10's instruction LIST (PD-94). `scope`
+ * narrows on the settlement's `period_ref`; `channel` and `status` are the
+ * instruction's own columns. Every filter is optional.
+ */
+export const paymentsQuerySchema = z.strictObject({
+  scope: z.string().optional(),
+  channel: paymentChannel.optional(),
+  status: paymentInstructionStatus.optional(),
+})
+export type PaymentsQuery = z.infer<typeof paymentsQuerySchema>
+
+export const paymentsResponseSchema = z.strictObject({
+  rows: z.array(paymentInstructionRowSchema),
+  total_row_count: z.int().nonnegative(),
+})
+export type PaymentsResponse = z.infer<typeof paymentsResponseSchema>

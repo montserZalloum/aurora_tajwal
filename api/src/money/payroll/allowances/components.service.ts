@@ -1,9 +1,17 @@
 import { ulid } from 'ulid'
-import { DOMAIN_ERROR_CODES, Dec, DomainError, PeriodClosed, type ResolutionTraceStep } from '@tajwal/contracts'
+import {
+  DOMAIN_ERROR_CODES,
+  Dec,
+  DomainError,
+  PeriodClosed,
+  type ResolutionTraceStep,
+  type SettlementComponentRow,
+} from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { rederiveSlipTotals } from '../slip-totals.js'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import { createTraceStore } from '../../../kernel/rules/index.js'
+import { appPool } from '../../../platform/db/pool.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { today } from '../../../platform/time.js'
@@ -218,8 +226,85 @@ async function nextSequence(q: Tx, payslipId: string): Promise<number> {
   return rows[0]?.next ?? 1
 }
 
+/** A `payslip_line` joined to its payslip, rendered as the list's row (PD-94). */
+function mapComponentListRow(row: Record<string, unknown>): SettlementComponentRow {
+  return {
+    id: String(row['id']),
+    legal_entity_id: String(row['legal_entity_id']),
+    payslip_id: String(row['payslip_id']),
+    line_type: row['line_type'] as SettlementComponentRow['line_type'],
+    hour_class: (row['hour_class'] ?? null) as SettlementComponentRow['hour_class'],
+    quantity_seconds:
+      row['quantity_seconds'] === null || row['quantity_seconds'] === undefined
+        ? null
+        : Number(row['quantity_seconds']),
+    quantity: row['quantity'] === null || row['quantity'] === undefined ? null : String(row['quantity']),
+    unit_rate: row['unit_rate'] === null || row['unit_rate'] === undefined ? null : String(row['unit_rate']),
+    exact_amount: String(row['exact_amount']),
+    amount: String(row['amount']),
+    rule_id: (row['rule_id'] ?? null) as string | null,
+    rule_set_id: (row['rule_set_id'] ?? null) as string | null,
+    rule_set_version:
+      row['rule_set_version'] === null || row['rule_set_version'] === undefined
+        ? null
+        : Number(row['rule_set_version']),
+    trace_id: (row['trace_id'] ?? null) as string | null,
+    is_override: Boolean(row['is_override']),
+    override_id: (row['override_id'] ?? null) as string | null,
+    override_reason_code_id: (row['override_reason_code_id'] ?? null) as string | null,
+    override_actor_id: (row['override_actor_id'] ?? null) as string | null,
+    settlement_category_id: (row['settlement_category_id'] ?? null) as string | null,
+    transfer_id: (row['transfer_id'] ?? null) as string | null,
+    attendance_record_id: (row['attendance_record_id'] ?? null) as string | null,
+    payable: Boolean(row['payable']),
+    source_status: (row['source_status'] ?? null) as SettlementComponentRow['source_status'],
+    sequence: Number(row['sequence']),
+    person_id: String(row['person_id']),
+    period_ref: String(row['period_ref']).trim(),
+  }
+}
+
 export function createSettlementComponentService(): SettlementComponentService {
   return {
+    async list(ctx, query) {
+      const conditions = [`pl.line_type = 'settlement_component'`]
+      const values: unknown[] = []
+      if (query.person !== undefined) {
+        values.push(query.person)
+        conditions.push(`p.person_id = $${values.length}`)
+      }
+      if (query.period !== undefined) {
+        values.push(query.period)
+        conditions.push(`p.period_ref = $${values.length}`)
+      }
+      const scopedQuery = scoped(
+        {
+          text: `SELECT pl.id, pl.legal_entity_id, pl.payslip_id, pl.line_type, pl.hour_class,
+                        pl.quantity_seconds, pl.quantity::text AS quantity,
+                        pl.unit_rate::text AS unit_rate, pl.exact_amount::text AS exact_amount,
+                        pl.amount::text AS amount, pl.rule_id, pl.rule_set_id,
+                        pl.rule_set_version, pl.trace_id, pl.is_override, pl.override_id,
+                        pl.override_reason_code_id, pl.override_actor_id,
+                        pl.settlement_category_id, pl.transfer_id, pl.attendance_record_id,
+                        pl.payable, pl.source_status, pl.sequence, p.person_id, p.period_ref
+                   FROM payslip_line pl
+                   JOIN payslip p ON p.id = pl.payslip_id
+                  WHERE ${conditions.join(' AND ')}`,
+          values,
+        },
+        ctx,
+        { legal_entity: 'pl.legal_entity_id' },
+      )
+      const { rows } = await appPool().query<Record<string, unknown>>(
+        `${scopedQuery.text} ORDER BY pl.id DESC`,
+        scopedQuery.values,
+      )
+      return {
+        rows: rows.map(mapComponentListRow),
+        total_row_count: rows.length,
+      }
+    },
+
     async create(input, ctx) {
       const legalEntityId = (ctx as SettlementComponentWriteContext).legalEntityId
       return inTransaction(async (tx) => {

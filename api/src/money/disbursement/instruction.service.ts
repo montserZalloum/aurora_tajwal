@@ -8,11 +8,15 @@ import {
   type HoldPaymentInstructionInput,
   type PaymentChannel,
   type PaymentInstructionRow,
+  type PaymentsQuery,
+  type PaymentsResponse,
   type PutPaymentChannelDataInput,
   type SettlementRow,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../kernel/audit/index.js'
 import { createDisbursementService } from '../../kernel/identity/onboarding/index.js'
+import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
+import { appPool } from '../../platform/db/pool.js'
 import { type Tx } from '../../platform/db/tx.js'
 import type { PaymentInstructionService } from './index.js'
 import {
@@ -163,6 +167,45 @@ export function createPaymentInstructionService(): PaymentInstructionService {
 
         return row
       })
+    },
+
+    /**
+     * P5-FIX-01 — `GET /payments?scope=&channel=&status=` (PD-94): the scoped instruction
+     * list. `scope` narrows on the settlement's `period_ref`; `channel`/`status` are the
+     * instruction's own columns. `payment_instruction` has no `created_at`, so the
+     * deterministic order is the time-ordered ULID `id DESC`.
+     */
+    async list(ctx: ScopeContext, query: PaymentsQuery): Promise<PaymentsResponse> {
+      const conditions: string[] = []
+      const values: unknown[] = []
+      if (query.scope !== undefined) {
+        values.push(query.scope)
+        conditions.push(`s.period_ref = $${values.length}`)
+      }
+      if (query.channel !== undefined) {
+        values.push(query.channel)
+        conditions.push(`pi.channel = $${values.length}`)
+      }
+      if (query.status !== undefined) {
+        values.push(query.status)
+        conditions.push(`pi.status = $${values.length}`)
+      }
+      const scopedQuery = scoped(
+        {
+          text: `SELECT pi.* FROM payment_instruction pi
+                   JOIN settlement s ON s.id = pi.settlement_id${
+                     conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''
+                   }`,
+          values,
+        },
+        ctx,
+        { legal_entity: 'pi.legal_entity_id' },
+      )
+      const { rows } = await appPool().query<Record<string, unknown>>(
+        `${scopedQuery.text} ORDER BY pi.id DESC`,
+        scopedQuery.values,
+      )
+      return { rows: rows.map(mapInstructionRow), total_row_count: rows.length }
     },
 
     async hold(id, input: HoldPaymentInstructionInput, ctx): Promise<PaymentInstructionRow> {

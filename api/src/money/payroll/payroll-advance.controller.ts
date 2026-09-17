@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common'
 import {
   DomainError,
+  advanceListQuerySchema,
   approveAdvanceSchema,
   createAdvanceSchema,
   createAdvanceWindowSchema,
@@ -20,6 +21,8 @@ import {
   reviewAdvanceSchema,
   voucherAdvanceSchema,
   type AdvanceInstallmentsResponse,
+  type AdvanceListQuery,
+  type AdvanceListResponse,
   type AdvanceReconciliationResponse,
   type AdvanceRecoveryResponse,
   type AdvanceResponse,
@@ -119,6 +122,15 @@ export class PayrollAdvanceController {
     @Req() request: HttpRequest,
   ): Promise<AdvanceResponse> {
     return notFound(() => createAdvanceService().disburse(id, body, writeContextFor(request)))
+  }
+
+  @RequirePermission('payroll.advance.read')
+  @Get('advances')
+  async list(
+    @Query(zodBody(advanceListQuerySchema)) query: AdvanceListQuery,
+    @Req() request: HttpRequest,
+  ): Promise<AdvanceListResponse> {
+    return createAdvanceService().list(requestScope(request), query)
   }
 
   @RequirePermission('payroll.advance.read')

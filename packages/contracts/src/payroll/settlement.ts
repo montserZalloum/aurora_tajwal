@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { id, moneyString, periodString, reasonText } from '../common.js'
-import { settlementRowSchema } from './rows.js'
+import { payslipLineRowSchema, settlementRowSchema } from './rows.js'
 
 /**
  * `POST /settlements`, `GET /settlements/{id}`, `POST /settlements/{id}/settle` and
@@ -66,3 +66,29 @@ export const updateSettlementComponentInputSchema = z.strictObject({
   reason: reasonText,
 })
 export type UpdateSettlementComponentInput = z.infer<typeof updateSettlementComponentInputSchema>
+
+/**
+ * One فروقات line in the `GET /settlement-components?person=&period=` LIST (P-7, PD-94):
+ * the `payslip_line` row with the person and period of the payslip it is written on —
+ * the two keys the list filters by.
+ */
+export const settlementComponentRowSchema = payslipLineRowSchema.extend({
+  person_id: id,
+  period_ref: periodString,
+})
+export type SettlementComponentRow = z.infer<typeof settlementComponentRowSchema>
+
+/** `GET /settlement-components?person=&period=` — both filters optional (PD-94). */
+export const settlementComponentsListQuerySchema = z.strictObject({
+  person: id.optional(),
+  period: periodString.optional(),
+})
+export type SettlementComponentsListQuery = z.infer<typeof settlementComponentsListQuerySchema>
+
+export const settlementComponentsListResponseSchema = z.strictObject({
+  rows: z.array(settlementComponentRowSchema),
+  total_row_count: z.int().nonnegative(),
+})
+export type SettlementComponentsListResponse = z.infer<
+  typeof settlementComponentsListResponseSchema
+>
