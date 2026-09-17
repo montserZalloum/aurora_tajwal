@@ -281,6 +281,25 @@ export type RestEntitlementRow = z.infer<typeof restEntitlementRowSchema>
 // ------------------------------------------------------------------ leave
 
 /** `leave_type` (0506), column for column. */
+/** `contract_allowance` (0513, PD-371) — the AMOUNT a contract carries per allowance type, dated. */
+export const CONTRACT_ALLOWANCE_SCOPES = ['general', 'personal', 'purpose', 'bonus'] as const
+export const contractAllowanceScope = z.enum(CONTRACT_ALLOWANCE_SCOPES)
+export type ContractAllowanceScope = (typeof CONTRACT_ALLOWANCE_SCOPES)[number]
+export const contractAllowanceRowSchema = z.strictObject({
+  id,
+  legal_entity_id: id,
+  employment_contract_id: id,
+  allowance_type_id: id,
+  scope: contractAllowanceScope,
+  amount: nonNegativeDecimalString(4),
+  valid_from: dateString,
+  valid_to: dateString.nullable(),
+  reason_code_id: id.nullable(),
+  created_by: id.nullable(),
+  created_at: instantString,
+})
+export type ContractAllowanceRow = z.infer<typeof contractAllowanceRowSchema>
+
 export const leaveTypeRowSchema = z.strictObject({
   id,
   legal_entity_id: id,

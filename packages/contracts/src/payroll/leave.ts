@@ -104,6 +104,27 @@ export const createLeaveBalanceOpeningSchema = z.strictObject({
 })
 export type CreateLeaveBalanceOpeningInput = z.infer<typeof createLeaveBalanceOpeningSchema>
 
+/**
+ * The opening-row response (F6, gate.md §2.2: «20+ workers granted exactly 48/24 h at once ⇒
+ * flagged on opening-balance import, not a rule»). `mass_grant` is true when this row makes
+ * the recent batch — same `as_of`, same leave type, identical `opening_days`, within the
+ * window the service documents — reach the flag's count; `mass_grant_batch` names the batch
+ * so the phase-8 importer can show it. Never a rule: nothing is refused, the row lands.
+ */
+export const leaveBalanceOpeningResponseSchema = z.strictObject({
+  row: leaveBalanceRowSchema,
+  mass_grant: z.boolean(),
+  mass_grant_batch: z
+    .strictObject({
+      count: z.int().nonnegative(),
+      opening_days: daysString,
+      leave_type_id: id,
+      as_of: dateString,
+    })
+    .nullable(),
+})
+export type LeaveBalanceOpeningResponse = z.infer<typeof leaveBalanceOpeningResponseSchema>
+
 /** `POST /leave-requests`. */
 export const createLeaveRequestSchema = z
   .strictObject({
@@ -122,10 +143,20 @@ export const createLeaveRequestSchema = z
   })
 export type CreateLeaveRequestInput = z.infer<typeof createLeaveRequestSchema>
 
-/** `POST /leave-requests/{id}/approve | reject | cancel`. */
+/**
+ * `POST /leave-requests/{id}/approve | reject | cancel`.
+ *
+ * PD-372 (P5-T03 L3): an approval STATES the `condition_kind` its evidence supports —
+ * `hospitalised`, `medical_committee`, or null for the unconditional tiers — and
+ * `document_key` is that evidence. The service applies the tier ladder of that condition
+ * (spec §2.7: contiguity per condition_kind); an approval naming an evidence-requiring
+ * condition without a document is a 422. The mapping from a document to a condition is a
+ * human's statement, never a filename guess.
+ */
 export const decideLeaveRequestSchema = z.strictObject({
   note: z.string().max(1000).nullable().default(null),
   document_key: z.string().nullable().default(null),
+  condition_kind: z.string().min(1).max(40).nullable().default(null),
 })
 export type DecideLeaveRequestInput = z.infer<typeof decideLeaveRequestSchema>
 

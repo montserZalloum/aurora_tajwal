@@ -28,6 +28,7 @@ import type {
   InternalTransferPreviewResponse,
   InternalTransferResponse,
   LeaveBalancesQuery,
+  LeaveBalanceOpeningResponse,
   LeaveBalancesResponse,
   LeaveRequestApproveResponse,
   LeaveRequestResponse,
@@ -343,7 +344,8 @@ export interface LeaveTypeService {
 /** T08 — leave balances in DAYS (BR-10a, §2.7). */
 export interface LeaveBalanceService {
   list(ctx: ScopeContext, query: LeaveBalancesQuery): Promise<LeaveBalancesResponse>
-  opening(input: CreateLeaveBalanceOpeningInput, ctx: WriteContext): Promise<LeaveBalancesResponse>
+  /** F6: the row lands; `mass_grant` flags the batch, never refuses it (PD-371 companion). */
+  opening(input: CreateLeaveBalanceOpeningInput, ctx: WriteContext): Promise<LeaveBalanceOpeningResponse>
 }
 
 /** T08 — leave requests and their approval, tiers resolved at approval (§2.7). */

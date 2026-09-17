@@ -1231,8 +1231,8 @@ export type SeedEosSubjectOptions = { hireDate: string; payRate: string; enrolme
 /**
  * `seedEosSubjectFixture` — a person + one monthly contract, through
  * `seedPayrollMonthFixture` with `classify: false`. The EOS accrual itself is T12's OUTCOME.
- * `person` carries no `enrolment_date` column (it lives on `eos_accrual`), so the date is
- * returned for the spec to pass to the service.
+ * `enrolmentDate` is written to `person.ss_enrolled_from` (0513, PD-372) with `ss_enrolled`
+ * set, so the service reads the split from the person — the spec passes nothing but `as_of`.
  */
 export async function seedEosSubjectFixture(
   options: SeedEosSubjectOptions,
@@ -1244,8 +1244,63 @@ export async function seedEosSubjectFixture(
     payRate: options.payRate,
     hireDate: options.hireDate,
     classify: false,
+    ...(options.enrolmentDate ? { ssEnrolled: true } : {}),
   })
+  if (options.enrolmentDate) {
+    await ownerPool().query(
+      `UPDATE person SET ss_enrolled = true, ss_enrolled_from = $2::date WHERE id = $1`,
+      [month.person.id, options.enrolmentDate],
+    )
+  }
   return { ...month, enrolmentDate: options.enrolmentDate ?? null }
+}
+
+export type SeedContractAllowanceOptions = {
+  contractId: string
+  /** An `allowance_type` id — `seedLookupsFixture().allowanceTypeIds[0]` or the seed's. */
+  allowanceTypeId: string
+  scope: 'general' | 'personal' | 'purpose' | 'bonus'
+  /** A decimal STRING, as the column stores it. */
+  amount: string
+  validFrom?: string
+  validTo?: string | null
+  /** Required for scope `bonus` (0513: contract_allowance_bonus_is_reasoned). */
+  reasonCodeId?: string | null
+}
+
+/**
+ * `seedContractAllowanceFixture` — one `contract_allowance` row (0513, PD-371): the AMOUNT
+ * the allowance calculator multiplies. SUBJECT of the allowance specs
+ * (`allowance-proration`, `personal-allowance-never-prorated`) and of the E/F cases that
+ * carry an allowance column; the priced `allowance_*` LINE is T09's outcome. Owns
+ * `contract_allowance_valid_range`, `_bonus_is_reasoned` (a bonus without a reason throws
+ * here, by name) and `_no_overlap` (two windows for one contract-type collide as 23P01).
+ */
+export async function seedContractAllowanceFixture(
+  options: SeedContractAllowanceOptions,
+): Promise<{ id: string }> {
+  if (options.scope === 'bonus' && !options.reasonCodeId) {
+    throw new Error(
+      'seedContractAllowanceFixture: a bonus needs reasonCodeId — 0513 contract_allowance_bonus_is_reasoned',
+    )
+  }
+  const id = nextP5Id('CALW')
+  await ownerPool().query(
+    `INSERT INTO contract_allowance
+       (id, employment_contract_id, allowance_type_id, scope, amount, valid_from, valid_to, reason_code_id)
+     VALUES ($1, $2, $3, $4, $5::numeric, $6::date, $7::date, $8)`,
+    [
+      id,
+      options.contractId,
+      options.allowanceTypeId,
+      options.scope,
+      options.amount,
+      options.validFrom ?? '2026-01-01',
+      options.validTo ?? null,
+      options.reasonCodeId ?? null,
+    ],
+  )
+  return { id }
 }
 
 // --------------------------------------------------------------- read helpers
