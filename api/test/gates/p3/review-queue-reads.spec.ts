@@ -190,11 +190,14 @@ describe('GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745)'
       for (const entry of body.kinds) {
         expect(entry.detector_shipped, entry.kind).toBe(SHIPPED_QUEUE_KINDS.has(entry.kind))
       }
-      expect(NOT_YET_SHIPPED_QUEUE_KINDS, 'sanity: the contract still names three unshipped kinds').toEqual([
+      // Phase 5 (P5-T02) appended its six kinds after `advance_recovery`; their detectors are
+      // owed by the payroll lanes, so they are greyed too. The first three are the phase-3/4 ones.
+      expect(NOT_YET_SHIPPED_QUEUE_KINDS.slice(0, 3), 'sanity: the contract still names the three phase-3/4 unshipped kinds first').toEqual([
         'cross_statement_duplicate',
         'negative_rest_gap',
         'advance_recovery',
       ])
+      expect(NOT_YET_SHIPPED_QUEUE_KINDS, 'nine unshipped kinds: three from phases 3–4, six from phase 5').toHaveLength(9)
 
       // Every SLA number on the rail is the RESOLVED rule's — what the fixture's own reader
       // answered, never 48 (PD-122). `queue_sla_rule_id` is the rule row it came from.

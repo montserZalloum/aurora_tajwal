@@ -17,8 +17,8 @@ import { templateEnabled } from './common.js'
  * query has no column for.
  *
  * Left alone, the consequence was not a compile error but a WRONG NUMBER: one `queue_sla`
- * rule would resolve for a cohort and carry one `blocks_close`, so all twenty kinds would
- * share it. PRD §4.3 needs eighteen `false` and two `true`, and `queue-sla-escalation.spec.ts`
+ * rule would resolve for a cohort and carry one `blocks_close`, so all twenty-six kinds would
+ * share it. PRD §4.3 needs most `false` and five `true`, and `queue-sla-escalation.spec.ts`
  * asserts exactly that split («`blocks_close` is true for `unauthorised_overtime`, false for
  * `unpaired_punch` by default»). Uniform `false` closes a month over unauthorised overtime;
  * uniform `true` stops every month on an unpaired punch. PD-122.
@@ -29,7 +29,7 @@ import { templateEnabled } from './common.js'
  * (a single FK) already assumed — and it carries the whole §4.3 table:
  *
  *   - the three scalars are the answer for EVERY kind, and 48 h / department head / false
- *     is the answer for eighteen of the twenty;
+ *     is the answer for all but the five blocking kinds (spec §3);
  *   - `by_kind` names only the kinds that differ.
  *
  * Written the other way round — an exhaustive `Record<QueueKind, …>` — every rule would carry
@@ -37,6 +37,12 @@ import { templateEnabled } from './common.js'
  * table whose rows are indistinguishable. This repo has already deleted one parameter for
  * being configuration that can only mislead (`grace_policy.daily_cap_minutes`), and a
  * default restated twenty times is the same defect with better spelling.
+ *
+ * PHASE 5 (PD-358): the blocking set grows from two to five — spec §3's last table row
+ * adds `negative_net`, `tax_brackets_missing` and `roster_exceeds_nominal`. Because the
+ * GENERATED DEFAULT of `by_kind` changes, `queue_sla` is versioned: v1 (two blocking
+ * kinds) is frozen and v2 (five) is the current row. A v1 rule resolves exactly the two
+ * it always did (AD-2).
  *
  * The cost is that `by_kind` is REPLACED, not merged, when a site profile overrides it —
  * rule parameters merge as flat JSON, one level deep (spec §2.2). That is stated here and
@@ -54,10 +60,11 @@ import { templateEnabled } from './common.js'
  * spec §3 both use — and because `hours` beside `blocks_close` in a merged parameter blob
  * reads as «how many hours does this block for».
  *
- * The seed goes from NINE blocking kinds to TWO, and one of the two is a kind the prototype
+ * The seed went from NINE blocking kinds to TWO, and one of the two is a kind the prototype
  * does NOT block on (`negative_rest_gap`, PD-120). Spec §6's phrasing — «the prototype's other
- * `true`s are dropped» — hides that second half: it is a flip, not a subtraction, and it is a
- * visible behavioural change in P-1 and P-11 where the close gate goes from nine reasons to two.
+ * `true`s are dropped» — hides that second half: it is a flip, not a subtraction, and it was a
+ * visible behavioural change in P-1 and P-11 where the close gate went from nine reasons to two.
+ * Phase 5 adds the three spec §3 names, so v2 blocks on five.
  */
 
 /**
@@ -72,10 +79,17 @@ export const queueSlaKindOverride = z.strictObject({
 })
 export type QueueSlaKindOverride = z.infer<typeof queueSlaKindOverride>
 
-/** PRD §4.3's two exceptions, as a value the seed, the resolver and the tests all read. */
+/**
+ * The blocking kinds, as a value the seed, the resolver and the tests all read. Phase 3's
+ * two plus phase 5's three (spec §3, last table row): a negative net, a missing bracket set
+ * and a roster above the nominal day all stop the close.
+ */
 export const QUEUE_KINDS_BLOCKING_CLOSE = [
   'unauthorised_overtime',
   'negative_rest_gap',
+  'negative_net',
+  'tax_brackets_missing',
+  'roster_exceeds_nominal',
 ] as const satisfies readonly QueueKind[]
 
 /**

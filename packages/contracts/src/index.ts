@@ -7,9 +7,16 @@ export type { LoginInput, Realm } from './auth.js'
 
 export {
   AmbiguousRuleResolution,
+  BlockingItems,
+  ContinuityViolation,
   DOMAIN_ERROR_CODES,
   DomainError,
+  NegativeNet,
   NoRuleResolves,
+  PeriodClosed,
+  RosterExceedsNominal,
+  SameActor,
+  TaxBracketsMissing,
 } from './errors.js'
 export type { DomainErrorCode, ErrorEnvelope, FieldError } from './errors.js'
 
@@ -61,7 +68,12 @@ export { TRACE_LAYER_BY_KIND, TRACE_STEP_KINDS, toDisplayTrace } from './rules/t
 export type { ResolutionTrace, ResolutionTraceStep, TraceStepKind } from './rules/trace.js'
 
 export {
+  TEMPLATE_CURRENT_VERSION,
   TEMPLATE_PARAMETER_SCHEMAS,
+  TEMPLATE_SCHEMAS_BY_CODE,
+  DAILY_WAGE_DAY_DIVISORS,
+  PAY_MODEL_CODES,
+  PAY_MODEL_TEMPLATE_SCHEMAS,
   allowanceProrationParameters,
   billingOtParameters,
   billingRecognitionParameters,
@@ -76,7 +88,15 @@ export {
   midnightPhParameters,
   otAuthorizationParameters,
   otRuleParameters,
+  payModelAllOrProrateParameters,
+  payModelDailyWageParameters,
+  payModelFlatCycleParameters,
+  payModelLumpSumParameters,
+  payModelMonthlyParameters,
   payModelParameters,
+  payModelParametersFor,
+  payModelShiftsParameters,
+  payTemplateSchemaFor,
   phMultiplierParameters,
   qualifyingDayParameters,
   QUEUE_KINDS_BLOCKING_CLOSE,
@@ -93,6 +113,7 @@ export {
   ssPolicyParameters,
   templateEnabled,
   templateMoney,
+  templateSchemaFor,
   transitionDayParameters,
 } from './rules/templates/index.js'
 export type {
@@ -110,7 +131,14 @@ export type {
   MidnightPhParameters,
   OtAuthorizationParameters,
   OtRuleParameters,
+  PayModelAllOrProrateParameters,
+  PayModelCode,
+  PayModelDailyWageParameters,
+  PayModelFlatCycleParameters,
+  PayModelLumpSumParameters,
+  PayModelMonthlyParameters,
   PayModelParameters,
+  PayModelShiftsParameters,
   PhMultiplierParameters,
   QualifyingDayParameters,
   QueueSlaKindOverride,
@@ -533,3 +561,19 @@ export * from './attendance/index.js'
 // buckets themselves.
 
 export * from './classification/index.js'
+
+// ------------------------------------------------------------------ phase 5
+//
+// Payroll (phase-5 spec §1 and §4): the closed vocabularies the DDL CHECKs, the row
+// schemas mirroring migrations 0500–0511 column for column, the per-channel
+// `channel_data` schemas, and the wire schemas of every payroll route. Money and rates
+// cross the wire as decimal STRINGS, durations as integer seconds (INV-5);
+// `net_payable` has its own 2-dp schema (PRD-INV-6); every list states its
+// `total_row_count` (INV-9).
+//
+// Note what is NOT here: no evaluator, no price. The pay-model, SS, tax and EOS
+// arithmetic is api/src's (T06–T17); this module describes the shapes it reads and
+// writes, exactly as the classification module described its buckets before the
+// pricer existed.
+
+export * from './payroll/index.js'

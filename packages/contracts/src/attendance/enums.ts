@@ -189,11 +189,13 @@ export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number]
 // ──────────────────────────────────────────────────────── review queue
 
 /**
- * Twenty kinds: PRD §3.2.4's seventeen plus the three §7.2 and §3.5 describe and
- * the list lacked. Eleven detectors ship in phase 3; `midnight_ph_choice`,
- * `unauthorised_overtime` and `cross_statement_duplicate` are phase 4's, and
- * `negative_rest_gap` and `advance_recovery` are phase 5's — all five reuse this
- * table, this API and this screen.
+ * Twenty-six kinds. Phase 3 ships eleven; `midnight_ph_choice`,
+ * `unauthorised_overtime` and `cross_statement_duplicate` are phase 4's; phase 5 adds
+ * `negative_rest_gap` and `advance_recovery` plus the six §3 registers —
+ * `negative_net`, `tax_brackets_missing`, `roster_exceeds_nominal`,
+ * `cycle_window_breach`, `ss_pot_divergence` and `advance_reconciliation_gap` (migration
+ * 0500 appends the same six to the database CHECK). All reuse this table, this API and
+ * this screen.
  */
 export const QUEUE_KINDS = [
   'unpaired_punch',
@@ -216,8 +218,19 @@ export const QUEUE_KINDS = [
   'cross_statement_duplicate',
   'negative_rest_gap',
   'advance_recovery',
+  'negative_net',
+  'tax_brackets_missing',
+  'roster_exceeds_nominal',
+  'cycle_window_breach',
+  'ss_pot_divergence',
+  'advance_reconciliation_gap',
 ] as const
 export type QueueKind = (typeof QUEUE_KINDS)[number]
+
+// `PAYROLL_QUEUE_KINDS` (the six phase-5 kinds) lives in `payroll/enums.ts`, beside
+// `CLASSIFICATION_QUEUE_KINDS` in the classification module — the same convention: the
+// master `QUEUE_KINDS` list here carries every kind, and each phase's module names its
+// own subset. The six values are the last six of the list above.
 
 /**
  * The FIFTEEN this phase's detectors raise. The rest arrive with their phase.
@@ -320,6 +333,17 @@ export const RESOLUTION_KINDS_BY_QUEUE_KIND = {
   cross_statement_duplicate: ['acknowledged', 'discarded'],
   negative_rest_gap: ['acknowledged', 'corrected'],
   advance_recovery: ['acknowledged', 'corrected'],
+  // Phase 5 (spec §3). The three reasoned decisions `negative_net` offers (carry
+  // forward / employer absorbs / documented suspension) are OVERRIDES, so the queue
+  // resolution is `acknowledged` with the override ref — not a fourth resolution kind.
+  // `ss_pot_divergence` is a warning: the reason is what settles it, so there is no
+  // `corrected` data change to record.
+  negative_net: ['acknowledged', 'corrected'],
+  tax_brackets_missing: ['corrected'],
+  roster_exceeds_nominal: ['acknowledged', 'corrected'],
+  cycle_window_breach: ['acknowledged', 'corrected'],
+  ss_pot_divergence: ['acknowledged'],
+  advance_reconciliation_gap: ['acknowledged', 'corrected'],
 } as const satisfies Record<QueueKind, readonly ResolutionKind[]>
 
 // ───────────────────────────────────────────────── overtime authorisation

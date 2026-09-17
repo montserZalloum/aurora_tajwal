@@ -59,6 +59,13 @@ const JORDAN_2026_INCOME_TAX_BRACKETS = [
  * retention) and are named in the seed's own report rather than silently skipped.
  */
 const DD_NOTE: Partial<Record<RuleKind, string>> = {
+  pay_model:
+    'phase 5 (PD-359): the five new pay-model codes (shifts, daily_wage, lump_sum, ' +
+    'all_or_prorate, flat_cycle) are registered as templates with NotImplementedTemplate ' +
+    'until T06 lands their evaluators, so every profile still authors the monthly rule. ' +
+    'T06 re-points PHOSPHATE to shifts, MAINT and GOLDEN to daily_wage and SHUTDOWN to ' +
+    'flat_cycle when the evaluators exist; the profile descriptions already record the ' +
+    'real per-site formula.',
   qualifying_day:
     'unconfirmed — DD-3: qualifying-day value per site is open (BA + payroll accountant to ' +
     'confirm); shipped default rule=any_basic_hours.',
@@ -104,10 +111,53 @@ const DD_NOTE: Partial<Record<RuleKind, string>> = {
     'commercial; shipped default policy=next_period_adjustment.',
 }
 
-/** `requirements.md` §9.1's "1.5/1.5 monthly; 1.25/1.5 shifts; 1/— daily" row. */
+/**
+ * `requirements.md` §9.1's per-site money parameters, and spec §6.5's profile table.
+ *
+ * The baseline for every kind is the template's own Zod default (see the module header);
+ * this function names only where a profile genuinely deviates, so a value that is not
+ * given by §9.1 is never invented. In particular `pay_model` is NOT overridden: the
+ * evaluators for the five new codes land in T06 (see `DD_NOTE.pay_model`).
+ */
 function flavorOverride(kind: RuleKind, flavor: ProfileFlavor): Record<string, unknown> {
-  if (kind === 'ot_rule') return { premium_denominator: '1.0000' }
+  if (kind === 'ot_rule') {
+    // The premium denominator is held at basic_denominator (not the template default
+    // 1.7500) so the rule does not trip BR-3 / INV-16 against itself (DD_NOTE.ot_rule).
+    const base: Record<string, unknown> = { premium_denominator: '1.0000' }
+    // Golden's OT is priced on 290 rather than the contract salary (spec §6.5).
+    if (flavor === 'GOLDEN') base.base_override = '290.0000'
+    return base
+  }
   if (kind === 'income_tax') return { brackets: JORDAN_2026_INCOME_TAX_BRACKETS }
+
+  // rest_proration (spec §6.5): Phosphate = none, Maint = monthly, Golden = weekly,
+  // Shutdown = disabled (the flat cycle's pay ignores the roster).
+  if (kind === 'rest_proration') {
+    if (flavor === 'PHOSPHATE') return { weighting: 'none' }
+    if (flavor === 'MAINT') return { weighting: 'monthly' }
+    if (flavor === 'GOLDEN') return { weighting: 'weekly' }
+    if (flavor === 'SHUTDOWN') return { enabled: false }
+    return {}
+  }
+
+  // ss_policy (spec §6.5): the shifts sites ran «≥8» / «>15» on the full salary as a
+  // logged site deviation from the statutory `by_employment_type`; the shutdown keeps
+  // the statutory default.
+  if (kind === 'ss_policy') {
+    if (flavor === 'PHOSPHATE') {
+      return { threshold_operator: 'gte', day_threshold: 8, pot_source: 'full_salary' }
+    }
+    if (flavor === 'MAINT') {
+      return { threshold_operator: 'gt', day_threshold: 15, pot_source: 'full_salary' }
+    }
+    return {}
+  }
+
+  // holiday_allowance (spec §6.5): the shutdown's flat cycle ships none.
+  if (kind === 'holiday_allowance') {
+    if (flavor === 'SHUTDOWN') return { enabled: false }
+    return {}
+  }
 
   // BR-20 (phase-4 spec §2.5 and §6): the shutdown's flat cycle is the cohort whose pay
   // ignores the roster, so its site profile declares the 12 h standard day. The other

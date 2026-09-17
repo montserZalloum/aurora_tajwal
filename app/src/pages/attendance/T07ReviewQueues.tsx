@@ -104,6 +104,13 @@ const KIND_LABEL_AR: Record<QueueKind, string> = {
   cross_statement_duplicate: 'تكرار عبر الكشوف',
   negative_rest_gap: 'فجوة راحة سالبة',
   advance_recovery: 'استرداد سلفة معلّق',
+  // phase 5 (spec §3) — raised by the payroll run and its services
+  negative_net: 'صافي سالب',
+  tax_brackets_missing: 'شرائح الضريبة مفقودة',
+  roster_exceeds_nominal: 'الروستر يتجاوز اليوم الاسمي',
+  cycle_window_breach: 'حضور خارج نافذة الدورة',
+  ss_pot_divergence: 'فارق وعاء الضمان عن الأجر',
+  advance_reconciliation_gap: 'فجوة مطابقة السلف',
 }
 
 /** Per-ITEM severity (queue.ts:283-284 — the prototype's per-kind `tone` could never say

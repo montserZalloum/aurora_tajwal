@@ -1,0 +1,85 @@
+import { z } from 'zod'
+import { id } from '../common.js'
+import { validateChannelData } from './channels.js'
+import { paymentChannel } from './enums.js'
+import {
+  netPayableString,
+  paymentFileRowSchema,
+  paymentInstructionRowSchema,
+  suspenseBalanceRowSchema,
+} from './rows.js'
+
+/**
+ * The disbursement routes (spec §4, §2.16; FR-PAY-17, INV-13, INV-14, P-10):
+ * `POST /payments/files`, export/transmit/recall, hold/release and the channel-data PUT.
+ *
+ * A held (`موقف`) instruction is excluded from every file BY THE FILE'S OWN QUERY
+ * (`status = 'normal'` only, INV-13). Release requires a different actor (INV-14): the
+ * 409 `SameActor` is raised when the holder tries to release.
+ */
+
+/** `POST /payments/files` body `{scope, channel}` — excludes موقف by construction. */
+export const createPaymentFileSchema = z.strictObject({
+  scope: z.string().min(1),
+  channel: paymentChannel,
+})
+export type CreatePaymentFileInput = z.infer<typeof createPaymentFileSchema>
+
+/** `→ {id, instruction_count, total}` (spec §4). */
+export const createPaymentFileResponseSchema = z.strictObject({
+  id,
+  instruction_count: z.int().nonnegative(),
+  total: netPayableString,
+})
+export type CreatePaymentFileResponse = z.infer<typeof createPaymentFileResponseSchema>
+
+export const paymentFileResponseSchema = z.strictObject({ file: paymentFileRowSchema })
+export type PaymentFileResponse = z.infer<typeof paymentFileResponseSchema>
+
+/** `POST /payments/files/{id}/recall`. */
+export const recallPaymentFileSchema = z.strictObject({ reason_code_id: id })
+export type RecallPaymentFileInput = z.infer<typeof recallPaymentFileSchema>
+
+/** `POST /payments/{id}/hold` — the reason is mandatory (a موقف names who/why). */
+export const holdPaymentInstructionSchema = z.strictObject({ reason_code_id: id })
+export type HoldPaymentInstructionInput = z.infer<typeof holdPaymentInstructionSchema>
+
+/**
+ * `PUT /payments/{id}/channel-data` — validated per channel by the contracts' schemas
+ * (spec §1.7/§2.16). An instruction whose data fails is `incomplete`, never silently paid.
+ */
+export const putPaymentChannelDataSchema = z
+  .strictObject({
+    channel: paymentChannel,
+    channel_data: z.record(z.string(), z.unknown()),
+  })
+  .superRefine((body, ctx) => {
+    const result = validateChannelData(body.channel, body.channel_data)
+    if (!result.ok) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `channel_data is incomplete for ${body.channel}: missing ${result.missing.join(', ')}`,
+        path: ['channel_data'],
+      })
+    }
+  })
+export type PutPaymentChannelDataInput = z.infer<typeof putPaymentChannelDataSchema>
+
+/** `GET /payments/held?scope=` (P-10). */
+export const heldPaymentsQuerySchema = z.strictObject({
+  scope: z.string().optional(),
+  channel: paymentChannel.optional(),
+})
+export type HeldPaymentsQuery = z.infer<typeof heldPaymentsQuerySchema>
+
+export const heldPaymentRowSchema = z.strictObject({
+  instruction: paymentInstructionRowSchema,
+  suspense_balance: suspenseBalanceRowSchema.nullable(),
+})
+export type HeldPaymentRow = z.infer<typeof heldPaymentRowSchema>
+
+export const heldPaymentsResponseSchema = z.strictObject({
+  rows: z.array(heldPaymentRowSchema),
+  total_row_count: z.int().nonnegative(),
+})
+export type HeldPaymentsResponse = z.infer<typeof heldPaymentsResponseSchema>

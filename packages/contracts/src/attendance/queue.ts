@@ -159,6 +159,18 @@ export type SubjectRefByQueueKind = {
   negative_rest_gap: { person_id: string; entry_date: string }
   /** PHASE 5, provisional. One pending recovery per person per period. */
   advance_recovery: { person_id: string; period: string }
+  /** PHASE 5, provisional. INV-12's person-level halt: one per person-month. */
+  negative_net: { person_id: string; period: string }
+  /** PHASE 5, provisional. An empty bracket set for a period (§2.10) — keyed by entity + period. */
+  tax_brackets_missing: { legal_entity_id: string; period: string }
+  /** PHASE 5, provisional. §2.5's monthly-model halt: one per contract-month. */
+  roster_exceeds_nominal: { employment_contract_id: string; period: string }
+  /** PHASE 5, provisional. §2.14: a participant's attendance outside the declared window. */
+  cycle_window_breach: { pay_cycle_id: string; attendance_record_id: string }
+  /** PHASE 5, provisional. §2.9: pot ≠ actual pay, one warning per person-month. */
+  ss_pot_divergence: { person_id: string; period: string }
+  /** PHASE 5, provisional. H3's withheld-vs-vouchered gap, one per cycle reconciliation. */
+  advance_reconciliation_gap: { pay_cycle_id: string }
 }
 
 /** Any subject, for the one place that holds all twenty at once — the row type, which
@@ -201,6 +213,12 @@ export const SUBJECT_REF_KEYS = {
   cross_statement_duplicate: ['person_id', 'entry_date'],
   negative_rest_gap: ['person_id', 'entry_date'],
   advance_recovery: ['person_id', 'period'],
+  negative_net: ['person_id', 'period'],
+  tax_brackets_missing: ['legal_entity_id', 'period'],
+  roster_exceeds_nominal: ['employment_contract_id', 'period'],
+  cycle_window_breach: ['pay_cycle_id', 'attendance_record_id'],
+  ss_pot_divergence: ['person_id', 'period'],
+  advance_reconciliation_gap: ['pay_cycle_id'],
 } as const satisfies { [K in QueueKind]: readonly (keyof SubjectRefByQueueKind[K])[] }
 
 /** The exact, complete key set `subject_ref` must carry for a kind — no more, no fewer.

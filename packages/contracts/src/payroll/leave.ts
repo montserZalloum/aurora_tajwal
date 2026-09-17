@@ -1,0 +1,150 @@
+import { z } from 'zod'
+import { code, dateString, id, reasonText } from '../common.js'
+import { leaveAccrualRule, leaveAccrualWindow } from './enums.js'
+import {
+  daysString,
+  leaveBalanceRowSchema,
+  leaveRequestRowSchema,
+  leaveTierRowSchema,
+  leaveTypeRowSchema,
+} from './rows.js'
+
+/**
+ * `/leave-types`, `/leave-balances` and `/leave-requests` (spec §4, §2.7, A-7).
+ *
+ * A leave type is created with its tiers and its accrual window in one payload; the
+ * completeness rule the editor renders inline is CONTIGUITY PER `condition_kind`
+ * (spec §1.4 v1.1): tiers 2 and 3 of the statutory sick schedule share days 15–28 and
+ * differ by condition, so a single from/to grid cannot express them.
+ */
+
+/** One tier in a save payload. `condition_kind` is open (`<extensible>`). */
+export const leaveTierInputSchema = z.strictObject({
+  sequence: z.int().positive(),
+  from_day: z.int().positive(),
+  to_day: z.int().nullable().default(null),
+  /** A percentage as a decimal string, e.g. "100.00" (INV-5). */
+  pay_percentage: daysString,
+  condition_kind: z.string().min(1).default('none'),
+  condition_evidence_required: z.boolean().default(false),
+})
+export type LeaveTierInput = z.infer<typeof leaveTierInputSchema>
+
+/**
+ * The contiguity finding A-7 renders inline. One per `condition_kind`: the days the
+ * type's tiers fail to cover, and the message in both languages. `gap_from_day` /
+ * `gap_to_day` name the hole.
+ */
+export const leaveContiguityErrorSchema = z.strictObject({
+  condition_kind: z.string().min(1),
+  gap_from_day: z.int().nullable(),
+  gap_to_day: z.int().nullable(),
+  message_ar: z.string().min(1),
+  message_en: z.string().min(1),
+})
+export type LeaveContiguityError = z.infer<typeof leaveContiguityErrorSchema>
+
+/** `POST /leave-types` — the type, its tiers and its accrual window (A-7). */
+export const createLeaveTypeSchema = z.strictObject({
+  code,
+  name_ar: z.string().min(1),
+  annual_entitlement_days: daysString,
+  accrual_rule: leaveAccrualRule.default('monthly_pro_rata'),
+  carries_over: z.boolean(),
+  expires_with_contract_year: z.boolean(),
+  balance_cap_days: daysString.nullable().default(null),
+  requires_document: z.boolean().default(false),
+  direct_grant: z.boolean().default(false),
+  counts_toward_rest_week: z.boolean().default(true),
+  window_kind: leaveAccrualWindow.default('per_contract_year'),
+  tiers: z.array(leaveTierInputSchema).default([]),
+})
+export type CreateLeaveTypeInput = z.infer<typeof createLeaveTypeSchema>
+
+/** `PUT /leave-types/{id}` — same payload without the immutable code. */
+export const updateLeaveTypeSchema = createLeaveTypeSchema.omit({ code: true })
+export type UpdateLeaveTypeInput = z.infer<typeof updateLeaveTypeSchema>
+
+export const leaveTypeResponseSchema = z.strictObject({
+  leave_type: leaveTypeRowSchema,
+  tiers: z.array(leaveTierRowSchema),
+  window_kind: leaveAccrualWindow,
+  /** Empty when the type's tiers are contiguous per condition; A-7 renders these inline. */
+  contiguity_errors: z.array(leaveContiguityErrorSchema),
+})
+export type LeaveTypeResponse = z.infer<typeof leaveTypeResponseSchema>
+
+export const leaveTypesResponseSchema = z.strictObject({
+  rows: z.array(leaveTypeRowSchema),
+  total_row_count: z.int().nonnegative(),
+})
+export type LeaveTypesResponse = z.infer<typeof leaveTypesResponseSchema>
+
+/** `GET /leave-balances?person=&as_of=`. */
+export const leaveBalancesQuerySchema = z.strictObject({
+  person: id,
+  as_of: dateString,
+})
+export type LeaveBalancesQuery = z.infer<typeof leaveBalancesQuerySchema>
+
+export const leaveBalancesResponseSchema = z.strictObject({
+  rows: z.array(leaveBalanceRowSchema),
+  total_row_count: z.int().nonnegative(),
+})
+export type LeaveBalancesResponse = z.infer<typeof leaveBalancesResponseSchema>
+
+/** `POST /leave-balances/opening` — phase 8 fills the opening rows. */
+export const createLeaveBalanceOpeningSchema = z.strictObject({
+  person_id: id,
+  leave_type_id: id,
+  as_of: dateString,
+  opening_days: daysString,
+  contract_year_anchor: dateString,
+  reason_code_id: id.nullable().default(null),
+})
+export type CreateLeaveBalanceOpeningInput = z.infer<typeof createLeaveBalanceOpeningSchema>
+
+/** `POST /leave-requests`. */
+export const createLeaveRequestSchema = z
+  .strictObject({
+    person_id: id,
+    employment_contract_id: id,
+    leave_type_id: id,
+    from_date: dateString,
+    to_date: dateString,
+    days: daysString,
+    document_key: z.string().nullable().default(null),
+  })
+  .superRefine((body, ctx) => {
+    if (body.to_date < body.from_date) {
+      ctx.addIssue({ code: 'custom', message: 'to_date must not precede from_date', path: ['to_date'] })
+    }
+  })
+export type CreateLeaveRequestInput = z.infer<typeof createLeaveRequestSchema>
+
+/** `POST /leave-requests/{id}/approve | reject | cancel`. */
+export const decideLeaveRequestSchema = z.strictObject({
+  note: z.string().max(1000).nullable().default(null),
+  document_key: z.string().nullable().default(null),
+})
+export type DecideLeaveRequestInput = z.infer<typeof decideLeaveRequestSchema>
+
+/**
+ * The approve response: the request, the tier applied PER DAY (`{sequence, pct,
+ * condition_evidence_key}`) and the cap-at-balance flag (spec §1.4, §2.7).
+ */
+export const leaveRequestApproveResponseSchema = z.strictObject({
+  request: leaveRequestRowSchema,
+  tier_applied: z.array(z.unknown()),
+  capped_at_balance: z.boolean(),
+})
+export type LeaveRequestApproveResponse = z.infer<typeof leaveRequestApproveResponseSchema>
+
+export const leaveRequestResponseSchema = z.strictObject({ request: leaveRequestRowSchema })
+export type LeaveRequestResponse = z.infer<typeof leaveRequestResponseSchema>
+
+/** Reason text is used by the reject/cancel path when the caller explains the decision. */
+export const leaveDecisionReasonSchema = z.strictObject({
+  reason: reasonText,
+})
+export type LeaveDecisionReason = z.infer<typeof leaveDecisionReasonSchema>

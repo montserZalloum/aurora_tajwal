@@ -191,7 +191,10 @@ describe('queue_sla · what the seed actually wrote', () => {
       `SELECT array_agg(p.key ORDER BY p.key) AS keys
          FROM rule_template t
    CROSS JOIN LATERAL jsonb_each(t.parameter_schema -> 'properties') AS p(key, value)
-        WHERE t.kind = 'queue_sla'`,
+        WHERE t.kind = 'queue_sla'
+          -- PD-358 (phase 5): queue_sla is versioned (v2 changed the by_kind default) and
+          -- the check reads the CURRENT version's row, never the union of both.
+          AND t.template_version = (SELECT max(template_version) FROM rule_template WHERE kind = 'queue_sla')`,
     )
     expect(rows[0]?.keys).toEqual([
       'blocks_close',

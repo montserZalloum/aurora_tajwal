@@ -539,7 +539,8 @@ describe('the kind rail draws one button per kind the CONTRACT declares — twen
     // Canary: the number this test is built on. If the enum itself moves off
     // twenty, this fails here first, loudly, rather than the count below
     // silently comparing 17 against some other wrong number.
-    expect(QUEUE_KINDS_CONTRACT.length, 'enums.ts:198-219\'s QUEUE_KINDS moved off twenty').toBe(20)
+    // Twenty through phase 4; phase 5 (P5-T02, spec §3) appended six payroll kinds — twenty-six.
+    expect(QUEUE_KINDS_CONTRACT.length, 'enums.ts QUEUE_KINDS moved off twenty-six').toBe(26)
 
     expect(
       railKindButtons().length,
@@ -549,7 +550,7 @@ describe('the kind rail draws one button per kind the CONTRACT declares — twen
   })
 })
 
-describe('five of the twenty are greyed — the phase-4/5 kinds PHASE_3_QUEUE_KINDS does not cover (gate.md §3a row 7)', () => {
+describe('eleven of the twenty-six are greyed — the phase-4/5 kinds PHASE_3_QUEUE_KINDS does not cover (gate.md §3a row 7)', () => {
   it('disables exactly as many rail buttons as there are non-phase-3 kinds, not zero', async () => {
     mount()
     await awaitList()
@@ -558,7 +559,9 @@ describe('five of the twenty are greyed — the phase-4/5 kinds PHASE_3_QUEUE_KI
     // Canary for the same reason as above — PHASE_3_QUEUE_KINDS is asserted to
     // stay fifteen (enums.ts:232-248) so "5" below is not a number this file invented.
     expect(PHASE_3_QUEUE_KINDS.length, 'enums.ts:232-248\'s PHASE_3_QUEUE_KINDS moved off fifteen').toBe(15)
-    expect(expectedDisabledCount).toBe(5)
+    // Five through phase 4 (three phase-4 + two phase-5 placeholders); eleven once P5-T02
+    // registered phase 5's six payroll kinds. Their detectors are owed by the payroll lanes.
+    expect(expectedDisabledCount).toBe(11)
 
     // Not WHICH five — see the header boundary on why no per-kind mapping is
     // asserted. `detector_shipped: false` renders `disabled` (queue.ts:664-666:

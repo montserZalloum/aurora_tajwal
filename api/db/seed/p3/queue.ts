@@ -922,7 +922,7 @@ function makeBuilders(pools: Pools): Record<QueueKind, (kindIndex: number, i: nu
     geographic_implausibility: (kindIndex, i) => geographicImplausibility(pools.geographicImplausibility[i]!, i, kindIndex),
     sync_conflict: syncConflict,
     stale_reference_disagreement: (kindIndex, i) => staleReferenceDisagreement(pools.staleReferenceDisagreement[i]!, i, kindIndex),
-    // The five phase-4/5 kinds are never called — TypeScript requires the full Record, this
+    // The eleven phase-4/5 kinds are never called — TypeScript requires the full Record, this
     // loader's own `PHASE_3_QUEUE_KINDS` loop below never visits them.
     midnight_ph_choice: () => {
       throw new Error('review queue seed: midnight_ph_choice has no phase-3 detector')
@@ -932,6 +932,26 @@ function makeBuilders(pools: Pools): Record<QueueKind, (kindIndex: number, i: nu
     },
     cross_statement_duplicate: () => {
       throw new Error('review queue seed: cross_statement_duplicate has no phase-3 detector')
+    },
+    // Phase 5's six (spec §3; migration 0500) — the payroll run and its services raise them;
+    // this loader never visits them either.
+    negative_net: () => {
+      throw new Error('review queue seed: negative_net has no phase-3 detector')
+    },
+    tax_brackets_missing: () => {
+      throw new Error('review queue seed: tax_brackets_missing has no phase-3 detector')
+    },
+    roster_exceeds_nominal: () => {
+      throw new Error('review queue seed: roster_exceeds_nominal has no phase-3 detector')
+    },
+    cycle_window_breach: () => {
+      throw new Error('review queue seed: cycle_window_breach has no phase-3 detector')
+    },
+    ss_pot_divergence: () => {
+      throw new Error('review queue seed: ss_pot_divergence has no phase-3 detector')
+    },
+    advance_reconciliation_gap: () => {
+      throw new Error('review queue seed: advance_reconciliation_gap has no phase-3 detector')
     },
     negative_rest_gap: () => {
       throw new Error('review queue seed: negative_rest_gap has no phase-3 detector')

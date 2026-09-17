@@ -1,79 +1,54 @@
 import { z } from 'zod'
 import {
   NOT_IMPLEMENTED_TEMPLATE,
+  PAY_MODEL_CODES,
+  PAY_MODEL_TEMPLATE_SCHEMAS,
   RULE_KINDS,
+  TEMPLATE_CURRENT_VERSION,
   TEMPLATE_PARAMETER_SCHEMAS,
+  type PayModelCode,
   type RuleKind,
 } from '@tajwal/contracts'
 import { ownerPool } from './owner-pool.js'
 import { seedId } from './ids.js'
 
 /**
- * `rule_template` (spec §6 item 8): one row per kind, all twenty-four, every
- * parameter carrying a default (guardrail 1). `parameter_schema` is JSON Schema
- * generated from the Zod schema in `packages/contracts/src/rules/templates/` via
- * Zod 4's native `z.toJSONSchema()` — the same conversion the migration's own
- * comment on `rule_template.parameter_schema` names as the source of truth, done
- * here because the seed is the only writer this table ever has (migration 0006
- * leaves the app role SELECT-only on it, `template.service.ts`'s header).
+ * `rule_template`: one row per (kind, code, version), every parameter carrying a
+ * default (guardrail 1). `parameter_schema` is JSON Schema generated from the Zod
+ * schema in `packages/contracts/src/rules/templates/` via Zod 4's native
+ * `z.toJSONSchema()` — the same conversion migration 0006 names as the source of truth,
+ * done here because the seed is the only writer this table ever has.
  *
- * `code` is `'monthly'` for `pay_model` — matching `P0_IMPLEMENTED_TEMPLATE`
- * (`'pay_model.monthly'`) exactly — and `'default'` for the other twenty-three,
- * which have exactly one template version each in P0 and no second code to
- * distinguish. `implementation_key` is `NOT_IMPLEMENTED_TEMPLATE` for all but
- * `pay_model`, which resolves to the real evaluator `dry-run/monthly-evaluator.ts`
- * implements — the dry runner's own skip detection keys off exactly that sentinel.
+ * VERSIONED EVOLUTION (migration 0006's `supersedes_template_id` model; PD-358). A
+ * template change is a NEW ROW, never an UPDATE: the resolver joins `rule_template` on
+ * the RULE's own `template_id`, so an activated set keeps resolving against the version
+ * it was activated with (AD-2). `HISTORICAL_TEMPLATE_SCHEMAS` freezes every version
+ * published before the current code and `TEMPLATE_CURRENT_VERSION` (imported from the
+ * contracts package, so the editor reads the same number) names the current one; the
+ * seed inserts the chain oldest-first, so `supersedes_template_id` resolves and an
+ * EXISTING database that already holds v1 is left untouched while the new version is
+ * added beside it. `templateId(kind)` returns the CURRENT version.
  *
- * VERSIONED EVOLUTION (migration 0006's `supersedes_template_id` model). A template
- * change is a NEW ROW, never an UPDATE: the resolver joins `rule_template` on the
- * RULE's own `template_id`, so an activated set keeps resolving against the version it
- * was activated with and a template change cannot retroactively alter a paid number
- * (AD-2). `HISTORICAL_TEMPLATE_SCHEMAS` freezes every version published before the
- * current code and `CURRENT_TEMPLATE_VERSION` names the current one; the seed inserts
- * the chain oldest-first, so `supersedes_template_id` resolves and an EXISTING database
- * that already holds v1 is left untouched while the new version is added beside it.
- * This is what replaced the in-place update of `classification_source` v1 (phase-4
- * PD-346 companion). `templateId(kind)` returns the CURRENT version, so rules authored
- * by the seed adopt it; an ACTIVE set from an older database keeps its version (INV-15).
- * Only `classification_source` has more than one version today; do not version a
- * template that has not changed.
+ * PHASE 5 (PD-358). Eleven kinds whose parameters or defaults changed get a v2 beside
+ * the frozen v1: rest_proration, holiday_allowance, allowance_proration, ss_policy,
+ * ss_allocation, leave_policy, fingerprint_exempt_policy, income_tax, eos, ot_rule and
+ * queue_sla. `classification_source` was phase 4's v2. Every v1 key keeps its name,
+ * type and default in v2, so a v1 rule's stored parameters still parse under the v2
+ * schema (Zod fills the new keys from their defaults). `pay_model.monthly` stays at
+ * v1 (PD-359); the five other pay-model codes are NEW CODES at v1.
+ *
+ * `code` is `'monthly'` for `pay_model.monthly` (matching `P0_IMPLEMENTED_TEMPLATE`),
+ * `'default'` for the other non-pay-model kinds, and each of `PAY_MODEL_CODES` for the
+ * pay models. `implementation_key` is `MonthlyPayModel` only for `monthly`; every other
+ * phase-5 pay model is `NOT_IMPLEMENTED_TEMPLATE` until T06 lands its evaluator — the
+ * dry runner's skip detection keys off exactly that sentinel.
  */
 
-const TEMPLATE_CODE: Partial<Record<RuleKind, string>> = { pay_model: 'monthly' }
-const IMPLEMENTATION_KEY: Partial<Record<RuleKind, string>> = { pay_model: 'MonthlyPayModel' }
+const PAY_MODEL_MONTHLY_IMPLEMENTATION = 'MonthlyPayModel'
 
 /**
- * The parameter schemas of every FROZEN historical version, keyed by kind then version.
- * These are literals, not `z.toJSONSchema()` calls: the Zod schema that produced them no
- * longer exists, and re-deriving a published version from today's code is exactly the
- * mutation migration 0006 forbids. `classification_source` v1 is the schema before
- * `standard_day_hours` / `checkout_bands` / `weekday_as_holiday` were added.
+ * The Arabic display names, by kind and (for pay_model) by code. A-10 renders these.
  */
-const HISTORICAL_TEMPLATE_SCHEMAS: Partial<Record<RuleKind, Record<number, unknown>>> = {
-  classification_source: {
-    1: {
-      type: 'object',
-      $schema: 'https://json-schema.org/draft/2020-12/schema',
-      required: ['enabled', 'source'],
-      properties: {
-        source: {
-          enum: ['roster_comparison', 'checkout_threshold', 'calendar'],
-          type: 'string',
-          default: 'roster_comparison',
-        },
-        enabled: { type: 'boolean', default: true },
-      },
-      additionalProperties: false,
-    },
-  },
-}
-
-/** The version the seed authors rules against; a kind absent here is still at v1. */
-const CURRENT_TEMPLATE_VERSION: Partial<Record<RuleKind, number>> = {
-  classification_source: 2,
-}
-
-/** `packages/contracts/src/rules/templates/*.ts`'s Arabic names for the A-10 editor. */
 const KIND_NAME_AR: Record<RuleKind, string> = {
   pay_model: 'نموذج الأجر',
   rest_proration: 'تناسب يوم الراحة',
@@ -101,6 +76,319 @@ const KIND_NAME_AR: Record<RuleKind, string> = {
   classification_source: 'مصدر التصنيف',
 }
 
+/** The five new pay-model codes' Arabic names (PD-359); `monthly` uses `KIND_NAME_AR`. */
+const PAY_MODEL_NAME_AR: Record<PayModelCode, string> = {
+  monthly: KIND_NAME_AR.pay_model,
+  shifts: 'نموذج الشفتات',
+  daily_wage: 'نموذج اليوميات',
+  lump_sum: 'نموذج المقطوع',
+  all_or_prorate: 'الكل أو التناسب',
+  flat_cycle: 'الدورة المقطوعة',
+}
+
+/**
+ * The parameter schemas of every FROZEN historical version, keyed by kind then version.
+ * These are literals, not `z.toJSONSchema()` calls: the Zod schema that produced them
+ * no longer exists, and re-deriving a published version from today's code is exactly the
+ * mutation migration 0006 forbids.
+ *
+ * `classification_source` v1 is the schema before `standard_day_hours` / `checkout_bands`
+ * / `weekday_as_holiday` were added (phase 4). The eleven phase-5 v1 schemas are the
+ * pre-phase-5 surface, obtained with `z.toJSONSchema()` BEFORE the Zod schemas were
+ * widened — byte-for-byte what a database seeded by the phase-0 code holds.
+ */
+const HISTORICAL_TEMPLATE_SCHEMAS: Partial<Record<RuleKind, Record<number, unknown>>> = {
+  classification_source: {
+    1: {
+      type: 'object',
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      required: ['enabled', 'source'],
+      properties: {
+        source: {
+          enum: ['roster_comparison', 'checkout_threshold', 'calendar'],
+          type: 'string',
+          default: 'roster_comparison',
+        },
+        enabled: { type: 'boolean', default: true },
+      },
+      additionalProperties: false,
+    },
+  },
+  rest_proration: {
+    1: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        enabled: { default: true, type: 'boolean' },
+        min_qualifying_days: {
+          default: 0,
+          type: 'integer',
+          minimum: -9007199254740991,
+          maximum: 9007199254740991,
+        },
+        weighting: { default: 'weekly', type: 'string', enum: ['weekly'] },
+      },
+      required: ['enabled', 'min_qualifying_days', 'weighting'],
+      additionalProperties: false,
+    },
+  },
+  holiday_allowance: {
+    1: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        enabled: { default: true, type: 'boolean' },
+        bonus_multiplier: {
+          default: '1.0000',
+          type: 'string',
+          pattern: '^-?\\d+(\\.\\d{1,4})?$',
+        },
+        source: { default: 'roster_hours_of_day', type: 'string', enum: ['roster_hours_of_day'] },
+      },
+      required: ['enabled', 'bonus_multiplier', 'source'],
+      additionalProperties: false,
+    },
+  },
+  allowance_proration: {
+    1: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        enabled: { default: true, type: 'boolean' },
+        denominator: { default: 'pattern_days', type: 'string', enum: ['pattern_days'] },
+        numerator: { default: 'worked_days', type: 'string', enum: ['worked_days'] },
+      },
+      required: ['enabled', 'denominator', 'numerator'],
+      additionalProperties: false,
+    },
+  },
+  ss_policy: {
+    1: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        enabled: { default: true, type: 'boolean' },
+        min_distinct_days: {
+          default: 16,
+          type: 'integer',
+          minimum: -9007199254740991,
+          maximum: 9007199254740991,
+        },
+      },
+      required: ['enabled', 'min_distinct_days'],
+      additionalProperties: false,
+    },
+  },
+  ss_allocation: {
+    1: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        enabled: { default: true, type: 'boolean' },
+        strategy: { default: 'highest_wage', type: 'string', enum: ['highest_wage'] },
+      },
+      required: ['enabled', 'strategy'],
+      additionalProperties: false,
+    },
+  },
+  leave_policy: {
+    1: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        enabled: { default: true, type: 'boolean' },
+        accrual_window: {
+          default: 'per_contract_year',
+          type: 'string',
+          enum: ['per_contract_year'],
+        },
+        annual_tiers: {
+          default: [
+            { from_year: 1, to_year: 5, days: 14 },
+            { from_year: 6, to_year: null, days: 21 },
+          ],
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              from_year: {
+                type: 'integer',
+                minimum: -9007199254740991,
+                maximum: 9007199254740991,
+              },
+              to_year: {
+                anyOf: [
+                  {
+                    type: 'integer',
+                    minimum: -9007199254740991,
+                    maximum: 9007199254740991,
+                  },
+                  { type: 'null' },
+                ],
+              },
+              days: {
+                type: 'integer',
+                minimum: -9007199254740991,
+                maximum: 9007199254740991,
+              },
+            },
+            required: ['from_year', 'to_year', 'days'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['enabled', 'accrual_window', 'annual_tiers'],
+      additionalProperties: false,
+    },
+  },
+  fingerprint_exempt_policy: {
+    1: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        enabled: { default: true, type: 'boolean' },
+        policy: { default: 'standard', type: 'string', enum: ['standard'] },
+      },
+      required: ['enabled', 'policy'],
+      additionalProperties: false,
+    },
+  },
+  income_tax: {
+    1: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        enabled: { default: true, type: 'boolean' },
+        brackets: {
+          default: [],
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              up_to: {
+                anyOf: [
+                  { type: 'string', pattern: '^-?\\d+(\\.\\d{1,4})?$' },
+                  { type: 'null' },
+                ],
+              },
+              rate: { type: 'string', pattern: '^-?\\d+(\\.\\d{1,4})?$' },
+            },
+            required: ['up_to', 'rate'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['enabled', 'brackets'],
+      additionalProperties: false,
+    },
+  },
+  eos: {
+    1: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        enabled: { default: true, type: 'boolean' },
+        months_per_year: {
+          default: 1,
+          type: 'integer',
+          minimum: -9007199254740991,
+          maximum: 9007199254740991,
+        },
+        wage_base: { default: 'last_basic_wage', type: 'string', enum: ['last_basic_wage'] },
+        accrue_after_ssc_enrolment: { default: false, type: 'boolean' },
+      },
+      required: ['enabled', 'months_per_year', 'wage_base', 'accrue_after_ssc_enrolment'],
+      additionalProperties: false,
+    },
+  },
+  ot_rule: {
+    1: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        enabled: { default: true, type: 'boolean' },
+        basic_denominator: { default: '1.0000', type: 'string', pattern: '^-?\\d+(\\.\\d{1,4})?$' },
+        premium_denominator: {
+          default: '1.0000',
+          type: 'string',
+          pattern: '^-?\\d+(\\.\\d{1,4})?$',
+        },
+        basic_hourly: { default: '1.0000', type: 'string', pattern: '^-?\\d+(\\.\\d{1,4})?$' },
+        premium_flat_hourly: {
+          default: '1.7500',
+          type: 'string',
+          pattern: '^-?\\d+(\\.\\d{1,4})?$',
+        },
+        ot_base_includes_allowances: { default: false, type: 'boolean' },
+      },
+      required: [
+        'enabled',
+        'basic_denominator',
+        'premium_denominator',
+        'basic_hourly',
+        'premium_flat_hourly',
+        'ot_base_includes_allowances',
+      ],
+      additionalProperties: false,
+    },
+  },
+  queue_sla: {
+    1: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        enabled: { default: true, type: 'boolean' },
+        due_after_hours: { default: 48, type: 'integer', minimum: 1, maximum: 720 },
+        escalates_to_role: { default: 'department_head', type: 'string', minLength: 1 },
+        blocks_close: { default: false, type: 'boolean' },
+        by_kind: {
+          default: {
+            unauthorised_overtime: { blocks_close: true },
+            negative_rest_gap: { blocks_close: true },
+          },
+          type: 'object',
+          propertyNames: {
+            type: 'string',
+            enum: [
+              'unpaired_punch',
+              'orphan_out',
+              'over_20h_span',
+              'over_16h_person_day',
+              'over_24h_person_day',
+              'attribution_ambiguous',
+              'unknown_badge',
+              'ambiguous_badge',
+              'foreign_candidate',
+              'department_string_mismatch',
+              'roster_mismatch',
+              'punch_state_breach',
+              'geographic_implausibility',
+              'sync_conflict',
+              'stale_reference_disagreement',
+              'midnight_ph_choice',
+              'unauthorised_overtime',
+              'cross_statement_duplicate',
+              'negative_rest_gap',
+              'advance_recovery',
+            ],
+          },
+          additionalProperties: {
+            type: 'object',
+            properties: {
+              due_after_hours: { type: 'integer', minimum: 1, maximum: 720 },
+              escalates_to_role: { type: 'string', minLength: 1 },
+              blocks_close: { type: 'boolean' },
+            },
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['enabled', 'due_after_hours', 'escalates_to_role', 'blocks_close', 'by_kind'],
+      additionalProperties: false,
+    },
+  },
+}
+
 /**
  * The deterministic id of one template VERSION. v1 keeps the original id — every
  * pre-P4 database holds its row under it — and later versions append `:v<n>`.
@@ -110,19 +398,56 @@ export const templateIdFor = (kind: RuleKind, version: number): string =>
 
 /** The CURRENT version of a kind's template — what a newly authored rule points at. */
 export const templateId = (kind: RuleKind): string =>
-  templateIdFor(kind, CURRENT_TEMPLATE_VERSION[kind] ?? 1)
+  templateIdFor(kind, TEMPLATE_CURRENT_VERSION[kind] ?? 1)
 
-export async function seedRuleTemplates(): Promise<void> {
-  const pool = ownerPool()
+/**
+ * The deterministic id of a pay-model CODE row (PD-359). `monthly` keeps the kind's own
+ * id; each of the five new codes gets its own (`pay_model:shifts`, …), all at v1 today.
+ */
+export const payModelTemplateId = (code: PayModelCode): string =>
+  code === 'monthly'
+    ? templateIdFor('pay_model', TEMPLATE_CURRENT_VERSION.pay_model)
+    : seedId('rule_template', `pay_model:${code}`)
+
+async function insertTemplateRow(row: {
+  id: string
+  kind: RuleKind
+  code: string
+  nameAr: string
+  version: number
+  parameterSchema: unknown
+  implementationKey: string
+  supersedesId: string | null
+}): Promise<void> {
+  // `ON CONFLICT DO NOTHING` never mutates a published version: an existing database
+  // keeps its v1 row and gains the current version beside it.
+  await ownerPool().query(
+    `INSERT INTO rule_template
+       (id, kind, code, name_ar, template_version, parameter_schema, implementation_key,
+        supersedes_template_id)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8)
+     ON CONFLICT (id) DO NOTHING`,
+    [
+      row.id,
+      row.kind,
+      row.code,
+      row.nameAr,
+      row.version,
+      JSON.stringify(row.parameterSchema),
+      row.implementationKey,
+      row.supersedesId,
+    ],
+  )
+}
+
+/** Every NON-pay_model kind: one code (`default`), versions 1..current. */
+async function seedDefaultCodeTemplates(): Promise<void> {
   for (const kind of RULE_KINDS) {
-    const code = TEMPLATE_CODE[kind] ?? 'default'
-    const implementationKey = IMPLEMENTATION_KEY[kind] ?? NOT_IMPLEMENTED_TEMPLATE
-    const currentVersion = CURRENT_TEMPLATE_VERSION[kind] ?? 1
+    if (kind === 'pay_model') continue
+    const currentVersion = TEMPLATE_CURRENT_VERSION[kind] ?? 1
     const historical = HISTORICAL_TEMPLATE_SCHEMAS[kind] ?? {}
 
     // Oldest first, so each `supersedes_template_id` names a row that already exists.
-    // `ON CONFLICT DO NOTHING` never mutates a published version: an existing database
-    // keeps its v1 row and gains the current version beside it.
     let previousId: string | null = null
     for (let version = 1; version <= currentVersion; version++) {
       const parameterSchema =
@@ -136,24 +461,75 @@ export async function seedRuleTemplates(): Promise<void> {
         )
       }
       const id = templateIdFor(kind, version)
-      await pool.query(
-        `INSERT INTO rule_template
-           (id, kind, code, name_ar, template_version, parameter_schema, implementation_key,
-            supersedes_template_id)
-         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8)
-         ON CONFLICT (id) DO NOTHING`,
-        [
-          id,
-          kind,
-          code,
-          KIND_NAME_AR[kind],
-          version,
-          JSON.stringify(parameterSchema),
-          implementationKey,
-          previousId,
-        ],
-      )
+      await insertTemplateRow({
+        id,
+        kind,
+        code: 'default',
+        nameAr: KIND_NAME_AR[kind],
+        version,
+        parameterSchema,
+        implementationKey: NOT_IMPLEMENTED_TEMPLATE,
+        supersedesId: previousId,
+      })
       previousId = id
     }
   }
+}
+
+/**
+ * The `pay_model` kind: SIX codes. `monthly` runs the version chain (v1 today, PD-359);
+ * the five new codes are each a v1 row with their own schema and the
+ * `NotImplementedTemplate` sentinel until T06 lands the evaluators.
+ */
+async function seedPayModelTemplates(): Promise<void> {
+  for (const code of PAY_MODEL_CODES) {
+    const schema = PAY_MODEL_TEMPLATE_SCHEMAS[code]
+
+    if (code !== 'monthly') {
+      await insertTemplateRow({
+        id: payModelTemplateId(code),
+        kind: 'pay_model',
+        code,
+        nameAr: PAY_MODEL_NAME_AR[code],
+        version: 1,
+        parameterSchema: z.toJSONSchema(schema),
+        implementationKey: NOT_IMPLEMENTED_TEMPLATE,
+        supersedesId: null,
+      })
+      continue
+    }
+
+    const currentVersion = TEMPLATE_CURRENT_VERSION.pay_model ?? 1
+    const historical = HISTORICAL_TEMPLATE_SCHEMAS.pay_model ?? {}
+    let previousId: string | null = null
+    for (let version = 1; version <= currentVersion; version++) {
+      const parameterSchema =
+        version === currentVersion ? z.toJSONSchema(schema) : historical[version]
+      if (parameterSchema === undefined) {
+        throw new Error(
+          `seed: no parameter schema registered for pay_model.monthly v${version} — every ` +
+            'superseded version must stay frozen in HISTORICAL_TEMPLATE_SCHEMAS',
+        )
+      }
+      const id = templateIdFor('pay_model', version)
+      await insertTemplateRow({
+        id,
+        kind: 'pay_model',
+        code: 'monthly',
+        nameAr: PAY_MODEL_NAME_AR.monthly,
+        version,
+        parameterSchema,
+        // `pay_model.monthly` is the one pay model with a real evaluator; the rest are
+        // NOT_IMPLEMENTED_TEMPLATE until T06.
+        implementationKey: PAY_MODEL_MONTHLY_IMPLEMENTATION,
+        supersedesId: previousId,
+      })
+      previousId = id
+    }
+  }
+}
+
+export async function seedRuleTemplates(): Promise<void> {
+  await seedDefaultCodeTemplates()
+  await seedPayModelTemplates()
 }

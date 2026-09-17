@@ -1,0 +1,301 @@
+import { describe, expect, it } from 'vitest'
+import {
+  PAY_MODEL_CODES,
+  PAY_MODEL_TEMPLATE_SCHEMAS,
+  payModelDailyWageParameters,
+  payModelMonthlyParameters,
+  payModelParametersFor,
+} from '../src/rules/templates/pay_model.js'
+import { restProrationParameters } from '../src/rules/templates/rest_proration.js'
+import { holidayAllowanceParameters } from '../src/rules/templates/holiday_allowance.js'
+import { allowanceProrationParameters } from '../src/rules/templates/allowance_proration.js'
+import { ssPolicyParameters } from '../src/rules/templates/ss_policy.js'
+import { ssAllocationParameters } from '../src/rules/templates/ss_allocation.js'
+import { leavePolicyParameters } from '../src/rules/templates/leave_policy.js'
+import { fingerprintExemptPolicyParameters } from '../src/rules/templates/fingerprint_exempt_policy.js'
+import { incomeTaxParameters } from '../src/rules/templates/income_tax.js'
+import { eosParameters } from '../src/rules/templates/eos.js'
+import { otRuleParameters } from '../src/rules/templates/ot_rule.js'
+import {
+  QUEUE_KINDS_BLOCKING_CLOSE,
+  queueSlaParameters,
+} from '../src/rules/templates/queue_sla.js'
+import {
+  QUEUE_KINDS,
+  RESOLUTION_KINDS_BY_QUEUE_KIND,
+} from '../src/attendance/enums.js'
+import { PAYROLL_QUEUE_KINDS } from '../src/payroll/enums.js'
+
+/**
+ * Phase 5, P5-T02 — the versioned rule-template parameter schemas (spec §3).
+ *
+ * Guardrail 1: every parameter of every template carries a default, so `parse({})`
+ * yields the shipped value for each. PD-358: a v1 rule's stored parameters must still
+ * parse under the v2 schema (the new keys arrive from their defaults); an unknown key is
+ * refused (strictObject). PD-359: `pay_model` has exactly the six codes. Phase 5's six
+ * queue kinds each have a resolution list and five kinds block the close.
+ */
+
+describe('phase 5 · pay_model codes (PD-359)', () => {
+  it('has exactly the six documented codes', () => {
+    expect([...PAY_MODEL_CODES]).toEqual([
+      'monthly',
+      'shifts',
+      'daily_wage',
+      'lump_sum',
+      'all_or_prorate',
+      'flat_cycle',
+    ])
+    expect(Object.keys(PAY_MODEL_TEMPLATE_SCHEMAS)).toEqual([...PAY_MODEL_CODES])
+  })
+
+  it('monthly is unchanged from phase 0 (PD-359)', () => {
+    expect(payModelMonthlyParameters.parse({})).toEqual({
+      enabled: true,
+      salary: '600.0000',
+      denominator_hours_per_day: 8,
+    })
+    expect(payModelParametersFor('monthly')).toBe(PAY_MODEL_TEMPLATE_SCHEMAS.monthly)
+  })
+
+  it('shifts defaults to the basic premium denominator (BR-3)', () => {
+    expect(PAY_MODEL_TEMPLATE_SCHEMAS.shifts?.parse({})).toEqual({
+      enabled: true,
+      premium_denominator_source: 'basic',
+      premium_denominator_hours: '0.0000',
+    })
+  })
+
+  it('daily_wage defaults and refuses a day_divisor outside {8,12,16}', () => {
+    expect(payModelDailyWageParameters.parse({})).toEqual({
+      enabled: true,
+      day_divisor: 8,
+      rate_source: 'personal_flat_day',
+      fixed_site_rate: '0.0000',
+      ratio_numerator: '1.0000',
+      ratio_denominator: '1.0000',
+      days_param: 27,
+      ot_rule_ref: null,
+    })
+    expect(payModelDailyWageParameters.safeParse({ day_divisor: 9 }).success).toBe(false)
+  })
+
+  it('lump_sum, all_or_prorate and flat_cycle defaults', () => {
+    expect(PAY_MODEL_TEMPLATE_SCHEMAS.lump_sum?.parse({})).toEqual({
+      enabled: true,
+      amount: '0.0000',
+      year_end_bonus_discretionary: true,
+    })
+    expect(PAY_MODEL_TEMPLATE_SCHEMAS.all_or_prorate?.parse({})).toEqual({
+      enabled: true,
+      threshold_hours: '0.0000',
+    })
+    expect(PAY_MODEL_TEMPLATE_SCHEMAS.flat_cycle?.parse({})).toEqual({
+      enabled: true,
+      standard_day_hours: 12,
+      daily_rate_source: 'participation_personal_rate',
+    })
+  })
+})
+
+describe('phase 5 · v2 schemas ship the spec §3 defaults', () => {
+  it('rest_proration', () => {
+    expect(restProrationParameters.parse({})).toEqual({
+      enabled: true,
+      min_qualifying_days: 0,
+      weighting: 'weekly',
+      partial_week_handling: 'weighted',
+      nominal_day_hours: 8,
+    })
+  })
+
+  it('holiday_allowance', () => {
+    expect(holidayAllowanceParameters.parse({})).toEqual({
+      enabled: true,
+      bonus_multiplier: '1.0000',
+      source: 'roster_hours_of_day',
+      fixed_hours_per_day: 8,
+      denial_cutoff: 0,
+      requires_continuity: true,
+    })
+  })
+
+  it('allowance_proration', () => {
+    expect(allowanceProrationParameters.parse({})).toEqual({
+      enabled: true,
+      denominator: 'pattern_days',
+      numerator: 'worked_days',
+      rounding_dp: 2,
+      cap_percent: '100.0000',
+    })
+  })
+
+  it('ss_policy', () => {
+    expect(ssPolicyParameters.parse({})).toEqual({
+      enabled: true,
+      min_distinct_days: 16,
+      mode: 'by_employment_type',
+      day_threshold: 16,
+      first_month_threshold: 16,
+      threshold_operator: 'gte',
+      employee_rate: '0.0750',
+      employer_rate: '0.1425',
+      pot_source: 'registered_wage',
+    })
+  })
+
+  it('ss_allocation defaults to primary_contract (spec §3)', () => {
+    expect(ssAllocationParameters.parse({})).toEqual({
+      enabled: true,
+      strategy: 'primary_contract',
+      fallback: 'earliest_active_contract',
+    })
+  })
+
+  it('leave_policy ships the statutory sick tiers', () => {
+    const parsed = leavePolicyParameters.parse({})
+    expect(parsed.accrual_window).toBe('per_contract_year')
+    expect(parsed.sick_carries_over).toBe(false)
+    expect(parsed.cap_at_balance).toBe(true)
+    expect(parsed.counts_toward_rest_week_by_type).toEqual({
+      annual: true,
+      sick: true,
+      bereavement: true,
+      unpaid: false,
+    })
+    expect(parsed.sick_tiers).toEqual([
+      {
+        sequence: 1,
+        from_day: 1,
+        to_day: 14,
+        pay_percentage: '100.00',
+        condition_kind: 'none',
+        evidence_required: false,
+      },
+      {
+        sequence: 2,
+        from_day: 15,
+        to_day: 28,
+        pay_percentage: '100.00',
+        condition_kind: 'hospitalised',
+        evidence_required: true,
+      },
+      {
+        sequence: 3,
+        from_day: 15,
+        to_day: 28,
+        pay_percentage: '50.00',
+        condition_kind: 'medical_committee',
+        evidence_required: true,
+      },
+    ])
+  })
+
+  it('fingerprint_exempt_policy', () => {
+    expect(fingerprintExemptPolicyParameters.parse({}).policy).toBe('standard')
+  })
+
+  it('income_tax keeps the superseded brackets parameter (PD-360)', () => {
+    expect(incomeTaxParameters.parse({})).toEqual({
+      enabled: true,
+      brackets: [],
+      applies: true,
+      method: 'annualised_monthly',
+      bracket_source: 'table',
+    })
+  })
+
+  it('eos', () => {
+    expect(eosParameters.parse({})).toEqual({
+      enabled: true,
+      months_per_year: 1,
+      wage_base: 'last_basic_wage',
+      accrue_after_ssc_enrolment: false,
+      year_basis: '365.2500',
+      enrolled_service_share: '0.0000',
+    })
+  })
+
+  it('ot_rule keeps the five v1 fields and adds the §2.4 variant', () => {
+    expect(otRuleParameters.parse({})).toEqual({
+      enabled: true,
+      basic_denominator: '1.0000',
+      premium_denominator: '1.0000',
+      basic_hourly: '1.0000',
+      premium_flat_hourly: '1.7500',
+      ot_base_includes_allowances: false,
+      variant: 'multiplier',
+      multiplier: '1.2500',
+      base_override: null,
+    })
+  })
+})
+
+describe('phase 5 · v1 parameters parse under the v2 schema (PD-358)', () => {
+  const v1Cases: Array<[string, { schema: { parse: (v: unknown) => unknown }; v1: Record<string, unknown>; newKey: string }]> = [
+    ['rest_proration', { schema: restProrationParameters, v1: { enabled: true, min_qualifying_days: 0, weighting: 'weekly' }, newKey: 'nominal_day_hours' }],
+    ['holiday_allowance', { schema: holidayAllowanceParameters, v1: { enabled: true, bonus_multiplier: '1.0000', source: 'roster_hours_of_day' }, newKey: 'denial_cutoff' }],
+    ['allowance_proration', { schema: allowanceProrationParameters, v1: { enabled: true, denominator: 'pattern_days', numerator: 'worked_days' }, newKey: 'rounding_dp' }],
+    ['ss_policy', { schema: ssPolicyParameters, v1: { enabled: true, min_distinct_days: 16 }, newKey: 'day_threshold' }],
+    ['ss_allocation', { schema: ssAllocationParameters, v1: { enabled: true, strategy: 'highest_wage' }, newKey: 'fallback' }],
+    ['leave_policy', { schema: leavePolicyParameters, v1: { enabled: true, accrual_window: 'per_contract_year', annual_tiers: [{ from_year: 1, to_year: 5, days: 14 }] }, newKey: 'sick_tiers' }],
+    ['fingerprint_exempt_policy', { schema: fingerprintExemptPolicyParameters, v1: { enabled: true, policy: 'standard' }, newKey: 'policy' }],
+    ['income_tax', { schema: incomeTaxParameters, v1: { enabled: true, brackets: [{ up_to: '5000.0000', rate: '0.0500' }] }, newKey: 'applies' }],
+    ['eos', { schema: eosParameters, v1: { enabled: true, months_per_year: 1, wage_base: 'last_basic_wage', accrue_after_ssc_enrolment: false }, newKey: 'year_basis' }],
+    ['ot_rule', { schema: otRuleParameters, v1: { enabled: true, basic_denominator: '1.0000', premium_denominator: '1.0000', basic_hourly: '2.7500', premium_flat_hourly: '2.7500', ot_base_includes_allowances: false }, newKey: 'variant' }],
+    ['queue_sla', { schema: queueSlaParameters, v1: { enabled: true, due_after_hours: 48, escalates_to_role: 'department_head', blocks_close: false }, newKey: 'by_kind' }],
+  ]
+
+  it.each(v1Cases)('%s: a v1-shaped object parses and gains the new key', (_name, entry) => {
+    const parsed = entry.schema.parse(entry.v1) as Record<string, unknown>
+    expect(Object.hasOwn(parsed, entry.newKey)).toBe(true)
+    // The v1 keys keep their v1 values.
+    for (const [key, value] of Object.entries(entry.v1)) {
+      expect(parsed[key]).toEqual(value)
+    }
+  })
+})
+
+describe('phase 5 · strict refusal of an unknown parameter', () => {
+  it('refuses a key no version declares', () => {
+    for (const schema of Object.values(PAY_MODEL_TEMPLATE_SCHEMAS)) {
+      expect(schema.safeParse({ not_a_parameter: 1 }).success).toBe(false)
+    }
+    expect(restProrationParameters.safeParse({ weighting_v2: 'weekly' }).success).toBe(false)
+    expect(otRuleParameters.safeParse({ variant_v2: 'multiplier' }).success).toBe(false)
+  })
+})
+
+describe('phase 5 · queue kinds (spec §3)', () => {
+  it('QUEUE_KINDS has 26 entries and the six phase-5 ones', () => {
+    expect(QUEUE_KINDS).toHaveLength(26)
+    expect([...PAYROLL_QUEUE_KINDS]).toEqual([
+      'negative_net',
+      'tax_brackets_missing',
+      'roster_exceeds_nominal',
+      'cycle_window_breach',
+      'ss_pot_divergence',
+      'advance_reconciliation_gap',
+    ])
+  })
+
+  it('every queue kind has a resolution list', () => {
+    for (const kind of QUEUE_KINDS) {
+      const resolutions = RESOLUTION_KINDS_BY_QUEUE_KIND[kind]
+      expect(resolutions.length, `${kind} admits no resolution`).toBeGreaterThan(0)
+    }
+  })
+
+  it('five kinds block the close, and the generated default agrees', () => {
+    expect([...QUEUE_KINDS_BLOCKING_CLOSE]).toEqual([
+      'unauthorised_overtime',
+      'negative_rest_gap',
+      'negative_net',
+      'tax_brackets_missing',
+      'roster_exceeds_nominal',
+    ])
+    const parsed = queueSlaParameters.parse({})
+    const blocking = QUEUE_KINDS.filter((kind) => parsed.by_kind[kind]?.blocks_close === true)
+    expect(blocking).toEqual([...QUEUE_KINDS_BLOCKING_CLOSE])
+  })
+})

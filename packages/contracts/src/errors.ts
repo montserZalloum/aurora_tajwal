@@ -317,6 +317,56 @@ export const DOMAIN_ERROR_CODES = {
    * and re-enrolled» (`device.ts:136-144`), never edited in place.
    */
   DeviceRetired: 'DeviceRetired',
+
+  // ---------------------------------------------------------------- phase 5
+  //
+  // Payroll's refusals and halts (spec §2.16–§2.19, §4). The three refusals are 409s a
+  // route returns with a detail shape (`BlockingItems`, `SameActor`, `PeriodClosed`);
+  // the four halts are the run's per-subject stops. All seven are asserted by CODE in a
+  // gate row, so they belong in the union rather than in each module's own string
+  // constant — `DomainError`'s constructor takes a `DomainErrorCode` and a code outside
+  // it can only be thrown by casting (PD-40's reasoning, applied again).
+
+  /**
+   * `POST /payroll/runs` (or an override `apply`) against a closed accounting period.
+   * 409. After close the path is فروقات — a `settlement_component` in the next period,
+   * never an edit (spec §1.8, §2.18).
+   */
+  PeriodClosed: 'PeriodClosed',
+  /**
+   * `propose-close` / `approve-close` while blocking review-queue items are open. 409,
+   * `details` = `BlockingItems` (the items, each by kind WITH OWNER and its queue item id
+   * — A-19). Spec §2.17.
+   */
+  BlockingItems: 'BlockingItems',
+  /**
+   * `approve-close` (or `release`) by the same actor who proposed (or held). 409, §7.3.
+   */
+  SameActor: 'SameActor',
+  /**
+   * A period's bracket set is empty (spec §2.10). A HALT, not a silent default: nothing
+   * is paid untaxed by default, and the tax line goes to
+   * `review_queue(tax_brackets_missing)`.
+   */
+  TaxBracketsMissing: 'TaxBracketsMissing',
+  /**
+   * `rest_proration` found `roster_hours > nominal × employed_days` (spec §2.5). A halt:
+   * the monthly model is the wrong model for this contract, and clamping the gap would
+   * hide that. Raises `review_queue(roster_exceeds_nominal)`.
+   */
+  RosterExceedsNominal: 'RosterExceedsNominal',
+  /**
+   * The classification identity broke — a rollup whose buckets do not sum to actual
+   * (spec §2.2, INV-1). A halt, never a repair: the run stops on the subject and a
+   * human looks at the input.
+   */
+  ContinuityViolation: 'ContinuityViolation',
+  /**
+   * A person's summed net across sibling slips is negative (INV-12, spec §2.19). A halt
+   * with the three reasoned decisions offered; the deduction is never partially applied
+   * silently. Raises `review_queue(negative_net)`.
+   */
+  NegativeNet: 'NegativeNet',
 } as const
 
 /**
@@ -398,6 +448,114 @@ export class NoRuleResolves extends DomainError {
       messageAr: `لا توجد قاعدة من نوع ${args.kind} تنطبق على هذه الفئة`,
       messageEn: `no rule of kind ${args.kind} matches the subject`,
       details: { kind: args.kind, subject: args.subject },
+    })
+  }
+}
+
+// ------------------------------------------------------------------ phase 5
+//
+// The payroll refusals and halts, each a `DomainError` with `message_ar`/`message_en`
+// exactly as the two above: the code alone is not an answer a screen can show, and the
+// detail payload is the shape the route's 409 documents.
+
+/** A write against a closed accounting period. 409 — فروقات is the path, never an edit. */
+export class PeriodClosed extends DomainError {
+  constructor(args: { periodId: string; yearMonth: string; status: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.PeriodClosed,
+      status: 409,
+      messageAr: `الفترة المحاسبية ${args.yearMonth} مقفلة — بعد الإقفال المسار هو الفروقات، لا تعديل`,
+      messageEn:
+        `accounting period ${args.yearMonth} is ${args.status}; after close the path is ` +
+        'settlement components (فروقات), never an edit',
+      details: { period_id: args.periodId, year_month: args.yearMonth, status: args.status },
+    })
+  }
+}
+
+/** Open blocking items stop the close. 409, with the items (kind, owner, queue item). */
+export class BlockingItems extends DomainError {
+  constructor(args: { items: Array<{ kind: string; owner_role: string; queue_item_id: string }> }) {
+    super({
+      code: DOMAIN_ERROR_CODES.BlockingItems,
+      status: 409,
+      messageAr: `لا يمكن إقفال الفترة — ${args.items.length} بنداً حاجباً مفتوحاً`,
+      messageEn: `the period cannot close while ${args.items.length} blocking item(s) are open`,
+      details: { items: args.items },
+    })
+  }
+}
+
+/** The approver is the proposer (or the releaser the holder). 409, §7.3 segregation. */
+export class SameActor extends DomainError {
+  constructor(args: { periodId: string; actorId: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.SameActor,
+      status: 409,
+      messageAr: 'لا يجوز أن يكون المعتمِد هو مقدِّم الطلب (فصل المهام)',
+      messageEn: 'the approver must be a different actor from the proposer (segregation of duties)',
+      details: { period_id: args.periodId, actor_id: args.actorId },
+    })
+  }
+}
+
+/** No bracket set for the period. A halt — nothing is paid untaxed by default. */
+export class TaxBracketsMissing extends DomainError {
+  constructor(args: { personId: string; period: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.TaxBracketsMissing,
+      status: 409,
+      messageAr: `لا توجد شرائح ضريبة دخل للفترة ${args.period} — لا يُدفع أي راتب دون ضريبة`,
+      messageEn: `no income-tax brackets exist for ${args.period}; nothing is paid untaxed by default`,
+      details: { person_id: args.personId, period: args.period },
+    })
+  }
+}
+
+/** `roster_hours > nominal × employed_days` — the monthly model is the wrong model. */
+export class RosterExceedsNominal extends DomainError {
+  constructor(args: { personId: string; employmentContractId: string; period: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.RosterExceedsNominal,
+      status: 409,
+      messageAr: 'ساعات الروستر تتجاوز اليوم المعياري — النموذج الشهري غير مناسب لهذا العقد',
+      messageEn: 'roster hours exceed the nominal day; the monthly model is wrong for this contract',
+      details: {
+        person_id: args.personId,
+        employment_contract_id: args.employmentContractId,
+        period: args.period,
+      },
+    })
+  }
+}
+
+/** The classification identity broke. A halt, never a repair. */
+export class ContinuityViolation extends DomainError {
+  constructor(args: { subject: Record<string, unknown>; reason?: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.ContinuityViolation,
+      status: 409,
+      messageAr: 'انقطاع في التصنيف — المجاميع لا تساوي الفعلي، والمراجعة البشرية مطلوبة',
+      messageEn:
+        'the classification identity is broken — a rollup whose buckets do not sum to ' +
+        'actual is a halt, never a repair',
+      details: { subject: args.subject, ...(args.reason ? { reason: args.reason } : {}) },
+    })
+  }
+}
+
+/** A person's summed net across sibling slips is negative (INV-12). A halt. */
+export class NegativeNet extends DomainError {
+  constructor(args: { personId: string; period: string; summedNet: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.NegativeNet,
+      status: 409,
+      messageAr:
+        `صافي الراتب السالب للفترة ${args.period} على مستوى الشخص — يوقف حتى قرار موثّق بعذر`,
+      messageEn:
+        'the person\'s summed net across sibling slips is negative (INV-12); the person ' +
+        'halts into review_queue(negative_net) until a reasoned decision is recorded',
+      details: { person_id: args.personId, period: args.period, summed_net: args.summedNet },
     })
   }
 }

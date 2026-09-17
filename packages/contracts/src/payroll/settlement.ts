@@ -1,0 +1,68 @@
+import { z } from 'zod'
+import { id, moneyString, periodString, reasonText } from '../common.js'
+import { settlementRowSchema } from './rows.js'
+
+/**
+ * `POST /settlements`, `GET /settlements/{id}`, `POST /settlements/{id}/settle` and
+ * `POST /settlement-components` (spec §4, §1.7, §2.13).
+ *
+ * `net_payable` is `TRUNC(net, 2)` applied ONCE, here and nowhere else (BR-13,
+ * PD-INV-6), so it crosses the wire as a 2-dp string — its OWN regex, not the 4-dp
+ * `moneyString`. A settlement assembles a person's slips across contracts AND across a
+ * free-date cycle's monthly halves.
+ */
+
+/**
+ * `POST /settlements` body: `{pay_cycle_id | period, person_id}` (spec §4). Exactly one
+ * of the cycle or the month names what is being assembled.
+ */
+export const createSettlementInputSchema = z
+  .strictObject({
+    pay_cycle_id: id.optional(),
+    period: periodString.optional(),
+    person_id: id,
+  })
+  .superRefine((body, ctx) => {
+    if ((body.pay_cycle_id === undefined) === (body.period === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'exactly one of pay_cycle_id (a cycle) or period (a month)',
+      })
+    }
+  })
+export type CreateSettlementInput = z.infer<typeof createSettlementInputSchema>
+
+export const settlementResponseSchema = z.strictObject({
+  settlement: settlementRowSchema,
+})
+export type SettlementResponse = z.infer<typeof settlementResponseSchema>
+
+/** `POST /settlements/{id}/settle` — creates the single payment instruction (spec §4). */
+export const settleSettlementResponseSchema = z.strictObject({
+  settlement: settlementRowSchema,
+  payment_instruction_id: id,
+})
+export type SettleSettlementResponse = z.infer<typeof settleSettlementResponseSchema>
+
+/**
+ * `POST /settlement-components` (spec §4, §2.13, P-7): a signed amount, a target period
+ * and a reason. `amount` uses `moneyString` — the SIGN is meaningful (فروقات are ±),
+ * and a free-text category is not representable (`settlement_category_id` is an id).
+ */
+export const createSettlementComponentInputSchema = z.strictObject({
+  payslip_id: id,
+  settlement_category_id: id,
+  amount: moneyString,
+  target_period: periodString,
+  reason: reasonText,
+})
+export type CreateSettlementComponentInput = z.infer<typeof createSettlementComponentInputSchema>
+
+/** `PUT /settlement-components/{id}` — the mutable half of the same body. */
+export const updateSettlementComponentInputSchema = z.strictObject({
+  settlement_category_id: id,
+  amount: moneyString,
+  target_period: periodString,
+  reason: reasonText,
+})
+export type UpdateSettlementComponentInput = z.infer<typeof updateSettlementComponentInputSchema>

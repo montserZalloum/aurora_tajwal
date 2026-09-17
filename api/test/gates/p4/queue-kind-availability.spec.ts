@@ -44,11 +44,19 @@ const EXPECTED_SHIPPED: readonly QueueKind[] = [
   ...LANDED_CLASSIFICATION_KINDS,
 ]
 
-/** The three kinds no phase has shipped yet — still drawn, still greyed. */
+/** The kinds no phase has shipped yet — still drawn, still greyed (three from phases 3–4, six from phase 5). */
 const EXPECTED_UNSHIPPED: readonly QueueKind[] = [
   'cross_statement_duplicate',
   'negative_rest_gap',
   'advance_recovery',
+  // phase 5's six (spec §3, P5-T02): registered in the contracts and the 0500 CHECK, detectors
+  // owed by the payroll lanes (T05, T07, T10, T11, T12, T17). Unshipped until they land.
+  'negative_net',
+  'tax_brackets_missing',
+  'roster_exceeds_nominal',
+  'cycle_window_breach',
+  'ss_pot_divergence',
+  'advance_reconciliation_gap',
 ]
 
 describe('GET /api/review-queue — T-7 category availability (P4-FIX-07)', () => {
@@ -97,10 +105,11 @@ describe('GET /api/review-queue — T-7 category availability (P4-FIX-07)', () =
     // Sanity: the contracts still name exactly the two landed classification kinds this fix
     // flips, and exactly the three not-yet-shipped kinds this file leaves unshipped.
     expect(LANDED_CLASSIFICATION_KINDS).toEqual(['midnight_ph_choice', 'unauthorised_overtime'])
-    expect(EXPECTED_UNSHIPPED).toEqual([
+    expect(EXPECTED_UNSHIPPED.slice(0, 3)).toEqual([
       'cross_statement_duplicate',
       'negative_rest_gap',
       'advance_recovery',
     ])
+    expect(EXPECTED_UNSHIPPED).toHaveLength(9)
   })
 })

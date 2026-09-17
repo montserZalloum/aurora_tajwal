@@ -1,5 +1,5 @@
 import type { ZodTypeAny } from 'zod'
-import type { RuleKind } from '../kinds.js'
+import { RULE_KINDS, type RuleKind } from '../kinds.js'
 import { allowanceProrationParameters } from './allowance_proration.js'
 import { billingOtParameters } from './billing_ot.js'
 import { billingRecognitionParameters } from './billing_recognition.js'
@@ -14,7 +14,12 @@ import { leavePolicyParameters } from './leave_policy.js'
 import { midnightPhParameters } from './midnight_ph.js'
 import { otAuthorizationParameters } from './ot_authorization.js'
 import { otRuleParameters } from './ot_rule.js'
-import { payModelParameters } from './pay_model.js'
+import {
+  payModelParameters,
+  PAY_MODEL_CODES,
+  PAY_MODEL_TEMPLATE_SCHEMAS,
+  type PayModelCode,
+} from './pay_model.js'
 import { phMultiplierParameters } from './ph_multiplier.js'
 import { qualifyingDayParameters } from './qualifying_day.js'
 import { queueSlaParameters } from './queue_sla.js'
@@ -65,8 +70,29 @@ export { otAuthorizationParameters } from './ot_authorization.js'
 export type { OtAuthorizationParameters } from './ot_authorization.js'
 export { otRuleParameters } from './ot_rule.js'
 export type { OtRuleParameters } from './ot_rule.js'
-export { payModelParameters } from './pay_model.js'
-export type { PayModelParameters } from './pay_model.js'
+export {
+  payModelParameters,
+  payModelParametersFor,
+  payModelMonthlyParameters,
+  payModelShiftsParameters,
+  payModelDailyWageParameters,
+  payModelLumpSumParameters,
+  payModelAllOrProrateParameters,
+  payModelFlatCycleParameters,
+  PAY_MODEL_CODES,
+  PAY_MODEL_TEMPLATE_SCHEMAS,
+  DAILY_WAGE_DAY_DIVISORS,
+} from './pay_model.js'
+export type {
+  PayModelParameters,
+  PayModelCode,
+  PayModelMonthlyParameters,
+  PayModelShiftsParameters,
+  PayModelDailyWageParameters,
+  PayModelLumpSumParameters,
+  PayModelAllOrProrateParameters,
+  PayModelFlatCycleParameters,
+} from './pay_model.js'
 export { phMultiplierParameters } from './ph_multiplier.js'
 export type { PhMultiplierParameters } from './ph_multiplier.js'
 export { qualifyingDayParameters } from './qualifying_day.js'
@@ -122,4 +148,71 @@ export const TEMPLATE_PARAMETER_SCHEMAS: Record<RuleKind, ZodTypeAny> = {
   income_tax: incomeTaxParameters,
   eos: eosParameters,
   classification_source: classificationSourceParameters,
+}
+
+/**
+ * The template version a NEW rule is authored against, per kind (PD-358). A kind absent
+ * from the seed's historical set is at v1; the phase-5 kinds whose parameters or defaults
+ * changed are at v2, and `classification_source` has been at v2 since phase 4.
+ *
+ * This lives here, not in the seed, so the A-10 editor can show which version is current
+ * without importing the seed. The seed reads it (its own `CURRENT_TEMPLATE_VERSION` was
+ * moved here).
+ */
+export const TEMPLATE_CURRENT_VERSION: Record<RuleKind, number> = {
+  pay_model: 1,
+  rest_proration: 2,
+  ph_multiplier: 1,
+  rest_day_multiplier: 1,
+  holiday_allowance: 2,
+  ot_rule: 2,
+  ot_authorization: 1,
+  rounding: 1,
+  allowance_proration: 2,
+  ss_policy: 2,
+  ss_allocation: 2,
+  leave_policy: 2,
+  qualifying_day: 1,
+  grace_policy: 1,
+  transition_day: 1,
+  midnight_ph: 1,
+  billing_recognition: 1,
+  billing_ot: 1,
+  fingerprint_exempt_policy: 2,
+  queue_sla: 2,
+  correction_policy: 1,
+  income_tax: 2,
+  eos: 2,
+  classification_source: 2,
+}
+
+/**
+ * Every template code's parameter schema, keyed `${kind}.${code}` — the seed's and the
+ * editor's lookup. Non-pay_model kinds have exactly one code, `default`; `pay_model` has
+ * the six of `PAY_MODEL_CODES`.
+ */
+export const TEMPLATE_SCHEMAS_BY_CODE: Record<string, ZodTypeAny> = {
+  ...Object.fromEntries(
+    RULE_KINDS.filter((kind) => kind !== 'pay_model').map((kind) => [
+      `${kind}.default`,
+      TEMPLATE_PARAMETER_SCHEMAS[kind],
+    ]),
+  ),
+  ...Object.fromEntries(
+    PAY_MODEL_CODES.map((code) => [`pay_model.${code}`, PAY_MODEL_TEMPLATE_SCHEMAS[code]]),
+  ),
+}
+
+/** The schema for a `(kind, code)` template row, or `undefined` for an unknown pair. */
+export function templateSchemaFor(kind: RuleKind, code: string): ZodTypeAny | undefined {
+  return TEMPLATE_SCHEMAS_BY_CODE[`${kind}.${code}`]
+}
+
+/**
+ * The schema for a pay-model CODE (the six variants). A thin re-export of
+ * `payModelParametersFor`, typed against the closed code set, so a caller that has a
+ * `pay_model` template row can get its schema without importing `pay_model.ts`.
+ */
+export function payTemplateSchemaFor(code: PayModelCode): ZodTypeAny {
+  return PAY_MODEL_TEMPLATE_SCHEMAS[code]
 }

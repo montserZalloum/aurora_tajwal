@@ -75,3 +75,10 @@ export const P0_IMPLEMENTED_TEMPLATE = 'pay_model.monthly'
 
 /** What a template with no evaluator yet resolves to. */
 export const NOT_IMPLEMENTED_TEMPLATE = 'NotImplementedTemplate'
+
+/**
+ * The `pay_model` kind's six codes (phase-5 spec §2.3/§3, PD-359) — re-exported here
+ * so a caller that only knows about kinds can enumerate the pay-model codes without
+ * reaching into the templates directory.
+ */
+export { PAY_MODEL_CODES, type PayModelCode } from './templates/pay_model.js'
