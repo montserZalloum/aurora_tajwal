@@ -18,7 +18,11 @@ import type { CorpusUnit, DiffResult } from './harness.js'
  *                            the holiday bucket), each converted to hours with `Dec`.
  *   · `diffClassification` — transaction-fingerprint: day `Dnn` is present (`1`) when
  *                            the phase-4 classification wrote a row for that person-day
- *                            (the machine punch rule: «any check-in that day»).
+ *                            carrying `actual_seconds > 0` OR an attributed check-in
+ *                            punch exists on that day (the machine punch rule «any
+ *                            check-in that day», PD-409 ruling 2). It reads a
+ *                            `person_key → person_id` map, seeded by
+ *                            `api/test/corpus/punches.ts`'s `seedFingerprintUnit`.
  *
  * Both return the harness's `DiffResult` shape so `bucketCounts`/`reportUnit` read them
  * unchanged. A difference is bucket (a)/(c) when the profile already declared it and
@@ -121,11 +125,31 @@ export async function diffHours(unit: CorpusUnit, months: Months): Promise<DiffR
 }
 
 /**
- * transaction-fingerprint's classification diff: `Dnn` is `1` when a
- * `day_classification` row exists for that person-day, mirroring the machine rule
- * «any check-in that day», and `0` otherwise.
+ * transaction-fingerprint's classification diff (PD-409 ruling 2).
+ *
+ * PRESENCE IS «ANY CHECK-IN THAT DAY» and it is read as a DISJUNCTION, because the
+ * two sources cover different halves of it:
+ *
+ *   · the phase-4 classification gives per-day SECONDS — `actual_seconds > 0` on the
+ *     person's `day_classification` row for that Amman date. That is the paired-shift
+ *     half, credited to the shift's start day;
+ *   · an ATTRIBUTED CHECK-IN PUNCH (`punch_event.punch_state = 'check_in'` with the
+ *     person resolved, on that Amman date) is the half the pairing state machine
+ *     cannot represent: an in with no out is left an orphan, so no `punch_pair` and
+ *     no `day_classification` row is ever written for it. The unit's own expected
+ *     grid is exactly this check-in set (all 1,147 cells reproduce from the file's
+ *     `Check In` rows), so dropping this arm turns nine genuine check-in days into
+ *     (d) rows that are not defects.
+ *
+ * `actual_seconds > 0` and not bare row existence: a zero-second day row is the
+ * negative control — a day the file marks `0` with a zero row is still `0`, and a
+ * seeding that marked every day present would fail here. A person the seeding did
+ * not map is system `0`, and every cell of theirs is (d).
  */
-export async function diffClassification(unit: CorpusUnit, months: Months): Promise<DiffResult> {
+export async function diffClassification(
+  unit: CorpusUnit,
+  people: Record<string, string>,
+): Promise<DiffResult> {
   const differences: DiffResult['differences'] = []
   const period = unit.profile.period
   for (const [key, file] of Object.entries(unit.expected.cells)) {
@@ -134,16 +158,26 @@ export async function diffClassification(unit: CorpusUnit, months: Months): Prom
     const column = key.slice(split + 1)
     const day = Number(column.replace(/^D/, ''))
     if (!Number.isInteger(day)) continue
-    const month = months[personKey]
+    const personId = people[personKey]
     const iso = `${period}-${String(day).padStart(2, '0')}`
     let system = '0'
-    if (month) {
-      const { rows } = await ownerPool().query<{ n: string }>(
-        `SELECT count(*)::text AS n FROM day_classification
-          WHERE person_id = $1 AND entry_date = $2::date`,
-        [month.person.id, iso],
+    if (personId) {
+      const { rows } = await ownerPool().query<{ present: string }>(
+        `SELECT (
+             EXISTS(
+               SELECT 1 FROM day_classification
+                WHERE person_id = $1 AND entry_date = $2::date AND actual_seconds > 0
+             )
+             OR EXISTS(
+               SELECT 1 FROM punch_event
+                WHERE person_id = $1
+                  AND punch_state = 'check_in'
+                  AND (punched_at AT TIME ZONE 'Asia/Amman')::date = $2::date
+             )
+           )::text AS present`,
+        [personId, iso],
       )
-      system = rows[0]?.n === '0' ? '0' : '1'
+      system = rows[0]?.present === 'true' ? '1' : '0'
     }
     const diff = difference(unit, personKey, column, 'classification:presence', file, system)
     if (diff) differences.push(diff)
