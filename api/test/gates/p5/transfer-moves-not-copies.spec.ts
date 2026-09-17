@@ -133,12 +133,23 @@ describe('gate p5 · transfer-moves-not-copies: the source is zero and visible, 
     const applied = await createInternalTransferService().apply(subject.transferId, CTX)
     expect(applied.transfer.status).toBe('applied')
 
-    const { rows: sourceLines } = await ownerPool().query<{ payable: boolean; source_status: string | null }>(
-      `SELECT payable, source_status FROM payslip_line WHERE payslip_id = $1 AND transfer_id = $2`,
+    // PD-424 (FIX-16): 8 h of a 24 h basic line, no days named — the basic line is NOT
+    // zeroed (that moved 24 h of pay for an 8 h transfer); the source shows the moved
+    // hours on a `transfer_out` line at −(8 × 600/24 = 200.0000) — «the hours as
+    // transferred with zero payable» (spec.md:584) is that line, the basic stays whole.
+    const { rows: sourceLines } = await ownerPool().query<{ line_type: string; quantity_seconds: number | null; amount: string }>(
+      `SELECT line_type, quantity_seconds, amount::text AS amount FROM payslip_line WHERE payslip_id = $1 AND transfer_id = $2`,
       [subject.sourceSlipId, subject.transferId],
     )
-    expect(sourceLines[0]?.payable, 'source payable is zero (spec.md:584)').toBe(false)
-    expect(sourceLines[0]?.source_status, 'visible as transferred').toBe('transferred')
+    expect(sourceLines.map((line) => line.line_type), 'one transfer_out on the source, nothing zeroed').toEqual(['transfer_out'])
+    expect(sourceLines[0]?.quantity_seconds, 'the moved hours are visible').toBe(8 * HOUR)
+    expect(sourceLines[0]?.amount, '8 × 600 ÷ 24').toBe('-200.0000')
+    const { rows: basic } = await ownerPool().query<{ payable: boolean; source_status: string | null }>(
+      `SELECT payable, source_status FROM payslip_line WHERE payslip_id = $1 AND line_type = 'basic'`,
+      [subject.sourceSlipId],
+    )
+    expect(basic[0]?.payable, 'the basic line stays payable').toBe(true)
+    expect(basic[0]?.source_status).toBeNull()
 
     const { rows: targetLines } = await ownerPool().query<{ line_type: string }>(
       `SELECT line_type FROM payslip_line WHERE payslip_id = $1 AND transfer_id = $2`,
@@ -223,5 +234,75 @@ describe('gate p5 · transfer into a zero-hour target prices on the basic line�
     // 24 × 400/248 = 38.709677… ⇒ 38.7096 at the line's 4 dp (INV-6).
     expect(preview.target_delta, 'priced on the target’s own per-hour unit_rate').toBe('38.7096')
     expect(preview.target_lines[0]?.hours_seconds).toBe(24 * HOUR)
+  })
+})
+
+// P5-FIX-16 (gate walk, item 7): an hours transfer that names NO attendance records moved
+// EVERY payable line of the source (T14's whole-slip move belongs to the amount kind «على
+// راتبه») — a 24 h «نقل» zeroed a 10,750 advance_repayment line and posted −10,750. Without
+// named days the source's basic line is not zeroed (the days are not identified); the
+// source posts −(hours × its basic hourly) and the move is refused when the source's basic
+// hours are fewer than the hours moved (PD-424).
+describe('gate p5 · an hours transfer without named records prices the source at its basic hourly and never zeroes a deduction (PD-424, FIX-16)', () => {
+  async function pair(sourceHours: number) {
+    await seedPayrollRuleLayer()
+    const source = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY, attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', classify: false,
+    })
+    const target = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY, attendanceType: 'شهري', payRateKind: 'monthly', payRate: '400.0000',
+      personId: source.person.id, org: await seedOrgFixture({ n: 2 }), classify: false,
+    })
+    const period = await seedAccountingPeriodFixture({ departmentId: source.department.id, yearMonth: P5_PERIOD_MAY })
+    const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id })
+    const sourceSlip = await seedPayslipFixture({
+      payrollRunId: run.id, personId: source.person.id, contractId: source.contract.id, periodRef: P5_PERIOD_MAY,
+      gross: '600.0000', deductions: '100.0000', net: '500.0000', isPrimary: true,
+      lines: [
+        { lineType: 'basic', hourClass: 'basic', quantitySeconds: sourceHours * HOUR, unitRate: '2.41935483870967741935', exactAmount: '600.0000' },
+        { lineType: 'advance_repayment', hourClass: null, quantitySeconds: null, exactAmount: '100.0000' },
+      ],
+    })
+    const targetSlip = await seedPayslipFixture({
+      payrollRunId: run.id, personId: target.person.id, contractId: target.contract.id, periodRef: P5_PERIOD_MAY,
+      gross: '0.0000', deductions: '0.0000', net: '0.0000',
+      lines: [{ lineType: 'basic', hourClass: 'basic', quantitySeconds: 0, unitRate: '1.61290322580645161290', exactAmount: '0' }],
+    })
+    return { sourceSlip, targetSlip, personId: source.person.id }
+  }
+  const body = (sourceSlipId: string, targetSlipId: string) => ({
+    kind: 'نقل_department_hours' as const,
+    from_ref: { payslip_id: sourceSlipId },
+    to_ref: { payslip_id: targetSlipId },
+    hours_seconds: 24 * HOUR,
+    source_attendance_record_ids: [] as string[],
+    reason: 'نقل ٢٤ ساعة بلا تسمية أيام',
+  })
+
+  it('24 h off a 208 h source: source delta −58.0645 (24 × 600/248), the advance line untouched, transfer_out carries the 24 h', async () => {
+    const { sourceSlip, targetSlip, personId } = await pair(208)
+    const preview = await createInternalTransferService().preview(body(sourceSlip.id, targetSlip.id), await previewScope())
+    expect(preview.source_delta, '24 × 600 ÷ 248 = 58.064516… ⇒ −58.0645').toBe('-58.0645')
+    expect(preview.source_lines.some((line) => line.line_type === 'advance_repayment'), 'a deduction is never moved').toBe(false)
+    const created = await createInternalTransferService().create(body(sourceSlip.id, targetSlip.id), CTX)
+    await createInternalTransferService().apply(created.transfer.id, CTX)
+    const { rows } = await ownerPool().query<{ line_type: string; payable: boolean; source_status: string | null; amount: string; quantity_seconds: number | null }>(
+      `SELECT line_type, payable, source_status, amount::text AS amount, quantity_seconds FROM payslip_line WHERE payslip_id = $1 ORDER BY sequence`,
+      [sourceSlip.id],
+    )
+    const advance = rows.find((line) => line.line_type === 'advance_repayment')
+    expect(advance?.payable, 'the deduction stays payable').toBe(true)
+    expect(advance?.source_status).toBeNull()
+    const out = rows.find((line) => line.line_type === 'transfer_out')
+    expect(out?.amount).toBe('-58.0645')
+    expect(out?.quantity_seconds).toBe(24 * HOUR)
+    expect(personId).toBeTruthy()
+  })
+
+  it('24 h off an 8 h source is refused — the source has fewer hours than the move', async () => {
+    const { sourceSlip, targetSlip } = await pair(8)
+    await expect(
+      createInternalTransferService().preview(body(sourceSlip.id, targetSlip.id), await previewScope()),
+    ).rejects.toMatchObject({ status: 422, details: { reason: 'source_hours_unavailable' } })
   })
 })

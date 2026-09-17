@@ -22,6 +22,7 @@ import { toPayslipLine } from '../templates/line-builder.js'
 import { scale20 } from '../templates/pay-model/common.js'
 import {
   affectedSourceLines,
+  type MovedLine,
   ensureActor,
   entityIdOf,
   loadPayslip,
@@ -171,6 +172,51 @@ function prospective(line: EvaluatedLine): ProspectiveLine {
 }
 
 /**
+ * The SOURCE side of a move (PD-424, P5-FIX-16).
+ *
+ *   · an hours transfer that names attendance records, and every amount transfer («على
+ *     راتبه» — the cycle slip's whole net moves to the monthly settlement): the affected
+ *     payable lines are zeroed (`transferred`) and the move is their Σ (T14's shape);
+ *   · an hours transfer that names NO records: the days are not identified, so no line is
+ *     zeroed — the source posts −(hours × its own basic hourly, PD-405) and the move is
+ *     refused when the source's basic line carries fewer hours than the transfer. Every
+ *     other line (a deduction, an allowance, a ledger line) is untouched.
+ */
+async function sourceMove(
+  tx: Tx,
+  sourceSlip: PayslipRow,
+  kind: string,
+  hoursSeconds: number | null | undefined,
+  attendanceRecordIds: readonly string[],
+): Promise<{ movedLines: MovedLine[]; movedSum: Money }> {
+  const hoursOnly = kind === 'نقل_department_hours' && hoursSeconds != null && attendanceRecordIds.length === 0
+  if (!hoursOnly) {
+    const movedLines = await affectedSourceLines(tx, sourceSlip.id, attendanceRecordIds)
+    return { movedLines, movedSum: Money.sum(movedLines.map((line) => Money.of(line.amount, 4)), 4) }
+  }
+  const { rows } = await tx.query<{ seconds: number | null }>(
+    `SELECT SUM(quantity_seconds)::int AS seconds FROM payslip_line
+      WHERE payslip_id = $1 AND hour_class = 'basic' AND payable = true`,
+    [sourceSlip.id],
+  )
+  const basicSeconds = rows[0]?.seconds ?? 0
+  const hourly = await targetBasicHourly(tx, sourceSlip.id)
+  if (hourly === null || basicSeconds < hoursSeconds) {
+    throw validationError(
+      'ساعات المصدر أقل من ساعات النقل — لا يمكن نقل ما لم يُعمل',
+      `the source payslip ${sourceSlip.id} carries ${basicSeconds} basic seconds, fewer than the ${hoursSeconds} moved`,
+      { payslip_id: sourceSlip.id, reason: 'source_hours_unavailable', basic_seconds: basicSeconds, hours_seconds: hoursSeconds },
+    )
+  }
+  const exact = new Dec(hoursSeconds).div(3600).mul(hourly).toString()
+  const built = toPayslipLine({
+    lineType: 'transfer_out', hourClass: TRANSFER_HOUR_CLASS, quantitySeconds: hoursSeconds, quantity: null,
+    unitRate: null, exactAmount: exact, ruleId: null, sequence: 0,
+  })
+  return { movedLines: [], movedSum: Money.of(built.amount, 4) }
+}
+
+/**
  * The target's line value. An amount transfer carries its own amount; an hours
  * transfer is priced at the TARGET department's own basic hourly (read off the target
  * slip's priced basic line), so a move into a differently-priced department arrives at
@@ -313,13 +359,9 @@ export function createInternalTransferService(): InternalTransferService {
           throw targetSlipMissingError(input.to_ref)
         }
 
-        const movedLines = sourceSlip
-          ? await affectedSourceLines(tx, sourceSlip.id, input.source_attendance_record_ids)
-          : []
-        const movedSum = Money.sum(
-          movedLines.map((line) => Money.of(line.amount, 4)),
-          4,
-        )
+        const { movedLines, movedSum } = sourceSlip
+          ? await sourceMove(tx, sourceSlip, input.kind, input.hours_seconds, input.source_attendance_record_ids)
+          : { movedLines: [] as MovedLine[], movedSum: Money.zero(4) }
 
         const targetLine =
           targetSlip !== undefined
@@ -449,28 +491,30 @@ export function createInternalTransferService(): InternalTransferService {
 
         if (sourceSlip !== undefined) {
           assertSlipWritable(sourceSlip)
-          const moved = await affectedSourceLines(
+          const move = await sourceMove(
             tx,
-            sourceSlip.id,
+            sourceSlip,
+            transfer.kind,
+            transfer.hours_seconds,
             transfer.source_attendance_record_ids,
           )
-          movedSum = Money.sum(
-            moved.map((line) => Money.of(line.amount, 4)),
-            4,
-          )
+          const moved = move.movedLines
+          movedSum = move.movedSum
           for (const line of moved) {
             if (line.attendance_record_id !== null) movedIds.add(line.attendance_record_id)
           }
-          if (moved.length > 0) {
-            try {
-              await tx.query(
-                `UPDATE payslip_line
-                    SET payable = false, source_status = 'transferred', transfer_id = $2
-                  WHERE id = ANY($1::text[])`,
-                [moved.map((line) => line.id), id],
-              )
-            } catch (error) {
-              mapFrozen(error, sourceSlip.id, sourceSlip.period_ref)
+          if (moved.length > 0 || !movedSum.isZero()) {
+            if (moved.length > 0) {
+              try {
+                await tx.query(
+                  `UPDATE payslip_line
+                      SET payable = false, source_status = 'transferred', transfer_id = $2
+                    WHERE id = ANY($1::text[])`,
+                  [moved.map((line) => line.id), id],
+                )
+              } catch (error) {
+                mapFrozen(error, sourceSlip.id, sourceSlip.period_ref)
+              }
             }
             const hours = transfer.hours_seconds
             await insertTransferLine(
