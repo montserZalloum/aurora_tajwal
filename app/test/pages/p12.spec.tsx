@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AssembledPayslipResponse, PayslipRow, SettlementRow } from '@tajwal/contracts'
+import type { AssembledPayslipResponse, PayCycleHalf, PayCycleRow, PayslipRow, SettlementRow } from '@tajwal/contracts'
 import P12SettlementAssembly from '../../src/pages/payroll/P12SettlementAssembly'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
@@ -57,6 +57,31 @@ const NET_APR = '12.5000'
 const NET_MAY = '12.5130'
 const SUMMED_NET = '25.0130'
 const NET_PAYABLE = '25.01'
+
+/** PD-421: the free-date cycle the settler may assemble by, and its two halves. */
+const CYCLE_ID = '01CYCLE0000000000000000A'
+const CYCLE: PayCycleRow = {
+  id: CYCLE_ID,
+  legal_entity_id: 'TAJWAL',
+  kind: 'free_date',
+  period_start: '2026-04-13',
+  period_end: '2026-05-17',
+  end_mode: 'planned_editable',
+  status: 'open',
+  opened_by: 'USER-1',
+  closed_by: null,
+  work_package_ids: [],
+  pay_model_rule_id: null,
+  advance_batch_id: null,
+  declared_standard_day_hours: 12,
+  closed_at: null,
+  close_decided_by: null,
+  created_at: '2026-04-13T06:00:00+03:00',
+}
+const CYCLE_HALVES: PayCycleHalf[] = [
+  { year_month: '2026-04', accounting_period_id: '01PERIOD00000000000P12APR', payslip_ids: [AP_PAYSLIP] },
+  { year_month: '2026-05', accounting_period_id: '01PERIOD00000000000P12MAY', payslip_ids: [MAY_PAYSLIP] },
+]
 
 function slip(id: string, period_ref: string, net: string): PayslipRow {
   return {
@@ -299,5 +324,52 @@ describe('P-12 assembles the person\'s slips, then settles once (spec §6.5 P-12
       occurrences,
       `TRUNC is shown ${occurrences} times — INV-6 applies the cut ONCE and the screen must state it once`,
     ).toBe(1)
+  })
+})
+
+// ── the free-date cycle selector (PD-421) ───────────────────────────────────
+
+describe('P-12 assembles by a free-date cycle when one is chosen (PD-421)', () => {
+  it('POSTs {pay_cycle_id, person_id} and shows the halves it aggregated', async () => {
+    serveBase()
+    serve('GET', /^\/api\/pay-cycles(\?.*)?$/, { body: { rows: [CYCLE], total_row_count: 1 } })
+    serve('GET', /^\/api\/pay-cycles\/[^/]+\/halves$/, {
+      body: { pay_cycle_id: CYCLE_ID, rows: CYCLE_HALVES, total_row_count: CYCLE_HALVES.length },
+    })
+    serve('POST', /^\/api\/settlements$/, { body: { settlement: ASSEMBLED } })
+    mount()
+    await settle()
+
+    const select = await waitFor(() => {
+      const found = [...document.querySelectorAll('select')].find((candidate) =>
+        [...candidate.options].some((option) => option.value === CYCLE_ID),
+      )
+      if (!found) throw new Error('P-12 offers no cycle selector yet')
+      return found as HTMLSelectElement
+    }, { timeout: 1200 })
+    fireEvent.change(select, { target: { value: CYCLE_ID } })
+
+    if (!clickIf(/تجميع|تسوية/)) throw new Error('P-12 offers no assemble control')
+    await waitFor(() => {
+      if (callsTo('POST', /^\/api\/settlements$/).length === 0) {
+        throw new Error('the cycle assembly never reached POST /settlements')
+      }
+    })
+    const body = bodyOf(callsTo('POST', /^\/api\/settlements$/)[0])
+    expect(body.pay_cycle_id, 'the assembly does not name the chosen cycle').toBe(CYCLE_ID)
+    expect(body.person_id, 'the assembly names no person').toBe(PERSON_ID)
+    expect(body.period, 'a cycle assembly must not also name a period').toBeUndefined()
+
+    // The halves it aggregated — the two period refs and their payslip count.
+    await waitFor(
+      () =>
+        expect(
+          document.body.textContent ?? '',
+          'the aggregated halves block is absent',
+        ).toContain('أنصاف الدورة المجمَّعة'),
+      { timeout: 1200 },
+    )
+    expect(document.body.textContent ?? '', 'the April half ref is absent').toContain('2026-04')
+    expect(document.body.textContent ?? '', 'the May half ref is absent').toContain('2026-05')
   })
 })

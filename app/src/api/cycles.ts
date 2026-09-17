@@ -14,6 +14,8 @@ import type {
   PayCycleHalvesResponse,
   PayCycleParticipantsResponse,
   PayCycleResponse,
+  PayCyclesQuery,
+  PayCyclesResponse,
   UpdatePayCycleInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
@@ -58,18 +60,47 @@ export type {
   PayCycleParticipationRow,
   PayCycleResponse,
   PayCycleRow,
+  PayCyclesQuery,
+  PayCyclesResponse,
   UpdatePayCycleInput,
 } from '@tajwal/contracts'
 
 // ── query keys ───────────────────────────────────────────────────────────────
 
 const KEYS = {
+  list: (query: PayCyclesQuery) =>
+    ['pay-cycles', 'list', query.status ?? null, query.from ?? null, query.to ?? null] as const,
   halves: (id: string | null | undefined) => ['pay-cycles', 'halves', id ?? null] as const,
   /** The prefix every cycle read shares — a write invalidates them together. */
   all: () => ['pay-cycles'] as const,
 }
 
-// ── the read ─────────────────────────────────────────────────────────────────
+// ── the reads ────────────────────────────────────────────────────────────────
+
+/**
+ * `GET /pay-cycles?status=&from=&to=` (PD-421, PD-94) → `{rows, total_row_count}`.
+ * Only defined filters reach the query string (`payCyclesQuerySchema` is a
+ * `strictObject`). This is the read the three screens — P-2's picker, P-9's list,
+ * P-12's selector — all hang off.
+ */
+export function usePayCycles(
+  query: PayCyclesQuery = {},
+): UseQueryResult<PayCyclesResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const search = new URLSearchParams()
+  if (query.status) search.set('status', query.status)
+  if (query.from) search.set('from', query.from)
+  if (query.to) search.set('to', query.to)
+  const qs = search.toString()
+  return useQuery(
+    {
+      queryKey: KEYS.list(query),
+      queryFn: () => api.get<PayCyclesResponse>(`/pay-cycles${qs ? `?${qs}` : ''}`),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
 
 /**
  * `GET /pay-cycles/{id}/halves` (spec §4) → the two monthly halves of a free-date

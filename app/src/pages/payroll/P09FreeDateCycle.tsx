@@ -22,6 +22,7 @@ import {
   useClosePayCycleByDecision,
   useCreatePayCycle,
   usePayCycleHalves,
+  usePayCycles,
   useUpdatePayCycle,
 } from '../../api/cycles'
 import { useWorkPackages } from '../../api/org'
@@ -49,6 +50,27 @@ const END_MODE_LABEL: Record<PayCycleEndMode, string> = {
   planned_editable: 'بتاريخ محدد',
   open_closed_by_decision: 'بانتهاء العمل',
 }
+
+/** PD-421: the entity's cycles, listed above the create form. */
+const cycleCols: Col<PayCycleRow>[] = [
+  { key: 'id', header: 'الدورة', render: (c) => <Code className="font-bold">{c.id}</Code> },
+  { key: 'from', header: 'من', render: (c) => <Code>{c.period_start}</Code> },
+  {
+    key: 'to',
+    header: 'إلى',
+    render: (c) => (c.period_end ? <Code>{c.period_end}</Code> : <Badge tone="amber">مفتوحة</Badge>),
+  },
+  { key: 'mode', header: 'نمط الانتهاء', render: (c) => END_MODE_LABEL[c.end_mode] },
+  {
+    key: 'status',
+    header: 'الحالة',
+    render: (c) => (
+      <Badge tone={c.status === 'closed' ? 'slate' : 'emerald'}>
+        {c.status === 'closed' ? 'مغلقة' : 'مفتوحة'}
+      </Badge>
+    ),
+  },
+]
 
 const halfCols: Col<PayCycleHalf>[] = [
   { key: 'ym', header: 'الشهر', render: (h) => <Code className="font-bold">{h.year_month}</Code> },
@@ -104,6 +126,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const personsQuery = usePersons()
   const persons = personsQuery.data?.rows ?? []
   const packages = packagesQuery.data?.rows ?? []
+  // PD-421: the entity's cycles, read so the screen can SHOW an existing cycle instead
+  // of only the one it just created.
+  const cyclesQuery = usePayCycles()
+  const cycles = cyclesQuery.data?.rows ?? []
 
   const [endMode, setEndMode] = useState<PayCycleEndMode>('planned_editable')
   const [start, setStart] = useState(START_DEFAULT)
@@ -141,6 +167,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const closeDecision = useClosePayCycleByDecision()
 
   const effectivePerson = pPerson || persons[0]?.id || ''
+
+  /** PD-421: selecting an existing cycle makes it the active one (halves read follows). */
+  function selectCycle(id: string) {
+    setCycle(cycles.find((candidate) => candidate.id === id) ?? null)
+    setParticipants([])
+    setParticipantCount(0)
+  }
 
   function submitCycle() {
     const body = {
@@ -221,6 +254,30 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {actionError.messageAr}
         </Callout>
       )}
+
+      <Card
+        className="shrink-0"
+        title="دورات هذه الجهة"
+        icon={<Layers3 className="w-3.5 h-3.5" />}
+        refId="PD-421"
+        dense
+        bodyClass="p-0"
+        footer={<RowCount n={cyclesQuery.data?.total_row_count ?? 0} label="دورة" />}
+      >
+        <div className="p-3 border-b border-slate-100">
+          <Field label="اختيار دورة">
+            <Select value={cycle?.id ?? ''} onChange={(e) => selectCycle(e.target.value)} aria-label="اختيار دورة">
+              <option value="">— دورة جديدة —</option>
+              {cycles.map((candidate) => (
+                <option key={candidate.id} value={candidate.id}>
+                  {candidate.id} · {candidate.period_start} ← {candidate.period_end ?? 'مفتوحة'}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+        <DataTable cols={cycleCols} rows={cycles} rowKey={(c) => c.id} />
+      </Card>
 
       <Card className="shrink-0" title="إعلان الدورة" icon={<Flag className="w-3.5 h-3.5" />} refId="FR-PAY-16" dense bodyClass="p-3">
         <div className="grid grid-cols-4 gap-3">

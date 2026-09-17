@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PAYROLL_VERSION_KINDS, PAYSLIP_HALT_REASONS } from '@tajwal/contracts'
 import type {
+  PayCycleHalf,
+  PayCycleRow,
   PayrollRunHalt,
   PayrollRunPayslipsResponse,
   PayrollRunResponse,
@@ -79,6 +81,34 @@ const LEDGER = '2026-08-01T06:00:00+03:00'
 const PERSON_ID = '01PERSON0000000000P02HALT1'
 
 const START_RESPONSE: StartPayrollRunResponse = { run_id: RUN_ID, job_id: JOB_ID }
+
+/**
+ * PD-421: the free-date cycle beside the department × month cells. A run started from
+ * it names `pay_cycle_id` (never a period), and the screen shows its two halves.
+ */
+const CYCLE_ID = '01CYCLE000000000P02CYCLE1'
+const CYCLE: PayCycleRow = {
+  id: CYCLE_ID,
+  legal_entity_id: 'TAJWAL',
+  kind: 'free_date',
+  period_start: '2026-04-15',
+  period_end: '2026-05-16',
+  end_mode: 'planned_editable',
+  status: 'open',
+  opened_by: 'USER-1',
+  closed_by: null,
+  work_package_ids: [],
+  pay_model_rule_id: null,
+  advance_batch_id: null,
+  declared_standard_day_hours: 12,
+  closed_at: null,
+  close_decided_by: null,
+  created_at: '2026-04-15T06:00:00+03:00',
+}
+const CYCLE_HALVES: PayCycleHalf[] = [
+  { year_month: '2026-04', accounting_period_id: '01PERIOD00000000P02202604', payslip_ids: ['01SLIP-P02-APR-1'] },
+  { year_month: '2026-05', accounting_period_id: '01PERIOD00000000P02202605', payslip_ids: ['01SLIP-P02-MAY-1'] },
+]
 
 function runRow(status: PayrollRunRow['status'], done: number): PayrollRunRow {
   return {
@@ -236,6 +266,11 @@ function serveP2(start: Reply = { status: 202, body: START_RESPONSE }) {
     },
   })
   serve('GET', /^\/api\/sites(\?.*)?$/, { body: { rows: [], total_row_count: 0 } })
+  // PD-421: the free-date cycle list, and the halves of the run's cycle.
+  serve('GET', /^\/api\/pay-cycles(\?.*)?$/, { body: { rows: [CYCLE], total_row_count: 1 } })
+  serve('GET', new RegExp(`^/api/pay-cycles/${CYCLE_ID}/halves$`), {
+    body: { pay_cycle_id: CYCLE_ID, rows: CYCLE_HALVES, total_row_count: CYCLE_HALVES.length },
+  })
   serve('POST', /^\/api\/payroll\/runs$/, start)
   serve('GET', new RegExp(`^/api/payroll/runs/${RUN_ID}$`), () => {
     runPolls += 1
@@ -289,6 +324,34 @@ async function startRun() {
       )
       if (!picker) throw new Error('no department × month picker yet')
     }, { timeout: 1200 })
+
+    const action = await waitFor(() => {
+      const found = screen
+        .queryAllByRole('button')
+        .find((button) => /احتساب الرواتب|تشغيل|بدء/.test(button.textContent ?? ''))
+      if (!found || (found as HTMLButtonElement).disabled) throw new Error('the start action is not ready')
+      return found
+    }, { timeout: 1200 })
+    fireEvent.click(action)
+  } catch {
+    // The case's own assertion is the red.
+  }
+}
+
+/**
+ * PD-421: pick the free-date cycle from the same picker (its option value is
+ * `cycle:<id>`) and press the start action. Best-effort: the case's own assertion is the red.
+ */
+async function startCycleRun() {
+  try {
+    const picker = await waitFor(() => {
+      const found = [...document.querySelectorAll('select')].find((candidate) =>
+        [...candidate.options].some((option) => option.value === `cycle:${CYCLE_ID}`),
+      )
+      if (!found) throw new Error('the picker offers no free-date cycle yet')
+      return found as HTMLSelectElement
+    }, { timeout: 1200 })
+    fireEvent.change(picker, { target: { value: `cycle:${CYCLE_ID}` } })
 
     const action = await waitFor(() => {
       const found = screen
@@ -442,5 +505,51 @@ describe('P-2 lists the halts BY REASON with their queue items', () => {
       rows.length,
       `the KIND_LEGEND lists ${rows.length} kinds — the closed PAYSLIP_HALT_REASONS set has ${PAYSLIP_HALT_REASONS.length}`,
     ).toBe(PAYSLIP_HALT_REASONS.length)
+  })
+})
+
+// ── the free-date cycle beside the month cells (PD-421) ──────────────────────
+
+describe('P-2 starts a free-date cycle run and shows its halves (PD-421)', () => {
+  it('offers the cycles in an optgroup beside the month cells and POSTs {pay_cycle_id, version_kind}', async () => {
+    serveP2()
+    mount()
+    await startCycleRun()
+
+    await waitFor(() =>
+      expect(
+        callsTo('POST', /^\/api\/payroll\/runs$/).length,
+        'the cycle picker sent nothing to POST /api/payroll/runs',
+      ).toBeGreaterThan(0),
+    )
+    expect(
+      document.querySelector('optgroup[label="دورات التواريخ الحرة"]'),
+      'the picker has no «دورات التواريخ الحرة» optgroup',
+    ).not.toBeNull()
+    const body = JSON.parse(String(callsTo('POST', /^\/api\/payroll\/runs$/)[0].init.body ?? '{}')) as Record<string, unknown>
+    expect(body.pay_cycle_id, 'the start body does not name the picked cycle').toBe(CYCLE_ID)
+    expect(body.accounting_period_id, 'a cycle run must not name a period').toBeUndefined()
+    expect(PAYROLL_VERSION_KINDS as readonly string[], 'the version kind is outside the enum').toContain(
+      body.version_kind,
+    )
+  })
+
+  it('reads GET /pay-cycles/{id}/halves beside the cycle run progress', async () => {
+    serveP2()
+    mount()
+    await startCycleRun()
+
+    await waitFor(
+      () =>
+        expect(
+          callsTo('GET', new RegExp(`^/api/pay-cycles/${CYCLE_ID}/halves$`)).length,
+          'a cycle run did not read its two halves at GET /pay-cycles/{id}/halves',
+        ).toBeGreaterThan(0),
+      { timeout: 5000 },
+    )
+    await waitFor(
+      () => expect(document.body.textContent ?? '', 'the April half is absent').toContain('2026-04'),
+      { timeout: 5000 },
+    )
   })
 })

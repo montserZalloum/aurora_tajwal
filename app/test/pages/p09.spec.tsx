@@ -369,3 +369,47 @@ describe('P-9 the halves, the single settlement and the window breach (spec §6.
     expect(document.body.textContent ?? '', 'the single settlement is not stated').toMatch(/تسوية واحدة|تسوية ممتدة/)
   })
 })
+
+// ── the entity's cycle list and selection (PD-421) ──────────────────────────
+
+describe('P-9 lists the entity\'s cycles and selects one (PD-421)', () => {
+  it('renders the served cycle list and selecting a cycle reads its halves', async () => {
+    serveBase()
+    serve('GET', /^\/api\/pay-cycles(\?.*)?$/, { body: { rows: [cycle()], total_row_count: 1 } })
+    serve('GET', /^\/api\/pay-cycles\/[^/]+\/halves$/, {
+      body: { pay_cycle_id: CYCLE_ID, rows: HALVES, total_row_count: HALVES.length },
+    })
+    mount()
+    await settle()
+
+    // The list renders the served cycle (P-9 could not show a cycle it did not create).
+    await waitFor(
+      () => expect(document.body.textContent ?? '', 'the served cycle is not listed').toContain(CYCLE_ID),
+      { timeout: 1200 },
+    )
+
+    // Selecting it makes it the active cycle; the halves read follows.
+    const select = await waitFor(() => {
+      const found = [...document.querySelectorAll('select')].find((candidate) =>
+        [...candidate.options].some((option) => option.value === CYCLE_ID),
+      )
+      if (!found) throw new Error('the list offers no cycle selector yet')
+      return found as HTMLSelectElement
+    }, { timeout: 1200 })
+    fireEvent.change(select, { target: { value: CYCLE_ID } })
+
+    await waitFor(() => {
+      if (callsTo('GET', /\/halves$/).length === 0) {
+        throw new Error('selecting a cycle did not read GET /pay-cycles/{id}/halves')
+      }
+    })
+    await waitFor(
+      () =>
+        expect(
+          document.body.textContent ?? '',
+          'the selected cycle\'s served April half is absent',
+        ).toContain('01SLIP-APR-A'),
+      { timeout: 1200 },
+    )
+  })
+})

@@ -10,6 +10,8 @@ import {
   type PayCycleParticipantsResponse,
   type PayCycleResponse,
   type PayCycleRow,
+  type PayCyclesQuery,
+  type PayCyclesResponse,
   type UpdatePayCycleInput,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
@@ -607,6 +609,50 @@ export function createPayCycleService(): PayCycleService {
           requestId: ctx.requestId,
         })
         return { cycle: after }
+      })
+    },
+
+    /**
+     * PD-421 — `GET /pay-cycles?status=&from=&to=` (PD-94): the entity's cycles, the
+     * read spec §4 never named. `scoped()` appends its predicate at the END of the text,
+     * so the window/status predicates are the caller's own WHERE and the order is applied
+     * in memory (`period_start` DESC, id as the tie-break) — FIX-04/FIX-10's rule.
+     */
+    async list(ctx: ScopeContext, query: PayCyclesQuery): Promise<PayCyclesResponse> {
+      return inTransaction(async (tx) => {
+        const conditions: string[] = []
+        const values: unknown[] = []
+        if (query.status !== undefined) {
+          values.push(query.status)
+          conditions.push(`status = $${values.length}`)
+        }
+        if (query.to !== undefined) {
+          values.push(query.to)
+          conditions.push(`period_start <= $${values.length}::date`)
+        }
+        if (query.from !== undefined) {
+          values.push(query.from)
+          // An OPEN cycle (`period_end IS NULL`, end_mode open) overlaps every window from
+          // its start (the reviewer's correction to PD-421's literal predicate).
+          conditions.push(`(period_end IS NULL OR period_end >= $${values.length}::date)`)
+        }
+        const scopedQuery = scoped(
+          {
+            text: `SELECT * FROM pay_cycle${
+              conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''
+            }`,
+            values,
+          },
+          ctx,
+          { legal_entity: 'legal_entity_id' },
+        )
+        const { rows } = await tx.query(scopedQuery.text, scopedQuery.values)
+        const mapped = (rows as Array<Record<string, unknown>>)
+          .map(mapCycleRow)
+          .toSorted(
+            (a, b) => b.period_start.localeCompare(a.period_start) || a.id.localeCompare(b.id),
+          )
+        return { rows: mapped, total_row_count: mapped.length }
       })
     },
 

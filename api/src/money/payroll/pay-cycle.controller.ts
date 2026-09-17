@@ -7,12 +7,14 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Req,
 } from '@nestjs/common'
 import {
   addPayCycleParticipantSchema,
   closePayCycleByDecisionSchema,
   createPayCycleSchema,
+  payCyclesQuerySchema,
   updatePayCycleSchema,
   type AddPayCycleParticipantInput,
   type ClosePayCycleByDecisionInput,
@@ -20,6 +22,8 @@ import {
   type PayCycleHalvesResponse,
   type PayCycleParticipantsResponse,
   type PayCycleResponse,
+  type PayCyclesQuery,
+  type PayCyclesResponse,
   type UpdatePayCycleInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
@@ -34,7 +38,7 @@ import { createPayCycleService } from './index.js'
  *
  * Routes: `POST /pay-cycles`, `PUT /pay-cycles/{id}`,
  * `POST /pay-cycles/{id}/participants`, `POST /pay-cycles/{id}/close-by-decision`,
- * `GET /pay-cycles/{id}/halves`.
+ * `GET /pay-cycles` (PD-421), `GET /pay-cycles/{id}/halves`.
  *
  * Permissions (authz matrix): `payroll.cycle.manage` for the writes — declaring a cycle,
  * editing it, adding its population, closing it by decision; `payroll.cycle.read` for the
@@ -84,6 +88,19 @@ export class PayCycleController {
     @Req() request: HttpRequest,
   ): Promise<PayCycleResponse> {
     return notFound(() => createPayCycleService().closeByDecision(id, body, writeContextFor(request)))
+  }
+
+  /**
+   * PD-421 — `GET /pay-cycles?status=&from=&to=`: the entity's cycles in the one list
+   * envelope (PD-94). The read spec §4 never named; the screen hooks call it.
+   */
+  @RequirePermission('payroll.cycle.read')
+  @Get('pay-cycles')
+  async list(
+    @Query(zodBody(payCyclesQuerySchema)) query: PayCyclesQuery,
+    @Req() request: HttpRequest,
+  ): Promise<PayCyclesResponse> {
+    return createPayCycleService().list(requestScope(request), query)
   }
 
   @RequirePermission('payroll.cycle.read')

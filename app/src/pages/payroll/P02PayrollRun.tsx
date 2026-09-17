@@ -11,13 +11,14 @@ import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { PAYROLL_VERSION_KINDS, PAYSLIP_HALT_REASONS } from '@tajwal/contracts'
-import type { PayrollVersionKind, PayslipHaltReason, PayslipRow, PayslipStatus } from '@tajwal/contracts'
+import type { PayCycleHalf, PayrollVersionKind, PayslipHaltReason, PayslipRow, PayslipStatus } from '@tajwal/contracts'
 import {
   usePayrollPeriods,
   usePayrollRun,
   usePayrollRunPayslips,
   useStartPayrollRun,
 } from '../../api/payroll'
+import { usePayCycleHalves, usePayCycles } from '../../api/cycles'
 import { useDepartmentsOfSites, useSites } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
 
@@ -150,6 +151,21 @@ const HALT_TONE: Record<PayslipHaltReason, 'red' | 'orange' | 'purple' | 'amber'
   ss_pot_missing: 'red',
 }
 
+/** PD-421: the two monthly halves a cycle run prices, beside its progress (BR-19, §2.14). */
+const cycleHalfCols: Col<PayCycleHalf>[] = [
+  { key: 'month', header: 'الشهر', render: (h) => <Code className="font-bold">{h.year_month}</Code> },
+  {
+    key: 'period',
+    header: 'الفترة المحاسبية',
+    render: (h) => (h.accounting_period_id ? <Code>{h.accounting_period_id}</Code> : <span className="text-slate-400">—</span>),
+  },
+  {
+    key: 'slips',
+    header: 'القسائم',
+    render: (h) => <Num value={h.payslip_ids.length} kind="int" />,
+  },
+]
+
 /** The envelope's row count, declared the way the table footer does (INV-9). */
 function EnvelopeFooter({ n, label }: { n: number; label: string }) {
   return (
@@ -162,6 +178,7 @@ function EnvelopeFooter({ n, label }: { n: number; label: string }) {
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [versionKind, setVersionKind] = useState<PayrollVersionKind>('audit')
   const [runId, setRunId] = useState<string | null>(null)
+  const [runCycleId, setRunCycleId] = useState<string | null>(null)
 
   const start = useStartPayrollRun()
   const periodsQuery = usePayrollPeriods({ from: PICKER_WINDOW.from, to: PICKER_WINDOW.to })
@@ -170,10 +187,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const departments = useDepartmentsOfSites((sitesQuery.data?.rows ?? []).map((s) => s.id))
   const departmentName = new Map([...departments.byId.values()].map((d) => [d.id, d.name_ar]))
   const cells = periodsQuery.data?.rows ?? []
+  // PD-421: the free-date cycles sit BESIDE the department × month cells in the same
+  // picker; selecting one starts a cycle run instead of a monthly one.
+  const cyclesQuery = usePayCycles()
+  const cycles = cyclesQuery.data?.rows ?? []
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
-  const selectedCell =
-    cells.find((cell) => `${cell.department_id}|${cell.year_month}` === selectedKey) ?? cells[0] ?? null
+  const selectedCycleId = selectedKey?.startsWith('cycle:') ? selectedKey.slice('cycle:'.length) : null
+  const selectedCycle = selectedCycleId ? cycles.find((cycle) => cycle.id === selectedCycleId) ?? null : null
+  const selectedCell = selectedCycle
+    ? null
+    : cells.find((cell) => `${cell.department_id}|${cell.year_month}` === selectedKey) ?? cells[0] ?? null
   const runQuery = usePayrollRun(runId)
+  // PD-421: a cycle run's two monthly halves are shown beside its progress.
+  const cycleHalvesQuery = usePayCycleHalves(runCycleId)
   const run = runQuery.data?.run
   const terminal = run !== undefined && ['completed', 'failed', 'halted', 'frozen'].includes(run.status)
   const payslipsQuery = usePayrollRunPayslips(terminal ? runId : null)
@@ -190,7 +216,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       : 0
 
   const startRun = () => {
+    if (selectedCycle) {
+      start.mutate(
+        { pay_cycle_id: selectedCycle.id, version_kind: versionKind },
+        { onSuccess: (reply) => { setRunId(reply.run_id); setRunCycleId(selectedCycle.id) } },
+      )
+      return
+    }
     if (!selectedCell) return
+    setRunCycleId(null)
     start.mutate(
       selectedCell.accounting_period_id
         ? { accounting_period_id: selectedCell.accounting_period_id, version_kind: versionKind }
@@ -292,15 +326,25 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Control>
           <Control label="القسم × الشهر">
             <ControlSelect
-              value={selectedCell ? `${selectedCell.department_id}|${selectedCell.year_month}` : ''}
+              value={selectedKey ?? (selectedCell ? `${selectedCell.department_id}|${selectedCell.year_month}` : '')}
               onChange={(e) => setSelectedKey(e.target.value)}
               aria-label="القسم × الشهر"
             >
+              <option value="">— اختر —</option>
               {cells.map((cell) => (
                 <option key={`${cell.department_id}|${cell.year_month}`} value={`${cell.department_id}|${cell.year_month}`}>
                   {departmentName.get(cell.department_id) ?? cell.department_id} · {cell.year_month}
                 </option>
               ))}
+              {cycles.length > 0 && (
+                <optgroup label="دورات التواريخ الحرة">
+                  {cycles.map((cycle) => (
+                    <option key={cycle.id} value={`cycle:${cycle.id}`}>
+                      {cycle.id} · {cycle.period_start} ← {cycle.period_end ?? 'مفتوحة'}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </ControlSelect>
           </Control>
           {selectedCell && (
@@ -319,7 +363,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Button
             variant="primary"
             icon={start.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
-            disabled={start.isPending || !selectedCell}
+            disabled={start.isPending || (!selectedCell && !selectedCycle)}
             onClick={startRun}
           >
             {start.isPending ? 'جارٍ الاحتساب…' : 'احتساب الرواتب'}
@@ -362,6 +406,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </>
           )}
         </Callout>
+      )}
+
+      {/* PD-421: a cycle run's two monthly halves, beside its progress. */}
+      {runCycleId && cycleHalvesQuery.data && cycleHalvesQuery.data.rows.length > 0 && (
+        <Card
+          title="أنصاف دورة التواريخ الحرة"
+          icon={<CalendarClock className="w-3.5 h-3.5" />}
+          refId="BR-19 · §2.14"
+          dense
+          bodyClass="p-0"
+          footer={<EnvelopeFooter n={cycleHalvesQuery.data.total_row_count} label="نصف" />}
+        >
+          <DataTable cols={cycleHalfCols} rows={cycleHalvesQuery.data.rows} rowKey={(h) => h.year_month} />
+        </Card>
       )}
 
       {counts && (

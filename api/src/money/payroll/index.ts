@@ -47,6 +47,8 @@ import type {
   PayCycleHalvesResponse,
   PayCycleParticipantsResponse,
   PayCycleResponse,
+  PayCyclesQuery,
+  PayCyclesResponse,
   PayModelCode,
   PayrollPeriodsQuery,
   PayrollPeriodsResponse,
@@ -833,6 +835,8 @@ export interface PayrollOverrideService {
 /** T17 — the free-date cycle: entity, participation, halves, close by decision. */
 export interface PayCycleService {
   create(input: CreatePayCycleInput, ctx: WriteContext): Promise<PayCycleResponse>
+  /** PD-421: `GET /pay-cycles?status=&from=&to=` — the scoped cycle list (PD-94). */
+  list(ctx: ScopeContext, query: PayCyclesQuery): Promise<PayCyclesResponse>
   update(id: string, input: UpdatePayCycleInput, ctx: WriteContext): Promise<PayCycleResponse>
   addParticipant(
     id: string,

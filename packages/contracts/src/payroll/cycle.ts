@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { dateString, id, moneyString, periodString } from '../common.js'
 import { instantString } from '../attendance/enums.js'
-import { payCycleEndMode, payCycleKind, participationRouting } from './enums.js'
+import { payCycleEndMode, payCycleKind, payCycleStatus, participationRouting } from './enums.js'
 import { payCycleParticipationRowSchema, payCycleRowSchema } from './rows.js'
 
 /**
@@ -61,6 +61,25 @@ export const addPayCycleParticipantSchema = z.strictObject({
   rate_source_document_key: z.string().nullable().default(null),
 })
 export type AddPayCycleParticipantInput = z.infer<typeof addPayCycleParticipantSchema>
+
+/**
+ * `GET /pay-cycles?status=&from=&to=` (PD-421) — the entity's cycles in the one list
+ * envelope (PD-94). `status` is the closed vocabulary; `from`/`to` are the date window a
+ * cycle overlaps (`period_start <= to AND period_end >= from`). The route is the read
+ * spec §4 never named (the P5-FIX-01 class).
+ */
+export const payCyclesQuerySchema = z.strictObject({
+  status: payCycleStatus.optional(),
+  from: dateString.optional(),
+  to: dateString.optional(),
+})
+export type PayCyclesQuery = z.infer<typeof payCyclesQuerySchema>
+
+export const payCyclesResponseSchema = z.strictObject({
+  rows: z.array(payCycleRowSchema),
+  total_row_count: z.int().nonnegative(),
+})
+export type PayCyclesResponse = z.infer<typeof payCyclesResponseSchema>
 
 export const payCycleResponseSchema = z.strictObject({ cycle: payCycleRowSchema })
 export type PayCycleResponse = z.infer<typeof payCycleResponseSchema>

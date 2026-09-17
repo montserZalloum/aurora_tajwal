@@ -12,7 +12,8 @@ import { createCycleWindowBreachDetector as createDetector } from './cycles/wind
  *
  * Routes `PayCycleModule` registers: `POST /pay-cycles`, `PUT /pay-cycles/{id}`,
  * `POST /pay-cycles/{id}/participants`, `POST /pay-cycles/{id}/close-by-decision`,
- * `GET /pay-cycles/{id}/halves`. The detector has no route of its own.
+ * `GET /pay-cycles` (PD-421), `GET /pay-cycles/{id}/halves`. The detector has no route
+ * of its own.
  */
 
 export function createPayCycleService(): PayCycleService {

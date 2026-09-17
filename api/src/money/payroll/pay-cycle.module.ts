@@ -6,7 +6,7 @@ import { PayCycleController } from './pay-cycle.controller.js'
  *
  * Routes (spec §4): `POST /pay-cycles`, `PUT /pay-cycles/{id}`,
  * `POST /pay-cycles/{id}/participants`, `POST /pay-cycles/{id}/close-by-decision`,
- * `GET /pay-cycles/{id}/halves`.
+ * `GET /pay-cycles` (PD-421), `GET /pay-cycles/{id}/halves`.
  *
  * Factories it imports from `./index.js`: `createPayCycleService`,
  * `createCycleWindowBreachDetector` (no route of its own; it raises

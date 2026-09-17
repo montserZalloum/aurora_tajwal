@@ -16,6 +16,7 @@ import { Input } from '../../ui/Field'
 import type { AssembledPayslipResponse, PayslipRow, PersonListRow, SettlementRow } from '@tajwal/contracts'
 import { api, type ApiError } from '../../api/client'
 import { useAssembleSettlement, useSettleSettlement } from '../../api/disbursement'
+import { usePayCycleHalves, usePayCycles } from '../../api/cycles'
 import { fmtDate } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
 
@@ -123,6 +124,8 @@ const slipCols: Col<PayslipRow>[] = [
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [personId, setPersonId] = useState('')
   const [period, setPeriod] = useState(DEFAULT_PERIOD)
+  // PD-421: a cycle names what is being assembled instead of the month.
+  const [cycleId, setCycleId] = useState('')
   const [settlement, setSettlement] = useState<SettlementRow | null>(null)
   const [instructionId, setInstructionId] = useState<string | null>(null)
 
@@ -131,6 +134,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const persons = bootstrap.data?.persons ?? []
   const effectivePerson = bootstrap.data?.person_id ?? null
   const assembled = bootstrap.data?.assembled ?? null
+  const cyclesQuery = usePayCycles()
+  const cycles = cyclesQuery.data?.rows ?? []
+  // The halves the chosen cycle aggregates (BR-19, §2.14) — shown on the settlement card.
+  const cycleHalvesQuery = usePayCycleHalves(cycleId || null)
   const assemble = useAssembleSettlement()
   const settle = useSettleSettlement()
 
@@ -151,15 +158,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function submitAssemble() {
     const personToAssemble = resolvedPerson()
     if (!personToAssemble) return
-    assemble.mutate(
-      { person_id: personToAssemble, period },
-      {
-        onSuccess: (reply) => {
-          setSettlement(reply.settlement)
-          setInstructionId(null)
-        },
+    // PD-421: a chosen cycle names the assembly (`{pay_cycle_id, person_id}`); otherwise
+    // the month does (`{period, person_id}`). `createSettlementInputSchema` allows exactly one.
+    const body = cycleId
+      ? { person_id: personToAssemble, pay_cycle_id: cycleId }
+      : { person_id: personToAssemble, period }
+    assemble.mutate(body, {
+      onSuccess: (reply) => {
+        setSettlement(reply.settlement)
+        setInstructionId(null)
       },
-    )
+    })
   }
 
   function submitSettle() {
@@ -190,6 +199,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Control>
           <Control label="الفترة">
             <Input type="month" numeric value={period} onChange={(e) => setPeriod(e.target.value)} className="text-xs bg-transparent border-0" />
+          </Control>
+          <Control label="الدورة">
+            <ControlSelect value={cycleId} onChange={(e) => setCycleId(e.target.value)} aria-label="الدورة">
+              <option value="">— حسب الفترة —</option>
+              {cycles.map((cycle) => (
+                <option key={cycle.id} value={cycle.id}>
+                  {cycle.id} · {cycle.period_start} ← {cycle.period_end ?? 'مفتوحة'}
+                </option>
+              ))}
+            </ControlSelect>
           </Control>
         </>
       }
@@ -303,6 +322,28 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="flex justify-between border-b border-dotted border-slate-200 py-1"><span className="text-slate-500">تاريخ الاعتماد</span>{settlement.settled_at ? <Code>{fmtDate(settlement.settled_at)}</Code> : <span className="text-slate-400">—</span>}</div>
               <div className="flex justify-between border-b border-dotted border-slate-200 py-1"><span className="text-slate-500">من اعتمد</span>{settlement.settled_by ? <Code>{settlement.settled_by}</Code> : <span className="text-slate-400">—</span>}</div>
             </div>
+            {/* PD-421: the cycle halves this settlement aggregated, with their period refs. */}
+            {cycleHalvesQuery.data && (
+              <div className="mt-2 border-t border-slate-100 pt-2">
+                <div className="micro mb-1">أنصاف الدورة المجمَّعة</div>
+                <ul className="text-[11px] text-slate-600 space-y-0.5">
+                  {cycleHalvesQuery.data.rows.map((half) => (
+                    <li key={half.year_month} className="flex justify-between">
+                      <Code>{half.year_month}</Code>
+                      <span><Num value={half.payslip_ids.length} kind="int" /> قسيمة</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="text-[10px] text-slate-500 mt-1">
+                  <Num value={cycleHalvesQuery.data.total_row_count} kind="int" /> نصف ·{' '}
+                  <Num
+                    value={cycleHalvesQuery.data.rows.reduce((sum, half) => sum + half.payslip_ids.length, 0)}
+                    kind="int"
+                  />{' '}
+                  قسيمة في الدورة
+                </div>
+              </div>
+            )}
             {instructionId ? (
               <div className="mt-2 rounded border border-emerald-200 bg-emerald-50 p-2 flex items-center justify-between text-[11px] text-emerald-800">
                 <span className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5" /> تعليمة صرف واحدة أُنشئت لهذه التسوية</span>
