@@ -332,21 +332,101 @@ export interface PayModelPricer {
 
 /* ───────────────────────────────────────── T07 · rest and holiday allowance */
 
-/** T07 — `rest_entitlement` (migration 0505, BR-6a/BR-7/BR-23). */
-export type AllowanceEvaluationInput = {
+/**
+ * One contract-day as the rest / holiday calculators see it (PD-363: the run READS, the
+ * calculator computes over VALUES). `patternSeconds` is the day's own pattern hours
+ * (`pattern_day.hours`, `transition_day_override` read first — never a projection sum,
+ * INV-2/INV-22); `rosterDayKind` is phase 4's cover kind; `basicSeconds` is the day's
+ * classified basic bucket (0 with `hasRecord = false` is «no record»; INV-7 — a typed zero is
+ * a record and `hasRecord = true`); `qualifiesAsWorkedDay` is phase 4's `qualifying_day`
+ * verdict (DD-3); `approvedLeave` names the leave type covering the day, when one does.
+ */
+export type ContractDayInput = {
+  /** `yyyy-MM-dd`, Asia/Amman. */
+  date: string
+  /** ISO weekday 1 = Monday … 7 = Sunday (Sat–Thu weeks: 6, 7, 1, 2, 3, 4). */
+  isoWeekday: number
+  rosterDayKind: 'work' | 'rest' | 'public_holiday' | 'unassigned'
+  patternSeconds: number | null
+  hasRecord: boolean
+  basicSeconds: number
+  actualSeconds: number
+  qualifiesAsWorkedDay: boolean
+  approvedLeave: { leaveTypeCode: string; countsTowardRestWeek: boolean } | null
+  /** Whether the contract was live on this date (employment scoping — v1.1 correction 1). */
+  employed: boolean
+}
+
+/** T07 — what the rest-entitlement calculator is handed for one contract-period. */
+export type RestEntitlementInput = {
   employmentContractId: string
   personId: string
   periodRef: string
+  attendanceType: AttendanceType
+  calendarDays: number
+  /** Calendar days the contract was live in the period (v1.1 correction 1). */
+  employedDays: number
+  /** PH-INCLUSIVE pattern seconds over the employed days (INV-22 — never المطلوب). */
+  rosterSeconds: number
+  days: ContractDayInput[]
+  /** The resolved `rest_proration` rule's merged parameters (weighting, min_qualifying_days, partial_week_handling, nominal_day_hours, enabled). */
+  parameters: Record<string, unknown>
+  ruleId: string | null
 }
 
-/** T07 — rest entitlement. */
+/** T07 — the `rest_entitlement` row's values (0505), all durations integer seconds. */
+export type RestEntitlementResult = {
+  employedDays: number
+  calendarDays: number
+  rosterSeconds: number
+  nominalDaySeconds: number
+  /** Signed — what `negative_rest_gap` reports (v1.1 correction 2). */
+  unclampedGapSeconds: number
+  gapSeconds: number
+  prorationKind: 'weekly' | 'monthly' | 'none'
+  /** A decimal string, ≤ 12 dp, in [0, 1]. */
+  completionRatio: string
+  entitledSeconds: number
+  minQualifyingDays: number
+  weeks: Array<{ worked: number; available: number }>
+  /** `roster_exceeds_nominal` (halt) or `negative_rest_gap` (queue, does not halt) — the run raises them. */
+  flags: Array<'roster_exceeds_nominal' | 'negative_rest_gap'>
+  /** The §4.5 `rest_entitlement` input step's `detail` object, for the trace. */
+  traceDetail: Record<string, unknown>
+}
+
+/** T07 — rest entitlement (BR-6a, BR-7, BR-23; spec §2.5). Pure over its input. */
 export interface RestEntitlementCalculator {
-  compute(input: AllowanceEvaluationInput, ctx: WriteContext): Promise<unknown>
+  compute(input: RestEntitlementInput): RestEntitlementResult
 }
 
-/** T07 — the holiday allowance (`holiday_allowance`, BR-8/BR-22). */
+/** T07 — what the holiday-allowance calculator is handed. */
+export type HolidayAllowanceInput = {
+  employmentContractId: string
+  periodRef: string
+  attendanceType: AttendanceType
+  days: ContractDayInput[]
+  /** The resolved `holiday_allowance` rule's merged parameters (source, fixed_hours_per_day, denial_cutoff, requires_continuity, enabled). */
+  parameters: Record<string, unknown>
+  ruleId: string | null
+}
+
+/** T07 — the allowance hours and how they were decided (spec §2.6). */
+export type HolidayAllowanceResult = {
+  /** Σ over the period's UNWORKED public holidays of the day's own pattern hours (or the fixed figure), 0 when denied. */
+  allowanceSeconds: number
+  /** The PH block(s) the decision looked at. */
+  publicHolidayDates: string[]
+  attendedBefore: boolean
+  attendedAfter: boolean
+  attendedDaysInWindow: number
+  denied: 'discontinuity' | 'denial_cutoff' | null
+  traceDetail: Record<string, unknown>
+}
+
+/** T07 — the holiday allowance (BR-8, BR-22, FR-FRI-7/8; spec §2.6). Pure over its input. */
 export interface HolidayAllowanceCalculator {
-  compute(input: AllowanceEvaluationInput, ctx: WriteContext): Promise<unknown>
+  compute(input: HolidayAllowanceInput): HolidayAllowanceResult
 }
 
 /* ──────────────────────────────────────────────────────────── T08 · leave */
