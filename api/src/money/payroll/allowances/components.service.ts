@@ -212,11 +212,21 @@ async function rederiveTotals(q: Tx, payslipId: string): Promise<void> {
 
 /** A settled/assembled settlement is superseded so T13 re-assembles (never a delete). */
 async function supersedeSettlement(q: Tx, payslipId: string): Promise<void> {
-  await q.query(
+  const { rows } = await q.query<{ payslip_ids: string[] }>(
     `UPDATE settlement SET status = 'superseded'
-      WHERE $1 = ANY(payslip_ids) AND status <> 'superseded'`,
+      WHERE $1 = ANY(payslip_ids) AND status <> 'superseded'
+      RETURNING payslip_ids`,
     [payslipId],
   )
+  // P5-FIX-09: the superseded settlement's slips return to `computed` (status only) so
+  // the month re-assembles with the component in it (spec §2.17, PD-374).
+  const payslipIds = rows.flatMap((row) => row.payslip_ids ?? [])
+  if (payslipIds.length > 0) {
+    await q.query(
+      `UPDATE payslip SET status = 'computed' WHERE id = ANY($1::text[]) AND status = 'settled'`,
+      [payslipIds],
+    )
+  }
 }
 
 /**

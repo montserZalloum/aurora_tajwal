@@ -212,11 +212,22 @@ async function supersedeSettlement(
   tx: Tx,
   slip: Pick<SlipRow, 'person_id' | 'period_ref'>,
 ): Promise<void> {
-  await tx.query(
+  const { rows } = await tx.query<{ payslip_ids: string[] }>(
     `UPDATE settlement SET status = 'superseded'
-      WHERE person_id = $1 AND period_ref = $2 AND status IN ('assembled', 'settled')`,
+      WHERE person_id = $1 AND period_ref = $2 AND status IN ('assembled', 'settled')
+      RETURNING payslip_ids`,
     [slip.person_id, slip.period_ref],
   )
+  // P5-FIX-09: the superseded settlement's slips are free to be assembled again (STATUS
+  // only, PD-374 — the money on them is what the override just moved); without this the
+  // month could never re-assemble after an override applied post-settlement (spec §2.17).
+  const payslipIds = rows.flatMap((row) => row.payslip_ids ?? [])
+  if (payslipIds.length > 0) {
+    await tx.query(
+      `UPDATE payslip SET status = 'computed' WHERE id = ANY($1::text[]) AND status = 'settled'`,
+      [payslipIds],
+    )
+  }
 }
 
 /**

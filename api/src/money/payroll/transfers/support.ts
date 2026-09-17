@@ -320,12 +320,22 @@ export async function supersedeSettlements(
   payslipIds: readonly string[],
 ): Promise<void> {
   if (payslipIds.length === 0) return
-  await tx.query(
+  const { rows } = await tx.query<{ payslip_ids: string[] }>(
     `UPDATE settlement SET status = 'superseded'
       WHERE status <> 'superseded'
-        AND payslip_ids && $1::text[]`,
+        AND payslip_ids && $1::text[]
+      RETURNING payslip_ids`,
     [[...payslipIds]],
   )
+  // P5-FIX-09: every slip of a superseded settlement is free to assemble again (status
+  // only, PD-374), so the transfer's re-assembly is a fresh settlement, not a 409.
+  const freed = rows.flatMap((row) => row.payslip_ids ?? [])
+  if (freed.length > 0) {
+    await tx.query(
+      `UPDATE payslip SET status = 'computed' WHERE id = ANY($1::text[]) AND status = 'settled'`,
+      [freed],
+    )
+  }
 }
 
 /**
