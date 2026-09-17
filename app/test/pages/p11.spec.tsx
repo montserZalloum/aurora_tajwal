@@ -1,0 +1,318 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PayrollRunRow } from '@tajwal/contracts'
+import P11Close from '../../src/pages/payroll/P11Close'
+import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+
+/**
+ * P-11 «إقفال الفترة» against the real API (phase-5 spec §6.5 «P-11»; gate.md §3 item 9).
+ *
+ * The §6.5 line: *"propose/approve with the blocking list by kind and owner; snapshot;
+ * reopen with reason; the timeline from the audit endpoint."* gate.md §3 item 9:
+ * *"propose close on a department with an open `unauthorised_overtime` item → the
+ * blocking list names it with its owner; resolve it in T-7; propose again; approve as a
+ * different user; reopen with a reason → the settlement is superseded and a new run
+ * sequence opens."*
+ *
+ * Payloads, from the contracts:
+ *   - `POST /payroll/periods/{id}/propose-close` / `…/approve-close` take
+ *     `{reason_code_id?, note?}` (`periods.ts:50-62`) and answer 409 `BlockingItems`
+ *     (`blockingItemsSchema`, `periods.ts:78-87`) or 409 `SameActor` (`sameActorSchema`,
+ *     `periods.ts:90-93`).
+ *   - `POST /payroll/periods/{id}/reopen` takes `reopenPeriodSchema`
+ *     `{reason_code_id, note?}` — reason code REQUIRED (`periods.ts:65-69`).
+ *   - the frozen snapshot is the payment-version run; a `payroll_run` row is
+ *     `payrollRunRowSchema` (`rows.ts:157-180`) with `version_kind = 'payment'` and
+ *     `frozen = true`, read through `GET /payroll/runs?period=` (`run.ts:66-77`).
+ *   - the timeline is `GET /api/audit?entity_type=&entity_id=` (`audit.controller.ts:14-31`).
+ *
+ * CONTRADICTION: the task brief (and this file's own summary above) writes the blocking
+ * detail as `details.blocking[] {kind, owner_role, queue_item_id}`. The CONTRACT is
+ * `blockingItemsSchema` = `{ items: [{kind, owner_role, queue_item_id}] }`
+ * (`packages/contracts/src/payroll/periods.ts:78-87`) and the server throws exactly that
+ * (`api/src/money/payroll/close/periods.service.ts:68` — `new BlockingItems({ items })`).
+ * This file mocks `details.items[]`, the shape the server really sends; the prose's
+ * `blocking[]` is the defect.
+ *
+ * Approved UI (PD-6): `P11Close.tsx` reads `CYCLE_MATRIX`/`PAYSLIPS`/`QUEUE_KINDS` from
+ * `src/data`, and `propose()`/`approve()`/`confirmReopen()` only write local `overrides`
+ * state. Nothing reaches the network — every case is red.
+ *
+ * msw is not installed (PD-164): `vi.stubGlobal('fetch', …)` + `serve(method, path, reply)`.
+ */
+
+function screenDef(id: string): ScreenDef {
+  const found = SCREENS.find((entry) => entry.id === id)
+  if (!found) throw new Error(`${id} is missing from the screen registry`)
+  return found
+}
+
+const P11 = screenDef('P-11')
+
+const PERIOD_ID = '01ACCTPERIOD00000000000001'
+const DEPARTMENT_ID = '01DEPARTMENT000000000001'
+const SNAPSHOT_RUN_ID = '01RUN00000000000000PAY1'
+
+/** 409 BlockingItems — the contract's own `items[]`, not the prose's `blocking[]`. */
+const BLOCKING_ITEMS = {
+  code: 'BlockingItems',
+  message_ar: 'لا يمكن اقتراح الإقفال — بنود حاجبة مفتوحة',
+  message_en: 'the period has open blocking items',
+  details: {
+    items: [
+      { kind: 'unauthorised_overtime', owner_role: 'مهندس القسم', queue_item_id: 'RQ-OT-1' },
+      { kind: 'negative_rest_gap', owner_role: 'محاسب الرواتب', queue_item_id: 'RQ-GAP-1' },
+    ],
+  },
+  trace_id: '01TRACE0000000000000000131',
+}
+
+/** 409 SameActor — approve by the proposer (§7.3 segregation). */
+const SAME_ACTOR = {
+  code: 'SameActor',
+  message_ar: 'لا يمكن اعتماد الإقفال من نفس الفاعل الذي اقترحه — فصل الصلاحيات',
+  message_en: 'approve requires a different actor',
+  details: { period_id: PERIOD_ID, actor_id: 'USER-1' },
+  trace_id: '01TRACE0000000000000000132',
+}
+
+const SNAPSHOT_RUN: PayrollRunRow = {
+  id: SNAPSHOT_RUN_ID,
+  legal_entity_id: 'TAJWAL',
+  accounting_period_id: PERIOD_ID,
+  pay_cycle_id: null,
+  version_kind: 'payment',
+  sequence: 3,
+  status: 'frozen',
+  halt_reasons: [],
+  progress_done: 456,
+  progress_total: 456,
+  resumed_from_run_id: null,
+  job_id: null,
+  rule_snapshot_id: '01RULESET000000000000001',
+  rule_set_version: 4,
+  input_snapshot_id: '01INPUTSNAP00000000000001',
+  frozen: true,
+  computed_at: '2026-09-01T06:00:00+03:00',
+  computed_by: 'USER-1',
+  started_at: '2026-09-01T05:00:00+03:00',
+  finished_at: '2026-09-01T06:00:00+03:00',
+}
+
+const AUDIT_ROWS = [
+  { id: 'AUD-1', entity_type: 'accounting_period', entity_id: PERIOD_ID, action: 'propose_close', actor_id: 'USER-1', at: '2026-09-01T06:10:00+03:00', before: null, after: { status: 'proposed' }, reason_code_id: null },
+  { id: 'AUD-2', entity_type: 'accounting_period', entity_id: PERIOD_ID, action: 'approve_close', actor_id: 'USER-2', at: '2026-09-01T07:20:00+03:00', before: { status: 'proposed' }, after: { status: 'closed' }, reason_code_id: null },
+]
+
+// ── the fetch stub ──────────────────────────────────────────────────────────
+
+type Reply = { status?: number; body: unknown }
+type Route = { method: string; path: RegExp; reply: Reply }
+let routes: Route[] = []
+let calls: Array<{ method: string; url: string; init: RequestInit }> = []
+let fetchMock: ReturnType<typeof vi.fn>
+
+function serve(method: string, path: RegExp, reply: Reply) {
+  routes.unshift({ method, path, reply })
+}
+
+beforeEach(() => {
+  routes = []
+  calls = []
+  fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
+    const url = String(input)
+    const method = (init.method ?? 'GET').toUpperCase()
+    calls.push({ method, url, init })
+    for (const route of routes) {
+      if (route.method !== method || !route.path.test(url)) continue
+      return Promise.resolve(
+        new Response(JSON.stringify(route.reply.body), {
+          status: route.reply.status ?? 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      )
+    }
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          code: 'NoRouteInSpec',
+          message_ar: 'لا يوجد ردّ معرّف لهذا الطلب في هذا الاختبار',
+          message_en: `p11.spec.tsx has no route for ${method} ${url}`,
+        }),
+        { status: 501, headers: { 'content-type': 'application/json' } },
+      ),
+    )
+  })
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+function callsTo(method: string, pattern: RegExp) {
+  return calls.filter((call) => call.method === method && pattern.test(call.url))
+}
+
+function bodyOf(call: { init: RequestInit } | undefined): Record<string, unknown> {
+  return JSON.parse(String(call?.init.body ?? '{}')) as Record<string, unknown>
+}
+
+function serveBase() {
+  serve('GET', /^\/api\/payroll\/periods(\?.*)?$/, {
+    body: {
+      rows: [{ department_id: DEPARTMENT_ID, year_month: PERIOD_ID, status: 'open', blocking: [{ kind: 'unauthorised_overtime', owner_role: 'مهندس القسم', count: 1 }], target_day: 5, days_late: 2, alert: true }],
+      total_row_count: 1,
+    },
+  })
+  serve('GET', /^\/api\/sites(\?.*)?$/, { body: { rows: [], total_row_count: 0, totals: {} } })
+  serve('GET', /^\/api\/reason-codes(\?.*)?$/, {
+    body: {
+      rows: [{ id: 'RC-REOPEN', domain: 'period', code: 'RC-REOPEN', name_ar: 'سبب إعادة الفتح', name_en: null, requires_note: true, requires_approval: false, created_at: '2026-01-01T00:00:00Z', retired_at: null }],
+      total_row_count: 1,
+      totals: {},
+    },
+  })
+  serve('GET', /^\/api\/payroll\/runs(\?.*)?$/, { body: { rows: [SNAPSHOT_RUN], total_row_count: 1 } })
+  serve('GET', /^\/api\/audit(\?.*)?$/, { body: { rows: AUDIT_ROWS, total_row_count: AUDIT_ROWS.length, totals: {} } })
+}
+
+function mount() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[P11.path]}>
+        <P11Close screen={P11} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+async function settle(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 30))
+}
+
+function clickIf(regex: RegExp, root: ParentNode = document): boolean {
+  const button = Array.from(root.querySelectorAll('button')).find((b) => regex.test(b.textContent ?? ''))
+  if (!button) return false
+  fireEvent.click(button)
+  return true
+}
+
+describe('P-11 propose-close names the blocking items by kind and owner (spec §6.5 P-11; gate §3.9)', () => {
+  it('surfaces the 409 BlockingItems details.items[] and links each kind to T-7', async () => {
+    expect(P11.permission, 'P-11 registry permission drifted').toBe('payroll.period.read')
+    serveBase()
+    serve('POST', /^\/api\/payroll\/periods\/[^/]+\/propose-close$/, { status: 409, body: BLOCKING_ITEMS })
+    mount()
+    await settle()
+
+    if (!clickIf(/اقتراح الإقفال/)) throw new Error('P-11 offers no «اقتراح الإقفال» control')
+    await waitFor(() => {
+      if (callsTo('POST', /\/propose-close$/).length === 0) {
+        throw new Error(
+          'the proposal never reached POST /payroll/periods/{id}/propose-close — `propose()` only writes local ' +
+            '`overrides` state',
+        )
+      }
+    })
+    // BY KIND (the contract queue kind) and BY OWNER (the role).
+    await waitFor(() => expect(document.body.textContent ?? '', 'the blocking kind is not named').toContain('unauthorised_overtime'))
+    expect(document.body.textContent ?? '', 'the blocking owner_role is not named').toContain('مهندس القسم')
+    // gate §3.9: each blocking item links to T-7 so it can be resolved there.
+    const links = Array.from(document.querySelectorAll('a[href]')).map((a) => a.getAttribute('href') ?? '')
+    expect(
+      links.some((href) => href.includes('/attendance/queues') || href.includes('/attendance/queues?')),
+      `no blocking item links to T-7 (/attendance/queues); hrefs: ${links.join(', ')}`,
+    ).toBe(true)
+  })
+})
+
+describe('P-11 approve-close is a different actor; reopen needs a reason (spec §6.5 P-11)', () => {
+  it('surfaces the 409 SameActor verbatim when the approver is the proposer', async () => {
+    serveBase()
+    serve('POST', /^\/api\/payroll\/periods\/[^/]+\/approve-close$/, { status: 409, body: SAME_ACTOR })
+    mount()
+    await settle()
+
+    if (!clickIf(/اعتماد الإقفال|اعتماد/)) throw new Error('P-11 exposes no «اعتماد الإقفال» control')
+    await waitFor(() => {
+      if (callsTo('POST', /\/approve-close$/).length === 0) {
+        throw new Error('the approval never reached POST /payroll/periods/{id}/approve-close')
+      }
+    })
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(SAME_ACTOR.message_ar).length,
+        'the 409 SameActor message_ar was swallowed — §2.17 requires a different actor',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  it('refuses reopen without a reason code, then POSTs it when one is chosen', async () => {
+    serveBase()
+    serve('POST', /^\/api\/payroll\/periods\/[^/]+\/propose-close$/, { body: { period_id: PERIOD_ID, status: 'proposed' } })
+    serve('POST', /^\/api\/payroll\/periods\/[^/]+\/reopen$/, { body: { period_id: PERIOD_ID, status: 'reopened' } })
+    mount()
+    await settle()
+
+    if (!clickIf(/إعادة الفتح|إعادة فتح/)) throw new Error('P-11 exposes no «إعادة الفتح» control')
+    // The reopen confirm is blocked without a reason_code_id (spec §2.17: top permission + reason).
+    const confirm = Array.from(document.querySelectorAll('button')).find((b) => /تأكيد إعادة الفتح|تأكيد/.test(b.textContent ?? '')) as HTMLButtonElement | undefined
+    if (!confirm) throw new Error('the reopen dialog offers no confirm control')
+    if (!confirm.disabled) {
+      fireEvent.click(confirm)
+      await new Promise((r) => setTimeout(r, 20))
+      expect(
+        callsTo('POST', /\/reopen$/).length,
+        'the reopen was submitted with no reason_code_id — §2.17 requires one',
+      ).toBe(0)
+    }
+    const reason = document.querySelector('.fixed.inset-0.z-50 select') as HTMLSelectElement | null
+    if (!reason) throw new Error('the reopen dialog exposes no reason-code control')
+    fireEvent.change(reason, { target: { value: reason.options[0]?.value ?? '' } })
+    fireEvent.click(confirm)
+    await waitFor(() => {
+      if (callsTo('POST', /\/reopen$/).length === 0) throw new Error('the reopen never reached POST …/reopen')
+    })
+    const body = bodyOf(callsTo('POST', /\/reopen$/)[0])
+    expect(typeof body.reason_code_id, 'the reopen body carries no reason_code_id').toBe('string')
+    expect(Object.keys(body).sort(), 'the reopen body is not `reopenPeriodSchema`').toEqual(['note', 'reason_code_id'])
+  })
+})
+
+describe('P-11 the snapshot run and the audit timeline (spec §6.5 P-11)', () => {
+  it('shows the frozen payment-version snapshot run id from GET /payroll/runs?period=', async () => {
+    serveBase()
+    serve('POST', /^\/api\/payroll\/periods\/[^/]+\/approve-close$/, { body: { period_id: PERIOD_ID, status: 'closed' } })
+    mount()
+    await settle()
+    if (!clickIf(/اعتماد الإقفال|اعتماد/)) throw new Error('P-11 exposes no approve control')
+    await waitFor(() => {
+      if (callsTo('POST', /\/approve-close$/).length === 0) throw new Error('no close to snapshot')
+    })
+    await waitFor(() =>
+      expect(document.body.textContent ?? '', 'the frozen snapshot run id is not shown').toContain(SNAPSHOT_RUN_ID),
+    )
+  })
+
+  it('draws the timeline from GET /api/audit with the served actions and actors', async () => {
+    serveBase()
+    mount()
+    await settle()
+
+    const reads = callsTo('GET', /^\/api\/audit(\?.*)?$/)
+    if (reads.length === 0) {
+      throw new Error('the timeline reads no audit endpoint — `timelineItems` is assembled in the page from local state')
+    }
+    const url = new URL(reads[0].url, 'http://p11.test')
+    expect(url.searchParams.get('entity_type'), 'the audit read names no entity_type').toBeTruthy()
+    await waitFor(() => expect(document.body.textContent ?? '', 'the served propose_close action is absent').toContain('propose_close'))
+    expect(document.body.textContent ?? '', 'the served approve_close action is absent').toContain('approve_close')
+    expect(document.body.textContent ?? '', 'the serving actor is absent').toContain('USER-2')
+  })
+})

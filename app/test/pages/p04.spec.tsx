@@ -1,0 +1,521 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type {
+  AssembledPayslipResponse,
+  OverridePreviewResponse,
+  PayslipLineWire,
+  PayslipResponse,
+  PayslipRow,
+  PayslipTraceResponse,
+  PersonListRow,
+} from '@tajwal/contracts'
+import P04Payslip from '../../src/pages/payroll/P04Payslip'
+import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+
+/**
+ * P-4 «قسيمة الراتب (السلب)» — the wired screen (`P04Payslip.tsx`).
+ *
+ * `spec.md` («5. Frontend wiring», the P-4 row — the brief's «§6.5»):
+ *
+ *   > **P-4**: `/persons/{id}/payslip?period=`; tabs per sibling slip + the assembled
+ *   > view; the primary badge; every line's `WhyThisNumber` from `/payslips/{id}/trace`
+ *   > (steps adapted to `TraceStep` layers); both SS shares; remaining advances; the
+ *   > held/negative states from the slip status, not from local demo data (`HELD_JOB_NO`,
+ *   > `NEGATIVE_DEMO` deleted).
+ *
+ * Route table (`spec.md` §4):
+ *
+ *   > `GET /payslips/{id}` · `GET /payslips/{id}/trace` → lines with `trace_id`; the full
+ *   > trace per line | trace < 200 ms
+ *   > `GET /persons/{id}/payslip?period=` → the ASSEMBLED السلب | P-4
+ *   > `GET /overrides/preview?subject=&applied_value=` → `money_effect`
+ *
+ * `gate.md` §3 item 3: *"two sibling tabs and the assembled view; the primary badge on
+ * one; `ss_employee` on that slip only; every line's 'Why this number?' opens a trace
+ * with `formula` and `rounding` steps; the amounts are monospace, LTR, 4 dp strings."*
+ *
+ * PINS.
+ *   · `AssembledPayslipResponse {person_id, period, slips, primary_payslip_id,
+ *     person_level_lines, halves, summed_net, status}` — `payslip.ts:96-105`;
+ *     `assembledPayslipQuerySchema {period}` — `payslip.ts:86`.
+ *   · `PayslipLineWire` = `payslipLineRowSchema` + `quantity_twin` — `payslip.ts:42-45`;
+ *     a line's money is a STRING at the wire scale (INV-5).
+ *   · `PayslipTraceResponse {payslip_id, lines: [{line_id, trace_id, steps}]}` —
+ *     `payslip.ts:73-83`; the steps are `ResolutionTraceStep` kinds, mapped to display
+ *     layers by `TRACE_LAYER_BY_KIND` (`rules/trace.ts:57-64`) — `formula` → أولوية,
+ *     `rounding` → ناتج.
+ *   · `OverridePreviewResponse {subject, applied_value, money_effect{line_delta,
+ *     slip_net_delta, settlement_net_payable_delta}}` — `overrides.ts:27-39`.
+ *   · PD-6: the approved page's demo constants `HELD_JOB_NO = '80381'`,
+ *     `NEGATIVE_DEMO` (`ماهر مروان الدروبي`) and `buildSecondarySlip()` must be DELETED,
+ *     not hidden (CONVENTIONS §6); the served person must appear instead.
+ *
+ * The approved page (PD-6) today reads `buildPayslip` / `EMPLOYEES` / `FEATURED` and the
+ * local `HELD_JOB_NO` / `NEGATIVE_DEMO` / `SECONDARY_SLIP`. No request leaves the
+ * browser; every assertion below fails on that state.
+ */
+
+function screenDef(id: string): ScreenDef {
+  const found = SCREENS.find((entry) => entry.id === id)
+  if (!found) throw new Error(`${id} is missing from the screen registry`)
+  return found
+}
+
+const P4 = screenDef('P-4')
+
+// ── the fixture ─────────────────────────────────────────────────────────────
+
+const PERSON_ID = '01PERSON0000000000P04MULTI1'
+const JOB_NO = '80477'
+const PERSON_NAME = 'ياسر اختبار العقدين'
+const PERIOD = '2026-08'
+const PRIMARY_SLIP = '01PAYSLIP0000000P04SLP01'
+const SIBLING_SLIP = '01PAYSLIP0000000P04SLP02'
+const PRIMARY_CONTRACT = '01CONTRACT00000000P04C001'
+const SIBLING_CONTRACT = '01CONTRACT00000000P04C002'
+const SS_EMPLOYEE_AMOUNT = '43.0700'
+const SS_EMPLOYER_AMOUNT = '86.1400'
+const ADVANCE_AMOUNT = '16.5000'
+const BASIC_AMOUNT = '576.9230'
+
+const PERSON_ROW: PersonListRow = {
+  id: PERSON_ID,
+  master_job_number: JOB_NO,
+  name_ar: PERSON_NAME,
+  status: 'active',
+  sites: ['SHD'],
+  attendance_types: ['شهري'],
+  tags: [],
+  merged: false,
+}
+
+function payslip(id: string, contract: string, primary: boolean, gross: string, net: string): PayslipRow {
+  return {
+    id,
+    legal_entity_id: 'TAJWAL',
+    payroll_run_id: '01RUN00000000000000P04RUN1',
+    person_id: PERSON_ID,
+    employment_contract_id: contract,
+    is_person_primary: primary,
+    gross,
+    deductions: '43.0700',
+    net,
+    trace_id: null,
+    status: 'computed',
+    halt_reason: null,
+    period_ref: PERIOD,
+  }
+}
+
+const SLIPS: PayslipRow[] = [
+  payslip(PRIMARY_SLIP, PRIMARY_CONTRACT, true, '704.6330', '661.5630'),
+  payslip(SIBLING_SLIP, SIBLING_CONTRACT, false, '576.9230', '576.9230'),
+]
+
+function line(
+  id: string,
+  payslipId: string,
+  lineType: PayslipLineWire['line_type'],
+  amount: string,
+  sequence: number,
+  over: Partial<PayslipLineWire> = {},
+): PayslipLineWire {
+  return {
+    id,
+    legal_entity_id: 'TAJWAL',
+    payslip_id: payslipId,
+    line_type: lineType,
+    hour_class: null,
+    quantity_seconds: null,
+    quantity: null,
+    unit_rate: null,
+    exact_amount: `${amount}0000000000000000`,
+    amount,
+    rule_id: null,
+    rule_set_id: null,
+    rule_set_version: null,
+    trace_id: '01TRACE000000000P04LINE1',
+    is_override: false,
+    override_id: null,
+    override_reason_code_id: null,
+    override_actor_id: null,
+    settlement_category_id: null,
+    transfer_id: null,
+    attendance_record_id: null,
+    payable: true,
+    source_status: null,
+    sequence,
+    quantity_twin: { quantity: amount },
+    ...over,
+  }
+}
+
+const PRIMARY_BASIC = line('01PAYLINE00000000P04BAS1', PRIMARY_SLIP, 'basic', BASIC_AMOUNT, 1)
+const SS_EMPLOYEE = line('01PAYLINE00000000P04SSE1', PRIMARY_SLIP, 'ss_employee', SS_EMPLOYEE_AMOUNT, 2)
+const SS_EMPLOYER = line('01PAYLINE00000000P04SSR1', PRIMARY_SLIP, 'ss_employer_display', SS_EMPLOYER_AMOUNT, 3, {
+  payable: false,
+})
+const ADVANCE = line('01PAYLINE00000000P04ADV1', PRIMARY_SLIP, 'advance_repayment', ADVANCE_AMOUNT, 4)
+
+const PRIMARY_LINES = [PRIMARY_BASIC, SS_EMPLOYEE, SS_EMPLOYER, ADVANCE]
+const SIBLING_LINES = [line('01PAYLINE00000000P04BAS2', SIBLING_SLIP, 'basic', BASIC_AMOUNT, 1)]
+
+const ASSEMBLED: AssembledPayslipResponse = {
+  person_id: PERSON_ID,
+  period: PERIOD,
+  slips: SLIPS,
+  primary_payslip_id: PRIMARY_SLIP,
+  // The person-level lines carry the two SS shares and the advance instalment — the
+  // assembled view is where they are shown once (spec §1.2 PLAN, §3.2.6).
+  person_level_lines: [SS_EMPLOYEE, SS_EMPLOYER, ADVANCE],
+  halves: [],
+  summed_net: '1238.4860',
+  status: 'computed',
+}
+
+function payslipResponse(payslipId: string, lines: PayslipLineWire[]): PayslipResponse {
+  const slip = SLIPS.find((entry) => entry.id === payslipId) ?? SLIPS[0]
+  return { payslip: slip, lines }
+}
+
+const TRACE_FORMULA_LABEL = 'الصيغة المطبَّقة — أساسي 208 ساعة'
+const TRACE_ROUNDING_LABEL = 'قطع السطر إلى أربع خانات عشرية'
+
+const TRACE: PayslipTraceResponse = {
+  payslip_id: PRIMARY_SLIP,
+  lines: [
+    {
+      line_id: PRIMARY_BASIC.id,
+      trace_id: PRIMARY_BASIC.trace_id,
+      steps: [
+        { kind: 'input', label: 'قاعدة المدخل', from: 'contract 4412', value: '208', unit: 'ساعة' },
+        { kind: 'formula', label: TRACE_FORMULA_LABEL, from: 'pay_model', expr: '208 × 2.7746', value: BASIC_AMOUNT, unit: 'JOD' },
+        { kind: 'rounding', label: TRACE_ROUNDING_LABEL, from: 'INV-6', value: BASIC_AMOUNT, unit: 'JOD' },
+      ],
+    },
+    { line_id: SS_EMPLOYEE.id, trace_id: SS_EMPLOYEE.trace_id, steps: [{ kind: 'formula', label: 'الوعاء × 7.50%', from: 'ss_policy', value: SS_EMPLOYEE_AMOUNT, unit: 'JOD' }] },
+    { line_id: SS_EMPLOYER.id, trace_id: SS_EMPLOYER.trace_id, steps: [{ kind: 'formula', label: 'الوعاء × 14.25%', from: 'ss_policy', value: SS_EMPLOYER_AMOUNT, unit: 'JOD' }] },
+    { line_id: ADVANCE.id, trace_id: ADVANCE.trace_id, steps: [{ kind: 'formula', label: 'قسط السلفة', from: 'advance', value: ADVANCE_AMOUNT, unit: 'JOD' }] },
+  ],
+}
+
+/** `overrides.ts:34-39` — the money the proposed change would move, computed BEFORE approval. */
+const OVERRIDE_PREVIEW: OverridePreviewResponse = {
+  subject: { payslip_line: PRIMARY_BASIC.id },
+  applied_value: '210',
+  money_effect: {
+    line_delta: '5.5492',
+    slip_net_delta: '5.5492',
+    settlement_net_payable_delta: '5.54',
+  },
+}
+
+// ── the fetch stub (PD-164) ─────────────────────────────────────────────────
+
+type Reply = { status?: number; body: unknown }
+type Route = { method: string; path: RegExp; reply: Reply }
+
+let routes: Route[] = []
+let calls: Array<{ method: string; url: string; init: RequestInit }> = []
+
+function serve(method: string, path: RegExp, reply: Reply) {
+  routes.unshift({ method, path, reply })
+}
+
+let fetchMock: ReturnType<typeof vi.fn>
+
+beforeEach(() => {
+  routes = []
+  calls = []
+  fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
+    const url = String(input)
+    const method = (init.method ?? 'GET').toUpperCase()
+    calls.push({ method, url, init })
+    for (const route of routes) {
+      if (route.method !== method || !route.path.test(url)) continue
+      return Promise.resolve(
+        new Response(JSON.stringify(route.reply.body), {
+          status: route.reply.status ?? 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      )
+    }
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          code: 'NoRouteInSpec',
+          message_ar: 'لا يوجد ردّ معرّف لهذا الطلب في هذا الاختبار',
+          message_en: `p04.spec.tsx has no route for ${method} ${url}`,
+        }),
+        { status: 501, headers: { 'content-type': 'application/json' } },
+      ),
+    )
+  })
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+function serveP4(assembled: AssembledPayslipResponse = ASSEMBLED) {
+  serve('GET', /^\/api\/persons(\?.*)?$/, {
+    body: { rows: [PERSON_ROW], total_row_count: 1, totals: {} },
+  })
+  serve('GET', /^\/api\/persons\/[^/]+\/payslip(\?.*)?$/, { body: assembled })
+  serve('GET', new RegExp(`^/api/payslips/${PRIMARY_SLIP}$`), {
+    body: payslipResponse(PRIMARY_SLIP, PRIMARY_LINES),
+  })
+  serve('GET', new RegExp(`^/api/payslips/${SIBLING_SLIP}$`), {
+    body: payslipResponse(SIBLING_SLIP, SIBLING_LINES),
+  })
+  serve('GET', new RegExp(`^/api/payslips/${PRIMARY_SLIP}/trace$`), { body: TRACE })
+  serve('GET', new RegExp(`^/api/payslips/${SIBLING_SLIP}/trace$`), { body: TRACE })
+  serve('GET', /^\/api\/overrides\/preview(\?.*)?$/, { body: OVERRIDE_PREVIEW })
+}
+
+function callsTo(method: string, pattern: RegExp) {
+  return calls.filter((call) => call.method === method && pattern.test(call.url))
+}
+
+function mount() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
+  })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[P4.path]}>
+        <P04Payslip screen={P4} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+/**
+ * Best-effort prelude: on today's page no request leaves the browser, so each `it()`
+ * below must fail on ITS OWN assertion (the assembled slip, the SS shares, the trace).
+ */
+async function awaitAssembled() {
+  try {
+    await waitFor(() => expect(callsTo('GET', /\/payslip(\?|$)/).length).toBeGreaterThan(0), {
+      timeout: 1200,
+    })
+  } catch {
+    // The case's own assertion is the red.
+  }
+}
+
+// ── the assembled read and the demo deletion (spec §5 P-4; PD-6) ────────────
+
+describe('P-4 reads the assembled slip and deletes its demo data', () => {
+  it('calls /persons/{id}/payslip?period= and shows the served person, never the demo job number', async () => {
+    serveP4()
+    mount()
+    await awaitAssembled()
+
+    await waitFor(() =>
+      expect(
+        callsTo('GET', /\/payslip(\?|$)/).length,
+        'P-4 sent nothing to GET /persons/{id}/payslip?period= — the slips are still `buildPayslip` / `SECONDARY_SLIP`',
+      ).toBeGreaterThan(0),
+    )
+    const [request] = callsTo('GET', /\/payslip(\?|$)/)
+    const url = new URL(request.url, 'http://p4.test')
+    expect(url.pathname).toMatch(/^\/api\/persons\/[^/]+\/payslip$/)
+    expect(url.searchParams.get('period'), 'the assembled read carries no period').toBeTruthy()
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(PERSON_NAME).length,
+        'the served person is not on screen — the slip still belongs to the prototype roster',
+      ).toBeGreaterThan(0),
+    )
+
+    // PD-6 / CONVENTIONS §6: the demo constants are DELETED, not hidden.
+    expect(
+      screen.queryAllByText('80381'),
+      'HELD_JOB_NO = «80381» is still on screen — the held demo was not deleted',
+    ).toHaveLength(0)
+    expect(
+      screen.queryAllByText('ماهر مروان الدروبي'),
+      'NEGATIVE_DEMO is still on screen — the negative demo was not deleted',
+    ).toHaveLength(0)
+  })
+
+  it('offers a tab per served sibling slip plus the assembled view, with the primary badge', async () => {
+    serveP4()
+    mount()
+    await awaitAssembled()
+
+    // The two sibling contracts are the wire's, not `FEATURED.contracts[0/1]`.
+    await waitFor(() =>
+      expect(
+        document.body.textContent,
+        'the sibling slips\' contract ids are not on screen',
+      ).toContain(PRIMARY_CONTRACT),
+    )
+    expect(document.body.textContent).toContain(SIBLING_CONTRACT)
+    // The primary marker, driven by `is_person_primary` (the approved page's own word).
+    expect(document.body.textContent, 'no primary badge is rendered').toMatch(/رئيسي/)
+  })
+})
+
+// ── both SS shares and 4-dp monospace amounts (spec §5 P-4; gate §3.3) ───────
+
+describe('P-4 shows both SS shares and renders amounts at their wire scale', () => {
+  it('renders ss_employee and the display-only ss_employer_display, monospace LTR', async () => {
+    serveP4()
+    mount()
+    await awaitAssembled()
+
+    await waitFor(() =>
+      expect(screen.getAllByText(SS_EMPLOYEE_AMOUNT).length, 'the served ss_employee line is not on screen').toBeGreaterThan(0),
+    )
+    expect(screen.getAllByText(SS_EMPLOYER_AMOUNT).length).toBeGreaterThan(0)
+    // The advance instalment (the "remaining advances" line on this wire) renders too.
+    expect(screen.getAllByText(ADVANCE_AMOUNT).length).toBeGreaterThan(0)
+
+    for (const value of [SS_EMPLOYEE_AMOUNT, SS_EMPLOYER_AMOUNT, BASIC_AMOUNT]) {
+      expect(
+        screen
+          .getAllByText(value)
+          .every((element) => element.closest('.num') !== null),
+        `${value} is rendered outside the .num numeric UI — it is not monospace/LTR (DS-11/DS-51)`,
+      ).toBe(true)
+    }
+    // The employer share is DISPLAY-ONLY, never deducted (spec §5 P-4).
+    expect(document.body.textContent, 'the employer share is not marked display-only').toMatch(
+      /لا تُخصم|معلوماتي/,
+    )
+  })
+})
+
+// ── every line's WhyThisNumber from the trace endpoint (spec §5 P-4) ─────────
+
+describe('P-4 opens WhyThisNumber from GET /payslips/{id}/trace', () => {
+  it('fetches the trace and draws the formula and rounding steps as TraceStep layers', async () => {
+    serveP4()
+    mount()
+    await awaitAssembled()
+
+    const marker = await waitFor(
+      () => {
+        const found = document.querySelector<HTMLElement>('button[title="لماذا هذا الرقم؟"]')
+        if (!found) throw new Error('P-4 exposes no «لماذا هذا الرقم؟» control')
+        return found
+      },
+      { timeout: 3000 },
+    )
+    fireEvent.click(marker)
+
+    await waitFor(
+      () =>
+        expect(
+          callsTo('GET', /^\/api\/payslips\/[^/]+\/trace$/).length,
+          'no GET /api/payslips/{id}/trace — the line trace is still the local `trace` array',
+        ).toBeGreaterThan(0),
+      { timeout: 3000 },
+    )
+
+    await waitFor(() => expect(screen.getByText('§4.5 · G1')).toBeTruthy())
+    expect(screen.getByText(TRACE_FORMULA_LABEL)).toBeTruthy()
+    expect(screen.getByText(TRACE_ROUNDING_LABEL)).toBeTruthy()
+    // `TRACE_LAYER_BY_KIND`: `formula` → أولوية, `rounding` → ناتج.
+    expect(screen.getByText('أولوية')).toBeTruthy()
+    expect(screen.getByText('ناتج')).toBeTruthy()
+  })
+})
+
+// ── the held / negative state from the slip status, not local demo (spec §5 P-4) ─
+
+describe('P-4 takes the held/negative state from the served slip status', () => {
+  it('renders a negative_net halt from the slip\'s own status/halt_reason', async () => {
+    // The primary slip arrives halted with the contract's `negative_net` reason. The
+    // screen must read `status`/`halt_reason` — the local `NEGATIVE_DEMO` is deleted.
+    const halted: AssembledPayslipResponse = {
+      ...ASSEMBLED,
+      status: 'halted',
+      slips: [{ ...SLIPS[0], status: 'halted', halt_reason: 'negative_net' }, SLIPS[1]],
+    }
+    serveP4(halted)
+    mount()
+    await awaitAssembled()
+
+    // The approved page's own words for the negative state (its deleted NEGATIVE_DEMO
+    // said «صافي سالب — محجوب هيكلياً»); the default page never renders this phrase, so
+    // it is reach-wire, not the prototype's toolbar button («صافٍ سالب»).
+    await waitFor(() =>
+      expect(
+        document.body.textContent,
+        'a halted slip with halt_reason negative_net does not read as a negative state',
+      ).toMatch(/صافي سالب/),
+    )
+    // The raw enum is a server value, not an operator-facing sentence.
+    expect(
+      screen.queryAllByText(/^negative_net$/),
+      'the raw halt reason enum is shown to the operator',
+    ).toHaveLength(0)
+  })
+})
+
+// ── the override entry point: the money effect BEFORE approval (spec §5 P-4) ─
+
+describe('P-4 previews an override\'s money effect before approval', () => {
+  it('proposes on a line and calls /overrides/preview?subject=&applied_value=', async () => {
+    serveP4()
+    mount()
+    await awaitAssembled()
+
+    const entry = await waitFor(
+      () => {
+        const found = screen
+          .queryAllByRole('button')
+          .find((button) => /تجاوز|اقتراح|تعديل يدوي|Override/i.test(button.textContent ?? ''))
+        if (!found) {
+          throw new Error('P-4 exposes no override entry point on its lines (spec §5 P-4)')
+        }
+        return found as HTMLButtonElement
+      },
+      { timeout: 3000 },
+    )
+    fireEvent.click(entry)
+
+    // The applied value is typed; the preview is asked for BEFORE any approval.
+    const input = await waitFor(
+      () => {
+        const found = [...document.querySelectorAll('input')].find(
+          (element) => (element as HTMLInputElement).type !== 'checkbox',
+        )
+        if (!found) throw new Error('the override entry point offers no value input')
+        return found as HTMLInputElement
+      },
+      { timeout: 3000 },
+    )
+    fireEvent.change(input, { target: { value: '210' } })
+
+    await waitFor(
+      () =>
+        expect(
+          callsTo('GET', /^\/api\/overrides\/preview/).length,
+          'no GET /api/overrides/preview — the money effect is not shown before approval',
+        ).toBeGreaterThan(0),
+      { timeout: 3000 },
+    )
+
+    const url = new URL(callsTo('GET', /^\/api\/overrides\/preview/)[0].url, 'http://p4.test')
+    expect(url.searchParams.get('subject'), 'the preview names no subject').toBeTruthy()
+    expect(url.searchParams.get('applied_value'), 'the preview carries no applied_value').toBeTruthy()
+
+    // The delta the server computed, rendered before the operator approves anything.
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(OVERRIDE_PREVIEW.money_effect.line_delta).length,
+        'the served money_effect.line_delta is not shown',
+      ).toBeGreaterThan(0),
+    )
+  })
+})

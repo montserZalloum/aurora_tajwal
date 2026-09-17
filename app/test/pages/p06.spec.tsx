@@ -1,0 +1,512 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  ADVANCE_RECOVERY_STAGES,
+  type AdvanceInstallmentRow,
+  type AdvanceRecoveryRow,
+  type AdvanceRow,
+} from '@tajwal/contracts'
+import P06Advances from '../../src/pages/payroll/P06Advances'
+import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+
+/**
+ * P-6 «السلف» against the real API (phase-5 spec §6.5 «P-6»; gate.md §3 item 6).
+ *
+ * The §6.5 line this file is written to: *"window state, request → review → approve →
+ * voucher → disburse mutations; installments; reconciliation card from
+ * `/advances/reconciliation` (unmatched vouchers, «سلم لم توزع» gap); recovery drawer
+ * with stages."* gate.md §3 item 6 walks the same path by hand: *"open a window,
+ * request 50, review to 40, approve, voucher (the form refuses an empty voucher
+ * number), disburse; the reconciliation card lists the seeded 6,470 gap by row; open
+ * recovery on the seeded absent advance holder and step it to `contacted`."*
+ *
+ * Every payload below is the shape the server sends, built from the contracts:
+ *   - `AdvanceRow` / `AdvanceResponse` — `advance.ts:75`, `rows.ts:398-418`
+ *   - `AdvanceInstallmentsResponse` — `advance.ts:78-83`
+ *   - `AdvanceReconciliationResponse` / `AdvanceReconciliationRow` — `advance.ts:86-104`
+ *     (H3, §2.12: 25,750 withheld vs 19,280 vouchered ⇒ the 6,470 «سلم لم توزع» gap,
+ *     listed BY ROW, never a bare constant; the gap is served as the 4-dp string
+ *     `'6470.0000'` — `moneyString`, spec §4 «Money in responses is a string»)
+ *   - `AdvanceRecoveryRow` / `AdvanceResponse` — `advance.ts:106-131`, `rows.ts:432-447`
+ *   - the six stages are the contract enum `ADVANCE_RECOVERY_STAGES` (`enums.ts:188-196`)
+ *   - the request/review/approve/voucher/disburse bodies are the strict schemas
+ *     `createAdvanceSchema` / `reviewAdvanceSchema` / `approveAdvanceSchema` /
+ *     `voucherAdvanceSchema` / `disburseAdvanceSchema` (`advance.ts:31-65`)
+ *   - INV-17's voucher rule is `voucher_no` `min(1)` (`advance.ts:54`), checked by the
+ *     form BEFORE any call (gate §3.6) and, if it ever reaches the wire, a 422 whose
+ *     envelope `message_ar` the screen must show verbatim (PD-178: an unsourced
+ *     201/422 is a defect; this 422 is zod's own).
+ *
+ * Approved UI (PD-6): `P06Advances.tsx` is wired in place, never rewritten. Today it
+ * reads `ADVANCES` from `../../data/payroll`, holds its rows in a `useState`, and its
+ * «اعتماد» button only edits that local array. Nothing reaches the network, so every
+ * assertion below is red — that is the point.
+ *
+ * PIN-NEEDED: spec §4's advance row names no read for the advance LIST or the request
+ * WINDOW (`api/src/money/payroll/payroll-advance.controller.ts` registers `POST
+ * /advance-windows`, `POST /advances`, the four `{id}` writes, `GET
+ * /advances/{id}/installments`, `GET /advances/reconciliation` and the recovery
+ * writes — no `GET /advances`, no window read). This file serves the list at
+ * `GET /api/advances?cycle=` in the `{rows, total_row_count}` envelope (PD-94) because
+ * the screen cannot render a row it cannot read; the route is owed by a later task.
+ *
+ * msw is not installed and stays uninstalled (PD-164 / A.6): the stub is
+ * `vi.stubGlobal('fetch', …)` with a `serve(method, path, reply)` table and a 501
+ * `NoRouteInSpec` envelope for anything unserved, exactly `e08.spec.tsx`'s pattern.
+ * Nothing here imports `app/src/api/advances.ts` — it does not exist yet and importing
+ * it would break `pnpm typecheck`.
+ */
+
+function screenDef(id: string): ScreenDef {
+  const found = SCREENS.find((entry) => entry.id === id)
+  if (!found) throw new Error(`${id} is missing from the screen registry`)
+  return found
+}
+
+const P6 = screenDef('P-6')
+
+const ADVANCE_ID = '01ADV00000000000000000001'
+const PERSON_ID = '01PERSON0000000000000042'
+const PERSON_NAME = 'أحمد الرياحي'
+const WINDOW_ID = '01ADVWINDOW00000000000001'
+const CYCLE_ID = '01CYCLE000000000000000001'
+
+/** The strict bodies the five mutations take (advance.ts:31-65). */
+const REQUESTED_AMOUNT = '50.0000'
+const APPROVED_AMOUNT = '40.0000'
+const VOUCHER_NO = 'VCH-20311'
+const DISBURSE_CHANNEL = 'bank'
+
+function advance(over: Partial<AdvanceRow> = {}): AdvanceRow {
+  return {
+    id: ADVANCE_ID,
+    legal_entity_id: 'TAJWAL',
+    person_id: PERSON_ID,
+    requested_amount: REQUESTED_AMOUNT,
+    approved_amount: null,
+    voucher_no: null,
+    pay_cycle_id: CYCLE_ID,
+    channel: null,
+    disbursed_at: null,
+    status: 'requested',
+    recovery_status: 'none',
+    recovery_opened_at: null,
+    requested_at: '2026-08-20T07:00:00+03:00',
+    reviewed_by: null,
+    approved_by: null,
+    statement_ref: null,
+    request_window_id: WINDOW_ID,
+    created_at: '2026-08-20T07:00:00+03:00',
+    ...over,
+  }
+}
+
+/** H3's own figures (§2.12 / gate §3.6): 25,750 withheld vs 19,280 vouchered. */
+const VOUCHERED_TOTAL = '19280.0000'
+const WITHHELD_TOTAL = '25750.0000'
+const GAP = '6470.0000'
+
+const INSTALLMENTS: AdvanceInstallmentRow[] = [
+  { advance_id: ADVANCE_ID, legal_entity_id: 'TAJWAL', sequence: 1, due_period: '2026-09', amount: '13.3400', posted_payslip_line_id: null },
+  { advance_id: ADVANCE_ID, legal_entity_id: 'TAJWAL', sequence: 2, due_period: '2026-10', amount: '13.3300', posted_payslip_line_id: null },
+  { advance_id: ADVANCE_ID, legal_entity_id: 'TAJWAL', sequence: 3, due_period: '2026-11', amount: '13.3300', posted_payslip_line_id: null },
+]
+
+function recovery(over: Partial<AdvanceRecoveryRow> = {}): AdvanceRecoveryRow {
+  return {
+    id: '01ADVREC00000000000000001',
+    legal_entity_id: 'TAJWAL',
+    advance_id: ADVANCE_ID,
+    opened_at: '2026-08-25T09:00:00+03:00',
+    opened_by: 'USER-1',
+    last_known_contact: '07 9000 0000',
+    stage: 'detected',
+    next_action_due: null,
+    actor_id: 'USER-1',
+    outcome: null,
+    written_off_by: null,
+    write_off_reason_code_id: null,
+    write_off_approved_by: null,
+    ...over,
+  }
+}
+
+const RECONCILIATION = {
+  pay_cycle_id: CYCLE_ID,
+  vouchered_total: VOUCHERED_TOTAL,
+  withheld_total: WITHHELD_TOTAL,
+  gap: GAP,
+  unmatched_rows: [
+    { person_id: '01PERSON0000000000000901', voucher_no: 'VCH-19903', vouchered: '150.0000', withheld: '0.0000', gap: '150.0000' },
+    { person_id: '01PERSON0000000000000902', voucher_no: null, vouchered: '0.0000', withheld: '220.0000', gap: '-220.0000' },
+  ],
+  total_row_count: 2,
+}
+
+/** zod's own 422 as the Nest validation pipe emits it, envelope verbatim. */
+const VOUCHER_422 = {
+  code: 'ValidationFailed',
+  message_ar: 'رقم السند مطلوب — لا يمكن صرف سلفة بلا سند',
+  message_en: 'voucher_no must contain at least 1 character',
+  details: { fields: [{ path: 'voucher_no', message: 'String must contain at least 1 character(s)' }] },
+  trace_id: '01TRACE0000000000000000061',
+}
+
+// ── the fetch stub ──────────────────────────────────────────────────────────
+
+type Reply = { status?: number; body: unknown }
+type Route = { method: string; path: RegExp; reply: Reply }
+let routes: Route[] = []
+let calls: Array<{ method: string; url: string; init: RequestInit }> = []
+let fetchMock: ReturnType<typeof vi.fn>
+
+function serve(method: string, path: RegExp, reply: Reply) {
+  routes.unshift({ method, path, reply })
+}
+
+beforeEach(() => {
+  routes = []
+  calls = []
+  fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
+    const url = String(input)
+    const method = (init.method ?? 'GET').toUpperCase()
+    calls.push({ method, url, init })
+    for (const route of routes) {
+      if (route.method !== method || !route.path.test(url)) continue
+      return Promise.resolve(
+        new Response(JSON.stringify(route.reply.body), {
+          status: route.reply.status ?? 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      )
+    }
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          code: 'NoRouteInSpec',
+          message_ar: 'لا يوجد ردّ معرّف لهذا الطلب في هذا الاختبار',
+          message_en: `p06.spec.tsx has no route for ${method} ${url}`,
+        }),
+        { status: 501, headers: { 'content-type': 'application/json' } },
+      ),
+    )
+  })
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+function callsTo(method: string, pattern: RegExp) {
+  return calls.filter((call) => call.method === method && pattern.test(call.url))
+}
+
+function bodyOf(call: { init: RequestInit } | undefined): Record<string, unknown> {
+  return JSON.parse(String(call?.init.body ?? '{}')) as Record<string, unknown>
+}
+
+/** The row list read the screen needs but spec §4 does not name (PIN-NEEDED, header). */
+function serveList(rows: AdvanceRow[] = [advance()]) {
+  serve('GET', /^\/api\/advances(\?.*)?$/, {
+    body: { rows, total_row_count: rows.length, totals: {} },
+  })
+  serve('GET', /^\/api\/persons(\?.*)?$/, {
+    body: {
+      rows: [
+        {
+          id: PERSON_ID,
+          master_job_number: '1021',
+          name_ar: PERSON_NAME,
+          status: 'active',
+          sites: ['JPMC'],
+          attendance_types: ['شهري'],
+          tags: [],
+          merged: false,
+        },
+      ],
+      total_row_count: 1,
+      totals: {},
+    },
+  })
+  serve('GET', /^\/api\/reason-codes(\?.*)?$/, {
+    body: { rows: [{ id: 'RC-01', domain: 'advance', code: 'RC-01', name_ar: 'سبب اختبار', name_en: null, requires_note: false, requires_approval: false, created_at: '2026-01-01T00:00:00Z', retired_at: null }], total_row_count: 1, totals: {} },
+  })
+}
+
+function mount() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[P6.path]}>
+        <P06Advances screen={P6} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+/**
+ * Give a WIRED screen's list query a moment to resolve, without making a red screen
+ * fail HERE: each case below carries its own assertion, and a red run must fail on the
+ * mutation or element that case is about, not on a shared setup line.
+ */
+async function settle(): Promise<void> {
+  await waitFor(
+    () => {
+      if (
+        callsTo('GET', /^\/api\/advances(\?.*)?$/).length > 0 &&
+        (document.body.textContent ?? '').includes(PERSON_NAME)
+      ) {
+        return
+      }
+    },
+    { timeout: 600 },
+  ).catch(() => undefined)
+}
+
+function clickIf(regex: RegExp): boolean {
+  const button = screen.queryAllByRole('button').find((b) => regex.test(b.textContent ?? ''))
+  if (!button) return false
+  fireEvent.click(button)
+  return true
+}
+
+function modal(): HTMLElement {
+  return (document.querySelector('.fixed.inset-0.z-50') as HTMLElement | null) ?? document.body
+}
+
+// ── the five mutations, each its own served scenario ────────────────────────
+
+describe('the advance lifecycle is five POSTs with the contract bodies (spec §6.5 P-6)', () => {
+  it('requests a new advance with POST /advances and the person + requested amount', async () => {
+    expect(P6.permission, 'P-6 registry permission drifted').toBe('payroll.advance.read')
+    serveList()
+    serve('POST', /^\/api\/advances$/, { body: { advance: advance({ status: 'requested' }) } })
+    mount()
+    await settle()
+
+    if (!clickIf(/طلب سلفة جديدة|سلفة جديدة/)) {
+      throw new Error('P-6 offers no «طلب سلفة جديدة» control')
+    }
+    const input = within(modal()).getByRole('spinbutton')
+    fireEvent.change(input, { target: { value: REQUESTED_AMOUNT } })
+    if (!clickIf(/إرسال الطلب|حفظ|طلب/)) {
+      throw new Error('the request form offers no submit control')
+    }
+
+    await waitFor(() => {
+      if (callsTo('POST', /^\/api\/advances$/).length === 0) {
+        throw new Error(
+          'the request never left the browser — `submitNew()` still prepends a row to the local ' +
+            '`rows` useState and shows a toast',
+        )
+      }
+    })
+    const body = bodyOf(callsTo('POST', /^\/api\/advances$/)[0])
+    expect(body.person_id, 'the request names no person').toBe(PERSON_ID)
+    expect(body.requested_amount, 'the requested amount is not the 4-dp money string').toBe(REQUESTED_AMOUNT)
+    expect(
+      Object.keys(body).every((key) => ['person_id', 'requested_amount', 'pay_cycle_id', 'request_window_id', 'statement_ref'].includes(key)),
+      `the request body carries a key 'createAdvanceSchema' does not declare: ${Object.keys(body).join(', ')}`,
+    ).toBe(true)
+  })
+
+  it('reviews it with POST /advances/{id}/review and the ADJUSTED amount (50 → 40)', async () => {
+    serveList()
+    serve('POST', /^\/api\/advances\/[^/]+\/review$/, {
+      body: { advance: advance({ status: 'under_review', approved_amount: APPROVED_AMOUNT, reviewed_by: 'USER-9' }) },
+    })
+    mount()
+    await settle()
+
+    if (!clickIf(/مراجعة/)) throw new Error('P-6 offers no «مراجعة» action on a requested advance')
+    const input = within(modal()).getByRole('spinbutton')
+    fireEvent.change(input, { target: { value: APPROVED_AMOUNT } })
+    if (!clickIf(/مراجعة|حفظ|تأكيد/)) throw new Error('the review form offers no confirm control')
+
+    await waitFor(() => {
+      if (callsTo('POST', /\/review$/).length === 0) {
+        throw new Error('the review never reached the wire — the amount change is still local `useState`')
+      }
+    })
+    const body = bodyOf(callsTo('POST', /\/review$/)[0])
+    expect(body.approved_amount, 'the review did not send the adjusted amount').toBe(APPROVED_AMOUNT)
+    expect(Object.keys(body).sort(), 'the review body is not `reviewAdvanceSchema`').toEqual(['approved_amount', 'note'])
+  })
+
+  it('approves it with POST /advances/{id}/approve', async () => {
+    serveList([advance({ status: 'under_review', approved_amount: APPROVED_AMOUNT })])
+    serve('POST', /^\/api\/advances\/[^/]+\/approve$/, {
+      body: { advance: advance({ status: 'approved', approved_amount: APPROVED_AMOUNT, approved_by: 'USER-7' }) },
+    })
+    mount()
+    await settle()
+
+    if (!clickIf(/اعتماد/)) throw new Error('P-6 offers no «اعتماد» action on a reviewed advance')
+    await waitFor(() => {
+      if (callsTo('POST', /\/approve$/).length === 0) {
+        throw new Error('the approve never reached the wire — `approve()` still maps the local `rows` array')
+      }
+    })
+    const [call] = callsTo('POST', /\/approve$/)
+    expect(call.url).toBe(`/api/advances/${ADVANCE_ID}/approve`)
+    expect(bodyOf(call)).toHaveProperty('note')
+  })
+
+  it('vouchers it, refusing an EMPTY voucher number before any call and surfacing the route 422 verbatim', async () => {
+    serveList([advance({ status: 'approved', approved_amount: APPROVED_AMOUNT })])
+    serve('POST', /^\/api\/advances\/[^/]+\/voucher$/, { status: 422, body: VOUCHER_422 })
+    mount()
+    await settle()
+
+    if (!clickIf(/سند|قيد السند/)) throw new Error('P-6 offers no voucher action on an approved advance')
+    const voucherInput = within(modal()).queryAllByRole('textbox')[0]
+    if (!voucherInput) throw new Error('the voucher form offers no voucher-number field')
+
+    // INV-17 + gate §3.6: an empty voucher number is refused BY THE FORM, before any call.
+    fireEvent.change(voucherInput, { target: { value: '' } })
+    if (!clickIf(/حفظ|اعتماد|تأكيد|إصدار/)) throw new Error('the voucher form offers no confirm control')
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(
+      callsTo('POST', /\/voucher$/).length,
+      'an empty voucher number reached the wire — INV-17 requires the person key to exist before the call',
+    ).toBe(0)
+
+    // And if a malformed number ever does come back 422, the envelope is shown verbatim.
+    fireEvent.change(voucherInput, { target: { value: VOUCHER_NO } })
+    if (!clickIf(/حفظ|اعتماد|تأكيد|إصدار/)) throw new Error('the voucher form offers no confirm control')
+    await waitFor(() => {
+      if (callsTo('POST', /\/voucher$/).length === 0) {
+        throw new Error('a valid voucher number never reached POST /advances/{id}/voucher')
+      }
+    })
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(VOUCHER_422.message_ar).length,
+        'the 422 came back and the envelope message_ar was swallowed',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  it('disburses it with POST /advances/{id}/disburse and the chosen channel', async () => {
+    serveList([advance({ status: 'approved', approved_amount: APPROVED_AMOUNT, voucher_no: VOUCHER_NO })])
+    serve('POST', /^\/api\/advances\/[^/]+\/disburse$/, {
+      body: { advance: advance({ status: 'disbursed', approved_amount: APPROVED_AMOUNT, voucher_no: VOUCHER_NO, channel: DISBURSE_CHANNEL, disbursed_at: '2026-08-26T10:00:00+03:00' }) },
+    })
+    mount()
+    await settle()
+
+    if (!clickIf(/صرف|disburse/)) throw new Error('P-6 offers no disburse action on a vouchered advance')
+    await waitFor(() => {
+      if (callsTo('POST', /\/disburse$/).length === 0) {
+        throw new Error('the disburse never reached the wire')
+      }
+    })
+    const [call] = callsTo('POST', /\/disburse$/)
+    expect(call.url).toBe(`/api/advances/${ADVANCE_ID}/disburse`)
+    expect(bodyOf(call).channel, 'the disburse carries no channel').toBe(DISBURSE_CHANNEL)
+  })
+})
+
+// ── the two reads ───────────────────────────────────────────────────────────
+
+describe('the instalments and the reconciliation come from the served payloads (spec §6.5 P-6)', () => {
+  it('opens the instalments table from GET /advances/{id}/installments', async () => {
+    serveList([advance({ status: 'disbursed', approved_amount: APPROVED_AMOUNT, voucher_no: VOUCHER_NO })])
+    serve('GET', /^\/api\/advances\/[^/]+\/installments$/, {
+      body: { advance_id: ADVANCE_ID, rows: INSTALLMENTS, total_row_count: INSTALLMENTS.length },
+    })
+    mount()
+    await settle()
+
+    if (!clickIf(/الأقساط|أقساط/)) throw new Error('P-6 offers no instalments action')
+    await waitFor(() => {
+      if (callsTo('GET', /\/installments$/).length === 0) {
+        throw new Error('the instalments table never asked GET /advances/{id}/installments')
+      }
+    })
+    // The served sequence numbers and due periods render (the local page shows `installments`/`paidInstallments` integers).
+    for (const value of ['13.3400', '13.3300']) {
+      await waitFor(() => expect(screen.getAllByText(value).length, `instalment ${value} is not rendered`).toBeGreaterThan(0))
+      expect(
+        screen.getAllByText(value).every((el) => el.closest('.num') !== null),
+        `instalment ${value} renders outside the numeric UI`,
+      ).toBe(true)
+    }
+  })
+
+  it('draws the reconciliation card with H3\'s rows and the served 6,470 gap (never a local constant)', async () => {
+    serveList()
+    serve('GET', /^\/api\/advances\/reconciliation(\?.*)?$/, { body: RECONCILIATION })
+    mount()
+    await settle()
+
+    await waitFor(() => {
+      if (callsTo('GET', /^\/api\/advances\/reconciliation(\?.*)?$/).length === 0) {
+        throw new Error('the reconciliation card reads no server payload — it recomputes `withheld - vouchered` from the seeded rows')
+      }
+    })
+    // The served 4-dp gap — `'6470.0000'` renders as `6,470.0000`, not the local `6,470.000`.
+    await waitFor(() => expect(screen.getAllByText('6,470.0000').length, 'the served 6,470.0000 gap is absent').toBeGreaterThan(0))
+    expect(screen.queryAllByText('6,470.000').length, 'the local 3-dp constant is still rendered').toBe(0)
+    // The unmatched rows are listed by row, keyed on the served person ids / vouchers.
+    for (const value of ['VCH-19903', '01PERSON0000000000000901', '01PERSON0000000000000902', '-220.0000']) {
+      await waitFor(() => expect(document.body.textContent ?? '', `reconciliation row value ${value} is absent`).toContain(value))
+    }
+    // INV-9: the card states the served row count.
+    expect(document.body.textContent ?? '', 'the card does not state its served total_row_count').toMatch(/2\b/)
+  })
+})
+
+// ── the recovery drawer ─────────────────────────────────────────────────────
+
+describe('the recovery drawer opens and steps through the contract stages (spec §6.5 P-6; gate §3.6)', () => {
+  it('opens with POST /advances/{id}/recovery then moves to `contacted` with POST …/recovery/stage', async () => {
+    serveList([advance({ status: 'disbursed', approved_amount: APPROVED_AMOUNT, voucher_no: VOUCHER_NO })])
+    serve('POST', /^\/api\/advances\/[^/]+\/recovery$/, { body: { recovery: recovery({ stage: 'detected' }) } })
+    serve('POST', /^\/api\/advances\/[^/]+\/recovery\/stage$/, {
+      body: { recovery: recovery({ stage: 'contacted', next_action_due: '2026-09-10' }) },
+    })
+    mount()
+    await settle()
+
+    if (!clickIf(/استرجاع|تحصيل|recovery/)) throw new Error('P-6 offers no recovery control on a disbursed advance')
+    await waitFor(() => {
+      if (callsTo('POST', /\/recovery$/).length === 0) {
+        throw new Error('opening the recovery never called POST /advances/{id}/recovery')
+      }
+    })
+
+    // The contract's closed stage vocabulary, in `ADVANCE_RECOVERY_STAGES` order.
+    expect(ADVANCE_RECOVERY_STAGES, 'the recovery stage enum moved').toHaveLength(6)
+    const stageControl = within(modal()).queryAllByRole('combobox')[0]
+    if (stageControl) {
+      const optionValues = Array.from((stageControl as HTMLSelectElement).options).map((o) => o.value)
+      expect(optionValues.slice(0, 6), 'the stage control does not offer all six stages in order').toEqual([
+        ...ADVANCE_RECOVERY_STAGES,
+      ])
+      fireEvent.change(stageControl, { target: { value: 'contacted' } })
+      if (!clickIf(/حفظ|تأكيد|نقل|تحديث/)) throw new Error('the recovery drawer offers no stage-confirm control')
+      await waitFor(() => {
+        if (callsTo('POST', /\/recovery\/stage$/).length === 0) {
+          throw new Error('the stage change never called POST /advances/{id}/recovery/stage')
+        }
+      })
+      const body = bodyOf(callsTo('POST', /\/recovery\/stage$/)[0])
+      expect(body.stage, 'the stage body does not carry `contacted`').toBe('contacted')
+      expect(Object.keys(body).sort(), 'the stage body is not `advanceRecoveryStageSchema`').toEqual([
+        'next_action_due',
+        'note',
+        'stage',
+      ])
+    } else {
+      throw new Error('the recovery drawer exposes no stage control at all — the six stages are not representable')
+    }
+    // The served reply's stage is what the drawer now shows.
+    await waitFor(() => expect(document.body.textContent ?? '', 'the served `contacted` stage is not reflected').toMatch(/contacted|تم التواصل|التواصل/))
+  })
+})

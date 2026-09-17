@@ -1,0 +1,429 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  PAYMENT_CHANNEL_LABEL_AR,
+  PAYMENT_CHANNELS,
+  validateChannelData,
+  type PaymentFileRow,
+  type PaymentInstructionRow,
+  type SuspenseBalanceRow,
+} from '@tajwal/contracts'
+import P10Disbursement from '../../src/pages/payroll/P10Disbursement'
+import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+
+/**
+ * P-10 «الصرف وتعليمات الدفع» against the real API (phase-5 spec §6.5 «P-10»;
+ * gate.md §3 item 8, second half).
+ *
+ * The §6.5 line: *"channel tabs from instructions; per-channel required-field
+ * validation from the contracts' schemas; held list with suspense; hold/release with
+ * the same-actor error surfaced; payment file generate/export/transmit/recall."*
+ * gate.md §3 item 8: *"hold the instruction (reason) → it appears in the held list with
+ * a suspense balance; generate the علاونة payment file → the held worker is absent and
+ * the file states its row count; try to release as the holder → the same-actor error;
+ * release as another user."*
+ *
+ * Payloads, from the contracts:
+ *   - `paymentInstructionRowSchema` (`rows.ts:573-591`), `suspenseBalanceRowSchema`
+ *     (`rows.ts:614-627`), `heldPaymentsResponseSchema` (`payments.ts:75-84`)
+ *   - `holdPaymentInstructionSchema` `{reason_code_id}` (`payments.ts:44`)
+ *   - `putPaymentChannelDataSchema` (`payments.ts:51-66`) — `validateChannelData`
+ *     (channels.ts:91) is the SAME predicate the server runs; a wallet with a NAME in
+ *     the `phone` field fails `walletChannelDataSchema` (`channels.ts:43-46`, `07\\d{8}`)
+ *     and the instruction stays `incomplete` (PD-365: present-but-invalid is incomplete)
+ *   - `paymentFileRowSchema` (`rows.ts:594-611`) + `createPaymentFileResponseSchema`
+ *     `{id, instruction_count, total}` (`payments.ts:29-34`); `recallPaymentFileSchema`
+ *     `{reason_code_id}` (`payments.ts:40`)
+ *   - the 409 `SameActor` envelope is `sameActorSchema`'s `{period_id, actor_id}` shape
+ *     (`periods.ts:90-93`) surfaced through the error envelope (spec §2.16, INV-14)
+ *   - the five channels are ASCII on the wire (`PAYMENT_CHANNELS`, `enums.ts:235`), the
+ *     Arabic labels are `PAYMENT_CHANNEL_LABEL_AR` (PD-357).
+ *
+ * Approved UI (PD-6): `P10Disbursement.tsx` reads `PAYSLIPS`/`EMPLOYEES` from
+ * `src/data`, computes every channel total with `netPayable()` arithmetic in the page,
+ * and its tabs are the Arabic `DISBURSEMENT_CHANNELS`. Nothing reaches the network —
+ * every case is red.
+ *
+ * PIN-NEEDED: spec §4 names no read for the instruction LIST (`disbursement.controller.ts`
+ * registers only `GET /payments/held`); the channel tabs therefore cannot be filled from
+ * a server read today. This file serves `GET /api/payments?scope=` in the `{rows,
+ * total_row_count}` envelope (PD-94) and flags the route as owed.
+ *
+ * msw is not installed (PD-164): `vi.stubGlobal('fetch', …)` + `serve(method, path, reply)`.
+ */
+
+function screenDef(id: string): ScreenDef {
+  const found = SCREENS.find((entry) => entry.id === id)
+  if (!found) throw new Error(`${id} is missing from the screen registry`)
+  return found
+}
+
+const P10 = screenDef('P-10')
+
+const INSTRUCTION_ID = '01PAYINSTR000000000000001'
+const HELD_ID = '01PAYINSTR000000000000002'
+const SETTLEMENT_ID = '01SETTLE0000000000000001'
+const FILE_ID = '01PAYFILE0000000000000001'
+const FILE_TOTAL = '25.01'
+const SUSPENSE_AMOUNT = '568.33'
+
+function instruction(over: Partial<PaymentInstructionRow> = {}): PaymentInstructionRow {
+  return {
+    id: INSTRUCTION_ID,
+    legal_entity_id: 'TAJWAL',
+    settlement_id: SETTLEMENT_ID,
+    person_id: '01PERSON0000000000000042',
+    channel: 'wallet',
+    status: 'normal',
+    amount: FILE_TOTAL,
+    channel_data: { provider: 'orange_money', phone: '0790000000' },
+    held_by: null,
+    held_at: null,
+    held_reason_code_id: null,
+    released_by: null,
+    released_at: null,
+    suspense_balance_id: null,
+    payment_file_id: null,
+    ...over,
+  }
+}
+
+function suspense(over: Partial<SuspenseBalanceRow> = {}): SuspenseBalanceRow {
+  return {
+    id: '01SUSPENSE00000000000001',
+    legal_entity_id: 'TAJWAL',
+    person_id: '01PERSON0000000000000042',
+    amount: SUSPENSE_AMOUNT,
+    opened_at: '2026-08-26T10:00:00+03:00',
+    reason: 'حجز موقف',
+    source: 'hold',
+    source_ref: HELD_ID,
+    cleared_at: null,
+    cleared_by: null,
+    cleared_to_ref: null,
+    ...over,
+  }
+}
+
+function file(over: Partial<PaymentFileRow> = {}): PaymentFileRow {
+  return {
+    id: FILE_ID,
+    legal_entity_id: 'TAJWAL',
+    channel: 'wallet',
+    scope_ref: '2026-08',
+    generated_at: '2026-08-26T11:00:00+03:00',
+    generated_by: 'USER-1',
+    storage_key: 'payment-files/wallet-2026-08.csv',
+    instruction_count: 3,
+    total: FILE_TOTAL,
+    status: 'generated',
+    recalled_at: null,
+    recalled_by: null,
+    recall_reason_code_id: null,
+    transmitted_at: null,
+    sha256: 'a'.repeat(64),
+    ...over,
+  }
+}
+
+/** zod's field errors as the validation pipe emits them (PD-178's 422 shape). */
+const WALLET_422 = {
+  code: 'ValidationFailed',
+  message_ar: 'حقول المحفظة غير صالحة — المزوّد والهاتف مطلوبان',
+  message_en: 'channel_data is incomplete for wallet: missing provider, phone',
+  details: {
+    fields: [{ path: 'channel_data.phone', message: 'a Jordanian mobile number as 07xxxxxxxx' }],
+  },
+  trace_id: '01TRACE0000000000000000101',
+}
+
+/** INV-14: the holder cannot release his own hold — 409 SameActor, envelope verbatim. */
+const SAME_ACTOR = {
+  code: 'SameActor',
+  message_ar: 'لا يمكن أن يرفع الحجز نفس الفاعل الذي طبّقه — فصل الصلاحيات (INV-14)',
+  message_en: 'release requires a different actor from the one who held',
+  details: { period_id: SETTLEMENT_ID, actor_id: 'USER-1' },
+  trace_id: '01TRACE0000000000000000102',
+}
+
+// ── the fetch stub ──────────────────────────────────────────────────────────
+
+type Reply = { status?: number; body: unknown }
+type Route = { method: string; path: RegExp; reply: Reply }
+let routes: Route[] = []
+let calls: Array<{ method: string; url: string; init: RequestInit }> = []
+let fetchMock: ReturnType<typeof vi.fn>
+
+function serve(method: string, path: RegExp, reply: Reply) {
+  routes.unshift({ method, path, reply })
+}
+
+beforeEach(() => {
+  routes = []
+  calls = []
+  fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
+    const url = String(input)
+    const method = (init.method ?? 'GET').toUpperCase()
+    calls.push({ method, url, init })
+    for (const route of routes) {
+      if (route.method !== method || !route.path.test(url)) continue
+      return Promise.resolve(
+        new Response(JSON.stringify(route.reply.body), {
+          status: route.reply.status ?? 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      )
+    }
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          code: 'NoRouteInSpec',
+          message_ar: 'لا يوجد ردّ معرّف لهذا الطلب في هذا الاختبار',
+          message_en: `p10.spec.tsx has no route for ${method} ${url}`,
+        }),
+        { status: 501, headers: { 'content-type': 'application/json' } },
+      ),
+    )
+  })
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+function callsTo(method: string, pattern: RegExp) {
+  return calls.filter((call) => call.method === method && pattern.test(call.url))
+}
+
+function bodyOf(call: { init: RequestInit } | undefined): Record<string, unknown> {
+  return JSON.parse(String(call?.init.body ?? '{}')) as Record<string, unknown>
+}
+
+function serveBase() {
+  serve('GET', /^\/api\/payments(\?.*)?$/, {
+    body: { rows: [instruction()], total_row_count: 1, totals: {} },
+  })
+  serve('GET', /^\/api\/reason-codes(\?.*)?$/, {
+    body: {
+      rows: [{ id: 'RC-HOLD', domain: 'disbursement', code: 'RC-HOLD', name_ar: 'سبب حجز', name_en: null, requires_note: false, requires_approval: false, created_at: '2026-01-01T00:00:00Z', retired_at: null }],
+      total_row_count: 1,
+      totals: {},
+    },
+  })
+  serve('GET', /^\/api\/banks(\?.*)?$/, { body: { rows: [], total_row_count: 0, totals: {} } })
+}
+
+function mount() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[P10.path]}>
+        <P10Disbursement screen={P10} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+async function settle(): Promise<void> {
+  await waitFor(
+    () => {
+      if (callsTo('GET', /^\/api\/payments(\?.*)?$/).length > 0) return
+    },
+    { timeout: 600 },
+  ).catch(() => undefined)
+}
+
+function clickIf(regex: RegExp, root: ParentNode = document): boolean {
+  const button = Array.from(root.querySelectorAll('button')).find((b) => regex.test(b.textContent ?? ''))
+  if (!button) return false
+  fireEvent.click(button)
+  return true
+}
+
+function panel(): HTMLElement {
+  return (document.querySelector('.fixed.inset-0.z-50') as HTMLElement | null) ?? document.body
+}
+
+describe('P-10 channel tabs come from the served instructions (spec §6.5 P-10)', () => {
+  it('builds the tabs from PAYMENT_CHANNELS and renders the served row', async () => {
+    expect(P10.permission, 'P-10 registry permission drifted').toBe('disbursement.instruction.read')
+    serveBase()
+    mount()
+    await settle()
+
+    if (callsTo('GET', /^\/api\/payments(\?.*)?$/).length === 0) {
+      throw new Error(
+        'no instruction list was read — P-10 computes its channels from the local `PAYSLIPS`/`EMPLOYEES` arrays',
+      )
+    }
+    // The channel is ASCII on the wire and Arabic on screen (PD-357).
+    const labels = Array.from(document.querySelectorAll('button, [role="tab"]')).map((el) => el.textContent ?? '')
+    expect(labels.some((l) => l.includes(PAYMENT_CHANNEL_LABEL_AR.wallet)), 'the served wallet channel has no tab').toBe(true)
+    expect(PAYMENT_CHANNELS, 'PAYMENT_CHANNELS moved').toContain('wallet')
+  })
+})
+
+describe('P-10 per-channel validation is the contracts\' own (spec §6.5 P-10; gate §3.8)', () => {
+  it('refuses a NAME in a wallet phone field before any call, and shows the route 422 details verbatim', async () => {
+    serveBase()
+    serve('PUT', /^\/api\/payments\/[^/]+\/channel-data$/, { status: 422, body: WALLET_422 })
+    mount()
+    await settle()
+
+    if (!clickIf(/بيانات القناة|إكمال البيانات|تعديل البيانات|wallet|محفظة/)) {
+      throw new Error('P-10 exposes no channel-data editor on a wallet instruction')
+    }
+    const phone = within(panel()).queryAllByRole('textbox')[0]
+    if (!phone) throw new Error('the wallet editor exposes no phone field')
+    // I4's exact misuse: a beneficiary NAME typed into the phone column.
+    fireEvent.change(phone, { target: { value: 'محمد أحمد' } })
+
+    // The CONTRACT schema is the predicate the client may run first (same `walletChannelDataSchema`).
+    expect(
+      validateChannelData('wallet', { provider: 'orange_money', phone: 'محمد أحمد' }).ok,
+      'the contracts\' own wallet schema accepted a name in the phone field',
+    ).toBe(false)
+    if (!clickIf(/حفظ|تأكيد|تطبيق/)) throw new Error('the wallet editor offers no save control')
+    await new Promise((r) => setTimeout(r, 30))
+    expect(
+      callsTo('PUT', /\/channel-data$/).length,
+      'an invalid wallet phone reached the wire — the contracts\' schema is the pre-call validation gate',
+    ).toBe(0)
+
+    // And when a 422 does come back, `details.fields` is rendered verbatim.
+    const validPhone = within(panel()).queryAllByRole('textbox')[0]
+    fireEvent.change(validPhone, { target: { value: '0790000000' } })
+    if (!clickIf(/حفظ|تأكيد|تطبيق/)) throw new Error('the wallet editor offers no save control')
+    await waitFor(() => {
+      if (callsTo('PUT', /\/channel-data$/).length === 0) {
+        throw new Error('a valid wallet phone never reached PUT /payments/{id}/channel-data')
+      }
+    })
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(WALLET_422.message_ar).length,
+        'the 422 envelope message_ar was swallowed',
+      ).toBeGreaterThan(0),
+    )
+    expect(
+      document.body.textContent ?? '',
+      'the 422 details.fields path is not rendered verbatim',
+    ).toContain('channel_data.phone')
+  })
+})
+
+describe('P-10 the held list, hold and release (gate §3.8)', () => {
+  it('reads GET /payments/held and shows the suspense balance with its row count', async () => {
+    serveBase()
+    serve('GET', /^\/api\/payments\/held(\?.*)?$/, {
+      body: {
+        rows: [{ instruction: instruction({ id: HELD_ID, status: 'موقف', held_by: 'USER-1', held_at: '2026-08-26T09:00:00+03:00' }), suspense_balance: suspense() }],
+        total_row_count: 1,
+      },
+    })
+    mount()
+    await settle()
+
+    await waitFor(() => {
+      if (callsTo('GET', /^\/api\/payments\/held(\?.*)?$/).length === 0) {
+        throw new Error(
+          'the held list reads no server payload — `HELD_ROWS` is computed in the page from `PAYSLIPS.filter(p => p.held)`',
+        )
+      }
+    })
+    await waitFor(() =>
+      expect(document.body.textContent ?? '', 'the served suspense balance 568.33 is absent').toContain('568.33'),
+    )
+    expect(document.body.textContent ?? '', 'the served instruction amount is absent').toContain(FILE_TOTAL)
+  })
+
+  it('holds with POST /payments/{id}/hold, requiring a reason_code_id', async () => {
+    serveBase()
+    serve('POST', /^\/api\/payments\/[^/]+\/hold$/, { body: instruction({ status: 'موقف', held_by: 'USER-1' }) })
+    mount()
+    await settle()
+
+    if (!clickIf(/حجز|إيقاف|موقف/)) throw new Error('P-10 exposes no hold control')
+    if (!clickIf(/تأكيد|حفظ|حجز/)) throw new Error('the hold form offers no confirm control')
+    await waitFor(() => {
+      if (callsTo('POST', /\/hold$/).length === 0) {
+        throw new Error('the hold never reached POST /payments/{id}/hold')
+      }
+    })
+    const body = bodyOf(callsTo('POST', /\/hold$/)[0])
+    expect(typeof body.reason_code_id, 'the hold body carries no reason_code_id').toBe('string')
+    expect(Object.keys(body), 'the hold body is not `holdPaymentInstructionSchema`').toEqual(['reason_code_id'])
+  })
+
+  it('surfaces the 409 SameActor envelope verbatim on release by the holder', async () => {
+    serveBase()
+    serve('GET', /^\/api\/payments\/held(\?.*)?$/, {
+      body: {
+        rows: [{ instruction: instruction({ id: HELD_ID, status: 'موقف', held_by: 'USER-1' }), suspense_balance: suspense() }],
+        total_row_count: 1,
+      },
+    })
+    serve('POST', /^\/api\/payments\/[^/]+\/release$/, { status: 409, body: SAME_ACTOR })
+    mount()
+    await settle()
+
+    if (!clickIf(/رفع الحجز|إطلاق|release/)) throw new Error('P-10 exposes no release control')
+    await waitFor(() => {
+      if (callsTo('POST', /\/release$/).length === 0) throw new Error('the release never reached POST /payments/{id}/release')
+    })
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(SAME_ACTOR.message_ar).length,
+        'the 409 SameActor message_ar was swallowed — INV-14 says the holder cannot self-release',
+      ).toBeGreaterThan(0),
+    )
+  })
+})
+
+describe('P-10 the payment file generate → export → transmit → recall (spec §6.5 P-10)', () => {
+  it('generates, exports, transmits and recalls, each as its own call, with the served count and total', async () => {
+    serveBase()
+    serve('POST', /^\/api\/payments\/files$/, { body: { id: FILE_ID, instruction_count: 3, total: FILE_TOTAL } })
+    serve('GET', /^\/api\/payments\/files\/[^/]+\/export$/, { body: { storageKey: 'payment-files/wallet-2026-08.csv', sha256: 'b'.repeat(64) } })
+    serve('POST', /^\/api\/payments\/files\/[^/]+\/transmit$/, { body: { file: file({ status: 'transmitted', transmitted_at: '2026-08-26T12:00:00+03:00' }) } })
+    serve('POST', /^\/api\/payments\/files\/[^/]+\/recall$/, { body: { file: file({ status: 'recalled', recalled_at: '2026-08-26T13:00:00+03:00' }) } })
+    mount()
+    await settle()
+
+    if (!clickIf(/تصدير ملف الدفع|توليد ملف|ملف الدفع/)) throw new Error('P-10 exposes no payment-file control')
+    await waitFor(() => {
+      if (callsTo('POST', /^\/api\/payments\/files$/).length === 0) {
+        throw new Error('the file was never generated with POST /payments/files')
+      }
+    })
+    const [generate] = callsTo('POST', /^\/api\/payments\/files$/)
+    const generateBody = bodyOf(generate)
+    expect(typeof generateBody.scope, 'the file names no scope').toBe('string')
+    expect(PAYMENT_CHANNELS, 'the file channel is not a PAYMENT_CHANNELS member').toContain(generateBody.channel as string)
+
+    // The served instruction_count and total are rendered (INV-9).
+    await waitFor(() =>
+      expect(document.body.textContent ?? '', 'the served file instruction_count/total are absent').toMatch(/25\.01/),
+    )
+
+    if (!clickIf(/تصدير|تنزيل/)) throw new Error('P-10 exposes no export control')
+    await waitFor(() => {
+      if (callsTo('GET', /\/export$/).length === 0) throw new Error('export never read GET /payments/files/{id}/export')
+    })
+    if (!clickIf(/إرسال|ترحيل|transmit/)) throw new Error('P-10 exposes no transmit control')
+    await waitFor(() => {
+      if (callsTo('POST', /\/transmit$/).length === 0) throw new Error('transmit never POSTed /payments/files/{id}/transmit')
+    })
+    if (!clickIf(/استدعاء|recall/)) throw new Error('P-10 exposes no recall control')
+    await waitFor(() => {
+      if (callsTo('POST', /\/recall$/).length === 0) throw new Error('recall never POSTed /payments/files/{id}/recall')
+    })
+    const recallBody = bodyOf(callsTo('POST', /\/recall$/)[0])
+    expect(typeof recallBody.reason_code_id, 'the recall body carries no reason_code_id').toBe('string')
+  })
+})

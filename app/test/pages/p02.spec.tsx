@@ -1,0 +1,413 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PAYROLL_VERSION_KINDS, PAYSLIP_HALT_REASONS } from '@tajwal/contracts'
+import type {
+  PayrollRunHalt,
+  PayrollRunPayslipsResponse,
+  PayrollRunResponse,
+  PayrollRunRow,
+  PayslipRow,
+  StartPayrollRunResponse,
+} from '@tajwal/contracts'
+import P02PayrollRun from '../../src/pages/payroll/P02PayrollRun'
+import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+
+/**
+ * P-2 «تشغيل الرواتب» — the wired screen (`P02PayrollRun.tsx`).
+ *
+ * `spec.md` («5. Frontend wiring», the P-2 row — the brief's «§6.5»):
+ *
+ *   > **P-2**: start a run (version kind select) → SSE progress bar → results table with
+ *   > `total_row_count`; halted list by reason with the queue link; the `KIND_LEGEND`
+ *   > maps to the halt reasons of §2.1.
+ *
+ * Route table (`spec.md` §4):
+ *
+ *   > `POST /payroll/runs` `{accounting_period_id | pay_cycle_id, version_kind}` →
+ *   > `{run_id, job_id}` | 409 if the period is closed; progress on `/events`
+ *   > `GET /payroll/runs/{id}` → run with status, halts by reason, counts, snapshot ids
+ *   > `GET /payroll/runs/{id}/payslips?halted=` → slips with `total_row_count`
+ *
+ * `gate.md` §3 item 2: *"start an `audit` run …; progress streams; … the halted list shows
+ * one seeded negative-net person and one `tax_brackets_missing` … with links to their
+ * queue items."*
+ *
+ * PROGRESS IS POLLING, NOT SSE. `app/src/api/imports.ts:35-38` (PD-292): progress is
+ * reported by polling and there is *"no `EventSource` anywhere in `app/src`"* —
+ * `app/src/api/classification.ts` describes an eventual stream but ships no helper, and
+ * the classify run's own progress is read back through `GET /classification/runs/{id}`.
+ * This file therefore serves `GET /payroll/runs/{id}` and asserts the screen polls it.
+ *
+ * PINS.
+ *   · `StartPayrollRunResponse {run_id, job_id}` — `run.ts:32-36`;
+ *     `startPayrollRunSchema {accounting_period_id?, pay_cycle_id?, version_kind}` —
+ *     `run.ts:15-29`; `PAYROLL_VERSION_KINDS = ['audit','post_audit','payment']` —
+ *     `enums.ts:121`.
+ *   · `PayrollRunResponse {run, halts, counts, rule_snapshot_id, rule_set_version,
+ *     input_snapshot_id}` — `run.ts:56-64`; `PayrollRunHalt {person_id, reason,
+ *     queue_item_id}` — `run.ts:39-44`.
+ *   · `PAYSLIP_HALT_REASONS` — the nine closed values (`enums.ts:77-88`): `negative_net`,
+ *     `continuity`, `no_rule`, `ambiguous_rule`, `tax_brackets_empty`,
+ *     `roster_exceeds_nominal`, `ss_reservation_pending`, `denominator_inversion`,
+ *     `ss_pot_missing`. spec §2.1 / §5 P-2: the `KIND_LEGEND` maps to these.
+ *   · `PayrollRunPayslipsResponse {rows, total_row_count, totals}` — `run.ts:90-99`
+ *     (INV-9).
+ *   · T-7's path is `/attendance/queues` (`screens.ts:107`); a halt's `queue_item_id`
+ *     links there.
+ *
+ * The approved page (PD-6) today reads `PAYSLIPS` / `CYCLE_MATRIX` / `EMPLOYEES` and
+ * fakes the run with a 900 ms `setTimeout`; its local `BlockKind` legend has four members,
+ * not the contract's nine. No request leaves the browser.
+ */
+
+function screenDef(id: string): ScreenDef {
+  const found = SCREENS.find((entry) => entry.id === id)
+  if (!found) throw new Error(`${id} is missing from the screen registry`)
+  return found
+}
+
+const P2 = screenDef('P-2')
+
+// ── the fixture ─────────────────────────────────────────────────────────────
+
+const RUN_ID = '01RUN00000000000000P02RUN1'
+const JOB_ID = 'JOB-P02-0001'
+const PERIOD_ID = '01PERIOD00000000P02202608'
+const LEDGER = '2026-08-01T06:00:00+03:00'
+const PERSON_ID = '01PERSON0000000000P02HALT1'
+
+const START_RESPONSE: StartPayrollRunResponse = { run_id: RUN_ID, job_id: JOB_ID }
+
+function runRow(status: PayrollRunRow['status'], done: number): PayrollRunRow {
+  return {
+    id: RUN_ID,
+    legal_entity_id: 'TAJWAL',
+    accounting_period_id: PERIOD_ID,
+    pay_cycle_id: null,
+    version_kind: 'audit',
+    sequence: 1,
+    status,
+    halt_reasons: [],
+    progress_done: done,
+    progress_total: 3,
+    resumed_from_run_id: null,
+    job_id: JOB_ID,
+    rule_snapshot_id: '01RULESNAPSHOT0000P02VER01',
+    rule_set_version: 7,
+    input_snapshot_id: null,
+    frozen: false,
+    computed_at: status === 'completed' ? LEDGER : null,
+    computed_by: '01USER000000000000P02USER1',
+    started_at: LEDGER,
+    finished_at: status === 'completed' ? LEDGER : null,
+  }
+}
+
+function queueId(reason: string): string {
+  return `01QUEUE000000000P02${reason.replace(/_/g, '').toUpperCase().slice(0, 8)}`
+}
+
+/** One halt per `PAYSLIP_HALT_REASONS` member, each with its queue item except the last. */
+const HALTS: PayrollRunHalt[] = PAYSLIP_HALT_REASONS.map((reason, index) => ({
+  person_id: `${PERSON_ID}${index}`,
+  reason,
+  queue_item_id: index === PAYSLIP_HALT_REASONS.length - 1 ? null : queueId(reason),
+}))
+
+function runResponse(status: 'running' | 'completed', done: number): PayrollRunResponse {
+  return {
+    run: runRow(status, done),
+    halts: status === 'completed' ? HALTS : [],
+    counts: {
+      contracts: 3,
+      slips: 3,
+      lines: 42,
+      halted: status === 'completed' ? HALTS.length : 0,
+    },
+    rule_snapshot_id: '01RULESNAPSHOT0000P02VER01',
+    rule_set_version: 7,
+    input_snapshot_id: '01INPUTSNAP000000P02INP01',
+  }
+}
+
+function payslip(id: string, personIndex: number): PayslipRow {
+  return {
+    id,
+    legal_entity_id: 'TAJWAL',
+    payroll_run_id: RUN_ID,
+    person_id: `${PERSON_ID}${personIndex}`,
+    employment_contract_id: `01CONTRACT00000000P02CNT${personIndex}`,
+    is_person_primary: personIndex === 0,
+    gross: '600.0000',
+    deductions: '23.0770',
+    net: '576.9230',
+    trace_id: null,
+    status: 'computed',
+    halt_reason: null,
+    period_ref: '2026-08',
+  }
+}
+
+/**
+ * `total_row_count` is deliberately SEVEN while three rows are served: INV-9's whole
+ * point is that the footer states the SERVER's count over the full set, never the number
+ * of rows the client happened to draw. A test that served 3 rows and asserted 3 could not
+ * tell a wired footer from the prototype's own row count.
+ */
+const PAYSLIPS: PayrollRunPayslipsResponse = {
+  rows: [payslip('01PAYSLIP0000000P02SLP1', 0), payslip('01PAYSLIP0000000P02SLP2', 1), payslip('01PAYSLIP0000000P02SLP3', 2)],
+  total_row_count: 7,
+  totals: { gross: '1800.0000', deductions: '69.2310', net: '1730.7690' },
+}
+
+// ── the fetch stub (PD-164) ─────────────────────────────────────────────────
+
+type Reply = { status?: number; body: unknown }
+type Route = { method: string; path: RegExp; reply: Reply | ((call: number) => Reply) }
+
+let routes: Route[] = []
+let calls: Array<{ method: string; url: string; init: RequestInit }> = []
+let runPolls = 0
+
+function serve(method: string, path: RegExp, reply: Route['reply']) {
+  routes.unshift({ method, path, reply })
+}
+
+let fetchMock: ReturnType<typeof vi.fn>
+
+beforeEach(() => {
+  routes = []
+  calls = []
+  runPolls = 0
+  fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
+    const url = String(input)
+    const method = (init.method ?? 'GET').toUpperCase()
+    calls.push({ method, url, init })
+    for (const route of routes) {
+      if (route.method !== method || !route.path.test(url)) continue
+      const reply =
+        typeof route.reply === 'function' ? route.reply(runPolls) : route.reply
+      return Promise.resolve(
+        new Response(JSON.stringify(reply.body), {
+          status: reply.status ?? 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      )
+    }
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          code: 'NoRouteInSpec',
+          message_ar: 'لا يوجد ردّ معرّف لهذا الطلب في هذا الاختبار',
+          message_en: `p02.spec.tsx has no route for ${method} ${url}`,
+        }),
+        { status: 501, headers: { 'content-type': 'application/json' } },
+      ),
+    )
+  })
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+function serveP2(start: Reply = { status: 202, body: START_RESPONSE }) {
+  serve('POST', /^\/api\/payroll\/runs$/, start)
+  serve('GET', new RegExp(`^/api/payroll/runs/${RUN_ID}$`), () => {
+    runPolls += 1
+    return runPolls === 1 ? { body: runResponse('running', 1) } : { body: runResponse('completed', 3) }
+  })
+  serve('GET', new RegExp(`^/api/payroll/runs/${RUN_ID}/payslips(\\?.*)?$`), {
+    body: PAYSLIPS,
+  })
+}
+
+function callsTo(method: string, pattern: RegExp) {
+  return calls.filter((call) => call.method === method && pattern.test(call.url))
+}
+
+function mount() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0, refetchInterval: 50 }, mutations: { retry: false } },
+  })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[P2.path]}>
+        <P02PayrollRun screen={P2} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+/**
+ * Choose `version_kind = audit` in the version-kind select, then start the run.
+ * Best-effort: on today's page there is no version-kind select and the start action only
+ * sets local state, so each `it()` below fails on ITS OWN assertion.
+ */
+async function startRun() {
+  try {
+    const select = await waitFor(() => {
+      const found = [...document.querySelectorAll('select')].find((candidate) =>
+        [...candidate.options].some((option) =>
+          (PAYROLL_VERSION_KINDS as readonly string[]).includes(option.value),
+        ),
+      )
+      if (!found) throw new Error('no version-kind select yet')
+      return found as HTMLSelectElement
+    }, { timeout: 1200 })
+    fireEvent.change(select, { target: { value: 'audit' } })
+
+    const action = screen
+      .queryAllByRole('button')
+      .find((button) => /احتساب الرواتب|تشغيل|بدء/.test(button.textContent ?? ''))
+    if (action) fireEvent.click(action)
+  } catch {
+    // The case's own assertion is the red.
+  }
+}
+
+// ── starting the run (spec §5 P-2) ──────────────────────────────────────────
+
+describe('P-2 starts a run and polls its progress', () => {
+  it('POSTs {accounting_period_id, version_kind} and gets {run_id, job_id}', async () => {
+    serveP2()
+    mount()
+    await startRun()
+
+    await waitFor(() =>
+      expect(
+        callsTo('POST', /^\/api\/payroll\/runs$/).length,
+        'the start action sent nothing to POST /api/payroll/runs — the run is still the local 900 ms setTimeout',
+      ).toBeGreaterThan(0),
+    )
+    const body = JSON.parse(String(callsTo('POST', /^\/api\/payroll\/runs$/)[0].init.body ?? '{}')) as Record<string, unknown>
+    expect(typeof body.accounting_period_id, 'the start body names no accounting_period_id').toBe('string')
+    expect(String(body.accounting_period_id).length).toBeGreaterThan(0)
+    expect(
+      PAYROLL_VERSION_KINDS as readonly string[],
+      'the start body carries a version_kind outside the closed enum',
+    ).toContain(body.version_kind)
+  })
+
+  it('reads progress and results back through GET /payroll/runs/{id}', async () => {
+    serveP2()
+    mount()
+    await startRun()
+
+    // PD-292: no EventSource — the run is polled. The completion frame carries the
+    // results and the halted list.
+    await waitFor(
+      () =>
+        expect(
+          callsTo('GET', new RegExp(`^/api/payroll/runs/${RUN_ID}$`)).length,
+          'the run was never polled at GET /api/payroll/runs/{id}',
+        ).toBeGreaterThan(0),
+      { timeout: 5000 },
+    )
+    await waitFor(
+      () =>
+        expect(
+          callsTo('GET', new RegExp(`^/api/payroll/runs/${RUN_ID}/payslips`)).length,
+          'the completed run did not read its payslips with total_row_count',
+        ).toBeGreaterThan(0),
+      { timeout: 5000 },
+    )
+  })
+})
+
+// ── the results table with total_row_count (INV-9) ──────────────────────────
+
+describe('P-2 states the results table\'s total_row_count', () => {
+  it('declares the server\'s row count, not the number of rows it drew', async () => {
+    serveP2()
+    mount()
+    await startRun()
+
+    await waitFor(
+      () =>
+        expect(
+          document.body.textContent,
+          `the results table does not state the server's total_row_count (${PAYSLIPS.total_row_count}) — INV-9`,
+        ).toMatch(new RegExp(`الإجمالي عن\\s*${PAYSLIPS.total_row_count}`)),
+      { timeout: 5000 },
+    )
+    // The number of rows DRAWN (three) must not be what the footer declares.
+    expect(
+      document.body.textContent,
+      'the footer is counting the rows it drew (3) rather than the server\'s total_row_count (7)',
+    ).not.toMatch(/الإجمالي عن\s*3\b/)
+  })
+})
+
+// ── the halted list by reason with its queue link (spec §5 P-2; gate §3.2) ───
+
+describe('P-2 lists the halts BY REASON with their queue items', () => {
+  it('renders every served halt reason\'s queue_item_id as a link to T-7', async () => {
+    serveP2()
+    mount()
+    await startRun()
+
+    await waitFor(
+      () =>
+        expect(
+          document.body.textContent,
+          'the completed run rendered no halted list',
+        ).toMatch(/محجوب|حجب/),
+      { timeout: 5000 },
+    )
+
+    // Every halt with a queue_item_id links to T-7 filtered by it (`screens.ts:107`).
+    for (const halt of HALTS.filter((entry) => entry.queue_item_id !== null)) {
+      const id = halt.queue_item_id as string
+      await waitFor(
+        () =>
+          expect(
+            [...document.querySelectorAll('a')].some((anchor) =>
+              (anchor.getAttribute('href') ?? '').includes(id),
+            ),
+            `the halt for «${halt.reason}» does not link to its queue item ${id}`,
+          ).toBe(true),
+        { timeout: 5000 },
+      )
+    }
+
+    // The reasons are a server enum: the raw values must not be shown to an operator.
+    for (const reason of PAYSLIP_HALT_REASONS) {
+      expect(
+        screen.queryAllByText(new RegExp(`^${reason}$`)),
+        `«${reason}» is rendered raw instead of its Arabic label`,
+      ).toHaveLength(0)
+    }
+  })
+
+  it('the KIND_LEGEND represents every PAYSLIP_HALT_REASONS member — nine, not the prototype\'s four', async () => {
+    serveP2()
+    mount()
+    await startRun()
+
+    // The legend is the card whose columns explain why a kind halts rather than guessing;
+    // its row count must equal the closed halt vocabulary (spec §5 P-2).
+    const legend = await waitFor(
+      () => {
+        const found = [...document.querySelectorAll('table')].find((table) =>
+          /لماذا يُحجب|لماذا لا يُحسب/.test(table.querySelector('thead')?.textContent ?? ''),
+        )
+        if (!found) {
+          throw new Error('the halt-kind legend is not on screen')
+        }
+        return found
+      },
+      { timeout: 5000 },
+    )
+    const rows = [...legend.querySelectorAll('tbody tr')]
+    expect(
+      rows.length,
+      `the KIND_LEGEND lists ${rows.length} kinds — the closed PAYSLIP_HALT_REASONS set has ${PAYSLIP_HALT_REASONS.length}`,
+    ).toBe(PAYSLIP_HALT_REASONS.length)
+  })
+})
