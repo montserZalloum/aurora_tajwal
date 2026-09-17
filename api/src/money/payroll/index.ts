@@ -72,6 +72,7 @@ import type {
   UpdatePayrollSettingsInput,
   UpdateSettlementComponentInput,
   VoucherAdvanceInput,
+  VoidInternalTransferInput,
 } from '@tajwal/contracts'
 import type { AttendanceType, PayRateKind, ResolutionTraceStep } from '@tajwal/contracts'
 import type { ScopeContext } from '../../kernel/iam/index.js'
@@ -506,7 +507,8 @@ export interface InternalTransferService {
   ): Promise<InternalTransferPreviewResponse>
   create(input: CreateInternalTransferInput, ctx: WriteContext): Promise<InternalTransferResponse>
   apply(id: string, ctx: WriteContext): Promise<InternalTransferResponse>
-  void(id: string, ctx: WriteContext): Promise<InternalTransferResponse>
+  /** `void_reason` is NOT NULL on a voided transfer (0511) — the input carries it (lane L4). */
+  void(id: string, input: VoidInternalTransferInput, ctx: WriteContext): Promise<InternalTransferResponse>
 }
 
 /** T14 — the detective half of INV-4 (§2.20). */

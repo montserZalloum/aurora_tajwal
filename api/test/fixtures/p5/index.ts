@@ -375,7 +375,13 @@ export type SeedAdvanceOptions = {
   voucherNo?: string | null
   channel?: 'bank' | 'cash' | 'exchange_house' | 'wallet' | null
   disbursedAt?: string | null
-  installments?: ReadonlyArray<{ sequence: number; duePeriod: string; amount: string | number }>
+  installments?: ReadonlyArray<{
+    sequence: number
+    duePeriod: string
+    amount: string | number
+    /** A POSTED instalment names the payslip_line that withheld it (BR-12: balance = total − posted). */
+    postedPayslipLineId?: string | null
+  }>
   recoveryStatus?: 'none' | 'in_recovery' | 'written_off' | 'recovered'
 }
 
@@ -427,10 +433,10 @@ export async function seedAdvanceFixture(
   for (const installment of options.installments ?? []) {
     const installmentId = fixtureId(`ADVI${id.slice(-8)}${installment.sequence}`, installment.sequence)
     await ownerPool().query(
-      `INSERT INTO advance_installment (advance_id, sequence, due_period, amount)
-       VALUES ($1, $2, $3, $4::numeric)
+      `INSERT INTO advance_installment (advance_id, sequence, due_period, amount, posted_payslip_line_id)
+       VALUES ($1, $2, $3, $4::numeric, $5)
        ON CONFLICT (advance_id, sequence) DO NOTHING`,
-      [id, installment.sequence, installment.duePeriod, String(installment.amount)],
+      [id, installment.sequence, installment.duePeriod, String(installment.amount), installment.postedPayslipLineId ?? null],
     )
     installmentIds.push(installmentId)
   }
@@ -638,6 +644,8 @@ export type SeedPayCycleOptions = {
   participants: readonly SeedPayCycleParticipant[]
   /** `pay_cycle.opened_by`/`closed_by` are nullable; a caller may name real actors. */
   openedBy?: string
+  /** J2: the cycle's work packages (with their PO refs on the package rows). Default none. */
+  workPackageIds?: readonly string[]
 }
 
 /**
@@ -654,7 +662,7 @@ export async function seedPayCycleFixture(
     `INSERT INTO pay_cycle
        (id, kind, period_start, period_end, end_mode, status, opened_by,
         declared_standard_day_hours, work_package_ids)
-     VALUES ($1, $2, $3::date, $4::date, $5, $6, $7, $8, '{}')
+     VALUES ($1, $2, $3::date, $4::date, $5, $6, $7, $8, $9::text[])
      ON CONFLICT (id) DO NOTHING`,
     [
       id,
@@ -665,6 +673,7 @@ export async function seedPayCycleFixture(
       options.status,
       options.openedBy ?? null,
       options.declaredStandardDayHours ?? null,
+      [...(options.workPackageIds ?? [])],
     ],
   )
 
@@ -1026,6 +1035,9 @@ export type SeedPaymentFileOptions = {
   instructionIds?: readonly string[]
   storageKey?: string
   sha256?: string
+  /** `generated` (default) or `transmitted` — a recall (runbook 4) follows a transmission (spec §2.16). */
+  status?: 'generated' | 'transmitted'
+  transmittedAt?: string
 }
 
 /**
@@ -1051,8 +1063,10 @@ export async function seedPaymentFileFixture(
 
   await ownerPool().query(
     `INSERT INTO payment_file
-       (id, channel, scope_ref, generated_by, storage_key, instruction_count, total, status, sha256)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, 'generated', $8)
+       (id, channel, scope_ref, generated_by, storage_key, instruction_count, total, status, sha256,
+        transmitted_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $9, $8,
+             CASE WHEN $9 = 'transmitted' THEN COALESCE($10::timestamptz, now()) ELSE NULL END)
      ON CONFLICT (id) DO NOTHING`,
     [
       id,
@@ -1063,6 +1077,8 @@ export async function seedPaymentFileFixture(
       count,
       total,
       options.sha256 ?? 'fixture-sha256',
+      options.status ?? 'generated',
+      options.transmittedAt ?? null,
     ],
   )
 
