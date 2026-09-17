@@ -25,7 +25,8 @@ export function createShiftsPricer(): PayModelPricer {
       }
       const salary = money(input)
       const exact = salary.mul(input.basicSeconds).div(input.requiredSeconds)
-      const hourly = salary.div(input.requiredSeconds)
+      // PD-355 / FIX-05: the per-HOUR rate — salary ÷ المطلوب in hours.
+      const hourly = salary.mul(3600).div(input.requiredSeconds)
 
       return [
         line({

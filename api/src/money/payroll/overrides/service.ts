@@ -1,6 +1,7 @@
 import {
   DOMAIN_ERROR_CODES,
   Dec,
+  type DecimalValue,
   DomainError,
   Hours,
   Money,
@@ -235,18 +236,38 @@ type Effect = {
   settlementDelta: Money
 }
 
-/** The line's re-priced exact for a new quantity, and the quantity column it lands in. */
-function reprice(
-  line: Pick<LineRow, 'hour_class' | 'quantity_seconds' | 'quantity' | 'unit_rate' | 'exact_amount'>,
+/** The premium lines are pure products `hours × unit_rate × multiplier` (premiums.ts). */
+const PREMIUM_LINE_TYPES: ReadonlySet<string> = new Set(['overtime', 'rest_day_work', 'holiday_work'])
+
+/**
+ * The line's re-priced exact for a new quantity, and the quantity column it lands in.
+ *
+ * An hours override is priced in HOURS on the per-hour `unit_rate` (PD-355, P5-FIX-05 c):
+ * a premium line's multiplier lives only in its exact, so the new exact is the old one
+ * scaled by the hours ratio (a zero-hour line falls back to `hours × unit_rate`); every
+ * other hour line (a monthly basic folds the rest entitlement in, PD-364) moves by
+ * `Δhours × unit_rate` — the override spec's «208 → 210 = +4.8387». Exported for its
+ * unit witness only.
+ */
+export function reprice(
+  line: Pick<LineRow, 'line_type' | 'hour_class' | 'quantity_seconds' | 'quantity' | 'unit_rate' | 'exact_amount'>,
   appliedValue: string,
 ): { exact: string; quantitySeconds: number | null; quantity: string | null } {
   if (line.hour_class !== null && line.quantity_seconds !== null) {
     const newSeconds = Hours.fromDecimalHours(appliedValue).seconds
-    const unit =
-      line.unit_rate !== null
-        ? new Dec(line.unit_rate)
-        : new Dec(line.exact_amount).div(line.quantity_seconds)
-    return { exact: unit.mul(newSeconds).toString(), quantitySeconds: newSeconds, quantity: null }
+    const oldExact = new Dec(line.exact_amount)
+    const unitPerHour = line.unit_rate !== null ? new Dec(line.unit_rate) : null
+    let exact: DecimalValue
+    if (PREMIUM_LINE_TYPES.has(line.line_type) && line.quantity_seconds > 0) {
+      exact = oldExact.mul(newSeconds).div(line.quantity_seconds)
+    } else if (unitPerHour === null) {
+      exact = oldExact
+    } else if (PREMIUM_LINE_TYPES.has(line.line_type)) {
+      exact = unitPerHour.mul(newSeconds).div(3600)
+    } else {
+      exact = oldExact.add(unitPerHour.mul(newSeconds - line.quantity_seconds).div(3600))
+    }
+    return { exact: exact.toString(), quantitySeconds: newSeconds, quantity: null }
   }
   // A money-only line (ss_employee, income_tax, a fixed allowance — no quantity, no unit
   // rate): the applied value IS the new exact amount (the corpus harness's manual cells).

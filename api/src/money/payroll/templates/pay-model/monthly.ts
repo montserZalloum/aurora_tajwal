@@ -55,7 +55,8 @@ export function createMonthlyPricer(): PayModelPricer {
       const exact = salary
         .mul(basicPlusHoliday.mul(rest.denominator).add(rest.numerator))
         .div(denominatorSeconds.mul(rest.denominator))
-      const hourly = salary.div(denominatorSeconds)
+      // PD-355 / FIX-05: `unit_rate` is the PER-HOUR rate (600 ÷ 248), never per second.
+      const hourly = salary.div(denominatorHours)
 
       return [
         line({

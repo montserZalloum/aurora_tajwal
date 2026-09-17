@@ -43,14 +43,15 @@ export function createAllOrProratePricer(): PayModelPricer {
         exact = totalSecondsNumerator.mul(salary).div(new Dec(input.requiredSeconds).mul(rest.denominator))
       }
       const quantitySeconds = input.basicSeconds + input.restEntitlementSeconds
-      const perSecond = quantitySeconds === 0 ? new Dec(0) : exact.div(quantitySeconds)
+      // PD-355 / FIX-05: the per-HOUR rate the line's quantity multiplies to its exact.
+      const perHour = quantitySeconds === 0 ? new Dec(0) : exact.mul(3600).div(quantitySeconds)
 
       return [
         line({
           lineType: 'basic',
           hourClass: 'basic',
           quantitySeconds,
-          unitRate: scale20(perSecond),
+          unitRate: scale20(perHour),
           exactAmount: exact.toString(),
           ruleId: input.ruleId,
         }),

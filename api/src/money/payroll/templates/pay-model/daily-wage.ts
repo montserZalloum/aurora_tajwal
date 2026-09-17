@@ -40,7 +40,9 @@ export function dailyWageBasicHourly(input: PayModelEvaluationInput): DecimalVal
     case 'personal_hourly':
       return money(input)
     case 'salary_div_days':
-      return money(input).div(parameters.days_param)
+      // (salary ÷ days) is the DAY rate; the hour is that over the day divisor (Golden:
+      // 500 ÷ 27 ÷ 12) — the pricer's own `basicHours ÷ divisor × salary ÷ days` (FIX-05 a).
+      return money(input).div(parameters.days_param).div(divisor)
     case 'rate_div_12':
       return money(input).div(12)
     case 'personal_flat_day':
@@ -76,7 +78,8 @@ export function createDailyWagePricer(): PayModelPricer {
           exact = basicHours.div(divisor).mul(money(input))
           break
       }
-      const hourly = input.basicSeconds === 0 ? new Dec(0) : exact.div(input.basicSeconds)
+      // PD-355 / FIX-05: the per-HOUR rate is the variant's own (the premiums price on it).
+      const hourly = dailyWageBasicHourly(input)
 
       return [
         line({

@@ -38,7 +38,9 @@ import {
  * stand in, so an audit/post-audit run can be assembled before the close freezes the payment
  * version. For a cycle the same rule applies per participating accounting period — the cycle's
  * runs are selected payment-first, latest sequence, and the halves are whatever periods those
- * runs name.
+ * runs name. A HALTED run is a finished run whose halt is per person (spec §2.1: `halt(person,
+ * reason)`, the run's status is the roll-up) — its computed slips settle like a completed
+ * run's, and the halted person's own slips are excluded by the slip-status filter (P5-FIX-05 d).
  *
  * `settle` is INV-6's SECOND and LAST truncation site — the ONLY `truncate` call in this
  * module. It runs in ONE transaction that sets `tajwal.settle_write = 'on'` transaction-locally
@@ -303,7 +305,7 @@ async function periodSlips(
                  JOIN accounting_period ap ON ap.id = r.accounting_period_id
                 WHERE ap.year_month = $1
                   AND r.pay_cycle_id IS NULL
-                  AND r.status IN ('completed', 'frozen')
+                  AND r.status IN ('completed', 'halted', 'frozen')
                 ORDER BY r.accounting_period_id,
                          CASE WHEN r.version_kind = 'payment' THEN 0 ELSE 1 END,
                          r.sequence DESC
@@ -332,7 +334,7 @@ async function cycleSlips(
                SELECT DISTINCT ON (COALESCE(r.accounting_period_id, r.id)) r.id
                  FROM payroll_run r
                 WHERE r.pay_cycle_id = $1
-                  AND r.status IN ('completed', 'frozen')
+                  AND r.status IN ('completed', 'halted', 'frozen')
                 ORDER BY COALESCE(r.accounting_period_id, r.id),
                          CASE WHEN r.version_kind = 'payment' THEN 0 ELSE 1 END,
                          r.sequence DESC

@@ -13,7 +13,8 @@ import { line, money, parseParameters, scale20 } from './pay-model/common.js'
  * `basic_hourly_on(d)` = salary ÷ d for monthly/shifts, the day rate ÷ divisor for
  * daily-wage. Overtime rides the PREMIUM denominator; rest and holiday work ride the
  * BASIC one. An `ot_rule.base_override` replaces the numerator (Golden prices OT on 290
- * rather than the contract salary).
+ * rather than the contract salary; on a daily-wage contract the 290 rides the statutory
+ * 8 h × calendar-day denominator — PD-404).
  *
  * PD-13: when the authorisation gate is off for the period, the unauthorised seconds are
  * priced as authorised (the trace says `gate: off (historical)`); otherwise they are an
@@ -70,10 +71,21 @@ function basicDenominatorHours(input: PayModelEvaluationInput): DecimalValue {
   }
 }
 
+/**
+ * PD-404 (P5-FIX-05 b): `base_override` is a SALARY-shaped base — Golden's 290 — and a
+ * daily-wage contract has no salary denominator of its own, so the override is priced on
+ * the statutory 8-hour day over the period's calendar days (290 ÷ 248 in May), exactly as
+ * the file prices every cohort's overtime (`hours × 290/248 × 1.25`). The daily-wage
+ * `d` is the ratio-scaled 1 (see `premiumDenominatorHours`), so it still carries the
+ * ot_rule's premium/basic ratio.
+ */
+const STATUTORY_DAY_HOURS = 8
+
 /** `basic_hourly_on(d)`: salary ÷ d for monthly/shifts, the day rate ÷ divisor for daily-wage. */
 function basicHourlyOn(input: PayModelEvaluationInput, ot: OtRuleParameters, d: DecimalValue): DecimalValue {
   if (input.templateCode === 'daily_wage') {
-    return ot.base_override != null ? new Dec(ot.base_override) : dailyWageBasicHourly(input)
+    if (ot.base_override == null) return dailyWageBasicHourly(input)
+    return new Dec(ot.base_override).div(new Dec(STATUTORY_DAY_HOURS).mul(input.calendarDays).mul(d))
   }
   const numerator = ot.base_override != null ? new Dec(ot.base_override) : money(input)
   return numerator.div(d)

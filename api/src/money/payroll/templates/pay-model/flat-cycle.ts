@@ -31,14 +31,15 @@ export function createFlatCyclePricer(): PayModelPricer {
       const rate = new Dec(input.personalDailyRate)
       const standardDay = new Dec(parameters.standard_day_hours)
       const exact = hoursOf(input.basicSeconds).mul(rate).div(standardDay)
-      const perSecond = rate.div(standardDay.mul(3600))
+      // PD-355 / FIX-05: the per-HOUR rate — the day rate over the standard day.
+      const perHour = rate.div(standardDay)
 
       return [
         line({
           lineType: 'basic',
           hourClass: 'basic',
           quantitySeconds: input.basicSeconds,
-          unitRate: scale20(perSecond),
+          unitRate: scale20(perHour),
           exactAmount: exact.toString(),
           ruleId: input.ruleId,
         }),
