@@ -1,0 +1,51 @@
+{
+  "unit": "05/maint",
+  "period": "2026-05",
+  "legal_entity_code": "CORPUS-05/maint",
+  "ot_authorization_gate_from": "2026-08-01",
+  "templates": {
+    "pay_model": {
+      "code": "monthly",
+      "parameters": { "denominator_hours_per_day": 8 }
+    },
+    "rest_proration": {
+      "code": "monthly",
+      "parameters": { "weighting": "monthly" }
+    },
+    "holiday_allowance": {
+      "code": "roster_hours_of_day",
+      "parameters": { "ph_days": "25-30", "ph_multiplier": "1.5" }
+    },
+    "allowance_proration": {
+      "code": "prorate_by_worked_days",
+      "parameters": { "defaults": true }
+    },
+    "ss_policy": {
+      "code": "attendance_days_threshold",
+      "parameters": {
+        "threshold_operator": "gt",
+        "day_threshold": 15,
+        "pot_source": "full_salary"
+      }
+    },
+    "leave_policy": {
+      "code": "divide_three",
+      "parameters": { "note": "÷3 identity" }
+    }
+  },
+  "column_map": {
+    "AM": "basic",
+    "AN": "overtime",
+    "AO": "holiday",
+    "AQ": "rest_day",
+    "BJ": "ss_employee",
+    "BQ": "net_payable"
+  },
+  "person_map": {
+    "احمد محمد القوابعه": "smoke:p1",
+    "حسام ابراهيم الزغبي": "smoke:p2",
+    "عوني ماجد نعوم": "smoke:p3"
+  },
+  "accepted_differences": [],
+  "input_truth_label": "internal secondary sources"
+}

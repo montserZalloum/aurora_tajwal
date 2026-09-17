@@ -1,0 +1,6 @@
+# api/test/corpus/out/ — the per-unit reconciliation reports.
+
+`harness.ts`'s `reportUnit()` writes `<unit>-<runId>.md` here (spec §6.2, §6.4).
+The reports for the gate run are committed; this `.gitkeep` keeps the directory
+in the tree while the twelve units' fixtures are still being extracted (P5-T24/T25)
+and no report exists yet.

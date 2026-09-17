@@ -1,0 +1,138 @@
+[
+  {
+    "row": 1,
+    "unit": "07/jpmc-shadeeh",
+    "measured_on": "overtime, the 7 monthly rows whose OT link was deleted",
+    "line_types": ["overtime"],
+    "expected": {
+      "kind": "asserted",
+      "hours": "385.5",
+      "amount": null,
+      "per_row_formula": "hours × salary ÷ 248 × 1.25",
+      "note": "+385.5 h exactly; JOD = Σ hours × salary ÷ 248 × 1.25 per row (PRD ≈ +1,185)"
+    },
+    "status": "asserted"
+  },
+  {
+    "row": 2,
+    "unit": "05/golden",
+    "measured_on": "rest/holiday lines, the 8 people paid Friday 29 inside Eid twice",
+    "line_types": ["rest_day", "holiday"],
+    "expected": {
+      "kind": "computed_from_fixture",
+      "derive": "deriveRow2Golden",
+      "hours": "-64",
+      "amount": "-142.74",
+      "per_row_formula": "−8 h each, −64 h total",
+      "note": "population = the rows carrying the 48 h lump per the fixture's attendance types; if a row is daily-wage the guard is INV-4, not BR-6a"
+    },
+    "status": "computed_from_fixture"
+  },
+  {
+    "row": 3,
+    "unit": "05/cementra-main",
+    "measured_on": "ss_employee per affected person (the 13 deleted rows, those the statute covers)",
+    "line_types": ["ss_employee", "ss_employer_display"],
+    "expected": {
+      "kind": "asserted",
+      "amount": "7.5",
+      "per_row_formula": "pot × 7.5% on ss_employee; pot × 14.25% on ss_employer_display",
+      "note": "290 ⇒ +21.75 each; Σ 217.50 per §11; the assertion is per line, per person (the v1.0 +217.50 was the combined 21.75% and appears on no line)"
+    },
+    "status": "asserted"
+  },
+  {
+    "row": 4,
+    "unit": "05/gas",
+    "measured_on": "ss_employee (2 rows below threshold) / advance_repayment (4 vouchered rows)",
+    "line_types": ["ss_employee", "advance_repayment"],
+    "expected": {
+      "kind": "asserted",
+      "amount": "-43.50",
+      "per_row_formula": "2 × −21.75 on ss_employee; +200 on advance_repayment",
+      "note": "−43.50 JOD SS (2 × 21.75); +200 JOD deduction"
+    },
+    "status": "asserted"
+  },
+  {
+    "row": 5,
+    "unit": "07/tadamon",
+    "measured_on": "gross",
+    "line_types": ["gross"],
+    "expected": {
+      "kind": "computed_from_fixture",
+      "derive": "deriveRow5Tadamon",
+      "amount": null,
+      "per_row_formula": "the omitted annual-leave pay per affected row, from the fixture's leave ledger",
+      "note": "annual leave computed then dropped from gross; the harness derives the figure from the fixture before asserting"
+    },
+    "status": "computed_from_fixture"
+  },
+  {
+    "row": 6,
+    "unit": "07/phosphate",
+    "measured_on": "leave_pay, 31-day month",
+    "line_types": ["leave_pay"],
+    "expected": {
+      "kind": "computed_from_fixture",
+      "derive": "deriveRow6Phosphate",
+      "amount": null,
+      "per_row_formula": "monthly: system pays 3.23% less (÷248 vs ÷240); shifts: 12 × salary ÷ 168 vs salary ÷ 30 per row",
+      "note": "the delta depends on the population and must be established before it is asserted"
+    },
+    "status": "computed_from_fixture"
+  },
+  {
+    "row": 7,
+    "unit": "05/shutdown",
+    "measured_on": "ss_employee, the cycle's April and May halves",
+    "line_types": ["ss_employee"],
+    "expected": {
+      "kind": "computed_from_fixture",
+      "derive": "deriveRow7Coverage",
+      "amount": null,
+      "per_row_formula": "coverage per §2.9 across both calendar months (distinct days ≥ 16 in a single month), count + amount",
+      "note": "no figure was ever computed; bucket (c) until the owner confirms, then (b)"
+    },
+    "status": "computed_from_fixture"
+  },
+  {
+    "row": 8,
+    "unit": "05/maint, 07/tadamon, 05/golden, 05/cementra-main, 05/cementra-other",
+    "measured_on": "none — no money moves",
+    "line_types": [],
+    "expected": {
+      "kind": "asserted",
+      "amount": null,
+      "note": "warnings raised with reasons required, counted and named (Hussam 600 of 1,000; عمر السكري 300 of 1,280; معتز 1,000 of 900; Golden = full salary; Cementra = 290)"
+    },
+    "status": "asserted_as_warnings"
+  },
+  {
+    "row": 9,
+    "unit": "05/shutdown",
+    "measured_on": "basic (daily rate), r418 نورالدين",
+    "line_types": ["basic"],
+    "expected": {
+      "kind": "asserted",
+      "amount": "-313.33",
+      "per_row_formula": "reproduced as a flagged override (hand rate 20 vs DATA/المباشرات 40)",
+      "note": "bucket (a), not a fact"
+    },
+    "status": "reproduced_as_override"
+  },
+  {
+    "row": 10,
+    "unit": "05/gas",
+    "measured_on": "OT / PH / rest-day lines, every shifts row",
+    "line_types": ["overtime", "holiday", "rest_day"],
+    "expected": {
+      "kind": "computed_from_fixture",
+      "derive": "deriveRow10Gas",
+      "amount": null,
+      "per_row_formula": "premium_hours × salary × (1/المطلوب − 1/248) per employee (GAS1 156 h, GAS2 144 h)",
+      "note": "differs by design (INV-16 forbids the observed inversion)"
+    },
+    "status": "computed_from_fixture"
+  }
+]

@@ -16,6 +16,7 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+tools/corpus/.venv/
 
 # Claude local state
 .claude/settings.local.json
