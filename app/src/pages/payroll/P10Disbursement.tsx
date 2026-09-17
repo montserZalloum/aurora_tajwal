@@ -112,7 +112,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const instructionsQuery = usePaymentInstructions({})
   const heldQuery = useHeldPayments({})
-  const reasonCodesQuery = useReasonCodes('disbursement')
+  // P5-FIX-17: the hold/recall reasons are the payroll domain's RC-P01/RC-P06 (the seed
+  // registers no `disbursement` domain, so the dialog listed nothing and every hold was 422).
+  const reasonCodesQuery = useReasonCodes('payroll')
 
   const hold = useHoldPayment()
   const release = useReleasePayment()
@@ -407,7 +409,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <>
             <Button variant="secondary" onClick={() => { setHoldOpen(false); setHoldRow(null) }}>إلغاء</Button>
-            <Button variant="danger" disabled={hold.isPending} onClick={confirmHold}>تأكيد الحجز</Button>
+            <Button variant="danger" disabled={hold.isPending || !holdReason} onClick={confirmHold}>تأكيد الحجز</Button>
           </>
         }
       >

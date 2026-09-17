@@ -210,7 +210,7 @@ function serveBase() {
   })
   serve('GET', /^\/api\/reason-codes(\?.*)?$/, {
     body: {
-      rows: [{ id: 'RC-HOLD', domain: 'disbursement', code: 'RC-HOLD', name_ar: 'سبب حجز', name_en: null, requires_note: false, requires_approval: false, created_at: '2026-01-01T00:00:00Z', retired_at: null }],
+      rows: [{ id: 'RC-HOLD', domain: 'payroll', code: 'RC-HOLD', name_ar: 'سبب حجز', name_en: null, requires_note: false, requires_approval: false, created_at: '2026-01-01T00:00:00Z', retired_at: null }],
       total_row_count: 1,
       totals: {},
     },
@@ -349,6 +349,16 @@ describe('P-10 the held list, hold and release (gate §3.8)', () => {
     await settle()
 
     if (!clickIf(/حجز|إيقاف|موقف/)) throw new Error('P-10 exposes no hold control')
+    // P5-FIX-17: the reason list is the payroll domain's, and the confirm is DISABLED until
+    // a reason is chosen — a hold without a reason never leaves the browser.
+    expect(
+      calls.some((call) => call.method === 'GET' && /\/api\/reason-codes\?.*domain=payroll/.test(call.url)),
+      'the hold reasons are read from domain=payroll (the seeded RC-P01)',
+    ).toBe(true)
+    const confirm = screen.getByRole('button', { name: /تأكيد الحجز/ })
+    expect((confirm as HTMLButtonElement).disabled, 'no reason chosen ⇒ the confirm is disabled').toBe(true)
+    fireEvent.change(screen.getByDisplayValue('— اختر سببًا —'), { target: { value: 'RC-HOLD' } })
+    expect((confirm as HTMLButtonElement).disabled).toBe(false)
     if (!clickIf(/تأكيد|حفظ|حجز/)) throw new Error('the hold form offers no confirm control')
     await waitFor(() => {
       if (callsTo('POST', /\/hold$/).length === 0) {
