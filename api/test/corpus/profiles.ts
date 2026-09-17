@@ -72,6 +72,16 @@ export type CorpusCohort = {
    * Parsed through the kind's template schema at load like every floor rule.
    */
   rules?: Partial<Record<RuleKind, Record<string, unknown>>>
+  /**
+   * PD-416 ruling 7: a cohort whose file carries NO public-holiday concept must not be
+   * handed the site's PH calendar. GAS's يوميات branch prices every worked hour off the
+   * `الدوام` sheet's shift/OT split (`AM × 14/8` + `AN × 1`), never off an Eid premium
+   * (`AO`/`AP` are 0 for every يوميات row); seeding the May 25–30 PH block for it makes
+   * phase 4 mark the 12 h Eid days `holiday_work`, and `PD-407`'s fold then moves all 60 h
+   * into basic (system 68 vs the file's 48). The shifts cohort keeps the calendar.
+   * Default `true` (every cohort the file marks holidays for).
+   */
+  public_holidays?: boolean
 }
 
 /** A unit's site profile: the per-kind floor plus its attendance-type cohorts. */
@@ -88,6 +98,7 @@ type RawProfile = {
     pay_model: { code: string; parameters: Record<string, unknown> }
     ot_rule?: Record<string, unknown>
     rules?: Partial<Record<RuleKind, Record<string, unknown>>>
+    public_holidays?: boolean
   }>
 }
 
@@ -197,6 +208,10 @@ const RAW_PROFILES: Record<UnitRef, RawProfile> = {
           rest_day_multiplier: { enabled: false },
           ph_multiplier: { enabled: false },
         },
+        // PD-416 ruling 7: the يوميات branch has no PH concept — its `AM` (48 h for
+        // الحسين) is the `الدوام` shift split at the 8 h divisor plus `AN` for the excess,
+        // while the 12 h Eid grid rows are the file's OT (22.82 h), not a folded basic.
+        public_holidays: false,
       },
     ],
   },
@@ -439,8 +454,65 @@ export const COLUMN_MEASURES: Record<UnitRef, Record<string, 'hours'>> = {
   '07/transaction-fingerprint': {},
 }
 
+/**
+ * PD-416 ruling 2: the file's four leave columns are a per-unit WINDOW, not one shape.
+ * Golden, Phosphate and Tadamon carry the `AQ` «ساعات الاجازة الرسمية» column, so their
+ * four leave cells shift one column LEFT of the GAS/maint family:
+ *
+ *   GAS / maint / cementra-* / 07-cementra / 07-jpmc :  BF sick h · BG sick pay · BH annual h · BI annual pay
+ *   Golden / Phosphate / Tadamon                     :  BE sick h · BF sick pay · BG annual h · BH annual pay
+ *
+ * The harness's old `leaveColumnKind` assumed the GAS window for every unit and read
+ * Golden's annual HOURS (`BG` = 8) as money and its annual PAY (`BH` = 16.129) as hours —
+ * four (d) cells per leave row. Read as the file lays them out, the engine's one
+ * `leave_pay` line (8 h = 16.1290 for صابرين) lands on `BG`/`BH` and the unseeded sick
+ * columns (`BE`/`BF`) read 0, exactly the file's identity.
+ */
+export type CorpusLeaveColumns = {
+  sick_hours: string
+  sick_pay: string
+  annual_hours: string
+  annual_pay: string
+}
+
+/** The GAS/maint window, the default for a unit whose four leave cells are BF..BI. */
+const DEFAULT_LEAVE_COLUMNS: CorpusLeaveColumns = {
+  sick_hours: 'BF',
+  sick_pay: 'BG',
+  annual_hours: 'BH',
+  annual_pay: 'BI',
+}
+
+export const LEAVE_COLUMNS: Partial<Record<UnitRef, CorpusLeaveColumns>> = {
+  '05/golden': { sick_hours: 'BE', sick_pay: 'BF', annual_hours: 'BG', annual_pay: 'BH' },
+  '07/phosphate': { sick_hours: 'BE', sick_pay: 'BF', annual_hours: 'BG', annual_pay: 'BH' },
+  '07/tadamon': { sick_hours: 'BE', sick_pay: 'BF', annual_hours: 'BG', annual_pay: 'BH' },
+}
+
+export type LeaveColumnRole = 'sick_hours' | 'sick_pay' | 'annual_hours' | 'annual_pay'
+
+/** The role a column plays in its unit's leave window, or `null` when it is not a leave column. */
+export function leaveColumnRole(ref: string, column: string): LeaveColumnRole | null {
+  const layout =
+    (LEAVE_COLUMNS as Record<string, CorpusLeaveColumns>)[ref] ?? DEFAULT_LEAVE_COLUMNS
+  for (const [role, code] of Object.entries(layout) as Array<[LeaveColumnRole, string]>) {
+    if (code === column) return role
+  }
+  return null
+}
+
+/** PD-408 ruling 2: a leave column's type — SICK (hours/pay) or ANNUAL (hours/pay). */
+export function leaveColumnKindOf(ref: string, column: string): 'sick' | 'annual' | null {
+  const role = leaveColumnRole(ref, column)
+  if (role === 'sick_hours' || role === 'sick_pay') return 'sick'
+  if (role === 'annual_hours' || role === 'annual_pay') return 'annual'
+  return null
+}
+
 /** The measure of a column: `'hours'` when the unit's grid names it, else `'money'`. */
 export function columnMeasure(ref: string, column: string): 'money' | 'hours' {
+  const leaveRole = leaveColumnRole(ref, column)
+  if (leaveRole !== null) return leaveRole.endsWith('_hours') ? 'hours' : 'money'
   return (COLUMN_MEASURES as Record<string, Record<string, 'hours'>>)[ref]?.[column] === 'hours'
     ? 'hours'
     : 'money'
@@ -548,6 +620,7 @@ function parseCorpusProfiles(): Record<UnitRef, CorpusSiteProfile> {
         parsedCohort.ot_rule = parseKind(unit, 'ot_rule', undefined, cohort.ot_rule)
       }
       if (Object.keys(rules).length > 0) parsedCohort.rules = rules
+      if (cohort.public_holidays !== undefined) parsedCohort.public_holidays = cohort.public_holidays
       return parsedCohort
     })
     parsed[unit] = { floor, cohorts }

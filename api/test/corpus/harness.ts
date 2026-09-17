@@ -34,7 +34,7 @@ import {
 } from '../fixtures/p5/index.js'
 import { ownerPool } from '../setup.js'
 import { legalCoverHoursFor } from './cover-hours.js'
-import { columnLineTypes, columnMeasure, corpusProfileFor } from './profiles.js'
+import { columnLineTypes, columnMeasure, corpusProfileFor, leaveColumnKindOf } from './profiles.js'
 
 /**
  * `api/test/corpus/harness.ts` — spec §6.2's load → seed → configure → overrides →
@@ -537,17 +537,6 @@ function isPositiveMoney(value: string): boolean {
   return !dec.isNegative() && !dec.isZero()
 }
 
-/**
- * PD-408 ruling 2: the file's leave columns, by workbook convention — BF/BG are SICK
- * (hours/pay), BH/BI are ANNUAL (hours/pay). The engine's one `leave_pay` line_type
- * cannot carry the type, so this is how a column of an unseeded type reads 0.
- */
-function leaveColumnKind(column: string): 'sick' | 'annual' | null {
-  if (column === 'BF' || column === 'BG') return 'sick'
-  if (column === 'BH' || column === 'BI') return 'annual'
-  return null
-}
-
 /** A file advance's person key: a string, or the inner `person_key` of an employee object. */
 function advancePersonKey(raw: unknown): string | null {
   if (typeof raw === 'string') return raw
@@ -626,6 +615,45 @@ function leavePlacement(
   return { from: `${period}-${pad2(firstEmpty)}`, to: `${period}-${pad2(last)}`, days, placedHours: placed }
 }
 
+/** Distinct positive hours a pattern's grid carries; > 1 means it has short transition days. */
+function hasTransitionDays(pattern: CorpusRosterPattern): boolean {
+  const distinct = new Set<number>()
+  for (const seconds of Object.values(pattern.hours_by_day)) if (seconds > 0) distinct.add(seconds)
+  return distinct.size > 1
+}
+
+/**
+ * PD-416 ruling 3: the ENGINE's المطلوب is the phase-2 projection `Σ pattern_day.seconds`
+ * (`run/inputs.ts`'s `readPattern` → `rostering_day`), and `seedRosterCoverFixture` seeds
+ * a UNIFORM day (one `hours` for every work day). Phosphate's files divide `basic ×
+ * salary ÷ المطلوب` on the pattern's own grid — 6 h transition days included — so pattern
+ * `B1` is 204 h, not 19 days × 12 = 228, and `F` is 228, not 240. The harness re-points
+ * each seeded `pattern_day` at the fixture's per-day hours (the pattern's ONE true shape)
+ * when the grid is non-uniform, so the projection the run reads IS the file's المطلوب.
+ * A uniform grid is left alone (identical either way, and every other unit's is uniform).
+ */
+async function alignPatternDayHours(contractId: string, pattern: CorpusRosterPattern): Promise<void> {
+  const { rows } = await ownerPool().query<{ roster_pattern_id: string }>(
+    'SELECT DISTINCT roster_pattern_id FROM pattern_assignment WHERE employment_contract_id = $1',
+    [contractId],
+  )
+  const days = Object.entries(pattern.hours_by_day)
+    .filter(([, seconds]) => seconds > 0)
+    .map(([day, seconds]) => ({ day: Number(day), seconds }))
+  if (days.length === 0) return
+  for (const row of rows) {
+    await ownerPool().query(
+      `UPDATE pattern_day pd
+          SET seconds = v.seconds
+         FROM jsonb_to_recordset($2::jsonb) AS v(day int, seconds int)
+        WHERE pd.roster_pattern_id = $1
+          AND EXTRACT(DAY FROM pd.date)::int = v.day
+          AND pd.day_kind = 'work'`,
+      [row.roster_pattern_id, JSON.stringify(days)],
+    )
+  }
+}
+
 /**
  * Persons, contracts, patterns, holidays and attendance through the p5/p1/p2/p3
  * fixtures and the REAL phase-4 classification runner (spec §6.4 «re-run over the
@@ -684,6 +712,14 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
   for (const pattern of unit.inputs.roster_patterns) patternsByCode.set(pattern.pattern_code, pattern)
   const potByPerson = new Map<string, SeedPot>()
   for (const pot of (unit.inputs.ss_pots ?? []) as SeedPot[]) potByPerson.set(pot.person_key, pot)
+  // PD-416 ruling 7: a cohort whose file carries no PH concept (`public_holidays: false`)
+  // must not receive the site's PH calendar — seeding it would make phase 4 fold the
+  // holiday seconds into basic (GAS يوميات: 68 h vs the file's 48).
+  const noPhTypes = new Set(
+    (corpusProfileFor(unit.ref)?.cohorts ?? [])
+      .filter((cohort) => cohort.public_holidays === false)
+      .map((cohort) => cohort.attendance_type),
+  )
 
   let org: Awaited<ReturnType<typeof seedPayrollMonthFixture>>['org'] | undefined
   let departmentId: string | null = null
@@ -764,13 +800,15 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
       const pattern = employee.pattern_code ? patternsByCode.get(employee.pattern_code) : undefined
       const restDates = (pattern?.rest_days ?? []).map((day) => `${period}-${pad2(day)}`)
       const holidayDates = new Set<string>()
-      for (const holiday of employee.public_holidays ?? []) {
-        if (typeof holiday === 'string') holidayDates.add(holiday)
-        else if (typeof holiday === 'number') holidayDates.add(`${period}-${pad2(holiday)}`)
-      }
-      for (const holiday of pattern?.public_holidays ?? []) {
-        if (typeof holiday === 'string') holidayDates.add(holiday)
-        else if (typeof holiday === 'number') holidayDates.add(`${period}-${pad2(holiday)}`)
+      if (!noPhTypes.has(employee.attendance_type)) {
+        for (const holiday of employee.public_holidays ?? []) {
+          if (typeof holiday === 'string') holidayDates.add(holiday)
+          else if (typeof holiday === 'number') holidayDates.add(`${period}-${pad2(holiday)}`)
+        }
+        for (const holiday of pattern?.public_holidays ?? []) {
+          if (typeof holiday === 'string') holidayDates.add(holiday)
+          else if (typeof holiday === 'number') holidayDates.add(`${period}-${pad2(holiday)}`)
+        }
       }
       // PD-408 ruling 5: a day's attendance seconds are the SUM of the employee's three
       // grids (`hours_by_day` + `overtime_by_day` + `holiday_by_day`). The May units carry
@@ -799,6 +837,11 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
         ...(holidayDates.size > 0 ? { publicHolidays: [...holidayDates] } : {}),
         ...(org ? { org } : {}),
       })
+      // PD-416 ruling 3: point the seeded pattern at the fixture's own per-day grid when
+      // it has short transition days, so المطلوب = Σ pattern hours (Phosphate B1 204, not 228).
+      if (pattern && hasTransitionDays(pattern)) {
+        await alignPatternDayHours(month.contract.id, pattern)
+      }
       months[employee.person_key] = month
     } catch (error) {
       seedNotes.push(`${employee.person_key}: ${String(error)}`)
@@ -1106,6 +1149,12 @@ export type CorpusRunLine = {
   expected?: string
   /** PD-414 ruling 3: bucket a synthetic row (b) against this expected-delta row. */
   matched_row?: number
+  /**
+   * PD-408 ruling 1 / PD-416 ruling 1: the number of money lines the person's slips in the
+   * run carry. A `gross`/`net` total is a Σ of 4-dp-truncated lines, so its display-precision
+   * budget is `0.0001 × line_count`; the file keeps the spreadsheet's full binary float.
+   */
+  line_count?: number
 }
 export type CorpusRun = {
   runId: string
@@ -1131,7 +1180,7 @@ export async function collectRunLines(
   context: LoadedInputs,
   runId: string,
 ): Promise<{ lines: CorpusRunLine[]; notes: string[] }> {
-  const [{ rows: sums }, { rows: slips }, { rows: nets }, { rows: slipTotals }] = await Promise.all([
+  const [{ rows: sums }, { rows: slips }, { rows: nets }, { rows: slipTotals }, { rows: lineCounts }] = await Promise.all([
     ownerPool().query<{ person_id: string; line_type: string; total: string; seconds: string }>(
       `SELECT p.person_id, l.line_type,
               COALESCE(SUM(l.exact_amount), 0)::text AS total,
@@ -1167,6 +1216,16 @@ export async function collectRunLines(
         GROUP BY person_id`,
       [runId],
     ),
+    // PD-408 ruling 1 / PD-416 ruling 1: how many money lines the person's slips carry —
+    // the per-line 4-dp budget a `gross`/`net` total's display precision is measured on.
+    ownerPool().query<{ person_id: string; line_count: string }>(
+      `SELECT p.person_id, COUNT(l.id)::text AS line_count
+         FROM payslip_line l
+         JOIN payslip p ON p.id = l.payslip_id
+        WHERE p.payroll_run_id = $1
+        GROUP BY p.person_id`,
+      [runId],
+    ),
   ])
   const sumByKey = new Map<string, string>()
   const secondsByKey = new Map<string, string>()
@@ -1177,19 +1236,21 @@ export async function collectRunLines(
   const withSlip = new Set(slips.map((row) => row.person_id))
   const netByPerson = new Map(nets.map((row) => [row.person_id, row.net_payable]))
   const slipTotalsByPerson = new Map(slipTotals.map((row) => [row.person_id, row]))
+  const lineCountByPerson = new Map(lineCounts.map((row) => [row.person_id, Number(row.line_count)]))
 
   const lines: CorpusRunLine[] = []
   const notes: string[] = []
   const notedNoSlip = new Set<string>()
-  // PD-408 ruling 2: the file's four leave columns split SICK (BF hours / BG pay) from
-  // ANNUAL (BH hours / BI pay). The engine's `leave_pay` line_type does NOT carry the
-  // leave type, so a column whose type the unit seeded NO ledger for must read 0 (the
-  // file's own zero), never the other type's line. (A unit that seeds BOTH types cannot
-  // split them — reported as a remaining limitation.)
+  // PD-408 ruling 2 / PD-416 ruling 2: the file's four leave columns split SICK from
+  // ANNUAL, per unit window. The engine's `leave_pay` line_type does NOT carry the type,
+  // so a column whose type THIS PERSON seeded NO ledger for must read 0 (the file's own
+  // zero), never the other type's line. Per PERSON, not per unit: Golden seeds annual for
+  // صابرين and sick for محمد, and a unit-wide set would pair each with the other's line.
+  // (A person with BOTH types seeded cannot be split — PD-412's recorded limitation.)
   const seededLeaveTypes = new Set(
     (context.leaveLedgers as Array<Record<string, unknown>>)
       .filter((ledger) => Number(ledger['hours'] ?? 0) > 0)
-      .map((ledger) => String(ledger['leave_type'] ?? '').toLowerCase()),
+      .map((ledger) => `${String(ledger['person_key'] ?? '')}|${String(ledger['leave_type'] ?? '').toLowerCase()}`),
   )
   for (const key of Object.keys(unit.expected.cells)) {
     const split = key.lastIndexOf(':')
@@ -1218,8 +1279,8 @@ export async function collectRunLines(
       }
       continue
     }
-    const leaveKind = leaveColumnKind(column)
-    if (lineType === 'leave_pay' && leaveKind !== null && !seededLeaveTypes.has(leaveKind)) {
+    const leaveKind = leaveColumnKindOf(unit.ref, column)
+    if (lineType === 'leave_pay' && leaveKind !== null && !seededLeaveTypes.has(`${personKey}|${leaveKind}`)) {
       lines.push({ person_key: personKey, column_code: column, exact_amount: '0', measure })
       continue
     }
@@ -1244,7 +1305,13 @@ export async function collectRunLines(
     } else {
       amount = sumByKey.get(`${month.person.id}|${lineType}`) ?? '0'
     }
-    lines.push({ person_key: personKey, column_code: column, exact_amount: amount, measure })
+    lines.push({
+      person_key: personKey,
+      column_code: column,
+      exact_amount: amount,
+      measure,
+      line_count: lineCountByPerson.get(month.person.id),
+    })
   }
   // PD-414 ruling 3: a unit whose workbook settled SS off-sheet has no `BK` expected cell,
   // so the engine's `ss_employee` line is never diffed and the net it moves reads (d). The
@@ -1408,10 +1475,26 @@ export async function loadExceptions(
           })
           continue
         }
+        // PD-416 ruling 4: a money-measured column on an hour-class line is converted to
+        // the line's displayed unit (hours) — never applied as a bare JOD count.
+        let appliedValue = exception.file_value
+        if (line.hourClass !== null && columnMeasure(unit.ref, exception.column) !== 'hours') {
+          const hours = moneyToDisplayedHours(line, exception.file_value)
+          if (hours === null) {
+            loaded.push({
+              exception,
+              outcome: 'accepted',
+              overrideId: null,
+              message: `column ${exception.column} is money on an hour-class ${line.lineType} line with no convertible rate — declared, not overridden`,
+            })
+            continue
+          }
+          appliedValue = hours
+        }
         const proposed = await service.propose(
           {
             subject: { payslip_line: line.id },
-            applied_value: exception.file_value,
+            applied_value: appliedValue,
             reason_code_id: reasonCodeId,
             note: `corpus exception ${exception.cell} (${exception.kind})`,
           },
@@ -1467,14 +1550,28 @@ export async function loadExceptions(
   return loaded
 }
 
+/** A `payslip_line` the exception's override lands on, with the fields `reprice()` reads. */
+type OverrideLine = {
+  id: string
+  hourClass: string | null
+  lineType: string
+  quantitySeconds: number | null
+  unitRate: string | null
+  exactAmount: string
+}
+
 /** The person's first line of a line_type in the run (deterministic; a cycle has two halves). */
-async function findLine(
-  runId: string,
-  personId: string,
-  lineType: string,
-): Promise<{ id: string; hourClass: string | null } | null> {
-  const { rows } = await ownerPool().query<{ id: string; hour_class: string | null }>(
-    `SELECT l.id, l.hour_class
+async function findLine(runId: string, personId: string, lineType: string): Promise<OverrideLine | null> {
+  const { rows } = await ownerPool().query<{
+    id: string
+    hour_class: string | null
+    line_type: string
+    quantity_seconds: number | null
+    unit_rate: string | null
+    exact_amount: string
+  }>(
+    `SELECT l.id, l.hour_class, l.line_type, l.quantity_seconds,
+            l.unit_rate::text AS unit_rate, l.exact_amount::text AS exact_amount
        FROM payslip_line l
        JOIN payslip p ON p.id = l.payslip_id
       WHERE p.payroll_run_id = $1 AND p.person_id = $2 AND l.line_type = $3
@@ -1483,7 +1580,42 @@ async function findLine(
     [runId, personId, lineType],
   )
   const row = rows[0]
-  return row ? { id: row.id, hourClass: row.hour_class } : null
+  return row
+    ? {
+        id: row.id,
+        hourClass: row.hour_class,
+        lineType: row.line_type,
+        quantitySeconds: row.quantity_seconds,
+        unitRate: row.unit_rate,
+        exactAmount: row.exact_amount,
+      }
+    : null
+}
+
+/** The premium lines reprice as pure products `hours × unit_rate` (service.ts:240). */
+const PREMIUM_OVERRIDE_LINES: ReadonlySet<string> = new Set(['overtime', 'rest_day_work', 'holiday_work'])
+
+/**
+ * PD-416 ruling 4 (PD-411): an override's applied value is stated in the LINE's displayed
+ * unit — HOURS for an hour-class line, money for every other. A corpus exception is keyed
+ * on a WORKBOOK column, whose unit is the column's: a MONEY cell (`AV`/`AW`/`AY`, the JOD
+ * columns) that maps to an hour-class line must be converted to hours before the service
+ * sees it, or a file's 627.27 JOD is applied as 627.27 HOURS and inflates the line 2.5×.
+ * The conversion inverts `reprice()`'s own arithmetic (service.ts:252-270): premium lines
+ * are pure products (scale by M/oldExact), every other hour line moves by Δhours × rate.
+ */
+function moneyToDisplayedHours(line: OverrideLine, money: string): string | null {
+  if (line.quantitySeconds === null || line.quantitySeconds <= 0) return null
+  const oldHours = new Dec(line.quantitySeconds).div(3600)
+  const oldExact = new Dec(line.exactAmount)
+  const target = new Dec(money)
+  if (PREMIUM_OVERRIDE_LINES.has(line.lineType)) {
+    if (oldExact.isZero()) return null
+    return oldHours.mul(target).div(oldExact).toString()
+  }
+  if (line.unitRate === null || new Dec(line.unitRate).isZero()) return null
+  const delta = target.sub(oldExact)
+  return oldHours.add(delta.div(line.unitRate)).toString()
 }
 
 /** The person's payslip in the run (the anchor a NEW line is inserted on). */
@@ -1529,6 +1661,14 @@ export type CellDifference = {
   explained_by?: string[]
   /** PD-408 ruling 1: the unexplained residual beside the explained part. */
   residual?: string
+  /**
+   * PD-416 ruling 1: the cell was bucketed (c) «display precision» because |Δ| is below
+   * the cell's own INV-6 scale — `0.0001` on a 4-dp line/total, `0.01` on the 2-dp
+   * `net_payable`. The file keeps the spreadsheet's binary float; the engine cuts.
+   */
+  precision_scale?: string
+  /** PD-408 ruling 1: the person's money line count, for a total's per-line 4-dp budget. */
+  line_count?: number
 }
 
 export type DiffResult = { unit: string; run_id: string; differences: CellDifference[] }
@@ -1633,6 +1773,37 @@ export function diffUnit(unit: CorpusUnit, run: CorpusRun): DiffResult {
       : line.matched_row !== undefined
         ? { bucket: 'b' as const, matched_row: line.matched_row }
         : bucketFor(unit, line.person_key, line.column_code, lineType)
+    // PD-416 ruling 1: a money delta below the cell's own stated scale is (c) display
+    // precision, applied AFTER the (a)/(b) matching (never stealing an expected delta).
+    // INV-6 cuts the line at 4 dp; the 2-dp settlement `net_payable` is the one exception.
+    let precisionScale: string | undefined
+    if (bucket === 'd' && !line.no_slip && line.matched_row === undefined && line.measure === 'money') {
+      // A `gross`/`net` total is a Σ of lines each cut at INV-6's 4 dp, so its budget is
+      // the per-line `0.0001 × line_count`; a single line is one 4-dp cut; the settlement's
+      // `net_payable` is 2 dp by construction.
+      const scale =
+        lineType === 'net_payable'
+          ? new Dec('0.01')
+          : (lineType === 'gross' || lineType === 'net') && line.line_count !== undefined
+            ? new Dec('0.0001').mul(line.line_count)
+            : new Dec('0.0001')
+      if (delta.abs().lt(scale)) {
+        precisionScale = scale.toString()
+        differences.push({
+          person_key: line.person_key,
+          column_code: line.column_code,
+          line_type: lineType,
+          measure: line.measure,
+          file: fileText,
+          system: line.exact_amount,
+          delta: delta.toString(),
+          bucket: 'c',
+          precision_scale: precisionScale,
+          ...(line.line_count === undefined ? {} : { line_count: line.line_count }),
+        })
+        continue
+      }
+    }
     differences.push({
       person_key: line.person_key,
       column_code: line.column_code,
@@ -1643,6 +1814,7 @@ export function diffUnit(unit: CorpusUnit, run: CorpusRun): DiffResult {
       delta: delta.toString(),
       bucket,
       ...(matched_row === undefined ? {} : { matched_row }),
+      ...(line.line_count === undefined ? {} : { line_count: line.line_count }),
     })
   }
   // PD-408 ruling 1: attribute a `gross`/`net`/`net_payable` total to the SAME person's
@@ -1687,10 +1859,13 @@ function attributeTotals(differences: CellDifference[]): void {
         sum = sum.add(DEDUCTION_LINE_TYPES.has(row.line_type) ? delta.neg() : delta)
       }
       const residual = new Dec(total.delta).sub(sum)
+      // PD-408 ruling 1's per-line 4-dp budget: a gross/net total is a Σ of truncated
+      // lines, so its display precision is `0.0001 × the lines the slip carries` (falling
+      // back to the differing components when the count was not collected).
       const tolerance =
         total.line_type === 'net_payable'
           ? new Dec('0.01')
-          : new Dec('0.0001').mul(relevant.length + 1)
+          : new Dec('0.0001').mul(total.line_count ?? relevant.length + 1)
       total.residual = residual.toString()
       if (residual.abs().lte(tolerance)) {
         total.bucket = 'b'
@@ -1782,7 +1957,14 @@ export function reportUnit(unit: CorpusUnit, diff: DiffResult, extras: ReportExt
   lines.push('## (c) accepted differences')
   lines.push('')
   if (accepted.length === 0) lines.push('none')
-  else for (const item of accepted) lines.push(`- ${item.person_key} ${item.column_code}: ${item.delta}`)
+  else
+    for (const item of accepted) {
+      lines.push(
+        item.precision_scale
+          ? `- ${item.person_key} ${item.column_code}: ${item.delta} (display precision — |Δ| < ${item.precision_scale}, the cell's INV-6 scale)`
+          : `- ${item.person_key} ${item.column_code}: ${item.delta}`,
+      )
+    }
 
   if (extras.exceptions) {
     const grouped = { applied: [] as LoadedException[], accepted: [] as LoadedException[], unmatched: [] as LoadedException[], error: [] as LoadedException[] }
