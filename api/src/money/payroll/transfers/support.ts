@@ -282,18 +282,25 @@ export async function targetBasicHourly(
   tx: Tx,
   payslipId: string,
 ): Promise<DecimalValue | null> {
-  const { rows } = await tx.query<{ quantity_seconds: number; exact_amount: string }>(
-    `SELECT quantity_seconds, exact_amount::text AS exact_amount
+  // P5-FIX-15: the basic line's `unit_rate` IS the per-hour rate (PD-405), stated even
+  // when the line carries no hours yet (a department the person has not worked in this
+  // month); exact ÷ hours is the fallback for a line written without a rate.
+  const { rows } = await tx.query<{ quantity_seconds: number | null; exact_amount: string; unit_rate: string | null }>(
+    `SELECT quantity_seconds, exact_amount::text AS exact_amount, unit_rate::text AS unit_rate
        FROM payslip_line
       WHERE payslip_id = $1 AND hour_class = 'basic'
-        AND quantity_seconds IS NOT NULL AND quantity_seconds > 0
-      ORDER BY sequence
-      LIMIT 1`,
+      ORDER BY sequence`,
     [payslipId],
   )
-  const line = rows[0]
-  if (!line) return null
-  return new Dec(line.exact_amount).div(new Dec(line.quantity_seconds).div(3600))
+  for (const line of rows) {
+    if (line.unit_rate !== null && !new Dec(line.unit_rate).isZero()) return new Dec(line.unit_rate)
+  }
+  for (const line of rows) {
+    if (line.quantity_seconds !== null && line.quantity_seconds > 0) {
+      return new Dec(line.exact_amount).div(new Dec(line.quantity_seconds).div(3600))
+    }
+  }
+  return null
 }
 
 /** The next line sequence on a slip. */

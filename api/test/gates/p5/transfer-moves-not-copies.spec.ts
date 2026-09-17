@@ -168,3 +168,49 @@ describe('gate p5 · transfer-moves-not-copies: the source is zero and visible, 
     expect(subject.personId, 'the moved hours belong to one person').toBeTruthy()
   })
 })
+
+// P5-FIX-15 (gate walk, item 7): a target slip whose basic line carries NO hours (a
+// department the person has not yet worked in this month) still names its rate — the
+// basic line's `unit_rate` is the per-hour rate (PD-405) — so an hours transfer INTO it
+// prices at that rate. `targetBasicHourly` had derived the rate from exact ÷ hours and
+// refused a zero-hour line (`target_rate_unavailable`), which made every transfer into a
+// not-yet-worked department impossible.
+describe('gate p5 · transfer into a zero-hour target prices on the basic line’s unit_rate (PD-405, FIX-15)', () => {
+  it('24 h into a target whose basic line is 0 h at 400/248 per hour ⇒ target delta 38.7096', async () => {
+    await seedPayrollRuleLayer()
+    const source = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY, attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000', classify: false,
+    })
+    const target = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY, attendanceType: 'شهري', payRateKind: 'monthly', payRate: '400.0000',
+      personId: source.person.id, org: await seedOrgFixture({ n: 2 }), classify: false,
+    })
+    const period = await seedAccountingPeriodFixture({ departmentId: source.department.id, yearMonth: P5_PERIOD_MAY })
+    const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id })
+    const sourceSlip = await seedPayslipFixture({
+      payrollRunId: run.id, personId: source.person.id, contractId: source.contract.id, periodRef: P5_PERIOD_MAY,
+      gross: '600.0000', deductions: '0.0000', net: '600.0000', isPrimary: true,
+      lines: [{ lineType: 'basic', hourClass: 'basic', quantitySeconds: 208 * HOUR, unitRate: '2.41935483870967741935', exactAmount: '600.0000' }],
+    })
+    const targetSlip = await seedPayslipFixture({
+      payrollRunId: run.id, personId: target.person.id, contractId: target.contract.id, periodRef: P5_PERIOD_MAY,
+      gross: '0.0000', deductions: '0.0000', net: '0.0000',
+      // 400 ÷ 248 = 1.612903… per hour, no hours worked yet.
+      lines: [{ lineType: 'basic', hourClass: 'basic', quantitySeconds: 0, unitRate: '1.61290322580645161290', exactAmount: '0' }],
+    })
+    const preview = await createInternalTransferService().preview(
+      {
+        kind: 'نقل_department_hours',
+        from_ref: { payslip_id: sourceSlip.id },
+        to_ref: { payslip_id: targetSlip.id },
+        hours_seconds: 24 * HOUR,
+        source_attendance_record_ids: [],
+        reason: 'نقل ٢٤ ساعة إلى قسم لم يُعمل فيه بعد',
+      },
+      CTX,
+    )
+    // 24 × 400/248 = 38.709677… ⇒ 38.7096 at the line's 4 dp (INV-6).
+    expect(preview.target_delta, 'priced on the target’s own per-hour unit_rate').toBe('38.7096')
+    expect(preview.target_lines[0]?.hours_seconds).toBe(24 * HOUR)
+  })
+})
