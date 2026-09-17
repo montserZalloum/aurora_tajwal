@@ -89,6 +89,7 @@ function input(overrides: Partial<PayModelEvaluationInput>): PayModelEvaluationI
     fingerprintExempt: false,
     resolutionFrom: null,
     restEntitlementDetail: null,
+    restEntitlementRational: null,
   }
   const merged = { ...base, ...overrides }
   // INV-1: the phase-4 buckets (basic + overtime + rest_day + holiday) sum to actual. The

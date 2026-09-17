@@ -7,8 +7,9 @@ import {
   type Targeting,
   type TargetingSubject,
 } from '@tajwal/contracts'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { seedThrough } from '../../../db/seed/index.js'
+import { registerPayrollDryRunEvaluator } from '../../../src/money/payroll/index.js'
 import { createContractCohortSource } from '../../../src/kernel/identity/index.js'
 import {
   PROFILE_SITE_TOKEN,
@@ -32,6 +33,12 @@ import {
   seedPersonFixture,
 } from '../../fixtures/p1/index.js'
 import { ownerPool } from '../../setup.js'
+
+// PD-362: `createMonthlyEvaluator()` reads the kernel's registry; register the payroll
+// evaluator for the specs that never boot `AppModule`.
+beforeAll(() => {
+  registerPayrollDryRunEvaluator()
+})
 
 /**
  * Phase-1 exit gate, gate.md §2 — `gates/p1/site-profile-apply.spec.ts`, PRD §4.4

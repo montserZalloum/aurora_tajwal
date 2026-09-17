@@ -493,7 +493,9 @@ async function seedPayModelTemplates(): Promise<void> {
         nameAr: PAY_MODEL_NAME_AR[code],
         version: 1,
         parameterSchema: z.toJSONSchema(schema),
-        implementationKey: NOT_IMPLEMENTED_TEMPLATE,
+        // T06 lands the five evaluators: no longer the `NotImplementedTemplate` sentinel,
+        // so the dry runner's skip detection stops skipping them (§3).
+        implementationKey: `PayrollPayModel:${code}`,
         supersedesId: null,
       })
       continue

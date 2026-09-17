@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { HOUR, P5_PERIOD_MAY } from '../../fixtures/p5/index.js'
 import {
   createPayModelPricer,
+  createPayrollEvaluator,
   type EvaluatedLine,
   type PayModelEvaluationInput,
 } from '../../../src/money/payroll/index.js'
@@ -62,6 +63,9 @@ function input(overrides: Partial<PayModelEvaluationInput>): PayModelEvaluationI
     rosterSeconds: 0,
     restEntitlementSeconds: 0,
     holidayAllowanceSeconds: 0,
+    // PD-359 cohort-form exact seconds; null in the contract form, so the pricers fall
+    // back to the integer fields above. Additive only — no witness overrides them.
+    restEntitlementRational: null,
     templateCode: 'daily_wage',
     parameters: {},
     ruleId: null,
@@ -208,6 +212,62 @@ const WITNESSES: readonly Witness[] = [
   },
 ]
 
+describe('pay-model witness — PD-380: the monthly identity is ONE division over the rational entitlement', () => {
+  // 520 × (200 h + 40 h × 25/26) ÷ 248 h = 520 × 6200/26 ÷ 248 = 124000 ÷ 248 = 500 EXACTLY.
+  // A pricer that first turns 40 × 25/26 h into a 40-digit decimal (low by 1e-38) and then
+  // multiplies prices this at 499.9999… and cuts it to 499.9999 — the BR-7 defect the
+  // phase-0 evaluator's single division avoided. The rational form keeps 500.0000.
+  it('520 on the §4.5 month with one absence prices 500.0000, never 499.9999', () => {
+    const pricer = createPayModelPricer('monthly')
+    const lines = pricer.price(
+      input({
+        templateCode: 'monthly',
+        attendanceType: 'شهري',
+        payRateKind: 'monthly',
+        payRate: '520.0000',
+        parameters: { salary: '520.0000', denominator_hours_per_day: 8 },
+        basicSeconds: hours(200),
+        actualSeconds: hours(200),
+        restEntitlementSeconds: 138461,
+        restEntitlementRational: { gapSeconds: hours(40), workedSum: 25, availableSum: 26 },
+      }),
+    )
+    expect(basic4(lines)).toBe('500.0000')
+  })
+
+  it('600 on the same month prices 576.9230 (PRD §4.5) and 600.0000 at perfect attendance (BR-7)', () => {
+    const pricer = createPayModelPricer('monthly')
+    const absent = pricer.price(
+      input({
+        templateCode: 'monthly',
+        attendanceType: 'شهري',
+        payRateKind: 'monthly',
+        payRate: '600.0000',
+        parameters: { salary: '600.0000', denominator_hours_per_day: 8 },
+        basicSeconds: hours(200),
+        actualSeconds: hours(200),
+        restEntitlementSeconds: 138461,
+        restEntitlementRational: { gapSeconds: hours(40), workedSum: 25, availableSum: 26 },
+      }),
+    )
+    expect(basic4(absent)).toBe('576.9230')
+    const perfect = pricer.price(
+      input({
+        templateCode: 'monthly',
+        attendanceType: 'شهري',
+        payRateKind: 'monthly',
+        payRate: '600.0000',
+        parameters: { salary: '600.0000', denominator_hours_per_day: 8 },
+        basicSeconds: hours(208),
+        actualSeconds: hours(208),
+        restEntitlementSeconds: hours(40),
+        restEntitlementRational: { gapSeconds: hours(40), workedSum: 26, availableSum: 26 },
+      }),
+    )
+    expect(basic4(perfect)).toBe('600.0000')
+  })
+})
+
 describe('pay-model witnesses — every corpus witness of spec.md §2.3 (gate.md:97, T06)', () => {
   for (const witness of WITNESSES) {
     it(`${witness.code} · ${witness.label}: ${witness.expected}`, () => {
@@ -218,4 +278,70 @@ describe('pay-model witnesses — every corpus witness of spec.md §2.3 (gate.md
       expect(basic4(lines), `${witness.arithmetic} (spec.md:419-428)`).toBe(witness.expected)
     })
   }
+})
+
+describe('premium witnesses — spec §2.4 through the evaluator (PD-383: the ot_rule denominators are ratios of the basic one)', () => {
+  const CTX = { actorId: 'p5-pmw', actorRole: 'system', realm: 'staff' as const, requestId: 'p5-pmw-premiums' }
+  const OT_MULTIPLIER = {
+    enabled: true, basic_denominator: '1.0000', premium_denominator: '1.0000', basic_hourly: '1.0000',
+    premium_flat_hourly: '1.7500', ot_base_includes_allowances: false, variant: 'multiplier', multiplier: '1.2500', base_override: null,
+  }
+  const OT_FLAT = { ...OT_MULTIPLIER, variant: 'flat_per_hour', premium_flat_hourly: '1.0000' }
+
+  function monthly600(overrides: Partial<PayModelEvaluationInput>): PayModelEvaluationInput {
+    return input({
+      templateCode: 'monthly', attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000',
+      parameters: { salary: '600.0000', denominator_hours_per_day: 8 },
+      basicSeconds: hours(208), restEntitlementSeconds: hours(40),
+      restEntitlementRational: { gapSeconds: hours(40), workedSum: 26, availableSum: 26 },
+      ...overrides,
+    })
+  }
+  const amountOf = (lines: readonly { lineType: string; hourClass: string | null; amount: string }[], lineType: string, hourClass?: string) =>
+    lines.find((l) => l.lineType === lineType && (hourClass === undefined || l.hourClass === hourClass))?.amount
+
+  it('10 h authorised OT on monthly 600 at ×1.25 = 600 ÷ 248 × 10 × 1.25 = 30.2419', async () => {
+    const { lines } = await createPayrollEvaluator().evaluate(
+      monthly600({ overtimeSeconds: hours(10), authorisedOvertimeSeconds: hours(10), actualSeconds: hours(218), otRuleParameters: OT_MULTIPLIER }),
+      CTX,
+    )
+    expect(amountOf(lines, 'overtime', 'overtime')).toBe('30.2419')
+    expect(amountOf(lines, 'basic')).toBe('600.0000')
+  })
+
+  it('flat 1 JD/h (GAS/JPMC daily): 10 h ⇒ 10.0000, and 4 h unauthorised is a zero informational line when the gate is on', async () => {
+    const { lines } = await createPayrollEvaluator().evaluate(
+      monthly600({ overtimeSeconds: hours(14), authorisedOvertimeSeconds: hours(10), unauthorisedOvertimeSeconds: hours(4), actualSeconds: hours(222), otRuleParameters: OT_FLAT, authorisationGateOff: false }),
+      CTX,
+    )
+    expect(amountOf(lines, 'overtime', 'overtime')).toBe('10.0000')
+    expect(amountOf(lines, 'overtime', 'unauthorised_overtime')).toBe('0.0000')
+  })
+
+  it('the gate off (PD-13) prices the unauthorised hours as authorised: 14 h × 1.00 = 14.0000, no informational line', async () => {
+    const { lines } = await createPayrollEvaluator().evaluate(
+      monthly600({ overtimeSeconds: hours(14), authorisedOvertimeSeconds: hours(10), unauthorisedOvertimeSeconds: hours(4), actualSeconds: hours(222), otRuleParameters: OT_FLAT, authorisationGateOff: true }),
+      CTX,
+    )
+    expect(amountOf(lines, 'overtime', 'overtime')).toBe('14.0000')
+    expect(lines.some((l) => l.hourClass === 'unauthorised_overtime')).toBe(false)
+  })
+
+  it('rest-day and holiday work price on the BASIC hourly × their multipliers: 8 h × 600/248 × 1.5 = 29.0322', async () => {
+    const { lines } = await createPayrollEvaluator().evaluate(
+      monthly600({ restDaySeconds: hours(8), holidaySeconds: hours(8), actualSeconds: hours(224), restDayMultiplier: '1.5000', phMultiplier: '1.5000', otRuleParameters: OT_MULTIPLIER }),
+      CTX,
+    )
+    expect(amountOf(lines, 'rest_day_work')).toBe('29.0322')
+    expect(amountOf(lines, 'holiday_work')).toBe('29.0322')
+  })
+
+  it('INV-16: a premium denominator ratio above the basic one (GAS 248 against 156) is refused', async () => {
+    await expect(
+      createPayrollEvaluator().evaluate(
+        monthly600({ overtimeSeconds: hours(1), authorisedOvertimeSeconds: hours(1), actualSeconds: hours(209), otRuleParameters: { ...OT_MULTIPLIER, basic_denominator: '156.0000', premium_denominator: '248.0000' } }),
+        CTX,
+      ),
+    ).rejects.toThrow(/INV-16/)
+  })
 })

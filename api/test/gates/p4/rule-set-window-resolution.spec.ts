@@ -39,6 +39,14 @@ import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture, seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { registerPayrollDryRunEvaluator } from '../../../src/money/payroll/index.js'
+
+// PD-362: this spec builds the flip's pay-impact evaluator directly
+// (`createPayImpactEvaluator()` → `createMonthlyEvaluator()`), and its pay-impact describe
+// runs before the app-booting one — register the payroll evaluator for the process.
+beforeAll(() => {
+  registerPayrollDryRunEvaluator()
+})
 
 /**
  * PD-351 · a system rule set governs every date in its half-open window

@@ -10,6 +10,10 @@ import {
   createRuleSetService,
   createSeedCohortSource,
 } from '../../src/kernel/rules/index.js'
+// PD-362: the seed runs OUTSIDE Nest, so it registers the payroll dry-run evaluator
+// itself — through the same exported function `PayrollRunModule` calls at boot. The
+// direction is seed → money (allowed); money → seed is not.
+import { registerPayrollDryRunEvaluator } from '../../src/money/payroll/index.js'
 import { seedId } from './ids.js'
 import { templateId } from './templates.js'
 import { buildRuleParameters } from './rule-parameters.js'
@@ -154,6 +158,9 @@ async function normalizeEffectiveWindow(): Promise<void> {
 }
 
 export async function seedSystemRuleSet(): Promise<void> {
+  // PD-362: `createMonthlyEvaluator()` reads the kernel registry, and no Nest module has
+  // booted in a seed process — register the payroll evaluator before the dry run below.
+  registerPayrollDryRunEvaluator()
   await insertDraftIfAbsent()
   const status = await ruleSetStatus(SYSTEM_RULE_SET_ID)
   if (status === 'active') {

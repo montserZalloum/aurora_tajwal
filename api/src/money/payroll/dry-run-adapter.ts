@@ -8,50 +8,38 @@ import {
   SCOPE_LEVELS,
   SCOPE_NAME_BY_LEVEL,
   conditionsOf,
-  truncate,
   type Condition,
   type DecimalValue,
+  type PayModelCode,
   type ResolutionTraceStep,
   type ScopeName,
   type TargetingSubject,
 } from '@tajwal/contracts'
 import type pg from 'pg'
-import { appPool } from '../../../platform/db/pool.js'
-import { currentTx } from '../../../platform/db/tx.js'
-import type { DryRunEvaluator, RuleRow } from '../index.js'
-import { createCompiler } from '../targeting/compiler.js'
+import { createTargetingCompiler, type DryRunEvaluator, type RuleRow } from '../../kernel/rules/index.js'
+import { appPool } from '../../platform/db/pool.js'
+import { currentTx } from '../../platform/db/tx.js'
+import type { WriteContext } from '../../platform/db/repository.js'
+import { createPayrollEvaluator } from './evaluator.js'
+import type { PayModelEvaluationInput } from './index.js'
 
 /**
- * The `pay_model.monthly` evaluator (spec §2.6, PRD §4.5) — the only template with
- * an implementation in phase 0.
+ * T06's `DryRunEvaluator` (PD-359, PD-362, PD-363): the phase-0 cohort form re-hosted on
+ * the SAME pay-model pricer the contract run uses.
  *
- *   salary ÷ (8 × calendar_days) × (basic + rest_entitlement + holiday_allowance)
+ * It resolves the set's `pay_model` candidates EXACTLY as the retired
+ * `kernel/rules/dry-run/monthly-evaluator.ts` did — the scope comparison in the trace's
+ * `from`, the ambiguity halt, the parameter merge over template defaults, and the
+ * weighted weekly completion ratio. That resolution semantics is phase 0's and the golden
+ * spec asserts it, so it is copied, not invented.
  *
- * THE FOURTH DECIMAL IS THE POINT. `600 ÷ 248 × (200 + 40 × 25/26)` is
- * 576.923076…, and the corpus TRUNCATES: 576.9230, never the rounded 576.9231 and
- * never the 576.9229 a screen-shaped entitlement (38.4615) would give. So the
- * whole amount is computed at full precision as ONE final division —
+ * What changes (PD-373): the trace carries NO `net_payable` step. The line's 4-dp
+ * truncation is `line_amount`, INV-6's first site; the second is the settlement's (T13).
  *
- *   salary × ((basic + holiday) × Σavailable + gap × Σworked) ÷ (8 × days × Σavailable)
- *
- * — and cut exactly twice through the single truncation function: the line at its
- * NUMERIC(18,4) scale, `net_payable` at 2 dp (INV-6, both call sites declared in
- * this file; the gate counts them). The single-division form is also what makes
- * perfect attendance exact: 600 × 6448 ÷ 6448 terminates at 600.0000, where a
- * truncated `salary ÷ 248` intermediate would return 599.9999 on every full month
- * of every employee forever (BR-7).
- *
- * Where the inputs come from in P0 (spec §2.6): `rest_proration` does not exist
- * until phase 5 and there is no `employment_contract` until phase 1, so the inputs
- * arrive as parameters on the winning `pay_model` rule. `calendar_days` is the one
- * exception: it is COMPUTED from the period, never accepted as an input — a month
- * that does not exist is how the PRD's own v1.0 worked example was wrong (v1.1
- * correction (a)).
- *
- * Resolution mirrors resolver.ts (PRD §4.2) but is scoped to ONE rule set rather
- * than to the set active on a date: the dry run evaluates a draft, and a draft is
- * never active. Ordering, the ambiguity halt, the scope comparison in `from`, and
- * the merge of rule parameters over template defaults are deliberately identical.
+ * The money reproduces the phase-0 numbers exactly (576.9230 / 600.0000) because the
+ * cohort's weighted rest entitlement is passed to the pricer EXACTLY (as a decimal string
+ * of seconds) — computing the displayed 38.4615 and multiplying it back would give the
+ * third number 576.9229, which is the defect PRD §4.5 v1.1 (c) names.
  */
 
 /** The request's transaction when there is one (tx.ts), the app pool otherwise. */
@@ -82,10 +70,6 @@ type CandidateRow = {
   parameter_schema: Record<string, unknown>
 }
 
-/**
- * The set's live `pay_model` rules in resolution order (scope, priority; id only to
- * keep the listing deterministic — ties HALT before it selects anything).
- */
 async function loadCandidates(ruleSetId: string): Promise<Candidate[]> {
   const { rows } = await queryable().query<CandidateRow>(
     `SELECT r.id, r.rule_set_id, r.kind, r.targeting, r.priority, r.scope_level,
@@ -120,26 +104,20 @@ async function loadCandidates(ruleSetId: string): Promise<Candidate[]> {
   }))
 }
 
-// ------------------------------------------------------- resolution, as resolver.ts
-//
-// These four helpers are verbatim the semantics of resolver.ts, duplicated because
-// that file resolves over the active set by date and this one resolves over a named
-// set by id. If the two ever disagree, the dry run lies about what activation does.
-
 /** Guardrail 1: the rule's parameters over its OWN template version's defaults. */
 function mergedParameters(winner: Candidate): Record<string, unknown> {
-  const schema = winner.parameterSchema as {
-    properties?: Record<string, { default?: unknown }>
-  }
+  const schema = winner.parameterSchema as { properties?: Record<string, { default?: unknown }> }
   const defaults = Object.fromEntries(
     Object.entries(schema.properties ?? {})
-      .filter(([, definition]) => definition !== null && typeof definition === 'object' && 'default' in definition)
+      .filter(
+        ([, definition]) =>
+          definition !== null && typeof definition === 'object' && 'default' in definition,
+      )
       .map(([name, definition]) => [name, definition.default]),
   )
   return { ...defaults, ...winner.parameters }
 }
 
-/** The subject's attribute at a scope level — what actually matched, per subject. */
 function subjectValueAt(scope: ScopeName, subject: TargetingSubject): string | undefined {
   switch (scope) {
     case 'client':
@@ -168,7 +146,6 @@ function renderValue(value: Condition['value']): string {
   return String(value)
 }
 
-/** The value the rule itself declares at its scope level (fallback when the subject has none). */
 function ruleValueAt(rule: Candidate): string | undefined {
   const condition = conditionsOf(rule.targeting).find(
     (c) => ATTR_SCOPE_LEVEL[c.attr] === rule.scopeLevel,
@@ -176,7 +153,6 @@ function ruleValueAt(rule: Candidate): string | undefined {
   return condition ? renderValue(condition.value) : undefined
 }
 
-/** One side of the comparison: `scope=site(Maint)`; the system scope is bare (PRD §4.5). */
 function scopeRef(rule: Candidate, subject: TargetingSubject): string {
   if (rule.scopeLevel === SCOPE_LEVELS.system) return 'scope=system'
   const scope = SCOPE_NAME_BY_LEVEL[rule.scopeLevel]
@@ -184,14 +160,8 @@ function scopeRef(rule: Candidate, subject: TargetingSubject): string {
   return value === undefined ? `scope=${scope}` : `scope=${scope}(${value})`
 }
 
-// ------------------------------------------------------------- parameter reading
-
 const PERIOD_FORMAT = /^(\d{4})-(\d{2})$/
 
-/**
- * Days in the period's month. COMPUTED, never an input (PRD §4.5 v1.1 (a)); a plain
- * count of days — no amount or duration touches a float here.
- */
 function calendarDaysOf(period: string): number {
   const match = PERIOD_FORMAT.exec(period)
   const month = match ? Number(match[2]) : Number.NaN
@@ -201,10 +171,6 @@ function calendarDaysOf(period: string): number {
   return new Date(Date.UTC(Number(match[1]), month, 0)).getUTCDate()
 }
 
-/**
- * An exact decimal parameter: strings pass the Money.of exactness gate (more than
- * four decimals is a caller bug, not a rounding event); integers are exact counts.
- */
 function decimalParam(value: unknown, name: string): DecimalValue {
   if (typeof value === 'string') return Money.of(value).value
   if (typeof value === 'number' && Number.isInteger(value)) return new Dec(value)
@@ -213,7 +179,6 @@ function decimalParam(value: unknown, name: string): DecimalValue {
   )
 }
 
-/** A count parameter: days, hours-per-day, qualifying days. */
 function countParam(value: unknown, name: string): number {
   if (typeof value === 'number' && Number.isInteger(value)) return value
   if (typeof value === 'string' && /^-?\d+$/.test(value)) return Number(value)
@@ -240,13 +205,6 @@ function weeksParam(value: unknown): Week[] {
   })
 }
 
-// --------------------------------------------------------------- display forms
-
-/**
- * A parameter value at its stated 4-dp scale. EXACT, not a truncation: everything
- * here entered through the Money.of gate at ≤ 4 decimals, so padding is all that is
- * ever needed and a fifth decimal throws instead of being quietly cut.
- */
 function stated4(dec: DecimalValue): string {
   const rendered = dec.toString()
   const dot = rendered.indexOf('.')
@@ -258,12 +216,7 @@ function stated4(dec: DecimalValue): string {
   return `${int}.${frac.padEnd(4, '0')}`
 }
 
-/**
- * The rest entitlement AS THE SCREEN SHOWS IT: hours, truncated toward zero at four
- * decimals. This is display formatting of a duration, not a declared money
- * truncation — the line is computed from the full-precision ratio regardless, which
- * is exactly why 576.9230 and not 576.9229 (PRD §4.5 formula note).
- */
+/** Display formatting of a duration (not a declared money truncation). */
 function hoursForScreen(dec: DecimalValue): string {
   const rendered = dec.toDecimalPlaces(4, Decimal.ROUND_DOWN).toString()
   const dot = rendered.indexOf('.')
@@ -272,17 +225,25 @@ function hoursForScreen(dec: DecimalValue): string {
   return `${int}.${frac.padEnd(4, '0')}`
 }
 
-/** The formula expression renders operands minimally: `600`, not `600.0000` (PRD §4.5). */
 function minimal(dec: DecimalValue): string {
   return dec.toString()
 }
 
-// ------------------------------------------------------------------ the evaluator
+/** An exact decimal count of seconds as a JS number; counts are far below 2^53. */
+function secondsCount(seconds: DecimalValue): number {
+  return Number(seconds.toString())
+}
 
-export function createMonthlyPayEvaluator(): DryRunEvaluator {
-  const compiler = createCompiler()
-  // A dry run evaluates ONE set against the whole population; the set's rules do
-  // not change between subjects, so candidates load once per evaluator instance.
+const DRY_RUN_CTX: WriteContext = {
+  actorId: 'dry-run',
+  actorRole: 'system',
+  realm: 'staff',
+  requestId: 'dry-run-evaluator',
+}
+
+export function createPayrollDryRunEvaluator(): DryRunEvaluator {
+  const compiler = createTargetingCompiler()
+  const evaluator = createPayrollEvaluator()
   const candidatesBySet = new Map<string, Promise<Candidate[]>>()
   const candidatesOf = (ruleSetId: string): Promise<Candidate[]> => {
     let candidates = candidatesBySet.get(ruleSetId)
@@ -317,7 +278,6 @@ export function createMonthlyPayEvaluator(): DryRunEvaluator {
         })
       }
 
-      // spec §2.3: `from` names WHICH SCOPE won and why — the comparison.
       const from = runnerUp
         ? `${scopeRef(winner, subject)} > ${scopeRef(runnerUp, subject)}`
         : scopeRef(winner, subject)
@@ -341,37 +301,30 @@ export function createMonthlyPayEvaluator(): DryRunEvaluator {
       const parameters = mergedParameters(winner)
       const calendarDays = calendarDaysOf(period)
 
-      // A switched-off template resolves but pays nothing; the trace says why
-      // rather than computing a number the author turned off.
       if (parameters.enabled === false) {
         const zero = Money.zero()
-        const steps: ResolutionTraceStep[] = [
-          payModelStep,
-          {
-            kind: 'formula',
-            label: 'formula',
-            expr: 'disabled (enabled = false)',
-            value: zero.toString(),
-            from: 'the winning rule is switched off (enabled = false)',
-            unit: 'money',
-          },
-          {
-            kind: 'rounding',
-            label: 'line_amount',
-            value: zero.toString(),
-            from: 'nothing to truncate — the template is disabled',
-            unit: 'money',
-          },
-          {
-            kind: 'rounding',
-            label: 'net_payable',
-            value: Money.zero(2).toString(),
-            from: 'nothing to truncate — the template is disabled',
-            unit: 'money',
-          },
-          overrideStep,
-        ]
-        return { amount: zero, steps }
+        return {
+          amount: zero,
+          steps: [
+            payModelStep,
+            {
+              kind: 'formula',
+              label: 'formula',
+              expr: 'disabled (enabled = false)',
+              value: zero.toString(),
+              from: 'the winning rule is switched off (enabled = false)',
+              unit: 'money',
+            },
+            {
+              kind: 'rounding',
+              label: 'line_amount',
+              value: zero.toString(),
+              from: 'nothing to truncate — the template is disabled',
+              unit: 'money',
+            },
+            overrideStep,
+          ],
+        }
       }
 
       const salary = decimalParam(parameters.salary, 'salary')
@@ -381,9 +334,6 @@ export function createMonthlyPayEvaluator(): DryRunEvaluator {
         throw new RangeError('pay_model.monthly: denominator_hours_per_day × calendar_days is zero')
       }
 
-      // The §2.6 inputs are parameters in P0 (phase 5's rest_proration computes
-      // them). Absent inputs mean a month fully worked: basic = the full
-      // denominator, no gap, no proration — the salary, exactly.
       const employedDays =
         parameters.employed_days === undefined
           ? calendarDays
@@ -410,10 +360,6 @@ export function createMonthlyPayEvaluator(): DryRunEvaluator {
           : countParam(parameters.min_qualifying_days, 'min_qualifying_days')
       const weeks = weeksParam(parameters.weeks)
 
-      // BR-6a: the gap between the month's full hours and the PH-INCLUSIVE roster
-      // (NOT المطلوب — INV-22), prorated by the weeks the employee actually worked,
-      // weighted by available days so an absence costs the same wherever it falls
-      // (PRD §4.5 v1.1 correction (b)).
       const gap = Dec.max(new Dec(0), denominator.sub(rosterHours))
       let workedSum = 0
       let availableSum = 0
@@ -430,25 +376,54 @@ export function createMonthlyPayEvaluator(): DryRunEvaluator {
         ? new Dec(workedSum).div(availableSum).toDecimalPlaces(6, Decimal.ROUND_DOWN).toString()
         : '0'
 
-      // One division, at full precision, so the line is the exact value cut once —
-      // and perfect attendance (basic + rest + holiday = 8 × days) terminates at
-      // the salary exactly (BR-7).
-      const basicPlusHoliday = basicHours.add(holidayAllowance)
-      const amount = prorated
-        ? salary
-            .mul(basicPlusHoliday.mul(availableSum).add(gap.mul(workedSum)))
-            .div(denominator.mul(availableSum))
-        : salary.mul(basicPlusHoliday).div(denominator)
+      const basicSeconds = secondsCount(basicHours.mul(3600))
+      const input: PayModelEvaluationInput = {
+        employmentContractId: `rule:${winner.id}`,
+        personId: subject.person_id ?? 'cohort',
+        periodRef: period,
+        calendarDays,
+        employedDays,
+        attendanceType: 'شهري',
+        payRateKind: 'monthly',
+        payRate: String(parameters.salary),
+        personalDailyRate: null,
+        basicSeconds,
+        authorisedOvertimeSeconds: 0,
+        unauthorisedOvertimeSeconds: 0,
+        restDaySeconds: 0,
+        holidaySeconds: 0,
+        phAllowanceSeconds: 0,
+        requiredSeconds: 0,
+        rosterSeconds: secondsCount(rosterHours.mul(3600)),
+        restEntitlementSeconds: secondsCount(restEntitlement.mul(3600)),
+        holidayAllowanceSeconds: secondsCount(holidayAllowance.mul(3600)),
+        // PD-380: the rational form the monthly pricer folds into its one division.
+        restEntitlementRational: prorated
+          ? { gapSeconds: secondsCount(gap.mul(3600)), workedSum, availableSum }
+          : null,
+        templateCode: winner.templateCode as PayModelCode,
+        parameters,
+        ruleId: winner.id,
+        ruleSetId,
+        ruleSetVersion: winner.ruleSetVersion,
+        otRuleParameters: null,
+        restDayMultiplier: null,
+        phMultiplier: null,
+        authorisationGateOff: false,
+        overtimeSeconds: 0,
+        actualSeconds: basicSeconds,
+        fingerprintExempt: false,
+        resolutionFrom: from,
+        restEntitlementDetail: null,
+      }
 
-      // INV-6: the two declared truncations, both stated as trace steps. The gate
-      // in monthly-golden-576-9230.spec.ts counts these two call sites as the only
-      // ones in api/src — do not add a third; declare it in the gate first.
-      const line = truncate(amount, 4)
-      const net = truncate(line, 2)
+      const { lines } = await evaluator.evaluate(input, DRY_RUN_CTX)
+      const basicLine = lines.find((entry) => entry.lineType === 'basic')
+      const lineAmount = basicLine?.amount ?? '0.0000'
+      const amount = Money.of(lineAmount, 4)
 
       // P0 provenance: the winning rule carries the inputs (phase 1: the contract).
       const source = `rule ${winner.id} parameters`
-
       const restTerm = prorated ? `${minimal(gap)} × ${workedSum}/${availableSum}` : '0'
       const expr =
         `${minimal(salary)} ÷ (${hoursPerDay} × ${calendarDays}) × ` +
@@ -505,7 +480,7 @@ export function createMonthlyPayEvaluator(): DryRunEvaluator {
           kind: 'formula',
           label: 'formula',
           expr,
-          value: line.toString(),
+          value: lineAmount,
           from:
             'pay_model.monthly (spec §2.6): computed at full precision from the ratio, ' +
             'not from the displayed 38.4615 — the line is cut once, at the end',
@@ -514,20 +489,14 @@ export function createMonthlyPayEvaluator(): DryRunEvaluator {
         {
           kind: 'rounding',
           label: 'line_amount',
-          value: line.toString(),
+          value: lineAmount,
           from: 'INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding',
-          unit: 'money',
-        },
-        {
-          kind: 'rounding',
-          label: 'net_payable',
-          value: net.toString(),
-          from: 'INV-6: net_payable truncates to 2 dp — toward zero, never rounding',
           unit: 'money',
         },
         overrideStep,
       ]
-      return { amount: line, steps }
+
+      return { amount, steps }
     },
   }
 }

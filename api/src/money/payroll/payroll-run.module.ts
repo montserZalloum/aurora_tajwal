@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common'
+import { registerPayrollDryRunEvaluator } from './pay-model.factories.js'
 
 /**
  * P5-T05 — the payroll run HTTP surface (`money/payroll`).
@@ -17,6 +18,16 @@ import { Module } from '@nestjs/common'
  * phase-3/4 lane module is (`ORCHESTRATION.md` §2.3): `app.module.ts` is the one file
  * every lane would otherwise edit. The lane owns only this module's own `controllers`
  * array and the files it imports.
+ *
+ * PD-362 — AT BOOT, ONCE PER PROCESS, this module registers the payroll dry-run evaluator
+ * on the kernel's seam. The kernel declares `dryRunEvaluatorRegistry` and never imports
+ * money; the money module registers its evaluator here (the P4-FIX-12b pattern). The registry
+ * is keyed by consumer name, so the second `AppModule` construction `createTestApp()`
+ * performs per spec file REPLACES this registration rather than stacking a duplicate.
  */
 @Module({})
-export class PayrollRunModule {}
+export class PayrollRunModule {
+  constructor() {
+    registerPayrollDryRunEvaluator()
+  }
+}

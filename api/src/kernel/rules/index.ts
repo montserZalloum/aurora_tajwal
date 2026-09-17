@@ -343,6 +343,14 @@ export {
 } from './dry-run.factories.js'
 
 /**
+ * PD-362 — the dry-run evaluator registry. The kernel declares the seam;
+ * `money/payroll` registers its evaluator at boot (or the seed, through
+ * `registerPayrollDryRunEvaluator()`), so the kernel never imports money.
+ */
+export { dryRunEvaluatorRegistry } from './dry-run-evaluator-registry.js'
+export type { DryRunEvaluatorFactory } from './dry-run-evaluator-registry.js'
+
+/**
  * P4-FIX-12b — the activation hook point (spec §2.9). The kernel declares it; the
  * classification module registers its consumer at boot; `activate()` runs it inside the
  * activation's transaction and reports the run ids it returns.

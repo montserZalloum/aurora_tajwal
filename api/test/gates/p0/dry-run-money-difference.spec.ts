@@ -1,12 +1,13 @@
 import { Money, NOT_IMPLEMENTED_TEMPLATE, SCOPE_LEVELS, type RuleKind } from '@tajwal/contracts'
 import { EMPLOYEES } from '@tajwal/seed-data'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   createDryRunner,
   createMonthlyEvaluator,
   createSeedCohortSource,
   type DryRunReport,
 } from '../../../src/kernel/rules/index.js'
+import { registerPayrollDryRunEvaluator } from '../../../src/money/payroll/index.js'
 import {
   activateSeededRuleSet,
   fixtureId,
@@ -15,6 +16,12 @@ import {
   target,
 } from '../../fixtures/p0/index.js'
 import { ownerPool } from '../../setup.js'
+
+// PD-362: `createMonthlyEvaluator()` reads the kernel's registry; this spec never boots
+// `AppModule`, so it registers the payroll evaluator itself.
+beforeAll(() => {
+  registerPayrollDryRunEvaluator()
+})
 
 /**
  * Phase-0 exit gate — "a dry run reports a per-employee money difference"

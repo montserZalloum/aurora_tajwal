@@ -276,6 +276,18 @@ export type PayModelEvaluationInput = {
   /** T07's outputs, handed in by the run. */
   restEntitlementSeconds: number
   holidayAllowanceSeconds: number
+  /**
+   * THE ENTITLEMENT AS A RATIONAL (PD-380). `entitled = gapSeconds × workedSum ÷ availableSum`
+   * is what BR-6a says, and the monthly pricer must fold that division into its ONE final
+   * division — `salary × ((basic + holiday) × available + gap × worked) ÷ (nominal × days ×
+   * 3600 × available)` — because a decimal entitlement truncated at 40 significant digits
+   * is LOW by 1e-38, and a product that is exactly a 4-dp figure (520 × (200 + 40 × 25/26)
+   * ÷ 248 = 500.0000) then truncates to 499.9999. The phase-0 evaluator had the single
+   * division for exactly this reason (BR-7); the integer `restEntitlementSeconds` above is
+   * the STORED figure (0505), never the pricer's input. `null` = no proration (ratio 1 or no
+   * entitlement): the pricer reads `restEntitlementSeconds` as an exact integer.
+   */
+  restEntitlementRational: { gapSeconds: number; workedSum: number; availableSum: number } | null
   /** The resolved `pay_model`: code, merged parameters, and the winning rule. */
   templateCode: PayModelCode
   parameters: Record<string, unknown>
@@ -301,9 +313,9 @@ export type PayModelEvaluationInput = {
   restEntitlementDetail: Record<string, unknown> | null
 }
 
-/** T06 — what `PayrollEvaluator.evaluate` returns: the lines (pre-truncation) and the §4.5 trace. */
+/** T06 — what `PayrollEvaluator.evaluate` returns: the built lines and the §4.5 trace. */
 export type EvaluatedContract = {
-  lines: EvaluatedLine[]
+  lines: PayslipLine[]
   trace: ResolutionTraceStep[]
 }
 
@@ -318,6 +330,12 @@ export type EvaluatedLine = {
   ruleId: string | null
   sequence: number
 }
+
+/**
+ * T06 — the same line through the line builder: `amount` is `exactAmount` cut to 4 dp
+ * by INV-6's first and only site in this module (migration 0504's CHECK).
+ */
+export type PayslipLine = EvaluatedLine & { amount: string }
 
 /** T06 — the pay-model evaluator that replaces phase 0's `MonthlyEvaluator`. */
 export interface PayrollEvaluator {
@@ -386,7 +404,10 @@ export type RestEntitlementResult = {
   prorationKind: 'weekly' | 'monthly' | 'none'
   /** A decimal string, ≤ 12 dp, in [0, 1]. */
   completionRatio: string
+  /** The STORED integer figure (0505) — never the pricer's input (PD-380). */
   entitledSeconds: number
+  /** The entitlement as `gapSeconds × workedSum ÷ availableSum` for the pricer's one division (PD-380); null when nothing prorates. */
+  entitledRational: { gapSeconds: number; workedSum: number; availableSum: number } | null
   minQualifyingDays: number
   weeks: Array<{ worked: number; available: number }>
   /** `roster_exceeds_nominal` (halt) or `negative_rest_gap` (queue, does not halt) — the run raises them. */

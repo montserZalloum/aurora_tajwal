@@ -9,8 +9,9 @@ import {
   type TargetingSubject,
   type TraceStepKind,
 } from '@tajwal/contracts'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createMonthlyEvaluator } from '../../../src/kernel/rules/index.js'
+import { registerPayrollDryRunEvaluator } from '../../../src/money/payroll/index.js'
 import {
   activateSeededRuleSet,
   fixtureId,
@@ -18,6 +19,13 @@ import {
   seedTemplates,
   target,
 } from '../../fixtures/p0/index.js'
+
+// PD-362: `createMonthlyEvaluator()` reads the kernel's registry. This spec never boots
+// `AppModule`, so it registers the payroll evaluator itself — one line, the same function
+// `PayrollRunModule`'s constructor calls at boot.
+beforeAll(() => {
+  registerPayrollDryRunEvaluator()
+})
 
 /**
  * Phase-0 exit gate — gate.md §2, row `monthly-golden-576-9230.spec.ts`:
@@ -128,13 +136,13 @@ const PERFECT_INPUTS = {
 }
 
 /**
- * PRD §4.5's steps, in order.
+ * PRD §4.5's steps, in order — as PD-373 corrected them.
  *
- * One deviation, and it is deliberate: the PRD packs both truncations into a single
- * `{kind: "rounding", line_amount, net_payable}` object, but `ResolutionTraceStep`
- * carries one `value` per step. INV-6 requires BOTH truncation points to be stated,
- * so they are two steps — which also means each can be asserted on its own, and a
- * trace that quietly dropped the second one fails here rather than in a settlement.
+ * PD-373: the dry-run/payroll trace carries NO `net_payable` step. Spec §1.2 v1.1 removed
+ * `net_payable` from the payslip; the second truncation is the SETTLEMENT's (T13, INV-6
+ * site 2), not a dry-run figure's. The one `rounding` step is `line_amount`, at the
+ * line's NUMERIC(18,4) scale — so the PRD's single `{rounding, line_amount, net_payable}`
+ * object becomes one step here, and the test that earlier asserted two now asserts one.
  */
 const PRD_STEP_KINDS: readonly TraceStepKind[] = [
   'pay_model',
@@ -146,8 +154,7 @@ const PRD_STEP_KINDS: readonly TraceStepKind[] = [
   'input', // holiday_allowance
   'input', // authorised_overtime_hours
   'formula',
-  'rounding', // line_amount, 4 dp
-  'rounding', // net_payable, 2 dp
+  'rounding', // line_amount, 4 dp (PD-373 — net_payable is the settlement's)
   'override',
 ]
 
@@ -247,17 +254,14 @@ describe('phase-0 gate · pay_model.monthly, the PRD §4.5 golden case', () => {
     expect(amount.toJSON(), 'money crosses the wire as a string').toBe(LINE_AMOUNT)
   })
 
-  it('nets 576.92 — the second truncation, stated separately', async () => {
-    // INV-6: two truncations, both declared. The line truncates to 4 dp, net_payable
-    // to 2 dp. Leaving the second unstated is how a rounding creeps back in
-    // (PRD §4.5 v1.1 correction (c)).
+  it('nets 576.92 — the settlement-side truncation, no longer a trace step', async () => {
+    // PD-373: spec §1.2 v1.1 removed `net_payable` from the payslip, so the dry-run trace
+    // carries NO `net_payable` step; the 2-dp truncation is the SETTLEMENT's (T13, INV-6
+    // site 2). The arithmetic stays here, on the returned amount only — `truncate(amount, 2)`
+    // is a TEST call site, never an api/src one.
     const evaluator = createMonthlyEvaluator()
-    const { amount, steps } = await evaluator.evaluate(seeded.setId, subject(PERSON_GOLDEN), PERIOD)
+    const { amount } = await evaluator.evaluate(seeded.setId, subject(PERSON_GOLDEN), PERIOD)
 
-    const net = stepOf(steps, 'rounding', 'net_payable')
-    expect(net.value).toBe(NET_PAYABLE)
-    // …and the trace's net agrees with truncating the stored line, so the two
-    // numbers on the payslip cannot drift apart.
     expect(truncate(amount, 2).toString()).toBe(NET_PAYABLE)
   })
 
@@ -287,7 +291,8 @@ describe('phase-0 gate · pay_model.monthly, the PRD §4.5 golden case', () => {
 
     expect(amount.toString()).toBe(PERFECT_ATTENDANCE)
     expect(stepOf(steps, 'rounding', 'line_amount').value).toBe(PERFECT_ATTENDANCE)
-    expect(stepOf(steps, 'rounding', 'net_payable').value).toBe('600.00')
+    // PD-373: the 2-dp figure is the settlement's; here it is the test's own arithmetic.
+    expect(truncate(amount, 2).toString()).toBe('600.00')
     // The person-scope rule is what carried these inputs; the trace must say so.
     expect(stepOf(steps, 'pay_model').ruleId).toBe(seeded.personRuleId)
   })
@@ -388,18 +393,18 @@ describe('phase-0 gate · the golden trace is the PRD §4.5 trace', () => {
     expect(formula.unit).toBe('money')
   })
 
-  it('states both truncations, in order, and that no override applied', async () => {
+  it('states the ONE line truncation, followed by the override step (PD-373)', async () => {
+    // PD-373: the trace's single `rounding` step is `line_amount`. Spec §1.2 v1.1 moved
+    // `net_payable` to the settlement (T13), so a `net_payable` step here is a dry-run
+    // figure nobody pays — the PRD §4.5 v1.1 correction (c) stated both; PD-373 states one.
     const evaluator = createMonthlyEvaluator()
     const { steps } = await evaluator.evaluate(seeded.setId, subject(PERSON_GOLDEN), PERIOD)
 
     const rounding = steps.filter((step) => step.kind === 'rounding')
-    expect(rounding).toHaveLength(2)
+    expect(rounding).toHaveLength(1)
     expect(rounding[0]?.label).toBe('line_amount')
     expect(rounding[0]?.value).toBe(LINE_AMOUNT)
     expect(rounding[0]?.unit).toBe('money')
-    expect(rounding[1]?.label).toBe('net_payable')
-    expect(rounding[1]?.value).toBe(NET_PAYABLE)
-    expect(rounding[1]?.unit).toBe('money')
 
     // The PRD's last step is `{kind: "override", applied: false}`. An absent override
     // step is indistinguishable from a trace that never looked for one, so the step
@@ -418,11 +423,16 @@ describe('phase-0 gate · the golden trace is the PRD §4.5 trace', () => {
 // ------------------------------------------------------- INV-6 · truncation points
 //
 // `truncate()` is the single truncation function, and every call site is a DECLARED
-// truncation point in the money model (packages/contracts/src/money.ts). Phase 0 has
-// exactly two: the line amount at 4 dp and net_payable at 2 dp — the two §2.6 states.
-// Phase 5 adds its own and phase 7 adds billing's; each arrives with a gate row that
-// extends this list. The list is the argument: a truncation nobody wrote down is a
-// rounding policy that lives wherever a value happened to be parsed.
+// truncation point in the money model (packages/contracts/src/money.ts). Phase 5 retires
+// phase 0's two dry-run sites (PD-362) and declares its own two (PD-355/PD-362):
+//   · T06 — `payslip_line.amount = truncate(exact_amount, 4)` in `src/money/payroll/`;
+//   · T13 — `settlement.net_payable = truncate(net, 2)` in `src/money/disbursement/`.
+//
+// This is the PHASE-0 gate, and it must stay green NOW and after T13 — so it asserts the
+// SET of sites is a subset of the two declared, and that `src/money/payroll` has exactly
+// one call. Today `disbursement` has none (T13 has not landed), so the total is one; after
+// T13 it is two. The EXACT final count is asserted by `invariants/inv-06.spec.ts`, which
+// deliberately stays red until T13 lands its second call.
 //
 // Note what is NOT on it. The trace displays the rest entitlement as 38.4615, but
 // that is hours formatted for a screen; `truncate()` returns Money and using it on a
@@ -433,14 +443,14 @@ const API_SRC = fileURLToPath(new URL('../../../src', import.meta.url))
 
 const DECLARED_TRUNCATIONS = [
   {
-    site: 'src/kernel/rules/dry-run/',
+    site: 'src/money/payroll/',
     scale: 4,
-    why: 'payslip_line.amount — the line, spec §2.6 (P0-T13 MonthlyEvaluator)',
+    why: 'payslip_line.amount — truncate(exact_amount, 4); T06 line builder (0504)',
   },
   {
-    site: 'src/kernel/rules/dry-run/',
+    site: 'src/money/disbursement/',
     scale: 2,
-    why: 'settlement.net_payable — the second truncation, INV-6',
+    why: 'settlement.net_payable — truncate(net, 2); T13 settle() (0510)',
   },
 ] as const
 
@@ -461,7 +471,7 @@ function code(source: string): string {
 }
 
 describe('phase-0 gate · INV-6 truncation points', () => {
-  it('calls truncate() only at the declared call sites, and only twice', async () => {
+  it('calls truncate() only at the declared sites — one today, two after T13', async () => {
     const files = await typescriptFilesUnder(API_SRC)
     const callSites: Array<{ file: string; calls: number }> = []
     for (const file of files) {
@@ -478,12 +488,21 @@ describe('phase-0 gate · INV-6 truncation points', () => {
       `truncate() may only be called at a declared truncation point: ${[...allowed].join(', ')}`,
     ).toEqual([])
 
+    // T06's site exists and is exactly one call (the line builder); T13's is zero until it
+    // lands. The SET is bounded by the declared list; the exact count is inv-06's job.
+    const payrollCalls = callSites
+      .filter((site) => site.file.startsWith('src/money/payroll/'))
+      .reduce((sum, site) => sum + site.calls, 0)
+    expect(payrollCalls, 'src/money/payroll has exactly one truncate() call (T06)').toBe(1)
+
     const total = callSites.reduce((sum, site) => sum + site.calls, 0)
     expect(
       total,
-      `INV-6 declares ${DECLARED_TRUNCATIONS.length} truncations in phase 0 (${DECLARED_TRUNCATIONS.map(
+      `INV-6 declares ${DECLARED_TRUNCATIONS.length} truncation points (${DECLARED_TRUNCATIONS.map(
         (point) => `${point.scale} dp: ${point.why}`,
-      ).join('; ')}). A new one needs a gate row, not a merge.`,
-    ).toBe(DECLARED_TRUNCATIONS.length)
+      ).join('; ')}); T06's is live and T13's is not yet landed, so the total is 1 today ` +
+        'and will be 2 after T13. A new site needs a gate row, not a merge.',
+    ).toBeGreaterThanOrEqual(1)
+    expect(total, 'no more than the two declared phase-5 sites may exist').toBeLessThanOrEqual(2)
   })
 })
