@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useDepartmentsOfSites, useSites } from '../../api/org'
 import {
   Lock, LockOpen, ShieldAlert, CheckCircle2, Send, History, Archive,
   AlertTriangle, ListChecks,
@@ -147,6 +148,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const matrixBlocking = selectedRow?.blocking ?? []
 
+  // P5-FIX-11: the picker names every site's departments (the catalogue per site).
+  const sitesQuery = useSites()
+  const departments = useDepartmentsOfSites((sitesQuery.data?.rows ?? []).map((site) => site.id))
+  const departmentName = new Map([...departments.byId.values()].map((d) => [d.id, d.name_ar]))
+
   return (
     <Page
       screen={screen}
@@ -159,7 +165,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           >
             {periods.map((row) => (
               <option key={periodKey(row)} value={periodKey(row)}>
-                {row.department_id} — {row.year_month}
+                {departmentName.get(row.department_id) ?? row.department_id} — {row.year_month}
               </option>
             ))}
           </ControlSelect>
