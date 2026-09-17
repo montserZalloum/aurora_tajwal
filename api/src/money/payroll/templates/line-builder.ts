@@ -11,9 +11,19 @@ import type { EvaluatedLine, PayslipLine } from '../index.js'
  * corpus cuts, and matching it is what keeps the parallel run's difference bucket (d)
  * empty.
  */
+/**
+ * The storage scale of `exact_amount` (`NUMERIC(40,20)`, 0504). A value beyond 20 dp is
+ * CUT to the scale toward zero here — never rounded by the database on insert, whose
+ * half-up carry could reach the 4th place and break the CHECK (`43.137499999…9996`
+ * stored as `43.1375` beside an `amount` of `43.1374` — the corpus harness found it).
+ * The cut keeps INV-6's direction; the 4-dp `amount` is then the declared site's.
+ */
+const EXACT_SCALE = 20
+
 export function toPayslipLine(evaluated: EvaluatedLine): PayslipLine {
-  const amount = truncate(new Dec(evaluated.exactAmount), 4)
-  return { ...evaluated, amount: amount.toString() }
+  const exact = new Dec(evaluated.exactAmount).toDecimalPlaces(EXACT_SCALE, Dec.ROUND_DOWN)
+  const amount = truncate(exact, 4)
+  return { ...evaluated, exactAmount: exact.toString(), amount: amount.toString() }
 }
 
 /** Every line through the builder, `sequence` assigned in line order. */

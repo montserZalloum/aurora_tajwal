@@ -248,9 +248,18 @@ function reprice(
         : new Dec(line.exact_amount).div(line.quantity_seconds)
     return { exact: unit.mul(newSeconds).toString(), quantitySeconds: newSeconds, quantity: null }
   }
+  // A money-only line (ss_employee, income_tax, a fixed allowance — no quantity, no unit
+  // rate): the applied value IS the new exact amount (the corpus harness's manual cells).
+  if (line.quantity === null && line.unit_rate === null) {
+    return { exact: new Dec(appliedValue).toString(), quantitySeconds: null, quantity: null }
+  }
   const oldQuantity = new Dec(line.quantity ?? '0')
   const unit =
-    line.unit_rate !== null ? new Dec(line.unit_rate) : new Dec(line.exact_amount).div(oldQuantity)
+    line.unit_rate !== null
+      ? new Dec(line.unit_rate)
+      : oldQuantity.isZero()
+        ? new Dec(0)
+        : new Dec(line.exact_amount).div(oldQuantity)
   return { exact: unit.mul(appliedValue).toString(), quantitySeconds: null, quantity: appliedValue }
 }
 
