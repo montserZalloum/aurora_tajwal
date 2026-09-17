@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { seedAll } from '../../../db/seed/index.js'
 import { seedId } from '../../../db/seed/ids.js'
-import { WITNESS_KEYS, witnessPersonId } from '../../../db/seed/p1/witnesses.js'
+import { WITNESS_KEYS, witnessContractId, witnessPersonId } from '../../../db/seed/p1/witnesses.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -348,7 +348,22 @@ describe('P4 · the dev seed carries the historical May/July gate witnesses', ()
     ).toEqual(before)
   })
 
-  it('the seed pre-inserts NO Phase-4 classification outcomes', async () => {
+  it('the seed pre-inserts NO Phase-4 classification outcomes FOR THE WITNESSES', async () => {
+    // P5-T30a: the phase-5 walk DEV SEED legitimately classifies its own walk cohorts (a
+    // seeded two-contract person's primary department must HAVE been run for gate.md §3
+    // item 3, and the operator's P-2 run needs grids). Those outcomes are not this case's
+    // subject. What this case still guarantees — and what the P4-T14 repair was about — is
+    // that the HISTORICAL WITNESSES (May Cementra A2, July JPMC A4) carry NO pre-inserted
+    // classification, so the operator's own May/July run is still the thing that produces
+    // their outcomes. The assertion is scoped to those subjects, not deleted.
+    const A2_MAY_A = witnessContractId(WITNESS_KEYS.a2_atwil, 1)
+    const A2_MAY_B = witnessContractId(WITNESS_KEYS.a2_atwil, 2)
+    const A4_JPMC = witnessContractId(`${WITNESS_KEYS.a4_cross_site}:1`, 2)
+    const witnessContracts = [A2_MAY_A, A2_MAY_B, A4_JPMC]
+    const witnessPersons = [
+      witnessPersonId(WITNESS_KEYS.a2_atwil),
+      witnessPersonId(`${WITNESS_KEYS.a4_cross_site}:1`),
+    ]
     const { rows } = await ownerPool().query<{
       runs: number
       days: number
@@ -357,19 +372,25 @@ describe('P4 · the dev seed carries the historical May/July gate witnesses', ()
       classification_items: number
     }>(
       `SELECT
-         (SELECT count(*)::int FROM classification_run) AS runs,
-         (SELECT count(*)::int FROM day_classification) AS days,
-         (SELECT count(*)::int FROM person_day_classification) AS person_days,
+         (SELECT count(*)::int FROM classification_run
+           WHERE scope_ref = ANY($1::text[]) OR scope_ref = ANY($2::text[])) AS runs,
+         (SELECT count(*)::int FROM day_classification
+           WHERE employment_contract_id = ANY($1::text[])) AS days,
+         (SELECT count(*)::int FROM person_day_classification
+           WHERE person_id = ANY($2::text[])) AS person_days,
          (SELECT count(*)::int FROM midnight_ph_decision) AS decisions,
          (SELECT count(*)::int FROM review_queue_item
-           WHERE kind IN ('midnight_ph_choice', 'unauthorised_overtime')) AS classification_items`,
+           WHERE kind IN ('midnight_ph_choice', 'unauthorised_overtime')
+             AND (person_id = ANY($2::text[])
+                  OR subject_ref->>'employment_contract_id' = ANY($1::text[]))) AS classification_items`,
+      [witnessContracts, witnessPersons],
     )
     const row = rows[0]
-    expect(Number(row?.runs), 'a seeded classification_run — the operator/run must produce it').toBe(0)
-    expect(Number(row?.days), 'a seeded day_classification — the operator/run must produce it').toBe(0)
+    expect(Number(row?.runs), 'a seeded classification_run for a witness — the operator/run must produce it').toBe(0)
+    expect(Number(row?.days), 'a seeded day_classification for a witness — the operator/run must produce it').toBe(0)
     expect(
       Number(row?.person_days),
-      'a seeded person_day_classification — the operator/run must produce it',
+      'a seeded person_day_classification for a witness — the operator/run must produce it',
     ).toBe(0)
     expect(
       Number(row?.decisions),
@@ -377,7 +398,7 @@ describe('P4 · the dev seed carries the historical May/July gate witnesses', ()
     ).toBe(0)
     expect(
       Number(row?.classification_items),
-      'seeded classification queue items — the run must open them',
+      'seeded classification queue items for a witness — the run must open them',
     ).toBe(0)
   })
 

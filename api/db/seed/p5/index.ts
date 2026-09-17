@@ -2,6 +2,7 @@ import { loadLeaveTypes } from './leave-types.js'
 import { loadPayrollReasonCodes } from './reason-codes.js'
 import { loadSsWageBounds } from './ss-bounds.js'
 import { loadTaxBrackets } from './tax-brackets.js'
+import { loadWalk } from './walk.js'
 
 /**
  * `pnpm db:seed`, phase-5 half — the payroll reference load (phase-5 spec §6.1).
@@ -28,6 +29,9 @@ export async function seedPhase5(): Promise<void> {
   await loadSsWageBounds()
   await loadTaxBrackets()
   await loadPayrollReasonCodes()
+  // P5-T30a: the manual-walk dev load. Runs LAST so it can read the reference tables and
+  // phase 3's August month; idempotent under a second `pnpm db:seed` like every loader above.
+  await loadWalk()
 }
 
 // Re-exported so a fixture or a spec references the same row the seed wrote

@@ -138,6 +138,14 @@ export async function ensureReferenceData(): Promise<void> {
        (SELECT id FROM department WHERE legal_entity_id IN
          (SELECT id FROM legal_entity WHERE NOT is_default))`,
   )
+  // P5-T30a: the phase-5 walk plants a PERSON on a SECOND legal entity (the
+  // empty-bracket subject). A previous FILE's `seedAll()` leaves it behind while
+  // `legal_entity` is PRESERVED, so a later delete of that entity would 23503 on
+  // `person_legal_entity_id_fkey`. Nothing else hangs off this person.
+  await ownerPool().query(
+    `DELETE FROM person WHERE legal_entity_id IN
+       (SELECT id FROM legal_entity WHERE NOT is_default)`,
+  )
   await ownerPool().query(
     `DELETE FROM department WHERE legal_entity_id IN
        (SELECT id FROM legal_entity WHERE NOT is_default)`,

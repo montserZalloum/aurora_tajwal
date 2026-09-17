@@ -360,11 +360,17 @@ async function loadRealAttendanceRecords(limit: number): Promise<RealAttendanceR
     department_id: string | null
     entry_date: string
   }>(
+    // P5-T30a: phase 5's walk seeds its own seasonal contracts (and their attendance)
+    // AFTER this loader runs, so a second `pnpm db:seed` would otherwise read a walk row
+    // here and `employeeForPerson` would refuse it. This loader's subjects are the rows
+    // `p3/month.ts` wrote for `EMPLOYEES`; scoping to those persons is that fact, and it
+    // keeps the second seed reading the same pool the first one did.
     `SELECT id, person_id, site_id, department_id, entry_date::text AS entry_date
        FROM attendance_record
+      WHERE person_id = ANY($2::text[])
       ORDER BY id
       LIMIT $1`,
-    [limit],
+    [limit, [...EMPLOYEE_BY_PERSON_ID.keys()]],
   )
   return rows.map((r) => ({
     id: r.id,

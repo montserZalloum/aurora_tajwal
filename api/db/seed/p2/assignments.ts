@@ -356,7 +356,22 @@ export async function loadAssignments(): Promise<void> {
   const jpmcPatterns = await loadJpmcYearlyPlans()
   const assigned = contracts.map((contract) => assignPattern(contract, jpmcPatterns))
 
+  // P5-T30a: phase 5's walk seeds SEASONAL shutdown contracts AFTER this loader runs, and
+  // `loadContracts()` reads every contract in the table. On a second `pnpm db:seed` this
+  // loader would therefore try to assign phase 2's own authored pattern to a walk contract
+  // that already carries the walk's grid pattern — the ids differ, the exclusion constraint
+  // `pattern_assignment_no_overlap` does not, and the seed abort with 23P01. Skipping a
+  // contract that already has ANY live segment is the idempotency this loader always
+  // relied on (deterministic ids colliding harmlessly); a contract added by a later phase
+  // is the one case the collision cannot cover. The flip population is NOT filtered, so
+  // second-seed flip behaviour is unchanged (`alreadyFlipped` still guards it).
+  const { rows: existing } = await appPool().query<{ employment_contract_id: string }>(
+    `SELECT DISTINCT employment_contract_id FROM pattern_assignment`,
+  )
+  const alreadyAssigned = new Set(existing.map((row) => row.employment_contract_id))
+
   for (const row of assigned) {
+    if (alreadyAssigned.has(row.contract.id)) continue
     await insertFirstSegment(row)
   }
 
