@@ -501,7 +501,58 @@ export interface RateChangeSplitter {
 /* ──────────────────────────────────────────────── T10 · social security */
 
 /** T10 — the SS assessment (BR-9a…BR-9e, §2.9). */
+/**
+ * THE PERSON-LEVEL PASS CONTRACT (spec §2.1 «person-level pass», §2.9, §2.10, §2.12; INV-20).
+ * After every contract slip of a run is priced, the run calls, per person, in this order:
+ * `SsAssessmentService.assess` → `IncomeTaxCalculator.compute` → `AdvanceService.repaymentLines`;
+ * each returns the lines to append to the person's PRIMARY slip (or none, with a
+ * reservation when the primary slip is not in this run — `person_month_deduction` is the
+ * mechanism, written by the service that owns the line type). The run appends the lines,
+ * re-derives the slip totals, evaluates INV-12 on the person's summed net, and — after the
+ * slips are persisted — calls `AdvanceService.markPosted` so an instalment names the line
+ * that withheld it (BR-12).
+ */
+export type PersonLevelPassInput = {
+  personId: string
+  yearMonth: string
+  payrollRunId: string
+  /** Every slip of this person in THIS run, with the contract and period it belongs to. */
+  slips: Array<{
+    payslipId: string
+    employmentContractId: string
+    accountingPeriodId: string | null
+    payCycleId: string | null
+    /** Σ earning lines − Σ deduction lines so far (a decimal string, 4 dp). */
+    netSoFar: string
+    isPersonPrimary: boolean
+  }>
+  /** The slip the person-level lines post to (ss_allocation's choice), or null when that contract's period is not in this run ⇒ reserve. */
+  primaryPayslipId: string | null
+  /** The resolved rule parameters for this person's primary cohort (merged), by kind. */
+  resolved: Record<string, Record<string, unknown> | null>
+  /** The taxable base the run summed over the person's earning lines per taxable_base_definition (decimal string). */
+  taxableBase: string
+}
+
+/** T10 — what `assess` returns: the row it wrote and the lines to append (empty when reserved). */
+export type SsAssessmentOutcome = {
+  covered: boolean
+  coverageBasis: string
+  aggregatedDays: number
+  pot: string | null
+  employeeShare: string | null
+  employerShare: string | null
+  potWarning: 'none' | 'pot_below_actual' | 'pot_above_actual' | 'pot_above_ceiling'
+  ceilingApplied: string | null
+  reserved: boolean
+  postingPayslipId: string | null
+  lines: EvaluatedLine[]
+  traceDetail: Record<string, unknown>
+}
+
 export interface SsAssessmentService {
+  /** The person-level pass step (BR-9a…9e): COUNT(DISTINCT entry_date) across EVERY statement first, then coverage, pot vs bounds, one subscription, allocation, reservation. */
+  assess(input: PersonLevelPassInput, ctx: WriteContext): Promise<SsAssessmentOutcome>
   list(ctx: ScopeContext, query: SsAssessmentsQuery): Promise<SsAssessmentsResponse>
   /** `POST /ss-assessments/{person}/{month}/override`. */
   override(input: OverrideSsAssessmentInput, ctx: WriteContext): Promise<unknown>
@@ -527,6 +578,13 @@ export interface SsWageBoundService {
 
 /** T11 — the advance lifecycle: window → request → review → approve → voucher → disburse. */
 export interface AdvanceService {
+  /** The person-level pass step (BR-12, BR-9e): the instalments due this period, capped by the person's net so far; a negative net is the run's halt, never a partial silent deduction. Returns the advance_repayment lines to append (with the instalment ids they will post). */
+  repaymentLines(
+    input: PersonLevelPassInput,
+    ctx: WriteContext,
+  ): Promise<Array<EvaluatedLine & { advanceInstallmentIds: string[] }>>
+  /** After the slips are persisted: names the payslip_line that withheld each instalment (posted_payslip_line_id). */
+  markPosted(input: Array<{ advanceInstallmentIds: string[]; payslipLineId: string }>, ctx: WriteContext): Promise<void>
   openWindow(input: CreateAdvanceWindowInput, ctx: WriteContext): Promise<{ id: string }>
   request(input: CreateAdvanceInput, ctx: WriteContext): Promise<AdvanceResponse>
   review(id: string, input: ReviewAdvanceInput, ctx: WriteContext): Promise<AdvanceResponse>
@@ -560,8 +618,16 @@ export interface AdvanceRecoveryService {
 
 /** T12 — the income-tax calculator (DD-5, §2.10); an empty bracket set is a HALT. */
 export interface IncomeTaxCalculator {
+  /**
+   * The person-level pass step (spec §2.10, INV-20): the brackets as of the period from
+   * `income_tax_bracket`; an EMPTY set ⇒ throws `TaxBracketsMissing` (the run halts the slip
+   * into `tax_brackets_missing`); `income_tax.applies = false` ⇒ no line; otherwise ONE
+   * `income_tax` line on the primary slip through `person_month_deduction` (reserved when the
+   * primary period is not in this run). The three-field form is the calculator's own unit
+   * shape; the pass form carries the reservation context.
+   */
   compute(
-    input: { personId: string; periodRef: string; taxableBase: string },
+    input: { personId: string; periodRef: string; taxableBase: string } | PersonLevelPassInput,
     ctx: WriteContext,
   ): Promise<EvaluatedLine[]>
 }
