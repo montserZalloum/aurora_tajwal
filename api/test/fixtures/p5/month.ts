@@ -108,6 +108,14 @@ export type SeedPayrollMonthOptions = {
   org?: OrgFixture
   /** A second contract on an existing person. */
   personId?: string
+  /**
+   * J1/PD-410: reuse an EXISTING contract (and its person) instead of minting a new one, so ONE
+   * contract can carry a free-date cycle's two calendar-month grids. When `contractFrom` /
+   * `contractTo` are also given the row's `effective_from` / `effective_to` are WIDENED in place
+   * — the same contract, never a second one — which is how a contract seeded for the first month
+   * is extended to cover the second.
+   */
+  contractId?: string
   ssRegisteredWage?: string
   ssEnrolled?: boolean
   primary?: boolean
@@ -148,37 +156,66 @@ export async function seedPayrollMonthFixture(
   const org = options.org ?? (await seedOrgFixture())
   const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
 
-  const person = options.personId
-    ? await readPerson(options.personId)
-    : await seedPersonFixture({
-        n,
-        ...(options.nameAr === undefined ? {} : { nameAr: options.nameAr }),
-        ...(options.hireDate === undefined ? {} : { hireDate: options.hireDate }),
-        // PD-395: a payroll subject is an ENROLLED person with a registered pot unless the
-        // case says otherwise — the registered wage defaults to the contract's pay rate
-        // (a monthly salary; a day/hour rate × its divisor is a case's own statement).
-        ssRegisteredWage:
-          options.ssRegisteredWage ??
-          (options.payRateKind === 'monthly' ? options.payRate : null),
-        ssEnrolled: options.ssEnrolled ?? true,
-      })
+  // PD-410: a reuse call reads the row it was handed rather than minting a second contract,
+  // so a cycle's two monthly grids hang off ONE contract. Extending the window in place is
+  // the reuse contract's stated purpose: the first month's seed writes the dates, the second
+  // widens them.
+  let person: Pick<PersonFixture, 'id' | 'nameAr' | 'masterJobNumber' | 'nationalId' | 'identifierId'>
+  let contract: ContractFixture
+  if (options.contractId) {
+    contract = await readContract(options.contractId)
+    person = await readPerson(options.personId ?? contract.personId)
+    if (options.contractFrom !== undefined || options.contractTo !== undefined) {
+      await ownerPool().query(
+        `UPDATE employment_contract
+            SET effective_from = COALESCE($2::date, effective_from),
+                effective_to = CASE WHEN $3::boolean THEN $4::date ELSE effective_to END
+          WHERE id = $1`,
+        [
+          contract.id,
+          options.contractFrom ?? null,
+          options.contractTo !== undefined,
+          options.contractTo ?? null,
+        ],
+      )
+      contract = {
+        ...contract,
+        effectiveFrom: options.contractFrom ?? contract.effectiveFrom,
+        effectiveTo: options.contractTo === undefined ? contract.effectiveTo : options.contractTo,
+      }
+    }
+  } else {
+    person = options.personId
+      ? await readPerson(options.personId)
+      : await seedPersonFixture({
+          n,
+          ...(options.nameAr === undefined ? {} : { nameAr: options.nameAr }),
+          ...(options.hireDate === undefined ? {} : { hireDate: options.hireDate }),
+          // PD-395: a payroll subject is an ENROLLED person with a registered pot unless the
+          // case says otherwise — the registered wage defaults to the contract's pay rate
+          // (a monthly salary; a day/hour rate × its divisor is a case's own statement).
+          ssRegisteredWage:
+            options.ssRegisteredWage ??
+            (options.payRateKind === 'monthly' ? options.payRate : null),
+          ssEnrolled: options.ssEnrolled ?? true,
+        })
+    contract = await seedContractFixture({
+      n,
+      personId: person.id,
+      siteId: options.siteId ?? org.siteId,
+      departmentId: options.departmentId ?? org.openDepartmentId,
+      jobTitleId: lookups.jobTitleIds[0],
+      gradeId: lookups.gradeIds[0],
+      attendanceType: options.attendanceType,
+      payRateKind: options.payRateKind,
+      payRate: options.payRate,
+      effectiveFrom: options.contractFrom ?? '2026-01-01',
+      effectiveTo: options.contractTo ?? null,
+      isPrimary: options.primary ?? false,
+    })
+  }
 
-  const departmentId = options.departmentId ?? org.openDepartmentId
-  const siteId = options.siteId ?? org.siteId
-  const contract = await seedContractFixture({
-    n,
-    personId: person.id,
-    siteId,
-    departmentId,
-    jobTitleId: lookups.jobTitleIds[0],
-    gradeId: lookups.gradeIds[0],
-    attendanceType: options.attendanceType,
-    payRateKind: options.payRateKind,
-    payRate: options.payRate,
-    effectiveFrom: options.contractFrom ?? '2026-01-01',
-    effectiveTo: options.contractTo ?? null,
-    isPrimary: options.primary ?? false,
-  })
+  const departmentId = options.departmentId ?? contract.departmentId ?? org.openDepartmentId
 
   const restWeekdays = options.restWeekdays ?? [5]
   const cover = await seedRosterCoverFixture({
@@ -280,6 +317,43 @@ export async function seedPayrollMonthFixture(
     period: options.period,
     classificationRunId,
     dayCount,
+  }
+}
+
+/** An existing contract, in the shape `seedContractFixture` returns (PD-410's reuse). */
+async function readContract(contractId: string): Promise<ContractFixture> {
+  const { rows } = await ownerPool().query<{
+    id: string
+    person_id: string
+    site_id: string
+    department_id: string | null
+    job_title_id: string
+    attendance_type: AttendanceType
+    pay_rate_kind: PayRateKind
+    pay_rate: string
+    effective_from: string
+    effective_to: string | null
+  }>(
+    `SELECT id, person_id, site_id, department_id, job_title_id, attendance_type,
+            pay_rate_kind, pay_rate::text AS pay_rate,
+            to_char(effective_from, 'YYYY-MM-DD') AS effective_from,
+            CASE WHEN effective_to IS NULL THEN NULL ELSE to_char(effective_to, 'YYYY-MM-DD') END AS effective_to
+       FROM employment_contract WHERE id = $1`,
+    [contractId],
+  )
+  const row = rows[0]
+  if (!row) throw new Error(`seedPayrollMonthFixture: no employment_contract ${contractId}`)
+  return {
+    id: row.id,
+    personId: row.person_id,
+    siteId: row.site_id,
+    departmentId: row.department_id,
+    jobTitleId: row.job_title_id,
+    attendanceType: row.attendance_type,
+    payRateKind: row.pay_rate_kind,
+    payRate: row.pay_rate,
+    effectiveFrom: row.effective_from,
+    effectiveTo: row.effective_to,
   }
 }
 
