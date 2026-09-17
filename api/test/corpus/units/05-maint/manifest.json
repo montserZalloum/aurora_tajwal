@@ -1,0 +1,389 @@
+{
+  "dropped": [
+    {
+      "file_value": null,
+      "reason": "empty_pattern_row",
+      "row": 25
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_row",
+      "row": 26
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_row",
+      "row": 32
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 71
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 72
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 73
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 74
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 75
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 76
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 77
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 78
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 79
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 80
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 81
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 82
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 83
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 84
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 85
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 86
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 87
+    },
+    {
+      "file_value": "احمد علي حسن الداوديه",
+      "reason": "stale_block_excluded",
+      "row": 92
+    },
+    {
+      "file_value": "احمد محمد حامد القوابعه",
+      "reason": "stale_block_excluded",
+      "row": 93
+    },
+    {
+      "file_value": "اكرم عبدالله سعيد الروله",
+      "reason": "stale_block_excluded",
+      "row": 94
+    },
+    {
+      "file_value": "انس زيدان عبدالله المرابحه",
+      "reason": "stale_block_excluded",
+      "row": 95
+    },
+    {
+      "file_value": "ايوب محمد احمد ابو شيخه",
+      "reason": "stale_block_excluded",
+      "row": 96
+    },
+    {
+      "file_value": "بلال حاتم عبدالله المرابحه",
+      "reason": "stale_block_excluded",
+      "row": 97
+    },
+    {
+      "file_value": "بهاءالدين محمود عبدربه الزغبي",
+      "reason": "stale_block_excluded",
+      "row": 98
+    },
+    {
+      "file_value": "تامر وليد سليمان الشقارين",
+      "reason": "stale_block_excluded",
+      "row": 99
+    },
+    {
+      "file_value": "ثائر امين احمد الدغيمات",
+      "reason": "stale_block_excluded",
+      "row": 100
+    },
+    {
+      "file_value": "حابس ملهى حسين الجويعد",
+      "reason": "stale_block_excluded",
+      "row": 101
+    },
+    {
+      "file_value": "حسام ابراهيم حمد الزغبي",
+      "reason": "stale_block_excluded",
+      "row": 102
+    },
+    {
+      "file_value": "حسام عصمت محمد الحمراني",
+      "reason": "stale_block_excluded",
+      "row": 103
+    },
+    {
+      "file_value": "خالد علي عوض الله عيد",
+      "reason": "stale_block_excluded",
+      "row": 104
+    },
+    {
+      "file_value": "خضر خليل خضر خيرالله",
+      "reason": "stale_block_excluded",
+      "row": 105
+    },
+    {
+      "file_value": "راقي سليمان عبدالرحمن الذنيبات",
+      "reason": "stale_block_excluded",
+      "row": 106
+    },
+    {
+      "file_value": "سردام راغافان سيندو راغافان",
+      "reason": "stale_block_excluded",
+      "row": 107
+    },
+    {
+      "file_value": "سليم محمد يوسف ذياب",
+      "reason": "stale_block_excluded",
+      "row": 108
+    },
+    {
+      "file_value": "سيف عبدالله ماجد الضلاعين",
+      "reason": "stale_block_excluded",
+      "row": 109
+    },
+    {
+      "file_value": "شادي عواد عايد النبع",
+      "reason": "stale_block_excluded",
+      "row": 110
+    },
+    {
+      "file_value": "صبري باز حسيب السيد",
+      "reason": "stale_block_excluded",
+      "row": 111
+    },
+    {
+      "file_value": "طارق عيسى رزق ابوعليا",
+      "reason": "stale_block_excluded",
+      "row": 112
+    },
+    {
+      "file_value": "طايل عواد سالم الدليمان الهقيش",
+      "reason": "stale_block_excluded",
+      "row": 113
+    },
+    {
+      "file_value": "عاطف حسن محمد طه",
+      "reason": "stale_block_excluded",
+      "row": 114
+    },
+    {
+      "file_value": "عبدالله محمد عبدالرحمن الشملوني",
+      "reason": "stale_block_excluded",
+      "row": 115
+    },
+    {
+      "file_value": "عبدالله محمود حسن ابو عليا ",
+      "reason": "stale_block_excluded",
+      "row": 116
+    },
+    {
+      "file_value": "عبدالهادي حسين فايز زايد",
+      "reason": "stale_block_excluded",
+      "row": 117
+    },
+    {
+      "file_value": "عدي موسى زعل هويمل",
+      "reason": "stale_block_excluded",
+      "row": 118
+    },
+    {
+      "file_value": "عزالدين نائل صبحي المريدي",
+      "reason": "stale_block_excluded",
+      "row": 119
+    },
+    {
+      "file_value": "علاء حسن الخلف ",
+      "reason": "stale_block_excluded",
+      "row": 120
+    },
+    {
+      "file_value": "عمر عطاالله عبدالصمد جعارات",
+      "reason": "stale_block_excluded",
+      "row": 121
+    },
+    {
+      "file_value": "عمر محمد محمد علي السكري",
+      "reason": "stale_block_excluded",
+      "row": 122
+    },
+    {
+      "file_value": "عمر مسلم حربي الهويمل",
+      "reason": "stale_block_excluded",
+      "row": 123
+    },
+    {
+      "file_value": "عوني ماجد عبدالرحمن نعوم",
+      "reason": "stale_block_excluded",
+      "row": 124
+    },
+    {
+      "file_value": "كايد محمد عبدالله ابو ارقيبه",
+      "reason": "stale_block_excluded",
+      "row": 125
+    },
+    {
+      "file_value": "ماجد محمد احمد ابوزيد",
+      "reason": "stale_block_excluded",
+      "row": 126
+    },
+    {
+      "file_value": "محمد حمدي الشبرواي موسى",
+      "reason": "stale_block_excluded",
+      "row": 127
+    },
+    {
+      "file_value": "محمد صالح شتيوي العايد",
+      "reason": "stale_block_excluded",
+      "row": 128
+    },
+    {
+      "file_value": "محمد مصطفى منصور عبدالمتجلي",
+      "reason": "stale_block_excluded",
+      "row": 129
+    },
+    {
+      "file_value": "محمود اسحاق فرهود عيد",
+      "reason": "stale_block_excluded",
+      "row": 130
+    },
+    {
+      "file_value": "معتز عبدالله محمد جعفر",
+      "reason": "stale_block_excluded",
+      "row": 131
+    },
+    {
+      "file_value": "منيب سليمان عيد القاضي",
+      "reason": "stale_block_excluded",
+      "row": 132
+    },
+    {
+      "file_value": "مؤيد لافي احمد ابوعبيد",
+      "reason": "stale_block_excluded",
+      "row": 133
+    },
+    {
+      "file_value": "هشام محمود محمد اسماعيل",
+      "reason": "stale_block_excluded",
+      "row": 134
+    },
+    {
+      "file_value": null,
+      "reason": "stale_block_excluded",
+      "row": 135
+    },
+    {
+      "file_value": null,
+      "reason": "stale_block_excluded",
+      "row": 136
+    },
+    {
+      "file_value": null,
+      "reason": "stale_block_excluded",
+      "row": 137
+    },
+    {
+      "cell": "AM136",
+      "file_value": "=AM39-AL39",
+      "reason": "dead_or_scratch_cell"
+    },
+    {
+      "cell": "AO136",
+      "file_value": "=AL39+48+40",
+      "reason": "dead_or_scratch_cell"
+    },
+    {
+      "cell": "AO137",
+      "file_value": "=AL39-AO136",
+      "reason": "dead_or_scratch_cell"
+    },
+    {
+      "cell": "BO89",
+      "file_value": "28599.6526536235",
+      "reason": "dead_or_scratch_cell"
+    },
+    {
+      "cell": "BQ94",
+      "file_value": "27527.553540329278",
+      "reason": "dead_or_scratch_cell"
+    },
+    {
+      "cell": "BR92",
+      "file_value": "=COUNTIF(BV28:BV87,\"=BQ91\")",
+      "reason": "dead_or_scratch_cell"
+    },
+    {
+      "cell": "BP93",
+      "file_value": "=SUBTOTAL(9,BP28:BP75)",
+      "reason": "dead_or_scratch_cell"
+    },
+    {
+      "cell": "AZ88",
+      "file_value": "=IFERROR(#DIV/0!,SUBTOTAL(9,AZ28:AZ87))",
+      "reason": "dead_or_scratch_cell"
+    },
+    {
+      "cell": "BA88",
+      "file_value": "=IFERROR(#DIV/0!,SUBTOTAL(9,BA28:BA87))",
+      "reason": "dead_or_scratch_cell"
+    },
+    {
+      "cell": "Q940",
+      "file_value": null,
+      "reason": "dead_or_scratch_cell"
+    }
+  ],
+  "extracted_at": "2026-09-17T13:50:48.746837+00:00",
+  "extractor_sha256": "54909d14889fac5af34e4bbfd4a1ebfdd50114557397db3b669a744eed29a63b",
+  "script_version": "P5-T24:05/maint:full",
+  "unit": "05/maint",
+  "workbook_sha256": "935bba8e916a5d2c88770ee3c3392004ce1cf07f25d6833d71037fd8c8a41b6d"
+}

@@ -95,8 +95,17 @@ export type CorpusProfile = {
   legal_entity_code: string
   ot_authorization_gate_from: string
   templates: Record<string, CorpusTemplate>
-  column_map: Record<string, string>
-  person_map: Record<string, string | null>
+  /** A column → line_type, or `{line_type: null, reason}` for a column that is not a line (a total, a scratch cell). */
+  column_map: Record<string, string | { line_type: null; reason: string }>
+  /**
+   * A workbook name → the person key; null for a ghost (with the note beside it in the
+   * module); an object for a twin («1»-suffixed row: one person, a rate change) or a
+   * ghost carrying its note. Reviewed by hand once (spec §6.3 rule 3).
+   */
+  person_map: Record<
+    string,
+    string | null | { person_key: string | null; rate_change_effective_from?: string; note?: string }
+  >
   accepted_differences: unknown[]
   input_truth_label: string
 }
@@ -640,6 +649,21 @@ function bucketFor(
  * cells and `settlement.net_payable` for the bank-net column; tolerance
  * `abs(a − b) ≤ 1e-9 × max(1, |a|, |b|)` computed with `Dec` — NEVER a JS float (INV-5).
  */
+/** The line_type a column maps to; a column that is not a line (`{line_type: null}`) or an unmapped one is `'unknown'`. */
+export function lineTypeOfColumn(unit: CorpusUnit, columnCode: string): string {
+  const mapped = unit.profile.column_map[columnCode]
+  if (typeof mapped === 'string') return mapped
+  return 'unknown'
+}
+
+/** The person key a workbook name maps to (string), or null for a ghost; a twin object yields its key. */
+export function personKeyOf(unit: CorpusUnit, name: string): string | null {
+  const mapped = unit.profile.person_map[name]
+  if (mapped === undefined || mapped === null) return null
+  if (typeof mapped === 'string') return mapped
+  return mapped.person_key
+}
+
 export function diffUnit(unit: CorpusUnit, run: CorpusRun): DiffResult {
   const differences: CellDifference[] = []
   for (const line of run.lines) {
@@ -650,7 +674,7 @@ export function diffUnit(unit: CorpusUnit, run: CorpusRun): DiffResult {
     const delta = system.sub(file)
     const threshold = Dec.max('1', system.abs(), file.abs()).mul('1e-9')
     if (delta.abs().lte(threshold)) continue
-    const lineType = unit.profile.column_map[line.column_code] ?? 'unknown'
+    const lineType = lineTypeOfColumn(unit, line.column_code)
     const { bucket, matched_row } = bucketFor(unit, line.person_key, line.column_code, lineType)
     differences.push({
       person_key: line.person_key,

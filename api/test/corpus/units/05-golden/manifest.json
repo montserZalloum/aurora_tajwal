@@ -1,0 +1,434 @@
+{
+  "dropped": [
+    {
+      "file_value": null,
+      "reason": "empty_pattern_row",
+      "row": 8
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_row",
+      "row": 9
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_row",
+      "row": 10
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_row",
+      "row": 11
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_row",
+      "row": 12
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_row",
+      "row": 13
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_row",
+      "row": 14
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_row",
+      "row": 15
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_row",
+      "row": 16
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_row",
+      "row": 17
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_row",
+      "row": 18
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_row",
+      "row": 19
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_row",
+      "row": 20
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_row",
+      "row": 21
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_row",
+      "row": 22
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_row",
+      "row": 23
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_row",
+      "row": 24
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_row",
+      "row": 25
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 41
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 42
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 43
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 44
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 45
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 46
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 47
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 48
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 49
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 50
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 51
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 52
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 53
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 54
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 55
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 56
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 57
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 58
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 59
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 60
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 61
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 62
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 63
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 64
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 65
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 66
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 67
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 68
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 69
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 70
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 71
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 72
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 73
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 74
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 75
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 76
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 77
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 78
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 79
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 80
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 81
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 82
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 83
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 84
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 85
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_excluded_from_employee_scan",
+      "row": 86
+    },
+    {
+      "file_value": "صابرين صلاح إبراهيم السودة",
+      "reason": "stale_block_excluded",
+      "row": 91
+    },
+    {
+      "file_value": "احمد يوسف (محمد رمضان)الجوارنة",
+      "reason": "stale_block_excluded",
+      "row": 92
+    },
+    {
+      "file_value": "محمد حمد مطر السعادنة",
+      "reason": "stale_block_excluded",
+      "row": 93
+    },
+    {
+      "file_value": "غاصب جمعه عبد الغني العبيديين",
+      "reason": "stale_block_excluded",
+      "row": 94
+    },
+    {
+      "file_value": "محمود جاد اللة بخيت السوالقة",
+      "reason": "stale_block_excluded",
+      "row": 95
+    },
+    {
+      "file_value": "حسن غريب المطري ",
+      "reason": "stale_block_excluded",
+      "row": 96
+    },
+    {
+      "file_value": "محمود خالد محمود النعانعة",
+      "reason": "stale_block_excluded",
+      "row": 97
+    },
+    {
+      "file_value": "ابو بكر علي كمال علي ",
+      "reason": "stale_block_excluded",
+      "row": 98
+    },
+    {
+      "file_value": "محمد رائد ناهض ياسين",
+      "reason": "stale_block_excluded",
+      "row": 99
+    },
+    {
+      "file_value": "عبد العزيز عبدالله محمد الشبيلات",
+      "reason": "stale_block_excluded",
+      "row": 100
+    },
+    {
+      "file_value": "طراد ياسين موفق عبد ياسين",
+      "reason": "stale_block_excluded",
+      "row": 101
+    },
+    {
+      "file_value": "يوسف زعل حسين أبو نوير",
+      "reason": "stale_block_excluded",
+      "row": 102
+    },
+    {
+      "file_value": "رجب محمد محمد امين ",
+      "reason": "stale_block_excluded",
+      "row": 103
+    },
+    {
+      "file_value": "احمد حمدي عبد السند امين عبد السند",
+      "reason": "stale_block_excluded",
+      "row": 104
+    },
+    {
+      "file_value": "مصطفى  المعتصم امين عبد المنعم",
+      "reason": "stale_block_excluded",
+      "row": 105
+    },
+    {
+      "file_value": "احمد جمال احمد عبدالكريم",
+      "reason": "stale_block_excluded",
+      "row": 106
+    },
+    {
+      "file_value": "محمد إبراهيم عبداللطيف إبراهيم",
+      "reason": "stale_block_excluded",
+      "row": 107
+    },
+    {
+      "cell": "BP151",
+      "file_value": "408.7905017921147",
+      "reason": "dead_or_scratch_cell"
+    },
+    {
+      "cell": "BI88",
+      "file_value": "=BI87=AV87+AZ87+BC87+BF87+BH87+BD87",
+      "reason": "dead_or_scratch_cell"
+    },
+    {
+      "cell": "BR91",
+      "file_value": "=SUM(BQ89:BQ90)=COUNT(A27:A86)",
+      "reason": "dead_or_scratch_cell"
+    },
+    {
+      "cell": "Q940",
+      "file_value": null,
+      "reason": "dead_or_scratch_cell"
+    }
+  ],
+  "extracted_at": "2026-09-17T13:50:49.213474+00:00",
+  "extractor_sha256": "54909d14889fac5af34e4bbfd4a1ebfdd50114557397db3b669a744eed29a63b",
+  "script_version": "P5-T24:05/golden:full",
+  "unit": "05/golden",
+  "workbook_sha256": "10691f88d57bfe8496c7ddd6e100bc78a618783d54b3c319b76b944d5ae01da4"
+}

@@ -1,0 +1,178 @@
+{
+  "accepted_differences": [
+    {
+      "column": "AO",
+      "reason": "no PH markers exist in this workbook; the Eid block is plain rest and the 48 h Friday!AV lump is the observed holiday allowance (expected delta row 2)."
+    }
+  ],
+  "column_map": {
+    "AK": {
+      "line_type": null,
+      "reason": "total hours = SUM(F:AJ), a raw quantity"
+    },
+    "AL": {
+      "line_type": null,
+      "reason": "required pattern hours (VLOOKUP on the pattern block)"
+    },
+    "AM": "basic",
+    "AN": "overtime",
+    "AO": "holiday_work",
+    "AP": "holiday_allowance",
+    "AQ": "rest_day_work",
+    "AR": {
+      "line_type": null,
+      "reason": "continuity check, never a line"
+    },
+    "AV": "basic",
+    "AW": "overtime",
+    "AX": "holiday_work",
+    "AY": "rest_day_work",
+    "AZ": {
+      "line_type": null,
+      "reason": "sum of premiums AW+AY+AX"
+    },
+    "BA": "allowance_general",
+    "BB": "allowance_personal",
+    "BC": {
+      "line_type": null,
+      "reason": "sum of allowances BA+BB"
+    },
+    "BD": {
+      "line_type": null,
+      "reason": "raw فروقات رواتب region, sign varies per row"
+    },
+    "BE": "leave_pay",
+    "BF": "leave_pay",
+    "BG": "leave_pay",
+    "BH": "leave_pay",
+    "BI": "gross",
+    "BJ": "ss_employee",
+    "BK": "advance_repayment",
+    "BL": "advance_repayment",
+    "BM": "penalty",
+    "BN": {
+      "line_type": null,
+      "reason": "sum of deductions BL+BK+BJ+BM"
+    },
+    "BO": "net_payable",
+    "BP": {
+      "line_type": null,
+      "reason": "advance remainder, empty in this workbook"
+    },
+    "BQ": {
+      "line_type": null,
+      "reason": "راتب الدوام, a copy of AV"
+    },
+    "BU": {
+      "line_type": null,
+      "reason": "raw bank channel"
+    },
+    "BV": {
+      "line_type": null,
+      "reason": "name mirror =B"
+    },
+    "BY": {
+      "line_type": null,
+      "reason": "attendance-type mirror =AU"
+    },
+    "BZ": {
+      "line_type": null,
+      "reason": "COUNT of attendance days"
+    },
+    "C": {
+      "line_type": null,
+      "reason": "raw contract pay rate (inputs.employees.pay_rate)"
+    },
+    "CA": {
+      "line_type": null,
+      "reason": "undocumented cash split, raw"
+    },
+    "CB": {
+      "line_type": null,
+      "reason": "undocumented cash split, BI−CA"
+    },
+    "D": {
+      "line_type": null,
+      "reason": "raw allowance input (inputs.employees.pay_allowance)"
+    },
+    "E": {
+      "line_type": null,
+      "reason": "pattern code (inputs.employees.pattern_code)"
+    }
+  },
+  "input_truth_label": "internal secondary sources",
+  "legal_entity_code": "CORPUS-05/golden",
+  "ot_authorization_gate_from": "2026-08-01",
+  "period": "2026-05",
+  "person_map": {
+    "ابو بكر علي كمال علي": "05/golden:32:ابو_بكر_علي_كمال_علي",
+    "احمد جمال احمد عبدالكريم": "05/golden:38:احمد_جمال_احمد_عبدالكريم",
+    "احمد حمدي عبد السند امين عبد السند": "05/golden:37:احمد_حمدي_عبد_السند_امين_عبد_السند",
+    "احمد يوسف (محمد رمضان)الجوارنة": "05/golden:28:احمد_يوسف_(محمد_رمضان)الجوارنة",
+    "حسن غريب المطري": "05/golden:40:حسن_غريب_المطري",
+    "صابرين صلاح إبراهيم السودة": "05/golden:27:صابرين_صلاح_إبراهيم_السودة",
+    "طراد ياسين موفق عبد ياسين": "05/golden:35:طراد_ياسين_موفق_عبد_ياسين",
+    "غاصب جمعه عبد الغني العبيديين": "05/golden:30:غاصب_جمعه_عبد_الغني_العبيديين",
+    "محمد إبراهيم عبداللطيف إبراهيم": "05/golden:39:محمد_إبراهيم_عبداللطيف_إبراهيم",
+    "محمد حمد مطر السعادنة": "05/golden:29:محمد_حمد_مطر_السعادنة",
+    "محمد رائد ناهض ياسين": "05/golden:34:محمد_رائد_ناهض_ياسين",
+    "محمود جاد اللة بخيت السوالقة": "05/golden:31:محمود_جاد_اللة_بخيت_السوالقة",
+    "محمود خالد محمود النعانعة": "05/golden:33:محمود_خالد_محمود_النعانعة",
+    "يوسف زعل حسين أبو نوير": "05/golden:36:يوسف_زعل_حسين_أبو_نوير"
+  },
+  "templates": {
+    "daily_wage": {
+      "code": "salary_div_days",
+      "parameters": {
+        "daily_denominator": "12",
+        "divisor_days": "27"
+      }
+    },
+    "holiday_allowance": {
+      "code": "roster_hours_of_day",
+      "parameters": {
+        "allowance_hours": "48"
+      }
+    },
+    "leave_policy": {
+      "code": "full_rate",
+      "parameters": {
+        "cap": "at_balance",
+        "unit_hours": "8"
+      }
+    },
+    "ot_rule": {
+      "code": "base_override",
+      "parameters": {
+        "base": "290"
+      }
+    },
+    "pay_model": {
+      "code": "monthly",
+      "parameters": {}
+    },
+    "rest_holiday": {
+      "code": "weekly",
+      "parameters": {
+        "allowance": "48h_via_roster_hours_of_day"
+      }
+    },
+    "shifts": {
+      "code": "pattern_denominator",
+      "parameters": {
+        "S1": "256",
+        "S2": "240"
+      }
+    },
+    "ss_policy": {
+      "code": "attendance_days_threshold",
+      "parameters": {
+        "day_thresholds": "16/12/8",
+        "pot_source": "full_salary",
+        "scope": "person",
+        "threshold_operator": "gte"
+      }
+    }
+  },
+  "unit": "05/golden"
+}

@@ -1,0 +1,114 @@
+{
+  "exceptions": [
+    {
+      "cell": "BK35",
+      "column": "BK",
+      "delta": "0.00",
+      "file_value": "21.75",
+      "kind": "يدوية",
+      "person_key": "شافي محمد كريم الصرايره",
+      "rule_value": "21.75",
+      "source": "report"
+    },
+    {
+      "cell": "BK36",
+      "column": "BK",
+      "delta": "21.75",
+      "file_value": "21.75",
+      "kind": "يدوية",
+      "person_key": "صالح مرزوق صالح البزايعه",
+      "rule_value": "0.00",
+      "source": "report"
+    },
+    {
+      "cell": "BK37",
+      "column": "BK",
+      "delta": "0.00",
+      "file_value": "21.75",
+      "kind": "يدوية",
+      "person_key": "صفوان محمود سليمان المجالي",
+      "rule_value": "21.75",
+      "source": "report"
+    },
+    {
+      "cell": "BK43",
+      "column": "BK",
+      "delta": "21.75",
+      "file_value": "21.75",
+      "kind": "يدوية",
+      "person_key": "يوسف احمد محمد ذهيبات",
+      "rule_value": "0.00",
+      "source": "report"
+    },
+    {
+      "cell": "BL32",
+      "column": "BL",
+      "delta": "-50.00",
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "حماده محمد عيسى محمد",
+      "rule_value": "50.00",
+      "source": "report"
+    },
+    {
+      "cell": "BL33",
+      "column": "BL",
+      "delta": "-50.00",
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "حمدي ثابت مخمير علي",
+      "rule_value": "50.00",
+      "source": "report"
+    },
+    {
+      "cell": "BL38",
+      "column": "BL",
+      "delta": "-50.00",
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "عبدالمجيد ماجد بركات المعيش",
+      "rule_value": "50.00",
+      "source": "report"
+    },
+    {
+      "cell": "BL41",
+      "column": "BL",
+      "delta": "-50.00",
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "لؤي بلال محسن ابوقديري",
+      "rule_value": "50.00",
+      "source": "report"
+    },
+    {
+      "cell": "BF41",
+      "column": "BF",
+      "delta": "-48.00",
+      "file_value": "0.00",
+      "kind": "يدوية",
+      "person_key": "لؤي بلال محسن ابوقديري",
+      "rule_value": "48.00",
+      "source": "report"
+    },
+    {
+      "cell": "BO38",
+      "column": "BO",
+      "delta": "0.00",
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "عبدالمجيد ماجد بركات المعيش",
+      "rule_value": "0.00",
+      "source": "report"
+    },
+    {
+      "cell": "BL39",
+      "column": "BL",
+      "delta": "60.00",
+      "file_value": "0.00",
+      "kind": "خاصة",
+      "person_key": "عمرو جمال هاشم محمد",
+      "rule_value": "60.00",
+      "source": "report"
+    }
+  ]
+}

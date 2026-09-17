@@ -1,0 +1,4793 @@
+{
+  "advances": [
+    {
+      "amount": "100.0",
+      "person_key": "احمد محمد عبدالرحمن جاد",
+      "reference_no": "57"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "149"
+    },
+    {
+      "amount": "100.0",
+      "person_key": "السيد ابو النجا عبدالرحمن احمد",
+      "reference_no": "204"
+    },
+    {
+      "amount": "10.0",
+      "person_key": "احمد متولي حجازي متولي",
+      "reference_no": "627"
+    },
+    {
+      "amount": "100.0",
+      "person_key": "مدحت محمد حمد سليمان",
+      "reference_no": "630"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "642"
+    },
+    {
+      "amount": "50.0",
+      "person_key": "عصمت عبدالرحمن محمود المشاقبه",
+      "reference_no": "648"
+    },
+    {
+      "amount": "150.0",
+      "person_key": "حازم علي عطالله المشاقبه",
+      "reference_no": "649"
+    },
+    {
+      "amount": "150.0",
+      "person_key": "محمد عبدالعزيز عبدالوهاب محمد",
+      "reference_no": "650"
+    },
+    {
+      "amount": "50.0",
+      "person_key": "طلعت عبده محمد مصطفى",
+      "reference_no": "652"
+    },
+    {
+      "amount": "100.0",
+      "person_key": "سعيد جمعة ابوالوفا حسنين",
+      "reference_no": "654"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "688"
+    },
+    {
+      "amount": "150.0",
+      "reference_no": "991"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "1129"
+    },
+    {
+      "amount": "200.0",
+      "reference_no": "1154"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "1394"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "1402"
+    },
+    {
+      "amount": "50.0",
+      "person_key": "السيد محمد السيد منصور",
+      "reference_no": "1422"
+    },
+    {
+      "amount": "100.0",
+      "person_key": "حمزه عايد محمد السرور",
+      "reference_no": "1460"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "21640"
+    },
+    {
+      "amount": "60.0",
+      "reference_no": "41881"
+    },
+    {
+      "amount": "40.0",
+      "reference_no": "41927"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "41938"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "41958"
+    },
+    {
+      "amount": "80.0",
+      "reference_no": "41968"
+    },
+    {
+      "amount": "200.0",
+      "reference_no": "41972"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "41987"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "52022"
+    },
+    {
+      "amount": "40.0",
+      "reference_no": "52023"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "52026"
+    },
+    {
+      "amount": "70.0",
+      "reference_no": "52027"
+    },
+    {
+      "amount": "350.0",
+      "reference_no": "52032"
+    },
+    {
+      "amount": "200.0",
+      "reference_no": "52033"
+    },
+    {
+      "amount": "200.0",
+      "reference_no": "52044"
+    },
+    {
+      "amount": "70.0",
+      "reference_no": "52051"
+    },
+    {
+      "amount": "300.0",
+      "reference_no": "52094"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "52100"
+    },
+    {
+      "amount": "300.0",
+      "reference_no": "72127"
+    },
+    {
+      "amount": "200.0",
+      "reference_no": "82196"
+    },
+    {
+      "amount": "200.0",
+      "reference_no": "82197"
+    },
+    {
+      "amount": "200.0",
+      "reference_no": "82214"
+    },
+    {
+      "amount": "200.0",
+      "reference_no": "82222"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "82229"
+    },
+    {
+      "amount": "200.0",
+      "reference_no": "82298"
+    },
+    {
+      "amount": "250.0",
+      "reference_no": "82299"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "82306"
+    },
+    {
+      "amount": "150.0",
+      "reference_no": "82308"
+    },
+    {
+      "amount": "40.0",
+      "reference_no": "82310"
+    },
+    {
+      "amount": "150.0",
+      "reference_no": "82337"
+    },
+    {
+      "amount": "200.0",
+      "reference_no": "82343"
+    },
+    {
+      "amount": "150.0",
+      "reference_no": "82345"
+    },
+    {
+      "amount": "150.0",
+      "reference_no": "82374"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "92418"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "92451"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "92461"
+    },
+    {
+      "amount": "150.0",
+      "reference_no": "92488"
+    },
+    {
+      "amount": "150.0",
+      "reference_no": "92541"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "92562"
+    },
+    {
+      "amount": "150.0",
+      "reference_no": "92570"
+    },
+    {
+      "amount": "150.0",
+      "reference_no": "92662"
+    },
+    {
+      "amount": "70.0",
+      "reference_no": "92695"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "92697"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "92700"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "92705"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "92729"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "92754"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "92768"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "92779"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "92781"
+    },
+    {
+      "amount": "200.0",
+      "reference_no": "92795"
+    },
+    {
+      "amount": "40.0",
+      "reference_no": "92811"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "92813"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "92814"
+    },
+    {
+      "amount": "40.0",
+      "reference_no": "92815"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "92831"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "102835"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "112835"
+    },
+    {
+      "amount": "200.0",
+      "reference_no": "112836"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "112842"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "112845"
+    },
+    {
+      "amount": "50.0",
+      "person_key": "صلاح ثروت الشبراوي",
+      "reference_no": "112855"
+    },
+    {
+      "amount": "70.0",
+      "reference_no": "112861"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "112895"
+    },
+    {
+      "amount": "150.0",
+      "reference_no": "112909"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "112927"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "112932"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "112935"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "112939"
+    },
+    {
+      "amount": "200.0",
+      "reference_no": "112943"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "112967"
+    },
+    {
+      "amount": "170.0",
+      "reference_no": "112974"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "123053"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "123073"
+    },
+    {
+      "amount": "100.0",
+      "person_key": "علي رشوان علي ديب",
+      "reference_no": "123160"
+    },
+    {
+      "amount": "150.0",
+      "reference_no": "123237"
+    },
+    {
+      "amount": "200.0",
+      "reference_no": "123244"
+    },
+    {
+      "amount": "300.0",
+      "reference_no": "123249"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "123321"
+    },
+    {
+      "amount": "160.0",
+      "reference_no": "133359"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "143363"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "143391"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "143412"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "143466"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "143479"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "163445"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "163468"
+    },
+    {
+      "amount": "120.0",
+      "reference_no": "163567"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "183600"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "183613"
+    },
+    {
+      "amount": "80.0",
+      "person_key": "محمود يوسف محمود المشاقبه",
+      "reference_no": "193631"
+    },
+    {
+      "amount": "150.0",
+      "reference_no": "193634"
+    },
+    {
+      "amount": "70.0",
+      "reference_no": "203643"
+    },
+    {
+      "amount": "40.0",
+      "reference_no": "203645"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "203650"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "203658"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "213711"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "213712"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "213715"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "213719"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "213722"
+    },
+    {
+      "amount": "150.0",
+      "reference_no": "213795"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "223745"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "223776"
+    },
+    {
+      "amount": "400.0",
+      "reference_no": "223780"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "223782"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "223787"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "223795"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "223901"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "223902"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "223966"
+    },
+    {
+      "amount": "200.0",
+      "person_key": "خلدون علي صيران الخوالده",
+      "reference_no": "223972"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "223978"
+    },
+    {
+      "amount": "150.0",
+      "person_key": "يونس خضر عواد المشاقبه",
+      "reference_no": "223982"
+    },
+    {
+      "amount": "10.0",
+      "person_key": "شاكر محمد سعيد المنصور",
+      "reference_no": "233997"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "234005"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "234010"
+    },
+    {
+      "amount": "300.0",
+      "reference_no": "234055"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "234081"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "234135"
+    },
+    {
+      "amount": "80.0",
+      "reference_no": "234163"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "234212"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "234307"
+    },
+    {
+      "amount": "200.0",
+      "reference_no": "234311"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "244322"
+    },
+    {
+      "amount": "200.0",
+      "reference_no": "244323"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "254413"
+    },
+    {
+      "amount": "100.0",
+      "person_key": "محمد عبدالرحمن فرج ابراهيم",
+      "reference_no": "254414"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "254550"
+    },
+    {
+      "amount": "200.0",
+      "person_key": "احمد محمود محمد الملوح",
+      "reference_no": "264558"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "264566"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "264567"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "264568"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "274571"
+    },
+    {
+      "amount": "70.0",
+      "reference_no": "274576"
+    },
+    {
+      "amount": "150.0",
+      "reference_no": "274579"
+    },
+    {
+      "amount": "200.0",
+      "reference_no": "274585"
+    },
+    {
+      "amount": "70.0",
+      "reference_no": "274612"
+    },
+    {
+      "amount": "200.0",
+      "reference_no": "274768"
+    },
+    {
+      "amount": "100.0",
+      "person_key": "عزيز خالد محمود الرميلات",
+      "reference_no": "274856"
+    },
+    {
+      "amount": "40.0",
+      "reference_no": "274861"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "274863"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "274864"
+    },
+    {
+      "amount": "150.0",
+      "reference_no": "274868"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "274875"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "274876"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "274879"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "274887"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "274889"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "274890"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "274892"
+    },
+    {
+      "amount": "100.0",
+      "person_key": "عيسى العربي محمد طه",
+      "reference_no": "274893"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "284894"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "284899"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "284901"
+    },
+    {
+      "amount": "100.0",
+      "reference_no": "284902"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "284904"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "284907"
+    },
+    {
+      "amount": "20.0",
+      "reference_no": "284915"
+    },
+    {
+      "amount": "200.0",
+      "reference_no": "284943"
+    },
+    {
+      "amount": "150.0",
+      "reference_no": "284948"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "284953"
+    },
+    {
+      "amount": "300.0",
+      "reference_no": "284954"
+    },
+    {
+      "amount": "50.0",
+      "person_key": "محمد شعبان رجب",
+      "reference_no": "285009"
+    },
+    {
+      "amount": "50.0",
+      "person_key": "كيرلس حربي هرون جريس",
+      "reference_no": "285011"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "285012"
+    },
+    {
+      "amount": "700.0",
+      "reference_no": "285013"
+    },
+    {
+      "amount": "150.0",
+      "person_key": "علاء احمد علي المشاقبة",
+      "reference_no": "285015"
+    },
+    {
+      "amount": "50.0",
+      "reference_no": "285086"
+    },
+    {
+      "amount": "50.0",
+      "person_key": "هايل زياد توفيق المشاقبة",
+      "reference_no": "285147"
+    },
+    {
+      "amount": "70.0",
+      "reference_no": "285190"
+    }
+  ],
+  "channels": [
+    {
+      "channel": "نقدي",
+      "person_key": "احمد سمير عبدالحميد جاد"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "احمد متولي حجازي متولي"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "احمد محمد عبدالرحمن جاد"
+    },
+    {
+      "channel": "بنك",
+      "person_key": "احمد محمود محمد الملوح"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "اسامه عبدالمنعم علي الخوالده"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "اكرم عيد فرج الخوالده"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "السيد ابو النجا عبدالرحمن احمد"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "السيد محمد السيد منصور"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "بشار زياد خلف المشاقبه"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "بهاء ماهر محمد حسن"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "جواد خالد محمود الرميلات"
+    },
+    {
+      "channel": "البنك الاسلامي الاردني",
+      "person_key": "حازم علي عطالله المشاقبه"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "حمد صالح حمد المشاقبه"
+    },
+    {
+      "channel": "البنك الاسلامي الاردني",
+      "person_key": "حمزه عايد محمد السرور"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "حمزه عبدالله خلف الخوالده"
+    },
+    {
+      "channel": "بنك",
+      "person_key": "خلدون علي صيران الخوالده"
+    },
+    {
+      "channel": "بنك",
+      "person_key": "زيد مقبول حمد المشاقبه"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "سامح ابراهيم احمد محمود السيد"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "سامر عبدالهادي محمد المشاقبه"
+    },
+    {
+      "channel": "بنك",
+      "person_key": "سامي علي فاضي العموش"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "سعد احمد سعد موسى"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "سعيد جمعة ابوالوفا حسنين"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "سليمان خليل ابراهيم المشاقبه"
+    },
+    {
+      "channel": "البنك الاسلامي الاردني",
+      "person_key": "شاكر محمد سعيد المنصور"
+    },
+    {
+      "channel": "بنك",
+      "person_key": "صالح علي احمد المشاقبه"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "صلاح الدين عماد سعود الخوالدة"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "صلاح ثروت الشبراوي"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "طارق محمد ابراهيم الزيود"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "طلعت عبده محمد مصطفى"
+    },
+    {
+      "channel": "بنك",
+      "person_key": "عبدالله محمد عبدالله ارديسات"
+    },
+    {
+      "channel": "بنك",
+      "person_key": "عزيز خالد محمود الرميلات"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "عصام محمد صالح الخوالده"
+    },
+    {
+      "channel": "البنك الاسلامي الاردني",
+      "person_key": "عصمت عبدالرحمن محمود المشاقبه"
+    },
+    {
+      "channel": "بنك",
+      "person_key": "عقله حمد عقله الخوالدة"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "علاء احمد علي المشاقبة"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "علاء فواز خليف مشاقبه"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "علي رشوان علي ديب"
+    },
+    {
+      "channel": "بنك",
+      "person_key": "علي صالح حمد المشاقبة"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "علي عوض مصطفى"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "عيسى العربي محمد طه"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "فخر سليمان عوض المشاقبة"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "فيصل حمزه الخوالده"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "قصي عقله محمد الخوالده"
+    },
+    {
+      "channel": "بنك",
+      "person_key": "قيس عبدالله فلاح البدارين"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "كيرلس حربي هرون جريس"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "متولي الهادي عبدالغني ابراهيم"
+    },
+    {
+      "channel": "بنك",
+      "person_key": "محمد حمد سالم المشاقبه"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "محمد شعبان رجب"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "محمد عبدالرحمن فرج ابراهيم"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "محمد عبدالعزيز عبدالوهاب محمد"
+    },
+    {
+      "channel": "بنك",
+      "person_key": "محمد عبدالله فلاح البدارين"
+    },
+    {
+      "channel": "بنك",
+      "person_key": "محمد نصار ساكت الخوالده"
+    },
+    {
+      "channel": "البنك الاسلامي الاردني",
+      "person_key": "محمد وليد محمد الزيود"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "محمود سالم محمود محمد"
+    },
+    {
+      "channel": "بنك",
+      "person_key": "محمود يوسف محمود المشاقبه"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "مدحت محمد حمد سليمان"
+    },
+    {
+      "channel": "بنك",
+      "person_key": "معاذ حسن يوسف المشاقبه"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "هاني الهادي عبد الغني عبدالغني"
+    },
+    {
+      "channel": "نقدي",
+      "person_key": "هايل زياد توفيق المشاقبة"
+    },
+    {
+      "channel": "بنك",
+      "person_key": "يونس خضر عواد المشاقبه"
+    }
+  ],
+  "cycle": null,
+  "employees": [
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "1": 28800,
+        "10": 57600,
+        "11": 86400,
+        "12": 28800,
+        "13": 57600,
+        "14": 57600,
+        "15": 28800,
+        "16": 57600,
+        "17": 57600,
+        "18": 86400,
+        "19": 64800,
+        "2": 36000,
+        "20": 28800,
+        "21": 86400,
+        "23": 57600,
+        "24": 57600,
+        "25": 28800,
+        "26": 28800,
+        "3": 57600,
+        "30": 86400,
+        "31": 57600,
+        "4": 28800,
+        "5": 57600,
+        "6": 28800,
+        "7": 57600,
+        "8": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "احمد سمير عبدالحميد جاد",
+      "public_holidays": [],
+      "reference_no": "274581",
+      "rest_weekdays": [],
+      "source_row": 28,
+      "worked_days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        25,
+        26,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "10.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "10": 28800,
+        "11": 28800,
+        "12": 28800,
+        "14": 28800,
+        "16": 28800,
+        "17": 28800,
+        "18": 28800,
+        "19": 28800,
+        "2": 28800,
+        "20": 28800,
+        "21": 28800,
+        "23": 28800,
+        "24": 28800,
+        "3": 28800,
+        "30": 28800,
+        "5": 28800,
+        "6": 28800,
+        "7": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "احمد متولي حجازي متولي",
+      "public_holidays": [],
+      "reference_no": "627",
+      "rest_weekdays": [],
+      "source_row": 29,
+      "worked_days": [
+        2,
+        3,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        30
+      ]
+    },
+    {
+      "advance_rule_by_ref": "100.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "10": 57600,
+        "11": 57600,
+        "12": 57600,
+        "13": 57600,
+        "14": 57600,
+        "16": 57600,
+        "17": 57600,
+        "18": 57600,
+        "19": 57600,
+        "2": 57600,
+        "20": 57600,
+        "21": 28800,
+        "23": 57600,
+        "24": 57600,
+        "3": 57600,
+        "30": 57600,
+        "31": 57600,
+        "4": 57600,
+        "5": 57600,
+        "6": 57600,
+        "7": 57600,
+        "9": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "احمد محمد عبدالرحمن جاد",
+      "public_holidays": [],
+      "reference_no": "57",
+      "rest_weekdays": [],
+      "source_row": 30,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "200.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 28800,
+        "11": 57600,
+        "12": 57600,
+        "13": 28800,
+        "14": 28800,
+        "16": 28800,
+        "17": 28800,
+        "18": 57600,
+        "19": 57600,
+        "2": 28800,
+        "20": 57600,
+        "21": 28800,
+        "24": 28800,
+        "30": 57600,
+        "31": 57600,
+        "4": 57600,
+        "5": 28800,
+        "6": 57600,
+        "7": 28800,
+        "9": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "احمد محمود محمد الملوح",
+      "public_holidays": [],
+      "reference_no": "264558",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 31,
+      "worked_days": [
+        2,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 28800,
+        "11": 28800,
+        "12": 57600,
+        "13": 57600,
+        "14": 28800,
+        "16": 57600,
+        "17": 28800,
+        "18": 28800,
+        "19": 57600,
+        "20": 28800,
+        "21": 57600,
+        "23": 28800,
+        "24": 28800,
+        "30": 57600,
+        "31": 57600,
+        "4": 28800,
+        "5": 28800,
+        "6": 28800,
+        "9": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "اسامه عبدالمنعم علي الخوالده",
+      "public_holidays": [],
+      "reference_no": "285148",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 32,
+      "worked_days": [
+        4,
+        5,
+        6,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "18": 28800,
+        "19": 28800,
+        "20": 28800,
+        "21": 28800,
+        "23": 28800,
+        "24": 28800,
+        "30": 28800,
+        "31": 25200
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "اكرم عيد فرج الخوالده",
+      "public_holidays": [],
+      "reference_no": "285340",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 33,
+      "worked_days": [
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "100.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "10": 57600,
+        "11": 57600,
+        "12": 57600,
+        "13": 57600,
+        "14": 57600,
+        "16": 57600,
+        "17": 57600,
+        "18": 57600,
+        "19": 57600,
+        "2": 57600,
+        "20": 57600,
+        "21": 28800,
+        "23": 57600,
+        "24": 57600,
+        "3": 57600,
+        "30": 57600,
+        "31": 57600,
+        "4": 57600,
+        "5": 57600,
+        "6": 57600,
+        "7": 57600,
+        "9": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "السيد ابو النجا عبدالرحمن احمد",
+      "public_holidays": [],
+      "reference_no": "204",
+      "rest_weekdays": [],
+      "source_row": 34,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "50.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "1": 28800,
+        "10": 57600,
+        "11": 57600,
+        "12": 57600,
+        "13": 28800,
+        "14": 57600,
+        "15": 28800,
+        "16": 86400,
+        "17": 57600,
+        "18": 57600,
+        "19": 57600,
+        "2": 36000,
+        "20": 57600,
+        "21": 57600,
+        "23": 57600,
+        "24": 57600,
+        "25": 28800,
+        "26": 28800,
+        "3": 57600,
+        "30": 57600,
+        "31": 57600,
+        "4": 57600,
+        "5": 57600,
+        "6": 57600,
+        "7": 57600,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "السيد محمد السيد منصور",
+      "public_holidays": [],
+      "reference_no": "1422",
+      "rest_weekdays": [],
+      "source_row": 35,
+      "worked_days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        25,
+        26,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "11": 28800,
+        "12": 57600,
+        "13": 28800,
+        "14": 57600,
+        "16": 28800,
+        "17": 28800,
+        "18": 28800,
+        "19": 57600,
+        "20": 28800,
+        "21": 28800,
+        "23": 28800,
+        "30": 28800,
+        "31": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "بشار زياد خلف المشاقبه",
+      "public_holidays": [],
+      "reference_no": "285334",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 36,
+      "worked_days": [
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "10": 57600,
+        "11": 57600,
+        "12": 57600,
+        "13": 57600,
+        "14": 57600,
+        "17": 57600,
+        "18": 57600,
+        "19": 57600,
+        "2": 57600,
+        "20": 57600,
+        "21": 57600,
+        "23": 57600,
+        "24": 57600,
+        "25": 28800,
+        "3": 57600,
+        "30": 57600,
+        "31": 57600,
+        "4": 28800,
+        "5": 57600,
+        "6": 57600,
+        "7": 57600,
+        "9": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "بهاء ماهر محمد حسن",
+      "public_holidays": [],
+      "reference_no": "623",
+      "rest_weekdays": [],
+      "source_row": 37,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        25,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "11": 28800,
+        "12": 28800,
+        "13": 28800,
+        "14": 28800,
+        "16": 28800,
+        "21": 28800,
+        "23": 28800,
+        "24": 28800,
+        "31": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "جواد خالد محمود الرميلات",
+      "public_holidays": [],
+      "reference_no": "285335",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 38,
+      "worked_days": [
+        11,
+        12,
+        13,
+        14,
+        16,
+        21,
+        23,
+        24,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "150.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 28800,
+        "11": 28800,
+        "13": 28800,
+        "16": 57600,
+        "17": 57600,
+        "18": 57600,
+        "19": 28800,
+        "2": 28800,
+        "20": 57600,
+        "21": 28800,
+        "23": 57600,
+        "24": 28800,
+        "25": 57600,
+        "26": 28800,
+        "30": 57600,
+        "31": 57600,
+        "4": 28800,
+        "5": 28800,
+        "6": 28800,
+        "7": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": "25",
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "حازم علي عطالله المشاقبه",
+      "public_holidays": [],
+      "reference_no": "649",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 39,
+      "worked_days": [
+        2,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        13,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        25,
+        26,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 57600,
+        "11": 28800,
+        "12": 57600,
+        "13": 57600,
+        "14": 28800,
+        "15": 57600,
+        "16": 57600,
+        "17": 57600,
+        "18": 57600,
+        "19": 57600,
+        "2": 57600,
+        "20": 57600,
+        "21": 28800,
+        "23": 28800,
+        "24": 28800,
+        "3": 57600,
+        "31": 28800,
+        "4": 36000,
+        "5": 57600,
+        "6": 57600,
+        "7": 57600,
+        "9": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "حمد صالح حمد المشاقبه",
+      "public_holidays": [],
+      "reference_no": "254549",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 40,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "100.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 28800,
+        "11": 50400,
+        "12": 28800,
+        "13": 28800,
+        "14": 28800,
+        "16": 28800,
+        "17": 72000,
+        "19": 86400,
+        "2": 57600,
+        "21": 28800,
+        "23": 28800,
+        "24": 28800,
+        "3": 28800,
+        "31": 28800,
+        "4": 57600,
+        "5": 28800,
+        "6": 57600,
+        "7": 28800,
+        "9": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "حمزه عايد محمد السرور",
+      "public_holidays": [],
+      "reference_no": "1460",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 41,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        19,
+        21,
+        23,
+        24,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "18": 28800,
+        "19": 57600,
+        "20": 28800,
+        "21": 57600,
+        "23": 28800,
+        "24": 28800,
+        "30": 57600,
+        "31": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "حمزه عبدالله خلف الخوالده",
+      "public_holidays": [],
+      "reference_no": "285338",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 42,
+      "worked_days": [
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "200.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 28800,
+        "12": 28800,
+        "13": 28800,
+        "14": 28800,
+        "17": 57600,
+        "18": 57600,
+        "19": 28800,
+        "20": 57600,
+        "21": 28800,
+        "23": 28800,
+        "3": 57600,
+        "4": 57600,
+        "5": 57600,
+        "6": 28800,
+        "7": 28800,
+        "9": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "خلدون علي صيران الخوالده",
+      "public_holidays": [],
+      "reference_no": "223972",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 43,
+      "worked_days": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        12,
+        13,
+        14,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 57600,
+        "11": 28800,
+        "12": 28800,
+        "13": 28800,
+        "14": 28800,
+        "16": 28800,
+        "17": 57600,
+        "18": 57600,
+        "19": 28800,
+        "2": 28800,
+        "20": 57600,
+        "21": 28800,
+        "23": 57600,
+        "24": 28800,
+        "3": 57600,
+        "31": 28800,
+        "4": 57600,
+        "5": 28800,
+        "6": 28800,
+        "7": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "زيد مقبول حمد المشاقبه",
+      "public_holidays": [],
+      "reference_no": null,
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 44,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "1": 28800,
+        "10": 86400,
+        "11": 28800,
+        "12": 57600,
+        "13": 57600,
+        "14": 57600,
+        "15": 28800,
+        "16": 57600,
+        "17": 57600,
+        "18": 57600,
+        "19": 57600,
+        "2": 57600,
+        "20": 57600,
+        "21": 57600,
+        "23": 57600,
+        "24": 57600,
+        "25": 28800,
+        "3": 57600,
+        "30": 86400,
+        "31": 57600,
+        "4": 57600,
+        "5": 28800,
+        "6": 57600,
+        "7": 57600,
+        "8": 28800,
+        "9": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "سامح ابراهيم احمد محمود السيد",
+      "public_holidays": [],
+      "reference_no": "632",
+      "rest_weekdays": [],
+      "source_row": 45,
+      "worked_days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        25,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "19": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "سامر عبدالهادي محمد المشاقبه",
+      "public_holidays": [],
+      "reference_no": null,
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 46,
+      "worked_days": [
+        19
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 28800,
+        "11": 57600,
+        "12": 28800,
+        "13": 57600,
+        "14": 28800,
+        "16": 57600,
+        "17": 28800,
+        "18": 57600,
+        "19": 28800,
+        "20": 57600,
+        "21": 28800,
+        "23": 57600,
+        "24": 28800,
+        "25": 57600,
+        "26": 28800,
+        "30": 57600,
+        "31": 28800,
+        "4": 28800,
+        "5": 57600,
+        "6": 57600,
+        "7": 28800,
+        "9": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": "25",
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "سامي علي فاضي العموش",
+      "public_holidays": [],
+      "reference_no": "82146",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 47,
+      "worked_days": [
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        25,
+        26,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "3": 28800,
+        "4": 57600,
+        "5": 57600,
+        "6": 57600,
+        "7": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "سعد احمد سعد موسى",
+      "public_holidays": [],
+      "reference_no": "285145",
+      "rest_weekdays": [],
+      "source_row": 48,
+      "worked_days": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "advance_rule_by_ref": "100.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "3": 7200
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "سعيد جمعة ابوالوفا حسنين",
+      "public_holidays": [],
+      "reference_no": "654",
+      "rest_weekdays": [],
+      "source_row": 49,
+      "worked_days": [
+        3
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 28800,
+        "11": 57600,
+        "12": 57600,
+        "13": 57600,
+        "14": 57600,
+        "15": 28800,
+        "16": 57600,
+        "17": 57600,
+        "18": 28800,
+        "19": 57600,
+        "2": 57600,
+        "20": 28800,
+        "21": 57600,
+        "23": 57600,
+        "3": 18000,
+        "30": 57600,
+        "31": 57600,
+        "4": 57600,
+        "5": 57600,
+        "6": 28800,
+        "7": 28800,
+        "9": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "سليمان خليل ابراهيم المشاقبه",
+      "public_holidays": [],
+      "reference_no": "285073",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 50,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "10.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 57600,
+        "11": 28800,
+        "12": 57600,
+        "13": 28800,
+        "14": 28800,
+        "16": 57600,
+        "17": 57600,
+        "18": 28800,
+        "19": 57600,
+        "2": 28800,
+        "20": 57600,
+        "21": 28800,
+        "23": 28800,
+        "24": 28800,
+        "30": 57600,
+        "31": 28800,
+        "4": 28800,
+        "5": 28800,
+        "6": 28800,
+        "7": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "شاكر محمد سعيد المنصور",
+      "public_holidays": [],
+      "reference_no": "233997",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 51,
+      "worked_days": [
+        2,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 57600,
+        "11": 57600,
+        "12": 28800,
+        "13": 57600,
+        "14": 57600,
+        "16": 57600,
+        "17": 57600,
+        "18": 57600,
+        "19": 57600,
+        "2": 28800,
+        "20": 57600,
+        "21": 28800,
+        "23": 57600,
+        "24": 57600,
+        "3": 57600,
+        "30": 28800,
+        "31": 57600,
+        "4": 57600,
+        "5": 57600,
+        "6": 57600,
+        "7": 57600,
+        "9": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": "25",
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "صالح علي احمد المشاقبه",
+      "public_holidays": [],
+      "reference_no": "123322",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 52,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 57600,
+        "11": 28800,
+        "12": 86400,
+        "14": 28800,
+        "16": 57600,
+        "17": 57600,
+        "18": 57600,
+        "19": 28800,
+        "2": 57600,
+        "20": 86400,
+        "21": 18000,
+        "23": 28800,
+        "24": 28800,
+        "3": 28800,
+        "30": 57600,
+        "31": 57600,
+        "4": 57600,
+        "5": 28800,
+        "6": 28800,
+        "7": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "صلاح الدين عماد سعود الخوالدة",
+      "public_holidays": [],
+      "reference_no": "21598",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 53,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        10,
+        11,
+        12,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "50.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "1": 28800,
+        "10": 57600,
+        "11": 57600,
+        "12": 57600,
+        "13": 28800,
+        "14": 57600,
+        "15": 57600,
+        "16": 57600,
+        "17": 57600,
+        "18": 57600,
+        "19": 14400,
+        "2": 36000,
+        "20": 28800,
+        "21": 57600,
+        "22": 28800,
+        "23": 57600,
+        "24": 57600,
+        "25": 57600,
+        "26": 28800,
+        "3": 28800,
+        "30": 57600,
+        "31": 57600,
+        "4": 57600,
+        "5": 28800,
+        "6": 28800,
+        "7": 57600,
+        "8": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "صلاح ثروت الشبراوي",
+      "public_holidays": [],
+      "reference_no": "112855",
+      "rest_weekdays": [],
+      "source_row": 54,
+      "worked_days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "18": 28800,
+        "19": 43200,
+        "20": 28800,
+        "21": 57600,
+        "23": 57600,
+        "24": 28800,
+        "25": 57600,
+        "26": 28800,
+        "30": 57600,
+        "31": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "طارق محمد ابراهيم الزيود",
+      "public_holidays": [],
+      "reference_no": "285339",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 55,
+      "worked_days": [
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        25,
+        26,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "50.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "10": 57600,
+        "11": 57600,
+        "12": 57600,
+        "13": 57600,
+        "14": 57600,
+        "16": 57600,
+        "17": 57600,
+        "18": 57600,
+        "19": 57600,
+        "2": 57600,
+        "20": 57600,
+        "21": 57600,
+        "23": 57600,
+        "24": 57600,
+        "25": 28800,
+        "3": 57600,
+        "30": 57600,
+        "31": 86400,
+        "4": 57600,
+        "5": 57600,
+        "6": 57600,
+        "7": 57600,
+        "8": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "طلعت عبده محمد مصطفى",
+      "public_holidays": [],
+      "reference_no": "652",
+      "rest_weekdays": [],
+      "source_row": 56,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        25,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 57600,
+        "11": 28800,
+        "12": 28800,
+        "13": 28800,
+        "14": 28800,
+        "16": 28800,
+        "17": 28800,
+        "18": 28800,
+        "19": 28800,
+        "2": 28800,
+        "20": 28800,
+        "21": 28800,
+        "30": 28800,
+        "31": 28800,
+        "7": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "عبدالله محمد عبدالله ارديسات",
+      "public_holidays": [],
+      "reference_no": "223981",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 57,
+      "worked_days": [
+        2,
+        7,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "100.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 43200,
+        "12": 39600,
+        "16": 28800,
+        "18": 28800,
+        "2": 57600,
+        "20": 28800,
+        "23": 28800,
+        "24": 28800,
+        "3": 28800,
+        "30": 28800,
+        "31": 57600,
+        "4": 57600,
+        "5": 28800,
+        "7": 28800,
+        "9": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "عزيز خالد محمود الرميلات",
+      "public_holidays": [],
+      "reference_no": "274856",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 58,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        7,
+        9,
+        10,
+        12,
+        16,
+        18,
+        20,
+        23,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 28800,
+        "11": 43200,
+        "16": 28800,
+        "17": 28800,
+        "18": 28800,
+        "2": 57600,
+        "3": 28800,
+        "31": 28800,
+        "4": 57600,
+        "5": 43200,
+        "7": 28800,
+        "9": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "عصام محمد صالح الخوالده",
+      "public_holidays": [],
+      "reference_no": null,
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 59,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        7,
+        9,
+        10,
+        11,
+        16,
+        17,
+        18,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "50.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "1": 28800,
+        "10": 28800,
+        "11": 57600,
+        "12": 28800,
+        "13": 28800,
+        "15": 28800,
+        "16": 57600,
+        "17": 28800,
+        "18": 28800,
+        "19": 57600,
+        "2": 28800,
+        "21": 28800,
+        "22": 57600,
+        "23": 28800,
+        "24": 28800,
+        "3": 57600,
+        "30": 57600,
+        "7": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": "25",
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "عصمت عبدالرحمن محمود المشاقبه",
+      "public_holidays": [],
+      "reference_no": "648",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 60,
+      "worked_days": [
+        1,
+        2,
+        3,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        15,
+        16,
+        17,
+        18,
+        19,
+        21,
+        22,
+        23,
+        24,
+        30
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 28800,
+        "11": 28800,
+        "12": 28800,
+        "13": 28800,
+        "16": 28800,
+        "17": 28800,
+        "18": 28800,
+        "19": 28800,
+        "20": 28800,
+        "21": 28800,
+        "23": 28800,
+        "24": 28800,
+        "3": 28800,
+        "30": 28800,
+        "31": 28800,
+        "4": 28800,
+        "5": 28800,
+        "6": 28800,
+        "7": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": "25",
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "عقله حمد عقله الخوالدة",
+      "public_holidays": [],
+      "reference_no": "622",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 61,
+      "worked_days": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "150.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 57600,
+        "11": 57600,
+        "12": 28800,
+        "15": 57600,
+        "16": 57600,
+        "17": 57600,
+        "19": 57600,
+        "2": 57600,
+        "20": 28800,
+        "21": 21600,
+        "22": 57600,
+        "23": 28800,
+        "24": 28800,
+        "25": 57600,
+        "26": 28800,
+        "3": 28800,
+        "30": 57600,
+        "31": 28800,
+        "5": 28800,
+        "7": 50400,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "علاء احمد علي المشاقبة",
+      "public_holidays": [],
+      "reference_no": "285015",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 62,
+      "worked_days": [
+        2,
+        3,
+        5,
+        7,
+        9,
+        10,
+        11,
+        12,
+        15,
+        16,
+        17,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "18": 28800,
+        "19": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "علاء فواز خليف مشاقبه",
+      "public_holidays": [],
+      "reference_no": null,
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 63,
+      "worked_days": [
+        18,
+        19
+      ]
+    },
+    {
+      "advance_rule_by_ref": "100.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "10": 57600,
+        "11": 57600,
+        "12": 57600,
+        "13": 57600,
+        "14": 57600,
+        "16": 28800,
+        "17": 57600,
+        "18": 57600,
+        "19": 28800,
+        "2": 57600,
+        "20": 57600,
+        "21": 28800,
+        "23": 28800,
+        "24": 28800,
+        "3": 57600,
+        "30": 28800,
+        "31": 57600,
+        "4": 57600,
+        "5": 28800,
+        "6": 57600,
+        "7": 28800,
+        "9": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "علي رشوان علي ديب",
+      "public_holidays": [],
+      "reference_no": "123160",
+      "rest_weekdays": [],
+      "source_row": 64,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 57600,
+        "11": 57600,
+        "12": 28800,
+        "13": 57600,
+        "14": 43200,
+        "16": 57600,
+        "17": 57600,
+        "18": 57600,
+        "19": 57600,
+        "2": 57600,
+        "20": 57600,
+        "21": 28800,
+        "22": 57600,
+        "23": 28800,
+        "24": 57600,
+        "25": 57600,
+        "26": 28800,
+        "3": 28800,
+        "30": 57600,
+        "31": 57600,
+        "4": 57600,
+        "5": 57600,
+        "6": 57600,
+        "7": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "علي صالح حمد المشاقبة",
+      "public_holidays": [],
+      "reference_no": "92738",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 65,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "10": 28800,
+        "11": 28800,
+        "12": 28800,
+        "13": 28800,
+        "14": 28800,
+        "15": 28800,
+        "16": 28800,
+        "17": 28800,
+        "18": 28800,
+        "19": 28800,
+        "2": 28800,
+        "24": 28800,
+        "3": 28800,
+        "30": 28800,
+        "4": 28800,
+        "5": 28800,
+        "6": 28800,
+        "7": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "علي عوض مصطفى",
+      "public_holidays": [],
+      "reference_no": "285010",
+      "rest_weekdays": [],
+      "source_row": 66,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        24,
+        30
+      ]
+    },
+    {
+      "advance_rule_by_ref": "100.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "10": 57600,
+        "11": 86400,
+        "12": 57600,
+        "13": 28800,
+        "14": 57600,
+        "16": 57600,
+        "17": 28800,
+        "18": 86400,
+        "19": 57600,
+        "2": 57600,
+        "20": 57600,
+        "21": 57600,
+        "23": 57600,
+        "24": 57600,
+        "3": 57600,
+        "30": 57600,
+        "31": 57600,
+        "4": 46800,
+        "6": 57600,
+        "7": 28800,
+        "8": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "عيسى العربي محمد طه",
+      "public_holidays": [],
+      "reference_no": "274893",
+      "rest_weekdays": [],
+      "source_row": 67,
+      "worked_days": [
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 57600,
+        "11": 57600,
+        "12": 57600,
+        "13": 28800,
+        "14": 57600,
+        "16": 28800,
+        "17": 57600,
+        "18": 28800,
+        "20": 28800,
+        "21": 28800,
+        "30": 28800,
+        "31": 57600,
+        "4": 28800,
+        "5": 28800,
+        "6": 28800,
+        "7": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "فخر سليمان عوض المشاقبة",
+      "public_holidays": [],
+      "reference_no": "285146",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 68,
+      "worked_days": [
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        20,
+        21,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 28800,
+        "11": 28800,
+        "12": 28800,
+        "13": 28800,
+        "16": 28800,
+        "17": 28800,
+        "18": 28800,
+        "19": 28800,
+        "23": 28800,
+        "30": 28800,
+        "31": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "فيصل حمزه الخوالده",
+      "public_holidays": [],
+      "reference_no": "285337",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 69,
+      "worked_days": [
+        10,
+        11,
+        12,
+        13,
+        16,
+        17,
+        18,
+        19,
+        23,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "12": 57600,
+        "14": 28800,
+        "16": 28800,
+        "17": 28800,
+        "18": 57600,
+        "19": 57600,
+        "20": 57600,
+        "21": 28800,
+        "24": 28800,
+        "3": 28800,
+        "30": 57600,
+        "31": 57600,
+        "5": 28800,
+        "6": 28800,
+        "7": 28800,
+        "9": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "قصي عقله محمد الخوالده",
+      "public_holidays": [],
+      "reference_no": "285065",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 70,
+      "worked_days": [
+        3,
+        5,
+        6,
+        7,
+        9,
+        12,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 57600,
+        "11": 28800,
+        "12": 57600,
+        "13": 57600,
+        "16": 57600,
+        "17": 57600,
+        "18": 28800,
+        "19": 57600,
+        "2": 57600,
+        "20": 28800,
+        "21": 28800,
+        "23": 28800,
+        "24": 28800,
+        "3": 28800,
+        "30": 57600,
+        "31": 28800,
+        "4": 28800,
+        "5": 28800,
+        "6": 28800,
+        "7": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "قيس عبدالله فلاح البدارين",
+      "public_holidays": [],
+      "reference_no": "234312",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 71,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "50.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "1": 28800,
+        "10": 57600,
+        "11": 57600,
+        "12": 57600,
+        "13": 57600,
+        "14": 57600,
+        "15": 57600,
+        "16": 57600,
+        "17": 57600,
+        "18": 57600,
+        "19": 57600,
+        "2": 57600,
+        "20": 57600,
+        "21": 57600,
+        "22": 28800,
+        "23": 57600,
+        "24": 57600,
+        "3": 57600,
+        "30": 28800,
+        "31": 57600,
+        "4": 57600,
+        "5": 57600,
+        "6": 28800,
+        "8": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "كيرلس حربي هرون جريس",
+      "public_holidays": [],
+      "reference_no": "285011",
+      "rest_weekdays": [],
+      "source_row": 72,
+      "worked_days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "1": 28800,
+        "10": 86400,
+        "11": 57600,
+        "12": 57600,
+        "13": 57600,
+        "14": 57600,
+        "15": 28800,
+        "16": 72000,
+        "17": 57600,
+        "18": 57600,
+        "19": 57600,
+        "2": 57600,
+        "20": 57600,
+        "21": 57600,
+        "22": 28800,
+        "23": 57600,
+        "24": 57600,
+        "25": 28800,
+        "26": 28800,
+        "3": 57600,
+        "30": 86400,
+        "31": 57600,
+        "4": 28800,
+        "5": 57600,
+        "6": 57600,
+        "7": 57600,
+        "9": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "متولي الهادي عبدالغني ابراهيم",
+      "public_holidays": [],
+      "reference_no": "254546",
+      "rest_weekdays": [],
+      "source_row": 73,
+      "worked_days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 28800,
+        "11": 28800,
+        "12": 28800,
+        "13": 28800,
+        "14": 28800,
+        "16": 28800,
+        "17": 28800,
+        "18": 28800,
+        "19": 28800,
+        "2": 28800,
+        "20": 28800,
+        "23": 28800,
+        "24": 28800,
+        "3": 28800,
+        "30": 28800,
+        "31": 28800,
+        "4": 28800,
+        "5": 28800,
+        "6": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "محمد حمد سالم المشاقبه",
+      "public_holidays": [],
+      "reference_no": "614",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 74,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        23,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "50.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "1": 28800,
+        "10": 57600,
+        "11": 86400,
+        "12": 57600,
+        "13": 57600,
+        "14": 57600,
+        "15": 28800,
+        "16": 57600,
+        "17": 57600,
+        "18": 57600,
+        "19": 57600,
+        "2": 57600,
+        "20": 57600,
+        "21": 57600,
+        "22": 28800,
+        "23": 28800,
+        "24": 57600,
+        "25": 28800,
+        "26": 28800,
+        "3": 57600,
+        "30": 86400,
+        "31": 57600,
+        "4": 57600,
+        "5": 57600,
+        "6": 57600,
+        "7": 57600,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "محمد شعبان رجب",
+      "public_holidays": [],
+      "reference_no": "285009",
+      "rest_weekdays": [],
+      "source_row": 75,
+      "worked_days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "100.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "1": 28800,
+        "10": 57600,
+        "11": 57600,
+        "12": 57600,
+        "13": 57600,
+        "14": 57600,
+        "15": 28800,
+        "16": 57600,
+        "17": 72000,
+        "18": 28800,
+        "19": 57600,
+        "2": 36000,
+        "20": 57600,
+        "21": 57600,
+        "23": 57600,
+        "24": 39600,
+        "3": 57600,
+        "30": 57600,
+        "31": 57600,
+        "4": 28800,
+        "5": 57600,
+        "6": 57600,
+        "7": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "محمد عبدالرحمن فرج ابراهيم",
+      "public_holidays": [],
+      "reference_no": "254414",
+      "rest_weekdays": [],
+      "source_row": 76,
+      "worked_days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "150.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "10": 28800,
+        "11": 28800,
+        "12": 28800,
+        "13": 28800,
+        "14": 28800,
+        "15": 57600,
+        "16": 28800,
+        "17": 28800,
+        "18": 28800,
+        "19": 28800,
+        "2": 28800,
+        "20": 28800,
+        "23": 28800,
+        "24": 28800,
+        "3": 28800,
+        "30": 28800,
+        "31": 28800,
+        "4": 28800,
+        "5": 28800,
+        "6": 28800,
+        "7": 28800,
+        "8": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "محمد عبدالعزيز عبدالوهاب محمد",
+      "public_holidays": [],
+      "reference_no": "650",
+      "rest_weekdays": [],
+      "source_row": 77,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        23,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "12": 28800,
+        "13": 57600,
+        "14": 28800,
+        "16": 28800,
+        "17": 57600,
+        "18": 28800,
+        "19": 28800,
+        "20": 57600,
+        "21": 28800,
+        "23": 28800,
+        "24": 28800,
+        "30": 28800,
+        "31": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "محمد عبدالله فلاح البدارين",
+      "public_holidays": [],
+      "reference_no": "254548",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 78,
+      "worked_days": [
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 28800,
+        "11": 28800,
+        "12": 28800,
+        "13": 28800,
+        "14": 28800,
+        "16": 28800,
+        "2": 28800,
+        "20": 28800,
+        "21": 28800,
+        "23": 28800,
+        "24": 28800,
+        "3": 28800,
+        "31": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "محمد نصار ساكت الخوالده",
+      "public_holidays": [],
+      "reference_no": "274691",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 79,
+      "worked_days": [
+        2,
+        3,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        20,
+        21,
+        23,
+        24,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 28800,
+        "11": 57600,
+        "12": 86400,
+        "13": 57600,
+        "14": 28800,
+        "16": 57600,
+        "17": 28800,
+        "18": 21600,
+        "19": 57600,
+        "2": 28800,
+        "20": 28800,
+        "21": 57600,
+        "23": 28800,
+        "24": 28800,
+        "3": 28800,
+        "30": 28800,
+        "31": 57600,
+        "4": 28800,
+        "5": 14400,
+        "6": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "محمد وليد محمد الزيود",
+      "public_holidays": [],
+      "reference_no": "193629",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 80,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "1": 28800,
+        "10": 57600,
+        "11": 57600,
+        "12": 57600,
+        "13": 57600,
+        "14": 57600,
+        "15": 28800,
+        "16": 57600,
+        "17": 57600,
+        "18": 57600,
+        "19": 57600,
+        "2": 57600,
+        "20": 57600,
+        "21": 57600,
+        "23": 57600,
+        "24": 57600,
+        "25": 28800,
+        "3": 57600,
+        "30": 57600,
+        "31": 57600,
+        "4": 28800,
+        "5": 57600,
+        "6": 28800,
+        "7": 57600,
+        "8": 28800,
+        "9": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "محمود سالم محمود محمد",
+      "public_holidays": [],
+      "reference_no": "694",
+      "rest_weekdays": [],
+      "source_row": 81,
+      "worked_days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        25,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "80.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 57600,
+        "11": 57600,
+        "12": 28800,
+        "13": 28800,
+        "16": 72000,
+        "17": 28800,
+        "18": 57600,
+        "19": 28800,
+        "2": 57600,
+        "20": 57600,
+        "21": 28800,
+        "23": 28800,
+        "24": 57600,
+        "3": 57600,
+        "30": 57600,
+        "31": 57600,
+        "4": 28800,
+        "5": 28800,
+        "6": 28800,
+        "7": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "محمود يوسف محمود المشاقبه",
+      "public_holidays": [],
+      "reference_no": "193631",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 82,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "100.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "10": 57600,
+        "11": 57600,
+        "12": 57600,
+        "13": 57600,
+        "14": 57600,
+        "16": 57600,
+        "17": 57600,
+        "18": 57600,
+        "19": 57600,
+        "2": 57600,
+        "20": 57600,
+        "21": 57600,
+        "23": 57600,
+        "24": 57600,
+        "25": 28800,
+        "3": 57600,
+        "30": 57600,
+        "31": 57600,
+        "4": 28800,
+        "5": 57600,
+        "6": 57600,
+        "7": 57600,
+        "9": 57600
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "مدحت محمد حمد سليمان",
+      "public_holidays": [],
+      "reference_no": "630",
+      "rest_weekdays": [],
+      "source_row": 83,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        24,
+        25,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 28800,
+        "11": 57600,
+        "12": 28800,
+        "13": 28800,
+        "14": 28800,
+        "16": 57600,
+        "17": 57600,
+        "18": 57600,
+        "19": 28800,
+        "2": 28800,
+        "20": 57600,
+        "21": 28800,
+        "24": 28800,
+        "3": 28800,
+        "30": 57600,
+        "31": 28800,
+        "4": 28800,
+        "5": 28800,
+        "6": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "معاذ حسن يوسف المشاقبه",
+      "public_holidays": [],
+      "reference_no": "274692",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 84,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "0.0",
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "13": 28800,
+        "14": 28800,
+        "2": 28800,
+        "23": 28800,
+        "31": 28800,
+        "4": 28800,
+        "5": 28800,
+        "6": 28800,
+        "7": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "hourly",
+      "person_key": "هاني الهادي عبد الغني عبدالغني",
+      "public_holidays": [],
+      "reference_no": "558",
+      "rest_weekdays": [],
+      "source_row": 85,
+      "worked_days": [
+        2,
+        4,
+        5,
+        6,
+        7,
+        13,
+        14,
+        23,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "50.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 57600,
+        "11": 28800,
+        "12": 57600,
+        "13": 28800,
+        "14": 28800,
+        "16": 28800,
+        "17": 28800,
+        "18": 28800,
+        "19": 28800,
+        "2": 28800,
+        "20": 28800,
+        "21": 57600,
+        "24": 28800,
+        "3": 57600,
+        "30": 28800,
+        "31": 57600,
+        "4": 28800,
+        "5": 28800,
+        "6": 28800,
+        "7": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "هايل زياد توفيق المشاقبة",
+      "public_holidays": [],
+      "reference_no": "285147",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 86,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        24,
+        30,
+        31
+      ]
+    },
+    {
+      "advance_rule_by_ref": "150.0",
+      "attendance_type": "شهري",
+      "hours_by_day": {
+        "10": 57600,
+        "11": 57600,
+        "12": 57600,
+        "13": 28800,
+        "14": 28800,
+        "16": 57600,
+        "17": 57600,
+        "18": 28800,
+        "19": 28800,
+        "20": 28800,
+        "21": 28800,
+        "23": 28800,
+        "3": 28800,
+        "31": 28800,
+        "4": 28800,
+        "5": 28800,
+        "6": 28800,
+        "7": 28800,
+        "9": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "M",
+      "pay_allowance": null,
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "يونس خضر عواد المشاقبه",
+      "public_holidays": [],
+      "reference_no": "223982",
+      "rest_weekdays": [
+        5
+      ],
+      "source_row": 87,
+      "worked_days": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        23,
+        31
+      ]
+    }
+  ],
+  "holidays": [
+    "2026-05-25",
+    "2026-05-26",
+    "2026-05-27",
+    "2026-05-28",
+    "2026-05-29",
+    "2026-05-30"
+  ],
+  "leave_ledgers": [],
+  "roster_patterns": [
+    {
+      "hours_by_day": {
+        "10": 28800,
+        "11": 28800,
+        "12": 28800,
+        "13": 28800,
+        "14": 28800,
+        "16": 28800,
+        "17": 28800,
+        "18": 28800,
+        "19": 28800,
+        "2": 28800,
+        "20": 28800,
+        "21": 28800,
+        "23": 28800,
+        "24": 28800,
+        "3": 28800,
+        "31": 28800,
+        "4": 28800,
+        "5": 28800,
+        "6": 28800,
+        "7": 28800,
+        "9": 28800
+      },
+      "pattern_code": "M",
+      "public_holidays": [
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "required_hours": null,
+      "rest_days": [
+        1,
+        8,
+        15,
+        22
+      ],
+      "source_row": 4
+    },
+    {
+      "hours_by_day": {
+        "1": 28800,
+        "10": 28800,
+        "11": 28800,
+        "12": 28800,
+        "13": 28800,
+        "14": 28800,
+        "15": 28800,
+        "16": 28800,
+        "17": 28800,
+        "18": 28800,
+        "19": 28800,
+        "2": 28800,
+        "20": 28800,
+        "21": 28800,
+        "22": 28800,
+        "23": 28800,
+        "24": 28800,
+        "25": 28800,
+        "26": 28800,
+        "27": 28800,
+        "28": 28800,
+        "29": 28800,
+        "3": 28800,
+        "30": 28800,
+        "31": 28800,
+        "4": 28800,
+        "5": 28800,
+        "6": 28800,
+        "7": 28800,
+        "8": 28800,
+        "9": 28800
+      },
+      "pattern_code": "K",
+      "public_holidays": [],
+      "required_hours": null,
+      "rest_days": [],
+      "source_row": 5
+    }
+  ],
+  "ss_pots": [
+    {
+      "enrolled": true,
+      "person_key": "احمد سمير عبدالحميد جاد",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "احمد متولي حجازي متولي",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "احمد محمد عبدالرحمن جاد",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "احمد محمود محمد الملوح",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "اسامه عبدالمنعم علي الخوالده",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "اكرم عيد فرج الخوالده",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "السيد ابو النجا عبدالرحمن احمد",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "السيد محمد السيد منصور",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "بشار زياد خلف المشاقبه",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "بهاء ماهر محمد حسن",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "جواد خالد محمود الرميلات",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "حازم علي عطالله المشاقبه",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "حمد صالح حمد المشاقبه",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "حمزه عايد محمد السرور",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "حمزه عبدالله خلف الخوالده",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "خلدون علي صيران الخوالده",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "زيد مقبول حمد المشاقبه",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "سامح ابراهيم احمد محمود السيد",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "سامر عبدالهادي محمد المشاقبه",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "سامي علي فاضي العموش",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "سعد احمد سعد موسى",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "سعيد جمعة ابوالوفا حسنين",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "سليمان خليل ابراهيم المشاقبه",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "شاكر محمد سعيد المنصور",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "صالح علي احمد المشاقبه",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "صلاح الدين عماد سعود الخوالدة",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "صلاح ثروت الشبراوي",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "طارق محمد ابراهيم الزيود",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "طلعت عبده محمد مصطفى",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "عبدالله محمد عبدالله ارديسات",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "عزيز خالد محمود الرميلات",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "عصام محمد صالح الخوالده",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "عصمت عبدالرحمن محمود المشاقبه",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "عقله حمد عقله الخوالدة",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "علاء احمد علي المشاقبة",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "علاء فواز خليف مشاقبه",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "علي رشوان علي ديب",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "علي صالح حمد المشاقبة",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "علي عوض مصطفى",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "عيسى العربي محمد طه",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "فخر سليمان عوض المشاقبة",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "فيصل حمزه الخوالده",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "قصي عقله محمد الخوالده",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "قيس عبدالله فلاح البدارين",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "كيرلس حربي هرون جريس",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "متولي الهادي عبدالغني ابراهيم",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "محمد حمد سالم المشاقبه",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "محمد شعبان رجب",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "محمد عبدالرحمن فرج ابراهيم",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "محمد عبدالعزيز عبدالوهاب محمد",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "محمد عبدالله فلاح البدارين",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "محمد نصار ساكت الخوالده",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "محمد وليد محمد الزيود",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "محمود سالم محمود محمد",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "محمود يوسف محمود المشاقبه",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "مدحت محمد حمد سليمان",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "معاذ حسن يوسف المشاقبه",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "هاني الهادي عبد الغني عبدالغني",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "هايل زياد توفيق المشاقبة",
+      "pot": "290"
+    },
+    {
+      "enrolled": true,
+      "person_key": "يونس خضر عواد المشاقبه",
+      "pot": "290"
+    }
+  ]
+}

@@ -1,0 +1,974 @@
+{
+  "exceptions": [
+    {
+      "cell": "BB30",
+      "column": "BB",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "احمد محمد عبدالرحمن جاد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BB74",
+      "column": "BB",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "محمد حمد سالم المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BB83",
+      "column": "BB",
+      "delta": null,
+      "file_value": "32",
+      "kind": "يدوية",
+      "person_key": "مدحت محمد حمد سليمان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BE51",
+      "column": "BE",
+      "delta": null,
+      "file_value": "24.166666666666686",
+      "kind": "يدوية",
+      "person_key": "شاكر محمد سعيد المنصور",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BE57",
+      "column": "BE",
+      "delta": null,
+      "file_value": "21.75",
+      "kind": "يدوية",
+      "person_key": "عبدالله محمد عبدالله ارديسات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BE59",
+      "column": "BE",
+      "delta": null,
+      "file_value": "12.083333333333371",
+      "kind": "يدوية",
+      "person_key": "عصام محمد صالح الخوالده",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BE66",
+      "column": "BE",
+      "delta": null,
+      "file_value": "9",
+      "kind": "يدوية",
+      "person_key": "علي عوض مصطفى",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BE71",
+      "column": "BE",
+      "delta": null,
+      "file_value": "24.16666666666663",
+      "kind": "يدوية",
+      "person_key": "قيس عبدالله فلاح البدارين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BE73",
+      "column": "BE",
+      "delta": null,
+      "file_value": "21.75",
+      "kind": "يدوية",
+      "person_key": "متولي الهادي عبدالغني ابراهيم",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BE78",
+      "column": "BE",
+      "delta": null,
+      "file_value": "11.273750000000007",
+      "kind": "يدوية",
+      "person_key": "محمد عبدالله فلاح البدارين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BE79",
+      "column": "BE",
+      "delta": null,
+      "file_value": "12.083333333333371",
+      "kind": "يدوية",
+      "person_key": "محمد نصار ساكت الخوالده",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BE82",
+      "column": "BE",
+      "delta": null,
+      "file_value": "12.083333333333371",
+      "kind": "يدوية",
+      "person_key": "محمود يوسف محمود المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BE84",
+      "column": "BE",
+      "delta": null,
+      "file_value": "-40",
+      "kind": "يدوية",
+      "person_key": "معاذ حسن يوسف المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BF60",
+      "column": "BF",
+      "delta": null,
+      "file_value": "72",
+      "kind": "يدوية",
+      "person_key": "عصمت عبدالرحمن محمود المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BM39",
+      "column": "BM",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "حازم علي عطالله المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BM45",
+      "column": "BM",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "سامح ابراهيم احمد محمود السيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BM80",
+      "column": "BM",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "محمد وليد محمد الزيود",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BQ45",
+      "column": "BQ",
+      "delta": null,
+      "file_value": "225",
+      "kind": "يدوية",
+      "person_key": "سامح ابراهيم احمد محمود السيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO30",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "6.666666",
+      "kind": "manual_region",
+      "person_key": "احمد محمود محمد الملوح",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO38",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "6.6666666",
+      "kind": "manual_region",
+      "person_key": "حازم علي عطالله المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO39",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "حمد صالح حمد المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO40",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "حمزه عايد محمد السرور",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO42",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "6.6666666",
+      "kind": "manual_region",
+      "person_key": "خلدون علي صيران الخوالده",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO43",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "6.6666666666",
+      "kind": "manual_region",
+      "person_key": "زيد مقبول حمد المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO49",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "6.66666666",
+      "kind": "manual_region",
+      "person_key": "سليمان خليل ابراهيم المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO50",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "شاكر محمد سعيد المنصور",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO51",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "صالح علي احمد المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO52",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "صلاح الدين عماد سعود الخوالدة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO57",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "عزيز خالد محمود الرميلات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO58",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "4",
+      "kind": "manual_region",
+      "person_key": "عصام محمد صالح الخوالده",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO59",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "عصمت عبدالرحمن محمود المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO60",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "عقله حمد عقله الخوالدة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO61",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "علاء احمد علي المشاقبة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO64",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "علي صالح حمد المشاقبة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO69",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "5.33333333",
+      "kind": "manual_region",
+      "person_key": "قصي عقله محمد الخوالده",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO70",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "قيس عبدالله فلاح البدارين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO73",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "محمد حمد سالم المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO77",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "محمد عبدالله فلاح البدارين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO79",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "محمد وليد محمد الزيود",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO81",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "محمود يوسف محمود المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO83",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "معاذ حسن يوسف المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO85",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "هايل زياد توفيق المشاقبة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO86",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "يونس خضر عواد المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV30",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "احمد محمود محمد الملوح",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV31",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "اسامه عبدالمنعم علي الخوالده",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV32",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "اكرم عيد فرج الخوالده",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV35",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "بشار زياد خلف المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV37",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "جواد خالد محمود الرميلات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV38",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "حازم علي عطالله المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV39",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "حمد صالح حمد المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV40",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "حمزه عايد محمد السرور",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV41",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "حمزه عبدالله خلف الخوالده",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV42",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "خلدون علي صيران الخوالده",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV43",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "زيد مقبول حمد المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV46",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "سامي علي فاضي العموش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV49",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "سليمان خليل ابراهيم المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV50",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "شاكر محمد سعيد المنصور",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV51",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "صالح علي احمد المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV52",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "صلاح الدين عماد سعود الخوالدة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV54",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "طارق محمد ابراهيم الزيود",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV56",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "عبدالله محمد عبدالله ارديسات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV57",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "عزيز خالد محمود الرميلات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV58",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "عصام محمد صالح الخوالده",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV59",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "عصمت عبدالرحمن محمود المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV60",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "عقله حمد عقله الخوالدة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV61",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "علاء احمد علي المشاقبة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV64",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "علي صالح حمد المشاقبة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV67",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "فخر سليمان عوض المشاقبة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV68",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "فيصل حمزه الخوالده",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV69",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "قصي عقله محمد الخوالده",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV70",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "قيس عبدالله فلاح البدارين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV73",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "محمد حمد سالم المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV77",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "محمد عبدالله فلاح البدارين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV78",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "محمد نصار ساكت الخوالده",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV79",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "محمد وليد محمد الزيود",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV81",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "محمود يوسف محمود المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV83",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "معاذ حسن يوسف المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV85",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "هايل زياد توفيق المشاقبة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV86",
+      "column": "Friday.AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "يونس خضر عواد المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BA44",
+      "column": "BA",
+      "delta": "25",
+      "file_value": "25",
+      "kind": "يدوية",
+      "person_key": "زيد مقبول حمد المشاقبه",
+      "rule_value": "0",
+      "source": "report"
+    },
+    {
+      "cell": "BA86",
+      "column": "BA",
+      "delta": "1.1904761904761905",
+      "file_value": "1.1904761904761905",
+      "kind": "خاصة",
+      "person_key": "هايل زياد توفيق المشاقبة",
+      "rule_value": "0",
+      "source": "report"
+    },
+    {
+      "cell": "BK28",
+      "column": "BK",
+      "delta": "-21.75",
+      "file_value": "0",
+      "kind": "محذوفة",
+      "person_key": "احمد سمير عبدالحميد جاد",
+      "rule_value": "21.75",
+      "source": "report"
+    },
+    {
+      "cell": "BK35",
+      "column": "BK",
+      "delta": "-21.75",
+      "file_value": "0",
+      "kind": "محذوفة",
+      "person_key": "السيد محمد السيد منصور",
+      "rule_value": "21.75",
+      "source": "report"
+    },
+    {
+      "cell": "BK48",
+      "column": "BK",
+      "delta": "0",
+      "file_value": "0",
+      "kind": "محذوفة",
+      "person_key": "سعد احمد سعد موسى",
+      "rule_value": "0",
+      "source": "report"
+    },
+    {
+      "cell": "BK49",
+      "column": "BK",
+      "delta": "0",
+      "file_value": "0",
+      "kind": "محذوفة",
+      "person_key": "سعيد جمعة ابوالوفا حسنين",
+      "rule_value": "0",
+      "source": "report"
+    },
+    {
+      "cell": "BK54",
+      "column": "BK",
+      "delta": "-21.75",
+      "file_value": "0",
+      "kind": "محذوفة",
+      "person_key": "صلاح ثروت الشبراوي",
+      "rule_value": "21.75",
+      "source": "report"
+    },
+    {
+      "cell": "BK66",
+      "column": "BK",
+      "delta": "-21.75",
+      "file_value": "0",
+      "kind": "محذوفة",
+      "person_key": "علي عوض مصطفى",
+      "rule_value": "21.75",
+      "source": "report"
+    },
+    {
+      "cell": "BK67",
+      "column": "BK",
+      "delta": "-21.75",
+      "file_value": "0",
+      "kind": "محذوفة",
+      "person_key": "عيسى العربي محمد طه",
+      "rule_value": "21.75",
+      "source": "report"
+    },
+    {
+      "cell": "BK70",
+      "column": "BK",
+      "delta": "-21.75",
+      "file_value": "0",
+      "kind": "محذوفة",
+      "person_key": "قصي عقله محمد الخوالده",
+      "rule_value": "21.75",
+      "source": "report"
+    },
+    {
+      "cell": "BK72",
+      "column": "BK",
+      "delta": "-21.75",
+      "file_value": "0",
+      "kind": "محذوفة",
+      "person_key": "كيرلس حربي هرون جريس",
+      "rule_value": "21.75",
+      "source": "report"
+    },
+    {
+      "cell": "BK73",
+      "column": "BK",
+      "delta": "-21.75",
+      "file_value": "0",
+      "kind": "محذوفة",
+      "person_key": "متولي الهادي عبدالغني ابراهيم",
+      "rule_value": "21.75",
+      "source": "report"
+    },
+    {
+      "cell": "BK75",
+      "column": "BK",
+      "delta": "-21.75",
+      "file_value": "0",
+      "kind": "محذوفة",
+      "person_key": "محمد شعبان رجب",
+      "rule_value": "21.75",
+      "source": "report"
+    },
+    {
+      "cell": "BK76",
+      "column": "BK",
+      "delta": "-21.75",
+      "file_value": "0",
+      "kind": "محذوفة",
+      "person_key": "محمد عبدالرحمن فرج ابراهيم",
+      "rule_value": "21.75",
+      "source": "report"
+    },
+    {
+      "cell": "BK85",
+      "column": "BK",
+      "delta": "0",
+      "file_value": "0",
+      "kind": "محذوفة",
+      "person_key": "هاني الهادي عبد الغني عبدالغني",
+      "rule_value": "0",
+      "source": "report"
+    },
+    {
+      "cell": "BL36",
+      "column": "BL",
+      "delta": "20",
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "بشار زياد خلف المشاقبه",
+      "rule_value": "0",
+      "source": "report"
+    },
+    {
+      "cell": "BL49",
+      "column": "BL",
+      "delta": "-100",
+      "file_value": "0",
+      "kind": "يدوية",
+      "person_key": "سليمان خليل ابراهيم المشاقبه",
+      "rule_value": "100",
+      "source": "report"
+    },
+    {
+      "cell": "BL59",
+      "column": "BL",
+      "delta": "100",
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "عصام محمد صالح الخوالده",
+      "rule_value": "0",
+      "source": "report"
+    }
+  ]
+}

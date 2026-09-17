@@ -1,0 +1,1084 @@
+{
+  "dropped": [
+    {
+      "cell": "M45",
+      "file_value": " ",
+      "reason": "non_numeric"
+    },
+    {
+      "cell": "N45",
+      "file_value": "  ",
+      "reason": "non_numeric"
+    },
+    {
+      "cell": "O45",
+      "file_value": " ",
+      "reason": "non_numeric"
+    },
+    {
+      "file_value": "ابراهيم خالد محمد الاجهر",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 4
+    },
+    {
+      "file_value": "ابراهيم خالد محمد الاجهر",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 5
+    },
+    {
+      "file_value": "ابراهيم محمد عادل عجاوى",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 14
+    },
+    {
+      "file_value": "ابراهيم نصار حمدان ابوقرشين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 17
+    },
+    {
+      "file_value": "ابراهيم نصار حمدان ابوقرشين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 18
+    },
+    {
+      "file_value": "احمد ابراهيم سليم ابو شباب",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 23
+    },
+    {
+      "file_value": "احمد ابراهيم سليم ابو شباب",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 24
+    },
+    {
+      "file_value": "احمد حسن احمد ابو عمره1",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 31
+    },
+    {
+      "file_value": "احمد حسن احمد ابو عمره",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 32
+    },
+    {
+      "file_value": "احمد علي عوض الله عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 50
+    },
+    {
+      "file_value": "احمد علي عوض الله عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 51
+    },
+    {
+      "file_value": "احمد محمد احمد الحموري",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 56
+    },
+    {
+      "file_value": "احمد محمد احمد الحموري",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 57
+    },
+    {
+      "file_value": "احمد محمد سلامه الزغايبه",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 58
+    },
+    {
+      "file_value": "احمد مرعي سليمان الدهامشة",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 68
+    },
+    {
+      "file_value": "احمد مرعي سليمان الدهامشة",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 69
+    },
+    {
+      "file_value": "احمد نصار حمدان ابوقرشين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 79
+    },
+    {
+      "file_value": "احمد نصار حمدان ابوقرشين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 80
+    },
+    {
+      "file_value": "احمد نصر فرهود عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 81
+    },
+    {
+      "file_value": "احمد نصر فرهود عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 82
+    },
+    {
+      "file_value": "ادهم صبحي حمدان ابو عاذره",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 85
+    },
+    {
+      "file_value": "ادهم صبحي حمدان ابو عاذره",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 86
+    },
+    {
+      "file_value": "اسامه حسين نعيم دخل الله",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 87
+    },
+    {
+      "file_value": "اسامه حسين نعيم دخل الله",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 88
+    },
+    {
+      "file_value": "المعتز بالله حسن احمد ابو عمره",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 105
+    },
+    {
+      "file_value": "المعتز بالله حسن احمد ابو عمره",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 106
+    },
+    {
+      "file_value": "المعتصم بالله حسن احمد ابو عمره",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 107
+    },
+    {
+      "file_value": "المعتصم بالله حسن احمد ابو عمره",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 108
+    },
+    {
+      "file_value": "الوليد طلال علي عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 111
+    },
+    {
+      "file_value": "الوليد طلال علي عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 112
+    },
+    {
+      "file_value": "انس فؤاد مصطفى تلاوية",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 123
+    },
+    {
+      "file_value": "انس فؤاد مصطفى تلاوية",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 124
+    },
+    {
+      "file_value": "ايهاب اشرف نصر عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 138
+    },
+    {
+      "file_value": "بكر فايز محمد ابوزرعان",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 154
+    },
+    {
+      "file_value": "بكر فايز محمد ابوزرعان",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 155
+    },
+    {
+      "file_value": "توفيق محمود توفيق قدوره",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 168
+    },
+    {
+      "file_value": "توفيق محمود توفيق قدوره",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 169
+    },
+    {
+      "file_value": "جواد عطالله نواف النوايسه",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 175
+    },
+    {
+      "file_value": "جواد عطالله نواف النوايسه",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 176
+    },
+    {
+      "file_value": "حازم صلاح الدين حميدان عيد1",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 182
+    },
+    {
+      "file_value": "حازم صلاح الدين حميدان عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 183
+    },
+    {
+      "file_value": "حسين يعقوب يوسف الشامي",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 209
+    },
+    {
+      "file_value": "حسين يعقوب يوسف الشامي",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 210
+    },
+    {
+      "file_value": "حمزه رائد عبدالكريم بني هاني",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 228
+    },
+    {
+      "file_value": "حمزه رائد عبدالكريم بني هاني",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 229
+    },
+    {
+      "file_value": "خالد علي عوض الله عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 244
+    },
+    {
+      "file_value": "خالد علي عوض الله عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 245
+    },
+    {
+      "file_value": "خالد يوسف بركه الزراعين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 248
+    },
+    {
+      "file_value": "خالد يوسف بركه الزراعين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 249
+    },
+    {
+      "file_value": "خليل محمد خليل عبدالعاطي",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 255
+    },
+    {
+      "file_value": "خليل محمد خليل عبدالعاطي",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 256
+    },
+    {
+      "file_value": "خميس فؤاد خميس العسود",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 259
+    },
+    {
+      "file_value": "خميس فؤاد خميس العسود",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 260
+    },
+    {
+      "file_value": "رشيد زياد رشيد الكردي",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 276
+    },
+    {
+      "file_value": "رشيد زياد رشيد الكردي",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 277
+    },
+    {
+      "file_value": "روبين عيسى ياسين حموده",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 283
+    },
+    {
+      "file_value": "روبين عيسى ياسين حموده",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 284
+    },
+    {
+      "file_value": "زكريا عبدالقادر سليم ابو عمره",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 291
+    },
+    {
+      "file_value": "زكريا عبدالقادر سليم ابو عمره",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 292
+    },
+    {
+      "file_value": "زكي عبدالكريم عبدالرحمن ابوجاموس",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 293
+    },
+    {
+      "file_value": "زكي عبدالكريم عبدالرحمن ابوجاموس",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 294
+    },
+    {
+      "file_value": "زياد محمد سلامه ابو صفره",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 301
+    },
+    {
+      "file_value": "سالم كامل سالم بلال",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 313
+    },
+    {
+      "file_value": "سامر عليان عايش العمور",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 315
+    },
+    {
+      "file_value": "سامر عليان عايش العمور",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 316
+    },
+    {
+      "file_value": "سامي موسى علي الدقس",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 321
+    },
+    {
+      "file_value": "سامي موسى علي الدقس",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 322
+    },
+    {
+      "file_value": "سعيد الياس يوسف حسين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 327
+    },
+    {
+      "file_value": "سعيد الياس يوسف حسين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 328
+    },
+    {
+      "file_value": "سعيد الياس يوسف حسين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 329
+    },
+    {
+      "file_value": "سفيان ابراهيم نورس الزيدان",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 330
+    },
+    {
+      "file_value": "سفيان ابراهيم نورس الزيدان",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 331
+    },
+    {
+      "file_value": "سلامه كامل سالم بلال",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 335
+    },
+    {
+      "file_value": "سلامه كامل سالم بلال",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 336
+    },
+    {
+      "file_value": "طلحه عمر علي الذيابات",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 378
+    },
+    {
+      "file_value": "طلحه عمر علي الذيابات",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 379
+    },
+    {
+      "file_value": "عاصم سطام عليان جبر",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 382
+    },
+    {
+      "file_value": "عاصم سطام عليان جبر",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 383
+    },
+    {
+      "file_value": "عامر جمال خلف المشاقبة",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 385
+    },
+    {
+      "file_value": "عباس كايد يوسف المواجده",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 392
+    },
+    {
+      "file_value": "عبدالرحمن حرب سليم الاجهر",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 398
+    },
+    {
+      "file_value": "عبدالرحمن حرب سليم الاجهر",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 399
+    },
+    {
+      "file_value": "عبدالرحيم محمد عبدالرحيم ابو عطيه",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 410
+    },
+    {
+      "file_value": "عبدالرحيم محمد عبدالرحيم ابو عطيه",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 411
+    },
+    {
+      "file_value": "عبدالعظيم وائل منصور ابورزق",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 416
+    },
+    {
+      "file_value": "عبدالعظيم وائل منصور ابورزق",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 417
+    },
+    {
+      "file_value": "عبدالله محمد المعتصم امين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 432
+    },
+    {
+      "file_value": "عبدالله محمد عبدالرحمن الشملوني",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 437
+    },
+    {
+      "file_value": "عدنان ابراهيم محمد سباعنه",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 454
+    },
+    {
+      "file_value": "عدنان ابراهيم محمد سباعنه",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 455
+    },
+    {
+      "file_value": "عصام صلاح الدين حمدان عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 466
+    },
+    {
+      "file_value": "عصام صلاح الدين حمدان عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 467
+    },
+    {
+      "file_value": "علي ابراهيم فرهود عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 493
+    },
+    {
+      "file_value": "علي جلال علي عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 501
+    },
+    {
+      "file_value": "عمر علي خليل الزعول",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 524
+    },
+    {
+      "file_value": "عمر علي خليل الزعول",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 525
+    },
+    {
+      "file_value": "عوني محمد حمدان ابو عاذره",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 544
+    },
+    {
+      "file_value": "عوني محمد حمدان ابو عاذره",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 545
+    },
+    {
+      "file_value": "فارس عبدالهادي محمد قطوس",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 557
+    },
+    {
+      "file_value": "فارس عبدالهادي محمد قطوس",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 558
+    },
+    {
+      "file_value": "قصي وائل منصور ابو رزق",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 577
+    },
+    {
+      "file_value": "قصي وائل منصور ابو رزق",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 578
+    },
+    {
+      "file_value": "قصي يوسف مسعود عبيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 581
+    },
+    {
+      "file_value": "كايد محمد عبدالله ابو ارقيبه",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 583
+    },
+    {
+      "file_value": "ليث سعيد مبارك المصري",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 588
+    },
+    {
+      "file_value": "مالك رياض خضر بدوي",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 593
+    },
+    {
+      "file_value": "مالك رياض خضر بدوي",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 594
+    },
+    {
+      "file_value": "ماهر جمال خلف المشاقبه",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 599
+    },
+    {
+      "file_value": "مأمون زايد ابراهيم بني عامر",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 600
+    },
+    {
+      "file_value": "مأمون زايد ابراهيم بني عامر",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 601
+    },
+    {
+      "file_value": "مأمون زايد ابراهيم بني عامر",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 602
+    },
+    {
+      "file_value": "محمد احمد جمعة الحمادين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 612
+    },
+    {
+      "file_value": "محمد احمد جمعة الحمادين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 613
+    },
+    {
+      "file_value": "محمد اسحق فرهود عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 616
+    },
+    {
+      "file_value": "محمد جميل محمد الذيابات",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 634
+    },
+    {
+      "file_value": "محمد جميل محمد الذيابات",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 635
+    },
+    {
+      "file_value": "محمد حسن احمد ابو عمره",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 640
+    },
+    {
+      "file_value": "محمد حسن احمد ابو عمره",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 641
+    },
+    {
+      "file_value": "محمد حسن علي منسي",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 642
+    },
+    {
+      "file_value": "محمد حسن علي منسي",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 643
+    },
+    {
+      "file_value": "محمد راضي حمد المواجدة",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 652
+    },
+    {
+      "file_value": "محمد رزق ابراهيم العبدالكريم",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 655
+    },
+    {
+      "file_value": "محمد رزق ابراهيم العبدالكريم",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 656
+    },
+    {
+      "file_value": "محمد عباسي احمد عباسي",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 679
+    },
+    {
+      "file_value": "محمد عباسي احمد عباسي",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 680
+    },
+    {
+      "file_value": "محمد عبدالرزاق حمدان ابو قرشين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 682
+    },
+    {
+      "file_value": "محمد عبدالرزاق حمدان ابو قرشين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 683
+    },
+    {
+      "file_value": "محمد عبدالرؤوف جمال خليل",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 687
+    },
+    {
+      "file_value": "محمد عبدالرؤوف جمال خليل",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 688
+    },
+    {
+      "file_value": "محمد علي عبدالكريم بني هاني",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 701
+    },
+    {
+      "file_value": "محمد علي عبدالكريم بني هاني",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 702
+    },
+    {
+      "file_value": "محمد فايز حمدان ابوقرشين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 717
+    },
+    {
+      "file_value": "محمد فايز حمدان ابوقرشين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 718
+    },
+    {
+      "file_value": "محمد كامل سالم بلال",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 725
+    },
+    {
+      "file_value": "محمد مازن خليل عبدالعاطي",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 735
+    },
+    {
+      "file_value": "محمد مازن خليل عبدالعاطي",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 736
+    },
+    {
+      "file_value": "محمد مدين صالح الرفوع",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 743
+    },
+    {
+      "file_value": "محمد مدين صالح الرفوع",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 744
+    },
+    {
+      "file_value": "محمد منصور حمدان ابو رزق",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 746
+    },
+    {
+      "file_value": "محمد منصور حمدان ابو رزق",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 747
+    },
+    {
+      "file_value": "محمد نصار حمدان ابوقرشين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 748
+    },
+    {
+      "file_value": "محمد نصار حمدان ابوقرشين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 749
+    },
+    {
+      "file_value": "محمود اسحق فرهود عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 757
+    },
+    {
+      "file_value": "محمود اسحق فرهود عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 758
+    },
+    {
+      "file_value": "محمود بركه محمد ابو زرعان",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 759
+    },
+    {
+      "file_value": "محمود بركه محمد ابو زرعان",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 760
+    },
+    {
+      "file_value": "محمود شفيق حسين ابراهيم",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 767
+    },
+    {
+      "file_value": "مراد عبدالرزاق حمدان ابو قرشين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 779
+    },
+    {
+      "file_value": "مراد عبدالرزاق حمدان ابو قرشين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 780
+    },
+    {
+      "file_value": "مشهور راجي امصبح هلال",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 783
+    },
+    {
+      "file_value": "مشهور راجي امصبح هلال",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 784
+    },
+    {
+      "file_value": "مصطفى فرج حمدان ابو قرشين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 792
+    },
+    {
+      "file_value": "مصطفى فرج حمدان ابو قرشين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 793
+    },
+    {
+      "file_value": "مصعب احمد فرج ابوقرشين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 798
+    },
+    {
+      "file_value": "مصعب احمد فرج ابوقرشين",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 799
+    },
+    {
+      "file_value": "معين فتحي احمد المغربي",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 807
+    },
+    {
+      "file_value": "معين فتحي احمد المغربي",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 808
+    },
+    {
+      "file_value": "منصور محمد منصور النيف",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 812
+    },
+    {
+      "file_value": "منصور محمد منصور النيف",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 813
+    },
+    {
+      "file_value": "مؤيد علاء سليمان عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 823
+    },
+    {
+      "file_value": "مؤيد علاء سليمان عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 824
+    },
+    {
+      "file_value": "مؤيد محمد عبدالرحيم ابو عطيه",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 825
+    },
+    {
+      "file_value": "مؤيد محمد عبدالرحيم ابو عطيه",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 826
+    },
+    {
+      "file_value": "نذير محمد عبدالجابر الرمحي",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 831
+    },
+    {
+      "file_value": "نذير محمد عبدالجابر الرمحي",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 832
+    },
+    {
+      "file_value": "هيثم ثامر حميدان عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 852
+    },
+    {
+      "file_value": "هيثم ثامر حميدان عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 853
+    },
+    {
+      "file_value": "وائل علي صالح النعيمات",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 858
+    },
+    {
+      "file_value": "وائل علي صالح النعيمات",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 859
+    },
+    {
+      "file_value": "وائل نايف عبدالكريم القراله",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 860
+    },
+    {
+      "file_value": "وائل نايف عبدالكريم القراله",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 861
+    },
+    {
+      "file_value": "وسام سطام عليان جبر",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 864
+    },
+    {
+      "file_value": "وسام سطام عليان جبر",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 865
+    },
+    {
+      "file_value": "وسيم عصمت محمد الحمران",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 867
+    },
+    {
+      "file_value": "وليد علي عوض الله عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 870
+    },
+    {
+      "file_value": "وليد علي عوض الله عيد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 871
+    },
+    {
+      "file_value": "وليد محمد احمد عبدالرزاق",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 872
+    },
+    {
+      "file_value": "وليد محمد احمد عبدالرزاق",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 873
+    },
+    {
+      "file_value": "وليد محمد جمعه محمد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 875
+    },
+    {
+      "file_value": "وليد محمد جمعه محمد",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 876
+    },
+    {
+      "file_value": "يامن احمد داوود الخنازره",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 882
+    },
+    {
+      "file_value": "يزن منصور سليمان ابو نصار",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 887
+    },
+    {
+      "file_value": "يزن منصور سليمان ابو نصار",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 888
+    },
+    {
+      "file_value": "يزيد حسين سلامه ابوقديري",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 889
+    },
+    {
+      "file_value": "يزيد حسين سلامه ابوقديري",
+      "reason": "hidden_by_active_filter_subtotal_excludes_row",
+      "row": 890
+    },
+    {
+      "file_value": "احمد حسن احمد ابو عمره",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 911
+    },
+    {
+      "file_value": "محمد محمود سلمان عويمر",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 912
+    },
+    {
+      "file_value": "اياد سعد فارس المعايطة ",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 913
+    },
+    {
+      "file_value": "محمود شفيق حسين ابراهيم",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 914
+    },
+    {
+      "file_value": "يزن محمد عوده القيسي",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 915
+    },
+    {
+      "file_value": "حازم صلاح الدين حميدان عيد",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 916
+    },
+    {
+      "file_value": "معاذ نبيل عرفات ابو حليمه",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 917
+    },
+    {
+      "file_value": "محمد ماجد عماد الحوراني",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 918
+    },
+    {
+      "file_value": "عمران خالد جميل السده",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 919
+    },
+    {
+      "file_value": "سفيان خالد محمد الخالدي",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 920
+    },
+    {
+      "file_value": "وليد محمد جمعه محمد",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 921
+    },
+    {
+      "file_value": "سيف الدين ثامر حميدان عيد",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 922
+    },
+    {
+      "file_value": "فادي احمد نواش هنداوي1",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 923
+    },
+    {
+      "file_value": "سيف الدين اياد حسين الحطيبات",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 924
+    },
+    {
+      "file_value": "حسني علي دوجان الختاتنه",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 925
+    },
+    {
+      "file_value": "بلال فيصل عطوه البطوش",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 926
+    },
+    {
+      "file_value": "يامن محمد عليان عيد",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 927
+    },
+    {
+      "file_value": "موسى محمد موسى الزعيرات",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 928
+    },
+    {
+      "file_value": "عبدالرحمن حسين علي وهيبي",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 929
+    },
+    {
+      "file_value": "علاء خلف عبدالسلام الحطيبات",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 930
+    },
+    {
+      "file_value": "سفيان محمد احمد عساف",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 931
+    },
+    {
+      "file_value": "محمد فلاح محمد الجعافرة",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 932
+    },
+    {
+      "file_value": "قصي نايف محمد الصعوب",
+      "reason": "data_tail_outside_AN_AO_formula_range_but_read_by_SUMIF",
+      "row": 933
+    },
+    {
+      "cell": "Q940",
+      "file_value": "=40/12",
+      "reason": "scratch_cell_in_unnamed_row_inside_a_day_column"
+    },
+    {
+      "cell": "S940",
+      "file_value": "=12*40",
+      "reason": "scratch_cell_in_unnamed_row_inside_a_day_column"
+    },
+    {
+      "file_value": "191859.21",
+      "reason": "totals_row_AP_SUBTOTAL_range_stops_at_453",
+      "row": 458
+    },
+    {
+      "cell": "الدوام",
+      "file_value": "='All (Salary)'!E2",
+      "reason": "dead_mirror_sheet_grids_empty_except_D2"
+    }
+  ],
+  "extracted_at": "2026-09-17T13:49:41.787150+00:00",
+  "extractor_sha256": "54909d14889fac5af34e4bbfd4a1ebfdd50114557397db3b669a744eed29a63b",
+  "script_version": "P5-T24:shutdown",
+  "unit": "05/shutdown",
+  "workbook_sha256": "bec9b244f7da95d4aabb7e226333d3bbd13531c14886b6075b0e01d4c27e97a1"
+}

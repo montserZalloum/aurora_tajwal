@@ -1,0 +1,2870 @@
+{
+  "advances": [
+    {
+      "amount": "100",
+      "person_key": "ابراهيم جميل سلامه ابو قديري",
+      "person_ref": 143363,
+      "remainder": null,
+      "source_row": 2,
+      "voucher_name": "ابراهيم جميل سلامه ابو قديري"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 112835,
+      "remainder": null,
+      "source_row": 3,
+      "voucher_name": "ابراهيم منير سمعان مينا"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 274892,
+      "remainder": null,
+      "source_row": 4,
+      "voucher_name": "احمد حسن احمد ابوفريح"
+    },
+    {
+      "amount": "200",
+      "person_key": null,
+      "person_ref": 52044,
+      "remainder": null,
+      "source_row": 5,
+      "voucher_name": "احمد حسن موسى العلي"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 274876,
+      "remainder": null,
+      "source_row": 6,
+      "voucher_name": "احمد حمدي نصر بكر"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 274890,
+      "remainder": null,
+      "source_row": 7,
+      "voucher_name": "احمد رمضان سعد عبدالقوي"
+    },
+    {
+      "amount": "200",
+      "person_key": null,
+      "person_ref": 234311,
+      "remainder": null,
+      "source_row": 8,
+      "voucher_name": "احمد زكريا تركي العاصي"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 264568,
+      "remainder": null,
+      "source_row": 9,
+      "voucher_name": "احمد سالم عوض القطاونه"
+    },
+    {
+      "amount": "160",
+      "person_key": null,
+      "person_ref": 133359,
+      "remainder": null,
+      "source_row": 10,
+      "voucher_name": "احمد سعيد مصطفى احمد"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 223966,
+      "remainder": null,
+      "source_row": 11,
+      "voucher_name": "احمد سليمان عبدالرحمن الطراونه"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 274864,
+      "remainder": null,
+      "source_row": 12,
+      "voucher_name": "احمد صالح فرحان المعيش"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 274889,
+      "remainder": null,
+      "source_row": 13,
+      "voucher_name": "احمد عاشور عواد احمد"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 223902,
+      "remainder": null,
+      "source_row": 14,
+      "voucher_name": "احمد عبدالستار محمد علي"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 41938,
+      "remainder": null,
+      "source_row": 15,
+      "voucher_name": "احمد عبدالنبي لزومي محمد"
+    },
+    {
+      "amount": "40",
+      "person_key": null,
+      "person_ref": 52023,
+      "remainder": null,
+      "source_row": 16,
+      "voucher_name": "احمد علي احمد عبدالله"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 274571,
+      "remainder": null,
+      "source_row": 17,
+      "voucher_name": "احمد علي حسن الداوديه"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": null,
+      "remainder": null,
+      "source_row": 18,
+      "voucher_name": "احمد غنيمه السيد"
+    },
+    {
+      "amount": "10",
+      "person_key": null,
+      "person_ref": 627,
+      "remainder": null,
+      "source_row": 19,
+      "voucher_name": "احمد متولي حجازي متولي"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 284899,
+      "remainder": null,
+      "source_row": 20,
+      "voucher_name": "احمد محمد احمد ابراهيم"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 92813,
+      "remainder": null,
+      "source_row": 21,
+      "voucher_name": "احمد محمد حامد القوابعه"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 57,
+      "remainder": null,
+      "source_row": 22,
+      "voucher_name": "احمد محمد عبدالرحمن جاد"
+    },
+    {
+      "amount": "170",
+      "person_key": null,
+      "person_ref": 112974,
+      "remainder": null,
+      "source_row": 23,
+      "voucher_name": "احمد محمود امين القطاونه"
+    },
+    {
+      "amount": "200",
+      "person_key": null,
+      "person_ref": 264558,
+      "remainder": null,
+      "source_row": 24,
+      "voucher_name": "احمد محمود محمد الملوح"
+    },
+    {
+      "amount": "40",
+      "person_key": null,
+      "person_ref": 41927,
+      "remainder": null,
+      "source_row": 25,
+      "voucher_name": "اسامه عطية حسن طيبه"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 143391,
+      "remainder": null,
+      "source_row": 26,
+      "voucher_name": "اسامه محمد مبارك المعيش"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 1402,
+      "remainder": null,
+      "source_row": 27,
+      "voucher_name": "اشرف تقى حليم مرقص"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 52100,
+      "remainder": null,
+      "source_row": 28,
+      "voucher_name": "اشرف حلمي تمام حسن"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 254550,
+      "remainder": null,
+      "source_row": 29,
+      "voucher_name": "اصيل فايز بركات المعيش"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": null,
+      "remainder": null,
+      "source_row": 30,
+      "voucher_name": "اكرم خليل الطوره"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 143466,
+      "remainder": null,
+      "source_row": 31,
+      "voucher_name": "اكرم عبدالله سعيد الروله"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 204,
+      "remainder": null,
+      "source_row": 32,
+      "voucher_name": "السيد ابو النجا عبدالرحمن احمد"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 1422,
+      "remainder": null,
+      "source_row": 33,
+      "voucher_name": "السيد محمد السيد منصور"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 688,
+      "remainder": null,
+      "source_row": 34,
+      "voucher_name": "المنذر جلال علي عيد"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 234307,
+      "remainder": null,
+      "source_row": 35,
+      "voucher_name": "امجد سلمان محمد العرود"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 213715,
+      "remainder": null,
+      "source_row": 36,
+      "voucher_name": "انس زيدان عبدالله المرابحه"
+    },
+    {
+      "amount": "300",
+      "person_key": null,
+      "person_ref": 52094,
+      "remainder": null,
+      "source_row": 37,
+      "voucher_name": "ايوب محمد احمد ابو شيخه"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 234135,
+      "remainder": null,
+      "source_row": 38,
+      "voucher_name": "باسم فارس يوسف الصرايره"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": null,
+      "remainder": null,
+      "source_row": 39,
+      "voucher_name": "بشار زياد خليف المشاقبة"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 41958,
+      "remainder": null,
+      "source_row": 40,
+      "voucher_name": "بشار عواد سالم الهقيش"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 213711,
+      "remainder": null,
+      "source_row": 41,
+      "voucher_name": "بشار ياسر ابراهيم الجيزاوي"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 244322,
+      "remainder": null,
+      "source_row": 42,
+      "voucher_name": "بشير محمد ابراهيم ابوعيشه"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 203658,
+      "remainder": null,
+      "source_row": 43,
+      "voucher_name": "بكر علي خليفه العلي"
+    },
+    {
+      "amount": "70",
+      "person_key": null,
+      "person_ref": 52051,
+      "remainder": null,
+      "source_row": 44,
+      "voucher_name": "بلال حاتم عبدالله المرابحه"
+    },
+    {
+      "amount": "70",
+      "person_key": "بلال خالد سوان الزواهره",
+      "person_ref": 92695,
+      "remainder": null,
+      "source_row": 45,
+      "voucher_name": "بلال خالد سوان الزواهره"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 92768,
+      "remainder": null,
+      "source_row": 46,
+      "voucher_name": "بهاءالدين محمود عبدربه الزغبي"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 213712,
+      "remainder": null,
+      "source_row": 47,
+      "voucher_name": "ثائر امين احمد الدغيمات"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 284904,
+      "remainder": null,
+      "source_row": 48,
+      "voucher_name": "جاد رضوان جاد رشوان"
+    },
+    {
+      "amount": "40",
+      "person_key": null,
+      "person_ref": 203645,
+      "remainder": null,
+      "source_row": 49,
+      "voucher_name": "جمال حسن حسن محمود"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 92831,
+      "remainder": null,
+      "source_row": 50,
+      "voucher_name": "حابس ملهى حسين الجويعد"
+    },
+    {
+      "amount": "150",
+      "person_key": null,
+      "person_ref": 649,
+      "remainder": null,
+      "source_row": 51,
+      "voucher_name": "حازم علي عطالله المشاقبه"
+    },
+    {
+      "amount": "150",
+      "person_key": null,
+      "person_ref": 82308,
+      "remainder": null,
+      "source_row": 52,
+      "voucher_name": "حسام ابراهيم حمد الزغبي"
+    },
+    {
+      "amount": "400",
+      "person_key": null,
+      "person_ref": 223780,
+      "remainder": null,
+      "source_row": 53,
+      "voucher_name": "حسن تيسير حسن العزازمة"
+    },
+    {
+      "amount": "150",
+      "person_key": null,
+      "person_ref": 92488,
+      "remainder": null,
+      "source_row": 54,
+      "voucher_name": "حسن جمال عطيه الصانع"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 234212,
+      "remainder": null,
+      "source_row": 55,
+      "voucher_name": "حسين سلامه محمد ابوقديري"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 284953,
+      "remainder": null,
+      "source_row": 56,
+      "voucher_name": "حماده جمال محمد احمد"
+    },
+    {
+      "amount": "50",
+      "person_key": "حماده محمد عيسى محمد",
+      "person_ref": 92562,
+      "remainder": null,
+      "source_row": 57,
+      "voucher_name": "حماده محمد عيسى محمد"
+    },
+    {
+      "amount": "150",
+      "person_key": null,
+      "person_ref": 82345,
+      "remainder": null,
+      "source_row": 58,
+      "voucher_name": "حمدان محمد احمد الكوز"
+    },
+    {
+      "amount": "50",
+      "person_key": "حمدي ثابت مخمير علي",
+      "person_ref": 52022,
+      "remainder": null,
+      "source_row": 59,
+      "voucher_name": "حمدي ثابت مخمير علي"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 92779,
+      "remainder": null,
+      "source_row": 60,
+      "voucher_name": "حمدي حسين احمد حسين"
+    },
+    {
+      "amount": "50",
+      "person_key": "حمزه حسين عيد الحجايا",
+      "person_ref": 92814,
+      "remainder": null,
+      "source_row": 61,
+      "voucher_name": "حمزه حسين عيد الحجايا"
+    },
+    {
+      "amount": "150",
+      "person_key": null,
+      "person_ref": 92570,
+      "remainder": null,
+      "source_row": 62,
+      "voucher_name": "حمزه شحاده علي ابو عباد"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 1460,
+      "remainder": null,
+      "source_row": 63,
+      "voucher_name": "حمزه عايد محمد السرور"
+    },
+    {
+      "amount": "40",
+      "person_key": null,
+      "person_ref": 92815,
+      "remainder": null,
+      "source_row": 64,
+      "voucher_name": "حنا منير سمعان مينا"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 112842,
+      "remainder": null,
+      "source_row": 65,
+      "voucher_name": "خالد احمد صابر عبدالمنعم"
+    },
+    {
+      "amount": "150",
+      "person_key": null,
+      "person_ref": 82374,
+      "remainder": null,
+      "source_row": 66,
+      "voucher_name": "خالد علي عوض الله عيد"
+    },
+    {
+      "amount": "70",
+      "person_key": null,
+      "person_ref": 203643,
+      "remainder": null,
+      "source_row": 67,
+      "voucher_name": "خالد مهران زيد احمد"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 82229,
+      "remainder": null,
+      "source_row": 68,
+      "voucher_name": "خضر خليل خضر خيرالله"
+    },
+    {
+      "amount": "200",
+      "person_key": null,
+      "person_ref": 223972,
+      "remainder": null,
+      "source_row": 69,
+      "voucher_name": "خلدون علي صيران الخوالده"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 92418,
+      "remainder": null,
+      "source_row": 70,
+      "voucher_name": "راتب غالب محمد الحجايا"
+    },
+    {
+      "amount": "200",
+      "person_key": null,
+      "person_ref": 274585,
+      "remainder": null,
+      "source_row": 71,
+      "voucher_name": "رأفت خليل موسى الطراونه"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 183600,
+      "remainder": null,
+      "source_row": 72,
+      "voucher_name": "رجب محمد مهدي محمد"
+    },
+    {
+      "amount": "60",
+      "person_key": null,
+      "person_ref": 41881,
+      "remainder": null,
+      "source_row": 73,
+      "voucher_name": "رضا سمير بيومي ابراهيم"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": null,
+      "remainder": null,
+      "source_row": 74,
+      "voucher_name": "سعد احمد عيسى السعدي"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 654,
+      "remainder": null,
+      "source_row": 75,
+      "voucher_name": "سعيد جمعة ابوالوفا حسنين"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 1394,
+      "remainder": null,
+      "source_row": 76,
+      "voucher_name": "سعيد رمضان محمد جوده"
+    },
+    {
+      "amount": "200",
+      "person_key": null,
+      "person_ref": 92795,
+      "remainder": null,
+      "source_row": 77,
+      "voucher_name": "سليم محمد يوسف ذياب"
+    },
+    {
+      "amount": "150",
+      "person_key": null,
+      "person_ref": 112909,
+      "remainder": null,
+      "source_row": 78,
+      "voucher_name": "سليمان مفلح سلامه الزواهره"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": null,
+      "remainder": null,
+      "source_row": 79,
+      "voucher_name": "سهل غسان الذنيبات "
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 274887,
+      "remainder": null,
+      "source_row": 80,
+      "voucher_name": "سيد ناصر سيد احمد"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 223782,
+      "remainder": null,
+      "source_row": 81,
+      "voucher_name": "سيف عبدالله ماجد الضلاعين"
+    },
+    {
+      "amount": "200",
+      "person_key": "شافي محمد كريم الصرايره",
+      "person_ref": 274768,
+      "remainder": null,
+      "source_row": 82,
+      "voucher_name": "شافي محمد كريم الصرايره"
+    },
+    {
+      "amount": "10",
+      "person_key": null,
+      "person_ref": 233997,
+      "remainder": null,
+      "source_row": 83,
+      "voucher_name": "شاكر محمد سعيد المنصور"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": null,
+      "remainder": null,
+      "source_row": 84,
+      "voucher_name": "شريف مصطفى عتيق السعدي"
+    },
+    {
+      "amount": "200",
+      "person_key": null,
+      "person_ref": 82222,
+      "remainder": null,
+      "source_row": 85,
+      "voucher_name": "شريف يحيى فرهود أبو جريوي"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": null,
+      "remainder": null,
+      "source_row": 86,
+      "voucher_name": "صالح لملوم"
+    },
+    {
+      "amount": "50",
+      "person_key": "صالح مرزوق صالح البزايعه",
+      "person_ref": 223745,
+      "remainder": null,
+      "source_row": 87,
+      "voucher_name": "صالح مرزوق صالح البزايعه"
+    },
+    {
+      "amount": "200",
+      "person_key": null,
+      "person_ref": 112836,
+      "remainder": null,
+      "source_row": 88,
+      "voucher_name": "صايل منوخ ذياب النيف"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 264567,
+      "remainder": null,
+      "source_row": 89,
+      "voucher_name": "صبري باز حسيب السيد"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 112855,
+      "remainder": null,
+      "source_row": 90,
+      "voucher_name": "صلاح ثروت  الشبراوي"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 223901,
+      "remainder": null,
+      "source_row": 91,
+      "voucher_name": "صهيب عواد محسن الخالدي"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 123053,
+      "remainder": null,
+      "source_row": 92,
+      "voucher_name": "طارق عيسى رزق ابوعليا"
+    },
+    {
+      "amount": "40",
+      "person_key": null,
+      "person_ref": null,
+      "remainder": null,
+      "source_row": 93,
+      "voucher_name": "طارق محمد ابراهيم الزيود"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 112967,
+      "remainder": null,
+      "source_row": 94,
+      "voucher_name": "طارق محمد سالم الحكوك"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 82306,
+      "remainder": null,
+      "source_row": 95,
+      "voucher_name": "طايل عواد سالم الدليمان الهقيش"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 652,
+      "remainder": null,
+      "source_row": 96,
+      "voucher_name": "طلعت عبده محمد مصطفى"
+    },
+    {
+      "amount": "200",
+      "person_key": null,
+      "person_ref": 82298,
+      "remainder": null,
+      "source_row": 97,
+      "voucher_name": "عادل عبدالكريم حسن صلاح"
+    },
+    {
+      "amount": "150",
+      "person_key": null,
+      "person_ref": 284948,
+      "remainder": null,
+      "source_row": 98,
+      "voucher_name": "عاطف حسن محمد طه"
+    },
+    {
+      "amount": "150",
+      "person_key": null,
+      "person_ref": 92541,
+      "remainder": null,
+      "source_row": 99,
+      "voucher_name": "عاطف علي خليل الكردي"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": null,
+      "remainder": null,
+      "source_row": 100,
+      "voucher_name": "عباس كايد يوسف المواجدة "
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 284915,
+      "remainder": null,
+      "source_row": 101,
+      "voucher_name": "عبدالرحمن رمضان كامل سيد"
+    },
+    {
+      "amount": "70",
+      "person_key": null,
+      "person_ref": 274612,
+      "remainder": null,
+      "source_row": 102,
+      "voucher_name": "عبدالرحمن يوسف عبدالرحمن المغاربه"
+    },
+    {
+      "amount": "200",
+      "person_key": null,
+      "person_ref": 1154,
+      "remainder": null,
+      "source_row": 103,
+      "voucher_name": "عبدالعظيم منصور حمدان ابورزق"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 163468,
+      "remainder": null,
+      "source_row": 104,
+      "voucher_name": "عبدالكريم عبدالرحمن قاعود ابو جاموس"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 284902,
+      "remainder": null,
+      "source_row": 105,
+      "voucher_name": "عبدالله حمد سالم المراعيه"
+    },
+    {
+      "amount": "200",
+      "person_key": null,
+      "person_ref": 112943,
+      "remainder": null,
+      "source_row": 106,
+      "voucher_name": "عبدالله محمد حماده الزيدان"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": null,
+      "remainder": null,
+      "source_row": 107,
+      "voucher_name": "عبدالله محمد عرفات علي"
+    },
+    {
+      "amount": "150",
+      "person_key": null,
+      "person_ref": 82337,
+      "remainder": null,
+      "source_row": 108,
+      "voucher_name": "عبدالله محمود حسن ابو عليا "
+    },
+    {
+      "amount": "50",
+      "person_key": "عبدالمجيد ماجد بركات المعيش",
+      "person_ref": 234010,
+      "remainder": null,
+      "source_row": 109,
+      "voucher_name": "عبدالمجيد ماجد بركات المعيش"
+    },
+    {
+      "amount": "200",
+      "person_key": null,
+      "person_ref": 284943,
+      "remainder": null,
+      "source_row": 110,
+      "voucher_name": "عبدالمطلب علي ايوب النتشة"
+    },
+    {
+      "amount": "70",
+      "person_key": null,
+      "person_ref": 112861,
+      "remainder": null,
+      "source_row": 111,
+      "voucher_name": "عبدالمنعم سلمان عبدالمنعم يعقوب"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 112895,
+      "remainder": null,
+      "source_row": 112,
+      "voucher_name": "عبدالهادي حسين فايز زايد"
+    },
+    {
+      "amount": "70",
+      "person_key": null,
+      "person_ref": 285190,
+      "remainder": null,
+      "source_row": 113,
+      "voucher_name": "عبدالوهاب محمود رفيفان الحجايا"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": null,
+      "remainder": null,
+      "source_row": 114,
+      "voucher_name": "عتويل علي سالم عبدالعال"
+    },
+    {
+      "amount": "200",
+      "person_key": null,
+      "person_ref": 82214,
+      "remainder": null,
+      "source_row": 115,
+      "voucher_name": "عثمان عليان عوض الله عيد"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 143412,
+      "remainder": null,
+      "source_row": 116,
+      "voucher_name": "عدي موسى زعل هويمل"
+    },
+    {
+      "amount": "150",
+      "person_key": null,
+      "person_ref": 123237,
+      "remainder": null,
+      "source_row": 117,
+      "voucher_name": "عزالدين نائل صبحي المريدي"
+    },
+    {
+      "amount": "40",
+      "person_key": null,
+      "person_ref": 82310,
+      "remainder": null,
+      "source_row": 118,
+      "voucher_name": "عزت محمد عبدالحميد صبري"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 274856,
+      "remainder": null,
+      "source_row": 119,
+      "voucher_name": "عزيز خالد محمود الرميلات"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 642,
+      "remainder": null,
+      "source_row": 120,
+      "voucher_name": "عصام محمد صالح الخوالده"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 648,
+      "remainder": null,
+      "source_row": 121,
+      "voucher_name": "عصمت عبدالرحمن محمود المشاقبه"
+    },
+    {
+      "amount": "150",
+      "person_key": null,
+      "person_ref": 285015,
+      "remainder": null,
+      "source_row": 122,
+      "voucher_name": "علاء احمد علي المشافبه"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 41987,
+      "remainder": null,
+      "source_row": 123,
+      "voucher_name": "علاء احمد فتح الباب عبدالجواد"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 123321,
+      "remainder": null,
+      "source_row": 124,
+      "voucher_name": "علاء الدين عبدالله محمد ابداح"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 223776,
+      "remainder": null,
+      "source_row": 125,
+      "voucher_name": "علاء حسن الخلف "
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 112939,
+      "remainder": null,
+      "source_row": 126,
+      "voucher_name": "علي احمد سعدى عيسى"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 1129,
+      "remainder": null,
+      "source_row": 127,
+      "voucher_name": "علي جلال علي عيد"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 123160,
+      "remainder": null,
+      "source_row": 128,
+      "voucher_name": "علي رشوان علي ديب"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 102835,
+      "remainder": null,
+      "source_row": 129,
+      "voucher_name": "علي رمضان حسين محمود"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 112935,
+      "remainder": null,
+      "source_row": 130,
+      "voucher_name": "علي عبدالموجود عبدالمعبود علي"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 223978,
+      "remainder": null,
+      "source_row": 131,
+      "voucher_name": "علي محمد صالح محمد"
+    },
+    {
+      "amount": "200",
+      "person_key": null,
+      "person_ref": 123244,
+      "remainder": null,
+      "source_row": 132,
+      "voucher_name": "عمر ذيب عارف زياد"
+    },
+    {
+      "amount": "120",
+      "person_key": null,
+      "person_ref": 163567,
+      "remainder": null,
+      "source_row": 133,
+      "voucher_name": "عمر سعيد عبدالرحمن العزه"
+    },
+    {
+      "amount": "150",
+      "person_key": null,
+      "person_ref": 274579,
+      "remainder": null,
+      "source_row": 134,
+      "voucher_name": "عمر عطاالله عبدالصمد جعارات"
+    },
+    {
+      "amount": "80",
+      "person_key": null,
+      "person_ref": 41968,
+      "remainder": null,
+      "source_row": 135,
+      "voucher_name": "عمر محمد محمد علي السكري"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 149,
+      "remainder": null,
+      "source_row": 136,
+      "voucher_name": "عمر مسلم حربي الهويمل"
+    },
+    {
+      "amount": "60",
+      "person_key": "عمرو جمال هاشم محمد",
+      "person_ref": null,
+      "remainder": null,
+      "source_row": 137,
+      "voucher_name": "عمرو جمال هاشم محمد"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 284901,
+      "remainder": null,
+      "source_row": 138,
+      "voucher_name": "عمرو عادل عبدالرزاق سيد"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": null,
+      "remainder": null,
+      "source_row": 139,
+      "voucher_name": "عمرو فريد وجدي عيد"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 274893,
+      "remainder": null,
+      "source_row": 140,
+      "voucher_name": "عيسى العربي محمد طه"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 213719,
+      "remainder": null,
+      "source_row": 141,
+      "voucher_name": "فرج رمضان رجب طلب"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 274875,
+      "remainder": null,
+      "source_row": 142,
+      "voucher_name": "فهد رشاد جلال سليم"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 223795,
+      "remainder": null,
+      "source_row": 143,
+      "voucher_name": "قاسم علي سليمان العزازمة"
+    },
+    {
+      "amount": "300",
+      "person_key": null,
+      "person_ref": 123249,
+      "remainder": null,
+      "source_row": 144,
+      "voucher_name": "كايد محمد عبدالله ابو ارقيبه"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 285011,
+      "remainder": null,
+      "source_row": 145,
+      "voucher_name": "كيرلس حربي هارون جريس"
+    },
+    {
+      "amount": "50",
+      "person_key": "لؤي بلال محسن ابوقديري",
+      "person_ref": 234081,
+      "remainder": null,
+      "source_row": 146,
+      "voucher_name": "لؤي بلال محسن ابوقديري"
+    },
+    {
+      "amount": "200",
+      "person_key": null,
+      "person_ref": 82343,
+      "remainder": null,
+      "source_row": 147,
+      "voucher_name": "ماجد عبد المحسن حسين طبخنا"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 223787,
+      "remainder": null,
+      "source_row": 148,
+      "voucher_name": "ماجد عبدالكريم عبد ربه العبيسات"
+    },
+    {
+      "amount": "80",
+      "person_key": null,
+      "person_ref": 234163,
+      "remainder": null,
+      "source_row": 149,
+      "voucher_name": "ماجد محمد احمد ابوزيد"
+    },
+    {
+      "amount": "150",
+      "person_key": null,
+      "person_ref": 213795,
+      "remainder": null,
+      "source_row": 150,
+      "voucher_name": "ماجد منصور غضيان الشنون"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 285012,
+      "remainder": null,
+      "source_row": 151,
+      "voucher_name": "مالك عماد الخوالده "
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 21640,
+      "remainder": null,
+      "source_row": 152,
+      "voucher_name": "محمد ابراهيم علي محمد"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": null,
+      "remainder": null,
+      "source_row": 153,
+      "voucher_name": "محمد احمد محمد النجار"
+    },
+    {
+      "amount": "150",
+      "person_key": null,
+      "person_ref": 991,
+      "remainder": null,
+      "source_row": 154,
+      "voucher_name": "محمد احمد محمد عساف"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 264566,
+      "remainder": null,
+      "source_row": 155,
+      "voucher_name": "محمد حمدي الشبرواي موسى"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 92700,
+      "remainder": null,
+      "source_row": 156,
+      "voucher_name": "محمد حمزه محمد الذيابات"
+    },
+    {
+      "amount": "200",
+      "person_key": null,
+      "person_ref": 82196,
+      "remainder": null,
+      "source_row": 157,
+      "voucher_name": "محمد سالم حسان رزق"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 52026,
+      "remainder": null,
+      "source_row": 158,
+      "voucher_name": "محمد سعيد جاد عوض"
+    },
+    {
+      "amount": "200",
+      "person_key": null,
+      "person_ref": 244323,
+      "remainder": null,
+      "source_row": 159,
+      "voucher_name": "محمد شريف كايد نبابته"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 285009,
+      "remainder": null,
+      "source_row": 160,
+      "voucher_name": "محمد شعبان رجب مصطفى"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 254413,
+      "remainder": null,
+      "source_row": 161,
+      "voucher_name": "محمد صابر حمدان احمد"
+    },
+    {
+      "amount": "300",
+      "person_key": null,
+      "person_ref": 234055,
+      "remainder": null,
+      "source_row": 162,
+      "voucher_name": "محمد صلاح شتيوي العايد"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 254414,
+      "remainder": null,
+      "source_row": 163,
+      "voucher_name": "محمد عبدالرحمن فرج ابراهيم"
+    },
+    {
+      "amount": "150",
+      "person_key": null,
+      "person_ref": 650,
+      "remainder": null,
+      "source_row": 164,
+      "voucher_name": "محمد عبدالعزيز عبدالوهاب محمد"
+    },
+    {
+      "amount": "300",
+      "person_key": null,
+      "person_ref": 72127,
+      "remainder": null,
+      "source_row": 165,
+      "voucher_name": "محمد عواد محمد ابوربيع"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 92697,
+      "remainder": null,
+      "source_row": 166,
+      "voucher_name": "محمد عوده مسلم الزيديين"
+    },
+    {
+      "amount": "200",
+      "person_key": null,
+      "person_ref": 82197,
+      "remainder": null,
+      "source_row": 167,
+      "voucher_name": "محمد فايز عوض علان"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 274863,
+      "remainder": null,
+      "source_row": 168,
+      "voucher_name": "محمد فايق يوسف المواجده"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 92754,
+      "remainder": null,
+      "source_row": 169,
+      "voucher_name": "محمد فرج عبدالحي خزام"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 92781,
+      "remainder": null,
+      "source_row": 170,
+      "voucher_name": "محمد كمال علي احمد عطية"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 92461,
+      "remainder": null,
+      "source_row": 171,
+      "voucher_name": "محمد محمد حسن السيد"
+    },
+    {
+      "amount": "700",
+      "person_key": null,
+      "person_ref": 285013,
+      "remainder": null,
+      "source_row": 172,
+      "voucher_name": "محمد مرعي سليمان الدهامشه"
+    },
+    {
+      "amount": "150",
+      "person_key": null,
+      "person_ref": 193634,
+      "remainder": null,
+      "source_row": 173,
+      "voucher_name": "محمد مصطفى منصور عبدالمتجلي"
+    },
+    {
+      "amount": "150",
+      "person_key": null,
+      "person_ref": 274868,
+      "remainder": null,
+      "source_row": 174,
+      "voucher_name": "محمد موسى عطاالله الفطاطشة"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 92705,
+      "remainder": null,
+      "source_row": 175,
+      "voucher_name": "محمد يوسف جميل عيال سليمان"
+    },
+    {
+      "amount": "250",
+      "person_key": null,
+      "person_ref": 82299,
+      "remainder": null,
+      "source_row": 176,
+      "voucher_name": "محمد يوسف عبد جابر"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 285086,
+      "remainder": null,
+      "source_row": 177,
+      "voucher_name": "محمود احمد محمود محمود"
+    },
+    {
+      "amount": "10",
+      "person_key": null,
+      "person_ref": null,
+      "remainder": null,
+      "source_row": 178,
+      "voucher_name": "محمود رضا رجب"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 92451,
+      "remainder": null,
+      "source_row": 179,
+      "voucher_name": "محمود فريد وجدي عيد"
+    },
+    {
+      "amount": "80",
+      "person_key": null,
+      "person_ref": 193631,
+      "remainder": null,
+      "source_row": 180,
+      "voucher_name": "محمود يوسف محمود المشاقبه"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 630,
+      "remainder": null,
+      "source_row": 181,
+      "voucher_name": "مدحت محمد حمد سليمان"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 284907,
+      "remainder": null,
+      "source_row": 182,
+      "voucher_name": "مروان عزت عزوز احمد"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 284894,
+      "remainder": null,
+      "source_row": 183,
+      "voucher_name": "مصطفى حماده عدلي محمد"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 183613,
+      "remainder": null,
+      "source_row": 184,
+      "voucher_name": "مصطفى محمود علي عوض"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 234005,
+      "remainder": null,
+      "source_row": 185,
+      "voucher_name": "معاذ اخليف سلام الحولي"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 213722,
+      "remainder": null,
+      "source_row": 186,
+      "voucher_name": "معاز شعبان سيد احمد"
+    },
+    {
+      "amount": "70",
+      "person_key": null,
+      "person_ref": 274576,
+      "remainder": null,
+      "source_row": 187,
+      "voucher_name": "معتز عبدالله محمد جعفر"
+    },
+    {
+      "amount": "70",
+      "person_key": null,
+      "person_ref": 52027,
+      "remainder": null,
+      "source_row": 188,
+      "voucher_name": "ممدوح العريان عبد العال سليمان"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 112932,
+      "remainder": null,
+      "source_row": 189,
+      "voucher_name": "منيب سليمان عيد القاضي"
+    },
+    {
+      "amount": "100",
+      "person_key": null,
+      "person_ref": 274879,
+      "remainder": null,
+      "source_row": 190,
+      "voucher_name": "مهند احمد محمد الوحواح"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 123073,
+      "remainder": null,
+      "source_row": 191,
+      "voucher_name": "مؤيد لافي احمد ابوعبيد"
+    },
+    {
+      "amount": "350",
+      "person_key": null,
+      "person_ref": 52032,
+      "remainder": null,
+      "source_row": 192,
+      "voucher_name": "نادر خميس سليم النابلسي"
+    },
+    {
+      "amount": "50",
+      "person_key": "نبيل ادغيم سودان الزواهره",
+      "person_ref": 92729,
+      "remainder": null,
+      "source_row": 193,
+      "voucher_name": "نبيل ادغيم سودان الزواهره"
+    },
+    {
+      "amount": "200",
+      "person_key": null,
+      "person_ref": 41972,
+      "remainder": null,
+      "source_row": 194,
+      "voucher_name": "نديم نسيم جريان العبادي"
+    },
+    {
+      "amount": "40",
+      "person_key": null,
+      "person_ref": 92811,
+      "remainder": null,
+      "source_row": 195,
+      "voucher_name": "نصر فوزي فليب طناس"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 285147,
+      "remainder": null,
+      "source_row": 196,
+      "voucher_name": "هايل زياد توفيق المشاقبة"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 112845,
+      "remainder": null,
+      "source_row": 197,
+      "voucher_name": "هديان عادي حماد الهقيش"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 112927,
+      "remainder": null,
+      "source_row": 198,
+      "voucher_name": "هشام محمود فهد خنجر"
+    },
+    {
+      "amount": "150",
+      "person_key": null,
+      "person_ref": 92662,
+      "remainder": null,
+      "source_row": 199,
+      "voucher_name": "هشام محمود محمد اسماعيل"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": null,
+      "remainder": null,
+      "source_row": 200,
+      "voucher_name": "هلال صلاح عبد الرحيم خليفة"
+    },
+    {
+      "amount": "40",
+      "person_key": null,
+      "person_ref": 274861,
+      "remainder": null,
+      "source_row": 201,
+      "voucher_name": "وسام عادل فلاح النعيمات"
+    },
+    {
+      "amount": "300",
+      "person_key": null,
+      "person_ref": 284954,
+      "remainder": null,
+      "source_row": 202,
+      "voucher_name": "ياسر قاسم مفلح جرادات"
+    },
+    {
+      "amount": "50",
+      "person_key": null,
+      "person_ref": 163445,
+      "remainder": null,
+      "source_row": 203,
+      "voucher_name": "يزن علي محمود القرعان"
+    },
+    {
+      "amount": "20",
+      "person_key": null,
+      "person_ref": 203650,
+      "remainder": null,
+      "source_row": 204,
+      "voucher_name": "يزيد عوده عايد العطوي"
+    },
+    {
+      "amount": "200",
+      "person_key": null,
+      "person_ref": 52033,
+      "remainder": null,
+      "source_row": 205,
+      "voucher_name": "يوسف سليمان سلمان شيحة"
+    },
+    {
+      "amount": "150",
+      "person_key": null,
+      "person_ref": 223982,
+      "remainder": null,
+      "source_row": 206,
+      "voucher_name": "يونس خضر عواد المشاقبه"
+    },
+    {
+      "amount": "50",
+      "person_key": "يونس صبحي سليمان العصيات",
+      "person_ref": 143479,
+      "remainder": null,
+      "source_row": 207,
+      "voucher_name": "يونس صبحي سليمان العصيات"
+    }
+  ],
+  "channels": [
+    {
+      "channel": "بنك الإسكان للتجارة والتمويل",
+      "column": "BV",
+      "person_key": "ابراهيم جميل سلامه ابو قديري"
+    },
+    {
+      "channel": "بنك",
+      "column": "BV",
+      "person_key": "الحسين كمال احمد قودس"
+    },
+    {
+      "channel": "نقدي",
+      "column": "BV",
+      "person_key": "انس عبدالله سليم المعيش"
+    },
+    {
+      "channel": "بنك",
+      "column": "BV",
+      "person_key": "بلال خالد سوان الزواهره"
+    },
+    {
+      "channel": "نقدي",
+      "column": "BV",
+      "person_key": "حماده محمد عيسى محمد"
+    },
+    {
+      "channel": "بنك",
+      "column": "BV",
+      "person_key": "حمدي ثابت مخمير علي"
+    },
+    {
+      "channel": "بنك",
+      "column": "BV",
+      "person_key": "حمزه حسين عيد الحجايا"
+    },
+    {
+      "channel": "بنك",
+      "column": "BV",
+      "person_key": "شافي محمد كريم الصرايره"
+    },
+    {
+      "channel": "بنك",
+      "column": "BV",
+      "person_key": "صالح مرزوق صالح البزايعه"
+    },
+    {
+      "channel": "بنك",
+      "column": "BV",
+      "person_key": "صفوان محمود سليمان المجالي"
+    },
+    {
+      "channel": "بنك",
+      "column": "BV",
+      "person_key": "عبدالمجيد ماجد بركات المعيش"
+    },
+    {
+      "channel": "نقدي",
+      "column": "BV",
+      "person_key": "عمرو جمال هاشم محمد"
+    },
+    {
+      "channel": "بنك",
+      "column": "BV",
+      "person_key": "فرحات عمر عبدالحليم فرحات"
+    },
+    {
+      "channel": "بنك",
+      "column": "BV",
+      "person_key": "لؤي بلال محسن ابوقديري"
+    },
+    {
+      "channel": "البنك الاسلامي الاردني",
+      "column": "BV",
+      "person_key": "نبيل ادغيم سودان الزواهره"
+    },
+    {
+      "channel": "نقدي",
+      "column": "BV",
+      "person_key": "يوسف احمد محمد ذهيبات"
+    },
+    {
+      "channel": "بنك",
+      "column": "BV",
+      "person_key": "يونس صبحي سليمان العصيات"
+    }
+  ],
+  "cycle": null,
+  "employees": [
+    {
+      "attendance_type": "شفتات",
+      "hours_by_day": {
+        "14": 43200,
+        "15": 43200,
+        "16": 43200,
+        "17": 31572,
+        "22": 43200,
+        "23": 43200,
+        "24": 42480,
+        "25": 12492,
+        "30": 43200,
+        "31": 43200
+      },
+      "hours_per_day": 12,
+      "pattern_code": "GAS1",
+      "pay_allowance": "40",
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "ابراهيم جميل سلامه ابو قديري",
+      "person_ref": 143363,
+      "public_holidays": [
+        "2026-05-25",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29",
+        "2026-05-30"
+      ],
+      "rest_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "source_row": 28,
+      "worked_days": [
+        14,
+        15,
+        16,
+        17,
+        22,
+        23,
+        24,
+        25,
+        30,
+        31
+      ]
+    },
+    {
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "18": 38952,
+        "26": 43200,
+        "27": 43200,
+        "28": 43200,
+        "29": 43200,
+        "30": 43200
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": "0",
+      "pay_rate": "290",
+      "pay_rate_kind": "daily",
+      "person_key": "الحسين كمال احمد قودس",
+      "person_ref": 1361,
+      "public_holidays": [
+        "2026-05-25",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29",
+        "2026-05-30"
+      ],
+      "rest_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "source_row": 29,
+      "worked_days": [
+        18,
+        26,
+        27,
+        28,
+        29,
+        30
+      ]
+    },
+    {
+      "attendance_type": "شفتات",
+      "hours_by_day": {
+        "1": 40860,
+        "14": 43200,
+        "15": 43200,
+        "16": 43200,
+        "17": 43200,
+        "22": 43200,
+        "23": 42552,
+        "24": 42480,
+        "25": 43200,
+        "30": 41220,
+        "31": 43200,
+        "6": 42192,
+        "7": 42228,
+        "8": 43200,
+        "9": 42048
+      },
+      "hours_per_day": 12,
+      "pattern_code": "GAS1",
+      "pay_allowance": "40",
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "انس عبدالله سليم المعيش",
+      "person_ref": 274601,
+      "public_holidays": [
+        "2026-05-25",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29",
+        "2026-05-30"
+      ],
+      "rest_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "source_row": 30,
+      "worked_days": [
+        1,
+        6,
+        7,
+        8,
+        9,
+        14,
+        15,
+        16,
+        17,
+        22,
+        23,
+        24,
+        25,
+        30,
+        31
+      ]
+    },
+    {
+      "attendance_type": "شفتات",
+      "hours_by_day": {
+        "10": 43200,
+        "11": 43200,
+        "12": 43200,
+        "13": 43200,
+        "19": 43200,
+        "2": 42480,
+        "20": 43200,
+        "21": 43200,
+        "26": 43200,
+        "28": 43200,
+        "29": 43200,
+        "3": 42120,
+        "4": 43200,
+        "5": 43200
+      },
+      "hours_per_day": 12,
+      "pattern_code": "GAS2",
+      "pay_allowance": "40",
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "بلال خالد سوان الزواهره",
+      "person_ref": 92695,
+      "public_holidays": [
+        "2026-05-25",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29",
+        "2026-05-30"
+      ],
+      "rest_weekdays": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "source_row": 31,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        10,
+        11,
+        12,
+        13,
+        19,
+        20,
+        21,
+        26,
+        28,
+        29
+      ]
+    },
+    {
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "17": 10800,
+        "29": 14400
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": "0",
+      "pay_rate": "290",
+      "pay_rate_kind": "daily",
+      "person_key": "حماده محمد عيسى محمد",
+      "person_ref": 92562,
+      "public_holidays": [
+        "2026-05-25",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29",
+        "2026-05-30"
+      ],
+      "rest_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "source_row": 32,
+      "worked_days": [
+        17,
+        29
+      ]
+    },
+    {
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "26": 41328,
+        "27": 43200,
+        "28": 43200,
+        "29": 43200
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": "0",
+      "pay_rate": "290",
+      "pay_rate_kind": "daily",
+      "person_key": "حمدي ثابت مخمير علي",
+      "person_ref": 52022,
+      "public_holidays": [
+        "2026-05-25",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29",
+        "2026-05-30"
+      ],
+      "rest_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "source_row": 33,
+      "worked_days": [
+        26,
+        27,
+        28,
+        29
+      ]
+    },
+    {
+      "attendance_type": "شفتات",
+      "hours_by_day": {
+        "1": 42048,
+        "14": 43200,
+        "15": 42552,
+        "16": 42480,
+        "17": 42300,
+        "21": 43200,
+        "22": 43200,
+        "23": 42408,
+        "24": 43200,
+        "25": 38232,
+        "30": 43200,
+        "31": 43200,
+        "6": 43200,
+        "7": 43200,
+        "8": 43200,
+        "9": 42408
+      },
+      "hours_per_day": 12,
+      "pattern_code": "GAS1",
+      "pay_allowance": "40",
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "حمزه حسين عيد الحجايا",
+      "person_ref": 92814,
+      "public_holidays": [
+        "2026-05-25",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29",
+        "2026-05-30"
+      ],
+      "rest_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "source_row": 34,
+      "worked_days": [
+        1,
+        6,
+        7,
+        8,
+        9,
+        14,
+        15,
+        16,
+        17,
+        21,
+        22,
+        23,
+        24,
+        25,
+        30,
+        31
+      ]
+    },
+    {
+      "attendance_type": "شفتات",
+      "hours_by_day": {
+        "12": 42480,
+        "13": 41688,
+        "18": 43200,
+        "19": 43200,
+        "20": 43200,
+        "21": 32400,
+        "26": 43200,
+        "27": 39168,
+        "28": 43200,
+        "29": 28800
+      },
+      "hours_per_day": 12,
+      "pattern_code": "GAS2",
+      "pay_allowance": "40",
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "شافي محمد كريم الصرايره",
+      "person_ref": 274768,
+      "public_holidays": [
+        "2026-05-25",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29",
+        "2026-05-30"
+      ],
+      "rest_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "source_row": 35,
+      "worked_days": [
+        12,
+        13,
+        18,
+        19,
+        20,
+        21,
+        26,
+        27,
+        28,
+        29
+      ]
+    },
+    {
+      "attendance_type": "شفتات",
+      "hours_by_day": {
+        "11": 42480,
+        "12": 43200,
+        "13": 43200,
+        "20": 42552,
+        "21": 42480
+      },
+      "hours_per_day": 12,
+      "pattern_code": "GAS2",
+      "pay_allowance": "40",
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "صالح مرزوق صالح البزايعه",
+      "person_ref": 223745,
+      "public_holidays": [
+        "2026-05-25",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29",
+        "2026-05-30"
+      ],
+      "rest_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "source_row": 36,
+      "worked_days": [
+        11,
+        12,
+        13,
+        20,
+        21
+      ]
+    },
+    {
+      "attendance_type": "شفتات",
+      "hours_by_day": {
+        "14": 41400,
+        "15": 43200,
+        "17": 40788,
+        "22": 41400,
+        "23": 43200,
+        "24": 43200,
+        "25": 43200,
+        "6": 40500,
+        "7": 43200,
+        "8": 41292
+      },
+      "hours_per_day": 12,
+      "pattern_code": "GAS1",
+      "pay_allowance": "40",
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "صفوان محمود سليمان المجالي",
+      "person_ref": 163573,
+      "public_holidays": [
+        "2026-05-25",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29",
+        "2026-05-30"
+      ],
+      "rest_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "source_row": 37,
+      "worked_days": [
+        6,
+        7,
+        8,
+        14,
+        15,
+        17,
+        22,
+        23,
+        24,
+        25
+      ]
+    },
+    {
+      "attendance_type": "شفتات",
+      "hours_by_day": {
+        "27": 43200
+      },
+      "hours_per_day": 12,
+      "pattern_code": "GAS2",
+      "pay_allowance": "50",
+      "pay_rate": "300",
+      "pay_rate_kind": "monthly",
+      "person_key": "عبدالمجيد ماجد بركات المعيش",
+      "person_ref": 234010,
+      "public_holidays": [
+        "2026-05-25",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29",
+        "2026-05-30"
+      ],
+      "rest_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "source_row": 38,
+      "worked_days": [
+        27
+      ]
+    },
+    {
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "16": 42552,
+        "18": 43200,
+        "25": 28800
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": "0",
+      "pay_rate": "290",
+      "pay_rate_kind": "daily",
+      "person_key": "عمرو جمال هاشم محمد",
+      "person_ref": 82335,
+      "public_holidays": [
+        "2026-05-25",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29",
+        "2026-05-30"
+      ],
+      "rest_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "source_row": 39,
+      "worked_days": [
+        16,
+        18,
+        25
+      ]
+    },
+    {
+      "attendance_type": "يوميات",
+      "hours_by_day": {
+        "27": 43200
+      },
+      "hours_per_day": 8,
+      "pattern_code": "K",
+      "pay_allowance": "0",
+      "pay_rate": "290",
+      "pay_rate_kind": "daily",
+      "person_key": "فرحات عمر عبدالحليم فرحات",
+      "person_ref": 52004,
+      "public_holidays": [
+        "2026-05-25",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29",
+        "2026-05-30"
+      ],
+      "rest_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "source_row": 40,
+      "worked_days": [
+        27
+      ]
+    },
+    {
+      "attendance_type": "شفتات",
+      "hours_by_day": {
+        "19": 41148,
+        "21": 10800,
+        "22": 43200
+      },
+      "hours_per_day": 12,
+      "pattern_code": "GAS2",
+      "pay_allowance": "40",
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "لؤي بلال محسن ابوقديري",
+      "person_ref": 234081,
+      "public_holidays": [
+        "2026-05-25",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29",
+        "2026-05-30"
+      ],
+      "rest_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "source_row": 41,
+      "worked_days": [
+        19,
+        21,
+        22
+      ]
+    },
+    {
+      "attendance_type": "شفتات",
+      "hours_by_day": {
+        "10": 43200,
+        "11": 43200,
+        "12": 43200,
+        "13": 43200,
+        "18": 43200,
+        "19": 43200,
+        "2": 42480,
+        "20": 31752,
+        "26": 43200,
+        "28": 43200,
+        "29": 41148,
+        "3": 42120,
+        "4": 43200,
+        "5": 43200
+      },
+      "hours_per_day": 12,
+      "pattern_code": "GAS2",
+      "pay_allowance": "40",
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "نبيل ادغيم سودان الزواهره",
+      "person_ref": 92729,
+      "public_holidays": [
+        "2026-05-25",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29",
+        "2026-05-30"
+      ],
+      "rest_weekdays": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "source_row": 42,
+      "worked_days": [
+        2,
+        3,
+        4,
+        5,
+        10,
+        11,
+        12,
+        13,
+        18,
+        19,
+        20,
+        26,
+        28,
+        29
+      ]
+    },
+    {
+      "attendance_type": "شفتات",
+      "hours_by_day": {
+        "14": 41400,
+        "15": 43200,
+        "23": 43200,
+        "24": 43200,
+        "25": 43200,
+        "30": 42480,
+        "31": 43200
+      },
+      "hours_per_day": 12,
+      "pattern_code": "GAS1",
+      "pay_allowance": "40",
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "يوسف احمد محمد ذهيبات",
+      "person_ref": 163576,
+      "public_holidays": [
+        "2026-05-25",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29",
+        "2026-05-30"
+      ],
+      "rest_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "source_row": 43,
+      "worked_days": [
+        14,
+        15,
+        23,
+        24,
+        25,
+        30,
+        31
+      ]
+    },
+    {
+      "attendance_type": "شفتات",
+      "hours_by_day": {
+        "1": 43200,
+        "10": 43200,
+        "11": 42480,
+        "12": 43200,
+        "13": 43200,
+        "16": 43200,
+        "17": 42120,
+        "18": 40608,
+        "19": 43200,
+        "2": 43200,
+        "20": 42552,
+        "21": 42480,
+        "3": 42300,
+        "31": 42300,
+        "4": 42480,
+        "5": 43200,
+        "9": 43200
+      },
+      "hours_per_day": 12,
+      "pattern_code": "GAS2",
+      "pay_allowance": "40",
+      "pay_rate": "290",
+      "pay_rate_kind": "monthly",
+      "person_key": "يونس صبحي سليمان العصيات",
+      "person_ref": 143479,
+      "public_holidays": [
+        "2026-05-25",
+        "2026-05-26",
+        "2026-05-27",
+        "2026-05-28",
+        "2026-05-29",
+        "2026-05-30"
+      ],
+      "rest_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "source_row": 44,
+      "worked_days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        9,
+        10,
+        11,
+        12,
+        13,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        31
+      ]
+    }
+  ],
+  "leave_ledgers": [
+    {
+      "hours": "48",
+      "leave_type": "sick",
+      "person_key": "لؤي بلال محسن ابوقديري",
+      "source_row": 23,
+      "source_sheet": "Sick"
+    }
+  ],
+  "roster_patterns": [
+    {
+      "hours_by_day": {
+        "1": 28800,
+        "10": 28800,
+        "11": 28800,
+        "12": 28800,
+        "13": 28800,
+        "14": 28800,
+        "15": 28800,
+        "16": 28800,
+        "17": 28800,
+        "18": 28800,
+        "19": 28800,
+        "2": 28800,
+        "20": 28800,
+        "21": 28800,
+        "22": 28800,
+        "23": 28800,
+        "24": 28800,
+        "3": 28800,
+        "31": 28800,
+        "4": 28800,
+        "5": 28800,
+        "6": 28800,
+        "7": 28800,
+        "8": 28800,
+        "9": 28800
+      },
+      "pattern_code": "M",
+      "public_holiday_days": [
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "rest_days": [],
+      "source_row": 4
+    },
+    {
+      "hours_by_day": {
+        "1": 28800,
+        "10": 28800,
+        "11": 28800,
+        "12": 28800,
+        "13": 28800,
+        "14": 28800,
+        "15": 28800,
+        "16": 28800,
+        "17": 28800,
+        "18": 28800,
+        "19": 28800,
+        "2": 28800,
+        "20": 28800,
+        "21": 28800,
+        "22": 28800,
+        "23": 28800,
+        "24": 28800,
+        "25": 28800,
+        "26": 28800,
+        "27": 28800,
+        "28": 28800,
+        "29": 28800,
+        "3": 28800,
+        "30": 28800,
+        "31": 28800,
+        "4": 28800,
+        "5": 28800,
+        "6": 28800,
+        "7": 28800,
+        "8": 28800,
+        "9": 28800
+      },
+      "pattern_code": "K",
+      "public_holiday_days": [],
+      "rest_days": [],
+      "source_row": 5
+    },
+    {
+      "hours_by_day": {
+        "1": 43200,
+        "14": 43200,
+        "15": 43200,
+        "16": 43200,
+        "17": 43200,
+        "22": 43200,
+        "23": 43200,
+        "24": 43200,
+        "31": 43200,
+        "6": 43200,
+        "7": 43200,
+        "8": 43200,
+        "9": 43200
+      },
+      "pattern_code": "GAS1",
+      "public_holiday_days": [
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "rest_days": [
+        2,
+        3,
+        4,
+        5,
+        10,
+        11,
+        12,
+        13,
+        18,
+        19,
+        20,
+        21
+      ],
+      "source_row": 6
+    },
+    {
+      "hours_by_day": {
+        "10": 43200,
+        "11": 43200,
+        "12": 43200,
+        "13": 43200,
+        "18": 43200,
+        "19": 43200,
+        "2": 43200,
+        "20": 43200,
+        "21": 43200,
+        "3": 43200,
+        "4": 43200,
+        "5": 43200
+      },
+      "pattern_code": "GAS2",
+      "public_holiday_days": [
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "rest_days": [
+        1,
+        6,
+        7,
+        8,
+        9,
+        14,
+        15,
+        16,
+        17,
+        22,
+        23,
+        24,
+        31
+      ],
+      "source_row": 7
+    }
+  ],
+  "ss_pots": [
+    {
+      "day_threshold": 8,
+      "enrolled": true,
+      "person_key": "ابراهيم جميل سلامه ابو قديري",
+      "pot": "290",
+      "pot_source": "full_salary",
+      "threshold_operator": "gt"
+    },
+    {
+      "day_threshold": 8,
+      "enrolled": true,
+      "person_key": "الحسين كمال احمد قودس",
+      "pot": "290",
+      "pot_source": "full_salary",
+      "threshold_operator": "gt"
+    },
+    {
+      "day_threshold": 8,
+      "enrolled": true,
+      "person_key": "انس عبدالله سليم المعيش",
+      "pot": "290",
+      "pot_source": "full_salary",
+      "threshold_operator": "gt"
+    },
+    {
+      "day_threshold": 8,
+      "enrolled": true,
+      "person_key": "بلال خالد سوان الزواهره",
+      "pot": "290",
+      "pot_source": "full_salary",
+      "threshold_operator": "gt"
+    },
+    {
+      "day_threshold": 8,
+      "enrolled": true,
+      "person_key": "حماده محمد عيسى محمد",
+      "pot": "290",
+      "pot_source": "full_salary",
+      "threshold_operator": "gt"
+    },
+    {
+      "day_threshold": 8,
+      "enrolled": true,
+      "person_key": "حمدي ثابت مخمير علي",
+      "pot": "290",
+      "pot_source": "full_salary",
+      "threshold_operator": "gt"
+    },
+    {
+      "day_threshold": 8,
+      "enrolled": true,
+      "person_key": "حمزه حسين عيد الحجايا",
+      "pot": "290",
+      "pot_source": "full_salary",
+      "threshold_operator": "gt"
+    },
+    {
+      "day_threshold": 8,
+      "enrolled": true,
+      "person_key": "شافي محمد كريم الصرايره",
+      "pot": "290",
+      "pot_source": "full_salary",
+      "threshold_operator": "gt"
+    },
+    {
+      "day_threshold": 8,
+      "enrolled": true,
+      "person_key": "صالح مرزوق صالح البزايعه",
+      "pot": "290",
+      "pot_source": "full_salary",
+      "threshold_operator": "gt"
+    },
+    {
+      "day_threshold": 8,
+      "enrolled": true,
+      "person_key": "صفوان محمود سليمان المجالي",
+      "pot": "290",
+      "pot_source": "full_salary",
+      "threshold_operator": "gt"
+    },
+    {
+      "day_threshold": 8,
+      "enrolled": true,
+      "person_key": "عبدالمجيد ماجد بركات المعيش",
+      "pot": "300",
+      "pot_source": "full_salary",
+      "threshold_operator": "gt"
+    },
+    {
+      "day_threshold": 8,
+      "enrolled": true,
+      "person_key": "عمرو جمال هاشم محمد",
+      "pot": "290",
+      "pot_source": "full_salary",
+      "threshold_operator": "gt"
+    },
+    {
+      "day_threshold": 8,
+      "enrolled": true,
+      "person_key": "فرحات عمر عبدالحليم فرحات",
+      "pot": "290",
+      "pot_source": "full_salary",
+      "threshold_operator": "gt"
+    },
+    {
+      "day_threshold": 8,
+      "enrolled": true,
+      "person_key": "لؤي بلال محسن ابوقديري",
+      "pot": "290",
+      "pot_source": "full_salary",
+      "threshold_operator": "gt"
+    },
+    {
+      "day_threshold": 8,
+      "enrolled": true,
+      "person_key": "نبيل ادغيم سودان الزواهره",
+      "pot": "290",
+      "pot_source": "full_salary",
+      "threshold_operator": "gt"
+    },
+    {
+      "day_threshold": 8,
+      "enrolled": true,
+      "person_key": "يوسف احمد محمد ذهيبات",
+      "pot": "290",
+      "pot_source": "full_salary",
+      "threshold_operator": "gt"
+    },
+    {
+      "day_threshold": 8,
+      "enrolled": true,
+      "person_key": "يونس صبحي سليمان العصيات",
+      "pot": "290",
+      "pot_source": "full_salary",
+      "threshold_operator": "gt"
+    }
+  ]
+}

@@ -1,0 +1,182 @@
+{
+  "accepted_differences": [],
+  "column_map": {
+    "AK": {
+      "line_type": null,
+      "reason": "total hours = SUM(F:AJ), a raw quantity not a line"
+    },
+    "AL": {
+      "line_type": null,
+      "reason": "required pattern hours (VLOOKUP on the pattern block)"
+    },
+    "AM": "basic",
+    "AN": "overtime",
+    "AO": "holiday_work",
+    "AP": "holiday_allowance",
+    "AQ": "rest_day_work",
+    "AR": {
+      "line_type": null,
+      "reason": "continuity check AM+AN+AQ+AO=AK, never a line"
+    },
+    "AV": "basic",
+    "AW": "overtime",
+    "AX": "holiday_work",
+    "AY": "rest_day_work",
+    "AZ": {
+      "line_type": null,
+      "reason": "sum of premiums AW+AY+AX"
+    },
+    "BA": "allowance_general",
+    "BB": "allowance_personal",
+    "BC": "bonus",
+    "BD": {
+      "line_type": null,
+      "reason": "sum of allowances BA+BC"
+    },
+    "BE": {
+      "line_type": null,
+      "reason": "raw فروقات رواتب region, sign varies per row"
+    },
+    "BF": "leave_pay",
+    "BG": "leave_pay",
+    "BH": "leave_pay",
+    "BI": "leave_pay",
+    "BJ": "gross",
+    "BK": "ss_employee",
+    "BL": "advance_repayment",
+    "BM": "advance_repayment",
+    "BN": "penalty",
+    "BO": {
+      "line_type": null,
+      "reason": "sum of deductions BM+BL+BK+BN"
+    },
+    "BP": {
+      "line_type": null,
+      "reason": "pre-truncation net; the bank-net column BU is net_payable"
+    },
+    "BQ": {
+      "line_type": null,
+      "reason": "dead VLOOKUP(...,4,...) on a 3-column range, always 0"
+    },
+    "BU": "net_payable",
+    "BW": {
+      "line_type": null,
+      "reason": "name mirror =B"
+    },
+    "BZ": {
+      "line_type": null,
+      "reason": "attendance-type mirror =AU"
+    },
+    "C": {
+      "line_type": null,
+      "reason": "raw contract pay rate (inputs.employees.pay_rate)"
+    },
+    "CA": {
+      "line_type": null,
+      "reason": "COUNT of attendance days"
+    },
+    "D": {
+      "line_type": null,
+      "reason": "raw allowance input (inputs.employees.pay_allowance)"
+    },
+    "E": {
+      "line_type": null,
+      "reason": "pattern code (inputs.employees.pattern_code)"
+    }
+  },
+  "input_truth_label": "internal secondary sources",
+  "legal_entity_code": "CORPUS-05/maint",
+  "ot_authorization_gate_from": "2026-08-01",
+  "period": "2026-05",
+  "person_map": {
+    "احمد علي حسن الداوديه": "05/maint:28:احمد_علي_حسن_الداوديه",
+    "احمد محمد حامد القوابعه": "05/maint:29:احمد_محمد_حامد_القوابعه",
+    "اكرم عبدالله سعيد الروله": "05/maint:30:اكرم_عبدالله_سعيد_الروله",
+    "انس زيدان عبدالله المرابحه": "05/maint:31:انس_زيدان_عبدالله_المرابحه",
+    "ايوب محمد احمد ابو شيخه": "05/maint:33:ايوب_محمد_احمد_ابو_شيخه",
+    "بلال حاتم عبدالله المرابحه": "05/maint:34:بلال_حاتم_عبدالله_المرابحه",
+    "بهاءالدين محمود عبدربه الزغبي": "05/maint:35:بهاءالدين_محمود_عبدربه_الزغبي",
+    "تامر وليد سليمان الشقارين": "05/maint:36:تامر_وليد_سليمان_الشقارين",
+    "ثائر امين احمد الدغيمات": "05/maint:37:ثائر_امين_احمد_الدغيمات",
+    "حابس ملهى حسين الجويعد": "05/maint:38:حابس_ملهى_حسين_الجويعد",
+    "حسام ابراهيم حمد الزغبي": "05/maint:39:حسام_ابراهيم_حمد_الزغبي",
+    "حسام عصمت محمد الحمراني": "05/maint:40:حسام_عصمت_محمد_الحمراني",
+    "خالد علي عوض الله عيد": "05/maint:41:خالد_علي_عوض_الله_عيد",
+    "خضر خليل خضر خيرالله": "05/maint:42:خضر_خليل_خضر_خيرالله",
+    "سردام راغافان سيندو راغافان": "05/maint:43:سردام_راغافان_سيندو_راغافان",
+    "سليم محمد يوسف ذياب": "05/maint:44:سليم_محمد_يوسف_ذياب",
+    "سيف عبدالله ماجد الضلاعين": "05/maint:45:سيف_عبدالله_ماجد_الضلاعين",
+    "شادي عواد عايد النبع": "05/maint:46:شادي_عواد_عايد_النبع",
+    "صبري باز حسيب السيد": "05/maint:47:صبري_باز_حسيب_السيد",
+    "طارق عيسى رزق ابوعليا": "05/maint:48:طارق_عيسى_رزق_ابوعليا",
+    "طايل عواد سالم الدليمان الهقيش": "05/maint:49:طايل_عواد_سالم_الدليمان_الهقيش",
+    "عاطف حسن محمد طه": "05/maint:50:عاطف_حسن_محمد_طه",
+    "عبدالله محمود حسن ابو عليا": "05/maint:51:عبدالله_محمود_حسن_ابو_عليا",
+    "عبدالهادي حسين فايز زايد": "05/maint:52:عبدالهادي_حسين_فايز_زايد",
+    "عدي موسى زعل هويمل": "05/maint:53:عدي_موسى_زعل_هويمل",
+    "عزالدين نائل صبحي المريدي": "05/maint:54:عزالدين_نائل_صبحي_المريدي",
+    "علاء حسن الخلف": "05/maint:55:علاء_حسن_الخلف",
+    "عمر عطاالله عبدالصمد جعارات": "05/maint:56:عمر_عطاالله_عبدالصمد_جعارات",
+    "عمر محمد محمد علي السكري": "05/maint:57:عمر_محمد_محمد_علي_السكري",
+    "عمر مسلم حربي الهويمل": "05/maint:58:عمر_مسلم_حربي_الهويمل",
+    "عوني ماجد عبدالرحمن نعوم": "05/maint:59:عوني_ماجد_عبدالرحمن_نعوم",
+    "كايد محمد عبدالله ابو ارقيبه": "05/maint:60:كايد_محمد_عبدالله_ابو_ارقيبه",
+    "مؤيد لافي احمد ابوعبيد": "05/maint:68:مؤيد_لافي_احمد_ابوعبيد",
+    "ماجد محمد احمد ابوزيد": "05/maint:61:ماجد_محمد_احمد_ابوزيد",
+    "محمد حمدي الشبرواي موسى": "05/maint:62:محمد_حمدي_الشبرواي_موسى",
+    "محمد صالح شتيوي العايد": "05/maint:63:محمد_صالح_شتيوي_العايد",
+    "محمد مصطفى منصور عبدالمتجلي": "05/maint:64:محمد_مصطفى_منصور_عبدالمتجلي",
+    "محمود اسحاق فرهود عيد": "05/maint:65:محمود_اسحاق_فرهود_عيد",
+    "معتز عبدالله محمد جعفر": "05/maint:66:معتز_عبدالله_محمد_جعفر",
+    "منيب سليمان عيد القاضي": "05/maint:67:منيب_سليمان_عيد_القاضي",
+    "نضال اسماعيل سليمان المرافي": "05/maint:69:نضال_اسماعيل_سليمان_المرافي",
+    "هشام محمود محمد اسماعيل": "05/maint:70:هشام_محمود_محمد_اسماعيل"
+  },
+  "templates": {
+    "allowance_proration": {
+      "code": "prorate_by_worked_days",
+      "parameters": {}
+    },
+    "holiday_allowance": {
+      "code": "roster_hours_of_day",
+      "parameters": {
+        "ph_days": "25-30"
+      }
+    },
+    "leave_policy": {
+      "code": "divide_three",
+      "parameters": {
+        "note": "÷3 identity"
+      }
+    },
+    "pay_model": {
+      "code": "monthly",
+      "parameters": {
+        "denominator_hours_per_day": "8"
+      }
+    },
+    "rest_cap": {
+      "code": "cap_248",
+      "parameters": {
+        "cap_hours": "248"
+      }
+    },
+    "rest_proration": {
+      "code": "monthly",
+      "parameters": {
+        "manual_slot_values": "overrides",
+        "slots": "rest_days"
+      }
+    },
+    "ss_policy": {
+      "code": "attendance_days_threshold",
+      "parameters": {
+        "day_threshold": "15",
+        "pot_source": "full_salary",
+        "stale_overrides": "4",
+        "threshold_operator": "gt"
+      }
+    }
+  },
+  "unit": "05/maint"
+}

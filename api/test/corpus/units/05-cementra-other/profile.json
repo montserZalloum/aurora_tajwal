@@ -1,0 +1,169 @@
+{
+  "accepted_differences": [
+    {
+      "amount": "12.48",
+      "reason": "allowance cells manually granted above the ÷31 column formula (report [4])"
+    }
+  ],
+  "column_map": {
+    "AK": null,
+    "AL": null,
+    "AM": "basic",
+    "AN": "overtime",
+    "AO": "holiday_work",
+    "AP": null,
+    "AQ": "rest_day_work",
+    "AR": null,
+    "AU": null,
+    "AV": "basic",
+    "AW": "overtime",
+    "AX": "holiday_work",
+    "AY": "rest_day_work",
+    "AZ": "overtime",
+    "BA": "allowance_general",
+    "BB": "allowance_personal",
+    "BC": "bonus",
+    "BD": "allowance_general",
+    "BE": null,
+    "BF": "leave_pay",
+    "BG": "leave_pay",
+    "BH": "leave_pay",
+    "BI": "leave_pay",
+    "BJ": null,
+    "BK": "ss_employee",
+    "BL": "advance_repayment",
+    "BM": "advance_repayment",
+    "BN": "penalty",
+    "BO": null,
+    "BP": null,
+    "BQ": null,
+    "BU": "net_payable",
+    "CA": null
+  },
+  "column_map_notes": {
+    "AK": "classification:total_hours",
+    "AL": "classification:required_hours",
+    "AM": "classification:basic_hours",
+    "AN": "classification:overtime_hours",
+    "AO": "classification:holiday_hours",
+    "AP": "classification:friday_ratio",
+    "AQ": "classification:rest_day_hours",
+    "AR": "classification:continuity_flag",
+    "AU": "classification:attendance_type",
+    "AV": "money:base_pay",
+    "AW": "money:ot_pay_column_deleted_in_live_rows",
+    "AX": "money:holiday_pay",
+    "AY": "money:rest_day_pay",
+    "AZ": "money:ot_sum",
+    "BA": "money:allowance",
+    "BB": "money:personal_allowance",
+    "BC": "money:bonus",
+    "BD": "money:allowance_sum",
+    "BE": "money:salary_differences_signed",
+    "BF": "classification:sick_hours",
+    "BG": "money:sick_pay",
+    "BH": "classification:annual_hours",
+    "BI": "money:annual_pay",
+    "BJ": "money:gross_payslip_total",
+    "BK": "money:social_security",
+    "BL": "money:advances_this_month",
+    "BM": "money:old_advances",
+    "BN": "money:deductions",
+    "BO": "money:deduction_total",
+    "BP": "money:net_payslip_total",
+    "BQ": "money:remaining_advances",
+    "BU": "money:bank_net_trunc2",
+    "CA": "classification:attendance_days"
+  },
+  "input_truth_label": "no source evidence — computation only",
+  "legal_entity_code": "CORPUS-05/cementra-other",
+  "ot_authorization_gate_from": "2026-08-01",
+  "period": "2026-05",
+  "person_map": {
+    "احمد متولي حجازي متولي": "cementra-other:28:احمد متولي حجازي متولي",
+    "زيد مقبول حمد المشاقبه": {
+      "note": "daily sheet name with no SALARY row (report §7); ghost",
+      "person_key": null
+    },
+    "سعيد جمعة ابوالوفا حسنين": "cementra-other:29:سعيد جمعة ابوالوفا حسنين",
+    "سعيد جمعة ابوالوفا حسنين 1": {
+      "note": "twins row — two contracts (عقدان/نوبتان); no effective date in the workbook",
+      "person_key": "cementra-other:29:سعيد جمعة ابوالوفا حسنين",
+      "rate_change_effective_from": null
+    },
+    "طلعت عبده محمد مصطفى": "cementra-other:31:طلعت عبده محمد مصطفى",
+    "عتويل علي سالم": "cementra-other:32:عتويل علي سالم",
+    "عتويل علي سالم 1": {
+      "note": "twins row — two contracts (عقدان/نوبتان); no effective date in the workbook",
+      "person_key": "cementra-other:32:عتويل علي سالم",
+      "rate_change_effective_from": null
+    },
+    "عصام محمد صالح الخوالده": {
+      "note": "daily sheet name with no SALARY row (report §7); ghost",
+      "person_key": null
+    },
+    "علي عوض مصطفى علي": "cementra-other:34:علي عوض مصطفى علي",
+    "محمد احمد محمد النجار": "cementra-other:35:محمد احمد محمد النجار",
+    "محمد شعبان رجب": "cementra-other:36:محمد شعبان رجب",
+    "محمد عبدالرحمن فرج": "cementra-other:37:محمد عبدالرحمن فرج",
+    "محمد عبدالعزيز عبدالوهاب محمد": "cementra-other:38:محمد عبدالعزيز عبدالوهاب محمد",
+    "محمد وليد محمد الزيود": {
+      "note": "daily sheet name with no SALARY row (report §7); ghost",
+      "person_key": null
+    },
+    "هاني الهادي عبد الغني عبدالغني": "cementra-other:39:هاني الهادي عبد الغني عبدالغني",
+    "هايل زياد توفيق": {
+      "note": "daily sheet name with no SALARY row (report §7); ghost",
+      "person_key": null
+    },
+    "يونس خضر عواد المشاقبه": {
+      "note": "daily sheet name with no SALARY row (report §7); ghost",
+      "person_key": null
+    }
+  },
+  "templates": {
+    "allowance_proration": {
+      "code": "pattern_days_denominator",
+      "parameters": {
+        "denominator": "31",
+        "rounding_dp": "2"
+      }
+    },
+    "holiday_allowance": {
+      "code": "none",
+      "parameters": {
+        "note": "KK carries no PH"
+      }
+    },
+    "leave_policy": {
+      "code": "divide_three",
+      "parameters": {
+        "note": "÷3 identity, not exercised here"
+      }
+    },
+    "pay_model": {
+      "code": "daily_wage",
+      "parameters": {
+        "day_divisor": "8",
+        "ot_rule": "same_rate",
+        "rate_source": "personal_hourly"
+      }
+    },
+    "rest_proration": {
+      "code": "none",
+      "parameters": {
+        "note": "daily population, BR-6"
+      }
+    },
+    "ss_policy": {
+      "code": "manual_list",
+      "parameters": {
+        "deducted_persons": "3",
+        "employee_rate": "0.075",
+        "note": "manual list 290 × 7.5 % once per person",
+        "registered_wage": "290"
+      }
+    }
+  },
+  "unit": "05/cementra-other"
+}

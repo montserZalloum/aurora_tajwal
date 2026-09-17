@@ -17,7 +17,7 @@
     "row": 2,
     "unit": "05/golden",
     "measured_on": "rest/holiday lines, the 8 people paid Friday 29 inside Eid twice",
-    "line_types": ["rest_day", "holiday"],
+    "line_types": ["rest_day_work", "holiday_work"],
     "expected": {
       "kind": "computed_from_fixture",
       "derive": "deriveRow2Golden",
@@ -125,7 +125,7 @@
     "row": 10,
     "unit": "05/gas",
     "measured_on": "OT / PH / rest-day lines, every shifts row",
-    "line_types": ["overtime", "holiday", "rest_day"],
+    "line_types": ["overtime", "holiday_work", "rest_day_work"],
     "expected": {
       "kind": "computed_from_fixture",
       "derive": "deriveRow10Gas",

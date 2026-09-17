@@ -1,0 +1,724 @@
+{
+  "exceptions": [
+    {
+      "cell": "AN28",
+      "column": "AN",
+      "delta": null,
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "احمد يوسف (محمد رمضان)الجوارنة",
+      "rule_value": "65.5",
+      "source": "report"
+    },
+    {
+      "cell": "AN29",
+      "column": "AN",
+      "delta": null,
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "محمد حمد مطر السعادنة",
+      "rule_value": "77.5",
+      "source": "report"
+    },
+    {
+      "cell": "AN30",
+      "column": "AN",
+      "delta": null,
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "غاصب جمعه عبد الغني العبيديين",
+      "rule_value": "0.00",
+      "source": "report"
+    },
+    {
+      "cell": "AN31",
+      "column": "AN",
+      "delta": null,
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "محمود جاد اللة بخيت السوالقة",
+      "rule_value": "0.00",
+      "source": "report"
+    },
+    {
+      "cell": "AO28",
+      "column": "AO",
+      "delta": null,
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "احمد يوسف (محمد رمضان)الجوارنة",
+      "rule_value": "0.00",
+      "source": "report"
+    },
+    {
+      "cell": "AO29",
+      "column": "AO",
+      "delta": null,
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "محمد حمد مطر السعادنة",
+      "rule_value": "0.00",
+      "source": "report"
+    },
+    {
+      "cell": "AO30",
+      "column": "AO",
+      "delta": null,
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "غاصب جمعه عبد الغني العبيديين",
+      "rule_value": "0.00",
+      "source": "report"
+    },
+    {
+      "cell": "AO31",
+      "column": "AO",
+      "delta": null,
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "محمود جاد اللة بخيت السوالقة",
+      "rule_value": "0.00",
+      "source": "report"
+    },
+    {
+      "cell": "AR28",
+      "column": "AR",
+      "delta": null,
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "احمد يوسف (محمد رمضان)الجوارنة",
+      "rule_value": "True",
+      "source": "report"
+    },
+    {
+      "cell": "AR29",
+      "column": "AR",
+      "delta": null,
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "محمد حمد مطر السعادنة",
+      "rule_value": "True",
+      "source": "report"
+    },
+    {
+      "cell": "AR30",
+      "column": "AR",
+      "delta": null,
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "غاصب جمعه عبد الغني العبيديين",
+      "rule_value": "True",
+      "source": "report"
+    },
+    {
+      "cell": "AR31",
+      "column": "AR",
+      "delta": null,
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "محمود جاد اللة بخيت السوالقة",
+      "rule_value": "True",
+      "source": "report"
+    },
+    {
+      "cell": "AW28",
+      "column": "AW",
+      "delta": "277.32",
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "احمد يوسف (محمد رمضان)الجوارنة",
+      "rule_value": "277.32",
+      "source": "report"
+    },
+    {
+      "cell": "AW29",
+      "column": "AW",
+      "delta": "375.00",
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "محمد حمد مطر السعادنة",
+      "rule_value": "375.00",
+      "source": "report"
+    },
+    {
+      "cell": "AX28",
+      "column": "AX",
+      "delta": null,
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "احمد يوسف (محمد رمضان)الجوارنة",
+      "rule_value": "0.00",
+      "source": "report"
+    },
+    {
+      "cell": "AX29",
+      "column": "AX",
+      "delta": null,
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "محمد حمد مطر السعادنة",
+      "rule_value": "0.00",
+      "source": "report"
+    },
+    {
+      "cell": "AY28",
+      "column": "AY",
+      "delta": "134.64",
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "احمد يوسف (محمد رمضان)الجوارنة",
+      "rule_value": "134.64",
+      "source": "report"
+    },
+    {
+      "cell": "AY29",
+      "column": "AY",
+      "delta": null,
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "محمد حمد مطر السعادنة",
+      "rule_value": "0.00",
+      "source": "report"
+    },
+    {
+      "cell": "BJ37",
+      "column": "BJ",
+      "delta": "0.00",
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "احمد حمدي عبد السند امين عبد السند",
+      "rule_value": "0.00",
+      "source": "report"
+    },
+    {
+      "cell": "BJ38",
+      "column": "BJ",
+      "delta": "0.00",
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "احمد جمال احمد عبدالكريم",
+      "rule_value": "0.00",
+      "source": "report"
+    },
+    {
+      "cell": "BJ39",
+      "column": "BJ",
+      "delta": "0.00",
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "محمد إبراهيم عبداللطيف إبراهيم",
+      "rule_value": "0.00",
+      "source": "report"
+    },
+    {
+      "cell": "BJ40",
+      "column": "BJ",
+      "delta": "0.00",
+      "file_value": "0.00",
+      "kind": "محذوفة",
+      "person_key": "حسن غريب المطري",
+      "rule_value": "0.00",
+      "source": "report"
+    },
+    {
+      "cell": "BI40",
+      "column": "BI",
+      "delta": "274.78",
+      "file_value": "274.78",
+      "kind": "يدوية",
+      "person_key": "حسن غريب المطري",
+      "rule_value": "0.00",
+      "source": "report"
+    },
+    {
+      "cell": "BM30",
+      "column": "BM",
+      "delta": "96.98",
+      "file_value": "96.98",
+      "kind": "يدوية",
+      "person_key": "غاصب جمعه عبد الغني العبيديين",
+      "rule_value": "0.00",
+      "source": "report"
+    },
+    {
+      "cell": "BJ29",
+      "column": "BJ",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "محمد حمد مطر السعادنة",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "BJ30",
+      "column": "BJ",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "غاصب جمعه عبد الغني العبيديين",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "BJ31",
+      "column": "BJ",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "محمود جاد اللة بخيت السوالقة",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "BJ36",
+      "column": "BJ",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "يوسف زعل حسين أبو نوير",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "Friday!AO26",
+      "column": "AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "صابرين صلاح إبراهيم السودة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AP26",
+      "column": "AP",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "صابرين صلاح إبراهيم السودة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AQ26",
+      "column": "AQ",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "صابرين صلاح إبراهيم السودة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AR26",
+      "column": "AR",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "صابرين صلاح إبراهيم السودة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV26",
+      "column": "AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "صابرين صلاح إبراهيم السودة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO27",
+      "column": "AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "احمد يوسف (محمد رمضان)الجوارنة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AP27",
+      "column": "AP",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "احمد يوسف (محمد رمضان)الجوارنة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AQ27",
+      "column": "AQ",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "احمد يوسف (محمد رمضان)الجوارنة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AR27",
+      "column": "AR",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "احمد يوسف (محمد رمضان)الجوارنة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV27",
+      "column": "AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "احمد يوسف (محمد رمضان)الجوارنة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO28",
+      "column": "AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "محمد حمد مطر السعادنة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AP28",
+      "column": "AP",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "محمد حمد مطر السعادنة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AQ28",
+      "column": "AQ",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "محمد حمد مطر السعادنة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AR28",
+      "column": "AR",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "محمد حمد مطر السعادنة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV28",
+      "column": "AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "محمد حمد مطر السعادنة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AQ31",
+      "column": "AQ",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "ابو بكر علي كمال علي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AR31",
+      "column": "AR",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "ابو بكر علي كمال علي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV31",
+      "column": "AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "ابو بكر علي كمال علي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO32",
+      "column": "AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "محمود خالد محمود النعانعة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AP32",
+      "column": "AP",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "محمود خالد محمود النعانعة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AQ32",
+      "column": "AQ",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "محمود خالد محمود النعانعة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AR32",
+      "column": "AR",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "محمود خالد محمود النعانعة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV32",
+      "column": "AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "محمود خالد محمود النعانعة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO33",
+      "column": "AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "محمد رائد ناهض ياسين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AP33",
+      "column": "AP",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "محمد رائد ناهض ياسين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AQ33",
+      "column": "AQ",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "محمد رائد ناهض ياسين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AR33",
+      "column": "AR",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "محمد رائد ناهض ياسين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV33",
+      "column": "AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "محمد رائد ناهض ياسين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO34",
+      "column": "AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "طراد ياسين موفق عبد ياسين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AP34",
+      "column": "AP",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "طراد ياسين موفق عبد ياسين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AQ34",
+      "column": "AQ",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "طراد ياسين موفق عبد ياسين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AR34",
+      "column": "AR",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "طراد ياسين موفق عبد ياسين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV34",
+      "column": "AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "طراد ياسين موفق عبد ياسين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO35",
+      "column": "AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "يوسف زعل حسين أبو نوير",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AP35",
+      "column": "AP",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "يوسف زعل حسين أبو نوير",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AQ35",
+      "column": "AQ",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "يوسف زعل حسين أبو نوير",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AR35",
+      "column": "AR",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "يوسف زعل حسين أبو نوير",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AV35",
+      "column": "AV",
+      "delta": null,
+      "file_value": "48",
+      "kind": "manual_region",
+      "person_key": "يوسف زعل حسين أبو نوير",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BD31",
+      "column": "BD",
+      "delta": null,
+      "file_value": "64.17",
+      "kind": "manual_region",
+      "person_key": "محمود جاد اللة بخيت السوالقة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BD34",
+      "column": "BD",
+      "delta": null,
+      "file_value": "5.19",
+      "kind": "manual_region",
+      "person_key": "محمد رائد ناهض ياسين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BD35",
+      "column": "BD",
+      "delta": null,
+      "file_value": "4.92",
+      "kind": "manual_region",
+      "person_key": "طراد ياسين موفق عبد ياسين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "CA37",
+      "column": "CA",
+      "delta": null,
+      "file_value": "290",
+      "kind": "manual_region",
+      "person_key": "احمد حمدي عبد السند امين عبد السند",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "CA38",
+      "column": "CA",
+      "delta": null,
+      "file_value": "290",
+      "kind": "manual_region",
+      "person_key": "احمد جمال احمد عبدالكريم",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "CA39",
+      "column": "CA",
+      "delta": null,
+      "file_value": "=(290/450)*BI39",
+      "kind": "manual_region",
+      "person_key": "محمد إبراهيم عبداللطيف إبراهيم",
+      "rule_value": null,
+      "source": "declared_region"
+    }
+  ]
+}

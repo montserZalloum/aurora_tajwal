@@ -1,0 +1,175 @@
+{
+  "accepted_differences": [
+    {
+      "column": "AW",
+      "reason": "the shifts branch's premium denominator is the pattern's required hours (GAS1 156 / GAS2 144), not 248; INV-16 forbids the observed inversion, so the differential is the expected delta (row 10), computed from this fixture."
+    },
+    {
+      "column": "AW",
+      "reason": "daily-wage OT is flat_per_hour 1.00 as observed (warning acknowledged)"
+    }
+  ],
+  "column_map": {
+    "AK": {
+      "line_type": null,
+      "reason": "total hours = SUM(F:AJ), a raw quantity"
+    },
+    "AL": {
+      "line_type": null,
+      "reason": "required pattern hours (VLOOKUP on the pattern block)"
+    },
+    "AM": "basic",
+    "AN": "overtime",
+    "AO": "holiday_work",
+    "AP": "holiday_allowance",
+    "AQ": "rest_day_work",
+    "AR": {
+      "line_type": null,
+      "reason": "continuity check, never a line"
+    },
+    "AV": "basic",
+    "AW": "overtime",
+    "AX": "holiday_work",
+    "AY": "rest_day_work",
+    "AZ": {
+      "line_type": null,
+      "reason": "sum of premiums AW+AY+AX"
+    },
+    "BA": "allowance_general",
+    "BB": "allowance_personal",
+    "BC": "bonus",
+    "BD": {
+      "line_type": null,
+      "reason": "sum of allowances BA+BC"
+    },
+    "BE": {
+      "line_type": null,
+      "reason": "raw فروقات رواتب region, empty in this workbook"
+    },
+    "BF": "leave_pay",
+    "BG": "leave_pay",
+    "BH": "leave_pay",
+    "BI": "leave_pay",
+    "BJ": "gross",
+    "BK": "ss_employee",
+    "BL": "advance_repayment",
+    "BM": "advance_repayment",
+    "BN": "penalty",
+    "BO": {
+      "line_type": null,
+      "reason": "sum of deductions BM+BL+BK+BN"
+    },
+    "BP": {
+      "line_type": null,
+      "reason": "pre-truncation net; the bank-net column BU is net_payable"
+    },
+    "BQ": {
+      "line_type": null,
+      "reason": "dead VLOOKUP(...,4,...) on a 3-column range, always 0"
+    },
+    "BU": "net_payable",
+    "BW": {
+      "line_type": null,
+      "reason": "name mirror =B"
+    },
+    "BZ": {
+      "line_type": null,
+      "reason": "attendance-type mirror =AU"
+    },
+    "C": {
+      "line_type": null,
+      "reason": "raw contract pay rate (inputs.employees.pay_rate)"
+    },
+    "CA": {
+      "line_type": null,
+      "reason": "COUNT of attendance days"
+    },
+    "D": {
+      "line_type": null,
+      "reason": "raw allowance input (inputs.employees.pay_allowance)"
+    },
+    "E": {
+      "line_type": null,
+      "reason": "pattern code (inputs.employees.pattern_code)"
+    }
+  },
+  "input_truth_label": "internal secondary sources",
+  "legal_entity_code": "CORPUS-05/gas",
+  "ot_authorization_gate_from": "2026-08-01",
+  "period": "2026-05",
+  "person_map": {
+    "ابراهيم جميل سلامه ابو قديري": "05/gas:28:ابراهيم_جميل_سلامه_ابو_قديري",
+    "الحسين كمال احمد قودس": "05/gas:29:الحسين_كمال_احمد_قودس",
+    "انس عبدالله سليم المعيش": "05/gas:30:انس_عبدالله_سليم_المعيش",
+    "بلال خالد سوان الزواهره": "05/gas:31:بلال_خالد_سوان_الزواهره",
+    "حماده محمد عيسى محمد": "05/gas:32:حماده_محمد_عيسى_محمد",
+    "حمدي ثابت مخمير علي": "05/gas:33:حمدي_ثابت_مخمير_علي",
+    "حمزه حسين عيد الحجايا": "05/gas:34:حمزه_حسين_عيد_الحجايا",
+    "شافي محمد كريم الصرايره": "05/gas:35:شافي_محمد_كريم_الصرايره",
+    "صالح مرزوق صالح البزايعه": "05/gas:36:صالح_مرزوق_صالح_البزايعه",
+    "صفوان محمود سليمان المجالي": "05/gas:37:صفوان_محمود_سليمان_المجالي",
+    "عبدالمجيد ماجد بركات المعيش": "05/gas:38:عبدالمجيد_ماجد_بركات_المعيش",
+    "عمرو جمال هاشم محمد": "05/gas:39:عمرو_جمال_هاشم_محمد",
+    "فرحات عمر عبدالحليم فرحات": "05/gas:40:فرحات_عمر_عبدالحليم_فرحات",
+    "لؤي بلال محسن ابوقديري": "05/gas:41:لؤي_بلال_محسن_ابوقديري",
+    "نبيل ادغيم سودان الزواهره": "05/gas:42:نبيل_ادغيم_سودان_الزواهره",
+    "يوسف احمد محمد ذهيبات": "05/gas:43:يوسف_احمد_محمد_ذهيبات",
+    "يونس صبحي سليمان العصيات": "05/gas:44:يونس_صبحي_سليمان_العصيات"
+  },
+  "templates": {
+    "daily_wage": {
+      "code": "fixed_site_rate",
+      "parameters": {
+        "divisor_hours": "8",
+        "rate": "14"
+      }
+    },
+    "leave_policy": {
+      "code": "full_day",
+      "parameters": {
+        "note": "full day"
+      }
+    },
+    "ot_rule": {
+      "code": "flat_per_hour",
+      "parameters": {
+        "rate": "1.00",
+        "warning": "acknowledged"
+      }
+    },
+    "overtime": {
+      "code": "flat_per_hour",
+      "parameters": {
+        "rate": "1.00",
+        "warning": "acknowledged"
+      }
+    },
+    "pay_model": {
+      "code": "shifts",
+      "parameters": {
+        "premium_denominator": "basic"
+      }
+    },
+    "rest_holiday": {
+      "code": "none",
+      "parameters": {}
+    },
+    "shift_hours": {
+      "code": "required_pattern_hours",
+      "parameters": {
+        "GAS1": "156",
+        "GAS2": "144"
+      }
+    },
+    "ss_policy": {
+      "code": "attendance_days_threshold",
+      "parameters": {
+        "day_threshold": "8",
+        "gate": "site_config_logged",
+        "pot_source": "full_salary",
+        "threshold_operator": "gt"
+      }
+    }
+  },
+  "unit": "05/gas"
+}

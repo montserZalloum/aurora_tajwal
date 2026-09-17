@@ -1,0 +1,409 @@
+{
+  "dropped": [
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 6
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 7
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 8
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 9
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 10
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 11
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 12
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 13
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 14
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 15
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 16
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 17
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 18
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 19
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 20
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 21
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 22
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 23
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 24
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 25
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 26
+    },
+    {
+      "file_value": "سامي علي فاضي العموش",
+      "reason": "duplicate_name_same_as_row_47_outside_totals_28_87",
+      "row": 88
+    },
+    {
+      "file_value": "احمد سمير عبدالحميد جاد",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 93
+    },
+    {
+      "file_value": "احمد متولي حجازي متولي",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 94
+    },
+    {
+      "file_value": "احمد محمد عبدالرحمن جاد",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 95
+    },
+    {
+      "file_value": "احمد محمود محمد الملوح",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 96
+    },
+    {
+      "file_value": "السيد ابو النجا عبدالرحمن احمد",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 97
+    },
+    {
+      "file_value": "السيد محمد السيد منصور",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 98
+    },
+    {
+      "file_value": "بهاء ماهر محمد حسن",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 99
+    },
+    {
+      "file_value": "حازم علي عطالله المشاقبه",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 100
+    },
+    {
+      "file_value": "حمد صالح حمد المشاقبه",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 101
+    },
+    {
+      "file_value": "حمزه عايد محمد السرور",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 102
+    },
+    {
+      "file_value": "خلدون علي صيران الخوالده",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 103
+    },
+    {
+      "file_value": "زيد مقبول حمد المشاقبه",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 104
+    },
+    {
+      "file_value": "سامح ابراهيم احمد محمود السيد",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 105
+    },
+    {
+      "file_value": "سامي علي فاضي العموش",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 106
+    },
+    {
+      "file_value": "سعيد جمعة ابوالوفا حسنين",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 107
+    },
+    {
+      "file_value": "سليمان خليل ابراهيم المشاقبه",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 108
+    },
+    {
+      "file_value": "شاكر محمد سعيد المنصور",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 109
+    },
+    {
+      "file_value": "صالح علي احمد المشاقبه",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 110
+    },
+    {
+      "file_value": "صلاح الدين عماد سعود الخوالدة",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 111
+    },
+    {
+      "file_value": "صلاح ثروت  الشبراوي",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 112
+    },
+    {
+      "file_value": "طلعت عبده محمد مصطفى",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 113
+    },
+    {
+      "file_value": "عبدالله محمد عبدالله ارديسات",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 114
+    },
+    {
+      "file_value": "عزيز خالد محمود الرميلات",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 115
+    },
+    {
+      "file_value": "عصام محمد صالح الخوالده",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 116
+    },
+    {
+      "file_value": "عصمت عبدالرحمن محمود المشاقبه",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 117
+    },
+    {
+      "file_value": "عقله حمد عقله الخوالدة",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 118
+    },
+    {
+      "file_value": "علاء احمد علي المشافبه",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 119
+    },
+    {
+      "file_value": "علي رشوان علي ديب",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 120
+    },
+    {
+      "file_value": "علي صالح حمد المشاقبة",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 121
+    },
+    {
+      "file_value": "علي عوض مصطفى ",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 122
+    },
+    {
+      "file_value": "عيسى العربي محمد طه",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 123
+    },
+    {
+      "file_value": "قصي عقله محمد الخوالده",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 124
+    },
+    {
+      "file_value": "قيس عبدالله فلاح البدارين",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 125
+    },
+    {
+      "file_value": "كيرلس حربي هرون جريس",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 126
+    },
+    {
+      "file_value": "ليث جمال عبيد الساعي",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 127
+    },
+    {
+      "file_value": "مالك عماد الخوالده ",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 128
+    },
+    {
+      "file_value": "متولي الهادي عبدالغني ابراهيم",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 129
+    },
+    {
+      "file_value": "محمد حمد سالم المشاقبه",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 130
+    },
+    {
+      "file_value": "محمد شعبان رجب ",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 131
+    },
+    {
+      "file_value": "محمد عبدالرحمن فرج ابراهيم",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 132
+    },
+    {
+      "file_value": "محمد عبدالعزيز عبدالوهاب محمد",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 133
+    },
+    {
+      "file_value": "محمد عبدالله فلاح البدارين",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 134
+    },
+    {
+      "file_value": "محمد نصار ساكت الخوالده",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 135
+    },
+    {
+      "file_value": "محمد وليد محمد الزيود",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 136
+    },
+    {
+      "file_value": "محمود سالم محمود محمد",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 137
+    },
+    {
+      "file_value": "محمود يوسف محمود المشاقبه",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 138
+    },
+    {
+      "file_value": "مدحت محمد حمد سليمان",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 139
+    },
+    {
+      "file_value": "معاذ حسن يوسف المشاقبه",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 140
+    },
+    {
+      "file_value": "هاني الهادي عبد الغني عبدالغني",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 141
+    },
+    {
+      "file_value": "يونس خضر عواد المشاقبه",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 142
+    },
+    {
+      "file_value": "محمد وليد محمد الزيود",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 143
+    },
+    {
+      "file_value": "محمود سالم محمود محمد",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 144
+    },
+    {
+      "file_value": "محمود يوسف محمود المشاقبه",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 145
+    },
+    {
+      "file_value": "مدحت محمد حمد سليمان",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 146
+    },
+    {
+      "file_value": "معاذ حسن يوسف المشاقبه",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 147
+    },
+    {
+      "file_value": "هاني الهادي عبد الغني عبدالغني",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 148
+    },
+    {
+      "file_value": "هايل زياد توفيق المشاقبة",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 149
+    },
+    {
+      "file_value": "يونس خضر عواد المشاقبه",
+      "reason": "abandoned_block_below_sheet_not_read_by_any_formula",
+      "row": 150
+    }
+  ],
+  "extracted_at": "2026-09-17T13:49:40.348197+00:00",
+  "extractor_sha256": "54909d14889fac5af34e4bbfd4a1ebfdd50114557397db3b669a744eed29a63b",
+  "script_version": "P5-T24:cementra-main",
+  "unit": "05/cementra-main",
+  "workbook_sha256": "76c2eee04b31a390e280097f6cdc06c553392133af29a3fde4c252d64d61ce6b"
+}

@@ -1,0 +1,5034 @@
+{
+  "exceptions": [
+    {
+      "cell": "AR10",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "ابراهيم نصار حمدان ابوقرشين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR100",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "حسين محمود حسين ارزيقين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR102",
+      "column": "AR",
+      "delta": null,
+      "file_value": "70",
+      "kind": "يدوية",
+      "person_key": "حسين يعقوب يوسف الشامي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR106",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "حماده هلال كمال احمد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR109",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "حمزه اشرف محمود السلمان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR110",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "حمزه رائد عبدالكريم بني هاني",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR112",
+      "column": "AR",
+      "delta": null,
+      "file_value": "70",
+      "kind": "يدوية",
+      "person_key": "خالد ابراهيم صبيح البلوي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR113",
+      "column": "AR",
+      "delta": null,
+      "file_value": "110",
+      "kind": "يدوية",
+      "person_key": "خالد خليل سليمان لافي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR114",
+      "column": "AR",
+      "delta": null,
+      "file_value": "120",
+      "kind": "يدوية",
+      "person_key": "خالد رياض مقبل عابد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR115",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "خالد عبدالجليل نجم الخموس",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR116",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "خالد عبدالكريم جزاع النوارسه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR118",
+      "column": "AR",
+      "delta": null,
+      "file_value": "210",
+      "kind": "يدوية",
+      "person_key": "خالد محمد ضيف الله غرابيه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR119",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "خالد يوسف بركه الزراعين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR12",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "احمد ابراهيم سليم ابو شباب",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR120",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "خلف احمد خلف العراجنه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR122",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "خليل محمد خليل عبدالعاطي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR123",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "خميس احمد خميس الجزار",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR124",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "خميس فؤاد خميس العسود",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR125",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "داوود مصلح داوود العمرو",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR126",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "راتب ابراهيم محمود بشارات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR127",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "راتب غالب محمد الحجايا",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR128",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "رامي احمد صبري ابوحسان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR129",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "رامي حسن احمد ابوعمره",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR13",
+      "column": "AR",
+      "delta": null,
+      "file_value": "400",
+      "kind": "يدوية",
+      "person_key": "احمد ابراهيم مصطفى ابراهيم",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR130",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "رامي رجا عدنان المشاعله",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR131",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "رائد محمود محمد سعدو السقا",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR132",
+      "column": "AR",
+      "delta": null,
+      "file_value": "250",
+      "kind": "يدوية",
+      "person_key": "رشيد زياد رشيد الكردي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR133",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "رضوان ابراهيم باير دلكي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR134",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "رفعت ثروت السيد علي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR135",
+      "column": "AR",
+      "delta": null,
+      "file_value": "200",
+      "kind": "يدوية",
+      "person_key": "روبين عيسى ياسين حموده",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR136",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "ريان عادل عياد الركابات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR137",
+      "column": "AR",
+      "delta": null,
+      "file_value": "30",
+      "kind": "يدوية",
+      "person_key": "ريان محمود علي الشتيوي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR139",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "زكريا عبدالقادر سليم ابو عمره",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR14",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "احمد منصور ابراهيم العوضي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR140",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "زكي عبدالكريم عبدالرحمن ابوجاموس",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR141",
+      "column": "AR",
+      "delta": null,
+      "file_value": "200",
+      "kind": "يدوية",
+      "person_key": "زهدي ثابت زهدي ثابت",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR142",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "زياد محمد سلامه ابو صفره",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR143",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "زياد ناصر عبدالنبي رشوان محمد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR144",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "زيد جمال عبدالله الحوراني",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR145",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "زيد فراس مصطفى الخطباء",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR146",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "سالم سميح محمد العشوش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR148",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "سالم كامل سالم بلال",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR149",
+      "column": "AR",
+      "delta": null,
+      "file_value": "80",
+      "kind": "يدوية",
+      "person_key": "سامر عليان عايش العمور",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR15",
+      "column": "AR",
+      "delta": null,
+      "file_value": "70",
+      "kind": "يدوية",
+      "person_key": "احمد حسن احمد ابو عمره",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR150",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "سامي ذيب محمد القوابعه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR151",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "سامي موسى علي الدقس",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR152",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "سعد ناصر محمد الرهايفه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR153",
+      "column": "AR",
+      "delta": null,
+      "file_value": "200",
+      "kind": "يدوية",
+      "person_key": "سعيد الياس يوسف حسين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR154",
+      "column": "AR",
+      "delta": null,
+      "file_value": "90",
+      "kind": "يدوية",
+      "person_key": "سفيان ابراهيم نورس الزيدان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR155",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "سفيان خالد محمد الخالدي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR156",
+      "column": "AR",
+      "delta": null,
+      "file_value": "70",
+      "kind": "يدوية",
+      "person_key": "سفيان محمد احمد عساف",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR157",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "سلامه كامل سالم بلال",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR158",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "سليمان نايف سليمان سالم",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR159",
+      "column": "AR",
+      "delta": null,
+      "file_value": "120",
+      "kind": "يدوية",
+      "person_key": "سمير منير محمد حداد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR162",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "سيف الدين اياد حسين الحطيبات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR163",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "سيف الدين ثامر حميدان عيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR164",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "شافي محمد كريم الصرايره",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR165",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "شايم ماجد منصور الشنون",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR166",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "شحاده محمود عبدالكريم ابوالحصين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR167",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "شرحبيل محمود حسين ارزيقين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR168",
+      "column": "AR",
+      "delta": null,
+      "file_value": "120",
+      "kind": "يدوية",
+      "person_key": "شريف مصطفى عتيق السعدي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR17",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "احمد ذياب محمد القوابعه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR171",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "شعبان علي عبدالغني محمد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR172",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "شهم عبدالله عبدالعزيز البطوش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR173",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "صالح مرزوق صالح البزايعه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR174",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "صايل سامر صايل العيسى",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR176",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "صقر وسيم هاني الخزاعلة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR177",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "ضياء هيثم حسن عدوي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR178",
+      "column": "AR",
+      "delta": null,
+      "file_value": "180",
+      "kind": "يدوية",
+      "person_key": "طارق زياد عبدالله فرج",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR18",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "احمد ربحي احمد الخطبا",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR180",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "طلحه عمر علي الذيابات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR181",
+      "column": "AR",
+      "delta": null,
+      "file_value": "70",
+      "kind": "يدوية",
+      "person_key": "ظفار فادي محمد المعايطه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR182",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "عاصم سطام عليان جبر",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR185",
+      "column": "AR",
+      "delta": null,
+      "file_value": "160",
+      "kind": "يدوية",
+      "person_key": "عامر عوني محمد ابو منديل",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR186",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "عباده صالح محمد المرعي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR188",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "عبدالحكيم وائل ابراهيم الحايك",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR189",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "عبدالرحمن اياد عبدالرحمن الشريف",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR19",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "احمد شحده يونس العداربة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR190",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "عبدالرحمن تيسير عبدالرحمن عزازي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR191",
+      "column": "AR",
+      "delta": null,
+      "file_value": "90",
+      "kind": "يدوية",
+      "person_key": "عبدالرحمن حرب سليم الاجهر",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR192",
+      "column": "AR",
+      "delta": null,
+      "file_value": "90",
+      "kind": "يدوية",
+      "person_key": "عبدالرحمن حسين علي وهيبي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR194",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "عبدالرحمن علي سحيمان الشنون",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR195",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "عبدالرحمن كايد عبدالله اخو صحينة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR197",
+      "column": "AR",
+      "delta": null,
+      "file_value": "160",
+      "kind": "يدوية",
+      "person_key": "عبدالرحمن محمد خميس الحو",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR198",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "عبدالرحيم محمد عبدالرحيم ابو عطيه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR199",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "عبدالرؤوف فرج ناصر العزازمه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR20",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "احمد عاطف ابراهيم بشارات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR200",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "عبدالعزيز حامد محمد الدهيني",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR201",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "عبدالعظيم وائل منصور ابورزق",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR202",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "عبدالكريم صبري صالح البوريني",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR203",
+      "column": "AR",
+      "delta": null,
+      "file_value": "80",
+      "kind": "يدوية",
+      "person_key": "عبدالله ابراهيم مسعود ابو منديل",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR204",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "عبدالله حسنين ثابت سليمان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR205",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "عبدالله زياد عبدالله فرج",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR206",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "عبدالله سعيد رجب سليمان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR207",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "عبدالله صالح عوض الصوالحة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR209",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "عبدالله محمد سليمان ابوعالول",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR210",
+      "column": "AR",
+      "delta": null,
+      "file_value": "30",
+      "kind": "يدوية",
+      "person_key": "عبدالله محمد عبدالرحمن الشملوني",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR213",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "عبدالله محمود عبدالفتاح القيسي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR214",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "عبدالمنعم سلمان عبدالمنعم يعقوب",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR215",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "عبدالمهدي عايد عبدالمهدي الرهايفه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR216",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "عبدالهادي احمد توفيق نداف",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR217",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "عبدربه جمال عبدربه عليان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR218",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "عبده ادريس عبدالحميد صبري",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR219",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "عدنان ابراهيم محمد سباعنه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR220",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "عدي خلف محمد الخوالدة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR221",
+      "column": "AR",
+      "delta": null,
+      "file_value": "90",
+      "kind": "يدوية",
+      "person_key": "عدي خليل امين الاطرش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR222",
+      "column": "AR",
+      "delta": null,
+      "file_value": "80",
+      "kind": "يدوية",
+      "person_key": "عزالدين احمد عبدالمجيد ابوزيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR223",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "عزت محمد عبدالحميد صبري",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR224",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "عصام جمعة احمد ابوعاذرة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR225",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "عصام صلاح الدين حمدان عيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR227",
+      "column": "AR",
+      "delta": null,
+      "file_value": "210",
+      "kind": "يدوية",
+      "person_key": "علاء الدين فؤاد محمود حسين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR228",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "علاء دحام محمد محمد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR229",
+      "column": "AR",
+      "delta": null,
+      "file_value": "210",
+      "kind": "يدوية",
+      "person_key": "علاء عدنان احمد الخطيب",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR230",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "علاء محمد احمد الحوامده",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR231",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "علاء محمد جابر عليان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR232",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "علاء محمد محمود صلاح",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR233",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "علاء نايف عوض الله عيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR234",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "علاءالدين ابراهيم عياش البشتاوي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR236",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "علي ابراهيم فرهود عيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR237",
+      "column": "AR",
+      "delta": null,
+      "file_value": "90",
+      "kind": "يدوية",
+      "person_key": "علي ابراهيم محمد البشارات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR239",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "علي ايمن صبحي القوابعة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR24",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "احمد علي ذيب الصمادي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR241",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "علي فايز حمدان ابو عواد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR243",
+      "column": "AR",
+      "delta": null,
+      "file_value": "70",
+      "kind": "يدوية",
+      "person_key": "عمادالدين احمد مصطفى المومني",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR245",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "عمار خالد مصطفى الضمور",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR246",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "عمار عوني محمد ابو منديل",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR247",
+      "column": "AR",
+      "delta": null,
+      "file_value": "130",
+      "kind": "يدوية",
+      "person_key": "عمر ابراهيم احمد المر",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR248",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "عمر احمد محمد ابو هويدي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR249",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "عمر خالد هلال ابوحشيش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR25",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "احمد علي عوض الله عيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR250",
+      "column": "AR",
+      "delta": null,
+      "file_value": "90",
+      "kind": "يدوية",
+      "person_key": "عمر ذيب عارف زياد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR251",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "عمر سعيد محمد صبح",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR252",
+      "column": "AR",
+      "delta": null,
+      "file_value": "70",
+      "kind": "يدوية",
+      "person_key": "عمر علي خليل الزعول",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR253",
+      "column": "AR",
+      "delta": null,
+      "file_value": "210",
+      "kind": "يدوية",
+      "person_key": "عمر عيسى محمد الفسفوس",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR254",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "عمر محمود اسماعيل الحاج اسعد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR255",
+      "column": "AR",
+      "delta": null,
+      "file_value": "80",
+      "kind": "يدوية",
+      "person_key": "عمر محمود عبدالكريم ابو الحصين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR256",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "عمر منصور مصطفى حسين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR257",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "عمران خالد جميل السده",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR26",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "احمد عمر عطيه المشاعله",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR261",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "عمرو محمد ابراهيم غانم",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR263",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "عوني محمد حمدان ابو عاذره",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR266",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "غيث ابراهيم حسن عبدالهادي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR267",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "فاخر خميس عبداللطيف العشوش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR268",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "فادي احمد نواش هنداوي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR27",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "احمد عيسى سويلم المعاقله",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR270",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "فارس عبدالهادي محمد قطوس",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR271",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "فارس محمد عبدالرحيم الخطيب",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR272",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "فايز عبدالرحيم علي المرايات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR273",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "فضيل سامي فضيل البلوي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR274",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "فهد الباهي السني احمد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR276",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "قاسم ابراهيم عبدالرحمن ابوجاموس",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR278",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "قدر صقر محمد المعايطه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR279",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "قصي عماد محمود الهندي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR28",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "احمد محمد احمد الحموري",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR280",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "قصي وائل منصور ابو رزق",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR281",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "قصي يوسف مسعود عبيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR284",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "لؤي موسى زعل الهويمل",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR286",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "ليث سعيد مبارك المصري",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR287",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "ليث علي محمود القرعان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR288",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "ماجد عواد سالم الدليمان الهقيش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR289",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "مالك رياض خضر بدوي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR290",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "مالك زيدان عبدالله المرابحه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR291",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "مالك محمد خليف اللصاصمه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR293",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "مأمون زايد ابراهيم بني عامر",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR294",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "مأمون موسى يوسف الفارس",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR295",
+      "column": "AR",
+      "delta": null,
+      "file_value": "70",
+      "kind": "يدوية",
+      "person_key": "مجاهد عبدالرزاق عبدالحميد الركابات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR296",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "مجد فارس محمد الخطيب",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR299",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "محمد احمد جمعة الحمادين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR3",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "ابراهيم خالد محمد الاجهر",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR300",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "محمد احمد سليمان ريحان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR305",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "محمد بسام علي النجار",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR307",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "محمد بلال ابراهيم الشقيرات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR308",
+      "column": "AR",
+      "delta": null,
+      "file_value": "200",
+      "kind": "يدوية",
+      "person_key": "محمد جمال ابراهيم علام",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR309",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "محمد جميل عبدالعزيز المعيش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR31",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "احمد محمد عبدالحميد محمد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR310",
+      "column": "AR",
+      "delta": null,
+      "file_value": "310",
+      "kind": "يدوية",
+      "person_key": "محمد جميل محمد الذيابات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR311",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "محمد حاتم عبدالعزيز ابو شباب",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR312",
+      "column": "AR",
+      "delta": null,
+      "file_value": "80",
+      "kind": "يدوية",
+      "person_key": "محمد حامد عبدالله دخان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR313",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "محمد حسن احمد ابو عمره",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR314",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "محمد حسن علي منسي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR315",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "محمد حسين مفيد النادي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR316",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "محمد خالد سالم الشعار",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR317",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "محمد خضر محمود مبروك",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR318",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "محمد خليل امين الاطرش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR319",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "محمد راضي حمد المواجدة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR32",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "احمد محمد عبدربه ريان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR320",
+      "column": "AR",
+      "delta": null,
+      "file_value": "70",
+      "kind": "يدوية",
+      "person_key": "محمد رزق ابراهيم العبدالكريم",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR321",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "محمد رضوان فليح المواجده",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR323",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "محمد زهير منير الشربجي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR324",
+      "column": "AR",
+      "delta": null,
+      "file_value": "90",
+      "kind": "يدوية",
+      "person_key": "محمد سالم حسان رزق",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR325",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "محمد سالم محمد ابورياش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR326",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "محمد سعيد احمد سعيد ابو الخير",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR328",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "محمد صادق كايد الصقار",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR329",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "محمد صبيح سالم بلاونه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR33",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "احمد محمود خالد الحلبي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR330",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "محمد عاطف عياد الركابات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR331",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "محمد عباسي احمد عباسي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR333",
+      "column": "AR",
+      "delta": null,
+      "file_value": "80",
+      "kind": "يدوية",
+      "person_key": "محمد عبدالرزاق حمدان ابو قرشين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR334",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "محمد عبدالرؤوف ابو الوفا محمود",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR335",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "محمد عبدالرؤوف جمال خليل",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR336",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "محمد عبدالفتاح سالم المشاعله",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR339",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "محمد عدنان منصور رزق",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR34",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "احمد مدالله سالم العمراني",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR340",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "محمد عطاالله احمد برهم",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR341",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "محمد علي عبدالكريم بني هاني",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR342",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "محمد علي عيسى عباسي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR343",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "محمد عمادالدين سعيد حسن",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR344",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "محمد عمر شتيوي المعاقله",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR345",
+      "column": "AR",
+      "delta": null,
+      "file_value": "80",
+      "kind": "يدوية",
+      "person_key": "محمد عواد محمد العبيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR346",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "محمد عوده مسلم الزيديين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR347",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "محمد عوض جعفر الجعافره",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR348",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "محمد فارس على العشوش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR349",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "محمد فايز حمدان ابوقرشين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR35",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "احمد مرعي سليمان الدهامشة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR350",
+      "column": "AR",
+      "delta": null,
+      "file_value": "90",
+      "kind": "يدوية",
+      "person_key": "محمد فايز عوض علان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR353",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "محمد فلاح محمد الجعافرة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR355",
+      "column": "AR",
+      "delta": null,
+      "file_value": "70",
+      "kind": "يدوية",
+      "person_key": "محمد كامل سالم بلال",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR356",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "محمد كامل عيسى ابوصهيبان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR357",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "محمد كمال سعد محمد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR359",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "محمد ماجد عماد الحوراني",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR36",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "احمد مصطفى حسين عفانه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR360",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "محمد مازن خليل عبدالعاطي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR362",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "محمد محمود سلمان عويمر",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR363",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "محمد محمود محمد اسماعيل",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR364",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "محمد مدين صالح الرفوع",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR366",
+      "column": "AR",
+      "delta": null,
+      "file_value": "160",
+      "kind": "يدوية",
+      "person_key": "محمد منصور حمدان ابو رزق",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR368",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "محمد نصرالدين محمد الكساسبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR369",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "محمد يوسف حسين نصر الله",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR37",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "احمد موسى سالم الصرايرة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR370",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "محمد يوسف صالح العجالين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR373",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "محمود بركه محمد ابو زرعان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR374",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "محمود حماد رضوان شعبان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR375",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "محمود رفعت كمال احمد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR376",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "محمود شفيق حسين ابراهيم",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR377",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "محمود صقر عبدالسلام الشمالات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR378",
+      "column": "AR",
+      "delta": null,
+      "file_value": "250",
+      "kind": "يدوية",
+      "person_key": "محمود عبدالجليل نجم الخموس",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR380",
+      "column": "AR",
+      "delta": null,
+      "file_value": "80",
+      "kind": "يدوية",
+      "person_key": "محمود مصبح محمود الهويمل",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR382",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "مراد عبدالرزاق حمدان ابو قرشين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR383",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "مشعل سالم علي الزناتيت",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR384",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "مشهور راجي امصبح هلال",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR389",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "مصطفى عواد بكري حسين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR39",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "احمد نزار حسن العشوش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR391",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "مصطفى كامل كمال احمد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR393",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "مصعب احمد فرج ابوقرشين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR394",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "معاذ زياد حسين ابو نمر",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR395",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "معاذ نبيل عرفات ابو حليمه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR397",
+      "column": "AR",
+      "delta": null,
+      "file_value": "120",
+      "kind": "يدوية",
+      "person_key": "معتصم محمد محمد سعدو السقا",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR398",
+      "column": "AR",
+      "delta": null,
+      "file_value": "90",
+      "kind": "يدوية",
+      "person_key": "معين فتحي احمد المغربي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR400",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "منصور محمد منصور النيف",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR401",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "منيب رمضان جميل العشوش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR402",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "موسى محمد موسى الزعيرات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR403",
+      "column": "AR",
+      "delta": null,
+      "file_value": "30",
+      "kind": "يدوية",
+      "person_key": "مؤمن احمد علي الشتيوي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR404",
+      "column": "AR",
+      "delta": null,
+      "file_value": "70",
+      "kind": "يدوية",
+      "person_key": "مؤمن ايمن محمد الصباغ",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR405",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "مؤيد بسام محمد زعرور",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR406",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "مؤيد علاء سليمان عيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR407",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "مؤيد محمد عبدالرحيم ابو عطيه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR409",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "ناصر نصرالدين عبدالغني محمد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR41",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "احمد نصر فرهود عيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR411",
+      "column": "AR",
+      "delta": null,
+      "file_value": "300",
+      "kind": "يدوية",
+      "person_key": "نذير محمد عبدالجابر الرمحي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR415",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "نعمان عطوه حسان العبيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR419",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "هاشم علي حماد الترابين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR42",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "ادهم بلال تحسين عبدالباقي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR420",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "هاني محمد عليان عيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR421",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "هلال صلاح عبدالرحيم خليفه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR423",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "هيثم ثامر حميدان عيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR424",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "هيثم سمير محمد صبح",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR425",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "هيثم محمد كليب العطاونه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR427",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "وائل نايف عبدالكريم القراله",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR428",
+      "column": "AR",
+      "delta": null,
+      "file_value": "70",
+      "kind": "يدوية",
+      "person_key": "وسام بلال حماد السبايله",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR429",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "وسام سطام عليان جبر",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR43",
+      "column": "AR",
+      "delta": null,
+      "file_value": "110",
+      "kind": "يدوية",
+      "person_key": "ادهم صبحي حمدان ابو عاذره",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR432",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "وعد محمد حسن السالم",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR433",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "وليد علي عوض الله عيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR434",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "وليد محمد احمد عبدالرزاق",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR437",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "ياسر محمد سحيمان الشنون",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR438",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "ياسر يوسف سليمان ابوهويدي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR44",
+      "column": "AR",
+      "delta": null,
+      "file_value": "200",
+      "kind": "يدوية",
+      "person_key": "اسامه حسين نعيم دخل الله",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR440",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "يامن محمد عليان عيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR441",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "يحيى محمد حسين منسي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR442",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "يزن محمد عوده القيسي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR443",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "يزن منصور سليمان ابو نصار",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR444",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "يزيد حسين سلامه ابوقديري",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR447",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "يوسف العارف خلف احمد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR448",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "يوسف عبد جوده سدر",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR449",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "يوسف عبدالرحمن عبدالله المغاربه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR450",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "يوسف فرحان جمعه ابورياش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR451",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "يوسف موفق موسى البدارين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR452",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "يونس سالم حسان رزق",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR453",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "يونس صبحي سليمان العصيات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR457",
+      "column": "AR",
+      "delta": null,
+      "file_value": "30",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR47",
+      "column": "AR",
+      "delta": null,
+      "file_value": "210",
+      "kind": "يدوية",
+      "person_key": "اسماعيل احمد توفيق نصر",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR49",
+      "column": "AR",
+      "delta": null,
+      "file_value": "200",
+      "kind": "يدوية",
+      "person_key": "اشرف نايف حسن ابوخديجه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR5",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "ابراهيم سلام موسى الرهايفه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR50",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "الباهي دحام محمد محمد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR51",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "البدري ربيع فؤاد احمد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR52",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "المعتز بالله حسن احمد ابو عمره",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR53",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "المعتصم بالله حسن احمد ابو عمره",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR54",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "النشمي مليح رحيل الحبس",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR55",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "الوليد طلال علي عيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR56",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "اليماني اشرف محمود السلمان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR57",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "امجد عواد سالم الدليمان الهقيش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR58",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "امجد ناصر عبدالعزيز ابوطوق",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR59",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "انس طايل شريف مقبل",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR6",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "ابراهيم علي محمد الحاج حسين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR61",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "انس فؤاد مصطفى تلاوية",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR62",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "انور ذياب سالم العزازمه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR63",
+      "column": "AR",
+      "delta": null,
+      "file_value": "200",
+      "kind": "يدوية",
+      "person_key": "اياد سعد فارس المعايطة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR64",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "ايسر محمد كليب العطاونه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR65",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "ايمن رجب فاضل ادم",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR66",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "ايمن غازي ابراهيم موسى",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR68",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "ايهاب اشرف نصر عيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR70",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "بسام احمد سعيد البدو",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR71",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "بسام شعبان احمد عبدالرحيم",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR72",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "بشار احمد فلاح بني عبده",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR73",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "بشار سلمان سالم ابوراشد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR74",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "بكر فايز محمد ابوزرعان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR75",
+      "column": "AR",
+      "delta": null,
+      "file_value": "200",
+      "kind": "يدوية",
+      "person_key": "بلال احمد سعيد البدو",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR76",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "بلال خالد طلبه المصري",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR77",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "بلال فيصل عطوه البطوش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR78",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "بلال محمد فرهود ابو جريري",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR79",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "بلال يونس حسن ابوغليون",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR80",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "بهاءالدين سالم خليل الحشوش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR81",
+      "column": "AR",
+      "delta": null,
+      "file_value": "300",
+      "kind": "يدوية",
+      "person_key": "توفيق محمود توفيق قدوره",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR83",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "جهاد محمد موسى القواسمه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR84",
+      "column": "AR",
+      "delta": null,
+      "file_value": "70",
+      "kind": "يدوية",
+      "person_key": "جواد احمد ياسين الرواشده",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR86",
+      "column": "AR",
+      "delta": null,
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "جواد محمد عبدالكريم الصخور",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR87",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "جودت صالح محمد ابوهويدي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR88",
+      "column": "AR",
+      "delta": null,
+      "file_value": "90",
+      "kind": "يدوية",
+      "person_key": "حازم صلاح الدين حميدان عيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR9",
+      "column": "AR",
+      "delta": null,
+      "file_value": "80",
+      "kind": "يدوية",
+      "person_key": "ابراهيم محمود عبدالكريم ابوالحصين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR90",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "حبيب محمود صالح المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR91",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "حسام اسماعيل احمد عرجان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR92",
+      "column": "AR",
+      "delta": null,
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "حسن احمد حسين محمد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR93",
+      "column": "AR",
+      "delta": null,
+      "file_value": "50",
+      "kind": "يدوية",
+      "person_key": "حسن جندل حسين نعيمي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR94",
+      "column": "AR",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "حسني ابراهيم ناصر العزازمة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR95",
+      "column": "AR",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "حسني علي دوجان الختاتنه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR97",
+      "column": "AR",
+      "delta": null,
+      "file_value": "10",
+      "kind": "يدوية",
+      "person_key": "حسين فتوح محمد عبدالواحد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AR99",
+      "column": "AR",
+      "delta": null,
+      "file_value": "150",
+      "kind": "يدوية",
+      "person_key": "حسين محمد عطيه الحسين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS111",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "حمزه علي محمد الشبيلات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS112",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "خالد ابراهيم صبيح البلوي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS115",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "خالد عبدالجليل نجم الخموس",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS118",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "خالد محمد ضيف الله غرابيه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS119",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "خالد يوسف بركه الزراعين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS125",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "داوود مصلح داوود العمرو",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS133",
+      "column": "AS",
+      "delta": null,
+      "file_value": "10",
+      "kind": "يدوية",
+      "person_key": "رضوان ابراهيم باير دلكي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS140",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "زكي عبدالكريم عبدالرحمن ابوجاموس",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS144",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "زيد جمال عبدالله الحوراني",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS146",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "سالم سميح محمد العشوش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS151",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "سامي موسى علي الدقس",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS157",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "سلامه كامل سالم بلال",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS161",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "سيف الجميل نجيب احمد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS163",
+      "column": "AS",
+      "delta": null,
+      "file_value": "10",
+      "kind": "يدوية",
+      "person_key": "سيف الدين ثامر حميدان عيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS166",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "شحاده محمود عبدالكريم ابوالحصين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS172",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "شهم عبدالله عبدالعزيز البطوش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS175",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "صبري رمضان احمد امين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS180",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "طلحه عمر علي الذيابات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS181",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "ظفار فادي محمد المعايطه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS188",
+      "column": "AS",
+      "delta": null,
+      "file_value": "10",
+      "kind": "يدوية",
+      "person_key": "عبدالحكيم وائل ابراهيم الحايك",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS191",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "عبدالرحمن حرب سليم الاجهر",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS198",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "عبدالرحيم محمد عبدالرحيم ابو عطيه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS20",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "احمد عاطف ابراهيم بشارات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS203",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "عبدالله ابراهيم مسعود ابو منديل",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS204",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "عبدالله حسنين ثابت سليمان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS206",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "عبدالله سعيد رجب سليمان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS213",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "عبدالله محمود عبدالفتاح القيسي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS221",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "عدي خليل امين الاطرش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS230",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "علاء محمد احمد الحوامده",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS231",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "علاء محمد جابر عليان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS233",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "علاء نايف عوض الله عيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS234",
+      "column": "AS",
+      "delta": null,
+      "file_value": "10",
+      "kind": "يدوية",
+      "person_key": "علاءالدين ابراهيم عياش البشتاوي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS255",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "عمر محمود عبدالكريم ابو الحصين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS26",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "احمد عمر عطيه المشاعله",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS262",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "عناد احمد مسلم حجيه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS263",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "عوني محمد حمدان ابو عاذره",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS264",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "عياش عيسى علي عباسي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS265",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "عيسى حماد علي العليوات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS266",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "غيث ابراهيم حسن عبدالهادي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS268",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "فادي احمد نواش هنداوي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS275",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "فهد علي خلف ابوحجزه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS278",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "قدر صقر محمد المعايطه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS281",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "قصي يوسف مسعود عبيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS283",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "كرم سعد خلف الله عبدالنعيم",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS284",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "لؤي موسى زعل الهويمل",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS290",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "مالك زيدان عبدالله المرابحه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS3",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "ابراهيم خالد محمد الاجهر",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS300",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "محمد احمد سليمان ريحان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS31",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "احمد محمد عبدالحميد محمد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS312",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "محمد حامد عبدالله دخان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS317",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "محمد خضر محمود مبروك",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS32",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "احمد محمد عبدربه ريان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS323",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "محمد زهير منير الشربجي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS328",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "محمد صادق كايد الصقار",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS329",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "محمد صبيح سالم بلاونه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS33",
+      "column": "AS",
+      "delta": null,
+      "file_value": "10",
+      "kind": "يدوية",
+      "person_key": "احمد محمود خالد الحلبي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS330",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "محمد عاطف عياد الركابات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS338",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "محمد عبدالله محمد الصفوري",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS34",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "احمد مدالله سالم العمراني",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS345",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "محمد عواد محمد العبيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS347",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "محمد عوض جعفر الجعافره",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS348",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "محمد فارس على العشوش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS352",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "محمد فتحي عبدالرحمن يسن",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS353",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "محمد فلاح محمد الجعافرة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS362",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "محمد محمود سلمان عويمر",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS366",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "محمد منصور حمدان ابو رزق",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS370",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "محمد يوسف صالح العجالين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS373",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "محمود بركه محمد ابو زرعان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS374",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "محمود حماد رضوان شعبان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS377",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "محمود صقر عبدالسلام الشمالات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS380",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "محمود مصبح محمود الهويمل",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS382",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "مراد عبدالرزاق حمدان ابو قرشين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS388",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "مصطفى عادل عبدالصبور عباس",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS401",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "منيب رمضان جميل العشوش",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS404",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "مؤمن ايمن محمد الصباغ",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS405",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "مؤيد بسام محمد زعرور",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS408",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "مؤيد ناصر عبدالكريم الخلايله",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS416",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "نمر عادل مسلم اللصاصمه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS42",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "ادهم بلال تحسين عبدالباقي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS429",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "وسام سطام عليان جبر",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS438",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "ياسر يوسف سليمان ابوهويدي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS440",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "يامن محمد عليان عيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS441",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "يحيى محمد حسين منسي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS452",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "يونس سالم حسان رزق",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS58",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "امجد ناصر عبدالعزيز ابوطوق",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS59",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "انس طايل شريف مقبل",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS67",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "ايمن موسى خليل ابو نقره",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS7",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "ابراهيم محمد حسن ابراهيم",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS74",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "بكر فايز محمد ابوزرعان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS88",
+      "column": "AS",
+      "delta": null,
+      "file_value": "10",
+      "kind": "يدوية",
+      "person_key": "حازم صلاح الدين حميدان عيد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS90",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "حبيب محمود صالح المشاقبه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS91",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "حسام اسماعيل احمد عرجان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS97",
+      "column": "AS",
+      "delta": null,
+      "file_value": "5",
+      "kind": "يدوية",
+      "person_key": "حسين فتوح محمد عبدالواحد",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AS99",
+      "column": "AS",
+      "delta": null,
+      "file_value": "10",
+      "kind": "يدوية",
+      "person_key": "حسين محمد عطيه الحسين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AA14",
+      "column": "AA",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "احمد منصور ابراهيم العوضي",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "AA457",
+      "column": "AA",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "AB14",
+      "column": "AB",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "احمد منصور ابراهيم العوضي",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "AB457",
+      "column": "AB",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "AC14",
+      "column": "AC",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "احمد منصور ابراهيم العوضي",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "AC457",
+      "column": "AC",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "AD14",
+      "column": "AD",
+      "delta": "16.0",
+      "file_value": "16",
+      "kind": "يدوية",
+      "person_key": "احمد منصور ابراهيم العوضي",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "AD457",
+      "column": "AD",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "AE14",
+      "column": "AE",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "احمد منصور ابراهيم العوضي",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "AE457",
+      "column": "AE",
+      "delta": "14.0",
+      "file_value": "14",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "AF14",
+      "column": "AF",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "احمد منصور ابراهيم العوضي",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "AF457",
+      "column": "AF",
+      "delta": "13.0",
+      "file_value": "13",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "AG457",
+      "column": "AG",
+      "delta": "13.0",
+      "file_value": "13",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "AH457",
+      "column": "AH",
+      "delta": "14.0",
+      "file_value": "14",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "AI457",
+      "column": "AI",
+      "delta": "14.0",
+      "file_value": "14",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "AJ457",
+      "column": "AJ",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "AK457",
+      "column": "AK",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "D117",
+      "column": "D",
+      "delta": "-31.166666666666668",
+      "file_value": null,
+      "kind": "يدوية",
+      "person_key": "خالد علي عوض الله عيد",
+      "rule_value": "17.0",
+      "source": "report"
+    },
+    {
+      "cell": "D14",
+      "column": "D",
+      "delta": "613.3333333333334",
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "احمد منصور ابراهيم العوضي",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "D214",
+      "column": "D",
+      "delta": "12.0",
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "عبدالمنعم سلمان عبدالمنعم يعقوب",
+      "rule_value": "17.0",
+      "source": "report"
+    },
+    {
+      "cell": "D254",
+      "column": "D",
+      "delta": "33.0",
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "عمر محمود اسماعيل الحاج اسعد",
+      "rule_value": "17.0",
+      "source": "report"
+    },
+    {
+      "cell": "D280",
+      "column": "D",
+      "delta": "60.125",
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "قصي وائل منصور ابو رزق",
+      "rule_value": "17.0",
+      "source": "report"
+    },
+    {
+      "cell": "D282",
+      "column": "D",
+      "delta": "-8.5",
+      "file_value": null,
+      "kind": "يدوية",
+      "person_key": "كايد محمد عبدالله ابو ارقيبه",
+      "rule_value": "17.0",
+      "source": "report"
+    },
+    {
+      "cell": "D29",
+      "column": "D",
+      "delta": "-20.0",
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "احمد محمد سلامه الزغايبه",
+      "rule_value": "40.0",
+      "source": "report"
+    },
+    {
+      "cell": "D30",
+      "column": "D",
+      "delta": "40.0",
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "احمد محمد سلامه الزغايبه1",
+      "rule_value": "20.0",
+      "source": "report"
+    },
+    {
+      "cell": "D406",
+      "column": "D",
+      "delta": "27.0",
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "مؤيد علاء سليمان عيد",
+      "rule_value": "17.0",
+      "source": "report"
+    },
+    {
+      "cell": "D418",
+      "column": "D",
+      "delta": "-313.33333333333337",
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "نورالدين عماد هلال احمد",
+      "rule_value": "40.0",
+      "source": "report"
+    },
+    {
+      "cell": "D454",
+      "column": "D",
+      "delta": "50.0",
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "قصي نايف محمد الصعوب",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "D455",
+      "column": "D",
+      "delta": "70.0",
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "علاء خلف عبدالسلام الحطيبات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "D457",
+      "column": "D",
+      "delta": "427.08333333333337",
+      "file_value": "25",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "D6",
+      "column": "D",
+      "delta": "36.0",
+      "file_value": "20",
+      "kind": "يدوية",
+      "person_key": "ابراهيم علي محمد الحاج حسين",
+      "rule_value": "17.0",
+      "source": "report"
+    },
+    {
+      "cell": "D94",
+      "column": "D",
+      "delta": "46.0",
+      "file_value": "40",
+      "kind": "يدوية",
+      "person_key": "حسني ابراهيم ناصر العزازمة",
+      "rule_value": "17.0",
+      "source": "report"
+    },
+    {
+      "cell": "Q457",
+      "column": "Q",
+      "delta": "4.0",
+      "file_value": "4",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "R14",
+      "column": "R",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "احمد منصور ابراهيم العوضي",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "R457",
+      "column": "R",
+      "delta": "4.0",
+      "file_value": "4",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "S14",
+      "column": "S",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "احمد منصور ابراهيم العوضي",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "S457",
+      "column": "S",
+      "delta": "4.0",
+      "file_value": "4",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "T14",
+      "column": "T",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "احمد منصور ابراهيم العوضي",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "T457",
+      "column": "T",
+      "delta": "2.0",
+      "file_value": "2",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "U14",
+      "column": "U",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "احمد منصور ابراهيم العوضي",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "V14",
+      "column": "V",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "احمد منصور ابراهيم العوضي",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "V457",
+      "column": "V",
+      "delta": "3.0",
+      "file_value": "3",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "W14",
+      "column": "W",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "احمد منصور ابراهيم العوضي",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "W457",
+      "column": "W",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "X14",
+      "column": "X",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "احمد منصور ابراهيم العوضي",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "X457",
+      "column": "X",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "Y14",
+      "column": "Y",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "احمد منصور ابراهيم العوضي",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "Y457",
+      "column": "Y",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "Z14",
+      "column": "Z",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "احمد منصور ابراهيم العوضي",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "Z457",
+      "column": "Z",
+      "delta": "12.0",
+      "file_value": "12",
+      "kind": "يدوية",
+      "person_key": "ماجد عبدالكريم عبدربه العبيسات",
+      "rule_value": "0.0",
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C134",
+      "column": "C",
+      "delta": null,
+      "file_value": "80",
+      "kind": "يدوية",
+      "person_key": "شحاده محمود عبد الكريم ابو الحصن",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C135",
+      "column": "C",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "شحاده محمود عبد الكريم ابو الحصين",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C141",
+      "column": "C",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "ضفار فادي محمد المعايطه",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C145",
+      "column": "C",
+      "delta": null,
+      "file_value": "70",
+      "kind": "يدوية",
+      "person_key": "ظفار فادي محمد المعايطه",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C158",
+      "column": "C",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "عبد الله محمد سليمان ابو علول",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C171",
+      "column": "C",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "عبدالله محمد سليمان ابو عالول",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C175",
+      "column": "C",
+      "delta": null,
+      "file_value": "140",
+      "kind": "يدوية",
+      "person_key": "عدنان ابراهيم محمد سباعنه",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C176",
+      "column": "C",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "عدنان ابراهيم محمد سباغنه",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C184",
+      "column": "C",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "علاء محمد احمد الحوامده",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C186",
+      "column": "C",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "علاء محمد ماحمد الحوامده",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C237",
+      "column": "C",
+      "delta": null,
+      "file_value": "60",
+      "kind": "يدوية",
+      "person_key": "محمد حامد عبدالله دخان",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C238",
+      "column": "C",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "محمد حامدعبدالله دخان",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C295",
+      "column": "C",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "معاذ نبيل عرفات ابو حليمه",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C296",
+      "column": "C",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "معاذ نبيل عرفات ابو خليفه",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C68",
+      "column": "C",
+      "delta": null,
+      "file_value": "70",
+      "kind": "يدوية",
+      "person_key": "حازم صلاح الدين حميدان علي",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C69",
+      "column": "C",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "حازم صلاح حميدان عيد",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C78",
+      "column": "C",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "حسين علي دوجان الختاتبه",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C79",
+      "column": "C",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "حسين علي دوجان الختاتنه",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C81",
+      "column": "C",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "حسين محمد عطية الحسين",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C82",
+      "column": "C",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "حسين محمد عطيه الحسين",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C97",
+      "column": "C",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "خليل محمد خليل عبد العاصي",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "السلف تجميع!C98",
+      "column": "C",
+      "delta": null,
+      "file_value": "100",
+      "kind": "يدوية",
+      "person_key": "خليل محمد خليل عبد العاطي",
+      "rule_value": null,
+      "source": "report"
+    }
+  ]
+}

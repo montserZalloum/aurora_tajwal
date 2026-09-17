@@ -1,0 +1,200 @@
+{
+  "accepted_differences": [
+    {
+      "amount": "50.00",
+      "reason": "row 88 (سامي علي فاضي العموش) is outside the totals range 28:87 and shares row 47's name, so name-keyed formulae return row 47's hours; the 50.00 row-88 net is a personal allowance"
+    },
+    {
+      "amount": "217.50",
+      "reason": "deleted SS formulae on 13 rows (10 over threshold) — report §[5]; carried as overrides"
+    }
+  ],
+  "column_map": {
+    "AK": null,
+    "AL": null,
+    "AM": "basic",
+    "AN": "overtime",
+    "AO": "holiday_work",
+    "AP": "holiday_allowance",
+    "AQ": "rest_day_work",
+    "AR": null,
+    "AV": "basic",
+    "AW": "overtime",
+    "AX": "holiday_work",
+    "AY": "rest_day_work",
+    "AZ": "overtime",
+    "BA": "allowance_general",
+    "BB": "allowance_personal",
+    "BC": "bonus",
+    "BD": "allowance_general",
+    "BE": null,
+    "BF": "leave_pay",
+    "BG": "leave_pay",
+    "BH": "leave_pay",
+    "BI": "leave_pay",
+    "BJ": null,
+    "BK": "ss_employee",
+    "BL": "advance_repayment",
+    "BM": "advance_repayment",
+    "BN": "penalty",
+    "BO": null,
+    "BP": null,
+    "BQ": null,
+    "BU": "net_payable",
+    "CA": null
+  },
+  "column_map_notes": {
+    "AK": "classification:total_hours",
+    "AL": "classification:required_hours",
+    "AM": "classification:basic_hours",
+    "AN": "classification:overtime_hours",
+    "AO": "classification:holiday_hours",
+    "AP": "classification:friday_ratio",
+    "AQ": "classification:rest_day_hours",
+    "AR": "classification:continuity_flag",
+    "AV": "money:base_pay",
+    "AW": "money:ot_pay_column_deleted_in_live_rows",
+    "AX": "money:holiday_pay",
+    "AY": "money:rest_day_pay",
+    "AZ": "money:ot_sum",
+    "BA": "money:allowance",
+    "BB": "money:personal_allowance",
+    "BC": "money:bonus",
+    "BD": "money:allowance_sum",
+    "BE": "money:salary_differences_signed",
+    "BF": "classification:sick_hours",
+    "BG": "money:sick_pay",
+    "BH": "classification:annual_hours",
+    "BI": "money:annual_pay",
+    "BJ": "money:gross_payslip_total",
+    "BK": "money:social_security",
+    "BL": "money:advances_this_month",
+    "BM": "money:old_advances",
+    "BN": "money:deductions",
+    "BO": "money:deduction_total",
+    "BP": "money:net_payslip_total",
+    "BQ": "money:remaining_advances",
+    "BU": "money:bank_net_trunc2",
+    "CA": "classification:attendance_days"
+  },
+  "input_truth_label": "no source evidence — computation only",
+  "legal_entity_code": "CORPUS-05/cementra-main",
+  "ot_authorization_gate_from": "2026-08-01",
+  "period": "2026-05",
+  "person_map": {
+    "احمد سمير عبدالحميد جاد": "cementra-main:28:احمد سمير عبدالحميد جاد",
+    "احمد متولي حجازي متولي": "cementra-main:29:احمد متولي حجازي متولي",
+    "احمد محمد عبدالرحمن جاد": "cementra-main:30:احمد محمد عبدالرحمن جاد",
+    "احمد محمود محمد الملوح": "cementra-main:31:احمد محمود محمد الملوح",
+    "اسامه عبدالمنعم علي الخوالده": "cementra-main:32:اسامه عبدالمنعم علي الخوالده",
+    "اكرم عيد فرج الخوالده": "cementra-main:33:اكرم عيد فرج الخوالده",
+    "السيد ابو النجا عبدالرحمن احمد": "cementra-main:34:السيد ابو النجا عبدالرحمن احمد",
+    "السيد محمد السيد منصور": "cementra-main:35:السيد محمد السيد منصور",
+    "بشار زياد خلف المشاقبه": "cementra-main:36:بشار زياد خلف المشاقبه",
+    "بهاء ماهر محمد حسن": "cementra-main:37:بهاء ماهر محمد حسن",
+    "جواد خالد محمود الرميلات": "cementra-main:38:جواد خالد محمود الرميلات",
+    "حازم علي عطالله المشاقبه": "cementra-main:39:حازم علي عطالله المشاقبه",
+    "حمد صالح حمد المشاقبه": "cementra-main:40:حمد صالح حمد المشاقبه",
+    "حمزه عايد محمد السرور": "cementra-main:41:حمزه عايد محمد السرور",
+    "حمزه عبدالله خلف الخوالده": "cementra-main:42:حمزه عبدالله خلف الخوالده",
+    "خلدون علي صيران الخوالده": "cementra-main:43:خلدون علي صيران الخوالده",
+    "زيد مقبول حمد المشاقبه": "cementra-main:44:زيد مقبول حمد المشاقبه",
+    "سامح ابراهيم احمد محمود السيد": "cementra-main:45:سامح ابراهيم احمد محمود السيد",
+    "سامر عبدالهادي محمد المشاقبه": "cementra-main:46:سامر عبدالهادي محمد المشاقبه",
+    "سامي علي فاضي العموش": "cementra-main:47:سامي علي فاضي العموش",
+    "سعد احمد سعد موسى": "cementra-main:48:سعد احمد سعد موسى",
+    "سعيد جمعة ابوالوفا حسنين": "cementra-main:49:سعيد جمعة ابوالوفا حسنين",
+    "سليمان خليل ابراهيم المشاقبه": "cementra-main:50:سليمان خليل ابراهيم المشاقبه",
+    "شاكر محمد سعيد المنصور": "cementra-main:51:شاكر محمد سعيد المنصور",
+    "صالح علي احمد المشاقبه": "cementra-main:52:صالح علي احمد المشاقبه",
+    "صلاح الدين عماد سعود الخوالدة": "cementra-main:53:صلاح الدين عماد سعود الخوالدة",
+    "صلاح ثروت الشبراوي": "cementra-main:54:صلاح ثروت الشبراوي",
+    "طارق محمد ابراهيم الزيود": "cementra-main:55:طارق محمد ابراهيم الزيود",
+    "طلعت عبده محمد مصطفى": "cementra-main:56:طلعت عبده محمد مصطفى",
+    "عبدالله محمد عبدالله ارديسات": "cementra-main:57:عبدالله محمد عبدالله ارديسات",
+    "عزيز خالد محمود الرميلات": "cementra-main:58:عزيز خالد محمود الرميلات",
+    "عصام محمد صالح الخوالده": "cementra-main:59:عصام محمد صالح الخوالده",
+    "عصمت عبدالرحمن محمود المشاقبه": "cementra-main:60:عصمت عبدالرحمن محمود المشاقبه",
+    "عقله حمد عقله الخوالدة": "cementra-main:61:عقله حمد عقله الخوالدة",
+    "علاء احمد علي المشاقبة": "cementra-main:62:علاء احمد علي المشاقبة",
+    "علاء فواز خليف مشاقبه": "cementra-main:63:علاء فواز خليف مشاقبه",
+    "علي رشوان علي ديب": "cementra-main:64:علي رشوان علي ديب",
+    "علي صالح حمد المشاقبة": "cementra-main:65:علي صالح حمد المشاقبة",
+    "علي عوض مصطفى": "cementra-main:66:علي عوض مصطفى",
+    "عيسى العربي محمد طه": "cementra-main:67:عيسى العربي محمد طه",
+    "فخر سليمان عوض المشاقبة": "cementra-main:68:فخر سليمان عوض المشاقبة",
+    "فيصل حمزه الخوالده": "cementra-main:69:فيصل حمزه الخوالده",
+    "قصي عقله محمد الخوالده": "cementra-main:70:قصي عقله محمد الخوالده",
+    "قيس عبدالله فلاح البدارين": "cementra-main:71:قيس عبدالله فلاح البدارين",
+    "كيرلس حربي هرون جريس": "cementra-main:72:كيرلس حربي هرون جريس",
+    "متولي الهادي عبدالغني ابراهيم": "cementra-main:73:متولي الهادي عبدالغني ابراهيم",
+    "محمد حمد سالم المشاقبه": "cementra-main:74:محمد حمد سالم المشاقبه",
+    "محمد شعبان رجب": "cementra-main:75:محمد شعبان رجب",
+    "محمد عبدالرحمن فرج ابراهيم": "cementra-main:76:محمد عبدالرحمن فرج ابراهيم",
+    "محمد عبدالعزيز عبدالوهاب محمد": "cementra-main:77:محمد عبدالعزيز عبدالوهاب محمد",
+    "محمد عبدالله فلاح البدارين": "cementra-main:78:محمد عبدالله فلاح البدارين",
+    "محمد نصار ساكت الخوالده": "cementra-main:79:محمد نصار ساكت الخوالده",
+    "محمد وليد محمد الزيود": "cementra-main:80:محمد وليد محمد الزيود",
+    "محمود سالم محمود محمد": "cementra-main:81:محمود سالم محمود محمد",
+    "محمود يوسف محمود المشاقبه": "cementra-main:82:محمود يوسف محمود المشاقبه",
+    "مدحت محمد حمد سليمان": "cementra-main:83:مدحت محمد حمد سليمان",
+    "معاذ حسن يوسف المشاقبه": "cementra-main:84:معاذ حسن يوسف المشاقبه",
+    "هاني الهادي عبد الغني عبدالغني": "cementra-main:85:هاني الهادي عبد الغني عبدالغني",
+    "هايل زياد توفيق المشاقبة": "cementra-main:86:هايل زياد توفيق المشاقبة",
+    "يونس خضر عواد المشاقبه": "cementra-main:87:يونس خضر عواد المشاقبه"
+  },
+  "templates": {
+    "allowance_proration": {
+      "code": "pattern_days_denominator",
+      "parameters": {
+        "denominator": "M=21,K=31",
+        "rounding_dp": "2"
+      }
+    },
+    "holiday_allowance": {
+      "code": "roster_hours_of_day",
+      "parameters": {
+        "denial_cutoff": "3",
+        "ph_days": "25-30",
+        "requires_continuity": "true"
+      }
+    },
+    "leave_policy": {
+      "code": "divide_three",
+      "parameters": {
+        "note": "÷3 identity; sick hours manual on row 60"
+      }
+    },
+    "pay_model": {
+      "code": "monthly;daily_wage",
+      "parameters": {
+        "daily_wage": {
+          "ot_rule": "same_rate",
+          "rate_source": "ratio",
+          "ratio": "18/16"
+        },
+        "monthly": {
+          "denominator": "248",
+          "nominal_day_hours": "8"
+        }
+      }
+    },
+    "rest_proration": {
+      "code": "weekly",
+      "parameters": {
+        "min_qualifying_days": "3",
+        "partial_week_handling": "weighted"
+      }
+    },
+    "ss_policy": {
+      "code": "attendance_days_threshold",
+      "parameters": {
+        "day_threshold": "16",
+        "employee_rate": "0.075",
+        "registered_wage": "290",
+        "threshold_operator": "gte"
+      }
+    }
+  },
+  "unit": "05/cementra-main"
+}
