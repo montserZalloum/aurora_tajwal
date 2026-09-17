@@ -331,14 +331,25 @@ export function deriveRow10Gas(unit: CorpusUnit): DerivedRow {
  */
 export function formulaAdvanceCells(unit: CorpusUnit): Set<string> {
   const cells = new Set<string>()
-  if (unit.ref !== '07/tadamon') return cells
+  // The column(s) that carry the advance repayment in THIS unit's workbook — `BL`/`BM`
+  // at tadamon, `BK` at phosphate (its `BL`/`BM` are empty). Read from `column_map`, so
+  // the rule is the unit's own layout rather than a hard-coded pair.
+  const advanceColumns = Object.entries(unit.profile.column_map)
+    .filter(([, mapped]) => mapped === 'advance_repayment')
+    .map(([code]) => code)
+  if (advanceColumns.length === 0) return cells
   for (const advance of (unit.inputs.advances ?? []) as Array<Record<string, unknown>>) {
     const amount = advance['amount']
-    if (amount !== undefined && amount !== null && amount !== '') continue
+    // An extractor that tags the row (`amount_formula`) is authoritative; an untagged
+    // row falls back to "no amount means a dropped formula" (the earlier tadamon shape).
+    const formula =
+      typeof advance['amount_formula'] === 'boolean'
+        ? advance['amount_formula'] === true
+        : amount === undefined || amount === null || amount === ''
+    if (!formula) continue
     const personKey = String(advance['person_key'] ?? '')
     if (personKey === '') continue
-    cells.add(`${personKey}:BL`)
-    cells.add(`${personKey}:BM`)
+    for (const column of advanceColumns) cells.add(`${personKey}:${column}`)
   }
   return cells
 }

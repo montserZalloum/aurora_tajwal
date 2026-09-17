@@ -1,5 +1,167 @@
 {
-  "accepted_differences": [],
+  "accepted_differences": [
+    {
+      "column": "AV",
+      "file_value": "600",
+      "person_key": "احمد حسن موسى العلي",
+      "reason": "SALARY!AV = (C ÷ 248) × (AM + AP), where AP = Friday!AU is the hand weekly Friday ratio; spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the monthly basic differs on the rows whose hand Friday sheet departs from the pattern. File rule, not an engine defect (report §[5]).",
+      "rule": "spec §2.5 weighted gap model (Σworked ÷ Σavailable), not the hand Friday!AU ratio"
+    },
+    {
+      "column": "AM",
+      "file_value": "248",
+      "person_key": "احمد غنيمه السيد احمد",
+      "reason": "SALARY!AV31 = =(20/11)*AK31 with AK31 = SUM(F31:AJ31) = 345, a hand-written personal agreement of 20 JOD per 11-hour day (627.2727 JOD); the spec daily rule is (AM/8) × 14 = 248/8 × 14 = 434.00, so the applied override converts money→hours at 14/8 and the basic line reads 358.44 h against the file's 248. File rule, not an engine defect (report §[5]).",
+      "rule": "(AM ÷ 8) × 14 (the site's daily rate) — the file's hand 20/11 per hour"
+    },
+    {
+      "column": "BU",
+      "file_value": "605.52",
+      "person_key": "احمد غنيمه السيد احمد",
+      "reason": "net of the same hand formula: the file's SALARY!BU31 = TRUNC(BJ31 − BO31, 2) = 605.52 (AV31 627.2727 + AW31 97.00 − SS 21.75); the engine's settlement reads the un-overridden daily rule. File rule, not an engine defect (report §[5]).",
+      "rule": "TRUNC(BJ − BO, 2) over the hand AV31"
+    },
+    {
+      "column": "BK",
+      "file_value": "0",
+      "person_key": "خالد ابراهيم مصطفى الداوديه",
+      "reason": "SALARY!BK's SS formula =(IF(COUNT(F:AJ)>16, C×7.5%, 0)) was deleted by hand on this row (report §[3] «محذوفة»): the file deducts no SS. The engine prices full salary × 7.5 %; the difference is the deleted-row rule, not an engine defect.",
+      "rule": "file deleted the SS formula on the row (pays no SS)"
+    },
+    {
+      "column": "AV",
+      "file_value": "441.93387096774194",
+      "person_key": "خالد ابراهيم مصطفى الداوديه",
+      "reason": "SALARY!AV = (C ÷ 248) × (AM + AP), where AP = Friday!AU is the hand weekly Friday ratio; spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the monthly basic differs on the rows whose hand Friday sheet departs from the pattern. File rule, not an engine defect (report §[5]).",
+      "rule": "spec §2.5 weighted gap model (Σworked ÷ Σavailable), not the hand Friday!AU ratio"
+    },
+    {
+      "column": "AV",
+      "file_value": "710",
+      "person_key": "خالد عبدالعزيز الجنيدي",
+      "reason": "SALARY!AV = (C ÷ 248) × (AM + AP), where AP = Friday!AU is the hand weekly Friday ratio; spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the monthly basic differs on the rows whose hand Friday sheet departs from the pattern. File rule, not an engine defect (report §[5]).",
+      "rule": "spec §2.5 weighted gap model (Σworked ÷ Σavailable), not the hand Friday!AU ratio"
+    },
+    {
+      "column": "AV",
+      "file_value": "700",
+      "person_key": "خميس ممدوح عبدالسميع عبدالعزيز",
+      "reason": "SALARY!AV = (C ÷ 248) × (AM + AP), where AP = Friday!AU is the hand weekly Friday ratio; spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the monthly basic differs on the rows whose hand Friday sheet departs from the pattern. File rule, not an engine defect (report §[5]).",
+      "rule": "spec §2.5 weighted gap model (Σworked ÷ Σavailable), not the hand Friday!AU ratio"
+    },
+    {
+      "column": "BK",
+      "file_value": "0",
+      "person_key": "رأفت خليل موسى الطراونه",
+      "reason": "SALARY!BK's SS formula =(IF(COUNT(F:AJ)>16, C×7.5%, 0)) was deleted by hand on this row (report §[3] «محذوفة»): the file deducts no SS. The engine prices full salary × 7.5 %; the difference is the deleted-row rule, not an engine defect.",
+      "rule": "file deleted the SS formula on the row (pays no SS)"
+    },
+    {
+      "column": "AV",
+      "file_value": "475.4022580645161",
+      "person_key": "رأفت خليل موسى الطراونه",
+      "reason": "SALARY!AV = (C ÷ 248) × (AM + AP), where AP = Friday!AU is the hand weekly Friday ratio; spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the monthly basic differs on the rows whose hand Friday sheet departs from the pattern. File rule, not an engine defect (report §[5]).",
+      "rule": "spec §2.5 weighted gap model (Σworked ÷ Σavailable), not the hand Friday!AU ratio"
+    },
+    {
+      "column": "BK",
+      "file_value": "0",
+      "person_key": "صالح لملوم صالح",
+      "reason": "SALARY!BK's SS formula =(IF(COUNT(F:AJ)>16, C×7.5%, 0)) was deleted by hand on this row (report §[3] «محذوفة»): the file deducts no SS. The engine prices full salary × 7.5 %; the difference is the deleted-row rule, not an engine defect.",
+      "rule": "file deleted the SS formula on the row (pays no SS)"
+    },
+    {
+      "column": "BK",
+      "file_value": "0",
+      "person_key": "طارق حسين عزت كامل",
+      "reason": "SALARY!BK's SS formula =(IF(COUNT(F:AJ)>16, C×7.5%, 0)) was deleted by hand on this row (report §[3] «محذوفة»): the file deducts no SS. The engine prices full salary × 7.5 %; the difference is the deleted-row rule, not an engine defect.",
+      "rule": "file deleted the SS formula on the row (pays no SS)"
+    },
+    {
+      "column": "BK",
+      "file_value": "0",
+      "person_key": "طايل عواد سالم الدليمان الهقيش",
+      "reason": "SALARY!BK's SS formula =(IF(COUNT(F:AJ)>16, C×7.5%, 0)) was deleted by hand on this row (report §[3] «محذوفة»): the file deducts no SS. The engine prices full salary × 7.5 %; the difference is the deleted-row rule, not an engine defect.",
+      "rule": "file deleted the SS formula on the row (pays no SS)"
+    },
+    {
+      "column": "AV",
+      "file_value": "177.9564516129032",
+      "person_key": "طايل عواد سالم الدليمان الهقيش",
+      "reason": "SALARY!AV = (C ÷ 248) × (AM + AP), where AP = Friday!AU is the hand weekly Friday ratio; spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the monthly basic differs on the rows whose hand Friday sheet departs from the pattern. File rule, not an engine defect (report §[5]).",
+      "rule": "spec §2.5 weighted gap model (Σworked ÷ Σavailable), not the hand Friday!AU ratio"
+    },
+    {
+      "column": "BK",
+      "file_value": "0",
+      "person_key": "عطية جمعة عبدالمجيد بريك",
+      "reason": "SALARY!BK's SS formula =(IF(COUNT(F:AJ)>16, C×7.5%, 0)) was deleted by hand on this row (report §[3] «محذوفة»): the file deducts no SS. The engine prices full salary × 7.5 %; the difference is the deleted-row rule, not an engine defect.",
+      "rule": "file deleted the SS formula on the row (pays no SS)"
+    },
+    {
+      "column": "BK",
+      "file_value": "0",
+      "person_key": "علاء محمد احمد الشريف",
+      "reason": "SALARY!BK's SS formula =(IF(COUNT(F:AJ)>16, C×7.5%, 0)) was deleted by hand on this row (report §[3] «محذوفة»): the file deducts no SS. The engine prices full salary × 7.5 %; the difference is the deleted-row rule, not an engine defect.",
+      "rule": "file deleted the SS formula on the row (pays no SS)"
+    },
+    {
+      "column": "BK",
+      "file_value": "0",
+      "person_key": "عماد محمد ابراهيم",
+      "reason": "SALARY!BK's SS formula =(IF(COUNT(F:AJ)>16, C×7.5%, 0)) was deleted by hand on this row (report §[3] «محذوفة»): the file deducts no SS. The engine prices full salary × 7.5 %; the difference is the deleted-row rule, not an engine defect.",
+      "rule": "file deleted the SS formula on the row (pays no SS)"
+    },
+    {
+      "column": "AV",
+      "file_value": "320.96774193548384",
+      "person_key": "عمر محمد كمال المدادحة",
+      "reason": "SALARY!AV = (C ÷ 248) × (AM + AP), where AP = Friday!AU is the hand weekly Friday ratio; spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the monthly basic differs on the rows whose hand Friday sheet departs from the pattern. File rule, not an engine defect (report §[5]).",
+      "rule": "spec §2.5 weighted gap model (Σworked ÷ Σavailable), not the hand Friday!AU ratio"
+    },
+    {
+      "column": "AV",
+      "file_value": "567.7417741935484",
+      "person_key": "قصي جمال محمد الشوامره",
+      "reason": "SALARY!AV = (C ÷ 248) × (AM + AP), where AP = Friday!AU is the hand weekly Friday ratio; spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the monthly basic differs on the rows whose hand Friday sheet departs from the pattern. File rule, not an engine defect (report §[5]).",
+      "rule": "spec §2.5 weighted gap model (Σworked ÷ Σavailable), not the hand Friday!AU ratio"
+    },
+    {
+      "column": "BK",
+      "file_value": "0",
+      "person_key": "محمد السيد ابوغنيمه",
+      "reason": "SALARY!BK's SS formula =(IF(COUNT(F:AJ)>16, C×7.5%, 0)) was deleted by hand on this row (report §[3] «محذوفة»): the file deducts no SS. The engine prices full salary × 7.5 %; the difference is the deleted-row rule, not an engine defect.",
+      "rule": "file deleted the SS formula on the row (pays no SS)"
+    },
+    {
+      "column": "BK",
+      "file_value": "0",
+      "person_key": "محمد هلال عنتر سلوس",
+      "reason": "SALARY!BK's SS formula =(IF(COUNT(F:AJ)>16, C×7.5%, 0)) was deleted by hand on this row (report §[3] «محذوفة»): the file deducts no SS. The engine prices full salary × 7.5 %; the difference is the deleted-row rule, not an engine defect.",
+      "rule": "file deleted the SS formula on the row (pays no SS)"
+    },
+    {
+      "column": "BK",
+      "file_value": "0",
+      "person_key": "محمود حسين حسن نصر",
+      "reason": "SALARY!BK's SS formula =(IF(COUNT(F:AJ)>16, C×7.5%, 0)) was deleted by hand on this row (report §[3] «محذوفة»): the file deducts no SS. The engine prices full salary × 7.5 %; the difference is the deleted-row rule, not an engine defect.",
+      "rule": "file deleted the SS formula on the row (pays no SS)"
+    },
+    {
+      "column": "BK",
+      "file_value": "0",
+      "person_key": "محمود رضا رجب",
+      "reason": "SALARY!BK's SS formula =(IF(COUNT(F:AJ)>16, C×7.5%, 0)) was deleted by hand on this row (report §[3] «محذوفة»): the file deducts no SS. The engine prices full salary × 7.5 %; the difference is the deleted-row rule, not an engine defect.",
+      "rule": "file deleted the SS formula on the row (pays no SS)"
+    },
+    {
+      "column": "AV",
+      "file_value": "303.22572580645163",
+      "person_key": "نديم نسيم جريان العبادي",
+      "reason": "SALARY!AV = (C ÷ 248) × (AM + AP), where AP = Friday!AU is the hand weekly Friday ratio; spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the monthly basic differs on the rows whose hand Friday sheet departs from the pattern. File rule, not an engine defect (report §[5]).",
+      "rule": "spec §2.5 weighted gap model (Σworked ÷ Σavailable), not the hand Friday!AU ratio"
+    }
+  ],
   "column_map": {
     "AK": {
       "line_type": null,

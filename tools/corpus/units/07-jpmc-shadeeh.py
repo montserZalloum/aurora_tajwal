@@ -410,7 +410,117 @@ def _expected_cells(formula_ws: Any, value_ws: Any, employees: list[dict[str, An
             if value is None:
                 continue
             cells[f"{employee['person_key']}:{code}"] = as_text(value)  # type: ignore[assignment]
+        # Ruling 2 (T27-C4): a DELETED formula in a computed money/hour column is the
+        # file paying 0 (report §[3]'s «محذوفة» rows: the OT link and the SS formula).
+        # Emit the file's 0 so the component is collected and the net attributes (PD-408).
+        for code in ("AN", "AW", "BK", "AO", "AQ", "AX", "AY"):
+            column = openpyxl.utils.column_index_from_string(code)
+            if formula_ws.cell(row=row, column=column).value is not None:
+                continue
+            if value_ws.cell(row=row, column=column).value is not None:
+                continue
+            cells[f"{employee['person_key']}:{code}"] = "0"
+        # A HAND-entered advance cell (the report §[3] BL entries) is a corpus subject the
+        # file states a value for — collect the component so the net attributes (PD-408).
+        for code in ("BL", "BM", "BB", "BC", "BE", "BQ"):
+            column = openpyxl.utils.column_index_from_string(code)
+            if _is_formula(formula_ws.cell(row=row, column=column).value):
+                continue
+            value = value_ws.cell(row=row, column=column).value
+            if value is None or value == 0:
+                continue
+            cells[f"{employee['person_key']}:{code}"] = as_text(value)  # type: ignore[assignment]
     return cells
+
+
+def _accepted_differences(
+    formula_ws: Any, employees: list[dict[str, Any]], expected_cells: dict[str, str]
+) -> list[dict[str, Any]]:
+    """Ruling 1 (T27-C4): the file rules the analysis names, stated for a reviewer.
+
+    · row 31 (احمد غنيمه) `AV31 = (20/11) × AK31` — a hand-written personal agreement of
+      20 JOD per 11-hour day (AK31 = 345 h) against the daily rule `(AM/8) × 14`.
+    · a monthly row's `AV = (C/248) × (AM + AP)`, where `AP` is the hand Friday ratio
+      (`Friday!AU`); spec §2.5 prices the rest entitlement with the weighted gap model.
+    """
+    out: list[dict[str, Any]] = []
+    bk_column = openpyxl.utils.column_index_from_string("BK")
+    for employee in employees:
+        name = employee["person_key"]
+        row = employee["source_row"]
+        # The site's SS formula `BK = IF(COUNT(F:AJ)>16, C×7.5%, 0)` was DELETED on nine
+        # rows (report §[3] «محذوفة»): the file pays no SS there. The engine prices the
+        # full salary × 7.5 % (jpmc has no row-3 expected delta), so the cell is accepted
+        # with the file's own formula stated. The net attributes through BK.
+        if formula_ws.cell(row=row, column=bk_column).value is None:
+            out.append(
+                {
+                    "person_key": name,
+                    "column": "BK",
+                    "reason": (
+                        "SALARY!BK's SS formula =(IF(COUNT(F:AJ)>16, C×7.5%, 0)) was deleted "
+                        "by hand on this row (report §[3] «محذوفة»): the file deducts no SS. "
+                        "The engine prices full salary × 7.5 %; the difference is the "
+                        "deleted-row rule, not an engine defect."
+                    ),
+                    "file_value": "0",
+                    "rule": "file deleted the SS formula on the row (pays no SS)",
+                }
+            )
+        if row == 31:
+            out.append(
+                {
+                    "person_key": name,
+                    "column": "AM",
+                    "reason": (
+                        "SALARY!AV31 = =(20/11)*AK31 with AK31 = SUM(F31:AJ31) = 345, a "
+                        "hand-written personal agreement of 20 JOD per 11-hour day "
+                        "(627.2727 JOD); the spec daily rule is (AM/8) × 14 = 248/8 × 14 = "
+                        "434.00, so the applied override converts money→hours at 14/8 and "
+                        "the basic line reads 358.44 h against the file's 248. File rule, "
+                        "not an engine defect (report §[5])."
+                    ),
+                    "file_value": expected_cells.get(f"{name}:AM"),
+                    "rule": "(AM ÷ 8) × 14 (the site's daily rate) — the file's hand 20/11 per hour",
+                }
+            )
+            out.append(
+                {
+                    "person_key": name,
+                    "column": "BU",
+                    "reason": (
+                        "net of the same hand formula: the file's SALARY!BU31 = "
+                        "TRUNC(BJ31 − BO31, 2) = 605.52 (AV31 627.2727 + AW31 97.00 − SS "
+                        "21.75); the engine's settlement reads the un-overridden daily rule. "
+                        "File rule, not an engine defect (report §[5])."
+                    ),
+                    "file_value": expected_cells.get(f"{name}:BU"),
+                    "rule": "TRUNC(BJ − BO, 2) over the hand AV31",
+                }
+            )
+            continue
+        if employee["attendance_type"] != "شهري":
+            continue
+        ap = expected_cells.get(f"{name}:AP")
+        av = expected_cells.get(f"{name}:AV")
+        if ap is None or av is None:
+            continue
+        out.append(
+            {
+                "person_key": name,
+                "column": "AV",
+                "reason": (
+                    "SALARY!AV = (C ÷ 248) × (AM + AP), where AP = Friday!AU is the hand "
+                    "weekly Friday ratio; spec §2.5 prices the rest entitlement with the "
+                    "weighted gap model Σworked ÷ Σavailable, so the monthly basic differs "
+                    "on the rows whose hand Friday sheet departs from the pattern. File "
+                    "rule, not an engine defect (report §[5])."
+                ),
+                "file_value": av,
+                "rule": "spec §2.5 weighted gap model (Σworked ÷ Σavailable), not the hand Friday!AU ratio",
+            }
+        )
+    return out
 
 
 def _leave_ledgers(formula_ws: Any, employees: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -721,6 +831,7 @@ def extract(workbook_path: Path) -> UnitExtract:
             formula_ws, value_ws, formula_wb[FRIDAY], value_wb[FRIDAY], employees
         )
         exceptions.sort(key=lambda entry: (entry["source"], entry["cell"]))
+        accepted = _accepted_differences(formula_ws, employees, expected)
         dropped.extend(_dropped_blocks(formula_wb, formula_ws, value_ws))
 
         profile: dict[str, Any] = {
@@ -731,7 +842,7 @@ def extract(workbook_path: Path) -> UnitExtract:
             "templates": _templates(),
             "column_map": COLUMN_MAP,
             "person_map": person_map,
-            "accepted_differences": [],
+            "accepted_differences": accepted,
             "input_truth_label": INPUT_TRUTH_LABEL,
         }
 

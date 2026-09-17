@@ -151,6 +151,22 @@ const RAW_PROFILES: Record<UnitRef, RawProfile> = {
         threshold_operator: 'gte',
         pot_source: 'registered_wage',
       },
+      // §6.5 / the file's `BG = BF ÷ (8×31) × C ÷ 3`: the site's sick pay is the ÷3
+      // identity (verification-scripts/05/cementra-main §[4]: «28.06 ديناراً بقاعدة ÷3»).
+      // The schema caps a percentage at 4 dp, so the file's exact 1/3 is approximated; the
+      // residual is below the cell's 4-dp INV-6 scale and buckets (c).
+      leave_policy: {
+        sick_tiers: [
+          {
+            sequence: 1,
+            from_day: 1,
+            to_day: null,
+            pay_percentage: '33.3333',
+            condition_kind: 'none',
+            evidence_required: false,
+          },
+        ],
+      },
     },
     cohorts: [
       {
@@ -228,7 +244,11 @@ const RAW_PROFILES: Record<UnitRef, RawProfile> = {
       pay_model: { denominator_hours_per_day: 8 },
       rest_proration: { weighting: 'weekly' },
       holiday_allowance: { source: 'roster_hours_of_day' },
-      ot_rule: { variant: 'multiplier', multiplier: '1.2500', base_override: '290.0000' },
+      // Ruling 1/§6.5: `base_override 290` is the DAILY branch's rate (the file's
+      // `AW = AN × 290/248 × 1.25` for يوميات); the monthly branch prices OT on the
+      // person's OWN salary (`AW = AN × C/248 × 1.25`), so the override lives on the
+      // يوميات cohort, never on the floor (the floor made every monthly OT cell read 290).
+      ot_rule: { variant: 'multiplier', multiplier: '1.2500' },
       ss_policy: { day_threshold: 16, threshold_operator: 'gte', pot_source: 'registered_wage' },
     },
     cohorts: [
@@ -242,6 +262,7 @@ const RAW_PROFILES: Record<UnitRef, RawProfile> = {
           code: 'daily_wage',
           parameters: { day_divisor: 12, rate_source: 'salary_div_days', days_param: 27 },
         },
+        ot_rule: { variant: 'multiplier', multiplier: '1.2500', base_override: '290.0000' },
       },
     ],
   },
@@ -546,6 +567,11 @@ export const COLUMN_LINES: Partial<Record<UnitRef, Record<string, readonly strin
   '05/cementra-main': {
     AZ: ['overtime', 'rest_day_work', 'holiday_work'],
     AP: ['rest_entitlement', 'holiday_allowance'],
+    // Ruling 2 (T27-C4): `BD` is the file's «مجموع البدلات» = BA (the prorated general
+    // allowance, `allowance_general`) + BB (the flat personal allowance,
+    // `allowance_personal`). The four BD rows the harness left (d) are exactly the BB
+    // grants; the personal line is seeded from `pay_allowance_personal`.
+    BD: ['allowance_general', 'allowance_personal'],
   },
 }
 

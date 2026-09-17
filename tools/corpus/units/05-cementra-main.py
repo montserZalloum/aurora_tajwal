@@ -47,6 +47,7 @@ PAT_FIRST, PAT_LAST = 4, 26
 EMP_FIRST, EMP_LAST = 28, 88
 NAME_COL, SAL_COL, ALLOW_COL, TYPE_COL = 2, 3, 4, 5
 DTYPE_COL, CHAN_COL, REF_COL = 47, 74, 77
+BA_COL, BB_COL, BK_COL = 53, 54, 63
 FR_DAY0 = 6
 FR_W0 = 40  # AN..AS = F1..F6
 FR_AV = 48  # Eid lump (manual)
@@ -267,13 +268,32 @@ def _employees(
         salary = _input_cell(formula_ws, row, SAL_COL, dropped)
         allow = _input_cell(formula_ws, row, ALLOW_COL, dropped)
         ref = _input_cell(formula_ws, row, REF_COL, dropped)
+        # Ruling 2 (T27-C4): the allowance column `D` is empty for the four persons whose
+        # `BD` («مجموع البدلات» = BA البدلات + BB البدلات الشخصية) carries a grant. `BA`
+        # is the prorated general allowance (its formula reads `D`); `BB` is the flat
+        # personal allowance (never prorated, spec §2.8). `D` is the general amount; a
+        # HAND-written `BA` (report §[4] BA44 زيد مقبول, 25) is the general amount too.
+        ba_cell = formula_ws.cell(row=row, column=BA_COL)
+        bb_cell = formula_ws.cell(row=row, column=BB_COL)
+        ba_manual = None if _is_formula(ba_cell.value) else ba_cell.value
+        bb_value = bb_cell.value
+        general_amount = allow if isinstance(allow, (int, float)) else None
+        if general_amount is None and isinstance(ba_manual, (int, float)) and ba_manual > 0:
+            general_amount = ba_manual
+        # The file's SS formula `BK = IF(COUNT(F:AJ)>=16, C×7.5%, 0)` decides who is
+        # deducted. A cell whose formula was DELETED is 0 in the file but stays a
+        # corpus subject: the engine deducts and the mismatch is row 3 (ruling 2).
+        bk_cell = formula_ws.cell(row=row, column=BK_COL)
+        bk_deleted = bk_cell.value is None
         employee: dict[str, Any] = {
             "person_key": name,
             "source_row": row,
             "attendance_type": attendance_type,
             "pay_rate_kind": _pay_rate_kind(attendance_type),
             "pay_rate": as_text(salary),
-            "pay_allowance": as_text(allow),
+            "pay_allowance": as_text(general_amount),
+            "pay_allowance_personal": as_text(bb_value) if isinstance(bb_value, (int, float)) and bb_value > 0 else None,
+            "ss_formula_deleted": bk_deleted,
             "pattern_code": (as_text(pattern) or "").strip() or None,
             "hours_per_day": 8,
             "rest_weekdays": [5] if (as_text(pattern) or "").strip() == "M" else [],
@@ -302,7 +322,128 @@ def _expected_cells(
             if value is None:
                 continue
             cells[f"{name}:{code}"] = as_text(value)  # type: ignore[assignment]
+        # Ruling 2 (T27-C4): a DELETED SS formula (BK empty) is the file paying no SS,
+        # but the row stays a corpus subject — the engine deducts and the mismatch is
+        # expected-delta row 3 (+7.5 % of the pot on ss_employee). Emit the file's 0 so
+        # the component is collected and the net total attributes (PD-408).
+        if employee.get("ss_formula_deleted"):
+            cells[f"{name}:BK"] = "0"
+        # A HAND-entered money cell in a deduction/allowance column (the file's manual
+        # regions, report §[4]/§[5]) is a corpus subject the file states a value for.
+        # Emitting it collects the component so the file's net attributes to the column
+        # that carries it (PD-408) — a manual cell is never a silent zero.
+        for code in ("BL", "BM", "BB", "BC", "BE", "BH", "BQ"):
+            col = openpyxl.utils.column_index_from_string(code)
+            if _is_formula(formula_ws.cell(row=row, column=col).value):
+                continue
+            value = value_ws.cell(row=row, column=col).value
+            if value is None or value == 0:
+                continue
+            cells[f"{name}:{code}"] = as_text(value)  # type: ignore[assignment]
     return cells
+
+
+def _accepted_differences(
+    formula_ws: Any, employees: list[dict[str, Any]], expected_cells: dict[str, str]
+) -> list[dict[str, Any]]:
+    """Ruling 1 (T27-C4): the file rule the analysis names, stated so a reviewer can refuse it.
+
+    The monthly `AP` (Friday!AU) is the file's per-week Friday ratio ladder
+    (8 / 6.66 / 5.33 / 4 h for 6 / 5 / 4 / 3 worked days, else 0) plus the manual 48 h
+    Eid lump; `AV = (C ÷ 248) × (AM + AP)` folds that ratio into the basic. The engine
+    prices the rest entitlement with §2.5's WEIGHTED GAP MODEL (Σworked ÷ Σavailable),
+    which is a different rule and yields a different number on every monthly row. Both
+    cells are accepted with the file's formula stated.
+    """
+    out: list[dict[str, Any]] = []
+    for employee in employees:
+        name = employee["person_key"]
+        if employee["attendance_type"] != "شهري":
+            continue
+        ap = expected_cells.get(f"{name}:AP")
+        av = expected_cells.get(f"{name}:AV")
+        if ap is not None:
+            out.append(
+                {
+                    "person_key": name,
+                    "column": "AP",
+                    "reason": (
+                        "SALARY!AP = Friday!AU = the six weekly Friday slots "
+                        "(8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) "
+                        "plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement "
+                        "with the weighted gap model Σworked ÷ Σavailable, so the engine's "
+                        "rest_entitlement differs on every monthly row. File rule, not an "
+                        "engine defect (PD-414; verification-scripts/05/cementra-main §7)."
+                    ),
+                    "file_value": ap,
+                    "rule": (
+                        "spec §2.5 weighted gap model (Σworked ÷ Σavailable) — the engine's "
+                        "rest_entitlement, not the file's per-week 8/6.66/5.33/4 ladder"
+                    ),
+                }
+            )
+        if av is not None:
+            out.append(
+                {
+                    "person_key": name,
+                    "column": "AV",
+                    "reason": (
+                        "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday "
+                        "ratio AP into the basic. The engine's basic is (classified hours ÷ 248) "
+                        "× salary and prices the rest separately by §2.5's weighted gap model, so "
+                        "the AV money differs by salary ÷ 248 × the AP gap. File rule, not an "
+                        "engine defect (PD-414; verification-scripts/05/cementra-main §7)."
+                    ),
+                    "file_value": av,
+                    "rule": (
+                        "the engine's basic = classified hours ÷ 248 × salary, rest priced "
+                        "separately by §2.5's weighted gap model, not folded into AV"
+                    ),
+                }
+            )
+    return out
+
+
+def _ss_enrolled(formula_ws: Any, value_ws: Any, employee: dict[str, Any]) -> bool:
+    """Ruling 2 (T27-C4): the file's SS formula decides enrolment.
+
+    `BK = IF(COUNT(F:AJ)≥16, C×7.5%, 0)`. A deleted formula (None) STAYS enrolled — its
+    mismatch is expected-delta row 3. A formula whose cached value is 0 did not deduct:
+    the file pays that person no SS, so they are not enrolled (the engine otherwise
+    deducts on a monthly contract regardless of days, PD-7).
+    """
+    row = employee["source_row"]
+    if formula_ws.cell(row=row, column=BK_COL).value is None:
+        return True
+    cached = value_ws.cell(row=row, column=BK_COL).value
+    return isinstance(cached, (int, float)) and cached > 0
+
+
+def _manual_sick_ledgers(
+    formula_ws: Any, employees: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Ruling 2 (T27-C4): the Sick sheet carries no row for any employee (report §[4]); the
+    only sick hours paid are HAND-entered above the `BF = SUMIF(...)` formula. Emit those
+    hours as a leave ledger so the engine prices the file's ÷3 identity."""
+    ledgers: list[dict[str, Any]] = []
+    bf_col = openpyxl.utils.column_index_from_string("BF")
+    for employee in employees:
+        cell = formula_ws.cell(row=employee["source_row"], column=bf_col)
+        if _is_formula(cell.value):
+            continue
+        raw = cell.value
+        if not isinstance(raw, (int, float)) or raw <= 0:
+            continue
+        ledgers.append(
+            {
+                "person_key": employee["person_key"],
+                "leave_type": "sick",
+                "hours": as_text(raw),
+                "source_cell": cell.coordinate,
+                "note": "hand-entered above the SUMIF over the Sick sheet (the list carries no row for this person)",
+            }
+        )
+    return ledgers
 
 
 def _manual_exceptions(
@@ -463,10 +604,15 @@ def extract(workbook_path: Path) -> UnitExtract:
 
         expected_cells = _expected_cells(formula_ws, value_ws, employees)
         exceptions = _manual_exceptions(formula_ws, value_ws, employees)
-        exceptions += _ss_deleted_exceptions(formula_ws, employees)
+        # Ruling 2 (T27-C4): the deleted SS formulae are NOT overrides — the rows stay a
+        # corpus subject and diff as expected-delta row 3 (the previous
+        # `_ss_deleted_exceptions` pre-empted row 3 with bucket (a) and, because the
+        # settlement is not re-assembled after an override, left the net unattributable).
         exceptions += _friday_exceptions(formula_wb[FRIDAY], value_wb[FRIDAY], employees)
         exceptions += _report_exceptions(person_map)
         exceptions.sort(key=lambda entry: (entry["source"], entry["cell"]))
+        accepted = _accepted_differences(formula_ws, employees, expected_cells)
+        leave_ledgers = _manual_sick_ledgers(formula_ws, employees)
 
         # The abandoned block under the sheet (rows 93–150) and the parallel
         # Sheet1 are read by NO formula: exclude and list them.
@@ -551,16 +697,7 @@ def extract(workbook_path: Path) -> UnitExtract:
             "column_map": column_map,
             "column_map_notes": {code: reason for code, (_, reason) in COLUMNS.items()},
             "person_map": person_map,
-            "accepted_differences": [
-                {
-                    "reason": "row 88 (سامي علي فاضي العموش) is outside the totals range 28:87 and shares row 47's name, so name-keyed formulae return row 47's hours; the 50.00 row-88 net is a personal allowance",
-                    "amount": "50.00",
-                },
-                {
-                    "reason": "deleted SS formulae on 13 rows (10 over threshold) — report §[5]; carried as overrides",
-                    "amount": "217.50",
-                },
-            ],
+            "accepted_differences": accepted,
             "input_truth_label": INPUT_TRUTH_LABEL,
         }
 
@@ -569,10 +706,20 @@ def extract(workbook_path: Path) -> UnitExtract:
             inputs={
                 "roster_patterns": patterns,
                 "employees": employees,
-                "leave_ledgers": [],
+                "leave_ledgers": leave_ledgers,
                 "advances": advances_input,
                 "ss_pots": [
-                    {"person_key": employee["person_key"], "pot": "290", "enrolled": True}
+                    {
+                        "person_key": employee["person_key"],
+                        "pot": "290",
+                        # Ruling 2 (T27-C4): enrolled = the file's SS formula DID deduct
+                        # (`BK = IF(COUNT(F:AJ)≥16, C×7.5%, 0)` > 0); a formula that reads 0
+                        # (below the file's own threshold but a monthly contract the engine
+                        # always SS) is NOT enrolled, with the BK cell cited; a DELETED
+                        # formula stays enrolled (`ss_formula_deleted`) and diffs as row 3.
+                        "enrolled": _ss_enrolled(formula_ws, value_ws, employee),
+                        "source_cell": f"BK{employee['source_row']}",
+                    }
                     for employee in employees
                 ],
                 "channels": [

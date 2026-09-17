@@ -309,7 +309,56 @@ def _expected(
             text = fixture_contract.as_text(cached)
             if text is not None:
                 cells[f"{name}:{column}"] = text
+        # Ruling 2 (T27-C4): a DELETED formula cell (report §[9]) is the file paying 0.
+        # Emit the file's 0 so the component is collected and the net attributes (PD-408).
+        for column, deleted_row, _rule, _delta in DELETED_CELLS:
+            if deleted_row != row or column not in {"AN", "AO", "AW", "AX", "AY"}:
+                continue
+            index = column_index_from_string(column)
+            if formula_sheet.cell(row=row, column=index).value is not None:
+                continue
+            if value_sheet.cell(row=row, column=index).value is not None:
+                continue
+            cells[f"{name}:{column}"] = "0"
     return cells
+
+
+def _accepted_differences(
+    employees: list[dict[str, Any]], expected_cells: dict[str, str]
+) -> list[dict[str, Any]]:
+    """Ruling 1 (T27-C4): the Friday-in-Eid rows beyond expected-delta row 2.
+
+    `SALARY!AP = Friday!AU = Σ six weekly Friday slots + the 48 h Eid lump`. Delta row 2
+    covers the rest/holiday LINES of the eight persons paid Friday 29 twice; this AP cell
+    is the SAME rule read on the basic channel for ابو بكر (his `Friday!AP` weekly slot is
+    empty, so no declared-region exception exists), whose `AP = 16 + 48 = 64`. The
+    workbook carries no PH marker, so the engine's `holiday_allowance` is 0 — accepted
+    with the file's formula stated (report §[9]; expected-delta row 2).
+    """
+    out: list[dict[str, Any]] = []
+    for employee in employees:
+        name = employee["person_key"]
+        if employee.get("attendance_type") != "شهري":
+            continue
+        ap = expected_cells.get(f"{name}:AP")
+        if ap is None:
+            continue
+        out.append(
+            {
+                "person_key": name,
+                "column": "AP",
+                "reason": (
+                    "SALARY!AP = Friday!AU = the six weekly Friday slots plus the manual "
+                    "48 h Eid lump (ابو بكر: 16 + 48 = 64). The workbook marks no public "
+                    "holiday, so the engine's holiday_allowance is 0. This is the "
+                    "Friday-in-Eid rule of expected-delta row 2 read on the basic channel, "
+                    "not an engine defect (report §[9])."
+                ),
+                "file_value": ap,
+                "rule": "holiday_allowance = 0 (the workbook carries no PH marker; delta row 2)",
+            }
+        )
+    return out
 
 
 def _leave_ledgers(
@@ -620,7 +669,8 @@ def extract(workbook_path: Path) -> UnitExtract:
                         "no PH markers exist in this workbook; the Eid block is plain rest and the "
                         "48 h Friday!AV lump is the observed holiday allowance (expected delta row 2)."
                     ),
-                }
+                },
+                *_accepted_differences(employees, expected),
             ],
             "input_truth_label": "internal secondary sources",
         }

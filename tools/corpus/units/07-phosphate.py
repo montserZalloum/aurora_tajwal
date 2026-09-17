@@ -338,6 +338,53 @@ def _expected_cells(formula_ws: Any, value_ws: Any, employees: list[dict[str, An
     return cells
 
 
+def _accepted_differences(
+    patterns: list[dict[str, Any]], employees: list[dict[str, Any]], expected_cells: dict[str, str]
+) -> list[dict[str, Any]]:
+    """Ruling 1 (T27-C4): the file's BASIC is capped at the pattern's المطلوب.
+
+    `SALARY!AM = الدوام!BP = Σ MIN(actual, pattern_day)` — the six-hour Sunday transition
+    days of A1/A3/A4/B1/B3/B4/F are capped at 6 h. The engine's phase-4 classified basic
+    prices the uniform declared shift cover (12 h) on those days, so it prices the
+    overage as basic; `AN` and `AV = AM × C ÷ المطلوب` follow. File rule, not an engine
+    defect (spec §2.2 `basic := MIN(actual, roster)`; report §[2]).
+    """
+    transition = {
+        pattern["pattern_code"]
+        for pattern in patterns
+        if len({seconds for seconds in pattern["hours_by_day"].values() if seconds > 0}) > 1
+    }
+    out: list[dict[str, Any]] = []
+    for employee in employees:
+        if employee["pattern_code"] not in transition:
+            continue
+        name = employee["person_key"]
+        for column, file_rule, spec_rule in (
+            ("AM", "AM = Σ MIN(actual, pattern_day) ≤ المطلوب", "spec §2.2 basic := MIN(actual, roster)"),
+            ("AN", "AN = actual − Σ MIN(actual, pattern_day)", "spec §2.4 overtime := the excess over the pattern day"),
+            ("AV", "AV = AM × (C ÷ المطلوب)", "engine prices the classified basic on the uniform declared shift cover"),
+        ):
+            value = expected_cells.get(f"{name}:{column}")
+            if value is None:
+                continue
+            out.append(
+                {
+                    "person_key": name,
+                    "column": column,
+                    "reason": (
+                        f"SALARY!{column}: the file's {file_rule} — the pattern carries 6 h "
+                        "Sunday transition days, capped at the pattern's المطلوب. The "
+                        f"engine's phase-4 classified basic uses the uniform declared shift "
+                        f"cover (12 h), which differs. File rule, not an engine defect "
+                        f"({spec_rule}; verification-scripts/07/phosphate §[2])."
+                    ),
+                    "file_value": value,
+                    "rule": spec_rule,
+                }
+            )
+    return out
+
+
 def _leave_ledgers(
     formula_wb: Any, employees: list[dict[str, Any]], dropped: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
@@ -419,6 +466,10 @@ def _advances(
         entry: dict[str, Any] = {
             "person_key": employee["person_key"],
             "source_row": row,
+            # Ruling 2 (T27-C4): only a FORMULA amount is dropped (spec §6.3 rule 1); a
+            # blank cell is not a formula. The flag lets the harness bucket exactly the
+            # formula-amount advance's cell as expected-delta row 11 (a blank one is not).
+            "amount_formula": _is_formula(amount_cell.value),
         }
         if isinstance(raw_name, str) and not _is_formula(raw_name):
             entry["voucher_name"] = as_text(raw_name)
@@ -666,6 +717,7 @@ def extract(workbook_path: Path) -> UnitExtract:
             formula_ws, value_ws, formula_wb[FRIDAY], value_wb[FRIDAY], employees
         )
         exceptions.sort(key=lambda entry: (entry["source"], entry["cell"]))
+        accepted = _accepted_differences(patterns, employees, expected)
         dropped.extend(_dropped_blocks(formula_wb, formula_ws, value_ws))
 
         profile: dict[str, Any] = {
@@ -676,12 +728,7 @@ def extract(workbook_path: Path) -> UnitExtract:
             "templates": _templates(),
             "column_map": COLUMN_MAP,
             "person_map": person_map,
-            "accepted_differences": [
-                {
-                    "reason": "البدلات!AL is empty in all 41 rows, so Σ allowances = 0.00 for all 40 rows (report §[2])",
-                    "amount": "0.00",
-                }
-            ],
+            "accepted_differences": accepted,
             "input_truth_label": INPUT_TRUTH_LABEL,
         }
 

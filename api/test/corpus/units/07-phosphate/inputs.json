@@ -1,165 +1,205 @@
 {
   "advances": [
     {
+      "amount_formula": false,
       "person_key": "ابراهيم تيسير عبدالقادر الخطيب",
       "source_row": 3
     },
     {
+      "amount_formula": false,
       "person_key": "ابراهيم عودة سلامة السعايدة",
       "source_row": 4
     },
     {
+      "amount_formula": false,
       "person_key": "احمد رجا دخيل الله الخلايفة",
       "source_row": 5
     },
     {
+      "amount_formula": false,
       "person_key": "ايمن عبدالله عبد الرحمن دويرج",
       "source_row": 6
     },
     {
+      "amount_formula": false,
       "person_key": "إبراهيم مصطفى عبدالمعطي القواسمي",
       "source_row": 7
     },
     {
+      "amount_formula": false,
       "person_key": "حذيفة عمر عبدالله الزغول",
       "source_row": 8
     },
     {
+      "amount_formula": false,
       "person_key": "حسن مفلح هويمل عيال مزيد",
       "source_row": 9
     },
     {
+      "amount_formula": false,
       "person_key": "دويرج محمد عبدالرحمن دوير ج",
       "source_row": 10
     },
     {
+      "amount_formula": false,
       "person_key": "رمزي عامر عبد الفتاح الخطيب",
       "source_row": 11
     },
     {
+      "amount_formula": false,
       "person_key": "سليمان حمد جريذي العمامره",
       "source_row": 12
     },
     {
+      "amount_formula": false,
       "person_key": "شادي يوسف سلمان الجرابعة",
       "source_row": 13
     },
     {
+      "amount_formula": false,
       "person_key": "طه حسن المصرى حسين",
       "source_row": 14
     },
     {
+      "amount_formula": false,
       "person_key": "عاكف محمد عبدالرحمن دويرج",
       "source_row": 15
     },
     {
+      "amount_formula": false,
       "person_key": "عامر سلمان حمد الجعافرة",
       "source_row": 16
     },
     {
+      "amount_formula": false,
       "person_key": "عبد العزيز احمد عبد العزيز عبده",
       "source_row": 17
     },
     {
+      "amount_formula": false,
       "person_key": "عبد العظيم محمد عبد العظيم علي",
       "source_row": 18
     },
     {
+      "amount_formula": false,
       "person_key": "عبد المجيد يوسف عبد المجيد عازم",
       "source_row": 19
     },
     {
+      "amount_formula": false,
       "person_key": "عبدالله ضيف الله سعد دويليب",
       "source_row": 20
     },
     {
+      "amount_formula": false,
       "person_key": "عدي محمد مصطفى الشوابكة",
       "source_row": 21
     },
     {
+      "amount_formula": false,
       "person_key": "عصام احمد سليمان الطحان",
       "source_row": 22
     },
     {
       "amount": "250",
+      "amount_formula": false,
       "person_key": "علي مطلق علي ابو شوشة",
       "source_row": 23
     },
     {
+      "amount_formula": false,
       "person_key": "عماد سامي صالح حداد",
       "source_row": 24
     },
     {
+      "amount_formula": false,
       "person_key": "عمر مطلق علي ابو شوشه",
       "source_row": 25
     },
     {
+      "amount_formula": false,
       "person_key": "عيد سالم علي السليمانيين",
       "source_row": 26
     },
     {
+      "amount_formula": true,
       "person_key": "فادي موسى محمد الشعيبات",
       "source_row": 27
     },
     {
       "amount": "300",
+      "amount_formula": false,
       "person_key": "مالك موسى علي الجرادين",
       "source_row": 28
     },
     {
+      "amount_formula": false,
       "person_key": "مجدي محمد محمد السيد صبح",
       "source_row": 29
     },
     {
+      "amount_formula": false,
       "person_key": "محمد ابراهيم محمد علاونه",
       "source_row": 30
     },
     {
+      "amount_formula": false,
       "person_key": "محمد سليمان علي ابو شوشه",
       "source_row": 31
     },
     {
+      "amount_formula": false,
       "person_key": "محمد عمر علي البياري",
       "source_row": 32
     },
     {
+      "amount_formula": false,
       "person_key": "محمد عيسى محمد المصطفى",
       "source_row": 33
     },
     {
+      "amount_formula": false,
       "person_key": "محمد فارس عبد العزيز المجالي",
       "source_row": 34
     },
     {
+      "amount_formula": false,
       "person_key": "محمد نظام حامد الشمايله",
       "source_row": 35
     },
     {
+      "amount_formula": false,
       "person_key": "محمود محمد عبدالمهدي فريحات",
       "source_row": 36
     },
     {
+      "amount_formula": false,
       "person_key": "معاذ نزية عليان البشايرة",
       "source_row": 37
     },
     {
+      "amount_formula": false,
       "person_key": "مؤمن عبدالله سعد الدويليب",
       "source_row": 38
     },
     {
+      "amount_formula": false,
       "person_key": "ناجح سليم عبدالله المعايطة",
       "source_row": 39
     },
     {
+      "amount_formula": false,
       "person_key": "نزية سالم سليمان الخلفات",
       "source_row": 40
     },
     {
+      "amount_formula": false,
       "person_key": "هاني ابراهيم محمد الطراونه",
       "source_row": 41
     },
     {
       "amount": "400",
+      "amount_formula": false,
       "person_key": "وليد عبدالله عبد الرحمن دويرج",
       "source_row": 42
     }

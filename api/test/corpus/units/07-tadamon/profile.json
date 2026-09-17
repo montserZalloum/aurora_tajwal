@@ -15,6 +15,258 @@
     {
       "amount": null,
       "reason": "the sheet's company name is the client (شركة مناجم الفوسفات الأردنية) while the department says تضامن"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "احمد ناصر عمار على",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "25",
+      "person_key": "اسعد معمر شوقي صالح",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "بشير خلف الحربي",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "جابر عبد الحفيظ عبد القادر",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "جبران ناجي حسين الديفاني",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "جمعه عبدالحميد حسن سالم",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "خلدون عبد الرحمن قاسم",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "رجب عبد الحميد سليمان",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "رواد بلال حسن أبو ثابت",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "سعد حمد جريذي العمامره",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "سعد يحيى محمد علي",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "عبدالرحمن فايز الطراونة",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "عزمي نزلاوي",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "علي راجح محسن",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "رمضان محمد الكردي",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "عماد رياض يحيى",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "عمار محمد حميد",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "عودة يوسف الذنيبات",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "فايز سلامة على الملطعه",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "25",
+      "person_key": "قاسم صالح العر",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "قصي محمد عبد الله علي",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "كريم عبد الكريم أبو عرار",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "مبروك علي الفقيه",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "محمد توفيق سالم السويطي",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "محمد سالم خليل جودالحق",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "87",
+      "person_key": "محمد على حسن على",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "محمد محمود احمد الشلبي",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "25",
+      "person_key": "منصور يحيى صالح العبدي",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "معتز محمد حسين الكوز",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "نصير حسين هادي",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "أسامة عبدالله القيسي",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "حسام جمال هاشم سليمان",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "احمد حسن حسن خليفه",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "محمد مقبل امين",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "صفوان معمر شوقي",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
+    },
+    {
+      "column": "AW",
+      "file_value": "0",
+      "person_key": "عبد الكريم سلامة مرعي الشلوح",
+      "reason": "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are 0 on these rows. File rule, not an engine defect (verification-scripts/07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»).",
+      "rule": "AW = AN (the file's flat manual premium; the engine has no such line)"
     }
   ],
   "column_map": {

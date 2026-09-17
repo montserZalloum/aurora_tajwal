@@ -305,6 +305,26 @@ def _expected(
             text = fixture_contract.as_text(cached)
             if text is not None:
                 cells[f"{name}:{column}"] = text
+        # Ruling 2 (T27-C4): a DELETED advance/SS/leave formula is the file paying 0
+        # (report §[2]); emit the 0 so the component is collected and the net attributes.
+        for column in ("BL", "BK", "BF"):
+            index = column_index_from_string(column)
+            if formula_sheet.cell(row=row, column=index).value is not None:
+                continue
+            if value_sheet.cell(row=row, column=index).value is not None:
+                continue
+            cells[f"{name}:{column}"] = "0"
+        # A HAND-entered money cell is a subject the file states a value for.
+        for column in ("BB", "BC", "BE", "BM"):
+            index = column_index_from_string(column)
+            if _is_formula(formula_sheet.cell(row=row, column=index).value):
+                continue
+            raw_value = value_sheet.cell(row=row, column=index).value
+            if raw_value is None or raw_value == 0:
+                continue
+            text = fixture_contract.as_text(raw_value)
+            if text is not None:
+                cells[f"{name}:{column}"] = text
     return cells
 
 

@@ -3,6 +3,69 @@
     {
       "column": "AO",
       "reason": "no PH markers exist in this workbook; the Eid block is plain rest and the 48 h Friday!AV lump is the observed holiday allowance (expected delta row 2)."
+    },
+    {
+      "column": "AP",
+      "file_value": "80",
+      "person_key": "صابرين صلاح إبراهيم السودة",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots plus the manual 48 h Eid lump (ابو بكر: 16 + 48 = 64). The workbook marks no public holiday, so the engine's holiday_allowance is 0. This is the Friday-in-Eid rule of expected-delta row 2 read on the basic channel, not an engine defect (report §[9]).",
+      "rule": "holiday_allowance = 0 (the workbook carries no PH marker; delta row 2)"
+    },
+    {
+      "column": "AP",
+      "file_value": "80",
+      "person_key": "احمد يوسف (محمد رمضان)الجوارنة",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots plus the manual 48 h Eid lump (ابو بكر: 16 + 48 = 64). The workbook marks no public holiday, so the engine's holiday_allowance is 0. This is the Friday-in-Eid rule of expected-delta row 2 read on the basic channel, not an engine defect (report §[9]).",
+      "rule": "holiday_allowance = 0 (the workbook carries no PH marker; delta row 2)"
+    },
+    {
+      "column": "AP",
+      "file_value": "80",
+      "person_key": "محمد حمد مطر السعادنة",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots plus the manual 48 h Eid lump (ابو بكر: 16 + 48 = 64). The workbook marks no public holiday, so the engine's holiday_allowance is 0. This is the Friday-in-Eid rule of expected-delta row 2 read on the basic channel, not an engine defect (report §[9]).",
+      "rule": "holiday_allowance = 0 (the workbook carries no PH marker; delta row 2)"
+    },
+    {
+      "column": "AP",
+      "file_value": "64",
+      "person_key": "ابو بكر علي كمال علي",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots plus the manual 48 h Eid lump (ابو بكر: 16 + 48 = 64). The workbook marks no public holiday, so the engine's holiday_allowance is 0. This is the Friday-in-Eid rule of expected-delta row 2 read on the basic channel, not an engine defect (report §[9]).",
+      "rule": "holiday_allowance = 0 (the workbook carries no PH marker; delta row 2)"
+    },
+    {
+      "column": "AP",
+      "file_value": "80",
+      "person_key": "محمود خالد محمود النعانعة",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots plus the manual 48 h Eid lump (ابو بكر: 16 + 48 = 64). The workbook marks no public holiday, so the engine's holiday_allowance is 0. This is the Friday-in-Eid rule of expected-delta row 2 read on the basic channel, not an engine defect (report §[9]).",
+      "rule": "holiday_allowance = 0 (the workbook carries no PH marker; delta row 2)"
+    },
+    {
+      "column": "AP",
+      "file_value": "80",
+      "person_key": "محمد رائد ناهض ياسين",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots plus the manual 48 h Eid lump (ابو بكر: 16 + 48 = 64). The workbook marks no public holiday, so the engine's holiday_allowance is 0. This is the Friday-in-Eid rule of expected-delta row 2 read on the basic channel, not an engine defect (report §[9]).",
+      "rule": "holiday_allowance = 0 (the workbook carries no PH marker; delta row 2)"
+    },
+    {
+      "column": "AP",
+      "file_value": "80",
+      "person_key": "طراد ياسين موفق عبد ياسين",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots plus the manual 48 h Eid lump (ابو بكر: 16 + 48 = 64). The workbook marks no public holiday, so the engine's holiday_allowance is 0. This is the Friday-in-Eid rule of expected-delta row 2 read on the basic channel, not an engine defect (report §[9]).",
+      "rule": "holiday_allowance = 0 (the workbook carries no PH marker; delta row 2)"
+    },
+    {
+      "column": "AP",
+      "file_value": "80",
+      "person_key": "يوسف زعل حسين أبو نوير",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots plus the manual 48 h Eid lump (ابو بكر: 16 + 48 = 64). The workbook marks no public holiday, so the engine's holiday_allowance is 0. This is the Friday-in-Eid rule of expected-delta row 2 read on the basic channel, not an engine defect (report §[9]).",
+      "rule": "holiday_allowance = 0 (the workbook carries no PH marker; delta row 2)"
+    },
+    {
+      "column": "AP",
+      "file_value": "0",
+      "person_key": "حسن غريب المطري",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots plus the manual 48 h Eid lump (ابو بكر: 16 + 48 = 64). The workbook marks no public holiday, so the engine's holiday_allowance is 0. This is the Friday-in-Eid rule of expected-delta row 2 read on the basic channel, not an engine defect (report §[9]).",
+      "rule": "holiday_allowance = 0 (the workbook carries no PH marker; delta row 2)"
     }
   ],
   "column_map": {

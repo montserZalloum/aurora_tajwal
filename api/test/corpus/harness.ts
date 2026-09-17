@@ -81,6 +81,8 @@ export type CorpusEmployee = {
   pay_rate_kind?: string
   pay_rate?: MoneyText
   pay_allowance?: MoneyText
+  /** Ruling 2 (T27-C4): the file's flat PERSONAL allowance (`BB`) — never prorated. */
+  pay_allowance_personal?: MoneyText
   pattern_code?: string | null
   hours_per_day?: number
   rest_weekdays?: number[]
@@ -760,6 +762,18 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
             validFrom: '2026-01-01',
           })
         }
+        // Ruling 2 (T27-C4): the file's PERSONAL allowance (`BB`, e.g. cementra-main's
+        // four BD persons) is a flat grant — scope `personal`, the second lookups type so
+        // its window does not collide with the general row (0513's `_no_overlap`).
+        if (employee.pay_allowance_personal && isPositiveMoney(employee.pay_allowance_personal)) {
+          await seedContractAllowanceFixture({
+            contractId: month.contract.id,
+            allowanceTypeId: month.lookups.allowanceTypeIds[1] ?? month.lookups.allowanceTypeIds[0],
+            scope: 'personal',
+            amount: employee.pay_allowance_personal,
+            validFrom: '2026-01-01',
+          })
+        }
         return month
       }
 
@@ -1058,6 +1072,11 @@ export async function configureProfile(unit: CorpusUnit, _entity: CorpusEntity):
     for (const [kind, params] of Object.entries(profile.floor) as Array<[RuleKind, Record<string, unknown>]>) {
       parameters[kind] = params
     }
+    // spec §2.10 (spec.md:543): the corpus population is tax-exempt on every unit — the
+    // workbooks carry no income-tax column and the run must post no tax line (PD-417).
+    if (parameters.income_tax === undefined) {
+      parameters.income_tax = { applies: false }
+    }
     for (const cohort of profile.cohorts) {
       extraRules.push({
         kind: 'pay_model',
@@ -1149,6 +1168,14 @@ export type CorpusRunLine = {
   expected?: string
   /** PD-414 ruling 3: bucket a synthetic row (b) against this expected-delta row. */
   matched_row?: number
+  /**
+   * Ruling 3/5 (T27-C4): a synthetic row that is an accepted difference — the row carries
+   * its own formula-level reason and `diffUnit` buckets it (c) without a profile entry
+   * (e.g. the engine's `income_tax` line, which no workbook column states).
+   */
+  accepted_reason?: string
+  /** A synthetic row's line_type when its `column_code` is not a workbook column. */
+  line_type?: string
   /**
    * PD-408 ruling 1 / PD-416 ruling 1: the number of money lines the person's slips in the
    * run carry. A `gross`/`net` total is a Σ of 4-dp-truncated lines, so its display-precision
@@ -1333,6 +1360,24 @@ export async function collectRunLines(
         matched_row: 3,
       })
     }
+  }
+  // spec §2.10 (spec.md:543): «the 2026 corpus carries no tax line, so the parallel run
+  // asserts the ABSENCE of a tax line where the profile marks the population exempt
+  // (`income_tax.applies = false` on the corpus profiles)». `configureProfile` sets that
+  // flag on every unit's floor (PD-417); a tax line the engine still posts is a (d) row on
+  // a synthetic `INCOME_TAX` column — never an accepted residual.
+  for (const [personKey, month] of Object.entries(context.months)) {
+    const amount = sumByKey.get(`${month.person.id}|income_tax`) ?? '0'
+    if (new Dec(amount).isZero()) continue
+    lines.push({
+      person_key: personKey,
+      column_code: 'INCOME_TAX',
+      exact_amount: amount,
+      measure: 'money',
+      expected: '0',
+      line_type: 'income_tax',
+    })
+    notes.push(`${personKey}: an income_tax line of ${amount} posted although the profile marks the population exempt (spec §2.10)`)
   }
   return { lines, notes }
 }
@@ -1541,6 +1586,31 @@ export async function loadExceptions(
     }
   }
 
+  // Ruling 3 (T27-C4): an APPLIED override is part of the corpus input, so the
+  // settlement it moves must be re-assembled from the overridden lines. `runUnit`
+  // settles BEFORE any override exists, and `assemble` returns a live settlement as-is,
+  // so a stale `net_payable` otherwise survives every override — the `BU`/`BO`/`BQ`
+  // total then reads (d) with no component able to explain it. Supersede the live
+  // settlement (0518's partial UNIQUE index is over LIVE rows only) and re-assemble +
+  // settle the person from the post-override slips.
+  const touchedPeople = new Set<string>()
+  for (const entry of loaded) {
+    if (entry.outcome !== 'applied') continue
+    const month = context.months[entry.exception.person_key]
+    if (month) touchedPeople.add(month.person.id)
+  }
+  if (touchedPeople.size > 0) {
+    const settlementService = createSettlementService()
+    const settleCtx: HarnessWriteContext = { ...HARNESS_CTX, legalEntityId: entity.id }
+    for (const personId of touchedPeople) {
+      try {
+        await settleAfterOverride(settlementService, settleCtx, context, personId, run.runId)
+      } catch (error) {
+        run.notes.push(`re-settle after override failed · ${personId}: ${String(error)}`)
+      }
+    }
+  }
+
   const collected = await collectRunLines(unit, context, run.runId)
   run.lines = collected.lines
   // KEEP `runUnit`'s notes (settle failures, run failures): the re-collection replaces the
@@ -1548,6 +1618,31 @@ export async function loadExceptions(
   // a `net_payable` cell reads 0.
   run.notes = [...new Set([...run.notes, ...collected.notes])]
   return loaded
+}
+
+/**
+ * PD-417 (T27-C4): a re-assembled settlement for a person whose line an override moved.
+ *
+ * The override service SUPERSEDES the person's settlement when it applies and — since
+ * P5-FIX-09 — returns the superseded settlement's slips to `computed` (status only,
+ * PD-374), so the month re-assembles on the post-override lines exactly as spec §2.17's
+ * reopen path does. The harness only re-assembles and settles; it never touches a slip's
+ * status itself.
+ */
+async function settleAfterOverride(
+  service: ReturnType<typeof createSettlementService>,
+  ctx: HarnessWriteContext,
+  context: LoadedInputs,
+  personId: string,
+  _runId: string,
+): Promise<void> {
+  const assembled = await service.assemble(
+    context.cycleId
+      ? { pay_cycle_id: context.cycleId, person_id: personId }
+      : { period: context.period, person_id: personId },
+    ctx,
+  )
+  await service.settle(assembled.settlement.id, ctx)
 }
 
 /** A `payslip_line` the exception's override lands on, with the fields `reprice()` reads. */
@@ -1669,6 +1764,8 @@ export type CellDifference = {
   precision_scale?: string
   /** PD-408 ruling 1: the person's money line count, for a total's per-line 4-dp budget. */
   line_count?: number
+  /** Ruling 5 (T27-C4): the accepted difference's formula-level reason, for the (c) section. */
+  reason?: string
 }
 
 export type DiffResult = { unit: string; run_id: string; differences: CellDifference[] }
@@ -1764,7 +1861,7 @@ export function diffUnit(unit: CorpusUnit, run: CorpusRun): DiffResult {
     const delta = system.sub(file)
     const threshold = Dec.max('1', system.abs(), file.abs()).mul('1e-9')
     if (delta.abs().lte(threshold)) continue
-    const lineType = lineTypeOfColumn(unit, line.column_code)
+    const lineType = line.line_type ?? lineTypeOfColumn(unit, line.column_code)
     // PD-403 ruling 4: a person with no slip is a defect BEFORE the expected-delta
     // matching — a missing slip must never be absorbed into bucket (b). PD-414 ruling 3:
     // a synthetic row is bucketed (b) against its named derivation row directly.
@@ -1772,7 +1869,9 @@ export function diffUnit(unit: CorpusUnit, run: CorpusRun): DiffResult {
       ? { bucket: 'd' as const, matched_row: undefined }
       : line.matched_row !== undefined
         ? { bucket: 'b' as const, matched_row: line.matched_row }
-        : bucketFor(unit, line.person_key, line.column_code, lineType)
+        : line.accepted_reason !== undefined
+          ? { bucket: 'c' as const, matched_row: undefined }
+          : bucketFor(unit, line.person_key, line.column_code, lineType)
     // PD-416 ruling 1: a money delta below the cell's own stated scale is (c) display
     // precision, applied AFTER the (a)/(b) matching (never stealing an expected delta).
     // INV-6 cuts the line at 4 dp; the 2-dp settlement `net_payable` is the one exception.
@@ -1815,6 +1914,7 @@ export function diffUnit(unit: CorpusUnit, run: CorpusRun): DiffResult {
       bucket,
       ...(matched_row === undefined ? {} : { matched_row }),
       ...(line.line_count === undefined ? {} : { line_count: line.line_count }),
+      ...(line.accepted_reason === undefined ? {} : { reason: line.accepted_reason }),
     })
   }
   // PD-408 ruling 1: attribute a `gross`/`net`/`net_payable` total to the SAME person's
@@ -1927,7 +2027,7 @@ export function reportUnit(unit: CorpusUnit, diff: DiffResult, extras: ReportExt
     if (unit.ref === '05/shutdown') {
       lines.push('')
       lines.push(
-        '- NOTE (PD-414 ruling 5): the two remaining rows are the cycle\'s HAND-WRITTEN rows (r418 نورالدين\'s hand basic rate and the SUMIF double-filled person-days); the unit carries no half-day grid, so no grid is invented for them — they stay (d) by design.',
+        "- NOTE (PD-414 ruling 5; T27-C4): the two remaining rows are the cycle's HAND-WRITTEN rows — احمد منصور ابراهيم العوضي (`All (Salary)!R14:AF14`, AP14 = (D14/12) × AN14 = 613.3333) and ماجد عبدالكريم عبدربه العبيسات (`All (Salary)!Q457:AK457`, AP457 = (D457/12) × AN457 = 427.0833). Neither has a `DATA` grid row (r14's name is reordered there; r457 is absent), and the unit carries no half-day grid, so no grid is invented for them — they stay (d) by design.",
       )
     }
   }
@@ -1959,10 +2059,22 @@ export function reportUnit(unit: CorpusUnit, diff: DiffResult, extras: ReportExt
   if (accepted.length === 0) lines.push('none')
   else
     for (const item of accepted) {
+      // Ruling 5 (T27-C4): the (c) section prints each accepted entry's REASON, so a
+      // reviewer can refuse it. A synthetic row carries its own; a profile entry's is
+      // read back from `accepted_differences` by person+column.
+      const entry = unit.profile.accepted_differences.find(
+        (candidate) =>
+          isRecord(candidate) &&
+          candidate.person_key === item.person_key &&
+          candidate.column === item.column_code,
+      )
+      const reason =
+        item.reason ??
+        (isRecord(entry) && typeof entry.reason === 'string' ? entry.reason : undefined)
       lines.push(
         item.precision_scale
           ? `- ${item.person_key} ${item.column_code}: ${item.delta} (display precision — |Δ| < ${item.precision_scale}, the cell's INV-6 scale)`
-          : `- ${item.person_key} ${item.column_code}: ${item.delta}`,
+          : `- ${item.person_key} ${item.column_code}: ${item.delta}${reason ? ` — ${reason}` : ''}`,
       )
     }
 

@@ -1,5 +1,594 @@
 {
-  "accepted_differences": [],
+  "accepted_differences": [
+    {
+      "column": "AP",
+      "file_value": "73.333",
+      "person_key": "احمد علي حسن الداوديه",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "455.64435483870966",
+      "person_key": "احمد علي حسن الداوديه",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "77.332",
+      "person_key": "احمد محمد حامد القوابعه",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "369.89032258064515",
+      "person_key": "احمد محمد حامد القوابعه",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "61.33332",
+      "person_key": "اكرم عبدالله سعيد الروله",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "406.1491693548387",
+      "person_key": "اكرم عبدالله سعيد الروله",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "70.666",
+      "person_key": "انس زيدان عبدالله المرابحه",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "379.7032258064516",
+      "person_key": "انس زيدان عبدالله المرابحه",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "76",
+      "person_key": "ايوب محمد احمد ابو شيخه",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "598.3870967741935",
+      "person_key": "ايوب محمد احمد ابو شيخه",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "78.666",
+      "person_key": "بلال حاتم عبدالله المرابحه",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "370.0258064516129",
+      "person_key": "بلال حاتم عبدالله المرابحه",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "77.332",
+      "person_key": "بهاءالدين محمود عبدربه الزغبي",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "361.01935483870966",
+      "person_key": "بهاءالدين محمود عبدربه الزغبي",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "70.666",
+      "person_key": "تامر وليد سليمان الشقارين",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "368.81612903225806",
+      "person_key": "تامر وليد سليمان الشقارين",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "64",
+      "person_key": "ثائر امين احمد الدغيمات",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "400",
+      "person_key": "ثائر امين احمد الدغيمات",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "78.666",
+      "person_key": "حابس ملهى حسين الجويعد",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "572.5790322580646",
+      "person_key": "حابس ملهى حسين الجويعد",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "85.333",
+      "person_key": "حسام ابراهيم حمد الزغبي",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "900.5362903225806",
+      "person_key": "حسام ابراهيم حمد الزغبي",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "13.333300000000001",
+      "person_key": "حسام عصمت محمد الحمراني",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "161.02145161290323",
+      "person_key": "حسام عصمت محمد الحمراني",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "78.666",
+      "person_key": "خالد علي عوض الله عيد",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "591.933870967742",
+      "person_key": "خالد علي عوض الله عيد",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "80",
+      "person_key": "خضر خليل خضر خيرالله",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "795.9677419354838",
+      "person_key": "خضر خليل خضر خيرالله",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "80",
+      "person_key": "سردام راغافان سيندو راغافان",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "710",
+      "person_key": "سردام راغافان سيندو راغافان",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "58.663",
+      "person_key": "سليم محمد يوسف ذياب",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "461.8862903225807",
+      "person_key": "سليم محمد يوسف ذياب",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "78.666",
+      "person_key": "سيف عبدالله ماجد الضلاعين",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "376.0741935483871",
+      "person_key": "سيف عبدالله ماجد الضلاعين",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "75.999",
+      "person_key": "شادي عواد عايد النبع",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "509.8766129032258",
+      "person_key": "شادي عواد عايد النبع",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "78.6666",
+      "person_key": "صبري باز حسيب السيد",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "577.4191935483872",
+      "person_key": "صبري باز حسيب السيد",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "74.66666666",
+      "person_key": "طارق عيسى رزق ابوعليا",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "334.1397849354839",
+      "person_key": "طارق عيسى رزق ابوعليا",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "74.6656",
+      "person_key": "طايل عواد سالم الدليمان الهقيش",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "327.68645161290317",
+      "person_key": "طايل عواد سالم الدليمان الهقيش",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "80",
+      "person_key": "عاطف حسن محمد طه",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "710",
+      "person_key": "عاطف حسن محمد طه",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "75.999",
+      "person_key": "عبدالله محمود حسن ابو عليا",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "512.2959677419354",
+      "person_key": "عبدالله محمود حسن ابو عليا",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "60",
+      "person_key": "عبدالهادي حسين فايز زايد",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "348.38709677419354",
+      "person_key": "عبدالهادي حسين فايز زايد",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "80",
+      "person_key": "عدي موسى زعل هويمل",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "392.7419354838709",
+      "person_key": "عدي موسى زعل هويمل",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "67.998",
+      "person_key": "عزالدين نائل صبحي المريدي",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "630.8411290322581",
+      "person_key": "عزالدين نائل صبحي المريدي",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "70.666",
+      "person_key": "علاء حسن الخلف",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "558.0629032258065",
+      "person_key": "علاء حسن الخلف",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "77.33330000000001",
+      "person_key": "عمر عطاالله عبدالصمد جعارات",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "542.7418548387097",
+      "person_key": "عمر عطاالله عبدالصمد جعارات",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "78.6666",
+      "person_key": "عمر محمد محمد علي السكري",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "1231.8276129032258",
+      "person_key": "عمر محمد محمد علي السكري",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "80",
+      "person_key": "عمر مسلم حربي الهويمل",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "573.3870967741935",
+      "person_key": "عمر مسلم حربي الهويمل",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "57.6",
+      "person_key": "عوني ماجد عبدالرحمن نعوم",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "1291.1290322580644",
+      "person_key": "عوني ماجد عبدالرحمن نعوم",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "86.666",
+      "person_key": "كايد محمد عبدالله ابو ارقيبه",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "396.2354838709677",
+      "person_key": "كايد محمد عبدالله ابو ارقيبه",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "80",
+      "person_key": "ماجد محمد احمد ابوزيد",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "379.0322580645161",
+      "person_key": "ماجد محمد احمد ابوزيد",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "80",
+      "person_key": "محمد حمدي الشبرواي موسى",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "600",
+      "person_key": "محمد حمدي الشبرواي موسى",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "64",
+      "person_key": "محمد صالح شتيوي العايد",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "535.8870967741935",
+      "person_key": "محمد صالح شتيوي العايد",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "80",
+      "person_key": "محمد مصطفى منصور عبدالمتجلي",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "640",
+      "person_key": "محمد مصطفى منصور عبدالمتجلي",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "80",
+      "person_key": "محمود اسحاق فرهود عيد",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "615.9274193548388",
+      "person_key": "محمود اسحاق فرهود عيد",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "76",
+      "person_key": "معتز عبدالله محمد جعفر",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "380.64516129032256",
+      "person_key": "معتز عبدالله محمد جعفر",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "78.666",
+      "person_key": "منيب سليمان عيد القاضي",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "393.00967741935483",
+      "person_key": "منيب سليمان عيد القاضي",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "77.332",
+      "person_key": "مؤيد لافي احمد ابوعبيد",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "369.89032258064515",
+      "person_key": "مؤيد لافي احمد ابوعبيد",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "0",
+      "person_key": "نضال اسماعيل سليمان المرافي",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "25.806451612903224",
+      "person_key": "نضال اسماعيل سليمان المرافي",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    },
+    {
+      "column": "AP",
+      "file_value": "64",
+      "person_key": "هشام محمود محمد اسماعيل",
+      "reason": "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's holiday_allowance differs on monthly rows. File rule, not an engine defect (report §[7]).",
+      "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder"
+    },
+    {
+      "column": "AV",
+      "file_value": "595.1612903225806",
+      "person_key": "هشام محمود محمد اسماعيل",
+      "reason": "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).",
+      "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)"
+    }
+  ],
   "column_map": {
     "AK": {
       "line_type": null,

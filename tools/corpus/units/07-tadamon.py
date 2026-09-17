@@ -551,6 +551,25 @@ def extract(workbook_path: Path) -> UnitExtract:
         patterns = _patterns(formula_ws, dropped)
         employees = _employees(formula_ws, value_ws, patterns, dropped, person_map)
         expected = _expected_cells(formula_ws, value_ws, employees)
+        # Ruling 1 (T27-C4): the file's `AW = AN` — a flat, documented manual premium with
+        # no rate and no engine counterpart (the engine's overtime reads `الدوام`'s
+        # Over_1/Over_2, 0 on these rows). Accepted with the file's own formula (report §2).
+        premium_accepted = [
+            {
+                "person_key": employee["person_key"],
+                "column": "AW",
+                "reason": (
+                    "SALARY!AW = AN (a flat hand-entered premium, `AW28 = =AN28` etc.); the "
+                    "engine's overtime comes from `الدوام`'s Over_1/Over_2 columns, which are "
+                    "0 on these rows. File rule, not an engine defect (verification-scripts/"
+                    "07/tadamon §2: «لا صلة بين الإضافي المحسوب والإضافي المدفوع»)."
+                ),
+                "file_value": expected[f"{employee['person_key']}:AW"],
+                "rule": "AW = AN (the file's flat manual premium; the engine has no such line)",
+            }
+            for employee in employees
+            if f"{employee['person_key']}:AW" in expected
+        ]
         exceptions = _declared_regions(formula_ws, value_ws, employees)
         exceptions.sort(key=lambda entry: (entry["source"], entry["cell"]))
         dropped.extend(_dropped_blocks(formula_wb, formula_ws, value_ws))
@@ -580,6 +599,7 @@ def extract(workbook_path: Path) -> UnitExtract:
                     "reason": "the sheet's company name is the client (شركة مناجم الفوسفات الأردنية) while the department says تضامن",
                     "amount": None,
                 },
+                *premium_accepted,
             ],
             "input_truth_label": INPUT_TRUTH_LABEL,
         }

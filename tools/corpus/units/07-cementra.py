@@ -365,13 +365,14 @@ def _leave_ledgers() -> list[dict[str, Any]]:
 def _advances(
     formula_ws: Any, value_ws: Any, employees: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
-    """The advances actually withheld (BL raw cells) and carried as old/remaining
-    (BM/BQ). A BL formula is the dead VLOOKUP on an empty reference column — only a
-    raw non-zero cell is a real voucher."""
+    """The advances actually WITHHELD this month: `BL` (current) and `BM` (old). `BQ`
+    is «باقي السلف», the remaining balance the file does NOT deduct this month — emitting
+    it as an advance over-deducted 125.00 (عتيول علي سالم, T27-C4). A BL formula is the
+    dead VLOOKUP on an empty reference column — only a raw non-zero cell is a real voucher."""
     advances: list[dict[str, Any]] = []
     for employee in employees:
         row = employee["source_row"]
-        for code, kind in (("BL", "current"), ("BM", "old"), ("BQ", "remaining")):
+        for code, kind in (("BL", "current"), ("BM", "old")):
             col = column_index_from_string(code)
             if _is_formula(formula_ws.cell(row=row, column=col).value):
                 continue

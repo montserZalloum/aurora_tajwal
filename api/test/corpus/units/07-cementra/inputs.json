@@ -13,12 +13,6 @@
       "person_key": "سعيد جمعة ابوالوفا حسنين"
     },
     {
-      "amount": "125",
-      "cell": "BQ34",
-      "kind": "remaining",
-      "person_key": "سعيد جمعة ابوالوفا حسنين"
-    },
-    {
       "amount": "50",
       "cell": "BL41",
       "kind": "current",
@@ -34,12 +28,6 @@
       "amount": "100",
       "cell": "BM35",
       "kind": "old",
-      "person_key": "عتويل علي سالم"
-    },
-    {
-      "amount": "125",
-      "cell": "BQ35",
-      "kind": "remaining",
       "person_key": "عتويل علي سالم"
     }
   ],

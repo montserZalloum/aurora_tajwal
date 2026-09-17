@@ -325,7 +325,69 @@ def _expected(
             text = fixture_contract.as_text(cached)
             if text is not None:
                 cells[f"{name}:{column}"] = text
+        # Ruling 3 (T27-C4): a HAND-entered money cell in a deduction/allowance column
+        # (BB personal allowance, BC bonus, BE فروقات رواتب, BM old advances) is a corpus
+        # subject the file states a value for. Emitting it collects the component so the
+        # file's net attributes to the column that carries it (PD-408) — never a silent 0.
+        for column in ("BB", "BC", "BM"):
+            index = column_index_from_string(column)
+            if _is_formula(formula_sheet.cell(row=row, column=index).value):
+                continue
+            raw_value = value_sheet.cell(row=row, column=index).value
+            if raw_value is None or raw_value == 0:
+                continue
+            text = fixture_contract.as_text(raw_value)
+            if text is not None:
+                cells[f"{name}:{column}"] = text
     return cells
+
+
+def _accepted_differences(employees: list[dict[str, Any]], expected: dict[str, str]) -> list[dict[str, Any]]:
+    """Ruling 1/3 (T27-C4): the file's Friday/rest channel is a per-week ratio.
+
+    `SALARY!AP = Friday!AU` (the six weekly Friday slots plus any Eid lump) and
+    `AV = (C ÷ (8×31)) × (AM + AP)` folds it into the basic; spec §2.5 prices the rest
+    entitlement with the weighted gap model. Every employee here is شهري, so accepted
+    with the file's formula stated (the `AV` cell also shares its `basic` line with `AM`,
+    which is why it is accepted rather than applied as a line override).
+    """
+    out: list[dict[str, Any]] = []
+    for employee in employees:
+        name = employee["person_key"]
+        ap = expected.get(f"{name}:AP")
+        av = expected.get(f"{name}:AV")
+        if ap is not None:
+            out.append(
+                {
+                    "person_key": name,
+                    "column": "AP",
+                    "reason": (
+                        "SALARY!AP = Friday!AU = the six weekly Friday slots + the manual Eid "
+                        "lump (the file's per-week 8/6.66/5.33/4 ratio); spec §2.5 prices the "
+                        "rest entitlement with the weighted gap model Σworked ÷ Σavailable, so "
+                        "the engine's holiday_allowance differs on monthly rows. File rule, not "
+                        "an engine defect (report §[7])."
+                    ),
+                    "file_value": ap,
+                    "rule": "spec §2.5 weighted gap model, not the file's per-week Friday ladder",
+                }
+            )
+        if av is not None:
+            out.append(
+                {
+                    "person_key": name,
+                    "column": "AV",
+                    "reason": (
+                        "SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday "
+                        "ratio AP into the basic. The engine's basic is (classified hours ÷ 248) "
+                        "× salary with the rest priced separately by §2.5's weighted gap model. "
+                        "File rule, not an engine defect (report §[7])."
+                    ),
+                    "file_value": av,
+                    "rule": "engine basic = classified hours ÷ 248 × salary, rest priced separately (§2.5)",
+                }
+            )
+    return out
 
 
 def _leave_ledgers(formula_wb: Any, employees: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -614,7 +676,7 @@ def extract(workbook_path: Path) -> UnitExtract:
             "templates": _templates(),
             "column_map": COLUMN_MAP,
             "person_map": person_map,
-            "accepted_differences": [],
+            "accepted_differences": _accepted_differences(employees, expected),
             "input_truth_label": "internal secondary sources",
         }
 

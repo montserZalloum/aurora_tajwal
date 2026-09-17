@@ -1065,6 +1065,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "احمد سمير عبدالحميد جاد",
@@ -1072,6 +1073,7 @@
       "reference_no": "274581",
       "rest_weekdays": [],
       "source_row": 28,
+      "ss_formula_deleted": true,
       "worked_days": [
         1,
         2,
@@ -1129,6 +1131,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "احمد متولي حجازي متولي",
@@ -1136,6 +1139,7 @@
       "reference_no": "627",
       "rest_weekdays": [],
       "source_row": 29,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -1188,6 +1192,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": "60",
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "احمد محمد عبدالرحمن جاد",
@@ -1195,6 +1200,7 @@
       "reference_no": "57",
       "rest_weekdays": [],
       "source_row": 30,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -1248,6 +1254,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "احمد محمود محمد الملوح",
@@ -1257,6 +1264,7 @@
         5
       ],
       "source_row": 31,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         4,
@@ -1307,6 +1315,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "اسامه عبدالمنعم علي الخوالده",
@@ -1316,6 +1325,7 @@
         5
       ],
       "source_row": 32,
+      "ss_formula_deleted": false,
       "worked_days": [
         4,
         5,
@@ -1354,6 +1364,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "اكرم عيد فرج الخوالده",
@@ -1363,6 +1374,7 @@
         5
       ],
       "source_row": 33,
+      "ss_formula_deleted": false,
       "worked_days": [
         18,
         19,
@@ -1404,6 +1416,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "السيد ابو النجا عبدالرحمن احمد",
@@ -1411,6 +1424,7 @@
       "reference_no": "204",
       "rest_weekdays": [],
       "source_row": 34,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -1470,6 +1484,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "السيد محمد السيد منصور",
@@ -1477,6 +1492,7 @@
       "reference_no": "1422",
       "rest_weekdays": [],
       "source_row": 35,
+      "ss_formula_deleted": true,
       "worked_days": [
         1,
         2,
@@ -1527,6 +1543,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "بشار زياد خلف المشاقبه",
@@ -1536,6 +1553,7 @@
         5
       ],
       "source_row": 36,
+      "ss_formula_deleted": false,
       "worked_days": [
         11,
         12,
@@ -1582,6 +1600,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "بهاء ماهر محمد حسن",
@@ -1589,6 +1608,7 @@
       "reference_no": "623",
       "rest_weekdays": [],
       "source_row": 37,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -1631,6 +1651,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "جواد خالد محمود الرميلات",
@@ -1640,6 +1661,7 @@
         5
       ],
       "source_row": 38,
+      "ss_formula_deleted": false,
       "worked_days": [
         11,
         12,
@@ -1681,6 +1703,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": "25",
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "حازم علي عطالله المشاقبه",
@@ -1690,6 +1713,7 @@
         5
       ],
       "source_row": 39,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         4,
@@ -1744,6 +1768,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "حمد صالح حمد المشاقبه",
@@ -1753,6 +1778,7 @@
         5
       ],
       "source_row": 40,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -1805,6 +1831,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "حمزه عايد محمد السرور",
@@ -1814,6 +1841,7 @@
         5
       ],
       "source_row": 41,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -1852,6 +1880,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "حمزه عبدالله خلف الخوالده",
@@ -1861,6 +1890,7 @@
         5
       ],
       "source_row": 42,
+      "ss_formula_deleted": false,
       "worked_days": [
         18,
         19,
@@ -1896,6 +1926,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "خلدون علي صيران الخوالده",
@@ -1905,6 +1936,7 @@
         5
       ],
       "source_row": 43,
+      "ss_formula_deleted": false,
       "worked_days": [
         3,
         4,
@@ -1952,7 +1984,8 @@
       },
       "hours_per_day": 8,
       "pattern_code": "M",
-      "pay_allowance": null,
+      "pay_allowance": "25",
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "زيد مقبول حمد المشاقبه",
@@ -1962,6 +1995,7 @@
         5
       ],
       "source_row": 44,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -2020,6 +2054,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "سامح ابراهيم احمد محمود السيد",
@@ -2027,6 +2062,7 @@
       "reference_no": "632",
       "rest_weekdays": [],
       "source_row": 45,
+      "ss_formula_deleted": false,
       "worked_days": [
         1,
         2,
@@ -2065,6 +2101,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "سامر عبدالهادي محمد المشاقبه",
@@ -2074,6 +2111,7 @@
         5
       ],
       "source_row": 46,
+      "ss_formula_deleted": false,
       "worked_days": [
         19
       ]
@@ -2108,6 +2146,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": "25",
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "سامي علي فاضي العموش",
@@ -2117,6 +2156,7 @@
         5
       ],
       "source_row": 47,
+      "ss_formula_deleted": false,
       "worked_days": [
         4,
         5,
@@ -2155,6 +2195,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "سعد احمد سعد موسى",
@@ -2162,6 +2203,7 @@
       "reference_no": "285145",
       "rest_weekdays": [],
       "source_row": 48,
+      "ss_formula_deleted": true,
       "worked_days": [
         3,
         4,
@@ -2179,6 +2221,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "سعيد جمعة ابوالوفا حسنين",
@@ -2186,6 +2229,7 @@
       "reference_no": "654",
       "rest_weekdays": [],
       "source_row": 49,
+      "ss_formula_deleted": true,
       "worked_days": [
         3
       ]
@@ -2220,6 +2264,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "سليمان خليل ابراهيم المشاقبه",
@@ -2229,6 +2274,7 @@
         5
       ],
       "source_row": 50,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -2283,6 +2329,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "شاكر محمد سعيد المنصور",
@@ -2292,6 +2339,7 @@
         5
       ],
       "source_row": 51,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         4,
@@ -2346,6 +2394,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": "25",
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "صالح علي احمد المشاقبه",
@@ -2355,6 +2404,7 @@
         5
       ],
       "source_row": 52,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -2408,6 +2458,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "صلاح الدين عماد سعود الخوالدة",
@@ -2417,6 +2468,7 @@
         5
       ],
       "source_row": 53,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -2476,6 +2528,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "صلاح ثروت الشبراوي",
@@ -2483,6 +2536,7 @@
       "reference_no": "112855",
       "rest_weekdays": [],
       "source_row": 54,
+      "ss_formula_deleted": true,
       "worked_days": [
         1,
         2,
@@ -2532,6 +2586,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "طارق محمد ابراهيم الزيود",
@@ -2541,6 +2596,7 @@
         5
       ],
       "source_row": 55,
+      "ss_formula_deleted": false,
       "worked_days": [
         18,
         19,
@@ -2586,6 +2642,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "طلعت عبده محمد مصطفى",
@@ -2593,6 +2650,7 @@
       "reference_no": "652",
       "rest_weekdays": [],
       "source_row": 56,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -2643,6 +2701,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "عبدالله محمد عبدالله ارديسات",
@@ -2652,6 +2711,7 @@
         5
       ],
       "source_row": 57,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         7,
@@ -2693,6 +2753,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "عزيز خالد محمود الرميلات",
@@ -2702,6 +2763,7 @@
         5
       ],
       "source_row": 58,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -2740,6 +2802,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "عصام محمد صالح الخوالده",
@@ -2749,6 +2812,7 @@
         5
       ],
       "source_row": 59,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -2791,6 +2855,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": "25",
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "عصمت عبدالرحمن محمود المشاقبه",
@@ -2800,6 +2865,7 @@
         5
       ],
       "source_row": 60,
+      "ss_formula_deleted": false,
       "worked_days": [
         1,
         2,
@@ -2850,6 +2916,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": "25",
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "عقله حمد عقله الخوالدة",
@@ -2859,6 +2926,7 @@
         5
       ],
       "source_row": 61,
+      "ss_formula_deleted": false,
       "worked_days": [
         3,
         4,
@@ -2911,6 +2979,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "علاء احمد علي المشاقبة",
@@ -2920,6 +2989,7 @@
         5
       ],
       "source_row": 62,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -2954,6 +3024,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "علاء فواز خليف مشاقبه",
@@ -2963,6 +3034,7 @@
         5
       ],
       "source_row": 63,
+      "ss_formula_deleted": false,
       "worked_days": [
         18,
         19
@@ -2998,6 +3070,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "علي رشوان علي ديب",
@@ -3005,6 +3078,7 @@
       "reference_no": "123160",
       "rest_weekdays": [],
       "source_row": 64,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -3062,6 +3136,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "علي صالح حمد المشاقبة",
@@ -3071,6 +3146,7 @@
         5
       ],
       "source_row": 65,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -3125,6 +3201,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "علي عوض مصطفى",
@@ -3132,6 +3209,7 @@
       "reference_no": "285010",
       "rest_weekdays": [],
       "source_row": 66,
+      "ss_formula_deleted": true,
       "worked_days": [
         2,
         3,
@@ -3184,6 +3262,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "عيسى العربي محمد طه",
@@ -3191,6 +3270,7 @@
       "reference_no": "274893",
       "rest_weekdays": [],
       "source_row": 67,
+      "ss_formula_deleted": true,
       "worked_days": [
         2,
         3,
@@ -3241,6 +3321,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "فخر سليمان عوض المشاقبة",
@@ -3250,6 +3331,7 @@
         5
       ],
       "source_row": 68,
+      "ss_formula_deleted": false,
       "worked_days": [
         4,
         5,
@@ -3289,6 +3371,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "فيصل حمزه الخوالده",
@@ -3298,6 +3381,7 @@
         5
       ],
       "source_row": 69,
+      "ss_formula_deleted": false,
       "worked_days": [
         10,
         11,
@@ -3336,6 +3420,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "قصي عقله محمد الخوالده",
@@ -3345,6 +3430,7 @@
         5
       ],
       "source_row": 70,
+      "ss_formula_deleted": true,
       "worked_days": [
         3,
         5,
@@ -3393,6 +3479,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "قيس عبدالله فلاح البدارين",
@@ -3402,6 +3489,7 @@
         5
       ],
       "source_row": 71,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -3459,6 +3547,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "كيرلس حربي هرون جريس",
@@ -3466,6 +3555,7 @@
       "reference_no": "285011",
       "rest_weekdays": [],
       "source_row": 72,
+      "ss_formula_deleted": true,
       "worked_days": [
         1,
         2,
@@ -3529,6 +3619,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "متولي الهادي عبدالغني ابراهيم",
@@ -3536,6 +3627,7 @@
       "reference_no": "254546",
       "rest_weekdays": [],
       "source_row": 73,
+      "ss_formula_deleted": true,
       "worked_days": [
         1,
         2,
@@ -3594,6 +3686,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": "40",
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "محمد حمد سالم المشاقبه",
@@ -3603,6 +3696,7 @@
         5
       ],
       "source_row": 74,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -3661,6 +3755,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "محمد شعبان رجب",
@@ -3668,6 +3763,7 @@
       "reference_no": "285009",
       "rest_weekdays": [],
       "source_row": 75,
+      "ss_formula_deleted": true,
       "worked_days": [
         1,
         2,
@@ -3730,6 +3826,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "محمد عبدالرحمن فرج ابراهيم",
@@ -3737,6 +3834,7 @@
       "reference_no": "254414",
       "rest_weekdays": [],
       "source_row": 76,
+      "ss_formula_deleted": true,
       "worked_days": [
         1,
         2,
@@ -3795,6 +3893,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "محمد عبدالعزيز عبدالوهاب محمد",
@@ -3802,6 +3901,7 @@
       "reference_no": "650",
       "rest_weekdays": [],
       "source_row": 77,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -3849,6 +3949,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "محمد عبدالله فلاح البدارين",
@@ -3858,6 +3959,7 @@
         5
       ],
       "source_row": 78,
+      "ss_formula_deleted": false,
       "worked_days": [
         12,
         13,
@@ -3895,6 +3997,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "محمد نصار ساكت الخوالده",
@@ -3904,6 +4007,7 @@
         5
       ],
       "source_row": 79,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -3949,6 +4053,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "محمد وليد محمد الزيود",
@@ -3958,6 +4063,7 @@
         5
       ],
       "source_row": 80,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -4016,6 +4122,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "محمود سالم محمود محمد",
@@ -4023,6 +4130,7 @@
       "reference_no": "694",
       "rest_weekdays": [],
       "source_row": 81,
+      "ss_formula_deleted": false,
       "worked_days": [
         1,
         2,
@@ -4081,6 +4189,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "محمود يوسف محمود المشاقبه",
@@ -4090,6 +4199,7 @@
         5
       ],
       "source_row": 82,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -4145,6 +4255,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": "32",
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "مدحت محمد حمد سليمان",
@@ -4152,6 +4263,7 @@
       "reference_no": "630",
       "rest_weekdays": [],
       "source_row": 83,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -4206,6 +4318,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "معاذ حسن يوسف المشاقبه",
@@ -4215,6 +4328,7 @@
         5
       ],
       "source_row": 84,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -4255,6 +4369,7 @@
       "hours_per_day": 8,
       "pattern_code": "K",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "hourly",
       "person_key": "هاني الهادي عبد الغني عبدالغني",
@@ -4262,6 +4377,7 @@
       "reference_no": "558",
       "rest_weekdays": [],
       "source_row": 85,
+      "ss_formula_deleted": true,
       "worked_days": [
         2,
         4,
@@ -4303,6 +4419,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "هايل زياد توفيق المشاقبة",
@@ -4312,6 +4429,7 @@
         5
       ],
       "source_row": 86,
+      "ss_formula_deleted": false,
       "worked_days": [
         2,
         3,
@@ -4363,6 +4481,7 @@
       "hours_per_day": 8,
       "pattern_code": "M",
       "pay_allowance": null,
+      "pay_allowance_personal": null,
       "pay_rate": "290",
       "pay_rate_kind": "monthly",
       "person_key": "يونس خضر عواد المشاقبه",
@@ -4372,6 +4491,7 @@
         5
       ],
       "source_row": 87,
+      "ss_formula_deleted": false,
       "worked_days": [
         3,
         4,
@@ -4403,7 +4523,15 @@
     "2026-05-29",
     "2026-05-30"
   ],
-  "leave_ledgers": [],
+  "leave_ledgers": [
+    {
+      "hours": "72",
+      "leave_type": "sick",
+      "note": "hand-entered above the SUMIF over the Sick sheet (the list carries no row for this person)",
+      "person_key": "عصمت عبدالرحمن محمود المشاقبه",
+      "source_cell": "BF60"
+    }
+  ],
   "roster_patterns": [
     {
       "hours_by_day": {
@@ -4492,302 +4620,362 @@
     {
       "enrolled": true,
       "person_key": "احمد سمير عبدالحميد جاد",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK28"
     },
     {
       "enrolled": true,
       "person_key": "احمد متولي حجازي متولي",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK29"
     },
     {
       "enrolled": true,
       "person_key": "احمد محمد عبدالرحمن جاد",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK30"
     },
     {
       "enrolled": true,
       "person_key": "احمد محمود محمد الملوح",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK31"
     },
     {
       "enrolled": true,
       "person_key": "اسامه عبدالمنعم علي الخوالده",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK32"
     },
     {
-      "enrolled": true,
+      "enrolled": false,
       "person_key": "اكرم عيد فرج الخوالده",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK33"
     },
     {
       "enrolled": true,
       "person_key": "السيد ابو النجا عبدالرحمن احمد",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK34"
     },
     {
       "enrolled": true,
       "person_key": "السيد محمد السيد منصور",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK35"
     },
     {
-      "enrolled": true,
+      "enrolled": false,
       "person_key": "بشار زياد خلف المشاقبه",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK36"
     },
     {
       "enrolled": true,
       "person_key": "بهاء ماهر محمد حسن",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK37"
     },
     {
-      "enrolled": true,
+      "enrolled": false,
       "person_key": "جواد خالد محمود الرميلات",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK38"
     },
     {
       "enrolled": true,
       "person_key": "حازم علي عطالله المشاقبه",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK39"
     },
     {
       "enrolled": true,
       "person_key": "حمد صالح حمد المشاقبه",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK40"
     },
     {
       "enrolled": true,
       "person_key": "حمزه عايد محمد السرور",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK41"
     },
     {
-      "enrolled": true,
+      "enrolled": false,
       "person_key": "حمزه عبدالله خلف الخوالده",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK42"
     },
     {
       "enrolled": true,
       "person_key": "خلدون علي صيران الخوالده",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK43"
     },
     {
       "enrolled": true,
       "person_key": "زيد مقبول حمد المشاقبه",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK44"
     },
     {
       "enrolled": true,
       "person_key": "سامح ابراهيم احمد محمود السيد",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK45"
     },
     {
-      "enrolled": true,
+      "enrolled": false,
       "person_key": "سامر عبدالهادي محمد المشاقبه",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK46"
     },
     {
       "enrolled": true,
       "person_key": "سامي علي فاضي العموش",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK47"
     },
     {
       "enrolled": true,
       "person_key": "سعد احمد سعد موسى",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK48"
     },
     {
       "enrolled": true,
       "person_key": "سعيد جمعة ابوالوفا حسنين",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK49"
     },
     {
       "enrolled": true,
       "person_key": "سليمان خليل ابراهيم المشاقبه",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK50"
     },
     {
       "enrolled": true,
       "person_key": "شاكر محمد سعيد المنصور",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK51"
     },
     {
       "enrolled": true,
       "person_key": "صالح علي احمد المشاقبه",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK52"
     },
     {
       "enrolled": true,
       "person_key": "صلاح الدين عماد سعود الخوالدة",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK53"
     },
     {
       "enrolled": true,
       "person_key": "صلاح ثروت الشبراوي",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK54"
     },
     {
-      "enrolled": true,
+      "enrolled": false,
       "person_key": "طارق محمد ابراهيم الزيود",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK55"
     },
     {
       "enrolled": true,
       "person_key": "طلعت عبده محمد مصطفى",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK56"
     },
     {
-      "enrolled": true,
+      "enrolled": false,
       "person_key": "عبدالله محمد عبدالله ارديسات",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK57"
     },
     {
-      "enrolled": true,
+      "enrolled": false,
       "person_key": "عزيز خالد محمود الرميلات",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK58"
     },
     {
-      "enrolled": true,
+      "enrolled": false,
       "person_key": "عصام محمد صالح الخوالده",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK59"
     },
     {
       "enrolled": true,
       "person_key": "عصمت عبدالرحمن محمود المشاقبه",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK60"
     },
     {
       "enrolled": true,
       "person_key": "عقله حمد عقله الخوالدة",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK61"
     },
     {
       "enrolled": true,
       "person_key": "علاء احمد علي المشاقبة",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK62"
     },
     {
-      "enrolled": true,
+      "enrolled": false,
       "person_key": "علاء فواز خليف مشاقبه",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK63"
     },
     {
       "enrolled": true,
       "person_key": "علي رشوان علي ديب",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK64"
     },
     {
       "enrolled": true,
       "person_key": "علي صالح حمد المشاقبة",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK65"
     },
     {
       "enrolled": true,
       "person_key": "علي عوض مصطفى",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK66"
     },
     {
       "enrolled": true,
       "person_key": "عيسى العربي محمد طه",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK67"
     },
     {
       "enrolled": true,
       "person_key": "فخر سليمان عوض المشاقبة",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK68"
     },
     {
-      "enrolled": true,
+      "enrolled": false,
       "person_key": "فيصل حمزه الخوالده",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK69"
     },
     {
       "enrolled": true,
       "person_key": "قصي عقله محمد الخوالده",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK70"
     },
     {
       "enrolled": true,
       "person_key": "قيس عبدالله فلاح البدارين",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK71"
     },
     {
       "enrolled": true,
       "person_key": "كيرلس حربي هرون جريس",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK72"
     },
     {
       "enrolled": true,
       "person_key": "متولي الهادي عبدالغني ابراهيم",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK73"
     },
     {
       "enrolled": true,
       "person_key": "محمد حمد سالم المشاقبه",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK74"
     },
     {
       "enrolled": true,
       "person_key": "محمد شعبان رجب",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK75"
     },
     {
       "enrolled": true,
       "person_key": "محمد عبدالرحمن فرج ابراهيم",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK76"
     },
     {
       "enrolled": true,
       "person_key": "محمد عبدالعزيز عبدالوهاب محمد",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK77"
     },
     {
-      "enrolled": true,
+      "enrolled": false,
       "person_key": "محمد عبدالله فلاح البدارين",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK78"
     },
     {
-      "enrolled": true,
+      "enrolled": false,
       "person_key": "محمد نصار ساكت الخوالده",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK79"
     },
     {
       "enrolled": true,
       "person_key": "محمد وليد محمد الزيود",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK80"
     },
     {
       "enrolled": true,
       "person_key": "محمود سالم محمود محمد",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK81"
     },
     {
       "enrolled": true,
       "person_key": "محمود يوسف محمود المشاقبه",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK82"
     },
     {
       "enrolled": true,
       "person_key": "مدحت محمد حمد سليمان",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK83"
     },
     {
       "enrolled": true,
       "person_key": "معاذ حسن يوسف المشاقبه",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK84"
     },
     {
       "enrolled": true,
       "person_key": "هاني الهادي عبد الغني عبدالغني",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK85"
     },
     {
       "enrolled": true,
       "person_key": "هايل زياد توفيق المشاقبة",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK86"
     },
     {
       "enrolled": true,
       "person_key": "يونس خضر عواد المشاقبه",
-      "pot": "290"
+      "pot": "290",
+      "source_cell": "BK87"
     }
   ]
 }

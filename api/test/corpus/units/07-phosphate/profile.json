@@ -1,8 +1,529 @@
 {
   "accepted_differences": [
     {
-      "amount": "0.00",
-      "reason": "البدلات!AL is empty in all 41 rows, so Σ allowances = 0.00 for all 40 rows (report §[2])"
+      "column": "AM",
+      "file_value": "204",
+      "person_key": "ابراهيم عودة سلامة السعايدة",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "0",
+      "person_key": "ابراهيم عودة سلامة السعايدة",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "939.6000000000001",
+      "person_key": "ابراهيم عودة سلامة السعايدة",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "112",
+      "person_key": "احمد رجا دخيل الله الخلايفة",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "0",
+      "person_key": "احمد رجا دخيل الله الخلايفة",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "749.6",
+      "person_key": "احمد رجا دخيل الله الخلايفة",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "228",
+      "person_key": "إبراهيم مصطفى عبدالمعطي القواسمي",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "0",
+      "person_key": "إبراهيم مصطفى عبدالمعطي القواسمي",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "1170",
+      "person_key": "إبراهيم مصطفى عبدالمعطي القواسمي",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "204",
+      "person_key": "حذيفة عمر عبدالله الزغول",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "92",
+      "person_key": "حذيفة عمر عبدالله الزغول",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "1252.5",
+      "person_key": "حذيفة عمر عبدالله الزغول",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "168",
+      "person_key": "رمزي عامر عبد الفتاح الخطيب",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "5",
+      "person_key": "رمزي عامر عبد الفتاح الخطيب",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "1118.3000000000002",
+      "person_key": "رمزي عامر عبد الفتاح الخطيب",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "161.5",
+      "person_key": "سليمان حمد جريذي العمامره",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "6",
+      "person_key": "سليمان حمد جريذي العمامره",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "1046.000892857143",
+      "person_key": "سليمان حمد جريذي العمامره",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "168",
+      "person_key": "شادي يوسف سلمان الجرابعة",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "0",
+      "person_key": "شادي يوسف سلمان الجرابعة",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "1234.4",
+      "person_key": "شادي يوسف سلمان الجرابعة",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "161",
+      "person_key": "عامر سلمان حمد الجعافرة",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "18",
+      "person_key": "عامر سلمان حمد الجعافرة",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "1007.9750000000003",
+      "person_key": "عامر سلمان حمد الجعافرة",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "167",
+      "person_key": "عبد العزيز احمد عبد العزيز عبده",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "6",
+      "person_key": "عبد العزيز احمد عبد العزيز عبده",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "1382.819642857143",
+      "person_key": "عبد العزيز احمد عبد العزيز عبده",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "168",
+      "person_key": "عبد المجيد يوسف عبد المجيد عازم",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "13",
+      "person_key": "عبد المجيد يوسف عبد المجيد عازم",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "1194.2",
+      "person_key": "عبد المجيد يوسف عبد المجيد عازم",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "204",
+      "person_key": "عبدالله ضيف الله سعد دويليب",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "21",
+      "person_key": "عبدالله ضيف الله سعد دويليب",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "945.6000000000001",
+      "person_key": "عبدالله ضيف الله سعد دويليب",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "168",
+      "person_key": "عدي محمد مصطفى الشوابكة",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "0",
+      "person_key": "عدي محمد مصطفى الشوابكة",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "908.8000000000001",
+      "person_key": "عدي محمد مصطفى الشوابكة",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "143.5",
+      "person_key": "عصام احمد سليمان الطحان",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "0",
+      "person_key": "عصام احمد سليمان الطحان",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "666.3354166666667",
+      "person_key": "عصام احمد سليمان الطحان",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "184",
+      "person_key": "علي مطلق علي ابو شوشة",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "0",
+      "person_key": "علي مطلق علي ابو شوشة",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "1194.737254901961",
+      "person_key": "علي مطلق علي ابو شوشة",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "200.5",
+      "person_key": "عمر مطلق علي ابو شوشه",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "0",
+      "person_key": "عمر مطلق علي ابو شوشه",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "918.0737745098039",
+      "person_key": "عمر مطلق علي ابو شوشه",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "191.5",
+      "person_key": "عيد سالم علي السليمانيين",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "0",
+      "person_key": "عيد سالم علي السليمانيين",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "948.1127450980392",
+      "person_key": "عيد سالم علي السليمانيين",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "153",
+      "person_key": "فادي موسى محمد الشعيبات",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "0",
+      "person_key": "فادي موسى محمد الشعيبات",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "716.6250000000001",
+      "person_key": "فادي موسى محمد الشعيبات",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "159",
+      "person_key": "مالك موسى علي الجرادين",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "7.5",
+      "person_key": "مالك موسى علي الجرادين",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "917.5235294117647",
+      "person_key": "مالك موسى علي الجرادين",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "198.5",
+      "person_key": "محمد ابراهيم محمد علاونه",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "28.5",
+      "person_key": "محمد ابراهيم محمد علاونه",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "902.9803921568629",
+      "person_key": "محمد ابراهيم محمد علاونه",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "204",
+      "person_key": "محمد عمر علي البياري",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "86",
+      "person_key": "محمد عمر علي البياري",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "1244.8000000000002",
+      "person_key": "محمد عمر علي البياري",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "166",
+      "person_key": "محمد نظام حامد الشمايله",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "27",
+      "person_key": "محمد نظام حامد الشمايله",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "912.1107142857143",
+      "person_key": "محمد نظام حامد الشمايله",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "168",
+      "person_key": "محمود محمد عبدالمهدي فريحات",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "0",
+      "person_key": "محمود محمد عبدالمهدي فريحات",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "846.6",
+      "person_key": "محمود محمد عبدالمهدي فريحات",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "156",
+      "person_key": "معاذ نزية عليان البشايرة",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "38",
+      "person_key": "معاذ نزية عليان البشايرة",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "969.9857142857143",
+      "person_key": "معاذ نزية عليان البشايرة",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "192",
+      "person_key": "مؤمن عبدالله سعد الدويليب",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "8",
+      "person_key": "مؤمن عبدالله سعد الدويليب",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "939.6705882352942",
+      "person_key": "مؤمن عبدالله سعد الدويليب",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
+    },
+    {
+      "column": "AM",
+      "file_value": "168",
+      "person_key": "نزية سالم سليمان الخلفات",
+      "reason": "SALARY!AM: the file's AM = Σ MIN(actual, pattern_day) ≤ المطلوب — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.2 basic := MIN(actual, roster); verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.2 basic := MIN(actual, roster)"
+    },
+    {
+      "column": "AN",
+      "file_value": "0",
+      "person_key": "نزية سالم سليمان الخلفات",
+      "reason": "SALARY!AN: the file's AN = actual − Σ MIN(actual, pattern_day) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (spec §2.4 overtime := the excess over the pattern day; verification-scripts/07/phosphate §[2]).",
+      "rule": "spec §2.4 overtime := the excess over the pattern day"
+    },
+    {
+      "column": "AV",
+      "file_value": "1106.8000000000002",
+      "person_key": "نزية سالم سليمان الخلفات",
+      "reason": "SALARY!AV: the file's AV = AM × (C ÷ المطلوب) — the pattern carries 6 h Sunday transition days, capped at the pattern's المطلوب. The engine's phase-4 classified basic uses the uniform declared shift cover (12 h), which differs. File rule, not an engine defect (engine prices the classified basic on the uniform declared shift cover; verification-scripts/07/phosphate §[2]).",
+      "rule": "engine prices the classified basic on the uniform declared shift cover"
     }
   ],
   "column_map": {
