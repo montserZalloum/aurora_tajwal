@@ -88,7 +88,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const runsQuery = usePayrollRuns({ period: periodRef ?? undefined }, { enabled: !!periodRef })
   const auditQuery = useAccountingPeriodAudit(periodId)
-  const reasonCodesQuery = useReasonCodes('period')
+  // P5-FIX-17: the reopen reason is the payroll domain's RC-P02 «إعادة فتح شهر مقفل» (no
+  // `period` domain is seeded, so the list was empty and the reopen unreachable).
+  const reasonCodesQuery = useReasonCodes('payroll')
 
   const propose = useProposeClosePeriod()
   const approve = useApproveClosePeriod()

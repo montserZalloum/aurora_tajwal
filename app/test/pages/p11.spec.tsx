@@ -172,7 +172,7 @@ function serveBase() {
   serve('GET', /^\/api\/sites(\?.*)?$/, { body: { rows: [], total_row_count: 0, totals: {} } })
   serve('GET', /^\/api\/reason-codes(\?.*)?$/, {
     body: {
-      rows: [{ id: 'RC-REOPEN', domain: 'period', code: 'RC-REOPEN', name_ar: 'سبب إعادة الفتح', name_en: null, requires_note: true, requires_approval: false, created_at: '2026-01-01T00:00:00Z', retired_at: null }],
+      rows: [{ id: 'RC-REOPEN', domain: 'payroll', code: 'RC-REOPEN', name_ar: 'سبب إعادة الفتح', name_en: null, requires_note: true, requires_approval: false, created_at: '2026-01-01T00:00:00Z', retired_at: null }],
       total_row_count: 1,
       totals: {},
     },
@@ -314,5 +314,20 @@ describe('P-11 the snapshot run and the audit timeline (spec §6.5 P-11)', () =>
     await waitFor(() => expect(document.body.textContent ?? '', 'the served propose_close action is absent').toContain('propose_close'))
     expect(document.body.textContent ?? '', 'the served approve_close action is absent').toContain('approve_close')
     expect(document.body.textContent ?? '', 'the serving actor is absent').toContain('USER-2')
+  })
+})
+
+// P5-FIX-17: the reopen reasons are read from the payroll domain (RC-P02), the only
+// domain the seed registers for a reopen; `period` was never seeded.
+describe('P-11 reads its reopen reasons from domain=payroll (FIX-17)', () => {
+  it('calls GET /api/reason-codes?domain=payroll', async () => {
+    serveBase()
+    mount()
+    await waitFor(() =>
+      expect(
+        calls.some((call) => call.method === 'GET' && /\/api\/reason-codes\?.*domain=payroll/.test(call.url)),
+        'the reason list must be the payroll domain’s',
+      ).toBe(true),
+    )
   })
 })
