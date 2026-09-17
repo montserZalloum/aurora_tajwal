@@ -98,9 +98,16 @@ describe('gate p5 · payment-file-recall: recall marks the file, holds the instr
       [instructions[0]?.suspense_balance_id],
     )
     expect(suspense[0]?.source).toBe('recall')
+    // PD-379: the recall writes NO settlement_component — the amount resurfaces through the
+    // visible suspense balance, and the فروقات line is a human's P-7 action, never the recall's.
     const { rows: components } = await ownerPool().query<{ n: string }>(
       `SELECT count(*)::text AS n FROM payslip_line WHERE line_type = 'settlement_component'`,
     )
-    expect(components[0]?.n, 'the amount resurfaces as فروقات (spec.md:329)').not.toBe('0')
+    expect(components[0]?.n, 'no money decision nobody made (PD-379)').toBe('0')
+    const { rows: balance } = await ownerPool().query<{ amount: string }>(
+      `SELECT amount::text AS amount FROM suspense_balance WHERE id = $1`,
+      [instructions[0]?.suspense_balance_id],
+    )
+    expect(Number(balance[0]?.amount)).toBeGreaterThan(0)
   })
 })

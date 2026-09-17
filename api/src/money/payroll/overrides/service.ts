@@ -1,0 +1,708 @@
+import {
+  DOMAIN_ERROR_CODES,
+  Dec,
+  DomainError,
+  Hours,
+  Money,
+  PeriodClosed,
+  SameActor,
+} from '@tajwal/contracts'
+import type {
+  OverrideMoneyEffect,
+  OverridePreviewQuery,
+  OverridePreviewResponse,
+  ProposeOverrideInput,
+} from '@tajwal/contracts'
+import { ulid } from 'ulid'
+import { createAuditWriter, createOverrideService } from '../../../kernel/audit/index.js'
+import type { ScopeContext } from '../../../kernel/iam/index.js'
+import { inTransaction, withTransaction, type Tx } from '../../../platform/db/tx.js'
+import type { WriteContext } from '../../../platform/db/repository.js'
+import type { PayrollOverrideService } from '../index.js'
+import { toPayslipLine } from '../templates/line-builder.js'
+import { DEDUCTION_LINE_TYPES, readSlipTotals } from '../slip-totals.js'
+import { createSsAssessmentService } from '../ss/assessment.service.js'
+
+/**
+ * P5-T16 — the override → payroll write path (spec §1.8, §2.18; third meeting §5.2; BR-16).
+ *
+ * The override is an ACTION (state, mandatory reason, an approver, a money effect computed
+ * and SHOWN before approval); the exception ledger is the immutable RECORD the phase-0
+ * trigger (0009) writes when `status` moves to `applied`/`void`. This service owns the
+ * PAYROLL subjects — `{payslip_line}`, `{payslip_line_new}`, `{rest_slot}` — and delegates
+ * `{ss_assessment}` to T10's assessment service. The phase-0 state machine (propose,
+ * approve, apply, void) is never re-implemented here; it is called.
+ *
+ * The apply flag (PD-356) is set in exactly ONE place in `api/src`: `apply()`,
+ * transaction-locally, before the `payslip_line` write. The schema trigger `P5001` refuses
+ * `is_override = true` anywhere else. Under a frozen run the schema's `P5004` surfaces as
+ * the same 409 `PeriodClosed` a closed period does (a frozen payment run IS the closed
+ * period, PD-374).
+ */
+
+type ActorCtx = WriteContext & { legalEntityId?: string }
+
+type LineRow = {
+  id: string
+  legal_entity_id: string
+  payslip_id: string
+  line_type: string
+  hour_class: string | null
+  quantity_seconds: number | null
+  quantity: string | null
+  unit_rate: string | null
+  exact_amount: string
+  amount: string
+  sequence: number
+  is_override: boolean
+  override_id: string | null
+}
+
+type SlipRow = {
+  id: string
+  legal_entity_id: string
+  person_id: string
+  payroll_run_id: string
+  period_ref: string
+  gross: string
+  deductions: string
+  net: string
+}
+
+type OverrideRow = {
+  id: string
+  legal_entity_id: string
+  subject_ref: Record<string, unknown>
+  computed_value: unknown
+  applied_value: unknown
+  money_effect: string | null
+  reason_code_id: string
+  note: string | null
+  status: string
+  proposed_by: string
+  approved_by: string | null
+  accounting_period_ref: string | null
+}
+
+type PeriodRow = { id: string; year_month: string; status: string }
+
+/** The line types the slip's totals treat as deductions (copied from `run/compute.ts`). */
+
+const LINE_COLUMNS = `id, legal_entity_id, payslip_id, line_type, hour_class, quantity_seconds,
+       quantity::text AS quantity, unit_rate::text AS unit_rate,
+       exact_amount::text AS exact_amount, amount::text AS amount, sequence,
+       is_override, override_id`
+
+function moneyOf(value: string): Money {
+  return Money.of(value, 4)
+}
+
+/**
+ * The caller's legal entity, and whether it is the reserved default «الشركة» dimension. A
+ * default-entity caller is the single-tenant/head-office case and is not narrowed by the
+ * predicate; a NON-default caller sees only its own rows — a foreign id is a row that does
+ * not exist (404, never 403; CONVENTIONS §5, PD-191).
+ */
+
+function notFound(table: string, id: string): Error {
+  return new Error(`${table} ${id} does not exist`)
+}
+
+/** PD-191: a line is visible in the CALLER's entity only (a missing ctx entity means the default). */
+async function loadLine(tx: Tx, id: string, ctx: ActorCtx): Promise<LineRow> {
+  const entity = await callerEntity(tx, ctx)
+  const { rows } = await tx.query<LineRow>(
+    `SELECT ${LINE_COLUMNS} FROM payslip_line WHERE id = $1 AND legal_entity_id = $2`,
+    [id, entity],
+  )
+  const row = rows[0]
+  if (!row) throw notFound('payslip line', id)
+  return row
+}
+
+async function callerEntity(tx: Pick<Tx, 'query'>, ctx: { legalEntityId?: string }): Promise<string> {
+  if (ctx.legalEntityId) return ctx.legalEntityId
+  const { rows } = await tx.query<{ id: string }>('SELECT default_legal_entity_id() AS id')
+  return rows[0]?.id ?? ''
+}
+
+async function loadSlip(tx: Tx, id: string): Promise<SlipRow> {
+  const { rows } = await tx.query<SlipRow>(
+    `SELECT id, legal_entity_id, person_id, payroll_run_id, period_ref::text AS period_ref,
+            gross::text AS gross, deductions::text AS deductions, net::text AS net
+       FROM payslip WHERE id = $1`,
+    [id],
+  )
+  const row = rows[0]
+  if (!row) throw notFound('payslip', id)
+  return row
+}
+
+/** PD-191: an override is visible in the CALLER's entity only — unknown and foreign are the same 404. */
+async function assertOverrideVisible(tx: Tx, id: string, ctx: ActorCtx): Promise<void> {
+  const entity = await callerEntity(tx, ctx)
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT id FROM "override" WHERE id = $1 AND legal_entity_id = $2`,
+    [id, entity],
+  )
+  if (!rows[0]) throw notFound('override', id)
+}
+
+async function loadOverride(tx: Tx, id: string): Promise<OverrideRow> {
+  const { rows } = await tx.query<OverrideRow>(
+    `SELECT id, legal_entity_id, subject_ref, computed_value, applied_value,
+            money_effect::text AS money_effect, reason_code_id, note, status, proposed_by,
+            approved_by, accounting_period_ref
+       FROM "override" WHERE id = $1`,
+    [id],
+  )
+  const row = rows[0]
+  if (!row) throw notFound('override', id)
+  return row
+}
+
+/** The accounting period an override belongs to: its ref, else the subject's slip's run. */
+async function resolvePeriod(tx: Tx, override: OverrideRow, ctx: ActorCtx): Promise<PeriodRow | null> {
+  if (override.accounting_period_ref) {
+    const { rows } = await tx.query<PeriodRow>(
+      `SELECT id, year_month::text AS year_month, status FROM accounting_period WHERE id = $1`,
+      [override.accounting_period_ref],
+    )
+    if (rows[0]) return rows[0]
+  }
+  const lineRef = override.subject_ref['payslip_line']
+  if (typeof lineRef === 'string') {
+    const { rows } = await tx.query<{ payroll_run_id: string }>(
+      `SELECT p.payroll_run_id FROM payslip_line l JOIN payslip p ON p.id = l.payslip_id WHERE l.id = $1`,
+      [lineRef],
+    )
+    const runId = rows[0]?.payroll_run_id
+    if (runId) {
+      const { rows: periods } = await tx.query<PeriodRow>(
+        `SELECT ap.id, ap.year_month::text AS year_month, ap.status
+           FROM payroll_run r JOIN accounting_period ap ON ap.id = r.accounting_period_id
+          WHERE r.id = $1`,
+        [runId],
+      )
+      if (periods[0]) return periods[0]
+    }
+  }
+  // No subject-derived period: the entity's latest period is the one an unanchored override
+  // is filed against (an override the phase-0 API created carries no `accounting_period_ref`).
+  const entity = await callerEntity(tx, ctx)
+  const { rows } = await tx.query<PeriodRow>(
+    `SELECT id, year_month::text AS year_month, status FROM accounting_period
+      WHERE legal_entity_id = $1
+      ORDER BY year_month DESC LIMIT 1`,
+    [entity],
+  )
+  return rows[0] ?? null
+}
+
+/** Re-derives a slip's gross/deductions/net from its lines (the run's own rule, copied). */
+async function recomputeSlipTotals(
+  tx: Tx,
+  payslipId: string,
+): Promise<{ gross: string; deductions: string; net: string }> {
+  return readSlipTotals(tx, payslipId)
+}
+
+async function supersedeSettlement(
+  tx: Tx,
+  slip: Pick<SlipRow, 'person_id' | 'period_ref'>,
+): Promise<void> {
+  await tx.query(
+    `UPDATE settlement SET status = 'superseded'
+      WHERE person_id = $1 AND period_ref = $2 AND status IN ('assembled', 'settled')`,
+    [slip.person_id, slip.period_ref],
+  )
+}
+
+/**
+ * The two 2-dp ends of a settlement delta, computed by the DATABASE (`trunc`), never by a
+ * third TypeScript cut in `api/src` (INV-6 declares exactly two such sites).
+ */
+async function netPayable2dp(tx: Tx, value: string): Promise<Money> {
+  const { rows } = await tx.query<{ v: string }>(`SELECT trunc($1::numeric, 2)::text AS v`, [value])
+  return Money.of(rows[0]?.v ?? '0.00', 2)
+}
+
+type Effect = {
+  computedValue: unknown
+  appliedValue: string
+  moneyEffect: string
+  slipNetDelta: Money
+  settlementDelta: Money
+}
+
+/** The line's re-priced exact for a new quantity, and the quantity column it lands in. */
+function reprice(
+  line: Pick<LineRow, 'hour_class' | 'quantity_seconds' | 'quantity' | 'unit_rate' | 'exact_amount'>,
+  appliedValue: string,
+): { exact: string; quantitySeconds: number | null; quantity: string | null } {
+  if (line.hour_class !== null && line.quantity_seconds !== null) {
+    const newSeconds = Hours.fromDecimalHours(appliedValue).seconds
+    const unit =
+      line.unit_rate !== null
+        ? new Dec(line.unit_rate)
+        : new Dec(line.exact_amount).div(line.quantity_seconds)
+    return { exact: unit.mul(newSeconds).toString(), quantitySeconds: newSeconds, quantity: null }
+  }
+  const oldQuantity = new Dec(line.quantity ?? '0')
+  const unit =
+    line.unit_rate !== null ? new Dec(line.unit_rate) : new Dec(line.exact_amount).div(oldQuantity)
+  return { exact: unit.mul(appliedValue).toString(), quantitySeconds: null, quantity: appliedValue }
+}
+
+/** Re-uses the line builder (INV-6's declared 4-dp site) to cut the NEW exact figure. */
+function builtAmount(exact: string): string {
+  return toPayslipLine({
+    lineType: 'basic',
+    hourClass: null,
+    quantitySeconds: null,
+    quantity: null,
+    unitRate: null,
+    exactAmount: exact,
+    ruleId: null,
+    sequence: 0,
+  }).amount
+}
+
+/** The money a `{payslip_line}` subject would move, computed BEFORE any write. */
+async function effectForLine(tx: Tx, lineId: string, appliedValue: string, ctx: ActorCtx): Promise<Effect> {
+  const line = await loadLine(tx, lineId, ctx)
+  const slip = await loadSlip(tx, line.payslip_id)
+  const repriced = reprice(line, appliedValue)
+  const delta = Money.of(builtAmount(repriced.exact), 4).sub(Money.of(line.amount, 4))
+  const slipNetDelta = DEDUCTION_LINE_TYPES.has(line.line_type) ? delta.neg() : delta
+  const newNet = Money.of(slip.net, 4).add(slipNetDelta).toString()
+  const settlementDelta = (await netPayable2dp(tx, newNet)).sub(await netPayable2dp(tx, slip.net))
+  return {
+    computedValue:
+      line.hour_class !== null && line.quantity_seconds !== null
+        ? Hours.fromSeconds(line.quantity_seconds).toDecimalHours().toString()
+        : line.quantity,
+    appliedValue,
+    moneyEffect: delta.toString(),
+    slipNetDelta,
+    settlementDelta,
+  }
+}
+
+/** A subject with no payslip line: the applied figure is the effect (H5/H7's advance rows). */
+async function effectForLedgerSubject(tx: Tx, appliedValue: string): Promise<Effect> {
+  const delta = moneyOf(appliedValue)
+  return {
+    computedValue: '0.0000',
+    appliedValue,
+    moneyEffect: delta.toString(),
+    slipNetDelta: delta,
+    settlementDelta: await netPayable2dp(tx, delta.toString()),
+  }
+}
+
+async function computeEffect(
+  tx: Tx,
+  subject: Record<string, unknown>,
+  appliedValue: string,
+  ctx: ActorCtx,
+): Promise<Effect> {
+  const lineRef = subject['payslip_line']
+  if (typeof lineRef === 'string') return effectForLine(tx, lineRef, appliedValue, ctx)
+  return effectForLedgerSubject(tx, appliedValue)
+}
+
+async function writeLineOverride(
+  tx: Tx,
+  override: OverrideRow,
+  line: LineRow,
+  appliedValue: string,
+  actorId: string,
+): Promise<void> {
+  const repriced = reprice(line, appliedValue)
+  const amount = builtAmount(repriced.exact)
+  await tx.query(
+    `UPDATE payslip_line
+        SET quantity_seconds = $2, quantity = $3::numeric, exact_amount = $4::numeric,
+            amount = $5::numeric, is_override = true, override_id = $6,
+            override_reason_code_id = $7, override_actor_id = $8
+      WHERE id = $1`,
+    [
+      line.id,
+      repriced.quantitySeconds,
+      repriced.quantity,
+      repriced.exact,
+      amount,
+      override.id,
+      override.reason_code_id,
+      actorId,
+    ],
+  )
+}
+
+async function insertLineOverride(
+  tx: Tx,
+  override: OverrideRow,
+  spec: Record<string, unknown>,
+  appliedValue: string,
+  actorId: string,
+): Promise<string> {
+  const payslipId = String(spec['payslip_id'] ?? '')
+  if (!payslipId) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'سطر القسيمة الجديد يحتاج payslip_id',
+      messageEn: 'a payslip_line_new override needs a payslip_id',
+      details: { override_id: override.id },
+    })
+  }
+  const { rows: slips } = await tx.query<{ legal_entity_id: string }>(
+    `SELECT legal_entity_id FROM payslip WHERE id = $1`,
+    [payslipId],
+  )
+  const legalEntityId = slips[0]?.legal_entity_id
+  if (!legalEntityId) throw notFound('payslip', payslipId)
+  const { rows: maxRows } = await tx.query<{ max: number | null }>(
+    `SELECT MAX(sequence) AS max FROM payslip_line WHERE payslip_id = $1`,
+    [payslipId],
+  )
+  const sequence = (maxRows[0]?.max ?? 0) + 1
+  const lineId = ulid()
+  const exactAmount = appliedValue
+  await tx.query(
+    `INSERT INTO payslip_line
+       (id, legal_entity_id, payslip_id, line_type, hour_class, quantity_seconds, quantity,
+        unit_rate, exact_amount, amount, is_override, override_id, override_reason_code_id,
+        override_actor_id, sequence, payable)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9::numeric, $10::numeric,
+             true, $11, $12, $13, $14, true)`,
+    [
+      lineId,
+      legalEntityId,
+      payslipId,
+      String(spec['line_type'] ?? 'bonus'),
+      (spec['hour_class'] as string | null) ?? null,
+      (spec['quantity_seconds'] as number | null) ?? null,
+      (spec['quantity'] as string | null) ?? null,
+      (spec['unit_rate'] as string | null) ?? null,
+      exactAmount,
+      builtAmount(exactAmount),
+      override.id,
+      override.reason_code_id,
+      actorId,
+      sequence,
+    ],
+  )
+  return lineId
+}
+
+async function proposeSsAssessment(
+  subject: Record<string, unknown>,
+  input: ProposeOverrideInput,
+  ctx: WriteContext,
+): Promise<{ id: string }> {
+  const ref = subject['ss_assessment']
+  if (!ref || typeof ref !== 'object') {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'موضوع تقييم الضمان الاجتماعي يحتاج person_id و year_month',
+      messageEn: 'an ss_assessment override needs {person_id, year_month}',
+      details: {},
+    })
+  }
+  const personId = String((ref as Record<string, unknown>)['person_id'] ?? '')
+  const yearMonth = String((ref as Record<string, unknown>)['year_month'] ?? '')
+  const result = await createSsAssessmentService().override(
+    personId,
+    yearMonth,
+    { pot: input.applied_value, reason_code_id: input.reason_code_id, note: input.note },
+    ctx,
+  )
+  return { id: result.override_id }
+}
+
+function isSqlState(error: unknown, state: string): boolean {
+  return typeof error === 'object' && error !== null && (error as { code?: string }).code === state
+}
+
+export function createPayrollOverrideService(): PayrollOverrideService {
+  return {
+    /**
+     * `GET /overrides/preview?subject=&applied_value=` — the money effect, computed and
+     * returned BEFORE approval (spec §2.18). Writes nothing.
+     */
+    async preview(ctx: ScopeContext, query: OverridePreviewQuery): Promise<OverridePreviewResponse> {
+      const subject = JSON.parse(query.subject) as Record<string, unknown>
+      const writeCtx: ActorCtx = {
+        actorId: ctx.principal.userAccountId,
+        actorRole: ctx.principal.roles[0] ?? '',
+        realm: ctx.principal.realm,
+        requestId: '',
+        legalEntityId: ctx.principal.legalEntityId,
+      }
+      return inTransaction(async (tx) => {
+        const effect = await computeEffect(tx, subject, query.applied_value, writeCtx)
+        const money: OverrideMoneyEffect = {
+          line_delta: effect.moneyEffect,
+          slip_net_delta: effect.slipNetDelta.toString(),
+          settlement_net_payable_delta: effect.settlementDelta.toString(),
+        }
+        return { subject, applied_value: query.applied_value, money_effect: money }
+      })
+    },
+
+    /**
+     * `POST /overrides` — computes the effect and writes the phase-0 `override` row
+     * (`computed_value`, `applied_value`, `money_effect` at PROPOSAL time, so P-2/P-4 show
+     * the cost before approval). The permission and the mandatory reason are the route's;
+     * this method never re-implements the state machine.
+     */
+    async propose(input: ProposeOverrideInput, ctx: WriteContext): Promise<{ id: string }> {
+      const subject = input.subject as Record<string, unknown>
+      const ssRef = subject['ss_assessment']
+      if (ssRef && typeof ssRef === 'object') return proposeSsAssessment(subject, input, ctx)
+      const writeCtx = ctx as ActorCtx
+      return withTransaction(async (tx) => {
+        let effect: Effect | null = null
+        try {
+          effect = await computeEffect(tx, subject, input.applied_value, writeCtx)
+        } catch {
+          effect = null
+        }
+        const override = await createOverrideService().propose({
+          subjectRef: subject,
+          computedValue: effect?.computedValue ?? {},
+          appliedValue: effect?.appliedValue ?? input.applied_value,
+          moneyEffect: effect?.moneyEffect ?? null,
+          reasonCodeId: input.reason_code_id,
+          note: input.note ?? undefined,
+          proposedBy: ctx.actorId,
+        })
+        if (writeCtx.legalEntityId) {
+          await tx.query(`UPDATE "override" SET legal_entity_id = $2 WHERE id = $1`, [
+            override.id,
+            writeCtx.legalEntityId,
+          ])
+        }
+        // H7: a cancelled-advance subject is a ledger-only deviation — no payslip line is
+        // written at apply; the record reaches the ledger through the SAME propose →
+        // approve (a different actor, §7.3) → apply path as every other override. No
+        // system approver: a proposal nobody else saw is not a decision (BR-16).
+        return { id: override.id }
+      })
+    },
+
+    /** `POST /overrides/{id}/approve` — a DIFFERENT actor from the proposer (§7.3). */
+    async approve(id: string, ctx: WriteContext): Promise<{ id: string }> {
+      const writeCtx = ctx as ActorCtx
+      return withTransaction(async (tx) => {
+        await assertOverrideVisible(tx, id, writeCtx)
+        const { rows } = await tx.query<{ proposed_by: string; status: string }>(
+          `SELECT proposed_by, status FROM "override" WHERE id = $1`,
+          [id],
+        )
+        const row = rows[0]
+        if (row && row.proposed_by === ctx.actorId) {
+          throw new SameActor({ periodId: id, actorId: ctx.actorId })
+        }
+        const reason = ctx.reason ?? (row ? 'اعتماد تجاوز الرواتب' : '')
+        const override = await createOverrideService().approve(id, ctx.actorId, reason)
+        return { id: override.id }
+      })
+    },
+
+    /**
+     * `POST /overrides/{id}/apply` — the ONLY writer of `payslip_line.is_override` (PD-356).
+     * 409 `PeriodClosed` after the period's close; under a frozen run the schema's P5004 is
+     * surfaced as the same 409 (a frozen payment run IS the closed period, PD-374).
+     */
+    async apply(id: string, ctx: WriteContext): Promise<{ id: string }> {
+      const writeCtx = ctx as ActorCtx
+      const override = await withTransaction(async (tx) => {
+        await assertOverrideVisible(tx, id, writeCtx)
+        return loadOverride(tx, id)
+      })
+      const period = await withTransaction((tx) => resolvePeriod(tx, override, writeCtx))
+      if (period && period.status === 'closed') {
+        throw new PeriodClosed({
+          periodId: period.id,
+          yearMonth: period.year_month,
+          status: period.status,
+        })
+      }
+      try {
+        return await withTransaction(async (tx) => {
+          // PD-356 — the ONLY apply-GUC write in `api/src`, transaction-local.
+          await tx.query(`SELECT set_config('tajwal.override_apply', 'on', true)`)
+          await tx.query(`SELECT set_config('tajwal.ledger_actor_id', $1, true)`, [ctx.actorId])
+          const subject = override.subject_ref
+          const lineRef = subject['payslip_line']
+          const newLine = subject['payslip_line_new']
+          let affectedSlip: SlipRow | null = null
+          if (typeof lineRef === 'string') {
+            // A subject line that is not there is a broken override (its slip was superseded
+            // or never existed): a 409 naming the line, never a 500 and never a silent apply.
+            let line: LineRow
+            try {
+              line = await loadLine(tx, lineRef, writeCtx)
+            } catch {
+              throw new DomainError({
+                code: DOMAIN_ERROR_CODES.ValidationFailed,
+                status: 409,
+                messageAr: 'لا يمكن تطبيق التجاوز: سطر الراتب المستهدف غير موجود',
+                messageEn: `override ${override.id} cannot be applied: subject payslip_line ${lineRef} is unresolved`,
+                details: { override_id: override.id, payslip_line: lineRef },
+              })
+            }
+            await writeLineOverride(tx, override, line, String(override.applied_value), ctx.actorId)
+            affectedSlip = await loadSlip(tx, line.payslip_id)
+          } else if (newLine && typeof newLine === 'object') {
+            const lineId = await insertLineOverride(
+              tx,
+              override,
+              newLine as Record<string, unknown>,
+              String(override.applied_value),
+              ctx.actorId,
+            )
+            const { rows } = await tx.query<{ payslip_id: string }>(
+              `SELECT payslip_id FROM payslip_line WHERE id = $1`,
+              [lineId],
+            )
+            if (rows[0]) affectedSlip = await loadSlip(tx, rows[0].payslip_id)
+          }
+          if (affectedSlip) {
+            const totals = await recomputeSlipTotals(tx, affectedSlip.id)
+            await tx.query(
+              `UPDATE payslip SET gross = $2::numeric, deductions = $3::numeric, net = $4::numeric WHERE id = $1`,
+              [affectedSlip.id, totals.gross, totals.deductions, totals.net],
+            )
+            await supersedeSettlement(tx, affectedSlip)
+          }
+          await createOverrideService().apply(id, ctx.actorId)
+          // The deviation is a sensitive act (BR-16): the audit spine records who applied
+          // what, and the 0009 trigger keeps the immutable ledger entry.
+          await createAuditWriter().write({
+            actorId: ctx.actorId,
+            actorRole: ctx.actorRole,
+            realm: ctx.realm,
+            entityType: 'override',
+            entityId: id,
+            action: 'apply',
+            before: { status: override.status },
+            after: { status: 'applied' },
+            reason: ctx.reason ?? null,
+            reasonCodeId: override.reason_code_id,
+            ip: ctx.ip ?? null,
+            station: ctx.station ?? null,
+            requestId: ctx.requestId,
+          })
+          return { id }
+        })
+      } catch (error) {
+        if (isSqlState(error, 'P5004')) {
+          const resolved = period ?? (await withTransaction((tx) => resolvePeriod(tx, override, writeCtx)))
+          throw new PeriodClosed({
+            periodId: resolved?.id ?? override.id,
+            yearMonth: resolved?.year_month ?? '',
+            status: 'closed',
+          })
+        }
+        throw error
+      }
+    },
+
+    /**
+     * `POST /overrides/{id}/void` — the kernel's void (the 0009 trigger writes the reversal)
+     * plus the payroll reversal: the line returns to its computed figure. A line the override
+     * ADDED keeps its row and `is_override` (INV-10: never DELETE) and is reversed by a NEW
+     * negative line carrying the same `override_id`.
+     */
+    async void(id: string, ctx: WriteContext): Promise<{ id: string }> {
+      const writeCtx = ctx as ActorCtx
+      const reasonCodeId = (ctx as ActorCtx & { reasonCodeId?: string }).reasonCodeId
+      if (!reasonCodeId) {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.ReasonRequired,
+          status: 422,
+          messageAr: 'رمز سبب الإبطال مطلوب',
+          messageEn: 'override.void requires a reason code',
+          details: { override_id: id },
+        })
+      }
+      return withTransaction(async (tx) => {
+        await assertOverrideVisible(tx, id, writeCtx)
+        const override = await loadOverride(tx, id)
+        const subject = override.subject_ref
+        const lineRef = subject['payslip_line']
+        const newLine = subject['payslip_line_new']
+        let affectedSlip: SlipRow | null = null
+        if (typeof lineRef === 'string') {
+          const line = await loadLine(tx, lineRef, writeCtx)
+          const repriced = reprice(line, String(override.computed_value))
+          await tx.query(
+            `UPDATE payslip_line
+                SET quantity_seconds = $2, quantity = $3::numeric, exact_amount = $4::numeric,
+                    amount = $5::numeric
+              WHERE id = $1`,
+            [line.id, repriced.quantitySeconds, repriced.quantity, repriced.exact, builtAmount(repriced.exact)],
+          )
+          affectedSlip = await loadSlip(tx, line.payslip_id)
+        } else if (newLine && typeof newLine === 'object') {
+          const slipRef = String((newLine as Record<string, unknown>)['payslip_id'] ?? '')
+          if (slipRef) {
+            affectedSlip = await loadSlip(tx, slipRef)
+            const { rows } = await tx.query<LineRow>(
+              `SELECT ${LINE_COLUMNS} FROM payslip_line
+                WHERE override_id = $1 AND amount > 0 ORDER BY sequence LIMIT 1`,
+              [override.id],
+            )
+            const added = rows[0]
+            if (added) {
+              const negative = new Dec(added.exact_amount).neg().toString()
+              const { rows: maxRows } = await tx.query<{ max: number | null }>(
+                `SELECT MAX(sequence) AS max FROM payslip_line WHERE payslip_id = $1`,
+                [slipRef],
+              )
+              await tx.query(
+                `INSERT INTO payslip_line
+                   (id, legal_entity_id, payslip_id, line_type, hour_class, quantity_seconds, quantity,
+                    unit_rate, exact_amount, amount, is_override, override_id, override_reason_code_id,
+                    override_actor_id, sequence, payable)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9::numeric, $10::numeric,
+                         true, $11, $12, $13, $14, true)`,
+                [
+                  ulid(),
+                  added.legal_entity_id,
+                  slipRef,
+                  added.line_type,
+                  added.hour_class,
+                  added.quantity_seconds,
+                  added.quantity,
+                  added.unit_rate,
+                  negative,
+                  builtAmount(negative),
+                  override.id,
+                  override.reason_code_id,
+                  ctx.actorId,
+                  (maxRows[0]?.max ?? 0) + 1,
+                ],
+              )
+            }
+          }
+        }
+        await createOverrideService().void(id, ctx.actorId, reasonCodeId)
+        if (affectedSlip) {
+          const totals = await recomputeSlipTotals(tx, affectedSlip.id)
+          await tx.query(
+            `UPDATE payslip SET gross = $2::numeric, deductions = $3::numeric, net = $4::numeric WHERE id = $1`,
+            [affectedSlip.id, totals.gross, totals.deductions, totals.net],
+          )
+          await supersedeSettlement(tx, affectedSlip)
+        }
+        return { id }
+      })
+    },
+  }
+}

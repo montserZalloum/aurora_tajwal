@@ -3,11 +3,13 @@ import type { WriteContext } from '../../src/platform/db/repository.js'
 import {
   createDuplicateDetector,
   createInternalTransferService,
+  createPayrollRunService,
 } from '../../src/money/payroll/index.js'
 import { ownerPool } from '../setup.js'
 import { seedOrgFixture } from '../fixtures/p1/index.js'
 import {
   P5_PERIOD_MAY,
+  seedAccountingPeriodFixture,
   seedInternalTransferFixture,
   seedPayrollMonthFixture,
   seedPayrollRuleLayer,
@@ -59,7 +61,12 @@ const CTX: WriteContext = {
 /** The one day both contracts worked — the same hours on two records. */
 const SHARED_DAY = 14
 
-async function seedTwoContractsOneDay(): Promise<{ firstContractId: string; personId: string }> {
+async function seedTwoContractsOneDay(): Promise<{
+  firstContractId: string
+  personId: string
+  firstDepartmentId: string
+  secondDepartmentId: string
+}> {
   await seedPayrollRuleLayer()
   const first = await seedPayrollMonthFixture({
     period: P5_PERIOD_MAY,
@@ -73,7 +80,7 @@ async function seedTwoContractsOneDay(): Promise<{ firstContractId: string; pers
   // cross-statement shape. `seedOrgFixture({n: 2})` keeps the two posts from colliding
   // on `employment_contract_no_same_post_overlap` (a fixture error, not a red).
   const secondOrg = await seedOrgFixture({ n: 2 })
-  await seedPayrollMonthFixture({
+  const second = await seedPayrollMonthFixture({
     period: P5_PERIOD_MAY,
     attendanceType: 'شهري',
     payRateKind: 'monthly',
@@ -83,7 +90,18 @@ async function seedTwoContractsOneDay(): Promise<{ firstContractId: string; pers
     personId: first.person.id,
     org: secondOrg,
   })
-  return { firstContractId: first.contract.id, personId: first.person.id }
+  return {
+    firstContractId: first.contract.id,
+    personId: first.person.id,
+    firstDepartmentId: first.department.id,
+    secondDepartmentId: second.department.id,
+  }
+}
+
+/** Runs one department's May period so its slip exists (a transfer applies against SLIPS, PD-398). */
+async function runDepartment(departmentId: string): Promise<void> {
+  const period = await seedAccountingPeriodFixture({ departmentId, yearMonth: P5_PERIOD_MAY })
+  await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, CTX)
 }
 
 describe('INV-4 · the cross-record detector (detective by design)', () => {
@@ -103,25 +121,26 @@ describe('INV-4 · the cross-record detector (detective by design)', () => {
     expect(items.map((row) => row.kind)).toContain('cross_statement_duplicate')
   })
 
-  it('opens NONE once the same hours are moved by an applied internal_transfer (RED: P5-T14 owes InternalTransferService)', async () => {
-    const { personId } = await seedTwoContractsOneDay()
+  it('opens NONE once the same hours are moved by an applied internal_transfer', async () => {
+    const { personId, firstDepartmentId, secondDepartmentId } = await seedTwoContractsOneDay()
+    // Both departments' Mays have run: the same record-hours sit on two payable lines.
+    await runDepartment(firstDepartmentId)
+    await runDepartment(secondDepartmentId)
 
-    // The negative control's reachability: a DRAFT transfer exists over the same
-    // person, so the only thing that can keep the duplicate out is the detector
-    // consulting `internal_transfer`.
+    // The negative control's reachability: a DRAFT transfer over the same person
+    // explains nothing — only an APPLIED one does (spec §2.20, PD-398).
     const transfer = await seedInternalTransferFixture({
       personId,
       kind: 'نقل_department_hours',
-      fromRef: { period: P5_PERIOD_MAY, direction: 'from' },
-      toRef: { period: P5_PERIOD_MAY, direction: 'to' },
+      fromRef: { department_id: firstDepartmentId, period: P5_PERIOD_MAY, person_id: personId },
+      toRef: { department_id: secondDepartmentId, period: P5_PERIOD_MAY, person_id: personId },
       hoursSeconds: 8 * 3600,
       reason: 'نقل ٨ ساعات بين كشفين لنفس الشخص',
     })
+    const before = await createDuplicateDetector().detect({ periodRef: P5_PERIOD_MAY }, CTX)
+    expect(before.queueItemIds.length, 'a draft transfer is not yet a move').toBeGreaterThan(0)
 
-    // RED HERE: `createInternalTransferService()` throws
-    // `InternalTransferService is not implemented yet — P5-T14 owes it`.
-    const transferService = createInternalTransferService()
-    await transferService.apply(transfer.id, CTX)
+    await createInternalTransferService().apply(transfer.id, CTX)
 
     const detector = createDuplicateDetector()
     const { queueItemIds } = await detector.detect({ periodRef: P5_PERIOD_MAY }, CTX)

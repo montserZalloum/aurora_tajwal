@@ -66,6 +66,16 @@ describe('H7 · a cancelled advance (−100 for سعيد جمعة) is a reasoned
       CTX,
     )
     expect(proposed.id, 'the proposal exists before approval (spec.md:616)').toBeTruthy()
+    const before = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM exception_ledger_entry WHERE subject_ref->>'advance_id' = $1`,
+      [id],
+    )
+    expect(before.rows[0]?.n, 'a proposal alone reaches no ledger (BR-16: approve, then apply)').toBe('0')
+
+    // A DIFFERENT actor approves (§7.3), then the apply is what the 0009 trigger records.
+    const overrides = createPayrollOverrideService()
+    await overrides.approve(proposed.id, { ...CTX, actorId: 'p5-h7-approver' })
+    await overrides.apply(proposed.id, CTX)
 
     const { rows } = await ownerPool().query<{ n: string }>(
       `SELECT count(*)::text AS n FROM exception_ledger_entry WHERE subject_ref->>'advance_id' = $1`,

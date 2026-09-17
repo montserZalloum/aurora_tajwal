@@ -10,6 +10,7 @@ import {
   settlementOf,
 } from '../../fixtures/p5/index.js'
 import { createPayrollRunService } from '../../../src/money/payroll/index.js'
+import { createSettlementService } from '../../../src/money/disbursement/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { ownerPool } from '../../setup.js'
 
@@ -77,6 +78,9 @@ describe('E1 · Waleed, monthly 600 — the §4.5 golden', () => {
       // way — the companion gate spec `rest-weighted-may-2026.spec.ts` proves the same
       // amount for an absence in the 2-day stub week.
       workedDays: MAY_WORK_DAYS_SAT_THU.filter((day) => day !== 5),
+      // PRD §4.5's golden carries no SS line: وليد is the basic-only witness (PD-395 makes
+      // the fixture's default an enrolled person, so the case says otherwise).
+      ssEnrolled: false,
     })
     const period = await seedAccountingPeriodFixture({
       departmentId: month.department.id,
@@ -100,6 +104,13 @@ describe('E1 · Waleed, monthly 600 — the §4.5 golden', () => {
     const basic = lines.find((line) => line.line_type === 'basic')
     expect(basic?.amount, 'PRD:1125-1127').toBe('576.9230')
 
+    // The settlement is a P-9 action after the run (BR-19: «only disbursement waits»):
+    // assemble the person's slips, then settle — INV-6's second and last site.
+    const assembled = await createSettlementService().assemble(
+      { period: P5_PERIOD_MAY, person_id: month.person.id },
+      CTX,
+    )
+    await createSettlementService().settle(assembled.settlement.id, CTX)
     const settlement = await settlementOf(month.person.id, P5_PERIOD_MAY)
     expect(settlement?.net_payable, 'PRD:1128, BR-13 — trunc(net, 2)').toBe('576.92')
   })

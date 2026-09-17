@@ -1,6 +1,7 @@
 import { ulid } from 'ulid'
 import { DOMAIN_ERROR_CODES, Dec, DomainError, PeriodClosed, type ResolutionTraceStep } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
+import { rederiveSlipTotals } from '../slip-totals.js'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import { createTraceStore } from '../../../kernel/rules/index.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
@@ -39,18 +40,6 @@ import type { SettlementComponentService } from '../index.js'
 export type SettlementComponentWriteContext = WriteContext & { legalEntityId?: string }
 
 /** The categories whose lines DEDUCT from the slip's gross (everything else earns). */
-const DEDUCTION_LINE_TYPES: ReadonlySet<string> = new Set([
-  'advance_repayment',
-  'penalty',
-  'ss_employee',
-  'income_tax',
-  'eos_accrual',
-  'difference_negative',
-  'transfer_out',
-])
-
-/** Display-only lines that move no money (`ss_employer_display`). */
-const DISPLAY_LINE_TYPES: ReadonlySet<string> = new Set(['ss_employer_display'])
 
 function validationError(message: string, details: Record<string, unknown>): DomainError {
   return new DomainError({
@@ -207,40 +196,9 @@ async function recordComponentTrace(
 }
 
 /** Re-derives the slip's totals from its payable lines (T13 re-assembles the settlement). */
+/** PD-397: the slip's totals under the ONE shared rule (`slip-totals.ts`). */
 async function rederiveTotals(q: Tx, payslipId: string): Promise<void> {
-  const { rows } = await q.query<{
-    line_type: string
-    amount: string
-    sign: number | null
-  }>(
-    `SELECT l.line_type, l.amount::text AS amount, c.sign
-       FROM payslip_line l
-       LEFT JOIN settlement_category c ON c.id = l.settlement_category_id
-      WHERE l.payslip_id = $1 AND l.payable = true`,
-    [payslipId],
-  )
-  let gross = new Dec(0)
-  let deductions = new Dec(0)
-  for (const row of rows) {
-    const amount = new Dec(row.amount)
-    if (row.line_type === 'settlement_component') {
-      if (row.sign !== null && row.sign < 0) deductions = deductions.add(amount.abs())
-      else gross = gross.add(amount)
-      continue
-    }
-    if (DISPLAY_LINE_TYPES.has(row.line_type)) continue
-    if (DEDUCTION_LINE_TYPES.has(row.line_type)) {
-      deductions = deductions.add(amount.abs())
-      continue
-    }
-    gross = gross.add(amount)
-  }
-  const net = gross.sub(deductions)
-  await q.query(
-    `UPDATE payslip SET gross = $2::numeric, deductions = $3::numeric, net = $4::numeric
-      WHERE id = $1`,
-    [payslipId, gross.toString(), deductions.toString(), net.toString()],
-  )
+  await rederiveSlipTotals(q, payslipId)
 }
 
 /** A settled/assembled settlement is superseded so T13 re-assembles (never a delete). */

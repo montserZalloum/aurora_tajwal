@@ -6,8 +6,11 @@ import {
   seedAccountingPeriodFixture,
   seedPayrollRunFixture,
   seedPayrollRuleLayer,
+  seedPayrollMonthFixture,
 } from '../../fixtures/p5/index.js'
-import { createPayrollOverrideService } from '../../../src/money/payroll/index.js'
+import { createPayrollOverrideService, createPayrollRunService } from '../../../src/money/payroll/index.js'
+import { seedReasonCode } from '../../fixtures/p0/index.js'
+import { ownerPool } from '../../setup.js'
 import {
   createTestApp,
   seedSecondLegalEntity,
@@ -98,20 +101,52 @@ describe('p5 gate · the version diff and its closed reason vocabulary', () => {
     expect(foreignResponse.status, 'a foreign-entity run is a row that does not exist').toBe(404)
   })
 
-  it('applies the ONE override between the two runs through the override service (RED: P5-T16 owes it)', async () => {
-    // RED HERE: `createPayrollOverrideService()` throws
-    // `PayrollOverrideService is not implemented yet — P5-T16 owes it`.
+  it('applies the ONE override between the two runs through the override service, and the diff names it', async () => {
+    await seedPayrollRuleLayer()
+    const month = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      hoursPerDay: 8,
+      restWeekdays: [5],
+    })
+    const period = await seedAccountingPeriodFixture({
+      departmentId: month.department.id,
+      yearMonth: P5_PERIOD_MAY,
+    })
+    const ctx = {
+      actorId: 'p5-diff',
+      actorRole: 'payroll_accountant',
+      realm: 'staff' as const,
+      requestId: 'p5-diff-reasons',
+      reason: ACTIVATION_REASON,
+    }
+    // Run A prices the month; the ONE override lands on its basic line (208 h ⇒ 210 h).
+    const runA = await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'audit' }, ctx)
+    const { rows: lines } = await ownerPool().query<{ id: string }>(
+      `SELECT l.id FROM payslip_line l JOIN payslip p ON p.id = l.payslip_id
+        WHERE p.payroll_run_id = $1 AND p.person_id = $2 AND l.line_type = 'basic'`,
+      [runA.run_id, month.person.id],
+    )
+    const reasonCodeId = await seedReasonCode({ domain: 'payroll', code: 'DIFFOVR' })
     const overrides = createPayrollOverrideService()
     const proposed = await overrides.propose(
-      { subject: { payslip_line: 'P5-DIFF-LINE' }, applied_value: '210.0000', reason_code_id: 'P5-DIFF-REASON', note: null },
-      {
-        actorId: 'p5-diff',
-        actorRole: 'payroll_accountant',
-        realm: 'staff',
-        requestId: 'p5-diff-reasons',
-        reason: ACTIVATION_REASON,
-      },
+      { subject: { payslip_line: lines[0]!.id }, applied_value: '210.0000', reason_code_id: reasonCodeId, note: null },
+      ctx,
     )
     expect(proposed.id).toBeTruthy()
+    await overrides.approve(proposed.id, { ...ctx, actorId: 'p5-diff-approver' })
+    await overrides.apply(proposed.id, ctx)
+
+    // Run B re-prices from the inputs (audit v2): its basic line carries no override.
+    const runB = await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'audit' }, ctx)
+    const { agent } = await app.asStaff()
+    const response = await agent.get(`/api/payroll/runs/${runA.run_id}/diff/${runB.run_id}`)
+    expect(response.status, response.text).toBe(200)
+    const diff = payrollRunDiffResponseSchema.parse(response.body)
+    const overrideRows = diff.rows.filter((row) => row.reason === 'override')
+    expect(overrideRows.length, 'the basic line differs because of the override').toBeGreaterThan(0)
+    expect(overrideRows[0]?.reason_ref.override_id, 'the reason names the override').toBe(proposed.id)
   })
 })

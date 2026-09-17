@@ -1,0 +1,186 @@
+import {
+  Body,
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+} from '@nestjs/common'
+import {
+  createPaymentFileSchema,
+  createSettlementInputSchema,
+  heldPaymentsQuerySchema,
+  holdPaymentInstructionSchema,
+  putPaymentChannelDataSchema,
+  recallPaymentFileSchema,
+  type CreatePaymentFileInput,
+  type CreatePaymentFileResponse,
+  type CreateSettlementInput,
+  type HeldPaymentsQuery,
+  type HeldPaymentsResponse,
+  type HoldPaymentInstructionInput,
+  type PaymentFileResponse,
+  type PaymentInstructionRow,
+  type PutPaymentChannelDataInput,
+  type RecallPaymentFileInput,
+  type SettleSettlementResponse,
+  type SettlementResponse,
+} from '@tajwal/contracts'
+import type { HttpRequest } from '../../platform/http/http-request.js'
+import { RequirePermission } from '../../platform/http/permission.guard.js'
+import { requestScope } from '../../platform/http/session.guard.js'
+import { zodBody } from '../../platform/http/validation.pipe.js'
+import type { WriteContext } from '../../platform/db/repository.js'
+import {
+  createPaymentFileService,
+  createPaymentInstructionService,
+  createSettlementService,
+  createSuspenseBalanceService,
+} from './index.js'
+
+/**
+ * P5-T13 — the disbursement HTTP surface (spec §4, §2.16).
+ *
+ * Every route addresses an entity-scoped row by id and is therefore `scoped()`: a row in
+ * another legal entity is the SAME does-not-exist a missing id is (never a 403). The write
+ * routes carry `Idempotency-Key` through the platform interceptor like every mutating route.
+ */
+@Controller()
+export class DisbursementController {
+  @RequirePermission('payroll.settlement.assemble')
+  @Post('settlements')
+  async assemble(
+    @Body(zodBody(createSettlementInputSchema)) body: CreateSettlementInput,
+    @Req() request: HttpRequest,
+  ): Promise<SettlementResponse> {
+    return notFound(() => createSettlementService().assemble(body, writeContextFor(request)))
+  }
+
+  @RequirePermission('payroll.settlement.read')
+  @Get('settlements/:settlementId')
+  async get(
+    @Param('settlementId') settlementId: string,
+    @Req() request: HttpRequest,
+  ): Promise<SettlementResponse> {
+    return notFound(() => createSettlementService().get(requestScope(request), settlementId))
+  }
+
+  @RequirePermission('payroll.settlement.settle')
+  @Post('settlements/:settlementId/settle')
+  async settle(
+    @Param('settlementId') settlementId: string,
+    @Req() request: HttpRequest,
+  ): Promise<SettleSettlementResponse> {
+    return notFound(() =>
+      createSettlementService().settle(settlementId, writeContextFor(request)),
+    )
+  }
+
+  @RequirePermission('disbursement.file.generate')
+  @Post('payments/files')
+  async generate(
+    @Body(zodBody(createPaymentFileSchema)) body: CreatePaymentFileInput,
+    @Req() request: HttpRequest,
+  ): Promise<CreatePaymentFileResponse> {
+    return createPaymentFileService().generate(body, writeContextFor(request))
+  }
+
+  @RequirePermission('disbursement.file.generate')
+  @Get('payments/files/:fileId/export')
+  async export(
+    @Param('fileId') fileId: string,
+    @Req() request: HttpRequest,
+  ): Promise<{ storageKey: string; sha256: string }> {
+    return notFound(() => createPaymentFileService().export(fileId, requestScope(request)))
+  }
+
+  @RequirePermission('disbursement.file.transmit')
+  @Post('payments/files/:fileId/transmit')
+  async transmit(
+    @Param('fileId') fileId: string,
+    @Req() request: HttpRequest,
+  ): Promise<PaymentFileResponse> {
+    return notFound(() => createPaymentFileService().transmit(fileId, writeContextFor(request)))
+  }
+
+  @RequirePermission('disbursement.file.recall')
+  @Post('payments/files/:fileId/recall')
+  async recall(
+    @Param('fileId') fileId: string,
+    @Body(zodBody(recallPaymentFileSchema)) body: RecallPaymentFileInput,
+    @Req() request: HttpRequest,
+  ): Promise<PaymentFileResponse> {
+    return notFound(() => createPaymentFileService().recall(fileId, body, writeContextFor(request)))
+  }
+
+  @RequirePermission('disbursement.instruction.hold')
+  @Post('payments/:instructionId/hold')
+  async hold(
+    @Param('instructionId') instructionId: string,
+    @Body(zodBody(holdPaymentInstructionSchema)) body: HoldPaymentInstructionInput,
+    @Req() request: HttpRequest,
+  ): Promise<PaymentInstructionRow> {
+    return notFound(() =>
+      createPaymentInstructionService().hold(instructionId, body, writeContextFor(request)),
+    )
+  }
+
+  @RequirePermission('disbursement.instruction.release')
+  @Post('payments/:instructionId/release')
+  async release(
+    @Param('instructionId') instructionId: string,
+    @Req() request: HttpRequest,
+  ): Promise<PaymentInstructionRow> {
+    return notFound(() =>
+      createPaymentInstructionService().release(instructionId, writeContextFor(request)),
+    )
+  }
+
+  @RequirePermission('disbursement.channel_data.write')
+  @Put('payments/:instructionId/channel-data')
+  async setChannelData(
+    @Param('instructionId') instructionId: string,
+    @Body(zodBody(putPaymentChannelDataSchema)) body: PutPaymentChannelDataInput,
+    @Req() request: HttpRequest,
+  ): Promise<PaymentInstructionRow> {
+    return notFound(() =>
+      createPaymentInstructionService().setChannelData(instructionId, body, writeContextFor(request)),
+    )
+  }
+
+  @RequirePermission('disbursement.instruction.read')
+  @Get('payments/held')
+  async held(
+    @Query(zodBody(heldPaymentsQuerySchema)) query: HeldPaymentsQuery,
+    @Req() request: HttpRequest,
+  ): Promise<HeldPaymentsResponse> {
+    return createSuspenseBalanceService().held(requestScope(request), query)
+  }
+}
+
+/** A foreign-entity or missing id is a 404 in the envelope, never a 403. */
+async function notFound<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work()
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('does not exist')) {
+      throw new NotFoundException(error.message)
+    }
+    throw error
+  }
+}
+
+function writeContextFor(request: HttpRequest): WriteContext & { legalEntityId: string } {
+  const scope = requestScope(request)
+  return {
+    actorId: scope.principal.userAccountId,
+    actorRole: scope.principal.roles[0] ?? '',
+    realm: scope.principal.realm,
+    requestId: request.requestId,
+    ip: request.ip,
+    legalEntityId: scope.principal.legalEntityId,
+  }
+}

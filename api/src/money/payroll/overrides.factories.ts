@@ -1,19 +1,17 @@
 import type { PayrollOverrideService } from './index.js'
-import { owedBy } from './not-implemented.js'
+import { createPayrollOverrideService as createService } from './overrides/service.js'
 
 /**
- * P5-T16 owes this file — override → payroll write path (spec §2.18; third meeting §5.2,
- * BR-16; tasks.md T16).
+ * P5-T16 — the override → payroll write path (spec §2.18; third meeting §5.2, BR-16).
  *
  * `is_override` may be set ONLY by the apply path (migration 0504's trigger, SQLSTATE
- * P5001); apply is blocked with 409 `PeriodClosed` after close. The phase-0
- * `OverrideController` (`kernel/audit/override.controller.ts`) keeps the KERNEL's own
- * `GET /overrides` read; T16's paths are the rest.
+ * P5001); apply is blocked with 409 `PeriodClosed` after close (and by the frozen-run rail
+ * 0514's P5004). The phase-0 `OverrideController` keeps the KERNEL's own `GET /overrides`
+ * read; this service owns the payroll writes.
  *
- * Routes `PayrollOverrideModule` will register: `GET /overrides/preview?subject=&applied_value=`,
+ * Routes `PayrollOverrideModule` registers: `GET /overrides/preview?subject=&applied_value=`,
  * `POST /overrides`, `POST /overrides/{id}/approve`, `…/apply`, `…/void`.
  */
-
 export function createPayrollOverrideService(): PayrollOverrideService {
-  return owedBy('PayrollOverrideService', 'P5-T16')
+  return createService()
 }

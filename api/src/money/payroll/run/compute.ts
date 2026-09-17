@@ -36,6 +36,7 @@ import type {
   PersonLevelPassInput,
 } from '../index.js'
 import { readPayrollInputs, type PayrollInputs } from './inputs.js'
+import { readSlipTotals, slipTotalsOf } from '../slip-totals.js'
 
 /**
  * P5-T05 — `computeRun` (spec §2.1; PD-363/PD-376): iterate the live contracts in batches
@@ -59,18 +60,6 @@ import { readPayrollInputs, type PayrollInputs } from './inputs.js'
 
 const BATCH_SIZE = 50
 
-const DEDUCTION_LINE_TYPES = new Set([
-  'advance_repayment',
-  'penalty',
-  'ss_employee',
-  'income_tax',
-  'eos_accrual',
-  'difference_negative',
-  'transfer_out',
-])
-
-/** Display-only lines: on the slip, never in gross, deductions or net (spec §2.9). */
-const DISPLAY_LINE_TYPES = new Set(['ss_employer_display'])
 
 /**
  * PD-389: the taxable base when no `taxable_base_definition` governs the period — spec
@@ -131,17 +120,9 @@ function moneyOf(value: string): Money {
 }
 
 function sums(lines: readonly PayslipLine[]): { gross: Money; deductions: Money; net: Money } {
-  const earnings: Money[] = []
-  const deductionAmounts: Money[] = []
-  for (const line of lines) {
-    if (DISPLAY_LINE_TYPES.has(line.lineType)) continue
-    const amount = moneyOf(line.amount)
-    if (DEDUCTION_LINE_TYPES.has(line.lineType)) deductionAmounts.push(amount)
-    else earnings.push(amount)
-  }
-  const gross = Money.sum(earnings, 4)
-  const deductions = Money.sum(deductionAmounts, 4)
-  return { gross, deductions, net: gross.sub(deductions) }
+  // PD-397: the one slip-totals rule, shared with every later writer of the slip's lines.
+  const totals = slipTotalsOf(lines.map((line) => ({ lineType: line.lineType, amount: line.amount })))
+  return { gross: moneyOf(totals.gross), deductions: moneyOf(totals.deductions), net: moneyOf(totals.net) }
 }
 
 function isEmployedOn(input: PayrollInputs, date: string): boolean {
@@ -958,24 +939,7 @@ async function recomputeSlipTotals(
   tx: Tx,
   payslipId: string,
 ): Promise<{ gross: string; deductions: string; net: string }> {
-  const { rows } = await tx.query<{ line_type: string; amount: string }>(
-    `SELECT line_type, amount::text AS amount FROM payslip_line WHERE payslip_id = $1 ORDER BY sequence`,
-    [payslipId],
-  )
-  const earnings: Money[] = []
-  const deductions: Money[] = []
-  for (const row of rows) {
-    if (DISPLAY_LINE_TYPES.has(row.line_type)) continue
-    if (DEDUCTION_LINE_TYPES.has(row.line_type)) deductions.push(moneyOf(row.amount))
-    else earnings.push(moneyOf(row.amount))
-  }
-  const gross = Money.sum(earnings, 4)
-  const deductionTotal = Money.sum(deductions, 4)
-  return {
-    gross: gross.toString(),
-    deductions: deductionTotal.toString(),
-    net: gross.sub(deductionTotal).toString(),
-  }
+  return readSlipTotals(tx, payslipId)
 }
 
 async function raiseNegativeNet(

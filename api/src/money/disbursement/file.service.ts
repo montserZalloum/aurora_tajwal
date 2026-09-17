@@ -1,0 +1,319 @@
+import { ulid } from 'ulid'
+import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  Money,
+  type CreatePaymentFileInput,
+  type CreatePaymentFileResponse,
+  type PaymentChannel,
+  type PaymentFileResponse,
+  type RecallPaymentFileInput,
+} from '@tajwal/contracts'
+import { createAuditWriter } from '../../kernel/audit/index.js'
+import { scoped } from '../../kernel/iam/index.js'
+import { createLocalVolumeObjectStore } from '../../platform/object-store/index.js'
+import { type Tx } from '../../platform/db/tx.js'
+import type { PaymentFileService } from './index.js'
+import {
+  ensureActor,
+  loadScopedRow,
+  mapFileRow,
+  mapInstructionRow,
+  run,
+  scopeFor,
+  scopedById,
+  type DisbursementWriteContext,
+} from './support.js'
+
+/**
+ * T13 — `PaymentFileService` (spec §1.7, §2.16; INV-13, INV-9, runbook 4, PD-379).
+ *
+ * THE FILE QUERY READS `status = 'normal'` ONLY. That is INV-13's whole mechanism: a held or
+ * incomplete instruction is invisible to `generate()` BY CONSTRUCTION, not by a filter applied
+ * afterwards, and 0510's `payment_instruction_filed_is_normal` is the second rail that makes
+ * filing one impossible even if the query ever widened. `scope` is RECORDED on the file
+ * (`scope_ref`) and never narrows the instruction set — there is no scope column on
+ * `payment_instruction`, and a file is generated over the caller's legal entity (the scoped()
+ * predicate).
+ *
+ * The cost of a transmitted file is a `sha256` of the exact bytes written to the object store
+ * (§7 security): a file whose contents can change while its digest stays is not evidence of
+ * what a bank received. `instruction_count` and `total` (Money.sum at 2 dp — a SUM, not a
+ * truncation) state the row count (INV-9).
+ *
+ * RECALL (runbook 4) keeps the file row as EVIDENCE of what was transmitted and clears
+ * `payment_file_id` on its instructions, which move to «موقف» with a `suspense_balance` row
+ * (`source = 'recall'`, `source_ref` = the file id). The money RESURFACES AS فروقات THROUGH
+ * that visible suspense balance — the فروقات line itself is a human's P-7 action against the
+ * balance, NEVER an automatic line (PD-379). An automatic settlement component would be a money
+ * decision nobody made.
+ */
+
+function csvField(value: unknown): string {
+  const text = value === null || value === undefined ? '' : String(value)
+  return `"${text.replaceAll('"', '""')}"`
+}
+
+/** One row per instruction, per channel (spec §2.16); money is the 2-dp stored amount. */
+function fileContent(
+  channel: PaymentChannel,
+  instructions: ReadonlyArray<Record<string, unknown>>,
+): string {
+  const rows = instructions.map((row) => {
+    const data = (row['channel_data'] ?? {}) as Record<string, unknown>
+    const amount = csvField(row['amount'])
+    switch (channel) {
+      case 'bank':
+        return [csvField(data['bank_id']), csvField(data['iban']), csvField(data['account_name']), amount].join(',')
+      case 'cash':
+        return [
+          csvField(data['voucher_no']),
+          csvField(data['cashier_id']),
+          csvField(data['signature_key']),
+          amount,
+        ].join(',')
+      case 'exchange_house':
+        return [csvField(data['exchange_house']), csvField(data['recipient_reference']), amount].join(',')
+      case 'wallet':
+        return [csvField(data['provider']), csvField(data['phone']), amount].join(',')
+    }
+  })
+  const header =
+    channel === 'bank'
+      ? 'bank_id,iban,account_name,amount'
+      : channel === 'cash'
+        ? 'voucher_no,cashier_id,signature_key,amount'
+        : channel === 'exchange_house'
+          ? 'exchange_house,recipient_reference,amount'
+          : 'provider,phone,amount'
+  return `${header}\n${rows.join('\n')}${rows.length > 0 ? '\n' : ''}`
+}
+
+const CONTENT_TYPE: Record<PaymentChannel, string> = {
+  bank: 'text/csv',
+  cash: 'text/csv',
+  exchange_house: 'text/csv',
+  wallet: 'text/csv',
+}
+
+export function createPaymentFileService(): PaymentFileService {
+  return {
+    async generate(input: CreatePaymentFileInput, ctx): Promise<CreatePaymentFileResponse> {
+      const writeCtx = ctx as DisbursementWriteContext
+      const scope = scopeFor(writeCtx)
+      return run(async (tx) => {
+        const instructions = await normalInstructions(tx, input.channel, scope)
+        const amounts = instructions.map((row) => Money.of(String(row['amount']), 2))
+        const total = Money.sum(amounts, 2).toString()
+        const id = ulid()
+        const bytes = new TextEncoder().encode(fileContent(input.channel, instructions))
+
+        const stored = await createLocalVolumeObjectStore().put({
+          bucket: 'payment-files',
+          file: {
+            bytes,
+            contentType: CONTENT_TYPE[input.channel],
+            originalName: `payment-file-${id}.csv`,
+          },
+          uploadedBy: ctx.actorId,
+        })
+
+        await ensureActor(tx, ctx.actorId, ctx.realm)
+        const { rows } = await tx.query(
+          `INSERT INTO payment_file
+             (id, legal_entity_id, channel, scope_ref, generated_by, storage_key,
+              instruction_count, total, status, sha256)
+           VALUES ($1, COALESCE($2, default_legal_entity_id()), $3, $4, $5, $6, $7, $8::numeric,
+                   'generated', $9)
+           RETURNING *`,
+          [
+            id,
+            writeCtx.legalEntityId ?? null,
+            input.channel,
+            input.scope,
+            ctx.actorId,
+            stored.key,
+            instructions.length,
+            total,
+            stored.sha256,
+          ],
+        )
+        const file = mapFileRow(rows[0] as Record<string, unknown>)
+
+        if (instructions.length > 0) {
+          await tx.query(
+            `UPDATE payment_instruction SET payment_file_id = $1
+              WHERE id = ANY($2::text[]) AND status = 'normal'`,
+            [id, instructions.map((row) => String(row['id']))],
+          )
+        }
+
+        await createAuditWriter().write({
+          actorId: ctx.actorId,
+          actorRole: ctx.actorRole,
+          realm: ctx.realm,
+          entityType: 'payment_file',
+          entityId: file.id,
+          action: 'create',
+          before: null,
+          after: file as unknown as Record<string, unknown>,
+          reason: ctx.reason ?? null,
+          reasonCodeId: null,
+          ip: ctx.ip ?? null,
+          station: ctx.station ?? null,
+          requestId: ctx.requestId,
+        })
+
+        return { id: file.id, instruction_count: file.instruction_count, total: file.total }
+      })
+    },
+
+    async export(fileId, ctx): Promise<{ storageKey: string; sha256: string }> {
+      const row = await loadScopedRow('payment_file', fileId, ctx)
+      return { storageKey: String(row['storage_key']), sha256: String(row['sha256']) }
+    },
+
+    async transmit(fileId, ctx): Promise<PaymentFileResponse> {
+      const writeCtx = ctx as DisbursementWriteContext
+      return run(async (tx) => {
+        const file = await lockFile(tx, fileId, scopeFor(writeCtx))
+        if (file['status'] !== 'generated') {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 409,
+            messageAr: 'لا يمكن إرسال ملف بحالة غير «مُنشأ»',
+            messageEn: `payment file ${fileId} is ${String(file['status'])}; only a generated file transmits`,
+            details: { status: file['status'] },
+          })
+        }
+        const { rows } = await tx.query(
+          `UPDATE payment_file SET status = 'transmitted', transmitted_at = now()
+            WHERE id = $1 RETURNING *`,
+          [fileId],
+        )
+        const updated = mapFileRow(rows[0] as Record<string, unknown>)
+        await auditFile(writeCtx, 'update', updated)
+        return { file: updated }
+      })
+    },
+
+    async recall(fileId, input: RecallPaymentFileInput, ctx): Promise<PaymentFileResponse> {
+      const writeCtx = ctx as DisbursementWriteContext
+      const scope = scopeFor(writeCtx)
+      return run(async (tx) => {
+        const file = await lockFile(tx, fileId, scope)
+        if (file['status'] !== 'transmitted') {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 409,
+            messageAr: 'لا يمكن استدعاء ملف لم يُرسل بعد',
+            messageEn: `payment file ${fileId} is ${String(file['status'])}; only a transmitted file recalls (runbook 4)`,
+            details: { status: file['status'] },
+          })
+        }
+        await ensureActor(tx, ctx.actorId, ctx.realm)
+        const { rows: fileRows } = await tx.query(
+          `UPDATE payment_file
+              SET status = 'recalled', recalled_at = now(), recalled_by = $2,
+                  recall_reason_code_id = $3
+            WHERE id = $1 RETURNING *`,
+          [fileId, ctx.actorId, input.reason_code_id],
+        )
+        const recalled = mapFileRow(fileRows[0] as Record<string, unknown>)
+
+        const instructions = await fileInstructions(tx, fileId, scope)
+        for (const row of instructions) {
+          const current = mapInstructionRow(row)
+          const suspenseId = ulid()
+          await tx.query(
+            `INSERT INTO suspense_balance
+               (id, legal_entity_id, person_id, amount, reason, source, source_ref)
+             VALUES ($1, $2, $3, $4::numeric, 'recall', 'recall', $5)`,
+            [suspenseId, current.legal_entity_id, current.person_id, current.amount, fileId],
+          )
+          // Held, and OUT of the file: `payment_instruction_filed_is_normal` forbids a held
+          // instruction in a file, so both move in one UPDATE. The file keeps its count/total.
+          await tx.query(
+            `UPDATE payment_instruction
+                SET status = 'موقف', held_by = $2, held_at = now(),
+                    held_reason_code_id = $3, suspense_balance_id = $4, payment_file_id = NULL
+              WHERE id = $1`,
+            [current.id, ctx.actorId, input.reason_code_id, suspenseId],
+          )
+        }
+
+        await auditFile(writeCtx, 'update', recalled)
+        return { file: recalled }
+      })
+    },
+  }
+}
+
+async function normalInstructions(
+  tx: Tx,
+  channel: PaymentChannel,
+  scope: ReturnType<typeof scopeFor>,
+): Promise<Record<string, unknown>[]> {
+  const query = scoped(
+    {
+      text: `SELECT * FROM payment_instruction
+              WHERE status = 'normal' AND channel = $1 AND payment_file_id IS NULL`,
+      values: [channel],
+    },
+    scope,
+    { legal_entity: 'legal_entity_id' },
+  )
+  const { rows } = await tx.query(query.text, query.values)
+  return rows as Record<string, unknown>[]
+}
+
+async function fileInstructions(
+  tx: Tx,
+  fileId: string,
+  scope: ReturnType<typeof scopeFor>,
+): Promise<Record<string, unknown>[]> {
+  const query = scoped(
+    {
+      text: `SELECT * FROM payment_instruction WHERE payment_file_id = $1`,
+      values: [fileId],
+    },
+    scope,
+    { legal_entity: 'legal_entity_id' },
+  )
+  const { rows } = await tx.query(query.text, query.values)
+  return rows as Record<string, unknown>[]
+}
+
+async function lockFile(
+  tx: Tx,
+  fileId: string,
+  scope: ReturnType<typeof scopeFor>,
+): Promise<Record<string, unknown>> {
+  const query = scopedById('payment_file', fileId, scope)
+  const { rows } = await tx.query(`${query.text} FOR UPDATE`, query.values)
+  const row = rows[0]
+  if (!row) throw new Error(`payment file ${fileId} does not exist`)
+  return row as Record<string, unknown>
+}
+
+async function auditFile(
+  ctx: DisbursementWriteContext,
+  action: 'create' | 'update',
+  after: ReturnType<typeof mapFileRow>,
+): Promise<void> {
+  await createAuditWriter().write({
+    actorId: ctx.actorId,
+    actorRole: ctx.actorRole,
+    realm: ctx.realm,
+    entityType: 'payment_file',
+    entityId: after.id,
+    action,
+    before: null,
+    after: after as unknown as Record<string, unknown>,
+    reason: ctx.reason ?? null,
+    reasonCodeId: null,
+    ip: ctx.ip ?? null,
+    station: ctx.station ?? null,
+    requestId: ctx.requestId,
+  })
+}

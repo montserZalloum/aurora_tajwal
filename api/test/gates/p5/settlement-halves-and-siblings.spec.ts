@@ -157,8 +157,13 @@ describe('gate p5 · settlement-halves-and-siblings: ONE settlement, TRUNC once'
       assembled.settlement.payslip_ids,
       'two halves + one sibling contract ⇒ ONE settlement (spec.md:288-297,575-581)',
     ).toHaveLength(3)
+    // An ASSEMBLED settlement carries no net_payable (0510 `settlement_assembled_has_no_payable`):
+    // the ONE truncation is settle()'s (INV-6's second site, spec §1.7).
+    expect(assembled.settlement.net_payable).toBeNull()
+    expect(assembled.settlement.net, 'Σ nets at 4 dp, untruncated').toBe('25.0100')
+    const settled = await createSettlementService().settle(assembled.settlement.id, CTX)
     expect(
-      assembled.settlement.net_payable,
+      settled.settlement.net_payable,
       'TRUNC is applied ONCE (spec.md:286): 25.01, never Σ trunc(net_i, 2) = 25.00',
     ).toBe(truncate(Money.of('25.0100'), 2).toString())
     expect(

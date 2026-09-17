@@ -1,6 +1,8 @@
 import type { ErrorEnvelope } from '@tajwal/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { seedOrgFixture } from '../../fixtures/p1/index.js'
+import { seedReasonCode } from '../../fixtures/p0/index.js'
+import { createPayrollOverrideService } from '../../../src/money/payroll/index.js'
 import { ownerPool } from '../../setup.js'
 import {
   P5_PERIOD_MAY,
@@ -141,20 +143,50 @@ describe('p5 gate · the override path is three permission-gated steps', () => {
 
   it('approve is tenancy-scoped — a second-entity session gets 404 (PD-191)', async () => {
     await seedPayrollRuleLayer()
-    const control = await app.asStaffWith([APPROVE])
-    const controlResponse = await control.agent.post('/api/overrides/OVR-TENANCY-1/approve').send({})
-    expect(
-      controlResponse.status,
-      'route not registered yet — red for the right reason until P5-T16 lands',
-    ).not.toBe(404)
+    const org = await seedOrgFixture()
+    const month = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      classify: false,
+      workedDays: [],
+    })
+    const period = await seedAccountingPeriodFixture({
+      departmentId: org.openDepartmentId,
+      yearMonth: P5_PERIOD_MAY,
+    })
+    const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'audit' })
+    const slip = await seedPayslipFixture({
+      payrollRunId: run.id,
+      personId: month.person.id,
+      contractId: month.contract.id,
+      periodRef: P5_PERIOD_MAY,
+      gross: '600.0000',
+      deductions: '0.0000',
+      net: '600.0000',
+      lines: [
+        { lineType: 'basic', hourClass: 'basic', quantitySeconds: 208 * 3600, exactAmount: '600.00000000000000000000' },
+      ],
+    })
+    const reasonCodeId = await seedReasonCode({ domain: 'payroll', code: 'OVRTENANCY' })
+    // A REAL first-entity override, proposed by one actor.
+    const proposed = await createPayrollOverrideService().propose(
+      { subject: { payslip_line: slip.lineIds[0]! }, applied_value: '210.0000', reason_code_id: reasonCodeId, note: null },
+      { actorId: 'p5-override-proposer', actorRole: 'payroll_accountant', realm: 'staff', requestId: 'p5-override-tenancy' },
+    )
 
-    const { agent } = await app.asStaffWith([APPROVE])
+    // The foreign session: the override does not exist for it (404, never 403).
     const secondAgent = await app.asStaffOf(second.id)
-    const response = await secondAgent.agent.post('/api/overrides/OVR-TENANCY-1/approve').send({})
+    const response = await secondAgent.agent.post(`/api/overrides/${proposed.id}/approve`).send({})
     expect(response.status, 'never 403 — a foreign row is a row that does not exist').not.toBe(403)
     expect(response.status, 'a foreign-entity override is an override that does not exist').toBe(404)
     const envelope = response.body as ErrorEnvelope
     expect(envelope.code).toBe('NotFoundException')
-    expect(agent).toBeTruthy()
+
+    // The control: a DIFFERENT first-entity actor with the permission approves it.
+    const control = await app.asStaffWith([APPROVE])
+    const controlResponse = await control.agent.post(`/api/overrides/${proposed.id}/approve`).send({})
+    expect(controlResponse.status, `the first entity's approver succeeds — got ${controlResponse.status} (${controlResponse.text})`).toBe(201)
   })
 })
