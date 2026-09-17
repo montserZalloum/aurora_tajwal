@@ -18,7 +18,7 @@ import {
   usePayrollRunPayslips,
   useStartPayrollRun,
 } from '../../api/payroll'
-import { useDepartments, useSites } from '../../api/org'
+import { useDepartmentsOfSites, useSites } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
 
 /**
@@ -166,8 +166,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const start = useStartPayrollRun()
   const periodsQuery = usePayrollPeriods({ from: PICKER_WINDOW.from, to: PICKER_WINDOW.to })
   const sitesQuery = useSites()
-  const departmentsQuery = useDepartments(sitesQuery.data?.rows[0]?.id)
-  const departmentName = new Map((departmentsQuery.data?.rows ?? []).map((d) => [d.id, d.name_ar]))
+  // P5-FIX-11: the picker's cells span every site — read every site's catalogue.
+  const departments = useDepartmentsOfSites((sitesQuery.data?.rows ?? []).map((s) => s.id))
+  const departmentName = new Map([...departments.byId.values()].map((d) => [d.id, d.name_ar]))
   const cells = periodsQuery.data?.rows ?? []
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const selectedCell =
