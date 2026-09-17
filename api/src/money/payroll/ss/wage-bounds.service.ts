@@ -118,16 +118,17 @@ export function createSsWageBoundService(): SsWageBoundService {
       const date = asOfDate || today()
       const query = scoped(
         {
+          // No ORDER BY in the text: `scoped()` appends its predicate at the end (sorted below).
           text: `SELECT ${BOUND_COLUMNS} FROM ss_wage_bound b
-                  WHERE ${asOfFragment('b')}
-                  ORDER BY b.valid_from DESC`,
+                  WHERE ${asOfFragment('b')}`,
           values: [date],
         },
         ctx,
         { legal_entity: 'b.legal_entity_id' },
       )
       const { rows } = await appPool().query<BoundDbRow>(query.text, query.values)
-      return { rows: rows.map(mapBoundRow), total_row_count: rows.length }
+      const mapped = rows.map(mapBoundRow).toSorted((a, b) => b.valid_from.localeCompare(a.valid_from))
+      return { rows: mapped, total_row_count: mapped.length }
     },
 
     async put(input: PutSsWageBoundInput, ctx: WriteContext): Promise<SsWageBoundsResponse> {

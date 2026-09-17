@@ -94,12 +94,12 @@ async function loadSlipScoped(ctx: ScopeContext, payslipId: string): Promise<Rec
 
 async function loadLines(ctx: ScopeContext, payslipId: string): Promise<PayslipLineWire[]> {
   const query = scoped(
-    { text: `SELECT * FROM payslip_line WHERE payslip_id = $1 ORDER BY sequence`, values: [payslipId] },
+    { text: `SELECT * FROM payslip_line WHERE payslip_id = $1`, values: [payslipId] },
     ctx,
     { legal_entity: 'legal_entity_id' },
   )
   const { rows } = await appPool().query(query.text, query.values)
-  return rows.map(mapLine)
+  return rows.map(mapLine).toSorted((a, b) => a.sequence - b.sequence)
 }
 
 export function createPayrollSlipReadService() {

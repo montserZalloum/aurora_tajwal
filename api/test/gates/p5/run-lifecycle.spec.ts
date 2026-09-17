@@ -141,6 +141,25 @@ describe('p5 gate · run lifecycle', () => {
     expect(both.status, both.text).toBe(422)
   })
 
+  it('GET /payroll/runs?period= and GET /payroll/runs/{id}/payslips answer 200 with envelopes (the scoped ORDER BY finding)', async () => {
+    await seedPayrollRuleLayer()
+    const org = await seedOrgFixture()
+    const { agent } = await app.asStaff()
+    const started = await agent
+      .post('/api/payroll/runs')
+      .set('Idempotency-Key', 'p5-run-lifecycle-list-1')
+      .send({ department_id: org.openDepartmentId, year_month: P5_PERIOD_MAY, version_kind: 'audit' })
+    expect(started.status, started.text).toBe(201)
+    // P5-T28 found `scoped()` appending its predicate AFTER an ORDER BY (a 42804) in the
+    // three reads P-2/P-3/P-4 depend on; the list and the payslips read are pinned here.
+    const list = await agent.get(`/api/payroll/runs?period=${P5_PERIOD_MAY}`)
+    expect(list.status, list.text).toBe(200)
+    expect(list.body.total_row_count, 'the run is listed for its month').toBeGreaterThan(0)
+    const slips = await agent.get(`/api/payroll/runs/${started.body.run_id}/payslips`)
+    expect(slips.status, slips.text).toBe(200)
+    expect(slips.body.total_row_count).toBe(slips.body.rows.length)
+  })
+
   it('answers 409 on a closed period (RED: route unregistered)', async () => {
     const org = await seedOrgFixture()
     const closed = await seedAccountingPeriodFixture({

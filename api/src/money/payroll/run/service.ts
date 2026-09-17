@@ -262,16 +262,21 @@ export function createPayrollRunService() {
         values.push(query.cycle)
         conditions.push(`payroll_run.pay_cycle_id = $${values.length}`)
       }
+      // `scoped()` APPENDS its predicate to the text, so no ORDER BY may precede it (the
+      // P5-T28 finding: `… ORDER BY sequence AND legal_entity_id IN (…)` is a 42804); the
+      // order is applied in memory.
       const base = `SELECT payroll_run.* FROM payroll_run ${
         conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
-      } ORDER BY payroll_run.sequence`
+      }`
       const scopedQuery = scoped(
         { text: base, values },
         ctx,
         { legal_entity: 'payroll_run.legal_entity_id' },
       )
       const { rows } = await appPool().query(scopedQuery.text, scopedQuery.values)
-      const mapped = rows.map((row) => mapRunRow(row))
+      const mapped = rows
+        .map((row) => mapRunRow(row))
+        .toSorted((a, b) => a.sequence - b.sequence || a.id.localeCompare(b.id))
       return { rows: mapped, total_row_count: mapped.length }
     },
 
@@ -282,13 +287,15 @@ export function createPayrollRunService() {
     ): Promise<PayrollRunPayslipsResponse> {
       await loadRunScoped(ctx, runId)
       const text = query.halted
-        ? `SELECT * FROM payslip WHERE payroll_run_id = $1 AND status = 'halted' ORDER BY person_id`
-        : `SELECT * FROM payslip WHERE payroll_run_id = $1 ORDER BY person_id`
+        ? `SELECT * FROM payslip WHERE payroll_run_id = $1 AND status = 'halted'`
+        : `SELECT * FROM payslip WHERE payroll_run_id = $1`
       const scopedQuery = scoped({ text, values: [runId] }, ctx, {
         legal_entity: 'legal_entity_id',
       })
       const { rows } = await appPool().query(scopedQuery.text, scopedQuery.values)
-      const slips = rows.map((row) => mapPayslipRow(row))
+      const slips = rows
+        .map((row) => mapPayslipRow(row))
+        .toSorted((a, b) => a.person_id.localeCompare(b.person_id) || a.id.localeCompare(b.id))
       const totals = {
         gross: Money.sum(slips.map((slip) => Money.of(slip.gross, 4)), 4).toString(),
         deductions: Money.sum(slips.map((slip) => Money.of(slip.deductions, 4)), 4).toString(),

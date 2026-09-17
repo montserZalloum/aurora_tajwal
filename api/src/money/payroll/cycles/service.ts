@@ -539,11 +539,15 @@ export function createPayCycleService(): PayCycleService {
         })
 
         const participantsQuery = scoped(
-          { text: `SELECT * FROM pay_cycle_participation WHERE pay_cycle_id = $1 ORDER BY employment_contract_id`, values: [id] },
+          // No ORDER BY in the text: `scoped()` appends its predicate at the end (sorted below).
+          { text: `SELECT * FROM pay_cycle_participation WHERE pay_cycle_id = $1`, values: [id] },
           scope,
           { legal_entity: 'legal_entity_id' },
         )
-        const { rows: participantRows } = await tx.query(participantsQuery.text, participantsQuery.values)
+        const { rows: participantRowsUnsorted } = await tx.query(participantsQuery.text, participantsQuery.values)
+        const participantRows = (participantRowsUnsorted as Array<Record<string, unknown>>).toSorted((a, b) =>
+          String(a['employment_contract_id']).localeCompare(String(b['employment_contract_id'])),
+        )
         const rows = participantRows.map(mapParticipationRow)
         return { rows, total_row_count: rows.length }
       })

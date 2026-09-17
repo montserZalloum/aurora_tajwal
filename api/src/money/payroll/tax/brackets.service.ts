@@ -125,16 +125,16 @@ export function createIncomeTaxBracketService(): IncomeTaxBracketService {
     async asOf(ctx: ScopeContext, asOfDate: string): Promise<IncomeTaxBracketRow[]> {
       const query = scoped(
         {
+          // No ORDER BY in the text: `scoped()` appends its predicate at the end (sorted below).
           text: `SELECT ${BRACKET_COLUMNS} FROM income_tax_bracket b
-                  WHERE ${asOfFragment('b')}
-                  ORDER BY b.sequence`,
+                  WHERE ${asOfFragment('b')}`,
           values: [asOfDate],
         },
         ctx,
         { legal_entity: 'b.legal_entity_id' },
       )
       const { rows } = await appPool().query<BracketDbRow>(query.text, query.values)
-      return rows.map(mapBracketRow)
+      return rows.map(mapBracketRow).toSorted((a, b) => a.sequence - b.sequence)
     },
 
     async list(ctx: ScopeContext, query: TaxBracketsQuery): Promise<TaxBracketsResponse> {
