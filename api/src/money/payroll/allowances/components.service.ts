@@ -1,0 +1,451 @@
+import { ulid } from 'ulid'
+import { DOMAIN_ERROR_CODES, Dec, DomainError, PeriodClosed, type ResolutionTraceStep } from '@tajwal/contracts'
+import { createAuditWriter } from '../../../kernel/audit/index.js'
+import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
+import { createTraceStore } from '../../../kernel/rules/index.js'
+import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import type { WriteContext } from '../../../platform/db/repository.js'
+import { today } from '../../../platform/time.js'
+import type { SettlementComponentService } from '../index.js'
+
+/**
+ * P5-T09 — فروقات as typed, signed `settlement_component` lines (spec §2.13, §4;
+ * FR-PAY-8, PRD §5.5.7).
+ *
+ * POST creates a line on the named payslip; PUT edits a component line's
+ * amount/category/reason only. The category is an A-6 `settlement_category` lookup id,
+ * NEVER free text: a value that is not a row is refused 422, and a missing category is
+ * refused 422 too (`payslip_line_settlement_needs_category`, 0504:145). The amount is
+ * signed as the body gives it and validated against the category's `sign` (0102): a +1
+ * category carrying a negative amount is 422, and the observed −40 clawback is a −1
+ * category.
+ *
+ * PD-374. A frozen run's lines are immutable (0514, SQLSTATE P5004). The PUT refuses
+ * with 409 — the same answer as the schema, because a line that must change after close
+ * is a NEW line in the next period (a فروقات) or a reopen, never an edit.
+ *
+ * T13. Editing a slip's lines re-derives gross/deductions/net in the SAME transaction and
+ * supersedes any settlement that has already assembled the slip (`status = superseded`),
+ * so T13's settlement service re-assembles from the corrected lines. The supersede is a
+ * status move, never a delete (INV-10).
+ *
+ * TENANCY. A `WriteContext` (`platform/db/repository.ts`) carries no legal entity; the
+ * controller passes one OPTIONALLY (the `QueueWriteContext` precedent), and every read
+ * that addresses a row by id is scoped by it through `scoped()`. A hand-built context
+ * without one — the in-process service gate spec — reads unscoped, which is what that
+ * spec's own fixture world is.
+ */
+
+export type SettlementComponentWriteContext = WriteContext & { legalEntityId?: string }
+
+/** The categories whose lines DEDUCT from the slip's gross (everything else earns). */
+const DEDUCTION_LINE_TYPES: ReadonlySet<string> = new Set([
+  'advance_repayment',
+  'penalty',
+  'ss_employee',
+  'income_tax',
+  'eos_accrual',
+  'difference_negative',
+  'transfer_out',
+])
+
+/** Display-only lines that move no money (`ss_employer_display`). */
+const DISPLAY_LINE_TYPES: ReadonlySet<string> = new Set(['ss_employer_display'])
+
+function validationError(message: string, details: Record<string, unknown>): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 422,
+    messageAr: 'فشل التحقق من صحة بيانات المخالصة',
+    messageEn: message,
+    details,
+  })
+}
+
+/** PD-374: a frozen run is immutable. 409, the same answer the trigger gives (P5004). */
+function frozenRunError(payslipId: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 409,
+    messageAr: 'تشغيل الرواتب المجمّد غير قابل للتعديل — التصحيح عبر فروقات في فترة لاحقة',
+    messageEn:
+      `payslip ${payslipId} belongs to a frozen payroll_run; a settled line is corrected ` +
+      'through a settlement component in a later period, never edited (PD-374)',
+    details: { payslip_id: payslipId },
+  })
+}
+
+/** The line is not a `settlement_component` — PUT edits nothing else (spec §2.13). */
+function notAComponentError(lineId: string, lineType: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 409,
+    messageAr: 'لا يمكن تعديل هذا النوع من البنود — المخالصة تقبل بند المخالصة فقط',
+    messageEn: `payslip_line ${lineId} is ${lineType}, not a settlement_component`,
+    details: { payslip_line_id: lineId, line_type: lineType },
+  })
+}
+
+function scopeContext(entityId: string, ctx: WriteContext): ScopeContext {
+  return {
+    principal: {
+      userAccountId: ctx.actorId,
+      realm: ctx.realm,
+      roles: [],
+      permissions: [],
+      legalEntityId: entityId,
+    },
+    scopes: [{ kind: 'legal_entity', ref: entityId }],
+    asOf: today(),
+  }
+}
+
+type PayslipRow = {
+  id: string
+  legal_entity_id: string
+  payroll_run_id: string
+  period_ref: string
+  employment_contract_id: string
+  frozen: boolean
+  accounting_period_id: string | null
+}
+
+async function loadPayslip(
+  q: Tx,
+  payslipId: string,
+  legalEntityId: string | undefined,
+  ctx: WriteContext,
+): Promise<PayslipRow | undefined> {
+  const base = {
+    text: `SELECT p.id, p.legal_entity_id, p.payroll_run_id, p.period_ref,
+                  p.employment_contract_id, r.frozen, r.accounting_period_id
+             FROM payslip p
+             JOIN payroll_run r ON r.id = p.payroll_run_id
+            WHERE p.id = $1`,
+    values: [payslipId] as unknown[],
+  }
+  const query =
+    legalEntityId === undefined
+      ? base
+      : scoped(base, scopeContext(legalEntityId, ctx), { legal_entity: 'p.legal_entity_id' })
+  const { rows } = await q.query<PayslipRow>(query.text, query.values)
+  return rows[0]
+}
+
+async function assertPeriodOpen(q: Tx, slip: PayslipRow): Promise<void> {
+  if (!slip.accounting_period_id) return
+  const { rows } = await q.query<{ id: string; year_month: string; status: string }>(
+    'SELECT id, year_month, status FROM accounting_period WHERE id = $1',
+    [slip.accounting_period_id],
+  )
+  const period = rows[0]
+  if (period && period.status === 'closed') {
+    throw new PeriodClosed({ periodId: period.id, yearMonth: period.year_month, status: period.status })
+  }
+}
+
+/**
+ * The line's trace records the target period and the reason — the two halves of a فروقات
+ * that have no column of their own (§2.13). `resolution_trace` requires a rule set
+ * (0006), so the trace is written against the active system set when one exists; a
+ * database with no active set (the in-process route probes) simply records none.
+ */
+async function recordComponentTrace(
+  q: Tx,
+  args: {
+    lineId: string
+    payslipId: string
+    categoryId: string
+    amount: string
+    targetPeriod: string
+    reason: string
+  },
+): Promise<string | null> {
+  const { rows } = await q.query<{ id: string; version: number }>(
+    `SELECT id, version FROM rule_set WHERE status = 'active' ORDER BY version DESC LIMIT 1`,
+  )
+  const set = rows[0]
+  if (!set) return null
+  const steps: ResolutionTraceStep[] = [
+    {
+      kind: 'input',
+      label: 'target_period',
+      value: args.targetPeriod,
+      from: `settlement_component ${args.lineId}`,
+    },
+    {
+      kind: 'input',
+      label: 'reason',
+      value: args.reason,
+      from: 'the فروقات request (spec §2.13: a target period and a reason)',
+    },
+    {
+      kind: 'parameter',
+      label: 'settlement_category',
+      value: args.categoryId,
+      from: 'A-6 settlement_category lookup (0102) — never free text',
+    },
+    {
+      kind: 'formula',
+      label: 'amount',
+      value: args.amount,
+      from: 'FR-PAY-8: typed, signed فروقات — the amount is the body’s own sign',
+      unit: 'money',
+    },
+  ]
+  return createTraceStore().record({
+    subject: { payslip_line: args.lineId, payslip_id: args.payslipId },
+    producedValue: {
+      amount: args.amount,
+      settlement_category_id: args.categoryId,
+      target_period: args.targetPeriod,
+    },
+    steps,
+    ruleSetId: set.id,
+    ruleSetVersion: set.version,
+  })
+}
+
+/** Re-derives the slip's totals from its payable lines (T13 re-assembles the settlement). */
+async function rederiveTotals(q: Tx, payslipId: string): Promise<void> {
+  const { rows } = await q.query<{
+    line_type: string
+    amount: string
+    sign: number | null
+  }>(
+    `SELECT l.line_type, l.amount::text AS amount, c.sign
+       FROM payslip_line l
+       LEFT JOIN settlement_category c ON c.id = l.settlement_category_id
+      WHERE l.payslip_id = $1 AND l.payable = true`,
+    [payslipId],
+  )
+  let gross = new Dec(0)
+  let deductions = new Dec(0)
+  for (const row of rows) {
+    const amount = new Dec(row.amount)
+    if (row.line_type === 'settlement_component') {
+      if (row.sign !== null && row.sign < 0) deductions = deductions.add(amount.abs())
+      else gross = gross.add(amount)
+      continue
+    }
+    if (DISPLAY_LINE_TYPES.has(row.line_type)) continue
+    if (DEDUCTION_LINE_TYPES.has(row.line_type)) {
+      deductions = deductions.add(amount.abs())
+      continue
+    }
+    gross = gross.add(amount)
+  }
+  const net = gross.sub(deductions)
+  await q.query(
+    `UPDATE payslip SET gross = $2::numeric, deductions = $3::numeric, net = $4::numeric
+      WHERE id = $1`,
+    [payslipId, gross.toString(), deductions.toString(), net.toString()],
+  )
+}
+
+/** A settled/assembled settlement is superseded so T13 re-assembles (never a delete). */
+async function supersedeSettlement(q: Tx, payslipId: string): Promise<void> {
+  await q.query(
+    `UPDATE settlement SET status = 'superseded'
+      WHERE $1 = ANY(payslip_ids) AND status <> 'superseded'`,
+    [payslipId],
+  )
+}
+
+async function nextSequence(q: Tx, payslipId: string): Promise<number> {
+  const { rows } = await q.query<{ next: number }>(
+    'SELECT COALESCE(MAX(sequence), 0) + 1 AS next FROM payslip_line WHERE payslip_id = $1',
+    [payslipId],
+  )
+  return rows[0]?.next ?? 1
+}
+
+export function createSettlementComponentService(): SettlementComponentService {
+  return {
+    async create(input, ctx) {
+      const legalEntityId = (ctx as SettlementComponentWriteContext).legalEntityId
+      return inTransaction(async (tx) => {
+        // The category FIRST: a free-text name is not a lookup id and is refused 422
+        // before any payslip is looked at (the route spec pins the free-text answer).
+        const category = await tx.query<{ id: string; sign: number }>(
+          'SELECT id, sign FROM settlement_category WHERE id = $1',
+          [input.settlement_category_id],
+        )
+        const sign = category.rows[0]?.sign
+        if (sign === undefined) {
+          throw validationError(
+            `settlement_category_id ${JSON.stringify(input.settlement_category_id)} is not an ` +
+              'A-6 settlement_category row',
+            { settlement_category_id: input.settlement_category_id },
+          )
+        }
+        const amount = new Dec(input.amount)
+        if ((sign > 0 && amount.isNegative()) || (sign < 0 && amount.isPositive())) {
+          throw validationError(
+            `amount ${input.amount} contradicts the category sign ${sign} (a −1 category ` +
+              'carries the observed clawback; a +1 category adds)',
+            { settlement_category_id: input.settlement_category_id, sign, amount: input.amount },
+          )
+        }
+
+        const slip = await loadPayslip(tx, input.payslip_id, legalEntityId, ctx)
+        if (!slip) {
+          throw new Error(`payslip ${input.payslip_id} does not exist`)
+        }
+        await assertPeriodOpen(tx, slip)
+        if (slip.frozen) throw frozenRunError(slip.id)
+
+        const lineId = ulid()
+        const sequence = await nextSequence(tx, slip.id)
+        const traceId = await recordComponentTrace(tx, {
+          lineId,
+          payslipId: slip.id,
+          categoryId: input.settlement_category_id,
+          amount: input.amount,
+          targetPeriod: input.target_period,
+          reason: input.reason,
+        })
+        await tx.query(
+          `INSERT INTO payslip_line
+             (id, legal_entity_id, payslip_id, line_type, hour_class, quantity_seconds,
+              quantity, unit_rate, exact_amount, amount, settlement_category_id, sequence,
+              trace_id)
+           VALUES ($1, $2, $3, 'settlement_component', NULL, NULL, $4::numeric, NULL,
+                   $5::numeric, $5::numeric, $6, $7, $8)`,
+          [
+            lineId,
+            slip.legal_entity_id,
+            slip.id,
+            '1.0000',
+            input.amount,
+            input.settlement_category_id,
+            sequence,
+            traceId,
+          ],
+        )
+
+        await rederiveTotals(tx, slip.id)
+        await supersedeSettlement(tx, slip.id)
+        await createAuditWriter().write({
+          actorId: ctx.actorId,
+          actorRole: ctx.actorRole,
+          realm: ctx.realm,
+          entityType: 'payslip_line',
+          entityId: lineId,
+          action: 'create',
+          before: null,
+          after: {
+            id: lineId,
+            payslip_id: slip.id,
+            line_type: 'settlement_component',
+            settlement_category_id: input.settlement_category_id,
+            exact_amount: input.amount,
+            target_period: input.target_period,
+            reason: input.reason,
+          },
+          reason: input.reason,
+          reasonCodeId: null,
+          ip: ctx.ip ?? null,
+          station: ctx.station ?? null,
+          requestId: ctx.requestId,
+        })
+        return { id: lineId }
+      })
+    },
+
+    async update(id, input, ctx) {
+      const legalEntityId = (ctx as SettlementComponentWriteContext).legalEntityId
+      return inTransaction(async (tx) => {
+        const category = await tx.query<{ id: string; sign: number }>(
+          'SELECT id, sign FROM settlement_category WHERE id = $1',
+          [input.settlement_category_id],
+        )
+        const sign = category.rows[0]?.sign
+        if (sign === undefined) {
+          throw validationError(
+            `settlement_category_id ${JSON.stringify(input.settlement_category_id)} is not an ` +
+              'A-6 settlement_category row',
+            { settlement_category_id: input.settlement_category_id },
+          )
+        }
+        const amount = new Dec(input.amount)
+        if ((sign > 0 && amount.isNegative()) || (sign < 0 && amount.isPositive())) {
+          throw validationError(
+            `amount ${input.amount} contradicts the category sign ${sign}`,
+            { settlement_category_id: input.settlement_category_id, sign, amount: input.amount },
+          )
+        }
+
+        const base = {
+          text: `SELECT id, legal_entity_id, payslip_id, line_type
+                   FROM payslip_line WHERE id = $1`,
+          values: [id] as unknown[],
+        }
+        const query =
+          legalEntityId === undefined
+            ? base
+            : scoped(base, scopeContext(legalEntityId, ctx), {
+                legal_entity: 'payslip_line.legal_entity_id',
+              })
+        const { rows } = await tx.query<{
+          id: string
+          legal_entity_id: string
+          payslip_id: string
+          line_type: string
+        }>(query.text, query.values)
+        const line = rows[0]
+        if (!line) throw new Error(`payslip_line ${id} does not exist`)
+        if (line.line_type !== 'settlement_component') {
+          throw notAComponentError(line.id, line.line_type)
+        }
+
+        const slip = await loadPayslip(tx, line.payslip_id, legalEntityId, ctx)
+        if (!slip) throw new Error(`payslip ${line.payslip_id} does not exist`)
+        await assertPeriodOpen(tx, slip)
+        if (slip.frozen) throw frozenRunError(slip.id)
+
+        try {
+          await tx.query(
+            `UPDATE payslip_line
+                SET settlement_category_id = $2, exact_amount = $3::numeric, amount = $3::numeric
+              WHERE id = $1`,
+            [id, input.settlement_category_id, input.amount],
+          )
+        } catch (error) {
+          // PD-374: the 0514 trigger raises P5004 on any frozen-run line UPDATE.
+          if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P5004') {
+            throw frozenRunError(slip.id)
+          }
+          throw error
+        }
+
+        await rederiveTotals(tx, slip.id)
+        await supersedeSettlement(tx, slip.id)
+        await createAuditWriter().write({
+          actorId: ctx.actorId,
+          actorRole: ctx.actorRole,
+          realm: ctx.realm,
+          entityType: 'payslip_line',
+          entityId: id,
+          action: 'update',
+          before: { id, line_type: 'settlement_component' },
+          after: {
+            id,
+            payslip_id: slip.id,
+            line_type: 'settlement_component',
+            settlement_category_id: input.settlement_category_id,
+            exact_amount: input.amount,
+            target_period: input.target_period,
+            reason: input.reason,
+          },
+          reason: input.reason,
+          reasonCodeId: null,
+          ip: ctx.ip ?? null,
+          station: ctx.station ?? null,
+          requestId: ctx.requestId,
+        })
+        return { id }
+      })
+    },
+  }
+}

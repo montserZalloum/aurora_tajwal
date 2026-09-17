@@ -111,7 +111,15 @@ describe('gate p5 · rate-change-effective-day-old-rate: split at 2026-05-16, th
 
     // Day 16 — the effective day — is priced at the OLD rate (DD-9).
     const oldRateLines = basic.filter((line) => line.unitRate === '500.0000')
-    expect(oldRateLines.length, 'a segment carries the old rate').toBeGreaterThan(0)
+    expect(oldRateLines.length, 'a segment carries the old rate').toBe(1)
+    // DD-9's CONTENT (orchestrator kill pass, P5-T09 review): the effective day itself —
+    // 16 May, the successor's effective_from, attended on the NEW contract — is priced at the
+    // OLD rate. Old segment = 1–16 May = 16 days × 8 h; new segment = 17–31 May = 15 days × 8 h.
+    // A splitter that put the effective day on the new rate (15 / 16 days) passed the two
+    // assertions above unchanged; these two are what make it red.
+    expect(oldRateLines[0]?.quantitySeconds, 'old segment 1–16 May at 500').toBe(16 * 8 * 3600)
+    const newRateLines = basic.filter((line) => line.unitRate === '560.0000')
+    expect(newRateLines[0]?.quantitySeconds, 'new segment 17–31 May at 560').toBe(15 * 8 * 3600)
     // No line carries a "1"-suffixed twin reference: the contract history is the source.
     expect(
       lines.some((line) => (line.ruleId ?? '').includes('1-') || (line.ruleId ?? '').endsWith('"1"')),
