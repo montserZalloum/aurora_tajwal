@@ -726,6 +726,13 @@ export type SeedRosterCoverOptions = {
   hours?: number
   /** ISO weekdays that are rest. EMPTY by default — the whole month is covered. */
   restWeekdays?: readonly number[]
+  /**
+   * Dates that are rest whatever their weekday — the irregular sets Golden and Maint's MHD
+   * patterns use (phase-5 E9: 232 / 224 / 216 / 208 roster hours from 29 / 28 / 27 / 26 work
+   * days). Plumbed straight into `weekdayMonth`'s `restDates`; the pattern code carries a
+   * short hash of the set so two irregular covers in one site never collide (P5-T03 L2).
+   */
+  restDates?: readonly string[]
   /** Defaults to the contracts' own site, which they all have to share. */
   siteId?: string
 }
@@ -831,7 +838,12 @@ export async function seedRosterCoverFixture(
   const siteId = options.siteId ?? contracts[0]!.site_id
 
   const restWeekdays = options.restWeekdays ?? []
-  const restLabel = restWeekdays.length === 0 ? 'NONE' : [...restWeekdays].toSorted().join('')
+  const restDates = [...(options.restDates ?? [])].toSorted()
+  const restLabel =
+    (restWeekdays.length === 0 ? 'NONE' : [...restWeekdays].toSorted().join('')) +
+    (restDates.length === 0
+      ? ''
+      : `-D${createHash('sha256').update(restDates.join(',')).digest('hex').slice(0, 6)}`)
   const shifts = await seedShiftTypesFixture()
   const shiftTypeId = shifts[shiftKey]
 
@@ -840,7 +852,7 @@ export async function seedRosterCoverFixture(
     code: `RC-${options.period}-${hours}H-${restLabel}`,
     nameAr: `تغطية ${options.period}`,
     siteId,
-    days: weekdayMonth(options.period, { hours, restWeekdays, shiftTypeId }),
+    days: weekdayMonth(options.period, { hours, restWeekdays, restDates, shiftTypeId }),
   })
 
   const periodStart = dateOf(options.period, 1)

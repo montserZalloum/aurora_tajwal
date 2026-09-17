@@ -57,6 +57,20 @@ export * from './month.js'
 
 // ---------------------------------------------------------------------- constants
 
+/**
+ * A process-wide sequence for every id this module mints (P5-T03 L1 review). The first
+ * draft derived ids from slices of the subject's own id — `PINS<settlement tail><channel>`,
+ * `ADVN<person tail>` — and two instructions for one settlement's period, or H2's two advances
+ * for one person, collided on the id and the second was DROPPED by `ON CONFLICT (id) DO
+ * NOTHING`: a fixture that silently seeds less than it was asked for. The sequence never
+ * repeats inside one vitest process, and truncation per test (PD-147) means it never has to
+ * be reset.
+ */
+let p5IdSeq = 0
+function nextP5Id(prefix: string): string {
+  p5IdSeq += 1
+  return fixtureId(prefix, p5IdSeq)
+}
 export const HOUR = 3600
 export const P5_PERIOD_MAY = '2026-05'
 export const P5_PERIOD_JULY = '2026-07'
@@ -215,7 +229,7 @@ export async function seedAccountingPeriodFixture(
   options: SeedAccountingPeriodOptions,
 ): Promise<{ id: string }> {
   const status = options.status ?? 'open'
-  const id = fixtureId(`APER${options.departmentId.slice(-6)}${options.yearMonth.replace('-', '')}`, 1)
+  const id = nextP5Id(`APER${options.yearMonth.replace('-', '')}`)
   const needsActors = status === 'closed' || status === 'reopened'
   const proposedBy = needsActors
     ? options.proposedBy ?? (await p5User('PERIODPROPOSER'))
@@ -283,10 +297,7 @@ export type SeedLeaveRequestOptions = {
 export async function seedLeaveRequestFixture(
   options: SeedLeaveRequestOptions,
 ): Promise<{ id: string }> {
-  const id = fixtureId(
-    `LVRQ${options.personId.slice(-6)}${options.leaveTypeId.slice(-4)}${options.from.replaceAll('-', '')}`,
-    1,
-  )
+  const id = nextP5Id(`LVRQ${options.from.replaceAll('-', '')}`)
   const days = String(options.days)
   const approvedBy =
     options.status === 'approved' ? options.approvedBy ?? (await p5User('LEAVEAPPROVER')) : null
@@ -334,10 +345,7 @@ export type SeedLeaveBalanceOptions = {
 export async function seedLeaveBalanceFixture(
   options: SeedLeaveBalanceOptions,
 ): Promise<{ id: string }> {
-  const id = fixtureId(
-    `LVBL${options.personId.slice(-6)}${options.leaveTypeId.slice(-4)}${options.asOf.replaceAll('-', '')}`,
-    1,
-  )
+  const id = nextP5Id(`LVBL${options.asOf.replaceAll('-', '')}`)
   await ownerPool().query(
     `INSERT INTO leave_balance
        (id, person_id, leave_type_id, as_of, opening_days, accrued, taken, adjusted, available,
@@ -395,7 +403,7 @@ export async function seedAdvanceFixture(
     )
   }
 
-  const id = fixtureId(`ADVN${options.personId.slice(-6)}`, 1)
+  const id = nextP5Id('ADVN')
   await ownerPool().query(
     `INSERT INTO advance
        (id, person_id, requested_amount, approved_amount, voucher_no, channel, disbursed_at,
@@ -444,7 +452,7 @@ export type SeedAdvanceWindowOptions = {
 export async function seedAdvanceRequestWindowFixture(
   options: SeedAdvanceWindowOptions,
 ): Promise<{ id: string }> {
-  const id = fixtureId(`ADVW${options.scopeRef.replaceAll(/[^0-9A-Za-z]/g, '').slice(0, 10)}`, 1)
+  const id = nextP5Id('ADVW')
   const openedBy = options.openedBy ?? (await p5User('ADVWINDOW'))
   await ownerPool().query(
     `INSERT INTO advance_request_window (id, scope_ref, opens_at, closes_at, opened_by)
@@ -641,10 +649,7 @@ export type SeedPayCycleOptions = {
 export async function seedPayCycleFixture(
   options: SeedPayCycleOptions,
 ): Promise<{ id: string }> {
-  const id = fixtureId(
-    `PAYC${options.periodStart.replaceAll('-', '')}${options.kind.replaceAll('_', '').toUpperCase()}`,
-    1,
-  )
+  const id = nextP5Id(`PAYC${options.periodStart.replaceAll('-', '')}`)
   await ownerPool().query(
     `INSERT INTO pay_cycle
        (id, kind, period_start, period_end, end_mode, status, opened_by,
@@ -727,10 +732,7 @@ export async function seedPayrollRunFixture(
     throw new Error(`seedPayrollRunFixture: no rule_set ${ruleSetId}`)
   }
 
-  const id = fixtureId(
-    `RUN${options.accountingPeriodId?.slice(-6) ?? options.payCycleId?.slice(-6) ?? 'CY'}${options.versionKind.slice(0, 3).toUpperCase()}${sequence}`,
-    1,
-  )
+  const id = nextP5Id(`PRUN${options.versionKind.slice(0, 3).toUpperCase()}${sequence}`)
   await ownerPool().query(
     `INSERT INTO payroll_run
        (id, accounting_period_id, pay_cycle_id, version_kind, sequence, status, rule_snapshot_id,
@@ -824,7 +826,7 @@ export async function seedPayslipFixture(
     )
   }
 
-  const id = fixtureId(`PSLP${options.payrollRunId.slice(-6)}${options.contractId.slice(-6)}`, 1)
+  const id = nextP5Id('PSLP')
   await ownerPool().query(
     `INSERT INTO payslip
        (id, payroll_run_id, person_id, employment_contract_id, is_person_primary, gross,
@@ -918,7 +920,7 @@ export type SeedSettlementOptions = {
 export async function seedSettlementFixture(
   options: SeedSettlementOptions,
 ): Promise<{ id: string }> {
-  const id = fixtureId(`STLM${options.personId.slice(-8)}${options.periodRef.replace('-', '')}`, 1)
+  const id = nextP5Id(`STLM${options.periodRef.replace('-', '')}`)
   const settled = options.settled ?? false
   const settledBy = settled ? options.settledBy ?? (await p5User('SETTLER')) : null
 
@@ -983,7 +985,7 @@ export type SeedPaymentInstructionOptions = {
 export async function seedPaymentInstructionFixture(
   options: SeedPaymentInstructionOptions,
 ): Promise<{ id: string }> {
-  const id = fixtureId(`PINS${options.settlementId.slice(-10)}${options.channel}`, 1)
+  const id = nextP5Id(`PINS${options.channel.slice(0, 4)}`)
   const status = options.status ?? 'normal'
   const heldBy =
     status === 'موقف' ? options.heldBy ?? (await p5User('HOLDER')) : options.heldBy ?? null
@@ -1035,7 +1037,7 @@ export type SeedPaymentFileOptions = {
 export async function seedPaymentFileFixture(
   options: SeedPaymentFileOptions,
 ): Promise<{ id: string }> {
-  const id = fixtureId(`PFIL${options.channel}${options.scopeRef.replaceAll(/[^0-9A-Za-z]/g, '').slice(0, 8)}`, 1)
+  const id = nextP5Id(`PFIL${options.channel.slice(0, 4)}`)
   const generatedBy = options.generatedBy ?? (await p5User('FILEGENERATOR'))
   const instructionIds = [...(options.instructionIds ?? [])]
 
@@ -1087,7 +1089,7 @@ export type SeedSuspenseBalanceOptions = {
 export async function seedSuspenseBalanceFixture(
   options: SeedSuspenseBalanceOptions,
 ): Promise<{ id: string }> {
-  const id = fixtureId(`SUSB${options.personId.slice(-8)}${options.amount.replace('.', '')}`, 1)
+  const id = nextP5Id('SUSB')
   await ownerPool().query(
     `INSERT INTO suspense_balance (id, person_id, amount, reason, source, source_ref)
      VALUES ($1, $2, $3::numeric, $4, $5, $6)
@@ -1132,7 +1134,7 @@ export async function seedInternalTransferFixture(
       'seedInternalTransferFixture: reason may not be blank — `internal_transfer_reason_not_blank` (0511:50)',
     )
   }
-  const id = fixtureId(`ITRF${options.personId.slice(-8)}${options.kind.slice(0, 4).toUpperCase()}`, 1)
+  const id = nextP5Id('ITRF')
   const decidedBy = options.decidedBy ?? (await p5User('TRANSFERDECIDER'))
   await ownerPool().query(
     `INSERT INTO internal_transfer

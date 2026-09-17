@@ -84,8 +84,19 @@ export type SeedPayrollMonthOptions = {
   workedDays?: readonly number[]
   /** Per worked day. Default `hoursPerDay × 3600`. */
   secondsPerWorkedDay?: number
+  /**
+   * Per-day overrides of the worked seconds, keyed by day of month (E2's «14 PH hours»,
+   * E1's one 7 h 45 min day). A day listed here is a worked day whether or not it is in
+   * `workedDays`; the value is its record's seconds (0 is a typed zero — INV-7).
+   */
+  secondsByDay?: Readonly<Record<number, number>>
   /** ISO weekdays with no pattern day. Default `[5]` (Friday). */
   restWeekdays?: readonly number[]
+  /**
+   * Dates that are rest whatever their weekday — irregular patterns (E9's MHD rosters, the
+   * PRD's 14-day 12 h pattern, a worked Friday inside Eid). Passed to the roster cover.
+   */
+  restDates?: readonly string[]
   /** ISO dates recognised as public holidays for the site. */
   publicHolidays?: readonly string[]
   contractFrom?: string
@@ -172,6 +183,7 @@ export async function seedPayrollMonthFixture(
     period: options.period,
     hours: hoursPerDay,
     restWeekdays,
+    ...(options.restDates === undefined ? {} : { restDates: options.restDates }),
   })
 
   if (options.publicHolidays && options.publicHolidays.length > 0) {
@@ -192,10 +204,11 @@ export async function seedPayrollMonthFixture(
     [cover.patternId],
   )
   const workedDays = options.workedDays ?? patternDays.map((row) => row.day)
+  const overriddenDays = new Set(Object.keys(options.secondsByDay ?? {}).map(Number))
   const phDaysUnworked = (options.publicHolidays ?? [])
     .filter((date) => date.startsWith(`${options.period}-`))
     .map((date) => Number(date.slice(8, 10)))
-    .filter((day) => !workedDays.includes(day))
+    .filter((day) => !workedDays.includes(day) && !overriddenDays.has(day))
   const zeroSecondDays = [
     ...(options.zeroSecondDays ?? []),
     ...((options.phZeroRecords ?? true) ? phDaysUnworked : []),
@@ -203,16 +216,35 @@ export async function seedPayrollMonthFixture(
   const secondsPerWorkedDay = options.secondsPerWorkedDay ?? hoursPerDay * HOUR
 
   let dayCount = 0
-  if (workedDays.length > 0) {
+  const overridden = new Set(Object.keys(options.secondsByDay ?? {}).map(Number))
+  const uniformDays = workedDays.filter((day) => !overridden.has(day))
+  if (uniformDays.length > 0) {
     const { recordCount } = await seedAttendanceMonthFixture({
       contractIds: [contract.id],
       period: options.period,
       secondsPerDay: secondsPerWorkedDay,
-      days: workedDays,
+      days: uniformDays,
       payable: true,
     })
     // `seedAttendanceMonthFixture` returns the TOTAL for the contract-period, not the rows
     // this call inserted, so a second call REPLACES the count rather than adding to it.
+    dayCount = recordCount
+  }
+  // One call per distinct override value — the month helper takes one seconds figure.
+  const bySeconds = new Map<number, number[]>()
+  for (const [day, seconds] of Object.entries(options.secondsByDay ?? {})) {
+    const list = bySeconds.get(seconds) ?? []
+    list.push(Number(day))
+    bySeconds.set(seconds, list)
+  }
+  for (const [seconds, days] of bySeconds) {
+    const { recordCount } = await seedAttendanceMonthFixture({
+      contractIds: [contract.id],
+      period: options.period,
+      secondsPerDay: seconds,
+      days,
+      payable: true,
+    })
     dayCount = recordCount
   }
   if (zeroSecondDays.length > 0) {
