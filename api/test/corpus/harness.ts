@@ -1034,6 +1034,21 @@ export async function configureProfile(unit: CorpusUnit, _entity: CorpusEntity):
           parameters: cohort.ot_rule,
         })
       }
+      // PD-414 ruling 2: every OTHER kind the cohort needs rides at the same priority 2
+      // and targeting (legal_entity TAJWAL AND attendance_type). A cohort rule beats the
+      // per-kind floor for its attendance type only.
+      for (const [kind, params] of Object.entries(cohort.rules ?? {}) as Array<
+        [RuleKind, Record<string, unknown>]
+      >) {
+        extraRules.push({
+          kind,
+          targeting: cohortTargeting(cohort.attendance_type),
+          priority: 2,
+          scopeLevel: SCOPE_LEVELS.system,
+          templateId: templateId(kind),
+          parameters: params,
+        })
+      }
     }
   }
   if (Object.keys(parameters).length === 0 && extraRules.length === 0) return seedPayrollRuleLayer()
@@ -1084,6 +1099,13 @@ export type CorpusRunLine = {
   measure: 'money' | 'hours'
   /** PD-403 ruling 4: the person had no slip, so the diff routes the row to bucket (d) first. */
   no_slip?: boolean
+  /**
+   * PD-414 ruling 3: an EXPECTED file value for a row the workbook has no cell for (the
+   * off-sheet SS manual list). When set the diff uses it instead of `expected.cells`.
+   */
+  expected?: string
+  /** PD-414 ruling 3: bucket a synthetic row (b) against this expected-delta row. */
+  matched_row?: number
 }
 export type CorpusRun = {
   runId: string
@@ -1224,6 +1246,27 @@ export async function collectRunLines(
     }
     lines.push({ person_key: personKey, column_code: column, exact_amount: amount, measure })
   }
+  // PD-414 ruling 3: a unit whose workbook settled SS off-sheet has no `BK` expected cell,
+  // so the engine's `ss_employee` line is never diffed and the net it moves reads (d). The
+  // derivation fixes the persons (the unit's `ss_pots`) and the harness synthesises the
+  // missing row here: file `0`, system the engine's own line, bucketed (b) against row 3.
+  if (derivations.MANUAL_SS_LIST_UNITS.has(unit.ref)) {
+    for (const pot of (unit.inputs.ss_pots ?? []) as Array<{ person_key?: unknown }>) {
+      const personKey = String(pot.person_key ?? '')
+      const month = context.months[personKey]
+      if (month === undefined || !withSlip.has(month.person.id)) continue
+      const amount = sumByKey.get(`${month.person.id}|ss_employee`) ?? '0'
+      if (new Dec(amount).isZero()) continue
+      lines.push({
+        person_key: personKey,
+        column_code: 'BK',
+        exact_amount: amount,
+        measure: 'money',
+        expected: '0',
+        matched_row: 3,
+      })
+    }
+  }
   return { lines, notes }
 }
 
@@ -1286,11 +1329,18 @@ export async function runUnit(unit: CorpusUnit, context: LoadedInputs): Promise<
 }
 
 /**
- * PD-401 item 5: `exceptions.json` is loaded AFTER the run, because the override's
- * subject is a REAL `payslip_line`. Each exception whose column maps to a line_type the
- * run produced is proposed → approved (by a SECOND actor) → applied on `{payslip_line}`.
- * `kind = خاصة` and `source = declared_region` rows are recorded as accepted without an
- * override; an exception whose line does not exist is reported, never invented.
+ * PD-401 item 5 / PD-414 ruling 1: `exceptions.json` is loaded AFTER the run, because the
+ * override's subject is a REAL `payslip_line`. EVERY exception class the diff buckets (a)
+ * is now proposed → approved (by a SECOND actor) → applied BEFORE the diff:
+ *
+ *   · a column that maps to a line the run produced is overridden on `{payslip_line}`;
+ *   · a money cell whose line the run never produced is a NEW line of that type
+ *     (`{payslip_line_new: {payslip_id, line_type}}`) — the service's ledger/insert path;
+ *   · a `Friday!…` manual COMPONENT slot on an hour line is NOT a whole-line value (the
+ *     Friday cells are the six weekly slots, the salary column is their sum), so it stays
+ *     `accepted` and is reported — never used to overwrite a line with one slot's hours;
+ *   · a `خاصة`/declared-region hour cell with no line (an unproduced leave column) stays
+ *     `accepted` — no money line can be invented for an hours column.
  *
  * The lines are RE-COLLECTED here so the diff reads the POST-override amounts.
  */
@@ -1316,10 +1366,9 @@ export async function loadExceptions(
   const loaded: LoadedException[] = []
 
   for (const exception of unit.exceptions.exceptions) {
-    if (exception.kind === 'خاصة' || exception.source === 'declared_region') {
-      loaded.push({ exception, outcome: 'accepted', overrideId: null, message: 'declared, not overridden' })
-      continue
-    }
+    // A `Friday!…` cell is one of the six weekly component slots, not the salary column's
+    // whole value; it is a declared input the engine cannot be handed as a line override.
+    const isComponentSlot = exception.cell.startsWith('Friday!')
     if (exception.file_value === null || exception.file_value === undefined) {
       loaded.push({ exception, outcome: 'unmatched', overrideId: null, message: 'no file value to apply' })
       continue
@@ -1329,36 +1378,81 @@ export async function loadExceptions(
     if (lineType === null || SLIP_TOTAL_LINE_TYPES.has(lineType)) {
       loaded.push({
         exception,
-        outcome: 'unmatched',
+        outcome: 'accepted',
         overrideId: null,
-        message: `column ${exception.column} maps to no payslip_line`,
+        message: `column ${exception.column} maps to no payslip_line — declared, not overridden`,
       })
       continue
     }
     const month = context.months[exception.person_key]
-    const lineId = month ? await findLineId(run.runId, month.person.id, lineType) : null
-    if (lineId === null) {
+    const line = month ? await findLine(run.runId, month.person.id, lineType) : null
+    const sharedLineType =
+      exception.source === 'declared_region' && !lineTypeIsUnique(unit, lineType)
+    if (sharedLineType) {
       loaded.push({
         exception,
-        outcome: 'unmatched',
+        outcome: 'accepted',
         overrideId: null,
-        message: `no ${lineType} line for ${exception.person_key}`,
+        message: `column ${exception.column} shares ${lineType} with another column — a declared manual cell cannot pick one line's value`,
       })
       continue
     }
     try {
-      const proposed = await service.propose(
-        {
-          subject: { payslip_line: lineId },
-          applied_value: exception.file_value,
-          reason_code_id: reasonCodeId,
-          note: `corpus exception ${exception.cell} (${exception.kind})`,
-        },
-        proposer,
-      )
-      await service.approve(proposed.id, approver)
-      await service.apply(proposed.id, approver)
-      loaded.push({ exception, outcome: 'applied', overrideId: proposed.id })
+      if (line !== null) {
+        if (isComponentSlot && line.hourClass !== null) {
+          loaded.push({
+            exception,
+            outcome: 'accepted',
+            overrideId: null,
+            message: `Friday component slot on an hour line (${line.hourClass}) — not a whole-line value`,
+          })
+          continue
+        }
+        const proposed = await service.propose(
+          {
+            subject: { payslip_line: line.id },
+            applied_value: exception.file_value,
+            reason_code_id: reasonCodeId,
+            note: `corpus exception ${exception.cell} (${exception.kind})`,
+          },
+          proposer,
+        )
+        await service.approve(proposed.id, approver)
+        await service.apply(proposed.id, approver)
+        loaded.push({ exception, outcome: 'applied', overrideId: proposed.id })
+        continue
+      }
+      // No line produced. A DECLARED money cell becomes a NEW line of its mapped type; an
+      // hour cell has no line-level subject the service can invent (its value is hours),
+      // and a report-table `محذوفة`/`يدوية` cell is not invented (the file deleted a
+      // formula there; a synthesized line would price money the file shows as absent —
+      // measured: it adds a (d) row on cementra-main, 129 → 130).
+      const measure = columnMeasure(unit.ref, exception.column)
+      const payslipId = month ? await findPayslipId(run.runId, month.person.id) : null
+      const declared = exception.source === 'declared_region' || exception.kind === 'خاصة'
+      if (declared && measure === 'money' && payslipId !== null) {
+        const proposed = await service.propose(
+          {
+            subject: {
+              payslip_line_new: { payslip_id: payslipId, line_type: lineType },
+            },
+            applied_value: exception.file_value,
+            reason_code_id: reasonCodeId,
+            note: `corpus exception ${exception.cell} (${exception.kind}) — new ${lineType} line`,
+          },
+          proposer,
+        )
+        await service.approve(proposed.id, approver)
+        await service.apply(proposed.id, approver)
+        loaded.push({ exception, outcome: 'applied', overrideId: proposed.id })
+        continue
+      }
+      loaded.push({
+        exception,
+        outcome: declared ? 'accepted' : 'unmatched',
+        overrideId: null,
+        message: `no ${lineType} line for ${exception.person_key} (${measure} cell) — not overridden`,
+      })
     } catch (error) {
       loaded.push({ exception, outcome: 'error', overrideId: null, message: String(error) })
     }
@@ -1374,9 +1468,13 @@ export async function loadExceptions(
 }
 
 /** The person's first line of a line_type in the run (deterministic; a cycle has two halves). */
-async function findLineId(runId: string, personId: string, lineType: string): Promise<string | null> {
-  const { rows } = await ownerPool().query<{ id: string }>(
-    `SELECT l.id
+async function findLine(
+  runId: string,
+  personId: string,
+  lineType: string,
+): Promise<{ id: string; hourClass: string | null } | null> {
+  const { rows } = await ownerPool().query<{ id: string; hour_class: string | null }>(
+    `SELECT l.id, l.hour_class
        FROM payslip_line l
        JOIN payslip p ON p.id = l.payslip_id
       WHERE p.payroll_run_id = $1 AND p.person_id = $2 AND l.line_type = $3
@@ -1384,7 +1482,33 @@ async function findLineId(runId: string, personId: string, lineType: string): Pr
       LIMIT 1`,
     [runId, personId, lineType],
   )
+  const row = rows[0]
+  return row ? { id: row.id, hourClass: row.hour_class } : null
+}
+
+/** The person's payslip in the run (the anchor a NEW line is inserted on). */
+async function findPayslipId(runId: string, personId: string): Promise<string | null> {
+  const { rows } = await ownerPool().query<{ id: string }>(
+    `SELECT id FROM payslip
+      WHERE payroll_run_id = $1 AND person_id = $2
+      ORDER BY id LIMIT 1`,
+    [runId, personId],
+  )
   return rows[0]?.id ?? null
+}
+
+/**
+ * PD-414 ruling 1: a declared manual cell can only be a line-level override when its
+ * column is the ONLY column mapped to that line type. `BL`/`BM` both map to
+ * `advance_repayment` and `BF`/`BG`/`BH`/`BI` all to `leave_pay` — a declared cell there
+ * names only its own column's share, so writing it onto the one line corrupts the others.
+ */
+function lineTypeIsUnique(unit: CorpusUnit, lineType: string): boolean {
+  let count = 0
+  for (const mapped of Object.values(unit.profile.column_map)) {
+    if (typeof mapped === 'string' && mapped === lineType) count += 1
+  }
+  return count <= 1
 }
 
 /* ────────────────────────────────────────────────────────────── the diff */
@@ -1490,7 +1614,10 @@ export function personKeyOf(unit: CorpusUnit, name: string): string | null {
 export function diffUnit(unit: CorpusUnit, run: CorpusRun): DiffResult {
   const differences: CellDifference[] = []
   for (const line of run.lines) {
-    const fileText = unit.expected.cells[`${line.person_key}:${line.column_code}`]
+    const fileText =
+      line.expected !== undefined
+        ? line.expected
+        : unit.expected.cells[`${line.person_key}:${line.column_code}`]
     if (fileText === undefined) continue
     const system = new Dec(line.exact_amount)
     const file = new Dec(fileText)
@@ -1499,10 +1626,13 @@ export function diffUnit(unit: CorpusUnit, run: CorpusRun): DiffResult {
     if (delta.abs().lte(threshold)) continue
     const lineType = lineTypeOfColumn(unit, line.column_code)
     // PD-403 ruling 4: a person with no slip is a defect BEFORE the expected-delta
-    // matching — a missing slip must never be absorbed into bucket (b).
+    // matching — a missing slip must never be absorbed into bucket (b). PD-414 ruling 3:
+    // a synthetic row is bucketed (b) against its named derivation row directly.
     const { bucket, matched_row } = line.no_slip
       ? { bucket: 'd' as const, matched_row: undefined }
-      : bucketFor(unit, line.person_key, line.column_code, lineType)
+      : line.matched_row !== undefined
+        ? { bucket: 'b' as const, matched_row: line.matched_row }
+        : bucketFor(unit, line.person_key, line.column_code, lineType)
     differences.push({
       person_key: line.person_key,
       column_code: line.column_code,
@@ -1617,6 +1747,12 @@ export function reportUnit(unit: CorpusUnit, diff: DiffResult, extras: ReportExt
     for (const defect of defects) {
       lines.push(
         `- ${defect.person_key} ${defect.column_code} (${defect.line_type}, ${defect.measure}): file ${defect.file}, system ${defect.system}, delta ${defect.delta}`,
+      )
+    }
+    if (unit.ref === '05/shutdown') {
+      lines.push('')
+      lines.push(
+        '- NOTE (PD-414 ruling 5): the two remaining rows are the cycle\'s HAND-WRITTEN rows (r418 نورالدين\'s hand basic rate and the SUMIF double-filled person-days); the unit carries no half-day grid, so no grid is invented for them — they stay (d) by design.',
       )
     }
   }
@@ -1734,9 +1870,15 @@ export function deriveRow11TadamonAdvances(unit: CorpusUnit): derivations.Derive
   return derivations.deriveRow11TadamonAdvances(unit)
 }
 
+/** Row 3 — the off-sheet SS manual list (PD-414 ruling 3; derivations.ts). */
+export function deriveRow3ManualSs(unit: CorpusUnit): derivations.DerivedRow {
+  return derivations.deriveRow3ManualSs(unit)
+}
+
 /** The name → derive-function table `expected-deltas-derived.spec.ts` checks. */
 export const DERIVE_FUNCTIONS = {
   deriveRow2Golden,
+  deriveRow3ManualSs,
   deriveRow5Tadamon,
   deriveRow6Phosphate,
   deriveRow7Coverage,

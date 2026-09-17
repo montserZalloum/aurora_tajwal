@@ -356,3 +356,42 @@ export function deriveRow11TadamonAdvances(unit: CorpusUnit): DerivedRow {
     note: `advance amount is a formula in the source — spec §6.3 rule 1; ${per_row.length} BL/BM cells bucket (b)`,
   }
 }
+
+/* ──────────────────────────────── row 3 · the manual SS list (PD-414 ruling 3) */
+
+/**
+ * PD-414 ruling 3 — the units whose workbook settled social security OFF-SHEET: the
+ * file's net carries NO `ss_employee` line (its manual list of pots is a standing input,
+ * not a deduction), while the engine posts the statutory `pot × employee_rate` as a line.
+ * The rule-3 derivation reads the fixture's `ss_pots` and returns each person's share;
+ * the harness SYNTHESISES the missing `ss_employee` row (expected file `0`, system the
+ * engine's own line) so the totals it moves (`net_payable`) bucket (b) by PD-408 rule 1,
+ * not (d). Row 3 of `expected-deltas.json` is the same computation for cementra-main.
+ */
+export const MANUAL_SS_LIST_UNITS: ReadonlySet<string> = new Set([
+  '05/cementra-other',
+  '07/cementra',
+])
+
+export function deriveRow3ManualSs(unit: CorpusUnit): DerivedRow {
+  const per_row: DerivedPerRow[] = []
+  let amount = new Dec(0)
+  if (!MANUAL_SS_LIST_UNITS.has(unit.ref)) {
+    return { row: 3, amount: null, per_row, note: `${unit.ref} does not settle SS off-sheet` }
+  }
+  for (const pot of (unit.inputs.ss_pots ?? []) as Array<Record<string, unknown>>) {
+    const personKey = String(pot['person_key'] ?? '')
+    if (personKey === '') continue
+    if (pot['enrolled'] === false) continue
+    const rate = decimal(String(pot['employee_rate'] ?? '0.0750'), '0.0750')
+    const share = decimal(String(pot['pot'] ?? '0')).mul(rate)
+    amount = amount.add(share)
+    per_row.push({ person_key: personKey, figure: unitMoney(share) })
+  }
+  return {
+    row: 3,
+    amount: unitMoney(amount),
+    per_row,
+    note: `SS on a manual list: file net carries NO ss_employee; engine deducts pot × employee_rate (${per_row.length} ss_pots persons, Σ ${unitMoney(amount)})`,
+  }
+}

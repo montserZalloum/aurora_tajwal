@@ -64,6 +64,14 @@ export type CorpusCohort = {
   pay_model: { code: PayModelCode; parameters: Record<string, unknown> }
   /** An optional `ot_rule` for this cohort, targeted at the same attendance type. */
   ot_rule?: Record<string, unknown>
+  /**
+   * PD-414 ruling 2: every OTHER kind the cohort needs, at priority 2 on the same
+   * targeting (legal_entity TAJWAL AND attendance_type). GAS's يوميات disables the two
+   * premium multipliers (`enabled: false`) so `PD-407`'s fold prices its worked
+   * Fridays/Eid as basic — the file's AM/AV count every worked hour at `14/8`.
+   * Parsed through the kind's template schema at load like every floor rule.
+   */
+  rules?: Partial<Record<RuleKind, Record<string, unknown>>>
 }
 
 /** A unit's site profile: the per-kind floor plus its attendance-type cohorts. */
@@ -79,6 +87,7 @@ type RawProfile = {
     attendance_type: string
     pay_model: { code: string; parameters: Record<string, unknown> }
     ot_rule?: Record<string, unknown>
+    rules?: Partial<Record<RuleKind, Record<string, unknown>>>
   }>
 }
 
@@ -106,6 +115,13 @@ const RAW_PROFILES: Record<UnitRef, RawProfile> = {
         attendance_type: 'يوميات',
         pay_model: { code: 'daily_wage', parameters: { day_divisor: 8, rate_source: 'personal_hourly' } },
         ot_rule: { variant: 'same_rate' },
+        // PD-414 ruling 2: the daily file's `AV` is the all-hours flat rate; it has no
+        // premium column, so the multipliers are switched off and PD-407 folds the worked
+        // rest/holiday seconds into basic at the personal hourly rate.
+        rules: {
+          rest_day_multiplier: { enabled: false },
+          ph_multiplier: { enabled: false },
+        },
       },
     ],
   },
@@ -173,6 +189,13 @@ const RAW_PROFILES: Record<UnitRef, RawProfile> = {
           basic_denominator: '1.0000',
           premium_denominator: '1.0000',
           premium_flat_hourly: '1.0000',
+        },
+        // PD-414 ruling 2: the daily file carries no premium column — every worked hour
+        // (Friday/Eid included) is paid at the site's 14/8 basic rate. The multipliers are
+        // switched off so PD-407's fold moves the rest/holiday seconds into basic.
+        rules: {
+          rest_day_multiplier: { enabled: false },
+          ph_multiplier: { enabled: false },
         },
       },
     ],
@@ -441,6 +464,17 @@ export function columnMeasure(ref: string, column: string): 'money' | 'hours' {
 export const COLUMN_LINES: Partial<Record<UnitRef, Record<string, readonly string[]>>> = {
   '05/cementra-other': { AV: ['basic', 'overtime', 'rest_day_work'], AZ: [] },
   '07/cementra': { AV: ['basic', 'overtime', 'rest_day_work'] },
+  // PD-414 ruling 4: `05/cementra-main`'s file columns are sums, not single lines.
+  //   · `AZ` = the file's «مجموع الإضافي» = AW + AX + AY (its own check line reads
+  //     `ot_sum = ot_pay + rest_pay + ph_pay`, `Cementra Salary_5_2026.py:427`), so it is
+  //     the three premium line types together, never `overtime` alone.
+  //   · `AP` = the file's «نسبة الجمعة» = the weekly Friday ratio PLUS the manual Eid lump
+  //     (`fri_calc = fr_weeks_sum + fr_eid`, `.py:404`) — the engine's `rest_entitlement`
+  //     hours plus its `holiday_allowance` hours, both folded into the basic money.
+  '05/cementra-main': {
+    AZ: ['overtime', 'rest_day_work', 'holiday_work'],
+    AP: ['rest_entitlement', 'holiday_allowance'],
+  },
 }
 
 /** The line types a column carries when `COLUMN_LINES` names it; `undefined` otherwise. */
@@ -500,13 +534,21 @@ function parseCorpusProfiles(): Record<UnitRef, CorpusSiteProfile> {
         code,
         parameters: parseKind(unit, 'pay_model', code, cohort.pay_model.parameters),
       }
-      return cohort.ot_rule === undefined
-        ? { attendance_type: cohort.attendance_type, pay_model: payModel }
-        : {
-            attendance_type: cohort.attendance_type,
-            pay_model: payModel,
-            ot_rule: parseKind(unit, 'ot_rule', undefined, cohort.ot_rule),
-          }
+      const rules: Partial<Record<RuleKind, Record<string, unknown>>> = {}
+      for (const [kind, params] of Object.entries(cohort.rules ?? {}) as Array<
+        [RuleKind, Record<string, unknown>]
+      >) {
+        rules[kind] = parseKind(unit, kind, undefined, params)
+      }
+      const parsedCohort: CorpusCohort = {
+        attendance_type: cohort.attendance_type,
+        pay_model: payModel,
+      }
+      if (cohort.ot_rule !== undefined) {
+        parsedCohort.ot_rule = parseKind(unit, 'ot_rule', undefined, cohort.ot_rule)
+      }
+      if (Object.keys(rules).length > 0) parsedCohort.rules = rules
+      return parsedCohort
     })
     parsed[unit] = { floor, cohorts }
   }
