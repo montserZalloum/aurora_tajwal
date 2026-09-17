@@ -1,0 +1,456 @@
+# Corpus reconciliation — 05/cementra-main
+
+Run: `01M2R04NP11V17KGMR0DKAP0JY` · report rows: 183 (INV-9)
+Input truth: no source evidence — computation only
+
+## Bucket counts
+
+- (a) documented overrides: 1
+- (b) expected deltas: 13
+- (c) accepted differences: 0
+- (d) defects: 169
+
+## (d) defects
+
+- احمد سمير عبدالحميد جاد BU (net_payable, money): file 427.5, system 0, delta -427.5
+- احمد متولي حجازي متولي BU (net_payable, money): file 139.25, system 0, delta -139.25
+- احمد محمد عبدالرحمن جاد BD (allowance_general, money): file 60, system 0, delta -60
+- احمد محمد عبدالرحمن جاد BU (net_payable, money): file 325.25, system 0, delta -325.25
+- احمد محمود محمد الملوح AP (holiday_allowance, hours): file 77.326666, system 40, delta -37.326666
+- احمد محمود محمد الملوح AV (basic, money): file 268.16424653225806, system 254.80798771121351766513, delta -13.35625882104454233487
+- احمد محمود محمد الملوح AZ (overtime, money): file 133.30645161290323, system 105.24193548387096774193, delta -28.06451612903226225807
+- احمد محمود محمد الملوح BU (net_payable, money): file 179.72, system 0, delta -179.72
+- اسامه عبدالمنعم علي الخوالده AP (holiday_allowance, hours): file 68, system 40, delta -28
+- اسامه عبدالمنعم علي الخوالده AV (basic, money): file 247.90322580645162, system 241.88940092165898617511, delta -6.01382488479263382489
+- اسامه عبدالمنعم علي الخوالده AZ (overtime, money): file 109.91935483870968, system 81.85483870967741935483, delta -28.06451612903226064517
+- اسامه عبدالمنعم علي الخوالده BU (net_payable, money): file 336.07, system 0, delta -336.07
+- اكرم عيد فرج الخوالده AP (holiday_allowance, hours): file 53.33, system 40, delta -13.33
+- اكرم عيد فرج الخوالده AV (basic, money): file 126.67620967741937, system 118.21620583717357910906, delta -8.46000384024579089094
+- اكرم عيد فرج الخوالده AZ (overtime, money): file 14.03225806451613, system 0, delta -14.03225806451613
+- اكرم عيد فرج الخوالده BU (net_payable, money): file 140.7, system 0, delta -140.7
+- السيد ابو النجا عبدالرحمن احمد BU (net_payable, money): file 265.25, system 0, delta -265.25
+- السيد محمد السيد منصور BU (net_payable, money): file 366.25, system 0, delta -366.25
+- بشار زياد خلف المشاقبه AP (holiday_allowance, hours): file 61.33, system 40, delta -21.33
+- بشار زياد خلف المشاقبه AV (basic, money): file 183.97459677419354, system 176.85099846390168970814, delta -7.12359831029185029186
+- بشار زياد خلف المشاقبه AZ (overtime, money): file 49.112903225806456, system 35.08064516129032258064, delta -14.03225806451613341936
+- بشار زياد خلف المشاقبه BU (net_payable, money): file 213.08, system 0, delta -213.08
+- بهاء ماهر محمد حسن BU (net_payable, money): file 356.25, system 0, delta -356.25
+- جواد خالد محمود الرميلات AP (holiday_allowance, hours): file 53.33, system 48, delta -5.33
+- جواد خالد محمود الرميلات AV (basic, money): file 146.55524193548388, system 147.45007680491551459293, delta 0.89483486943163459293
+- جواد خالد محمود الرميلات BU (net_payable, money): file 158.24, system 0, delta -158.24
+- حازم علي عطالله المشاقبه AP (holiday_allowance, hours): file 74.6566666, system 24, delta -50.6566666
+- حازم علي عطالله المشاقبه AV (basic, money): file 255.68723110483873, system 230.30721966205837173579, delta -25.38001144278035826421
+- حازم علي عطالله المشاقبه AZ (overtime, money): file 140.3225806451613, system 70.16129032258064516129, delta -70.16129032258065483871
+- حازم علي عطالله المشاقبه BU (net_payable, money): file 145.68, system 0, delta -145.68
+- حمد صالح حمد المشاقبه AP (holiday_allowance, hours): file 80, system 48, delta -32
+- حمد صالح حمد المشاقبه AV (basic, money): file 290, system 286.43625192012288786482, delta -3.56374807987711213518
+- حمد صالح حمد المشاقبه AZ (overtime, money): file 194.69758064516128, system 166.63306451612903225806, delta -28.06451612903224774194
+- حمد صالح حمد المشاقبه BU (net_payable, money): file 462.94, system 0, delta -462.94
+- حمزه عايد محمد السرور AP (holiday_allowance, hours): file 77.33, system 48, delta -29.33
+- حمزه عايد محمد السرور AV (basic, money): file 268.16814516129034, system 262.38095238095238095238, delta -5.78719278033795904762
+- حمزه عايد محمد السرور BU (net_payable, money): file 242.88, system 0, delta -242.88
+- حمزه عبدالله خلف الخوالده AP (holiday_allowance, hours): file 53.33, system 40, delta -13.33
+- حمزه عبدالله خلف الخوالده AV (basic, money): file 127.84556451612904, system 119.38556067588325652841, delta -8.46000384024578347159
+- حمزه عبدالله خلف الخوالده AZ (overtime, money): file 63.14516129032259, system 35.08064516129032258064, delta -28.06451612903226741936
+- حمزه عبدالله خلف الخوالده BU (net_payable, money): file 190.99, system 0, delta -190.99
+- خلدون علي صيران الخوالده AP (holiday_allowance, hours): file 74.6466666, system 0, delta -74.6466666
+- خلدون علي صيران الخوالده AV (basic, money): file 236.9658601370968, system 176.40552995391705069124, delta -60.56033018317974930876
+- خلدون علي صيران الخوالده BU (net_payable, money): file 97.07, system 0, delta -97.07
+- زيد مقبول حمد المشاقبه AP (holiday_allowance, hours): file 78.66666666660001, system 48, delta -30.66666666660001
+- زيد مقبول حمد المشاقبه AV (basic, money): file 288.4408602149758, system 284.65437788018433179723, delta -3.78648233479146820277
+- زيد مقبول حمد المشاقبه BD (allowance_general, money): file 25, system 0, delta -25
+- زيد مقبول حمد المشاقبه BU (net_payable, money): file 373.54, system 0, delta -373.54
+- سامح ابراهيم احمد محمود السيد BU (net_payable, money): file 310.25, system 0, delta -310.25
+- سامر عبدالهادي محمد المشاقبه BU (net_payable, money): file 9.35, system 0, delta -9.35
+- سامي علي فاضي العموش AP (holiday_allowance, hours): file 69.33, system 24, delta -45.33
+- سامي علي فاضي العموش AV (basic, money): file 258.8133064516129, system 241.44393241167434715821, delta -17.36937403993855284179
+- سامي علي فاضي العموش AZ (overtime, money): file 175.40322580645164, system 105.24193548387096774193, delta -70.16129032258067225807
+- سامي علي فاضي العموش BU (net_payable, money): file 435.08, system 0, delta -435.08
+- سعد احمد سعد موسى BU (net_payable, money): file 81, system 0, delta -81
+- سعيد جمعة ابوالوفا حسنين BU (net_payable, money): file 2.25, system 0, delta -2.25
+- سليمان خليل ابراهيم المشاقبه AP (holiday_allowance, hours): file 78.66666666, system 40, delta -38.66666666
+- سليمان خليل ابراهيم المشاقبه AV (basic, money): file 275.5779569814516, system 264.21850998463901689708, delta -11.35944699681258310292
+- سليمان خليل ابراهيم المشاقبه AZ (overtime, money): file 205.80645161290323, system 163.70967741935483870967, delta -42.09677419354839129033
+- سليمان خليل ابراهيم المشاقبه BU (net_payable, money): file 459.63, system 0, delta -459.63
+- شاكر محمد سعيد المنصور AP (holiday_allowance, hours): file 78.66, system 40, delta -38.66
+- شاكر محمد سعيد المنصور AV (basic, money): file 279.0782258064516, system 264.16282642089093701996, delta -14.91539938556066298004
+- شاكر محمد سعيد المنصور AZ (overtime, money): file 98.22580645161291, system 70.16129032258064516129, delta -28.06451612903226483871
+- شاكر محمد سعيد المنصور BU (net_payable, money): file 369.72, system 0, delta -369.72
+- صالح علي احمد المشاقبه AP (holiday_allowance, hours): file 80, system 40, delta -40
+- صالح علي احمد المشاقبه AV (basic, money): file 290, system 275.29953917050691244239, delta -14.70046082949308755761
+- صالح علي احمد المشاقبه AZ (overtime, money): file 224.51612903225808, system 210.48387096774193548387, delta -14.03225806451614451613
+- صالح علي احمد المشاقبه BU (net_payable, money): file 517.76, system 0, delta -517.76
+- صلاح الدين عماد سعود الخوالدة AP (holiday_allowance, hours): file 77.33, system 40, delta -37.33
+- صلاح الدين عماد سعود الخوالدة AV (basic, money): file 264.6600806451613, system 249.51804915514592933947, delta -15.14203149001537066053
+- صلاح الدين عماد سعود الخوالدة AZ (overtime, money): file 168.38709677419357, system 140.32258064516129032258, delta -28.06451612903227967742
+- صلاح الدين عماد سعود الخوالدة BU (net_payable, money): file 411.29, system 0, delta -411.29
+- صلاح ثروت الشبراوي BU (net_payable, money): file 343.75, system 0, delta -343.75
+- طارق محمد ابراهيم الزيود AP (holiday_allowance, hours): file 53.33, system 24, delta -29.33
+- طارق محمد ابراهيم الزيود AV (basic, money): file 127.84556451612904, system 107.80337941628264208909, delta -20.04218509984639791091
+- طارق محمد ابراهيم الزيود AZ (overtime, money): file 111.08870967741936, system 40.92741935483870967741, delta -70.16129032258065032259
+- طارق محمد ابراهيم الزيود BU (net_payable, money): file 238.93, system 0, delta -238.93
+- طلعت عبده محمد مصطفى BU (net_payable, money): file 342.25, system 0, delta -342.25
+- عبدالله محمد عبدالله ارديسات AP (holiday_allowance, hours): file 62.66, system 40, delta -22.66
+- عبدالله محمد عبدالله ارديسات AV (basic, money): file 204.23951612903227, system 197.34254992319508448540, delta -6.8969662058371855146
+- عبدالله محمد عبدالله ارديسات AZ (overtime, money): file 25.725806451612904, system 11.69354838709677419354, delta -14.03225806451612980646
+- عبدالله محمد عبدالله ارديسات BU (net_payable, money): file 251.71, system 0, delta -251.71
+- عزيز خالد محمود الرميلات AP (holiday_allowance, hours): file 70.66, system 40, delta -30.66
+- عزيز خالد محمود الرميلات AV (basic, money): file 213.59435483870968, system 197.34254992319508448540, delta -16.2518049155145955146
+- عزيز خالد محمود الرميلات AZ (overtime, money): file 71.03830645161291, system 57.00604838709677419354, delta -14.03225806451613580646
+- عزيز خالد محمود الرميلات BU (net_payable, money): file 184.63, system 0, delta -184.63
+- عصام محمد صالح الخوالده AP (holiday_allowance, hours): file 66.66, system 48, delta -18.66
+- عصام محمد صالح الخوالده AV (basic, money): file 190.20725806451614, system 187.98771121351766513056, delta -2.21954685099847486944
+- عصام محمد صالح الخوالده BU (net_payable, money): file 149.06, system 0, delta -149.06
+- عصمت عبدالرحمن محمود المشاقبه AP (holiday_allowance, hours): file 73.32, system 0, delta -73.32
+- عصمت عبدالرحمن محمود المشاقبه AV (basic, money): file 226.05967741935484, system 167.05069124423963133640, delta -59.0089861751152086636
+- عصمت عبدالرحمن محمود المشاقبه AZ (overtime, money): file 130.96774193548387, system 46.77419354838709677419, delta -84.19354838709677322581
+- عصمت عبدالرحمن محمود المشاقبه BA (allowance_general, money): file 17.857142857142858, system 21.42857142857142857142, delta 3.57142857142857057142
+- عصمت عبدالرحمن محمود المشاقبه BD (allowance_general, money): file 17.857142857142858, system 21.42857142857142857142, delta 3.57142857142857057142
+- عصمت عبدالرحمن محمود المشاقبه BG (leave_pay, money): file 28.06451612903226, system 0, delta -28.06451612903226
+- عصمت عبدالرحمن محمود المشاقبه BU (net_payable, money): file 331.19, system 0, delta -331.19
+- عقله حمد عقله الخوالدة AP (holiday_allowance, hours): file 77.32, system 40, delta -37.32
+- عقله حمد عقله الخوالدة AV (basic, money): file 268.15645161290325, system 253.02611367127496159754, delta -15.13033794162828840246
+- عقله حمد عقله الخوالدة AZ (overtime, money): file 14.03225806451613, system 0, delta -14.03225806451613
+- عقله حمد عقله الخوالدة BU (net_payable, money): file 283.05, system 0, delta -283.05
+- علاء احمد علي المشاقبة AP (holiday_allowance, hours): file 73.32, system 24, delta -49.32
+- علاء احمد علي المشاقبة AV (basic, money): file 233.07580645161292, system 209.25883256528417818740, delta -23.8169738863287418126
+- علاء احمد علي المشاقبة AZ (overtime, money): file 205.2217741935484, system 78.93145161290322580645, delta -126.29032258064517419355
+- علاء احمد علي المشاقبة BU (net_payable, money): file 266.54, system 0, delta -266.54
+- علاء فواز خليف مشاقبه BU (net_payable, money): file 18.7, system 0, delta -18.7
+- علي رشوان علي ديب BU (net_payable, money): file 202.25, system 0, delta -202.25
+- علي صالح حمد المشاقبة AP (holiday_allowance, hours): file 78.66, system 24, delta -54.66
+- علي صالح حمد المشاقبة AV (basic, money): file 279.0782258064516, system 252.58064516129032258064, delta -26.49758064516127741936
+- علي صالح حمد المشاقبة AZ (overtime, money): file 267.78225806451616, system 169.55645161290322580645, delta -98.22580645161293419355
+- علي صالح حمد المشاقبة BU (net_payable, money): file 525.11, system 0, delta -525.11
+- علي عوض مصطفى BU (net_payable, money): file 180, system 0, delta -180
+- عيسى العربي محمد طه BU (net_payable, money): file 265.62, system 0, delta -265.62
+- فخر سليمان عوض المشاقبة AP (holiday_allowance, hours): file 67.99000000000001, system 40, delta -27.99000000000001
+- فخر سليمان عوض المشاقبة AV (basic, money): file 229.1818548387097, system 223.17972350230414746543, delta -6.00213133640555253457
+- فخر سليمان عوض المشاقبة AZ (overtime, money): file 84.19354838709678, system 70.16129032258064516129, delta -14.03225806451613483871
+- فخر سليمان عوض المشاقبة BU (net_payable, money): file 291.62, system 0, delta -291.62
+- فيصل حمزه الخوالده AP (holiday_allowance, hours): file 58.66, system 40, delta -18.66
+- فيصل حمزه الخوالده AV (basic, money): file 162.14274193548388, system 154.57757296466973886328, delta -7.56516897081414113672
+- فيصل حمزه الخوالده AZ (overtime, money): file 14.03225806451613, system 0, delta -14.03225806451613
+- فيصل حمزه الخوالده BU (net_payable, money): file 176.17, system 0, delta -176.17
+- قصي عقله محمد الخوالده AP (holiday_allowance, hours): file 70.66333333, system 40, delta -30.66333333
+- قصي عقله محمد الخوالده AV (basic, money): file 222.95309139395164, system 210.26113671274961597542, delta -12.69195468120202402458
+- قصي عقله محمد الخوالده AZ (overtime, money): file 98.22580645161291, system 70.16129032258064516129, delta -28.06451612903226483871
+- قصي عقله محمد الخوالده BU (net_payable, money): file 321.17, system 0, delta -321.17
+- قيس عبدالله فلاح البدارين AP (holiday_allowance, hours): file 78.66, system 40, delta -38.66
+- قيس عبدالله فلاح البدارين AV (basic, money): file 279.0782258064516, system 264.16282642089093701996, delta -14.91539938556066298004
+- قيس عبدالله فلاح البدارين AZ (overtime, money): file 109.91935483870968, system 81.85483870967741935483, delta -28.06451612903226064517
+- قيس عبدالله فلاح البدارين BU (net_payable, money): file 391.41, system 0, delta -391.41
+- كيرلس حربي هرون جريس BU (net_payable, money): file 346, system 0, delta -346
+- متولي الهادي عبدالغني ابراهيم BU (net_payable, money): file 476.25, system 0, delta -476.25
+- محمد حمد سالم المشاقبه AP (holiday_allowance, hours): file 77.32, system 40, delta -37.32
+- محمد حمد سالم المشاقبه AV (basic, money): file 268.15645161290325, system 253.02611367127496159754, delta -15.13033794162828840246
+- محمد حمد سالم المشاقبه AZ (overtime, money): file 14.03225806451613, system 0, delta -14.03225806451613
+- محمد حمد سالم المشاقبه BD (allowance_general, money): file 40, system 0, delta -40
+- محمد حمد سالم المشاقبه BU (net_payable, money): file 300.43, system 0, delta -300.43
+- محمد شعبان رجب BU (net_payable, money): file 391, system 0, delta -391
+- محمد عبدالرحمن فرج ابراهيم BU (net_payable, money): file 270.12, system 0, delta -270.12
+- محمد عبدالعزيز عبدالوهاب محمد BU (net_payable, money): file 44.25, system 0, delta -44.25
+- محمد عبدالله فلاح البدارين AP (holiday_allowance, hours): file 68, system 40, delta -28
+- محمد عبدالله فلاح البدارين AV (basic, money): file 191.7741935483871, system 175.06912442396313364055, delta -16.70506912442396635945
+- محمد عبدالله فلاح البدارين AZ (overtime, money): file 60.80645161290323, system 46.77419354838709677419, delta -14.03225806451613322581
+- محمد عبدالله فلاح البدارين BU (net_payable, money): file 263.85, system 0, delta -263.85
+- محمد نصار ساكت الخوالده AP (holiday_allowance, hours): file 58.66, system 48, delta -10.66
+- محمد نصار ساكت الخوالده AV (basic, money): file 190.20725806451614, system 191.99692780337941628264, delta 1.78966973886327628264
+- محمد نصار ساكت الخوالده BU (net_payable, money): file 202.29, system 0, delta -202.29
+- محمد وليد محمد الزيود AP (holiday_allowance, hours): file 78.66, system 40, delta -38.66
+- محمد وليد محمد الزيود AV (basic, money): file 272.06209677419355, system 257.14669738863287250384, delta -14.91539938556067749616
+- محمد وليد محمد الزيود AZ (overtime, money): file 107.58064516129033, system 93.54838709677419354838, delta -14.03225806451613645162
+- محمد وليد محمد الزيود BU (net_payable, money): file 257.89, system 0, delta -257.89
+- محمود سالم محمود محمد BU (net_payable, money): file 392.25, system 0, delta -392.25
+- محمود يوسف محمود المشاقبه AP (holiday_allowance, hours): file 78.66, system 40, delta -38.66
+- محمود يوسف محمود المشاقبه AV (basic, money): file 279.0782258064516, system 264.16282642089093701996, delta -14.91539938556066298004
+- محمود يوسف محمود المشاقبه AZ (overtime, money): file 139.15322580645162, system 111.08870967741935483870, delta -28.0645161290322651613
+- محمود يوسف محمود المشاقبه BU (net_payable, money): file 328.56, system 0, delta -328.56
+- مدحت محمد حمد سليمان BD (allowance_general, money): file 32, system 0, delta -32
+- مدحت محمد حمد سليمان BU (net_payable, money): file 306.25, system 0, delta -306.25
+- معاذ حسن يوسف المشاقبه AP (holiday_allowance, hours): file 78.66, system 40, delta -38.66
+- معاذ حسن يوسف المشاقبه AV (basic, money): file 269.7233870967742, system 254.80798771121351766513, delta -14.91539938556068233487
+- معاذ حسن يوسف المشاقبه AZ (overtime, money): file 86.53225806451614, system 58.46774193548387096774, delta -28.06451612903226903226
+- معاذ حسن يوسف المشاقبه BU (net_payable, money): file 294.5, system 0, delta -294.5
+- هاني الهادي عبد الغني عبدالغني BU (net_payable, money): file 81, system 0, delta -81
+- هايل زياد توفيق المشاقبة AP (holiday_allowance, hours): file 80, system 40, delta -40
+- هايل زياد توفيق المشاقبة AV (basic, money): file 280.6451612903226, system 265.94470046082949308755, delta -14.70046082949310691245
+- هايل زياد توفيق المشاقبة AZ (overtime, money): file 72.50000000000001, system 58.46774193548387096774, delta -14.03225806451613903226
+- هايل زياد توفيق المشاقبة BD (allowance_general, money): file 1.1904761904761905, system 0, delta -1.1904761904761905
+- هايل زياد توفيق المشاقبة BU (net_payable, money): file 282.58, system 0, delta -282.58
+- يونس خضر عواد المشاقبه AP (holiday_allowance, hours): file 78.66, system 48, delta -30.66
+- يونس خضر عواد المشاقبه AV (basic, money): file 269.7233870967742, system 264.16282642089093701996, delta -5.56056067588326298004
+- يونس خضر عواد المشاقبه BU (net_payable, money): file 156.44, system 0, delta -156.44
+
+## (a) overrides by class
+
+- هايل زياد توفيق المشاقبة BA: -1.1904761904761905
+
+## (b) figures derived
+
+- row 3: اكرم عيد فرج الخوالده BK → 21.75
+- row 3: بشار زياد خلف المشاقبه BK → 21.75
+- row 3: جواد خالد محمود الرميلات BK → 21.75
+- row 3: حمزه عبدالله خلف الخوالده BK → 21.75
+- row 3: سامر عبدالهادي محمد المشاقبه BK → 21.75
+- row 3: طارق محمد ابراهيم الزيود BK → 21.75
+- row 3: عبدالله محمد عبدالله ارديسات BK → 21.75
+- row 3: عزيز خالد محمود الرميلات BK → 21.75
+- row 3: عصام محمد صالح الخوالده BK → 21.75
+- row 3: علاء فواز خليف مشاقبه BK → 21.75
+- row 3: فيصل حمزه الخوالده BK → 21.75
+- row 3: محمد عبدالله فلاح البدارين BK → 21.75
+- row 3: محمد نصار ساكت الخوالده BK → 21.75
+
+## (c) accepted differences
+
+none
+
+## Exceptions (PD-401 item 5)
+
+- applied: 10
+- accepted (خاصة / declared_region): 80
+- unmatched (no line introduced): 7
+- errors: 0
+- unmatched: BA44 زيد مقبول حمد المشاقبه BA — no allowance_general line for زيد مقبول حمد المشاقبه
+- unmatched: BK48 سعد احمد سعد موسى BK — no ss_employee line for سعد احمد سعد موسى
+- unmatched: BK49 سعيد جمعة ابوالوفا حسنين BK — no ss_employee line for سعيد جمعة ابوالوفا حسنين
+- unmatched: BK85 هاني الهادي عبد الغني عبدالغني BK — no ss_employee line for هاني الهادي عبد الغني عبدالغني
+- unmatched: BL36 بشار زياد خلف المشاقبه BL — no advance_repayment line for بشار زياد خلف المشاقبه
+- unmatched: BL49 سليمان خليل ابراهيم المشاقبه BL — no advance_repayment line for سليمان خليل ابراهيم المشاقبه
+- unmatched: BL59 عصام محمد صالح الخوالده BL — no advance_repayment line for عصام محمد صالح الخوالده
+
+## Line collection
+
+- lines collected: 1122
+- notes: 60
+- settle failed · احمد سمير عبدالحميد جاد: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000001 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · احمد متولي حجازي متولي: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000002 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · احمد محمد عبدالرحمن جاد: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000003 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · احمد محمود محمد الملوح: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000004 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · اسامه عبدالمنعم علي الخوالده: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000005 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · اكرم عيد فرج الخوالده: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000006 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · السيد ابو النجا عبدالرحمن احمد: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000007 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · السيد محمد السيد منصور: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000008 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · بشار زياد خلف المشاقبه: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000009 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · بهاء ماهر محمد حسن: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000010 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · جواد خالد محمود الرميلات: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000011 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · حازم علي عطالله المشاقبه: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000012 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · حمد صالح حمد المشاقبه: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000013 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · حمزه عايد محمد السرور: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000014 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · حمزه عبدالله خلف الخوالده: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000015 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · خلدون علي صيران الخوالده: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000016 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · زيد مقبول حمد المشاقبه: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000017 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · سامح ابراهيم احمد محمود السيد: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000018 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · سامر عبدالهادي محمد المشاقبه: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000019 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · سامي علي فاضي العموش: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000020 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · سعد احمد سعد موسى: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000021 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · سعيد جمعة ابوالوفا حسنين: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000022 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · سليمان خليل ابراهيم المشاقبه: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000023 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · شاكر محمد سعيد المنصور: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000024 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · صالح علي احمد المشاقبه: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000025 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · صلاح الدين عماد سعود الخوالدة: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000026 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · صلاح ثروت الشبراوي: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000027 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · طارق محمد ابراهيم الزيود: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000028 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · طلعت عبده محمد مصطفى: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000029 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · عبدالله محمد عبدالله ارديسات: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000030 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · عزيز خالد محمود الرميلات: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000031 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · عصام محمد صالح الخوالده: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000032 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · عصمت عبدالرحمن محمود المشاقبه: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000033 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · عقله حمد عقله الخوالدة: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000034 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · علاء احمد علي المشاقبة: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000035 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · علاء فواز خليف مشاقبه: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000036 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · علي رشوان علي ديب: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000037 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · علي صالح حمد المشاقبة: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000038 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · علي عوض مصطفى: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000039 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · عيسى العربي محمد طه: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000040 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · فخر سليمان عوض المشاقبة: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000041 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · فيصل حمزه الخوالده: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000042 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · قصي عقله محمد الخوالده: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000043 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · قيس عبدالله فلاح البدارين: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000044 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · كيرلس حربي هرون جريس: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000045 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · متولي الهادي عبدالغني ابراهيم: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000046 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · محمد حمد سالم المشاقبه: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000047 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · محمد شعبان رجب: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000048 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · محمد عبدالرحمن فرج ابراهيم: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000049 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · محمد عبدالعزيز عبدالوهاب محمد: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000050 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · محمد عبدالله فلاح البدارين: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000051 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · محمد نصار ساكت الخوالده: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000052 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · محمد وليد محمد الزيود: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000053 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · محمود سالم محمود محمد: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000054 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · محمود يوسف محمود المشاقبه: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000055 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · مدحت محمد حمد سليمان: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000056 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · معاذ حسن يوسف المشاقبه: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000057 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · هاني الهادي عبد الغني عبدالغني: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000058 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · هايل زياد توفيق المشاقبة: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000059 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+- settle failed · يونس خضر عواد المشاقبه: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000060 (period 2026-05); a settlement aggregates slips a run produced, it never invents them
+
+## Input notes
+
+- leave ledgers recorded (not seeded as requests): 0
+- channels mapped to cash (name not known): بنك, البنك الاسلامي الاردني, البنك الاسلامي الاردني, بنك, بنك, بنك, البنك الاسلامي الاردني, بنك, بنك, بنك, البنك الاسلامي الاردني, بنك, بنك, بنك, بنك, بنك, بنك, البنك الاسلامي الاردني, بنك, بنك, بنك
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded
+- seeding note: advance for undefined: person not seeded

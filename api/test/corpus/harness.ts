@@ -3,6 +3,7 @@ import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   Dec,
+  SCOPE_LEVELS,
   type AttendanceType,
   type DisbursementChannel,
   type ParticipationRouting,
@@ -11,9 +12,10 @@ import {
 } from '@tajwal/contracts'
 import { createPayrollOverrideService, createPayrollRunService } from '../../src/money/payroll/index.js'
 import { createSettlementService } from '../../src/money/disbursement/index.js'
+import { payModelTemplateId, templateId } from '../../db/seed/templates.js'
 import * as derivations from './derivations.js'
 import type { WriteContext } from '../../src/platform/db/repository.js'
-import { seedReasonCode } from '../fixtures/p0/index.js'
+import { seedReasonCode, type RuleSpec } from '../fixtures/p0/index.js'
 import { seedDisbursementFixture } from '../fixtures/p1/index.js'
 import {
   resetPayrollSettingsFixture,
@@ -27,7 +29,7 @@ import {
   type PayrollRuleLayer,
 } from '../fixtures/p5/index.js'
 import { ownerPool } from '../setup.js'
-import { corpusProfileFor, corpusPayModelCode } from './profiles.js'
+import { columnMeasure, corpusProfileFor } from './profiles.js'
 
 /**
  * `api/test/corpus/harness.ts` — spec §6.2's load → seed → configure → overrides →
@@ -442,6 +444,13 @@ export function listUnitDirs(): string[] {
 
 export const CORPUS_MANUAL_CELL_REASON = 'corpus_manual_cell'
 
+/**
+ * PD-403 ruling 2: `gross`, `net` and `net_payable` are SLIP/SETTLEMENT TOTALS, not
+ * `payslip_line.line_type`s. They are collected from `payslip`/`settlement` and can
+ * never be the subject of a line override.
+ */
+export const SLIP_TOTAL_LINE_TYPES = new Set(['gross', 'net', 'net_payable'])
+
 export type CorpusEntity = {
   id: string
   code: string
@@ -552,6 +561,38 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
   const unknownChannels: string[] = []
   const period = periodMonthOf(unit.profile.period)
 
+  const cycleInput = unit.inputs.cycle as
+    | {
+        kind?: string
+        period_start?: string
+        period_end?: string | null
+        standard_day_hours?: string | number | null
+        day_labels?: string[]
+        halves?: Array<{ days?: string | number; from: string; to: string; year_month: string }>
+        participants?: Array<{ person_key: string; routing?: string; personal_daily_rate?: string }>
+      }
+    | null
+  // PD-403 ruling 4: a cycle unit's grid is keyed by CYCLE DAY 1..35; each day's date is
+  // `cycle.day_labels[i - 1]` (d/m) inside the half that owns it (`halves[].days`).
+  const cycleDayHalves: Array<{ yearMonth: string; dayOfMonth: number } | null> = []
+  {
+    let offset = 0
+    for (const half of cycleInput?.halves ?? []) {
+      const count = Number(half.days ?? 0)
+      const year = half.year_month.slice(0, 4)
+      for (let index = offset; index < offset + count; index += 1) {
+        const label = cycleInput?.day_labels?.[index]
+        const [day, month] = (label ?? '').split('/')
+        cycleDayHalves[index] =
+          day === undefined || day === '' || month === undefined || month === ''
+            ? null
+            : { yearMonth: `${year}-${month.padStart(2, '0')}`, dayOfMonth: Number(day) }
+      }
+      offset += count
+    }
+  }
+  const isCycleUnit = (cycleInput?.halves?.length ?? 0) > 0 && (cycleInput?.day_labels?.length ?? 0) > 0
+
   const patternsByCode = new Map<string, CorpusRosterPattern>()
   for (const pattern of unit.inputs.roster_patterns) patternsByCode.set(pattern.pattern_code, pattern)
   const potByPerson = new Map<string, SeedPot>()
@@ -559,9 +600,78 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
 
   let org: Awaited<ReturnType<typeof seedPayrollMonthFixture>>['org'] | undefined
   let departmentId: string | null = null
+  /** PD-403 ruling 4: each cycle contract per person — one per calendar-month half. */
+  const contractsByPerson = new Map<string, string[]>()
 
   for (const employee of unit.inputs.employees) {
     try {
+      const pot = potByPerson.get(employee.person_key)
+      const seedBase = {
+        attendanceType: employee.attendance_type as AttendanceType,
+        payRateKind: (employee.pay_rate_kind ?? 'monthly') as PayRateKind,
+        payRate: employee.pay_rate ?? '0.0000',
+        nameAr: employee.person_key,
+        hoursPerDay: employee.hours_per_day ?? 8,
+        // The grid decides what is worked; the pattern only supplies the REST days and PH
+        // block (PD-401 item 3). `workedDays: []` stops the fixture inventing records on
+        // the pattern's own work days.
+        restWeekdays: [],
+        workedDays: [],
+        ssEnrolled: pot?.enrolled ?? true,
+        ssRegisteredWage: pot?.pot ?? employee.pay_rate ?? '0.0000',
+      }
+      const seedOne = async (
+        options: Parameters<typeof seedPayrollMonthFixture>[0],
+      ): Promise<PayrollMonthFixture> => {
+        const month = await seedPayrollMonthFixture(options)
+        org = month.org
+        departmentId = departmentId ?? month.department.id
+        if (employee.pay_allowance && isPositiveMoney(employee.pay_allowance)) {
+          await seedContractAllowanceFixture({
+            contractId: month.contract.id,
+            allowanceTypeId: month.lookups.allowanceTypeIds[0],
+            scope: 'general',
+            amount: employee.pay_allowance,
+            validFrom: '2026-01-01',
+          })
+        }
+        return month
+      }
+
+      if (isCycleUnit) {
+        // Split the cycle-day grid into the two calendar-month halves. Each person is
+        // seeded ONCE per half, sharing the person via `personId`; each half's contract
+        // is clipped to the half so the run prices exactly one contract per window.
+        const byHalf = new Map<string, Record<number, number>>()
+        for (const [dayText, seconds] of Object.entries(employee.hours_by_day ?? {})) {
+          const mapping = cycleDayHalves[Number(dayText) - 1]
+          if (mapping === undefined || mapping === null) continue
+          const grid = byHalf.get(mapping.yearMonth) ?? {}
+          grid[mapping.dayOfMonth] = seconds
+          byHalf.set(mapping.yearMonth, grid)
+        }
+        const contracts: string[] = []
+        let personId: string | undefined
+        for (const half of cycleInput!.halves ?? []) {
+          const grid = byHalf.get(half.year_month)
+          if (grid === undefined) continue
+          const month = await seedOne({
+            ...seedBase,
+            period: half.year_month,
+            secondsByDay: grid,
+            contractFrom: half.from,
+            contractTo: half.to,
+            ...(personId === undefined ? {} : { personId }),
+            ...(org ? { org } : {}),
+          })
+          contracts.push(month.contract.id)
+          personId = month.person.id
+          months[employee.person_key] = months[employee.person_key] ?? month
+        }
+        contractsByPerson.set(employee.person_key, contracts)
+        continue
+      }
+
       const pattern = employee.pattern_code ? patternsByCode.get(employee.pattern_code) : undefined
       const restDates = (pattern?.rest_days ?? []).map((day) => `${period}-${pad2(day)}`)
       const holidayDates = new Set<string>()
@@ -577,40 +687,15 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
       for (const [day, seconds] of Object.entries(employee.hours_by_day ?? {})) {
         secondsByDay[Number(day)] = seconds
       }
-      const pot = potByPerson.get(employee.person_key)
-      const month = await seedPayrollMonthFixture({
+      const month = await seedOne({
+        ...seedBase,
         period,
-        attendanceType: employee.attendance_type as AttendanceType,
-        payRateKind: (employee.pay_rate_kind ?? 'monthly') as PayRateKind,
-        payRate: employee.pay_rate ?? '0.0000',
-        nameAr: employee.person_key,
-        hoursPerDay: employee.hours_per_day ?? 8,
-        // The grid decides what is worked; the pattern only supplies the REST days and PH
-        // block (PD-401 item 3). `workedDays: []` stops the fixture inventing records on
-        // the pattern's own work days.
-        restWeekdays: [],
-        workedDays: [],
         secondsByDay,
         ...(restDates.length > 0 ? { restDates } : {}),
         ...(holidayDates.size > 0 ? { publicHolidays: [...holidayDates] } : {}),
-        // PD-395: a person absent from `ss_pots` is enrolled at the pay rate.
-        ssEnrolled: pot?.enrolled ?? true,
-        ssRegisteredWage: pot?.pot ?? employee.pay_rate ?? '0.0000',
         ...(org ? { org } : {}),
       })
-      org = month.org
-      departmentId = departmentId ?? month.department.id
       months[employee.person_key] = month
-
-      if (employee.pay_allowance && isPositiveMoney(employee.pay_allowance)) {
-        await seedContractAllowanceFixture({
-          contractId: month.contract.id,
-          allowanceTypeId: month.lookups.allowanceTypeIds[0],
-          scope: 'general',
-          amount: employee.pay_allowance,
-          validFrom: '2026-01-01',
-        })
-      }
     } catch (error) {
       seedNotes.push(`${employee.person_key}: ${String(error)}`)
     }
@@ -675,43 +760,49 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
 
   // Shutdown's free-date cycle: participants with their routing and personal daily rate,
   // then a CYCLE run names it (PD-401 item 3; PD-399: one run prices both halves).
+  // PD-403 ruling 4: every contract a participant was seeded on (one per half) is
+  // registered, so each half's window resolves its own participation row.
   let cycleId: string | null = null
-  const cycle = unit.inputs.cycle as
-    | {
-        kind?: string
-        period_start?: string
-        period_end?: string | null
-        standard_day_hours?: string | number | null
-        participants?: Array<{ person_key: string; routing?: string; personal_daily_rate?: string }>
-      }
-    | null
-  if (cycle && cycle.period_start) {
+  if (cycleInput && cycleInput.period_start) {
     const participants: Array<{
       contractId: string
       personId: string
       routing: ParticipationRouting
       personalDailyRate: string | null
     }> = []
-    for (const participant of cycle.participants ?? []) {
+    for (const participant of cycleInput.participants ?? []) {
       const month = months[participant.person_key]
       if (!month) {
         seedNotes.push(`cycle participant ${participant.person_key}: person not seeded`)
         continue
       }
-      participants.push({
-        contractId: month.contract.id,
-        personId: month.person.id,
-        routing: (participant.routing ?? 'direct') as ParticipationRouting,
-        personalDailyRate: participant.personal_daily_rate ?? null,
-      })
+      // A participant with no `personal_daily_rate` cannot be priced by `flat_cycle`
+      // (J3/BR-20): registering it makes the WHOLE run throw at start. Skip it, name it,
+      // and let its expected cells be no-slip (d) rows instead (PD-403 ruling 4).
+      const rate = participant.personal_daily_rate
+      if (rate === undefined || rate === null || rate === '') {
+        seedNotes.push(
+          `cycle participant ${participant.person_key}: no personal_daily_rate in the fixture — not registered (a (d) row, never a silent zero)`,
+        )
+        continue
+      }
+      const contracts = contractsByPerson.get(participant.person_key) ?? [month.contract.id]
+      for (const contractId of contracts) {
+        participants.push({
+          contractId,
+          personId: month.person.id,
+          routing: (participant.routing ?? 'direct') as ParticipationRouting,
+          personalDailyRate: rate,
+        })
+      }
     }
     const seeded = await seedPayCycleFixture({
-      kind: (cycle.kind as 'free_date' | 'monthly') ?? 'free_date',
-      periodStart: cycle.period_start,
-      periodEnd: cycle.period_end ?? null,
+      kind: (cycleInput.kind as 'free_date' | 'monthly') ?? 'free_date',
+      periodStart: cycleInput.period_start,
+      periodEnd: cycleInput.period_end ?? null,
       endMode: 'planned_editable',
       status: 'open',
-      declaredStandardDayHours: cycle.standard_day_hours ? Number(cycle.standard_day_hours) : null,
+      declaredStandardDayHours: cycleInput.standard_day_hours ? Number(cycleInput.standard_day_hours) : null,
       participants,
     })
     cycleId = seeded.id
@@ -723,34 +814,60 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
 /* ─────────────────────────────────────────────────────────── the profile */
 
 /**
- * One activated rule set for the DEFAULT entity, from `CORPUS_PROFILES` (PD-401 item 2)
- * — "match that site's observed parameters" (spec §6.4/§6.5), except where a PRD
- * invariant forbids it (GAS's inverted premium denominator, INV-16, row 10 — NOT
- * configured here by design).
+ * One activated rule set for the DEFAULT entity, from `CORPUS_PROFILES` (PD-401 item 2;
+ * PD-403 ruling 3) — "match that site's observed parameters" (spec §6.4/§6.5), except
+ * where a PRD invariant forbids it (GAS's inverted premium denominator, INV-16, row 10
+ * — NOT configured here by design).
  *
- * The profiles table has already been parsed against the template schemas at module
- * load; this only strips the `pay_model` entry's `code` (not a parameter) and drops a
- * non-`monthly` pay model, which the {@link seedPayrollRuleLayer} floor cannot carry
- * (PD-384's attendance-type cohort rules already carry shifts/daily_wage/lump_sum).
+ * The floor kinds land on {@link seedPayrollRuleLayer}'s `parameters` (a `pay_model`
+ * there is always the generic `monthly` rule, PD-384). Each non-monthly cohort becomes
+ * an `extraRules` entry in the SAME v2 set — a `pay_model` rule (and an `ot_rule` when
+ * the cohort names one) targeted at `legal_entity = TAJWAL AND attendance_type = <type>`
+ * at priority 2, so it beats the system's priority-1 schema-default cohort rules. The
+ * profiles table has already been parsed against the template schemas at module load.
  * `_smoke` has no entry and runs on the seed's own defaults.
  */
 export async function configureProfile(unit: CorpusUnit, _entity: CorpusEntity): Promise<PayrollRuleLayer> {
   const profile = corpusProfileFor(unit.ref)
   const parameters: Partial<Record<RuleKind, Record<string, unknown>>> = {}
+  const extraRules: RuleSpec[] = []
   if (profile) {
-    const payModelCode = corpusPayModelCode(unit.ref)
-    for (const [kind, params] of Object.entries(profile) as Array<[RuleKind, Record<string, unknown>]>) {
-      if (kind === 'pay_model') {
-        if (payModelCode !== 'monthly') continue
-        const { code: _code, ...rest } = params
-        parameters[kind] = rest
-        continue
-      }
+    for (const [kind, params] of Object.entries(profile.floor) as Array<[RuleKind, Record<string, unknown>]>) {
       parameters[kind] = params
     }
+    for (const cohort of profile.cohorts) {
+      extraRules.push({
+        kind: 'pay_model',
+        targeting: cohortTargeting(cohort.attendance_type),
+        priority: 2,
+        scopeLevel: SCOPE_LEVELS.system,
+        templateId: payModelTemplateId(cohort.pay_model.code),
+        parameters: cohort.pay_model.parameters,
+      })
+      if (cohort.ot_rule) {
+        extraRules.push({
+          kind: 'ot_rule',
+          targeting: cohortTargeting(cohort.attendance_type),
+          priority: 2,
+          scopeLevel: SCOPE_LEVELS.system,
+          templateId: templateId('ot_rule'),
+          parameters: cohort.ot_rule,
+        })
+      }
+    }
   }
-  if (Object.keys(parameters).length === 0) return seedPayrollRuleLayer()
-  return seedPayrollRuleLayer({ parameters, effectiveFrom: '2026-01-01' })
+  if (Object.keys(parameters).length === 0 && extraRules.length === 0) return seedPayrollRuleLayer()
+  return seedPayrollRuleLayer({ parameters, extraRules, effectiveFrom: '2026-01-01' })
+}
+
+/** The targeting of a cohort rule: the default entity PLUS the attendance type. */
+function cohortTargeting(attendanceType: string): RuleSpec['targeting'] {
+  return {
+    all: [
+      { attr: 'legal_entity', op: 'eq', value: 'TAJWAL' },
+      { attr: 'attendance_type', op: 'eq', value: attendanceType },
+    ],
+  }
 }
 
 /* ──────────────────────────────────────────────────────── the exceptions */
@@ -779,7 +896,15 @@ export const HARNESS_CTX: WriteContext = {
 /** A second, DIFFERENT actor: approve is segregated from propose (BR-16, §7.3). */
 export const HARNESS_APPROVER_CTX: WriteContext = { ...HARNESS_CTX, actorId: 'harness-approver' }
 
-export type CorpusRunLine = { person_key: string; column_code: string; exact_amount: string }
+export type CorpusRunLine = {
+  person_key: string
+  column_code: string
+  exact_amount: string
+  /** PD-403 ruling 1: `Σ exact_amount` (money) or `Σ quantity_seconds ÷ 3600` (hours). */
+  measure: 'money' | 'hours'
+  /** PD-403 ruling 4: the person had no slip, so the diff routes the row to bucket (d) first. */
+  no_slip?: boolean
+}
 export type CorpusRun = {
   runId: string
   period: string
@@ -804,9 +929,11 @@ export async function collectRunLines(
   context: LoadedInputs,
   runId: string,
 ): Promise<{ lines: CorpusRunLine[]; notes: string[] }> {
-  const [{ rows: sums }, { rows: slips }, { rows: nets }] = await Promise.all([
-    ownerPool().query<{ person_id: string; line_type: string; total: string }>(
-      `SELECT p.person_id, l.line_type, SUM(l.exact_amount)::text AS total
+  const [{ rows: sums }, { rows: slips }, { rows: nets }, { rows: slipTotals }] = await Promise.all([
+    ownerPool().query<{ person_id: string; line_type: string; total: string; seconds: string }>(
+      `SELECT p.person_id, l.line_type,
+              COALESCE(SUM(l.exact_amount), 0)::text AS total,
+              COALESCE(SUM(l.quantity_seconds), 0)::text AS seconds
          FROM payslip_line l
          JOIN payslip p ON p.id = l.payslip_id
         WHERE p.payroll_run_id = $1
@@ -828,11 +955,26 @@ export async function collectRunLines(
              FROM settlement WHERE period_ref = $1 ORDER BY person_id, id DESC`,
           [context.period],
         ),
+    // PD-403 ruling 2: `gross`/`net` are SLIP TOTALS, Σ over the person's sibling
+    // slips in the run (a cycle's two halves are two slips of one run).
+    ownerPool().query<{ person_id: string; gross: string; net: string }>(
+      `SELECT person_id,
+              COALESCE(SUM(gross), 0)::text AS gross,
+              COALESCE(SUM(net), 0)::text AS net
+         FROM payslip WHERE payroll_run_id = $1
+        GROUP BY person_id`,
+      [runId],
+    ),
   ])
   const sumByKey = new Map<string, string>()
-  for (const row of sums) sumByKey.set(`${row.person_id}|${row.line_type}`, row.total)
+  const secondsByKey = new Map<string, string>()
+  for (const row of sums) {
+    sumByKey.set(`${row.person_id}|${row.line_type}`, row.total)
+    secondsByKey.set(`${row.person_id}|${row.line_type}`, row.seconds)
+  }
   const withSlip = new Set(slips.map((row) => row.person_id))
   const netByPerson = new Map(nets.map((row) => [row.person_id, row.net_payable]))
+  const slipTotalsByPerson = new Map(slipTotals.map((row) => [row.person_id, row]))
 
   const lines: CorpusRunLine[] = []
   const notes: string[] = []
@@ -845,25 +987,34 @@ export async function collectRunLines(
     const lineType = typeof mapped === 'string' ? mapped : null
     if (lineType === null) continue
 
+    const measure = columnMeasure(unit.ref, column)
     const month = context.months[personKey]
     if (!month) {
-      lines.push({ person_key: personKey, column_code: column, exact_amount: '0' })
+      lines.push({ person_key: personKey, column_code: column, exact_amount: '0', measure, no_slip: true })
       notes.push(`no slip · ${personKey}: person not seeded (${column})`)
       continue
     }
     if (!withSlip.has(month.person.id)) {
-      lines.push({ person_key: personKey, column_code: column, exact_amount: '0' })
+      lines.push({ person_key: personKey, column_code: column, exact_amount: '0', measure, no_slip: true })
       if (!notedNoSlip.has(personKey)) {
         notedNoSlip.add(personKey)
         notes.push(`no slip · ${personKey}: the run produced no payslip`)
       }
       continue
     }
-    const amount =
-      lineType === 'net_payable'
-        ? (netByPerson.get(month.person.id) ?? '0')
-        : (sumByKey.get(`${month.person.id}|${lineType}`) ?? '0')
-    lines.push({ person_key: personKey, column_code: column, exact_amount: amount })
+    let amount: string
+    if (lineType === 'net_payable') {
+      amount = netByPerson.get(month.person.id) ?? '0'
+    } else if (lineType === 'gross' || lineType === 'net') {
+      const totals = slipTotalsByPerson.get(month.person.id)
+      amount = (lineType === 'gross' ? totals?.gross : totals?.net) ?? '0'
+    } else if (measure === 'hours') {
+      // PD-403 ruling 1: Σ quantity_seconds ÷ 3600, a Dec string.
+      amount = new Dec(secondsByKey.get(`${month.person.id}|${lineType}`) ?? '0').div(3600).toString()
+    } else {
+      amount = sumByKey.get(`${month.person.id}|${lineType}`) ?? '0'
+    }
+    lines.push({ person_key: personKey, column_code: column, exact_amount: amount, measure })
   }
   return { lines, notes }
 }
@@ -967,7 +1118,7 @@ export async function loadExceptions(
     }
     const mapped = unit.profile.column_map[exception.column]
     const lineType = typeof mapped === 'string' ? mapped : null
-    if (lineType === null || lineType === 'net_payable') {
+    if (lineType === null || SLIP_TOTAL_LINE_TYPES.has(lineType)) {
       loaded.push({
         exception,
         outcome: 'unmatched',
@@ -1007,7 +1158,10 @@ export async function loadExceptions(
 
   const collected = await collectRunLines(unit, context, run.runId)
   run.lines = collected.lines
-  run.notes = collected.notes
+  // KEEP `runUnit`'s notes (settle failures, run failures): the re-collection replaces the
+  // LINES (post-override), not the bookkeeping — a dropped settle failure hides the reason
+  // a `net_payable` cell reads 0.
+  run.notes = [...new Set([...run.notes, ...collected.notes])]
   return loaded
 }
 
@@ -1033,6 +1187,7 @@ export type CellDifference = {
   person_key: string
   column_code: string
   line_type: string
+  measure: 'money' | 'hours'
   file: string
   system: string
   delta: string
@@ -1123,11 +1278,16 @@ export function diffUnit(unit: CorpusUnit, run: CorpusRun): DiffResult {
     const threshold = Dec.max('1', system.abs(), file.abs()).mul('1e-9')
     if (delta.abs().lte(threshold)) continue
     const lineType = lineTypeOfColumn(unit, line.column_code)
-    const { bucket, matched_row } = bucketFor(unit, line.person_key, line.column_code, lineType)
+    // PD-403 ruling 4: a person with no slip is a defect BEFORE the expected-delta
+    // matching — a missing slip must never be absorbed into bucket (b).
+    const { bucket, matched_row } = line.no_slip
+      ? { bucket: 'd' as const, matched_row: undefined }
+      : bucketFor(unit, line.person_key, line.column_code, lineType)
     differences.push({
       person_key: line.person_key,
       column_code: line.column_code,
       line_type: lineType,
+      measure: line.measure,
       file: fileText,
       system: line.exact_amount,
       delta: delta.toString(),
@@ -1184,7 +1344,7 @@ export function reportUnit(unit: CorpusUnit, diff: DiffResult, extras: ReportExt
   } else {
     for (const defect of defects) {
       lines.push(
-        `- ${defect.person_key} ${defect.column_code} (${defect.line_type}): file ${defect.file}, system ${defect.system}, delta ${defect.delta}`,
+        `- ${defect.person_key} ${defect.column_code} (${defect.line_type}, ${defect.measure}): file ${defect.file}, system ${defect.system}, delta ${defect.delta}`,
       )
     }
   }

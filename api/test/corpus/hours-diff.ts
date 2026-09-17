@@ -35,6 +35,7 @@ function difference(
   lineType: string,
   file: string,
   system: string,
+  measure: 'money' | 'hours' = 'money',
 ): DiffResult['differences'][number] | null {
   const delta = new Dec(system).sub(new Dec(file))
   const threshold = Dec.max('1', new Dec(system).abs(), new Dec(file).abs()).mul('1e-9')
@@ -50,6 +51,7 @@ function difference(
     person_key: personKey,
     column_code: columnCode,
     line_type: lineType,
+    measure,
     file,
     system,
     delta: delta.toString(),
@@ -81,6 +83,7 @@ export async function diffHours(unit: CorpusUnit, months: Months): Promise<DiffR
           person_key: employee.person_key,
           column_code: klass.column,
           line_type: klass.lineType,
+          measure: 'hours',
           file,
           system: '0',
           delta: new Dec('0').sub(new Dec(file)).toString(),
@@ -109,6 +112,7 @@ export async function diffHours(unit: CorpusUnit, months: Months): Promise<DiffR
         klass.lineType,
         file,
         seconds.div(3600).toString(),
+        'hours',
       )
       if (diff) differences.push(diff)
     }

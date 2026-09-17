@@ -124,6 +124,14 @@ export type SeedPayrollRuleLayerOptions = {
    */
   taxBrackets?: boolean
   ssBounds?: boolean
+  /**
+   * PD-403 ruling 3: extra rules APPENDED to the v2 system set after the per-kind
+   * floors and the carried cohort rules — the corpus site profile's `pay_model` /
+   * `ot_rule` attendance-type cohorts (`api/test/corpus/profiles.ts`). They are pushed
+   * last so `ruleIds[kind]` keeps naming the priority-0 FLOOR rule each kind started
+   * from. With `extraRules` present (even with no `parameters`) the v2 set is built.
+   */
+  extraRules?: readonly RuleSpec[]
 }
 
 export type PayrollRuleLayer = {
@@ -161,7 +169,7 @@ export async function seedPayrollRuleLayer(
   const ruleSetId = incumbents[0]?.id
   if (!ruleSetId) throw new Error('seedPayrollRuleLayer: no active system rule set after the rule layer')
 
-  if (!options.parameters) {
+  if (!options.parameters && (options.extraRules?.length ?? 0) === 0) {
     // PD-384: `ruleIds[kind]` is the GENERIC rule of each kind (lowest priority wins).
     const { rows } = await ownerPool().query<{ kind: RuleKind; id: string }>(
       `SELECT kind, id FROM rule WHERE rule_set_id = $1 ORDER BY priority DESC`,
@@ -224,6 +232,9 @@ export async function seedPayrollRuleLayer(
       parameters: row.parameters,
     })
   }
+  // PD-403 ruling 3: the caller's extra cohort rules ride LAST, so the per-kind floors
+  // keep their `RULE_KINDS` indices in `draft.ruleIds`.
+  for (const extra of options.extraRules ?? []) rules.push(extra)
 
   const draft = await supersedeActiveSystemRuleSetFixture(rules, { effectiveFrom })
   const ruleIds = {} as Record<RuleKind, string>

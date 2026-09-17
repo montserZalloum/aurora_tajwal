@@ -8,7 +8,7 @@ import {
 
 /**
  * `api/test/corpus/profiles.ts` — spec §6.4/§6.5's site profile, as the ENGINE's rule
- * parameters (PD-401 item 2).
+ * parameters (PD-401 item 2; PD-403 ruling 1 and ruling 3).
  *
  * The fixture's `profile.templates` are DESCRIPTIVE: they carry the analysis's own
  * vocabulary (`divisor_hours`, `premium_denominator`, `ph_days`, `manual_slot_values`,
@@ -16,27 +16,32 @@ import {
  * This table is the hand-written translation of each unit's §6.5 row into the engine's
  * template CODES and parameter SCHEMAS.
  *
- * ONE ENTRY PER UNIT, keyed by the registry slug. Each kind maps to that kind's
- * parameters. `pay_model` carries the engine code under the reserved `code` key beside
- * its parameters, because `pay_model` is the one kind with six templates; the schema
- * that validates the rest is chosen from that code.
+ * ONE ENTRY PER UNIT, keyed by the registry slug. Each entry is a
+ * {@link CorpusSiteProfile}:
+ *
+ *   · `floor`   — the per-kind parameters merged into the v2 system set's FLOOR rules
+ *                 (`seedPayrollRuleLayer`'s `parameters`); a `pay_model` here is the
+ *                 generic `monthly` rule every monthly contract inherits (PD-384).
+ *   · `cohorts` — the non-monthly attendance-type cohorts (PD-403 ruling 3): one
+ *                 `pay_model` rule (and an optional `ot_rule`) per cohort, targeted at
+ *                 `legal_entity = TAJWAL AND attendance_type = <type>` at priority 2,
+ *                 built by {@link configureProfile} into `seedPayrollRuleLayer`'s
+ *                 `extraRules`. Without these, a shifts/daily_wage/flat_cycle/
+ *                 all_or_prorate contract resolved the system's priority-1 schema
+ *                 DEFAULTS, which is why the first twelve reports priced them as nothing.
  *
  * VALIDATED AT LOAD, NEVER SILENTLY DEFAULTED. `CORPUS_PROFILES` is the result of
  * `parseCorpusProfiles()`: every kind's parameters are parsed through the contracts'
  * zod schema (strict — an unknown key is a failure). `configureProfile` then hands the
- * parsed values to `seedPayrollRuleLayer({parameters})`. A parameter the schema refuses
- * is a typecheck/test failure here, not a run that quietly prices something else.
+ * parsed values to `seedPayrollRuleLayer({parameters, extraRules})`. A parameter the
+ * schema refuses is a typecheck/test failure here, not a run that quietly prices
+ * something else.
  *
- * WHAT IS NOT CONFIGURED. The engine's system set already carries PD-384's four
- * `pay_model` rules — the generic `monthly` floor at priority 0 and three
- * attendance-type-keyed rules (شفتات ⇒ `shifts`, يوميات ⇒ `daily_wage`, مقطوع ⇒
- * `lump_sum`) with the codes' schema defaults. Only the `monthly` floor is reachable
- * through `seedPayrollRuleLayer`'s `parameters` (a per-cohort rule is a carried
- * rule); so a non-monthly `pay_model` entry here records the unit's observed model but
- * its parameters are NOT merged into the floor (which would fail the floor's own
- * schema). `all_or_prorate` (07/tadamon) and `flat_cycle` (05/shutdown) have no system
- * rule at all: they are site/cycle rules a later lane adds through the p0 fixtures
- * (PD-401 item 2), and their absence is part of why the units are expected red.
+ * WHAT IS NOT CONFIGURED. GAS's inverted premium denominator (INV-16, row 10) is never
+ * configured: its `shifts` cohort carries only `premium_denominator_source = basic`,
+ * the CORRECT denominator the engine must use, never the file's ÷248 inversion.
+ * `07/amco-housekeeping` (an hours-only sheet) and `07/transaction-fingerprint` (punch
+ * presence) run no payslip, so their cohorts are empty.
  */
 
 export type UnitRef =
@@ -53,161 +58,334 @@ export type UnitRef =
   | '07/amco-housekeeping'
   | '07/transaction-fingerprint'
 
-export type CorpusProfileParams = Partial<Record<RuleKind, Record<string, unknown>>>
+/** One non-monthly attendance-type cohort and the rules it needs. */
+export type CorpusCohort = {
+  attendance_type: string
+  pay_model: { code: PayModelCode; parameters: Record<string, unknown> }
+  /** An optional `ot_rule` for this cohort, targeted at the same attendance type. */
+  ot_rule?: Record<string, unknown>
+}
 
-const RAW_PROFILES: Record<UnitRef, CorpusProfileParams> = {
+/** A unit's site profile: the per-kind floor plus its attendance-type cohorts. */
+export type CorpusSiteProfile = {
+  floor: Partial<Record<RuleKind, Record<string, unknown>>>
+  cohorts: CorpusCohort[]
+}
+
+/** The raw table before parsing: `floor` values and `ot_rule`s are unparsed; `pay_model` carries its code. */
+type RawProfile = {
+  floor: Partial<Record<RuleKind, Record<string, unknown>>>
+  cohorts: Array<{
+    attendance_type: string
+    pay_model: { code: string; parameters: Record<string, unknown> }
+    ot_rule?: Record<string, unknown>
+  }>
+}
+
+const RAW_PROFILES: Record<UnitRef, RawProfile> = {
   /* ────────────────────────────────────────────────────────────── May 2026 */
 
   // §6.5: daily_wage personal_hourly, OT same_rate; no rest (daily); ÷3 identity ⇒
   // full day; manual SS list 290 × 7.5 % once/person.
   '05/cementra-other': {
-    pay_model: { code: 'daily_wage', day_divisor: 8, rate_source: 'personal_hourly' },
-    ot_rule: { variant: 'same_rate' },
-    rest_proration: { weighting: 'none' },
-    holiday_allowance: { source: 'none' },
-    allowance_proration: { denominator: 'pattern_days', numerator: 'worked_days', rounding_dp: 2 },
-    ss_policy: {
-      mode: 'distinct_days_only',
-      day_threshold: 16,
-      threshold_operator: 'gte',
-      employee_rate: '0.0750',
-      employer_rate: '0.1425',
-      pot_source: 'registered_wage',
+    floor: {
+      rest_proration: { weighting: 'none' },
+      holiday_allowance: { source: 'none' },
+      allowance_proration: { denominator: 'pattern_days', numerator: 'worked_days', rounding_dp: 2 },
+      ss_policy: {
+        mode: 'distinct_days_only',
+        day_threshold: 16,
+        threshold_operator: 'gte',
+        employee_rate: '0.0750',
+        employer_rate: '0.1425',
+        pot_source: 'registered_wage',
+      },
     },
+    cohorts: [
+      {
+        attendance_type: 'يوميات',
+        pay_model: { code: 'daily_wage', parameters: { day_divisor: 8, rate_source: 'personal_hourly' } },
+        ot_rule: { variant: 'same_rate' },
+      },
+    ],
   },
 
   // §6.5: monthly; daily_wage ratio 18/16, OT same_rate; weekly, min_qualifying_days 3;
   // holiday roster_hours_of_day, denial_cutoff 3; allowance roster_hours_of_day; SS ≥16.
   '05/cementra-main': {
-    pay_model: { code: 'monthly', denominator_hours_per_day: 8 },
-    rest_proration: { weighting: 'weekly', min_qualifying_days: 3 },
-    holiday_allowance: { source: 'roster_hours_of_day', denial_cutoff: 3, requires_continuity: true },
-    allowance_proration: { denominator: 'pattern_days', numerator: 'worked_days', rounding_dp: 2 },
-    ss_policy: {
-      mode: 'by_employment_type',
-      day_threshold: 16,
-      threshold_operator: 'gte',
-      pot_source: 'registered_wage',
+    floor: {
+      pay_model: { denominator_hours_per_day: 8 },
+      rest_proration: { weighting: 'weekly', min_qualifying_days: 3 },
+      holiday_allowance: { source: 'roster_hours_of_day', denial_cutoff: 3, requires_continuity: true },
+      allowance_proration: { denominator: 'pattern_days', numerator: 'worked_days', rounding_dp: 2 },
+      ss_policy: {
+        mode: 'by_employment_type',
+        day_threshold: 16,
+        threshold_operator: 'gte',
+        pot_source: 'registered_wage',
+      },
     },
+    cohorts: [
+      {
+        attendance_type: 'يوميات',
+        pay_model: {
+          code: 'daily_wage',
+          parameters: {
+            day_divisor: 8,
+            rate_source: 'ratio',
+            ratio_numerator: '18.0000',
+            ratio_denominator: '16.0000',
+          },
+        },
+        ot_rule: { variant: 'same_rate' },
+      },
+    ],
   },
 
   // §6.5: shifts (premium_denominator = basic, row 10); daily_wage fixed_site_rate
   // 14/8, OT flat_per_hour 1.00; no rest/holiday; SS >8 on full salary.
   '05/gas': {
-    pay_model: { code: 'shifts', premium_denominator_source: 'basic' },
-    ot_rule: {
-      variant: 'flat_per_hour',
-      basic_denominator: '1.0000',
-      premium_denominator: '1.0000',
-      premium_flat_hourly: '1.0000',
+    floor: {
+      rest_proration: { weighting: 'none' },
+      holiday_allowance: { source: 'none' },
+      ss_policy: {
+        mode: 'by_employment_type',
+        day_threshold: 8,
+        threshold_operator: 'gt',
+        pot_source: 'full_salary',
+      },
     },
-    rest_proration: { weighting: 'none' },
-    holiday_allowance: { source: 'none' },
-    ss_policy: {
-      mode: 'by_employment_type',
-      day_threshold: 8,
-      threshold_operator: 'gt',
-      pot_source: 'full_salary',
-    },
+    cohorts: [
+      {
+        attendance_type: 'شفتات',
+        // INV-16: only the CORRECT denominator source is configured; the file's ÷248
+        // inversion stays unconfigured (row 10 is the expected delta).
+        pay_model: { code: 'shifts', parameters: { premium_denominator_source: 'basic' } },
+      },
+      {
+        attendance_type: 'يوميات',
+        pay_model: {
+          code: 'daily_wage',
+          parameters: { day_divisor: 8, rate_source: 'fixed_site_rate', fixed_site_rate: '14.0000' },
+        },
+        ot_rule: {
+          variant: 'flat_per_hour',
+          basic_denominator: '1.0000',
+          premium_denominator: '1.0000',
+          premium_flat_hourly: '1.0000',
+        },
+      },
+    ],
   },
 
-  // §6.5: monthly; shifts (256/240); daily_wage salary_div_days 27/12, OT on 290;
-  // weekly rest; holiday allowance 48 h via roster_hours_of_day; SS per row.
+  // §6.5: monthly; shifts (256/240); daily_wage salary_div_days 27/12, OT on 290
+  // (`ot_rule.base_override`); weekly rest; holiday allowance 48 h via
+  // roster_hours_of_day; SS per row. The file applies the 290 base to EVERY cohort's OT
+  // (its daily AW = hours × 290/248 × 1.25), so the override stays on the FLOOR, as the
+  // first twelve reports had it; the engine reads it as an hourly rate for `daily_wage`
+  // (`premiums.ts:75-77`) and overpays — an ENGINE defect this report exposes, not a
+  // configuration choice.
   '05/golden': {
-    pay_model: { code: 'monthly', denominator_hours_per_day: 8 },
-    rest_proration: { weighting: 'weekly' },
-    holiday_allowance: { source: 'roster_hours_of_day' },
-    ot_rule: { variant: 'multiplier', multiplier: '1.2500', base_override: '290.0000' },
-    ss_policy: { day_threshold: 16, threshold_operator: 'gte', pot_source: 'registered_wage' },
+    floor: {
+      pay_model: { denominator_hours_per_day: 8 },
+      rest_proration: { weighting: 'weekly' },
+      holiday_allowance: { source: 'roster_hours_of_day' },
+      ot_rule: { variant: 'multiplier', multiplier: '1.2500', base_override: '290.0000' },
+      ss_policy: { day_threshold: 16, threshold_operator: 'gte', pot_source: 'registered_wage' },
+    },
+    cohorts: [
+      {
+        attendance_type: 'شفتات',
+        pay_model: { code: 'shifts', parameters: { premium_denominator_source: 'basic' } },
+      },
+      {
+        attendance_type: 'يوميات',
+        pay_model: {
+          code: 'daily_wage',
+          parameters: { day_divisor: 12, rate_source: 'salary_div_days', days_param: 27 },
+        },
+      },
+    ],
   },
 
   // §6.5: monthly; monthly proration (slots = rest days); PH 25–30; SS >15 full salary.
   '05/maint': {
-    pay_model: { code: 'monthly', denominator_hours_per_day: 8 },
-    rest_proration: { weighting: 'monthly' },
-    holiday_allowance: { source: 'roster_hours_of_day' },
-    allowance_proration: { denominator: 'pattern_days', numerator: 'worked_days' },
-    ss_policy: {
-      mode: 'distinct_days_only',
-      day_threshold: 15,
-      threshold_operator: 'gt',
-      pot_source: 'full_salary',
+    floor: {
+      pay_model: { denominator_hours_per_day: 8 },
+      rest_proration: { weighting: 'monthly' },
+      holiday_allowance: { source: 'roster_hours_of_day' },
+      allowance_proration: { denominator: 'pattern_days', numerator: 'worked_days' },
+      ss_policy: {
+        mode: 'distinct_days_only',
+        day_threshold: 15,
+        threshold_operator: 'gt',
+        pot_source: 'full_salary',
+      },
     },
+    cohorts: [],
   },
 
   // §6.5: flat_cycle 12 h, personal rates; no rest; no leave; SS none observed (row 7).
   '05/shutdown': {
-    pay_model: { code: 'flat_cycle', standard_day_hours: 12 },
-    rest_proration: { weighting: 'none' },
-    holiday_allowance: { source: 'none' },
-    allowance_proration: { denominator: 'pattern_days', numerator: 'worked_days' },
-    ss_policy: { enabled: false },
+    floor: {
+      rest_proration: { weighting: 'none' },
+      holiday_allowance: { source: 'none' },
+      allowance_proration: { denominator: 'pattern_days', numerator: 'worked_days' },
+      ss_policy: { enabled: false },
+    },
+    cohorts: [
+      {
+        attendance_type: 'يوميات',
+        pay_model: { code: 'flat_cycle', parameters: { standard_day_hours: 12 } },
+      },
+    ],
   },
 
   /* ───────────────────────────────────────────────────────────── July 2026 */
 
   // §6.5: daily_wage personal_hourly; no rest; ÷3; manual 21.75 once/person.
   '07/cementra': {
-    pay_model: { code: 'daily_wage', day_divisor: 8, rate_source: 'personal_hourly' },
-    ot_rule: { variant: 'same_rate' },
-    rest_proration: { weighting: 'none' },
-    holiday_allowance: { source: 'none' },
-    ss_policy: {
-      mode: 'distinct_days_only',
-      day_threshold: 16,
-      threshold_operator: 'gte',
-      employee_rate: '0.0750',
-      employer_rate: '0.1425',
+    floor: {
+      rest_proration: { weighting: 'none' },
+      holiday_allowance: { source: 'none' },
+      ss_policy: {
+        mode: 'distinct_days_only',
+        day_threshold: 16,
+        threshold_operator: 'gte',
+        employee_rate: '0.0750',
+        employer_rate: '0.1425',
+      },
     },
+    cohorts: [
+      {
+        attendance_type: 'يوميات',
+        pay_model: { code: 'daily_wage', parameters: { day_divisor: 8, rate_source: 'personal_hourly' } },
+        ot_rule: { variant: 'same_rate' },
+      },
+    ],
   },
 
   // §6.5: monthly OT multiplier 1.25 (row 1); daily_wage fixed_site_rate 14/8, OT
   // flat_per_hour 1.00; manual slots as overrides; ÷3; SS >16.
   '07/jpmc-shadeeh': {
-    pay_model: { code: 'monthly', denominator_hours_per_day: 8 },
-    ot_rule: { variant: 'multiplier', multiplier: '1.2500' },
-    rest_proration: { weighting: 'none' },
-    holiday_allowance: { source: 'none' },
-    ss_policy: { day_threshold: 16, threshold_operator: 'gt', pot_source: 'full_salary' },
+    floor: {
+      pay_model: { denominator_hours_per_day: 8 },
+      ot_rule: { variant: 'multiplier', multiplier: '1.2500' },
+      rest_proration: { weighting: 'none' },
+      holiday_allowance: { source: 'none' },
+      ss_policy: { day_threshold: 16, threshold_operator: 'gt', pot_source: 'full_salary' },
+    },
+    cohorts: [
+      {
+        attendance_type: 'يوميات',
+        pay_model: {
+          code: 'daily_wage',
+          parameters: { day_divisor: 8, rate_source: 'fixed_site_rate', fixed_site_rate: '14.0000' },
+        },
+        ot_rule: {
+          variant: 'flat_per_hour',
+          basic_denominator: '1.0000',
+          premium_denominator: '1.0000',
+          premium_flat_hourly: '1.0000',
+        },
+      },
+    ],
   },
 
   // §6.5: shifts 168–204; daily ≡ shifts; one monthly; leave full rate ÷240 (row 6);
   // SS ≥8 on full salary.
   '07/phosphate': {
-    pay_model: { code: 'monthly', denominator_hours_per_day: 8 },
-    rest_proration: { weighting: 'weekly' },
-    holiday_allowance: { source: 'roster_hours_of_day' },
-    ss_policy: { day_threshold: 8, threshold_operator: 'gte', pot_source: 'full_salary' },
+    floor: {
+      pay_model: { denominator_hours_per_day: 8 },
+      rest_proration: { weighting: 'weekly' },
+      holiday_allowance: { source: 'roster_hours_of_day' },
+      ss_policy: { day_threshold: 8, threshold_operator: 'gte', pot_source: 'full_salary' },
+    },
+    cohorts: [
+      {
+        attendance_type: 'شفتات',
+        pay_model: { code: 'shifts', parameters: { premium_denominator_source: 'basic' } },
+      },
+      {
+        // §6.5: the file's يوميات branch is textually identical to shifts (dead branch).
+        attendance_type: 'يوميات',
+        pay_model: { code: 'shifts', parameters: { premium_denominator_source: 'basic' } },
+      },
+    ],
   },
 
   // §6.5: all_or_prorate T 260 / TT 310; no rest; sick 50 % tier 1; annual dropped
-  // (row 5); SS ≥14 / ≥8 manual pot.
+  // (row 5); SS ≥14 / ≥8 manual pot. The AU column is empty, so every subject is
+  // شهري and the cohort rule targets that attendance type.
   '07/tadamon': {
-    pay_model: { code: 'all_or_prorate', threshold_hours: '260.0000' },
-    rest_proration: { weighting: 'none' },
-    holiday_allowance: { source: 'none' },
-    ss_policy: { day_threshold: 14, threshold_operator: 'gte', pot_source: 'registered_wage' },
+    floor: {
+      rest_proration: { weighting: 'none' },
+      holiday_allowance: { source: 'none' },
+      ss_policy: { day_threshold: 14, threshold_operator: 'gte', pot_source: 'registered_wage' },
+    },
+    cohorts: [
+      {
+        attendance_type: 'شهري',
+        pay_model: { code: 'all_or_prorate', parameters: { threshold_hours: '260.0000' } },
+      },
+    ],
   },
 
   // §6.5: hours-only sheet whose payroll lines are empty by construction — phase 7's
   // money witness; the profile configures nothing the run can price.
   '07/amco-housekeeping': {
-    rest_proration: { weighting: 'none' },
-    holiday_allowance: { source: 'none' },
+    floor: {
+      rest_proration: { weighting: 'none' },
+      holiday_allowance: { source: 'none' },
+    },
+    cohorts: [],
   },
 
   // §6.5: input-truth labels only; no rule-dressed money.
+  '07/transaction-fingerprint': {
+    floor: {},
+    cohorts: [],
+  },
+}
+
+/**
+ * PD-403 ruling 1: a column is measured in `money` (the default) or in `hours`.
+ *
+ * The template family's `AM..AQ` are the HALF-DAY GRID's hours — الأساسي / الإضافي /
+ * العيد / بدل العيد / الجمعة — while `AV..AY` carry the JOD for the same lines. The
+ * engine's `payslip_line` for those line types is money with `quantity_seconds`
+ * alongside, so a column in this table is collected as `Σ quantity_seconds ÷ 3600`
+ * instead of `Σ exact_amount`.
+ */
+export const COLUMN_MEASURES: Record<UnitRef, Record<string, 'hours'>> = {
+  '05/maint': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours' },
+  '05/gas': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours' },
+  '05/golden': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours' },
+  '05/cementra-main': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours' },
+  '05/cementra-other': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours' },
+  '07/cementra': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours' },
+  '07/jpmc-shadeeh': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours' },
+  '07/phosphate': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours' },
+  '07/tadamon': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours' },
+  // The three units with no half-day grid: every column they carry is money (or, for
+  // the two classification units, not a payslip_line at all).
+  '05/shutdown': {},
+  '07/amco-housekeeping': {},
   '07/transaction-fingerprint': {},
 }
 
-/** The code a `pay_model` entry names, or `null` when the unit has no pay-model entry. */
-function payModelCodeOf(entry: CorpusProfileParams): PayModelCode | null {
-  const params = entry.pay_model
-  if (!params) return null
-  const code = params['code']
-  if (typeof code !== 'string' || !(PAY_MODEL_CODES as readonly string[]).includes(code)) {
+/** The measure of a column: `'hours'` when the unit's grid names it, else `'money'`. */
+export function columnMeasure(ref: string, column: string): 'money' | 'hours' {
+  return (COLUMN_MEASURES as Record<string, Record<string, 'hours'>>)[ref]?.[column] === 'hours'
+    ? 'hours'
+    : 'money'
+}
+
+/** The code a cohort's `pay_model` names, validated against the closed set. */
+function payModelCodeOf(code: string, unit: UnitRef): PayModelCode {
+  if (!(PAY_MODEL_CODES as readonly string[]).includes(code)) {
     throw new Error(
-      `corpus/profiles: pay_model.code must be one of ${PAY_MODEL_CODES.join(', ')}, got ${JSON.stringify(code)}`,
+      `corpus/profiles: ${unit} pay_model.code must be one of ${PAY_MODEL_CODES.join(', ')}, got ${JSON.stringify(code)}`,
     )
   }
   return code as PayModelCode
@@ -215,16 +393,21 @@ function payModelCodeOf(entry: CorpusProfileParams): PayModelCode | null {
 
 /**
  * Parse one kind's parameters through its template schema. `pay_model` picks the
- * schema named by the entry's `code`; the `code` key itself is not a parameter and is
- * stripped. Throws (naming the unit and kind) on any schema refusal — a strict object
- * rejects an unknown key, so a descriptive parameter leaking in is caught here.
+ * schema named by `code`; a `code` key is stripped if present. Throws (naming the unit
+ * and kind) on any schema refusal — a strict object rejects an unknown key, so a
+ * descriptive parameter leaking in is caught here.
  */
-function parseKind(unit: UnitRef, kind: RuleKind, params: Record<string, unknown>): Record<string, unknown> {
+function parseKind(
+  unit: UnitRef,
+  kind: RuleKind,
+  code: string | undefined,
+  params: Record<string, unknown>,
+): Record<string, unknown> {
   try {
     if (kind === 'pay_model') {
-      const code = payModelCodeOf({ pay_model: params })!
+      const resolved = payModelCodeOf(code ?? 'monthly', unit)
       const { code: _code, ...rest } = params
-      return templateSchemaFor('pay_model', code)!.parse(rest) as Record<string, unknown>
+      return templateSchemaFor('pay_model', resolved)!.parse(rest) as Record<string, unknown>
     }
     return TEMPLATE_PARAMETER_SCHEMAS[kind].parse(params) as Record<string, unknown>
   } catch (error) {
@@ -235,32 +418,37 @@ function parseKind(unit: UnitRef, kind: RuleKind, params: Record<string, unknown
   }
 }
 
-function parseCorpusProfiles(): Record<UnitRef, CorpusProfileParams> {
-  const parsed = {} as Record<UnitRef, CorpusProfileParams>
-  for (const [unit, entry] of Object.entries(RAW_PROFILES) as Array<[UnitRef, CorpusProfileParams]>) {
-    const kinds = {} as CorpusProfileParams
-    for (const [kind, params] of Object.entries(entry) as Array<[RuleKind, Record<string, unknown>]>) {
-      kinds[kind] = parseKind(unit, kind, params)
+function parseCorpusProfiles(): Record<UnitRef, CorpusSiteProfile> {
+  const parsed = {} as Record<UnitRef, CorpusSiteProfile>
+  for (const [unit, entry] of Object.entries(RAW_PROFILES) as Array<[UnitRef, RawProfile]>) {
+    const floor: Partial<Record<RuleKind, Record<string, unknown>>> = {}
+    for (const [kind, params] of Object.entries(entry.floor) as Array<[RuleKind, Record<string, unknown>]>) {
+      // A floor `pay_model` is always the generic monthly rule (PD-384); its code is implicit.
+      floor[kind] = parseKind(unit, kind, kind === 'pay_model' ? 'monthly' : undefined, params)
     }
-    // Keep the pay_model code discoverable for `configureProfile`; the code is not a
-    // parameter, so it is re-attached only here (never merged into a rule).
-    if (entry.pay_model) kinds.pay_model = { code: payModelCodeOf(entry), ...kinds.pay_model }
-    parsed[unit] = kinds
+    const cohorts: CorpusCohort[] = entry.cohorts.map((cohort) => {
+      const code = payModelCodeOf(cohort.pay_model.code, unit)
+      const payModel = {
+        code,
+        parameters: parseKind(unit, 'pay_model', code, cohort.pay_model.parameters),
+      }
+      return cohort.ot_rule === undefined
+        ? { attendance_type: cohort.attendance_type, pay_model: payModel }
+        : {
+            attendance_type: cohort.attendance_type,
+            pay_model: payModel,
+            ot_rule: parseKind(unit, 'ot_rule', undefined, cohort.ot_rule),
+          }
+    })
+    parsed[unit] = { floor, cohorts }
   }
   return parsed
 }
 
 /** Every unit's engine parameters, already parsed against the template schemas. */
-export const CORPUS_PROFILES: Record<UnitRef, CorpusProfileParams> = parseCorpusProfiles()
+export const CORPUS_PROFILES: Record<UnitRef, CorpusSiteProfile> = parseCorpusProfiles()
 
-/** The profiles by registry slug, or `undefined` for `_smoke` (the hand-written control runs on the seed defaults). */
-export function corpusProfileFor(ref: string): CorpusProfileParams | undefined {
-  return (CORPUS_PROFILES as Record<string, CorpusProfileParams>)[ref]
-}
-
-/** The engine `pay_model` code a unit names, or `null` when it names none. */
-export function corpusPayModelCode(ref: string): PayModelCode | null {
-  const entry = corpusProfileFor(ref)
-  if (!entry) return null
-  return payModelCodeOf(entry)
+/** The site profile by registry slug, or `undefined` for `_smoke` (the hand-written control runs on the seed defaults). */
+export function corpusProfileFor(ref: string): CorpusSiteProfile | undefined {
+  return (CORPUS_PROFILES as Record<string, CorpusSiteProfile>)[ref]
 }

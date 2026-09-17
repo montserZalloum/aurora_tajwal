@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { afterAll, describe, expect, it } from 'vitest'
 import {
+  bucketCounts,
   configureProfile,
   diffUnit,
   loadExceptions,
@@ -17,14 +18,14 @@ import {
  * the harness still loads → seeds → configures → runs → collects → diffs → reports end to
  * end (spec §6.2's «a fixture that passes Python and fails TypeScript is impossible»).
  *
- * IT DOES NOT ASSERT bucket (d) = 0, and this is deliberate. `_smoke`'s `expected.json`
- * carries DISPLAY precision (`"576.9230"`, `"576.92"`) — the §4.5 golden as it is shown in
- * the workbook — while PD-401 item 4 (and spec §6.4) compare `payslip_line.exact_amount`
- * at `1e-9`. The twelve extracted units carry full precision (`"455.64435483870966"`), so
- * exact_amount is the right currency there; `_smoke` predates that decision. Asserting
- * `d = 0` here would force the harness to truncate the real units back to display precision
- * — bending the harness to make a control green, which PD-401 forbids. The control's job is
- * to reach the diff with every cell; the twelve units' reports carry the real numbers.
+ * **IT ASSERTS `d = 0`, LIKE EVERY UNIT (PD-403 ruling 5).** `_smoke/expected.json` was
+ * regenerated at full precision from the engine's own arithmetic, documented in
+ * `api/test/corpus/units/_smoke/README.md`:
+ *
+ *   · احمد   AM = 600 × (200 + 40 × 25/26) ÷ 248 = 576.923076923076923076…;
+ *            BQ = trunc(AM − 45, 2) = 531.92  (the settlement's 2-dp).
+ *   · حسام   AM = 600.0000; BQ = 555.00.
+ *   · عوني   AM = (160 ÷ 8) × 1.25 = 25.0000; BQ = trunc(25 − 0.09375, 2) = 24.90.
  *
  * PD-147: ONE `it()`.
  */
@@ -35,7 +36,7 @@ describe('p5 gate · corpus _smoke (control)', () => {
     await entity?.cleanup()
   })
 
-  it('runs the _smoke fixture end to end, collecting every expected cell', async () => {
+  it('runs the _smoke fixture end to end with bucket (d) empty', async () => {
     const unit = loadUnit('_smoke')
     expect(unit.available, 'the hand-written fixture loads').toBe(true)
     const expectedCells = Object.keys(unit.expected.cells).length
@@ -50,5 +51,6 @@ describe('p5 gate · corpus _smoke (control)', () => {
 
     expect(run.lines.length, 'every expected cell yields a collected line').toBe(expectedCells)
     expect(existsSync(reportPath), `report written: ${reportPath}`).toBe(true)
+    expect(bucketCounts(diff).d, `report: ${reportPath}`).toBe(0)
   }, 120_000)
 })

@@ -12,662 +12,662 @@ Input truth: machine-backed 99.6 %
 
 ## (d) defects
 
-- Mohmad Ali Hasan Ali D01 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D02 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D03 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D04 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D05 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D06 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D07 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D08 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D10 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D11 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D12 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D13 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D14 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D15 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D16 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D17 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D18 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D19 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D20 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D21 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D22 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D23 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D24 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D25 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D26 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D27 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D28 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D29 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D30 (classification:presence): file 1, system 0, delta -1
-- Mohmad Ali Hasan Ali D31 (classification:presence): file 1, system 0, delta -1
-- ibahemalqwsme D05 (classification:presence): file 1, system 0, delta -1
-- ibahemalqwsme D06 (classification:presence): file 1, system 0, delta -1
-- ibahemalqwsme D07 (classification:presence): file 1, system 0, delta -1
-- ibahemalqwsme D08 (classification:presence): file 1, system 0, delta -1
-- ibahemalqwsme D09 (classification:presence): file 1, system 0, delta -1
-- ibahemalqwsme D10 (classification:presence): file 1, system 0, delta -1
-- ibahemalqwsme D11 (classification:presence): file 1, system 0, delta -1
-- ibahemalqwsme D12 (classification:presence): file 1, system 0, delta -1
-- ibahemalqwsme D13 (classification:presence): file 1, system 0, delta -1
-- ibahemalqwsme D14 (classification:presence): file 1, system 0, delta -1
-- ibahemalqwsme D19 (classification:presence): file 1, system 0, delta -1
-- ibahemalqwsme D20 (classification:presence): file 1, system 0, delta -1
-- ibahemalqwsme D21 (classification:presence): file 1, system 0, delta -1
-- ibahemalqwsme D22 (classification:presence): file 1, system 0, delta -1
-- ibahemalqwsme D23 (classification:presence): file 1, system 0, delta -1
-- ibahemalqwsme D24 (classification:presence): file 1, system 0, delta -1
-- ibahemalqwsme D25 (classification:presence): file 1, system 0, delta -1
-- ibahemalqwsme D26 (classification:presence): file 1, system 0, delta -1
-- ibahemalqwsme D27 (classification:presence): file 1, system 0, delta -1
-- ibahemalqwsme D28 (classification:presence): file 1, system 0, delta -1
-- ابراهيم الخطيب D01 (classification:presence): file 1, system 0, delta -1
-- ابراهيم الخطيب D02 (classification:presence): file 1, system 0, delta -1
-- ابراهيم الخطيب D03 (classification:presence): file 1, system 0, delta -1
-- ابراهيم الخطيب D04 (classification:presence): file 1, system 0, delta -1
-- ابراهيم الخطيب D12 (classification:presence): file 1, system 0, delta -1
-- ابراهيم الخطيب D13 (classification:presence): file 1, system 0, delta -1
-- ابراهيم الخطيب D14 (classification:presence): file 1, system 0, delta -1
-- ابراهيم الخطيب D15 (classification:presence): file 1, system 0, delta -1
-- ابراهيم الخطيب D16 (classification:presence): file 1, system 0, delta -1
-- ابراهيم الخطيب D17 (classification:presence): file 1, system 0, delta -1
-- ابراهيم الخطيب D18 (classification:presence): file 1, system 0, delta -1
-- ابراهيم الخطيب D26 (classification:presence): file 1, system 0, delta -1
-- ابراهيم الخطيب D27 (classification:presence): file 1, system 0, delta -1
-- ابراهيم الخطيب D28 (classification:presence): file 1, system 0, delta -1
-- ابراهيم الخطيب D29 (classification:presence): file 1, system 0, delta -1
-- ابراهيم الخطيب D30 (classification:presence): file 1, system 0, delta -1
-- ابراهيم الخطيب D31 (classification:presence): file 1, system 0, delta -1
-- ابراهيم السعايدة D01 (classification:presence): file 1, system 0, delta -1
-- ابراهيم السعايدة D02 (classification:presence): file 1, system 0, delta -1
-- ابراهيم السعايدة D03 (classification:presence): file 1, system 0, delta -1
-- ابراهيم السعايدة D04 (classification:presence): file 1, system 0, delta -1
-- ابراهيم السعايدة D05 (classification:presence): file 1, system 0, delta -1
-- ابراهيم السعايدة D12 (classification:presence): file 1, system 0, delta -1
-- ابراهيم السعايدة D13 (classification:presence): file 1, system 0, delta -1
-- ابراهيم السعايدة D14 (classification:presence): file 1, system 0, delta -1
-- ابراهيم السعايدة D15 (classification:presence): file 1, system 0, delta -1
-- ابراهيم السعايدة D16 (classification:presence): file 1, system 0, delta -1
-- ابراهيم السعايدة D17 (classification:presence): file 1, system 0, delta -1
-- ابراهيم السعايدة D18 (classification:presence): file 1, system 0, delta -1
-- ابراهيم السعايدة D19 (classification:presence): file 1, system 0, delta -1
-- ابراهيم السعايدة D26 (classification:presence): file 1, system 0, delta -1
-- ابراهيم السعايدة D27 (classification:presence): file 1, system 0, delta -1
-- ابراهيم السعايدة D28 (classification:presence): file 1, system 0, delta -1
-- ابراهيم السعايدة D29 (classification:presence): file 1, system 0, delta -1
-- ابراهيم السعايدة D30 (classification:presence): file 1, system 0, delta -1
-- ابراهيم السعايدة D31 (classification:presence): file 1, system 0, delta -1
-- احمد الخلايفة D05 (classification:presence): file 1, system 0, delta -1
-- احمد الخلايفة D06 (classification:presence): file 1, system 0, delta -1
-- احمد الخلايفة D07 (classification:presence): file 1, system 0, delta -1
-- احمد الخلايفة D19 (classification:presence): file 1, system 0, delta -1
-- احمد الخلايفة D20 (classification:presence): file 1, system 0, delta -1
-- احمد الخلايفة D21 (classification:presence): file 1, system 0, delta -1
-- احمد الخلايفة D22 (classification:presence): file 1, system 0, delta -1
-- احمد الخلايفة D23 (classification:presence): file 1, system 0, delta -1
-- احمد الخلايفة D24 (classification:presence): file 1, system 0, delta -1
-- احمد الخلايفة D25 (classification:presence): file 1, system 0, delta -1
-- احمد الخلايفة D26 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D01 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D02 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D03 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D04 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D05 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D06 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D07 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D08 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D09 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D10 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D11 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D12 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D13 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D14 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D15 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D16 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D17 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D18 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D19 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D20 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D21 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D22 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D23 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D24 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D25 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D26 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D28 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D29 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D30 (classification:presence): file 1, system 0, delta -1
-- ايمن دويرج D31 (classification:presence): file 1, system 0, delta -1
-- حذيفة عمر الزغول D01 (classification:presence): file 1, system 0, delta -1
-- حذيفة عمر الزغول D02 (classification:presence): file 1, system 0, delta -1
-- حذيفة عمر الزغول D03 (classification:presence): file 1, system 0, delta -1
-- حذيفة عمر الزغول D04 (classification:presence): file 1, system 0, delta -1
-- حذيفة عمر الزغول D05 (classification:presence): file 1, system 0, delta -1
-- حذيفة عمر الزغول D12 (classification:presence): file 1, system 0, delta -1
-- حذيفة عمر الزغول D13 (classification:presence): file 1, system 0, delta -1
-- حذيفة عمر الزغول D14 (classification:presence): file 1, system 0, delta -1
-- حذيفة عمر الزغول D15 (classification:presence): file 1, system 0, delta -1
-- حذيفة عمر الزغول D16 (classification:presence): file 1, system 0, delta -1
-- حذيفة عمر الزغول D17 (classification:presence): file 1, system 0, delta -1
-- حذيفة عمر الزغول D18 (classification:presence): file 1, system 0, delta -1
-- حذيفة عمر الزغول D19 (classification:presence): file 1, system 0, delta -1
-- حذيفة عمر الزغول D26 (classification:presence): file 1, system 0, delta -1
-- حذيفة عمر الزغول D27 (classification:presence): file 1, system 0, delta -1
-- حذيفة عمر الزغول D28 (classification:presence): file 1, system 0, delta -1
-- حذيفة عمر الزغول D29 (classification:presence): file 1, system 0, delta -1
-- حذيفة عمر الزغول D30 (classification:presence): file 1, system 0, delta -1
-- حذيفة عمر الزغول D31 (classification:presence): file 1, system 0, delta -1
-- حسن مزيد D05 (classification:presence): file 1, system 0, delta -1
-- حسن مزيد D06 (classification:presence): file 1, system 0, delta -1
-- حسن مزيد D07 (classification:presence): file 1, system 0, delta -1
-- حسن مزيد D08 (classification:presence): file 1, system 0, delta -1
-- حسن مزيد D09 (classification:presence): file 1, system 0, delta -1
-- حسن مزيد D10 (classification:presence): file 1, system 0, delta -1
-- حسن مزيد D11 (classification:presence): file 1, system 0, delta -1
-- حسن مزيد D19 (classification:presence): file 1, system 0, delta -1
-- حسن مزيد D20 (classification:presence): file 1, system 0, delta -1
-- حسن مزيد D21 (classification:presence): file 1, system 0, delta -1
-- حسن مزيد D22 (classification:presence): file 1, system 0, delta -1
-- حسن مزيد D23 (classification:presence): file 1, system 0, delta -1
-- حسن مزيد D24 (classification:presence): file 1, system 0, delta -1
-- حسن مزيد D25 (classification:presence): file 1, system 0, delta -1
-- رمزي الخطيب D05 (classification:presence): file 1, system 0, delta -1
-- رمزي الخطيب D06 (classification:presence): file 1, system 0, delta -1
-- رمزي الخطيب D07 (classification:presence): file 1, system 0, delta -1
-- رمزي الخطيب D08 (classification:presence): file 1, system 0, delta -1
-- رمزي الخطيب D09 (classification:presence): file 1, system 0, delta -1
-- رمزي الخطيب D10 (classification:presence): file 1, system 0, delta -1
-- رمزي الخطيب D11 (classification:presence): file 1, system 0, delta -1
-- رمزي الخطيب D12 (classification:presence): file 1, system 0, delta -1
-- رمزي الخطيب D19 (classification:presence): file 1, system 0, delta -1
-- رمزي الخطيب D20 (classification:presence): file 1, system 0, delta -1
-- رمزي الخطيب D21 (classification:presence): file 1, system 0, delta -1
-- رمزي الخطيب D22 (classification:presence): file 1, system 0, delta -1
-- رمزي الخطيب D23 (classification:presence): file 1, system 0, delta -1
-- رمزي الخطيب D24 (classification:presence): file 1, system 0, delta -1
-- رمزي الخطيب D25 (classification:presence): file 1, system 0, delta -1
-- سعد العمامره D01 (classification:presence): file 1, system 0, delta -1
-- سعد العمامره D02 (classification:presence): file 1, system 0, delta -1
-- سعد العمامره D03 (classification:presence): file 1, system 0, delta -1
-- سعد العمامره D04 (classification:presence): file 1, system 0, delta -1
-- سعد العمامره D12 (classification:presence): file 1, system 0, delta -1
-- سعد العمامره D13 (classification:presence): file 1, system 0, delta -1
-- سعد العمامره D17 (classification:presence): file 1, system 0, delta -1
-- سعد العمامره D18 (classification:presence): file 1, system 0, delta -1
-- سعد العمامره D26 (classification:presence): file 1, system 0, delta -1
-- سعد العمامره D27 (classification:presence): file 1, system 0, delta -1
-- سعد العمامره D28 (classification:presence): file 1, system 0, delta -1
-- سعد العمامره D29 (classification:presence): file 1, system 0, delta -1
-- سعد العمامره D30 (classification:presence): file 1, system 0, delta -1
-- سعد العمامره D31 (classification:presence): file 1, system 0, delta -1
-- سليمان حمد العمامره D05 (classification:presence): file 1, system 0, delta -1
-- سليمان حمد العمامره D06 (classification:presence): file 1, system 0, delta -1
-- سليمان حمد العمامره D07 (classification:presence): file 1, system 0, delta -1
-- سليمان حمد العمامره D08 (classification:presence): file 1, system 0, delta -1
-- سليمان حمد العمامره D09 (classification:presence): file 1, system 0, delta -1
-- سليمان حمد العمامره D10 (classification:presence): file 1, system 0, delta -1
-- سليمان حمد العمامره D11 (classification:presence): file 1, system 0, delta -1
-- سليمان حمد العمامره D19 (classification:presence): file 1, system 0, delta -1
-- سليمان حمد العمامره D20 (classification:presence): file 1, system 0, delta -1
-- سليمان حمد العمامره D21 (classification:presence): file 1, system 0, delta -1
-- سليمان حمد العمامره D22 (classification:presence): file 1, system 0, delta -1
-- سليمان حمد العمامره D23 (classification:presence): file 1, system 0, delta -1
-- سليمان حمد العمامره D24 (classification:presence): file 1, system 0, delta -1
-- سليمان حمد العمامره D25 (classification:presence): file 1, system 0, delta -1
-- سليمان حمد العمامره D26 (classification:presence): file 1, system 0, delta -1
-- سليمان حمد العمامره D27 (classification:presence): file 1, system 0, delta -1
-- سليمان حمد العمامره D28 (classification:presence): file 1, system 0, delta -1
-- سليمان حمد العمامره D29 (classification:presence): file 1, system 0, delta -1
-- شادي الجرابعة D05 (classification:presence): file 1, system 0, delta -1
-- شادي الجرابعة D06 (classification:presence): file 1, system 0, delta -1
-- شادي الجرابعة D07 (classification:presence): file 1, system 0, delta -1
-- شادي الجرابعة D08 (classification:presence): file 1, system 0, delta -1
-- شادي الجرابعة D09 (classification:presence): file 1, system 0, delta -1
-- شادي الجرابعة D10 (classification:presence): file 1, system 0, delta -1
-- شادي الجرابعة D11 (classification:presence): file 1, system 0, delta -1
-- شادي الجرابعة D19 (classification:presence): file 1, system 0, delta -1
-- شادي الجرابعة D20 (classification:presence): file 1, system 0, delta -1
-- شادي الجرابعة D21 (classification:presence): file 1, system 0, delta -1
-- شادي الجرابعة D22 (classification:presence): file 1, system 0, delta -1
-- شادي الجرابعة D23 (classification:presence): file 1, system 0, delta -1
-- شادي الجرابعة D24 (classification:presence): file 1, system 0, delta -1
-- شادي الجرابعة D25 (classification:presence): file 1, system 0, delta -1
-- شادي الجرابعة D26 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D01 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D02 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D03 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D04 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D05 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D06 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D07 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D08 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D09 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D10 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D11 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D12 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D13 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D14 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D15 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D16 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D17 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D18 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D19 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D20 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D21 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D22 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D23 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D24 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D25 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D26 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D27 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D28 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D29 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D30 (classification:presence): file 1, system 0, delta -1
-- طه حسن المصري D31 (classification:presence): file 1, system 0, delta -1
-- عامر الجعافرة D05 (classification:presence): file 1, system 0, delta -1
-- عامر الجعافرة D06 (classification:presence): file 1, system 0, delta -1
-- عامر الجعافرة D07 (classification:presence): file 1, system 0, delta -1
-- عامر الجعافرة D08 (classification:presence): file 1, system 0, delta -1
-- عامر الجعافرة D09 (classification:presence): file 1, system 0, delta -1
-- عامر الجعافرة D10 (classification:presence): file 1, system 0, delta -1
-- عامر الجعافرة D11 (classification:presence): file 1, system 0, delta -1
-- عامر الجعافرة D19 (classification:presence): file 1, system 0, delta -1
-- عامر الجعافرة D20 (classification:presence): file 1, system 0, delta -1
-- عامر الجعافرة D21 (classification:presence): file 1, system 0, delta -1
-- عامر الجعافرة D22 (classification:presence): file 1, system 0, delta -1
-- عامر الجعافرة D23 (classification:presence): file 1, system 0, delta -1
-- عامر الجعافرة D24 (classification:presence): file 1, system 0, delta -1
-- عامر الجعافرة D25 (classification:presence): file 1, system 0, delta -1
-- عامر الجعافرة D26 (classification:presence): file 1, system 0, delta -1
-- عبد الرحمن الطراونة D05 (classification:presence): file 1, system 0, delta -1
-- عبد الرحمن الطراونة D06 (classification:presence): file 1, system 0, delta -1
-- عبد الرحمن الطراونة D07 (classification:presence): file 1, system 0, delta -1
-- عبد الرحمن الطراونة D08 (classification:presence): file 1, system 0, delta -1
-- عبد الرحمن الطراونة D09 (classification:presence): file 1, system 0, delta -1
-- عبد الرحمن الطراونة D10 (classification:presence): file 1, system 0, delta -1
-- عبد الرحمن الطراونة D11 (classification:presence): file 1, system 0, delta -1
-- عبد الرحمن الطراونة D19 (classification:presence): file 1, system 0, delta -1
-- عبد الرحمن الطراونة D20 (classification:presence): file 1, system 0, delta -1
-- عبد الرحمن الطراونة D21 (classification:presence): file 1, system 0, delta -1
-- عبد الرحمن الطراونة D22 (classification:presence): file 1, system 0, delta -1
-- عبد الرحمن الطراونة D23 (classification:presence): file 1, system 0, delta -1
-- عبد الرحمن الطراونة D24 (classification:presence): file 1, system 0, delta -1
-- عبد الرحمن الطراونة D25 (classification:presence): file 1, system 0, delta -1
-- عبد العزيز عبده D05 (classification:presence): file 1, system 0, delta -1
-- عبد العزيز عبده D06 (classification:presence): file 1, system 0, delta -1
-- عبد العزيز عبده D07 (classification:presence): file 1, system 0, delta -1
-- عبد العزيز عبده D08 (classification:presence): file 1, system 0, delta -1
-- عبد العزيز عبده D09 (classification:presence): file 1, system 0, delta -1
-- عبد العزيز عبده D10 (classification:presence): file 1, system 0, delta -1
-- عبد العزيز عبده D11 (classification:presence): file 1, system 0, delta -1
-- عبد العزيز عبده D12 (classification:presence): file 1, system 0, delta -1
-- عبد العزيز عبده D13 (classification:presence): file 1, system 0, delta -1
-- عبد العزيز عبده D14 (classification:presence): file 1, system 0, delta -1
-- عبد العزيز عبده D19 (classification:presence): file 1, system 0, delta -1
-- عبد العزيز عبده D20 (classification:presence): file 1, system 0, delta -1
-- عبد العزيز عبده D21 (classification:presence): file 1, system 0, delta -1
-- عبد العزيز عبده D22 (classification:presence): file 1, system 0, delta -1
-- عبد العزيز عبده D23 (classification:presence): file 1, system 0, delta -1
-- عبد العزيز عبده D24 (classification:presence): file 1, system 0, delta -1
-- عبد العزيز عبده D25 (classification:presence): file 1, system 0, delta -1
-- عبد العزيز عبده D26 (classification:presence): file 1, system 0, delta -1
-- عبد العزيز عبده D27 (classification:presence): file 1, system 0, delta -1
-- عبد العزيز عبده D28 (classification:presence): file 1, system 0, delta -1
-- عبد المجيد عازم D05 (classification:presence): file 1, system 0, delta -1
-- عبد المجيد عازم D06 (classification:presence): file 1, system 0, delta -1
-- عبد المجيد عازم D07 (classification:presence): file 1, system 0, delta -1
-- عبد المجيد عازم D08 (classification:presence): file 1, system 0, delta -1
-- عبد المجيد عازم D09 (classification:presence): file 1, system 0, delta -1
-- عبد المجيد عازم D10 (classification:presence): file 1, system 0, delta -1
-- عبد المجيد عازم D11 (classification:presence): file 1, system 0, delta -1
-- عبد المجيد عازم D12 (classification:presence): file 1, system 0, delta -1
-- عبد المجيد عازم D19 (classification:presence): file 1, system 0, delta -1
-- عبد المجيد عازم D20 (classification:presence): file 1, system 0, delta -1
-- عبد المجيد عازم D21 (classification:presence): file 1, system 0, delta -1
-- عبد المجيد عازم D22 (classification:presence): file 1, system 0, delta -1
-- عبد المجيد عازم D23 (classification:presence): file 1, system 0, delta -1
-- عبد المجيد عازم D24 (classification:presence): file 1, system 0, delta -1
-- عبد المجيد عازم D25 (classification:presence): file 1, system 0, delta -1
-- عبد المجيد عازم D26 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D01 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D02 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D03 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D04 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D05 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D06 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D07 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D12 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D13 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D14 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D15 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D16 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D17 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D18 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D19 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D20 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D21 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D26 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D27 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D28 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D29 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D30 (classification:presence): file 1, system 0, delta -1
-- عبدالله دويليب D31 (classification:presence): file 1, system 0, delta -1
-- عدي الشوابكه D05 (classification:presence): file 1, system 0, delta -1
-- عدي الشوابكه D06 (classification:presence): file 1, system 0, delta -1
-- عدي الشوابكه D07 (classification:presence): file 1, system 0, delta -1
-- عدي الشوابكه D08 (classification:presence): file 1, system 0, delta -1
-- عدي الشوابكه D09 (classification:presence): file 1, system 0, delta -1
-- عدي الشوابكه D10 (classification:presence): file 1, system 0, delta -1
-- عدي الشوابكه D11 (classification:presence): file 1, system 0, delta -1
-- عدي الشوابكه D12 (classification:presence): file 1, system 0, delta -1
-- عدي الشوابكه D19 (classification:presence): file 1, system 0, delta -1
-- عدي الشوابكه D20 (classification:presence): file 1, system 0, delta -1
-- عدي الشوابكه D21 (classification:presence): file 1, system 0, delta -1
-- عدي الشوابكه D22 (classification:presence): file 1, system 0, delta -1
-- عدي الشوابكه D23 (classification:presence): file 1, system 0, delta -1
-- عدي الشوابكه D24 (classification:presence): file 1, system 0, delta -1
-- عدي الشوابكه D25 (classification:presence): file 1, system 0, delta -1
-- عصام الطحان D07 (classification:presence): file 1, system 0, delta -1
-- عصام الطحان D08 (classification:presence): file 1, system 0, delta -1
-- عصام الطحان D09 (classification:presence): file 1, system 0, delta -1
-- عصام الطحان D10 (classification:presence): file 1, system 0, delta -1
-- عصام الطحان D11 (classification:presence): file 1, system 0, delta -1
-- عصام الطحان D12 (classification:presence): file 1, system 0, delta -1
-- عصام الطحان D19 (classification:presence): file 1, system 0, delta -1
-- عصام الطحان D20 (classification:presence): file 1, system 0, delta -1
-- عصام الطحان D21 (classification:presence): file 1, system 0, delta -1
-- عصام الطحان D22 (classification:presence): file 1, system 0, delta -1
-- عصام الطحان D23 (classification:presence): file 1, system 0, delta -1
-- عصام الطحان D24 (classification:presence): file 1, system 0, delta -1
-- عصام الطحان D25 (classification:presence): file 1, system 0, delta -1
-- عصام الطحان D26 (classification:presence): file 1, system 0, delta -1
-- على مطلق ابو شوشة D01 (classification:presence): file 1, system 0, delta -1
-- على مطلق ابو شوشة D02 (classification:presence): file 1, system 0, delta -1
-- على مطلق ابو شوشة D03 (classification:presence): file 1, system 0, delta -1
-- على مطلق ابو شوشة D04 (classification:presence): file 1, system 0, delta -1
-- على مطلق ابو شوشة D05 (classification:presence): file 1, system 0, delta -1
-- على مطلق ابو شوشة D12 (classification:presence): file 1, system 0, delta -1
-- على مطلق ابو شوشة D13 (classification:presence): file 1, system 0, delta -1
-- على مطلق ابو شوشة D14 (classification:presence): file 1, system 0, delta -1
-- على مطلق ابو شوشة D15 (classification:presence): file 1, system 0, delta -1
-- على مطلق ابو شوشة D16 (classification:presence): file 1, system 0, delta -1
-- على مطلق ابو شوشة D17 (classification:presence): file 1, system 0, delta -1
-- على مطلق ابو شوشة D18 (classification:presence): file 1, system 0, delta -1
-- على مطلق ابو شوشة D26 (classification:presence): file 1, system 0, delta -1
-- على مطلق ابو شوشة D27 (classification:presence): file 1, system 0, delta -1
-- على مطلق ابو شوشة D28 (classification:presence): file 1, system 0, delta -1
-- على مطلق ابو شوشة D29 (classification:presence): file 1, system 0, delta -1
-- على مطلق ابو شوشة D30 (classification:presence): file 1, system 0, delta -1
-- على مطلق ابو شوشة D31 (classification:presence): file 1, system 0, delta -1
-- عمر ابو شوشة D01 (classification:presence): file 1, system 0, delta -1
-- عمر ابو شوشة D02 (classification:presence): file 1, system 0, delta -1
-- عمر ابو شوشة D03 (classification:presence): file 1, system 0, delta -1
-- عمر ابو شوشة D04 (classification:presence): file 1, system 0, delta -1
-- عمر ابو شوشة D12 (classification:presence): file 1, system 0, delta -1
-- عمر ابو شوشة D13 (classification:presence): file 1, system 0, delta -1
-- عمر ابو شوشة D14 (classification:presence): file 1, system 0, delta -1
-- عمر ابو شوشة D15 (classification:presence): file 1, system 0, delta -1
-- عمر ابو شوشة D16 (classification:presence): file 1, system 0, delta -1
-- عمر ابو شوشة D17 (classification:presence): file 1, system 0, delta -1
-- عمر ابو شوشة D18 (classification:presence): file 1, system 0, delta -1
-- عمر ابو شوشة D19 (classification:presence): file 1, system 0, delta -1
-- عمر ابو شوشة D26 (classification:presence): file 1, system 0, delta -1
-- عمر ابو شوشة D27 (classification:presence): file 1, system 0, delta -1
-- عمر ابو شوشة D28 (classification:presence): file 1, system 0, delta -1
-- عمر ابو شوشة D29 (classification:presence): file 1, system 0, delta -1
-- عمر ابو شوشة D30 (classification:presence): file 1, system 0, delta -1
-- عمر ابو شوشة D31 (classification:presence): file 1, system 0, delta -1
-- عيد سالم علي السليمانيين D01 (classification:presence): file 1, system 0, delta -1
-- عيد سالم علي السليمانيين D02 (classification:presence): file 1, system 0, delta -1
-- عيد سالم علي السليمانيين D03 (classification:presence): file 1, system 0, delta -1
-- عيد سالم علي السليمانيين D04 (classification:presence): file 1, system 0, delta -1
-- عيد سالم علي السليمانيين D05 (classification:presence): file 1, system 0, delta -1
-- عيد سالم علي السليمانيين D12 (classification:presence): file 1, system 0, delta -1
-- عيد سالم علي السليمانيين D13 (classification:presence): file 1, system 0, delta -1
-- عيد سالم علي السليمانيين D14 (classification:presence): file 1, system 0, delta -1
-- عيد سالم علي السليمانيين D15 (classification:presence): file 1, system 0, delta -1
-- عيد سالم علي السليمانيين D16 (classification:presence): file 1, system 0, delta -1
-- عيد سالم علي السليمانيين D17 (classification:presence): file 1, system 0, delta -1
-- عيد سالم علي السليمانيين D18 (classification:presence): file 1, system 0, delta -1
-- عيد سالم علي السليمانيين D26 (classification:presence): file 1, system 0, delta -1
-- عيد سالم علي السليمانيين D27 (classification:presence): file 1, system 0, delta -1
-- عيد سالم علي السليمانيين D28 (classification:presence): file 1, system 0, delta -1
-- عيد سالم علي السليمانيين D30 (classification:presence): file 1, system 0, delta -1
-- عيد سالم علي السليمانيين D31 (classification:presence): file 1, system 0, delta -1
-- فادي الشعيبات D12 (classification:presence): file 1, system 0, delta -1
-- فادي الشعيبات D13 (classification:presence): file 1, system 0, delta -1
-- فادي الشعيبات D14 (classification:presence): file 1, system 0, delta -1
-- فادي الشعيبات D16 (classification:presence): file 1, system 0, delta -1
-- فادي الشعيبات D17 (classification:presence): file 1, system 0, delta -1
-- فادي الشعيبات D18 (classification:presence): file 1, system 0, delta -1
-- فادي الشعيبات D19 (classification:presence): file 1, system 0, delta -1
-- فادي الشعيبات D26 (classification:presence): file 1, system 0, delta -1
-- فادي الشعيبات D27 (classification:presence): file 1, system 0, delta -1
-- فادي الشعيبات D28 (classification:presence): file 1, system 0, delta -1
-- فادي الشعيبات D29 (classification:presence): file 1, system 0, delta -1
-- فادي الشعيبات D30 (classification:presence): file 1, system 0, delta -1
-- فادي الشعيبات D31 (classification:presence): file 1, system 0, delta -1
-- مؤمن الدويليب D01 (classification:presence): file 1, system 0, delta -1
-- مؤمن الدويليب D03 (classification:presence): file 1, system 0, delta -1
-- مؤمن الدويليب D04 (classification:presence): file 1, system 0, delta -1
-- مؤمن الدويليب D05 (classification:presence): file 1, system 0, delta -1
-- مؤمن الدويليب D12 (classification:presence): file 1, system 0, delta -1
-- مؤمن الدويليب D13 (classification:presence): file 1, system 0, delta -1
-- مؤمن الدويليب D14 (classification:presence): file 1, system 0, delta -1
-- مؤمن الدويليب D15 (classification:presence): file 1, system 0, delta -1
-- مؤمن الدويليب D16 (classification:presence): file 1, system 0, delta -1
-- مؤمن الدويليب D17 (classification:presence): file 1, system 0, delta -1
-- مؤمن الدويليب D18 (classification:presence): file 1, system 0, delta -1
-- مؤمن الدويليب D19 (classification:presence): file 1, system 0, delta -1
-- مؤمن الدويليب D26 (classification:presence): file 1, system 0, delta -1
-- مؤمن الدويليب D27 (classification:presence): file 1, system 0, delta -1
-- مؤمن الدويليب D28 (classification:presence): file 1, system 0, delta -1
-- مؤمن الدويليب D29 (classification:presence): file 1, system 0, delta -1
-- مؤمن الدويليب D30 (classification:presence): file 1, system 0, delta -1
-- مؤمن الدويليب D31 (classification:presence): file 1, system 0, delta -1
-- مالك الجرادين D01 (classification:presence): file 1, system 0, delta -1
-- مالك الجرادين D02 (classification:presence): file 1, system 0, delta -1
-- مالك الجرادين D03 (classification:presence): file 1, system 0, delta -1
-- مالك الجرادين D04 (classification:presence): file 1, system 0, delta -1
-- مالك الجرادين D15 (classification:presence): file 1, system 0, delta -1
-- مالك الجرادين D16 (classification:presence): file 1, system 0, delta -1
-- مالك الجرادين D17 (classification:presence): file 1, system 0, delta -1
-- مالك الجرادين D18 (classification:presence): file 1, system 0, delta -1
-- مالك الجرادين D19 (classification:presence): file 1, system 0, delta -1
-- مالك الجرادين D26 (classification:presence): file 1, system 0, delta -1
-- مالك الجرادين D27 (classification:presence): file 1, system 0, delta -1
-- مالك الجرادين D28 (classification:presence): file 1, system 0, delta -1
-- مالك الجرادين D29 (classification:presence): file 1, system 0, delta -1
-- مالك الجرادين D30 (classification:presence): file 1, system 0, delta -1
-- مالك الجرادين D31 (classification:presence): file 1, system 0, delta -1
-- محمد ابو شوشه D01 (classification:presence): file 1, system 0, delta -1
-- محمد ابو شوشه D02 (classification:presence): file 1, system 0, delta -1
-- محمد ابو شوشه D03 (classification:presence): file 1, system 0, delta -1
-- محمد ابو شوشه D04 (classification:presence): file 1, system 0, delta -1
-- محمد ابو شوشه D12 (classification:presence): file 1, system 0, delta -1
-- محمد ابو شوشه D13 (classification:presence): file 1, system 0, delta -1
-- محمد ابو شوشه D14 (classification:presence): file 1, system 0, delta -1
-- محمد ابو شوشه D15 (classification:presence): file 1, system 0, delta -1
-- محمد ابو شوشه D16 (classification:presence): file 1, system 0, delta -1
-- محمد ابو شوشه D17 (classification:presence): file 1, system 0, delta -1
-- محمد ابو شوشه D18 (classification:presence): file 1, system 0, delta -1
-- محمد ابو شوشه D26 (classification:presence): file 1, system 0, delta -1
-- محمد ابو شوشه D27 (classification:presence): file 1, system 0, delta -1
-- محمد ابو شوشه D28 (classification:presence): file 1, system 0, delta -1
-- محمد ابو شوشه D29 (classification:presence): file 1, system 0, delta -1
-- محمد ابو شوشه D30 (classification:presence): file 1, system 0, delta -1
-- محمد ابو شوشه D31 (classification:presence): file 1, system 0, delta -1
-- محمد الشمايله D05 (classification:presence): file 1, system 0, delta -1
-- محمد الشمايله D06 (classification:presence): file 1, system 0, delta -1
-- محمد الشمايله D07 (classification:presence): file 1, system 0, delta -1
-- محمد الشمايله D08 (classification:presence): file 1, system 0, delta -1
-- محمد الشمايله D09 (classification:presence): file 1, system 0, delta -1
-- محمد الشمايله D10 (classification:presence): file 1, system 0, delta -1
-- محمد الشمايله D11 (classification:presence): file 1, system 0, delta -1
-- محمد الشمايله D12 (classification:presence): file 1, system 0, delta -1
-- محمد الشمايله D19 (classification:presence): file 1, system 0, delta -1
-- محمد الشمايله D20 (classification:presence): file 1, system 0, delta -1
-- محمد الشمايله D21 (classification:presence): file 1, system 0, delta -1
-- محمد الشمايله D22 (classification:presence): file 1, system 0, delta -1
-- محمد الشمايله D23 (classification:presence): file 1, system 0, delta -1
-- محمد الشمايله D24 (classification:presence): file 1, system 0, delta -1
-- محمد الشمايله D25 (classification:presence): file 1, system 0, delta -1
-- محمد الشمايله D26 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D01 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D02 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D03 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D04 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D05 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D06 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D07 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D08 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D12 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D13 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D14 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D15 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D16 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D17 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D18 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D19 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D20 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D21 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D22 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D26 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D27 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D28 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D29 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D30 (classification:presence): file 1, system 0, delta -1
-- محمد العلاونة D31 (classification:presence): file 1, system 0, delta -1
-- محمد المجالي D05 (classification:presence): file 1, system 0, delta -1
-- محمد المجالي D06 (classification:presence): file 1, system 0, delta -1
-- محمد المجالي D07 (classification:presence): file 1, system 0, delta -1
-- محمد المجالي D08 (classification:presence): file 1, system 0, delta -1
-- محمد المجالي D09 (classification:presence): file 1, system 0, delta -1
-- محمد المجالي D10 (classification:presence): file 1, system 0, delta -1
-- محمد المجالي D11 (classification:presence): file 1, system 0, delta -1
-- محمد المجالي D19 (classification:presence): file 1, system 0, delta -1
-- محمد المجالي D20 (classification:presence): file 1, system 0, delta -1
-- محمد المجالي D21 (classification:presence): file 1, system 0, delta -1
-- محمد المجالي D22 (classification:presence): file 1, system 0, delta -1
-- محمد المجالي D23 (classification:presence): file 1, system 0, delta -1
-- محمد المجالي D24 (classification:presence): file 1, system 0, delta -1
-- محمد المجالي D25 (classification:presence): file 1, system 0, delta -1
-- محمد المجالي D26 (classification:presence): file 1, system 0, delta -1
-- محمد المصطفى D05 (classification:presence): file 1, system 0, delta -1
-- محمد المصطفى D06 (classification:presence): file 1, system 0, delta -1
-- محمد المصطفى D07 (classification:presence): file 1, system 0, delta -1
-- محمد المصطفى D08 (classification:presence): file 1, system 0, delta -1
-- محمد المصطفى D09 (classification:presence): file 1, system 0, delta -1
-- محمد المصطفى D10 (classification:presence): file 1, system 0, delta -1
-- محمد المصطفى D11 (classification:presence): file 1, system 0, delta -1
-- محمد المصطفى D19 (classification:presence): file 1, system 0, delta -1
-- محمد المصطفى D20 (classification:presence): file 1, system 0, delta -1
-- محمد المصطفى D21 (classification:presence): file 1, system 0, delta -1
-- محمد المصطفى D22 (classification:presence): file 1, system 0, delta -1
-- محمد المصطفى D23 (classification:presence): file 1, system 0, delta -1
-- محمد المصطفى D24 (classification:presence): file 1, system 0, delta -1
-- محمد المصطفى D25 (classification:presence): file 1, system 0, delta -1
-- محمد عمر البياري D01 (classification:presence): file 1, system 0, delta -1
-- محمد عمر البياري D02 (classification:presence): file 1, system 0, delta -1
-- محمد عمر البياري D03 (classification:presence): file 1, system 0, delta -1
-- محمد عمر البياري D04 (classification:presence): file 1, system 0, delta -1
-- محمد عمر البياري D05 (classification:presence): file 1, system 0, delta -1
-- محمد عمر البياري D12 (classification:presence): file 1, system 0, delta -1
-- محمد عمر البياري D13 (classification:presence): file 1, system 0, delta -1
-- محمد عمر البياري D14 (classification:presence): file 1, system 0, delta -1
-- محمد عمر البياري D15 (classification:presence): file 1, system 0, delta -1
-- محمد عمر البياري D16 (classification:presence): file 1, system 0, delta -1
-- محمد عمر البياري D17 (classification:presence): file 1, system 0, delta -1
-- محمد عمر البياري D18 (classification:presence): file 1, system 0, delta -1
-- محمد عمر البياري D19 (classification:presence): file 1, system 0, delta -1
-- محمد عمر البياري D26 (classification:presence): file 1, system 0, delta -1
-- محمد عمر البياري D27 (classification:presence): file 1, system 0, delta -1
-- محمد عمر البياري D28 (classification:presence): file 1, system 0, delta -1
-- محمد عمر البياري D29 (classification:presence): file 1, system 0, delta -1
-- محمد عمر البياري D30 (classification:presence): file 1, system 0, delta -1
-- محمد عمر البياري D31 (classification:presence): file 1, system 0, delta -1
-- محمود فريحات D05 (classification:presence): file 1, system 0, delta -1
-- محمود فريحات D06 (classification:presence): file 1, system 0, delta -1
-- محمود فريحات D07 (classification:presence): file 1, system 0, delta -1
-- محمود فريحات D08 (classification:presence): file 1, system 0, delta -1
-- محمود فريحات D09 (classification:presence): file 1, system 0, delta -1
-- محمود فريحات D10 (classification:presence): file 1, system 0, delta -1
-- محمود فريحات D11 (classification:presence): file 1, system 0, delta -1
-- محمود فريحات D19 (classification:presence): file 1, system 0, delta -1
-- محمود فريحات D20 (classification:presence): file 1, system 0, delta -1
-- محمود فريحات D21 (classification:presence): file 1, system 0, delta -1
-- محمود فريحات D22 (classification:presence): file 1, system 0, delta -1
-- محمود فريحات D23 (classification:presence): file 1, system 0, delta -1
-- محمود فريحات D24 (classification:presence): file 1, system 0, delta -1
-- محمود فريحات D25 (classification:presence): file 1, system 0, delta -1
-- محمود فريحات D26 (classification:presence): file 1, system 0, delta -1
-- معاذ البشايرة D05 (classification:presence): file 1, system 0, delta -1
-- معاذ البشايرة D06 (classification:presence): file 1, system 0, delta -1
-- معاذ البشايرة D07 (classification:presence): file 1, system 0, delta -1
-- معاذ البشايرة D08 (classification:presence): file 1, system 0, delta -1
-- معاذ البشايرة D10 (classification:presence): file 1, system 0, delta -1
-- معاذ البشايرة D11 (classification:presence): file 1, system 0, delta -1
-- معاذ البشايرة D12 (classification:presence): file 1, system 0, delta -1
-- معاذ البشايرة D19 (classification:presence): file 1, system 0, delta -1
-- معاذ البشايرة D20 (classification:presence): file 1, system 0, delta -1
-- معاذ البشايرة D21 (classification:presence): file 1, system 0, delta -1
-- معاذ البشايرة D22 (classification:presence): file 1, system 0, delta -1
-- معاذ البشايرة D23 (classification:presence): file 1, system 0, delta -1
-- معاذ البشايرة D24 (classification:presence): file 1, system 0, delta -1
-- معاذ البشايرة D25 (classification:presence): file 1, system 0, delta -1
-- معاذ البشايرة D26 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D01 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D02 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D03 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D04 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D05 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D06 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D07 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D12 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D13 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D14 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D15 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D16 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D17 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D18 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D19 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D20 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D26 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D27 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D28 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D29 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D30 (classification:presence): file 1, system 0, delta -1
-- ناجح المعايطة D31 (classification:presence): file 1, system 0, delta -1
-- نزيه الخلفات D05 (classification:presence): file 1, system 0, delta -1
-- نزيه الخلفات D06 (classification:presence): file 1, system 0, delta -1
-- نزيه الخلفات D07 (classification:presence): file 1, system 0, delta -1
-- نزيه الخلفات D08 (classification:presence): file 1, system 0, delta -1
-- نزيه الخلفات D09 (classification:presence): file 1, system 0, delta -1
-- نزيه الخلفات D10 (classification:presence): file 1, system 0, delta -1
-- نزيه الخلفات D11 (classification:presence): file 1, system 0, delta -1
-- نزيه الخلفات D12 (classification:presence): file 1, system 0, delta -1
-- نزيه الخلفات D19 (classification:presence): file 1, system 0, delta -1
-- نزيه الخلفات D20 (classification:presence): file 1, system 0, delta -1
-- نزيه الخلفات D21 (classification:presence): file 1, system 0, delta -1
-- نزيه الخلفات D22 (classification:presence): file 1, system 0, delta -1
-- نزيه الخلفات D23 (classification:presence): file 1, system 0, delta -1
-- نزيه الخلفات D24 (classification:presence): file 1, system 0, delta -1
-- نزيه الخلفات D25 (classification:presence): file 1, system 0, delta -1
-- هاني الطراونه D01 (classification:presence): file 1, system 0, delta -1
-- هاني الطراونه D02 (classification:presence): file 1, system 0, delta -1
-- هاني الطراونه D03 (classification:presence): file 1, system 0, delta -1
-- هاني الطراونه D04 (classification:presence): file 1, system 0, delta -1
-- هاني الطراونه D15 (classification:presence): file 1, system 0, delta -1
-- هاني الطراونه D16 (classification:presence): file 1, system 0, delta -1
-- هاني الطراونه D17 (classification:presence): file 1, system 0, delta -1
-- هاني الطراونه D18 (classification:presence): file 1, system 0, delta -1
-- هاني الطراونه D26 (classification:presence): file 1, system 0, delta -1
-- هاني الطراونه D27 (classification:presence): file 1, system 0, delta -1
-- هاني الطراونه D28 (classification:presence): file 1, system 0, delta -1
-- هاني الطراونه D29 (classification:presence): file 1, system 0, delta -1
-- هاني الطراونه D30 (classification:presence): file 1, system 0, delta -1
-- هاني الطراونه D31 (classification:presence): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D01 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D02 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D03 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D04 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D05 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D06 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D07 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D08 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D10 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D11 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D12 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D13 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D14 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D15 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D16 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D17 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D18 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D19 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D20 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D21 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D22 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D23 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D24 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D25 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D26 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D27 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D28 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D29 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D30 (classification:presence, money): file 1, system 0, delta -1
+- Mohmad Ali Hasan Ali D31 (classification:presence, money): file 1, system 0, delta -1
+- ibahemalqwsme D05 (classification:presence, money): file 1, system 0, delta -1
+- ibahemalqwsme D06 (classification:presence, money): file 1, system 0, delta -1
+- ibahemalqwsme D07 (classification:presence, money): file 1, system 0, delta -1
+- ibahemalqwsme D08 (classification:presence, money): file 1, system 0, delta -1
+- ibahemalqwsme D09 (classification:presence, money): file 1, system 0, delta -1
+- ibahemalqwsme D10 (classification:presence, money): file 1, system 0, delta -1
+- ibahemalqwsme D11 (classification:presence, money): file 1, system 0, delta -1
+- ibahemalqwsme D12 (classification:presence, money): file 1, system 0, delta -1
+- ibahemalqwsme D13 (classification:presence, money): file 1, system 0, delta -1
+- ibahemalqwsme D14 (classification:presence, money): file 1, system 0, delta -1
+- ibahemalqwsme D19 (classification:presence, money): file 1, system 0, delta -1
+- ibahemalqwsme D20 (classification:presence, money): file 1, system 0, delta -1
+- ibahemalqwsme D21 (classification:presence, money): file 1, system 0, delta -1
+- ibahemalqwsme D22 (classification:presence, money): file 1, system 0, delta -1
+- ibahemalqwsme D23 (classification:presence, money): file 1, system 0, delta -1
+- ibahemalqwsme D24 (classification:presence, money): file 1, system 0, delta -1
+- ibahemalqwsme D25 (classification:presence, money): file 1, system 0, delta -1
+- ibahemalqwsme D26 (classification:presence, money): file 1, system 0, delta -1
+- ibahemalqwsme D27 (classification:presence, money): file 1, system 0, delta -1
+- ibahemalqwsme D28 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم الخطيب D01 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم الخطيب D02 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم الخطيب D03 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم الخطيب D04 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم الخطيب D12 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم الخطيب D13 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم الخطيب D14 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم الخطيب D15 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم الخطيب D16 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم الخطيب D17 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم الخطيب D18 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم الخطيب D26 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم الخطيب D27 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم الخطيب D28 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم الخطيب D29 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم الخطيب D30 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم الخطيب D31 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم السعايدة D01 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم السعايدة D02 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم السعايدة D03 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم السعايدة D04 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم السعايدة D05 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم السعايدة D12 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم السعايدة D13 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم السعايدة D14 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم السعايدة D15 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم السعايدة D16 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم السعايدة D17 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم السعايدة D18 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم السعايدة D19 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم السعايدة D26 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم السعايدة D27 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم السعايدة D28 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم السعايدة D29 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم السعايدة D30 (classification:presence, money): file 1, system 0, delta -1
+- ابراهيم السعايدة D31 (classification:presence, money): file 1, system 0, delta -1
+- احمد الخلايفة D05 (classification:presence, money): file 1, system 0, delta -1
+- احمد الخلايفة D06 (classification:presence, money): file 1, system 0, delta -1
+- احمد الخلايفة D07 (classification:presence, money): file 1, system 0, delta -1
+- احمد الخلايفة D19 (classification:presence, money): file 1, system 0, delta -1
+- احمد الخلايفة D20 (classification:presence, money): file 1, system 0, delta -1
+- احمد الخلايفة D21 (classification:presence, money): file 1, system 0, delta -1
+- احمد الخلايفة D22 (classification:presence, money): file 1, system 0, delta -1
+- احمد الخلايفة D23 (classification:presence, money): file 1, system 0, delta -1
+- احمد الخلايفة D24 (classification:presence, money): file 1, system 0, delta -1
+- احمد الخلايفة D25 (classification:presence, money): file 1, system 0, delta -1
+- احمد الخلايفة D26 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D01 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D02 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D03 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D04 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D05 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D06 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D07 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D08 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D09 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D10 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D11 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D12 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D13 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D14 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D15 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D16 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D17 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D18 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D19 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D20 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D21 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D22 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D23 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D24 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D25 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D26 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D28 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D29 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D30 (classification:presence, money): file 1, system 0, delta -1
+- ايمن دويرج D31 (classification:presence, money): file 1, system 0, delta -1
+- حذيفة عمر الزغول D01 (classification:presence, money): file 1, system 0, delta -1
+- حذيفة عمر الزغول D02 (classification:presence, money): file 1, system 0, delta -1
+- حذيفة عمر الزغول D03 (classification:presence, money): file 1, system 0, delta -1
+- حذيفة عمر الزغول D04 (classification:presence, money): file 1, system 0, delta -1
+- حذيفة عمر الزغول D05 (classification:presence, money): file 1, system 0, delta -1
+- حذيفة عمر الزغول D12 (classification:presence, money): file 1, system 0, delta -1
+- حذيفة عمر الزغول D13 (classification:presence, money): file 1, system 0, delta -1
+- حذيفة عمر الزغول D14 (classification:presence, money): file 1, system 0, delta -1
+- حذيفة عمر الزغول D15 (classification:presence, money): file 1, system 0, delta -1
+- حذيفة عمر الزغول D16 (classification:presence, money): file 1, system 0, delta -1
+- حذيفة عمر الزغول D17 (classification:presence, money): file 1, system 0, delta -1
+- حذيفة عمر الزغول D18 (classification:presence, money): file 1, system 0, delta -1
+- حذيفة عمر الزغول D19 (classification:presence, money): file 1, system 0, delta -1
+- حذيفة عمر الزغول D26 (classification:presence, money): file 1, system 0, delta -1
+- حذيفة عمر الزغول D27 (classification:presence, money): file 1, system 0, delta -1
+- حذيفة عمر الزغول D28 (classification:presence, money): file 1, system 0, delta -1
+- حذيفة عمر الزغول D29 (classification:presence, money): file 1, system 0, delta -1
+- حذيفة عمر الزغول D30 (classification:presence, money): file 1, system 0, delta -1
+- حذيفة عمر الزغول D31 (classification:presence, money): file 1, system 0, delta -1
+- حسن مزيد D05 (classification:presence, money): file 1, system 0, delta -1
+- حسن مزيد D06 (classification:presence, money): file 1, system 0, delta -1
+- حسن مزيد D07 (classification:presence, money): file 1, system 0, delta -1
+- حسن مزيد D08 (classification:presence, money): file 1, system 0, delta -1
+- حسن مزيد D09 (classification:presence, money): file 1, system 0, delta -1
+- حسن مزيد D10 (classification:presence, money): file 1, system 0, delta -1
+- حسن مزيد D11 (classification:presence, money): file 1, system 0, delta -1
+- حسن مزيد D19 (classification:presence, money): file 1, system 0, delta -1
+- حسن مزيد D20 (classification:presence, money): file 1, system 0, delta -1
+- حسن مزيد D21 (classification:presence, money): file 1, system 0, delta -1
+- حسن مزيد D22 (classification:presence, money): file 1, system 0, delta -1
+- حسن مزيد D23 (classification:presence, money): file 1, system 0, delta -1
+- حسن مزيد D24 (classification:presence, money): file 1, system 0, delta -1
+- حسن مزيد D25 (classification:presence, money): file 1, system 0, delta -1
+- رمزي الخطيب D05 (classification:presence, money): file 1, system 0, delta -1
+- رمزي الخطيب D06 (classification:presence, money): file 1, system 0, delta -1
+- رمزي الخطيب D07 (classification:presence, money): file 1, system 0, delta -1
+- رمزي الخطيب D08 (classification:presence, money): file 1, system 0, delta -1
+- رمزي الخطيب D09 (classification:presence, money): file 1, system 0, delta -1
+- رمزي الخطيب D10 (classification:presence, money): file 1, system 0, delta -1
+- رمزي الخطيب D11 (classification:presence, money): file 1, system 0, delta -1
+- رمزي الخطيب D12 (classification:presence, money): file 1, system 0, delta -1
+- رمزي الخطيب D19 (classification:presence, money): file 1, system 0, delta -1
+- رمزي الخطيب D20 (classification:presence, money): file 1, system 0, delta -1
+- رمزي الخطيب D21 (classification:presence, money): file 1, system 0, delta -1
+- رمزي الخطيب D22 (classification:presence, money): file 1, system 0, delta -1
+- رمزي الخطيب D23 (classification:presence, money): file 1, system 0, delta -1
+- رمزي الخطيب D24 (classification:presence, money): file 1, system 0, delta -1
+- رمزي الخطيب D25 (classification:presence, money): file 1, system 0, delta -1
+- سعد العمامره D01 (classification:presence, money): file 1, system 0, delta -1
+- سعد العمامره D02 (classification:presence, money): file 1, system 0, delta -1
+- سعد العمامره D03 (classification:presence, money): file 1, system 0, delta -1
+- سعد العمامره D04 (classification:presence, money): file 1, system 0, delta -1
+- سعد العمامره D12 (classification:presence, money): file 1, system 0, delta -1
+- سعد العمامره D13 (classification:presence, money): file 1, system 0, delta -1
+- سعد العمامره D17 (classification:presence, money): file 1, system 0, delta -1
+- سعد العمامره D18 (classification:presence, money): file 1, system 0, delta -1
+- سعد العمامره D26 (classification:presence, money): file 1, system 0, delta -1
+- سعد العمامره D27 (classification:presence, money): file 1, system 0, delta -1
+- سعد العمامره D28 (classification:presence, money): file 1, system 0, delta -1
+- سعد العمامره D29 (classification:presence, money): file 1, system 0, delta -1
+- سعد العمامره D30 (classification:presence, money): file 1, system 0, delta -1
+- سعد العمامره D31 (classification:presence, money): file 1, system 0, delta -1
+- سليمان حمد العمامره D05 (classification:presence, money): file 1, system 0, delta -1
+- سليمان حمد العمامره D06 (classification:presence, money): file 1, system 0, delta -1
+- سليمان حمد العمامره D07 (classification:presence, money): file 1, system 0, delta -1
+- سليمان حمد العمامره D08 (classification:presence, money): file 1, system 0, delta -1
+- سليمان حمد العمامره D09 (classification:presence, money): file 1, system 0, delta -1
+- سليمان حمد العمامره D10 (classification:presence, money): file 1, system 0, delta -1
+- سليمان حمد العمامره D11 (classification:presence, money): file 1, system 0, delta -1
+- سليمان حمد العمامره D19 (classification:presence, money): file 1, system 0, delta -1
+- سليمان حمد العمامره D20 (classification:presence, money): file 1, system 0, delta -1
+- سليمان حمد العمامره D21 (classification:presence, money): file 1, system 0, delta -1
+- سليمان حمد العمامره D22 (classification:presence, money): file 1, system 0, delta -1
+- سليمان حمد العمامره D23 (classification:presence, money): file 1, system 0, delta -1
+- سليمان حمد العمامره D24 (classification:presence, money): file 1, system 0, delta -1
+- سليمان حمد العمامره D25 (classification:presence, money): file 1, system 0, delta -1
+- سليمان حمد العمامره D26 (classification:presence, money): file 1, system 0, delta -1
+- سليمان حمد العمامره D27 (classification:presence, money): file 1, system 0, delta -1
+- سليمان حمد العمامره D28 (classification:presence, money): file 1, system 0, delta -1
+- سليمان حمد العمامره D29 (classification:presence, money): file 1, system 0, delta -1
+- شادي الجرابعة D05 (classification:presence, money): file 1, system 0, delta -1
+- شادي الجرابعة D06 (classification:presence, money): file 1, system 0, delta -1
+- شادي الجرابعة D07 (classification:presence, money): file 1, system 0, delta -1
+- شادي الجرابعة D08 (classification:presence, money): file 1, system 0, delta -1
+- شادي الجرابعة D09 (classification:presence, money): file 1, system 0, delta -1
+- شادي الجرابعة D10 (classification:presence, money): file 1, system 0, delta -1
+- شادي الجرابعة D11 (classification:presence, money): file 1, system 0, delta -1
+- شادي الجرابعة D19 (classification:presence, money): file 1, system 0, delta -1
+- شادي الجرابعة D20 (classification:presence, money): file 1, system 0, delta -1
+- شادي الجرابعة D21 (classification:presence, money): file 1, system 0, delta -1
+- شادي الجرابعة D22 (classification:presence, money): file 1, system 0, delta -1
+- شادي الجرابعة D23 (classification:presence, money): file 1, system 0, delta -1
+- شادي الجرابعة D24 (classification:presence, money): file 1, system 0, delta -1
+- شادي الجرابعة D25 (classification:presence, money): file 1, system 0, delta -1
+- شادي الجرابعة D26 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D01 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D02 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D03 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D04 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D05 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D06 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D07 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D08 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D09 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D10 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D11 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D12 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D13 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D14 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D15 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D16 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D17 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D18 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D19 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D20 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D21 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D22 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D23 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D24 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D25 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D26 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D27 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D28 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D29 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D30 (classification:presence, money): file 1, system 0, delta -1
+- طه حسن المصري D31 (classification:presence, money): file 1, system 0, delta -1
+- عامر الجعافرة D05 (classification:presence, money): file 1, system 0, delta -1
+- عامر الجعافرة D06 (classification:presence, money): file 1, system 0, delta -1
+- عامر الجعافرة D07 (classification:presence, money): file 1, system 0, delta -1
+- عامر الجعافرة D08 (classification:presence, money): file 1, system 0, delta -1
+- عامر الجعافرة D09 (classification:presence, money): file 1, system 0, delta -1
+- عامر الجعافرة D10 (classification:presence, money): file 1, system 0, delta -1
+- عامر الجعافرة D11 (classification:presence, money): file 1, system 0, delta -1
+- عامر الجعافرة D19 (classification:presence, money): file 1, system 0, delta -1
+- عامر الجعافرة D20 (classification:presence, money): file 1, system 0, delta -1
+- عامر الجعافرة D21 (classification:presence, money): file 1, system 0, delta -1
+- عامر الجعافرة D22 (classification:presence, money): file 1, system 0, delta -1
+- عامر الجعافرة D23 (classification:presence, money): file 1, system 0, delta -1
+- عامر الجعافرة D24 (classification:presence, money): file 1, system 0, delta -1
+- عامر الجعافرة D25 (classification:presence, money): file 1, system 0, delta -1
+- عامر الجعافرة D26 (classification:presence, money): file 1, system 0, delta -1
+- عبد الرحمن الطراونة D05 (classification:presence, money): file 1, system 0, delta -1
+- عبد الرحمن الطراونة D06 (classification:presence, money): file 1, system 0, delta -1
+- عبد الرحمن الطراونة D07 (classification:presence, money): file 1, system 0, delta -1
+- عبد الرحمن الطراونة D08 (classification:presence, money): file 1, system 0, delta -1
+- عبد الرحمن الطراونة D09 (classification:presence, money): file 1, system 0, delta -1
+- عبد الرحمن الطراونة D10 (classification:presence, money): file 1, system 0, delta -1
+- عبد الرحمن الطراونة D11 (classification:presence, money): file 1, system 0, delta -1
+- عبد الرحمن الطراونة D19 (classification:presence, money): file 1, system 0, delta -1
+- عبد الرحمن الطراونة D20 (classification:presence, money): file 1, system 0, delta -1
+- عبد الرحمن الطراونة D21 (classification:presence, money): file 1, system 0, delta -1
+- عبد الرحمن الطراونة D22 (classification:presence, money): file 1, system 0, delta -1
+- عبد الرحمن الطراونة D23 (classification:presence, money): file 1, system 0, delta -1
+- عبد الرحمن الطراونة D24 (classification:presence, money): file 1, system 0, delta -1
+- عبد الرحمن الطراونة D25 (classification:presence, money): file 1, system 0, delta -1
+- عبد العزيز عبده D05 (classification:presence, money): file 1, system 0, delta -1
+- عبد العزيز عبده D06 (classification:presence, money): file 1, system 0, delta -1
+- عبد العزيز عبده D07 (classification:presence, money): file 1, system 0, delta -1
+- عبد العزيز عبده D08 (classification:presence, money): file 1, system 0, delta -1
+- عبد العزيز عبده D09 (classification:presence, money): file 1, system 0, delta -1
+- عبد العزيز عبده D10 (classification:presence, money): file 1, system 0, delta -1
+- عبد العزيز عبده D11 (classification:presence, money): file 1, system 0, delta -1
+- عبد العزيز عبده D12 (classification:presence, money): file 1, system 0, delta -1
+- عبد العزيز عبده D13 (classification:presence, money): file 1, system 0, delta -1
+- عبد العزيز عبده D14 (classification:presence, money): file 1, system 0, delta -1
+- عبد العزيز عبده D19 (classification:presence, money): file 1, system 0, delta -1
+- عبد العزيز عبده D20 (classification:presence, money): file 1, system 0, delta -1
+- عبد العزيز عبده D21 (classification:presence, money): file 1, system 0, delta -1
+- عبد العزيز عبده D22 (classification:presence, money): file 1, system 0, delta -1
+- عبد العزيز عبده D23 (classification:presence, money): file 1, system 0, delta -1
+- عبد العزيز عبده D24 (classification:presence, money): file 1, system 0, delta -1
+- عبد العزيز عبده D25 (classification:presence, money): file 1, system 0, delta -1
+- عبد العزيز عبده D26 (classification:presence, money): file 1, system 0, delta -1
+- عبد العزيز عبده D27 (classification:presence, money): file 1, system 0, delta -1
+- عبد العزيز عبده D28 (classification:presence, money): file 1, system 0, delta -1
+- عبد المجيد عازم D05 (classification:presence, money): file 1, system 0, delta -1
+- عبد المجيد عازم D06 (classification:presence, money): file 1, system 0, delta -1
+- عبد المجيد عازم D07 (classification:presence, money): file 1, system 0, delta -1
+- عبد المجيد عازم D08 (classification:presence, money): file 1, system 0, delta -1
+- عبد المجيد عازم D09 (classification:presence, money): file 1, system 0, delta -1
+- عبد المجيد عازم D10 (classification:presence, money): file 1, system 0, delta -1
+- عبد المجيد عازم D11 (classification:presence, money): file 1, system 0, delta -1
+- عبد المجيد عازم D12 (classification:presence, money): file 1, system 0, delta -1
+- عبد المجيد عازم D19 (classification:presence, money): file 1, system 0, delta -1
+- عبد المجيد عازم D20 (classification:presence, money): file 1, system 0, delta -1
+- عبد المجيد عازم D21 (classification:presence, money): file 1, system 0, delta -1
+- عبد المجيد عازم D22 (classification:presence, money): file 1, system 0, delta -1
+- عبد المجيد عازم D23 (classification:presence, money): file 1, system 0, delta -1
+- عبد المجيد عازم D24 (classification:presence, money): file 1, system 0, delta -1
+- عبد المجيد عازم D25 (classification:presence, money): file 1, system 0, delta -1
+- عبد المجيد عازم D26 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D01 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D02 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D03 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D04 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D05 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D06 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D07 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D12 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D13 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D14 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D15 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D16 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D17 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D18 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D19 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D20 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D21 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D26 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D27 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D28 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D29 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D30 (classification:presence, money): file 1, system 0, delta -1
+- عبدالله دويليب D31 (classification:presence, money): file 1, system 0, delta -1
+- عدي الشوابكه D05 (classification:presence, money): file 1, system 0, delta -1
+- عدي الشوابكه D06 (classification:presence, money): file 1, system 0, delta -1
+- عدي الشوابكه D07 (classification:presence, money): file 1, system 0, delta -1
+- عدي الشوابكه D08 (classification:presence, money): file 1, system 0, delta -1
+- عدي الشوابكه D09 (classification:presence, money): file 1, system 0, delta -1
+- عدي الشوابكه D10 (classification:presence, money): file 1, system 0, delta -1
+- عدي الشوابكه D11 (classification:presence, money): file 1, system 0, delta -1
+- عدي الشوابكه D12 (classification:presence, money): file 1, system 0, delta -1
+- عدي الشوابكه D19 (classification:presence, money): file 1, system 0, delta -1
+- عدي الشوابكه D20 (classification:presence, money): file 1, system 0, delta -1
+- عدي الشوابكه D21 (classification:presence, money): file 1, system 0, delta -1
+- عدي الشوابكه D22 (classification:presence, money): file 1, system 0, delta -1
+- عدي الشوابكه D23 (classification:presence, money): file 1, system 0, delta -1
+- عدي الشوابكه D24 (classification:presence, money): file 1, system 0, delta -1
+- عدي الشوابكه D25 (classification:presence, money): file 1, system 0, delta -1
+- عصام الطحان D07 (classification:presence, money): file 1, system 0, delta -1
+- عصام الطحان D08 (classification:presence, money): file 1, system 0, delta -1
+- عصام الطحان D09 (classification:presence, money): file 1, system 0, delta -1
+- عصام الطحان D10 (classification:presence, money): file 1, system 0, delta -1
+- عصام الطحان D11 (classification:presence, money): file 1, system 0, delta -1
+- عصام الطحان D12 (classification:presence, money): file 1, system 0, delta -1
+- عصام الطحان D19 (classification:presence, money): file 1, system 0, delta -1
+- عصام الطحان D20 (classification:presence, money): file 1, system 0, delta -1
+- عصام الطحان D21 (classification:presence, money): file 1, system 0, delta -1
+- عصام الطحان D22 (classification:presence, money): file 1, system 0, delta -1
+- عصام الطحان D23 (classification:presence, money): file 1, system 0, delta -1
+- عصام الطحان D24 (classification:presence, money): file 1, system 0, delta -1
+- عصام الطحان D25 (classification:presence, money): file 1, system 0, delta -1
+- عصام الطحان D26 (classification:presence, money): file 1, system 0, delta -1
+- على مطلق ابو شوشة D01 (classification:presence, money): file 1, system 0, delta -1
+- على مطلق ابو شوشة D02 (classification:presence, money): file 1, system 0, delta -1
+- على مطلق ابو شوشة D03 (classification:presence, money): file 1, system 0, delta -1
+- على مطلق ابو شوشة D04 (classification:presence, money): file 1, system 0, delta -1
+- على مطلق ابو شوشة D05 (classification:presence, money): file 1, system 0, delta -1
+- على مطلق ابو شوشة D12 (classification:presence, money): file 1, system 0, delta -1
+- على مطلق ابو شوشة D13 (classification:presence, money): file 1, system 0, delta -1
+- على مطلق ابو شوشة D14 (classification:presence, money): file 1, system 0, delta -1
+- على مطلق ابو شوشة D15 (classification:presence, money): file 1, system 0, delta -1
+- على مطلق ابو شوشة D16 (classification:presence, money): file 1, system 0, delta -1
+- على مطلق ابو شوشة D17 (classification:presence, money): file 1, system 0, delta -1
+- على مطلق ابو شوشة D18 (classification:presence, money): file 1, system 0, delta -1
+- على مطلق ابو شوشة D26 (classification:presence, money): file 1, system 0, delta -1
+- على مطلق ابو شوشة D27 (classification:presence, money): file 1, system 0, delta -1
+- على مطلق ابو شوشة D28 (classification:presence, money): file 1, system 0, delta -1
+- على مطلق ابو شوشة D29 (classification:presence, money): file 1, system 0, delta -1
+- على مطلق ابو شوشة D30 (classification:presence, money): file 1, system 0, delta -1
+- على مطلق ابو شوشة D31 (classification:presence, money): file 1, system 0, delta -1
+- عمر ابو شوشة D01 (classification:presence, money): file 1, system 0, delta -1
+- عمر ابو شوشة D02 (classification:presence, money): file 1, system 0, delta -1
+- عمر ابو شوشة D03 (classification:presence, money): file 1, system 0, delta -1
+- عمر ابو شوشة D04 (classification:presence, money): file 1, system 0, delta -1
+- عمر ابو شوشة D12 (classification:presence, money): file 1, system 0, delta -1
+- عمر ابو شوشة D13 (classification:presence, money): file 1, system 0, delta -1
+- عمر ابو شوشة D14 (classification:presence, money): file 1, system 0, delta -1
+- عمر ابو شوشة D15 (classification:presence, money): file 1, system 0, delta -1
+- عمر ابو شوشة D16 (classification:presence, money): file 1, system 0, delta -1
+- عمر ابو شوشة D17 (classification:presence, money): file 1, system 0, delta -1
+- عمر ابو شوشة D18 (classification:presence, money): file 1, system 0, delta -1
+- عمر ابو شوشة D19 (classification:presence, money): file 1, system 0, delta -1
+- عمر ابو شوشة D26 (classification:presence, money): file 1, system 0, delta -1
+- عمر ابو شوشة D27 (classification:presence, money): file 1, system 0, delta -1
+- عمر ابو شوشة D28 (classification:presence, money): file 1, system 0, delta -1
+- عمر ابو شوشة D29 (classification:presence, money): file 1, system 0, delta -1
+- عمر ابو شوشة D30 (classification:presence, money): file 1, system 0, delta -1
+- عمر ابو شوشة D31 (classification:presence, money): file 1, system 0, delta -1
+- عيد سالم علي السليمانيين D01 (classification:presence, money): file 1, system 0, delta -1
+- عيد سالم علي السليمانيين D02 (classification:presence, money): file 1, system 0, delta -1
+- عيد سالم علي السليمانيين D03 (classification:presence, money): file 1, system 0, delta -1
+- عيد سالم علي السليمانيين D04 (classification:presence, money): file 1, system 0, delta -1
+- عيد سالم علي السليمانيين D05 (classification:presence, money): file 1, system 0, delta -1
+- عيد سالم علي السليمانيين D12 (classification:presence, money): file 1, system 0, delta -1
+- عيد سالم علي السليمانيين D13 (classification:presence, money): file 1, system 0, delta -1
+- عيد سالم علي السليمانيين D14 (classification:presence, money): file 1, system 0, delta -1
+- عيد سالم علي السليمانيين D15 (classification:presence, money): file 1, system 0, delta -1
+- عيد سالم علي السليمانيين D16 (classification:presence, money): file 1, system 0, delta -1
+- عيد سالم علي السليمانيين D17 (classification:presence, money): file 1, system 0, delta -1
+- عيد سالم علي السليمانيين D18 (classification:presence, money): file 1, system 0, delta -1
+- عيد سالم علي السليمانيين D26 (classification:presence, money): file 1, system 0, delta -1
+- عيد سالم علي السليمانيين D27 (classification:presence, money): file 1, system 0, delta -1
+- عيد سالم علي السليمانيين D28 (classification:presence, money): file 1, system 0, delta -1
+- عيد سالم علي السليمانيين D30 (classification:presence, money): file 1, system 0, delta -1
+- عيد سالم علي السليمانيين D31 (classification:presence, money): file 1, system 0, delta -1
+- فادي الشعيبات D12 (classification:presence, money): file 1, system 0, delta -1
+- فادي الشعيبات D13 (classification:presence, money): file 1, system 0, delta -1
+- فادي الشعيبات D14 (classification:presence, money): file 1, system 0, delta -1
+- فادي الشعيبات D16 (classification:presence, money): file 1, system 0, delta -1
+- فادي الشعيبات D17 (classification:presence, money): file 1, system 0, delta -1
+- فادي الشعيبات D18 (classification:presence, money): file 1, system 0, delta -1
+- فادي الشعيبات D19 (classification:presence, money): file 1, system 0, delta -1
+- فادي الشعيبات D26 (classification:presence, money): file 1, system 0, delta -1
+- فادي الشعيبات D27 (classification:presence, money): file 1, system 0, delta -1
+- فادي الشعيبات D28 (classification:presence, money): file 1, system 0, delta -1
+- فادي الشعيبات D29 (classification:presence, money): file 1, system 0, delta -1
+- فادي الشعيبات D30 (classification:presence, money): file 1, system 0, delta -1
+- فادي الشعيبات D31 (classification:presence, money): file 1, system 0, delta -1
+- مؤمن الدويليب D01 (classification:presence, money): file 1, system 0, delta -1
+- مؤمن الدويليب D03 (classification:presence, money): file 1, system 0, delta -1
+- مؤمن الدويليب D04 (classification:presence, money): file 1, system 0, delta -1
+- مؤمن الدويليب D05 (classification:presence, money): file 1, system 0, delta -1
+- مؤمن الدويليب D12 (classification:presence, money): file 1, system 0, delta -1
+- مؤمن الدويليب D13 (classification:presence, money): file 1, system 0, delta -1
+- مؤمن الدويليب D14 (classification:presence, money): file 1, system 0, delta -1
+- مؤمن الدويليب D15 (classification:presence, money): file 1, system 0, delta -1
+- مؤمن الدويليب D16 (classification:presence, money): file 1, system 0, delta -1
+- مؤمن الدويليب D17 (classification:presence, money): file 1, system 0, delta -1
+- مؤمن الدويليب D18 (classification:presence, money): file 1, system 0, delta -1
+- مؤمن الدويليب D19 (classification:presence, money): file 1, system 0, delta -1
+- مؤمن الدويليب D26 (classification:presence, money): file 1, system 0, delta -1
+- مؤمن الدويليب D27 (classification:presence, money): file 1, system 0, delta -1
+- مؤمن الدويليب D28 (classification:presence, money): file 1, system 0, delta -1
+- مؤمن الدويليب D29 (classification:presence, money): file 1, system 0, delta -1
+- مؤمن الدويليب D30 (classification:presence, money): file 1, system 0, delta -1
+- مؤمن الدويليب D31 (classification:presence, money): file 1, system 0, delta -1
+- مالك الجرادين D01 (classification:presence, money): file 1, system 0, delta -1
+- مالك الجرادين D02 (classification:presence, money): file 1, system 0, delta -1
+- مالك الجرادين D03 (classification:presence, money): file 1, system 0, delta -1
+- مالك الجرادين D04 (classification:presence, money): file 1, system 0, delta -1
+- مالك الجرادين D15 (classification:presence, money): file 1, system 0, delta -1
+- مالك الجرادين D16 (classification:presence, money): file 1, system 0, delta -1
+- مالك الجرادين D17 (classification:presence, money): file 1, system 0, delta -1
+- مالك الجرادين D18 (classification:presence, money): file 1, system 0, delta -1
+- مالك الجرادين D19 (classification:presence, money): file 1, system 0, delta -1
+- مالك الجرادين D26 (classification:presence, money): file 1, system 0, delta -1
+- مالك الجرادين D27 (classification:presence, money): file 1, system 0, delta -1
+- مالك الجرادين D28 (classification:presence, money): file 1, system 0, delta -1
+- مالك الجرادين D29 (classification:presence, money): file 1, system 0, delta -1
+- مالك الجرادين D30 (classification:presence, money): file 1, system 0, delta -1
+- مالك الجرادين D31 (classification:presence, money): file 1, system 0, delta -1
+- محمد ابو شوشه D01 (classification:presence, money): file 1, system 0, delta -1
+- محمد ابو شوشه D02 (classification:presence, money): file 1, system 0, delta -1
+- محمد ابو شوشه D03 (classification:presence, money): file 1, system 0, delta -1
+- محمد ابو شوشه D04 (classification:presence, money): file 1, system 0, delta -1
+- محمد ابو شوشه D12 (classification:presence, money): file 1, system 0, delta -1
+- محمد ابو شوشه D13 (classification:presence, money): file 1, system 0, delta -1
+- محمد ابو شوشه D14 (classification:presence, money): file 1, system 0, delta -1
+- محمد ابو شوشه D15 (classification:presence, money): file 1, system 0, delta -1
+- محمد ابو شوشه D16 (classification:presence, money): file 1, system 0, delta -1
+- محمد ابو شوشه D17 (classification:presence, money): file 1, system 0, delta -1
+- محمد ابو شوشه D18 (classification:presence, money): file 1, system 0, delta -1
+- محمد ابو شوشه D26 (classification:presence, money): file 1, system 0, delta -1
+- محمد ابو شوشه D27 (classification:presence, money): file 1, system 0, delta -1
+- محمد ابو شوشه D28 (classification:presence, money): file 1, system 0, delta -1
+- محمد ابو شوشه D29 (classification:presence, money): file 1, system 0, delta -1
+- محمد ابو شوشه D30 (classification:presence, money): file 1, system 0, delta -1
+- محمد ابو شوشه D31 (classification:presence, money): file 1, system 0, delta -1
+- محمد الشمايله D05 (classification:presence, money): file 1, system 0, delta -1
+- محمد الشمايله D06 (classification:presence, money): file 1, system 0, delta -1
+- محمد الشمايله D07 (classification:presence, money): file 1, system 0, delta -1
+- محمد الشمايله D08 (classification:presence, money): file 1, system 0, delta -1
+- محمد الشمايله D09 (classification:presence, money): file 1, system 0, delta -1
+- محمد الشمايله D10 (classification:presence, money): file 1, system 0, delta -1
+- محمد الشمايله D11 (classification:presence, money): file 1, system 0, delta -1
+- محمد الشمايله D12 (classification:presence, money): file 1, system 0, delta -1
+- محمد الشمايله D19 (classification:presence, money): file 1, system 0, delta -1
+- محمد الشمايله D20 (classification:presence, money): file 1, system 0, delta -1
+- محمد الشمايله D21 (classification:presence, money): file 1, system 0, delta -1
+- محمد الشمايله D22 (classification:presence, money): file 1, system 0, delta -1
+- محمد الشمايله D23 (classification:presence, money): file 1, system 0, delta -1
+- محمد الشمايله D24 (classification:presence, money): file 1, system 0, delta -1
+- محمد الشمايله D25 (classification:presence, money): file 1, system 0, delta -1
+- محمد الشمايله D26 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D01 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D02 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D03 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D04 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D05 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D06 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D07 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D08 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D12 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D13 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D14 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D15 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D16 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D17 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D18 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D19 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D20 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D21 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D22 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D26 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D27 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D28 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D29 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D30 (classification:presence, money): file 1, system 0, delta -1
+- محمد العلاونة D31 (classification:presence, money): file 1, system 0, delta -1
+- محمد المجالي D05 (classification:presence, money): file 1, system 0, delta -1
+- محمد المجالي D06 (classification:presence, money): file 1, system 0, delta -1
+- محمد المجالي D07 (classification:presence, money): file 1, system 0, delta -1
+- محمد المجالي D08 (classification:presence, money): file 1, system 0, delta -1
+- محمد المجالي D09 (classification:presence, money): file 1, system 0, delta -1
+- محمد المجالي D10 (classification:presence, money): file 1, system 0, delta -1
+- محمد المجالي D11 (classification:presence, money): file 1, system 0, delta -1
+- محمد المجالي D19 (classification:presence, money): file 1, system 0, delta -1
+- محمد المجالي D20 (classification:presence, money): file 1, system 0, delta -1
+- محمد المجالي D21 (classification:presence, money): file 1, system 0, delta -1
+- محمد المجالي D22 (classification:presence, money): file 1, system 0, delta -1
+- محمد المجالي D23 (classification:presence, money): file 1, system 0, delta -1
+- محمد المجالي D24 (classification:presence, money): file 1, system 0, delta -1
+- محمد المجالي D25 (classification:presence, money): file 1, system 0, delta -1
+- محمد المجالي D26 (classification:presence, money): file 1, system 0, delta -1
+- محمد المصطفى D05 (classification:presence, money): file 1, system 0, delta -1
+- محمد المصطفى D06 (classification:presence, money): file 1, system 0, delta -1
+- محمد المصطفى D07 (classification:presence, money): file 1, system 0, delta -1
+- محمد المصطفى D08 (classification:presence, money): file 1, system 0, delta -1
+- محمد المصطفى D09 (classification:presence, money): file 1, system 0, delta -1
+- محمد المصطفى D10 (classification:presence, money): file 1, system 0, delta -1
+- محمد المصطفى D11 (classification:presence, money): file 1, system 0, delta -1
+- محمد المصطفى D19 (classification:presence, money): file 1, system 0, delta -1
+- محمد المصطفى D20 (classification:presence, money): file 1, system 0, delta -1
+- محمد المصطفى D21 (classification:presence, money): file 1, system 0, delta -1
+- محمد المصطفى D22 (classification:presence, money): file 1, system 0, delta -1
+- محمد المصطفى D23 (classification:presence, money): file 1, system 0, delta -1
+- محمد المصطفى D24 (classification:presence, money): file 1, system 0, delta -1
+- محمد المصطفى D25 (classification:presence, money): file 1, system 0, delta -1
+- محمد عمر البياري D01 (classification:presence, money): file 1, system 0, delta -1
+- محمد عمر البياري D02 (classification:presence, money): file 1, system 0, delta -1
+- محمد عمر البياري D03 (classification:presence, money): file 1, system 0, delta -1
+- محمد عمر البياري D04 (classification:presence, money): file 1, system 0, delta -1
+- محمد عمر البياري D05 (classification:presence, money): file 1, system 0, delta -1
+- محمد عمر البياري D12 (classification:presence, money): file 1, system 0, delta -1
+- محمد عمر البياري D13 (classification:presence, money): file 1, system 0, delta -1
+- محمد عمر البياري D14 (classification:presence, money): file 1, system 0, delta -1
+- محمد عمر البياري D15 (classification:presence, money): file 1, system 0, delta -1
+- محمد عمر البياري D16 (classification:presence, money): file 1, system 0, delta -1
+- محمد عمر البياري D17 (classification:presence, money): file 1, system 0, delta -1
+- محمد عمر البياري D18 (classification:presence, money): file 1, system 0, delta -1
+- محمد عمر البياري D19 (classification:presence, money): file 1, system 0, delta -1
+- محمد عمر البياري D26 (classification:presence, money): file 1, system 0, delta -1
+- محمد عمر البياري D27 (classification:presence, money): file 1, system 0, delta -1
+- محمد عمر البياري D28 (classification:presence, money): file 1, system 0, delta -1
+- محمد عمر البياري D29 (classification:presence, money): file 1, system 0, delta -1
+- محمد عمر البياري D30 (classification:presence, money): file 1, system 0, delta -1
+- محمد عمر البياري D31 (classification:presence, money): file 1, system 0, delta -1
+- محمود فريحات D05 (classification:presence, money): file 1, system 0, delta -1
+- محمود فريحات D06 (classification:presence, money): file 1, system 0, delta -1
+- محمود فريحات D07 (classification:presence, money): file 1, system 0, delta -1
+- محمود فريحات D08 (classification:presence, money): file 1, system 0, delta -1
+- محمود فريحات D09 (classification:presence, money): file 1, system 0, delta -1
+- محمود فريحات D10 (classification:presence, money): file 1, system 0, delta -1
+- محمود فريحات D11 (classification:presence, money): file 1, system 0, delta -1
+- محمود فريحات D19 (classification:presence, money): file 1, system 0, delta -1
+- محمود فريحات D20 (classification:presence, money): file 1, system 0, delta -1
+- محمود فريحات D21 (classification:presence, money): file 1, system 0, delta -1
+- محمود فريحات D22 (classification:presence, money): file 1, system 0, delta -1
+- محمود فريحات D23 (classification:presence, money): file 1, system 0, delta -1
+- محمود فريحات D24 (classification:presence, money): file 1, system 0, delta -1
+- محمود فريحات D25 (classification:presence, money): file 1, system 0, delta -1
+- محمود فريحات D26 (classification:presence, money): file 1, system 0, delta -1
+- معاذ البشايرة D05 (classification:presence, money): file 1, system 0, delta -1
+- معاذ البشايرة D06 (classification:presence, money): file 1, system 0, delta -1
+- معاذ البشايرة D07 (classification:presence, money): file 1, system 0, delta -1
+- معاذ البشايرة D08 (classification:presence, money): file 1, system 0, delta -1
+- معاذ البشايرة D10 (classification:presence, money): file 1, system 0, delta -1
+- معاذ البشايرة D11 (classification:presence, money): file 1, system 0, delta -1
+- معاذ البشايرة D12 (classification:presence, money): file 1, system 0, delta -1
+- معاذ البشايرة D19 (classification:presence, money): file 1, system 0, delta -1
+- معاذ البشايرة D20 (classification:presence, money): file 1, system 0, delta -1
+- معاذ البشايرة D21 (classification:presence, money): file 1, system 0, delta -1
+- معاذ البشايرة D22 (classification:presence, money): file 1, system 0, delta -1
+- معاذ البشايرة D23 (classification:presence, money): file 1, system 0, delta -1
+- معاذ البشايرة D24 (classification:presence, money): file 1, system 0, delta -1
+- معاذ البشايرة D25 (classification:presence, money): file 1, system 0, delta -1
+- معاذ البشايرة D26 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D01 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D02 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D03 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D04 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D05 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D06 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D07 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D12 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D13 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D14 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D15 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D16 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D17 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D18 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D19 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D20 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D26 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D27 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D28 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D29 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D30 (classification:presence, money): file 1, system 0, delta -1
+- ناجح المعايطة D31 (classification:presence, money): file 1, system 0, delta -1
+- نزيه الخلفات D05 (classification:presence, money): file 1, system 0, delta -1
+- نزيه الخلفات D06 (classification:presence, money): file 1, system 0, delta -1
+- نزيه الخلفات D07 (classification:presence, money): file 1, system 0, delta -1
+- نزيه الخلفات D08 (classification:presence, money): file 1, system 0, delta -1
+- نزيه الخلفات D09 (classification:presence, money): file 1, system 0, delta -1
+- نزيه الخلفات D10 (classification:presence, money): file 1, system 0, delta -1
+- نزيه الخلفات D11 (classification:presence, money): file 1, system 0, delta -1
+- نزيه الخلفات D12 (classification:presence, money): file 1, system 0, delta -1
+- نزيه الخلفات D19 (classification:presence, money): file 1, system 0, delta -1
+- نزيه الخلفات D20 (classification:presence, money): file 1, system 0, delta -1
+- نزيه الخلفات D21 (classification:presence, money): file 1, system 0, delta -1
+- نزيه الخلفات D22 (classification:presence, money): file 1, system 0, delta -1
+- نزيه الخلفات D23 (classification:presence, money): file 1, system 0, delta -1
+- نزيه الخلفات D24 (classification:presence, money): file 1, system 0, delta -1
+- نزيه الخلفات D25 (classification:presence, money): file 1, system 0, delta -1
+- هاني الطراونه D01 (classification:presence, money): file 1, system 0, delta -1
+- هاني الطراونه D02 (classification:presence, money): file 1, system 0, delta -1
+- هاني الطراونه D03 (classification:presence, money): file 1, system 0, delta -1
+- هاني الطراونه D04 (classification:presence, money): file 1, system 0, delta -1
+- هاني الطراونه D15 (classification:presence, money): file 1, system 0, delta -1
+- هاني الطراونه D16 (classification:presence, money): file 1, system 0, delta -1
+- هاني الطراونه D17 (classification:presence, money): file 1, system 0, delta -1
+- هاني الطراونه D18 (classification:presence, money): file 1, system 0, delta -1
+- هاني الطراونه D26 (classification:presence, money): file 1, system 0, delta -1
+- هاني الطراونه D27 (classification:presence, money): file 1, system 0, delta -1
+- هاني الطراونه D28 (classification:presence, money): file 1, system 0, delta -1
+- هاني الطراونه D29 (classification:presence, money): file 1, system 0, delta -1
+- هاني الطراونه D30 (classification:presence, money): file 1, system 0, delta -1
+- هاني الطراونه D31 (classification:presence, money): file 1, system 0, delta -1
 
 ## (a) overrides by class
 
