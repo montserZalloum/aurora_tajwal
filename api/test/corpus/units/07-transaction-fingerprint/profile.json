@@ -1,0 +1,242 @@
+{
+  "accepted_differences": [
+    {
+      "reason": "the fingerprint proves PRESENCE, never hours (audit §[3]): 148/1560 punches are outside a valid shift, and no rounding/truncation/an-hours-cap rule reproduces a الدوام cell; no seconds value is sourced here"
+    },
+    {
+      "reason": "audit §[4]: 39 attendance-day differences against the Phosphate (4) and Tadamon (35) الدوام grids; this unit is their evidence source, not their payroll"
+    },
+    {
+      "reason": "audit §[6]: the export range reaches 2026-08-01, so 40 punches close July-31 night shifts and are attributed to the start day"
+    }
+  ],
+  "column_map": {
+    "D01": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D02": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D03": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D04": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D05": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D06": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D07": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D08": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D09": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D10": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D11": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D12": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D13": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D14": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D15": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D16": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D17": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D18": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D19": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D20": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D21": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D22": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D23": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D24": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D25": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D26": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D27": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D28": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D29": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D30": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    },
+    "D31": {
+      "line_type": null,
+      "reason": "attendance-day classification pinned from the machine punches (evidence source, not a money line)"
+    }
+  },
+  "input_truth_label": "machine-backed 99.6 %",
+  "legal_entity_code": "CORPUS-07/transaction-fingerprint",
+  "ot_authorization_gate_from": "2026-08-01",
+  "period": "2026-07",
+  "person_map": {
+    "Abdalazeez Abdo Male": "transaction-fingerprint:1043:عبد العزيز عبده",
+    "Abdallah Al Dewaleb": "transaction-fingerprint:1290:عبدالله دويليب",
+    "Abdrahman Fayez Trawnh Male": "transaction-fingerprint:1565:عبد الرحمن الطراونة",
+    "Ahmad Khlaifh Male": "transaction-fingerprint:290:احمد الخلايفة",
+    "Alia Abu Shosheh Male": "transaction-fingerprint:347:على مطلق ابو شوشة",
+    "Amera Salman Al Jaafreh Male": "transaction-fingerprint:247:عامر الجعافرة",
+    "Ayman Dwerg Male": "transaction-fingerprint:628:ايمن دويرج",
+    "Ead salem Male": "transaction-fingerprint:1002:عيد سالم علي السليمانيين",
+    "Esam Al Tahan Male": "transaction-fingerprint:806:عصام الطحان",
+    "Fadi Sheabat": "transaction-fingerprint:316:فادي الشعيبات",
+    "Hani Al Trawnh Male": "transaction-fingerprint:1348:هاني الطراونه",
+    "Hassn Mezeed Male": "transaction-fingerprint:413:حسن مزيد",
+    "Hothefh Al Zqol Male": "transaction-fingerprint:1087:حذيفة عمر الزغول",
+    "Ibraheem Al Kateep Male": "transaction-fingerprint:1382:ابراهيم الخطيب",
+    "Ibrahem Al Saedh Male": "transaction-fingerprint:878:ابراهيم السعايدة",
+    "Mahmmoud Frehat": "transaction-fingerprint:454:محمود فريحات",
+    "Malek Al Jraden Male": "transaction-fingerprint:210:مالك الجرادين",
+    "Moath Al Bashera Male": "transaction-fingerprint:97:معاذ البشايرة",
+    "Mohamed abu shoshah Male": "transaction-fingerprint:1422:محمد ابو شوشه",
+    "Mohammad Al Mjaly Male": "transaction-fingerprint:843:محمد المجالي",
+    "Mohammad Alawneh Male": "transaction-fingerprint:524:محمد العلاونة",
+    "Mohammad Malkwi Male": "transaction-fingerprint:774:محمد المصطفى",
+    "Mohammad Shamaileh Male": "transaction-fingerprint:587:محمد الشمايله",
+    "Mohammed Baery Male": "transaction-fingerprint:1170:محمد عمر البياري",
+    "Mohmad Ali Hasan Ali": {
+      "note": "header has no Arabic name; matched by Latin transliteration only (audit §[6.2])",
+      "person_key": "transaction-fingerprint:1597:Mohmad Ali Hasan Ali"
+    },
+    "Momen Al Dawaleb Male": "transaction-fingerprint:1244:مؤمن الدويليب",
+    "Najeh Al Maeeteh Male": "transaction-fingerprint:3:ناجح المعايطة",
+    "Nazeh khlafat Male": "transaction-fingerprint:740:نزيه الخلفات",
+    "Oday Al Shwabkh Male": "transaction-fingerprint:935:عدي الشوابكه",
+    "Omar Abu Shosheh Male": "transaction-fingerprint:695:عمر ابو شوشة",
+    "Ramzi Al kateep Male": "transaction-fingerprint:488:رمزي الخطيب",
+    "Saed Al Amamrh Male": "transaction-fingerprint:1521:سعد العمامره",
+    "Shady Al Jrabeh Male": "transaction-fingerprint:968:شادي الجرابعة",
+    "Sliman Al Ammamra Male": "transaction-fingerprint:1480:سليمان حمد العمامره",
+    "Taha Hassan Al Massriy Male": "transaction-fingerprint:140:طه حسن المصري",
+    "abd almajeed": "transaction-fingerprint:1670:عبد المجيد عازم",
+    "ibahemalqwsme": {
+      "note": "header has no Arabic name; matched by Latin transliteration only (audit §[6.2])",
+      "person_key": "transaction-fingerprint:54:ibahemalqwsme"
+    },
+    "ابراهيم الخطيب": "transaction-fingerprint:1382:ابراهيم الخطيب",
+    "ابراهيم السعايدة": "transaction-fingerprint:878:ابراهيم السعايدة",
+    "احمد الخلايفة": "transaction-fingerprint:290:احمد الخلايفة",
+    "ايمن دويرج": "transaction-fingerprint:628:ايمن دويرج",
+    "حذيفة عمر الزغول": "transaction-fingerprint:1087:حذيفة عمر الزغول",
+    "حسن مزيد": "transaction-fingerprint:413:حسن مزيد",
+    "رمزي الخطيب": "transaction-fingerprint:488:رمزي الخطيب",
+    "سعد العمامره": "transaction-fingerprint:1521:سعد العمامره",
+    "سليمان حمد العمامره": "transaction-fingerprint:1480:سليمان حمد العمامره",
+    "شادي الجرابعة": "transaction-fingerprint:968:شادي الجرابعة",
+    "طه حسن المصري": "transaction-fingerprint:140:طه حسن المصري",
+    "عامر الجعافرة": "transaction-fingerprint:247:عامر الجعافرة",
+    "عبد الرحمن الطراونة": "transaction-fingerprint:1565:عبد الرحمن الطراونة",
+    "عبد العزيز عبده": "transaction-fingerprint:1043:عبد العزيز عبده",
+    "عبد المجيد عازم": "transaction-fingerprint:1670:عبد المجيد عازم",
+    "عبدالله دويليب": "transaction-fingerprint:1290:عبدالله دويليب",
+    "عدي الشوابكه": "transaction-fingerprint:935:عدي الشوابكه",
+    "عصام الطحان": "transaction-fingerprint:806:عصام الطحان",
+    "على مطلق ابو شوشة": "transaction-fingerprint:347:على مطلق ابو شوشة",
+    "عمر ابو شوشة": "transaction-fingerprint:695:عمر ابو شوشة",
+    "عيد سالم علي السليمانيين": "transaction-fingerprint:1002:عيد سالم علي السليمانيين",
+    "فادي الشعيبات": "transaction-fingerprint:316:فادي الشعيبات",
+    "مؤمن الدويليب": "transaction-fingerprint:1244:مؤمن الدويليب",
+    "مالك الجرادين": "transaction-fingerprint:210:مالك الجرادين",
+    "محمد ابو شوشه": "transaction-fingerprint:1422:محمد ابو شوشه",
+    "محمد الشمايله": "transaction-fingerprint:587:محمد الشمايله",
+    "محمد العلاونة": "transaction-fingerprint:524:محمد العلاونة",
+    "محمد المجالي": "transaction-fingerprint:843:محمد المجالي",
+    "محمد المصطفى": "transaction-fingerprint:774:محمد المصطفى",
+    "محمد عمر البياري": "transaction-fingerprint:1170:محمد عمر البياري",
+    "محمود فريحات": "transaction-fingerprint:454:محمود فريحات",
+    "معاذ البشايرة": "transaction-fingerprint:97:معاذ البشايرة",
+    "ناجح المعايطة": "transaction-fingerprint:3:ناجح المعايطة",
+    "نزيه الخلفات": "transaction-fingerprint:740:نزيه الخلفات",
+    "هاني الطراونه": "transaction-fingerprint:1348:هاني الطراونه"
+  },
+  "templates": {
+    "input_truth": {
+      "code": "machine_punch_source",
+      "parameters": {
+        "devices": "Restaurant (BRMC225360022), Karaj (BRMC220860113)",
+        "expected_cells": "attendance-day presence only; hours are not derivable",
+        "label": "machine-backed 99.6 %"
+      }
+    },
+    "presence_classification": {
+      "code": "any_check_in_that_day",
+      "parameters": {
+        "orphan_in": "12",
+        "shift_starts": "706",
+        "stray_in": "80"
+      }
+    }
+  },
+  "unit": "07/transaction-fingerprint"
+}

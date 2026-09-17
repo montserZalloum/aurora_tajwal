@@ -1,0 +1,238 @@
+{
+  "accepted_differences": [
+    {
+      "amount": null,
+      "reason": "the SALARY formulas read shifted rows in البدلات/Sick/Annual/Friday for 112 references; the file's cached values are the expected side (report §[4])"
+    },
+    {
+      "amount": "2650.00",
+      "reason": "«باقي السلف» subtracts future installments (2,650 JOD more remains than shown) — the file's value is carried as expected (report §[5])"
+    },
+    {
+      "amount": "1243.50",
+      "reason": "SITE is an external whatsapp-linked snapshot; three employees with zero SITE hours were paid a full month (1,243.50 net) (report §[6])"
+    },
+    {
+      "amount": null,
+      "reason": "the sheet's company name is the client (شركة مناجم الفوسفات الأردنية) while the department says تضامن"
+    }
+  ],
+  "column_map": {
+    "AK": {
+      "line_type": null,
+      "reason": "total hours = SUM(F:AJ), a raw quantity not a line"
+    },
+    "AL": {
+      "line_type": null,
+      "reason": "required pattern hours (VLOOKUP on the pattern block)"
+    },
+    "AM": "basic",
+    "AN": "overtime",
+    "AO": "holiday_work",
+    "AP": {
+      "line_type": null,
+      "reason": "Friday ratio hours (dead sheet: all zero)"
+    },
+    "AQ": "rest_day_work",
+    "AR": {
+      "line_type": null,
+      "reason": "continuity check AM=AK, never a line"
+    },
+    "AV": "basic",
+    "AW": "overtime",
+    "AX": "holiday_work",
+    "AY": "rest_day_work",
+    "AZ": {
+      "line_type": null,
+      "reason": "sum of premiums AW+AY+AX"
+    },
+    "BA": "allowance_general",
+    "BB": "allowance_personal",
+    "BC": {
+      "line_type": null,
+      "reason": "sum of allowances BA+BB"
+    },
+    "BD": {
+      "line_type": null,
+      "reason": "signed فروقات region"
+    },
+    "BE": "leave_pay",
+    "BF": "leave_pay",
+    "BG": "leave_pay",
+    "BH": "leave_pay",
+    "BI": "gross",
+    "BJ": {
+      "line_type": null,
+      "reason": "manual SS base (راتب الضمان), not a payslip line"
+    },
+    "BK": "ss_employee",
+    "BL": "advance_repayment",
+    "BM": "advance_repayment",
+    "BN": "penalty",
+    "BO": {
+      "line_type": null,
+      "reason": "sum of deductions BM+BL+BK+BN"
+    },
+    "BP": {
+      "line_type": null,
+      "reason": "net payslip total (no bank-net TRUNC column in this sheet)"
+    },
+    "BQ": {
+      "line_type": null,
+      "reason": "remaining advances, not a line"
+    },
+    "BR": {
+      "line_type": null,
+      "reason": "basic mirror =AV"
+    },
+    "BS": {
+      "line_type": null,
+      "reason": "english name"
+    },
+    "BT": {
+      "line_type": null,
+      "reason": "iban"
+    },
+    "BU": {
+      "line_type": null,
+      "reason": "swift"
+    },
+    "BV": {
+      "line_type": null,
+      "reason": "disbursement channel (classification)"
+    },
+    "BW": {
+      "line_type": null,
+      "reason": "name mirror =B"
+    },
+    "BX": {
+      "line_type": null,
+      "reason": "company"
+    },
+    "BY": {
+      "line_type": null,
+      "reason": "reference number (empty in all 36 rows)"
+    },
+    "BZ": {
+      "line_type": null,
+      "reason": "attendance-type mirror =AU (0 in all rows)"
+    },
+    "C": {
+      "line_type": null,
+      "reason": "raw contract pay rate (inputs.employees.pay_rate)"
+    },
+    "CA": {
+      "line_type": null,
+      "reason": "COUNT of attendance days (F:AJ, 31 days)"
+    },
+    "D": {
+      "line_type": null,
+      "reason": "job title, not money"
+    },
+    "E": {
+      "line_type": null,
+      "reason": "pattern code (inputs.employees.pattern_code)"
+    }
+  },
+  "input_truth_label": "template-generated grid — computation only",
+  "legal_entity_code": "CORPUS-07/tadamon",
+  "ot_authorization_gate_from": "2026-08-01",
+  "period": "2026-07",
+  "person_map": {
+    "أسامة عبدالله القيسي": "07/tadamon:57:أسامة عبدالله القيسي",
+    "احمد حسن حسن خليفه": "07/tadamon:59:احمد حسن حسن خليفه",
+    "احمد ناصر عمار على": "07/tadamon:27:احمد ناصر عمار على",
+    "اسعد معمر شوقي صالح": "07/tadamon:28:اسعد معمر شوقي صالح",
+    "بشير خلف الحربي": "07/tadamon:29:بشير خلف الحربي",
+    "جابر عبد الحفيظ عبد القادر": "07/tadamon:30:جابر عبد الحفيظ عبد القادر",
+    "جبران ناجي حسين الديفاني": "07/tadamon:31:جبران ناجي حسين الديفاني",
+    "جمعه عبدالحميد حسن سالم": "07/tadamon:32:جمعه عبدالحميد حسن سالم",
+    "حسام جمال هاشم سليمان": "07/tadamon:58:حسام جمال هاشم سليمان",
+    "خلدون عبد الرحمن قاسم": "07/tadamon:33:خلدون عبد الرحمن قاسم",
+    "رجب عبد الحميد سليمان": "07/tadamon:34:رجب عبد الحميد سليمان",
+    "رمضان محمد الكردي": "07/tadamon:41:رمضان محمد الكردي",
+    "رواد بلال حسن أبو ثابت": "07/tadamon:35:رواد بلال حسن أبو ثابت",
+    "سعد حمد جريذي العمامره": "07/tadamon:36:سعد حمد جريذي العمامره",
+    "سعد يحيى محمد علي": "07/tadamon:37:سعد يحيى محمد علي",
+    "صفوان معمر شوقي": "07/tadamon:61:صفوان معمر شوقي",
+    "عبد الكريم سلامة مرعي الشلوح": "07/tadamon:62:عبد الكريم سلامة مرعي الشلوح",
+    "عبدالرحمن فايز الطراونة": "07/tadamon:38:عبدالرحمن فايز الطراونة",
+    "عزمي نزلاوي": "07/tadamon:39:عزمي نزلاوي",
+    "علي راجح محسن": "07/tadamon:40:علي راجح محسن",
+    "عماد رياض يحيى": "07/tadamon:42:عماد رياض يحيى",
+    "عمار محمد حميد": "07/tadamon:43:عمار محمد حميد",
+    "عودة يوسف الذنيبات": "07/tadamon:44:عودة يوسف الذنيبات",
+    "فايز سلامة على الملطعه": "07/tadamon:45:فايز سلامة على الملطعه",
+    "قاسم صالح العر": "07/tadamon:46:قاسم صالح العر",
+    "قصي محمد عبد الله علي": "07/tadamon:47:قصي محمد عبد الله علي",
+    "كريم عبد الكريم أبو عرار": "07/tadamon:48:كريم عبد الكريم أبو عرار",
+    "مبروك علي الفقيه": "07/tadamon:49:مبروك علي الفقيه",
+    "محمد توفيق سالم السويطي": "07/tadamon:50:محمد توفيق سالم السويطي",
+    "محمد سالم خليل جودالحق": "07/tadamon:51:محمد سالم خليل جودالحق",
+    "محمد على حسن على": "07/tadamon:52:محمد على حسن على",
+    "محمد محمود احمد الشلبي": "07/tadamon:53:محمد محمود احمد الشلبي",
+    "محمد مقبل امين": "07/tadamon:60:محمد مقبل امين",
+    "معتز محمد حسين الكوز": "07/tadamon:55:معتز محمد حسين الكوز",
+    "منصور يحيى صالح العبدي": "07/tadamon:54:منصور يحيى صالح العبدي",
+    "نصير حسين هادي": "07/tadamon:56:نصير حسين هادي"
+  },
+  "templates": {
+    "advance_recovery": {
+      "code": "yearly_ledger",
+      "parameters": {
+        "note": "BL = السلف!Z (July), BQ = −السلف!AG (remaining, future installments pre-scheduled)"
+      }
+    },
+    "allowance_proration": {
+      "code": "none_observed",
+      "parameters": {
+        "note": "البدلات!AL is empty in all rows ⇒ Σ البدلات = 0.00"
+      }
+    },
+    "attendance_type_mapping": {
+      "code": "by_pattern",
+      "parameters": {
+        "source": "AU is empty in all 36 rows; T/TT/A/BB mapped to شهري by hand (spec §6.5)"
+      }
+    },
+    "holiday_allowance": {
+      "code": "none",
+      "parameters": {
+        "note": "July carries no PH"
+      }
+    },
+    "leave_policy": {
+      "code": "sick_half_annual_full",
+      "parameters": {
+        "annual_divisor": "1",
+        "denominator": "248",
+        "note": "annual leave pay is computed but excluded from gross (row 5)",
+        "sick_divisor": "2"
+      }
+    },
+    "pay_model": {
+      "code": "all_or_prorate",
+      "parameters": {
+        "note": "AV = IF(AK >= AL, salary, (AM + AQ) × salary ÷ AL)",
+        "threshold_hours": "pattern hours (T 260 / TT 310 / A 300 / BB 210)"
+      }
+    },
+    "rest_proration": {
+      "code": "none",
+      "parameters": {
+        "note": "Friday slots are empty in all 36 rows"
+      }
+    },
+    "ss_policy": {
+      "code": "attendance_days_threshold",
+      "parameters": {
+        "count_range": "F:AI excludes day 31",
+        "day_threshold": "14 (32 rows) / 8 (rows 59-62)",
+        "employee_rate": "0.075",
+        "pot_source": "manual_ss_base (راتب الضمان)",
+        "threshold_operator": "gte"
+      }
+    }
+  },
+  "unit": "07/tadamon"
+}

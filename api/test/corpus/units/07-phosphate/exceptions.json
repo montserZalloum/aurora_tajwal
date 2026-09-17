@@ -1,0 +1,564 @@
+{
+  "exceptions": [
+    {
+      "cell": "BB34",
+      "column": "BB",
+      "delta": null,
+      "file_value": "100",
+      "kind": "manual_region",
+      "person_key": "دويرج محمد عبدالرحمن دوير ج",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BB37",
+      "column": "BB",
+      "delta": null,
+      "file_value": "90",
+      "kind": "manual_region",
+      "person_key": "شادي يوسف سلمان الجرابعة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BB39",
+      "column": "BB",
+      "delta": null,
+      "file_value": "100",
+      "kind": "manual_region",
+      "person_key": "عاكف محمد عبدالرحمن دويرج",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BB49",
+      "column": "BB",
+      "delta": null,
+      "file_value": "50",
+      "kind": "manual_region",
+      "person_key": "عمر مطلق علي ابو شوشه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BB51",
+      "column": "BB",
+      "delta": null,
+      "file_value": "50",
+      "kind": "manual_region",
+      "person_key": "فادي موسى محمد الشعيبات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BB64",
+      "column": "BB",
+      "delta": null,
+      "file_value": "90",
+      "kind": "manual_region",
+      "person_key": "نزية سالم سليمان الخلفات",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BB66",
+      "column": "BB",
+      "delta": null,
+      "file_value": "485",
+      "kind": "manual_region",
+      "person_key": "وليد عبدالله عبد الرحمن دويرج",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BM46",
+      "column": "BM",
+      "delta": null,
+      "file_value": "102",
+      "kind": "manual_region",
+      "person_key": "عصام احمد سليمان الطحان",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AO29",
+      "column": "Friday.AO",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "ايمن عبدالله عبد الرحمن دويرج",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AP29",
+      "column": "Friday.AP",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "ايمن عبدالله عبد الرحمن دويرج",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AQ29",
+      "column": "Friday.AQ",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "ايمن عبدالله عبد الرحمن دويرج",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AR29",
+      "column": "Friday.AR",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "ايمن عبدالله عبد الرحمن دويرج",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "Friday!AS29",
+      "column": "Friday.AS",
+      "delta": null,
+      "file_value": "8",
+      "kind": "manual_region",
+      "person_key": "ايمن عبدالله عبد الرحمن دويرج",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AW38",
+      "column": "AW",
+      "delta": "0",
+      "file_value": "0",
+      "kind": "خاصة",
+      "person_key": "طه حسن المصرى حسين",
+      "rule_value": "0",
+      "source": "report"
+    },
+    {
+      "cell": "AW42",
+      "column": "AW",
+      "delta": "0",
+      "file_value": "0",
+      "kind": "خاصة",
+      "person_key": "عبد العظيم محمد عبد العظيم علي",
+      "rule_value": "0",
+      "source": "report"
+    },
+    {
+      "cell": "AY38",
+      "column": "AY",
+      "delta": "24.00",
+      "file_value": "72.00",
+      "kind": "خاصة",
+      "person_key": "طه حسن المصرى حسين",
+      "rule_value": "48.00",
+      "source": "report"
+    },
+    {
+      "cell": "AY42",
+      "column": "AY",
+      "delta": "0",
+      "file_value": "0",
+      "kind": "خاصة",
+      "person_key": "عبد العظيم محمد عبد العظيم علي",
+      "rule_value": "0",
+      "source": "report"
+    },
+    {
+      "cell": "BB45",
+      "column": "BB",
+      "delta": "0",
+      "file_value": "140",
+      "kind": "خاصة",
+      "person_key": "عدي محمد مصطفى الشوابكة",
+      "rule_value": "140",
+      "source": "report"
+    },
+    {
+      "cell": "BB58",
+      "column": "BB",
+      "delta": "0",
+      "file_value": "140",
+      "kind": "خاصة",
+      "person_key": "محمد فارس عبد العزيز المجالي",
+      "rule_value": "140",
+      "source": "report"
+    },
+    {
+      "cell": "BV34",
+      "column": "BV",
+      "delta": null,
+      "file_value": "دويرج محمد عبدالرحمن دوير ج",
+      "kind": "يدوية",
+      "person_key": "دويرج محمد عبدالرحمن دوير ج",
+      "rule_value": "=B34",
+      "source": "report"
+    },
+    {
+      "cell": "BV39",
+      "column": "BV",
+      "delta": null,
+      "file_value": "عاكف محمد عبدالرحمن دويرج",
+      "kind": "يدوية",
+      "person_key": "عاكف محمد عبدالرحمن دويرج",
+      "rule_value": "=B39",
+      "source": "report"
+    },
+    {
+      "cell": "Sick.AK57",
+      "column": "Sick.AK",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "محمد عيسى محمد المصطفى",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "Sick.AK58",
+      "column": "Sick.AK",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "محمد فارس عبد العزيز المجالي",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "Sick.AK59",
+      "column": "Sick.AK",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "محمد نظام حامد الشمايله",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "Sick.AK60",
+      "column": "Sick.AK",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "محمود محمد عبدالمهدي فريحات",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "Sick.AK61",
+      "column": "Sick.AK",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "معاذ نزية عليان البشايرة",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "Sick.AK62",
+      "column": "Sick.AK",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "مؤمن عبدالله سعد الدويليب",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "Sick.AK63",
+      "column": "Sick.AK",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "ناجح سليم عبدالله المعايطة",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "Sick.AK64",
+      "column": "Sick.AK",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "نزية سالم سليمان الخلفات",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "Sick.AK65",
+      "column": "Sick.AK",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "هاني ابراهيم محمد الطراونه",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "Sick.AK66",
+      "column": "Sick.AK",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "وليد عبدالله عبد الرحمن دويرج",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "Sick.AL62",
+      "column": "Sick.AL",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "مؤمن عبدالله سعد الدويليب",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "Sick.AL63",
+      "column": "Sick.AL",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "ناجح سليم عبدالله المعايطة",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "Sick.AL64",
+      "column": "Sick.AL",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "نزية سالم سليمان الخلفات",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "Sick.AL65",
+      "column": "Sick.AL",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "هاني ابراهيم محمد الطراونه",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "Sick.AL66",
+      "column": "Sick.AL",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "وليد عبدالله عبد الرحمن دويرج",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "البدلات.row57",
+      "column": "البدلات.row",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "محمد عيسى محمد المصطفى",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "البدلات.row58",
+      "column": "البدلات.row",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "محمد فارس عبد العزيز المجالي",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "البدلات.row59",
+      "column": "البدلات.row",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "محمد نظام حامد الشمايله",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "البدلات.row60",
+      "column": "البدلات.row",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "محمود محمد عبدالمهدي فريحات",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "البدلات.row61",
+      "column": "البدلات.row",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "معاذ نزية عليان البشايرة",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "البدلات.row62",
+      "column": "البدلات.row",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "مؤمن عبدالله سعد الدويليب",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "البدلات.row63",
+      "column": "البدلات.row",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "ناجح سليم عبدالله المعايطة",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "البدلات.row64",
+      "column": "البدلات.row",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "نزية سالم سليمان الخلفات",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "البدلات.row65",
+      "column": "البدلات.row",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "هاني ابراهيم محمد الطراونه",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "البدلات.row66",
+      "column": "البدلات.row",
+      "delta": null,
+      "file_value": null,
+      "kind": "خاصة",
+      "person_key": "وليد عبدالله عبد الرحمن دويرج",
+      "rule_value": null,
+      "source": "report"
+    },
+    {
+      "cell": "الدوام.IB31",
+      "column": "الدوام.IB",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "إبراهيم مصطفى عبدالمعطي القواسمي",
+      "rule_value": "0",
+      "source": "report"
+    },
+    {
+      "cell": "الدوام.IB34",
+      "column": "الدوام.IB",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "دويرج محمد عبدالرحمن دوير ج",
+      "rule_value": "111.998",
+      "source": "report"
+    },
+    {
+      "cell": "الدوام.IB39",
+      "column": "الدوام.IB",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "عاكف محمد عبدالرحمن دويرج",
+      "rule_value": "111.998",
+      "source": "report"
+    },
+    {
+      "cell": "الدوام.IB48",
+      "column": "الدوام.IB",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "عماد سامي صالح حداد",
+      "rule_value": "0",
+      "source": "report"
+    },
+    {
+      "cell": "الدوام.IB66",
+      "column": "الدوام.IB",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "وليد عبدالله عبد الرحمن دويرج",
+      "rule_value": "0",
+      "source": "report"
+    },
+    {
+      "cell": "الدوام.IC31",
+      "column": "الدوام.IC",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "إبراهيم مصطفى عبدالمعطي القواسمي",
+      "rule_value": "0",
+      "source": "report"
+    },
+    {
+      "cell": "الدوام.IC34",
+      "column": "الدوام.IC",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "دويرج محمد عبدالرحمن دوير ج",
+      "rule_value": "65.3259",
+      "source": "report"
+    },
+    {
+      "cell": "الدوام.IC39",
+      "column": "الدوام.IC",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "عاكف محمد عبدالرحمن دويرج",
+      "rule_value": "65.3259",
+      "source": "report"
+    },
+    {
+      "cell": "الدوام.IC48",
+      "column": "الدوام.IC",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "عماد سامي صالح حداد",
+      "rule_value": "0",
+      "source": "report"
+    },
+    {
+      "cell": "الدوام.IC66",
+      "column": "الدوام.IC",
+      "delta": null,
+      "file_value": null,
+      "kind": "محذوفة",
+      "person_key": "وليد عبدالله عبد الرحمن دويرج",
+      "rule_value": "0",
+      "source": "report"
+    }
+  ]
+}

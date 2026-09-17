@@ -1,0 +1,384 @@
+{
+  "dropped": [
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 6
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 7
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 8
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 9
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 10
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 11
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 12
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 13
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 14
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 15
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 16
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 17
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 18
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 19
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 20
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 21
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 22
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 23
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 24
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 25
+    },
+    {
+      "file_value": null,
+      "reason": "empty_template_pattern_row",
+      "row": 26
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 48
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 49
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 50
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 51
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 52
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 53
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 54
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 55
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 56
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 57
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 58
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 59
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 60
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 61
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 62
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 63
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 64
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 65
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 66
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 67
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 68
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 69
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 70
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 71
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 72
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 73
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 74
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 75
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 76
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 77
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 78
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 79
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 80
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 81
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 82
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 83
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 84
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 85
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 86
+    },
+    {
+      "file_value": null,
+      "reason": "template_row_outside_employee_block",
+      "row": 87
+    },
+    {
+      "file_value": "3026",
+      "reason": "totals_row_subtotal_never_an_input",
+      "row": 88
+    },
+    {
+      "file_value": "TRUE",
+      "reason": "dead_or_scratch_block",
+      "row": 89
+    },
+    {
+      "file_value": "0",
+      "reason": "dead_or_scratch_block",
+      "row": 90
+    },
+    {
+      "file_value": "3148.807692307693",
+      "reason": "dead_or_scratch_block",
+      "row": 91
+    },
+    {
+      "file_value": "علاونه",
+      "reason": "dead_or_scratch_block",
+      "row": 92
+    },
+    {
+      "file_value": "3148.807692307693",
+      "reason": "dead_or_scratch_block",
+      "row": 93
+    },
+    {
+      "file_value": "1.125",
+      "reason": "dead_or_scratch_block",
+      "row": 95
+    },
+    {
+      "file_value": "468",
+      "reason": "dead_or_scratch_block",
+      "row": 96
+    },
+    {
+      "file_value": "18",
+      "reason": "dead_or_scratch_block",
+      "row": 97
+    },
+    {
+      "file_value": "9",
+      "reason": "dead_or_scratch_block",
+      "row": 98
+    },
+    {
+      "file_value": "279",
+      "reason": "dead_or_scratch_block",
+      "row": 101
+    },
+    {
+      "file_value": "279",
+      "reason": "dead_or_scratch_block",
+      "row": 102
+    },
+    {
+      "file_value": "171",
+      "reason": "dead_or_scratch_block",
+      "row": 109
+    },
+    {
+      "file_value": "396",
+      "reason": "dead_or_scratch_block",
+      "row": 110
+    }
+  ],
+  "extracted_at": "2026-09-17T14:35:04.043752+00:00",
+  "extractor_sha256": "54909d14889fac5af34e4bbfd4a1ebfdd50114557397db3b669a744eed29a63b",
+  "script_version": "P5-T25:07/cementra:full",
+  "unit": "07/cementra",
+  "workbook_sha256": "2fd2fdee1521713ed74760b47add0fe329f58dee2bba1a19cf55df12cc1970e5"
+}

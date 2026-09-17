@@ -1,0 +1,69 @@
+{
+  "dropped": [
+    {
+      "file_value": null,
+      "reason": "sheet_header_not_input",
+      "row": 1
+    },
+    {
+      "file_value": null,
+      "reason": "sheet_header_not_input",
+      "row": 2
+    },
+    {
+      "file_value": null,
+      "reason": "sheet_header_not_input",
+      "row": 3
+    },
+    {
+      "file_value": null,
+      "reason": "sheet_header_not_input",
+      "row": 4
+    },
+    {
+      "file_value": null,
+      "reason": "sheet_header_not_input",
+      "row": 5
+    },
+    {
+      "file_value": null,
+      "reason": "sheet_header_not_input",
+      "row": 6
+    },
+    {
+      "file_value": "1",
+      "reason": "sheet_header_not_input",
+      "row": 7
+    },
+    {
+      "file_value": "wed",
+      "reason": "sheet_header_not_input",
+      "row": 8
+    },
+    {
+      "file_value": "12485.5",
+      "reason": "cross_person_total_cell_not_per_person_input",
+      "row": 162
+    },
+    {
+      "file_value": "8655.5",
+      "reason": "cross_person_total_cell_not_per_person_input",
+      "row": 163
+    },
+    {
+      "file_value": "2071",
+      "reason": "cross_person_total_cell_not_per_person_input",
+      "row": 164
+    },
+    {
+      "file_value": "1759",
+      "reason": "cross_person_total_cell_not_per_person_input",
+      "row": 165
+    }
+  ],
+  "extracted_at": "2026-09-17T14:35:04.126913+00:00",
+  "extractor_sha256": "54909d14889fac5af34e4bbfd4a1ebfdd50114557397db3b669a744eed29a63b",
+  "script_version": "P5-T25:07/amco-housekeeping:full",
+  "unit": "07/amco-housekeeping",
+  "workbook_sha256": "f4c8a655e5ac0dbdb134305bc8a8113456916409fc805f8e38cb57c06f0483b0"
+}

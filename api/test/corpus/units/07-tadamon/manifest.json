@@ -1,0 +1,234 @@
+{
+  "dropped": [
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 8
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 9
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 10
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 11
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 12
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 13
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 14
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 15
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 16
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 17
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 18
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 19
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 20
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 21
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 22
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 23
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 24
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 25
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_81",
+      "row": 63
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_81",
+      "row": 64
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_81",
+      "row": 65
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_81",
+      "row": 66
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_81",
+      "row": 67
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_81",
+      "row": 68
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_81",
+      "row": 69
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_81",
+      "row": 70
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_81",
+      "row": 71
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_81",
+      "row": 72
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_81",
+      "row": 73
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_81",
+      "row": 74
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_81",
+      "row": 75
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_81",
+      "row": 76
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_81",
+      "row": 77
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_81",
+      "row": 78
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_81",
+      "row": 79
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_81",
+      "row": 80
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_81",
+      "row": 81
+    },
+    {
+      "file_value": "12812",
+      "reason": "totals_row_SUBTOTAL_over_filtered_range_not_a_person_cell",
+      "row": 82
+    },
+    {
+      "file_value": "12812",
+      "reason": "channel_summary_or_integrity_check_not_payroll",
+      "row": 84
+    },
+    {
+      "file_value": "0",
+      "reason": "channel_summary_or_integrity_check_not_payroll",
+      "row": 85
+    },
+    {
+      "file_value": null,
+      "reason": "channel_summary_or_integrity_check_not_payroll",
+      "row": 86
+    },
+    {
+      "cell": "البدلات!AL",
+      "file_value": null,
+      "reason": "dead_allowance_result_column_empty_in_all_rows"
+    },
+    {
+      "cell": "Friday!AN",
+      "file_value": null,
+      "reason": "dead_friday_slots_empty_in_all_36_rows"
+    },
+    {
+      "cell": "الدوام",
+      "file_value": null,
+      "reason": "classification_sheet_recomputed_by_phase_4_not_an_input"
+    },
+    {
+      "cell": "SITE",
+      "file_value": null,
+      "reason": "parallel_snapshot_bound_to_an_external_whatsapp_file_contradicts_the_sheet"
+    }
+  ],
+  "extracted_at": "2026-09-17T14:38:31.992090+00:00",
+  "extractor_sha256": "54909d14889fac5af34e4bbfd4a1ebfdd50114557397db3b669a744eed29a63b",
+  "script_version": "P5-T25:07/tadamon:full",
+  "unit": "07/tadamon",
+  "workbook_sha256": "c34f865a03d56885ba3489afb37c6de382917b16056769558cc57d2946574c45"
+}

@@ -1,0 +1,230 @@
+{
+  "accepted_differences": [
+    {
+      "amount": "0.00",
+      "reason": "البدلات!AL is empty in all 41 rows, so Σ allowances = 0.00 for all 40 rows (report §[2])"
+    }
+  ],
+  "column_map": {
+    "AK": {
+      "line_type": null,
+      "reason": "total hours = SUM(F:AJ), a raw quantity not a line"
+    },
+    "AL": {
+      "line_type": null,
+      "reason": "required pattern hours (VLOOKUP on the pattern block)"
+    },
+    "AM": "basic",
+    "AN": "overtime",
+    "AO": "holiday_work",
+    "AP": {
+      "line_type": null,
+      "reason": "Friday ratio hours, folded into the monthly basic AV"
+    },
+    "AQ": "rest_day_work",
+    "AR": {
+      "line_type": null,
+      "reason": "continuity check AM+AN+AQ+AO=AK, never a line"
+    },
+    "AV": "basic",
+    "AW": "overtime",
+    "AX": "holiday_work",
+    "AY": "rest_day_work",
+    "AZ": {
+      "line_type": null,
+      "reason": "sum of premiums AW+AY+AX"
+    },
+    "BA": "allowance_general",
+    "BB": "allowance_personal",
+    "BC": {
+      "line_type": null,
+      "reason": "sum of allowances BA+BB"
+    },
+    "BD": {
+      "line_type": null,
+      "reason": "signed فروقات region, sign varies per row"
+    },
+    "BE": "leave_pay",
+    "BF": "leave_pay",
+    "BG": "leave_pay",
+    "BH": "leave_pay",
+    "BI": "gross",
+    "BJ": "ss_employee",
+    "BK": "advance_repayment",
+    "BL": {
+      "line_type": null,
+      "reason": "old advances (manual)"
+    },
+    "BM": "penalty",
+    "BN": {
+      "line_type": null,
+      "reason": "sum of deductions BM+BK+BJ+BL"
+    },
+    "BO": {
+      "line_type": null,
+      "reason": "pre-truncation net; the bank-net column BQ is net_payable"
+    },
+    "BP": {
+      "line_type": null,
+      "reason": "remaining advances, not a line"
+    },
+    "BQ": "net_payable",
+    "BR": {
+      "line_type": null,
+      "reason": "english name"
+    },
+    "BS": {
+      "line_type": null,
+      "reason": "iban"
+    },
+    "BT": {
+      "line_type": null,
+      "reason": "swift"
+    },
+    "BU": {
+      "line_type": null,
+      "reason": "disbursement channel (classification)"
+    },
+    "BV": {
+      "line_type": null,
+      "reason": "name mirror =B"
+    },
+    "BW": {
+      "line_type": null,
+      "reason": "company"
+    },
+    "BX": {
+      "line_type": null,
+      "reason": "reference number (empty in all 40 rows)"
+    },
+    "BY": {
+      "line_type": null,
+      "reason": "attendance-type mirror =AU"
+    },
+    "BZ": {
+      "line_type": null,
+      "reason": "COUNT of attendance days"
+    },
+    "C": {
+      "line_type": null,
+      "reason": "raw contract pay rate (inputs.employees.pay_rate)"
+    },
+    "D": {
+      "line_type": null,
+      "reason": "pattern description, not money"
+    },
+    "E": {
+      "line_type": null,
+      "reason": "pattern code (inputs.employees.pattern_code)"
+    }
+  },
+  "input_truth_label": "machine-backed 99.6 %",
+  "legal_entity_code": "CORPUS-07/phosphate",
+  "ot_authorization_gate_from": "2026-08-01",
+  "period": "2026-07",
+  "person_map": {
+    "إبراهيم مصطفى عبدالمعطي القواسمي": "07/phosphate:31:إبراهيم مصطفى عبدالمعطي القواسمي",
+    "ابراهيم تيسير عبدالقادر الخطيب": "07/phosphate:27:ابراهيم تيسير عبدالقادر الخطيب",
+    "ابراهيم عودة سلامة السعايدة": "07/phosphate:28:ابراهيم عودة سلامة السعايدة",
+    "احمد رجا دخيل الله الخلايفة": "07/phosphate:29:احمد رجا دخيل الله الخلايفة",
+    "ايمن عبدالله عبد الرحمن دويرج": "07/phosphate:30:ايمن عبدالله عبد الرحمن دويرج",
+    "حذيفة عمر عبدالله الزغول": "07/phosphate:32:حذيفة عمر عبدالله الزغول",
+    "حسن مفلح هويمل عيال مزيد": "07/phosphate:33:حسن مفلح هويمل عيال مزيد",
+    "دويرج محمد عبدالرحمن دوير ج": "07/phosphate:34:دويرج محمد عبدالرحمن دوير ج",
+    "رمزي عامر عبد الفتاح الخطيب": "07/phosphate:35:رمزي عامر عبد الفتاح الخطيب",
+    "سليمان حمد جريذي العمامره": "07/phosphate:36:سليمان حمد جريذي العمامره",
+    "شادي يوسف سلمان الجرابعة": "07/phosphate:37:شادي يوسف سلمان الجرابعة",
+    "طه حسن المصرى حسين": "07/phosphate:38:طه حسن المصرى حسين",
+    "عاكف محمد عبدالرحمن دويرج": "07/phosphate:39:عاكف محمد عبدالرحمن دويرج",
+    "عامر سلمان حمد الجعافرة": "07/phosphate:40:عامر سلمان حمد الجعافرة",
+    "عبد العزيز احمد عبد العزيز عبده": "07/phosphate:41:عبد العزيز احمد عبد العزيز عبده",
+    "عبد العظيم محمد عبد العظيم علي": "07/phosphate:42:عبد العظيم محمد عبد العظيم علي",
+    "عبد المجيد يوسف عبد المجيد عازم": "07/phosphate:43:عبد المجيد يوسف عبد المجيد عازم",
+    "عبدالله ضيف الله سعد دويليب": "07/phosphate:44:عبدالله ضيف الله سعد دويليب",
+    "عدي محمد مصطفى الشوابكة": "07/phosphate:45:عدي محمد مصطفى الشوابكة",
+    "عصام احمد سليمان الطحان": "07/phosphate:46:عصام احمد سليمان الطحان",
+    "علي مطلق علي ابو شوشة": "07/phosphate:47:علي مطلق علي ابو شوشة",
+    "عماد سامي صالح حداد": "07/phosphate:48:عماد سامي صالح حداد",
+    "عمر مطلق علي ابو شوشه": "07/phosphate:49:عمر مطلق علي ابو شوشه",
+    "عيد سالم علي السليمانيين": "07/phosphate:50:عيد سالم علي السليمانيين",
+    "فادي موسى محمد الشعيبات": "07/phosphate:51:فادي موسى محمد الشعيبات",
+    "مؤمن عبدالله سعد الدويليب": "07/phosphate:62:مؤمن عبدالله سعد الدويليب",
+    "مالك موسى علي الجرادين": "07/phosphate:52:مالك موسى علي الجرادين",
+    "مجدي محمد محمد السيد صبح": "07/phosphate:53:مجدي محمد محمد السيد صبح",
+    "محمد ابراهيم محمد علاونه": "07/phosphate:54:محمد ابراهيم محمد علاونه",
+    "محمد سليمان علي ابو شوشه": "07/phosphate:55:محمد سليمان علي ابو شوشه",
+    "محمد عمر علي البياري": "07/phosphate:56:محمد عمر علي البياري",
+    "محمد عيسى محمد المصطفى": "07/phosphate:57:محمد عيسى محمد المصطفى",
+    "محمد فارس عبد العزيز المجالي": "07/phosphate:58:محمد فارس عبد العزيز المجالي",
+    "محمد نظام حامد الشمايله": "07/phosphate:59:محمد نظام حامد الشمايله",
+    "محمود محمد عبدالمهدي فريحات": "07/phosphate:60:محمود محمد عبدالمهدي فريحات",
+    "معاذ نزية عليان البشايرة": "07/phosphate:61:معاذ نزية عليان البشايرة",
+    "ناجح سليم عبدالله المعايطة": "07/phosphate:63:ناجح سليم عبدالله المعايطة",
+    "نزية سالم سليمان الخلفات": "07/phosphate:64:نزية سالم سليمان الخلفات",
+    "هاني ابراهيم محمد الطراونه": "07/phosphate:65:هاني ابراهيم محمد الطراونه",
+    "وليد عبدالله عبد الرحمن دويرج": "07/phosphate:66:وليد عبدالله عبد الرحمن دويرج"
+  },
+  "templates": {
+    "advance_recovery": {
+      "code": "yearly_ledger",
+      "parameters": {
+        "note": "BL = السلف!Z (July), BP = السلف!AG (remaining)"
+      }
+    },
+    "allowance_proration": {
+      "code": "none_observed",
+      "parameters": {
+        "note": "البدلات!AL is empty in all rows ⇒ Σ البدلات = 0.00"
+      }
+    },
+    "attendance_type_mapping": {
+      "code": "from_au_column",
+      "parameters": {
+        "source": "SALARY!AU آلياً (شفتات/يوميات/شهري)"
+      }
+    },
+    "holiday_allowance": {
+      "code": "none",
+      "parameters": {
+        "note": "July carries no PH"
+      }
+    },
+    "leave_policy": {
+      "code": "full_rate_240",
+      "parameters": {
+        "denominator": "240",
+        "note": "sick reads Sick!AI (raw), annual reads Annual!AL (capped); no ÷3"
+      }
+    },
+    "pay_model": {
+      "code": "shifts;daily_wage",
+      "parameters": {
+        "daily_wage": {
+          "note": "the file's يوميات branch is textually identical to shifts (dead branch)",
+          "rate_source": "shifts_equivalent"
+        },
+        "shifts": {
+          "patterns": "A1-A4 168, B1-B4 204, T 324, KK 264",
+          "premium_denominator": "basic"
+        }
+      }
+    },
+    "rest_proration": {
+      "code": "monthly_only",
+      "parameters": {
+        "note": "no rest entitlement in the file except the monthly row's Friday ratio"
+      }
+    },
+    "ss_policy": {
+      "code": "attendance_days_threshold",
+      "parameters": {
+        "count_range": "F:AI excludes day 31 (G4 zero-vs-blank)",
+        "day_threshold": "8",
+        "employee_rate": "0.075",
+        "pot_source": "full_salary",
+        "threshold_operator": "gte"
+      }
+    }
+  },
+  "unit": "07/phosphate"
+}

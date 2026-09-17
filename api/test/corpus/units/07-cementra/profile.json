@@ -1,0 +1,239 @@
+{
+  "accepted_differences": [
+    {
+      "reason": "SS deduction is a manual list (report §[4]): the template >16-day threshold does not explain the 5 deducted persons; no rule parameter is asserted"
+    },
+    {
+      "reason": "template OT/rest/Eid pay columns are deleted from the live rows (report §[4]); all hours are paid at the flat personal rate inside the basic line"
+    }
+  ],
+  "column_map": {
+    "AK": {
+      "line_type": null,
+      "reason": "classification: total hours = SUM(F:AJ), a raw quantity not a line"
+    },
+    "AL": {
+      "line_type": null,
+      "reason": "classification: required pattern hours"
+    },
+    "AM": "basic",
+    "AN": "overtime",
+    "AO": "holiday_work",
+    "AP": {
+      "line_type": null,
+      "reason": "classification: Friday ratio (always 0 for the daily population)"
+    },
+    "AQ": "rest_day_work",
+    "AR": {
+      "line_type": null,
+      "reason": "classification: continuity check AM+AN+AQ+AO = AK, never a line"
+    },
+    "AS": {
+      "line_type": null,
+      "reason": "department label"
+    },
+    "AT": {
+      "line_type": null,
+      "reason": "work-type label"
+    },
+    "AU": {
+      "line_type": null,
+      "reason": "attendance type (mirrored in BZ)"
+    },
+    "AV": "basic",
+    "AW": {
+      "line_type": null,
+      "reason": "template OT pay column deleted in the live rows"
+    },
+    "AX": {
+      "line_type": null,
+      "reason": "template rest/leave pay column deleted in the live rows"
+    },
+    "AY": {
+      "line_type": null,
+      "reason": "template Eid pay column deleted in the live rows"
+    },
+    "AZ": {
+      "line_type": null,
+      "reason": "sum of the deleted premium columns (always 0)"
+    },
+    "BA": "allowance_general",
+    "BB": "allowance_personal",
+    "BC": "bonus",
+    "BD": {
+      "line_type": null,
+      "reason": "sum of allowances BA+BB+BC"
+    },
+    "BE": {
+      "line_type": null,
+      "reason": "raw فروقات رواتب region, sign varies per row"
+    },
+    "BF": "leave_pay",
+    "BG": "leave_pay",
+    "BH": "leave_pay",
+    "BI": "leave_pay",
+    "BJ": {
+      "line_type": null,
+      "reason": "gross payslip total"
+    },
+    "BK": "ss_employee",
+    "BL": "advance_repayment",
+    "BM": "advance_repayment",
+    "BN": "penalty",
+    "BO": {
+      "line_type": null,
+      "reason": "sum of deductions BM+BL+BK+BN"
+    },
+    "BP": {
+      "line_type": null,
+      "reason": "pre-truncation net; the bank-net column BU is net_payable"
+    },
+    "BQ": {
+      "line_type": null,
+      "reason": "raw remaining-advances manual cell"
+    },
+    "BT": {
+      "line_type": null,
+      "reason": "English name mirror"
+    },
+    "BU": "net_payable",
+    "BW": {
+      "line_type": null,
+      "reason": "name mirror =B"
+    },
+    "BX": {
+      "line_type": null,
+      "reason": "company text"
+    },
+    "BZ": {
+      "line_type": null,
+      "reason": "attendance-type mirror =AU"
+    },
+    "CA": {
+      "line_type": null,
+      "reason": "COUNT of attendance days"
+    }
+  },
+  "input_truth_label": "no source evidence — computation only",
+  "legal_entity_code": "CORPUS-07/cementra",
+  "ot_authorization_gate_from": "2026-08-01",
+  "period": "2026-07",
+  "person_map": {
+    "احمد الشافعي الشباروي": {
+      "note": "misspelling variant of احمد الشافعي الشبرواي محمد (report §[6]: الشباروي/الشبرواي); ghost here",
+      "person_key": null
+    },
+    "احمد الشافعي الشبرواي محمد": "cementra:31:احمد الشافعي الشبرواي محمد",
+    "احمد الشافعي الشبرواي محمد 1": {
+      "note": "twin row («1» suffix) — two contracts (عقدان/نوبتان); no effective date in the workbook",
+      "person_key": "cementra:31:احمد الشافعي الشبرواي محمد",
+      "rate_change_effective_from": null
+    },
+    "احمد عبدالمنعم عطوه": "cementra:28:احمد عبدالمنعم عطوه",
+    "احمد عبدالمنعم عطوه1": {
+      "note": "twin row («1» suffix) — two contracts (عقدان/نوبتان); no effective date in the workbook",
+      "person_key": "cementra:28:احمد عبدالمنعم عطوه",
+      "rate_change_effective_from": null
+    },
+    "احمد متولي حجازي متولي": "cementra:40:احمد متولي حجازي متولي",
+    "زيد مقبول حمد المشاقبه": {
+      "note": "daily sheet name with no SALARY row (report §[6]); ghost — probably paid in the main Cementra payroll",
+      "person_key": null
+    },
+    "سعيد جمعة ابوالوفا حسنين": "cementra:34:سعيد جمعة ابوالوفا حسنين",
+    "سعيد جمعة ابوالوفا حسنين1": {
+      "note": "twin row («1» suffix) — two contracts (عقدان/نوبتان); no effective date in the workbook",
+      "person_key": "cementra:34:سعيد جمعة ابوالوفا حسنين",
+      "rate_change_effective_from": null
+    },
+    "صلاح ثروت الشبراوي": "cementra:42:صلاح ثروت الشبراوي",
+    "صلاح ثروت الشبراوي1": {
+      "note": "twin row («1» suffix) — two contracts (عقدان/نوبتان); no effective date in the workbook",
+      "person_key": "cementra:42:صلاح ثروت الشبراوي",
+      "rate_change_effective_from": null
+    },
+    "طلعت عبده محمد مصطفى": "cementra:45:طلعت عبده محمد مصطفى",
+    "عتويل علي سالم": "cementra:35:عتويل علي سالم",
+    "عتويل علي سالم 1": {
+      "note": "twin row («1» suffix) — two contracts (عقدان/نوبتان); no effective date in the workbook",
+      "person_key": "cementra:35:عتويل علي سالم",
+      "rate_change_effective_from": null
+    },
+    "علاء احمد علي المشاقبه": {
+      "note": "daily sheet name with no SALARY row (report §[6]); ghost — probably paid in the main Cementra payroll",
+      "person_key": null
+    },
+    "علي صالح حمد المشاقبه": {
+      "note": "daily sheet name with no SALARY row (report §[6]); ghost — probably paid in the main Cementra payroll",
+      "person_key": null
+    },
+    "علي عوض مصطفى علي": "cementra:33:علي عوض مصطفى علي",
+    "قيس عبدالله فلاح البدارين": {
+      "note": "daily sheet name with no SALARY row (report §[6]); ghost — probably paid in the main Cementra payroll",
+      "person_key": null
+    },
+    "محمد احمد النجار": "cementra:39:محمد احمد النجار",
+    "محمد السيد حامد محمد": "cementra:46:محمد السيد حامد محمد",
+    "محمد شعبان رجب": "cementra:38:محمد شعبان رجب",
+    "محمد عبدالجليل احمد محمد": "cementra:30:محمد عبدالجليل احمد محمد",
+    "محمد عبدالعزيز عبدالوهاب محمد": "cementra:37:محمد عبدالعزيز عبدالوهاب محمد",
+    "محمد عبدالعزيز عبدالوهاب محمد1": {
+      "note": "twin row («1» suffix) — two contracts (عقدان/نوبتان); no effective date in the workbook",
+      "person_key": "cementra:37:محمد عبدالعزيز عبدالوهاب محمد",
+      "rate_change_effective_from": null
+    },
+    "هاني الهادي عبد الغني عبدالغني": "cementra:32:هاني الهادي عبد الغني عبدالغني"
+  },
+  "templates": {
+    "allowance_proration": {
+      "code": "pattern_days_denominator",
+      "parameters": {
+        "denominator": "26",
+        "rounding_dp": "2"
+      }
+    },
+    "holiday_allowance": {
+      "code": "none",
+      "parameters": {
+        "note": "no PH in July 2026"
+      }
+    },
+    "leave_policy": {
+      "code": "divide_three",
+      "parameters": {
+        "note": "÷3 identity, not exercised (Sick empty)"
+      }
+    },
+    "other": {
+      "code": "KK",
+      "parameters": {
+        "pattern_days": "26",
+        "pattern_hours": "208"
+      }
+    },
+    "pay_model": {
+      "code": "daily_wage",
+      "parameters": {
+        "note": "flat all-hours rate; the template OT/rest/Eid pay columns are deleted in the live rows",
+        "ot_rule": "none",
+        "rate_source": "personal_hourly"
+      }
+    },
+    "rest_proration": {
+      "code": "none",
+      "parameters": {
+        "note": "daily population, BR-6"
+      }
+    },
+    "ss_policy": {
+      "code": "manual_list",
+      "parameters": {
+        "employee_rate": "0.075",
+        "note": "manual list 290 × 7.5 % once per person; the template >16-day threshold does not explain the list",
+        "once_per_person": "true",
+        "registered_wage": "290"
+      }
+    }
+  },
+  "unit": "07/cementra"
+}

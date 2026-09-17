@@ -1,0 +1,208 @@
+{
+  "accepted_differences": [],
+  "column_map": {
+    "AK": {
+      "line_type": null,
+      "reason": "total hours = SUM(F:AJ), a raw quantity not a line"
+    },
+    "AL": {
+      "line_type": null,
+      "reason": "required pattern hours (VLOOKUP on the pattern block)"
+    },
+    "AM": "basic",
+    "AN": "overtime",
+    "AO": "holiday_work",
+    "AP": {
+      "line_type": null,
+      "reason": "Friday/rest ratio hours, folded into the monthly basic AV"
+    },
+    "AQ": "rest_day_work",
+    "AR": {
+      "line_type": null,
+      "reason": "continuity check AM+AN+AQ+AO=AK, never a line"
+    },
+    "AV": "basic",
+    "AW": "overtime",
+    "AX": "holiday_work",
+    "AY": "rest_day_work",
+    "AZ": {
+      "line_type": null,
+      "reason": "sum of premiums AW+AY+AX"
+    },
+    "BA": "allowance_general",
+    "BB": "allowance_personal",
+    "BC": "bonus",
+    "BD": {
+      "line_type": null,
+      "reason": "sum of allowances BA+BB+BC"
+    },
+    "BE": {
+      "line_type": null,
+      "reason": "signed فروقات region, sign varies per row"
+    },
+    "BF": "leave_pay",
+    "BG": "leave_pay",
+    "BH": "leave_pay",
+    "BI": "leave_pay",
+    "BJ": "gross",
+    "BK": "ss_employee",
+    "BL": "advance_repayment",
+    "BM": "advance_repayment",
+    "BN": "penalty",
+    "BO": {
+      "line_type": null,
+      "reason": "sum of deductions BM+BL+BK+BN"
+    },
+    "BP": {
+      "line_type": null,
+      "reason": "pre-truncation net; the bank-net column BU is net_payable"
+    },
+    "BQ": {
+      "line_type": null,
+      "reason": "remaining advances, not a line"
+    },
+    "BU": "net_payable",
+    "BV": {
+      "line_type": null,
+      "reason": "disbursement channel (classification)"
+    },
+    "BW": {
+      "line_type": null,
+      "reason": "name mirror =B"
+    },
+    "BZ": {
+      "line_type": null,
+      "reason": "attendance-type mirror =AU"
+    },
+    "C": {
+      "line_type": null,
+      "reason": "raw contract pay rate (reference-table XLOOKUP source)"
+    },
+    "CA": {
+      "line_type": null,
+      "reason": "COUNT of attendance days"
+    },
+    "D": {
+      "line_type": null,
+      "reason": "raw allowance input (reference-table XLOOKUP source)"
+    },
+    "E": {
+      "line_type": null,
+      "reason": "pattern code (reference-table XLOOKUP source)"
+    }
+  },
+  "input_truth_label": "no source evidence — computation only",
+  "legal_entity_code": "CORPUS-07/jpmc-shadeeh",
+  "ot_authorization_gate_from": "2026-08-01",
+  "period": "2026-07",
+  "person_map": {
+    "احمد اكرم محمد عبداللطيف": "07/jpmc-shadeeh:28:احمد اكرم محمد عبداللطيف",
+    "احمد حسن موسى العلي": "07/jpmc-shadeeh:29:احمد حسن موسى العلي",
+    "احمد سالم عوض القطاونه": "07/jpmc-shadeeh:30:احمد سالم عوض القطاونه",
+    "احمد غنيمه السيد احمد": "07/jpmc-shadeeh:31:احمد غنيمه السيد احمد",
+    "اكرم خليل الطوره": "07/jpmc-shadeeh:32:اكرم خليل الطوره",
+    "بشار ساسر الجيزاوي": {
+      "note": "Roster-only misspelling; no SALARY row (report §[6])",
+      "person_key": null
+    },
+    "بشار ياسر ابراهيم الجيزاوي": "07/jpmc-shadeeh:33:بشار ياسر ابراهيم الجيزاوي",
+    "خالد ابراهيم مصطفى الداوديه": "07/jpmc-shadeeh:34:خالد ابراهيم مصطفى الداوديه",
+    "خالد عبدالعزيز الجنيدي": "07/jpmc-shadeeh:35:خالد عبدالعزيز الجنيدي",
+    "خميس ممدوح عبدالسميع عبدالعزيز": "07/jpmc-shadeeh:36:خميس ممدوح عبدالسميع عبدالعزيز",
+    "رأفت خليل موسى الطراونه": "07/jpmc-shadeeh:37:رأفت خليل موسى الطراونه",
+    "سهل غسان محمد الذنيبات": "07/jpmc-shadeeh:38:سهل غسان محمد الذنيبات",
+    "صالح لملو صالح": {
+      "note": "Roster-only misspelling of SALARY صالح لملوم صالح (report §[6])",
+      "person_key": null
+    },
+    "صالح لملوم صالح": "07/jpmc-shadeeh:39:صالح لملوم صالح",
+    "طارق حسين عزت كامل": "07/jpmc-shadeeh:40:طارق حسين عزت كامل",
+    "طايل عواد سالم الدليمان الهقيش": "07/jpmc-shadeeh:41:طايل عواد سالم الدليمان الهقيش",
+    "عبدالله حمد سالم المراعيه": "07/jpmc-shadeeh:42:عبدالله حمد سالم المراعيه",
+    "عطية جمعة عبدالمجيد بريك": "07/jpmc-shadeeh:43:عطية جمعة عبدالمجيد بريك",
+    "عطيه جمعه عبد الواجد": {
+      "note": "Roster-only misspelling; no SALARY row (report §[6])",
+      "person_key": null
+    },
+    "علاء جاد الرب محمد عبدالرزاق": "07/jpmc-shadeeh:44:علاء جاد الرب محمد عبدالرزاق",
+    "علاء محمد احمد الشريف": "07/jpmc-shadeeh:45:علاء محمد احمد الشريف",
+    "عماد محمد ابراهيم": "07/jpmc-shadeeh:46:عماد محمد ابراهيم",
+    "عماد محمد جمعه محمد": {
+      "note": "Roster-only misspelling; no SALARY row (report §[6])",
+      "person_key": null
+    },
+    "عمر عبدالله مرضي الرواد": {
+      "note": "reference table 92–118 only; no SALARY employee row (report §[5])",
+      "person_key": null
+    },
+    "عمر محمد كمال المدادحة": "07/jpmc-shadeeh:47:عمر محمد كمال المدادحة",
+    "قصي جمال محمد الشوامره": "07/jpmc-shadeeh:48:قصي جمال محمد الشوامره",
+    "محمد السيد ابوغنيمه": "07/jpmc-shadeeh:49:محمد السيد ابوغنيمه",
+    "محمد هلال عنتر سلوس": "07/jpmc-shadeeh:50:محمد هلال عنتر سلوس",
+    "محمود حسين حسن نصر": "07/jpmc-shadeeh:51:محمود حسين حسن نصر",
+    "محمود رضا رجب": "07/jpmc-shadeeh:52:محمود رضا رجب",
+    "مهند احمد محمد الوحواح": "07/jpmc-shadeeh:53:مهند احمد محمد الوحواح",
+    "نديم نسيم جريان العبادي": "07/jpmc-shadeeh:54:نديم نسيم جريان العبادي"
+  },
+  "templates": {
+    "advance_recovery": {
+      "code": "same_month",
+      "parameters": {
+        "note": "BL VLOOKUP by الرقم الوظيفي; six cells hand-written (report §[3])"
+      }
+    },
+    "allowance_proration": {
+      "code": "pattern_days_denominator",
+      "parameters": {
+        "denominator": "pattern required days",
+        "rounding_dp": "2"
+      }
+    },
+    "holiday_allowance": {
+      "code": "none",
+      "parameters": {
+        "note": "July carries no PH"
+      }
+    },
+    "leave_policy": {
+      "code": "divide_three",
+      "parameters": {
+        "note": "÷3 identity; row 32 BI divides by 240 (override)"
+      }
+    },
+    "pay_model": {
+      "code": "monthly;daily_wage",
+      "parameters": {
+        "daily_wage": {
+          "day_divisor": "8",
+          "ot_rule": "flat_per_hour 1.00",
+          "rate_source": "fixed_site_rate",
+          "site_rate": "14"
+        },
+        "monthly": {
+          "denominator": "248",
+          "nominal_day_hours": "8",
+          "ot_rule": "multiplier 1.25"
+        }
+      }
+    },
+    "rest_proration": {
+      "code": "weekly",
+      "parameters": {
+        "note": "Friday ratio is active for monthly rows only (اليومي ما إله جمعة)",
+        "slots": "F1..F6 manual overrides"
+      }
+    },
+    "ss_policy": {
+      "code": "attendance_days_threshold",
+      "parameters": {
+        "day_threshold": "16",
+        "employee_rate": "0.075",
+        "external_table": "reference table F92:F118 is the governing list (report §[4])",
+        "pot_source": "full_salary",
+        "threshold_operator": "gt"
+      }
+    }
+  },
+  "unit": "07/jpmc-shadeeh"
+}

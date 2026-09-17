@@ -1,0 +1,124 @@
+{
+  "exceptions": [
+    {
+      "cell": "BK28",
+      "column": "BK",
+      "delta": null,
+      "file_value": "21.75",
+      "kind": "manual_region",
+      "person_key": "احمد عبدالمنعم عطوه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BK32",
+      "column": "BK",
+      "delta": null,
+      "file_value": "21.75",
+      "kind": "manual_region",
+      "person_key": "هاني الهادي عبد الغني عبدالغني",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BK34",
+      "column": "BK",
+      "delta": null,
+      "file_value": "21.75",
+      "kind": "manual_region",
+      "person_key": "سعيد جمعة ابوالوفا حسنين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BK35",
+      "column": "BK",
+      "delta": null,
+      "file_value": "21.75",
+      "kind": "manual_region",
+      "person_key": "عتويل علي سالم",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BK40",
+      "column": "BK",
+      "delta": null,
+      "file_value": "21.75",
+      "kind": "manual_region",
+      "person_key": "احمد متولي حجازي متولي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BL28",
+      "column": "BL",
+      "delta": null,
+      "file_value": "100",
+      "kind": "manual_region",
+      "person_key": "احمد عبدالمنعم عطوه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BL35",
+      "column": "BL",
+      "delta": null,
+      "file_value": "300",
+      "kind": "manual_region",
+      "person_key": "عتويل علي سالم",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BL41",
+      "column": "BL",
+      "delta": null,
+      "file_value": "50",
+      "kind": "manual_region",
+      "person_key": "سعيد جمعة ابوالوفا حسنين1",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BM34",
+      "column": "BM",
+      "delta": null,
+      "file_value": "100",
+      "kind": "manual_region",
+      "person_key": "سعيد جمعة ابوالوفا حسنين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BM35",
+      "column": "BM",
+      "delta": null,
+      "file_value": "100",
+      "kind": "manual_region",
+      "person_key": "عتويل علي سالم",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BQ34",
+      "column": "BQ",
+      "delta": null,
+      "file_value": "125",
+      "kind": "manual_region",
+      "person_key": "سعيد جمعة ابوالوفا حسنين",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BQ35",
+      "column": "BQ",
+      "delta": null,
+      "file_value": "125",
+      "kind": "manual_region",
+      "person_key": "عتويل علي سالم",
+      "rule_value": null,
+      "source": "declared_region"
+    }
+  ]
+}

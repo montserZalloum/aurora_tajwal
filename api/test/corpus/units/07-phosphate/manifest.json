@@ -1,0 +1,194 @@
+{
+  "dropped": [
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 17
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 18
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 19
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 20
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 21
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 22
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 23
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 24
+    },
+    {
+      "file_value": null,
+      "reason": "empty_pattern_template_row",
+      "row": 25
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_85",
+      "row": 67
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_85",
+      "row": 68
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_85",
+      "row": 69
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_85",
+      "row": 70
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_85",
+      "row": 71
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_85",
+      "row": 72
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_85",
+      "row": 73
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_85",
+      "row": 74
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_85",
+      "row": 75
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_85",
+      "row": 76
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_85",
+      "row": 77
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_85",
+      "row": 78
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_85",
+      "row": 79
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_85",
+      "row": 80
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_85",
+      "row": 81
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_85",
+      "row": 82
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_85",
+      "row": 83
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_85",
+      "row": 84
+    },
+    {
+      "file_value": null,
+      "reason": "empty_employee_template_row_outside_totals_27_85",
+      "row": 85
+    },
+    {
+      "file_value": "40416.07504106704",
+      "reason": "totals_row_not_a_person_cell",
+      "row": 86
+    },
+    {
+      "cell": "BO95",
+      "file_value": "=BO27-BO93",
+      "reason": "scratch_cell_below_the_sheet"
+    },
+    {
+      "cell": "BI97",
+      "file_value": "=BI63-C63",
+      "reason": "scratch_cell_below_the_sheet"
+    },
+    {
+      "cell": "البدلات!AL",
+      "file_value": null,
+      "reason": "dead_allowance_result_column_empty_in_all_41_rows"
+    },
+    {
+      "cell": "نقدي",
+      "file_value": "ايمن عبدالله عبد الرحمن دويرج",
+      "reason": "stale_parallel_copy_of_the_sheet_pasted_values_not_read_by_any_formula"
+    },
+    {
+      "cell": "بنك",
+      "file_value": "ابراهيم تيسير عبدالقادر الخطيب",
+      "reason": "stale_parallel_copy_of_the_sheet_pasted_values_not_read_by_any_formula"
+    },
+    {
+      "cell": "الدوام",
+      "file_value": null,
+      "reason": "classification_sheet_recomputed_by_phase_4_not_an_input"
+    },
+    {
+      "cell": "Roster",
+      "file_value": null,
+      "reason": "clientshift_calendar_reference_sheet_not_a_payroll_input"
+    },
+    {
+      "cell": "Z27",
+      "file_value": "=1000/3",
+      "reason": "formula_in_advance_amount_not_a_raw_input"
+    }
+  ],
+  "extracted_at": "2026-09-17T14:38:31.445472+00:00",
+  "extractor_sha256": "54909d14889fac5af34e4bbfd4a1ebfdd50114557397db3b669a744eed29a63b",
+  "script_version": "P5-T25:07/phosphate:full",
+  "unit": "07/phosphate",
+  "workbook_sha256": "0dd9cbc172cd8320185231c25c3ae8e7e8157cd6b37ae474aa95768ed6a4b856"
+}

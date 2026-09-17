@@ -1,0 +1,107 @@
+{
+  "accepted_differences": [
+    {
+      "reason": "the sheet is hours-only (spec §6.5): payroll lines are empty by construction; its money witness belongs to phase 7's billing_ot"
+    },
+    {
+      "reason": "audit §[7]: 3 half-hour cells are written on the signed paper with clock notation (4.3/6.3) while Excel carries 4.5/6.5; Excel is arithmetically correct, the paper is not"
+    },
+    {
+      "reason": "audit §[9.3]: employee #41's category differs only in letter case across its 3 rows; no cell value is changed here"
+    }
+  ],
+  "column_map": {
+    "OT": {
+      "line_type": null,
+      "reason": "hours-only classification: overtime hours"
+    },
+    "OTH": {
+      "line_type": null,
+      "reason": "hours-only classification: Friday «OT Holiday» hours"
+    },
+    "REG": {
+      "line_type": null,
+      "reason": "hours-only classification: Regular hours (phase 7 billing witness)"
+    }
+  },
+  "input_truth_label": "signed paper",
+  "legal_entity_code": "CORPUS-07/amco-housekeeping",
+  "ot_authorization_gate_from": "2026-08-01",
+  "period": "2026-07",
+  "person_map": {
+    "احمد جمال جبريل حسن": "amco-housekeeping:9:احمد جمال جبريل حسن",
+    "احمد حمدي نصر بكر": "amco-housekeeping:12:احمد حمدي نصر بكر",
+    "احمد رمضان سعد عبدالقوي": "amco-housekeeping:15:احمد رمضان سعد عبدالقوي",
+    "احمد صالح فرحان المعيش": "amco-housekeeping:18:احمد صالح فرحان المعيش",
+    "احمد عاشور عواد احمد": "amco-housekeeping:21:احمد عاشور عواد احمد",
+    "احمد عبدالعليم رضوان احمد": "amco-housekeeping:24:احمد عبدالعليم رضوان احمد",
+    "احمد ناصر حسن محمد": "amco-housekeeping:27:احمد ناصر حسن محمد",
+    "بشار عواد سالم الهقيش": "amco-housekeeping:30:بشار عواد سالم الهقيش",
+    "بشار ماهر مفلح المعيش": {
+      "note": "signed-paper name (day 1, OFF) with no Excel block anywhere (audit §[9.5]); ghost",
+      "person_key": null
+    },
+    "جاد رضوان جاد رشوان": "amco-housekeeping:33:جاد رضوان جاد رشوان",
+    "جمال عوض جبريل حسن": "amco-housekeeping:36:جمال عوض جبريل حسن",
+    "حجازي شاكر عبدالحليم حسين": "amco-housekeeping:39:حجازي شاكر عبدالحليم حسين",
+    "حسن تيسير حسن العزازمة": "amco-housekeeping:42:حسن تيسير حسن العزازمة",
+    "حسن جمال عطيه الصانع": "amco-housekeeping:45:حسن جمال عطيه الصانع",
+    "حسن حمدي حسن نصر": "amco-housekeeping:48:حسن حمدي حسن نصر",
+    "حماده سيد صالح بغدادي": "amco-housekeeping:51:حماده سيد صالح بغدادي",
+    "حمزه محمد عبدربه االشنون": "amco-housekeeping:54:حمزه محمد عبدربه االشنون",
+    "حنا منير سمعان مينا": "amco-housekeeping:57:حنا منير سمعان مينا",
+    "راشد صالح خليف السعادنه": "amco-housekeeping:60:راشد صالح خليف السعادنه",
+    "رمضان يحيى احمد صالحين": "amco-housekeeping:63:رمضان يحيى احمد صالحين",
+    "سالم سيد عبدالعزيز عبدالرحمن": "amco-housekeeping:66:سالم سيد عبدالعزيز عبدالرحمن",
+    "سعد لفا سلامة الهقيش": "amco-housekeeping:69:سعد لفا سلامة الهقيش",
+    "سعدي احمد سعدي عيسى": "amco-housekeeping:72:سعدي احمد سعدي عيسى",
+    "سيد ناصر سيد احمد": "amco-housekeeping:75:سيد ناصر سيد احمد",
+    "صبحي نادر عزيز مقار": "amco-housekeeping:78:صبحي نادر عزيز مقار",
+    "عاطف علي خليل الكردي": "amco-housekeeping:81:عاطف علي خليل الكردي",
+    "عبدالرحمن يوسف عبدالرحمن المغاربه": "amco-housekeeping:84:عبدالرحمن يوسف عبدالرحمن المغاربه",
+    "عبدالعال سالم عبدالرحيم علي": "amco-housekeeping:87:عبدالعال سالم عبدالرحيم علي",
+    "عبدالعظيم بدوي زغلول عبدالعظيم": "amco-housekeeping:90:عبدالعظيم بدوي زغلول عبدالعظيم",
+    "عبدالله ابراهيم علي عبدالوهاب": "amco-housekeeping:93:عبدالله ابراهيم علي عبدالوهاب",
+    "عصمت محمد علي نورالدين": "amco-housekeeping:96:عصمت محمد علي نورالدين",
+    "علاء احمد فتح الباب عبدالجواد": "amco-housekeeping:99:علاء احمد فتح الباب عبدالجواد",
+    "علي عبدالموجود عبدالمعبود علي": "amco-housekeeping:102:علي عبدالموجود عبدالمعبود علي",
+    "علي منصور احمد محمد": "amco-housekeeping:105:علي منصور احمد محمد",
+    "عمر مرزوق معزي الصويدري": "amco-housekeeping:108:عمر مرزوق معزي الصويدري",
+    "فهد رشاد جلال سليم": "amco-housekeeping:111:فهد رشاد جلال سليم",
+    "ماجد عبدالكريم عبد ربه العبيسات": "amco-housekeeping:114:ماجد عبدالكريم عبد ربه العبيسات",
+    "محمد رمضان جابر عبدالصمد": "amco-housekeeping:117:محمد رمضان جابر عبدالصمد",
+    "محمد عبدالحميد عبدالمجيد احمد": "amco-housekeeping:120:محمد عبدالحميد عبدالمجيد احمد",
+    "محمد عبدالله احمد احمد": "amco-housekeeping:123:محمد عبدالله احمد احمد",
+    "محمد فايق يوسف المواجده": "amco-housekeeping:126:محمد فايق يوسف المواجده",
+    "محمد نواف عادل ابواسعيد": "amco-housekeeping:129:محمد نواف عادل ابواسعيد",
+    "محمود احمد محمود محمود": "amco-housekeeping:132:محمود احمد محمود محمود",
+    "محمود عبدالله عبدالحميد فرج": "amco-housekeeping:135:محمود عبدالله عبدالحميد فرج",
+    "مصطفى احمد عبدالحميد محمد": "amco-housekeeping:138:مصطفى احمد عبدالحميد محمد",
+    "معاز شعبان سيد احمد": "amco-housekeeping:141:معاز شعبان سيد احمد",
+    "ممدوح عيسى حسن عيسى": "amco-housekeeping:144:ممدوح عيسى حسن عيسى",
+    "نصر فوزي فليب طناس": "amco-housekeeping:147:نصر فوزي فليب طناس",
+    "نور جبرئيل عبدالرحمن محمد": "amco-housekeeping:150:نور جبرئيل عبدالرحمن محمد",
+    "هديان عادي حماد الهقيش": "amco-housekeeping:153:هديان عادي حماد الهقيش",
+    "وسام عادل فلاح البريكات": "amco-housekeeping:156:وسام عادل فلاح البريكات",
+    "يزيد عوده عايد العطوي": "amco-housekeeping:159:يزيد عوده عايد العطوي"
+  },
+  "templates": {
+    "hours_classification": {
+      "code": "friday_to_holiday",
+      "parameters": {
+        "fridays": "3,10,17,24,31",
+        "modal_holiday": "10",
+        "modal_ot": "2",
+        "modal_regular": "8"
+      }
+    },
+    "input_truth": {
+      "code": "signed_paper",
+      "parameters": {
+        "label": "signed paper",
+        "pdf": "AMCO Housekeeping 7-2026.pdf"
+      }
+    }
+  },
+  "unit": "07/amco-housekeeping"
+}

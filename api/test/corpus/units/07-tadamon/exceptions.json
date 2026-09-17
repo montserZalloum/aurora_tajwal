@@ -1,0 +1,134 @@
+{
+  "exceptions": [
+    {
+      "cell": "AN28",
+      "column": "AN",
+      "delta": null,
+      "file_value": "25",
+      "kind": "manual_region",
+      "person_key": "اسعد معمر شوقي صالح",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AN46",
+      "column": "AN",
+      "delta": null,
+      "file_value": "25",
+      "kind": "manual_region",
+      "person_key": "قاسم صالح العر",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AN52",
+      "column": "AN",
+      "delta": null,
+      "file_value": "87",
+      "kind": "manual_region",
+      "person_key": "محمد على حسن على",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "AN54",
+      "column": "AN",
+      "delta": null,
+      "file_value": "25",
+      "kind": "manual_region",
+      "person_key": "منصور يحيى صالح العبدي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BJ35",
+      "column": "BJ",
+      "delta": null,
+      "file_value": "300",
+      "kind": "manual_region",
+      "person_key": "رواد بلال حسن أبو ثابت",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BJ36",
+      "column": "BJ",
+      "delta": null,
+      "file_value": "290",
+      "kind": "manual_region",
+      "person_key": "سعد حمد جريذي العمامره",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BJ38",
+      "column": "BJ",
+      "delta": null,
+      "file_value": "290",
+      "kind": "manual_region",
+      "person_key": "عبدالرحمن فايز الطراونة",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BJ45",
+      "column": "BJ",
+      "delta": null,
+      "file_value": "350",
+      "kind": "manual_region",
+      "person_key": "فايز سلامة على الملطعه",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BJ48",
+      "column": "BJ",
+      "delta": null,
+      "file_value": "300",
+      "kind": "manual_region",
+      "person_key": "كريم عبد الكريم أبو عرار",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BJ50",
+      "column": "BJ",
+      "delta": null,
+      "file_value": "1000",
+      "kind": "manual_region",
+      "person_key": "محمد توفيق سالم السويطي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BJ51",
+      "column": "BJ",
+      "delta": null,
+      "file_value": "500",
+      "kind": "manual_region",
+      "person_key": "محمد سالم خليل جودالحق",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BJ53",
+      "column": "BJ",
+      "delta": null,
+      "file_value": "350",
+      "kind": "manual_region",
+      "person_key": "محمد محمود احمد الشلبي",
+      "rule_value": null,
+      "source": "declared_region"
+    },
+    {
+      "cell": "BJ55",
+      "column": "BJ",
+      "delta": null,
+      "file_value": "1000",
+      "kind": "manual_region",
+      "person_key": "معتز محمد حسين الكوز",
+      "rule_value": null,
+      "source": "declared_region"
+    }
+  ]
+}
