@@ -185,7 +185,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const sitesQuery = useSites()
   // P5-FIX-11: the picker's cells span every site — read every site's catalogue.
   const departments = useDepartmentsOfSites((sitesQuery.data?.rows ?? []).map((s) => s.id))
-  const departmentName = new Map([...departments.byId.values()].map((d) => [d.id, d.name_ar]))
+  // A department name repeats across sites («الإنتاج» on three sites), so the label
+  // carries the site too — the gate walk ran the wrong «الإنتاج» (FIX-11).
+  const siteName = new Map((sitesQuery.data?.rows ?? []).map((s) => [s.id, s.name_ar]))
+  const departmentName = new Map(
+    [...departments.byId.values()].map((d) => [d.id, `${siteName.get(d.site_id) ?? d.site_id} / ${d.name_ar}`]),
+  )
   const cells = periodsQuery.data?.rows ?? []
   // PD-421: the free-date cycles sit BESIDE the department × month cells in the same
   // picker; selecting one starts a cycle run instead of a monthly one.

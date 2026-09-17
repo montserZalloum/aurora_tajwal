@@ -155,7 +155,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // P5-FIX-11: the picker names every site's departments (the catalogue per site).
   const sitesQuery = useSites()
   const departments = useDepartmentsOfSites((sitesQuery.data?.rows ?? []).map((site) => site.id))
-  const departmentName = new Map([...departments.byId.values()].map((d) => [d.id, d.name_ar]))
+  // «site / department» — a department name repeats across sites (FIX-11).
+  const siteName = new Map((sitesQuery.data?.rows ?? []).map((site) => [site.id, site.name_ar]))
+  const departmentName = new Map(
+    [...departments.byId.values()].map((d) => [d.id, `${siteName.get(d.site_id) ?? d.site_id} / ${d.name_ar}`]),
+  )
 
   return (
     <Page
