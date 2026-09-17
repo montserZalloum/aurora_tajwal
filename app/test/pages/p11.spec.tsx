@@ -331,3 +331,17 @@ describe('P-11 reads its reopen reasons from domain=payroll (FIX-17)', () => {
     )
   })
 })
+
+// P5-FIX-17: the picker reads a three-month window, never the server's current-month default.
+describe('P-11 reads three months of periods (FIX-17)', () => {
+  it('calls GET /api/payroll/periods with from= and to=', async () => {
+    serveBase()
+    mount()
+    await waitFor(() =>
+      expect(
+        calls.some((call) => call.method === 'GET' && /\/api\/payroll\/periods\?.*from=\d{4}-\d{2}.*to=\d{4}-\d{2}/.test(call.url)),
+        'the periods read carries a window',
+      ).toBe(true),
+    )
+  })
+})

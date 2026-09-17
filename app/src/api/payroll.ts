@@ -123,6 +123,19 @@ const KEYS = {
  * resolves department names through the phase-1 catalogue (`useSites` /
  * `useDepartments`, `./org.ts`).
  */
+/**
+ * The picker window a payroll screen offers: the current month and the `count − 1`
+ * months before it (P-2, P-11 — FIX-17: P-11 read the server's default, the current
+ * month only, so a department whose open month was August was unreachable).
+ */
+export function payrollMonthsBack(count: number): { from: string; to: string } {
+  const now = new Date()
+  const to = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (count - 1), 1))
+  const from = `${start.getUTCFullYear()}-${String(start.getUTCMonth() + 1).padStart(2, '0')}`
+  return { from, to }
+}
+
 export function usePayrollPeriods(
   query: PayrollPeriodsQuery = {},
 ): UseQueryResult<PayrollPeriodsResponse, ApiError> {
