@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { HOUR, P5_PERIOD_MAY } from '../../fixtures/p5/index.js'
 import {
   createPayrollEvaluator,
-  type EvaluatedLine,
   type PayModelEvaluationInput,
+  type PayslipLine,
 } from '../../../src/money/payroll/index.js'
 
 /**
@@ -75,7 +75,7 @@ function input(overrides: Partial<PayModelEvaluationInput>): PayModelEvaluationI
 }
 
 const CTX = { actorId: 'p5-upw', actorRole: 'system', realm: 'staff' as const, requestId: 'p5-upw' }
-const find = (lines: readonly EvaluatedLine[], lineType: string) => lines.find((l) => l.lineType === lineType)
+const find = (lines: readonly PayslipLine[], lineType: string) => lines.find((l) => l.lineType === lineType)
 
 describe('P5-FIX-06 · worked holiday/rest hours with no premium rule are priced as basic hours (PD-407)', () => {
   it('GAS shifts, 8 h worked on the Eid, no ph_multiplier: basic = 208 h × 2000/156 = 2666.6666, no holiday_work line', async () => {

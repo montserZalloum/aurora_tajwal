@@ -6,6 +6,7 @@ import {
   createPayrollEvaluator,
   type EvaluatedLine,
   type PayModelEvaluationInput,
+  type PayslipLine,
 } from '../../../src/money/payroll/index.js'
 
 /**
@@ -161,7 +162,7 @@ describe('P5-FIX-05 (a) · unit_rate is the PER-HOUR rate on every hour-class li
 })
 
 describe('P5-FIX-05 (b) · ot_rule.base_override is a salary-shaped base priced on the statutory 8 h day (Golden 290 ÷ 248)', () => {
-  const amountOf = (lines: readonly EvaluatedLine[], lineType: string, hourClass: string) =>
+  const amountOf = (lines: readonly PayslipLine[], lineType: string, hourClass: string) =>
     lines.find((l) => l.lineType === lineType && l.hourClass === hourClass)?.amount
 
   it('Golden daily-wage (salary_div_days 27 / 12), 39.5 h OT at ×1.25 = 39.5 × 290/248 × 1.25 = 57.7368 (file AW 57.73689516…)', async () => {
