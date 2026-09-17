@@ -8,7 +8,7 @@ import { Num, Code } from '../../ui/Num'
 import { Badge, type Tone } from '../../ui/Badge'
 import { Drawer } from '../../ui/Modal'
 import { Checkbox } from '../../ui/Field'
-import { useSites, useDepartments } from '../../api/org'
+import { useSites, useDepartmentsOfSites } from '../../api/org'
 import { usePayrollPeriods, type PayrollPeriodRow } from '../../api/payroll'
 import type { AccountingPeriodStatus, QueueKind } from '@tajwal/contracts'
 import type { ScreenDef } from '../../nav/screens'
@@ -126,15 +126,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const sitesQuery = useSites()
   const sites = sitesQuery.data?.rows ?? []
-  const effectiveSiteId = siteFilter !== 'all' ? siteFilter : sites[0]?.id
-  const departmentsQuery = useDepartments(effectiveSiteId)
+  // P5-FIX-11: «all sites» needs every site's catalogue — the matrix rows span them.
+  const catalogueSiteIds = siteFilter !== 'all' ? [siteFilter] : sites.map((s) => s.id)
+  const departments = useDepartmentsOfSites(catalogueSiteIds)
   const periodsQuery = usePayrollPeriods({
     site: siteFilter !== 'all' ? siteFilter : undefined,
     from: MATRIX_FROM,
     to: MATRIX_TO,
   })
 
-  const departmentIndex = new Map((departmentsQuery.data?.rows ?? []).map((d) => [d.id, d]))
+  const departmentIndex = departments.byId
   const siteIndex = new Map(sites.map((s) => [s.id, s]))
 
   const cells = periodsQuery.data?.rows ?? []

@@ -238,6 +238,35 @@ export function useCommercialContractsOfClients(clientIds: string[]): {
   )
 }
 
+/**
+ * `GET /sites/{id}/departments` for EVERY site in `siteIds`, merged by id — the P-1
+ * matrix with the site filter on «all» hangs rows of every site off the catalogue, and
+ * a single-site read named only the first site's departments (P5-FIX-11). One request
+ * per site, the same `KEYS.departments` cache the single-site hook fills.
+ */
+export function useDepartmentsOfSites(siteIds: string[]): {
+  byId: Map<string, DepartmentRow>
+  isPending: boolean
+} {
+  const { client, hasProvider } = useAmbientClient()
+  return useQueries(
+    {
+      queries: siteIds.map((siteId) => ({
+        queryKey: KEYS.departments(siteId, {}),
+        queryFn: () => api.get<ListResponse<DepartmentRow>>(`/sites/${siteId}/departments`),
+        enabled: hasProvider && !!siteId,
+      })),
+      combine: (results) => ({
+        byId: new Map(
+          results.flatMap((result) => (result.data?.rows ?? []).map((row) => [row.id, row] as const)),
+        ),
+        isPending: results.some((result) => result.isPending),
+      }),
+    },
+    client,
+  )
+}
+
 /** `POST /clients` — the list is the source of truth, so it is re-read, never spliced. */
 export function useCreateClient(): UseMutationResult<ClientRow, ApiError, CreateClientInput> {
   const { client } = useAmbientClient()

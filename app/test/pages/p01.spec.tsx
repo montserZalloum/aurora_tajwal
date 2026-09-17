@@ -286,6 +286,37 @@ describe('P-1 reads /payroll/periods?site=&from=&to= and draws the served matrix
     )
   })
 
+  // P5-FIX-11 (gate walk, item 1): with the site filter on «all», the page resolved names
+  // from the FIRST site's catalogue only, so every other site's department rendered its
+  // raw id. Two sites are served here; the second site's department must be named.
+  it('names a department of the SECOND site when the filter is «all sites»', async () => {
+    const SITE_2 = '01SITE00000000000P1TWO0'
+    const DEP_C_ID = '01DEPT0000000000P1C0003'
+    const DEP_C_NAME = 'قسم اختبار P1 جيم'
+    serve('GET', /^\/api\/payroll\/periods(\?.*)?$/, {
+      body: {
+        rows: [...PERIODS.rows, periodRow({ department_id: DEP_C_ID, year_month: '2026-08', status: 'open' })],
+        total_row_count: PERIODS.rows.length + 1,
+        totals: {},
+      },
+    })
+    serve('GET', /^\/api\/sites(\?.*)?$/, {
+      body: { rows: [SITE_ROW, { ...SITE_ROW, id: SITE_2, code: 'P1U', name_ar: 'موقع اختبار P1 الثاني' }], total_row_count: 2, totals: {} },
+    })
+    serve('GET', new RegExp(`^/api/sites/${SITE_ID}/departments(\\?.*)?$`), {
+      body: { rows: [department(DEP_A_ID, 'P1A', DEP_A_NAME), department(DEP_B_ID, 'P1B', DEP_B_NAME)], total_row_count: 2, totals: {} },
+    })
+    serve('GET', new RegExp(`^/api/sites/${SITE_2}/departments(\\?.*)?$`), {
+      body: { rows: [{ ...department(DEP_C_ID, 'P1C', DEP_C_NAME), site_id: SITE_2 }], total_row_count: 1, totals: {} },
+    })
+    mount()
+    await awaitMatrix()
+    await waitFor(() =>
+      expect(screen.getAllByText(DEP_C_NAME).length, 'the second site’s department is named, not its id').toBeGreaterThan(0),
+    )
+    expect(screen.queryByText(DEP_C_ID), 'no raw department id on the matrix').toBeNull()
+  })
+
   it('names the department catalogue the rows hang off', async () => {
     serveP1()
     mount()
