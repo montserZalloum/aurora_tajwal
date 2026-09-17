@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import {
-  ReceiptText, Printer, ShieldCheck, Wallet, AlertTriangle, Building2, Users, Pencil,
+  ReceiptText, Printer, ShieldCheck, Wallet, AlertTriangle, Building2, Users, Pencil, XCircle,
 } from 'lucide-react'
 import { Page, Control, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
@@ -21,7 +21,16 @@ import {
   type PayslipLineWire,
   type PayslipRow,
 } from '../../api/payroll'
-import { useOverridePreview, useProposeOverride } from '../../api/overrides'
+import {
+  useOverridePreview,
+  useProposeOverride,
+  useLineOverrides,
+  useApproveOverride,
+  useApplyOverride,
+  useVoidOverride,
+  type PayrollOverrideRow,
+  type OverrideStatus,
+} from '../../api/overrides'
 import { payrollTraceToDisplaySteps } from '../../api/traces'
 import { proposeOverrideSchema } from '@tajwal/contracts'
 import type { PayslipHaltReason, PayslipLineType, PayslipStatus } from '@tajwal/contracts'
@@ -79,6 +88,24 @@ const HALT_LABEL: Record<PayslipHaltReason, string> = {
   ss_pot_missing: 'وعاء الضمان مفقود',
 }
 
+/** `override.status` (migration 0004) — a closed vocabulary, so a new member is a typecheck error. */
+const OVERRIDE_STATUS_LABEL: Record<OverrideStatus, string> = {
+  proposed: 'بانتظار الاعتماد',
+  approved: 'معتمد — بانتظار التطبيق',
+  applied: 'مُطبَّق',
+  rejected: 'مرفوض',
+  void: 'ملغى',
+}
+
+/** The strip's status pills (DS-41): pending amber, approved blue, applied amber, closed slate/red. */
+const OVERRIDE_STATUS_TONE: Record<OverrideStatus, 'amber' | 'blue' | 'slate' | 'red'> = {
+  proposed: 'amber',
+  approved: 'blue',
+  applied: 'amber',
+  rejected: 'red',
+  void: 'slate',
+}
+
 /** `payslip_line.line_type` (spec §1.2) — 22 values, the screen's own labels. */
 const LINE_TYPE_LABEL: Record<PayslipLineType, string> = {
   basic: 'الأجر الأساسي',
@@ -116,6 +143,156 @@ const DEDUCTION_TYPES = new Set<PayslipLineType>([
   'income_tax', 'eos_accrual', 'transfer_out',
 ])
 
+/**
+ * The «التجاوزات» strip under a line (PD-425): each pending/applied override with its
+ * status, proposer, applied value and money effect, and the action the status allows —
+ * `proposed` → اعتماد / إلغاء, `approved` → تطبيق, `applied` → the amber «تجاوز» mark the
+ * line already renders. The server's 409 `SameActor` (approve by the proposer) and
+ * `PeriodClosed` (apply after close) envelopes are shown VERBATIM (`messageAr`), never
+ * swallowed. Renders nothing for a line with no override.
+ */
+function OverrideStrip({ line, locked }: { line: PayslipLineWire; locked?: boolean }) {
+  const overridesQuery = useLineOverrides(line.id)
+  const approve = useApproveOverride()
+  const apply = useApplyOverride()
+  const [voiding, setVoiding] = useState<PayrollOverrideRow | null>(null)
+
+  const rows = (overridesQuery.data?.rows ?? []).filter(
+    (row) => row.status === 'proposed' || row.status === 'approved' || row.status === 'applied',
+  )
+  if (rows.length === 0) return null
+  const actionError = approve.error ?? apply.error
+
+  return (
+    <div className="px-3 py-1.5 bg-amber-50/70 border-b border-amber-100">
+      <div className="micro text-amber-700">التجاوزات — §2.18 · BR-16</div>
+      {rows.map((row) => (
+        <div key={row.id} className="flex items-center justify-between gap-2 py-0.5">
+          <div className="flex items-center gap-1.5 text-[11px] min-w-0 flex-wrap">
+            <Badge tone={OVERRIDE_STATUS_TONE[row.status]}>{OVERRIDE_STATUS_LABEL[row.status]}</Badge>
+            <span className="text-slate-500">المقترح</span>
+            <Code className="text-[10px] text-slate-600">{row.proposed_by}</Code>
+            {row.approved_by && (
+              <>
+                <span className="text-slate-300">·</span>
+                <span className="text-slate-500">المعتمد</span>
+                <Code className="text-[10px] text-slate-600">{row.approved_by}</Code>
+              </>
+            )}
+            <span className="text-slate-300">·</span>
+            <span className="text-slate-500">القيمة المطبَّقة</span>
+            <Num value={row.applied_value} kind="money" className="font-bold" />
+            {row.money_effect && (
+              <>
+                <span className="text-slate-300">·</span>
+                <span className="text-slate-500">الأثر</span>
+                <Num value={row.money_effect} kind="money" tone={row.money_effect.startsWith('-') ? 'bad' : 'good'} />
+              </>
+            )}
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            {row.status === 'proposed' && (
+              <>
+                <Button
+                  variant="secondary"
+                  className="!text-[10px]"
+                  disabled={approve.isPending || locked}
+                  onClick={() => approve.mutate({ id: row.id })}
+                >
+                  اعتماد
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="!text-red-600 !text-[10px]"
+                  disabled={locked}
+                  onClick={() => setVoiding(row)}
+                >
+                  إلغاء
+                </Button>
+              </>
+            )}
+            {row.status === 'approved' && (
+              <Button
+                variant="primary"
+                className="!text-[10px]"
+                disabled={apply.isPending || locked}
+                onClick={() => apply.mutate({ id: row.id })}
+              >
+                تطبيق
+              </Button>
+            )}
+          </div>
+        </div>
+      ))}
+      {actionError && (
+        <Callout tone="red" className="mt-1" icon={<AlertTriangle className="w-3 h-3" />} title="رُفض الإجراء — الحالة من الخادم">
+          {actionError.messageAr || actionError.messageEn}
+        </Callout>
+      )}
+      {voiding && <VoidOverrideModal row={voiding} onClose={() => setVoiding(null)} />}
+    </div>
+  )
+}
+
+/** «إلغاء» — void with a mandatory reason (the reversal the ledger records, BR-16). */
+function VoidOverrideModal({ row, onClose }: { row: PayrollOverrideRow; onClose: () => void }) {
+  const [reasonCodeId, setReasonCodeId] = useState('')
+  const [note, setNote] = useState('')
+  const reasonCodes = useReasonCodes('payroll')
+  const voidOverride = useVoidOverride()
+
+  function submit() {
+    if (!reasonCodeId) return
+    voidOverride.mutate(
+      {
+        id: row.id,
+        body: { reason_code_id: reasonCodeId, note: note.trim() === '' ? null : note.trim() },
+      },
+      { onSuccess: onClose },
+    )
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="إلغاء تجاوز"
+      icon={<XCircle className="w-4 h-4" />}
+      width="max-w-md"
+      refId="§2.18 · BR-16"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>رجوع</Button>
+          <Button variant="danger" onClick={submit} disabled={!reasonCodeId || voidOverride.isPending}>
+            تأكيد الإلغاء
+          </Button>
+        </>
+      }
+    >
+      <p className="text-[11px] text-slate-500">
+        الإلغاء كتابة عكسية في سجل الاستثناءات، ويلزمه رمز سبب (§2.18).
+      </p>
+      <Field label="سبب الإلغاء" required refId="reason_code_id">
+        <Select value={reasonCodeId} onChange={(e) => setReasonCodeId(e.target.value)}>
+          <option value="">اختر السبب…</option>
+          {(reasonCodes.data?.rows ?? []).map((r) => (
+            <option key={r.id} value={r.id}>{r.name_ar}</option>
+          ))}
+        </Select>
+      </Field>
+      {reasonCodes.isError && (
+        <p className="text-[10px] text-red-600">{reasonCodes.error.messageAr || reasonCodes.error.messageEn}</p>
+      )}
+      <Field label="ملاحظة" refId="note">
+        <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري" />
+      </Field>
+      {voidOverride.error && (
+        <p className="text-[11px] text-red-600">{voidOverride.error.messageAr || voidOverride.error.messageEn}</p>
+      )}
+    </Modal>
+  )
+}
+
 function LineRow({
   line, steps, onOverride, displayOnly, locked,
 }: {
@@ -128,38 +305,41 @@ function LineRow({
 }) {
   const hourTwin = line.quantity_twin && 'seconds' in line.quantity_twin ? line.quantity_twin : null
   return (
-    <div className="flex items-center justify-between gap-2 px-3 py-2 hover:bg-slate-50 border-b border-slate-100 last:border-0">
-      <div className="min-w-0">
-        <div className="text-xs font-semibold text-slate-700 truncate flex items-center gap-1.5">
-          {LINE_TYPE_LABEL[line.line_type]}
-          {displayOnly && <Badge tone="slate">معلوماتي — لا تُخصم من الصافي</Badge>}
-          {line.is_override && <Badge tone="amber">تجاوز</Badge>}
-        </div>
-        {(hourTwin || line.unit_rate) && (
-          <div className="text-[10px] text-slate-400 mt-0.5">
-            {hourTwin && (
-              <>
-                عدد: <Num value={hourTwin.seconds} kind="int" className="mx-0.5" /> ثانية
-                {' · '}
-                <Num value={hourTwin.hours} className="mx-0.5" /> ساعة
-              </>
-            )}
-            {line.unit_rate && <> · السعر: <Num value={line.unit_rate} className="mx-0.5" /></>}
+    <div className="border-b border-slate-100 last:border-0">
+      <div className="flex items-center justify-between gap-2 px-3 py-2 hover:bg-slate-50">
+        <div className="min-w-0">
+          <div className="text-xs font-semibold text-slate-700 truncate flex items-center gap-1.5">
+            {LINE_TYPE_LABEL[line.line_type]}
+            {displayOnly && <Badge tone="slate">معلوماتي — لا تُخصم من الصافي</Badge>}
+            {line.is_override && <Badge tone="amber">تجاوز</Badge>}
           </div>
-        )}
+          {(hourTwin || line.unit_rate) && (
+            <div className="text-[10px] text-slate-400 mt-0.5">
+              {hourTwin && (
+                <>
+                  عدد: <Num value={hourTwin.seconds} kind="int" className="mx-0.5" /> ثانية
+                  {' · '}
+                  <Num value={hourTwin.hours} className="mx-0.5" /> ساعة
+                </>
+              )}
+              {line.unit_rate && <> · السعر: <Num value={line.unit_rate} className="mx-0.5" /></>}
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <WhyThisNumber value={wireAmount(line.amount)} kind="money" steps={steps} />
+          <Button
+            variant="ghost"
+            icon={<Pencil className="w-3 h-3" />}
+            onClick={() => onOverride(line)}
+            title={locked ? 'القسيمة مقفلة — لا تعديل' : 'تعديل يدوي / تجاوز على البند'}
+            disabled={locked}
+          >
+            تجاوز
+          </Button>
+        </div>
       </div>
-      <div className="flex items-center gap-2 shrink-0">
-        <WhyThisNumber value={wireAmount(line.amount)} kind="money" steps={steps} />
-        <Button
-          variant="ghost"
-          icon={<Pencil className="w-3 h-3" />}
-          onClick={() => onOverride(line)}
-          title={locked ? 'القسيمة مقفلة — لا تعديل' : 'تعديل يدوي / تجاوز على البند'}
-          disabled={locked}
-        >
-          تجاوز
-        </Button>
-      </div>
+      <OverrideStrip line={line} locked={locked} />
     </div>
   )
 }

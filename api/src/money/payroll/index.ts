@@ -41,6 +41,8 @@ import type {
   LeaveTypeResponse,
   LeaveTypesResponse,
   OpenAdvanceRecoveryInput,
+  OverrideListQuery,
+  OverrideListResponse,
   OverridePreviewQuery,
   OverridePreviewResponse,
   OverrideSsAssessmentInput,
@@ -823,6 +825,8 @@ export interface PeriodMatrixQuery {
 
 /** T16 — the override → payroll write path (§2.18, third meeting §5.2). */
 export interface PayrollOverrideService {
+  /** PD-425: `GET /overrides?subject=&status=` — the scoped line-override list (PD-94). */
+  list(ctx: ScopeContext, query: OverrideListQuery): Promise<OverrideListResponse>
   preview(ctx: ScopeContext, query: OverridePreviewQuery): Promise<OverridePreviewResponse>
   propose(input: ProposeOverrideInput, ctx: WriteContext): Promise<{ id: string }>
   approve(id: string, ctx: WriteContext): Promise<{ id: string }>

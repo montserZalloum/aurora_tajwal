@@ -319,7 +319,9 @@ export const PERMISSIONS = [
   'payroll.period.reopen',
   'payroll.period.override_blocker',
   // overrides — spec §2.18/§4 `/overrides/preview`, `POST /overrides`, `…/approve`,
-  // `…/apply`, `…/void` (P-2/P-4 money-effect). All three are sensitive and role-restricted.
+  // `…/apply`, `…/void` (P-2/P-4 money-effect). The three writes are sensitive and
+  // role-restricted; the P-4 line list read (PD-425, `GET /overrides`) is not.
+  'payroll.override.read',
   'payroll.override.propose',
   'payroll.override.approve',
   'payroll.override.apply',
@@ -1559,6 +1561,14 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
     super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
     internal_auditor: D, data_entry: D,
+  },
+  // PD-425. Reading a line's override strip is the same audience as reading the
+  // payslip itself (§7.3): the accountant, HR, the governing side and the auditor;
+  // not the site roles and not the external rep. Not sensitive — it changes nothing.
+  'payroll.override.read': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
   },
   // SENSITIVE. The three-step override split: the accountant proposes and applies, the
   // governing side (a different actor) approves.

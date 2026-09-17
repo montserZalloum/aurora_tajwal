@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   AssembledPayslipResponse,
   OverridePreviewResponse,
+  PayrollOverrideRow,
   PayslipLineWire,
   PayslipResponse,
   PayslipRow,
@@ -212,6 +213,50 @@ const OVERRIDE_PREVIEW: OverridePreviewResponse = {
   },
 }
 
+// ── PD-425: the line's overrides (the P-4 strip) ─────────────────────────────
+//
+// `GET /overrides?subject=` lists a line's overrides in the P5-FIX-01 envelope; the row
+// is `payrollOverrideRowSchema` (`overrides.ts`). `POST /overrides/{id}/approve|apply|
+// void` act on one, and the 409 envelopes (`SameActor`, `PeriodClosed`) are shown
+// verbatim on the strip.
+
+const OVERRIDE_ID = '01OVERRIDE0000000000P04OVR1'
+const OVERRIDE_APPLIED = '210.0000'
+const OVERRIDE_EFFECT = '5.5492'
+const PROPOSER = 'payroll-accountant-1'
+const APPROVER = 'finance-approver-1'
+
+function overrideRow(over: Partial<PayrollOverrideRow> = {}): PayrollOverrideRow {
+  return {
+    id: OVERRIDE_ID,
+    subject_ref: { payslip_line: PRIMARY_BASIC.id },
+    status: 'proposed',
+    proposed_by: PROPOSER,
+    approved_by: null,
+    applied_value: OVERRIDE_APPLIED,
+    money_effect: OVERRIDE_EFFECT,
+    ...over,
+  }
+}
+
+/** §7.3 — approve by the proposer is refused 409 SameActor, envelope verbatim. */
+const SAME_ACTOR_409 = {
+  code: 'SameActor',
+  message_ar: 'لا يمكن اعتماد تجاوز اقترحه نفس الفاعل — فصل الصلاحيات (§7.3)',
+  message_en: 'approve requires a different actor from the proposer',
+  details: { period_id: OVERRIDE_ID, actor_id: PROPOSER },
+  trace_id: '01TRACE000000000000000P04O1',
+}
+
+/** §2.18 — apply after the month closed is refused 409 PeriodClosed, envelope verbatim. */
+const PERIOD_CLOSED_409 = {
+  code: 'PeriodClosed',
+  message_ar: 'لا يمكن تطبيق التجاوز: الفترة المحاسبية مقفلة',
+  message_en: 'cannot apply override: the accounting period is closed',
+  details: { period_id: '01PERIOD0000000000000P04', year_month: PERIOD, status: 'closed' },
+  trace_id: '01TRACE000000000000000P04O2',
+}
+
 // ── the fetch stub (PD-164) ─────────────────────────────────────────────────
 
 type Reply = { status?: number; body: unknown }
@@ -276,6 +321,16 @@ function serveP4(assembled: AssembledPayslipResponse = ASSEMBLED) {
   serve('GET', new RegExp(`^/api/payslips/${PRIMARY_SLIP}/trace$`), { body: TRACE })
   serve('GET', new RegExp(`^/api/payslips/${SIBLING_SLIP}/trace$`), { body: TRACE })
   serve('GET', /^\/api\/overrides\/preview(\?.*)?$/, { body: OVERRIDE_PREVIEW })
+  // PD-425: the P-4 strip reads each line's overrides; the default is an empty list, so a
+  // line with no override renders no strip. A case below serves a specific line's rows.
+  serve('GET', /^\/api\/overrides(\?.*)?$/, { body: { rows: [], total_row_count: 0, totals: {} } })
+}
+
+/** Serve one line's override rows (the strip's `GET /overrides?subject=…`). */
+function serveLineOverrides(lineId: string, rows: PayrollOverrideRow[]) {
+  serve('GET', new RegExp(`^/api/overrides\\?subject=.*${lineId}`), {
+    body: { rows, total_row_count: rows.length, totals: {} },
+  })
 }
 
 function callsTo(method: string, pattern: RegExp) {
@@ -567,5 +622,130 @@ describe('P-4 previews an override\'s money effect before approval', () => {
         'the served money_effect.line_delta is not shown',
       ).toBeGreaterThan(0),
     )
+  })
+})
+
+// ── PD-425: the line's overrides, approve / apply, and the 409 envelopes ─────
+
+describe('P-4 lists a line\'s overrides and acts on them (PD-425)', () => {
+  it('reads GET /overrides?subject=… per line and shows the strip with status, proposer, value and effect', async () => {
+    serveP4()
+    serveLineOverrides(PRIMARY_BASIC.id, [overrideRow()])
+    mount()
+    await awaitAssembled()
+
+    await waitFor(
+      () =>
+        expect(
+          callsTo('GET', /^\/api\/overrides\?/).some((call) => call.url.includes(PRIMARY_BASIC.id)),
+          'the strip read no GET /api/overrides?subject=… for the line',
+        ).toBe(true),
+      { timeout: 3000 },
+    )
+    const listCall = callsTo('GET', /^\/api\/overrides\?/).find((call) => call.url.includes(PRIMARY_BASIC.id))!
+    const url = new URL(listCall.url, 'http://p4.test')
+    expect(url.searchParams.get('subject'), 'the list names no subject').toContain(PRIMARY_BASIC.id)
+
+    await waitFor(() => expect(screen.getAllByText(/التجاوزات/).length).toBeGreaterThan(0))
+    expect(screen.getAllByText(PROPOSER).length, 'the proposer is absent from the strip').toBeGreaterThan(0)
+    expect(screen.getAllByText(OVERRIDE_APPLIED).length, 'the applied value is absent from the strip').toBeGreaterThan(0)
+    expect(screen.getAllByText(OVERRIDE_EFFECT).length, 'the money effect is absent from the strip').toBeGreaterThan(0)
+  })
+
+  it('approves a proposed override with POST /overrides/{id}/approve', async () => {
+    serveP4()
+    serveLineOverrides(PRIMARY_BASIC.id, [overrideRow({ status: 'proposed' })])
+    serve('POST', /^\/api\/overrides\/[^/]+\/approve$/, { body: { id: OVERRIDE_ID } })
+    mount()
+    await awaitAssembled()
+
+    const button = await waitFor(() => screen.getByRole('button', { name: 'اعتماد' }), { timeout: 3000 })
+    fireEvent.click(button)
+
+    await waitFor(() => {
+      if (callsTo('POST', /\/approve$/).length === 0) {
+        throw new Error('approve never reached POST /overrides/{id}/approve')
+      }
+    })
+    const call = callsTo('POST', /\/approve$/)[0]!
+    expect(call.url).toContain(OVERRIDE_ID)
+    const headers = call.init.headers as Record<string, string>
+    expect(headers['Idempotency-Key'], 'the client mints an Idempotency-Key on the approve').toBeTruthy()
+    expect(JSON.parse(String(call.init.body ?? '{}'))).toEqual({})
+  })
+
+  it('applies an approved override with POST /overrides/{id}/apply and the minted Idempotency-Key', async () => {
+    serveP4()
+    serveLineOverrides(PRIMARY_BASIC.id, [overrideRow({ status: 'approved', approved_by: APPROVER })])
+    serve('POST', /^\/api\/overrides\/[^/]+\/apply$/, { body: { id: OVERRIDE_ID } })
+    mount()
+    await awaitAssembled()
+
+    const button = await waitFor(() => screen.getByRole('button', { name: 'تطبيق' }), { timeout: 3000 })
+    fireEvent.click(button)
+
+    await waitFor(() => {
+      if (callsTo('POST', /\/apply$/).length === 0) {
+        throw new Error('apply never reached POST /overrides/{id}/apply')
+      }
+    })
+    const call = callsTo('POST', /\/apply$/)[0]!
+    expect(call.url).toContain(OVERRIDE_ID)
+    const key = (call.init.headers as Record<string, string>)['Idempotency-Key']
+    expect(typeof key, 'the client mints an Idempotency-Key on the apply').toBe('string')
+    expect(key.length).toBeGreaterThan(0)
+  })
+
+  it('shows the 409 SameActor envelope verbatim when the proposer approves', async () => {
+    serveP4()
+    serveLineOverrides(PRIMARY_BASIC.id, [overrideRow({ status: 'proposed' })])
+    serve('POST', /^\/api\/overrides\/[^/]+\/approve$/, { status: 409, body: SAME_ACTOR_409 })
+    mount()
+    await awaitAssembled()
+
+    const button = await waitFor(() => screen.getByRole('button', { name: 'اعتماد' }), { timeout: 3000 })
+    fireEvent.click(button)
+    await waitFor(() => {
+      if (callsTo('POST', /\/approve$/).length === 0) throw new Error('approve never reached the server')
+    })
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(SAME_ACTOR_409.message_ar).length,
+        'the 409 SameActor message_ar was swallowed',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  it('shows the 409 PeriodClosed envelope verbatim when apply follows the close', async () => {
+    serveP4()
+    serveLineOverrides(PRIMARY_BASIC.id, [overrideRow({ status: 'approved', approved_by: APPROVER })])
+    serve('POST', /^\/api\/overrides\/[^/]+\/apply$/, { status: 409, body: PERIOD_CLOSED_409 })
+    mount()
+    await awaitAssembled()
+
+    const button = await waitFor(() => screen.getByRole('button', { name: 'تطبيق' }), { timeout: 3000 })
+    fireEvent.click(button)
+    await waitFor(() => {
+      if (callsTo('POST', /\/apply$/).length === 0) throw new Error('apply never reached the server')
+    })
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(PERIOD_CLOSED_409.message_ar).length,
+        'the 409 PeriodClosed message_ar was swallowed',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  it('renders no strip for a line with no override', async () => {
+    serveP4()
+    mount()
+    await awaitAssembled()
+    await waitFor(() =>
+      expect(
+        callsTo('GET', /^\/api\/overrides\?/).length,
+        'the strip read nothing — the empty-list assertion is vacuous',
+      ).toBeGreaterThan(0),
+    )
+    expect(screen.queryAllByText(/التجاوزات/)).toHaveLength(0)
   })
 })

@@ -54,3 +54,72 @@ export const periodClosedSchema = z.strictObject({
   status: accountingPeriodStatus,
 })
 export type PeriodClosed = z.infer<typeof periodClosedSchema>
+
+/**
+ * `override.status` (migration 0004:85) — a closed vocabulary; a new member is a
+ * typecheck error in the page, never a fallback string.
+ */
+export const OVERRIDE_STATUSES = ['proposed', 'approved', 'applied', 'rejected', 'void'] as const
+export const overrideStatusSchema = z.enum(OVERRIDE_STATUSES)
+export type OverrideStatus = z.infer<typeof overrideStatusSchema>
+
+/**
+ * One override as the line strip (P-4) reads it — `get /overrides?subject=`. The row
+ * carries what the strip states (status, the proposer, the approver, the applied value
+ * and the money effect PD-425 requires shown before approval) and nothing the page
+ * re-derives; `applied_value` is the JSONB scalar as the service normalises it to its
+ * wire string (INV-5).
+ */
+export const payrollOverrideRowSchema = z.strictObject({
+  id,
+  subject_ref: overrideSubjectSchema,
+  status: overrideStatusSchema,
+  proposed_by: z.string().min(1),
+  approved_by: z.string().nullable(),
+  applied_value: z.string(),
+  money_effect: moneyString.nullable(),
+})
+export type PayrollOverrideRow = z.infer<typeof payrollOverrideRowSchema>
+
+/**
+ * `GET /overrides?subject=&status=` — the scoped list read (PD-425). `subject` is the
+ * JSON subject string the preview route already uses (`{"payslip_line":"…"}`); the
+ * subject ref is the natural key, so P-4 reads a line's overrides without a join.
+ */
+export const overrideListQuerySchema = z.strictObject({
+  subject: z.string().min(1).optional(),
+  status: overrideStatusSchema.optional(),
+})
+export type OverrideListQuery = z.infer<typeof overrideListQuerySchema>
+
+/**
+ * The list envelope (PD-94, CONVENTIONS §4): `rows`, the FULL-set `total_row_count`,
+ * and the `totals` object every phase-0 list already carries (this route IS
+ * `/api/overrides`, a phase-0 list endpoint). There is no numeric aggregate, so
+ * `totals` is empty by construction.
+ */
+export const overrideListResponseSchema = z.strictObject({
+  rows: z.array(payrollOverrideRowSchema),
+  total_row_count: z.int().nonnegative(),
+  totals: z.strictObject({}),
+})
+export type OverrideListResponse = z.infer<typeof overrideListResponseSchema>
+
+/** `POST /overrides/{id}/approve` — a DIFFERENT actor from the proposer (§7.3). */
+export const approveOverrideSchema = z.strictObject({
+  reason: z.string().max(1000).optional(),
+})
+export type ApproveOverrideInput = z.infer<typeof approveOverrideSchema>
+
+/** `POST /overrides/{id}/apply` — the only writer of `is_override` (PD-356). */
+export const applyOverrideSchema = z.strictObject({
+  reason: z.string().max(1000).optional(),
+})
+export type ApplyOverrideInput = z.infer<typeof applyOverrideSchema>
+
+/** `POST /overrides/{id}/void` — the reason code is mandatory (`ReasonRequired`). */
+export const voidOverrideSchema = z.strictObject({
+  reason_code_id: id,
+  note: z.string().max(1000).nullable().optional(),
+})
+export type VoidOverrideInput = z.infer<typeof voidOverrideSchema>

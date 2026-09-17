@@ -114,6 +114,13 @@ const KEYS = {
   all: () => ['payroll'] as const,
 }
 
+/**
+ * The root of every payroll query key. Exported so a CROSS-MODULE write — an override
+ * apply/void changes a payslip line and re-derives its slip totals — invalidates the
+ * payslip and assembly reads (`./overrides.ts`), not only its own list.
+ */
+export const PAYROLL_QUERY_ROOT = KEYS.all()
+
 // ── the period matrix (P-1) ──────────────────────────────────────────────────
 
 /**

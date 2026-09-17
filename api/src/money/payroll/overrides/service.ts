@@ -9,14 +9,19 @@ import {
   SameActor,
 } from '@tajwal/contracts'
 import type {
+  OverrideListQuery,
+  OverrideListResponse,
   OverrideMoneyEffect,
   OverridePreviewQuery,
   OverridePreviewResponse,
+  PayrollOverrideRow,
   ProposeOverrideInput,
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { createAuditWriter, createOverrideService } from '../../../kernel/audit/index.js'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
+import { scoped } from '../../../kernel/iam/index.js'
+import { appPool } from '../../../platform/db/pool.js'
 import { inTransaction, withTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import type { PayrollOverrideService } from '../index.js'
@@ -86,6 +91,64 @@ type OverrideRow = {
 }
 
 type PeriodRow = { id: string; year_month: string; status: string }
+
+/** The list read's row: the strip's fields plus the in-memory sort key. */
+type OverrideListDbRow = {
+  id: string
+  subject_ref: Record<string, unknown>
+  applied_value: unknown
+  money_effect: string | null
+  status: string
+  proposed_by: string
+  approved_by: string | null
+  proposed_at: string | Date
+}
+
+/**
+ * `applied_value` is JSONB; the payroll subjects store a scalar string ('210', the
+ * pot), and every existing writer passes a string through `JSON.stringify`. Normalise
+ * the scalar to its wire string here (INV-5) so the page renders one shape.
+ */
+function appliedValueString(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (value === null || value === undefined) return ''
+  return JSON.stringify(value)
+}
+
+/** The subject an override list is filtered on: the JSON string the preview uses, or `key:value`. */
+function parseListSubject(raw: string): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>
+    }
+  } catch {
+    // Not JSON — fall through to the compact `payslip_line:<id>` form below.
+  }
+  const colon = raw.indexOf(':')
+  if (colon > 0 && colon < raw.length - 1) {
+    return { [raw.slice(0, colon)]: raw.slice(colon + 1) }
+  }
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 422,
+    messageAr: 'موضوع التجاوز يجب أن يكون كائن JSON أو بصيغة مفتاح:قيمة',
+    messageEn: 'override list subject must be a JSON object string or key:value',
+    details: { subject: raw },
+  })
+}
+
+function mapOverrideListRow(row: OverrideListDbRow): PayrollOverrideRow {
+  return {
+    id: row.id,
+    subject_ref: row.subject_ref,
+    status: row.status as PayrollOverrideRow['status'],
+    proposed_by: row.proposed_by,
+    approved_by: row.approved_by,
+    applied_value: appliedValueString(row.applied_value),
+    money_effect: row.money_effect,
+  }
+}
 
 /** The line types the slip's totals treat as deductions (copied from `run/compute.ts`). */
 
@@ -466,6 +529,50 @@ function isSqlState(error: unknown, state: string): boolean {
 
 export function createPayrollOverrideService(): PayrollOverrideService {
   return {
+    /**
+     * `GET /overrides?subject=&status=` — PD-425's scoped list read: a line's
+     * overrides (the subject ref is the natural key) with status, proposer, approver,
+     * `applied_value` and `money_effect`. Scoped by the caller's legal entity (PD-191,
+     * CONVENTIONS §5) and SORTED IN MEMORY: `scoped()` appends its predicate at the end
+     * of the statement text, so an `ORDER BY` in the text would swallow it (FIX-04,
+     * FIX-10 / PD-420) — the statement is a bare WHERE and the sort runs in JS.
+     * An unknown query key is refused 422 by the contract's `strictObject` (PD-178).
+     */
+    async list(ctx: ScopeContext, query: OverrideListQuery): Promise<OverrideListResponse> {
+      const conditions: string[] = []
+      const values: unknown[] = []
+      if (query.subject !== undefined) {
+        const parsed = parseListSubject(query.subject)
+        values.push(JSON.stringify(parsed))
+        conditions.push(`subject_ref @> $${values.length}::jsonb`)
+      }
+      if (query.status !== undefined) {
+        values.push(query.status)
+        conditions.push(`status = $${values.length}`)
+      }
+      const scopedQuery = scoped(
+        {
+          text: `SELECT id, subject_ref, applied_value, money_effect::text AS money_effect,
+                        status, proposed_by, approved_by, proposed_at
+                   FROM "override"${conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''}`,
+          values,
+        },
+        ctx,
+        { legal_entity: 'legal_entity_id' },
+      )
+      const { rows } = await appPool().query<OverrideListDbRow>(scopedQuery.text, scopedQuery.values)
+      const ordered = [...rows].toSorted((left, right) => {
+        const at = new Date(right.proposed_at).getTime() - new Date(left.proposed_at).getTime()
+        if (at !== 0) return at
+        return left.id < right.id ? -1 : left.id > right.id ? 1 : 0
+      })
+      return {
+        rows: ordered.map(mapOverrideListRow),
+        total_row_count: ordered.length,
+        totals: {},
+      }
+    },
+
     /**
      * `GET /overrides/preview?subject=&applied_value=` — the money effect, computed and
      * returned BEFORE approval (spec §2.18). Writes nothing.

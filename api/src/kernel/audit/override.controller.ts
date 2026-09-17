@@ -4,11 +4,16 @@ import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagi
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 
 /**
- * `GET /api/overrides?subject=` (spec §4). Read-only listing over `"override"`
+ * `GET /api/overrides/audit?subject=` (spec §4). Read-only listing over `"override"`
  * (migration 0004). The propose/approve/reject/apply/void state machine lives
  * in the LANDED `OverrideService` (kernel/audit/index.ts) and is exercised
  * elsewhere (`audit-spine.spec.ts`); this controller only answers the list
  * shape the pagination gate requires — no P0 gate spec drives a write here.
+ *
+ * PD-425 (P5-FIX-18) moved this route to `/overrides/audit`: the payroll override
+ * surface (`money/payroll/payroll-override.controller.ts`) now owns `GET /overrides`
+ * — the scoped line list the P-4 strip reads under `payroll.override.read` — and two
+ * controllers cannot answer one method/path pair (the first registered wins).
  */
 type OverrideRow = {
   id: string
@@ -27,7 +32,7 @@ type OverrideRow = {
 @Controller('overrides')
 export class OverrideController {
   @RequirePermission('audit.override.read')
-  @Get()
+  @Get('audit')
   async list(@Query() query: Record<string, string>): Promise<ListResponse<OverrideRow>> {
     const { limit, offset } = pageOf(query)
     const subject = stringParam(query, 'subject')
