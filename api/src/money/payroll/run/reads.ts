@@ -129,14 +129,17 @@ export function createPayrollSlipReadService() {
     ): Promise<AssembledPayslipResponse> {
       const query = scoped(
         {
-          text: `SELECT * FROM payslip WHERE person_id = $1 AND period_ref = $2 ORDER BY employment_contract_id`,
+          // FIX-10 (PD-420): no ORDER BY inside a scoped text — sorted in memory below.
+          text: `SELECT * FROM payslip WHERE person_id = $1 AND period_ref = $2`,
           values: [personId, period],
         },
         ctx,
         { legal_entity: 'legal_entity_id' },
       )
       const { rows } = await appPool().query(query.text, query.values)
-      const slips = rows.map(mapSlip)
+      const slips = rows
+        .map(mapSlip)
+        .sort((a, b) => a.employment_contract_id.localeCompare(b.employment_contract_id))
       const primary = slips.find((slip) => slip.is_person_primary) ?? null
       const personLevelLines: PayslipLineWire[] = primary
         ? (await loadLines(ctx, primary.id)).filter((line) => PERSON_LEVEL_LINE_TYPES.has(line.line_type))

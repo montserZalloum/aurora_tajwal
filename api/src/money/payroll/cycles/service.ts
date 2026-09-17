@@ -651,14 +651,16 @@ export function createPayCycleService(): PayCycleService {
           if (!accountingPeriodId) {
             const periodQuery = scoped(
               {
-                text: `SELECT id FROM accounting_period WHERE year_month = $1 ORDER BY id LIMIT 1`,
+                // FIX-10 (PD-420): no ORDER BY / LIMIT inside a scoped text — the first
+                // id is picked in memory.
+                text: `SELECT id FROM accounting_period WHERE year_month = $1`,
                 values: [month],
               },
               ctx,
               { legal_entity: 'legal_entity_id' },
             )
             const { rows: periods } = await tx.query<{ id: string }>(periodQuery.text, periodQuery.values)
-            accountingPeriodId = periods[0]?.id ?? null
+            accountingPeriodId = periods.map((row) => row.id).sort()[0] ?? null
           }
           rows.push({
             year_month: month,
