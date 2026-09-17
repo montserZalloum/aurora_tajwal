@@ -156,6 +156,10 @@ function OverrideStrip({ line, locked }: { line: PayslipLineWire; locked?: boole
   const approve = useApproveOverride()
   const apply = useApplyOverride()
   const [voiding, setVoiding] = useState<PayrollOverrideRow | null>(null)
+  // BR-16: `apply` is a SENSITIVE action — the server refuses it `ReasonRequired` without
+  // a reason, so the strip asks for one before the button enables (the walk found the
+  // bare `{}` apply answered 422).
+  const [applyReason, setApplyReason] = useState('')
 
   const rows = (overridesQuery.data?.rows ?? []).filter(
     (row) => row.status === 'proposed' || row.status === 'approved' || row.status === 'applied',
@@ -212,14 +216,23 @@ function OverrideStrip({ line, locked }: { line: PayslipLineWire; locked?: boole
               </>
             )}
             {row.status === 'approved' && (
-              <Button
-                variant="primary"
-                className="!text-[10px]"
-                disabled={apply.isPending || locked}
-                onClick={() => apply.mutate({ id: row.id })}
-              >
-                تطبيق
-              </Button>
+              <>
+                <input
+                  aria-label="سبب التطبيق"
+                  className="text-[10px] border border-slate-200 rounded px-1.5 py-0.5 w-40"
+                  placeholder="سبب التطبيق (BR-16)…"
+                  value={applyReason}
+                  onChange={(e) => setApplyReason(e.target.value)}
+                />
+                <Button
+                  variant="primary"
+                  className="!text-[10px]"
+                  disabled={apply.isPending || locked || applyReason.trim() === ''}
+                  onClick={() => apply.mutate({ id: row.id, body: { reason: applyReason.trim() } })}
+                >
+                  تطبيق
+                </Button>
+              </>
             )}
           </div>
         </div>

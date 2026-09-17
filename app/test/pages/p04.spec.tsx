@@ -269,6 +269,10 @@ function serve(method: string, path: RegExp, reply: Reply) {
   routes.unshift({ method, path, reply })
 }
 
+function bodyOf(call: { init: RequestInit }): unknown {
+  return call.init.body ? JSON.parse(String(call.init.body)) : undefined
+}
+
 let fetchMock: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
@@ -682,6 +686,11 @@ describe('P-4 lists a line\'s overrides and acts on them (PD-425)', () => {
     await awaitAssembled()
 
     const button = await waitFor(() => screen.getByRole('button', { name: 'تطبيق' }), { timeout: 3000 })
+    // BR-16: apply is sensitive — the server answers ReasonRequired without a reason, so the
+    // button stays disabled until one is typed and the body carries it.
+    expect((button as HTMLButtonElement).disabled, 'no reason ⇒ disabled').toBe(true)
+    fireEvent.change(screen.getByLabelText('سبب التطبيق'), { target: { value: 'القسم يؤكد 210' } })
+    expect((button as HTMLButtonElement).disabled).toBe(false)
     fireEvent.click(button)
 
     await waitFor(() => {
@@ -691,6 +700,7 @@ describe('P-4 lists a line\'s overrides and acts on them (PD-425)', () => {
     })
     const call = callsTo('POST', /\/apply$/)[0]!
     expect(call.url).toContain(OVERRIDE_ID)
+    expect(bodyOf(call), 'the apply body carries the reason (BR-16)').toEqual({ reason: 'القسم يؤكد 210' })
     const key = (call.init.headers as Record<string, string>)['Idempotency-Key']
     expect(typeof key, 'the client mints an Idempotency-Key on the apply').toBe('string')
     expect(key.length).toBeGreaterThan(0)
@@ -724,6 +734,7 @@ describe('P-4 lists a line\'s overrides and acts on them (PD-425)', () => {
     await awaitAssembled()
 
     const button = await waitFor(() => screen.getByRole('button', { name: 'تطبيق' }), { timeout: 3000 })
+    fireEvent.change(screen.getByLabelText('سبب التطبيق'), { target: { value: 'تطبيق بعد الإقفال' } })
     fireEvent.click(button)
     await waitFor(() => {
       if (callsTo('POST', /\/apply$/).length === 0) throw new Error('apply never reached the server')
