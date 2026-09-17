@@ -545,6 +545,128 @@ const PHASE_4_MOVERS: readonly Mover[] = [
   personDayMover,
 ]
 
+/**
+ * Phase 5's movers (P5-T03, PD-378). Twelve payroll tables key on a person; ten take the
+ * ordinary `tableMover` because nothing on them is unique per person, and the money they
+ * carry is HISTORY that follows the man (a slip, a settlement, an instruction, an advance,
+ * a leave balance, a transfer, a suspense balance, a cycle participation, an EOS accrual).
+ *
+ * Two are keyed per PERSON-MONTH — `ss_assessment (person_id, year_month)` (BR-9c: ONE
+ * subscription per person) and `person_month_deduction (person_id, year_month, line_type)`
+ * (INV-20) — and a merge of two files that BOTH carry a row for one month would either
+ * violate the key or silently keep two subscriptions. Neither is a merge decision: those
+ * rows are the evidence of money already deducted, and reconciling them is a payroll
+ * correction (فروقات, spec §2.13), not a repoint. Both movers therefore REFUSE the merge
+ * on a colliding month (409 MergeConflict, the identifier precedent above) and repoint
+ * cleanly when no month collides. `pay_cycle_participation` is keyed per (cycle, contract)
+ * — the contract already moved with phase 1's mover, so its `person_id` simply follows.
+ */
+const PERSON_MONTH_COLLISION_SQL = (table: string, extra: string): string => `
+  SELECT m.year_month${extra ? `, m.${extra}` : ''}
+    FROM ${table} m
+    JOIN ${table} s
+      ON s.person_id = $2
+     AND s.year_month = m.year_month${extra ? ` AND s.${extra} = m.${extra}` : ''}
+   WHERE m.person_id = $1
+   ORDER BY 1
+`
+
+function personMonthConflicts(table: string, extra: string, what: string) {
+  return async (
+    mergedPersonId: string,
+    survivorPersonId: string,
+  ): Promise<MoverPreview['conflicts']> => {
+    const { rows } = await appPool().query<{ year_month: string }>(
+      PERSON_MONTH_COLLISION_SQL(table, extra),
+      [mergedPersonId, survivorPersonId],
+    )
+    if (rows.length === 0) return []
+    return [
+      {
+        reason:
+          `${what}: both files carry a row for the same month — a person has ONE ` +
+          '(BR-9c / INV-20); reconcile one side as فروقات, then merge',
+        sample: rows.slice(0, SAMPLE_LIMIT).map((row) => row.year_month),
+      },
+    ]
+  }
+}
+
+function personMonthMover(spec: {
+  entity: string
+  table: string
+  extra: string
+  what: string
+}): Mover {
+  const plain = tableMover({
+    entity: spec.entity,
+    table: spec.table,
+    personColumn: 'person_id',
+    conflicts: personMonthConflicts(spec.table, spec.extra, spec.what),
+  })
+  return {
+    ...plain,
+    async move(mergedPersonId, survivorPersonId, tx): Promise<number> {
+      const { rows } = await tx.query<{ year_month: string }>(
+        PERSON_MONTH_COLLISION_SQL(spec.table, spec.extra),
+        [mergedPersonId, survivorPersonId],
+      )
+      if (rows.length > 0) {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.MergeConflict,
+          status: 409,
+          messageAr:
+            'لا يمكن دمج الملفّين: الرجلان يحملان صفّ الشهر نفسه في ' +
+            `${spec.table} — للشخص اشتراك واحد؛ سوِّ أحدهما كفروقات ثم أعد الدمج`,
+          messageEn:
+            `these two files cannot be merged: both carry a ${spec.table} row for the same ` +
+            'month, and a person has ONE (BR-9c / INV-20). Reconcile one side as a settlement ' +
+            'component, then merge',
+          details: {
+            survivor: survivorPersonId,
+            merged: mergedPersonId,
+            constraint: spec.table === 'ss_assessment'
+              ? 'ss_assessment_person_month'
+              : 'person_month_deduction_one_per_person_month_type',
+            entries: rows.map((row) => row.year_month),
+          },
+        })
+      }
+      return plain.move(mergedPersonId, survivorPersonId, tx)
+    },
+  }
+}
+
+const PHASE_5_MOVERS: readonly Mover[] = [
+  tableMover({ entity: 'payslips', table: 'payslip', personColumn: 'person_id' }),
+  tableMover({ entity: 'settlements', table: 'settlement', personColumn: 'person_id' }),
+  tableMover({ entity: 'payment_instructions', table: 'payment_instruction', personColumn: 'person_id' }),
+  tableMover({ entity: 'suspense_balances', table: 'suspense_balance', personColumn: 'person_id' }),
+  tableMover({ entity: 'advances', table: 'advance', personColumn: 'person_id' }),
+  tableMover({ entity: 'leave_balances', table: 'leave_balance', personColumn: 'person_id' }),
+  tableMover({ entity: 'leave_requests', table: 'leave_request', personColumn: 'person_id' }),
+  tableMover({ entity: 'internal_transfers', table: 'internal_transfer', personColumn: 'person_id' }),
+  tableMover({ entity: 'eos_accruals', table: 'eos_accrual', personColumn: 'person_id' }),
+  tableMover({
+    entity: 'pay_cycle_participations',
+    table: 'pay_cycle_participation',
+    personColumn: 'person_id',
+    idExpression: "pay_cycle_id || ':' || employment_contract_id",
+  }),
+  personMonthMover({
+    entity: 'ss_assessments',
+    table: 'ss_assessment',
+    extra: '',
+    what: 'social-security assessment',
+  }),
+  personMonthMover({
+    entity: 'person_month_deductions',
+    table: 'person_month_deduction',
+    extra: 'line_type',
+    what: 'person-month deduction',
+  }),
+]
+
 class InMemoryMoverRegistry implements MoverRegistry {
   /** Keyed by table, which is what makes the second registration for one table a throw. */
   private readonly movers = new Map<string, Mover>()
@@ -589,6 +711,7 @@ for (const mover of PHASE_1_MOVERS) REGISTRY.register(mover)
 for (const mover of PHASE_2_MOVERS) REGISTRY.register(mover)
 for (const mover of PHASE_3_MOVERS) REGISTRY.register(mover)
 for (const mover of PHASE_4_MOVERS) REGISTRY.register(mover)
+for (const mover of PHASE_5_MOVERS) REGISTRY.register(mover)
 
 export function registry(): MoverRegistry {
   return REGISTRY
