@@ -448,10 +448,17 @@ export interface LeaveBalanceService {
 /** T08 — leave requests and their approval, tiers resolved at approval (§2.7). */
 export interface LeaveRequestService {
   create(input: CreateLeaveRequestInput, ctx: WriteContext): Promise<LeaveRequestResponse>
+  /**
+   * `POST /leave-requests/{id}/approve | reject | cancel`. `decision` defaults to 'approve'
+   * (the shape every red spec calls); the route passes its own. Approve applies the tier
+   * ladder of `input.condition_kind` per day (PD-372), caps at balance, and resolves
+   * `counts_toward_rest_week` from the (scope × type) parameter.
+   */
   decide(
     id: string,
     input: DecideLeaveRequestInput,
     ctx: WriteContext,
+    decision?: 'approve' | 'reject' | 'cancel',
   ): Promise<LeaveRequestApproveResponse>
 }
 
