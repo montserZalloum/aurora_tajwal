@@ -23,6 +23,11 @@ import type { CorpusUnit } from './harness.js'
  * itself (`secondsByDay` in `loadInputs`) is untouched, so the phase-4 classification
  * still reads the fixture's own seconds. The original unit is used for the diff/report.
  *
+ * AMCO NO LONGER NEEDS THIS: `loadInputs` now derives a no-pattern unit's cover from its
+ * own grid (`legalCoverHoursFor` — AMCO's modal 8 h day), so `07/amco-housekeeping` loads
+ * through `loadInputs` directly. The other July units (whose `hours_per_day` is a monthly
+ * figure) keep `withLegalCoverHours`.
+ *
  * This is a fixture defect: the burn-down (T27) decides whether to fix the extractor.
  */
 const LEGAL_COVER_HOURS = [8, 12, 16] as const
@@ -47,6 +52,16 @@ function modalGridHours(hoursByDay: Record<string, number>, fallback: number): n
 
 function snapUp(hours: number): number {
   return LEGAL_COVER_HOURS.find((legal) => legal >= hours) ?? 16
+}
+
+/**
+ * PD-408 ruling 5: the cover length for a grid — the declared per-day length when it is a
+ * seeded shift type, else the modal positive grid cell snapped UP to a legal shift. A
+ * no-pattern unit (AMCO) has no declared per-day length, so this is its grid's modal day.
+ */
+export function legalCoverHoursFor(hoursByDay: Record<string, number>, declared?: number): number {
+  if (declared !== undefined && (LEGAL_COVER_HOURS as readonly number[]).includes(declared)) return declared
+  return snapUp(modalGridHours(hoursByDay, 8))
 }
 
 /** A copy of the unit with a legal per-day cover length for every employee. */

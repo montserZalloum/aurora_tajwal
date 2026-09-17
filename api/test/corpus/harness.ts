@@ -12,6 +12,7 @@ import {
 } from '@tajwal/contracts'
 import { createPayrollOverrideService, createPayrollRunService } from '../../src/money/payroll/index.js'
 import { createSettlementService } from '../../src/money/disbursement/index.js'
+import { DEDUCTION_LINE_TYPES } from '../../src/money/payroll/slip-totals.js'
 import { payModelTemplateId, templateId } from '../../db/seed/templates.js'
 import * as derivations from './derivations.js'
 import type { WriteContext } from '../../src/platform/db/repository.js'
@@ -21,6 +22,9 @@ import {
   resetPayrollSettingsFixture,
   seedAdvanceFixture,
   seedContractAllowanceFixture,
+  seedLeaveBalanceFixture,
+  seedLeaveRequestFixture,
+  seedLeaveTypesFixture,
   seedPayCycleFixture,
   seedPayrollRuleLayer,
   seedPayrollMonthFixture,
@@ -29,7 +33,8 @@ import {
   type PayrollRuleLayer,
 } from '../fixtures/p5/index.js'
 import { ownerPool } from '../setup.js'
-import { columnMeasure, corpusProfileFor } from './profiles.js'
+import { legalCoverHoursFor } from './cover-hours.js'
+import { columnLineTypes, columnMeasure, corpusProfileFor } from './profiles.js'
 
 /**
  * `api/test/corpus/harness.ts` — spec §6.2's load → seed → configure → overrides →
@@ -532,11 +537,93 @@ function isPositiveMoney(value: string): boolean {
   return !dec.isNegative() && !dec.isZero()
 }
 
+/**
+ * PD-408 ruling 2: the file's leave columns, by workbook convention — BF/BG are SICK
+ * (hours/pay), BH/BI are ANNUAL (hours/pay). The engine's one `leave_pay` line_type
+ * cannot carry the type, so this is how a column of an unseeded type reads 0.
+ */
+function leaveColumnKind(column: string): 'sick' | 'annual' | null {
+  if (column === 'BF' || column === 'BG') return 'sick'
+  if (column === 'BH' || column === 'BI') return 'annual'
+  return null
+}
+
+/** A file advance's person key: a string, or the inner `person_key` of an employee object. */
+function advancePersonKey(raw: unknown): string | null {
+  if (typeof raw === 'string') return raw
+  if (raw !== null && typeof raw === 'object') {
+    const inner = (raw as Record<string, unknown>)['person_key']
+    if (typeof inner === 'string') return inner
+  }
+  return null
+}
+
 /** The month a profile's `period` names: `2026-05` OR a cycle window `2026-04-13..2026-05-17` → `2026-04`. */
 function periodMonthOf(period: string): string {
   const match = /^(\d{4}-\d{2})/.exec(period)
   if (!match) throw new Error(`loadInputs: cannot read a year-month from profile.period ${period}`)
   return match[1]!
+}
+
+/** A leave ledger's placement: a contiguous request range and the hours actually placed. */
+type LeavePlacement = { from: string; to: string; days: number; placedHours: number }
+
+/**
+ * PD-408 ruling 2: where one ledger's hours land. When the ledger carries its own
+ * `hours_by_day` those days are used (walked in calendar order; a gap ends the placement).
+ * Otherwise the request starts at the first pattern WORK day the employee's grid leaves
+ * empty and consumes the pattern's hours for each subsequent pattern work day until the
+ * ledger is exhausted. A pattern with too few eligible days places what it can.
+ */
+function leavePlacement(
+  ledger: Record<string, unknown>,
+  employee: CorpusEmployee | undefined,
+  pattern: CorpusRosterPattern | undefined,
+  period: string,
+  coverHours: number,
+): LeavePlacement | null {
+  const hours = Number(ledger['hours'] ?? 0)
+  const ledgerGrid = ledger['hours_by_day'] as Record<string, number> | undefined
+  if (ledgerGrid && Object.keys(ledgerGrid).length > 0) {
+    const ledgerDays = Object.keys(ledgerGrid)
+      .map(Number)
+      .toSorted((a, b) => a - b)
+    const first = ledgerDays[0]!
+    let last = first
+    let placed = 0
+    let days = 0
+    for (const day of ledgerDays) {
+      if (day !== last && day !== last + 1) break
+      placed += (ledgerGrid[String(day)] ?? 0) / 3600
+      last = day
+      days += 1
+    }
+    return { from: `${period}-${pad2(first)}`, to: `${period}-${pad2(last)}`, days, placedHours: placed }
+  }
+  const patternHours = pattern?.hours_by_day ?? {}
+  const workDays = Object.keys(patternHours)
+    .map(Number)
+    .toSorted((a, b) => a - b)
+  const grid = employee?.hours_by_day ?? {}
+  const firstEmpty = workDays.find((day) => !(day in grid) && (patternHours[String(day)] ?? 0) > 0)
+  if (firstEmpty === undefined || coverHours <= 0) return null
+  // The engine's leave calculator counts the ROSTER seconds of every pattern work day in
+  // the request range — the cover's hours, not the pattern's nominal day — so the ledger
+  // is consumed at `coverHours` per eligible day.
+  let remaining = hours
+  let last = firstEmpty
+  let placed = 0
+  let days = 0
+  for (const day of workDays) {
+    if (day < firstEmpty) continue
+    if ((patternHours[String(day)] ?? 0) <= 0) continue
+    remaining -= coverHours
+    placed += coverHours
+    last = day
+    days += 1
+    if (remaining <= 1e-9) break
+  }
+  return { from: `${period}-${pad2(firstEmpty)}`, to: `${period}-${pad2(last)}`, days, placedHours: placed }
 }
 
 /**
@@ -611,7 +698,9 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
         payRateKind: (employee.pay_rate_kind ?? 'monthly') as PayRateKind,
         payRate: employee.pay_rate ?? '0.0000',
         nameAr: employee.person_key,
-        hoursPerDay: employee.hours_per_day ?? 8,
+        // PD-408 ruling 5: a no-pattern unit's cover is its own grid's modal day (AMCO's
+        // 8 h); a patterned unit keeps its declared per-day length.
+        hoursPerDay: legalCoverHoursFor(employee.hours_by_day, employee.hours_per_day),
         // The grid decides what is worked; the pattern only supplies the REST days and PH
         // block (PD-401 item 3). `workedDays: []` stops the fixture inventing records on
         // the pattern's own work days.
@@ -683,12 +772,27 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
         if (typeof holiday === 'string') holidayDates.add(holiday)
         else if (typeof holiday === 'number') holidayDates.add(`${period}-${pad2(holiday)}`)
       }
+      // PD-408 ruling 5: a day's attendance seconds are the SUM of the employee's three
+      // grids (`hours_by_day` + `overtime_by_day` + `holiday_by_day`). The May units carry
+      // only `hours_by_day` (the other two are absent), so this is the AMCO shape: a 10 h
+      // Friday is 36000 s and phase 4 splits it (rest/OT) against the cover.
       const secondsByDay: Record<number, number> = {}
-      for (const [day, seconds] of Object.entries(employee.hours_by_day ?? {})) {
-        secondsByDay[Number(day)] = seconds
+      const addGrid = (grid: Record<string, number> | undefined): void => {
+        for (const [day, seconds] of Object.entries(grid ?? {})) {
+          const key = Number(day)
+          secondsByDay[key] = (secondsByDay[key] ?? 0) + seconds
+        }
       }
+      addGrid(employee.hours_by_day)
+      addGrid((employee as { overtime_by_day?: Record<string, number> }).overtime_by_day)
+      addGrid((employee as { holiday_by_day?: Record<string, number> }).holiday_by_day)
+      // PD-408 ruling 5: a unit with NO roster pattern (AMCO) carries its rest weekdays on
+      // the employee (`rest_weekdays`); a patterned unit keeps the pattern's `rest_days`
+      // (the cover's rest weekdays stay empty so the grid alone decides presence).
+      const restWeekdays = pattern ? [] : (employee.rest_weekdays ?? [])
       const month = await seedOne({
         ...seedBase,
+        restWeekdays,
         period,
         secondsByDay,
         ...(restDates.length > 0 ? { restDates } : {}),
@@ -708,10 +812,22 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
   // Advances: each file row matched to a person becomes a disbursed advance with ONE
   // instalment due the unit's month (PD-401 item 3).
   let advanceSeq = 0
-  for (const advance of (unit.inputs.advances ?? []) as Array<{ person_key: string; amount: string | number }>) {
-    const month = months[advance.person_key]
+  for (const advance of (unit.inputs.advances ?? []) as Array<{ person_key: unknown; amount?: string | number }>) {
+    // A fixture whose `person_key` is the WHOLE employee object (the July extractors'
+    // shape) still resolves by its own inner `person_key`.
+    const personKey = advancePersonKey(advance.person_key)
+    // PD-408 ruling 6 (PD-402): an advance whose workbook amount is a FORMULA is not an
+    // input — the extractor omits `amount`. Skip it WITHOUT throwing (the old path seeded
+    // `String(undefined)` and every row errored); its BL/BM cells are expected deltas.
+    if (advance.amount === undefined || advance.amount === null || advance.amount === '') {
+      seedNotes.push(
+        `advance for ${personKey ?? 'null'}: amount is a formula in the source — not seeded (spec §6.3 rule 1)`,
+      )
+      continue
+    }
+    const month = personKey === null ? undefined : months[personKey]
     if (!month) {
-      seedNotes.push(`advance for ${advance.person_key}: person not seeded`)
+      seedNotes.push(`advance for ${personKey ?? 'null'}: person not seeded`)
       continue
     }
     advanceSeq += 1
@@ -726,7 +842,71 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
         installments: [{ sequence: 1, duePeriod: period, amount: String(advance.amount) }],
       })
     } catch (error) {
-      seedNotes.push(`advance ${advanceSeq} (${advance.person_key}): ${String(error)}`)
+      seedNotes.push(`advance ${advanceSeq} (${personKey ?? 'null'}): ${String(error)}`)
+    }
+  }
+
+  // PD-408 ruling 2: `leave_ledgers[]` rows that carry HOURS become ONE approved leave
+  // request each (PD-401's declared limitation, retired). A ledger is placed over the
+  // person's pattern work days that carry no grid hours, in calendar order from the first
+  // such day, until its hours are consumed at the pattern's hours for that day; a ledger
+  // with its own `hours_by_day` (phosphate) uses those days first. A ledger that cannot be
+  // placed in full is placed as far as it goes and NOTED. A zero-hour ledger (tadamon's
+  // whole list, golden's formula-only rows with no `hours`) is not a request.
+  const leaveTypesWithHours = (leaveLedgers as Array<Record<string, unknown>>).some((ledger) => {
+    const hours = Number(ledger['hours'] ?? 0)
+    return Number.isFinite(hours) && hours > 0
+  })
+  if (leaveTypesWithHours) {
+    const leaveTypeIds = await seedLeaveTypesFixture()
+    let leaveSeq = 0
+    for (const ledger of leaveLedgers as Array<Record<string, unknown>>) {
+      const hours = Number(ledger['hours'] ?? 0)
+      if (!Number.isFinite(hours) || hours <= 0) continue
+      const personKey = String(ledger['person_key'])
+      const leaveType = String(ledger['leave_type'] ?? '')
+      const month = months[personKey]
+      const typeId = leaveTypeIds[leaveType.toUpperCase()]
+      if (!month || typeId === undefined) {
+        seedNotes.push(`leave ledger for ${personKey}: person or leave type ${leaveType} not resolvable`)
+        continue
+      }
+      const employee = unit.inputs.employees.find((candidate) => candidate.person_key === personKey)
+      const pattern = employee?.pattern_code ? patternsByCode.get(employee.pattern_code) : undefined
+      const coverHours = legalCoverHoursFor(employee?.hours_by_day ?? {}, employee?.hours_per_day)
+      const placement = leavePlacement(ledger, employee, pattern, period, coverHours)
+      if (placement === null) {
+        seedNotes.push(
+          `leave ledger for ${personKey} (${leaveType} ${hours}h): no pattern work day with an empty grid cell — not placed`,
+        )
+        continue
+      }
+      if (placement.placedHours < hours) {
+        seedNotes.push(
+          `leave ledger for ${personKey} (${leaveType}): placed ${placement.placedHours}h of ${hours}h (fewer eligible days than the hours need)`,
+        )
+      }
+      leaveSeq += 1
+      try {
+        await seedLeaveBalanceFixture({
+          personId: month.person.id,
+          leaveTypeId: typeId,
+          asOf: `${period}-01`,
+          openingDays: '0',
+          anchor: `${period.slice(0, 4)}-01-01`,
+        })
+        await seedLeaveRequestFixture({
+          personId: month.person.id,
+          contractId: month.contract.id,
+          leaveTypeId: typeId,
+          from: placement.from,
+          to: placement.to,
+          days: String(placement.days),
+          status: 'approved',
+        })
+      } catch (error) {
+        seedNotes.push(`leave request ${leaveSeq} (${personKey}): ${String(error)}`)
+      }
     }
   }
 
@@ -979,13 +1159,27 @@ export async function collectRunLines(
   const lines: CorpusRunLine[] = []
   const notes: string[] = []
   const notedNoSlip = new Set<string>()
+  // PD-408 ruling 2: the file's four leave columns split SICK (BF hours / BG pay) from
+  // ANNUAL (BH hours / BI pay). The engine's `leave_pay` line_type does NOT carry the
+  // leave type, so a column whose type the unit seeded NO ledger for must read 0 (the
+  // file's own zero), never the other type's line. (A unit that seeds BOTH types cannot
+  // split them — reported as a remaining limitation.)
+  const seededLeaveTypes = new Set(
+    (context.leaveLedgers as Array<Record<string, unknown>>)
+      .filter((ledger) => Number(ledger['hours'] ?? 0) > 0)
+      .map((ledger) => String(ledger['leave_type'] ?? '').toLowerCase()),
+  )
   for (const key of Object.keys(unit.expected.cells)) {
     const split = key.lastIndexOf(':')
     const personKey = key.slice(0, split)
     const column = key.slice(split + 1)
     const mapped = unit.profile.column_map[column]
     const lineType = typeof mapped === 'string' ? mapped : null
-    if (lineType === null) continue
+    // PD-408 ruling 3: `COLUMN_LINES` is consulted BEFORE the unit's `column_map` — a
+    // column may be the Σ of several line types (an empty list means it is no line).
+    const columnLines = columnLineTypes(unit.ref, column)
+    if (columnLines === undefined && lineType === null) continue
+    if (columnLines !== undefined && columnLines.length === 0) continue
 
     const measure = columnMeasure(unit.ref, column)
     const month = context.months[personKey]
@@ -1002,8 +1196,22 @@ export async function collectRunLines(
       }
       continue
     }
+    const leaveKind = leaveColumnKind(column)
+    if (lineType === 'leave_pay' && leaveKind !== null && !seededLeaveTypes.has(leaveKind)) {
+      lines.push({ person_key: personKey, column_code: column, exact_amount: '0', measure })
+      continue
+    }
     let amount: string
-    if (lineType === 'net_payable') {
+    if (columnLines !== undefined) {
+      let total = new Dec(0)
+      for (const listed of columnLines) {
+        total =
+          measure === 'hours'
+            ? total.add(new Dec(secondsByKey.get(`${month.person.id}|${listed}`) ?? '0').div(3600))
+            : total.add(new Dec(sumByKey.get(`${month.person.id}|${listed}`) ?? '0'))
+      }
+      amount = total.toString()
+    } else if (lineType === 'net_payable') {
       amount = netByPerson.get(month.person.id) ?? '0'
     } else if (lineType === 'gross' || lineType === 'net') {
       const totals = slipTotalsByPerson.get(month.person.id)
@@ -1193,6 +1401,10 @@ export type CellDifference = {
   delta: string
   bucket: DiffBucket
   matched_row?: number
+  /** PD-408 ruling 1: the column codes whose bucketed deltas explain this total row. */
+  explained_by?: string[]
+  /** PD-408 ruling 1: the unexplained residual beside the explained part. */
+  residual?: string
 }
 
 export type DiffResult = { unit: string; run_id: string; differences: CellDifference[] }
@@ -1238,6 +1450,12 @@ function bucketFor(
   )
   if (delta) return { bucket: 'b', matched_row: delta.row }
 
+  // PD-408 ruling 6: a formula-amount advance's BL/BM cells are expected deltas (the
+  // amount is not an input, PD-402) — they bucket (b) against the derivation's row 11.
+  if (derivations.formulaAdvanceCells(unit).has(`${personKey}:${columnCode}`)) {
+    return { bucket: 'b', matched_row: 11 }
+  }
+
   const accepted = unit.profile.accepted_differences.some((entry) => {
     if (!isRecord(entry)) return false
     return entry.person_key === personKey && entry.column === columnCode
@@ -1254,6 +1472,8 @@ function bucketFor(
  */
 /** The line_type a column maps to; a column that is not a line (`{line_type: null}`) or an unmapped one is `'unknown'`. */
 export function lineTypeOfColumn(unit: CorpusUnit, columnCode: string): string {
+  const listed = columnLineTypes(unit.ref, columnCode)
+  if (listed !== undefined) return listed[0] ?? 'unknown'
   const mapped = unit.profile.column_map[columnCode]
   if (typeof mapped === 'string') return mapped
   return 'unknown'
@@ -1295,7 +1515,59 @@ export function diffUnit(unit: CorpusUnit, run: CorpusRun): DiffResult {
       ...(matched_row === undefined ? {} : { matched_row }),
     })
   }
+  // PD-408 ruling 1: attribute a `gross`/`net`/`net_payable` total to the SAME person's
+  // already-bucketed component rows whose signed Σ equals its delta.
+  attributeTotals(differences)
   return { unit: unit.ref, run_id: run.runId, differences }
+}
+
+/** The slip/settlement totals PD-408 ruling 1 attributes; never components themselves. */
+const TOTAL_LINE_TYPES: ReadonlySet<string> = new Set(['gross', 'net', 'net_payable'])
+
+/**
+ * PD-408 ruling 1. For every `gross`/`net`/`net_payable` row still in bucket (d), sum the
+ * person's ALREADY-BUCKETED (a)/(b)/(c) component rows — earning rows as `+delta`,
+ * deduction rows as `−delta` (a gross total reads earnings only; a net/net_payable reads
+ * both). A residual within the total's own cut (0.01 for the 2-dp `net_payable`, the
+ * per-line 4-dp truncation budget for `gross`/`net`) buckets the total WITH them, as (b),
+ * naming the explaining columns; an unexplained residual is kept beside the sum.
+ */
+function attributeTotals(differences: CellDifference[]): void {
+  const byPerson = new Map<string, CellDifference[]>()
+  for (const difference of differences) {
+    const list = byPerson.get(difference.person_key) ?? []
+    list.push(difference)
+    byPerson.set(difference.person_key, list)
+  }
+  for (const rows of byPerson.values()) {
+    const components = rows.filter(
+      (row) => !TOTAL_LINE_TYPES.has(row.line_type) && row.measure === 'money' && row.bucket !== 'd',
+    )
+    if (components.length === 0) continue
+    for (const total of rows) {
+      if (total.bucket !== 'd' || !TOTAL_LINE_TYPES.has(total.line_type)) continue
+      const relevant =
+        total.line_type === 'gross'
+          ? components.filter((row) => !DEDUCTION_LINE_TYPES.has(row.line_type))
+          : components
+      if (relevant.length === 0) continue
+      let sum = new Dec(0)
+      for (const row of relevant) {
+        const delta = new Dec(row.delta)
+        sum = sum.add(DEDUCTION_LINE_TYPES.has(row.line_type) ? delta.neg() : delta)
+      }
+      const residual = new Dec(total.delta).sub(sum)
+      const tolerance =
+        total.line_type === 'net_payable'
+          ? new Dec('0.01')
+          : new Dec('0.0001').mul(relevant.length + 1)
+      total.residual = residual.toString()
+      if (residual.abs().lte(tolerance)) {
+        total.bucket = 'b'
+        total.explained_by = relevant.map((row) => row.column_code)
+      }
+    }
+  }
 }
 
 export function bucketCounts(diff: DiffResult): Record<DiffBucket, number> {
@@ -1359,7 +1631,16 @@ export function reportUnit(unit: CorpusUnit, diff: DiffResult, extras: ReportExt
   lines.push('## (b) figures derived')
   lines.push('')
   if (expectedRows.length === 0) lines.push('none')
-  else for (const item of expectedRows) lines.push(`- row ${item.matched_row}: ${item.person_key} ${item.column_code} → ${item.delta}`)
+  else
+    for (const item of expectedRows) {
+      if (item.explained_by) {
+        lines.push(
+          `- ${item.person_key} ${item.column_code} → ${item.delta} (explained by ${item.explained_by.join(', ')}; residual ${item.residual ?? '0'})`,
+        )
+      } else {
+        lines.push(`- row ${item.matched_row}: ${item.person_key} ${item.column_code} → ${item.delta}`)
+      }
+    }
   lines.push('')
   const accepted = diff.differences.filter((difference) => difference.bucket === 'c')
   lines.push('## (c) accepted differences')
@@ -1448,6 +1729,11 @@ export function deriveRow10Gas(_unit: CorpusUnit): DerivedDelta {
   return derivations.deriveRow10Gas(_unit)
 }
 
+/** Row 11 — Tadamon's formula-amount advances (PD-408 ruling 6; PD-402). */
+export function deriveRow11TadamonAdvances(unit: CorpusUnit): derivations.DerivedRow {
+  return derivations.deriveRow11TadamonAdvances(unit)
+}
+
 /** The name → derive-function table `expected-deltas-derived.spec.ts` checks. */
 export const DERIVE_FUNCTIONS = {
   deriveRow2Golden,
@@ -1455,4 +1741,5 @@ export const DERIVE_FUNCTIONS = {
   deriveRow6Phosphate,
   deriveRow7Coverage,
   deriveRow10Gas,
+  deriveRow11TadamonAdvances,
 } as const

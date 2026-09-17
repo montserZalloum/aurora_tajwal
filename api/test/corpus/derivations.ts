@@ -319,3 +319,40 @@ export function deriveRow10Gas(unit: CorpusUnit): DerivedRow {
     note: 'premium denominator: file ÷248 vs system ÷المطلوب (GAS1 156 / GAS2 144); INV-16 forbids the observed inversion, so every shifts premium cell differs by design',
   }
 }
+
+/* ──────────────────────────────────────────────── row 11 · Tadamon advances */
+
+/**
+ * Row 11 — Tadamon's formula-amount advances. A workbook advance whose July amount is a
+ * FORMULA is not an input (PD-402; spec §6.3 rule 1): the extractor drops it and omits
+ * `amount`, so the harness seeds none and the system's `advance_repayment` is 0 while the
+ * file's BL/BM cells carry the workbook's figure. The cells below are the expected
+ * deltas, bucketed (b) against this row.
+ */
+export function formulaAdvanceCells(unit: CorpusUnit): Set<string> {
+  const cells = new Set<string>()
+  if (unit.ref !== '07/tadamon') return cells
+  for (const advance of (unit.inputs.advances ?? []) as Array<Record<string, unknown>>) {
+    const amount = advance['amount']
+    if (amount !== undefined && amount !== null && amount !== '') continue
+    const personKey = String(advance['person_key'] ?? '')
+    if (personKey === '') continue
+    cells.add(`${personKey}:BL`)
+    cells.add(`${personKey}:BM`)
+  }
+  return cells
+}
+
+/** Row 11 as a `DerivedRow` (the report / derived-delta surface). */
+export function deriveRow11TadamonAdvances(unit: CorpusUnit): DerivedRow {
+  const per_row: DerivedPerRow[] = [...formulaAdvanceCells(unit)].map((key) => ({
+    person_key: key.slice(0, key.lastIndexOf(':')),
+    figure: '0',
+  }))
+  return {
+    row: 11,
+    amount: null,
+    per_row,
+    note: `advance amount is a formula in the source — spec §6.3 rule 1; ${per_row.length} BL/BM cells bucket (b)`,
+  }
+}

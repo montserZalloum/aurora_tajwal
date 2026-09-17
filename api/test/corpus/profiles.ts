@@ -209,12 +209,28 @@ const RAW_PROFILES: Record<UnitRef, RawProfile> = {
   },
 
   // §6.5: monthly; monthly proration (slots = rest days); PH 25–30; SS >15 full salary.
+  // PD-408 ruling 2: the Sick ledger's four rows are ÷3-identity requests; the site's
+  // `leave_policy` carries the one-third tier so `pay.calculator.ts` prices them ÷3.
   '05/maint': {
     floor: {
       pay_model: { denominator_hours_per_day: 8 },
       rest_proration: { weighting: 'monthly' },
       holiday_allowance: { source: 'roster_hours_of_day' },
       allowance_proration: { denominator: 'pattern_days', numerator: 'worked_days' },
+      leave_policy: {
+        sick_tiers: [
+          {
+            sequence: 1,
+            from_day: 1,
+            to_day: null,
+            // The template schema caps a percentage at 4 dp, so the file's exact ÷3
+            // (33.3333…%) is approximated; the residual is reported, never hidden.
+            pay_percentage: '33.3333',
+            condition_kind: 'none',
+            evidence_required: false,
+          },
+        ],
+      },
       ss_policy: {
         mode: 'distinct_days_only',
         day_threshold: 15,
@@ -248,6 +264,10 @@ const RAW_PROFILES: Record<UnitRef, RawProfile> = {
     floor: {
       rest_proration: { weighting: 'none' },
       holiday_allowance: { source: 'none' },
+      // The file's all-hours flat rate pays a worked rest day at the SAME rate as a
+      // basic hour (its AV column), not the statutory 1.5×; the seed's default rule
+      // resolves 1.5, so the site overrides it to 1.
+      rest_day_multiplier: { multiplier: '1.0000' },
       ss_policy: {
         mode: 'distinct_days_only',
         day_threshold: 16,
@@ -317,10 +337,27 @@ const RAW_PROFILES: Record<UnitRef, RawProfile> = {
   // §6.5: all_or_prorate T 260 / TT 310; no rest; sick 50 % tier 1; annual dropped
   // (row 5); SS ≥14 / ≥8 manual pot. The AU column is empty, so every subject is
   // شهري and the cohort rule targets that attendance type.
+  // PD-408 ruling 2: the site's sick tier 1 is 50 % (spec §6.5, spec.md:805).
   '07/tadamon': {
     floor: {
-      rest_proration: { weighting: 'none' },
+      // §6.5 «no rest». `weighting: 'none'` still computes a roster gap and raises
+      // `roster_exceeds_nominal` (the pattern's 10 h day × 31 = 310 h > the 248 h
+      // nominal), which HALTS every slip; `enabled: false` is the site's actual «no
+      // rest» and lets the all_or_prorate model, SS and advances price (PD-408 note).
+      rest_proration: { enabled: false },
       holiday_allowance: { source: 'none' },
+      leave_policy: {
+        sick_tiers: [
+          {
+            sequence: 1,
+            from_day: 1,
+            to_day: null,
+            pay_percentage: '50.00',
+            condition_kind: 'medical_committee',
+            evidence_required: false,
+          },
+        ],
+      },
       ss_policy: { day_threshold: 14, threshold_operator: 'gte', pot_source: 'registered_wage' },
     },
     cohorts: [
@@ -358,15 +395,20 @@ const RAW_PROFILES: Record<UnitRef, RawProfile> = {
  * instead of `Σ exact_amount`.
  */
 export const COLUMN_MEASURES: Record<UnitRef, Record<string, 'hours'>> = {
-  '05/maint': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours' },
-  '05/gas': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours' },
-  '05/golden': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours' },
-  '05/cementra-main': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours' },
-  '05/cementra-other': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours' },
-  '07/cementra': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours' },
-  '07/jpmc-shadeeh': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours' },
-  '07/phosphate': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours' },
-  '07/tadamon': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours' },
+  // `BF`/`BH` are the file's SICK HOURS and ANNUAL HOURS (the pay columns BG/BI are
+  // money): the engine's `leave_pay` line carries `quantity_seconds` beside its amount,
+  // so the hour columns read the quantity — the harness's own leave-pay analogue of the
+  // half-day grid. `BI` maps to `gross` on golden/phosphate/tadamon (the extractor folded
+  // the annual pay there), so only BF/BH are hours on those.
+  '05/maint': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours', BF: 'hours', BH: 'hours' },
+  '05/gas': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours', BF: 'hours', BH: 'hours' },
+  '05/golden': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours', BF: 'hours', BH: 'hours' },
+  '05/cementra-main': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours', BF: 'hours', BH: 'hours' },
+  '05/cementra-other': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours', BF: 'hours', BH: 'hours' },
+  '07/cementra': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours', BF: 'hours', BH: 'hours' },
+  '07/jpmc-shadeeh': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours', BF: 'hours', BH: 'hours' },
+  '07/phosphate': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours', BF: 'hours', BH: 'hours' },
+  '07/tadamon': { AM: 'hours', AN: 'hours', AO: 'hours', AP: 'hours', AQ: 'hours', BF: 'hours', BH: 'hours' },
   // The three units with no half-day grid: every column they carry is money (or, for
   // the two classification units, not a payslip_line at all).
   '05/shutdown': {},
@@ -380,6 +422,32 @@ export function columnMeasure(ref: string, column: string): 'money' | 'hours' {
     ? 'hours'
     : 'money'
 }
+
+/**
+ * PD-408 ruling 3: a column may carry SEVERAL line types. `collectRunLines` consults this
+ * table BEFORE the unit's `column_map`: a listed column is the Σ of its line types'
+ * amounts (or `quantity_seconds ÷ 3600` when `COLUMN_MEASURES` names it hours). An EMPTY
+ * list means the column is not a payslip line at all (a deleted/scratch column the unit's
+ * `column_map` still points at a line type).
+ *
+ *  · `07/cementra` `AV` — the file's all-hours flat-rate column: it pays basic AND
+ *    overtime AND rest-day hours at one rate. The cohort's `ot_rule` is `same_rate`
+ *    (like `05/cementra-other`), so a worked rest day is its own `rest_day_work` line
+ *    (PD-407's fold only fires where NO multiplier resolves), and the column is
+ *    `basic + overtime + rest_day_work`.
+ *  · `05/cementra-other` `AV`/`AZ` — the same all-hours flat rate (the «بدل إضافي» column
+ *    is deleted, its file cells zero); `AZ` is therefore not a line.
+ */
+export const COLUMN_LINES: Partial<Record<UnitRef, Record<string, readonly string[]>>> = {
+  '05/cementra-other': { AV: ['basic', 'overtime', 'rest_day_work'], AZ: [] },
+  '07/cementra': { AV: ['basic', 'overtime', 'rest_day_work'] },
+}
+
+/** The line types a column carries when `COLUMN_LINES` names it; `undefined` otherwise. */
+export function columnLineTypes(ref: string, column: string): readonly string[] | undefined {
+  return (COLUMN_LINES as Record<string, Record<string, readonly string[]>>)[ref]?.[column]
+}
+
 
 /** The code a cohort's `pay_model` names, validated against the closed set. */
 function payModelCodeOf(code: string, unit: UnitRef): PayModelCode {
