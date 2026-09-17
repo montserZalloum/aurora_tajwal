@@ -54,7 +54,7 @@ export function createPayrollEvaluator(): PayrollEvaluator {
       const rest = entitledRational(input)
       const restHours = rest.numerator.div(rest.denominator).div(3600)
       const holidayHours = holidayAllowanceSeconds(input).div(3600)
-      const basicHours = new Dec(input.basicSeconds).div(3600)
+      let basicHours = new Dec(input.basicSeconds).div(3600)
 
       if (input.fingerprintExempt) {
         const built = toPayslipLines([
@@ -93,9 +93,13 @@ export function createPayrollEvaluator(): PayrollEvaluator {
         }
       }
 
-      const pricer = payModelPricerFor(input.templateCode)
-      const priced: EvaluatedLine[] = [...pricer.price(input), ...buildPremiumLines(input)]
+      // PD-407 (P5-FIX-06): worked holiday/rest hours no rule prices as a premium are
+      // BASIC hours — the day's kind stays phase 4's, the hours are never silently unpaid.
+      const { input: folded, steps: foldSteps } = foldUnpricedWork(input)
+      const pricer = payModelPricerFor(folded.templateCode)
+      const priced: EvaluatedLine[] = [...pricer.price(folded), ...buildPremiumLines(folded)]
       const built = toPayslipLines(priced)
+      basicHours = new Dec(folded.basicSeconds).div(3600)
       const basicLine = built.find((entry) => entry.lineType === 'basic')
       const basicAmount = basicLine?.amount ?? '0.0000'
 
@@ -126,6 +130,7 @@ export function createPayrollEvaluator(): PayrollEvaluator {
           value: stated4(basicHours),
           from: 'day_classification rollup (phase 4)',
         },
+        ...foldSteps,
         {
           kind: 'input',
           label: 'rest_entitlement',
@@ -159,7 +164,7 @@ export function createPayrollEvaluator(): PayrollEvaluator {
         {
           kind: 'formula',
           label: 'formula',
-          expr: formulaExpr(input, salary, basicHours, restHours, holidayHours),
+          expr: formulaExpr(folded, salary, basicHours, restHours, holidayHours),
           value: basicAmount,
           from: `${input.templateCode} (spec §2.3): computed at full precision, cut once at the end`,
           unit: 'money',
@@ -171,6 +176,45 @@ export function createPayrollEvaluator(): PayrollEvaluator {
       return { lines: built, trace: steps }
     },
   }
+}
+
+/**
+ * PD-407: a `holiday_work` line needs a `ph_multiplier`, a `rest_day_work` line a
+ * `rest_day_multiplier` (spec §2.4); where the resolved rules carry neither (GAS, the
+ * cementra daily sites, tadamon — spec §6.5 «none»), the hours were still worked and the
+ * files count them in the basic column. The fold moves the seconds into `basicSeconds`
+ * for PRICING only — the classification row keeps the day's kind — and the trace says so.
+ */
+function foldUnpricedWork(input: PayModelEvaluationInput): {
+  input: PayModelEvaluationInput
+  steps: ResolutionTraceStep[]
+} {
+  const steps: ResolutionTraceStep[] = []
+  let basicSeconds = input.basicSeconds
+  let holidaySeconds = input.holidaySeconds
+  let restDaySeconds = input.restDaySeconds
+  if (input.phMultiplier === null && holidaySeconds > 0) {
+    basicSeconds += holidaySeconds
+    steps.push({
+      kind: 'input',
+      label: 'holiday_hours_as_basic',
+      value: stated4(new Dec(holidaySeconds).div(3600)),
+      from: 'PD-407: no ph_multiplier rule resolves for this contract — the worked holiday hours are priced as basic hours',
+    })
+    holidaySeconds = 0
+  }
+  if (input.restDayMultiplier === null && restDaySeconds > 0) {
+    basicSeconds += restDaySeconds
+    steps.push({
+      kind: 'input',
+      label: 'rest_day_hours_as_basic',
+      value: stated4(new Dec(restDaySeconds).div(3600)),
+      from: 'PD-407: no rest_day_multiplier rule resolves for this contract — the worked rest-day hours are priced as basic hours',
+    })
+    restDaySeconds = 0
+  }
+  if (steps.length === 0) return { input, steps }
+  return { input: { ...input, basicSeconds, holidaySeconds, restDaySeconds }, steps }
 }
 
 function payModelStep(input: PayModelEvaluationInput): ResolutionTraceStep {
