@@ -1,0 +1,429 @@
+# Corpus reconciliation — 07/phosphate
+
+Run: `01M2QY53SFE03BJ146G4SRCEPE` · report rows: 260 (INV-9)
+Input truth: machine-backed 99.6 %
+
+## Bucket counts
+
+- (a) documented overrides: 1
+- (b) expected deltas: 22
+- (c) accepted differences: 0
+- (d) defects: 237
+
+## (d) defects
+
+- إبراهيم مصطفى عبدالمعطي القواسمي AM (basic): file 228, system 0, delta -228
+- إبراهيم مصطفى عبدالمعطي القواسمي AV (basic): file 1170, system 0, delta -1170
+- إبراهيم مصطفى عبدالمعطي القواسمي BI (gross): file 1170, system 0, delta -1170
+- إبراهيم مصطفى عبدالمعطي القواسمي BJ (ss_employee): file 87.75, system 0, delta -87.75
+- إبراهيم مصطفى عبدالمعطي القواسمي BQ (net_payable): file 1082.25, system 0, delta -1082.25
+- ابراهيم تيسير عبدالقادر الخطيب AM (basic): file 202.5, system 0, delta -202.5
+- ابراهيم تيسير عبدالقادر الخطيب AV (basic): file 1485.1985294117649, system 0, delta -1485.1985294117649
+- ابراهيم تيسير عبدالقادر الخطيب BI (gross): file 1485.1985294117649, system 0, delta -1485.1985294117649
+- ابراهيم تيسير عبدالقادر الخطيب BJ (ss_employee): file 112.215, system 0, delta -112.215
+- ابراهيم تيسير عبدالقادر الخطيب BQ (net_payable): file 1372.98, system 0, delta -1372.98
+- ابراهيم عودة سلامة السعايدة AM (basic): file 204, system 0, delta -204
+- ابراهيم عودة سلامة السعايدة AV (basic): file 939.6000000000001, system 0, delta -939.6000000000001
+- ابراهيم عودة سلامة السعايدة BI (gross): file 939.6000000000001, system 0, delta -939.6000000000001
+- ابراهيم عودة سلامة السعايدة BJ (ss_employee): file 70.47, system 0, delta -70.47
+- ابراهيم عودة سلامة السعايدة BQ (net_payable): file 869.13, system 0, delta -869.13
+- احمد رجا دخيل الله الخلايفة AM (basic): file 112, system 0, delta -112
+- احمد رجا دخيل الله الخلايفة AV (basic): file 749.6, system 0, delta -749.6
+- احمد رجا دخيل الله الخلايفة BI (gross): file 1040.07, system 0, delta -1040.07
+- احمد رجا دخيل الله الخلايفة BJ (ss_employee): file 84.33, system 0, delta -84.33
+- احمد رجا دخيل الله الخلايفة BQ (net_payable): file 955.74, system 0, delta -955.74
+- ايمن عبدالله عبد الرحمن دويرج AM (basic): file 208, system 0, delta -208
+- ايمن عبدالله عبد الرحمن دويرج AN (overtime): file 67, system 0, delta -67
+- ايمن عبدالله عبد الرحمن دويرج AQ (rest_day_work): file 52, system 0, delta -52
+- ايمن عبدالله عبد الرحمن دويرج AV (basic): file 990.2, system 0, delta -990.2
+- ايمن عبدالله عبد الرحمن دويرج AW (overtime): file 334.39213709677426, system 0, delta -334.39213709677426
+- ايمن عبدالله عبد الرحمن دويرج AY (rest_day_work): file 311.433870967742, system 0, delta -311.433870967742
+- ايمن عبدالله عبد الرحمن دويرج BI (gross): file 1636.0260080645162, system 0, delta -1636.0260080645162
+- ايمن عبدالله عبد الرحمن دويرج BJ (ss_employee): file 74.265, system 0, delta -74.265
+- ايمن عبدالله عبد الرحمن دويرج BQ (net_payable): file 1561.76, system 0, delta -1561.76
+- حذيفة عمر عبدالله الزغول AM (basic): file 204, system 0, delta -204
+- حذيفة عمر عبدالله الزغول AN (overtime): file 92, system 0, delta -92
+- حذيفة عمر عبدالله الزغول AV (basic): file 1252.5, system 0, delta -1252.5
+- حذيفة عمر عبدالله الزغول AW (overtime): file 580.796370967742, system 0, delta -580.796370967742
+- حذيفة عمر عبدالله الزغول BI (gross): file 1833.296370967742, system 0, delta -1833.296370967742
+- حذيفة عمر عبدالله الزغول BJ (ss_employee): file 93.9375, system 0, delta -93.9375
+- حذيفة عمر عبدالله الزغول BQ (net_payable): file 1739.35, system 0, delta -1739.35
+- حسن مفلح هويمل عيال مزيد AM (basic): file 168, system 0, delta -168
+- حسن مفلح هويمل عيال مزيد AV (basic): file 1436.6000000000001, system 0, delta -1436.6000000000001
+- حسن مفلح هويمل عيال مزيد BI (gross): file 1436.6000000000001, system 0, delta -1436.6000000000001
+- حسن مفلح هويمل عيال مزيد BJ (ss_employee): file 107.745, system 0, delta -107.745
+- حسن مفلح هويمل عيال مزيد BQ (net_payable): file 1328.85, system 0, delta -1328.85
+- دويرج محمد عبدالرحمن دوير ج AM (basic): file 248, system 0, delta -248
+- دويرج محمد عبدالرحمن دوير ج AV (basic): file 581.707, system 0, delta -581.707
+- دويرج محمد عبدالرحمن دوير ج BI (gross): file 681.707, system 0, delta -681.707
+- دويرج محمد عبدالرحمن دوير ج BJ (ss_employee): file 43.628025, system 0, delta -43.628025
+- دويرج محمد عبدالرحمن دوير ج BQ (net_payable): file 638.07, system 0, delta -638.07
+- رمزي عامر عبد الفتاح الخطيب AM (basic): file 168, system 0, delta -168
+- رمزي عامر عبد الفتاح الخطيب AN (overtime): file 5, system 0, delta -5
+- رمزي عامر عبد الفتاح الخطيب AV (basic): file 1118.3000000000002, system 0, delta -1118.3000000000002
+- رمزي عامر عبد الفتاح الخطيب AW (overtime): file 28.18296370967742, system 0, delta -28.18296370967742
+- رمزي عامر عبد الفتاح الخطيب BI (gross): file 1146.4829637096775, system 0, delta -1146.4829637096775
+- رمزي عامر عبد الفتاح الخطيب BJ (ss_employee): file 83.87250000000002, system 0, delta -83.87250000000002
+- رمزي عامر عبد الفتاح الخطيب BQ (net_payable): file 1062.61, system 0, delta -1062.61
+- سليمان حمد جريذي العمامره AM (basic): file 161.5, system 0, delta -161.5
+- سليمان حمد جريذي العمامره AN (overtime): file 6, system 0, delta -6
+- سليمان حمد جريذي العمامره AQ (rest_day_work): file 36, system 0, delta -36
+- سليمان حمد جريذي العمامره AV (basic): file 1046.000892857143, system 0, delta -1046.000892857143
+- سليمان حمد جريذي العمامره AW (overtime): file 32.90625, system 0, delta -32.90625
+- سليمان حمد جريذي العمامره AY (rest_day_work): file 197.4375, system 0, delta -197.4375
+- سليمان حمد جريذي العمامره BI (gross): file 1303.5471428571432, system 0, delta -1303.5471428571432
+- سليمان حمد جريذي العمامره BJ (ss_employee): file 81.6075, system 0, delta -81.6075
+- سليمان حمد جريذي العمامره BQ (net_payable): file 1221.93, system 0, delta -1221.93
+- شادي يوسف سلمان الجرابعة AM (basic): file 168, system 0, delta -168
+- شادي يوسف سلمان الجرابعة AV (basic): file 1234.4, system 0, delta -1234.4
+- شادي يوسف سلمان الجرابعة BI (gross): file 1324.4, system 0, delta -1324.4
+- شادي يوسف سلمان الجرابعة BJ (ss_employee): file 92.58, system 0, delta -92.58
+- شادي يوسف سلمان الجرابعة BQ (net_payable): file 1231.82, system 0, delta -1231.82
+- طه حسن المصرى حسين AM (basic): file 324, system 0, delta -324
+- طه حسن المصرى حسين AQ (rest_day_work): file 48, system 0, delta -48
+- طه حسن المصرى حسين AV (basic): file 758, system 0, delta -758
+- طه حسن المصرى حسين BI (gross): file 830, system 0, delta -830
+- طه حسن المصرى حسين BJ (ss_employee): file 56.85, system 0, delta -56.85
+- طه حسن المصرى حسين BQ (net_payable): file 773.15, system 0, delta -773.15
+- عاكف محمد عبدالرحمن دويرج AM (basic): file 248, system 0, delta -248
+- عاكف محمد عبدالرحمن دويرج AV (basic): file 400, system 0, delta -400
+- عاكف محمد عبدالرحمن دويرج BI (gross): file 500, system 0, delta -500
+- عاكف محمد عبدالرحمن دويرج BJ (ss_employee): file 30, system 0, delta -30
+- عاكف محمد عبدالرحمن دويرج BQ (net_payable): file 470, system 0, delta -470
+- عامر سلمان حمد الجعافرة AM (basic): file 161, system 0, delta -161
+- عامر سلمان حمد الجعافرة AN (overtime): file 18, system 0, delta -18
+- عامر سلمان حمد الجعافرة AV (basic): file 1007.9750000000003, system 0, delta -1007.9750000000003
+- عامر سلمان حمد الجعافرة AW (overtime): file 95.42540322580648, system 0, delta -95.42540322580648
+- عامر سلمان حمد الجعافرة BI (gross): file 1129.6954032258068, system 0, delta -1129.6954032258068
+- عامر سلمان حمد الجعافرة BJ (ss_employee): file 78.885, system 0, delta -78.885
+- عامر سلمان حمد الجعافرة BQ (net_payable): file 1050.81, system 0, delta -1050.81
+- عبد العزيز احمد عبد العزيز عبده AM (basic): file 167, system 0, delta -167
+- عبد العزيز احمد عبد العزيز عبده AN (overtime): file 6, system 0, delta -6
+- عبد العزيز احمد عبد العزيز عبده AQ (rest_day_work): file 48, system 0, delta -48
+- عبد العزيز احمد عبد العزيز عبده AV (basic): file 1382.819642857143, system 0, delta -1382.819642857143
+- عبد العزيز احمد عبد العزيز عبده AW (overtime): file 42.06955645161291, system 0, delta -42.06955645161291
+- عبد العزيز احمد عبد العزيز عبده AY (rest_day_work): file 336.5564516129033, system 0, delta -336.5564516129033
+- عبد العزيز احمد عبد العزيز عبده BI (gross): file 1761.4456509216593, system 0, delta -1761.4456509216593
+- عبد العزيز احمد عبد العزيز عبده BJ (ss_employee): file 104.33250000000001, system 0, delta -104.33250000000001
+- عبد العزيز احمد عبد العزيز عبده BQ (net_payable): file 1657.11, system 0, delta -1657.11
+- عبد المجيد يوسف عبد المجيد عازم AM (basic): file 168, system 0, delta -168
+- عبد المجيد يوسف عبد المجيد عازم AN (overtime): file 13, system 0, delta -13
+- عبد المجيد يوسف عبد المجيد عازم AV (basic): file 1194.2, system 0, delta -1194.2
+- عبد المجيد يوسف عبد المجيد عازم AW (overtime): file 78.24899193548387, system 0, delta -78.24899193548387
+- عبد المجيد يوسف عبد المجيد عازم BI (gross): file 1272.448991935484, system 0, delta -1272.448991935484
+- عبد المجيد يوسف عبد المجيد عازم BJ (ss_employee): file 89.565, system 0, delta -89.565
+- عبد المجيد يوسف عبد المجيد عازم BQ (net_payable): file 1182.88, system 0, delta -1182.88
+- عبدالله ضيف الله سعد دويليب AM (basic): file 204, system 0, delta -204
+- عبدالله ضيف الله سعد دويليب AN (overtime): file 21, system 0, delta -21
+- عبدالله ضيف الله سعد دويليب AQ (rest_day_work): file 38, system 0, delta -38
+- عبدالله ضيف الله سعد دويليب AV (basic): file 945.6000000000001, system 0, delta -945.6000000000001
+- عبدالله ضيف الله سعد دويليب AW (overtime): file 100.08870967741936, system 0, delta -100.08870967741936
+- عبدالله ضيف الله سعد دويليب AY (rest_day_work): file 181.11290322580646, system 0, delta -181.11290322580646
+- عبدالله ضيف الله سعد دويليب BI (gross): file 1226.801612903226, system 0, delta -1226.801612903226
+- عبدالله ضيف الله سعد دويليب BJ (ss_employee): file 70.92, system 0, delta -70.92
+- عبدالله ضيف الله سعد دويليب BQ (net_payable): file 1155.88, system 0, delta -1155.88
+- عدي محمد مصطفى الشوابكة AM (basic): file 168, system 0, delta -168
+- عدي محمد مصطفى الشوابكة AV (basic): file 908.8000000000001, system 0, delta -908.8000000000001
+- عدي محمد مصطفى الشوابكة BI (gross): file 1048.8000000000002, system 0, delta -1048.8000000000002
+- عدي محمد مصطفى الشوابكة BJ (ss_employee): file 68.16, system 0, delta -68.16
+- عدي محمد مصطفى الشوابكة BQ (net_payable): file 980.64, system 0, delta -980.64
+- عصام احمد سليمان الطحان AM (basic): file 143.5, system 0, delta -143.5
+- عصام احمد سليمان الطحان AV (basic): file 666.3354166666667, system 0, delta -666.3354166666667
+- عصام احمد سليمان الطحان BI (gross): file 724.8429166666667, system 0, delta -724.8429166666667
+- عصام احمد سليمان الطحان BJ (ss_employee): file 58.5075, system 0, delta -58.5075
+- عصام احمد سليمان الطحان BQ (net_payable): file 564.33, system 0, delta -564.33
+- علي مطلق علي ابو شوشة AM (basic): file 184, system 0, delta -184
+- علي مطلق علي ابو شوشة AV (basic): file 1194.737254901961, system 0, delta -1194.737254901961
+- علي مطلق علي ابو شوشة BI (gross): file 1194.737254901961, system 0, delta -1194.737254901961
+- علي مطلق علي ابو شوشة BJ (ss_employee): file 99.34500000000001, system 0, delta -99.34500000000001
+- علي مطلق علي ابو شوشة BK (advance_repayment): file 250, system 0, delta -250
+- علي مطلق علي ابو شوشة BQ (net_payable): file 845.39, system 0, delta -845.39
+- عماد سامي صالح حداد AM (basic): file 248, system 0, delta -248
+- عماد سامي صالح حداد AV (basic): file 2882.0000000000005, system 0, delta -2882.0000000000005
+- عماد سامي صالح حداد BI (gross): file 2882.0000000000005, system 0, delta -2882.0000000000005
+- عماد سامي صالح حداد BJ (ss_employee): file 216.15000000000003, system 0, delta -216.15000000000003
+- عماد سامي صالح حداد BQ (net_payable): file 2665.85, system 0, delta -2665.85
+- عمر مطلق علي ابو شوشه AM (basic): file 200.5, system 0, delta -200.5
+- عمر مطلق علي ابو شوشه AV (basic): file 918.0737745098039, system 0, delta -918.0737745098039
+- عمر مطلق علي ابو شوشه BI (gross): file 968.0737745098039, system 0, delta -968.0737745098039
+- عمر مطلق علي ابو شوشه BJ (ss_employee): file 70.0575, system 0, delta -70.0575
+- عمر مطلق علي ابو شوشه BQ (net_payable): file 898.01, system 0, delta -898.01
+- عيد سالم علي السليمانيين AM (basic): file 191.5, system 0, delta -191.5
+- عيد سالم علي السليمانيين AV (basic): file 948.1127450980392, system 0, delta -948.1127450980392
+- عيد سالم علي السليمانيين BI (gross): file 948.1127450980392, system 0, delta -948.1127450980392
+- عيد سالم علي السليمانيين BJ (ss_employee): file 75.75, system 0, delta -75.75
+- عيد سالم علي السليمانيين BQ (net_payable): file 872.36, system 0, delta -872.36
+- فادي موسى محمد الشعيبات AM (basic): file 153, system 0, delta -153
+- فادي موسى محمد الشعيبات AV (basic): file 716.6250000000001, system 0, delta -716.6250000000001
+- فادي موسى محمد الشعيبات BI (gross): file 830.3162412500001, system 0, delta -830.3162412500001
+- فادي موسى محمد الشعيبات BJ (ss_employee): file 71.66250000000001, system 0, delta -71.66250000000001
+- فادي موسى محمد الشعيبات BK (advance_repayment): file 333.3333333333333, system 0, delta -333.3333333333333
+- فادي موسى محمد الشعيبات BQ (net_payable): file 425.32, system 0, delta -425.32
+- مؤمن عبدالله سعد الدويليب AM (basic): file 192, system 0, delta -192
+- مؤمن عبدالله سعد الدويليب AN (overtime): file 8, system 0, delta -8
+- مؤمن عبدالله سعد الدويليب AV (basic): file 939.6705882352942, system 0, delta -939.6705882352942
+- مؤمن عبدالله سعد الدويليب AW (overtime): file 40.25806451612904, system 0, delta -40.25806451612904
+- مؤمن عبدالله سعد الدويليب BI (gross): file 979.9286527514232, system 0, delta -979.9286527514232
+- مؤمن عبدالله سعد الدويليب BJ (ss_employee): file 74.88000000000001, system 0, delta -74.88000000000001
+- مؤمن عبدالله سعد الدويليب BQ (net_payable): file 905.04, system 0, delta -905.04
+- مالك موسى علي الجرادين AM (basic): file 159, system 0, delta -159
+- مالك موسى علي الجرادين AN (overtime): file 7.5, system 0, delta -7.5
+- مالك موسى علي الجرادين AV (basic): file 917.5235294117647, system 0, delta -917.5235294117647
+- مالك موسى علي الجرادين AW (overtime): file 44.50100806451613, system 0, delta -44.50100806451613
+- مالك موسى علي الجرادين BI (gross): file 1109.1745374762809, system 0, delta -1109.1745374762809
+- مالك موسى علي الجرادين BJ (ss_employee): file 88.29, system 0, delta -88.29
+- مالك موسى علي الجرادين BK (advance_repayment): file 300, system 0, delta -300
+- مالك موسى علي الجرادين BQ (net_payable): file 720.88, system 0, delta -720.88
+- مجدي محمد محمد السيد صبح BJ (ss_employee): file 59.625, system 0, delta -59.625
+- مجدي محمد محمد السيد صبح BQ (net_payable): file -59.62, system 0, delta 59.62
+- محمد ابراهيم محمد علاونه AM (basic): file 198.5, system 0, delta -198.5
+- محمد ابراهيم محمد علاونه AN (overtime): file 28.5, system 0, delta -28.5
+- محمد ابراهيم محمد علاونه AQ (rest_day_work): file 65.5, system 0, delta -65.5
+- محمد ابراهيم محمد علاونه AV (basic): file 902.9803921568629, system 0, delta -902.9803921568629
+- محمد ابراهيم محمد علاونه AW (overtime): file 133.30645161290326, system 0, delta -133.30645161290326
+- محمد ابراهيم محمد علاونه AY (rest_day_work): file 306.37096774193554, system 0, delta -306.37096774193554
+- محمد ابراهيم محمد علاونه BI (gross): file 1342.6578115117018, system 0, delta -1342.6578115117018
+- محمد ابراهيم محمد علاونه BJ (ss_employee): file 69.60000000000001, system 0, delta -69.60000000000001
+- محمد ابراهيم محمد علاونه BQ (net_payable): file 1273.05, system 0, delta -1273.05
+- محمد سليمان علي ابو شوشه AM (basic): file 204, system 0, delta -204
+- محمد سليمان علي ابو شوشه AV (basic): file 909.9000000000001, system 0, delta -909.9000000000001
+- محمد سليمان علي ابو شوشه BI (gross): file 909.9000000000001, system 0, delta -909.9000000000001
+- محمد سليمان علي ابو شوشه BJ (ss_employee): file 68.2425, system 0, delta -68.2425
+- محمد سليمان علي ابو شوشه BQ (net_payable): file 841.65, system 0, delta -841.65
+- محمد عمر علي البياري AM (basic): file 204, system 0, delta -204
+- محمد عمر علي البياري AN (overtime): file 86, system 0, delta -86
+- محمد عمر علي البياري AV (basic): file 1244.8000000000002, system 0, delta -1244.8000000000002
+- محمد عمر علي البياري AW (overtime): file 539.5806451612905, system 0, delta -539.5806451612905
+- محمد عمر علي البياري BI (gross): file 1784.3806451612907, system 0, delta -1784.3806451612907
+- محمد عمر علي البياري BJ (ss_employee): file 93.36000000000001, system 0, delta -93.36000000000001
+- محمد عمر علي البياري BQ (net_payable): file 1691.02, system 0, delta -1691.02
+- محمد عيسى محمد المصطفى AM (basic): file 168, system 0, delta -168
+- محمد عيسى محمد المصطفى AV (basic): file 763, system 0, delta -763
+- محمد عيسى محمد المصطفى BI (gross): file 763, system 0, delta -763
+- محمد عيسى محمد المصطفى BJ (ss_employee): file 57.225, system 0, delta -57.225
+- محمد عيسى محمد المصطفى BQ (net_payable): file 705.77, system 0, delta -705.77
+- محمد فارس عبد العزيز المجالي AM (basic): file 168, system 0, delta -168
+- محمد فارس عبد العزيز المجالي AQ (rest_day_work): file 6, system 0, delta -6
+- محمد فارس عبد العزيز المجالي AV (basic): file 770.2, system 0, delta -770.2
+- محمد فارس عبد العزيز المجالي AY (rest_day_work): file 23.29233870967742, system 0, delta -23.29233870967742
+- محمد فارس عبد العزيز المجالي BI (gross): file 933.4923387096775, system 0, delta -933.4923387096775
+- محمد فارس عبد العزيز المجالي BJ (ss_employee): file 57.765, system 0, delta -57.765
+- محمد فارس عبد العزيز المجالي BQ (net_payable): file 875.72, system 0, delta -875.72
+- محمد نظام حامد الشمايله AM (basic): file 166, system 0, delta -166
+- محمد نظام حامد الشمايله AN (overtime): file 27, system 0, delta -27
+- محمد نظام حامد الشمايله AV (basic): file 912.1107142857143, system 0, delta -912.1107142857143
+- محمد نظام حامد الشمايله AW (overtime): file 125.62348790322581, system 0, delta -125.62348790322581
+- محمد نظام حامد الشمايله BI (gross): file 1037.7342021889401, system 0, delta -1037.7342021889401
+- محمد نظام حامد الشمايله BJ (ss_employee): file 69.2325, system 0, delta -69.2325
+- محمد نظام حامد الشمايله BQ (net_payable): file 968.5, system 0, delta -968.5
+- محمود محمد عبدالمهدي فريحات AM (basic): file 168, system 0, delta -168
+- محمود محمد عبدالمهدي فريحات AV (basic): file 846.6, system 0, delta -846.6
+- محمود محمد عبدالمهدي فريحات BI (gross): file 846.6, system 0, delta -846.6
+- محمود محمد عبدالمهدي فريحات BJ (ss_employee): file 63.495, system 0, delta -63.495
+- محمود محمد عبدالمهدي فريحات BQ (net_payable): file 783.1, system 0, delta -783.1
+- معاذ نزية عليان البشايرة AM (basic): file 156, system 0, delta -156
+- معاذ نزية عليان البشايرة AN (overtime): file 38, system 0, delta -38
+- معاذ نزية عليان البشايرة AV (basic): file 969.9857142857143, system 0, delta -969.9857142857143
+- معاذ نزية عليان البشايرة AW (overtime): file 200.07459677419354, system 0, delta -200.07459677419354
+- معاذ نزية عليان البشايرة BI (gross): file 1222.2903110599077, system 0, delta -1222.2903110599077
+- معاذ نزية عليان البشايرة BJ (ss_employee): file 78.34499999999998, system 0, delta -78.34499999999998
+- معاذ نزية عليان البشايرة BQ (net_payable): file 1143.94, system 0, delta -1143.94
+- ناجح سليم عبدالله المعايطة AM (basic): file 264, system 0, delta -264
+- ناجح سليم عبدالله المعايطة AV (basic): file 872.5000000000001, system 0, delta -872.5000000000001
+- ناجح سليم عبدالله المعايطة BI (gross): file 872.5000000000001, system 0, delta -872.5000000000001
+- ناجح سليم عبدالله المعايطة BJ (ss_employee): file 65.4375, system 0, delta -65.4375
+- ناجح سليم عبدالله المعايطة BQ (net_payable): file 807.06, system 0, delta -807.06
+- نزية سالم سليمان الخلفات AM (basic): file 168, system 0, delta -168
+- نزية سالم سليمان الخلفات AV (basic): file 1106.8000000000002, system 0, delta -1106.8000000000002
+- نزية سالم سليمان الخلفات BI (gross): file 1224.4700000000003, system 0, delta -1224.4700000000003
+- نزية سالم سليمان الخلفات BJ (ss_employee): file 83.01, system 0, delta -83.01
+- نزية سالم سليمان الخلفات BQ (net_payable): file 1141.46, system 0, delta -1141.46
+- هاني ابراهيم محمد الطراونه AM (basic): file 165, system 0, delta -165
+- هاني ابراهيم محمد الطراونه AV (basic): file 806.2352941176471, system 0, delta -806.2352941176471
+- هاني ابراهيم محمد الطراونه BI (gross): file 955.7552941176472, system 0, delta -955.7552941176472
+- هاني ابراهيم محمد الطراونه BJ (ss_employee): file 74.76, system 0, delta -74.76
+- هاني ابراهيم محمد الطراونه BQ (net_payable): file 880.99, system 0, delta -880.99
+- وليد عبدالله عبد الرحمن دويرج AM (basic): file 248, system 0, delta -248
+- وليد عبدالله عبد الرحمن دويرج AV (basic): file 1131, system 0, delta -1131
+- وليد عبدالله عبد الرحمن دويرج BI (gross): file 1616, system 0, delta -1616
+- وليد عبدالله عبد الرحمن دويرج BJ (ss_employee): file 84.825, system 0, delta -84.825
+- وليد عبدالله عبد الرحمن دويرج BK (advance_repayment): file 400, system 0, delta -400
+- وليد عبدالله عبد الرحمن دويرج BQ (net_payable): file 1131.17, system 0, delta -1131.17
+
+## (a) overrides by class
+
+- طه حسن المصرى حسين AY: -72
+
+## (b) figures derived
+
+- row 6: احمد رجا دخيل الله الخلايفة BE → -36
+- row 6: احمد رجا دخيل الله الخلايفة BF → -168.66
+- row 6: احمد رجا دخيل الله الخلايفة BG → -26
+- row 6: احمد رجا دخيل الله الخلايفة BH → -121.81000000000002
+- row 6: سليمان حمد جريذي العمامره BG → -6
+- row 6: سليمان حمد جريذي العمامره BH → -27.202500000000004
+- row 6: عامر سلمان حمد الجعافرة BG → -6
+- row 6: عامر سلمان حمد الجعافرة BH → -26.295000000000005
+- row 6: عصام احمد سليمان الطحان BG → -18
+- row 6: عصام احمد سليمان الطحان BH → -58.5075
+- row 6: فادي موسى محمد الشعيبات BG → -15.997799999999998
+- row 6: فادي موسى محمد الشعيبات BH → -63.691241250000004
+- row 6: مالك موسى علي الجرادين BG → -30
+- row 6: مالك موسى علي الجرادين BH → -147.15
+- row 6: معاذ نزية عليان البشايرة BG → -12
+- row 6: معاذ نزية عليان البشايرة BH → -52.23
+- row 6: نزية سالم سليمان الخلفات BG → -6
+- row 6: نزية سالم سليمان الخلفات BH → -27.670000000000005
+- row 6: هاني ابراهيم محمد الطراونه BE → -24
+- row 6: هاني ابراهيم محمد الطراونه BF → -99.68
+- row 6: هاني ابراهيم محمد الطراونه BG → -12
+- row 6: هاني ابراهيم محمد الطراونه BH → -49.84
+
+## (c) accepted differences
+
+none
+
+## Exceptions (PD-401 item 5)
+
+- applied: 0
+- accepted (خاصة / declared_region): 44
+- unmatched (no line introduced): 12
+- errors: 0
+- unmatched: BV34 دويرج محمد عبدالرحمن دوير ج BV — column BV maps to no payslip_line
+- unmatched: BV39 عاكف محمد عبدالرحمن دويرج BV — column BV maps to no payslip_line
+- unmatched: الدوام.IB31 إبراهيم مصطفى عبدالمعطي القواسمي الدوام.IB — no file value to apply
+- unmatched: الدوام.IB34 دويرج محمد عبدالرحمن دوير ج الدوام.IB — no file value to apply
+- unmatched: الدوام.IB39 عاكف محمد عبدالرحمن دويرج الدوام.IB — no file value to apply
+- unmatched: الدوام.IB48 عماد سامي صالح حداد الدوام.IB — no file value to apply
+- unmatched: الدوام.IB66 وليد عبدالله عبد الرحمن دويرج الدوام.IB — no file value to apply
+- unmatched: الدوام.IC31 إبراهيم مصطفى عبدالمعطي القواسمي الدوام.IC — no file value to apply
+- unmatched: الدوام.IC34 دويرج محمد عبدالرحمن دوير ج الدوام.IC — no file value to apply
+- unmatched: الدوام.IC39 عاكف محمد عبدالرحمن دويرج الدوام.IC — no file value to apply
+- unmatched: الدوام.IC48 عماد سامي صالح حداد الدوام.IC — no file value to apply
+- unmatched: الدوام.IC66 وليد عبدالله عبد الرحمن دويرج الدوام.IC — no file value to apply
+
+## Line collection
+
+- lines collected: 680
+- notes: 40
+- no slip · إبراهيم مصطفى عبدالمعطي القواسمي: the run produced no payslip
+- no slip · ابراهيم تيسير عبدالقادر الخطيب: the run produced no payslip
+- no slip · ابراهيم عودة سلامة السعايدة: the run produced no payslip
+- no slip · احمد رجا دخيل الله الخلايفة: the run produced no payslip
+- no slip · ايمن عبدالله عبد الرحمن دويرج: the run produced no payslip
+- no slip · حذيفة عمر عبدالله الزغول: the run produced no payslip
+- no slip · حسن مفلح هويمل عيال مزيد: the run produced no payslip
+- no slip · دويرج محمد عبدالرحمن دوير ج: the run produced no payslip
+- no slip · رمزي عامر عبد الفتاح الخطيب: the run produced no payslip
+- no slip · سليمان حمد جريذي العمامره: the run produced no payslip
+- no slip · شادي يوسف سلمان الجرابعة: the run produced no payslip
+- no slip · طه حسن المصرى حسين: the run produced no payslip
+- no slip · عاكف محمد عبدالرحمن دويرج: the run produced no payslip
+- no slip · عامر سلمان حمد الجعافرة: the run produced no payslip
+- no slip · عبد العزيز احمد عبد العزيز عبده: the run produced no payslip
+- no slip · عبد العظيم محمد عبد العظيم علي: the run produced no payslip
+- no slip · عبد المجيد يوسف عبد المجيد عازم: the run produced no payslip
+- no slip · عبدالله ضيف الله سعد دويليب: the run produced no payslip
+- no slip · عدي محمد مصطفى الشوابكة: the run produced no payslip
+- no slip · عصام احمد سليمان الطحان: the run produced no payslip
+- no slip · علي مطلق علي ابو شوشة: the run produced no payslip
+- no slip · عماد سامي صالح حداد: the run produced no payslip
+- no slip · عمر مطلق علي ابو شوشه: the run produced no payslip
+- no slip · عيد سالم علي السليمانيين: the run produced no payslip
+- no slip · فادي موسى محمد الشعيبات: the run produced no payslip
+- no slip · مؤمن عبدالله سعد الدويليب: the run produced no payslip
+- no slip · مالك موسى علي الجرادين: the run produced no payslip
+- no slip · مجدي محمد محمد السيد صبح: the run produced no payslip
+- no slip · محمد ابراهيم محمد علاونه: the run produced no payslip
+- no slip · محمد سليمان علي ابو شوشه: the run produced no payslip
+- no slip · محمد عمر علي البياري: the run produced no payslip
+- no slip · محمد عيسى محمد المصطفى: the run produced no payslip
+- no slip · محمد فارس عبد العزيز المجالي: the run produced no payslip
+- no slip · محمد نظام حامد الشمايله: the run produced no payslip
+- no slip · محمود محمد عبدالمهدي فريحات: the run produced no payslip
+- no slip · معاذ نزية عليان البشايرة: the run produced no payslip
+- no slip · ناجح سليم عبدالله المعايطة: the run produced no payslip
+- no slip · نزية سالم سليمان الخلفات: the run produced no payslip
+- no slip · هاني ابراهيم محمد الطراونه: the run produced no payslip
+- no slip · وليد عبدالله عبد الرحمن دويرج: the run produced no payslip
+
+## Input notes
+
+- leave ledgers recorded (not seeded as requests): 80
+- channels mapped to cash (name not known): بنك الاسلامي الاردني, بنك الاسكان, بنك الاسلامي الاردني, بنك الاسكان, بنك الاتحاد, بنك الاسكان, بنك الاسلامي الاردني, بنك صفوة الاسلامي, بنك العربي, بنك الاسلامي الاردني, بنك الاسكان, بنك الاسلامي الاردني, بنك الاسلامي الاردني, بنك الاسكان, بنك الاتحاد, بنك الاسكان, بنك الاسكان, البنك العربي, بنك الاسكان, بنك الاتحاد, بنك الاسكان, بنك الاتحاد, بنك الاتحاد, بنك الاسكان, بنك الاسكان, بنك الاسكان, بنك الاتحاد, بنك العربي, بنك القاهرة عمان, بنك الاسلامي الاردني, بنك الاسكان, بنك الاسكان, بنك الاسكان, بنك الاسكان, بنك الاتحاد, بنك العربي
+- seeding note: advance 1 (ابراهيم تيسير عبدالقادر الخطيب): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 2 (ابراهيم عودة سلامة السعايدة): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 3 (احمد رجا دخيل الله الخلايفة): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 4 (ايمن عبدالله عبد الرحمن دويرج): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 5 (إبراهيم مصطفى عبدالمعطي القواسمي): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 6 (حذيفة عمر عبدالله الزغول): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 7 (حسن مفلح هويمل عيال مزيد): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 8 (دويرج محمد عبدالرحمن دوير ج): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 9 (رمزي عامر عبد الفتاح الخطيب): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 10 (سليمان حمد جريذي العمامره): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 11 (شادي يوسف سلمان الجرابعة): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 12 (طه حسن المصرى حسين): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 13 (عاكف محمد عبدالرحمن دويرج): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 14 (عامر سلمان حمد الجعافرة): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 15 (عبد العزيز احمد عبد العزيز عبده): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 16 (عبد العظيم محمد عبد العظيم علي): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 17 (عبد المجيد يوسف عبد المجيد عازم): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 18 (عبدالله ضيف الله سعد دويليب): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 19 (عدي محمد مصطفى الشوابكة): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 20 (عصام احمد سليمان الطحان): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 22 (عماد سامي صالح حداد): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 23 (عمر مطلق علي ابو شوشه): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 24 (عيد سالم علي السليمانيين): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 25 (فادي موسى محمد الشعيبات): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 27 (مجدي محمد محمد السيد صبح): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 28 (محمد ابراهيم محمد علاونه): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 29 (محمد سليمان علي ابو شوشه): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 30 (محمد عمر علي البياري): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 31 (محمد عيسى محمد المصطفى): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 32 (محمد فارس عبد العزيز المجالي): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 33 (محمد نظام حامد الشمايله): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 34 (محمود محمد عبدالمهدي فريحات): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 35 (معاذ نزية عليان البشايرة): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 36 (مؤمن عبدالله سعد الدويليب): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 37 (ناجح سليم عبدالله المعايطة): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 38 (نزية سالم سليمان الخلفات): error: invalid input syntax for type numeric: "undefined"
+- seeding note: advance 39 (هاني ابراهيم محمد الطراونه): error: invalid input syntax for type numeric: "undefined"
+- seeding note: channel (ابراهيم عودة سلامة السعايدة): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (احمد رجا دخيل الله الخلايفة): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (ايمن عبدالله عبد الرحمن دويرج): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (إبراهيم مصطفى عبدالمعطي القواسمي): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (حذيفة عمر عبدالله الزغول): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (حسن مفلح هويمل عيال مزيد): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (دويرج محمد عبدالرحمن دوير ج): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (رمزي عامر عبد الفتاح الخطيب): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (سليمان حمد جريذي العمامره): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (شادي يوسف سلمان الجرابعة): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (طه حسن المصرى حسين): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (عاكف محمد عبدالرحمن دويرج): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (عامر سلمان حمد الجعافرة): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (عبد العزيز احمد عبد العزيز عبده): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (عبد العظيم محمد عبد العظيم علي): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (عبد المجيد يوسف عبد المجيد عازم): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (عبدالله ضيف الله سعد دويليب): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (عدي محمد مصطفى الشوابكة): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (عصام احمد سليمان الطحان): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (علي مطلق علي ابو شوشة): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (عماد سامي صالح حداد): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (عمر مطلق علي ابو شوشه): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (عيد سالم علي السليمانيين): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (فادي موسى محمد الشعيبات): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (مالك موسى علي الجرادين): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (مجدي محمد محمد السيد صبح): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (محمد ابراهيم محمد علاونه): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (محمد سليمان علي ابو شوشه): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (محمد عمر علي البياري): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (محمد عيسى محمد المصطفى): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (محمد فارس عبد العزيز المجالي): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (محمد نظام حامد الشمايله): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (محمود محمد عبدالمهدي فريحات): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (معاذ نزية عليان البشايرة): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (مؤمن عبدالله سعد الدويليب): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (ناجح سليم عبدالله المعايطة): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (نزية سالم سليمان الخلفات): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (هاني ابراهيم محمد الطراونه): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"
+- seeding note: channel (وليد عبدالله عبد الرحمن دويرج): error: duplicate key value violates unique constraint "person_disbursement_profile_pkey"

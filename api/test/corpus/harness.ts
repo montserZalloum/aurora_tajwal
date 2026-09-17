@@ -1,13 +1,33 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { Dec, RULE_KINDS, type AttendanceType, type PayRateKind, type RuleKind } from '@tajwal/contracts'
-import { createPayrollOverrideService, createPayrollRunService, owedBy } from '../../src/money/payroll/index.js'
+import {
+  Dec,
+  type AttendanceType,
+  type DisbursementChannel,
+  type ParticipationRouting,
+  type PayRateKind,
+  type RuleKind,
+} from '@tajwal/contracts'
+import { createPayrollOverrideService, createPayrollRunService } from '../../src/money/payroll/index.js'
 import { createSettlementService } from '../../src/money/disbursement/index.js'
+import * as derivations from './derivations.js'
 import type { WriteContext } from '../../src/platform/db/repository.js'
-import { fixtureId } from '../fixtures/p0/index.js'
-import { seedPayrollRuleLayer, seedPayrollMonthFixture, seedPayrollSettingsFixture, type PayrollMonthFixture, type PayrollRuleLayer } from '../fixtures/p5/index.js'
+import { seedReasonCode } from '../fixtures/p0/index.js'
+import { seedDisbursementFixture } from '../fixtures/p1/index.js'
+import {
+  resetPayrollSettingsFixture,
+  seedAdvanceFixture,
+  seedContractAllowanceFixture,
+  seedPayCycleFixture,
+  seedPayrollRuleLayer,
+  seedPayrollMonthFixture,
+  seedPayrollSettingsFixture,
+  type PayrollMonthFixture,
+  type PayrollRuleLayer,
+} from '../fixtures/p5/index.js'
 import { ownerPool } from '../setup.js'
+import { corpusProfileFor, corpusPayModelCode } from './profiles.js'
 
 /**
  * `api/test/corpus/harness.ts` — spec §6.2's load → seed → configure → overrides →
@@ -43,6 +63,8 @@ export type CorpusRosterPattern = {
   source_row?: number
   hours_by_day: Record<string, number>
   rest_days?: number[]
+  /** The pattern's PH block, as the extraction writes it: day numbers or ISO dates. */
+  public_holidays?: Array<number | string>
 }
 
 export type CorpusEmployee = {
@@ -428,121 +450,324 @@ export type CorpusEntity = {
 }
 
 /**
- * A `CORPUS-<unit>` legal entity, the `seedSecondLegalEntity` pattern (`support/app.ts`)
- * applied to the corpus: the gate is set OFF for the corpus months through
- * `seedPayrollSettingsFixture` (`ot_authorization_gate_from = 2026-08-01`; third meeting
- * §5.1, PD-353). `legal_entity` survives `truncateAll()`, so `cleanup()` is explicit.
+ * PD-401 item 1: a unit runs in the DEFAULT legal entity. `CORPUS-<unit>` is a LABEL
+ * (spec §6.4), not a row — the twelve units are isolated from one another by PD-147's
+ * per-test truncation, not by twelve entities. `seedCorpusEntity` therefore sets
+ * `ot_authorization_gate_from = 2026-08-01` (the gate OFF for May/July; third meeting
+ * §5.1, PD-353) on the default «الشركة» entity and returns it. `legal_entity` survives
+ * `truncateAll()`, so `cleanup()` restores the setting explicitly.
  */
 export async function seedCorpusEntity(unit: CorpusUnit): Promise<CorpusEntity> {
-  const code = unit.profile.legal_entity_code
-  const id = fixtureId(`CORPUS${unit.ref}`)
-  const { rowCount } = await ownerPool().query(
-    `INSERT INTO legal_entity (id, code, name_ar, name_en, is_default)
-     VALUES ($1, $2, $2, $2, false)
-     ON CONFLICT (code) DO NOTHING`,
-    [id, code],
-  )
+  await seedPayrollSettingsFixture({ otAuthorizationGateFrom: '2026-08-01' })
   const { rows } = await ownerPool().query<{ id: string; code: string }>(
-    'SELECT id, code FROM legal_entity WHERE code = $1',
-    [code],
+    'SELECT id, code FROM legal_entity WHERE id = default_legal_entity_id()',
   )
   const row = rows[0]
-  if (!row) throw new Error(`seedCorpusEntity: insert-then-read-back found no row for ${code}`)
-
-  await seedPayrollSettingsFixture({ legalEntityId: row.id, otAuthorizationGateFrom: '2026-08-01' })
+  if (!row) throw new Error('seedCorpusEntity: default_legal_entity_id() resolved no row')
 
   return {
     id: row.id,
-    code: row.code,
-    created: rowCount === 1,
+    code: unit.profile.legal_entity_code,
+    created: false,
     async cleanup(): Promise<void> {
-      const pool = ownerPool()
-      await pool.query('DELETE FROM payroll_setting WHERE legal_entity_id = $1', [row.id])
-      await pool.query('DELETE FROM legal_entity WHERE id = $1', [row.id])
+      await resetPayrollSettingsFixture()
     },
   }
 }
 
 /* ───────────────────────────────────────────────────────────── the inputs */
 
-export type LoadedInputs = { entity: CorpusEntity; months: Record<string, PayrollMonthFixture> }
+export type LoadedInputs = {
+  entity: CorpusEntity
+  /** One run prices ONE department-month (PD-391); every employee shares this department. */
+  departmentId: string
+  /** `yyyy-MM` for a month unit; the cycle's start month for 05/shutdown. */
+  period: string
+  /** Set for a cycle unit (05/shutdown): the run is named by `pay_cycle_id`. */
+  cycleId: string | null
+  months: Record<string, PayrollMonthFixture>
+  /** `leave_ledgers[]` — recorded on the context, NEVER seeded as requests in this task (PD-401 item 3). */
+  leaveLedgers: unknown[]
+  /** File channel names the map did not know, mapped to `cash` and recorded here (PD-401 item 3). */
+  unknownChannels: string[]
+  /** Per-person seeding failures, reported — a person that could not be seeded is a note, not a throw. */
+  seedNotes: string[]
+}
+
+/** The four `pay_rate_kind`s the file carries as an ISO `day → seconds` grid. */
+type SeedPot = { person_key: string; enrolled?: boolean; pot?: string | null }
+
+const CHANNEL_MAP: Record<string, DisbursementChannel> = {
+  نقدي: 'cash',
+  cash: 'cash',
+  علاونة: 'bank',
+  bank: 'bank',
+  'على راتبه': 'bank',
+  transferred_على_راتبه: 'bank',
+  موقف: 'cash',
+  exchange_house: 'exchange_house',
+  wallet: 'wallet',
+  cheque: 'cheque',
+}
+
+function mapChannel(raw: string): DisbursementChannel {
+  return CHANNEL_MAP[raw] ?? 'cash'
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0')
+}
+
+function isPositiveMoney(value: string): boolean {
+  const dec = new Dec(value)
+  return !dec.isNegative() && !dec.isZero()
+}
+
+/** The month a profile's `period` names: `2026-05` OR a cycle window `2026-04-13..2026-05-17` → `2026-04`. */
+function periodMonthOf(period: string): string {
+  const match = /^(\d{4}-\d{2})/.exec(period)
+  if (!match) throw new Error(`loadInputs: cannot read a year-month from profile.period ${period}`)
+  return match[1]!
+}
 
 /**
  * Persons, contracts, patterns, holidays and attendance through the p5/p1/p2/p3
  * fixtures and the REAL phase-4 classification runner (spec §6.4 «re-run over the
- * fixture grids»). Leave, advances and SS pots go through their p5 helpers and the
- * shutdown cycle through `seedPayCycleFixture` — T24/T25's extraction feeds those.
+ * fixture grids»; PD-401 item 3).
+ *
+ * THE GRID IS THE INPUT. `secondsByDay` comes from `hours_by_day` (a day absent from
+ * the grid is unworked; the fixture writes no record for it), `rest_dates` from the
+ * pattern's `rest_days` (day numbers → dates), `public_holidays` from the employee and
+ * the pattern. Every person is seeded into ONE shared org/department, because a run is
+ * one department-month. A person the fixtures refuse is recorded in `seedNotes`, never
+ * thrown: the harness must reach the diff for every unit.
  */
 export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promise<LoadedInputs> {
   // The classification runner needs an active system set before `classify` (month.ts);
   // `configureProfile` then supersedes it with the site's parameters.
   await seedPayrollRuleLayer()
   const months: Record<string, PayrollMonthFixture> = {}
+  const seedNotes: string[] = []
+  const leaveLedgers = (unit.inputs.leave_ledgers ?? []) as unknown[]
+  const unknownChannels: string[] = []
+  const period = periodMonthOf(unit.profile.period)
+
+  const patternsByCode = new Map<string, CorpusRosterPattern>()
+  for (const pattern of unit.inputs.roster_patterns) patternsByCode.set(pattern.pattern_code, pattern)
+  const potByPerson = new Map<string, SeedPot>()
+  for (const pot of (unit.inputs.ss_pots ?? []) as SeedPot[]) potByPerson.set(pot.person_key, pot)
+
+  let org: Awaited<ReturnType<typeof seedPayrollMonthFixture>>['org'] | undefined
+  let departmentId: string | null = null
+
   for (const employee of unit.inputs.employees) {
-    const month = await seedPayrollMonthFixture({
-      period: unit.profile.period,
-      attendanceType: employee.attendance_type as AttendanceType,
-      payRateKind: (employee.pay_rate_kind ?? 'monthly') as PayRateKind,
-      payRate: employee.pay_rate ?? '0.0000',
-      nameAr: employee.person_key,
-      hoursPerDay: employee.hours_per_day ?? 8,
-      restWeekdays: employee.rest_weekdays ?? [5],
-      ...(employee.worked_days && employee.worked_days.length > 0 ? { workedDays: employee.worked_days } : {}),
-      ...(employee.public_holidays && employee.public_holidays.length > 0
-        ? { publicHolidays: employee.public_holidays }
-        : {}),
-    })
-    months[employee.person_key] = month
+    try {
+      const pattern = employee.pattern_code ? patternsByCode.get(employee.pattern_code) : undefined
+      const restDates = (pattern?.rest_days ?? []).map((day) => `${period}-${pad2(day)}`)
+      const holidayDates = new Set<string>()
+      for (const holiday of employee.public_holidays ?? []) {
+        if (typeof holiday === 'string') holidayDates.add(holiday)
+        else if (typeof holiday === 'number') holidayDates.add(`${period}-${pad2(holiday)}`)
+      }
+      for (const holiday of pattern?.public_holidays ?? []) {
+        if (typeof holiday === 'string') holidayDates.add(holiday)
+        else if (typeof holiday === 'number') holidayDates.add(`${period}-${pad2(holiday)}`)
+      }
+      const secondsByDay: Record<number, number> = {}
+      for (const [day, seconds] of Object.entries(employee.hours_by_day ?? {})) {
+        secondsByDay[Number(day)] = seconds
+      }
+      const pot = potByPerson.get(employee.person_key)
+      const month = await seedPayrollMonthFixture({
+        period,
+        attendanceType: employee.attendance_type as AttendanceType,
+        payRateKind: (employee.pay_rate_kind ?? 'monthly') as PayRateKind,
+        payRate: employee.pay_rate ?? '0.0000',
+        nameAr: employee.person_key,
+        hoursPerDay: employee.hours_per_day ?? 8,
+        // The grid decides what is worked; the pattern only supplies the REST days and PH
+        // block (PD-401 item 3). `workedDays: []` stops the fixture inventing records on
+        // the pattern's own work days.
+        restWeekdays: [],
+        workedDays: [],
+        secondsByDay,
+        ...(restDates.length > 0 ? { restDates } : {}),
+        ...(holidayDates.size > 0 ? { publicHolidays: [...holidayDates] } : {}),
+        // PD-395: a person absent from `ss_pots` is enrolled at the pay rate.
+        ssEnrolled: pot?.enrolled ?? true,
+        ssRegisteredWage: pot?.pot ?? employee.pay_rate ?? '0.0000',
+        ...(org ? { org } : {}),
+      })
+      org = month.org
+      departmentId = departmentId ?? month.department.id
+      months[employee.person_key] = month
+
+      if (employee.pay_allowance && isPositiveMoney(employee.pay_allowance)) {
+        await seedContractAllowanceFixture({
+          contractId: month.contract.id,
+          allowanceTypeId: month.lookups.allowanceTypeIds[0],
+          scope: 'general',
+          amount: employee.pay_allowance,
+          validFrom: '2026-01-01',
+        })
+      }
+    } catch (error) {
+      seedNotes.push(`${employee.person_key}: ${String(error)}`)
+    }
   }
-  return { entity, months }
+
+  if (!org || departmentId === null) {
+    throw new Error(`loadInputs: no employee of ${unit.ref} could be seeded — nothing to run`)
+  }
+
+  // Advances: each file row matched to a person becomes a disbursed advance with ONE
+  // instalment due the unit's month (PD-401 item 3).
+  let advanceSeq = 0
+  for (const advance of (unit.inputs.advances ?? []) as Array<{ person_key: string; amount: string | number }>) {
+    const month = months[advance.person_key]
+    if (!month) {
+      seedNotes.push(`advance for ${advance.person_key}: person not seeded`)
+      continue
+    }
+    advanceSeq += 1
+    try {
+      await seedAdvanceFixture({
+        personId: month.person.id,
+        requestedAmount: String(advance.amount),
+        approvedAmount: String(advance.amount),
+        status: 'disbursed',
+        voucherNo: `CORPUS-${unit.ref.replaceAll('/', '-')}-${advanceSeq}`,
+        disbursedAt: '2026-01-15T00:00:00Z',
+        installments: [{ sequence: 1, duePeriod: period, amount: String(advance.amount) }],
+      })
+    } catch (error) {
+      seedNotes.push(`advance ${advanceSeq} (${advance.person_key}): ${String(error)}`)
+    }
+  }
+
+  // Channels: the person's disbursement profile, keyed on the file's channel name.
+  const channelSeen = new Set<string>()
+  let channelSeq = 0
+  for (const channel of (unit.inputs.channels ?? []) as Array<{
+    person_key: string
+    channel?: string
+    channel_code?: string
+  }>) {
+    const month = months[channel.person_key]
+    if (!month || channelSeen.has(channel.person_key)) continue
+    channelSeen.add(channel.person_key)
+    channelSeq += 1
+    const raw = channel.channel_code ?? channel.channel ?? ''
+    const mapped = mapChannel(raw)
+    if (!(raw in CHANNEL_MAP)) unknownChannels.push(raw)
+    try {
+      await seedDisbursementFixture({
+        // `seedDisbursementFixture` derives its id from `n`; the default 1 collides on the PK.
+        n: channelSeq,
+        personId: month.person.id,
+        channel: mapped,
+        validFrom: `${period}-01`,
+      })
+    } catch (error) {
+      seedNotes.push(`channel (${channel.person_key}): ${String(error)}`)
+    }
+  }
+
+  // Shutdown's free-date cycle: participants with their routing and personal daily rate,
+  // then a CYCLE run names it (PD-401 item 3; PD-399: one run prices both halves).
+  let cycleId: string | null = null
+  const cycle = unit.inputs.cycle as
+    | {
+        kind?: string
+        period_start?: string
+        period_end?: string | null
+        standard_day_hours?: string | number | null
+        participants?: Array<{ person_key: string; routing?: string; personal_daily_rate?: string }>
+      }
+    | null
+  if (cycle && cycle.period_start) {
+    const participants: Array<{
+      contractId: string
+      personId: string
+      routing: ParticipationRouting
+      personalDailyRate: string | null
+    }> = []
+    for (const participant of cycle.participants ?? []) {
+      const month = months[participant.person_key]
+      if (!month) {
+        seedNotes.push(`cycle participant ${participant.person_key}: person not seeded`)
+        continue
+      }
+      participants.push({
+        contractId: month.contract.id,
+        personId: month.person.id,
+        routing: (participant.routing ?? 'direct') as ParticipationRouting,
+        personalDailyRate: participant.personal_daily_rate ?? null,
+      })
+    }
+    const seeded = await seedPayCycleFixture({
+      kind: (cycle.kind as 'free_date' | 'monthly') ?? 'free_date',
+      periodStart: cycle.period_start,
+      periodEnd: cycle.period_end ?? null,
+      endMode: 'planned_editable',
+      status: 'open',
+      declaredStandardDayHours: cycle.standard_day_hours ? Number(cycle.standard_day_hours) : null,
+      participants,
+    })
+    cycleId = seeded.id
+  }
+
+  return { entity, departmentId, period, cycleId, months, leaveLedgers, unknownChannels, seedNotes }
 }
 
 /* ─────────────────────────────────────────────────────────── the profile */
 
 /**
- * One activated rule set for the entity, from `profile.templates` — "match that site's
- * observed parameters" (spec §6.4/§6.5), except where a PRD invariant forbids it (row 10).
+ * One activated rule set for the DEFAULT entity, from `CORPUS_PROFILES` (PD-401 item 2)
+ * — "match that site's observed parameters" (spec §6.4/§6.5), except where a PRD
+ * invariant forbids it (GAS's inverted premium denominator, INV-16, row 10 — NOT
+ * configured here by design).
+ *
+ * The profiles table has already been parsed against the template schemas at module
+ * load; this only strips the `pay_model` entry's `code` (not a parameter) and drops a
+ * non-`monthly` pay model, which the {@link seedPayrollRuleLayer} floor cannot carry
+ * (PD-384's attendance-type cohort rules already carry shifts/daily_wage/lump_sum).
+ * `_smoke` has no entry and runs on the seed's own defaults.
  */
 export async function configureProfile(unit: CorpusUnit, _entity: CorpusEntity): Promise<PayrollRuleLayer> {
+  const profile = corpusProfileFor(unit.ref)
   const parameters: Partial<Record<RuleKind, Record<string, unknown>>> = {}
-  for (const [kind, template] of Object.entries(unit.profile.templates)) {
-    if ((RULE_KINDS as readonly string[]).includes(kind)) {
-      parameters[kind as RuleKind] = { ...template.parameters }
+  if (profile) {
+    const payModelCode = corpusPayModelCode(unit.ref)
+    for (const [kind, params] of Object.entries(profile) as Array<[RuleKind, Record<string, unknown>]>) {
+      if (kind === 'pay_model') {
+        if (payModelCode !== 'monthly') continue
+        const { code: _code, ...rest } = params
+        parameters[kind] = rest
+        continue
+      }
+      parameters[kind] = params
     }
   }
+  if (Object.keys(parameters).length === 0) return seedPayrollRuleLayer()
   return seedPayrollRuleLayer({ parameters, effectiveFrom: '2026-01-01' })
 }
 
 /* ──────────────────────────────────────────────────────── the exceptions */
 
-export type LoadedException = { exception: CorpusException; overrideId: string | null }
+export type ExceptionOutcome = 'applied' | 'accepted' | 'unmatched' | 'error'
 
-/**
- * Each `exceptions.json` row → an override proposed/approved/applied through
- * `createPayrollOverrideService()` with reason `corpus_manual_cell`, actor `harness`
- * (spec §6.4 step 3; third meeting §5.2). RED at P5-T16 today.
- */
-export async function loadExceptions(unit: CorpusUnit, _entity: CorpusEntity): Promise<LoadedException[]> {
-  const service = createPayrollOverrideService()
-  const loaded: LoadedException[] = []
-  for (const exception of unit.exceptions.exceptions) {
-    const proposed = await service.propose(
-      {
-        subject: { person_key: exception.person_key, column: exception.column, cell: exception.cell },
-        applied_value: exception.file_value ?? '0.00',
-        reason_code_id: CORPUS_MANUAL_CELL_REASON,
-        note: `corpus exception ${exception.cell} (${exception.kind})`,
-      },
-      HARNESS_CTX,
-    )
-    await service.approve(proposed.id, HARNESS_CTX)
-    await service.apply(proposed.id, HARNESS_CTX)
-    loaded.push({ exception, overrideId: proposed.id })
-  }
-  return loaded
+export type LoadedException = {
+  exception: CorpusException
+  outcome: ExceptionOutcome
+  overrideId: string | null
+  message?: string
 }
 
 /* ─────────────────────────────────────────────────────────────── the run */
+
+/** A `WriteContext` plus the entity the harness runs in (the default «الشركة»). */
+export type HarnessWriteContext = WriteContext & { legalEntityId?: string }
 
 export const HARNESS_CTX: WriteContext = {
   actorId: 'harness',
@@ -551,30 +776,253 @@ export const HARNESS_CTX: WriteContext = {
   requestId: 'corpus-harness',
 }
 
+/** A second, DIFFERENT actor: approve is segregated from propose (BR-16, §7.3). */
+export const HARNESS_APPROVER_CTX: WriteContext = { ...HARNESS_CTX, actorId: 'harness-approver' }
+
 export type CorpusRunLine = { person_key: string; column_code: string; exact_amount: string }
-export type CorpusRun = { runId: string; period: string; lines: CorpusRunLine[] }
+export type CorpusRun = {
+  runId: string
+  period: string
+  lines: CorpusRunLine[]
+  /** Per-person notes the report reads (`no slip`, settle failures, unseeded persons). */
+  notes: string[]
+  /** Set when `start` itself threw (an ENGINE failure): kept across the override re-collection. */
+  failure?: string
+}
 
 /**
- * The payment version for the unit's period, then assemble/settle each person.
+ * PD-401 item 4: for EVERY `expected.cells` key `{person}:{COLUMN}`, the system value is
+ * Σ `payslip_line.exact_amount` over the person's slips for the run whose `line_type` is
+ * the column's map; the `net_payable` column reads the settlement's `net_payable`. A
+ * `{line_type: null}` column is skipped. A person with no slip is `'0'` with a note.
  *
- * RED TODAY: `createPayrollRunService()` throws
- * `PayrollRunService is not implemented yet — P5-T05 owes it`.
+ * ONE query per table (grouped by person and line_type), not one per cell — a unit like
+ * 05/shutdown has 18k expected cells.
+ */
+export async function collectRunLines(
+  unit: CorpusUnit,
+  context: LoadedInputs,
+  runId: string,
+): Promise<{ lines: CorpusRunLine[]; notes: string[] }> {
+  const [{ rows: sums }, { rows: slips }, { rows: nets }] = await Promise.all([
+    ownerPool().query<{ person_id: string; line_type: string; total: string }>(
+      `SELECT p.person_id, l.line_type, SUM(l.exact_amount)::text AS total
+         FROM payslip_line l
+         JOIN payslip p ON p.id = l.payslip_id
+        WHERE p.payroll_run_id = $1
+        GROUP BY p.person_id, l.line_type`,
+      [runId],
+    ),
+    ownerPool().query<{ person_id: string }>(
+      'SELECT DISTINCT person_id FROM payslip WHERE payroll_run_id = $1',
+      [runId],
+    ),
+    context.cycleId
+      ? ownerPool().query<{ person_id: string; net_payable: string | null }>(
+          `SELECT DISTINCT ON (person_id) person_id, net_payable::text AS net_payable
+             FROM settlement WHERE pay_cycle_id = $1 ORDER BY person_id, id DESC`,
+          [context.cycleId],
+        )
+      : ownerPool().query<{ person_id: string; net_payable: string | null }>(
+          `SELECT DISTINCT ON (person_id) person_id, net_payable::text AS net_payable
+             FROM settlement WHERE period_ref = $1 ORDER BY person_id, id DESC`,
+          [context.period],
+        ),
+  ])
+  const sumByKey = new Map<string, string>()
+  for (const row of sums) sumByKey.set(`${row.person_id}|${row.line_type}`, row.total)
+  const withSlip = new Set(slips.map((row) => row.person_id))
+  const netByPerson = new Map(nets.map((row) => [row.person_id, row.net_payable]))
+
+  const lines: CorpusRunLine[] = []
+  const notes: string[] = []
+  const notedNoSlip = new Set<string>()
+  for (const key of Object.keys(unit.expected.cells)) {
+    const split = key.lastIndexOf(':')
+    const personKey = key.slice(0, split)
+    const column = key.slice(split + 1)
+    const mapped = unit.profile.column_map[column]
+    const lineType = typeof mapped === 'string' ? mapped : null
+    if (lineType === null) continue
+
+    const month = context.months[personKey]
+    if (!month) {
+      lines.push({ person_key: personKey, column_code: column, exact_amount: '0' })
+      notes.push(`no slip · ${personKey}: person not seeded (${column})`)
+      continue
+    }
+    if (!withSlip.has(month.person.id)) {
+      lines.push({ person_key: personKey, column_code: column, exact_amount: '0' })
+      if (!notedNoSlip.has(personKey)) {
+        notedNoSlip.add(personKey)
+        notes.push(`no slip · ${personKey}: the run produced no payslip`)
+      }
+      continue
+    }
+    const amount =
+      lineType === 'net_payable'
+        ? (netByPerson.get(month.person.id) ?? '0')
+        : (sumByKey.get(`${month.person.id}|${lineType}`) ?? '0')
+    lines.push({ person_key: personKey, column_code: column, exact_amount: amount })
+  }
+  return { lines, notes }
+}
+
+/**
+ * PD-401 item 4: the payment version for the unit's period — named by
+ * `{department_id, year_month}` (PD-400) or by the cycle (05/shutdown) — then assemble
+ * and settle every person, then collect the lines. A per-person settle failure is a
+ * note, never a throw: the harness must reach the diff.
  */
 export async function runUnit(unit: CorpusUnit, context: LoadedInputs): Promise<CorpusRun> {
   const runService = createPayrollRunService()
   const settlementService = createSettlementService()
-  const started = await runService.start(
-    { accounting_period_id: `corpus-period-${unit.ref.replaceAll('/', '-')}`, version_kind: 'payment' },
-    HARNESS_CTX,
-  )
-  for (const month of Object.values(context.months)) {
-    const assembled = await settlementService.assemble(
-      { period: unit.profile.period, person_id: month.person.id },
-      HARNESS_CTX,
+  const ctx: HarnessWriteContext = { ...HARNESS_CTX, legalEntityId: context.entity.id }
+  let started: { run_id: string }
+  try {
+    started = await runService.start(
+      context.cycleId
+        ? { pay_cycle_id: context.cycleId, version_kind: 'payment' }
+        : { department_id: context.departmentId, year_month: context.period, version_kind: 'payment' },
+      ctx,
     )
-    await settlementService.settle(assembled.settlement.id, HARNESS_CTX)
+  } catch (error) {
+    // An ENGINE failure (not a seeding one) must still produce a report: the failed run is
+    // named, every expected cell reads '0', and the diff shows the missing money. The defect
+    // is recorded as a note for the burn-down (see `premiums.ts` — non-quantized exact_amount).
+    const { rows } = await ownerPool().query<{ id: string }>(
+      "SELECT id FROM payroll_run WHERE status = 'failed' ORDER BY id DESC LIMIT 1",
+    )
+    const failedRunId = rows[0]?.id ?? '__run_failed__'
+    const collected = await collectRunLines(unit, context, failedRunId)
+    return {
+      runId: failedRunId,
+      period: unit.profile.period,
+      lines: collected.lines,
+      notes: [`RUN FAILED at start: ${String(error)}`, ...collected.notes],
+      failure: `RUN FAILED at start: ${String(error)}`,
+    }
   }
-  return { runId: started.run_id, period: unit.profile.period, lines: [] }
+  const notes: string[] = []
+  for (const [personKey, month] of Object.entries(context.months)) {
+    try {
+      const assembled = await settlementService.assemble(
+        context.cycleId
+          ? { pay_cycle_id: context.cycleId, person_id: month.person.id }
+          : { period: context.period, person_id: month.person.id },
+        ctx,
+      )
+      await settlementService.settle(assembled.settlement.id, ctx)
+    } catch (error) {
+      notes.push(`settle failed · ${personKey}: ${String(error)}`)
+    }
+  }
+  const collected = await collectRunLines(unit, context, started.run_id)
+  return {
+    runId: started.run_id,
+    period: unit.profile.period,
+    lines: collected.lines,
+    notes: [...notes, ...collected.notes],
+  }
+}
+
+/**
+ * PD-401 item 5: `exceptions.json` is loaded AFTER the run, because the override's
+ * subject is a REAL `payslip_line`. Each exception whose column maps to a line_type the
+ * run produced is proposed → approved (by a SECOND actor) → applied on `{payslip_line}`.
+ * `kind = خاصة` and `source = declared_region` rows are recorded as accepted without an
+ * override; an exception whose line does not exist is reported, never invented.
+ *
+ * The lines are RE-COLLECTED here so the diff reads the POST-override amounts.
+ */
+export async function loadExceptions(
+  unit: CorpusUnit,
+  entity: CorpusEntity,
+  run: CorpusRun,
+  context: LoadedInputs,
+): Promise<LoadedException[]> {
+  const service = createPayrollOverrideService()
+  const reasonCodeId = await seedReasonCode({ domain: 'payroll', code: 'CORPUS-MANUAL-CELL' })
+  // approve writes `payslip_line.override_actor_id` (the approver), so the second actor must
+  // be a real `user_account` before the first override lands (FK
+  // `payslip_line_override_actor_id_fkey`; `start` only ensures the proposer).
+  await ownerPool().query(
+    `INSERT INTO user_account (id, realm, login, display_name, status, created_by)
+     VALUES ($1, 'staff', $1, $1, 'active', 'corpus-harness')
+     ON CONFLICT (id) DO NOTHING`,
+    [HARNESS_APPROVER_CTX.actorId],
+  )
+  const proposer: HarnessWriteContext = { ...HARNESS_CTX, legalEntityId: entity.id }
+  const approver: HarnessWriteContext = { ...HARNESS_APPROVER_CTX, legalEntityId: entity.id }
+  const loaded: LoadedException[] = []
+
+  for (const exception of unit.exceptions.exceptions) {
+    if (exception.kind === 'خاصة' || exception.source === 'declared_region') {
+      loaded.push({ exception, outcome: 'accepted', overrideId: null, message: 'declared, not overridden' })
+      continue
+    }
+    if (exception.file_value === null || exception.file_value === undefined) {
+      loaded.push({ exception, outcome: 'unmatched', overrideId: null, message: 'no file value to apply' })
+      continue
+    }
+    const mapped = unit.profile.column_map[exception.column]
+    const lineType = typeof mapped === 'string' ? mapped : null
+    if (lineType === null || lineType === 'net_payable') {
+      loaded.push({
+        exception,
+        outcome: 'unmatched',
+        overrideId: null,
+        message: `column ${exception.column} maps to no payslip_line`,
+      })
+      continue
+    }
+    const month = context.months[exception.person_key]
+    const lineId = month ? await findLineId(run.runId, month.person.id, lineType) : null
+    if (lineId === null) {
+      loaded.push({
+        exception,
+        outcome: 'unmatched',
+        overrideId: null,
+        message: `no ${lineType} line for ${exception.person_key}`,
+      })
+      continue
+    }
+    try {
+      const proposed = await service.propose(
+        {
+          subject: { payslip_line: lineId },
+          applied_value: exception.file_value,
+          reason_code_id: reasonCodeId,
+          note: `corpus exception ${exception.cell} (${exception.kind})`,
+        },
+        proposer,
+      )
+      await service.approve(proposed.id, approver)
+      await service.apply(proposed.id, approver)
+      loaded.push({ exception, outcome: 'applied', overrideId: proposed.id })
+    } catch (error) {
+      loaded.push({ exception, outcome: 'error', overrideId: null, message: String(error) })
+    }
+  }
+
+  const collected = await collectRunLines(unit, context, run.runId)
+  run.lines = collected.lines
+  run.notes = collected.notes
+  return loaded
+}
+
+/** The person's first line of a line_type in the run (deterministic; a cycle has two halves). */
+async function findLineId(runId: string, personId: string, lineType: string): Promise<string | null> {
+  const { rows } = await ownerPool().query<{ id: string }>(
+    `SELECT l.id
+       FROM payslip_line l
+       JOIN payslip p ON p.id = l.payslip_id
+      WHERE p.payroll_run_id = $1 AND p.person_id = $2 AND l.line_type = $3
+      ORDER BY l.sequence, l.id
+      LIMIT 1`,
+    [runId, personId, lineType],
+  )
+  return rows[0]?.id ?? null
 }
 
 /* ────────────────────────────────────────────────────────────── the diff */
@@ -698,8 +1146,20 @@ export function bucketCounts(diff: DiffResult): Record<DiffBucket, number> {
 
 /* ──────────────────────────────────────────────────────────── the report */
 
-/** The Markdown reconciliation report (spec §6.4's «report» line), written to `out/`. */
-export function reportUnit(unit: CorpusUnit, diff: DiffResult): string {
+export type ReportExtras = {
+  run?: CorpusRun
+  exceptions?: readonly LoadedException[]
+  inputs?: Pick<LoadedInputs, 'leaveLedgers' | 'unknownChannels' | 'seedNotes'>
+}
+
+/**
+ * The Markdown reconciliation report (spec §6.4/§6.5; PD-401 item 6), written to `out/`.
+ * It states the bucket counts, the (a) overrides by class, the (b) figures, the (c)
+ * entries, the input-truth label, EVERY (d) row, and the exception/line-collection
+ * bookkeeping the burn-down needs (§T27): which exceptions applied, which were
+ * accepted, which were unmatched, and which persons produced no slip.
+ */
+export function reportUnit(unit: CorpusUnit, diff: DiffResult, extras: ReportExtras = {}): string {
   const counts = bucketCounts(diff)
   const outDir = fileURLToPath(new URL('./out/', import.meta.url))
   mkdirSync(outDir, { recursive: true })
@@ -747,6 +1207,48 @@ export function reportUnit(unit: CorpusUnit, diff: DiffResult): string {
   if (accepted.length === 0) lines.push('none')
   else for (const item of accepted) lines.push(`- ${item.person_key} ${item.column_code}: ${item.delta}`)
 
+  if (extras.exceptions) {
+    const grouped = { applied: [] as LoadedException[], accepted: [] as LoadedException[], unmatched: [] as LoadedException[], error: [] as LoadedException[] }
+    for (const entry of extras.exceptions) grouped[entry.outcome].push(entry)
+    lines.push('')
+    lines.push('## Exceptions (PD-401 item 5)')
+    lines.push('')
+    lines.push(`- applied: ${grouped.applied.length}`)
+    lines.push(`- accepted (خاصة / declared_region): ${grouped.accepted.length}`)
+    lines.push(`- unmatched (no line introduced): ${grouped.unmatched.length}`)
+    lines.push(`- errors: ${grouped.error.length}`)
+    for (const entry of [...grouped.unmatched, ...grouped.error]) {
+      lines.push(`- ${entry.outcome}: ${entry.exception.cell} ${entry.exception.person_key} ${entry.exception.column} — ${entry.message ?? ''}`)
+    }
+  }
+
+  if (extras.run) {
+    lines.push('')
+    lines.push('## Line collection')
+    lines.push('')
+    if (extras.run.failure) {
+      lines.push(`- **RUN FAILURE (engine):** ${extras.run.failure}`)
+      lines.push('- every expected cell therefore reads system `0`; bucket counts are dominated by this failure')
+    }
+    lines.push(`- lines collected: ${extras.run.lines.length}`)
+    if (extras.run.notes.length === 0) lines.push('- notes: none')
+    else {
+      lines.push(`- notes: ${extras.run.notes.length}`)
+      for (const note of extras.run.notes) lines.push(`- ${note}`)
+    }
+  }
+
+  if (extras.inputs) {
+    lines.push('')
+    lines.push('## Input notes')
+    lines.push('')
+    lines.push(`- leave ledgers recorded (not seeded as requests): ${extras.inputs.leaveLedgers.length}`)
+    lines.push(`- channels mapped to cash (name not known): ${extras.inputs.unknownChannels.length === 0 ? 'none' : extras.inputs.unknownChannels.join(', ')}`)
+    if (extras.inputs.seedNotes.length > 0) {
+      for (const note of extras.inputs.seedNotes) lines.push(`- seeding note: ${note}`)
+    }
+  }
+
   const target = join(outDir, `${unit.ref.replaceAll('/', '-')}-${diff.run_id}.md`)
   writeFileSync(target, `${lines.join('\n')}\n`, 'utf8')
   return target
@@ -763,27 +1265,27 @@ export type DerivedDelta = {
 
 /** Row 2 — Golden May: Friday 29 inside Eid paid twice. RED at P5-T26. */
 export function deriveRow2Golden(_unit: CorpusUnit): DerivedDelta {
-  return owedBy('deriveRow2Golden', 'P5-T26')
+  return derivations.deriveRow2Golden(_unit)
 }
 
 /** Row 5 — Tadamon: annual leave computed then dropped from gross. RED at P5-T26. */
 export function deriveRow5Tadamon(_unit: CorpusUnit): DerivedDelta {
-  return owedBy('deriveRow5Tadamon', 'P5-T26')
+  return derivations.deriveRow5Tadamon(_unit)
 }
 
 /** Row 6 — Phosphate: leave denominator ÷240 vs ÷(8 × month days). RED at P5-T26. */
 export function deriveRow6Phosphate(_unit: CorpusUnit): DerivedDelta {
-  return owedBy('deriveRow6Phosphate', 'P5-T26')
+  return derivations.deriveRow6Phosphate(_unit)
 }
 
 /** Row 7 — Shutdown SS coverage per §2.9 across April and May. RED at P5-T26. */
 export function deriveRow7Coverage(_unit: CorpusUnit): DerivedDelta {
-  return owedBy('deriveRow7Coverage', 'P5-T26')
+  return derivations.deriveRow7Coverage(_unit)
 }
 
 /** Row 10 — GAS premium denominator (INV-16). RED at P5-T26. */
 export function deriveRow10Gas(_unit: CorpusUnit): DerivedDelta {
-  return owedBy('deriveRow10Gas', 'P5-T26')
+  return derivations.deriveRow10Gas(_unit)
 }
 
 /** The name → derive-function table `expected-deltas-derived.spec.ts` checks. */

@@ -1,0 +1,766 @@
+# Corpus reconciliation — 05/maint
+
+Run: `01M2QYD9BCEEP6RWGS7NZQ4Y9H` · report rows: 500 (INV-9)
+Input truth: internal secondary sources
+
+## Bucket counts
+
+- (a) documented overrides: 141
+- (b) expected deltas: 0
+- (c) accepted differences: 0
+- (d) defects: 359
+
+## (d) defects
+
+- احمد علي حسن الداوديه AM (basic): file 115, system 0, delta -115
+- احمد علي حسن الداوديه AW (overtime): file 70.3125, system 0, delta -70.3125
+- احمد علي حسن الداوديه AX (holiday_work): file 146.9758064516129, system 0, delta -146.9758064516129
+- احمد علي حسن الداوديه AY (rest_day_work): file 41.733870967741936, system 0, delta -41.733870967741936
+- احمد علي حسن الداوديه BA (allowance_general): file 71.42857142857143, system 0, delta -71.42857142857143
+- احمد علي حسن الداوديه BF (leave_pay): file 48, system 0, delta -48
+- احمد علي حسن الداوديه BG (leave_pay): file 38.70967741935484, system 0, delta -38.70967741935484
+- احمد علي حسن الداوديه BJ (gross): file 824.8047811059909, system 0, delta -824.8047811059909
+- احمد علي حسن الداوديه BK (ss_employee): file 45, system 0, delta -45
+- احمد علي حسن الداوديه BL (advance_repayment): file 50, system 0, delta -50
+- احمد علي حسن الداوديه BU (net_payable): file 729.8, system 0, delta -729.8
+- احمد محمد حامد القوابعه AM (basic): file 152, system 0, delta -152
+- احمد محمد حامد القوابعه AW (overtime): file 105.84677419354838, system 0, delta -105.84677419354838
+- احمد محمد حامد القوابعه AX (holiday_work): file 77.41935483870967, system 0, delta -77.41935483870967
+- احمد محمد حامد القوابعه BA (allowance_general): file 45.23809523809524, system 0, delta -45.23809523809524
+- احمد محمد حامد القوابعه BJ (gross): file 648.3945468509985, system 0, delta -648.3945468509985
+- احمد محمد حامد القوابعه BK (ss_employee): file 30, system 0, delta -30
+- احمد محمد حامد القوابعه BL (advance_repayment): file 50, system 0, delta -50
+- احمد محمد حامد القوابعه BU (net_payable): file 568.39, system 0, delta -568.39
+- اكرم عبدالله سعيد الروله AM (basic): file 162.5, system 0, delta -162.5
+- اكرم عبدالله سعيد الروله AN (overtime): file 21, system 0, delta -21
+- اكرم عبدالله سعيد الروله AW (overtime): file 47.63104838709677, system 0, delta -47.63104838709677
+- اكرم عبدالله سعيد الروله BA (allowance_general): file 45.65217391304348, system 0, delta -45.65217391304348
+- اكرم عبدالله سعيد الروله BJ (gross): file 499.43239165497897, system 0, delta -499.43239165497897
+- اكرم عبدالله سعيد الروله BK (ss_employee): file 33.75, system 0, delta -33.75
+- اكرم عبدالله سعيد الروله BL (advance_repayment): file 100, system 0, delta -100
+- اكرم عبدالله سعيد الروله BU (net_payable): file 365.68, system 0, delta -365.68
+- انس زيدان عبدالله المرابحه AM (basic): file 164.75, system 0, delta -164.75
+- انس زيدان عبدالله المرابحه AN (overtime): file 35.5, system 0, delta -35.5
+- انس زيدان عبدالله المرابحه AW (overtime): file 71.5725806451613, system 0, delta -71.5725806451613
+- انس زيدان عبدالله المرابحه AX (holiday_work): file 89.51612903225805, system 0, delta -89.51612903225805
+- انس زيدان عبدالله المرابحه BA (allowance_general): file 47.72727272727273, system 0, delta -47.72727272727273
+- انس زيدان عبدالله المرابحه BJ (gross): file 638.5192082111437, system 0, delta -638.5192082111437
+- انس زيدان عبدالله المرابحه BK (ss_employee): file 30, system 0, delta -30
+- انس زيدان عبدالله المرابحه BL (advance_repayment): file 50, system 0, delta -50
+- انس زيدان عبدالله المرابحه BU (net_payable): file 558.51, system 0, delta -558.51
+- ايوب محمد احمد ابو شيخه AM (basic): file 136, system 0, delta -136
+- ايوب محمد احمد ابو شيخه AN (overtime): file 30, system 0, delta -30
+- ايوب محمد احمد ابو شيخه AW (overtime): file 105.8467741935484, system 0, delta -105.8467741935484
+- ايوب محمد احمد ابو شيخه AX (holiday_work): file 207.45967741935488, system 0, delta -207.45967741935488
+- ايوب محمد احمد ابو شيخه AY (rest_day_work): file 31.75403225806452, system 0, delta -31.75403225806452
+- ايوب محمد احمد ابو شيخه BA (allowance_general): file 171.42857142857142, system 0, delta -171.42857142857142
+- ايوب محمد احمد ابو شيخه BJ (gross): file 1114.8761520737328, system 0, delta -1114.8761520737328
+- ايوب محمد احمد ابو شيخه BK (ss_employee): file 52.5, system 0, delta -52.5
+- ايوب محمد احمد ابو شيخه BL (advance_repayment): file 300, system 0, delta -300
+- ايوب محمد احمد ابو شيخه BU (net_payable): file 762.37, system 0, delta -762.37
+- بلال حاتم عبدالله المرابحه AM (basic): file 150.75, system 0, delta -150.75
+- بلال حاتم عبدالله المرابحه AW (overtime): file 41.33064516129032, system 0, delta -41.33064516129032
+- بلال حاتم عبدالله المرابحه AX (holiday_work): file 36.29032258064515, system 0, delta -36.29032258064515
+- بلال حاتم عبدالله المرابحه BA (allowance_general): file 47.61904761904761, system 0, delta -47.61904761904761
+- بلال حاتم عبدالله المرابحه BJ (gross): file 545.265821812596, system 0, delta -545.265821812596
+- بلال حاتم عبدالله المرابحه BK (ss_employee): file 30, system 0, delta -30
+- بلال حاتم عبدالله المرابحه BL (advance_repayment): file 70, system 0, delta -70
+- بلال حاتم عبدالله المرابحه BU (net_payable): file 445.26, system 0, delta -445.26
+- بهاءالدين محمود عبدربه الزغبي AM (basic): file 146.5, system 0, delta -146.5
+- بهاءالدين محمود عبدربه الزغبي AN (overtime): file 23.5, system 0, delta -23.5
+- بهاءالدين محمود عبدربه الزغبي AW (overtime): file 47.37903225806451, system 0, delta -47.37903225806451
+- بهاءالدين محمود عبدربه الزغبي AX (holiday_work): file 65.32258064516128, system 0, delta -65.32258064516128
+- بهاءالدين محمود عبدربه الزغبي BA (allowance_general): file 45.23809523809524, system 0, delta -45.23809523809524
+- بهاءالدين محمود عبدربه الزغبي BF (leave_pay): file 24, system 0, delta -24
+- بهاءالدين محمود عبدربه الزغبي BG (leave_pay): file 12.903225806451614, system 0, delta -12.903225806451614
+- بهاءالدين محمود عبدربه الزغبي BJ (gross): file 581.8622887864823, system 0, delta -581.8622887864823
+- بهاءالدين محمود عبدربه الزغبي BK (ss_employee): file 30, system 0, delta -30
+- بهاءالدين محمود عبدربه الزغبي BL (advance_repayment): file 100, system 0, delta -100
+- بهاءالدين محمود عبدربه الزغبي BU (net_payable): file 451.86, system 0, delta -451.86
+- تامر وليد سليمان الشقارين AM (basic): file 158, system 0, delta -158
+- تامر وليد سليمان الشقارين AN (overtime): file 33.5, system 0, delta -33.5
+- تامر وليد سليمان الشقارين AW (overtime): file 67.54032258064515, system 0, delta -67.54032258064515
+- تامر وليد سليمان الشقارين AX (holiday_work): file 64.11290322580645, system 0, delta -64.11290322580645
+- تامر وليد سليمان الشقارين BA (allowance_general): file 45.45454545454545, system 0, delta -45.45454545454545
+- تامر وليد سليمان الشقارين BJ (gross): file 545.9239002932551, system 0, delta -545.9239002932551
+- تامر وليد سليمان الشقارين BK (ss_employee): file 30, system 0, delta -30
+- تامر وليد سليمان الشقارين BU (net_payable): file 515.92, system 0, delta -515.92
+- ثائر امين احمد الدغيمات AM (basic): file 184, system 0, delta -184
+- ثائر امين احمد الدغيمات AN (overtime): file 69.5, system 0, delta -69.5
+- ثائر امين احمد الدغيمات AW (overtime): file 140.1209677419355, system 0, delta -140.1209677419355
+- ثائر امين احمد الدغيمات AX (holiday_work): file 79.83870967741935, system 0, delta -79.83870967741935
+- ثائر امين احمد الدغيمات BA (allowance_general): file 50, system 0, delta -50
+- ثائر امين احمد الدغيمات BJ (gross): file 669.9596774193549, system 0, delta -669.9596774193549
+- ثائر امين احمد الدغيمات BK (ss_employee): file 30, system 0, delta -30
+- ثائر امين احمد الدغيمات BL (advance_repayment): file 100, system 0, delta -100
+- ثائر امين احمد الدغيمات BU (net_payable): file 539.95, system 0, delta -539.95
+- حابس ملهى حسين الجويعد AM (basic): file 158, system 0, delta -158
+- حابس ملهى حسين الجويعد AW (overtime): file 60.483870967741936, system 0, delta -60.483870967741936
+- حابس ملهى حسين الجويعد AX (holiday_work): file 56.25, system 0, delta -56.25
+- حابس ملهى حسين الجويعد AY (rest_day_work): file 78.02419354838709, system 0, delta -78.02419354838709
+- حابس ملهى حسين الجويعد BA (allowance_general): file 47.61904761904761, system 0, delta -47.61904761904761
+- حابس ملهى حسين الجويعد BJ (gross): file 864.9561443932412, system 0, delta -864.9561443932412
+- حابس ملهى حسين الجويعد BK (ss_employee): file 45, system 0, delta -45
+- حابس ملهى حسين الجويعد BL (advance_repayment): file 50, system 0, delta -50
+- حابس ملهى حسين الجويعد BU (net_payable): file 669.95, system 0, delta -669.95
+- حسام ابراهيم حمد الزغبي AM (basic): file 138, system 0, delta -138
+- حسام ابراهيم حمد الزغبي AW (overtime): file 15.120967741935484, system 0, delta -15.120967741935484
+- حسام ابراهيم حمد الزغبي AX (holiday_work): file 84.67741935483872, system 0, delta -84.67741935483872
+- حسام ابراهيم حمد الزغبي BA (allowance_general): file 180, system 0, delta -180
+- حسام ابراهيم حمد الزغبي BJ (gross): file 1280.3346774193549, system 0, delta -1280.3346774193549
+- حسام ابراهيم حمد الزغبي BL (advance_repayment): file 150, system 0, delta -150
+- حسام ابراهيم حمد الزغبي BU (net_payable): file 1085.33, system 0, delta -1085.33
+- حسام عصمت محمد الحمراني AM (basic): file 86.5, system 0, delta -86.5
+- حسام عصمت محمد الحمراني AN (overtime): file 17, system 0, delta -17
+- حسام عصمت محمد الحمراني AQ (rest_day_work): file 9, system 0, delta -9
+- حسام عصمت محمد الحمراني AW (overtime): file 34.274193548387096, system 0, delta -34.274193548387096
+- حسام عصمت محمد الحمراني AY (rest_day_work): file 21.774193548387093, system 0, delta -21.774193548387093
+- حسام عصمت محمد الحمراني BA (allowance_general): file 25, system 0, delta -25
+- حسام عصمت محمد الحمراني BJ (gross): file 242.0698387096774, system 0, delta -242.0698387096774
+- حسام عصمت محمد الحمراني BU (net_payable): file 242.06, system 0, delta -242.06
+- خالد علي عوض الله عيد AM (basic): file 166, system 0, delta -166
+- خالد علي عوض الله عيد AW (overtime): file 164.81854838709677, system 0, delta -164.81854838709677
+- خالد علي عوض الله عيد AX (holiday_work): file 58.064516129032256, system 0, delta -58.064516129032256
+- خالد علي عوض الله عيد BA (allowance_general): file 100, system 0, delta -100
+- خالد علي عوض الله عيد BJ (gross): file 933.566935483871, system 0, delta -933.566935483871
+- خالد علي عوض الله عيد BK (ss_employee): file 45, system 0, delta -45
+- خالد علي عوض الله عيد BL (advance_repayment): file 150, system 0, delta -150
+- خالد علي عوض الله عيد BU (net_payable): file 738.56, system 0, delta -738.56
+- خضر خليل خضر خيرالله AM (basic): file 166.75, system 0, delta -166.75
+- خضر خليل خضر خيرالله AN (overtime): file 1, system 0, delta -1
+- خضر خليل خضر خيرالله AW (overtime): file 4.032258064516129, system 0, delta -4.032258064516129
+- خضر خليل خضر خيرالله AX (holiday_work): file 152.41935483870967, system 0, delta -152.41935483870967
+- خضر خليل خضر خيرالله BA (allowance_general): file 400, system 0, delta -400
+- خضر خليل خضر خيرالله BJ (gross): file 1452.4193548387095, system 0, delta -1452.4193548387095
+- خضر خليل خضر خيرالله BK (ss_employee): file 60, system 0, delta -60
+- خضر خليل خضر خيرالله BL (advance_repayment): file 100, system 0, delta -100
+- خضر خليل خضر خيرالله BU (net_payable): file 1292.41, system 0, delta -1292.41
+- سردام راغافان سيندو راغافان AM (basic): file 168, system 0, delta -168
+- سردام راغافان سيندو راغافان AW (overtime): file 93.04435483870968, system 0, delta -93.04435483870968
+- سردام راغافان سيندو راغافان AX (holiday_work): file 163.18548387096772, system 0, delta -163.18548387096772
+- سردام راغافان سيندو راغافان BJ (gross): file 1066.2298387096773, system 0, delta -1066.2298387096773
+- سردام راغافان سيندو راغافان BK (ss_employee): file 53.25, system 0, delta -53.25
+- سردام راغافان سيندو راغافان BU (net_payable): file 862.97, system 0, delta -862.97
+- سليم محمد يوسف ذياب AM (basic): file 132.25, system 0, delta -132.25
+- سليم محمد يوسف ذياب AN (overtime): file 27, system 0, delta -27
+- سليم محمد يوسف ذياب AW (overtime): file 81.65322580645162, system 0, delta -81.65322580645162
+- سليم محمد يوسف ذياب AX (holiday_work): file 56.25, system 0, delta -56.25
+- سليم محمد يوسف ذياب BA (allowance_general): file 36.95652173913043, system 0, delta -36.95652173913043
+- سليم محمد يوسف ذياب BF (leave_pay): file 48, system 0, delta -48
+- سليم محمد يوسف ذياب BG (leave_pay): file 38.70967741935484, system 0, delta -38.70967741935484
+- سليم محمد يوسف ذياب BJ (gross): file 675.4557152875176, system 0, delta -675.4557152875176
+- سليم محمد يوسف ذياب BK (ss_employee): file 45, system 0, delta -45
+- سليم محمد يوسف ذياب BL (advance_repayment): file 200, system 0, delta -200
+- سليم محمد يوسف ذياب BU (net_payable): file 430.45, system 0, delta -430.45
+- سيف عبدالله ماجد الضلاعين AM (basic): file 154.5, system 0, delta -154.5
+- سيف عبدالله ماجد الضلاعين AN (overtime): file 10, system 0, delta -10
+- سيف عبدالله ماجد الضلاعين AW (overtime): file 20.161290322580644, system 0, delta -20.161290322580644
+- سيف عبدالله ماجد الضلاعين AX (holiday_work): file 64.11290322580645, system 0, delta -64.11290322580645
+- سيف عبدالله ماجد الضلاعين BA (allowance_general): file 47.61904761904761, system 0, delta -47.61904761904761
+- سيف عبدالله ماجد الضلاعين BJ (gross): file 507.96743471582175, system 0, delta -507.96743471582175
+- سيف عبدالله ماجد الضلاعين BK (ss_employee): file 30, system 0, delta -30
+- سيف عبدالله ماجد الضلاعين BL (advance_repayment): file 100, system 0, delta -100
+- سيف عبدالله ماجد الضلاعين BU (net_payable): file 377.96, system 0, delta -377.96
+- شادي عواد عايد النبع AM (basic): file 134.75, system 0, delta -134.75
+- شادي عواد عايد النبع AW (overtime): file 98.28629032258064, system 0, delta -98.28629032258064
+- شادي عواد عايد النبع AX (holiday_work): file 56.25, system 0, delta -56.25
+- شادي عواد عايد النبع AY (rest_day_work): file 39.91935483870968, system 0, delta -39.91935483870968
+- شادي عواد عايد النبع BA (allowance_general): file 40.476190476190474, system 0, delta -40.476190476190474
+- شادي عواد عايد النبع BJ (gross): file 794.8084485407065, system 0, delta -794.8084485407065
+- شادي عواد عايد النبع BK (ss_employee): file 45, system 0, delta -45
+- شادي عواد عايد النبع BU (net_payable): file 749.8, system 0, delta -749.8
+- صبري باز حسيب السيد AM (basic): file 160, system 0, delta -160
+- صبري باز حسيب السيد AN (overtime): file 60, system 0, delta -60
+- صبري باز حسيب السيد AW (overtime): file 181.4516129032258, system 0, delta -181.4516129032258
+- صبري باز حسيب السيد AX (holiday_work): file 237.7016129032258, system 0, delta -237.7016129032258
+- صبري باز حسيب السيد BA (allowance_general): file 47.61904761904761, system 0, delta -47.61904761904761
+- صبري باز حسيب السيد BJ (gross): file 1044.1914669738865, system 0, delta -1044.1914669738865
+- صبري باز حسيب السيد BK (ss_employee): file 45, system 0, delta -45
+- صبري باز حسيب السيد BL (advance_repayment): file 50, system 0, delta -50
+- صبري باز حسيب السيد BU (net_payable): file 949.19, system 0, delta -949.19
+- طارق عيسى رزق ابوعليا AM (basic): file 132.5, system 0, delta -132.5
+- طارق عيسى رزق ابوعليا AN (overtime): file 20.5, system 0, delta -20.5
+- طارق عيسى رزق ابوعليا AW (overtime): file 41.33064516129032, system 0, delta -41.33064516129032
+- طارق عيسى رزق ابوعليا AX (holiday_work): file 133.06451612903223, system 0, delta -133.06451612903223
+- طارق عيسى رزق ابوعليا BA (allowance_general): file 40.476190476190474, system 0, delta -40.476190476190474
+- طارق عيسى رزق ابوعليا BJ (gross): file 599.011136701997, system 0, delta -599.011136701997
+- طارق عيسى رزق ابوعليا BK (ss_employee): file 30, system 0, delta -30
+- طارق عيسى رزق ابوعليا BL (advance_repayment): file 100, system 0, delta -100
+- طارق عيسى رزق ابوعليا BU (net_payable): file 469.01, system 0, delta -469.01
+- طايل عواد سالم الدليمان الهقيش AM (basic): file 128.5, system 0, delta -128.5
+- طايل عواد سالم الدليمان الهقيش AX (holiday_work): file 37.49999999999999, system 0, delta -37.49999999999999
+- طايل عواد سالم الدليمان الهقيش BA (allowance_general): file 80.95238095238095, system 0, delta -80.95238095238095
+- طايل عواد سالم الدليمان الهقيش BJ (gross): file 496.13883256528413, system 0, delta -496.13883256528413
+- طايل عواد سالم الدليمان الهقيش BK (ss_employee): file 30, system 0, delta -30
+- طايل عواد سالم الدليمان الهقيش BL (advance_repayment): file 50, system 0, delta -50
+- طايل عواد سالم الدليمان الهقيش BU (net_payable): file 316.13, system 0, delta -316.13
+- عاطف حسن محمد طه AM (basic): file 168, system 0, delta -168
+- عاطف حسن محمد طه AW (overtime): file 75.15120967741935, system 0, delta -75.15120967741935
+- عاطف حسن محمد طه AX (holiday_work): file 163.18548387096772, system 0, delta -163.18548387096772
+- عاطف حسن محمد طه BJ (gross): file 948.3366935483871, system 0, delta -948.3366935483871
+- عاطف حسن محمد طه BK (ss_employee): file 53.25, system 0, delta -53.25
+- عاطف حسن محمد طه BL (advance_repayment): file 150, system 0, delta -150
+- عاطف حسن محمد طه BU (net_payable): file 745.08, system 0, delta -745.08
+- عبدالله محمود حسن ابو عليا AM (basic): file 135.75, system 0, delta -135.75
+- عبدالله محمود حسن ابو عليا AW (overtime): file 67.28830645161291, system 0, delta -67.28830645161291
+- عبدالله محمود حسن ابو عليا AX (holiday_work): file 201.41129032258064, system 0, delta -201.41129032258064
+- عبدالله محمود حسن ابو عليا BA (allowance_general): file 85.71428571428571, system 0, delta -85.71428571428571
+- عبدالله محمود حسن ابو عليا BF (leave_pay): file 24, system 0, delta -24
+- عبدالله محمود حسن ابو عليا BG (leave_pay): file 19.35483870967742, system 0, delta -19.35483870967742
+- عبدالله محمود حسن ابو عليا BJ (gross): file 886.0646889400921, system 0, delta -886.0646889400921
+- عبدالله محمود حسن ابو عليا BK (ss_employee): file 45, system 0, delta -45
+- عبدالله محمود حسن ابو عليا BL (advance_repayment): file 150, system 0, delta -150
+- عبدالله محمود حسن ابو عليا BU (net_payable): file 691.06, system 0, delta -691.06
+- عبدالهادي حسين فايز زايد AM (basic): file 156, system 0, delta -156
+- عبدالهادي حسين فايز زايد AN (overtime): file 29.75, system 0, delta -29.75
+- عبدالهادي حسين فايز زايد AW (overtime): file 59.97983870967742, system 0, delta -59.97983870967742
+- عبدالهادي حسين فايز زايد AX (holiday_work): file 70.16129032258064, system 0, delta -70.16129032258064
+- عبدالهادي حسين فايز زايد BA (allowance_general): file 43.47826086956522, system 0, delta -43.47826086956522
+- عبدالهادي حسين فايز زايد BJ (gross): file 522.0064866760168, system 0, delta -522.0064866760168
+- عبدالهادي حسين فايز زايد BK (ss_employee): file 30, system 0, delta -30
+- عبدالهادي حسين فايز زايد BL (advance_repayment): file 50, system 0, delta -50
+- عبدالهادي حسين فايز زايد BU (net_payable): file 442, system 0, delta -442
+- عدي موسى زعل هويمل AM (basic): file 163.5, system 0, delta -163.5
+- عدي موسى زعل هويمل AN (overtime): file 39.5, system 0, delta -39.5
+- عدي موسى زعل هويمل AW (overtime): file 79.63709677419354, system 0, delta -79.63709677419354
+- عدي موسى زعل هويمل AX (holiday_work): file 79.83870967741935, system 0, delta -79.83870967741935
+- عدي موسى زعل هويمل AY (rest_day_work): file 53.2258064516129, system 0, delta -53.2258064516129
+- عدي موسى زعل هويمل BA (allowance_general): file 50, system 0, delta -50
+- عدي موسى زعل هويمل BJ (gross): file 705.4435483870967, system 0, delta -705.4435483870967
+- عدي موسى زعل هويمل BK (ss_employee): file 30, system 0, delta -30
+- عدي موسى زعل هويمل BL (advance_repayment): file 100, system 0, delta -100
+- عدي موسى زعل هويمل BU (net_payable): file 575.44, system 0, delta -575.44
+- عزالدين نائل صبحي المريدي AM (basic): file 155.5, system 0, delta -155.5
+- عزالدين نائل صبحي المريدي AN (overtime): file 35.5, system 0, delta -35.5
+- عزالدين نائل صبحي المريدي AW (overtime): file 125.25201612903226, system 0, delta -125.25201612903226
+- عزالدين نائل صبحي المريدي AX (holiday_work): file 114.31451612903227, system 0, delta -114.31451612903227
+- عزالدين نائل صبحي المريدي BA (allowance_general): file 90.9090909090909, system 0, delta -90.9090909090909
+- عزالدين نائل صبحي المريدي BJ (gross): file 961.3167521994135, system 0, delta -961.3167521994135
+- عزالدين نائل صبحي المريدي BK (ss_employee): file 52.5, system 0, delta -52.5
+- عزالدين نائل صبحي المريدي BL (advance_repayment): file 150, system 0, delta -150
+- عزالدين نائل صبحي المريدي BU (net_payable): file 658.81, system 0, delta -658.81
+- علاء حسن الخلف AM (basic): file 160, system 0, delta -160
+- علاء حسن الخلف AN (overtime): file 60, system 0, delta -60
+- علاء حسن الخلف AW (overtime): file 181.4516129032258, system 0, delta -181.4516129032258
+- علاء حسن الخلف AX (holiday_work): file 195.96774193548387, system 0, delta -195.96774193548387
+- علاء حسن الخلف BA (allowance_general): file 45.45454545454545, system 0, delta -45.45454545454545
+- علاء حسن الخلف BJ (gross): file 980.9368035190616, system 0, delta -980.9368035190616
+- علاء حسن الخلف BK (ss_employee): file 45, system 0, delta -45
+- علاء حسن الخلف BL (advance_repayment): file 100, system 0, delta -100
+- علاء حسن الخلف BU (net_payable): file 835.93, system 0, delta -835.93
+- عمر عطاالله عبدالصمد جعارات AM (basic): file 147, system 0, delta -147
+- عمر عطاالله عبدالصمد جعارات AN (overtime): file 36.5, system 0, delta -36.5
+- عمر عطاالله عبدالصمد جعارات AW (overtime): file 110.38306451612904, system 0, delta -110.38306451612904
+- عمر عطاالله عبدالصمد جعارات AX (holiday_work): file 159.67741935483872, system 0, delta -159.67741935483872
+- عمر عطاالله عبدالصمد جعارات AY (rest_day_work): file 61.69354838709677, system 0, delta -61.69354838709677
+- عمر عطاالله عبدالصمد جعارات BA (allowance_general): file 45.23809523809524, system 0, delta -45.23809523809524
+- عمر عطاالله عبدالصمد جعارات BJ (gross): file 919.7339823348696, system 0, delta -919.7339823348696
+- عمر عطاالله عبدالصمد جعارات BK (ss_employee): file 45, system 0, delta -45
+- عمر عطاالله عبدالصمد جعارات BL (advance_repayment): file 150, system 0, delta -150
+- عمر عطاالله عبدالصمد جعارات BU (net_payable): file 724.73, system 0, delta -724.73
+- عمر محمد محمد علي السكري AM (basic): file 160, system 0, delta -160
+- عمر محمد محمد علي السكري AW (overtime): file 104.83870967741936, system 0, delta -104.83870967741936
+- عمر محمد محمد علي السكري AX (holiday_work): file 371.61290322580646, system 0, delta -371.61290322580646
+- عمر محمد محمد علي السكري AY (rest_day_work): file 259.35483870967744, system 0, delta -259.35483870967744
+- عمر محمد محمد علي السكري BJ (gross): file 2067.634064516129, system 0, delta -2067.634064516129
+- عمر محمد محمد علي السكري BL (advance_repayment): file 80, system 0, delta -80
+- عمر محمد محمد علي السكري BU (net_payable): file 1715.13, system 0, delta -1715.13
+- عمر مسلم حربي الهويمل AM (basic): file 157, system 0, delta -157
+- عمر مسلم حربي الهويمل AN (overtime): file 28, system 0, delta -28
+- عمر مسلم حربي الهويمل AW (overtime): file 84.67741935483872, system 0, delta -84.67741935483872
+- عمر مسلم حربي الهويمل AX (holiday_work): file 146.9758064516129, system 0, delta -146.9758064516129
+- عمر مسلم حربي الهويمل BA (allowance_general): file 100, system 0, delta -100
+- عمر مسلم حربي الهويمل BJ (gross): file 905.0403225806451, system 0, delta -905.0403225806451
+- عمر مسلم حربي الهويمل BK (ss_employee): file 45, system 0, delta -45
+- عمر مسلم حربي الهويمل BL (advance_repayment): file 100, system 0, delta -100
+- عمر مسلم حربي الهويمل BU (net_payable): file 760.04, system 0, delta -760.04
+- عوني ماجد عبدالرحمن نعوم AM (basic): file 102.5, system 0, delta -102.5
+- عوني ماجد عبدالرحمن نعوم AV (basic): file 1291.1290322580644, system 0, delta -1291.1290322580644
+- عوني ماجد عبدالرحمن نعوم BA (allowance_general): file 229.41176470588235, system 0, delta -229.41176470588235
+- عوني ماجد عبدالرحمن نعوم BJ (gross): file 1520.5407969639468, system 0, delta -1520.5407969639468
+- عوني ماجد عبدالرحمن نعوم BU (net_payable): file 1220.54, system 0, delta -1220.54
+- كايد محمد عبدالله ابو ارقيبه AM (basic): file 159, system 0, delta -159
+- كايد محمد عبدالله ابو ارقيبه AN (overtime): file 19.25, system 0, delta -19.25
+- كايد محمد عبدالله ابو ارقيبه AW (overtime): file 38.810483870967744, system 0, delta -38.810483870967744
+- كايد محمد عبدالله ابو ارقيبه AX (holiday_work): file 107.66129032258063, system 0, delta -107.66129032258063
+- كايد محمد عبدالله ابو ارقيبه AY (rest_day_work): file 19.354838709677416, system 0, delta -19.354838709677416
+- كايد محمد عبدالله ابو ارقيبه BA (allowance_general): file 50, system 0, delta -50
+- كايد محمد عبدالله ابو ارقيبه BJ (gross): file 674.5620967741935, system 0, delta -674.5620967741935
+- كايد محمد عبدالله ابو ارقيبه BK (ss_employee): file 30, system 0, delta -30
+- كايد محمد عبدالله ابو ارقيبه BL (advance_repayment): file 300, system 0, delta -300
+- كايد محمد عبدالله ابو ارقيبه BU (net_payable): file 344.56, system 0, delta -344.56
+- مؤيد لافي احمد ابوعبيد AM (basic): file 152, system 0, delta -152
+- مؤيد لافي احمد ابوعبيد AN (overtime): file 56.5, system 0, delta -56.5
+- مؤيد لافي احمد ابوعبيد AW (overtime): file 113.91129032258064, system 0, delta -113.91129032258064
+- مؤيد لافي احمد ابوعبيد AX (holiday_work): file 72.5806451612903, system 0, delta -72.5806451612903
+- مؤيد لافي احمد ابوعبيد BA (allowance_general): file 45.23809523809524, system 0, delta -45.23809523809524
+- مؤيد لافي احمد ابوعبيد BJ (gross): file 601.6203533026114, system 0, delta -601.6203533026114
+- مؤيد لافي احمد ابوعبيد BK (ss_employee): file 30, system 0, delta -30
+- مؤيد لافي احمد ابوعبيد BL (advance_repayment): file 50, system 0, delta -50
+- مؤيد لافي احمد ابوعبيد BU (net_payable): file 521.62, system 0, delta -521.62
+- ماجد محمد احمد ابوزيد AM (basic): file 155, system 0, delta -155
+- ماجد محمد احمد ابوزيد AN (overtime): file 32.5, system 0, delta -32.5
+- ماجد محمد احمد ابوزيد AW (overtime): file 65.52419354838709, system 0, delta -65.52419354838709
+- ماجد محمد احمد ابوزيد AX (holiday_work): file 36.29032258064515, system 0, delta -36.29032258064515
+- ماجد محمد احمد ابوزيد AY (rest_day_work): file 30.241935483870964, system 0, delta -30.241935483870964
+- ماجد محمد احمد ابوزيد BA (allowance_general): file 50, system 0, delta -50
+- ماجد محمد احمد ابوزيد BJ (gross): file 561.0887096774193, system 0, delta -561.0887096774193
+- ماجد محمد احمد ابوزيد BK (ss_employee): file 30, system 0, delta -30
+- ماجد محمد احمد ابوزيد BL (advance_repayment): file 80, system 0, delta -80
+- ماجد محمد احمد ابوزيد BU (net_payable): file 451.08, system 0, delta -451.08
+- محمد حمدي الشبرواي موسى AM (basic): file 168, system 0, delta -168
+- محمد حمدي الشبرواي موسى AN (overtime): file 44.5, system 0, delta -44.5
+- محمد حمدي الشبرواي موسى AW (overtime): file 134.57661290322582, system 0, delta -134.57661290322582
+- محمد حمدي الشبرواي موسى AX (holiday_work): file 165.1209677419355, system 0, delta -165.1209677419355
+- محمد حمدي الشبرواي موسى BA (allowance_general): file 50, system 0, delta -50
+- محمد حمدي الشبرواي موسى BJ (gross): file 949.6975806451613, system 0, delta -949.6975806451613
+- محمد حمدي الشبرواي موسى BK (ss_employee): file 45, system 0, delta -45
+- محمد حمدي الشبرواي موسى BL (advance_repayment): file 50, system 0, delta -50
+- محمد حمدي الشبرواي موسى BU (net_payable): file 854.69, system 0, delta -854.69
+- محمد صالح شتيوي العايد AM (basic): file 157.5, system 0, delta -157.5
+- محمد صالح شتيوي العايد AN (overtime): file 36, system 0, delta -36
+- محمد صالح شتيوي العايد AW (overtime): file 108.87096774193549, system 0, delta -108.87096774193549
+- محمد صالح شتيوي العايد AX (holiday_work): file 226.81451612903226, system 0, delta -226.81451612903226
+- محمد صالح شتيوي العايد BA (allowance_general): file 43.47826086956522, system 0, delta -43.47826086956522
+- محمد صالح شتيوي العايد BJ (gross): file 915.0508415147265, system 0, delta -915.0508415147265
+- محمد صالح شتيوي العايد BK (ss_employee): file 45, system 0, delta -45
+- محمد صالح شتيوي العايد BL (advance_repayment): file 300, system 0, delta -300
+- محمد صالح شتيوي العايد BU (net_payable): file 370.05, system 0, delta -370.05
+- محمد مصطفى منصور عبدالمتجلي AM (basic): file 168, system 0, delta -168
+- محمد مصطفى منصور عبدالمتجلي AW (overtime): file 196.77419354838707, system 0, delta -196.77419354838707
+- محمد مصطفى منصور عبدالمتجلي AX (holiday_work): file 249.67741935483872, system 0, delta -249.67741935483872
+- محمد مصطفى منصور عبدالمتجلي BJ (gross): file 1086.4516129032259, system 0, delta -1086.4516129032259
+- محمد مصطفى منصور عبدالمتجلي BK (ss_employee): file 48, system 0, delta -48
+- محمد مصطفى منصور عبدالمتجلي BL (advance_repayment): file 150, system 0, delta -150
+- محمد مصطفى منصور عبدالمتجلي BU (net_payable): file 688.45, system 0, delta -688.45
+- محمود اسحاق فرهود عيد AM (basic): file 155, system 0, delta -155
+- محمود اسحاق فرهود عيد AW (overtime): file 153.9818548387097, system 0, delta -153.9818548387097
+- محمود اسحاق فرهود عيد AX (holiday_work): file 60.9375, system 0, delta -60.9375
+- محمود اسحاق فرهود عيد AY (rest_day_work): file 58.97177419354839, system 0, delta -58.97177419354839
+- محمود اسحاق فرهود عيد BA (allowance_general): file 190.47619047619045, system 0, delta -190.47619047619045
+- محمود اسحاق فرهود عيد BJ (gross): file 1114.148905529954, system 0, delta -1114.148905529954
+- محمود اسحاق فرهود عيد BK (ss_employee): file 48.75, system 0, delta -48.75
+- محمود اسحاق فرهود عيد BU (net_payable): file 1065.39, system 0, delta -1065.39
+- معتز عبدالله محمد جعفر AM (basic): file 160, system 0, delta -160
+- معتز عبدالله محمد جعفر AN (overtime): file 57, system 0, delta -57
+- معتز عبدالله محمد جعفر AW (overtime): file 114.91935483870967, system 0, delta -114.91935483870967
+- معتز عبدالله محمد جعفر AX (holiday_work): file 97.98387096774192, system 0, delta -97.98387096774192
+- معتز عبدالله محمد جعفر BA (allowance_general): file 47.61904761904761, system 0, delta -47.61904761904761
+- معتز عبدالله محمد جعفر BJ (gross): file 641.1674347158217, system 0, delta -641.1674347158217
+- معتز عبدالله محمد جعفر BK (ss_employee): file 30, system 0, delta -30
+- معتز عبدالله محمد جعفر BL (advance_repayment): file 70, system 0, delta -70
+- معتز عبدالله محمد جعفر BU (net_payable): file 528.26, system 0, delta -528.26
+- منيب سليمان عيد القاضي AM (basic): file 165, system 0, delta -165
+- منيب سليمان عيد القاضي AX (holiday_work): file 18.145161290322577, system 0, delta -18.145161290322577
+- منيب سليمان عيد القاضي BA (allowance_general): file 100, system 0, delta -100
+- منيب سليمان عيد القاضي BJ (gross): file 511.1548387096774, system 0, delta -511.1548387096774
+- منيب سليمان عيد القاضي BL (advance_repayment): file 100, system 0, delta -100
+- منيب سليمان عيد القاضي BU (net_payable): file 411.15, system 0, delta -411.15
+- نضال اسماعيل سليمان المرافي AM (basic): file 16, system 0, delta -16
+- نضال اسماعيل سليمان المرافي AV (basic): file 25.806451612903224, system 0, delta -25.806451612903224
+- نضال اسماعيل سليمان المرافي BA (allowance_general): file 4.761904761904762, system 0, delta -4.761904761904762
+- نضال اسماعيل سليمان المرافي BJ (gross): file 30.568356374807987, system 0, delta -30.568356374807987
+- نضال اسماعيل سليمان المرافي BU (net_payable): file 30.56, system 0, delta -30.56
+- هشام محمود محمد اسماعيل AM (basic): file 182, system 0, delta -182
+- هشام محمود محمد اسماعيل AN (overtime): file 43.75, system 0, delta -43.75
+- هشام محمود محمد اسماعيل AO (holiday_work): file 26, system 0, delta -26
+- هشام محمود محمد اسماعيل AW (overtime): file 132.3084677419355, system 0, delta -132.3084677419355
+- هشام محمود محمد اسماعيل AX (holiday_work): file 94.35483870967741, system 0, delta -94.35483870967741
+- هشام محمود محمد اسماعيل BA (allowance_general): file 50, system 0, delta -50
+- هشام محمود محمد اسماعيل BJ (gross): file 871.8245967741935, system 0, delta -871.8245967741935
+- هشام محمود محمد اسماعيل BK (ss_employee): file 45, system 0, delta -45
+- هشام محمود محمد اسماعيل BL (advance_repayment): file 150, system 0, delta -150
+- هشام محمود محمد اسماعيل BU (net_payable): file 676.82, system 0, delta -676.82
+
+## (a) overrides by class
+
+- احمد علي حسن الداوديه AN: -23.25
+- احمد علي حسن الداوديه AO: -40.5
+- احمد علي حسن الداوديه AP: -73.333
+- احمد علي حسن الداوديه AQ: -11.5
+- احمد علي حسن الداوديه AV: -455.64435483870966
+- احمد محمد حامد القوابعه AN: -52.5
+- احمد محمد حامد القوابعه AO: -32
+- احمد محمد حامد القوابعه AP: -77.332
+- احمد محمد حامد القوابعه AV: -369.89032258064515
+- اكرم عبدالله سعيد الروله AP: -61.33332
+- اكرم عبدالله سعيد الروله AV: -406.1491693548387
+- انس زيدان عبدالله المرابحه AO: -37
+- انس زيدان عبدالله المرابحه AP: -70.666
+- انس زيدان عبدالله المرابحه AV: -379.7032258064516
+- ايوب محمد احمد ابو شيخه AO: -49
+- ايوب محمد احمد ابو شيخه AP: -76
+- ايوب محمد احمد ابو شيخه AQ: -7.5
+- ايوب محمد احمد ابو شيخه AV: -598.3870967741935
+- بلال حاتم عبدالله المرابحه AN: -20.5
+- بلال حاتم عبدالله المرابحه AO: -15
+- بلال حاتم عبدالله المرابحه AP: -78.666
+- بلال حاتم عبدالله المرابحه AV: -370.0258064516129
+- بهاءالدين محمود عبدربه الزغبي AO: -27
+- بهاءالدين محمود عبدربه الزغبي AP: -77.332
+- بهاءالدين محمود عبدربه الزغبي AV: -361.01935483870966
+- تامر وليد سليمان الشقارين AO: -26.5
+- تامر وليد سليمان الشقارين AP: -70.666
+- تامر وليد سليمان الشقارين AV: -368.81612903225806
+- ثائر امين احمد الدغيمات AO: -33
+- ثائر امين احمد الدغيمات AP: -64
+- ثائر امين احمد الدغيمات AV: -400
+- حابس ملهى حسين الجويعد AN: -20
+- حابس ملهى حسين الجويعد AO: -15.5
+- حابس ملهى حسين الجويعد AP: -78.666
+- حابس ملهى حسين الجويعد AQ: -21.5
+- حابس ملهى حسين الجويعد AV: -572.5790322580646
+- حسام ابراهيم حمد الزغبي AN: -3
+- حسام ابراهيم حمد الزغبي AO: -14
+- حسام ابراهيم حمد الزغبي AP: -85.333
+- حسام ابراهيم حمد الزغبي AV: -900.5362903225806
+- حسام عصمت محمد الحمراني AP: -13.333300000000001
+- حسام عصمت محمد الحمراني AV: -161.02145161290323
+- خالد علي عوض الله عيد AN: -54.5
+- خالد علي عوض الله عيد AO: -16
+- خالد علي عوض الله عيد AP: -78.666
+- خالد علي عوض الله عيد AV: -591.933870967742
+- خضر خليل خضر خيرالله AO: -31.5
+- خضر خليل خضر خيرالله AP: -80
+- خضر خليل خضر خيرالله AV: -795.9677419354838
+- سردام راغافان سيندو راغافان AN: -26
+- سردام راغافان سيندو راغافان AO: -38
+- سردام راغافان سيندو راغافان AP: -80
+- سردام راغافان سيندو راغافان AV: -710
+- سليم محمد يوسف ذياب AO: -15.5
+- سليم محمد يوسف ذياب AP: -58.663
+- سليم محمد يوسف ذياب AV: -461.8862903225807
+- سيف عبدالله ماجد الضلاعين AO: -26.5
+- سيف عبدالله ماجد الضلاعين AP: -78.666
+- سيف عبدالله ماجد الضلاعين AV: -376.0741935483871
+- شادي عواد عايد النبع AN: -32.5
+- شادي عواد عايد النبع AO: -15.5
+- شادي عواد عايد النبع AP: -75.999
+- شادي عواد عايد النبع AQ: -11
+- شادي عواد عايد النبع AV: -509.8766129032258
+- صبري باز حسيب السيد AO: -65.5
+- صبري باز حسيب السيد AP: -78.6666
+- صبري باز حسيب السيد AV: -577.4191935483872
+- طارق عيسى رزق ابوعليا AO: -55
+- طارق عيسى رزق ابوعليا AP: -74.66666666
+- طارق عيسى رزق ابوعليا AV: -334.1397849354839
+- طايل عواد سالم الدليمان الهقيش AO: -15.5
+- طايل عواد سالم الدليمان الهقيش AP: -74.6656
+- طايل عواد سالم الدليمان الهقيش AV: -327.68645161290317
+- عاطف حسن محمد طه AN: -21
+- عاطف حسن محمد طه AO: -38
+- عاطف حسن محمد طه AP: -80
+- عاطف حسن محمد طه AV: -710
+- عبدالله محمود حسن ابو عليا AN: -22.25
+- عبدالله محمود حسن ابو عليا AO: -55.5
+- عبدالله محمود حسن ابو عليا AP: -75.999
+- عبدالله محمود حسن ابو عليا AV: -512.2959677419354
+- عبدالهادي حسين فايز زايد AO: -29
+- عبدالهادي حسين فايز زايد AP: -60
+- عبدالهادي حسين فايز زايد AV: -348.38709677419354
+- عدي موسى زعل هويمل AO: -33
+- عدي موسى زعل هويمل AP: -80
+- عدي موسى زعل هويمل AQ: -22
+- عدي موسى زعل هويمل AV: -392.7419354838709
+- عزالدين نائل صبحي المريدي AO: -27
+- عزالدين نائل صبحي المريدي AP: -67.998
+- عزالدين نائل صبحي المريدي AV: -630.8411290322581
+- علاء حسن الخلف AO: -54
+- علاء حسن الخلف AP: -70.666
+- علاء حسن الخلف AV: -558.0629032258065
+- عمر عطاالله عبدالصمد جعارات AO: -44
+- عمر عطاالله عبدالصمد جعارات AP: -77.33330000000001
+- عمر عطاالله عبدالصمد جعارات AQ: -17
+- عمر عطاالله عبدالصمد جعارات AV: -542.7418548387097
+- عمر محمد محمد علي السكري AN: -16.25
+- عمر محمد محمد علي السكري AO: -48
+- عمر محمد محمد علي السكري AP: -78.6666
+- عمر محمد محمد علي السكري AQ: -33.5
+- عمر محمد محمد علي السكري AV: -1231.8276129032258
+- عمر مسلم حربي الهويمل AO: -40.5
+- عمر مسلم حربي الهويمل AP: -80
+- عمر مسلم حربي الهويمل AV: -573.3870967741935
+- عوني ماجد عبدالرحمن نعوم AP: -57.6
+- كايد محمد عبدالله ابو ارقيبه AO: -44.5
+- كايد محمد عبدالله ابو ارقيبه AP: -86.666
+- كايد محمد عبدالله ابو ارقيبه AQ: -8
+- كايد محمد عبدالله ابو ارقيبه AV: -396.2354838709677
+- مؤيد لافي احمد ابوعبيد AO: -30
+- مؤيد لافي احمد ابوعبيد AP: -77.332
+- مؤيد لافي احمد ابوعبيد AV: -369.89032258064515
+- ماجد محمد احمد ابوزيد AO: -15
+- ماجد محمد احمد ابوزيد AP: -80
+- ماجد محمد احمد ابوزيد AQ: -12.5
+- ماجد محمد احمد ابوزيد AV: -379.0322580645161
+- محمد حمدي الشبرواي موسى AO: -45.5
+- محمد حمدي الشبرواي موسى AP: -80
+- محمد حمدي الشبرواي موسى AV: -600
+- محمد صالح شتيوي العايد AO: -62.5
+- محمد صالح شتيوي العايد AP: -64
+- محمد صالح شتيوي العايد AV: -535.8870967741935
+- محمد مصطفى منصور عبدالمتجلي AN: -61
+- محمد مصطفى منصور عبدالمتجلي AO: -64.5
+- محمد مصطفى منصور عبدالمتجلي AP: -80
+- محمد مصطفى منصور عبدالمتجلي AV: -640
+- محمود اسحاق فرهود عيد AN: -47
+- محمود اسحاق فرهود عيد AO: -15.5
+- محمود اسحاق فرهود عيد AP: -80
+- محمود اسحاق فرهود عيد AQ: -15
+- محمود اسحاق فرهود عيد AV: -615.9274193548388
+- معتز عبدالله محمد جعفر AO: -40.5
+- معتز عبدالله محمد جعفر AP: -76
+- معتز عبدالله محمد جعفر AV: -380.64516129032256
+- منيب سليمان عيد القاضي AO: -7.5
+- منيب سليمان عيد القاضي AP: -78.666
+- منيب سليمان عيد القاضي AV: -393.00967741935483
+- هشام محمود محمد اسماعيل AP: -64
+- هشام محمود محمد اسماعيل AV: -595.1612903225806
+
+## (b) figures derived
+
+none
+
+## (c) accepted differences
+
+none
+
+## Exceptions (PD-401 item 5)
+
+- applied: 0
+- accepted (خاصة / declared_region): 211
+- unmatched (no line introduced): 9
+- errors: 0
+- unmatched: BH29 احمد محمد حامد القوابعه BH — no leave_pay line for احمد محمد حامد القوابعه
+- unmatched: BK39 حسام ابراهيم حمد الزغبي BK — no ss_employee line for حسام ابراهيم حمد الزغبي
+- unmatched: BK40 حسام عصمت محمد الحمراني BK — no ss_employee line for حسام عصمت محمد الحمراني
+- unmatched: BK57 عمر محمد محمد علي السكري BK — no ss_employee line for عمر محمد محمد علي السكري
+- unmatched: BK59 عوني ماجد عبدالرحمن نعوم BK — no ss_employee line for عوني ماجد عبدالرحمن نعوم
+- unmatched: BK67 منيب سليمان عيد القاضي BK — no ss_employee line for منيب سليمان عيد القاضي
+- unmatched: BK69 نضال اسماعيل سليمان المرافي BK — no ss_employee line for نضال اسماعيل سليمان المرافي
+- unmatched: BN63 محمد صالح شتيوي العايد BN — no penalty line for محمد صالح شتيوي العايد
+- unmatched: BN66 معتز عبدالله محمد جعفر BN — no penalty line for معتز عبدالله محمد جعفر
+
+## Line collection
+
+- **RUN FAILURE (engine):** RUN FAILED at start: error: new row for relation "payslip_line" violates check constraint "payslip_line_amount_is_truncated_exact"
+- every expected cell therefore reads system `0`; bucket counts are dominated by this failure
+- lines collected: 789
+- notes: 42
+- no slip · احمد علي حسن الداوديه: the run produced no payslip
+- no slip · احمد محمد حامد القوابعه: the run produced no payslip
+- no slip · اكرم عبدالله سعيد الروله: the run produced no payslip
+- no slip · انس زيدان عبدالله المرابحه: the run produced no payslip
+- no slip · ايوب محمد احمد ابو شيخه: the run produced no payslip
+- no slip · بلال حاتم عبدالله المرابحه: the run produced no payslip
+- no slip · بهاءالدين محمود عبدربه الزغبي: the run produced no payslip
+- no slip · تامر وليد سليمان الشقارين: the run produced no payslip
+- no slip · ثائر امين احمد الدغيمات: the run produced no payslip
+- no slip · حابس ملهى حسين الجويعد: the run produced no payslip
+- no slip · حسام ابراهيم حمد الزغبي: the run produced no payslip
+- no slip · حسام عصمت محمد الحمراني: the run produced no payslip
+- no slip · خالد علي عوض الله عيد: the run produced no payslip
+- no slip · خضر خليل خضر خيرالله: the run produced no payslip
+- no slip · سردام راغافان سيندو راغافان: the run produced no payslip
+- no slip · سليم محمد يوسف ذياب: the run produced no payslip
+- no slip · سيف عبدالله ماجد الضلاعين: the run produced no payslip
+- no slip · شادي عواد عايد النبع: the run produced no payslip
+- no slip · صبري باز حسيب السيد: the run produced no payslip
+- no slip · طارق عيسى رزق ابوعليا: the run produced no payslip
+- no slip · طايل عواد سالم الدليمان الهقيش: the run produced no payslip
+- no slip · عاطف حسن محمد طه: the run produced no payslip
+- no slip · عبدالله محمود حسن ابو عليا: the run produced no payslip
+- no slip · عبدالهادي حسين فايز زايد: the run produced no payslip
+- no slip · عدي موسى زعل هويمل: the run produced no payslip
+- no slip · عزالدين نائل صبحي المريدي: the run produced no payslip
+- no slip · علاء حسن الخلف: the run produced no payslip
+- no slip · عمر عطاالله عبدالصمد جعارات: the run produced no payslip
+- no slip · عمر محمد محمد علي السكري: the run produced no payslip
+- no slip · عمر مسلم حربي الهويمل: the run produced no payslip
+- no slip · عوني ماجد عبدالرحمن نعوم: the run produced no payslip
+- no slip · كايد محمد عبدالله ابو ارقيبه: the run produced no payslip
+- no slip · مؤيد لافي احمد ابوعبيد: the run produced no payslip
+- no slip · ماجد محمد احمد ابوزيد: the run produced no payslip
+- no slip · محمد حمدي الشبرواي موسى: the run produced no payslip
+- no slip · محمد صالح شتيوي العايد: the run produced no payslip
+- no slip · محمد مصطفى منصور عبدالمتجلي: the run produced no payslip
+- no slip · محمود اسحاق فرهود عيد: the run produced no payslip
+- no slip · معتز عبدالله محمد جعفر: the run produced no payslip
+- no slip · منيب سليمان عيد القاضي: the run produced no payslip
+- no slip · نضال اسماعيل سليمان المرافي: the run produced no payslip
+- no slip · هشام محمود محمد اسماعيل: the run produced no payslip
+
+## Input notes
+
+- leave ledgers recorded (not seeded as requests): 4
+- channels mapped to cash (name not known): Arab Bank PLC., البنك الاسلامي الاردني, بنك, بنك, Jordan Ahli Bank PLC, Bank al Etihad, بنك, البنك الإسلامي الاردني, بنك, موقف للمخالصة, Jordan Islamic Bank, بنك, البنك الأهلي, بنك الاتحاد, بنك, بنك, بنك الاتحاد, بنك, بنك الاتحاد, بنك, بنك, بنك, بنك, البنك الاهلي الاردني, Jordan Ahli Bank PLC, تمت المخالصة, بنك, بنك, بنك, Jordan Islamic Bank, بنك, Capital Bank of Jordan, البنك الإسلامي الاردني, بنك
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded

@@ -1,0 +1,387 @@
+# Corpus reconciliation — 05/gas
+
+Run: `01M2QYDERQTPSEQTT40E956Y9R` · report rows: 122 (INV-9)
+Input truth: internal secondary sources
+
+## Bucket counts
+
+- (a) documented overrides: 0
+- (b) expected deltas: 45
+- (c) accepted differences: 0
+- (d) defects: 77
+
+## (d) defects
+
+- ابراهيم جميل سلامه ابو قديري AM (basic): file 92.57, system 0, delta -92.57
+- ابراهيم جميل سلامه ابو قديري AV (basic): file 172.0852564102564, system 0, delta -172.0852564102564
+- ابراهيم جميل سلامه ابو قديري BA (allowance_general): file 24.615384615384617, system 0, delta -24.615384615384617
+- ابراهيم جميل سلامه ابو قديري BJ (gross): file 223.83552005789906, system 0, delta -223.83552005789906
+- ابراهيم جميل سلامه ابو قديري BU (net_payable): file 102.08, system 0, delta -102.08
+- الحسين كمال احمد قودس AM (basic): file 48, system 0, delta -48
+- الحسين كمال احمد قودس AV (basic): file 84, system 0, delta -84
+- الحسين كمال احمد قودس BJ (gross): file 106.82, system 0, delta -106.82
+- الحسين كمال احمد قودس BU (net_payable): file 106.82, system 0, delta -106.82
+- انس عبدالله سليم المعيش AM (basic): file 154.1, system 0, delta -154.1
+- انس عبدالله سليم المعيش AV (basic): file 286.46794871794873, system 0, delta -286.46794871794873
+- انس عبدالله سليم المعيش BA (allowance_general): file 40, system 0, delta -40
+- انس عبدالله سليم المعيش BJ (gross): file 367.60000516956165, system 0, delta -367.60000516956165
+- انس عبدالله سليم المعيش BU (net_payable): file 345.85, system 0, delta -345.85
+- بلال خالد سوان الزواهره AM (basic): file 131.5, system 0, delta -131.5
+- بلال خالد سوان الزواهره AV (basic): file 264.82638888888886, system 0, delta -264.82638888888886
+- بلال خالد سوان الزواهره BA (allowance_general): file 36.666666666666664, system 0, delta -36.666666666666664
+- بلال خالد سوان الزواهره BJ (gross): file 364.6382168458781, system 0, delta -364.6382168458781
+- بلال خالد سوان الزواهره BU (net_payable): file 272.88, system 0, delta -272.88
+- حماده محمد عيسى محمد AM (basic): file 7, system 0, delta -7
+- حماده محمد عيسى محمد AV (basic): file 12.25, system 0, delta -12.25
+- حماده محمد عيسى محمد BJ (gross): file 12.25, system 0, delta -12.25
+- حماده محمد عيسى محمد BU (net_payable): file 12.25, system 0, delta -12.25
+- حمدي ثابت مخمير علي AM (basic): file 32, system 0, delta -32
+- حمدي ثابت مخمير علي AV (basic): file 56, system 0, delta -56
+- حمدي ثابت مخمير علي BJ (gross): file 71.48, system 0, delta -71.48
+- حمدي ثابت مخمير علي BU (net_payable): file 71.48, system 0, delta -71.48
+- حمزه حسين عيد الحجايا AM (basic): file 154.60999999999999, system 0, delta -154.60999999999999
+- حمزه حسين عيد الحجايا AV (basic): file 287.4160256410256, system 0, delta -287.4160256410256
+- حمزه حسين عيد الحجايا BA (allowance_general): file 40, system 0, delta -40
+- حمزه حسين عيد الحجايا BJ (gross): file 384.6325578990901, system 0, delta -384.6325578990901
+- حمزه حسين عيد الحجايا BU (net_payable): file 312.88, system 0, delta -312.88
+- شافي محمد كريم الصرايره AM (basic): file 68.38, system 0, delta -68.38
+- شافي محمد كريم الصرايره AV (basic): file 137.7097222222222, system 0, delta -137.7097222222222
+- شافي محمد كريم الصرايره BA (allowance_general): file 20, system 0, delta -20
+- شافي محمد كريم الصرايره BJ (gross): file 232.92262544802867, system 0, delta -232.92262544802867
+- شافي محمد كريم الصرايره BU (net_payable): file 11.17, system 0, delta -11.17
+- صالح مرزوق صالح البزايعه AM (basic): file 59.42, system 0, delta -59.42
+- صالح مرزوق صالح البزايعه AV (basic): file 119.66527777777777, system 0, delta -119.66527777777777
+- صالح مرزوق صالح البزايعه BA (allowance_general): file 16.666666666666668, system 0, delta -16.666666666666668
+- صالح مرزوق صالح البزايعه BJ (gross): file 136.33194444444445, system 0, delta -136.33194444444445
+- صالح مرزوق صالح البزايعه BU (net_payable): file 64.58, system 0, delta -64.58
+- صفوان محمود سليمان المجالي AM (basic): file 105.05, system 0, delta -105.05
+- صفوان محمود سليمان المجالي AV (basic): file 195.2852564102564, system 0, delta -195.2852564102564
+- صفوان محمود سليمان المجالي BA (allowance_general): file 27.692307692307693, system 0, delta -27.692307692307693
+- صفوان محمود سليمان المجالي BJ (gross): file 244.0259511993383, system 0, delta -244.0259511993383
+- صفوان محمود سليمان المجالي BU (net_payable): file 222.27, system 0, delta -222.27
+- عبدالمجيد ماجد بركات المعيش BJ (gross): file 21.774193548387096, system 0, delta -21.774193548387096
+- عبدالمجيد ماجد بركات المعيش BU (net_payable): file 21.77, system 0, delta -21.77
+- عمرو جمال هاشم محمد AM (basic): file 24, system 0, delta -24
+- عمرو جمال هاشم محمد AV (basic): file 42, system 0, delta -42
+- عمرو جمال هاشم محمد BJ (gross): file 49.82, system 0, delta -49.82
+- عمرو جمال هاشم محمد BU (net_payable): file 49.82, system 0, delta -49.82
+- فرحات عمر عبدالحليم فرحات AM (basic): file 8, system 0, delta -8
+- فرحات عمر عبدالحليم فرحات AV (basic): file 14, system 0, delta -14
+- فرحات عمر عبدالحليم فرحات BJ (gross): file 18, system 0, delta -18
+- فرحات عمر عبدالحليم فرحات BU (net_payable): file 18, system 0, delta -18
+- لؤي بلال محسن ابوقديري AM (basic): file 14.43, system 0, delta -14.43
+- لؤي بلال محسن ابوقديري AV (basic): file 29.060416666666665, system 0, delta -29.060416666666665
+- لؤي بلال محسن ابوقديري BA (allowance_general): file 6.666666666666666, system 0, delta -6.666666666666666
+- لؤي بلال محسن ابوقديري BJ (gross): file 53.26740591397849, system 0, delta -53.26740591397849
+- لؤي بلال محسن ابوقديري BU (net_payable): file 53.26, system 0, delta -53.26
+- نبيل ادغيم سودان الزواهره AM (basic): file 128.32, system 0, delta -128.32
+- نبيل ادغيم سودان الزواهره AV (basic): file 258.4222222222222, system 0, delta -258.4222222222222
+- نبيل ادغيم سودان الزواهره BA (allowance_general): file 36.666666666666664, system 0, delta -36.666666666666664
+- نبيل ادغيم سودان الزواهره BJ (gross): file 357.2342517921147, system 0, delta -357.2342517921147
+- نبيل ادغيم سودان الزواهره BU (net_payable): file 285.48, system 0, delta -285.48
+- يوسف احمد محمد ذهيبات AM (basic): file 59.5, system 0, delta -59.5
+- يوسف احمد محمد ذهيبات AV (basic): file 110.60897435897436, system 0, delta -110.60897435897436
+- يوسف احمد محمد ذهيبات BA (allowance_general): file 15.384615384615385, system 0, delta -15.384615384615385
+- يوسف احمد محمد ذهيبات BJ (gross): file 167.73955748552524, system 0, delta -167.73955748552524
+- يوسف احمد محمد ذهيبات BU (net_payable): file 145.98, system 0, delta -145.98
+- يونس صبحي سليمان العصيات AM (basic): file 142.25, system 0, delta -142.25
+- يونس صبحي سليمان العصيات AV (basic): file 286.47569444444446, system 0, delta -286.47569444444446
+- يونس صبحي سليمان العصيات BA (allowance_general): file 40, system 0, delta -40
+- يونس صبحي سليمان العصيات BJ (gross): file 413.3733758960574, system 0, delta -413.3733758960574
+- يونس صبحي سليمان العصيات BU (net_payable): file 341.62, system 0, delta -341.62
+
+## (a) overrides by class
+
+none
+
+## (b) figures derived
+
+- row 10: ابراهيم جميل سلامه ابو قديري AO → -15.47
+- row 10: ابراهيم جميل سلامه ابو قديري AX → -27.134879032258066
+- row 4: ابراهيم جميل سلامه ابو قديري BK → -21.75
+- row 4: ابراهيم جميل سلامه ابو قديري BL → -100
+- row 10: الحسين كمال احمد قودس AN → -22.82
+- row 10: الحسين كمال احمد قودس AW → -22.82
+- row 10: انس عبدالله سليم المعيش AO → -23.45
+- row 10: انس عبدالله سليم المعيش AX → -41.132056451612904
+- row 4: انس عبدالله سليم المعيش BK → -21.75
+- row 10: بلال خالد سوان الزواهره AO → -36
+- row 10: بلال خالد سوان الزواهره AX → -63.145161290322584
+- row 4: بلال خالد سوان الزواهره BK → -21.75
+- row 4: بلال خالد سوان الزواهره BL → -70
+- row 10: حمدي ثابت مخمير علي AN → -15.48
+- row 10: حمدي ثابت مخمير علي AW → -15.48
+- row 10: حمزه حسين عيد الحجايا AO → -22.619999999999997
+- row 10: حمزه حسين عيد الحجايا AQ → -12
+- row 10: حمزه حسين عيد الحجايا AX → -39.67620967741935
+- row 10: حمزه حسين عيد الحجايا AY → -17.540322580645164
+- row 4: حمزه حسين عيد الحجايا BK → -21.75
+- row 4: حمزه حسين عيد الحجايا BL → -50
+- row 10: شافي محمد كريم الصرايره AO → -42.88
+- row 10: شافي محمد كريم الصرايره AX → -75.21290322580646
+- row 4: شافي محمد كريم الصرايره BL → -200
+- row 4: صالح مرزوق صالح البزايعه BL → -50
+- row 10: صفوان محمود سليمان المجالي AO → -12
+- row 10: صفوان محمود سليمان المجالي AX → -21.048387096774196
+- row 10: عبدالمجيد ماجد بركات المعيش AO → -12
+- row 10: عبدالمجيد ماجد بركات المعيش AX → -21.774193548387096
+- row 10: عمرو جمال هاشم محمد AN → -7.82
+- row 10: عمرو جمال هاشم محمد AW → -7.82
+- row 10: فرحات عمر عبدالحليم فرحات AN → -4
+- row 10: فرحات عمر عبدالحليم فرحات AW → -4
+- row 10: لؤي بلال محسن ابوقديري AQ → -12
+- row 10: لؤي بلال محسن ابوقديري AY → -17.540322580645164
+- row 10: نبيل ادغيم سودان الزواهره AO → -35.43
+- row 10: نبيل ادغيم سودان الزواهره AX → -62.14536290322581
+- row 4: نبيل ادغيم سودان الزواهره BK → -21.75
+- row 4: نبيل ادغيم سودان الزواهره BL → -50
+- row 10: يوسف احمد محمد ذهيبات AO → -23.8
+- row 10: يوسف احمد محمد ذهيبات AX → -41.74596774193549
+- row 10: يونس صبحي سليمان العصيات AQ → -59.45
+- row 10: يونس صبحي سليمان العصيات AY → -86.89768145161293
+- row 4: يونس صبحي سليمان العصيات BK → -21.75
+- row 4: يونس صبحي سليمان العصيات BL → -50
+
+## (c) accepted differences
+
+none
+
+## Exceptions (PD-401 item 5)
+
+- applied: 0
+- accepted (خاصة / declared_region): 1
+- unmatched (no line introduced): 10
+- errors: 0
+- unmatched: BK35 شافي محمد كريم الصرايره BK — no ss_employee line for شافي محمد كريم الصرايره
+- unmatched: BK36 صالح مرزوق صالح البزايعه BK — no ss_employee line for صالح مرزوق صالح البزايعه
+- unmatched: BK37 صفوان محمود سليمان المجالي BK — no ss_employee line for صفوان محمود سليمان المجالي
+- unmatched: BK43 يوسف احمد محمد ذهيبات BK — no ss_employee line for يوسف احمد محمد ذهيبات
+- unmatched: BL32 حماده محمد عيسى محمد BL — no advance_repayment line for حماده محمد عيسى محمد
+- unmatched: BL33 حمدي ثابت مخمير علي BL — no advance_repayment line for حمدي ثابت مخمير علي
+- unmatched: BL38 عبدالمجيد ماجد بركات المعيش BL — no advance_repayment line for عبدالمجيد ماجد بركات المعيش
+- unmatched: BL41 لؤي بلال محسن ابوقديري BL — no advance_repayment line for لؤي بلال محسن ابوقديري
+- unmatched: BF41 لؤي بلال محسن ابوقديري BF — no leave_pay line for لؤي بلال محسن ابوقديري
+- unmatched: BO38 عبدالمجيد ماجد بركات المعيش BO — column BO maps to no payslip_line
+
+## Line collection
+
+- **RUN FAILURE (engine):** RUN FAILED at start: error: new row for relation "payslip_line" violates check constraint "payslip_line_amount_is_truncated_exact"
+- every expected cell therefore reads system `0`; bucket counts are dominated by this failure
+- lines collected: 297
+- notes: 17
+- no slip · ابراهيم جميل سلامه ابو قديري: the run produced no payslip
+- no slip · الحسين كمال احمد قودس: the run produced no payslip
+- no slip · انس عبدالله سليم المعيش: the run produced no payslip
+- no slip · بلال خالد سوان الزواهره: the run produced no payslip
+- no slip · حماده محمد عيسى محمد: the run produced no payslip
+- no slip · حمدي ثابت مخمير علي: the run produced no payslip
+- no slip · حمزه حسين عيد الحجايا: the run produced no payslip
+- no slip · شافي محمد كريم الصرايره: the run produced no payslip
+- no slip · صالح مرزوق صالح البزايعه: the run produced no payslip
+- no slip · صفوان محمود سليمان المجالي: the run produced no payslip
+- no slip · عبدالمجيد ماجد بركات المعيش: the run produced no payslip
+- no slip · عمرو جمال هاشم محمد: the run produced no payslip
+- no slip · فرحات عمر عبدالحليم فرحات: the run produced no payslip
+- no slip · لؤي بلال محسن ابوقديري: the run produced no payslip
+- no slip · نبيل ادغيم سودان الزواهره: the run produced no payslip
+- no slip · يوسف احمد محمد ذهيبات: the run produced no payslip
+- no slip · يونس صبحي سليمان العصيات: the run produced no payslip
+
+## Input notes
+
+- leave ledgers recorded (not seeded as requests): 1
+- channels mapped to cash (name not known): بنك الإسكان للتجارة والتمويل, بنك, بنك, بنك, بنك, بنك, بنك, بنك, بنك, بنك, بنك, البنك الاسلامي الاردني, بنك
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
