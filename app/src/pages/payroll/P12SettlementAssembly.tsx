@@ -1,4 +1,5 @@
 import { useContext, useState } from 'react'
+import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
 import {
   QueryClient,
   QueryClientContext,
@@ -123,6 +124,7 @@ const slipCols: Col<PayslipRow>[] = [
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [personId, setPersonId] = useState('')
+  const [picked, setPicked] = useState<PersonRef | null>(null)
   const [period, setPeriod] = useState(DEFAULT_PERIOD)
   // PD-421: a cycle names what is being assembled instead of the month.
   const [cycleId, setCycleId] = useState('')
@@ -191,11 +193,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الشخص">
-            <ControlSelect value={effectivePerson ?? ''} onChange={(e) => setPersonId(e.target.value)}>
-              {persons.map((p) => (
-                <option key={p.id} value={p.id}>{p.name_ar} — {p.master_job_number}</option>
-              ))}
-            </ControlSelect>
+            {/* P5-FIX-14 follow-up: the server-backed picker (PD-423) — a select of the first
+                page could not reach a cycle's 456 participants. */}
+            <PersonPicker
+              value={effectivePerson}
+              selected={picked ?? persons.find((p) => p.id === effectivePerson) ?? null}
+              onChange={(next) => { setPicked(next); setPersonId(next?.id ?? '') }}
+            />
           </Control>
           <Control label="الفترة">
             <Input type="month" numeric value={period} onChange={(e) => setPeriod(e.target.value)} className="text-xs bg-transparent border-0" />
