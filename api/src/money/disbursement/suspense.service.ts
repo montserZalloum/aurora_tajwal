@@ -19,7 +19,11 @@ import { mapInstructionRow, mapSuspenseRow } from './support.js'
 export function createSuspenseBalanceService(): SuspenseBalanceService {
   return {
     async held(ctx: ScopeContext, query: HeldPaymentsQuery): Promise<HeldPaymentsResponse> {
-      const conditions = [`pi.status = 'موقف'`]
+      // P5-FIX-02(b): «موقف» states WHERE the money is, not that it is still parked. A
+      // balance cleared by the فروقات path (cleared_at set) leaves the held list; a
+      // «موقف» with no balance (a LEFT-JOIN miss, cleared_at NULL) stays, because its
+      // money is not accounted for anywhere else.
+      const conditions = [`pi.status = 'موقف'`, `sb.cleared_at IS NULL`]
       const values: unknown[] = []
       if (query.channel) {
         values.push(query.channel)

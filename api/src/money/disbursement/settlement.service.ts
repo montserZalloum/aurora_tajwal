@@ -106,13 +106,17 @@ export function createSettlementService(): SettlementService {
           })
         }
 
-        // The UNIQUE (pay_cycle_id, person_id, period_ref) is the rail: a second assemble
-        // returns the row already assembled (or settled) rather than minting a twin. A
-        // SUPERSEDED settlement is the reopen path's leftover and does not stand in the way.
+        // P5-FIX-02(a): the partial UNIQUE index (0518) is the rail over LIVE rows only.
+        // A live (assembled/settled) row is returned as-is rather than minting a twin; a
+        // SUPERSEDED row — the reopen path's leftover — leaves the index, so a fresh row is
+        // inserted and the predecessor it replaced is pointed at the new id.
         const existing = await findExisting(tx, input.pay_cycle_id ?? null, input.person_id, periodRef, scope)
-        if (existing && existing['status'] !== 'superseded') {
-          return { settlement: mapSettlementRow(existing) }
+        const live = existing.find((row) => row['status'] !== 'superseded')
+        if (live) {
+          return { settlement: mapSettlementRow(live) }
         }
+        // The most recent superseded row (ULID order) is the immediate predecessor.
+        const predecessor = existing.find((row) => row['status'] === 'superseded')
 
         const id = ulid()
         const { rows } = await tx.query(
@@ -136,6 +140,14 @@ export function createSettlementService(): SettlementService {
           ],
         )
         const settlement = mapSettlementRow(rows[0] as Record<string, unknown>)
+        // P5-FIX-02(a): the superseded predecessor names its successor. `net_payable` is
+        // untouched, so the P5002 guard's UPDATE branch stays silent (0510:107-109).
+        if (predecessor) {
+          await tx.query(
+            `UPDATE settlement SET superseded_by_settlement_id = $2 WHERE id = $1`,
+            [String(predecessor['id']), settlement.id],
+          )
+        }
         await auditSettlement(ctx as DisbursementWriteContext, 'create', settlement, null)
         return { settlement }
       })
@@ -232,13 +244,17 @@ async function loadCycle(tx: Tx, cycleId: string, scope: ScopeContext): Promise<
   return row as Record<string, unknown>
 }
 
+/**
+ * Every settlement for the key, newest first (ULID order). At most one is live (0518's
+ * partial index); the rest are the superseded predecessors the reopen path left behind.
+ */
 async function findExisting(
   tx: Tx,
   cycleId: string | null,
   personId: string,
   periodRef: string,
   scope: ScopeContext,
-): Promise<Record<string, unknown> | undefined> {
+): Promise<Record<string, unknown>[]> {
   const query = scoped(
     {
       text: `SELECT * FROM settlement
@@ -250,7 +266,11 @@ async function findExisting(
     { legal_entity: 'legal_entity_id' },
   )
   const { rows } = await tx.query(query.text, query.values)
-  return rows[0] as Record<string, unknown> | undefined
+  // Newest first (ULID order) — `scoped()` appends its predicate, so the ORDER BY lives
+  // here rather than in the SQL text.
+  return (rows as Record<string, unknown>[]).toSorted((a, b) =>
+    String(b['id']).localeCompare(String(a['id'])),
+  )
 }
 
 async function lockSettlement(

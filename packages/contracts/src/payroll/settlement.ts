@@ -48,6 +48,12 @@ export type SettleSettlementResponse = z.infer<typeof settleSettlementResponseSc
  * `POST /settlement-components` (spec §4, §2.13, P-7): a signed amount, a target period
  * and a reason. `amount` uses `moneyString` — the SIGN is meaningful (فروقات are ±),
  * and a free-text category is not representable (`settlement_category_id` is an id).
+ *
+ * P5-FIX-02(b): the optional `suspense_balance_id` names the recall/ hold balance this
+ * فروقات line settles. When present the component service clears it
+ * (`cleared_at = now()`, `cleared_by`, `cleared_to_ref` = the new line) in the same
+ * transaction as the line — the human P-7 action that closes the money the recall
+ * parked (PD-379, runbook 4 §4).
  */
 export const createSettlementComponentInputSchema = z.strictObject({
   payslip_id: id,
@@ -55,6 +61,7 @@ export const createSettlementComponentInputSchema = z.strictObject({
   amount: moneyString,
   target_period: periodString,
   reason: reasonText,
+  suspense_balance_id: id.optional(),
 })
 export type CreateSettlementComponentInput = z.infer<typeof createSettlementComponentInputSchema>
 

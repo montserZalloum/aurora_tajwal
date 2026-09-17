@@ -32,6 +32,11 @@ import { ownerPool } from '../../setup.js'
  * The arithmetic: the recalled instruction's amount is its settlement's `net_payable`,
  * 568.33; the suspense row's amount is the same 568.33.
  *
+ * The CLEARING path is a human P-7 `POST /settlement-components` naming the balance (its
+ * optional `suspense_balance_id`): the component service writes `cleared_at`/`cleared_by`/
+ * `cleared_to_ref` in the same transaction — pinned by
+ * `recall-suspense-cleared-by-component.spec.ts` (P5-FIX-02(b)).
+ *
  * ## §2.5 A — the checks this file answers
  * - **Red for the right reason.** `createPaymentFileService().recall` throws
  *   `owedBy('PaymentFileService', 'P5-T13')`.

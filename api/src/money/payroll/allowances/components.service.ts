@@ -100,6 +100,7 @@ function scopeContext(entityId: string, ctx: WriteContext): ScopeContext {
 type PayslipRow = {
   id: string
   legal_entity_id: string
+  person_id: string
   payroll_run_id: string
   period_ref: string
   employment_contract_id: string
@@ -114,7 +115,7 @@ async function loadPayslip(
   ctx: WriteContext,
 ): Promise<PayslipRow | undefined> {
   const base = {
-    text: `SELECT p.id, p.legal_entity_id, p.payroll_run_id, p.period_ref,
+    text: `SELECT p.id, p.legal_entity_id, p.person_id, p.payroll_run_id, p.period_ref,
                   p.employment_contract_id, r.frozen, r.accounting_period_id
              FROM payslip p
              JOIN payroll_run r ON r.id = p.payroll_run_id
@@ -215,6 +216,74 @@ async function supersedeSettlement(q: Tx, payslipId: string): Promise<void> {
     `UPDATE settlement SET status = 'superseded'
       WHERE $1 = ANY(payslip_ids) AND status <> 'superseded'`,
     [payslipId],
+  )
+}
+
+/**
+ * P5-FIX-02(b): a فروقات line that names a `suspense_balance_id` clears that balance in
+ * the SAME transaction as the line. This is the human P-7 half of runbook 4's recall:
+ * the recall parks the money in a visible suspense row and writes no component (PD-379);
+ * the operator's signed, categorised line is what closes it. `cleared_to_ref` is the new
+ * `payslip_line` id, so the balance names the line that settled it.
+ *
+ * The refusals: a balance already cleared or belonging to a DIFFERENT person than the
+ * payslip is a 409 with a code (CONVENTIONS §4); a balance outside the caller's legal
+ * entity is the same does-not-exist a missing id is — 404 at the route, never a 403.
+ */
+async function clearSuspenseBalance(
+  q: Tx,
+  balanceId: string,
+  slip: PayslipRow,
+  lineId: string,
+  legalEntityId: string | undefined,
+  ctx: WriteContext,
+): Promise<void> {
+  const base = {
+    text: `SELECT id, person_id, cleared_at FROM suspense_balance WHERE id = $1`,
+    values: [balanceId] as unknown[],
+  }
+  const query =
+    legalEntityId === undefined
+      ? base
+      : scoped(base, scopeContext(legalEntityId, ctx), { legal_entity: 'legal_entity_id' })
+  const { rows } = await q.query<{ id: string; person_id: string; cleared_at: Date | null }>(
+    query.text,
+    query.values,
+  )
+  const balance = rows[0]
+  if (!balance) {
+    // `notFoundOn404` reads the message: another entity's balance is a missing balance.
+    throw new Error(`suspense_balance ${balanceId} does not exist`)
+  }
+  if (balance.cleared_at !== null) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 409,
+      messageAr: 'رصيد الأمانات مُقفَل مسبقاً — لا يُقفَل مرتين',
+      messageEn: `suspense_balance ${balanceId} is already cleared; a balance is cleared once`,
+      details: { suspense_balance_id: balanceId },
+    })
+  }
+  if (balance.person_id !== slip.person_id) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 409,
+      messageAr: 'رصيد الأمانات يخص شخصاً آخر — لا يُقفَل على كشف مختلف',
+      messageEn:
+        `suspense_balance ${balanceId} belongs to person ${balance.person_id}, ` +
+        `not the payslip's person ${slip.person_id}`,
+      details: {
+        suspense_balance_id: balanceId,
+        balance_person_id: balance.person_id,
+        payslip_person_id: slip.person_id,
+      },
+    })
+  }
+  await q.query(
+    `UPDATE suspense_balance
+        SET cleared_at = now(), cleared_by = $2, cleared_to_ref = $3
+      WHERE id = $1`,
+    [balanceId, ctx.actorId, lineId],
   )
 }
 
@@ -366,6 +435,12 @@ export function createSettlementComponentService(): SettlementComponentService {
             traceId,
           ],
         )
+
+        // P5-FIX-02(b): the فروقات line clears the named suspense balance in this same
+        // transaction, before any other side effect — a refusal rolls the line back too.
+        if (input.suspense_balance_id) {
+          await clearSuspenseBalance(tx, input.suspense_balance_id, slip, lineId, legalEntityId, ctx)
+        }
 
         await rederiveTotals(tx, slip.id)
         await supersedeSettlement(tx, slip.id)
