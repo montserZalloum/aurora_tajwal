@@ -107,6 +107,8 @@ function department(id: string, code: string, name: string): DepartmentRow {
 
 function periodRow(over: Partial<PayrollPeriodRow> & Pick<PayrollPeriodRow, 'department_id' | 'year_month' | 'status'>): PayrollPeriodRow {
   return {
+    // PD-400: a month with no row yet carries no period id.
+    accounting_period_id: null,
     blocking: [],
     target_day: 5,
     days_late: 0,

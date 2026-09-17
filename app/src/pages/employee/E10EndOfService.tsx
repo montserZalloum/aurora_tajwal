@@ -1,117 +1,110 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
-  DoorOpen, UserCog, CalendarClock, Wallet, Layers, CalendarOff, ShieldOff,
-  CheckCircle2, Scale,
+  DoorOpen, UserCog, CalendarClock, Wallet, Layers, CheckCircle2, AlertTriangle, Scale,
 } from 'lucide-react'
-import { cn } from '../../lib/utils'
-import { Page, Control } from '../../ui/Page'
+import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
-import { DataTable, type Col } from '../../ui/DataTable'
 import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
-import { Select, ReadOnly, Stat } from '../../ui/Field'
+import { ReadOnly, Stat } from '../../ui/Field'
 import { Num, Code } from '../../ui/Num'
-import { WhyThisNumber, type TraceStep } from '../../ui/Trace'
-import { fmtDate } from '../../lib/format'
-import { EMPLOYEES, employeeByJobNo, siteById } from '../../data'
+import { WhyThisNumber } from '../../ui/Trace'
+import { usePersons, fieldErrorsOf } from '../../api/identity'
+import { useEosAccrual, useTerminate } from '../../api/eos'
+import { useTrace } from '../../api/rules'
+import { payrollTraceToDisplaySteps } from '../../api/traces'
 import type { ScreenDef } from '../../nav/screens'
 
-/* ── page-local fake data (FR-PAY-4 / FR-MIG-2 — end of service) ─────────── */
+/**
+ * E-10 «نهاية الخدمة» — WIRED (P5-T20). Person picker → `GET /eos/{id}?as_of=`
+ * (`useEosAccrual`, `./eos.ts`); the accrued figure is the server's string
+ * rendered through `<WhyThisNumber>` over the served trace
+ * (`GET /traces/{trace_id}` → `payrollTraceToDisplaySteps`, `formula` → أولوية,
+ * `rounding` → ناتج); the template parameters carry the `unconfirmed` badge
+ * (DD-6); the termination reason POSTs `…/terminate` and the settlement preview's
+ * `net_payable` is rendered exactly as served (INV-5/INV-6, PD-392).
+ *
+ * The approved page's local accrual math (`diffYMD`, `eosTiers`), the prototype
+ * roster (`EMPLOYEES` / `employeeByJobNo`) and the derived ledger are DELETED, not
+ * commented out (CONVENTIONS §6). `hire_date` is not a member of
+ * `EosAccrualResponse`, so the card reads it from the trace's `input` step rather
+ * than recomputing service time.
+ */
 
-const TERMINATION_REASONS = ['استقالة', 'إنهاء عقد — انتهاء المدة', 'إنهاء من قِبل صاحب العمل', 'تقاعد', 'فصل تأديبي', 'وفاة'] as const
+/** The date the accrual is read as of, and the date the termination is previewed on. */
+const DEFAULT_TERMINATION_DATE = '2026-08-26'
 
-/** Default to a tenured employee who still carries an advance — demonstrates both a real accrual and the blocked state. */
-const DEFAULT_EMP = [...EMPLOYEES]
-  .filter((e) => e.advanceBalance > 0 && e.status === 'نشط')
-  .sort((a, b) => a.hireDate.localeCompare(b.hireDate))[0] ?? EMPLOYEES[0]
+/** The approved reason list. The contract's `reason_code_id` is an id from `/reason-codes`;
+ *  E-10 has no reason-code lookup wired, so the chosen reason travels as `note` (reported). */
+const TERMINATION_REASONS = [
+  'استقالة',
+  'إنهاء عقد — انتهاء المدة',
+  'إنهاء من قِبل صاحب العمل',
+  'تقاعد',
+  'فصل تأديبي',
+  'وفاة',
+] as const
 
-function diffYMD(fromIso: string, toIso: string) {
-  const a = new Date(fromIso + 'T00:00:00')
-  const b = new Date(toIso + 'T00:00:00')
-  let years = b.getFullYear() - a.getFullYear()
-  let months = b.getMonth() - a.getMonth()
-  let days = b.getDate() - a.getDate()
-  if (days < 0) {
-    months -= 1
-    days += new Date(b.getFullYear(), b.getMonth(), 0).getDate()
-  }
-  if (months < 0) {
-    years -= 1
-    months += 12
-  }
-  years = Math.max(0, years)
-  const totalYears = years + months / 12 + days / 365
-  return { years, months, days, totalYears }
+/**
+ * `WhyThisNumber.value` is typed `number`, but its `<Num>` renders an amount STRING at
+ * the server's own scale (INV-5). The wire string is handed through unchanged — a render
+ * projection, never arithmetic.
+ */
+const wireAmount = (amount: string): number => amount as unknown as number
+
+function serviceDaysDetail(steps: readonly { kind: string; value?: string; label: string }[]): string | null {
+  const input = steps.find((s) => s.kind === 'input' && s.value !== undefined)
+  return input ? `${input.label}: ${input.value}` : null
 }
-
-function eosTiers(totalYears: number, monthlyWage: number) {
-  const y1 = Math.min(totalYears, 5)
-  const y2 = Math.max(totalYears - 5, 0)
-  const tier1 = +(y1 * 0.5 * monthlyWage).toFixed(3)
-  const tier2 = +(y2 * 1 * monthlyWage).toFixed(3)
-  return { y1, y2, tier1, tier2, total: +(tier1 + tier2).toFixed(3) }
-}
-
-type TierRow = { key: string; label: string; rule: string; years: number; amount: number; applied: boolean }
-type LedgerRow = { key: string; label: string; amount: number; sign: 1 | -1 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [jobNo, setJobNo] = useState(DEFAULT_EMP.jobNo)
-  const [terminationDate, setTerminationDate] = useState('2026-08-26')
+  const [personId, setPersonId] = useState<string | null>(null)
+  const [terminationDate, setTerminationDate] = useState(DEFAULT_TERMINATION_DATE)
   const [reason, setReason] = useState<(typeof TERMINATION_REASONS)[number]>(TERMINATION_REASONS[0])
-  const [approved, setApproved] = useState(false)
 
-  const employee = employeeByJobNo(jobNo) ?? EMPLOYEES[0]
-  const site = siteById(employee.siteId)
+  const personsQuery = usePersons()
+  const persons = personsQuery.data?.rows ?? []
+  const selectedPersonId = personId ?? persons[0]?.id ?? null
+  const person = persons.find((p) => p.id === selectedPersonId) ?? null
 
-  function pickEmployee(v: string) { setJobNo(v); setApproved(false) }
-  function pickDate(v: string) { setTerminationDate(v); setApproved(false) }
-  function pickReason(v: (typeof TERMINATION_REASONS)[number]) { setReason(v); setApproved(false) }
+  const eosQuery = useEosAccrual(selectedPersonId, terminationDate)
+  const eos = eosQuery.data
+  const traceQuery = useTrace(eos?.trace_id ?? undefined)
+  const steps = useMemo(
+    () => payrollTraceToDisplaySteps(traceQuery.data?.steps ?? []),
+    [traceQuery.data],
+  )
 
-  const svc = diffYMD(employee.hireDate, terminationDate)
-  const tiers = eosTiers(svc.totalYears, employee.monthlyWage)
-  const leaveEncashment = +(employee.leaveBalance * employee.dailyRate).toFixed(3)
-  const grossBeforeAdvance = +(tiers.total + leaveEncashment).toFixed(3)
-  const advanceRecovery = +Math.min(employee.advanceBalance, grossBeforeAdvance).toFixed(3)
-  const advanceRemaining = +(employee.advanceBalance - advanceRecovery).toFixed(3)
-  const finalSettlement = +(grossBeforeAdvance - advanceRecovery).toFixed(3)
-  const blocked = advanceRemaining > 0.001
+  const terminate = useTerminate()
+  const settlement = terminate.data?.settlement_preview
+  const serverFieldErrors = fieldErrorsOf(terminate.error)
+  const serviceDetail = serviceDaysDetail(traceQuery.data?.steps ?? [])
 
-  const tierRows: TierRow[] = [
-    { key: 't1', label: 'السنوات الأولى الخمس', rule: 'نصف شهر لكل سنة خدمة', years: tiers.y1, amount: tiers.tier1, applied: tiers.y1 > 0 },
-    { key: 't2', label: 'ما بعد السنة الخامسة', rule: 'شهر كامل لكل سنة خدمة', years: tiers.y2, amount: tiers.tier2, applied: tiers.y2 > 0 },
-  ]
-  const tierCols: Col<TierRow>[] = [
-    { key: 'label', header: 'التدرج', render: (r) => <span className="font-bold text-slate-800">{r.label}</span> },
-    { key: 'rule', header: 'القالب المطبَّق', render: (r) => r.rule },
-    { key: 'years', header: 'سنوات الخدمة المحسوبة', numeric: true, render: (r) => <Num value={r.years} kind="num" dp={2} suffix=" سنة" /> },
-    { key: 'amount', header: 'المبلغ', numeric: true, sub: 'د.أ', total: (rs) => <Num value={rs.reduce((s, r) => s + r.amount, 0)} kind="money" tone="total" />, render: (r) => <Num value={r.amount} kind="money" bold={r.applied} tone={r.applied ? 'auto' : 'muted'} /> },
-  ]
+  function submitTerminate() {
+    if (!eos) return
+    terminate.mutate({
+      personId: eos.person_id,
+      body: { termination_date: terminationDate, reason_code_id: null, note: reason },
+    })
+  }
 
-  const ledgerRows: LedgerRow[] = [
-    { key: 'tier1', label: 'مكافأة الشريحة الأولى — نصف شهر عن كل سنة حتى السنة الخامسة', amount: tiers.tier1, sign: 1 },
-    ...(tiers.tier2 > 0 ? [{ key: 'tier2', label: 'مكافأة الشريحة الثانية — شهر كامل عن كل سنة بعد السنة الخامسة', amount: tiers.tier2, sign: 1 as const }] : []),
-    { key: 'leave', label: 'بدل رصيد الإجازة غير المستخدمة', amount: leaveEncashment, sign: 1 },
-    ...(advanceRecovery > 0 ? [{ key: 'advance', label: 'استرداد رصيد سلفة قائم (FR-PAY-10)', amount: advanceRecovery, sign: -1 as const }] : []),
-  ]
-  const ledgerCols: Col<LedgerRow>[] = [
-    { key: 'label', header: 'بند التسوية', render: (r) => <span className={cn('font-semibold', r.sign < 0 ? 'text-red-600' : 'text-slate-700')}>{r.label}</span> },
-    {
-      key: 'amount', header: 'المبلغ', numeric: true, sub: 'د.أ',
-      total: () => <Num value={finalSettlement} kind="money" tone="total" bold />,
-      render: (r) => <Num value={r.amount * r.sign} kind="money" tone={r.sign < 0 ? 'bad' : 'plain'} bold={r.sign < 0} />,
-    },
-  ]
+  if (personsQuery.isError) {
+    return (
+      <Page screen={screen} icon={<DoorOpen className="w-4 h-4" />}>
+        <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل السجل">
+          {personsQuery.error.messageAr || personsQuery.error.messageEn}
+        </Callout>
+      </Page>
+    )
+  }
 
-  const traceSteps: TraceStep[] = [
-    { layer: 'مدخل', label: `مدة الخدمة من ${fmtDate(employee.hireDate)} إلى ${fmtDate(terminationDate)}`, detail: `${svc.years} سنة، ${svc.months} شهر، ${svc.days} يوم — FR-MIG-2 يشترط تاريخ التعيين`, value: +svc.totalYears.toFixed(2), unit: 'سنة', ruleRef: 'FR-MIG-2' },
-    { layer: 'قالب', label: 'الشريحة الأولى — نصف شهر لكل سنة من الخمس الأولى', detail: `${tiers.y1.toFixed(2)} سنة × نصف الأجر الشهري`, value: tiers.tier1, ruleRef: 'FR-PAY-4' },
-    ...(tiers.y2 > 0 ? [{ layer: 'قالب' as const, label: 'الشريحة الثانية — شهر كامل لكل سنة بعد الخامسة', detail: `${tiers.y2.toFixed(2)} سنة × الأجر الشهري كاملاً`, value: tiers.tier2, ruleRef: 'FR-PAY-4' }] : []),
-    { layer: 'ناتج', label: 'إجمالي مكافأة نهاية الخدمة المستحقة', value: tiers.total },
-    { layer: 'قالب', label: 'بدل رصيد الإجازة غير المستخدمة', detail: `${employee.leaveBalance.toFixed(1)} يوم × أجر اليوم ${employee.dailyRate.toFixed(3)} د.أ`, value: leaveEncashment },
-    ...(advanceRecovery > 0 ? [{ layer: 'تجاوز' as const, label: 'استرداد رصيد سلفة قائم', detail: `الرصيد قبل الاسترداد ${employee.advanceBalance.toFixed(3)} د.أ`, value: -advanceRecovery, ruleRef: 'FR-PAY-10' }] : []),
-    { layer: 'ناتج', label: 'صافي التسوية النهائية', value: finalSettlement },
-  ]
+  if (!selectedPersonId) {
+    return (
+      <Page screen={screen} icon={<DoorOpen className="w-4 h-4" />}>
+        <EmptyState icon={<UserCog className="w-5 h-5" />} title="لا يوجد أشخاص" hint="لم يُعدّ الخادم أي شخص بعد." />
+      </Page>
+    )
+  }
 
   return (
     <Page
@@ -120,116 +113,176 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الموظف">
-            <Select value={jobNo} onChange={(e) => pickEmployee(e.target.value)} className="w-64 text-xs border-0 bg-transparent focus:ring-0">
-              {EMPLOYEES.map((e) => <option key={e.jobNo} value={e.jobNo}>{e.name} — {siteById(e.siteId).name} — {e.jobNo}</option>)}
-            </Select>
+            <ControlSelect
+              value={selectedPersonId}
+              onChange={(e) => setPersonId(e.target.value)}
+              className="w-72"
+            >
+              {persons.map((p) => (
+                <option key={p.id} value={p.id}>{p.name_ar} — {p.master_job_number}</option>
+              ))}
+            </ControlSelect>
           </Control>
-          <Control label="تاريخ الإنهاء">
-            <input type="date" value={terminationDate} onChange={(e) => pickDate(e.target.value)} className="num text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none" />
+          <Control label="تاريخ الإنهاء (وبتاريخه يُقرأ الاستحقاق)">
+            <input
+              type="date"
+              value={terminationDate}
+              onChange={(e) => setTerminationDate(e.target.value)}
+              className="num text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none"
+            />
           </Control>
           <Control label="سبب الإنهاء">
-            <Select value={reason} onChange={(e) => pickReason(e.target.value as (typeof TERMINATION_REASONS)[number])} className="w-52 text-xs border-0 bg-transparent focus:ring-0">
+            <ControlSelect
+              value={reason}
+              onChange={(e) => setReason(e.target.value as (typeof TERMINATION_REASONS)[number])}
+              className="w-52"
+            >
               {TERMINATION_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
-            </Select>
+            </ControlSelect>
           </Control>
-          {blocked && <Badge tone="red" dot>التسوية محجوبة</Badge>}
         </>
       }
     >
       {reason === 'فصل تأديبي' && (
         <Callout tone="amber" title="سبب الإنهاء يستوجب مراجعة قانونية">
-          الفصل التأديبي قد يُسقط بعض بنود الاستحقاق وفق سياسة الشركة الداخلية ومشورة قانونية مسبقة (DD-6) — القيم المعروضة أدناه افتراضية بالكامل ولا تعكس أي إسقاط تلقائي.
+          الفصل التأديبي قد يُسقط بعض بنود الاستحقاق وفق سياسة الشركة الداخلية ومشورة قانونية مسبقة (DD-6) — القيم المعروضة أدناه قيم الخادم ولا تعكس أي إسقاط تلقائي.
+        </Callout>
+      )}
+
+      {eosQuery.isError && (
+        <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر احتساب نهاية الخدمة">
+          {/* PD-191: a 404 is «does not exist», shown as the server phrased it — never a permission message. */}
+          {eosQuery.error.messageAr || eosQuery.error.messageEn}
         </Callout>
       )}
 
       <Card className="shrink-0" title="بيانات الموظف" icon={<UserCog className="w-3.5 h-3.5" />}>
-        <div className="grid grid-cols-6 gap-3">
-          <Stat label="الاسم" value={employee.name} />
-          <Stat label="الرقم الوظيفي" value={<Code>{employee.jobNo}</Code>} />
-          <Stat label="الموقع" value={site.name} />
-          <Stat label="المسمى الوظيفي" value={`${employee.jobTitle} — ${employee.grade}`} />
-          <Stat label="نوع الدوام" value={employee.attendanceType} />
-          <Stat label="الحالة" value={<Badge tone={employee.status === 'نشط' ? 'emerald' : 'amber'} dot>{employee.status}</Badge>} />
+        <div className="grid grid-cols-4 gap-3">
+          <Stat label="الاسم" value={person?.name_ar ?? '—'} />
+          <Stat label="الرقم الوظيفي" value={<Code>{person?.master_job_number}</Code>} />
+          <Stat label="المواقع" value={person?.sites.join(' · ') || '—'} />
+          <Stat
+            label="الحالة"
+            value={<Badge tone={person?.status === 'active' ? 'emerald' : 'amber'} dot>{person?.status}</Badge>}
+          />
         </div>
       </Card>
 
-      <div className="shrink-0 grid grid-cols-2 gap-3">
-        <Card title="احتساب مدة الخدمة" icon={<CalendarClock className="w-3.5 h-3.5" />} refId="FR-MIG-2">
-          <ReadOnly
-            label="مدة الخدمة المحسوبة (من تاريخ التعيين إلى تاريخ الإنهاء)"
-            value={
-              <span className="text-sm font-bold text-slate-800">
-                <Num value={svc.years} kind="int" /> سنة، <Num value={svc.months} kind="int" /> شهر، <Num value={svc.days} kind="int" /> يوم
+      {eos && (
+        <>
+          <div className="shrink-0 grid grid-cols-2 gap-3">
+            <Card title="احتساب مدة الخدمة" icon={<CalendarClock className="w-3.5 h-3.5" />} refId="FR-MIG-2">
+              <ReadOnly
+                label="مدة الخدمة المحسوبة (من تاريخ التعيين إلى تاريخ الإنهاء)"
+                value={<span className="text-sm font-bold text-slate-800"><Num value={eos.service_days} kind="int" /> يوم</span>}
+              />
+              <ReadOnly
+                label="مدة الخدمة بالسنوات"
+                value={<Num value={eos.service_years} bold className="text-sm" />}
+              />
+              <p className="text-[11px] text-slate-500 mt-2">
+                تُقرأ من الخادم حتى <Code>{eos.as_of}</Code>
+                {serviceDetail && <> — <Code>{serviceDetail}</Code></>}.
+              </p>
+            </Card>
+            <Card title="آخر أجر أساسي مسجَّل" icon={<Wallet className="w-3.5 h-3.5" />}>
+              <ReadOnly
+                label="آخر أجر أساسي مسجَّل على العقد"
+                value={eos.last_basic_wage
+                  ? <Num value={eos.last_basic_wage} bold className="text-sm" />
+                  : <span className="text-slate-400">—</span>}
+              />
+              <p className="text-[11px] text-slate-500 mt-2">يُشتق الاستحقاق من هذا الأجر عبر قالب نهاية الخدمة المطبَّق — لا حساب في الصفحة.</p>
+            </Card>
+          </div>
+
+          <Card
+            className="shrink-0"
+            title="قالب مكافأة نهاية الخدمة المطبَّق"
+            icon={<Layers className="w-3.5 h-3.5" />}
+            refId="FR-PAY-4"
+            actions={<Badge tone="amber">غير مؤكّد</Badge>}
+            footer={
+              <span className="text-[10px] text-slate-500">
+                قالب افتراضي قابل للتهيئة، بانتظار تأكيد قانوني حول ما ينجو من المكافأة للمشتركين بالضمان الاجتماعي (DD-6) — لا يُبنى منه احتساب نهائي دون هذا التأكيد.
               </span>
             }
-          />
-          <p className="text-[11px] text-slate-500 mt-2">من <Code>{fmtDate(employee.hireDate)}</Code> إلى <Code>{fmtDate(terminationDate)}</Code>. هذا الحقل محسوب ولا يُدخل يدوياً (DS-33) — بدون تاريخ التعيين المرحَّل، تعيد الشاشة صفراً بصمت (FR-MIG-2).</p>
-        </Card>
-        <Card title="آخر أجر مسجَّل" icon={<Wallet className="w-3.5 h-3.5" />}>
-          <ReadOnly label="آخر أجر شهري مسجَّل على العقد" value={<Num value={employee.monthlyWage} kind="money" bold className="text-sm" />} />
-          <p className="text-[11px] text-slate-500 mt-2">مشتق من العقد الأساسي — أجر يومي <Num value={employee.dailyRate} kind="money" /> د.أ × <Num value={26} kind="int" /> يوماً معيارياً.</p>
-        </Card>
-      </div>
+          >
+            <div className="grid grid-cols-5 gap-3">
+              <Stat label="أشهر لكل سنة" value={<Num value={eos.template_parameters.months_per_year} kind="int" />} />
+              <Stat label="أساس السنة (يوم)" value={<Num value={eos.template_parameters.year_basis} />} />
+              <Stat label="حصة الخدمة المشمولة" value={<Num value={eos.template_parameters.enrolled_service_share} />} />
+              <Stat label="وعاء الأجر" value={<Code>{eos.template_parameters.wage_base}</Code>} />
+              <Stat
+                label="يستحق بعد التسجيل بالضمان"
+                value={eos.template_parameters.accrue_after_ssc_enrolment ? 'نعم' : 'لا'}
+              />
+            </div>
+          </Card>
+        </>
+      )}
 
-      <Card className="shrink-0"
-        title="قالب مكافأة نهاية الخدمة المطبَّق" icon={<Layers className="w-3.5 h-3.5" />} refId="FR-PAY-4" bodyClass="p-0"
-        footer={<span className="text-[10px] text-slate-500">قالب افتراضي قابل للتهيئة، بانتظار تأكيد قانوني حول ما ينجو من المكافأة للمشتركين بالضمان الاجتماعي (DD-6) — لا يُبنى منه احتساب نهائي دون هذا التأكيد.</span>}
-      >
-        <DataTable
-          cols={tierCols} rows={tierRows} rowKey={(r) => r.key}
-          rowTone={(r) => (r.applied ? 'info' : 'muted')}
-          footer countLabel="شريحة"
-        />
-      </Card>
+      {eosQuery.isLoading && (
+        <EmptyState icon={<CalendarClock className="w-5 h-5" />} title="جارٍ احتساب نهاية الخدمة…" />
+      )}
 
-      <div className="shrink-0 grid grid-cols-2 gap-3">
-        <Card title="بدل رصيد الإجازة غير المستخدمة" icon={<CalendarOff className="w-3.5 h-3.5" />}>
-          <div className="grid grid-cols-3 gap-3">
-            <Stat label="رصيد الإجازة" value={<Num value={employee.leaveBalance} kind="num" dp={1} suffix=" يوم" />} />
-            <Stat label="أجر اليوم" value={<Num value={employee.dailyRate} kind="money" />} />
-            <Stat label="قيمة البدل" value={<Num value={leaveEncashment} kind="money" bold tone="total" />} />
+      {eos && (
+        <Card
+          title="التسوية النهائية"
+          icon={<Scale className="w-3.5 h-3.5" />}
+          refId="FR-PAY-4 · FR-MIG-2"
+          className="shrink-0"
+          bodyClass="p-0"
+        >
+          <div className="flex items-center justify-between flex-wrap gap-3 p-3">
+            <div>
+              <div className="micro mb-1">استحقاق نهاية الخدمة حتى تاريخ الإنهاء</div>
+              <WhyThisNumber value={wireAmount(eos.accrued)} kind="money" steps={steps} className="text-lg" />
+            </div>
+            {!settlement ? (
+              <Button
+                variant="primary"
+                icon={<CheckCircle2 className="w-4 h-4" />}
+                onClick={submitTerminate}
+                disabled={terminate.isPending}
+              >
+                اعتماد التسوية والصرف
+              </Button>
+            ) : (
+              <Badge tone="emerald" dot>معاينة التسوية جاهزة</Badge>
+            )}
           </div>
-        </Card>
-        <Card title="استرداد رصيد السلفة القائمة" icon={<ShieldOff className="w-3.5 h-3.5" />} refId="FR-PAY-10">
-          <div className="grid grid-cols-3 gap-3">
-            <Stat label="الرصيد القائم قبل التسوية" value={<Num value={employee.advanceBalance} kind="money" tone={employee.advanceBalance > 0 ? 'bad' : 'plain'} />} />
-            <Stat label="المسترَد من التسوية" value={<Num value={advanceRecovery} kind="money" />} />
-            <Stat label="المتبقي بعد الاسترداد" value={<Num value={advanceRemaining} kind="money" tone={advanceRemaining > 0 ? 'bad' : 'good'} bold />} />
-          </div>
-        </Card>
-      </div>
 
-      <Card title="التسوية النهائية" icon={<Scale className="w-3.5 h-3.5" />} refId="FR-PAY-4 · FR-MIG-2" className={cn('shrink-0', blocked && !approved && 'ring-1 ring-red-300')} bodyClass="p-0">
-        <DataTable cols={ledgerCols} rows={ledgerRows} rowKey={(r) => r.key} footer countLabel="بند تسوية" />
-        <div className="flex items-center justify-between flex-wrap gap-3 p-3 border-t border-slate-100">
-          <div>
-            <div className="micro mb-1">صافي التسوية المستحقة عند الإنهاء</div>
-            <WhyThisNumber value={finalSettlement} kind="money" steps={traceSteps} />
-          </div>
-          {!approved ? (
-            <Button variant="primary" icon={<CheckCircle2 className="w-4 h-4" />} onClick={() => setApproved(true)} disabled={blocked}>
-              اعتماد التسوية والصرف
-            </Button>
-          ) : (
-            <Badge tone="emerald" dot>معتمدة — بانتظار الصرف الفعلي</Badge>
+          {terminate.isError && (
+            <div className="px-3 pb-3">
+              <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تكوين معاينة التسوية">
+                {terminate.error.messageAr || terminate.error.messageEn}
+                {serverFieldErrors.length > 0 && (
+                  <ul className="mt-1 space-y-0.5">
+                    {serverFieldErrors.map((f) => (
+                      <li key={f.path}>{f.path}: {f.message_ar ?? f.message_en ?? ''}</li>
+                    ))}
+                  </ul>
+                )}
+              </Callout>
+            </div>
           )}
-        </div>
 
-        {(blocked && !approved) || approved ? (
-          <div className="px-3 pb-3">
-            {blocked && !approved && (
-              <Callout tone="red" icon={<ShieldOff className="w-3.5 h-3.5" />} title="محجوبة — رصيد سلفة قائم">
-                يتبقى <Num value={advanceRemaining} kind="money" bold tone="bad" /> د.أ من رصيد السلفة بعد استرداد كامل مبلغ التسوية. لا يُحتسب صافٍ سالب هيكلياً (قياساً على BR-9e — «صافٍ سالب يُحجَب، لا يُحتسب»)؛ يجب تحصيل المتبقي نقداً أو توثيق قرار تنازل قبل اعتماد التسوية.
-              </Callout>
-            )}
-            {approved && (
-              <Callout tone="emerald" icon={<CheckCircle2 className="w-3.5 h-3.5" />} title="تم الاعتماد">
-                اعتُمدت تسوية نهاية الخدمة لـ<strong>{employee.name}</strong> بصافٍ قدره <Num value={finalSettlement} kind="money" bold /> د.أ — سبب الإنهاء: {reason}.
-              </Callout>
-            )}
-          </div>
-        ) : null}
-      </Card>
+          {settlement && (
+            <div className="border-t border-slate-100 p-3">
+              <div className="grid grid-cols-4 gap-3">
+                <Stat label="إجمالي التسوية" value={<Num value={settlement.gross} kind="money" />} />
+                <Stat label="الاستقطاعات" value={<Num value={settlement.deductions} kind="money" tone="bad" />} />
+                <Stat label="الصافي قبل القطع" value={<Num value={settlement.net} kind="money" />} />
+                <Stat label="الصافي القابل للصرف" value={<Num value={settlement.net_payable} kind="money" tone="total" bold />} />
+              </div>
+              <p className="text-[10px] text-slate-400 mt-2">
+                صافي التسوية يُقطع مرة واحدة إلى خانتين عند مستوى التسوية (INV-6) — القيمة أعلاه هي ما عدّه الخادم.
+              </p>
+            </div>
+          )}
+        </Card>
+      )}
     </Page>
   )
 }

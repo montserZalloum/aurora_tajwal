@@ -1,6 +1,8 @@
 import {
   CLASSIFICATION_TRACE_LAYER_BY_KIND,
+  TRACE_LAYER_BY_KIND,
   type ClassificationTraceStep,
+  type ResolutionTraceStep,
   type TraceStep,
 } from '@tajwal/contracts'
 
@@ -105,4 +107,44 @@ export function classificationTraceToDisplaySteps(
       },
     ]
   })
+}
+
+// ── the payroll trace adapter (P-4/E-10, phase-5 spec §5) ───────────────────
+
+/**
+ * The money units a payroll trace step can carry. A step's `value` is a decimal
+ * STRING at the wire scale (INV-5); it is DROPPED rather than `Number()`ed so the
+ * amount never becomes a float on its way to the renderer. Counts and hours keep
+ * their numeric display.
+ */
+const MONEY_UNITS = new Set(['JOD', 'money'])
+
+/** A wire `value` string → the renderer's number, or undefined. Zero is preserved (INV-7). */
+function numericQuantity(value: string | undefined, unit: string | undefined): number | undefined {
+  if (value === undefined || MONEY_UNITS.has(unit ?? '')) return undefined
+  const parsed = Number(value)
+  return Number.isNaN(parsed) ? undefined : parsed
+}
+
+/**
+ * The payroll resolution-trace steps (`packages/contracts/src/rules/trace.ts`) →
+ * the Arabic-layered `TraceStep` the shared `<WhyThisNumber>` renders. The layer
+ * table is the contract's own `TRACE_LAYER_BY_KIND` (`input` → مدخل, `pay_model` →
+ * قالب, `parameter` → استهداف, `formula` → أولوية, `rounding` → ناتج, `override` →
+ * تجاوز), so the vocabulary cannot drift into a second one.
+ *
+ * Pure and total: no I/O, no throwing on a well-formed contract step. A `formula`
+ * explains itself with its expression, every other kind with its `from`; a money
+ * `value` is never parsed (INV-5) — only genuinely numeric quantities (counts,
+ * hours, multipliers) reach the renderer as numbers.
+ */
+export function payrollTraceToDisplaySteps(steps: readonly ResolutionTraceStep[]): TraceStep[] {
+  return steps.map((step) => ({
+    layer: TRACE_LAYER_BY_KIND[step.kind],
+    label: step.label,
+    detail: step.expr ?? step.from,
+    value: numericQuantity(step.value, step.unit),
+    unit: step.unit,
+    ruleRef: step.ruleId,
+  }))
 }
