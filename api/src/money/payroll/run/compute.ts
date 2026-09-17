@@ -262,6 +262,12 @@ type RestRow = {
   weeks: unknown
 }
 
+/** A parameter of a resolved rule, or `undefined` when the rule is absent or `enabled: false`. */
+function enabledParameter(parameters: Record<string, unknown> | undefined, key: string): unknown {
+  if (!parameters || parameters['enabled'] === false) return undefined
+  return parameters[key]
+}
+
 function buildEvaluatorInput(
   input: PayrollInputs,
   fingerprintExempt: boolean,
@@ -275,8 +281,11 @@ function buildEvaluatorInput(
   if (!payModel) {
     throw new NoRuleResolves({ kind: 'pay_model', subject: { person_id: input.person.id } })
   }
-  const restMultiplier = input.resolved.rest_day_multiplier?.parameters['multiplier']
-  const phMultiplier = input.resolved.ph_multiplier?.parameters['multiplier']
+  // P5-FIX-08 (a): a rule with `enabled: false` is NO rule — the resolver merges the
+  // template's defaults, so a disabled multiplier still carries `1.5000`; the evaluator
+  // must see null so PD-407's fold prices the worked hours as basic.
+  const restMultiplier = enabledParameter(input.resolved.rest_day_multiplier?.parameters, 'multiplier')
+  const phMultiplier = enabledParameter(input.resolved.ph_multiplier?.parameters, 'multiplier')
   return {
     employmentContractId: input.contract.id,
     personId: input.person.id,

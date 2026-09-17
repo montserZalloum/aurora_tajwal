@@ -114,13 +114,15 @@ export async function loadContract(
  * المطلوب), read through `rostering_day()` (0299), which is the override-first walk
  * phase 2 already owns. A public-holiday or rest day is not a pattern work day.
  *
- * NUMERATOR — the days with a positive worked figure. The live corpus's phase-4 rows
- * (`day_classification.basic_seconds > 0`) are read when they exist; the gate fixtures
- * seed a month with `classify: false`, so the attendance record's own `payable_seconds`
- * is read as well. A worked 6 h transition day carries a positive figure and counts as a
- * FULL day; a PH day is excluded from the numerator (spec §2.8) even when it was worked,
- * because a PH's pay is the holiday machinery's, not this ratio's. A worked rest day
- * (FR-FRI-6) counts — the ratio is about presence, not bucket.
+ * NUMERATOR — spec §2.8's `days_with_basic > 0`. Where phase-4 rows exist for the window
+ * they are the ONLY source (`day_classification.basic_seconds > 0`): a worked rest day
+ * carries its seconds in the rest bucket and is NOT a worked pattern day of the ratio
+ * (maint's BA is basic_days ÷ pattern_days — P5-FIX-08 b; the earlier «presence, not
+ * bucket» reading counted the Friday and overpaid 1/21). A month with no classification
+ * (the gate fixtures' `classify: false`) falls back to the attendance record's own
+ * `payable_seconds`. A worked 6 h transition day carries a positive figure and counts as
+ * a FULL day; a PH day is excluded from the numerator even when it was worked, because a
+ * PH's pay is the holiday machinery's, not this ratio's.
  */
 export async function countPatternAndWorked(
   q: Pick<pg.Pool, 'query'>,
@@ -142,23 +144,30 @@ export async function countPatternAndWorked(
   )
   const publicHolidays = new Set(ph.rows.map((row) => row.date))
 
-  const worked = await q.query<{ date: string }>(
-    `SELECT DISTINCT d.entry_date::text AS date
-       FROM (
-         SELECT entry_date
-           FROM attendance_record
-          WHERE employment_contract_id = $1
-            AND entry_date BETWEEN $2::date AND $3::date
-            AND payable_seconds > 0
-         UNION
-         SELECT entry_date
-           FROM day_classification
-          WHERE employment_contract_id = $1
-            AND entry_date BETWEEN $2::date AND $3::date
-            AND basic_seconds > 0
-       ) d`,
+  const classified = await q.query<{ date: string }>(
+    `SELECT DISTINCT entry_date::text AS date
+       FROM day_classification
+      WHERE employment_contract_id = $1
+        AND entry_date BETWEEN $2::date AND $3::date
+        AND basic_seconds > 0`,
     [contractId, from, to],
   )
+  const anyClassified = await q.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM day_classification
+      WHERE employment_contract_id = $1 AND entry_date BETWEEN $2::date AND $3::date`,
+    [contractId, from, to],
+  )
+  const worked =
+    (anyClassified.rows[0]?.n ?? 0) > 0
+      ? classified
+      : await q.query<{ date: string }>(
+          `SELECT DISTINCT entry_date::text AS date
+             FROM attendance_record
+            WHERE employment_contract_id = $1
+              AND entry_date BETWEEN $2::date AND $3::date
+              AND payable_seconds > 0`,
+          [contractId, from, to],
+        )
   const workedDays = worked.rows.filter((row) => !publicHolidays.has(row.date)).length
 
   return { patternDays: pattern.rows[0]?.n ?? 0, workedDays }

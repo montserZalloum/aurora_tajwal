@@ -108,6 +108,39 @@ describe('gate p5 · allowance-proration: 150 over 26 pattern days × 25 worked 
     expect(AMOUNT_150, 'the prorated amount is the contract’s 150.00').toBe('150.0000')
   })
 
+  // P5-FIX-08 (b), spec.md:503 «days_with_basic > 0»: a WORKED REST DAY carries its seconds in
+  // the rest bucket (basic 0) and is not a worked day of the ratio — maint's BA is
+  // basic_days ÷ pattern_days (15/21 against the engine's 16/21, T27-C2). The support's
+  // header had read «a worked Friday counts — presence, not bucket»; the file says otherwise.
+  it('a worked Friday (rest day, basic 0) does not count: 21 pattern days + 1 May ⇒ 150 × 21/26 = 121.1538', async () => {
+    await seedPayrollRuleLayer()
+    const month = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      hoursPerDay: 8,
+      // 1 May 2026 is a Friday (the default rest day) and is WORKED; 2–25 May minus the
+      // Fridays 8, 15, 22 are 21 pattern work days.
+      workedDays: [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 23, 24, 25],
+      classify: true,
+    })
+    await seedContractAllowanceFixture({
+      contractId: month.contract.id,
+      allowanceTypeId: month.lookups.allowanceTypeIds[0] ?? 'P5-ALLOWANCE-TYPE',
+      scope: 'general',
+      amount: AMOUNT_150,
+    })
+    const lines = await createAllowanceCalculator().compute(
+      { employmentContractId: month.contract.id, personId: month.person.id, periodRef: P5_PERIOD_MAY },
+      CTX,
+    )
+    const line = generalLine(lines)
+    // 21 basic days of 26 pattern days: the worked Friday is a rest_day_work premium, not a
+    // pattern day worked. A presence count (22/26 = 126.9230) fails here.
+    expect(truncate(new Dec(line.exactAmount), 4).toString()).toBe('121.1538')
+  })
+
   // DD-14 xfail: the corpus cell is 144.00, which fits 150 ÷ 25 × 24 — a denominator pair
   // the shipped configuration deliberately does NOT use until the owner confirms it.
   it.fails('DD-14 xfail: the corpus cell 144.00 (150 ÷ 25 × 24) is not reproduced yet', async () => {
