@@ -1,0 +1,776 @@
+# Corpus reconciliation — 05/shutdown
+
+Run: `01M2RMEKJFEMC4NSYQ61XDYEV4` · report rows: 363 (INV-9)
+Input truth: internal secondary sources
+
+## Bucket counts
+
+- (a) documented overrides: 0
+- (b) expected deltas: 361
+- (c) accepted differences: 0
+- (d) defects: 2
+
+## (d) defects
+
+- احمد منصور ابراهيم العوضي AP (basic, money): file 613.3333333333334, system 0, delta -613.3333333333334
+- ماجد عبدالكريم عبدربه العبيسات AP (basic, money): file 427.08333333333337, system 0, delta -427.08333333333337
+
+- NOTE (PD-414 ruling 5; T27-C4): the two remaining rows are the cycle's HAND-WRITTEN rows — احمد منصور ابراهيم العوضي (`All (Salary)!R14:AF14`, AP14 = (D14/12) × AN14 = 613.3333) and ماجد عبدالكريم عبدربه العبيسات (`All (Salary)!Q457:AK457`, AP457 = (D457/12) × AN457 = 427.0833). Neither has a `DATA` grid row (r14's name is reordered there; r457 is absent), and the unit carries no half-day grid, so no grid is invented for them — they stay (d) by design.
+
+## (a) overrides by class
+
+none
+
+## (b) figures derived
+
+- row 9: ابراهيم خالد محمد الاجهر AP → -20.00000000000003666667
+- row 9: ابراهيم سالم محمد ابورياش AP → -40
+- row 9: ابراهيم سلام موسى الرهايفه AP → -40
+- row 9: ابراهيم علي محمد الحاج حسين AP → -20
+- row 9: ابراهيم محمود عبدالكريم ابوالحصين AP → -20
+- row 9: ابراهيم نصار حمدان ابوقرشين AP → -187.5
+- row 9: ابراهيم نصرالدين مطاوع ايوب AP → -8.5
+- row 9: احمد ابراهيم سليم ابو شباب AP → -70
+- row 9: احمد ابراهيم مصطفى ابراهيم AP → -45
+- row 9: احمد حسن احمد ابو عمره AP → -40.00000000000003333334
+- row 9: احمد ذياب محمد القوابعه AP → -40
+- row 9: احمد ربحي احمد الخطبا AP → -17
+- row 9: احمد شحده يونس العداربة AP → -133.3333333333335
+- row 9: احمد عاطف ابراهيم بشارات AP → -17.00000000000000666667
+- row 9: احمد عبدالرحيم عبدالله عبدالرحيم AP → -17
+- row 9: احمد عبدالنبي لزومي محمد AP → -17
+- row 9: احمد علي ذيب الصمادي AP → -40
+- row 9: احمد علي عوض الله عيد AP → -46.66666666666666666667
+- row 9: احمد عمر عطيه المشاعله AP → -17
+- row 9: احمد محمد احمد الحموري AP → -23.33333333333336666668
+- row 9: احمد محمد عبدالحميد محمد AP → -17.00000000000003666667
+- row 9: احمد محمد عبدربه ريان AP → -20
+- row 9: احمد محمود خالد الحلبي AP → -30
+- row 9: احمد مدالله سالم العمراني AP → -20.00000000000002333334
+- row 9: احمد مرعي سليمان الدهامشة AP → -29.16666666666670333334
+- row 9: احمد مصطفى حسين عفانه AP → -20
+- row 9: احمد موسى سالم الصرايرة AP → -20
+- row 9: احمد نزار حسن العشوش AP → -17
+- row 9: احمد نصار حمدان ابوقرشين AP → -106.66666666666666666667
+- row 9: احمد نصر فرهود عيد AP → -53.33333333333336666667
+- row 9: ادهم بلال تحسين عبدالباقي AP → -20
+- row 9: ادهم صبحي حمدان ابو عاذره AP → -40.00000000000003333334
+- row 9: اسامه حسين نعيم دخل الله AP → -48.75
+- row 9: اسعد مصطفى محمد عبدالمطلب AP → -17
+- row 9: اسماعيل احمد توفيق نصر AP → -53.3333333333334
+- row 9: اشرف نايف حسن ابوخديجه AP → -186.6666666666667
+- row 9: الباهي دحام محمد محمد AP → -40
+- row 9: البدري ربيع فؤاد احمد AP → -34
+- row 9: المعتز بالله حسن احمد ابو عمره AP → -20
+- row 9: المعتصم بالله حسن احمد ابو عمره AP → -40.00000000000006666667
+- row 9: النشمي مليح رحيل الحبس AP → -40
+- row 9: الوليد طلال علي عيد AP → -50
+- row 9: اليماني اشرف محمود السلمان AP → -20
+- row 9: امجد عواد سالم الدليمان الهقيش AP → -20
+- row 9: امجد ناصر عبدالعزيز ابوطوق AP → -20
+- row 9: انس طايل شريف مقبل AP → -53.3333333333334
+- row 9: انس فؤاد مصطفى تلاوية AP → -23.33333333333333333334
+- row 9: انور ذياب سالم العزازمه AP → -160
+- row 9: اياد سعد فارس المعايطة AP → -40
+- row 9: ايسر محمد كليب العطاونه AP → -30
+- row 9: ايمن رجب فاضل ادم AP → -17
+- row 9: ايمن غازي ابراهيم موسى AP → -93.3333333333335
+- row 9: ايمن موسى خليل ابو نقره AP → -30
+- row 9: ايهاب اشرف نصر عيد AP → -19.16666666666670000001
+- row 9: بدر عبدالله محمد الشبول AP → -100
+- row 9: بسام احمد سعيد البدو AP → -66.6666666666667
+- row 9: بسام شعبان احمد عبدالرحيم AP → -17
+- row 9: بشار احمد فلاح بني عبده AP → -20.00000000000003333334
+- row 9: بشار سلمان سالم ابوراشد AP → -40
+- row 9: بكر فايز محمد ابوزرعان AP → -20
+- row 9: بلال احمد سعيد البدو AP → -91.6666666666667
+- row 9: بلال فيصل عطوه البطوش AP → -20
+- row 9: بلال محمد فرهود ابو جريري AP → -20.00000000000003666667
+- row 9: بلال يونس حسن ابوغليون AP → -146.6666666666667
+- row 9: بهاءالدين سالم خليل الحشوش AP → -17
+- row 9: توفيق محمود توفيق قدوره AP → -45
+- row 9: جهاد محمد موسى القواسمه AP → -200
+- row 9: جواد احمد ياسين الرواشده AP → -25.00000000000006
+- row 9: جواد عطالله نواف النوايسه AP → -20
+- row 9: جواد محمد عبدالكريم الصخور AP → -17
+- row 9: جودت صالح محمد ابوهويدي AP → -106.66666666666683333334
+- row 9: حازم صلاح الدين حميدان عيد AP → -40.00000000000003333334
+- row 9: حبيب محمود صالح المشاقبه AP → -66.6666666666667
+- row 9: حسام اسماعيل احمد عرجان AP → -66.6666666666667
+- row 9: حسن احمد حسين محمد AP → -17
+- row 9: حسني علي دوجان الختاتنه AP → -40
+- row 9: حسين رضا حسين عبدالغني عمران AP → -17
+- row 9: حسين فرحان حسن دلكي AP → -46.6666666666667
+- row 9: حسين محمد عطيه الحسين AP → -111.6666666666667
+- row 9: حسين محمود حسين ارزيقين AP → -20.00000000000003666667
+- row 9: حسين ملهي حسين الجويعد AP → -40
+- row 9: حسين يعقوب يوسف الشامي AP → -40
+- row 9: حماده راضي عيد جبيل AP → -8.5
+- row 9: حماده هلال كمال احمد AP → -17
+- row 9: حمدي ثابت مخمير علي AP → -20
+- row 9: حمزه اشرف محمود السلمان AP → -20
+- row 9: حمزه رائد عبدالكريم بني هاني AP → -36.6666666666667
+- row 9: حمزه علي محمد الشبيلات AP → -20.00000000000003333334
+- row 9: خالد ابراهيم صبيح البلوي AP → -20.00000000000000666667
+- row 9: خالد خليل سليمان لافي AP → -40
+- row 9: خالد رياض مقبل عابد AP → -40
+- row 9: خالد عبدالجليل نجم الخموس AP → -40
+- row 9: خالد عبدالكريم جزاع النوارسه AP → -25
+- row 9: خالد محمد ضيف الله غرابيه AP → -53.3333333333334
+- row 9: خالد يوسف بركه الزراعين AP → -20
+- row 9: خلف احمد خلف العراجنه AP → -20
+- row 9: خليل محمد خليل عبدالعاطي AP → -86.6666666666667
+- row 9: خميس احمد خميس الجزار AP → -40
+- row 9: خميس فؤاد خميس العسود AP → -60
+- row 9: داوود مصلح داوود العمرو AP → -17
+- row 9: رائد محمود محمد سعدو السقا AP → -40
+- row 9: راتب ابراهيم محمود بشارات AP → -17
+- row 9: راتب غالب محمد الحجايا AP → -120
+- row 9: رامي احمد صبري ابوحسان AP → -160
+- row 9: رامي حسن احمد ابوعمره AP → -80
+- row 9: رشيد زياد رشيد الكردي AP → -45
+- row 9: رضوان ابراهيم باير دلكي AP → -19.83333333333334
+- row 9: رفعت ثروت السيد علي AP → -34
+- row 9: روبين عيسى ياسين حموده AP → -45
+- row 9: ريان عادل عياد الركابات AP → -17
+- row 9: ريان محمود علي الشتيوي AP → -19.16666666666666666667
+- row 9: زايد رعد زايد الزيدان AP → -20
+- row 9: زكريا عبدالقادر سليم ابو عمره AP → -40
+- row 9: زكي عبدالكريم عبدالرحمن ابوجاموس AP → -20.00000000000003333334
+- row 9: زهدي ثابت زهدي ثابت AP → -111.6666666666667
+- row 9: زياد محمد سلامه ابو صفره AP → -93.3333333333334
+- row 9: زياد ناصر عبدالنبي رشوان محمد AP → -34
+- row 9: زيد جمال عبدالله الحوراني AP → -17
+- row 9: زيد فراس مصطفى الخطباء AP → -20
+- row 9: سالم سميح محمد العشوش AP → -20
+- row 9: سالم كامل سالم بلال AP → -93.3333333333334
+- row 9: سامر عليان عايش العمور AP → -30.00000000000003333334
+- row 9: سامي ذيب محمد القوابعه AP → -40
+- row 9: سامي موسى علي الدقس AP → -20.00000000000003333334
+- row 9: سعد ناصر محمد الرهايفه AP → -20
+- row 9: سعيد الياس يوسف حسين AP → -56.6666666666667
+- row 9: سفيان ابراهيم نورس الزيدان AP → -26.6666666666667
+- row 9: سفيان خالد محمد الخالدي AP → -20
+- row 9: سفيان محمد احمد عساف AP → -20
+- row 9: سلامه كامل سالم بلال AP → -120.00000000000003333334
+- row 9: سمير منير محمد حداد AP → -40
+- row 9: سيف الدين اياد حسين الحطيبات AP → -17
+- row 9: سيف الدين ثامر حميدان عيد AP → -20
+- row 9: شافي محمد كريم الصرايره AP → -17
+- row 9: شايم ماجد منصور الشنون AP → -20
+- row 9: شحاده محمود عبدالكريم ابوالحصين AP → -20
+- row 9: شرحبيل محمود حسين ارزيقين AP → -40.00000000000003333334
+- row 9: شريف مصطفى عتيق السعدي1 AP → -46.66666666666663
+- row 9: شريف مصطفى عتيق السعدي AP → -17
+- row 9: شعبان علي عبدالغني محمد AP → -34
+- row 9: شهم عبدالله عبدالعزيز البطوش AP → -20.00000000000003333334
+- row 9: صايل سامر صايل العيسى AP → -20
+- row 9: صقر وسيم هاني الخزاعلة AP → -40.00000000000006666667
+- row 9: ضياء هيثم حسن عدوي AP → -40
+- row 9: طارق زياد عبدالله فرج AP → -40.00000000000006666667
+- row 9: طارق سعيد يونس مقيدم AP → -8.5
+- row 9: طلحه عمر علي الذيابات AP → -20
+- row 9: ظفار فادي محمد المعايطه AP → -20
+- row 9: عاصم سطام عليان جبر AP → -53.33333333333337
+- row 9: عامر عوني محمد ابو منديل AP → -53.3333333333334
+- row 9: عباده صالح محمد المرعي AP → -38.33333333333336666667
+- row 9: عبدالحكيم وائل ابراهيم الحايك AP → -40
+- row 9: عبدالرؤوف فرج ناصر العزازمه AP → -40
+- row 9: عبدالرحمن اياد عبدالرحمن الشريف AP → -20
+- row 9: عبدالرحمن حرب سليم الاجهر AP → -20.00000000000003333334
+- row 9: عبدالرحمن حسين علي وهيبي AP → -40.00000000000006666667
+- row 9: عبدالرحمن كايد عبدالله اخو صحينة AP → -20
+- row 9: عبدالرحمن ماجد محمد موسى AP → -60
+- row 9: عبدالرحمن محمد خميس الحو AP → -93.3333333333334
+- row 9: عبدالرحيم محمد عبدالرحيم ابو عطيه AP → -20
+- row 9: عبدالعزيز حامد محمد الدهيني AP → -40
+- row 9: عبدالعظيم وائل منصور ابورزق AP → -30.00000000000003666667
+- row 9: عبدالكريم صبري صالح البوريني AP → -40
+- row 9: عبدالله ابراهيم مسعود ابو منديل AP → -20
+- row 9: عبدالله حسنين ثابت سليمان AP → -17
+- row 9: عبدالله زياد عبدالله فرج AP → -40.00000000000003333334
+- row 9: عبدالله سعيد رجب سليمان AP → -17
+- row 9: عبدالله صالح عوض الصوالحة AP → -17.00000000000000666667
+- row 9: عبدالله محمد المعتصم امين AP → -90
+- row 9: عبدالله محمد سليمان ابوعالول AP → -173.3333333333335
+- row 9: عبدالله محمد عبدالرحمن الشملوني AP → -3.33333333333334
+- row 9: عبدالله محمد عرفات علي AP → -8.5
+- row 9: عبدالله محمود عبدالفتاح القيسي AP → -40
+- row 9: عبدالمهدي عايد عبدالمهدي الرهايفه AP → -26.6666666666667
+- row 9: عبدالهادي احمد توفيق نداف AP → -106.6666666666667
+- row 9: عبدربه جمال عبدربه عليان AP → -70
+- row 9: عبده ادريس عبدالحميد صبري AP → -17
+- row 9: عدنان ابراهيم محمد سباعنه AP → -50
+- row 9: عدي خلف محمد الخوالدة AP → -40
+- row 9: عدي خليل امين الاطرش AP → -31.6666666666667
+- row 9: عزالدين احمد عبدالمجيد ابوزيد AP → -20
+- row 9: عزت محمد عبدالحميد صبري AP → -17
+- row 9: عصام جمعة احمد ابوعاذرة AP → -17
+- row 9: عصام صلاح الدين حمدان عيد AP → -39.1666666666667
+- row 9: علاء ابو السعود احمد باشا AP → -8.5
+- row 9: علاء الدين فؤاد محمود حسين AP → -40
+- row 9: علاء خلف عبدالسلام الحطيبات AP → -20
+- row 9: علاء دحام محمد محمد AP → -40
+- row 9: علاء عدنان احمد الخطيب AP → -71.6666666666667
+- row 9: علاء محمد احمد الحوامده AP → -40
+- row 9: علاء محمد جابر عليان AP → -53.3333333333334
+- row 9: علاء محمد محمود صلاح AP → -120
+- row 9: علاء نايف عوض الله عيد AP → -70.00000000000003333334
+- row 9: علاءالدين ابراهيم عياش البشتاوي AP → -19.83333333333335666667
+- row 9: علي ابراهيم محمد البشارات AP → -20
+- row 9: علي ايمن صبحي القوابعة AP → -126.6666666666667
+- row 9: علي جلال علي عيد AP → -186.6666666666667
+- row 9: علي فايز حمدان ابو عواد AP → -40
+- row 9: عمادالدين احمد مصطفى المومني AP → -20
+- row 9: عمار خالد مصطفى الضمور AP → -17.00000000000002333334
+- row 9: عمار عوني محمد ابو منديل AP → -70
+- row 9: عمر ابراهيم احمد المر AP → -40.00000000000006666667
+- row 9: عمر احمد محمد ابو هويدي AP → -40.00000000000006666667
+- row 9: عمر خالد هلال ابوحشيش AP → -17
+- row 9: عمر ذيب عارف زياد AP → -113.3333333333334
+- row 9: عمر سعيد محمد صبح AP → -40
+- row 9: عمر علي خليل الزعول AP → -40
+- row 9: عمر عيسى محمد الفسفوس AP → -53.3333333333335
+- row 9: عمر محمود اسماعيل الحاج اسعد AP → -20
+- row 9: عمر محمود عبدالكريم ابو الحصين AP → -20
+- row 9: عمر منصور مصطفى حسين AP → -34
+- row 9: عمران خالد جميل السده AP → -40
+- row 9: عمرو فريد وجدي عيد AP → -8.5
+- row 9: عمرو محمد ابراهيم غانم AP → -53.3333333333334
+- row 9: عوني محمد حمدان ابو عاذره AP → -40.00000000000006666667
+- row 9: عياش عيسى علي عباسي AP → -2.833333333333336
+- row 9: غيث ابراهيم حسن عبدالهادي AP → -19.83333333333335666667
+- row 9: فاخر خميس عبداللطيف العشوش AP → -20
+- row 9: فادي احمد نواش هنداوي AP → -17
+- row 9: فارس عبدالهادي محمد قطوس AP → -45.00000000000000000001
+- row 9: فارس محمد عبدالرحيم الخطيب AP → -120
+- row 9: فايز عبدالرحيم علي المرايات AP → -17
+- row 9: فضيل سامي فضيل البلوي AP → -20
+- row 9: فهد الباهي السني احمد AP → -17
+- row 9: فهد علي خلف ابوحجزه AP → -17
+- row 9: قاسم ابراهيم عبدالرحمن ابوجاموس AP → -20
+- row 9: قدر صقر محمد المعايطه AP → -40
+- row 9: قصي عماد محمود الهندي AP → -20
+- row 9: قصي وائل منصور ابو رزق AP → -30.00000000000003666667
+- row 9: قصي يوسف مسعود عبيد AP → -23.33333333333336666667
+- row 9: لؤي موسى زعل الهويمل AP → -20
+- row 9: ليث علي محمود القرعان AP → -20.00000000000003666667
+- row 9: مأمون زايد ابراهيم بني عامر AP → -56.66666666666673333334
+- row 9: مأمون موسى يوسف الفارس AP → -40
+- row 9: مؤمن احمد علي الشتيوي AP → -19.16666666666669
+- row 9: مؤمن ايمن محمد الصباغ AP → -20
+- row 9: مؤيد بسام محمد زعرور AP → -40
+- row 9: مؤيد علاء سليمان عيد AP → -20
+- row 9: مؤيد محمد عبدالرحيم ابو عطيه AP → -73.3333333333334
+- row 9: ماجد عواد سالم الدليمان الهقيش AP → -20
+- row 9: مالك زيدان عبدالله المرابحه AP → -20
+- row 9: مالك محمد خليف اللصاصمه AP → -20
+- row 9: مجاهد عبدالرزاق عبدالحميد الركابات AP → -35.00000000000003666667
+- row 9: مجد فارس محمد الخطيب AP → -40
+- row 9: محمد احمد جمعة الحمادين AP → -23.33333333333336666667
+- row 9: محمد احمد سليمان ريحان AP → -40
+- row 9: محمد اسحق فرهود عيد AP → -206.6666666666667
+- row 9: محمد السنوسي عبدالحفيظ يوسف AP → -17
+- row 9: محمد بسام علي النجار AP → -40
+- row 9: محمد بلال ابراهيم الشقيرات AP → -120
+- row 9: محمد جمال ابراهيم علام AP → -40
+- row 9: محمد جميل عبدالعزيز المعيش AP → -20
+- row 9: محمد جميل محمد الذيابات AP → -7.5
+- row 9: محمد حاتم عبدالعزيز ابو شباب AP → -20.00000000000003333334
+- row 9: محمد حامد عبدالله دخان AP → -20
+- row 9: محمد حسن احمد ابو عمره AP → -40.00000000000006666667
+- row 9: محمد حسن علي منسي AP → -20
+- row 9: محمد حسين مفيد النادي AP → -20
+- row 9: محمد خضر محمود مبروك AP → -40
+- row 9: محمد خليل امين الاطرش AP → -53.3333333333334
+- row 9: محمد راضي حمد المواجدة AP → -20
+- row 9: محمد رزق ابراهيم العبدالكريم AP → -40
+- row 9: محمد رضوان فليح المواجده AP → -19.16666666666666666667
+- row 9: محمد رمضان جابر عبدالصمد AP → -34
+- row 9: محمد سالم حسان رزق AP → -126.6666666666667
+- row 9: محمد سالم محمد ابورياش AP → -80
+- row 9: محمد سعيد احمد سعيد ابو الخير AP → -34
+- row 9: محمد سعيد جاد عوض AP → -17
+- row 9: محمد صادق كايد الصقار AP → -45
+- row 9: محمد صبيح سالم بلاونه AP → -6.6666666666667
+- row 9: محمد عاطف عياد الركابات AP → -17
+- row 9: محمد عباسي احمد عباسي AP → -23.33333333333333333334
+- row 9: محمد عبدالرؤوف ابو الوفا محمود AP → -34
+- row 9: محمد عبدالرؤوف جمال خليل AP → -49.16666666666666666667
+- row 9: محمد عبدالرزاق حمدان ابو قرشين AP → -20.00000000000003666667
+- row 9: محمد عبدالله سليمان الشبول AP → -40
+- row 9: محمد عبدالله محمد الصفوري AP → -20
+- row 9: محمد عدنان منصور رزق AP → -20.00000000000003333334
+- row 9: محمد عطاالله احمد برهم AP → -53.33333333333337
+- row 9: محمد علي عبدالكريم بني هاني AP → -36.6666666666667
+- row 9: محمد علي عيسى عباسي AP → -40.00000000000003333334
+- row 9: محمد عمادالدين سعيد حسن AP → -38.33333333333333333334
+- row 9: محمد عمر شتيوي المعاقله AP → -20
+- row 9: محمد عواد محمد العبيد AP → -17
+- row 9: محمد عوده مسلم الزيديين AP → -126.6666666666667
+- row 9: محمد عوض جعفر الجعافره AP → -20
+- row 9: محمد فارس على العشوش AP → -20
+- row 9: محمد فايز حمدان ابوقرشين AP → -80
+- row 9: محمد فايز عوض علان AP → -245
+- row 9: محمد فلاح محمد الجعافرة AP → -20
+- row 9: محمد كامل عيسى ابوصهيبان AP → -40
+- row 9: محمد كمال سعد محمد AP → -40
+- row 9: محمد كمال علي احمد عطية AP → -8.5
+- row 9: محمد ماجد عماد الحوراني AP → -40
+- row 9: محمد مازن خليل عبدالعاطي AP → -73.3333333333334
+- row 9: محمد محمود سلمان عويمر AP → -20.00000000000003666667
+- row 9: محمد محمود محمد اسماعيل AP → -30
+- row 9: محمد مدين صالح الرفوع AP → -23.33333333333337
+- row 9: محمد مطلق محمد ابو قديري AP → -17
+- row 9: محمد منصور حمدان ابو رزق AP → -40.00000000000006666667
+- row 9: محمد نصار حمدان ابوقرشين AP → -105
+- row 9: محمد نصرالدين محمد الكساسبه AP → -40
+- row 9: محمد يوسف حسين نصر الله AP → -80
+- row 9: محمد يوسف صالح العجالين AP → -17
+- row 9: محمود بركه محمد ابو زرعان AP → -20
+- row 9: محمود حماد رضوان شعبان AP → -34
+- row 9: محمود رفعت كمال احمد AP → -17
+- row 9: محمود شفيق حسين ابراهيم AP → -40.00000000000003333334
+- row 9: محمود صقر عبدالسلام الشمالات AP → -17
+- row 9: محمود عبدالجليل نجم الخموس AP → -40
+- row 9: محمود فريد وجدي عيد AP → -8.5
+- row 9: محمود مصبح محمود الهويمل AP → -20
+- row 9: محمود نصار حمدان ابوقرشين AP → -133.3333333333335
+- row 9: مراد عبدالرزاق حمدان ابو قرشين AP → -20.00000000000003666667
+- row 9: مشعل سالم علي الزناتيت AP → -20.00000000000003666667
+- row 9: مشهور راجي امصبح هلال AP → -20
+- row 9: مصطفى عواد بكري حسين AP → -93.3333333333335
+- row 9: مصطفى فرج حمدان ابو قرشين AP → -86.66666666666673333334
+- row 9: مصطفى كامل كمال احمد AP → -34
+- row 9: مصطفى محمود علي عوض AP → -17
+- row 9: مصعب احمد فرج ابوقرشين AP → -20.00000000000003333334
+- row 9: معاذ زياد حسين ابو نمر AP → -20
+- row 9: معاذ نبيل عرفات ابو حليمه AP → -40
+- row 9: معتصم محمد محمد سعدو السقا AP → -40
+- row 9: معين فتحي احمد المغربي AP → -20.00000000000003666667
+- row 9: ممدوح العريان عبد العال سليمان AP → -8.5
+- row 9: منصور محمد منصور النيف AP → -20.00000000000002333334
+- row 9: منيب رمضان جميل العشوش AP → -17
+- row 9: موسى محمد موسى الزعيرات AP → -20
+- row 9: ناصر نصرالدين عبدالغني محمد AP → -34
+- row 9: نذير محمد عبدالجابر الرمحي AP → -48.75
+- row 9: نضال اسماعيل سليمان المرافي AP → -20
+- row 9: نعمان عطوه حسان العبيد AP → -40.00000000000003666667
+- row 9: نورالدين عماد هلال احمد AP → -33.33333333333337
+- row 9: هاشم علي حماد الترابين AP → -53.3333333333334
+- row 9: هاني محمد عليان عيد AP → -70.00000000000003333334
+- row 9: هلال صلاح عبدالرحيم خليفه AP → -34
+- row 9: همام طه حسين الشمايلة AP → -40
+- row 9: هيثم ثامر حميدان عيد AP → -98.3333333333334
+- row 9: هيثم سمير محمد صبح AP → -43.33333333333337
+- row 9: هيثم محمد كليب العطاونه AP → -40
+- row 9: وائل علي صالح النعيمات AP → -20.00000000000003666667
+- row 9: وائل نايف عبدالكريم القراله AP → -30
+- row 9: وسام بلال حماد السبايله AP → -20
+- row 9: وسام سطام عليان جبر AP → -26.66666666666669
+- row 9: وعد محمد حسن السالم AP → -17
+- row 9: وليد علي عوض الله عيد AP → -56.6666666666667
+- row 9: وليد محمد احمد عبدالرزاق AP → -76.6666666666667
+- row 9: وليد محمد جمعه محمد AP → -140
+- row 9: ياسر يوسف سليمان ابوهويدي AP → -40
+- row 9: يامن محمد عليان عيد AP → -20.00000000000000666668
+- row 9: يحيى محمد حسين منسي AP → -20.00000000000003333334
+- row 9: يزن محمد عوده القيسي AP → -20
+- row 9: يزن منصور سليمان ابو نصار AP → -20
+- row 9: يزيد حسين سلامه ابوقديري AP → -20
+- row 9: يوسف العارف خلف احمد AP → -34
+- row 9: يوسف عبد جوده سدر AP → -53.3333333333334
+- row 9: يوسف عبدالرحمن عبدالله المغاربه AP → -20
+- row 9: يوسف فرحان جمعه ابورياش AP → -40
+- row 9: يونس سالم حسان رزق AP → -20
+- row 9: يونس صبحي سليمان العصيات AP → -17
+
+## (c) accepted differences
+
+none
+
+## Exceptions (PD-401 item 5)
+
+- applied: 429
+- accepted (خاصة / declared_region): 61
+- unmatched (no line introduced): 13
+- errors: 0
+- unmatched: D117 خالد علي عوض الله عيد D — no file value to apply
+- unmatched: D282 كايد محمد عبدالله ابو ارقيبه D — no file value to apply
+- unmatched: السلف تجميع!C135 شحاده محمود عبد الكريم ابو الحصين C — no file value to apply
+- unmatched: السلف تجميع!C141 ضفار فادي محمد المعايطه C — no file value to apply
+- unmatched: السلف تجميع!C158 عبد الله محمد سليمان ابو علول C — no file value to apply
+- unmatched: السلف تجميع!C176 عدنان ابراهيم محمد سباغنه C — no file value to apply
+- unmatched: السلف تجميع!C186 علاء محمد ماحمد الحوامده C — no file value to apply
+- unmatched: السلف تجميع!C238 محمد حامدعبدالله دخان C — no file value to apply
+- unmatched: السلف تجميع!C296 معاذ نبيل عرفات ابو خليفه C — no file value to apply
+- unmatched: السلف تجميع!C69 حازم صلاح حميدان عيد C — no file value to apply
+- unmatched: السلف تجميع!C79 حسين علي دوجان الختاتنه C — no file value to apply
+- unmatched: السلف تجميع!C82 حسين محمد عطيه الحسين C — no file value to apply
+- unmatched: السلف تجميع!C97 خليل محمد خليل عبد العاصي C — no file value to apply
+
+## Line collection
+
+- lines collected: 456
+- notes: 344
+- settle failed · خالد علي عوض الله عيد: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000210 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- settle failed · كايد محمد عبدالله ابو ارقيبه: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000508 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- settle failed · محمد احمد عساف: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000538 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- settle failed · محمود اسحق فرهود عيد: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000665 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- no slip · احمد منصور ابراهيم العوضي: person not seeded (AP)
+- no slip · خالد علي عوض الله عيد: the run produced no payslip
+- no slip · علاءالدين فؤاد محمود حسين: person not seeded (AP)
+- no slip · عماد خالد مصطفى الضمور: person not seeded (AP)
+- no slip · عمار خالد مصطفى الصقور: person not seeded (AP)
+- no slip · كايد محمد عبدالله ابو ارقيبه: the run produced no payslip
+- no slip · ماجد عبدالكريم عبدربه العبيسات: person not seeded (AP)
+- no slip · محمد احمد عساف: the run produced no payslip
+- no slip · محمد بلال ابراهيم الاشقر: person not seeded (AP)
+- no slip · محمود اسحق فرهود عيد: the run produced no payslip
+- re-settle after override failed · PRSN0000000000000000000015: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000015 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000177: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000177 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000189: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000189 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000194: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000194 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000196: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000196 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000200: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000200 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000202: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000202 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000204: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000204 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000206: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000206 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000208: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000208 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000212: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000212 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000214: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000214 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000019: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000019 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000216: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000216 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000220: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000220 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000222: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000222 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000226: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000226 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000228: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000228 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000230: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000230 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000232: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000232 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000234: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000234 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000021: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000021 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000237: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000237 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000239: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000239 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000241: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000241 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000243: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000243 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000245: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000245 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000247: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000247 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000249: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000249 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000253: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000253 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000255: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000255 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000257: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000257 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000259: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000259 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000261: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000261 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000263: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000263 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000265: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000265 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000267: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000267 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000270: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000270 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000272: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000272 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000274: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000274 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000276: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000276 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000278: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000278 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000280: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000280 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000282: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000282 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000284: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000284 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000286: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000286 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000288: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000288 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000291: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000291 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000295: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000295 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000297: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000297 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000299: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000299 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000301: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000301 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000303: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000303 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000305: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000305 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000307: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000307 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000026: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000026 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000313: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000313 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000315: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000315 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000317: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000317 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000319: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000319 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000322: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000322 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000324: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000324 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000326: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000326 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000028: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000028 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000330: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000330 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000332: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000332 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000334: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000334 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000338: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000338 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000340: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000340 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000343: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000343 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000345: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000345 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000030: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000030 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000348: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000348 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000350: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000350 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000353: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000353 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000355: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000355 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000359: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000359 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000361: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000361 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000363: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000363 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000032: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000032 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000365: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000365 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000367: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000367 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000369: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000369 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000371: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000371 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000373: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000373 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000375: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000375 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000377: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000377 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000379: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000379 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000383: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000383 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000389: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000389 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000391: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000391 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000392: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000392 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000394: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000394 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000396: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000396 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000398: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000398 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000402: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000402 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000404: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000404 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000406: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000406 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000408: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000408 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000410: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000410 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000411: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000411 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000415: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000415 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000417: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000417 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000419: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000419 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000421: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000421 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000423: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000423 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000425: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000425 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000427: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000427 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000429: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000429 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000431: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000431 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000432: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000432 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000435: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000435 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000039: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000039 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000439: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000439 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000441: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000441 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000444: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000444 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000446: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000446 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000448: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000448 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000450: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000450 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000041: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000041 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000452: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000452 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000454: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000454 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000456: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000456 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000458: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000458 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000460: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000460 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000462: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000462 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000464: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000464 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000466: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000466 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000043: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000043 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000472: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000472 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000475: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000475 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000479: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000479 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000481: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000481 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000486: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000486 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000488: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000488 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000490: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000490 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000492: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000492 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000494: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000494 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000498: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000498 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000501: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000501 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000503: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000503 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000046: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000046 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000505: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000505 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000510: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000510 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000513: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000513 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000514: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000514 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000516: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000516 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000518: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000518 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000520: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000520 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000522: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000522 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000525: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000525 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000527: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000527 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000529: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000529 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000531: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000531 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000535: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000535 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000003: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000003 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000537: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000537 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000544: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000544 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000546: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000546 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000548: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000548 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000550: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000550 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000050: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000050 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000552: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000552 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000554: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000554 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000556: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000556 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000558: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000558 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000560: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000560 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000562: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000562 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000565: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000565 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000567: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000567 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000569: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000569 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000052: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000052 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000571: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000571 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000573: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000573 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000577: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000577 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000579: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000579 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000581: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000581 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000583: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000583 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000586: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000586 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000588: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000588 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000054: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000054 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000590: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000590 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000592: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000592 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000595: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000595 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000597: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000597 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000599: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000599 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000606: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000606 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000056: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000056 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000608: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000608 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000610: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000610 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000612: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000612 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000614: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000614 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000616: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000616 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000618: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000618 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000620: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000620 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000622: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000622 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000624: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000624 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000626: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000626 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000058: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000058 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000628: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000628 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000632: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000632 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000636: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000636 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000638: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000638 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000642: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000642 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000060: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000060 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000644: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000644 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000647: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000647 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000649: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000649 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000651: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000651 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000654: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000654 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000658: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000658 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000660: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000660 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000062: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000062 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000662: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000662 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000667: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000667 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000669: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000669 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000671: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000671 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000675: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000675 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000677: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000677 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000681: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000681 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000685: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000685 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000687: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000687 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000689: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000689 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000696: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000696 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000065: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000065 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000700: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000700 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000704: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000704 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000706: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000706 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000707: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000707 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000710: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000710 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000712: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000712 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000716: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000716 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000718: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000718 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000720: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000720 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000722: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000722 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000724: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000724 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000726: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000726 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000728: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000728 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000730: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000730 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000733: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000733 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000069: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000069 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000736: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000736 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000742: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000742 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000748: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000748 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000071: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000071 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000750: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000750 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000752: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000752 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000756: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000756 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000758: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000758 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000760: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000760 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000764: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000764 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000766: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000766 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000768: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000768 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000073: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000073 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000772: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000772 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000774: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000774 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000776: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000776 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000781: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000781 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000783: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000783 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000075: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000075 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000786: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000786 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000788: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000788 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000790: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000790 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000792: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000792 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000794: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000794 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000798: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000798 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000800: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000800 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000802: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000802 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000804: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000804 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000807: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000807 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000809: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000809 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000080: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000080 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000083: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000083 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000007: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000007 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000085: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000085 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000087: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000087 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000089: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000089 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000091: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000091 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000093: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000093 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000095: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000095 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000097: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000097 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000099: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000099 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000101: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000101 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000103: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000103 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000009: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000009 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000106: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000106 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000108: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000108 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000110: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000110 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000112: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000112 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000114: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000114 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000116: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000116 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000120: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000120 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000124: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000124 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000126: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000126 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000128: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000128 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000130: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000130 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000132: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000132 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000134: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000134 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000137: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000137 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000139: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000139 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000141: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000141 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000143: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000143 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000145: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000145 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000148: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000148 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000150: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000150 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000154: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000154 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000156: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000156 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000158: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000158 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000013: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000013 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000161: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000161 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000163: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000163 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000165: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000165 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000169: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000169 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000172: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000172 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000175: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000175 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000198: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000198 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000294: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000294 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000321: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000321 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000474: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000474 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000477: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000477 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000478: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000478 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000496: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000496 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000509: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000509 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000604: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000604 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000631: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000631 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000695: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000695 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000732: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000732 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000744: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000744 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000118: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000118 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+- re-settle after override failed · PRSN0000000000000000000011: ValidationFailed: no payable slips to assemble for person PRSN0000000000000000000011 (cycle PAYC2026041300000000000306); a settlement aggregates slips a run produced, it never invents them
+
+## Input notes
+
+- leave ledgers recorded (not seeded as requests): 0
+- channels mapped to cash (name not known): none
+- seeding note: advance for احمد منصور ابراهيم العوضي: person not seeded
+- seeding note: advance for عماد خالد مصطفى الضمور: person not seeded
+- seeding note: cycle participant احمد منصور ابراهيم العوضي: person not seeded
+- seeding note: cycle participant خالد علي عوض الله عيد: no personal_daily_rate in the fixture — not registered (a (d) row, never a silent zero)
+- seeding note: cycle participant علاءالدين فؤاد محمود حسين: person not seeded
+- seeding note: cycle participant عماد خالد مصطفى الضمور: person not seeded
+- seeding note: cycle participant عمار خالد مصطفى الصقور: person not seeded
+- seeding note: cycle participant كايد محمد عبدالله ابو ارقيبه: no personal_daily_rate in the fixture — not registered (a (d) row, never a silent zero)
+- seeding note: cycle participant محمد احمد عساف: no personal_daily_rate in the fixture — not registered (a (d) row, never a silent zero)
+- seeding note: cycle participant محمد بلال ابراهيم الاشقر: person not seeded
+- seeding note: cycle participant محمود اسحق فرهود عيد: no personal_daily_rate in the fixture — not registered (a (d) row, never a silent zero)
+- seeding note: cycle participant ماجد عبدالكريم عبدربه العبيسات: person not seeded
