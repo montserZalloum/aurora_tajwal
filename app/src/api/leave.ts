@@ -293,8 +293,14 @@ export function useDecideLeaveRequest(): UseMutationResult<
   const { client } = useAmbientClient()
   return useMutation(
     {
+      // Three literal routes (the router serves approve/reject/cancel by name, never a
+      // dynamic verb segment), so the wired-routes gate can match each one.
       mutationFn: ({ id, decision, body }: { id: string; decision: LeaveDecision; body: DecideLeaveRequestInput }) =>
-        api.post<LeaveRequestApproveResponse>(`/leave-requests/${id}/${decision}`, body),
+        decision === 'approve'
+          ? api.post<LeaveRequestApproveResponse>(`/leave-requests/${id}/approve`, body)
+          : decision === 'reject'
+            ? api.post<LeaveRequestApproveResponse>(`/leave-requests/${id}/reject`, body)
+            : api.post<LeaveRequestApproveResponse>(`/leave-requests/${id}/cancel`, body),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.all() })
       },

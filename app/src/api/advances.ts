@@ -141,11 +141,11 @@ export function useAdvanceReconciliation(
   cycle?: string,
 ): UseQueryResult<AdvanceReconciliationResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = cycle ? `?cycle=${cycle}` : ''
+  const query = cycle ? `cycle=${encodeURIComponent(cycle)}` : ''
   return useQuery(
     {
       queryKey: KEYS.reconciliation(cycle),
-      queryFn: () => api.get<AdvanceReconciliationResponse>(`/advances/reconciliation${query}`),
+      queryFn: () => api.get<AdvanceReconciliationResponse>(`/advances/reconciliation${query ? `?${query}` : ''}`),
       enabled: hasProvider,
     },
     client,

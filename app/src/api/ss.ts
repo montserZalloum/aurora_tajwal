@@ -111,11 +111,11 @@ export function useSsWageBounds(
   asOf?: string,
 ): UseQueryResult<SsWageBoundsResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = asOf ? `?as_of=${asOf}` : ''
+  const query = asOf ? `as_of=${encodeURIComponent(asOf)}` : ''
   return useQuery(
     {
       queryKey: KEYS.wageBounds(asOf),
-      queryFn: () => api.get<SsWageBoundsResponse>(`/ss-wage-bounds${query}`),
+      queryFn: () => api.get<SsWageBoundsResponse>(`/ss-wage-bounds${query ? `?${query}` : ''}`),
       enabled: hasProvider,
     },
     client,

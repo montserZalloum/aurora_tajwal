@@ -263,13 +263,11 @@ const SENSITIVE_KEYS = ['national_id', 'ss_registered_wage', 'pay_rate', 'iban']
  * CONVENTIONS §6 allows until each is wired. They are enumerated rather than
  * pattern-matched so the exemption cannot quietly grow.
  *
- * A-13, E-2 and E-5 left this list when phase 1 wired them (P1-FIX-26); P-10 and S-1 are
- * phases 5 and 6.
+ * A-13, E-2 and E-5 left this list when phase 1 wired them (P1-FIX-26); P-10 left it
+ * when phase 5 wired it (P5-T23 — the server now decides what `iban` holds); S-1 is
+ * phase 6's.
  */
-const UNWIRED_PROTOTYPE_SCREENS = [
-  'pages/payroll/P10Disbursement.tsx',
-  'pages/portal/S01EmployeePortal.tsx',
-]
+const UNWIRED_PROTOTYPE_SCREENS = ['pages/portal/S01EmployeePortal.tsx']
 
 /** `import … from '../../data'` or `'../../data/employees'`, or the seed-data package. */
 const READS_PROTOTYPE_DATA = /from\s+'(?:(?:\.\.\/)+data(?:\/[^']*)?|@tajwal\/seed-data)'/
