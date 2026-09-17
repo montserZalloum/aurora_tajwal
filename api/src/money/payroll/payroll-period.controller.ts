@@ -1,0 +1,145 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  NotFoundException,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+} from '@nestjs/common'
+import {
+  DomainError,
+  approveClosePeriodSchema,
+  payrollPeriodsQuerySchema,
+  proposeClosePeriodSchema,
+  reopenPeriodSchema,
+  updatePayrollSettingsSchema,
+  type ApproveClosePeriodInput,
+  type ClosePeriodResponse,
+  type PayrollPeriodsQuery,
+  type PayrollPeriodsResponse,
+  type PayrollSettings,
+  type ProposeClosePeriodInput,
+  type ReopenPeriodInput,
+  type UpdatePayrollSettingsInput,
+} from '@tajwal/contracts'
+import type { HttpRequest } from '../../platform/http/http-request.js'
+import { RequirePermission } from '../../platform/http/permission.guard.js'
+import { requestScope } from '../../platform/http/session.guard.js'
+import { zodBody } from '../../platform/http/validation.pipe.js'
+import type { WriteContext } from '../../platform/db/repository.js'
+import {
+  createAccountingPeriodService,
+  createPayrollSettingsService,
+} from './index.js'
+
+/**
+ * P5-T15 — the accounting-period HTTP surface (spec §4, §2.17; BR-19, FR-WFL-5).
+ *
+ * `GET /payroll/periods?site=&from=&to=` (P-1's matrix) · `POST …/{id}/propose-close` ·
+ * `POST …/{id}/approve-close` · `POST …/{id}/reopen` · `GET/PUT /payroll/settings`.
+ *
+ * Every route that addresses a period by id is `scoped()`: a foreign entity's id is the
+ * same does-not-exist a missing id is — 404 in the envelope, never 403 (PD-191). The three
+ * POSTs are idempotent (CONVENTIONS §4) and carry the 409 envelopes `BlockingItems`,
+ * `SameActor` and `PeriodClosed`, which the domain errors already render.
+ *
+ * PD-353: `GET/PUT /payroll/settings` presents the gate date beside the `payroll_setting`
+ * columns while the column itself stays on `legal_entity`.
+ */
+@Controller()
+export class PayrollPeriodController {
+  @RequirePermission('payroll.period.read')
+  @Get('payroll/periods')
+  async matrix(
+    @Query(zodBody(payrollPeriodsQuerySchema)) query: PayrollPeriodsQuery,
+    @Req() request: HttpRequest,
+  ): Promise<PayrollPeriodsResponse> {
+    return createAccountingPeriodService().matrix(requestScope(request), query)
+  }
+
+  @RequirePermission('payroll.period.propose_close')
+  @HttpCode(200)
+  @Post('payroll/periods/:periodId/propose-close')
+  async proposeClose(
+    @Param('periodId') periodId: string,
+    @Body(zodBody(proposeClosePeriodSchema)) body: ProposeClosePeriodInput,
+    @Req() request: HttpRequest,
+  ): Promise<ClosePeriodResponse> {
+    return notFound(() =>
+      createAccountingPeriodService().proposeClose(periodId, body, writeContextFor(request)),
+    )
+  }
+
+  @RequirePermission('payroll.period.approve_close')
+  @HttpCode(200)
+  @Post('payroll/periods/:periodId/approve-close')
+  async approveClose(
+    @Param('periodId') periodId: string,
+    @Body(zodBody(approveClosePeriodSchema)) body: ApproveClosePeriodInput,
+    @Req() request: HttpRequest,
+  ): Promise<ClosePeriodResponse> {
+    return notFound(() =>
+      createAccountingPeriodService().approveClose(periodId, body, writeContextFor(request)),
+    )
+  }
+
+  @RequirePermission('payroll.period.reopen')
+  @HttpCode(200)
+  @Post('payroll/periods/:periodId/reopen')
+  async reopen(
+    @Param('periodId') periodId: string,
+    @Body(zodBody(reopenPeriodSchema)) body: ReopenPeriodInput,
+    @Req() request: HttpRequest,
+  ): Promise<ClosePeriodResponse> {
+    return notFound(() =>
+      createAccountingPeriodService().reopen(periodId, body, writeContextFor(request)),
+    )
+  }
+
+  @RequirePermission('payroll.settings.read')
+  @Get('payroll/settings')
+  async settings(@Req() request: HttpRequest): Promise<PayrollSettings> {
+    return createPayrollSettingsService().get(requestScope(request))
+  }
+
+  @RequirePermission('payroll.settings.manage')
+  @Put('payroll/settings')
+  async updateSettings(
+    @Body(zodBody(updatePayrollSettingsSchema)) body: UpdatePayrollSettingsInput,
+    @Req() request: HttpRequest,
+  ): Promise<PayrollSettings> {
+    return createPayrollSettingsService().update(body, writeContextFor(request))
+  }
+}
+
+/** A foreign-entity or missing id is a 404 in the envelope, never a 403. */
+async function notFound<T>(attempt: () => Promise<T>): Promise<T> {
+  try {
+    return await attempt()
+  } catch (error) {
+    if (
+      !(error instanceof DomainError) &&
+      error instanceof Error &&
+      error.message.includes('does not exist')
+    ) {
+      throw new NotFoundException(error.message)
+    }
+    throw error
+  }
+}
+
+function writeContextFor(request: HttpRequest): WriteContext & { legalEntityId: string } {
+  const scope = requestScope(request)
+  return {
+    actorId: scope.principal.userAccountId,
+    actorRole: scope.principal.roles[0] ?? '',
+    realm: scope.principal.realm,
+    requestId: request.requestId,
+    ip: request.ip,
+    legalEntityId: scope.principal.legalEntityId,
+  }
+}

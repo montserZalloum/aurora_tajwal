@@ -622,14 +622,18 @@ async function runPersonLevelPass(
   const byPerson = new Map<string, PersistedSlip[]>()
   // A halted slip keeps its own reason and carries no lines: the person-level pass runs
   // over the COMPUTED slips only, so a tax or SS step never overwrites `no_rule` or
-  // `denominator_inversion` with its own halt.
+  // `denominator_inversion` with its own halt. PD-399: a cycle run prices one slip per
+  // contract per calendar-month HALF, and the person-level money (SS, tax, advances —
+  // INV-20 is per person-MONTH) is passed per (person, month), never across halves.
   for (const slip of slips.filter((candidate) => candidate.status === 'computed')) {
-    const list = byPerson.get(slip.personId) ?? []
+    const key = `${slip.personId}\u0000${slip.input.periodRef}`
+    const list = byPerson.get(key) ?? []
     list.push(slip)
-    byPerson.set(slip.personId, list)
+    byPerson.set(key, list)
   }
 
-  for (const [personId, personSlips] of byPerson) {
+  for (const [key, personSlips] of byPerson) {
+    const personId = key.slice(0, key.indexOf('\u0000'))
     // PD-391: the person-level lines post to the PRIMARY contract's slip. When that
     // contract's period is not in this run there is no slip to post to here — the
     // services reserve (INV-20) and the primary's own run posts. The anchor for the

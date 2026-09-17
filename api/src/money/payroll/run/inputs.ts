@@ -201,6 +201,87 @@ function addDays(date: string, days: number): string {
   return parsed.toISOString().slice(0, 10)
 }
 
+/** `yyyy-MM` of a business date. */
+function monthOf(date: string): string {
+  return date.slice(0, 7)
+}
+
+function nextMonth(yearMonth: string): string {
+  const [year, month] = yearMonth.split('-').map(Number)
+  const m = month!
+  const y = year!
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`
+}
+
+/**
+ * P5-T17 — the cycle as the run's cycle branch reads it (spec §1.1). `pay_model_rule_id`
+ * overrides the cohort's resolved pay model; `declared_standard_day_hours` is BR-20's
+ * run-time value for the `flat_cycle` pricer.
+ */
+export type CycleRow = {
+  id: string
+  legal_entity_id: string
+  period_start: string
+  period_end: string | null
+  declared_standard_day_hours: number | null
+  pay_model_rule_id: string | null
+}
+
+async function loadCycleRow(payCycleId: string): Promise<CycleRow> {
+  const { rows } = await queryable().query<CycleRow>(
+    `SELECT id, legal_entity_id,
+            to_char(period_start, 'YYYY-MM-DD') AS period_start,
+            to_char(period_end, 'YYYY-MM-DD') AS period_end,
+            declared_standard_day_hours, pay_model_rule_id
+       FROM pay_cycle WHERE id = $1`,
+    [payCycleId],
+  )
+  const row = rows[0]
+  if (!row) throw new Error(`readPayrollInputs: no pay_cycle ${payCycleId}`)
+  return row
+}
+
+/**
+ * BR-19 (spec §2.14): a free-date cycle's window is priced as ONE CALENDAR-MONTH HALF per
+ * month it spans, each `PayrollInputs` carrying the half's own `period_ref`, its clipped
+ * `[start, end]` and its own `authorisationGateOff`. A 13 Apr–17 May cycle produces
+ * `[2026-04-13, 2026-04-30]` (period_ref `2026-04`) and `[2026-05-01, 2026-05-17]`
+ * (period_ref `2026-05`). An OPEN cycle has no end yet: its start month, bounded at that
+ * month's end, is the one half a run can price.
+ *
+ * PD-399: ONE cycle run prices EVERY half — `payslip_run_contract_unique` is
+ * (run, contract, period_ref) since 0517, so the two halves are two slips of one run, and
+ * the run's person-level pass groups by (person, month).
+ */
+function cycleEffectiveEnd(cycle: CycleRow): string {
+  return cycle.period_end ?? lastDayOfMonth(monthOf(cycle.period_start))
+}
+
+function cycleWindows(cycle: CycleRow): PeriodWindow[] {
+  const effectiveEnd = cycleEffectiveEnd(cycle)
+  const windows: PeriodWindow[] = []
+  let cursor = monthOf(cycle.period_start)
+  const last = monthOf(effectiveEnd)
+  while (cursor <= last) {
+    const monthStart = `${cursor}-01`
+    const monthEnd = lastDayOfMonth(cursor)
+    const periodStart = cycle.period_start > monthStart ? cycle.period_start : monthStart
+    const periodEnd = effectiveEnd < monthEnd ? effectiveEnd : monthEnd
+    if (periodStart <= periodEnd) {
+      windows.push({
+        periodRef: cursor,
+        periodStart,
+        periodEnd,
+        decisionDate: periodEnd,
+        legalEntityId: cycle.legal_entity_id,
+        departmentId: null,
+      })
+    }
+    cursor = nextMonth(cursor)
+  }
+  return windows
+}
+
 /** Inclusive calendar-day count between two `yyyy-MM-dd` dates. */
 function daysBetween(from: string, to: string): number {
   const start = Date.parse(`${from}T00:00:00Z`)
@@ -240,18 +321,12 @@ async function loadPeriodWindow(run: RunRow): Promise<PeriodWindow> {
       departmentId: period.department_id,
     }
   }
-  const { rows } = await queryable().query<{
-    period_start: string
-    period_end: string | null
-    legal_entity_id: string
-  }>(`SELECT period_start, period_end, legal_entity_id FROM pay_cycle WHERE id = $1`, [run.pay_cycle_id])
-  const cycle = rows[0]
-  if (!cycle) throw new Error(`readPayrollInputs: no pay_cycle ${run.pay_cycle_id}`)
-  // A cycle's half is paid per calendar month; the declared window's end month is the half
-  // the run prices (BR-19). The window itself scopes the contracts (spec §2.14).
-  const periodEnd = cycle.period_end ?? cycle.period_start
+  // A cycle's window; the HALVES the run prices are `cycleWindows` (BR-19). This base
+  // window is the union used to scope the participants' contracts.
+  const cycle = await loadCycleRow(run.pay_cycle_id!)
+  const periodEnd = cycleEffectiveEnd(cycle)
   return {
-    periodRef: periodEnd.slice(0, 7),
+    periodRef: monthOf(periodEnd),
     periodStart: cycle.period_start,
     periodEnd,
     decisionDate: periodEnd,
@@ -626,15 +701,93 @@ async function readPayrollSetting(legalEntityId: string): Promise<PayrollInputs[
   }
 }
 
+/**
+ * The cycle's `pay_model_rule_id` resolved AS the pay model (spec §1.1 PLAN, §2.3): the
+ * winning template code, its stored parameters, and — for `flat_cycle` — BR-20's declared
+ * standard day. `declared_standard_day_hours` is the run-time value; when the cycle left it
+ * null the cohort's `classification_source.standard_day_hours` stands in (phase 4 already
+ * classified with the profile's). A cycle rule that vanished is a `no_rule` halt, never a
+ * silent fall-back to the cohort model.
+ */
+async function resolveCyclePayModel(
+  run: RunRow,
+  cycle: CycleRow,
+  subject: TargetingSubject,
+): Promise<ResolvedRule> {
+  const { rows } = await queryable().query<{
+    id: string
+    code: string
+    parameters: Record<string, unknown>
+    rule_set_id: string
+    rule_set_version: number
+  }>(
+    `SELECT r.id, t.code, r.parameters, s.id AS rule_set_id, s.version AS rule_set_version
+       FROM rule r
+       JOIN rule_template t ON t.id = r.template_id
+       JOIN rule_set s ON s.id = r.rule_set_id
+      WHERE r.id = $1`,
+    [cycle.pay_model_rule_id],
+  )
+  const rule = rows[0]
+  if (!rule) {
+    throw new NoRuleResolves({
+      kind: 'pay_model',
+      subject: { date: subject.date, pay_cycle_id: cycle.id },
+    })
+  }
+  let parameters: Record<string, unknown> = rule.parameters ?? {}
+  if (rule.code === 'flat_cycle') {
+    const standardDay =
+      cycle.declared_standard_day_hours ?? (await classificationSourceStandardDay(run, subject))
+    if (standardDay !== null) parameters = { ...parameters, standard_day_hours: standardDay }
+  }
+  return {
+    kind: 'pay_model',
+    ruleId: rule.id,
+    ruleSetId: rule.rule_set_id,
+    ruleSetVersion: rule.rule_set_version,
+    code: rule.code,
+    parameters,
+    from: 'cycle.pay_model_rule_id',
+  }
+}
+
+/** `classification_source.standard_day_hours` as an integer, or null when it does not resolve. */
+async function classificationSourceStandardDay(
+  run: RunRow,
+  subject: TargetingSubject,
+): Promise<number | null> {
+  try {
+    const resolution = await createSnapshotResolver(run.rule_snapshot_id).resolve(
+      'classification_source',
+      subject,
+      subject.date,
+    )
+    const value = resolution.parameters['standard_day_hours']
+    if (typeof value === 'number') return value
+    if (typeof value === 'string' && value.length > 0) return Number(value)
+    return null
+  } catch {
+    return null
+  }
+}
+
 /** One contract-period, fully read. */
 async function readContractInputs(
   run: RunRow,
   window: PeriodWindow,
   contract: ContractRow,
+  cycle: CycleRow | null = null,
 ): Promise<PayrollInputs> {
   const person = await loadPerson(contract.person_id)
   const subject = subjectFor(contract, person, window)
   const { resolved, halt } = await resolveRules(run.rule_snapshot_id, run.rule_set_version, subject)
+  // P5-T17: a cycle's OWN pay model (spec §1.1 PLAN) is the resolved model, with its
+  // parameters; `flat_cycle` reads the cycle's `declared_standard_day_hours` at run time
+  // and falls back to the cohort's `classification_source.standard_day_hours` (BR-20).
+  if (cycle?.pay_model_rule_id && !halt) {
+    resolved.pay_model = await resolveCyclePayModel(run, cycle, subject)
+  }
   const { rollup, days } = await readRollup(contract.id, window)
   const { byDate, requiredSeconds } = await readPattern(contract.id, window)
   const calendarDays = daysBetween(window.periodStart, window.periodEnd)
@@ -758,11 +911,22 @@ export async function readPayrollInputs(
   _ctx?: WriteContext,
 ): Promise<PayrollInputs[]> {
   const run = await loadRun(runId)
-  const window = await loadPeriodWindow(run)
-  const contracts = await loadContracts(window.legalEntityId, window, run)
+  const baseWindow = await loadPeriodWindow(run)
+  const cycle = run.pay_cycle_id ? await loadCycleRow(run.pay_cycle_id) : null
+  // BR-19 (spec §2.14): a cycle run prices ONE INPUT PER PARTICIPATION PER CALENDAR-MONTH
+  // HALF inside the declared window. An accounting-period run prices its department once.
+  const contractWindow = cycle
+    ? { ...baseWindow, periodEnd: cycleEffectiveEnd(cycle) }
+    : baseWindow
+  const contracts = await loadContracts(contractWindow.legalEntityId, contractWindow, run)
+  const windows = cycle ? cycleWindows(cycle) : [baseWindow]
   const inputs: PayrollInputs[] = []
-  for (const contract of contracts) {
-    inputs.push(await readContractInputs(run, window, contract))
+  for (const window of windows) {
+    for (const contract of contracts) {
+      if (contract.effective_from > window.periodEnd) continue
+      if (contract.effective_to !== null && contract.effective_to < window.periodStart) continue
+      inputs.push(await readContractInputs(run, window, contract, cycle))
+    }
   }
   return inputs
 }
