@@ -72,6 +72,7 @@ import type {
   UpdateSettlementComponentInput,
   VoucherAdvanceInput,
 } from '@tajwal/contracts'
+import type { AttendanceType, PayRateKind } from '@tajwal/contracts'
 import type { ScopeContext } from '../../kernel/iam/index.js'
 // `PeriodLock` is imported through the classification BARREL, never its internal
 // `runner.js`: a cross-module import goes through a module's public `index.ts`
@@ -227,18 +228,65 @@ export interface PayrollDiffService {
 /* ─────────────────────────────────────────────────────── T06 · pay models */
 
 /**
- * What the evaluator is handed for one contract-period. The bucket seconds are phase 4's
- * `day_classification` rollup; the contract, projections and settings are read by the run.
+ * What a PAY-MODEL PRICER is handed for one contract-period (PD-363 — the run reads, the
+ * pricer prices, the run writes). Everything a formula of spec §2.3 / §2.4 can read is HERE,
+ * as a value: the pricer never queries. Durations are integer seconds (INV-5); money and
+ * rates are decimal STRINGS; `parameters` are the winning `pay_model` rule's parameters
+ * MERGED over its template defaults (the resolver's work), which the pricer parses with the
+ * code's own strict schema (`payModelParametersFor(code)`) before it reads a field.
+ *
+ * The phase-5 derived inputs (`restEntitlementSeconds`, `holidayAllowanceSeconds`) are
+ * T07's outputs handed in by the run — the pricer never derives them, so the same pricer
+ * prices the dry-run cohort form (PD-359/PD-362: the adapter fills them from the rule's
+ * parameters) and the real contract form identically.
+ *
+ * The orchestrator widened this type after lane L2's `pay-model-witnesses.spec.ts` showed
+ * the first draft could not carry a salary, a rate or المطلوب — a witness that cannot state
+ * its inputs cannot pin a number.
  */
 export type PayModelEvaluationInput = {
   employmentContractId: string
   personId: string
+  /** `yyyy-MM`; for a free-date cycle, the HALF's month (BR-19). */
   periodRef: string
+  /** Computed from `periodRef`, never accepted from a caller as a claim (PRD §4.5 v1.1 (a)). */
+  calendarDays: number
+  /** Calendar days the CONTRACT was live in the period (v1.1 correction 1). */
+  employedDays: number
+  attendanceType: AttendanceType
+  payRateKind: PayRateKind
+  /** `employment_contract.pay_rate` as the column stores it. */
+  payRate: string
+  /** `pay_cycle_participation.personal_daily_rate`, or null outside a free-date cycle. */
+  personalDailyRate: string | null
+  /** Phase 4's rollup over the period (integer seconds). */
   basicSeconds: number
+  authorisedOvertimeSeconds: number
+  unauthorisedOvertimeSeconds: number
+  restDaySeconds: number
+  holidaySeconds: number
+  /** Σ `ph_allowance_seconds` over the period's UNWORKED public holidays. */
+  phAllowanceSeconds: number
+  /** Phase 2's المطلوب (PH-exclusive) for the contract-period. */
+  requiredSeconds: number
+  /** Phase 2's PH-inclusive roster hours over `employedDays` (INV-22 — never المطلوب). */
+  rosterSeconds: number
+  /** T07's outputs, handed in by the run. */
   restEntitlementSeconds: number
   holidayAllowanceSeconds: number
+  /** The resolved `pay_model`: code, merged parameters, and the winning rule. */
+  templateCode: PayModelCode
+  parameters: Record<string, unknown>
+  ruleId: string | null
   ruleSetId: string
   ruleSetVersion: number
+  /** The resolved `ot_rule` parameters (merged), for the premium lines of §2.4. */
+  otRuleParameters: Record<string, unknown> | null
+  /** The resolved multipliers, as decimal strings; null when the kind resolved nothing. */
+  restDayMultiplier: string | null
+  phMultiplier: string | null
+  /** PD-13 / third meeting §5.1: true when the period ends before the gate date — all OT authorised. */
+  authorisationGateOff: boolean
 }
 
 /** T06 — one priced payslip line before its INV-6 truncation (T06 owns that site). */
