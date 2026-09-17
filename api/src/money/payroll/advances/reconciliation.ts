@@ -5,6 +5,7 @@ import {
 } from '@tajwal/contracts'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import { raiseQueueItems } from '../../../operations/attendance/index.js'
+import { payrollQueueSlaFor } from '../queue-sla.js'
 import { inTransaction } from '../../../platform/db/tx.js'
 import type { AdvanceReconciliationService } from '../index.js'
 import { traceMoney } from './support.js'
@@ -144,12 +145,11 @@ export function createAdvanceReconciliationService(): AdvanceReconciliationServi
                 legalEntityId,
               },
             ],
-            () => ({
-              dueAfterHours: null,
-              escalatesToRoleId: null,
-              blocksClose: false,
-              queueSlaRuleId: null,
-            }),
+            // P5-FIX-19: the entity's queue_sla rule for the kind (PD-426).
+            await (async () => {
+              const sla = await payrollQueueSlaFor(tx, legalEntityId, 'advance_reconciliation_gap', false)
+              return () => sla
+            })(),
           )
         }
 

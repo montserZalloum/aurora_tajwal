@@ -98,6 +98,12 @@ async function primaryKeyColumns(table: string): Promise<string[]> {
   return rows.map((row) => row.name)
 }
 
+/**
+ * P5-T30a / PD-418: the phase-5 WALK layer (`p5/walk.ts`) drives the runtime — classification
+ * and payroll runs, advances, settlements — whose ids and instants are the runtime's. This gate
+ * is about the DERIVED seed, so it seeds with `walk: false`; the walk's own idempotency (a
+ * second `pnpm db:seed` is a no-op) is `gates/p5/dev-seed-walk.spec.ts`'s.
+ */
 async function keyFingerprint(): Promise<Record<string, string[]>> {
   const fingerprint: Record<string, string[]> = {}
   for (const table of PHASE_3_TABLES) {
@@ -192,7 +198,7 @@ describe('P3 · the phase-3 seed is idempotent and derived, not generated', () =
    * emptied the table», and sends the reader to the wrong file.
    */
   beforeEach(async () => {
-    await seedAll()
+    await seedAll({ walk: false })
     firstCounts = await rowCounts()
     firstKeys = await keyFingerprint()
     firstInstants = await instantFingerprint()
@@ -204,7 +210,7 @@ describe('P3 · the phase-3 seed is idempotent and derived, not generated', () =
 
   it('re-seeding an already-seeded database changes no count and no id', async () => {
     expectPopulated(firstCounts, firstInstants)
-    await seedAll()
+    await seedAll({ walk: false })
     expect(await rowCounts()).toEqual(firstCounts)
     expect(await keyFingerprint()).toEqual(firstKeys)
   }, 300_000)
@@ -213,7 +219,7 @@ describe('P3 · the phase-3 seed is idempotent and derived, not generated', () =
     // The case (1) cannot make: a `ulid()` inserted ON CONFLICT DO NOTHING survives a re-seed
     // untouched, and a `now()` in a seeded window is invisible until the demo is a day older.
     await truncateAll()
-    await seedAll()
+    await seedAll({ walk: false })
     const keys = await keyFingerprint()
     const instants = await instantFingerprint()
 

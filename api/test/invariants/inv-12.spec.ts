@@ -93,10 +93,17 @@ describe('INV-12 · negative net is evaluated across sibling slips, never on one
     expect(started.run_id).toBeTruthy()
 
     // The future contract: a positive summed net is NOT halted; a negative one is.
-    const { rows: halts } = await ownerPool().query<{ kind: string }>(
-      `SELECT kind FROM review_queue_item WHERE kind = 'negative_net'`,
+    const { rows: halts } = await ownerPool().query<{ kind: string; queue_sla_rule_id: string | null; blocks_close: boolean; due_at: string | null }>(
+      `SELECT kind, queue_sla_rule_id, blocks_close, due_at::text AS due_at FROM review_queue_item WHERE kind = 'negative_net'`,
     )
     expect(halts.map((row) => row.kind)).toEqual(['negative_net'])
+    // P5-FIX-19 (PD-426): the item carries the SLA its `queue_sla` rule resolved — the rule id,
+    // the due instant and `blocks_close` from the rule (spec §1.10, PD-122) — never a literal.
+    // The p3 gate `seed-idempotent` («every seeded review queue item carries the SLA its rule
+    // resolved») caught the payroll writers' literal null once the dev seed drove a run.
+    expect(halts[0]?.queue_sla_rule_id, 'the resolved queue_sla rule id is on the item').toEqual(expect.any(String))
+    expect(halts[0]?.due_at, 'due_at is set from the rule').toEqual(expect.any(String))
+    expect(halts[0]?.blocks_close, 'negative_net blocks the close per the rule (spec §1.10)').toBe(true)
     // spec §2.19: carry forward / employer absorbs / documented suspension.
     const options = ['carry_forward', 'employer_absorbs', 'documented_suspension']
     expect(options).toHaveLength(3)

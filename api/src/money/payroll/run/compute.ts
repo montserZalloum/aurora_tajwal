@@ -12,7 +12,8 @@ import { appPool } from '../../../platform/db/pool.js'
 import { withTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { createTraceStore } from '../../../kernel/rules/index.js'
-import { raiseQueueItems } from '../../../operations/attendance/index.js'
+import { raiseQueueItems, type QueueItemSla } from '../../../operations/attendance/index.js'
+import { payrollQueueSlaFor } from '../queue-sla.js'
 import { publishEvent } from '../../../platform/sse.js'
 import {
   createAdvanceService,
@@ -604,7 +605,8 @@ async function raiseHaltQueue(
         legalEntityId,
       },
     ],
-    () => ({ dueAfterHours: null, escalatesToRoleId: null, blocksClose: true, queueSlaRuleId: null }),
+    // P5-FIX-19: the SLA the entity's queue_sla rule resolves for this kind (PD-426).
+    await payrollSla(tx, legalEntityId, kind, true),
   )
   const after = await tx.query<{ id: string }>(
     `SELECT id FROM review_queue_item WHERE kind = $1 AND subject_key = md5($2::jsonb::text) ORDER BY detected_at DESC LIMIT 1`,
@@ -955,6 +957,17 @@ async function recomputeSlipTotals(
   return readSlipTotals(tx, payslipId)
 }
 
+/** The writer's `slaFor` over one resolved answer (every payroll raise names ONE kind). */
+async function payrollSla(
+  tx: Tx,
+  legalEntityId: string,
+  kind: Parameters<typeof payrollQueueSlaFor>[2],
+  blocksCloseWhenUnresolved: boolean,
+): Promise<() => QueueItemSla> {
+  const sla = await payrollQueueSlaFor(tx, legalEntityId, kind, blocksCloseWhenUnresolved)
+  return () => sla
+}
+
 async function raiseNegativeNet(
   tx: Tx,
   legalEntityId: string,
@@ -977,7 +990,7 @@ async function raiseNegativeNet(
         legalEntityId,
       },
     ],
-    () => ({ dueAfterHours: null, escalatesToRoleId: null, blocksClose: true, queueSlaRuleId: null }),
+    await payrollSla(tx, legalEntityId, 'negative_net', true),
   )
   const { rows } = await tx.query<{ id: string }>(
     `SELECT id FROM review_queue_item WHERE kind = 'negative_net' AND subject_key = md5($1::jsonb::text)
@@ -1021,7 +1034,7 @@ async function raiseTaxBracketsMissing(
         legalEntityId,
       },
     ],
-    () => ({ dueAfterHours: null, escalatesToRoleId: null, blocksClose: true, queueSlaRuleId: null }),
+    await payrollSla(tx, legalEntityId, 'tax_brackets_missing', true),
   )
   const after = await tx.query<{ id: string }>(
     `SELECT id FROM review_queue_item

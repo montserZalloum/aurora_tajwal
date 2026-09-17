@@ -13,6 +13,7 @@ import {
 } from '@tajwal/contracts'
 import { createOverrideService } from '../../../kernel/audit/index.js'
 import { raiseQueueItems } from '../../../operations/attendance/index.js'
+import { payrollQueueSlaFor } from '../queue-sla.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import type { AdvanceRecoveryService } from '../index.js'
@@ -332,6 +333,10 @@ async function raiseRecoveryQueueItem(
         legalEntityId: advance.legal_entity_id,
       },
     ],
-    () => ({ dueAfterHours: null, escalatesToRoleId: null, blocksClose: false, queueSlaRuleId: null }),
+    // P5-FIX-19: the entity's queue_sla rule for the kind (PD-426).
+    await (async () => {
+      const sla = await payrollQueueSlaFor(tx, advance.legal_entity_id, 'advance_recovery', false)
+      return () => sla
+    })(),
   )
 }

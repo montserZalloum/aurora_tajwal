@@ -24,14 +24,16 @@ import { loadWalk } from './walk.js'
  * code/sequence), nothing calls `ulid()` and nothing reads the clock. `pnpm db:seed` twice
  * leaves identical rows with identical ids.
  */
-export async function seedPhase5(): Promise<void> {
+export async function seedPhase5(options: { walk?: boolean } = {}): Promise<void> {
   await loadLeaveTypes()
   await loadSsWageBounds()
   await loadTaxBrackets()
   await loadPayrollReasonCodes()
   // P5-T30a: the manual-walk dev load. Runs LAST so it can read the reference tables and
   // phase 3's August month; idempotent under a second `pnpm db:seed` like every loader above.
-  await loadWalk()
+  // PD-418: the walk layer drives the runtime; a caller that wants the derived seed alone
+  // (the phase-3 idempotency gate) leaves it out.
+  if (options.walk !== false) await loadWalk()
 }
 
 // Re-exported so a fixture or a spec references the same row the seed wrote

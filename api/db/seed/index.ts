@@ -99,7 +99,7 @@ export type SeedPhase = (typeof SEED_PHASES)[number]
  * that every phase has such a gate; a phase that lands without one silently loses its
  * idempotency check here.**
  */
-export async function seedThrough(phase: SeedPhase): Promise<void> {
+export async function seedThrough(phase: SeedPhase, options: { walk?: boolean } = {}): Promise<void> {
   // 1. legal_entity
   await seedLegalEntity()
 
@@ -181,23 +181,28 @@ export async function seedThrough(phase: SeedPhase): Promise<void> {
   // two effective-dated SS bounds, the tax brackets + taxable-base definition (PD-360) and
   // the payroll reason codes. It runs after phase 3 because it is the tail of the prefix
   // and references nothing phase 3 loaded, but keeping it last preserves the phase order.
-  await seedPhase5()
+  await seedPhase5({ walk: options.walk ?? true })
 }
 
 /**
  * The whole seed, every phase. What `pnpm db:seed` runs, and what a gate that genuinely needs
  * the complete database asks for. Prefer `seedThrough(phase)` in a spec: it is the same seed
  * with the phases that spec does not read left out.
+ *
+ * `walk: false` leaves out phase 5's WALK layer (`p5/walk.ts`, PD-418): the walk DRIVES the
+ * runtime services (classification runs, payroll runs, advances, settlements), whose ids and
+ * instants are the runtime's, not the seed's — the phase-3 idempotency gate compares the
+ * derived seed without it. `TAJWAL_SEED_SKIP_WALK=1` does the same for `pnpm db:seed`.
  */
-export async function seedAll(): Promise<void> {
-  await seedThrough('p5')
+export async function seedAll(options: { walk?: boolean } = {}): Promise<void> {
+  await seedThrough('p5', options)
 }
 
 const entry = process.argv[1]
 const invokedDirectly = entry !== undefined && import.meta.url === pathToFileURL(entry).href
 
 if (invokedDirectly) {
-  seedAll()
+  seedAll({ walk: process.env['TAJWAL_SEED_SKIP_WALK'] !== '1' })
     .catch((error: unknown) => {
       console.error(error)
       process.exitCode = 1
