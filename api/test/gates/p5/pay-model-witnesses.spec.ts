@@ -71,6 +71,11 @@ function input(overrides: Partial<PayModelEvaluationInput>): PayModelEvaluationI
     restDayMultiplier: null,
     phMultiplier: null,
     authorisationGateOff: true,
+    overtimeSeconds: 0,
+    actualSeconds: 0,
+    fingerprintExempt: false,
+    resolutionFrom: null,
+    restEntitlementDetail: null,
     ...overrides,
   }
 }
@@ -207,7 +212,9 @@ describe('pay-model witnesses — every corpus witness of spec.md §2.3 (gate.md
   for (const witness of WITNESSES) {
     it(`${witness.code} · ${witness.label}: ${witness.expected}`, () => {
       const pricer = createPayModelPricer(witness.code)
-      const lines = pricer.price(input({ ...witness.inputs, basicSeconds: hours(witness.basicHours) }))
+      const lines = pricer.price(
+        input({ ...witness.inputs, basicSeconds: hours(witness.basicHours), actualSeconds: hours(witness.basicHours) }),
+      )
       expect(basic4(lines), `${witness.arithmetic} (spec.md:419-428)`).toBe(witness.expected)
     })
   }

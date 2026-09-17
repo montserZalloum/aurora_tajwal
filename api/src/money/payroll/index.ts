@@ -73,7 +73,7 @@ import type {
   UpdateSettlementComponentInput,
   VoucherAdvanceInput,
 } from '@tajwal/contracts'
-import type { AttendanceType, PayRateKind } from '@tajwal/contracts'
+import type { AttendanceType, PayRateKind, ResolutionTraceStep } from '@tajwal/contracts'
 import type { ScopeContext } from '../../kernel/iam/index.js'
 // `PeriodLock` is imported through the classification BARREL, never its internal
 // `runner.js`: a cross-module import goes through a module's public `index.ts`
@@ -288,6 +288,22 @@ export type PayModelEvaluationInput = {
   phMultiplier: string | null
   /** PD-13 / third meeting §5.1: true when the period ends before the gate date — all OT authorised. */
   authorisationGateOff: boolean
+  /** Phase 4's overtime bucket BEFORE the authorisation split — INV-1's identity is re-checked here. */
+  overtimeSeconds: number
+  /** Phase 4's actual seconds for the period (Σ payable), the other side of INV-1's identity. */
+  actualSeconds: number
+  /** `fingerprint_exempt_policy.fixed_salary_no_premiums` resolved for this cohort (spec §2.3). */
+  fingerprintExempt: boolean
+  /** The resolver's `because` for the winning pay_model rule (`scope=site(…) > scope=system`), for the trace. */
+  resolutionFrom: string | null
+  /** T07's rest detail for the trace's `rest_entitlement` input step (weeks, gap, ratio); null until T07. */
+  restEntitlementDetail: Record<string, unknown> | null
+}
+
+/** T06 — what `PayrollEvaluator.evaluate` returns: the lines (pre-truncation) and the §4.5 trace. */
+export type EvaluatedContract = {
+  lines: EvaluatedLine[]
+  trace: ResolutionTraceStep[]
 }
 
 /** T06 — one priced payslip line before its INV-6 truncation (T06 owns that site). */
@@ -304,7 +320,7 @@ export type EvaluatedLine = {
 
 /** T06 — the pay-model evaluator that replaces phase 0's `MonthlyEvaluator`. */
 export interface PayrollEvaluator {
-  evaluate(input: PayModelEvaluationInput, ctx: WriteContext): Promise<EvaluatedLine[]>
+  evaluate(input: PayModelEvaluationInput, ctx: WriteContext): Promise<EvaluatedContract>
 }
 
 /** T06 — one pay model's pricer, resolved by `createPayModelPricer(code)`. */
