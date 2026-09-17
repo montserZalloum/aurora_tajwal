@@ -101,7 +101,9 @@ describe('E5 · Cementra stepped weekly scale under min_qualifying_days = 3', ()
     const slipId = slips[0]?.id
     if (!slipId) throw new Error('E5: the run produced no payslip for the subject')
     const lines = await payslipLines(slipId)
-    expect(lines.find((line) => line.line_type === 'basic')?.quantity_seconds).toBe(18 * HOUR)
+    // PD-364: ONE basic line whose quantity is the worked basic seconds — 6+5+4+3+2 = 20
+    // days × 8 h. (Σworked DAYS = 18 is the weighting's numerator below, not an hour count.)
+    expect(lines.find((line) => line.line_type === 'basic')?.quantity_seconds).toBe(20 * 8 * HOUR)
 
     const { rows: rest } = await ownerPool().query<{ weeks: unknown; entitled_seconds: number }>(
       `SELECT weeks, entitled_seconds FROM rest_entitlement WHERE payslip_id = $1`,
@@ -121,7 +123,9 @@ describe('E5 · Cementra stepped weekly scale under min_qualifying_days = 3', ()
     // only — `weeks` carries no per-week money column (rest_entitlement, 0505:31-39) — so
     // those figures are asserted here as the rule's own worked/available inputs and the
     // CONTRADICTION below records the missing per-week column.
-    expect(rest[0]?.entitled_seconds).toBeGreaterThan(0)
+    // PD-366 + PD-380: gap = 31 × 8 h − 26 × 8 h = 40 h = 144 000 s; entitled = gap × Σworked
+    // ÷ Σavailable = 144 000 × 18 ÷ 26 = 99 692.307… s, whole seconds toward zero.
+    expect(rest[0]?.entitled_seconds).toBe(99_692)
   })
 })
 

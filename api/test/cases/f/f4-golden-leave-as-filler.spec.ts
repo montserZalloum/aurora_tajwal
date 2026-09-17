@@ -8,6 +8,7 @@ import {
   seedLeaveRequestFixture,
   seedLeaveTypesFixture,
   seedPayrollMonthFixture,
+  seedPayrollRuleLayer,
 } from '../../fixtures/p5/index.js'
 
 /**
@@ -25,8 +26,12 @@ import {
  * (`salary ÷ the month's roster hours`), and `spec.md:494` says «a 6 h transition day is 6 h».
  *
  * The pattern: 21 work days × 8 h = **168 h** (May 2026 with Fri+Sat rest — 31 − 5 Fridays
- * − 5 Saturdays = 21), so a leave day is `8 × 500/168 = 23.8095…` and `160 + 8 = 168` pays
- * the full 500.00.
+ * − 5 Saturdays = 21). PD-393: the basic hourly of a monthly 8 h day is `salary ÷ 248`
+ * (PRD §5.5.4's own table: `8 × salary/248 = salary/31`), so the leave day is
+ * `8 × 500/248 = 16.1290…`; «160 + 8 = 168 ⇒ 500» is the RUN's identity — 160 worked + 8
+ * leave = the 168 roster hours, and the 80 h rest gap (BR-6a) completes 248 ⇒ 500.00. The
+ * leave line alone is never 500/21: a 168 denominator would pay the same day 23.8095 here
+ * and 19.3548 for the same man on a Friday-only pattern (F1), two prices for one day.
  *
  * THE BALANCE GRIDS (96/112 h = 12/14 days at 8 h units) are the SUBJECT of this case, not an
  * outcome: a `leave_balance` row seeded by a fixture already carries the column a spec would
@@ -39,10 +44,10 @@ import {
  *   `owedBy('LeavePayCalculator', 'P5-T08')`.
  * - **Reaches the writer.** The approved request and the month's roster are the SUBJECT; the
  *   `leave_pay` line is the calculator's output. `seedPayslipFixture` is forbidden here.
- * - **Golden not from the SUT.** 160/8/168/500 are requirements.md:542; `8/168` is PRD
- *   §5.5.4's own substitution.
- * - **Negative control is reachable.** The 168 h denominator is proven load-bearing by
- *   asserting the value differs from `500/248` (`8 × 500/248 = 16.1290`).
+ * - **Golden not from the SUT.** 160/8/168/500 are requirements.md:542; `8 × salary/248`
+ *   is PRD §5.5.4's own substitution (PRD.md:1716).
+ * - **Negative control is reachable.** The 248 h denominator is proven load-bearing by
+ *   asserting the value differs from the pattern's own 168 (`8 × 500/168 = 23.8095`).
  * - **Pins sourced.** gate.md:48; requirements.md:542; PRD.md:1716,1721.
  * - **Tenancy probe: N/A.** In-process calculator, no route.
  */
@@ -61,7 +66,9 @@ function leaveLine(lines: readonly EvaluatedLine[]): EvaluatedLine {
 }
 
 describe('F4 · Golden leave-as-filler: 160 + 8 = 168 ⇒ 500; the day is 8 roster hours', () => {
-  it('one 8 h leave day on a 168 h/500 pattern is 8 × 500/168 = 23.8095', async () => {
+  it('one 8 h leave day on a 168 h/500 pattern is 8 × 500/248 = 16.1290 (PD-393)', async () => {
+    // PD-384: the pay model is the resolved rule's code — the layer is the SUBJECT.
+    await seedPayrollRuleLayer()
     const leaveTypes = await seedLeaveTypesFixture()
     const annual = leaveTypes.ANNUAL
     if (annual === undefined) throw new Error('seedLeaveTypesFixture returned no ANNUAL id')
@@ -97,10 +104,10 @@ describe('F4 · Golden leave-as-filler: 160 + 8 = 168 ⇒ 500; the day is 8 rost
       CTX,
     )
     const line = leaveLine(lines)
-    // 8 × 500/168 = 23.809523… ⇒ 23.8095 at the line's 4 dp.
-    expect(truncate(new Dec(line.exactAmount), 4).toString()).toBe('23.8095')
+    // 8 × 500/248 = 16.129032… ⇒ 16.1290 at the line's 4 dp (PRD.md:1716, PD-393).
+    expect(truncate(new Dec(line.exactAmount), 4).toString()).toBe('16.1290')
     expect(line.quantitySeconds, 'one leave day = the day’s roster hours (8 h)').toBe(8 * HOUR)
-    // The 168 h denominator is load-bearing: ÷248 would give 16.1290.
-    expect(truncate(new Dec(line.exactAmount), 4).toString()).not.toBe('16.1290')
+    // The 248 h denominator is load-bearing: ÷168 (the pattern's own hours) would give 23.8095.
+    expect(truncate(new Dec(line.exactAmount), 4).toString()).not.toBe('23.8095')
   })
 })

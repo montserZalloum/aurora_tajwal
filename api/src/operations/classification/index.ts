@@ -801,6 +801,14 @@ export {
 } from './run.job.js'
 export type { ClassificationRunJobData } from './run.job.js'
 
+/**
+ * Phase 5 (PD-377). The snapshot-bound resolver payroll's run uses to resolve every rule
+ * kind per contract subject on the run's `rule_snapshot_id` — exported through the barrel so
+ * `money/payroll` never reaches into this module's files (CONVENTIONS §1; the direction
+ * payroll → classification is the allowed one).
+ */
+export { createSnapshotResolver } from './snapshot-resolver.js'
+
 /** T10 — the server-side summary over the full set (INV-9). */
 export function createClassificationSummaryService(): ClassificationSummaryService {
   return buildClassificationSummaryService()

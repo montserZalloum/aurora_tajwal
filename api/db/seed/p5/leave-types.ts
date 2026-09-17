@@ -186,7 +186,7 @@ export async function loadLeaveTypes(): Promise<void> {
            (leave_type_id, legal_entity_id, sequence, from_day, to_day, pay_percentage,
             condition_kind, condition_evidence_required)
          VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5::numeric, $6, $7)
-         ON CONFLICT (leave_type_id, sequence) DO NOTHING`,
+         ON CONFLICT (leave_type_id, sequence) WHERE archived_at IS NULL DO NOTHING`,
         [
           id,
           tier.sequence,

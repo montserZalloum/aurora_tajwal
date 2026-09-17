@@ -597,12 +597,15 @@ function personMonthMover(spec: {
   table: string
   extra: string
   what: string
+  /** The row key for the preview sample when the table has no `id` (ss_assessment is keyed by person-month). */
+  idExpression?: string
 }): Mover {
   const plain = tableMover({
     entity: spec.entity,
     table: spec.table,
     personColumn: 'person_id',
     conflicts: personMonthConflicts(spec.table, spec.extra, spec.what),
+    ...(spec.idExpression ? { idExpression: spec.idExpression } : {}),
   })
   return {
     ...plain,
@@ -658,6 +661,7 @@ const PHASE_5_MOVERS: readonly Mover[] = [
     table: 'ss_assessment',
     extra: '',
     what: 'social-security assessment',
+    idExpression: "person_id || ':' || year_month",
   }),
   personMonthMover({
     entity: 'person_month_deductions',

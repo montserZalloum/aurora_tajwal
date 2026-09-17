@@ -3,7 +3,7 @@ import { Dec, Money, truncate } from '@tajwal/contracts'
 import type { EvaluatedLine } from '../../../src/money/payroll/index.js'
 import { createLeavePayCalculator } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
-import { seedLeaveRequestFixture, seedLeaveTypesFixture, seedPayrollMonthFixture } from '../../fixtures/p5/index.js'
+import { seedLeaveRequestFixture, seedLeaveTypesFixture, seedPayrollMonthFixture, seedPayrollRuleLayer } from '../../fixtures/p5/index.js'
 
 /**
  * Case **F1** — `cases/f/f1-maint-div3-identity-109-68.spec.ts`.
@@ -74,6 +74,8 @@ function leaveLine(lines: readonly EvaluatedLine[]): EvaluatedLine {
 
 describe('F1 · Maint ÷3 identity: one day’s salary per leave day at 24 h units (109.68 across four)', () => {
   it('four SICK requests (48/24/48/24 h) at 600/400/600/600 pay salary ÷ 31 per day', async () => {
+    // PD-384: the pay model is the resolved rule's code — the layer is the SUBJECT.
+    await seedPayrollRuleLayer()
     const leaveTypes = await seedLeaveTypesFixture()
     const sick = leaveTypes.SICK
     if (sick === undefined) throw new Error('seedLeaveTypesFixture returned no SICK id')
@@ -124,8 +126,9 @@ describe('F1 · Maint ÷3 identity: one day’s salary per leave day at 24 h uni
       '19.3548', // (24 ÷ 248) × 600 ÷ 3
     ])
 
-    // The identity per person: a full day's salary = salary ÷ 31 (spec §2.7).
-    expect(perPerson[0]?.toString()).toBe(truncate(new Dec('600').div(31), 4).toString())
+    // The identity per person: a full day's salary = salary ÷ 31 (spec §2.7) — the ONE-day
+    // row on 600 (the fourth); the first row is two days.
+    expect(perPerson[3]?.toString()).toBe(truncate(new Dec('600').div(31), 4).toString())
 
     const exactTotal = Money.sum([...perPerson])
     expect(exactTotal.toString()).toBe('109.6772')

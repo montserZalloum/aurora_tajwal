@@ -4,13 +4,15 @@ import type {
   PayrollInputSnapshotWriter,
   PayrollRunService,
 } from './index.js'
-import { owedBy } from './not-implemented.js'
+import { createPayrollDiffService as createDiff } from './run/diff.js'
+import { createPayrollComputeJobHandler as createJobHandler } from './run/job.js'
+import { createPayrollRunService as createRunService } from './run/service.js'
+import { createPayrollInputSnapshotWriter as createSnapshotWriter } from './run/snapshot.js'
 
 /**
- * P5-T05 owes this file — run lifecycle: snapshots, pg-boss job, halts, re-entrancy, SSE,
- * versions (spec §1.1, §2.1; tasks.md T05).
+ * P5-T05 — the run lifecycle's four factories (spec §1.1, §2.1, §2.17; tasks.md T05).
  *
- * Routes this lane's module (`PayrollRunModule`) will register: `POST /payroll/runs`,
+ * Routes `PayrollRunModule` registers: `POST /payroll/runs`,
  * `GET /payroll/runs?period=&cycle=`, `GET /payroll/runs/{id}`,
  * `GET /payroll/runs/{id}/payslips?halted=`, `GET /payroll/runs/{a}/diff/{b}`,
  * `POST /payroll/runs/{id}/freeze`, `GET /payslips/{id}`, `GET /payslips/{id}/trace`,
@@ -20,21 +22,22 @@ import { owedBy } from './not-implemented.js'
  * `resumed_from_run_id`, and the diff reason vocabulary is closed (`DIFF_REASONS`).
  */
 
-/** pg-boss queue name for an asynchronous payroll run (spec §2.1). */
-export const PAYROLL_RUN_QUEUE = 'payroll-run'
-
 export function createPayrollRunService(): PayrollRunService {
-  return owedBy('PayrollRunService', 'P5-T05')
+  return createRunService()
 }
 
 export function createPayrollComputeJobHandler(): PayrollComputeJobHandler {
-  return owedBy('PayrollComputeJobHandler', 'P5-T05')
+  return createJobHandler()
 }
 
 export function createPayrollInputSnapshotWriter(): PayrollInputSnapshotWriter {
-  return owedBy('PayrollInputSnapshotWriter', 'P5-T05')
+  return createSnapshotWriter() as PayrollInputSnapshotWriter
 }
 
 export function createPayrollDiffService(): PayrollDiffService {
-  return owedBy('PayrollDiffService', 'P5-T05')
+  return createDiff()
 }
+
+// The queue name and the worker registration live with the job handler; re-exported here
+// so a caller of the barrel reaches them in the same statement as the factory.
+export { PAYROLL_RUN_QUEUE, registerPayrollRunJob } from './run/job.js'

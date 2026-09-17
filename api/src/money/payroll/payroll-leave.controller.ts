@@ -1,0 +1,171 @@
+import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Put, Query, Req } from '@nestjs/common'
+import {
+  createLeaveBalanceOpeningSchema,
+  createLeaveRequestSchema,
+  createLeaveTypeSchema,
+  decideLeaveRequestSchema,
+  leaveBalancesQuerySchema,
+  updateLeaveTypeSchema,
+  type CreateLeaveBalanceOpeningInput,
+  type CreateLeaveRequestInput,
+  type CreateLeaveTypeInput,
+  type DecideLeaveRequestInput,
+  type LeaveBalanceOpeningResponse,
+  type LeaveBalancesResponse,
+  type LeaveRequestApproveResponse,
+  type LeaveRequestResponse,
+  type LeaveTypeResponse,
+  type LeaveTypesResponse,
+  type UpdateLeaveTypeInput,
+} from '@tajwal/contracts'
+import type { HttpRequest } from '../../platform/http/http-request.js'
+import { RequirePermission } from '../../platform/http/permission.guard.js'
+import { requestScope } from '../../platform/http/session.guard.js'
+import { zodBody } from '../../platform/http/validation.pipe.js'
+import type { WriteContext } from '../../platform/db/repository.js'
+import { createLeaveBalanceService, createLeaveRequestService, createLeaveTypeService } from './index.js'
+
+/**
+ * The leave HTTP surface (spec §4; A-7, P-5).
+ *
+ * Every route is `@RequirePermission`-guarded (the matrix rows already exist:
+ * `payroll.leave.manage_types` for the type writes, `payroll.leave.read` for reads,
+ * `payroll.leave.request` for create, `payroll.leave.decide` for approve/reject/cancel,
+ * `payroll.leave.opening_balance` for the phase-8 opening import). Every mutating route
+ * accepts `Idempotency-Key` through the global interceptor.
+ *
+ * TYPED 404, NEVER 403. A by-id row outside the session's legal entity is «does not
+ * exist»: the service scopes on the entity the controller threads through
+ * `WriteContext.legalEntityId` and throws a plain `Error` naming the row, which
+ * `notFoundOn404` turns into Nest's `NotFoundException` in the one error envelope
+ * (CONVENTIONS §4/§5, PD-164/PD-191).
+ */
+
+function writeContextFrom(req: HttpRequest, reason?: string): WriteContext & { legalEntityId: string } {
+  const scope = requestScope(req)
+  return {
+    actorId: scope.principal.userAccountId,
+    actorRole: scope.principal.roles[0] ?? '',
+    realm: scope.principal.realm,
+    requestId: req.requestId,
+    reason,
+    ip: req.ip,
+    legalEntityId: scope.principal.legalEntityId,
+  }
+}
+
+async function notFoundOn404<T>(attempt: () => Promise<T>): Promise<T> {
+  try {
+    return await attempt()
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('does not exist')) {
+      throw new NotFoundException(error.message)
+    }
+    throw error
+  }
+}
+
+@Controller('leave-types')
+export class LeaveTypeController {
+  @RequirePermission('payroll.leave.read')
+  @Get()
+  async list(@Req() req: HttpRequest): Promise<LeaveTypesResponse> {
+    return await createLeaveTypeService().list(requestScope(req))
+  }
+
+  @RequirePermission('payroll.leave.manage_types')
+  @Post()
+  async create(
+    @Body(zodBody(createLeaveTypeSchema)) body: CreateLeaveTypeInput,
+    @Req() req: HttpRequest,
+  ): Promise<LeaveTypeResponse> {
+    return await createLeaveTypeService().create(body, writeContextFrom(req))
+  }
+
+  @RequirePermission('payroll.leave.manage_types')
+  @Put(':id')
+  async update(
+    @Param('id') id: string,
+    @Body(zodBody(updateLeaveTypeSchema)) body: UpdateLeaveTypeInput,
+    @Req() req: HttpRequest,
+  ): Promise<LeaveTypeResponse> {
+    return await notFoundOn404(() => createLeaveTypeService().update(id, body, writeContextFrom(req)))
+  }
+}
+
+@Controller('leave-balances')
+export class LeaveBalanceController {
+  @RequirePermission('payroll.leave.read')
+  @Get()
+  async list(
+    @Query() query: Record<string, string>,
+    @Req() req: HttpRequest,
+  ): Promise<LeaveBalancesResponse> {
+    const parsed = leaveBalancesQuerySchema.parse(query)
+    return await notFoundOn404(() => createLeaveBalanceService().list(requestScope(req), parsed))
+  }
+
+  @RequirePermission('payroll.leave.opening_balance')
+  @Post('opening')
+  async opening(
+    @Body(zodBody(createLeaveBalanceOpeningSchema)) body: CreateLeaveBalanceOpeningInput,
+    @Req() req: HttpRequest,
+  ): Promise<LeaveBalanceOpeningResponse> {
+    return await notFoundOn404(() =>
+      createLeaveBalanceService().opening(body, writeContextFrom(req)),
+    )
+  }
+}
+
+@Controller('leave-requests')
+export class LeaveRequestController {
+  @RequirePermission('payroll.leave.request')
+  @Post()
+  async create(
+    @Body(zodBody(createLeaveRequestSchema)) body: CreateLeaveRequestInput,
+    @Req() req: HttpRequest,
+  ): Promise<LeaveRequestResponse> {
+    return await notFoundOn404(() =>
+      createLeaveRequestService().create(body, writeContextFrom(req)),
+    )
+  }
+
+  @RequirePermission('payroll.leave.decide')
+  @HttpCode(200)
+  @Post(':id/approve')
+  async approve(
+    @Param('id') id: string,
+    @Body(zodBody(decideLeaveRequestSchema)) body: DecideLeaveRequestInput,
+    @Req() req: HttpRequest,
+  ): Promise<LeaveRequestApproveResponse> {
+    return await notFoundOn404(() =>
+      createLeaveRequestService().decide(id, body, writeContextFrom(req), 'approve'),
+    )
+  }
+
+  @RequirePermission('payroll.leave.decide')
+  @HttpCode(200)
+  @Post(':id/reject')
+  async reject(
+    @Param('id') id: string,
+    @Body(zodBody(decideLeaveRequestSchema)) body: DecideLeaveRequestInput,
+    @Req() req: HttpRequest,
+  ): Promise<LeaveRequestApproveResponse> {
+    return await notFoundOn404(() =>
+      createLeaveRequestService().decide(id, body, writeContextFrom(req), 'reject'),
+    )
+  }
+
+  @RequirePermission('payroll.leave.decide')
+  @HttpCode(200)
+  @Post(':id/cancel')
+  async cancel(
+    @Param('id') id: string,
+    @Body(zodBody(decideLeaveRequestSchema)) body: DecideLeaveRequestInput,
+    @Req() req: HttpRequest,
+  ): Promise<LeaveRequestApproveResponse> {
+    return await notFoundOn404(() =>
+      createLeaveRequestService().decide(id, body, writeContextFrom(req), 'cancel'),
+    )
+  }
+}

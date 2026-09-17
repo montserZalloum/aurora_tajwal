@@ -6,7 +6,13 @@ import { createCompiler } from '../targeting/compiler.js'
 import type { CohortSource, CompletenessChecker, CompletenessReport, CompletenessRow } from '../index.js'
 import { loadCandidatesByKind, missingDefaultParams, rankCandidates, type Resolution } from './candidates.js'
 import { otRuleFindings } from './br3-checks.js'
-import { leavePolicyFindings, vacuousFindings } from './additional-checks.js'
+import {
+  leavePolicyFindings,
+  leaveTypeFindings,
+  vacuousFindings,
+  type LeaveTierLike,
+  type LeaveTypeCompletenessInput,
+} from './additional-checks.js'
 import { ambiguousRow, gapRow, missingDefaultRow } from './messages.js'
 
 /**
@@ -121,6 +127,33 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
         // for (candidates.ts, groupByWinningRule) — see br3-checks.ts's header.
         rows.push(...otRuleFindings(ruleSetId, otRuleResolutions))
         rows.push(...leavePolicyFindings(ruleSetId, leavePolicyResolutions))
+
+        // Phase-5 spec §3 (P5-T08): the TIER TABLE is the site's configuration, so the
+        // phase-0 rule-parameter check above is not enough. Every `leave_type` of every
+        // entity must have contiguous tiers within each `condition_kind` covering
+        // `[1, max_days]`, and a `leave_accrual_window` row.
+        const { rows: leaveTypeRows } = await tx.query<{
+          code: string
+          legal_entity_id: string
+          tiers: LeaveTierLike[]
+          has_window: boolean
+        }>(
+          `SELECT lt.code, lt.legal_entity_id,
+                  COALESCE(
+                    jsonb_agg(jsonb_build_object(
+                      'from_day', t.from_day, 'to_day', t.to_day,
+                      'condition_kind', t.condition_kind))
+                    FILTER (WHERE t.leave_type_id IS NOT NULL),
+                    '[]'::jsonb) AS tiers,
+                  (w.leave_type_id IS NOT NULL) AS has_window
+             FROM leave_type lt
+             LEFT JOIN leave_tier t ON t.leave_type_id = lt.id AND t.archived_at IS NULL
+             LEFT JOIN leave_accrual_window w ON w.leave_type_id = lt.id
+            WHERE lt.archived_at IS NULL
+            GROUP BY lt.code, lt.legal_entity_id, w.leave_type_id
+            ORDER BY lt.legal_entity_id, lt.code`,
+        )
+        rows.push(...leaveTypeFindings(ruleSetId, leaveTypeRows as LeaveTypeCompletenessInput[]))
         // The bullets whose data arrives later than P0: still executed against the
         // live population on every run (additional-checks.ts's header). The
         // correction-policy half stops being vacuous the moment a cohort source

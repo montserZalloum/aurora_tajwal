@@ -214,6 +214,8 @@ export type CompletenessCode =
   | 'denominator_inversion'
   | 'premium_below_basic'
   | 'leave_tiers_not_contiguous'
+  // Phase 0: the winning leave_policy rule's window; phase 5 (T08): a `leave_type` with
+  // no `leave_accrual_window` row (spec §3, DD-15) — one code, `parameter` says which.
   | 'missing_accrual_window'
   | 'missing_price_list_item'
   | 'missing_correction_policy'
@@ -336,6 +338,14 @@ export interface ActivationService {
 export { createTemplateRegistry, createRuleSetService } from './authoring.factories.js'
 export { createTargetingCompiler, createResolver, createTraceStore } from './resolution.factories.js'
 export { createCompletenessChecker, createSeedCohortSource } from './completeness.factories.js'
+// P5-T08: the leave-tier schedule validator, shared by the A-7 save path and the
+// completeness assertion so the editor and the activation blocker cannot disagree.
+export { leaveTierContiguityFindings, leaveTypeFindings } from './completeness/additional-checks.js'
+export type {
+  LeaveTierContiguityFinding,
+  LeaveTierLike,
+  LeaveTypeCompletenessInput,
+} from './completeness/additional-checks.js'
 export {
   createActivationService,
   createDryRunner,
@@ -357,3 +367,6 @@ export type { DryRunEvaluatorFactory } from './dry-run-evaluator-registry.js'
  */
 export { ruleSetActivationHooks } from './activation-hooks.js'
 export type { RuleSetActivationEvent } from './activation-hooks.js'
+
+/** PD-385: a subject the dry run's cohort form cannot price — recorded as skipped, never zeroed. */
+export { DryRunNotPriceable } from './dry-run/dry-runner.js'

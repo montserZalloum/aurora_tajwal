@@ -4,30 +4,33 @@ import type {
   LeaveRequestService,
   LeaveTypeService,
 } from './index.js'
-import { owedBy } from './not-implemented.js'
+import { createLeaveBalanceService as createBalances } from './leave/balances.service.js'
+import { createLeavePayCalculator as createPayCalculator } from './leave/pay.calculator.js'
+import { createLeaveRequestService as createRequests } from './leave/requests.service.js'
+import { createLeaveTypeService as createTypes } from './leave/types.service.js'
 
 /**
- * P5-T08 owes this file — the leave engine: types, tiers, window, balances in days,
- * requests, pay; the `leave_policy` template (spec §1.4, §2.7; BR-10a/BR-10b; tasks.md T08).
+ * P5-T08 — the leave engine: types, tiers, window, balances in days, requests, pay; the
+ * `leave_policy` template (spec §1.4, §2.7; BR-10a/BR-10b; tasks.md T08).
  *
- * Routes `PayrollLeaveModule` will register: `GET /leave-types`, `POST /leave-types`,
+ * Routes `PayrollLeaveModule` registers: `GET /leave-types`, `POST /leave-types`,
  * `PUT /leave-types/{id}`, `GET /leave-balances?person=&as_of=`,
  * `POST /leave-balances/opening`, `POST /leave-requests`,
  * `POST /leave-requests/{id}/approve`, `…/reject`, `…/cancel`.
  */
 
 export function createLeaveTypeService(): LeaveTypeService {
-  return owedBy('LeaveTypeService', 'P5-T08')
+  return createTypes()
 }
 
 export function createLeaveRequestService(): LeaveRequestService {
-  return owedBy('LeaveRequestService', 'P5-T08')
+  return createRequests()
 }
 
 export function createLeaveBalanceService(): LeaveBalanceService {
-  return owedBy('LeaveBalanceService', 'P5-T08')
+  return createBalances()
 }
 
 export function createLeavePayCalculator(): LeavePayCalculator {
-  return owedBy('LeavePayCalculator', 'P5-T08')
+  return createPayCalculator()
 }

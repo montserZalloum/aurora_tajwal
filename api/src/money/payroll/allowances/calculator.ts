@@ -51,7 +51,12 @@ import { countPatternAndWorked, loadContract, periodBounds, queryable } from './
 export function createAllowanceCalculator(): AllowanceCalculator {
   return {
     async compute(
-      input: { employmentContractId: string; personId: string; periodRef: string },
+      input: {
+        employmentContractId: string
+        personId: string
+        periodRef: string
+        resolved?: { ruleId: string; parameters: Record<string, unknown> }
+      },
       _ctx: WriteContext,
     ): Promise<EvaluatedLine[]> {
       const q = queryable()
@@ -75,7 +80,11 @@ export function createAllowanceCalculator(): AllowanceCalculator {
         tags: [],
         date: to,
       }
-      const resolution = await createResolver().resolve('allowance_proration', subject, to)
+      // PD-377: the run resolves through its snapshot and hands the winner in; the unit
+      // form (the calculator specs, the P-7 preview) resolves against the active set.
+      const resolution = input.resolved
+        ? { rule: { id: input.resolved.ruleId }, parameters: input.resolved.parameters }
+        : await createResolver().resolve('allowance_proration', subject, to)
       const parameters = allowanceProrationParameters.parse(resolution.parameters)
       if (parameters.enabled === false) return []
 

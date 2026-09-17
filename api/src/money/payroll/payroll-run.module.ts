@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common'
 import { registerPayrollDryRunEvaluator } from './pay-model.factories.js'
+import { PayrollRunController } from './payroll-run.controller.js'
 
 /**
  * P5-T05 — the payroll run HTTP surface (`money/payroll`).
@@ -25,7 +26,7 @@ import { registerPayrollDryRunEvaluator } from './pay-model.factories.js'
  * is keyed by consumer name, so the second `AppModule` construction `createTestApp()`
  * performs per spec file REPLACES this registration rather than stacking a duplicate.
  */
-@Module({})
+@Module({ controllers: [PayrollRunController] })
 export class PayrollRunModule {
   constructor() {
     registerPayrollDryRunEvaluator()

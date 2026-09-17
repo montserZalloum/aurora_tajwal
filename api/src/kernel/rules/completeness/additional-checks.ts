@@ -24,6 +24,119 @@ import { fixLink } from './messages.js'
  * previous vendor's failure this task exists to not repeat (third meeting §5.3).
  */
 
+/**
+ * A tier as the phase-5 `leave_tier` table holds it (spec §1.4 v1.1, migration 0506).
+ * `condition_kind` is TEXT and open — only the STATUTORY three are pre-registered.
+ */
+export type LeaveTierLike = {
+  from_day: number
+  to_day: number | null
+  condition_kind: string
+}
+
+/**
+ * One contiguity finding for A-7's inline error and the phase-5 completeness row
+ * (PD-372 / spec §3: «tiers contiguous within each `condition_kind` and cover
+ * `[1, max_days]`»).
+ */
+export type LeaveTierContiguityFinding = {
+  condition_kind: string
+  gap_from_day: number | null
+  gap_to_day: number | null
+}
+
+/**
+ * Spec §3's `leave_policy` column: tiers contiguous within each `condition_kind`, and the
+ * union of every condition covers `[1, max_days]`. Written once here and imported by the
+ * A-7 save path (`money/payroll/leave/types.service.ts`) so the editor's inline error and
+ * the activation blocker can never disagree about a schedule.
+ *
+ * Archived rows (`leave_tier.archived_at`, 0515) never reach here: the checker's loader
+ * reads the live ladder.
+ */
+export function leaveTierContiguityFindings(
+  tiers: readonly LeaveTierLike[],
+): LeaveTierContiguityFinding[] {
+  const findings: LeaveTierContiguityFinding[] = []
+  const byCondition = new Map<string, LeaveTierLike[]>()
+  for (const tier of tiers) {
+    const list = byCondition.get(tier.condition_kind) ?? []
+    list.push(tier)
+    byCondition.set(tier.condition_kind, list)
+  }
+
+  // (1) INTERNAL contiguity, one condition at a time. Tiers 2 and 3 of the statutory
+  // sick schedule legitimately share days 15–28 across conditions; within ONE condition
+  // an overlap or a hole is the defect A-7 renders.
+  for (const [condition, list] of byCondition) {
+    const sorted = [...list].toSorted((a, b) => a.from_day - b.from_day)
+    for (let index = 1; index < sorted.length; index += 1) {
+      const previous = sorted[index - 1]
+      const current = sorted[index]
+      if (!previous || !current) continue
+      if (previous.to_day === null) {
+        findings.push({
+          condition_kind: condition,
+          gap_from_day: current.from_day,
+          gap_to_day: current.to_day,
+        })
+        continue
+      }
+      if (current.from_day !== previous.to_day + 1) {
+        const overlap = current.from_day <= previous.to_day
+        findings.push({
+          condition_kind: condition,
+          gap_from_day: overlap ? current.from_day : previous.to_day + 1,
+          gap_to_day: overlap ? previous.to_day : current.from_day - 1,
+        })
+      }
+    }
+  }
+
+  // (2) UNION coverage of [1, max_days]. An open `to_day` (null) covers everything above.
+  const intervals: Array<{ from: number; to: number; condition: string }> = []
+  for (const [condition, list] of byCondition) {
+    for (const tier of list) {
+      intervals.push({
+        from: tier.from_day,
+        to: tier.to_day ?? Number.POSITIVE_INFINITY,
+        condition,
+      })
+    }
+  }
+  if (intervals.length > 0) {
+    intervals.sort((a, b) => (a.from === b.from ? a.to - b.to : a.from - b.from))
+    const maxTo = intervals.reduce(
+      (max, interval) => (Number.isFinite(interval.to) && interval.to > max ? interval.to : max),
+      0,
+    )
+    let cursor = 1
+    for (const interval of intervals) {
+      if (interval.to < cursor) continue
+      if (interval.from > cursor) {
+        findings.push({
+          condition_kind: interval.condition,
+          gap_from_day: cursor,
+          gap_to_day: interval.from - 1,
+        })
+      }
+      cursor = Math.max(cursor, interval.to + 1)
+    }
+    if (Number.isFinite(maxTo) && cursor <= maxTo) {
+      findings.push({ condition_kind: 'none', gap_from_day: cursor, gap_to_day: maxTo })
+    }
+  }
+
+  // De-duplicate: the internal and union passes can name the same hole.
+  const seen = new Set<string>()
+  return findings.filter((finding) => {
+    const key = `${finding.condition_kind}:${finding.gap_from_day}:${finding.gap_to_day}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 type AnnualTier = { from_year: number; to_year: number | null; days: number }
 
 function isAnnualTier(value: unknown): value is AnnualTier {
@@ -111,6 +224,62 @@ export function leavePolicyFindings(setId: string, resolutions: readonly Resolut
     }
   }
 
+  return rows
+}
+
+/** One `leave_type` of the site as the completeness check reads it, tiers included. */
+export type LeaveTypeCompletenessInput = {
+  code: string
+  legal_entity_id: string
+  tiers: readonly LeaveTierLike[]
+  /** Whether a `leave_accrual_window` row exists for the type (spec §3, DD-15). */
+  has_window: boolean
+}
+
+/**
+ * Spec §3, phase-5 extension: the TIER TABLE is the site's configuration (`leave_tier`),
+ * not the winning rule's `sick_tiers` — the template ships the statutory default and the
+ * table is what the site actually runs. For every type of the entity: contiguity within
+ * each condition_kind and coverage of `[1, max]`, and a window row for every type.
+ */
+export function leaveTypeFindings(
+  setId: string,
+  types: readonly LeaveTypeCompletenessInput[],
+): CompletenessRow[] {
+  const rows: CompletenessRow[] = []
+  for (const type of types) {
+    const cohort = { legal_entity: type.legal_entity_id }
+    for (const finding of leaveTierContiguityFindings(type.tiers)) {
+      const days =
+        finding.gap_from_day === null || finding.gap_to_day === null
+          ? ''
+          : ` من اليوم ${finding.gap_from_day} إلى ${finding.gap_to_day}`
+      rows.push({
+        severity: 'error',
+        code: 'leave_tiers_not_contiguous',
+        kind: 'leave_policy',
+        cohort,
+        rules: [],
+        parameter: 'leave_tier',
+        message_ar:
+          `شرائح الإجازة «${type.code}» غير متصلة داخل الشرط «${finding.condition_kind}»` +
+          `${days} — الفجوة أو التداخل تسمح بحساب نسبة خاطئة في يوم الإجازة`,
+        fix_link: fixLink(setId, undefined, 'leave_tier'),
+      })
+    }
+    if (!type.has_window) {
+      rows.push({
+        severity: 'error',
+        code: 'missing_accrual_window',
+        kind: 'leave_policy',
+        cohort,
+        rules: [],
+        parameter: 'window_kind',
+        message_ar: `لا توجد نافذة استحقاق (accrual_window) لنوع الإجازة «${type.code}»`,
+        fix_link: fixLink(setId, undefined, 'window_kind'),
+      })
+    }
+  }
   return rows
 }
 

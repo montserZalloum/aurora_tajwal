@@ -8,6 +8,7 @@ import {
   seedLeaveRequestFixture,
   seedLeaveTypesFixture,
   seedPayrollMonthFixture,
+  seedPayrollRuleLayer,
 } from '../../fixtures/p5/index.js'
 
 /**
@@ -57,6 +58,8 @@ function amount4(exact: string): string {
 
 describe('gate p5 · leave-day-value-is-roster-hours: one day = the day’s roster hours × basic hourly', () => {
   it('monthly 8 h at 600 ⇒ salary/31 = 19.3548', async () => {
+    // PD-384: the pay model is the resolved rule's code — the layer is the SUBJECT.
+    await seedPayrollRuleLayer()
     const leaveTypes = await seedLeaveTypesFixture()
     const annual = leaveTypes.ANNUAL
     if (annual === undefined) throw new Error('seedLeaveTypesFixture returned no ANNUAL id')
@@ -90,6 +93,8 @@ describe('gate p5 · leave-day-value-is-roster-hours: one day = the day’s rost
   })
 
   it('shifts 12 h at المطلوب 168 ⇒ salary/14 = 40.0000', async () => {
+    // PD-384: the pay model is the resolved rule's code — the layer is the SUBJECT.
+    await seedPayrollRuleLayer()
     const leaveTypes = await seedLeaveTypesFixture()
     const annual = leaveTypes.ANNUAL
     if (annual === undefined) throw new Error('seedLeaveTypesFixture returned no ANNUAL id')
@@ -125,6 +130,8 @@ describe('gate p5 · leave-day-value-is-roster-hours: one day = the day’s rost
   })
 
   it('16 h guard at المطلوب 256 ⇒ salary/16 = 40.0000', async () => {
+    // PD-384: the pay model is the resolved rule's code — the layer is the SUBJECT.
+    await seedPayrollRuleLayer()
     const leaveTypes = await seedLeaveTypesFixture()
     const annual = leaveTypes.ANNUAL
     if (annual === undefined) throw new Error('seedLeaveTypesFixture returned no ANNUAL id')

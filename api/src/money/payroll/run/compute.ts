@@ -1,0 +1,1130 @@
+import { ulid } from 'ulid'
+import {
+  AmbiguousRuleResolution,
+  ContinuityViolation,
+  Money,
+  NoRuleResolves,
+  TaxBracketsMissing,
+  type PayModelCode,
+  type ResolutionTraceStep,
+} from '@tajwal/contracts'
+import { appPool } from '../../../platform/db/pool.js'
+import { withTransaction, type Tx } from '../../../platform/db/tx.js'
+import type { WriteContext } from '../../../platform/db/repository.js'
+import { createTraceStore } from '../../../kernel/rules/index.js'
+import { raiseQueueItems } from '../../../operations/attendance/index.js'
+import { publishEvent } from '../../../platform/sse.js'
+import {
+  createAdvanceService,
+} from '../advances.factories.js'
+import { createPayrollEvaluator } from '../pay-model.factories.js'
+import { createAllowanceCalculator } from '../allowances.factories.js'
+import { createLeavePayCalculator } from '../leave.factories.js'
+import {
+  createHolidayAllowanceCalculator,
+  createRestEntitlementCalculator,
+} from '../rest.factories.js'
+import { createSsAssessmentService } from '../ss.factories.js'
+import { createIncomeTaxCalculator } from '../tax-eos.factories.js'
+import { toPayslipLine } from '../templates/line-builder.js'
+import type {
+  ContractDayInput,
+  EvaluatedLine,
+  PayModelEvaluationInput,
+  PayslipLine,
+  PersonLevelPassInput,
+} from '../index.js'
+import { readPayrollInputs, type PayrollInputs } from './inputs.js'
+
+/**
+ * P5-T05 — `computeRun` (spec §2.1; PD-363/PD-376): iterate the live contracts in batches
+ * of 50, price each contract-period through T06's evaluator, persist the slip, its lines,
+ * its `rest_entitlement` and its trace, then run the person-level pass and evaluate INV-12.
+ *
+ * THE T07 SEAM. For a monthly contract that is not `fingerprint_exempt`, the run builds the
+ * `ContractDayInput[]` and calls T07's rest and holiday calculators (both pure over their
+ * inputs); every other attendance type gets 0 / 0 / null detail. T07 LANDED with P5-T06
+ * (commit e418f71), so the calculators are real; the seam still exists so a later pay-model
+ * change cannot reach into the run.
+ *
+ * THE SCAFFOLD. T10 (SS) and T11 (advances) have not landed and their factories throw
+ * `owedBy`. The person-level pass calls them behind the resolved cohort's `enabled` flag and
+ * records an `owedBy` throw as a per-person `pending_task:<task>` halt — the ONE place the
+ * run catches that error. T12 (tax) LANDED: its step is no longer behind the scaffold — it
+ * maps the calculator's `TaxBracketsMissing` to the `tax_brackets_empty` halt and the
+ * `tax_brackets_missing` queue item itself (spec §2.10, DD-5).
+ */
+
+const BATCH_SIZE = 50
+
+const DEDUCTION_LINE_TYPES = new Set([
+  'advance_repayment',
+  'penalty',
+  'ss_employee',
+  'income_tax',
+  'eos_accrual',
+  'difference_negative',
+  'transfer_out',
+])
+
+/** Display-only lines: on the slip, never in gross, deductions or net (spec §2.9). */
+const DISPLAY_LINE_TYPES = new Set(['ss_employer_display'])
+
+/**
+ * PD-389: the taxable base when no `taxable_base_definition` governs the period — spec
+ * §1.6's PLAN default, «every earning line except ss_employer_display and transfer_out»
+ * (the deduction lines are not earnings). The seed ships the same list as a row.
+ */
+const DEFAULT_TAXABLE_LINE_TYPES = [
+  'basic',
+  'rest_entitlement',
+  'holiday_allowance',
+  'overtime',
+  'rest_day_work',
+  'holiday_work',
+  'allowance_general',
+  'allowance_personal',
+  'allowance_purpose',
+  'bonus',
+  'leave_pay',
+  'difference_positive',
+  'settlement_component',
+  'transfer_in',
+]
+
+/** PD-388: the line types the INV-20 ledger tracks (0504's CHECK). */
+const LEDGER_LINE_TYPES = new Set(['ss_employee', 'income_tax', 'advance_repayment', 'eos_accrual'])
+
+const REAL_HALT_REASONS = new Set([
+  'negative_net',
+  'continuity',
+  'no_rule',
+  'ambiguous_rule',
+  'tax_brackets_empty',
+  'roster_exceeds_nominal',
+  'ss_reservation_pending',
+  'denominator_inversion',
+])
+
+type RunHalt = {
+  person_id?: string
+  employment_contract_id?: string
+  reason: string
+  queue_item_id?: string | null
+  rule_ids?: string[]
+}
+
+type PersistedSlip = {
+  payslipId: string
+  personId: string
+  contractId: string
+  input: PayrollInputs
+  net: string
+  status: 'computed' | 'halted'
+}
+
+function moneyOf(value: string): Money {
+  return Money.of(value, 4)
+}
+
+function sums(lines: readonly PayslipLine[]): { gross: Money; deductions: Money; net: Money } {
+  const earnings: Money[] = []
+  const deductionAmounts: Money[] = []
+  for (const line of lines) {
+    if (DISPLAY_LINE_TYPES.has(line.lineType)) continue
+    const amount = moneyOf(line.amount)
+    if (DEDUCTION_LINE_TYPES.has(line.lineType)) deductionAmounts.push(amount)
+    else earnings.push(amount)
+  }
+  const gross = Money.sum(earnings, 4)
+  const deductions = Money.sum(deductionAmounts, 4)
+  return { gross, deductions, net: gross.sub(deductions) }
+}
+
+function isEmployedOn(input: PayrollInputs, date: string): boolean {
+  return (
+    input.contract.effectiveFrom <= date &&
+    (input.contract.effectiveTo === null || input.contract.effectiveTo >= date)
+  )
+}
+
+function isoWeekday(date: string): number {
+  const day = new Date(`${date}T00:00:00Z`).getUTCDay()
+  return day === 0 ? 7 : day
+}
+
+/**
+ * PD-384: the pay model is the RESOLVED rule's template code — the system set carries one
+ * pay_model rule per attendance type (seed) and a site profile overrides it; the run never
+ * maps an attendance type to a code. A contract whose cohort resolves NO pay_model is the
+ * `no_rule` halt, exactly as for every other kind.
+ */
+function payModelCodeFor(resolvedCode: string | null, contractId: string): PayModelCode {
+  if (resolvedCode === null) {
+    throw new Error(`payroll run: contract ${contractId} resolved no pay_model — a no_rule halt, never a default`)
+  }
+  return resolvedCode as PayModelCode
+}
+
+/** The approved leave inside the priced window, priced by T08's calculator over the run's values. */
+async function leavePayLines(
+  input: PayrollInputs,
+  templateCode: PayModelCode,
+  ctx: WriteContext,
+): Promise<EvaluatedLine[]> {
+  if (input.leaveRequests.length === 0) return []
+  const rosterSecondsByDate: Record<string, number> = {}
+  for (const [date, day] of input.rosterByDate) rosterSecondsByDate[date] = day.rosterSeconds
+  const pass = {
+    periodStart: input.periodStart,
+    periodEnd: input.periodEnd,
+    calendarDays: input.calendarDays,
+    payRate: input.contract.payRate,
+    payRateKind: input.contract.payRateKind,
+    templateCode,
+    payModelParameters: input.resolved.pay_model?.parameters ?? {},
+    requiredSeconds: input.requiredSeconds,
+    rosterSecondsByDate,
+    leavePolicy: {
+      ruleId: input.resolved.leave_policy?.ruleId ?? null,
+      parameters: input.resolved.leave_policy?.parameters ?? {},
+    },
+  }
+  const lines: EvaluatedLine[] = []
+  for (const request of input.leaveRequests) {
+    lines.push(
+      ...(await createLeavePayCalculator().compute(
+        { leaveRequestId: request.id, employmentContractId: input.contract.id, pass },
+        ctx,
+      )),
+    )
+  }
+  // A request whose days all fall outside the window prices nothing: no empty line.
+  return lines.filter((entry) => entry.quantitySeconds !== 0)
+}
+
+/** T09's allowance lines under the run's resolved `allowance_proration` rule. */
+async function allowanceLines(input: PayrollInputs, ctx: WriteContext): Promise<EvaluatedLine[]> {
+  const resolved = input.resolved.allowance_proration
+  return createAllowanceCalculator().compute(
+    {
+      employmentContractId: input.contract.id,
+      personId: input.person.id,
+      periodRef: input.periodRef,
+      ...(resolved && resolved.ruleId
+        ? { resolved: { ruleId: resolved.ruleId, parameters: resolved.parameters } }
+        : {}),
+    },
+    ctx,
+  )
+}
+
+function contractDays(input: PayrollInputs): ContractDayInput[] {
+  return input.classifiedDays.map((day) => {
+    const pattern = input.rosterByDate.get(day.date)
+    const leave = input.leaveRequests.find(
+      (request) => request.fromDate <= day.date && request.toDate >= day.date,
+    )
+    return {
+      date: day.date,
+      isoWeekday: isoWeekday(day.date),
+      rosterDayKind: day.rosterDayKind,
+      patternSeconds: pattern?.rosterSeconds ?? null,
+      hasRecord: day.hasRecord,
+      basicSeconds: day.basicSeconds,
+      actualSeconds: day.actualSeconds,
+      qualifiesAsWorkedDay: day.qualifiesAsWorkedDay,
+      approvedLeave: leave
+        ? {
+            leaveTypeCode: leave.leaveTypeCode,
+            countsTowardRestWeek: leave.countsTowardRestWeek ?? true,
+          }
+        : null,
+      employed: isEmployedOn(input, day.date),
+    }
+  })
+}
+
+function haltReasonFor(error: unknown): string | null {
+  if (error instanceof ContinuityViolation) return 'continuity'
+  if (error instanceof NoRuleResolves) return 'no_rule'
+  if (error instanceof AmbiguousRuleResolution) return 'ambiguous_rule'
+  // INV-16 at run time (spec §2.4, 0515): the resolved ot_rule's premium denominator is
+  // above the basic one — the RULE is the subject, so the reason names it.
+  if (error instanceof Error && error.name === 'PremiumDenominatorInversion') return 'denominator_inversion'
+  return null
+}
+
+export async function ensureActor(tx: Tx, actorId: string, realm: 'staff' | 'external'): Promise<void> {
+  await tx.query(
+    `INSERT INTO user_account (id, realm, login, display_name, status, created_by)
+     VALUES ($1, $2, $1, $1, 'active', 'p5-t05')
+     ON CONFLICT (id) DO NOTHING`,
+    [actorId, realm],
+  )
+}
+
+type RestRow = {
+  employedDays: number
+  calendarDays: number
+  rosterSeconds: number
+  nominalDaySeconds: number
+  unclampedGapSeconds: number
+  gapSeconds: number
+  prorationKind: 'weekly' | 'monthly' | 'none'
+  completionRatio: string
+  entitledSeconds: number
+  minQualifyingDays: number
+  weeks: unknown
+}
+
+function buildEvaluatorInput(
+  input: PayrollInputs,
+  fingerprintExempt: boolean,
+  restSeconds: number,
+  holidaySeconds: number,
+  restRational: { gapSeconds: number; workedSum: number; availableSum: number } | null,
+  restDetail: Record<string, unknown> | null,
+  templateCode: PayModelCode,
+): PayModelEvaluationInput {
+  const payModel = input.resolved.pay_model
+  if (!payModel) {
+    throw new NoRuleResolves({ kind: 'pay_model', subject: { person_id: input.person.id } })
+  }
+  const restMultiplier = input.resolved.rest_day_multiplier?.parameters['multiplier']
+  const phMultiplier = input.resolved.ph_multiplier?.parameters['multiplier']
+  return {
+    employmentContractId: input.contract.id,
+    personId: input.person.id,
+    periodRef: input.periodRef,
+    calendarDays: input.calendarDays,
+    employedDays: input.employedDays,
+    attendanceType: input.contract.attendanceType,
+    payRateKind: input.contract.payRateKind,
+    payRate: input.contract.payRate,
+    personalDailyRate: input.participation?.personalDailyRate ?? null,
+    basicSeconds: input.rollup.basicSeconds,
+    authorisedOvertimeSeconds: input.rollup.authorisedOvertimeSeconds,
+    unauthorisedOvertimeSeconds: input.rollup.unauthorisedOvertimeSeconds,
+    restDaySeconds: input.rollup.restDaySeconds,
+    holidaySeconds: input.rollup.holidaySeconds,
+    phAllowanceSeconds: input.rollup.phAllowanceSeconds,
+    requiredSeconds: input.requiredSeconds,
+    rosterSeconds: input.rosterSeconds,
+    restEntitlementSeconds: restSeconds,
+    holidayAllowanceSeconds: holidaySeconds,
+    restEntitlementRational: restRational,
+    templateCode,
+    parameters: payModel.parameters,
+    ruleId: payModel.ruleId,
+    ruleSetId: input.ruleSnapshotId,
+    ruleSetVersion: input.ruleSetVersion,
+    otRuleParameters: input.resolved.ot_rule?.parameters ?? null,
+    restDayMultiplier: typeof restMultiplier === 'string' ? restMultiplier : null,
+    phMultiplier: typeof phMultiplier === 'string' ? phMultiplier : null,
+    authorisationGateOff: input.authorisationGateOff,
+    overtimeSeconds: input.rollup.overtimeSeconds,
+    actualSeconds: input.rollup.actualSeconds,
+    fingerprintExempt,
+    resolutionFrom: payModel.from,
+    restEntitlementDetail: restDetail,
+  }
+}
+
+async function evaluateAndPersist(
+  tx: Tx,
+  runId: string,
+  legalEntityId: string,
+  input: PayrollInputs,
+  ctx: WriteContext,
+): Promise<{ slip: PersistedSlip; halts: RunHalt[] }> {
+  const halts: RunHalt[] = []
+
+  if (input.halt) {
+    const slip = await persistHaltedSlip(tx, runId, legalEntityId, input, input.halt.reason)
+    halts.push({
+      person_id: input.person.id,
+      employment_contract_id: input.contract.id,
+      reason: input.halt.reason,
+      rule_ids: input.halt.ruleIds,
+    })
+    return { slip, halts }
+  }
+
+  const policy = input.resolved.fingerprint_exempt_policy?.parameters['policy']
+  const fingerprintExempt =
+    input.person.fingerprintExempt && policy === 'fixed_salary_no_premiums'
+
+  const monthly = input.contract.attendanceType === 'شهري' && !fingerprintExempt
+  let restSeconds = 0
+  let holidaySeconds = 0
+  let restRational: { gapSeconds: number; workedSum: number; availableSum: number } | null = null
+  let restDetail: Record<string, unknown> | null = null
+  let restRow: RestRow | null = null
+  let restFlags: string[] = []
+
+  const days = contractDays(input)
+  if (monthly) {
+    const rest = createRestEntitlementCalculator().compute({
+      employmentContractId: input.contract.id,
+      personId: input.person.id,
+      periodRef: input.periodRef,
+      attendanceType: input.contract.attendanceType,
+      calendarDays: input.calendarDays,
+      employedDays: input.employedDays,
+      rosterSeconds: input.rosterSeconds,
+      days,
+      parameters: input.resolved.rest_proration?.parameters ?? {},
+      ruleId: input.resolved.rest_proration?.ruleId ?? null,
+    })
+    const holiday = createHolidayAllowanceCalculator().compute({
+      employmentContractId: input.contract.id,
+      periodRef: input.periodRef,
+      attendanceType: input.contract.attendanceType,
+      days,
+      parameters: input.resolved.holiday_allowance?.parameters ?? {},
+      ruleId: input.resolved.holiday_allowance?.ruleId ?? null,
+    })
+    restSeconds = rest.entitledSeconds
+    holidaySeconds = holiday.allowanceSeconds
+    restRational = rest.entitledRational
+    restDetail = rest.traceDetail
+    restFlags = rest.flags
+    restRow = {
+      employedDays: rest.employedDays,
+      calendarDays: rest.calendarDays,
+      rosterSeconds: rest.rosterSeconds,
+      nominalDaySeconds: rest.nominalDaySeconds,
+      unclampedGapSeconds: rest.unclampedGapSeconds,
+      gapSeconds: rest.gapSeconds,
+      prorationKind: rest.prorationKind,
+      completionRatio: rest.completionRatio,
+      entitledSeconds: rest.entitledSeconds,
+      minQualifyingDays: rest.minQualifyingDays,
+      weeks: rest.weeks,
+    }
+  }
+
+  const templateCode = payModelCodeFor(input.resolved.pay_model?.code ?? null, input.contract.id)
+  const evaluatorInput = buildEvaluatorInput(
+    input,
+    fingerprintExempt,
+    restSeconds,
+    holidaySeconds,
+    restRational,
+    restDetail,
+    templateCode,
+  )
+
+  let evaluated: { lines: PayslipLine[]; trace: ResolutionTraceStep[] }
+  try {
+    evaluated = await createPayrollEvaluator().evaluate(evaluatorInput, ctx)
+  } catch (error) {
+    const reason = haltReasonFor(error)
+    if (reason === null) throw error
+    const slip = await persistHaltedSlip(tx, runId, legalEntityId, input, reason)
+    halts.push({ person_id: input.person.id, employment_contract_id: input.contract.id, reason })
+    return { slip, halts }
+  }
+
+  // T08 / T09 through the run (PD-363): the leave-pay and allowance lines join the
+  // contract's slip after the pricer's, each calculator handed the values the run
+  // resolved from its snapshot (PD-377) — never the active set.
+  const leaveLines = await leavePayLines(input, templateCode, ctx)
+  const allowanceExtras = await allowanceLines(input, ctx)
+  let nextSequence = evaluated.lines.length + 1
+  for (const extra of [...leaveLines, ...allowanceExtras]) {
+    evaluated.lines.push(toPayslipLine({ ...extra, sequence: nextSequence }))
+    nextSequence += 1
+  }
+
+  const rosterHalt = restFlags.includes('roster_exceeds_nominal')
+  const slipId = ulid()
+  const totals = sums(evaluated.lines)
+  const traceId = await createTraceStore().record({
+    subject: {
+      entity: 'payslip',
+      employment_contract_id: input.contract.id,
+      person_id: input.person.id,
+      period_ref: input.periodRef,
+    },
+    producedValue: { gross: totals.gross.toString(), deductions: totals.deductions.toString(), net: totals.net.toString() },
+    steps: evaluated.trace,
+    ruleSetId: input.ruleSnapshotId,
+    ruleSetVersion: input.ruleSetVersion,
+  })
+
+  await tx.query(
+    `INSERT INTO payslip
+       (id, legal_entity_id, payroll_run_id, person_id, employment_contract_id, is_person_primary,
+        gross, deductions, net, trace_id, status, halt_reason, period_ref)
+     VALUES ($1, $2, $3, $4, $5, false, $6::numeric, $7::numeric, $8::numeric, $9, $10, $11, $12)`,
+    [
+      slipId,
+      legalEntityId,
+      runId,
+      input.person.id,
+      input.contract.id,
+      totals.gross.toString(),
+      totals.deductions.toString(),
+      totals.net.toString(),
+      traceId,
+      rosterHalt ? 'halted' : 'computed',
+      rosterHalt ? 'roster_exceeds_nominal' : null,
+      input.periodRef,
+    ],
+  )
+
+  for (const line of evaluated.lines) {
+    await tx.query(
+      `INSERT INTO payslip_line
+         (id, legal_entity_id, payslip_id, line_type, hour_class, quantity_seconds, quantity,
+          unit_rate, exact_amount, amount, rule_id, rule_set_id, rule_set_version, trace_id, sequence, payable)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9::numeric, $10::numeric,
+               $11, $12, $13, $14, $15, true)`,
+      [
+        ulid(),
+        legalEntityId,
+        slipId,
+        line.lineType,
+        line.hourClass,
+        line.quantitySeconds,
+        line.quantity,
+        line.unitRate,
+        line.exactAmount,
+        line.amount,
+        line.ruleId,
+        input.ruleSnapshotId,
+        input.ruleSetVersion,
+        traceId,
+        line.sequence,
+      ],
+    )
+  }
+
+  if (restRow) {
+    await tx.query(
+      `INSERT INTO rest_entitlement
+         (payslip_id, legal_entity_id, employed_days, calendar_days, roster_seconds, nominal_day_seconds,
+          gap_seconds, proration_kind, completion_ratio, entitled_seconds, min_qualifying_days, weeks,
+          unclamped_gap_seconds)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::numeric, $10, $11, $12::jsonb, $13)`,
+      [
+        slipId,
+        legalEntityId,
+        restRow.employedDays,
+        restRow.calendarDays,
+        restRow.rosterSeconds,
+        restRow.nominalDaySeconds,
+        restRow.gapSeconds,
+        restRow.prorationKind,
+        restRow.completionRatio,
+        restRow.entitledSeconds,
+        restRow.minQualifyingDays,
+        JSON.stringify(restRow.weeks),
+        restRow.unclampedGapSeconds,
+      ],
+    )
+  }
+
+  if (restFlags.includes('negative_rest_gap')) {
+    await raiseHaltQueue(tx, legalEntityId, input, 'negative_rest_gap', {
+      unclamped_gap_seconds: restRow?.unclampedGapSeconds ?? 0,
+    })
+  }
+  if (rosterHalt) {
+    halts.push({
+      person_id: input.person.id,
+      employment_contract_id: input.contract.id,
+      reason: 'roster_exceeds_nominal',
+      queue_item_id: null,
+    })
+  }
+
+  return {
+    slip: {
+      payslipId: slipId,
+      personId: input.person.id,
+      contractId: input.contract.id,
+      input,
+      net: totals.net.toString(),
+      status: rosterHalt ? 'halted' : 'computed',
+    },
+    halts,
+  }
+}
+
+async function persistHaltedSlip(
+  tx: Tx,
+  runId: string,
+  legalEntityId: string,
+  input: PayrollInputs,
+  reason: string,
+): Promise<PersistedSlip> {
+  const slipId = ulid()
+  await tx.query(
+    `INSERT INTO payslip
+       (id, legal_entity_id, payroll_run_id, person_id, employment_contract_id, is_person_primary,
+        gross, deductions, net, status, halt_reason, period_ref)
+     VALUES ($1, $2, $3, $4, $5, false, 0, 0, 0, 'halted', $6, $7)`,
+    [slipId, legalEntityId, runId, input.person.id, input.contract.id, reason, input.periodRef],
+  )
+  return {
+    payslipId: slipId,
+    personId: input.person.id,
+    contractId: input.contract.id,
+    input,
+    net: '0.0000',
+    status: 'halted',
+  }
+}
+
+async function raiseHaltQueue(
+  tx: Tx,
+  legalEntityId: string,
+  input: PayrollInputs,
+  kind: 'negative_rest_gap' | 'roster_exceeds_nominal' | 'negative_net',
+  evidence: Record<string, unknown>,
+): Promise<string | null> {
+  const subjectRef =
+    kind === 'negative_net'
+      ? { person_id: input.person.id, period: input.periodRef }
+      : { employment_contract_id: input.contract.id, period: input.periodRef }
+  const before = await tx.query<{ id: string }>(
+    `SELECT id FROM review_queue_item WHERE kind = $1 AND subject_key = md5($2::jsonb::text) LIMIT 1`,
+    [kind, JSON.stringify(subjectRef)],
+  )
+  if (before.rows[0]) return before.rows[0].id
+  await raiseQueueItems(
+    tx,
+    [
+      {
+        kind,
+        // The subject_ref keys are the contracts' own `subjectRefKeysFor` set; `kind`
+        // narrows the union, so this cast is the value the writer will read.
+        subjectRef: subjectRef as never,
+        evidence,
+        personId: input.person.id,
+        departmentId: input.contract.departmentId,
+        siteId: input.contract.siteId,
+        period: input.periodRef,
+        legalEntityId,
+      },
+    ],
+    () => ({ dueAfterHours: null, escalatesToRoleId: null, blocksClose: true, queueSlaRuleId: null }),
+  )
+  const after = await tx.query<{ id: string }>(
+    `SELECT id FROM review_queue_item WHERE kind = $1 AND subject_key = md5($2::jsonb::text) ORDER BY detected_at DESC LIMIT 1`,
+    [kind, JSON.stringify(subjectRef)],
+  )
+  return after.rows[0]?.id ?? null
+}
+
+type PendingStep = { lines: EvaluatedLine[]; halt: string | null }
+
+/**
+ * Runs one person-level step, catching ONLY the `owedBy` scaffolding throw.
+ *
+ * // P5-T05 SCAFFOLD — removed when T10/T11 land (their briefs delete this branch).
+ * // T12 deleted its use of this helper: the tax step has a real halt mapping below.
+ */
+async function runPersonStep(
+  task: string,
+  step: () => Promise<EvaluatedLine[]>,
+): Promise<PendingStep> {
+  try {
+    return { lines: await step(), halt: null }
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('is not implemented yet')) {
+      return { lines: [], halt: `pending_task:${task}` }
+    }
+    throw error
+  }
+}
+
+type RunScope = {
+  runId: string
+  legalEntityId: string
+  accountingPeriodId: string | null
+  payCycleId: string | null
+}
+
+async function runPersonLevelPass(
+  tx: Tx,
+  scope: RunScope,
+  slips: PersistedSlip[],
+  ctx: WriteContext,
+): Promise<RunHalt[]> {
+  const { runId, legalEntityId } = scope
+  const halts: RunHalt[] = []
+  const byPerson = new Map<string, PersistedSlip[]>()
+  // A halted slip keeps its own reason and carries no lines: the person-level pass runs
+  // over the COMPUTED slips only, so a tax or SS step never overwrites `no_rule` or
+  // `denominator_inversion` with its own halt.
+  for (const slip of slips.filter((candidate) => candidate.status === 'computed')) {
+    const list = byPerson.get(slip.personId) ?? []
+    list.push(slip)
+    byPerson.set(slip.personId, list)
+  }
+
+  for (const [personId, personSlips] of byPerson) {
+    // PD-391: the person-level lines post to the PRIMARY contract's slip. When that
+    // contract's period is not in this run there is no slip to post to here — the
+    // services reserve (INV-20) and the primary's own run posts. The anchor for the
+    // pass's parameters and INV-12 is then this run's first slip of the person.
+    const primary = await choosePrimarySlip(tx, personSlips)
+    const anchor = primary ?? personSlips[0]!
+    if (primary) {
+      await tx.query(`UPDATE payslip SET is_person_primary = true WHERE id = $1`, [primary.payslipId])
+    }
+
+    const resolved: Record<string, Record<string, unknown> | null> = {}
+    const resolvedRuleIds: Record<string, string | null> = {}
+    for (const [kind, rule] of Object.entries(anchor.input.resolved)) {
+      resolved[kind] = rule?.parameters ?? null
+      resolvedRuleIds[kind] = rule?.ruleId ?? null
+    }
+    const taxableBase = await taxableBaseOf(tx, scope, personId, anchor.input, personSlips)
+    const passInput: PersonLevelPassInput = {
+      personId,
+      yearMonth: anchor.input.periodRef,
+      payrollRunId: runId,
+      slips: personSlips.map((slip) => ({
+        payslipId: slip.payslipId,
+        employmentContractId: slip.contractId,
+        accountingPeriodId: null,
+        payCycleId: null,
+        netSoFar: slip.net,
+        isPersonPrimary: primary !== null && slip.payslipId === primary.payslipId,
+      })),
+      primaryPayslipId: primary?.payslipId ?? null,
+      resolved,
+      resolvedRuleIds,
+      taxableBase: taxableBase.toString(),
+    }
+
+    const ssEnabled = anchor.input.resolved.ss_policy?.parameters['enabled'] !== false
+    const taxEnabled = anchor.input.resolved.income_tax?.parameters['applies'] !== false
+    const advanceDue = anchor.input.advanceInstalments.length > 0
+
+    let appended = false
+
+    if (ssEnabled) {
+      const result = await runPersonStep('P5-T10', async () =>
+        (await createSsAssessmentService().assess(passInput, ctx)).lines,
+      )
+      if (result.halt !== null) {
+        halts.push({ person_id: personId, reason: result.halt })
+      } else if (result.lines.length > 0) {
+        await appendLines(tx, legalEntityId, anchor.input, requirePrimary(primary, 'ss'), result.lines, runId)
+        appended = true
+      }
+    }
+
+    // T12 — the tax step no longer hides behind the scaffold. An empty bracket set is a
+    // HALT (spec §2.10, DD-5): the person's slips stay halted `tax_brackets_empty` and one
+    // `tax_brackets_missing` queue item is raised; nothing is paid untaxed by default.
+    if (taxEnabled) {
+      try {
+        const taxLines = await createIncomeTaxCalculator().compute(passInput, ctx)
+        if (taxLines.length > 0) {
+          await appendLines(tx, legalEntityId, anchor.input, requirePrimary(primary, 'income_tax'), taxLines, runId)
+          appended = true
+        }
+      } catch (error) {
+        if (!(error instanceof TaxBracketsMissing)) throw error
+        const queueItemId = await raiseTaxBracketsMissing(tx, legalEntityId, anchor.input, passInput)
+        halts.push({ person_id: personId, reason: 'tax_brackets_empty', queue_item_id: queueItemId })
+        await tx.query(
+          `UPDATE payslip SET status = 'halted', halt_reason = 'tax_brackets_empty'
+            WHERE id = ANY($1::text[])`,
+          [personSlips.map((slip) => slip.payslipId)],
+        )
+      }
+    }
+
+    if (advanceDue) {
+      const result = await runPersonStep('P5-T11', async () =>
+        createAdvanceService().repaymentLines(passInput, ctx),
+      )
+      if (result.halt !== null) {
+        halts.push({ person_id: personId, reason: result.halt })
+      } else if (result.lines.length > 0) {
+        await appendLines(tx, legalEntityId, anchor.input, requirePrimary(primary, 'advances'), result.lines, runId)
+        appended = true
+      }
+    }
+
+    if (appended && primary) {
+      const totals = await recomputeSlipTotals(tx, primary.payslipId)
+      primary.net = totals.net
+      await tx.query(
+        `UPDATE payslip SET gross = $2::numeric, deductions = $3::numeric, net = $4::numeric WHERE id = $1`,
+        [primary.payslipId, totals.gross, totals.deductions, totals.net],
+      )
+    }
+
+    // INV-12: the PERSON's summed net across sibling slips, never one slip.
+    let summed = Money.zero(4)
+    for (const slip of personSlips) {
+      const { rows } = await tx.query<{ net: string }>(`SELECT net::text AS net FROM payslip WHERE id = $1`, [
+        slip.payslipId,
+      ])
+      summed = summed.add(moneyOf(rows[0]?.net ?? '0'))
+    }
+    if (summed.cmp(Money.zero(4)) < 0) {
+      const queueItemId = await raiseNegativeNet(tx, legalEntityId, anchor.input, summed.toString())
+      halts.push({ person_id: personId, reason: 'negative_net', queue_item_id: queueItemId })
+      await tx.query(
+        `UPDATE payslip SET status = 'halted', halt_reason = 'negative_net' WHERE id = ANY($1::text[])`,
+        [personSlips.map((slip) => slip.payslipId)],
+      )
+    }
+  }
+  return halts
+}
+
+/**
+ * PD-391: the primary slip of the person in THIS run, or null when the primary contract's
+ * period is not in it. Declared (`person.primary_contract_id`) wins; otherwise the
+ * person's earliest contract live in the month — over ALL the person's contracts, not
+ * this run's, so two departments agree on which one carries the person-level lines.
+ */
+async function choosePrimarySlip(tx: Tx, slips: readonly PersistedSlip[]): Promise<PersistedSlip | null> {
+  const first = slips[0]!
+  const declared = first.input.person.primaryContractId
+  if (declared) return slips.find((slip) => slip.contractId === declared) ?? null
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT id FROM employment_contract
+      WHERE person_id = $1 AND effective_from <= $3::date
+        AND (effective_to IS NULL OR effective_to >= $2::date)
+      ORDER BY effective_from, id LIMIT 1`,
+    [first.personId, first.input.periodStart, first.input.periodEnd],
+  )
+  const earliest = rows[0]?.id
+  return earliest ? (slips.find((slip) => slip.contractId === earliest) ?? null) : null
+}
+
+/** A person-level service returned lines while the primary slip is not in this run: a defect, never a silent drop. */
+function requirePrimary(primary: PersistedSlip | null, step: string): string {
+  if (!primary) {
+    throw new Error(`payroll run: the ${step} step returned lines but the primary slip is not in this run (PD-391)`)
+  }
+  return primary.payslipId
+}
+
+/**
+ * Appends person-level lines to the primary slip. PD-390: the lines' own trace steps are
+ * recorded on ONE person-level trace per slip and step (the contract trace is the
+ * pricer's; this one answers «why this deduction»). PD-388: a line the INV-20 ledger
+ * tracks turns this run's `reserved` row into `posted`, naming the line it minted.
+ */
+async function appendLines(
+  tx: Tx,
+  legalEntityId: string,
+  input: PayrollInputs,
+  payslipId: string,
+  lines: readonly EvaluatedLine[],
+  runId: string,
+): Promise<void> {
+  const { rows } = await tx.query<{ max: number | null }>(
+    `SELECT MAX(sequence) AS max FROM payslip_line WHERE payslip_id = $1`,
+    [payslipId],
+  )
+  let sequence = (rows[0]?.max ?? 0) + 1
+  const steps = lines.flatMap((line) => line.trace ?? [])
+  const traceId = await createTraceStore().record({
+    subject: {
+      entity: 'payslip',
+      person_id: input.person.id,
+      period_ref: input.periodRef,
+      line_types: lines.map((line) => line.lineType),
+    },
+    producedValue: {
+      person_level: true,
+      run_id: runId,
+      lines: lines.map((line) => ({ line_type: line.lineType, exact_amount: line.exactAmount })),
+    },
+    steps,
+    ruleSetId: input.ruleSnapshotId,
+    ruleSetVersion: input.ruleSetVersion,
+  })
+  for (const line of lines) {
+    const built = toPayslipLine({ ...line, sequence })
+    const lineId = ulid()
+    await tx.query(
+      `INSERT INTO payslip_line
+         (id, legal_entity_id, payslip_id, line_type, hour_class, quantity_seconds, quantity,
+          unit_rate, exact_amount, amount, rule_id, rule_set_id, rule_set_version, trace_id, sequence, payable)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9::numeric, $10::numeric,
+               $11, $12, $13, $14, $15, true)`,
+      [
+        lineId,
+        legalEntityId,
+        payslipId,
+        built.lineType,
+        built.hourClass,
+        built.quantitySeconds,
+        built.quantity,
+        built.unitRate,
+        built.exactAmount,
+        built.amount,
+        built.ruleId,
+        input.ruleSnapshotId,
+        input.ruleSetVersion,
+        traceId,
+        sequence,
+      ],
+    )
+    if (LEDGER_LINE_TYPES.has(built.lineType)) {
+      await tx.query(
+        `UPDATE person_month_deduction
+            SET status = 'posted', posted_at = now(), payslip_line_id = $4
+          WHERE person_id = $1 AND year_month = $2 AND line_type = $3 AND payroll_run_id = $5`,
+        [input.person.id, input.periodRef, built.lineType, lineId, runId],
+      )
+    }
+    sequence += 1
+  }
+}
+
+/**
+ * PD-389: the taxable base — Σ `payslip_line.amount` of the lines whose type the
+ * `taxable_base_definition` governing the period's end includes (spec §1.6's default
+ * when no row governs), over the person's slips in THIS run plus, for every OTHER
+ * period or cycle the person has a slip in this month, the slip of its latest completed
+ * run. A later version of the primary's period therefore re-prices the tax on the whole
+ * month once the sibling departments have run; before that, the base is what the month
+ * has shown so far, and the trace says which lines it summed.
+ */
+async function taxableBaseOf(
+  tx: Tx,
+  scope: RunScope,
+  personId: string,
+  input: PayrollInputs,
+  personSlips: readonly PersistedSlip[],
+): Promise<Money> {
+  const { rows: definitions } = await tx.query<{ line_types_included: string[] }>(
+    `SELECT line_types_included FROM taxable_base_definition
+      WHERE legal_entity_id = $1 AND valid_from <= $2::date AND (valid_to IS NULL OR valid_to > $2::date)
+      ORDER BY valid_from DESC LIMIT 1`,
+    [scope.legalEntityId, input.periodEnd],
+  )
+  const included = definitions[0]?.line_types_included ?? DEFAULT_TAXABLE_LINE_TYPES
+  const { rows: siblings } = await tx.query<{ id: string }>(
+    `SELECT DISTINCT ON (r.accounting_period_id, r.pay_cycle_id) p.id
+       FROM payslip p
+       JOIN payroll_run r ON r.id = p.payroll_run_id
+      WHERE p.person_id = $1 AND p.period_ref = $2 AND r.id <> $3
+        AND r.status IN ('completed', 'frozen')
+        AND (r.accounting_period_id IS DISTINCT FROM $4 OR r.pay_cycle_id IS DISTINCT FROM $5)
+      ORDER BY r.accounting_period_id, r.pay_cycle_id, r.started_at DESC`,
+    [personId, input.periodRef, scope.runId, scope.accountingPeriodId, scope.payCycleId],
+  )
+  const slipIds = [...personSlips.map((slip) => slip.payslipId), ...siblings.map((row) => row.id)]
+  const { rows } = await tx.query<{ amount: string }>(
+    `SELECT amount::text AS amount FROM payslip_line
+      WHERE payslip_id = ANY($1::text[]) AND line_type = ANY($2::text[]) AND payable = true`,
+    [slipIds, included],
+  )
+  return Money.sum(
+    rows.map((row) => moneyOf(row.amount)),
+    4,
+  )
+}
+
+async function recomputeSlipTotals(
+  tx: Tx,
+  payslipId: string,
+): Promise<{ gross: string; deductions: string; net: string }> {
+  const { rows } = await tx.query<{ line_type: string; amount: string }>(
+    `SELECT line_type, amount::text AS amount FROM payslip_line WHERE payslip_id = $1 ORDER BY sequence`,
+    [payslipId],
+  )
+  const earnings: Money[] = []
+  const deductions: Money[] = []
+  for (const row of rows) {
+    if (DISPLAY_LINE_TYPES.has(row.line_type)) continue
+    if (DEDUCTION_LINE_TYPES.has(row.line_type)) deductions.push(moneyOf(row.amount))
+    else earnings.push(moneyOf(row.amount))
+  }
+  const gross = Money.sum(earnings, 4)
+  const deductionTotal = Money.sum(deductions, 4)
+  return {
+    gross: gross.toString(),
+    deductions: deductionTotal.toString(),
+    net: gross.sub(deductionTotal).toString(),
+  }
+}
+
+async function raiseNegativeNet(
+  tx: Tx,
+  legalEntityId: string,
+  input: PayrollInputs,
+  summedNet: string,
+): Promise<string | null> {
+  const subjectRef = { person_id: input.person.id, period: input.periodRef }
+  await raiseQueueItems(
+    tx,
+    [
+      {
+        kind: 'negative_net',
+        subjectRef: subjectRef as never,
+        evidence: {
+          summed_net: summedNet,
+          options: ['carry_forward', 'employer_absorbs', 'documented_suspension'],
+        },
+        personId: input.person.id,
+        period: input.periodRef,
+        legalEntityId,
+      },
+    ],
+    () => ({ dueAfterHours: null, escalatesToRoleId: null, blocksClose: true, queueSlaRuleId: null }),
+  )
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT id FROM review_queue_item WHERE kind = 'negative_net' AND subject_key = md5($1::jsonb::text)
+      ORDER BY detected_at DESC LIMIT 1`,
+    [JSON.stringify(subjectRef)],
+  )
+  return rows[0]?.id ?? null
+}
+
+/**
+ * The `tax_brackets_missing` queue item (spec §2.10, DD-5). The subject is
+ * `(legal_entity_id, period)` — `contracts/src/attendance/queue.ts:165` — so ONE open
+ * item per entity-month is raised however many people the missing set halts.
+ */
+async function raiseTaxBracketsMissing(
+  tx: Tx,
+  legalEntityId: string,
+  input: PayrollInputs,
+  pass: PersonLevelPassInput,
+): Promise<string | null> {
+  const subjectRef = { legal_entity_id: legalEntityId, period: pass.yearMonth }
+  const before = await tx.query<{ id: string }>(
+    `SELECT id FROM review_queue_item
+      WHERE kind = 'tax_brackets_missing' AND subject_key = md5($1::jsonb::text) LIMIT 1`,
+    [JSON.stringify(subjectRef)],
+  )
+  if (before.rows[0]) return before.rows[0].id
+  await raiseQueueItems(
+    tx,
+    [
+      {
+        kind: 'tax_brackets_missing',
+        subjectRef: subjectRef as never,
+        evidence: {
+          person_id: input.person.id,
+          period: pass.yearMonth,
+          reason: 'no income_tax_bracket rows are valid for the period',
+        },
+        personId: input.person.id,
+        period: pass.yearMonth,
+        legalEntityId,
+      },
+    ],
+    () => ({ dueAfterHours: null, escalatesToRoleId: null, blocksClose: true, queueSlaRuleId: null }),
+  )
+  const after = await tx.query<{ id: string }>(
+    `SELECT id FROM review_queue_item
+      WHERE kind = 'tax_brackets_missing' AND subject_key = md5($1::jsonb::text)
+      ORDER BY detected_at DESC LIMIT 1`,
+    [JSON.stringify(subjectRef)],
+  )
+  return after.rows[0]?.id ?? null
+}
+
+/** `computeRun` — the worker body (PD-376: the route calls the same function). */
+export async function computeRun(
+  runId: string,
+  ctx: WriteContext & { legalEntityId?: string },
+  prefetched?: PayrollInputs[],
+): Promise<void> {
+  await withTransaction(async (tx) => {
+    const run = await tx.query<{
+      legal_entity_id: string
+      status: string
+      rule_snapshot_id: string
+      rule_set_version: number
+      accounting_period_id: string | null
+      pay_cycle_id: string | null
+    }>(
+      `SELECT legal_entity_id, status, rule_snapshot_id, rule_set_version, accounting_period_id, pay_cycle_id
+         FROM payroll_run WHERE id = $1 FOR UPDATE`,
+      [runId],
+    )
+    const row = run.rows[0]
+    if (!row) throw new Error(`computeRun: no payroll_run ${runId}`)
+    // P5-T05 computes inline at start (PD-376) AND the queue worker calls the SAME
+    // function: a job that arrives for a run already completed/halted/frozen is a
+    // stale replay, not a second compute — otherwise every slip hits
+    // `payslip_run_contract_unique`. Re-running a failed/halted run INSERTs a NEW row
+    // (runbook 1), so the old row is never recomputed in place.
+    if (row.status === 'completed' || row.status === 'halted' || row.status === 'frozen') return
+    const legalEntityId = row.legal_entity_id
+    await ensureActor(tx, ctx.actorId, ctx.realm)
+    await tx.query(`UPDATE payroll_run SET status = 'running' WHERE id = $1`, [runId])
+
+    const inputs = prefetched ?? (await readPayrollInputs(runId, ctx))
+    await tx.query(`UPDATE payroll_run SET progress_total = $2, progress_done = 0 WHERE id = $1`, [
+      runId,
+      inputs.length,
+    ])
+
+    const halts: RunHalt[] = []
+    const slips: PersistedSlip[] = []
+
+    let done = 0
+    for (let index = 0; index < inputs.length; index += BATCH_SIZE) {
+      const batch = inputs.slice(index, index + BATCH_SIZE)
+      for (const input of batch) {
+        const result = await evaluateAndPersist(tx, runId, legalEntityId, input, ctx)
+        slips.push(result.slip)
+        halts.push(...result.halts)
+        done += 1
+      }
+      await tx.query(`UPDATE payroll_run SET progress_done = $2 WHERE id = $1`, [runId, done])
+      publishEvent({
+        kind: 'payroll_run_progress',
+        run_id: runId,
+        done,
+        total: inputs.length,
+        status: 'running',
+      })
+    }
+
+    halts.push(
+      ...(await runPersonLevelPass(
+        tx,
+        { runId, legalEntityId, accountingPeriodId: row.accounting_period_id, payCycleId: row.pay_cycle_id },
+        slips,
+        ctx,
+      )),
+    )
+
+    const realHalts = halts.filter((halt) => REAL_HALT_REASONS.has(halt.reason))
+    const status = realHalts.length > 0 ? 'halted' : 'completed'
+
+    await tx.query(
+      `UPDATE payroll_run
+          SET status = $2, halt_reasons = $3::jsonb, progress_done = $4, computed_at = now(), finished_at = now()
+        WHERE id = $1`,
+      [runId, status, JSON.stringify(halts), inputs.length],
+    )
+    publishEvent({
+      kind: 'payroll_run_progress',
+      run_id: runId,
+      done: inputs.length,
+      total: inputs.length,
+      status,
+    })
+  })
+}
+
+/** Exposed for the job handler: the app pool for a failure mark, outside the run's tx. */
+export async function markRunFailed(runId: string): Promise<void> {
+  await appPool().query(
+    `UPDATE payroll_run SET status = 'failed', finished_at = now() WHERE id = $1 AND status <> 'frozen'`,
+    [runId],
+  )
+}

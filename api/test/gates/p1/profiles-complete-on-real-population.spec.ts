@@ -171,9 +171,12 @@ describe('phase-1 gate · the shipped configuration over the real population', (
 
   it('leaves every cohort inside the reach of the active system set', async () => {
     // The floor. `db/seed/system-rule-set.ts` targets `{legal_entity eq 'TAJWAL'}` at
-    // scope 0 for all 24 kinds, and `seed-idempotent.spec.ts` pins that every rule in it is
-    // system-scope. So a cohort the system targeting does not match is a cohort with no
-    // rule of ANY kind — twenty-four gaps, for one person, from one projection mistake.
+    // scope 0 and priority 0 for every kind, and `seed-idempotent.spec.ts` pins that every
+    // rule in it is system-scope. So a cohort the floor's targeting does not match is a
+    // cohort with no rule of ANY kind — one gap per kind, for one person, from one
+    // projection mistake. PD-384's priority-1 pay_model rules sit ABOVE the floor and
+    // target one attendance type each; they are meant to miss the other cohorts, so only
+    // priority 0 is asserted here.
     //
     // Asserted separately from the zero-error tests below because it is the single most
     // likely way for them to fail and the one whose cause is least visible in a report of
@@ -183,7 +186,7 @@ describe('phase-1 gate · the shipped configuration over the real population', (
     const compiler = createTargetingCompiler()
     const { rows } = await ownerPool().query<{ targeting: Targeting }>(
       `SELECT DISTINCT targeting FROM rule
-         WHERE rule_set_id = $1 AND archived_at IS NULL`,
+         WHERE rule_set_id = $1 AND archived_at IS NULL AND priority = 0`,
       [await ruleSetIdOf(null)],
     )
     expect(rows.length, 'the active system set has rules').toBeGreaterThan(0)

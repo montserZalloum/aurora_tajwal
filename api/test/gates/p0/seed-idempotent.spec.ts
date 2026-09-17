@@ -316,11 +316,37 @@ describe('phase-0 gate · what the seed loads (spec §6)', () => {
     expect(rows[0]?.completeness_report_id).not.toBeNull()
 
     const setId = rows[0]?.id ?? ''
-    const { rows: kinds } = await ownerPool().query<{ kind: string; scope_level: number }>(
-      'SELECT kind, scope_level FROM rule WHERE rule_set_id = $1 AND archived_at IS NULL',
+    const { rows: kinds } = await ownerPool().query<{
+      kind: string
+      scope_level: number
+      priority: number
+      targeting: { all?: ReadonlyArray<{ attr: string; op: string; value: unknown }> }
+    }>(
+      'SELECT kind, scope_level, priority, targeting FROM rule WHERE rule_set_id = $1 AND archived_at IS NULL',
       [setId],
     )
-    expect(kinds.map((row) => row.kind).toSorted()).toEqual(RULE_KINDS.toSorted())
+    // One priority-0 floor per kind …
+    expect(
+      kinds
+        .filter((row) => row.priority === 0)
+        .map((row) => row.kind)
+        .toSorted(),
+    ).toEqual(RULE_KINDS.toSorted())
+    // … plus PD-384's three priority-1 pay_model rules, one per non-monthly attendance type
+    // (the pay model is the resolved rule's template code, never a mapping inside the run).
+    const cohorts = kinds
+      .filter((row) => row.priority !== 0)
+      .map((row) => ({
+        kind: row.kind,
+        priority: row.priority,
+        attendance_type: row.targeting.all?.find((clause) => clause.attr === 'attendance_type')?.value,
+      }))
+      .toSorted((a, b) => String(a.attendance_type).localeCompare(String(b.attendance_type)))
+    expect(cohorts, 'PD-384').toEqual(
+      ['شفتات', 'مقطوع', 'يوميات']
+        .toSorted((a, b) => a.localeCompare(b))
+        .map((attendance_type) => ({ kind: 'pay_model', priority: 1, attendance_type })),
+    )
     expect(
       kinds.filter((row) => row.scope_level !== 0),
       'v1 is the floor everything else inherits from, so every rule in it is system-scope',

@@ -9,7 +9,7 @@ import {
   target,
 } from '../../fixtures/p0/index.js'
 import { seedOrgFixture } from '../../fixtures/p1/index.js'
-import { P5_PERIOD_MAY, seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
+import { P5_PERIOD_MAY, seedAccountingPeriodFixture, seedPayrollMonthFixture } from '../../fixtures/p5/index.js'
 import {
   createTestApp,
   seedSecondLegalEntity,
@@ -42,7 +42,6 @@ import {
  *   route, so no second probe is added.
  */
 
-const SITE = 'SITE-P5-REENTRANT'
 
 describe('p5 gate · a failed run is retained and a re-run inserts a new row', () => {
   let app: TestApp
@@ -61,6 +60,23 @@ describe('p5 gate · a failed run is retained and a re-run inserts a new row', (
   it('a tie halts the first run; the re-run inserts sequence+1 with resumed_from_run_id, and the failed row never moves (RED: route unregistered)', async () => {
     // The tie: two site-scope pay_model rules, priority 0, both matching — the exact
     // shape `gates/p0/tie-halts.spec.ts:76-178` proves the resolver refuses.
+    //
+    // A tie is PER SUBJECT (PD-377): the run resolves the rules for each live contract, so
+    // the period must hold one — an empty period resolves nothing and would complete. The
+    // orchestrator's P5-T05 review removed a run-side «empty-period preflight» that had made
+    // this spec pass without a contract; the contract is the subject, seeded here at the
+    // org's own site so the two site-scoped rules both match it. `classify: false` — a tie
+    // halts before any bucket is read.
+    const org = await seedOrgFixture()
+    await seedPayrollMonthFixture({
+      org,
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      classify: false,
+    })
+    const SITE = org.siteId
     const templates = await seedTemplates()
     const payModel = templates.get('pay_model')!
     const { id: setId } = await seedDraftRuleSet({
@@ -89,7 +105,6 @@ describe('p5 gate · a failed run is retained and a re-run inserts a new row', (
     })
     await activateSeededRuleSet(setId, { effectiveFrom: '2026-01-01' })
 
-    const org = await seedOrgFixture()
     const period = await seedAccountingPeriodFixture({
       departmentId: org.openDepartmentId,
       yearMonth: P5_PERIOD_MAY,

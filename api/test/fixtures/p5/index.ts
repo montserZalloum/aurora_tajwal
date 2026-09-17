@@ -153,8 +153,9 @@ export async function seedPayrollRuleLayer(
   if (!ruleSetId) throw new Error('seedPayrollRuleLayer: no active system rule set after the rule layer')
 
   if (!options.parameters) {
+    // PD-384: `ruleIds[kind]` is the GENERIC rule of each kind (lowest priority wins).
     const { rows } = await ownerPool().query<{ kind: RuleKind; id: string }>(
-      `SELECT kind, id FROM rule WHERE rule_set_id = $1`,
+      `SELECT kind, id FROM rule WHERE rule_set_id = $1 ORDER BY priority DESC`,
       [ruleSetId],
     )
     const ruleIds = {} as Record<RuleKind, string>
@@ -178,7 +179,17 @@ export async function seedPayrollRuleLayer(
        JOIN rule_set s ON s.id = r.rule_set_id
       WHERE s.kind = 'system' AND s.status = 'active'`,
   )
-  const byKind = new Map(base.map((row) => [row.kind, row]))
+  // PD-384: the system set carries FOUR pay_model rules — the generic `monthly` floor at
+  // priority 0 and three priority-1 rules keyed on attendance_type. The per-kind rule the
+  // caller's parameters land on is the GENERIC one (priority 0, the lowest); the others are
+  // carried into v2 unchanged, appended after the per-kind rules so `ruleIds[kind]` keeps
+  // its RULE_KINDS index.
+  const byKind = new Map<RuleKind, (typeof base)[number]>()
+  for (const row of base) {
+    const held = byKind.get(row.kind)
+    if (!held || row.priority < held.priority) byKind.set(row.kind, row)
+  }
+  const carried = base.filter((row) => byKind.get(row.kind) !== row)
 
   const rules: RuleSpec[] = RULE_KINDS.map((kind) => {
     const incumbent = byKind.get(kind)
@@ -194,6 +205,16 @@ export async function seedPayrollRuleLayer(
       parameters: { ...incumbent.parameters, ...options.parameters?.[kind] },
     }
   })
+  for (const row of carried) {
+    rules.push({
+      kind: row.kind,
+      targeting: row.targeting as RuleSpec['targeting'],
+      priority: row.priority,
+      scopeLevel: row.scope_level as RuleSpec['scopeLevel'],
+      templateId: row.template_id,
+      parameters: row.parameters,
+    })
+  }
 
   const draft = await supersedeActiveSystemRuleSetFixture(rules, { effectiveFrom })
   const ruleIds = {} as Record<RuleKind, string>

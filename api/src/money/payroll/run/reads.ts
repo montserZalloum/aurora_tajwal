@@ -1,0 +1,158 @@
+import { Dec, Money } from '@tajwal/contracts'
+import type {
+  AssembledPayslipResponse,
+  PayslipLineWire,
+  PayslipResponse,
+  PayslipRow,
+  PayslipTraceResponse,
+} from '@tajwal/contracts'
+import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
+import { appPool } from '../../../platform/db/pool.js'
+import { createTraceStore } from '../../../kernel/rules/index.js'
+
+/**
+ * P5-T05 — the payslip reads (spec §4): `GET /payslips/{id}`, `GET /payslips/{id}/trace`
+ * and `GET /persons/{id}/payslip?period=`. Every read is `scoped()` by legal entity; a
+ * foreign entity's id is a 404 in the envelope, never a 403.
+ */
+
+const PERSON_LEVEL_LINE_TYPES = new Set([
+  'ss_employee',
+  'ss_employer_display',
+  'income_tax',
+  'advance_repayment',
+  'eos_accrual',
+])
+
+function mapLine(row: Record<string, unknown>): PayslipLineWire {
+  const hourClass = (row['hour_class'] as string | null) ?? null
+  const quantitySeconds = row['quantity_seconds'] === null ? null : Number(row['quantity_seconds'])
+  const quantity = (row['quantity'] as string | null) ?? null
+  const twin = hourClass !== null && quantitySeconds !== null
+    ? { seconds: quantitySeconds, hours: new Dec(quantitySeconds).div(3600).toString() }
+    : quantity !== null
+      ? { quantity }
+      : null
+  return {
+    id: String(row['id']),
+    legal_entity_id: String(row['legal_entity_id']),
+    payslip_id: String(row['payslip_id']),
+    line_type: row['line_type'] as PayslipLineWire['line_type'],
+    hour_class: hourClass as PayslipLineWire['hour_class'],
+    quantity_seconds: quantitySeconds,
+    quantity,
+    unit_rate: (row['unit_rate'] as string | null) ?? null,
+    exact_amount: String(row['exact_amount']),
+    amount: String(row['amount']),
+    rule_id: (row['rule_id'] as string | null) ?? null,
+    rule_set_id: (row['rule_set_id'] as string | null) ?? null,
+    rule_set_version: row['rule_set_version'] === null ? null : Number(row['rule_set_version']),
+    trace_id: (row['trace_id'] as string | null) ?? null,
+    is_override: Boolean(row['is_override']),
+    override_id: (row['override_id'] as string | null) ?? null,
+    override_reason_code_id: (row['override_reason_code_id'] as string | null) ?? null,
+    override_actor_id: (row['override_actor_id'] as string | null) ?? null,
+    settlement_category_id: (row['settlement_category_id'] as string | null) ?? null,
+    transfer_id: (row['transfer_id'] as string | null) ?? null,
+    attendance_record_id: (row['attendance_record_id'] as string | null) ?? null,
+    payable: Boolean(row['payable']),
+    source_status: (row['source_status'] as 'transferred' | null) ?? null,
+    sequence: Number(row['sequence']),
+    quantity_twin: twin,
+  }
+}
+
+function mapSlip(row: Record<string, unknown>): PayslipRow {
+  return {
+    id: String(row['id']),
+    legal_entity_id: String(row['legal_entity_id']),
+    payroll_run_id: String(row['payroll_run_id']),
+    person_id: String(row['person_id']),
+    employment_contract_id: String(row['employment_contract_id']),
+    is_person_primary: Boolean(row['is_person_primary']),
+    gross: String(row['gross']),
+    deductions: String(row['deductions']),
+    net: String(row['net']),
+    trace_id: (row['trace_id'] as string | null) ?? null,
+    status: row['status'] as PayslipRow['status'],
+    halt_reason: (row['halt_reason'] as PayslipRow['halt_reason']) ?? null,
+    period_ref: String(row['period_ref']),
+  }
+}
+
+async function loadSlipScoped(ctx: ScopeContext, payslipId: string): Promise<Record<string, unknown>> {
+  const query = scoped(
+    { text: `SELECT * FROM payslip WHERE id = $1`, values: [payslipId] },
+    ctx,
+    { legal_entity: 'legal_entity_id' },
+  )
+  const { rows } = await appPool().query(query.text, query.values)
+  const row = rows[0]
+  if (!row) throw new Error(`payslip ${payslipId} does not exist`)
+  return row
+}
+
+async function loadLines(ctx: ScopeContext, payslipId: string): Promise<PayslipLineWire[]> {
+  const query = scoped(
+    { text: `SELECT * FROM payslip_line WHERE payslip_id = $1 ORDER BY sequence`, values: [payslipId] },
+    ctx,
+    { legal_entity: 'legal_entity_id' },
+  )
+  const { rows } = await appPool().query(query.text, query.values)
+  return rows.map(mapLine)
+}
+
+export function createPayrollSlipReadService() {
+  return {
+    async payslip(ctx: ScopeContext, payslipId: string): Promise<PayslipResponse> {
+      const slip = await loadSlipScoped(ctx, payslipId)
+      const lines = await loadLines(ctx, payslipId)
+      return { payslip: mapSlip(slip), lines }
+    },
+
+    async trace(ctx: ScopeContext, payslipId: string): Promise<PayslipTraceResponse> {
+      await loadSlipScoped(ctx, payslipId)
+      const lines = await loadLines(ctx, payslipId)
+      const store = createTraceStore()
+      const traced: PayslipTraceResponse['lines'] = []
+      for (const line of lines) {
+        const trace = line.trace_id ? await store.get(line.trace_id) : undefined
+        traced.push({ line_id: line.id, trace_id: line.trace_id, steps: trace?.steps ?? [] })
+      }
+      return { payslip_id: payslipId, lines: traced }
+    },
+
+    async assembled(
+      ctx: ScopeContext,
+      personId: string,
+      period: string,
+    ): Promise<AssembledPayslipResponse> {
+      const query = scoped(
+        {
+          text: `SELECT * FROM payslip WHERE person_id = $1 AND period_ref = $2 ORDER BY employment_contract_id`,
+          values: [personId, period],
+        },
+        ctx,
+        { legal_entity: 'legal_entity_id' },
+      )
+      const { rows } = await appPool().query(query.text, query.values)
+      const slips = rows.map(mapSlip)
+      const primary = slips.find((slip) => slip.is_person_primary) ?? null
+      const personLevelLines: PayslipLineWire[] = primary
+        ? (await loadLines(ctx, primary.id)).filter((line) => PERSON_LEVEL_LINE_TYPES.has(line.line_type))
+        : []
+      const summedNet = Money.sum(slips.map((slip) => Money.of(slip.net, 4)), 4).toString()
+      const status = slips.some((slip) => slip.status === 'halted') ? 'halted' : 'computed'
+      return {
+        person_id: personId,
+        period,
+        slips,
+        primary_payslip_id: primary?.id ?? null,
+        person_level_lines: personLevelLines,
+        halves: slips.map((slip) => ({ period_ref: slip.period_ref, payslip_id: slip.id })),
+        summed_net: summedNet,
+        status,
+      }
+    },
+  }
+}

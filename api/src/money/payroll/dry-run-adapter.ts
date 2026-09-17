@@ -16,7 +16,7 @@ import {
   type TargetingSubject,
 } from '@tajwal/contracts'
 import type pg from 'pg'
-import { createTargetingCompiler, type DryRunEvaluator, type RuleRow } from '../../kernel/rules/index.js'
+import { DryRunNotPriceable, createTargetingCompiler, type DryRunEvaluator, type RuleRow } from '../../kernel/rules/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import { currentTx } from '../../platform/db/tx.js'
 import type { WriteContext } from '../../platform/db/repository.js'
@@ -281,6 +281,16 @@ export function createPayrollDryRunEvaluator(): DryRunEvaluator {
       const from = runnerUp
         ? `${scopeRef(winner, subject)} > ${scopeRef(runnerUp, subject)}`
         : scopeRef(winner, subject)
+
+      // PD-385: the cohort form carries a `salary` parameter and nothing else a pay model
+      // reads; every other code prices from the CONTRACT (rate, المطلوب, the participation
+      // rate) and cannot be dry-run per cohort. Skipped by name, never a zero delta.
+      if (winner.templateCode !== 'monthly') {
+        throw new DryRunNotPriceable(
+          `pay_model.${winner.templateCode} (rule ${winner.id}) reads the contract rate — the ` +
+            'cohort form cannot price it; compare payroll runs (GET /payroll/runs/{a}/diff/{b})',
+        )
+      }
 
       const payModelStep: ResolutionTraceStep = {
         kind: 'pay_model',

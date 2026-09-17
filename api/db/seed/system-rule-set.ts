@@ -1,4 +1,4 @@
-import { RULE_KINDS, type RuleKind, type Targeting } from '@tajwal/contracts'
+import { PAY_MODEL_TEMPLATE_SCHEMAS, RULE_KINDS, type RuleKind, type Targeting } from '@tajwal/contracts'
 import { appPool } from '../../src/platform/db/pool.js'
 import { createAuditWriter } from '../../src/kernel/audit/index.js'
 import { withTransaction } from '../../src/platform/db/tx.js'
@@ -15,7 +15,7 @@ import {
 // direction is seed → money (allowed); money → seed is not.
 import { registerPayrollDryRunEvaluator } from '../../src/money/payroll/index.js'
 import { seedId } from './ids.js'
-import { templateId } from './templates.js'
+import { payModelTemplateId, templateId } from './templates.js'
 import { buildRuleParameters } from './rule-parameters.js'
 
 /**
@@ -74,6 +74,21 @@ async function insertDraftIfAbsent(): Promise<void> {
   )
 }
 
+/**
+ * PD-384 (phase 5, P5-T05 review). The pay model is the RESOLVED RULE's template code, never
+ * a mapping from the attendance type inside the run. The generic `monthly` rule (priority 0)
+ * is the floor; three system-scope rules at priority 1 target the other attendance types, so
+ * a شفتات contract resolves `shifts`, a يوميات one `daily_wage` and a مقطوع one `lump_sum`
+ * (spec §2.3's table; phase 4's D7 «type semantics are configuration, not code»). Their
+ * parameters are the codes' schema defaults; a site profile overrides them where the corpus
+ * says so (spec §6.5). `all_or_prorate` and `flat_cycle` are site/cycle rules, not system ones.
+ */
+const PAY_MODEL_BY_ATTENDANCE_TYPE: ReadonlyArray<{ attendanceType: string; code: 'shifts' | 'daily_wage' | 'lump_sum' }> = [
+  { attendanceType: 'شفتات', code: 'shifts' },
+  { attendanceType: 'يوميات', code: 'daily_wage' },
+  { attendanceType: 'مقطوع', code: 'lump_sum' },
+]
+
 async function authorRules(): Promise<void> {
   const ruleSetService = createRuleSetService()
   for (const kind of RULE_KINDS) {
@@ -87,6 +102,23 @@ async function authorRules(): Promise<void> {
       templateId: templateId(kind),
       parameters,
       notes: notes ?? undefined,
+    })
+  }
+  for (const { attendanceType, code } of PAY_MODEL_BY_ATTENDANCE_TYPE) {
+    await ruleSetService.saveRule(SYSTEM_RULE_SET_ID, {
+      id: seedId('rule', `system-v1:pay_model:${code}`),
+      kind: 'pay_model',
+      targeting: {
+        all: [
+          { attr: 'legal_entity', op: 'eq', value: 'TAJWAL' },
+          { attr: 'attendance_type', op: 'eq', value: attendanceType },
+        ],
+      },
+      priority: 1,
+      scopeLevel: 0,
+      templateId: payModelTemplateId(code),
+      parameters: PAY_MODEL_TEMPLATE_SCHEMAS[code].parse({}) as Record<string, unknown>,
+      notes: `PD-384: the ${attendanceType} cohort's pay model (${code}) — schema defaults; a site profile overrides`,
     })
   }
 }

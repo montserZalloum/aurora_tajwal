@@ -1,4 +1,4 @@
-import { Money, NOT_IMPLEMENTED_TEMPLATE, type RuleKind } from '@tajwal/contracts'
+import { Money, NOT_IMPLEMENTED_TEMPLATE, type RuleKind, type TargetingSubject } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { inTransaction } from '../../../platform/db/tx.js'
 import { createRuleSetService } from '../authoring.factories.js'
@@ -41,6 +41,18 @@ type SetRow = { id: string; legal_entity_id: string; version: number; version_ha
 
 type ReportDeps = { evaluator: DryRunEvaluator; cohorts: CohortSource }
 
+/**
+ * Thrown by a `DryRunEvaluator` for a subject the COHORT form cannot price (PD-385): the
+ * winning pay model reads a contract rate the cohort does not carry. The runner records the
+ * subject as skipped with this message; it never becomes a zero delta.
+ */
+export class DryRunNotPriceable extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'DryRunNotPriceable'
+  }
+}
+
 /** The kinds in this set whose template has no evaluator — reported, never zeroed. */
 const SKIPPED_REASON =
   'no evaluator in phase 0 — this kind was NOT computed, and "not computed" is not ' +
@@ -73,12 +85,27 @@ export function createPgDryRunner(deps: ReportDeps): DryRunner {
         const subjects = await deps.cohorts.enumerate(period)
 
         const rows: DryRunRow[] = []
+        // PD-385 (phase 5): a subject the cohort form CANNOT price — its winning pay model
+        // reads the contract's rate (shifts, daily_wage, lump_sum, all_or_prorate,
+        // flat_cycle), and a cohort has no contract — is recorded as SKIPPED with its reason,
+        // never as a zero delta ("not computed" is not "no change", the rule this file opens
+        // with). The payroll diff (`GET /payroll/runs/{a}/diff/{b}`) is the money answer for
+        // those cohorts.
+        const skippedSubjects: Array<{ subject: Partial<TargetingSubject>; reason: string }> = []
         let changed = 0
         for (const subject of subjects) {
-          const after = await deps.evaluator.evaluate(ruleSetId, subject, period)
-          const before = active
-            ? await deps.evaluator.evaluate(active.id, subject, period)
-            : undefined
+          let after: Awaited<ReturnType<DryRunEvaluator['evaluate']>>
+          let before: Awaited<ReturnType<DryRunEvaluator['evaluate']>> | undefined
+          try {
+            after = await deps.evaluator.evaluate(ruleSetId, subject, period)
+            before = active ? await deps.evaluator.evaluate(active.id, subject, period) : undefined
+          } catch (error) {
+            if (error instanceof DryRunNotPriceable) {
+              skippedSubjects.push({ subject, reason: error.message })
+              continue
+            }
+            throw error
+          }
           const beforeAmount = before?.amount ?? Money.zero()
           const delta = after.amount.sub(beforeAmount)
           if (!delta.isZero()) changed += 1
@@ -127,6 +154,8 @@ export function createPgDryRunner(deps: ReportDeps): DryRunner {
           evaluated_subjects: rows.length,
           changed_subjects: changed,
           skipped_kinds: skipped.length,
+          // PD-385: subjects the cohort form could not price, with the reason, by name.
+          skipped_subjects: skippedSubjects,
         }
 
         const id = ulid()

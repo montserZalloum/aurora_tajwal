@@ -329,6 +329,14 @@ export type EvaluatedLine = {
   exactAmount: string
   ruleId: string | null
   sequence: number
+  /**
+   * PD-390: a person-level line's own «why this number» steps (PRD §4.5). The contract
+   * pricer's steps travel on `EvaluatedContract.trace`; a person-level service (SS, tax,
+   * advances) has no contract trace to ride on, so it hands its steps here and the run
+   * records them on the person-level trace it mints for the primary slip. Optional: a
+   * line without steps is recorded with none, never invented.
+   */
+  trace?: ResolutionTraceStep[]
 }
 
 /**
@@ -485,18 +493,51 @@ export interface LeaveRequestService {
 
 /** T08 — leave pay = roster hours × basic hourly × tier pct (BR-10b). */
 export interface LeavePayCalculator {
+  /**
+   * The unit form (`{leaveRequestId, employmentContractId}`) resolves the pay model and
+   * the leave policy through the kernel resolver over the contract's own targeting
+   * subject; the run's form adds `pass` — the values the run already read from its
+   * snapshot (PD-363/PD-377): the priced window, the pay model, the roster per date.
+   */
   compute(
-    input: { leaveRequestId: string; employmentContractId: string },
+    input: { leaveRequestId: string; employmentContractId: string; pass?: LeavePayPassContext },
     ctx: WriteContext,
   ): Promise<EvaluatedLine[]>
+}
+
+/** T08/T05 — what the run hands the leave-pay calculator per contract-period (PD-363). */
+export type LeavePayPassContext = {
+  /** The priced window: leave days outside it belong to another period's slip. */
+  periodStart: string
+  periodEnd: string
+  calendarDays: number
+  payRate: string
+  payRateKind: PayRateKind
+  templateCode: PayModelCode
+  payModelParameters: Record<string, unknown>
+  /** المطلوب over the period, seconds (PH-exclusive). */
+  requiredSeconds: number
+  /** The day's own roster seconds per `yyyy-MM-dd`. */
+  rosterSecondsByDate: Record<string, number>
+  leavePolicy: { ruleId: string | null; parameters: Record<string, unknown> }
 }
 
 /* ─────────────────────────────── T09 · allowances, components, rate changes */
 
 /** T09 — general/personal/purpose allowance proration (§2.8, DD-14). */
 export interface AllowanceCalculator {
+  /**
+   * `resolved` is the run's form (PD-363/PD-377): the `allowance_proration` rule the run
+   * resolved through its snapshot. Without it the unit form resolves against the active
+   * set over the contract's own targeting subject.
+   */
   compute(
-    input: { employmentContractId: string; personId: string; periodRef: string },
+    input: {
+      employmentContractId: string
+      personId: string
+      periodRef: string
+      resolved?: { ruleId: string; parameters: Record<string, unknown> }
+    },
     ctx: WriteContext,
   ): Promise<EvaluatedLine[]>
 }
@@ -551,8 +592,14 @@ export type PersonLevelPassInput = {
   primaryPayslipId: string | null
   /** The resolved rule parameters for this person's primary cohort (merged), by kind. */
   resolved: Record<string, Record<string, unknown> | null>
-  /** The taxable base the run summed over the person's earning lines per taxable_base_definition (decimal string). */
+  /**
+   * PD-389: Σ `payslip_line.amount` over the person's slips for the month whose
+   * `line_type` is in `taxable_base_definition` as of the period's end — this run's slips
+   * plus the sibling periods' latest completed slips (decimal string, 4 dp).
+   */
   taxableBase: string
+  /** PD-389: the resolved rule ids by kind (the parameters above are `resolved[kind]`). */
+  resolvedRuleIds: Record<string, string | null>
 }
 
 /** T10 — what `assess` returns: the row it wrote and the lines to append (empty when reserved). */

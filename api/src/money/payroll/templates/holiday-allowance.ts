@@ -69,6 +69,11 @@ function isAttended(day: ContractDayInput): boolean {
   return day.basicSeconds > 0 || day.actualSeconds > 0
 }
 
+/** An employed pattern work day — a day on which a break could be observed (PD-387). */
+function isRequiredWorkDay(day: ContractDayInput): boolean {
+  return day.employed && day.rosterDayKind === 'work' && (day.patternSeconds ?? 0) > 0
+}
+
 /** A PH day that was worked — its hours are `holiday_work`, never allowance. */
 function isWorkedHoliday(day: ContractDayInput): boolean {
   return day.basicSeconds > 0 || day.actualSeconds > 0
@@ -106,11 +111,20 @@ export function createHolidayAllowanceCalculator(): HolidayAllowanceCalculator {
       const firstHoliday = publicHolidayDates[0]
       const lastHoliday = publicHolidayDates[publicHolidayDates.length - 1]
 
+      // PD-387: continuity is judged on the days the period can SHOW. A pattern with no
+      // employed work day before the block (a hire on its eve) or none after it inside the
+      // period (a Tue–Thu 12 h pattern whose next work day is in June) has no day on which a
+      // break could be observed, so the side without an observable day is vacuously
+      // continuous. Absence of a required day is not evidence of a break; E3/E4 forfeit
+      // because a required day WAS there and went unattended.
       const attendedBefore =
         firstHoliday !== undefined &&
-        input.days.some((day) => day.date < firstHoliday && isAttended(day))
+        (!input.days.some((day) => day.date < firstHoliday && isRequiredWorkDay(day)) ||
+          input.days.some((day) => day.date < firstHoliday && isAttended(day)))
       const attendedAfter =
-        lastHoliday !== undefined && input.days.some((day) => day.date > lastHoliday && isAttended(day))
+        lastHoliday !== undefined &&
+        (!input.days.some((day) => day.date > lastHoliday && isRequiredWorkDay(day)) ||
+          input.days.some((day) => day.date > lastHoliday && isAttended(day)))
       const attendedDaysInWindow = input.days.filter(
         (day) => day.rosterDayKind !== 'public_holiday' && isAttended(day),
       ).length

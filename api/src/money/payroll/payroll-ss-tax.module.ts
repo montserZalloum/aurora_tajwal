@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common'
+import { PayrollTaxEosController } from './payroll-tax-eos.controller.js'
 
 /**
  * P5-T10 / P5-T12 — the social-security, tax and EOS HTTP surface (`money/payroll`).
@@ -17,5 +18,5 @@ import { Module } from '@nestjs/common'
  *
  * Registered EMPTY by the orchestrator before the wave starts (`ORCHESTRATION.md` §2.3).
  */
-@Module({})
+@Module({ controllers: [PayrollTaxEosController] })
 export class PayrollSsTaxModule {}

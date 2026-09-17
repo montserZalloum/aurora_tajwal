@@ -16,6 +16,14 @@ import {
   type RuleSpec,
   type SeededTemplate,
 } from '../fixtures/p0/index.js'
+import {
+  P5_PERIOD_MAY,
+  seedAccountingPeriodFixture,
+  seedPayrollMonthFixture,
+  seedPayrollRuleLayer,
+  seedTaxBracketsFixture,
+} from '../fixtures/p5/index.js'
+import { ownerPool } from '../setup.js'
 
 /**
  * PRD-INV-16 as narrowed in PRD §3.3. `gate.md` §2.1 row 8:
@@ -26,22 +34,26 @@ import {
  *
  * ## §2.5 A — the checks this file answers
  *
- * - **Red for the right reason.** `createPayrollRunService()` throws
- *   `owedBy('PayrollRunService','P5-T05')` — the run-time halt does not exist yet.
- *   The phase-0 completeness half (the `denominator_inversion` error and the
- *   `premium_below_basic` warning with its acknowledgement) is GREEN today and is the
- *   file's anchor; the T05/T06 red is the run.
+ * - **Red for the right reason.** Wave 1 (T05/T06) landed the run and the pricer; the
+ *   run-time halt is `denominator_inversion` (0515) on the slip and in
+ *   `payroll_run.halt_reasons`. The phase-0 completeness half (the
+ *   `denominator_inversion` error and the `premium_below_basic` warning with its
+ *   acknowledgement) is the file's anchor.
  * - **Reaches the writer.** The halt is the RUN's output; the inverted `ot_rule` is
- *   seeded through the real rule fixtures (subject). The acknowledgement is written by
- *   phase 0's own checker (`createCompletenessChecker().acknowledge`).
+ *   seeded through the real rule fixtures (subject) — `seedPayrollRuleLayer` writes it as
+ *   the active system set's parameters, so the run resolves it through its snapshot
+ *   (PD-377). The acknowledgement is written by phase 0's own checker
+ *   (`createCompletenessChecker().acknowledge`).
  * - **Golden not from the SUT.** GAS basic denominator 156, premium 248 (290 ÷ 156 =
  *   1.859 vs 1.5 × 290 ÷ 248 = 1.754): `requirements.md:510` (D1) and `:515` (D6), the
  *   same figures `completeness-denominator.spec.ts:72-83` pins. Flat OT: basic 1.75,
  *   OT flat 1.00 — `requirements.md:510` (D1), `docs/PRD.md:2413` (§8.2 row 10).
  *   INV-16 as narrowed: `docs/PRD.md:1174-1179` (§4.6), `requirements.md:293` (BR-3).
- * - **Negative control is reachable.** The inverted `ot_rule` targets the GAS cohort
- *   only; JPMC and Phosphate inherit the matched-denominator system rule, so a halt
- *   that fires on all three is distinguishable from one that fires on the right one.
+ * - **Negative control is reachable.** In the checker half the inverted `ot_rule` targets
+ *   the GAS cohort only; JPMC and Phosphate inherit the matched-denominator system rule.
+ *   In the run half the flat-OT case (1.00 under 1.75, a WARNING) runs to `completed` on
+ *   the same fixture shape that the inverted case halts, so the halt is INV-16's and not
+ *   the run's disposition toward any ot_rule patch.
  * - **Pins sourced.** `denominator_inversion` / `premium_below_basic`:
  *   `api/src/kernel/rules/index.ts:214-215`; `premium_denominator <= basic_denominator`:
  *   `docs/PRD.md:1174-1175`.
@@ -134,22 +146,76 @@ async function seedSet(rules: RuleSpec[]): Promise<{ setId: string; author: stri
   return { setId, author }
 }
 
-describe('INV-16 · premium denominators may not invert basic', () => {
-  it('halts the run at the affected GAS cohort (RED: P5-T05 owes the run)', async () => {
-    const templates = await seedTemplates()
-    await seedSet([...baseRules(templates), invertedRule(templates)])
+/** One monthly subject under the given active `ot_rule` parameters, run for May 2026. */
+async function runUnderOtRule(otRule: Record<string, unknown>): Promise<{
+  runStatus: string
+  runHalts: Array<{ reason: string; employment_contract_id?: string }>
+  slipStatus: string | null
+  slipHaltReason: string | null
+  contractId: string
+}> {
+  await seedPayrollRuleLayer({ parameters: { ot_rule: otRule } })
+  await seedTaxBracketsFixture()
+  const month = await seedPayrollMonthFixture({
+    period: P5_PERIOD_MAY,
+    attendanceType: 'شهري',
+    payRateKind: 'monthly',
+    payRate: '600.0000',
+    hoursPerDay: 8,
+    restWeekdays: [5],
+  })
+  const period = await seedAccountingPeriodFixture({
+    departmentId: month.department.id,
+    yearMonth: P5_PERIOD_MAY,
+  })
+  const started = await createPayrollRunService().start(
+    { accounting_period_id: period.id, version_kind: 'audit' },
+    CTX,
+  )
+  const { rows: runs } = await ownerPool().query<{ status: string; halt_reasons: unknown }>(
+    `SELECT status, halt_reasons FROM payroll_run WHERE id = $1`,
+    [started.run_id],
+  )
+  const { rows: slips } = await ownerPool().query<{ status: string; halt_reason: string | null }>(
+    `SELECT status, halt_reason FROM payslip WHERE payroll_run_id = $1 AND employment_contract_id = $2`,
+    [started.run_id, month.contract.id],
+  )
+  return {
+    runStatus: runs[0]?.status ?? 'missing',
+    runHalts: Array.isArray(runs[0]?.halt_reasons)
+      ? (runs[0]!.halt_reasons as Array<{ reason: string; employment_contract_id?: string }>)
+      : [],
+    slipStatus: slips[0]?.status ?? null,
+    slipHaltReason: slips[0]?.halt_reason ?? null,
+    contractId: month.contract.id,
+  }
+}
 
-    // RED HERE: `createPayrollRunService()` throws
-    // `PayrollRunService is not implemented yet — P5-T05 owes it`.
-    const runs = createPayrollRunService()
-    const started = await runs.start(
-      { accounting_period_id: 'INV16-PERIOD-GAS', version_kind: 'audit' },
-      CTX,
+describe('INV-16 · premium denominators may not invert basic', () => {
+  it('halts the run at the affected cohort: the slip is halted denominator_inversion, never priced', async () => {
+    // GAS's file: premiums on 248 against a basic denominator of 156 (requirements.md:510,
+    // :515) — as PD-383's ratios, a premium ratio above the basic one.
+    const outcome = await runUnderOtRule({
+      enabled: true,
+      basic_denominator: '156.0000',
+      premium_denominator: '248.0000',
+    })
+    expect(outcome.slipStatus, 'spec §2.4: a premium denominator above the basic one is a halt').toBe('halted')
+    expect(outcome.slipHaltReason, '0515: INV-16 names its own reason').toBe('denominator_inversion')
+    expect(outcome.runStatus).toBe('halted')
+    expect(
+      outcome.runHalts.map((halt) => halt.reason),
+      'payroll_run.halt_reasons carries the same vocabulary',
+    ).toContain('denominator_inversion')
+    const { rows: lines } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM payslip_line l JOIN payslip p ON p.id = l.payslip_id
+        WHERE p.employment_contract_id = $1`,
+      [outcome.contractId],
     )
-    expect(started.run_id).toBeTruthy()
+    expect(lines[0]?.n, 'a halted slip carries no priced line').toBe('0')
   })
 
-  it('runs after the flat-OT warning is acknowledged (RED: P5-T05 owes the run)', async () => {
+  it('the flat-OT warning is acknowledged through phase 0 (green anchor)', async () => {
     const templates = await seedTemplates()
     const { setId, author } = await seedSet([...baseRules(templates), flatOvertimeRule(templates)])
 
@@ -159,14 +225,24 @@ describe('INV-16 · premium denominators may not invert basic', () => {
     const report = await checker.check(setId, PERIOD, author)
     expect(report.warningCount, 'flat 1.00 under basic 1.75 warns, never errors').toBeGreaterThan(0)
     await checker.acknowledge(report.id, report.rows.map((row) => row.code), author)
+    expect(report.rows.some((row) => row.code === 'premium_below_basic')).toBe(true)
+  })
 
-    // RED HERE: the run is still T05's.
-    const runs = createPayrollRunService()
-    const started = await runs.start(
-      { accounting_period_id: 'INV16-PERIOD-JPMC', version_kind: 'audit' },
-      CTX,
-    )
-    expect(started.run_id).toBeTruthy()
+  it('runs after the flat-OT warning is acknowledged: 1.00 under 1.75 completes', async () => {
+    // The run: the same shape the inverted case halts, under the acknowledged flat rule
+    // (the p0 fixture templates and the seed's templates share ids, so the two halves
+    // are two tests).
+    const outcome = await runUnderOtRule({
+      enabled: true,
+      basic_denominator: '1.0000',
+      premium_denominator: '1.0000',
+      basic_hourly: '1.7500',
+      premium_flat_hourly: '1.0000',
+      variant: 'flat_per_hour',
+    })
+    expect(outcome.slipStatus, 'a warning never halts the run (PRD §4.6)').toBe('computed')
+    expect(outcome.slipHaltReason).toBeNull()
+    expect(outcome.runStatus).toBe('completed')
   })
 
   it('reports the GAS inversion as an error against its own cohort (green phase-0 anchor)', async () => {

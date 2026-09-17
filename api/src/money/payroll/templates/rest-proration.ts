@@ -97,16 +97,31 @@ function isWorked(day: ContractDayInput): boolean {
   if (!day.employed) return false
   if (day.approvedLeave?.countsTowardRestWeek === true) return true
   if (day.hasRecord && day.qualifiesAsWorkedDay) return true
-  // A worked Friday stacks: a record on a rest-kind day is work, but never available.
-  if (day.hasRecord && day.rosterDayKind === 'rest' && day.actualSeconds > 0) return true
+  // A worked Friday stacks: a record on a rest-kind day is work, but never available. A
+  // worked PH day is the same shape (PD-386): work in the numerator, never in the denominator.
+  if (
+    day.hasRecord &&
+    (day.rosterDayKind === 'rest' || day.rosterDayKind === 'public_holiday') &&
+    day.actualSeconds > 0
+  ) {
+    return true
+  }
   return false
 }
 
-/** One day's "available" verdict: the employee's OWN pattern work days (spec §2.5). */
+/**
+ * One day's "available" verdict: the employee's OWN pattern WORK days (spec §2.5).
+ *
+ * PD-386: a public-holiday cover day LEAVES the week count (PRD §5.5.3, FR-FRI-8: «pays via
+ * the holiday allowance and leaves the week count»). It is neither worked nor available, so
+ * full attendance around a PH block keeps the ratio at 1 and `basic + rest + holiday` lands
+ * on `N·C` exactly (E9's ten exact hits). Counting it as available-but-unworked would cut the
+ * entitlement by the PH days on every month that has them.
+ */
 function isAvailable(day: ContractDayInput): boolean {
   return (
     day.employed &&
-    (day.rosterDayKind === 'work' || day.rosterDayKind === 'public_holiday') &&
+    day.rosterDayKind === 'work' &&
     day.patternSeconds !== null &&
     day.patternSeconds > 0
   )

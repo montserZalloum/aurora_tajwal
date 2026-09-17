@@ -1,0 +1,517 @@
+import { ulid } from 'ulid'
+import {
+  DOMAIN_ERROR_CODES,
+  Dec,
+  DomainError,
+  NoRuleResolves,
+  type CreateLeaveRequestInput,
+  type DecideLeaveRequestInput,
+  type DecimalValue,
+  type LeaveRequestApproveResponse,
+  type LeaveRequestResponse,
+} from '@tajwal/contracts'
+import { createResolver } from '../../../kernel/rules/index.js'
+import { today } from '../../../platform/time.js'
+import { loadContract } from '../allowances/support.js'
+import { Repository, type WriteContext } from '../../../platform/db/repository.js'
+import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import {
+  addYears,
+  dateRange,
+  daysText,
+  insertBalanceMovement,
+  mapLeaveRequestRow,
+  missingRow,
+  type LeaveRequestDbRow,
+  type LeaveTypeDbRow,
+} from './leave-support.js'
+import type { LeaveRequestService } from '../index.js'
+
+/**
+ * Leave requests and their approval (spec §1.4, §2.7; FR-PAY-15; PD-372).
+ *
+ * APPROVE resolves, per day, the tier of the condition the approver STATES: the ladder
+ * for `condition_kind ?? 'none'`, accumulating over the accrual window (DD-15
+ * `per_contract_year`), capping at the person's balance for EVERY type symmetrically
+ * (`capped_at_balance`), and crediting a direct grant (bereavement) before that cap. A
+ * day beyond the last tier of the stated condition has NO tier — 0 % — which is exactly
+ * the v1.1 fix: a non-hospitalised sick day 20 is not paid at 100 %.
+ *
+ * The decided `tier_applied` is the record the pay calculator reads; the balance movement
+ * is written as one ledger row per event (source 'request' / 'adjustment').
+ */
+
+type Tier = {
+  sequence: number
+  from_day: number
+  to_day: number | null
+  pay_percentage: string
+  condition_kind: string
+  condition_evidence_required: boolean
+}
+
+type AppliedDay = {
+  date: string
+  day_index: number
+  day_counter: number
+  sequence: number | null
+  tier_sequence: number | null
+  pct: string
+  pay_percentage: string
+  condition_kind: string
+  evidence_key: string | null
+  condition_evidence_key: string | null
+}
+
+export type DecideWrite = {
+  status: 'approved' | 'rejected' | 'cancelled'
+  days: string
+  tierApplied: AppliedDay[]
+  cappedAtBalance: boolean
+  countsTowardRestWeek: boolean
+  documentKey: string | null
+}
+
+class LeaveRequestRepository extends Repository<Record<string, unknown>> {
+  protected readonly table = 'leave_request'
+
+  /** The audited write seam, public because the service drives the transaction. */
+  async audited(
+    ctx: WriteContext,
+    apply: (tx: Tx) => Promise<Record<string, unknown>>,
+  ): Promise<Record<string, unknown>> {
+    return await this.writeAudited({ ...ctx }, apply)
+  }
+
+  async create(tx: Tx, id: string, entityId: string | undefined, input: CreateLeaveRequestInput): Promise<LeaveRequestDbRow> {
+    await tx.query(
+      `INSERT INTO leave_request
+         (id, legal_entity_id, person_id, employment_contract_id, leave_type_id, from_date,
+          to_date, days, status, document_key, tier_applied, counts_toward_rest_week)
+       VALUES ($1, COALESCE($2, default_legal_entity_id()), $3, $4, $5, $6::date, $7::date,
+               $8::numeric, 'requested', $9, '[]'::jsonb, NULL)`,
+      [
+        id,
+        entityId ?? null,
+        input.person_id,
+        input.employment_contract_id,
+        input.leave_type_id,
+        input.from_date,
+        input.to_date,
+        input.days,
+        input.document_key,
+      ],
+    )
+    return await readRequestTx(tx, id)
+  }
+
+  /** The one decided UPDATE; `writeAudited` captures the before/after around it. */
+  async decide(
+    ctx: WriteContext,
+    id: string,
+    before: LeaveRequestDbRow,
+    write: DecideWrite,
+    actorId: string,
+  ): Promise<LeaveRequestDbRow> {
+    return (await this.writeAudited(
+      { ...ctx, action: 'update', entityId: id, before: before as unknown as Record<string, unknown> },
+      async (inner) => {
+        await inner.query(
+          `UPDATE leave_request
+              SET status = $2, decided_at = now(), days = $3::numeric, tier_applied = $4::jsonb,
+                  capped_at_balance = $5, counts_toward_rest_week = $6,
+                  document_key = COALESCE($7, document_key),
+                  approved_by = CASE WHEN $2 IN ('approved', 'rejected')
+                                     THEN (SELECT id FROM user_account WHERE id = $8)
+                                     ELSE approved_by END
+            WHERE id = $1`,
+          [
+            id,
+            write.status,
+            write.days,
+            JSON.stringify(write.tierApplied),
+            write.cappedAtBalance,
+            write.countsTowardRestWeek,
+            write.documentKey,
+            actorId,
+          ],
+        )
+        return (await readRequestTx(inner, id)) as unknown as Record<string, unknown>
+      },
+    )) as unknown as LeaveRequestDbRow
+  }
+}
+
+async function readRequestTx(tx: Tx, id: string): Promise<LeaveRequestDbRow> {
+  const { rows } = await tx.query<LeaveRequestDbRow>(
+    `SELECT id, legal_entity_id, person_id, employment_contract_id, leave_type_id, from_date,
+            to_date, days::text AS days, status, document_key, approved_by, capped_at_balance,
+            tier_applied, requested_at, decided_at, counts_toward_rest_week
+       FROM leave_request WHERE id = $1`,
+    [id],
+  )
+  const row = rows[0]
+  if (!row) throw missingRow('leave request', id)
+  return row
+}
+
+async function readRequestScoped(tx: Tx, id: string, entityId: string | undefined): Promise<LeaveRequestDbRow> {
+  const { rows } = await tx.query<LeaveRequestDbRow>(
+    `SELECT id, legal_entity_id, person_id, employment_contract_id, leave_type_id, from_date,
+            to_date, days::text AS days, status, document_key, approved_by, capped_at_balance,
+            tier_applied, requested_at, decided_at, counts_toward_rest_week
+       FROM leave_request
+      WHERE id = $1 AND ($2::text IS NULL OR legal_entity_id = $2)`,
+    [id, entityId ?? null],
+  )
+  const row = rows[0]
+  if (!row) throw missingRow('leave request', id)
+  return row
+}
+
+async function readTypeScoped(tx: Tx, id: string, entityId: string | undefined): Promise<LeaveTypeDbRow> {
+  const { rows } = await tx.query<LeaveTypeDbRow>(
+    `SELECT lt.id, lt.legal_entity_id, lt.code, lt.name_ar,
+            lt.annual_entitlement_days::text AS annual_entitlement_days, lt.accrual_rule,
+            lt.carries_over, lt.expires_with_contract_year,
+            lt.balance_cap_days::text AS balance_cap_days, lt.requires_document, lt.direct_grant,
+            lt.counts_toward_rest_week, lt.archived_at, lt.created_at
+       FROM leave_type lt
+      WHERE lt.id = $1 AND lt.archived_at IS NULL AND ($2::text IS NULL OR lt.legal_entity_id = $2)`,
+    [id, entityId ?? null],
+  )
+  const row = rows[0]
+  if (!row) throw missingRow('leave type', id)
+  return row
+}
+
+async function loadTiers(tx: Tx, leaveTypeId: string, condition: string): Promise<Tier[]> {
+  const { rows } = await tx.query<Tier>(
+    `SELECT sequence, from_day, to_day, pay_percentage::text AS pay_percentage,
+            condition_kind, condition_evidence_required
+       FROM leave_tier
+      WHERE leave_type_id = $1 AND condition_kind = $2 AND archived_at IS NULL
+      ORDER BY sequence`,
+    [leaveTypeId, condition],
+  )
+  return rows
+}
+
+async function windowKind(tx: Tx, leaveTypeId: string): Promise<string> {
+  const { rows } = await tx.query<{ window_kind: string }>(
+    'SELECT window_kind FROM leave_accrual_window WHERE leave_type_id = $1',
+    [leaveTypeId],
+  )
+  return rows[0]?.window_kind ?? 'per_contract_year'
+}
+
+/** The accrual anchor: the newest balance row's, else the contract's own `effective_from`. */
+async function resolveAnchor(tx: Tx, personId: string, leaveTypeId: string, fromDate: string): Promise<string> {
+  const { rows } = await tx.query<{ anchor: string | null }>(
+    `SELECT contract_year_anchor::text AS anchor
+       FROM leave_balance
+      WHERE person_id = $1 AND leave_type_id = $2
+      ORDER BY as_of DESC, created_at DESC LIMIT 1`,
+    [personId, leaveTypeId],
+  )
+  if (rows[0]?.anchor) return rows[0].anchor
+  const { rows: contracts } = await tx.query<{ effective_from: string }>(
+    `SELECT effective_from::text AS effective_from
+       FROM employment_contract
+      WHERE person_id = $1 AND effective_from <= $2::date
+        AND (effective_to IS NULL OR effective_to > $2::date)
+      ORDER BY effective_from DESC
+      LIMIT 1`,
+    [personId, fromDate],
+  )
+  return contracts[0]?.effective_from ?? fromDate
+}
+
+/** The day index a per-contract-year window has reached before `fromDate`. */
+async function approvedDaysBefore(
+  tx: Tx,
+  personId: string,
+  leaveTypeId: string,
+  fromDate: string,
+  kind: string,
+  anchor: string,
+): Promise<number> {
+  if (kind === 'per_request') return 0
+  const lower = kind === 'per_contract_year' ? contractYearStart(anchor, fromDate) : null
+  const upper = lower === null ? null : addYears(lower, 1)
+  const { rows } = await tx.query<{ days: string }>(
+    `SELECT COALESCE(SUM(days), 0)::text AS days
+       FROM leave_request
+      WHERE person_id = $1 AND leave_type_id = $2 AND status = 'approved'
+        AND from_date < $3::date
+        AND ($4::date IS NULL OR from_date >= $4::date)
+        AND ($5::date IS NULL OR from_date < $5::date)`,
+    [personId, leaveTypeId, fromDate, lower, upper],
+  )
+  // Whole days consumed before this request: the tier ladder counts days, so the 2-dp
+  // day sum is floored IN SQL and read back as an integer — no float meets a boundary.
+  const { rows: whole } = await tx.query<{ days: number }>(
+    `SELECT floor($1::numeric)::int AS days`,
+    [rows[0]?.days ?? '0'],
+  )
+  return whole[0]?.days ?? 0
+}
+
+/** The `[anchor, anchor + 1 year)` contract year containing `date`. */
+function contractYearStart(anchor: string, date: string): string {
+  let start = anchor
+  while (addYears(start, 1) <= date) start = addYears(start, 1)
+  return start
+}
+
+async function currentAvailable(
+  tx: Tx,
+  entityId: string | undefined,
+  personId: string,
+  leaveTypeId: string,
+  asOf: string,
+): Promise<{ available: DecimalValue; hasLedger: boolean; anchor: string }> {
+  const { rows } = await tx.query<{ available: string; rows: string; anchor: string | null }>(
+    `SELECT COALESCE(SUM(opening_days + accrued - taken + adjusted), 0)::text AS available,
+            COUNT(*)::text AS rows,
+            (ARRAY_AGG(contract_year_anchor::text ORDER BY as_of DESC, created_at DESC))[1] AS anchor
+       FROM leave_balance
+      WHERE person_id = $1 AND leave_type_id = $2 AND as_of <= $3::date
+        AND ($4::text IS NULL OR legal_entity_id = $4)`,
+    [personId, leaveTypeId, asOf, entityId ?? null],
+  )
+  const row = rows[0]
+  return {
+    available: new Dec(row?.available ?? '0'),
+    hasLedger: Number(row?.rows ?? '0') > 0,
+    anchor: row?.anchor ?? asOf,
+  }
+}
+
+/**
+ * FR-FRI-12: the (scope × leave type) axis. Resolves the `leave_policy` rule that wins
+ * for the CONTRACT's own targeting subject on the request's first day (the kernel
+ * resolver over the active set — a site profile's rule beats the system floor) and reads
+ * `counts_toward_rest_week_by_type[code]`, falling back to the type's own column when no
+ * rule resolves (a fresh entity). The verdict is stored on the request at approval, and
+ * the run reads the stored verdict (spec §2.7: «migrates as-is, tagged, never
+ * retro-corrected»).
+ */
+async function resolveCountsTowardRestWeek(
+  tx: Tx,
+  type: LeaveTypeDbRow,
+  contractId: string,
+  date: string,
+): Promise<boolean> {
+  const contract = await loadContract(tx, contractId)
+  let parameters: Record<string, unknown> | null = null
+  if (contract) {
+    try {
+      const resolution = await createResolver().resolve(
+        'leave_policy',
+        {
+          legal_entity: contract.legalEntityCode,
+          site: contract.siteId,
+          department: contract.departmentId ?? undefined,
+          contract_type: contract.contractTypeId ?? undefined,
+          attendance_type: contract.attendanceType,
+          job_title: contract.jobTitleId,
+          grade: contract.gradeId ?? undefined,
+          person_id: contract.personId,
+          tags: [],
+          date,
+        },
+        date,
+      )
+      parameters = resolution.parameters
+    } catch (error) {
+      if (!(error instanceof NoRuleResolves)) throw error
+    }
+  }
+  const byType = parameters?.['counts_toward_rest_week_by_type']
+  if (byType && typeof byType === 'object') {
+    const value = (byType as Record<string, unknown>)[type.code.toLowerCase()]
+    if (typeof value === 'boolean') return value
+  }
+  return type.counts_toward_rest_week
+}
+
+export function createLeaveRequestService(): LeaveRequestService {
+  const repo = new LeaveRequestRepository()
+
+  return {
+    async create(input: CreateLeaveRequestInput, ctx: WriteContext): Promise<LeaveRequestResponse> {
+      if (input.to_date < input.from_date) {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.ValidationFailed,
+          status: 422,
+          messageAr: 'تاريخ النهاية لا يسبق تاريخ البداية',
+          messageEn: 'to_date must not precede from_date',
+          details: { fields: [{ path: 'to_date', code: 'custom', message_en: 'to_date < from_date', message_ar: 'تاريخ النهاية قبل البداية' }] },
+        })
+      }
+      const entityId = (ctx as { legalEntityId?: string }).legalEntityId
+      return await inTransaction(async (tx) => {
+        const { rows: contracts } = await tx.query(
+          `SELECT id FROM employment_contract
+            WHERE id = $1 AND person_id = $2 AND ($3::text IS NULL OR legal_entity_id = $3)`,
+          [input.employment_contract_id, input.person_id, entityId ?? null],
+        )
+        if (contracts.length === 0) throw missingRow('employment contract', input.employment_contract_id)
+        await readTypeScoped(tx, input.leave_type_id, entityId)
+        const id = ulid()
+        const row = (await repo.audited({ ...ctx, action: 'create', entityId: id }, async (inner) =>
+          repo.create(inner, id, entityId, input),
+        )) as unknown as LeaveRequestDbRow
+        return { request: mapLeaveRequestRow(row) }
+      })
+    },
+
+    async decide(
+      id: string,
+      input: DecideLeaveRequestInput,
+      ctx: WriteContext,
+      decision: 'approve' | 'reject' | 'cancel' = 'approve',
+    ): Promise<LeaveRequestApproveResponse> {
+      const entityId = (ctx as { legalEntityId?: string }).legalEntityId
+      return await inTransaction(async (tx) => {
+        const request = await readRequestScoped(tx, id, entityId)
+        const decidedOn = today()
+
+        if (decision !== 'approve') {
+          const status = decision === 'reject' ? 'rejected' : 'cancelled'
+          const updated = await repo.decide(
+            ctx,
+            id,
+            request,
+            {
+              status,
+              days: request.days,
+              tierApplied: [],
+              cappedAtBalance: false,
+              countsTowardRestWeek: request.counts_toward_rest_week ?? false,
+              documentKey: input.document_key,
+            },
+            ctx.actorId,
+          )
+          return { request: mapLeaveRequestRow(updated), tier_applied: [], capped_at_balance: false }
+        }
+
+        const type = await readTypeScoped(tx, request.leave_type_id, entityId)
+        const condition = input.condition_kind ?? 'none'
+        const tiers = await loadTiers(tx, type.id, condition)
+        if (tiers.some((tier) => tier.condition_evidence_required) && input.document_key === null) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 422,
+            messageAr: `الشرط «${condition}» يتطلب مستنداً ولم يُرفع أي مستند`,
+            messageEn: `condition ${condition} requires evidence and document_key is null (PD-372)`,
+            details: { condition_kind: condition, document_key: input.document_key },
+          })
+        }
+
+        const anchor = await resolveAnchor(tx, request.person_id, type.id, request.from_date)
+        const kind = await windowKind(tx, type.id)
+        const prior = await approvedDaysBefore(tx, request.person_id, type.id, request.from_date, kind, anchor)
+
+        const dates = dateRange(request.from_date, request.to_date)
+        const entries: AppliedDay[] = dates.map((date, index) => {
+          const counter = prior + index + 1
+          const tier = tiers.find(
+            (candidate) => counter >= candidate.from_day && (candidate.to_day === null || counter <= candidate.to_day),
+          )
+          return {
+            date,
+            day_index: index + 1,
+            day_counter: counter,
+            sequence: tier?.sequence ?? null,
+            tier_sequence: tier?.sequence ?? null,
+            pct: tier?.pay_percentage ?? '0.00',
+            pay_percentage: tier?.pay_percentage ?? '0.00',
+            condition_kind: condition,
+            evidence_key: input.document_key,
+            condition_evidence_key: input.document_key,
+          }
+        })
+
+        const ownedBy = entityId ?? type.legal_entity_id
+        // Bereavement is a direct grant (spec §2.7): credited BEFORE the cap.
+        if (type.direct_grant) {
+          await insertBalanceMovement(tx, {
+            id: ulid(),
+            legalEntityId: ownedBy,
+            personId: request.person_id,
+            leaveTypeId: type.id,
+            asOf: decidedOn,
+            anchor,
+            accrued: '0',
+            taken: '0',
+            adjusted: type.annual_entitlement_days,
+            source: 'adjustment',
+            reasonCodeId: null,
+          })
+        }
+
+        const { available, hasLedger } = await currentAvailable(
+          tx,
+          entityId,
+          request.person_id,
+          type.id,
+          decidedOn,
+        )
+        const requested = new Dec(request.days)
+        const capped = !type.direct_grant && hasLedger && requested.greaterThan(available)
+        const credited = capped ? available : requested
+        if (capped) {
+          for (const entry of entries) {
+            if (new Dec(entry.day_index).greaterThan(credited)) {
+              entry.pct = '0.00'
+              entry.pay_percentage = '0.00'
+            }
+          }
+        }
+
+        const countsTowardRestWeek = await resolveCountsTowardRestWeek(
+          tx,
+          type,
+          request.employment_contract_id,
+          request.from_date,
+        )
+        const updated = await repo.decide(
+          ctx,
+          id,
+          request,
+          {
+            status: 'approved',
+            days: daysText(credited.isNegative() ? new Dec(0) : credited),
+            tierApplied: entries,
+            cappedAtBalance: capped,
+            countsTowardRestWeek,
+            documentKey: input.document_key ?? request.document_key,
+          },
+          ctx.actorId,
+        )
+
+        await insertBalanceMovement(tx, {
+          id: ulid(),
+          legalEntityId: ownedBy,
+          personId: request.person_id,
+          leaveTypeId: type.id,
+          asOf: decidedOn,
+          anchor,
+          accrued: '0',
+          taken: daysText(credited.isNegative() ? new Dec(0) : credited),
+          adjusted: '0',
+          source: 'request',
+          reasonCodeId: null,
+        })
+
+        return {
+          request: mapLeaveRequestRow(updated),
+          tier_applied: entries,
+          capped_at_balance: capped,
+        }
+      })
+    },
+  }
+}
