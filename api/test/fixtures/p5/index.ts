@@ -713,7 +713,8 @@ export type SeedPayrollRunOptions = {
 }
 
 /**
- * `seedPayrollRunFixture` — the SUBJECT for slip / settlement / instruction specs ONLY: a
+ * `seedPayrollRunFixture` — the SUBJECT for slip / settlement / instruction / override / close
+ * specs ONLY (the run an override addresses, the payment run a close freezes — lane L5): a
  * run row with no slips.
  *
  * **T05's run-lifecycle specs must NOT use it** — there the run is the OUTCOME of
@@ -807,10 +808,12 @@ export type SeedPayslipOptions = {
 
 /**
  * `seedPayslipFixture` — **SUBJECT for settlement / instruction / transfer / INV-4 / INV-12 /
- * INV-13 / INV-14 specs ONLY. NEVER for pay-model, rest, leave, allowance, SS or tax specs —
- * there the slip is the OUTCOME the run produces.** Naming the files: `gates/p5/…` slip-read
- * and settlement specs may seed one; `cases/e/*`, `cases/f/*`, `cases/g/*` and the pay-model
- * gates must run the engine instead.
+ * INV-13 / INV-14 specs, the advance-reconciliation specs (H3's withheld lines — lane L4), and
+ * the override / close specs (the slip an override addresses, the slip a frozen run holds —
+ * lane L5) ONLY. NEVER for pay-model, rest, leave, allowance, SS or tax specs — there the slip
+ * is the OUTCOME the run produces.** Naming the files: `gates/p5/…` slip-read, settlement,
+ * override and close specs and `cases/h/h3` may seed one; `cases/e/*`, `cases/f/*`,
+ * `cases/g/*` and the pay-model gates must run the engine instead.
  *
  * `amount` IS COMPUTED IN SQL — `trunc($exact::numeric, 4)` inside the INSERT — so
  * `payslip_line_amount_is_truncated_exact` (0504) is satisfied by the database and no
