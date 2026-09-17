@@ -4,7 +4,8 @@ import {
   createDuplicateDetector,
 } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
-import { seedOrgFixture } from '../../fixtures/p1/index.js'
+import { defaultLegalEntityId, seedOrgFixture } from '../../fixtures/p1/index.js'
+import type { ScopeContext } from '../../../src/kernel/iam/index.js'
 import {
   HOUR,
   P5_PERIOD_MAY,
@@ -169,6 +170,16 @@ describe('gate p5 · transfer-moves-not-copies: the source is zero and visible, 
   })
 })
 
+/** A reader's ScopeContext over the default entity — `preview` is a scoped read. */
+async function previewScope(): Promise<ScopeContext> {
+  const legalEntityId = await defaultLegalEntityId()
+  return {
+    principal: { userAccountId: CTX.actorId, realm: 'staff', roles: ['payroll_accountant'], permissions: ['payroll.transfer.write'], legalEntityId },
+    scopes: [{ kind: 'legal_entity', ref: legalEntityId }],
+    asOf: P5_PERIOD_MAY,
+  }
+}
+
 // P5-FIX-15 (gate walk, item 7): a target slip whose basic line carries NO hours (a
 // department the person has not yet worked in this month) still names its rate — the
 // basic line's `unit_rate` is the per-hour rate (PD-405) — so an hours transfer INTO it
@@ -207,7 +218,7 @@ describe('gate p5 · transfer into a zero-hour target prices on the basic line�
         source_attendance_record_ids: [],
         reason: 'نقل ٢٤ ساعة إلى قسم لم يُعمل فيه بعد',
       },
-      CTX,
+      await previewScope(),
     )
     // 24 × 400/248 = 38.709677… ⇒ 38.7096 at the line's 4 dp (INV-6).
     expect(preview.target_delta, 'priced on the target’s own per-hour unit_rate').toBe('38.7096')
