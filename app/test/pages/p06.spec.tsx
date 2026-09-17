@@ -279,6 +279,26 @@ function clickIf(regex: RegExp): boolean {
   return true
 }
 
+/**
+ * PD-423: the person control is a server-backed picker, not a `<select>` over the first
+ * page. Type the name (≥2 characters), wait for `/persons?q=…`, then pick the option.
+ */
+async function pickPerson(name: string) {
+  const input = screen.getByPlaceholderText('اسم أو رقم وظيفي…')
+  fireEvent.focus(input)
+  fireEvent.change(input, { target: { value: name } })
+  // Wait for the debounced server search before picking — otherwise the first-page row
+  // (still rendered while the debounce is pending) would be chosen and no q= would fire.
+  await waitFor(
+    () => expect(callsTo('GET', /^\/api\/persons\?q=/).length).toBeGreaterThan(0),
+    { timeout: 2000 },
+  )
+  const option = await waitFor(() => screen.getAllByTestId('person-picker-option')[0], {
+    timeout: 2000,
+  })
+  fireEvent.click(option)
+}
+
 function modal(): HTMLElement {
   return (document.querySelector('.fixed.inset-0.z-50') as HTMLElement | null) ?? document.body
 }
@@ -317,6 +337,26 @@ describe('the advance lifecycle is five POSTs with the contract bodies (spec §6
       Object.keys(body).every((key) => ['person_id', 'requested_amount', 'pay_cycle_id', 'request_window_id', 'statement_ref'].includes(key)),
       `the request body carries a key 'createAdvanceSchema' does not declare: ${Object.keys(body).join(', ')}`,
     ).toBe(true)
+  })
+
+  it('searches the register with q= from the advance form (PD-423)', async () => {
+    serveList()
+    mount()
+    await settle()
+
+    if (!clickIf(/طلب سلفة جديدة|سلفة جديدة/)) {
+      throw new Error('P-6 offers no «طلب سلفة جديدة» control')
+    }
+    await pickPerson(PERSON_NAME)
+
+    await waitFor(
+      () =>
+        expect(
+          callsTo('GET', /^\/api\/persons\?q=/).length,
+          'the person picker never sent a q= search to GET /api/persons',
+        ).toBeGreaterThan(0),
+      { timeout: 2000 },
+    )
   })
 
   it('reviews it with POST /advances/{id}/review and the ADJUSTED amount (50 → 40)', async () => {

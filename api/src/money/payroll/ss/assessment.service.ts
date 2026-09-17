@@ -720,6 +720,7 @@ export function createSsAssessmentService(): SsAssessmentService {
       const scopedQuery = scoped(
         {
           text: `SELECT a.person_id, a.year_month, a.legal_entity_id,
+                        p.name_ar AS person_name_ar, p.master_job_number,
                         a.employment_types, a.aggregated_days,
                         a.contributing_contract_ids, a.contributing_statement_ids,
                         a.covered, a.coverage_basis,
@@ -731,6 +732,7 @@ export function createSsAssessmentService(): SsAssessmentService {
                           AS warning_acknowledged_at,
                         a.ceiling_applied::text AS ceiling_applied, a.payroll_run_id
                    FROM ss_assessment a
+                   JOIN person p ON p.id = a.person_id
                   WHERE ${filters.join(" AND ")}`,
           values,
         },

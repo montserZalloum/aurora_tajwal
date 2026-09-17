@@ -9,6 +9,7 @@ import { Num, Code } from '../../ui/Num'
 import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Field, Select, Input, ReadOnly, Textarea } from '../../ui/Field'
+import { PersonPicker } from '../../ui/PersonPicker'
 import { Modal, Drawer } from '../../ui/Modal'
 import { Segmented } from '../../ui/Tabs'
 import { usePersons, useReasonCodes, messageOf } from '../../api/identity'
@@ -457,12 +458,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         }
       >
         <Field label="الموظف">
-          <Select value={effectiveNewPerson} onChange={(e) => setNewPerson(e.target.value)}>
-            {persons.length === 0 && <option value="">— لا موظفون —</option>}
-            {persons.map((p) => (
-              <option key={p.id} value={p.id}>{p.name_ar} — {p.master_job_number}</option>
-            ))}
-          </Select>
+          <PersonPicker value={effectiveNewPerson || null} onChange={(next) => setNewPerson(next?.id ?? '')} />
         </Field>
         <Field label="المبلغ المطلوب" hint="يُرسل كنص عشري من أربع خانات — لا حسبة في الصفحة (INV-5)">
           <Input numeric type="number" min={0} step={0.0001} value={newAmount} onChange={(e) => setNewAmount(e.target.value)} />

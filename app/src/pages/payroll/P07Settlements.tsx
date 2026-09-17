@@ -7,6 +7,7 @@ import { Num, Code } from '../../ui/Num'
 import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Field, Select, Input, ReadOnly, Textarea } from '../../ui/Field'
+import { PersonPicker } from '../../ui/PersonPicker'
 import { Modal } from '../../ui/Modal'
 import { Segmented } from '../../ui/Tabs'
 import { usePersons, messageOf } from '../../api/identity'
@@ -242,10 +243,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الموظف">
-            <ControlSelect value={personFilter} onChange={(e) => setPersonFilter(e.target.value)}>
-              <option value="all">الكل</option>
-              {persons.map((p) => <option key={p.id} value={p.id}>{p.name_ar} — {p.master_job_number}</option>)}
-            </ControlSelect>
+            <PersonPicker
+              value={personFilter === 'all' ? null : personFilter}
+              onChange={(next) => setPersonFilter(next?.id ?? 'all')}
+            />
           </Control>
           <Control label="الفترة">
             <ControlSelect value={periodFilter} onChange={(e) => setPeriodFilter(e.target.value)}>
@@ -297,12 +298,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         }
       >
         <Field label="الموظف">
-          <Select value={effectivePerson} onChange={(e) => setFPerson(e.target.value)}>
-            {persons.length === 0 && <option value="">— لا موظفون —</option>}
-            {persons.map((p) => (
-              <option key={p.id} value={p.id}>{p.name_ar} — {p.master_job_number}</option>
-            ))}
-          </Select>
+          <PersonPicker value={effectivePerson || null} onChange={(next) => setFPerson(next?.id ?? '')} />
         </Field>
         <Field label="الفئة">
           <Select value={effectiveCategory} onChange={(e) => setFCategory(e.target.value)}>

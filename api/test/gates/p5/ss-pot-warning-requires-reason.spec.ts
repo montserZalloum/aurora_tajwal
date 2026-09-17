@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { ErrorEnvelope } from '@tajwal/contracts'
+import type { ErrorEnvelope, SsAssessmentsResponse } from '@tajwal/contracts'
 import {
   createTestApp,
   seedSecondLegalEntity,
@@ -118,5 +118,27 @@ describe('gate p5 · ss-pot-warning-requires-reason: acknowledging a pot warning
     const control = await app.asStaff()
     const controlResponse = await control.agent.post(path).send({ reason_code_id: reasonCodeId, note: 'control' })
     expect(controlResponse.status, `the first entity's caller is 200 — got ${controlResponse.status} (${controlResponse.text})`).toBe(200)
+  })
+
+  it('names the assessed person: the list row joins person_name_ar and master_job_number (PD-423)', async () => {
+    // The list joins `person`, so P-8 can render a name where it used to print an id.
+    const person = await seedPersonFixture({ n: 8801, nameAr: 'شخص جدول الضمان 8801' })
+    await seedSsAssessmentFixture({
+      personId: person.id,
+      yearMonth: '2026-06',
+      aggregatedDays: 3,
+      covered: false,
+      coverageBasis: 'not_enrolled',
+      pot: null,
+      potWarning: 'none',
+    })
+    const staff = await app.asStaff()
+    const response = await staff.agent.get('/api/ss-assessments?period=2026-06')
+    expect(response.status, `expected 200, never 403 — got ${response.status} (${response.text})`).toBe(200)
+    const body = response.body as SsAssessmentsResponse
+    const row = body.rows.find((entry) => entry.person_id === person.id)
+    expect(row, 'the served ss_assessment row is absent').toBeTruthy()
+    expect(row?.person_name_ar, 'the list row must name the person it belongs to').toBe('شخص جدول الضمان 8801')
+    expect(row?.master_job_number, 'the list row must carry the job number').toBe('98801')
   })
 })

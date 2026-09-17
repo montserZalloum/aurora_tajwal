@@ -309,6 +309,26 @@ async function awaitAssembled() {
   }
 }
 
+/**
+ * PD-423: the person control is a server-backed picker, not a `<select>` over the first
+ * page. Type the name (≥2 characters), wait for `/persons?q=…`, then pick the option.
+ */
+async function pickPerson(name: string) {
+  const input = screen.getByPlaceholderText('اسم أو رقم وظيفي…')
+  fireEvent.focus(input)
+  fireEvent.change(input, { target: { value: name } })
+  // Wait for the debounced server search before picking — otherwise the first-page row
+  // (still rendered while the debounce is pending) would be chosen and no q= would fire.
+  await waitFor(
+    () => expect(callsTo('GET', /^\/api\/persons\?q=/).length).toBeGreaterThan(0),
+    { timeout: 2000 },
+  )
+  const option = await waitFor(() => screen.getAllByTestId('person-picker-option')[0], {
+    timeout: 2000,
+  })
+  fireEvent.click(option)
+}
+
 // ── the assembled read and the demo deletion (spec §5 P-4; PD-6) ────────────
 
 describe('P-4 reads the assembled slip and deletes its demo data', () => {
@@ -351,16 +371,44 @@ describe('P-4 reads the assembled slip and deletes its demo data', () => {
     mount()
     await awaitAssembled()
 
-    // The two sibling contracts are the wire's, not `FEATURED.contracts[0/1]`.
+    // PD-423: the assembled response carries the contract ID only (no department/site
+    // name), so the tab names the contract attendance type and the id's last 6
+    // characters — the full 26-character digest is not printed at the clerk.
     await waitFor(() =>
       expect(
         document.body.textContent,
-        'the sibling slips\' contract ids are not on screen',
-      ).toContain(PRIMARY_CONTRACT),
+        'the sibling slip\'s short contract id is not on screen',
+      ).toContain(SIBLING_CONTRACT.slice(-6)),
     )
-    expect(document.body.textContent).toContain(SIBLING_CONTRACT)
+    expect(
+      document.body.textContent,
+      'the tab still prints the full 26-character contract id',
+    ).not.toContain(SIBLING_CONTRACT)
+    expect(
+      document.body.textContent,
+      'the tab does not name the contract attendance type',
+    ).toContain('شهري')
     // The primary marker, driven by `is_person_primary` (the approved page's own word).
     expect(document.body.textContent, 'no primary badge is rendered').toMatch(/رئيسي/)
+  })
+
+  it('searches the register with q=, not just the first page (PD-423)', async () => {
+    serveP4()
+    mount()
+    await awaitAssembled()
+
+    await pickPerson(PERSON_NAME)
+
+    await waitFor(
+      () =>
+        expect(
+          callsTo('GET', /^\/api\/persons\?q=/).length,
+          'the person picker never sent a q= search to GET /api/persons',
+        ).toBeGreaterThan(0),
+      { timeout: 2000 },
+    )
+    const url = new URL(callsTo('GET', /^\/api\/persons\?q=/)[0].url, 'http://p4.test')
+    expect(url.searchParams.get('q')).toBe(PERSON_NAME)
   })
 })
 
@@ -484,10 +532,12 @@ describe('P-4 previews an override\'s money effect before approval', () => {
     )
     fireEvent.click(entry)
 
-    // The applied value is typed; the preview is asked for BEFORE any approval.
+    // The applied value is typed; the preview is asked for BEFORE any approval. Scope to
+    // the override modal — the toolbar's person picker is also a text input (PD-423).
     const input = await waitFor(
       () => {
-        const found = [...document.querySelectorAll('input')].find(
+        const panel = document.querySelector('.fixed.inset-0.z-50') ?? document.body
+        const found = [...panel.querySelectorAll('input')].find(
           (element) => (element as HTMLInputElement).type !== 'checkbox',
         )
         if (!found) throw new Error('the override entry point offers no value input')

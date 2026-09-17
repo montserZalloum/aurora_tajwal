@@ -7,6 +7,7 @@ import { Num, Code } from '../../ui/Num'
 import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Field, Select, Input, ReadOnly } from '../../ui/Field'
+import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
 import { Modal } from '../../ui/Modal'
 import { useContracts, usePersons } from '../../api/identity'
 import {
@@ -209,6 +210,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const personsQuery = usePersons()
   const persons = personsQuery.data?.rows ?? []
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null)
+  const [picked, setPicked] = useState<PersonRef | null>(null)
   const personId = selectedPersonId ?? persons[0]?.id ?? null
 
   const [asOf, setAsOf] = useState(() => todayIso())
@@ -384,14 +386,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الموظف">
-            <ControlSelect value={personId ?? ''} onChange={(e) => setSelectedPersonId(e.target.value)}>
-              {persons.length === 0 && <option value="">— لا موظفون —</option>}
-              {persons.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name_ar} — {p.master_job_number}
-                </option>
-              ))}
-            </ControlSelect>
+            <PersonPicker
+              value={personId}
+              selected={picked}
+              onChange={(next) => { setPicked(next); setSelectedPersonId(next?.id ?? null) }}
+            />
           </Control>
           <Control label="كما في">
             <input

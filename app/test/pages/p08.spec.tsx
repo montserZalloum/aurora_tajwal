@@ -63,6 +63,8 @@ const STATEMENT_B = '01STATEMENT000000000000B'
 function assessment(over: Partial<SsAssessmentRow> = {}): SsAssessmentRow {
   return {
     person_id: '01PERSON000000000000SS001',
+    person_name_ar: 'عامل الضمان الاجتماعي',
+    master_job_number: '97123',
     year_month: MONTH,
     legal_entity_id: 'TAJWAL',
     employment_types: ['شهري'],
@@ -191,7 +193,7 @@ async function settle(): Promise<void> {
       if (callsTo('GET', /^\/api\/ss-assessments(\?.*)?$/).length === 0) {
         throw new Error('no read of /ss-assessments yet')
       }
-      if (!(document.body.textContent ?? '').includes('SS001')) {
+      if (!(document.body.textContent ?? '').includes('عامل الضمان الاجتماعي')) {
         throw new Error('the served assessment has not rendered yet')
       }
     },
@@ -241,6 +243,28 @@ describe('P-8 reads the assessments from the wire (spec §6.5 P-8; gate §3.5)',
     await waitFor(() =>
       expect(document.body.textContent ?? '', 'the served contributing statement id is absent').toContain(STATEMENT_A),
     )
+  })
+
+  it('names the assessed worker (person_name_ar + master_job_number), never the raw id (PD-423)', async () => {
+    serveAssessments()
+    mount()
+    await settle()
+
+    // The list joins `person`; the employee column shows «name — job number».
+    await waitFor(() =>
+      expect(
+        document.body.textContent ?? '',
+        'the joined person_name_ar is not rendered in the employee column',
+      ).toContain('عامل الضمان الاجتماعي'),
+    )
+    expect(
+      document.body.textContent ?? '',
+      'the joined master_job_number is not rendered in the employee column',
+    ).toContain('97123')
+    expect(
+      document.body.textContent ?? '',
+      'the raw person id is still printed where a name belongs',
+    ).not.toContain('01PERSON000000000000SS001')
   })
 
   it('represents every SS_COVERAGE_BASES member (the closed set, enums.ts:208)', async () => {

@@ -255,29 +255,32 @@ function mount() {
 }
 
 /**
- * Pick the served person. The approved page's toolbar has a `<select>` of the prototype
- * `EMPLOYEES`; the wired page's options come from `GET /persons`, so the option the test
- * selects only exists once the catalogue has landed. If the wired page auto-reads the
- * first person, the read is already in flight and there is nothing to pick.
+ * PD-423: the person control is a server-backed picker, not a `<select>` over the first
+ * page. Type the name (≥2 characters), wait for `/persons?q=…`, then pick the option.
  *
  * Best-effort: on today's page the option never appears, and each `it()` below must fail
  * on ITS OWN assertion (the route it names, the figure it names), not on this helper.
  */
 async function pickPerson() {
-  if (eosCalls().length > 0) return
   try {
-    const option = await waitFor(
-      () => {
-        const found = screen
-          .queryAllByRole('option')
-          .find((candidate) => (candidate.textContent ?? '').includes(PERSON_NAME))
-        if (!found) throw new Error('no served person option yet')
-        return found as HTMLOptionElement
-      },
-      { timeout: 1200 },
+    const input = await waitFor(() => screen.getByPlaceholderText('اسم أو رقم وظيفي…'), {
+      timeout: 1500,
+    })
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: PERSON_NAME } })
+    // Wait for the debounced server search before picking — otherwise the first-page row
+    // (still rendered while the debounce is pending) would be chosen and no q= would fire.
+    await waitFor(
+      () =>
+        expect(
+          calls.some((call) => call.method === 'GET' && /^\/api\/persons\?q=/.test(call.url)),
+        ).toBe(true),
+      { timeout: 2000 },
     )
-    const select = option.closest('select')
-    if (select) fireEvent.change(select, { target: { value: option.value } })
+    const option = await waitFor(() => screen.getAllByTestId('person-picker-option')[0], {
+      timeout: 2000,
+    })
+    fireEvent.click(option)
   } catch {
     // The case's own assertion is the red.
   }
@@ -317,6 +320,12 @@ describe('E-10 reads the accrual from /eos/{id}?as_of= and renders the wire figu
         (el.textContent ?? '').includes('1,900.6160'),
       ),
       'the accrued figure is rendered outside `.num` — it will not be monospace/LTR (DS-11)',
+    ).toBe(true)
+
+    // PD-423: the person control searches the register, not just the first page.
+    expect(
+      calls.some((call) => call.method === 'GET' && /^\/api\/persons\?q=/.test(call.url)),
+      'the person picker never sent a q= search to GET /api/persons',
     ).toBe(true)
   })
 

@@ -10,6 +10,7 @@ import { ReadOnly, Stat } from '../../ui/Field'
 import { Num, Code } from '../../ui/Num'
 import { WhyThisNumber } from '../../ui/Trace'
 import { usePersons, fieldErrorsOf } from '../../api/identity'
+import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
 import { useEosAccrual, useTerminate } from '../../api/eos'
 import { useTrace } from '../../api/rules'
 import { payrollTraceToDisplaySteps } from '../../api/traces'
@@ -59,6 +60,7 @@ function serviceDaysDetail(steps: readonly { kind: string; value?: string; label
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [personId, setPersonId] = useState<string | null>(null)
+  const [picked, setPicked] = useState<PersonRef | null>(null)
   const [terminationDate, setTerminationDate] = useState(DEFAULT_TERMINATION_DATE)
   const [reason, setReason] = useState<(typeof TERMINATION_REASONS)[number]>(TERMINATION_REASONS[0])
 
@@ -66,6 +68,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const persons = personsQuery.data?.rows ?? []
   const selectedPersonId = personId ?? persons[0]?.id ?? null
   const person = persons.find((p) => p.id === selectedPersonId) ?? null
+  const selectedRef: PersonRef | null =
+    picked ?? (person ? { id: person.id, name_ar: person.name_ar, master_job_number: person.master_job_number } : null)
 
   const eosQuery = useEosAccrual(selectedPersonId, terminationDate)
   const eos = eosQuery.data
@@ -113,15 +117,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الموظف">
-            <ControlSelect
+            <PersonPicker
               value={selectedPersonId}
-              onChange={(e) => setPersonId(e.target.value)}
+              selected={selectedRef}
+              onChange={(next) => { setPicked(next); setPersonId(next?.id ?? null) }}
               className="w-72"
-            >
-              {persons.map((p) => (
-                <option key={p.id} value={p.id}>{p.name_ar} — {p.master_job_number}</option>
-              ))}
-            </ControlSelect>
+            />
           </Control>
           <Control label="تاريخ الإنهاء (وبتاريخه يُقرأ الاستحقاق)">
             <input
@@ -158,8 +159,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       <Card className="shrink-0" title="بيانات الموظف" icon={<UserCog className="w-3.5 h-3.5" />}>
         <div className="grid grid-cols-4 gap-3">
-          <Stat label="الاسم" value={person?.name_ar ?? '—'} />
-          <Stat label="الرقم الوظيفي" value={<Code>{person?.master_job_number}</Code>} />
+          <Stat label="الاسم" value={selectedRef?.name_ar ?? '—'} />
+          <Stat label="الرقم الوظيفي" value={<Code>{selectedRef?.master_job_number}</Code>} />
           <Stat label="المواقع" value={person?.sites.join(' · ') || '—'} />
           <Stat
             label="الحالة"

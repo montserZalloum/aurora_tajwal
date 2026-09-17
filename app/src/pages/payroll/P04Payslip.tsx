@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import {
   ReceiptText, Printer, ShieldCheck, Wallet, AlertTriangle, Building2, Users, Pencil,
 } from 'lucide-react'
-import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
+import { Page, Control, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { Badge } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
@@ -12,6 +12,7 @@ import { Tabs, type TabDef } from '../../ui/Tabs'
 import { Modal } from '../../ui/Modal'
 import { WhyThisNumber, type TraceStep } from '../../ui/Trace'
 import { Field, Input, Textarea, Select } from '../../ui/Field'
+import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
 import { usePersons, useReasonCodes, fieldErrorsOf } from '../../api/identity'
 import {
   useAssembledPayslip,
@@ -395,6 +396,7 @@ function OverrideModal({ line, onClose }: { line: PayslipLineWire; onClose: () =
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [personId, setPersonId] = useState<string | null>(null)
+  const [picked, setPicked] = useState<PersonRef | null>(null)
   const [tab, setTab] = useState<string | null>(null)
   const [overrideLine, setOverrideLine] = useState<PayslipLineWire | null>(null)
   const [printOpen, setPrintOpen] = useState(false)
@@ -403,6 +405,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const persons = personsQuery.data?.rows ?? []
   const selectedPersonId = personId ?? persons[0]?.id ?? null
   const person = persons.find((p) => p.id === selectedPersonId) ?? null
+  // PD-423: a person reached by server search is not in the first page, so the chip and
+  // the header read the picked row rather than the fifty-row catalogue.
+  const selectedRef: PersonRef | null =
+    picked ?? (person ? { id: person.id, name_ar: person.name_ar, master_job_number: person.master_job_number } : null)
 
   const assembledQuery = useAssembledPayslip(selectedPersonId, DEFAULT_PERIOD)
   const assembled = assembledQuery.data
@@ -430,7 +436,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const tabs: TabDef[] = [
     ...slips.map((s) => ({
       id: s.id,
-      label: <Code className="text-[10px]">{s.employment_contract_id}</Code>,
+      // PD-423: `AssembledPayslipResponse.slips` carries the CONTRACT ID only (no
+      // department/site name), so the tab names the contract's attendance type —
+      // `person.attendance_types`, no new read — plus the id's last 6 characters,
+      // instead of a 26-character digest at the payroll clerk.
+      label: (
+        <span className="flex items-center gap-1.5">
+          <span>{person?.attendance_types.join(' · ') || '—'}</span>
+          <Code className="text-[10px] text-slate-500">{s.employment_contract_id.slice(-6)}</Code>
+        </span>
+      ),
       badge: s.is_person_primary ? <Badge tone="blue">رئيسي</Badge> : undefined,
     })),
     { id: 'assembled', label: 'السلب المجمّع للشخص', icon: <Users className="w-3.5 h-3.5" /> },
@@ -463,15 +478,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الشخص">
-            <ControlSelect
+            <PersonPicker
               value={selectedPersonId}
-              onChange={(e) => { setPersonId(e.target.value); setTab(null) }}
+              selected={selectedRef}
+              onChange={(next) => { setPicked(next); setPersonId(next?.id ?? null); setTab(null) }}
               className="w-72"
-            >
-              {persons.map((p) => (
-                <option key={p.id} value={p.id}>{p.name_ar} — {p.master_job_number}</option>
-              ))}
-            </ControlSelect>
+            />
           </Control>
           <Control label="الفترة">
             <Code className="text-xs font-bold text-slate-800">{DEFAULT_PERIOD}</Code>
@@ -491,13 +503,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <div className="flex items-start justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm shrink-0">
-                {person?.name_ar.slice(0, 1)}
+                {selectedRef?.name_ar.slice(0, 1)}
               </div>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm font-bold text-slate-800">{person?.name_ar}</span>
+                  <span className="text-sm font-bold text-slate-800">{selectedRef?.name_ar}</span>
                   <Code className="text-[11px] bg-slate-100 border border-slate-200 rounded px-1.5 py-0.5">
-                    {person?.master_job_number}
+                    {selectedRef?.master_job_number}
                   </Code>
                   <Badge tone={slip.status === 'halted' ? 'red' : 'slate'}>{STATUS_LABEL[slip.status]}</Badge>
                   {slip.status === 'settled' && <Badge tone="slate">مقفل</Badge>}
@@ -588,8 +600,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <div className="text-[11px] text-slate-500">قسيمة راتب — {slip?.period_ref}</div>
           </div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] mb-3">
-            <div className="flex justify-between border-b border-dotted border-slate-300 py-0.5"><span className="text-slate-500">الاسم</span><span className="font-bold">{person?.name_ar}</span></div>
-            <div className="flex justify-between border-b border-dotted border-slate-300 py-0.5"><span className="text-slate-500">الرقم الوظيفي</span><Code>{person?.master_job_number}</Code></div>
+            <div className="flex justify-between border-b border-dotted border-slate-300 py-0.5"><span className="text-slate-500">الاسم</span><span className="font-bold">{selectedRef?.name_ar}</span></div>
+            <div className="flex justify-between border-b border-dotted border-slate-300 py-0.5"><span className="text-slate-500">الرقم الوظيفي</span><Code>{selectedRef?.master_job_number}</Code></div>
             <div className="flex justify-between border-b border-dotted border-slate-300 py-0.5"><span className="text-slate-500">الفترة</span><Code>{slip?.period_ref}</Code></div>
             <div className="flex justify-between border-b border-dotted border-slate-300 py-0.5"><span className="text-slate-500">العقد</span><Code>{slip?.employment_contract_id}</Code></div>
           </div>

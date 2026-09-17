@@ -169,9 +169,28 @@ async function openNewForm(): Promise<void> {
   })
 }
 
+/**
+ * PD-423: the person control is a server-backed picker, not a `<select>` over the first
+ * page. Type the name (≥2 characters), wait for `/persons?q=…`, then pick the option.
+ */
+async function pickPersonInModal(name: string) {
+  const input = within(modal()).getByPlaceholderText('اسم أو رقم وظيفي…')
+  fireEvent.focus(input)
+  fireEvent.change(input, { target: { value: name } })
+  // Wait for the debounced server search before picking — otherwise the first-page row
+  // (still rendered while the debounce is pending) would be chosen and no q= would fire.
+  await waitFor(
+    () => expect(callsTo('GET', /^\/api\/persons\?q=/).length).toBeGreaterThan(0),
+    { timeout: 2000 },
+  )
+  const option = await waitFor(() => within(modal()).getAllByTestId('person-picker-option')[0], {
+    timeout: 2000,
+  })
+  fireEvent.click(option)
+}
+
 describe('P-7 categories come from the A-6 lookup, never the local array (spec §6.5 P-7)', () => {
-  it('fills the category control with the SERVED lookup rows and posts their id', async () => {
-    expect(P7.permission, 'P-7 registry permission drifted').toBe('payroll.settlement_component.write')
+  it('fills the category control with the SERVED lookup rows and posts their id', async () => {    expect(P7.permission, 'P-7 registry permission drifted').toBe('payroll.settlement_component.write')
     serveCategories()
     mount()
     await openNewForm()
@@ -194,6 +213,23 @@ describe('P-7 categories come from the A-6 lookup, never the local array (spec �
     expect(labels.some((l) => l.includes(CAT_HOURS.name_ar)), 'the served category name_ar is not an option label').toBe(true)
     // The local Arabic literals are gone: a category is an A-6 row id, not free text.
     expect(labels.join(' '), 'the local `CATEGORIES` labels are still offered').not.toContain('نقل داخلي')
+  })
+
+  it('searches the register with q= from the settlement form (PD-423)', async () => {
+    serveCategories()
+    mount()
+    await openNewForm()
+
+    await pickPersonInModal('أحمد الرياحي')
+
+    await waitFor(
+      () =>
+        expect(
+          callsTo('GET', /^\/api\/persons\?q=/).length,
+          'the person picker never sent a q= search to GET /api/persons',
+        ).toBeGreaterThan(0),
+      { timeout: 2000 },
+    )
   })
 })
 

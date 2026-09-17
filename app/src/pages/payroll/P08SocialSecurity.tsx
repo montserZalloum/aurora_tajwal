@@ -152,7 +152,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'person',
       header: 'الموظف',
       sticky: true,
-      render: (r) => <Code className="text-[10px]">{r.person_id}</Code>,
+      render: (r) => (
+        <div>
+          <div className="font-bold text-slate-800">{r.person_name_ar}</div>
+          <Code className="text-[10px] text-slate-400">{r.master_job_number ?? '—'}</Code>
+        </div>
+      ),
     },
     { key: 'types', header: 'نوع الدوام', render: (r) => <span className="flex flex-wrap gap-1">{r.employment_types.map((t, i) => <Badge key={i} tone="slate">{t}</Badge>)}</span> },
     { key: 'days', header: 'الأيام المجمّعة', sub: '§2.9 · BR-9b', numeric: true, render: (r) => <Num value={r.aggregated_days} kind="int" bold /> },

@@ -466,6 +466,13 @@ export const ssAssessmentRowSchema = z.strictObject({
   person_id: id,
   year_month: periodString,
   legal_entity_id: id,
+  /**
+   * PD-423: the list joins `person`, so P-8 names the assessed worker instead of
+   * printing a 26-character id at the payroll clerk. The columns are not on
+   * `ss_assessment`; they are the join's.
+   */
+  person_name_ar: nameAr,
+  master_job_number: z.string().min(1).nullable(),
   employment_types: z.array(z.string().min(1)),
   aggregated_days: z.int().min(0).max(31),
   contributing_contract_ids: z.array(id),

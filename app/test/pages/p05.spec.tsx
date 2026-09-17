@@ -276,6 +276,26 @@ async function awaitBalances() {
 }
 
 /**
+ * PD-423: the person control is a server-backed picker, not a `<select>` over the first
+ * page. Type the name (≥2 characters), wait for `/persons?q=…`, then pick the option.
+ */
+async function pickPerson(name: string) {
+  const input = screen.getByPlaceholderText('اسم أو رقم وظيفي…')
+  fireEvent.focus(input)
+  fireEvent.change(input, { target: { value: name } })
+  // Wait for the debounced server search before picking — otherwise the first-page row
+  // (still rendered while the debounce is pending) would be chosen and no q= would fire.
+  await waitFor(
+    () => expect(callsTo('GET', /^\/api\/persons\?q=/).length).toBeGreaterThan(0),
+    { timeout: 2000 },
+  )
+  const option = await waitFor(() => screen.getAllByTestId('person-picker-option')[0], {
+    timeout: 2000,
+  })
+  fireEvent.click(option)
+}
+
+/**
  * Approve the served pending request; set the condition/document if a dialog offers them.
  * Best-effort: each `it()` must fail on ITS OWN assertion (the POST body, the 422), not
  * on this helper.
@@ -391,6 +411,25 @@ describe('P-5 reads balances and requests from the wire', () => {
       row.textContent,
       'the served capped_at_balance flag raises no indicator on its own row',
     ).toContain('مسقوف عند الرصيد')
+  })
+
+  it('searches the register with q= from the person picker (PD-423)', async () => {
+    serveP5()
+    mount()
+    await awaitBalances()
+
+    await pickPerson(PERSON_NAME)
+
+    await waitFor(
+      () =>
+        expect(
+          callsTo('GET', /^\/api\/persons\?q=/).length,
+          'the person picker never sent a q= search to GET /api/persons',
+        ).toBeGreaterThan(0),
+      { timeout: 2000 },
+    )
+    const url = new URL(callsTo('GET', /^\/api\/persons\?q=/)[0].url, 'http://p5.test')
+    expect(url.searchParams.get('q')).toBe(PERSON_NAME)
   })
 })
 
