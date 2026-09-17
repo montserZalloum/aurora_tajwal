@@ -24,7 +24,8 @@ import type { EvaluatedLine, LeavePayCalculator, LeavePayPassContext } from '../
  *
  * THE HOURLY. The denominator is the pricer's basic denominator: `monthly` divides by
  * `nominal_day_hours × calendar_days` (8 × 31 = 248 ⇒ a day is `salary/31`), `shifts`
- * divides by المطلوب (12 h at 168 ⇒ `salary/14`), daily-wage by its divisor. When a
+ * divides by المطلوب (12 h at 168 ⇒ `salary/14`), daily-wage prices the model's own hour per
+ * its `rate_source` (PD-393, FIX-07). When a
  * pattern demands MORE than the nominal (a 16 h day on a 30-day month: 256 > 240) the
  * nominal is the wrong model (PRD §5.5.4's `roster_exceeds_nominal`), so المطلوب is the
  * denominator — exactly the `max(nominal, المطلوب)` the pricer's helper reaches.
@@ -250,12 +251,48 @@ export function createLeavePayCalculator(): LeavePayCalculator {
       const requiredHours = new Dec(requiredSeconds).div(3600)
       const salary = new Dec(payRate)
 
+      // The hourly is `numerator ÷ hourlyDenominator`, kept as a pair so the amount folds
+      // ONE division (BR-7/PD-380). For every model but daily-wage the numerator is the salary.
+      let numerator: DecimalValue = salary
       let hourlyDenominator: DecimalValue
       if (payModel.code === 'shifts') {
         hourlyDenominator = requiredHours
       } else if (payModel.code === 'daily_wage') {
-        const parameters = parseParameters<{ day_divisor: number }>('daily_wage', payModel.parameters)
-        hourlyDenominator = new Dec(parameters.day_divisor)
+        // PD-393 «daily-wage ⇒ hours × rate» — the RATE is the pay model's own hour per its
+        // `rate_source` (the same arithmetic as `dailyWageBasicHourly`, spec §2.3), never
+        // `pay_rate ÷ day_divisor` regardless of source (P5-FIX-07 b: a fixed-site-rate
+        // contract is 14 ÷ 8 an hour whatever its pay_rate column holds).
+        const parameters = parseParameters<{
+          day_divisor: number
+          rate_source: 'fixed_site_rate' | 'ratio' | 'personal_hourly' | 'salary_div_days' | 'rate_div_12' | 'personal_flat_day'
+          fixed_site_rate: string
+          ratio_numerator: string
+          ratio_denominator: string
+          days_param: number
+        }>('daily_wage', payModel.parameters)
+        const divisor = new Dec(parameters.day_divisor)
+        switch (parameters.rate_source) {
+          case 'fixed_site_rate':
+            numerator = new Dec(parameters.fixed_site_rate)
+            hourlyDenominator = divisor
+            break
+          case 'ratio':
+            numerator = new Dec(parameters.ratio_numerator)
+            hourlyDenominator = new Dec(parameters.ratio_denominator)
+            break
+          case 'personal_hourly':
+            hourlyDenominator = new Dec(1)
+            break
+          case 'salary_div_days':
+            hourlyDenominator = new Dec(parameters.days_param).mul(divisor)
+            break
+          case 'rate_div_12':
+            hourlyDenominator = new Dec(12)
+            break
+          case 'personal_flat_day':
+            hourlyDenominator = divisor
+            break
+        }
       } else if (payModel.code === 'monthly') {
         const parameters = parseParameters<{ denominator_hours_per_day: number }>('monthly', payModel.parameters)
         const nominal = new Dec(parameters.denominator_hours_per_day).mul(calendarDays)
@@ -271,7 +308,7 @@ export function createLeavePayCalculator(): LeavePayCalculator {
       // `unit_rate` is the displayed hourly; the amount folds ONE division over the
       // integer day sum (`Σ seconds × pct`, pct at 2 dp) so an exact day like
       // 12 × 560/168 = 40.0000 never truncates to 39.9999 (BR-7/PD-380).
-      const hourly = hourlyDenominator.isZero() ? new Dec(0) : salary.div(hourlyDenominator)
+      const hourly = hourlyDenominator.isZero() ? new Dec(0) : numerator.div(hourlyDenominator)
 
       const from = new Date(`${request.from_date}T00:00:00Z`).getTime()
       const to = new Date(`${request.to_date}T00:00:00Z`).getTime()
@@ -294,7 +331,7 @@ export function createLeavePayCalculator(): LeavePayCalculator {
       }
       const exact = hourlyDenominator.isZero()
         ? new Dec(0)
-        : weightedSeconds.mul(salary).div(hourlyDenominator.mul(100).mul(3600))
+        : weightedSeconds.mul(numerator).div(hourlyDenominator.mul(100).mul(3600))
 
       return [
         line({

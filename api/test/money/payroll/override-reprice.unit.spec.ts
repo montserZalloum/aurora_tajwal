@@ -53,6 +53,16 @@ describe('reprice · an hours override is priced in hours on the per-hour unit_r
     expect(out.exact.slice(0, 10)).toBe('604.838709')
   })
 
+  it('a NON-hour line with a quantity (allowance_general: quantity = the worked ratio, unit_rate = the amount) applies the value as its new exact — 25 stays 25, never 25 × 25 (FIX-07 a)', () => {
+    const out = reprice(
+      { line_type: 'allowance_general', hour_class: null, quantity_seconds: null, quantity: '0.67', unit_rate: '25', exact_amount: '16.93548387096774193548' },
+      '25.0000',
+    )
+    expect(out.exact).toBe('25')
+    expect(out.quantitySeconds).toBeNull()
+    expect(out.quantity, 'the ratio is an explanation the override does not rewrite').toBe('0.67')
+  })
+
   it('an hour line without a unit rate (the informational unauthorised OT) keeps its exact', () => {
     const out = reprice(
       { line_type: 'overtime', hour_class: 'unauthorised_overtime', quantity_seconds: 4 * 3600, quantity: null, unit_rate: null, exact_amount: '0' },

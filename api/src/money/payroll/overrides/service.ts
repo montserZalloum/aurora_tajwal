@@ -269,19 +269,13 @@ export function reprice(
     }
     return { exact: exact.toString(), quantitySeconds: newSeconds, quantity: null }
   }
-  // A money-only line (ss_employee, income_tax, a fixed allowance — no quantity, no unit
-  // rate): the applied value IS the new exact amount (the corpus harness's manual cells).
-  if (line.quantity === null && line.unit_rate === null) {
-    return { exact: new Dec(appliedValue).toString(), quantitySeconds: null, quantity: null }
-  }
-  const oldQuantity = new Dec(line.quantity ?? '0')
-  const unit =
-    line.unit_rate !== null
-      ? new Dec(line.unit_rate)
-      : oldQuantity.isZero()
-        ? new Dec(0)
-        : new Dec(line.exact_amount).div(oldQuantity)
-  return { exact: unit.mul(appliedValue).toString(), quantitySeconds: null, quantity: appliedValue }
+  // Every NON-hour line (ss_employee, income_tax, a fixed allowance — and an
+  // allowance_general whose `quantity` is the worked ratio and `unit_rate` the amount):
+  // the applied value IS the new exact amount, in money (PD-411, P5-FIX-07 a). The
+  // quantity is the line's explanation of its computed figure, not a unit the override
+  // rewrites — treating the value as a quantity priced 25 × 25 = 625 on the corpus's
+  // manual allowance cells.
+  return { exact: new Dec(appliedValue).toString(), quantitySeconds: null, quantity: line.quantity }
 }
 
 /** Re-uses the line builder (INV-6's declared 4-dp site) to cut the NEW exact figure. */
@@ -308,10 +302,12 @@ async function effectForLine(tx: Tx, lineId: string, appliedValue: string, ctx: 
   const newNet = Money.of(slip.net, 4).add(slipNetDelta).toString()
   const settlementDelta = (await netPayable2dp(tx, newNet)).sub(await netPayable2dp(tx, slip.net))
   return {
+    // The computed value in the SAME unit the applied value is stated in: hours for an
+    // hour line, the line's money for every other (PD-411).
     computedValue:
       line.hour_class !== null && line.quantity_seconds !== null
         ? Hours.fromSeconds(line.quantity_seconds).toDecimalHours().toString()
-        : line.quantity,
+        : line.amount,
     appliedValue,
     moneyEffect: delta.toString(),
     slipNetDelta,
