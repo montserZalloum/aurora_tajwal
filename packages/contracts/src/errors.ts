@@ -344,6 +344,13 @@ export const DOMAIN_ERROR_CODES = {
    */
   SameActor: 'SameActor',
   /**
+   * A leave request approved against an EXHAUSTED balance (available ≤ 0, no direct
+   * grant): nothing can be credited and `leave_request.days > 0` (0506) forbids a zero-day
+   * approval. 409, `details.available` — the operator rejects or grants an unpaid type
+   * (P5-FIX-13, PD-422).
+   */
+  LeaveBalanceExhausted: 'LeaveBalanceExhausted',
+  /**
    * A period's bracket set is empty (spec §2.10). A HALT, not a silent default: nothing
    * is paid untaxed by default, and the tax line goes to
    * `review_queue(tax_brackets_missing)`.

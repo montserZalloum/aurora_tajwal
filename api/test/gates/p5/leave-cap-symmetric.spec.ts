@@ -8,6 +8,7 @@ import {
   seedLeaveTypesFixture,
   seedPayrollMonthFixture,
 } from '../../fixtures/p5/index.js'
+import { ownerPool } from '../../setup.js'
 
 /**
  * `gates/p5/leave-cap-symmetric.spec.ts` — `gate.md:99` (§2.3):
@@ -81,5 +82,50 @@ describe('gate p5 · leave-cap-symmetric: the cap at balance applies to every le
       expect(approved.capped_at_balance, 'every type is capped — the file’s asymmetry is not reproduced').toBe(true)
       expect(approved.request.days, 'the credited days are the balance').toBe('5.00')
     }
+  })
+
+  // P5-FIX-13 (gate walk, item 4): a request whose available balance is ZERO cannot be
+  // credited — `leave_request.days` has `CHECK (days > 0)` (0506:130) and the approve
+  // wrote 0.00, so the route answered 500. The decision is the operator's (reject, or an
+  // unpaid type), never a silent zero-day approval: 409 `LeaveBalanceExhausted` naming
+  // the available figure (PD-422).
+  it('a request on an EXHAUSTED balance is refused 409 with the available figure, never approved at zero days', async () => {
+    const leaveTypes = await seedLeaveTypesFixture()
+    const sick = leaveTypes.SICK
+    if (sick === undefined) throw new Error('seedLeaveTypesFixture returned no SICK id')
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05',
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      hoursPerDay: 8,
+      classify: false,
+    })
+    await seedLeaveBalanceFixture({
+      personId: month.person.id,
+      leaveTypeId: sick,
+      asOf: '2026-05-31',
+      openingDays: '0.00',
+      anchor: '2026-01-01',
+    })
+    const request = await seedLeaveRequestFixture({
+      personId: month.person.id,
+      contractId: month.contract.id,
+      leaveTypeId: sick,
+      from: '2026-05-04',
+      to: '2026-05-13',
+      days: '10.00',
+      status: 'requested',
+    })
+    await expect(createLeaveRequestService().decide(request.id, DECIDE, CTX)).rejects.toMatchObject({
+      status: 409,
+      code: 'LeaveBalanceExhausted',
+    })
+    const { rows } = await ownerPool().query<{ status: string; days: string }>(
+      `SELECT status, days::text AS days FROM leave_request WHERE id = $1`,
+      [request.id],
+    )
+    expect(rows[0]?.status, 'the request stays requested').toBe('requested')
+    expect(rows[0]?.days).toBe('10.00')
   })
 })

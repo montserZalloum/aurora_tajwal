@@ -508,6 +508,18 @@ export function createLeaveRequestService(): LeaveRequestService {
         const requested = new Dec(request.days)
         const capped = !type.direct_grant && hasLedger && requested.greaterThan(available)
         const credited = capped ? available : requested
+        // P5-FIX-13 (PD-422): an exhausted balance credits nothing — `days > 0` (0506:130)
+        // forbids a zero-day approval and a silent one would hide the decision. 409, the
+        // available figure in the details; the request stays `requested`.
+        if (capped && !credited.greaterThan(0)) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.LeaveBalanceExhausted,
+            status: 409,
+            messageAr: `رصيد هذا النوع مستنفد (${daysText(available)} يوم متاح) — لا يمكن اعتماد الطلب؛ ارفضه أو امنحه كنوع غير مدفوع`,
+            messageEn: `the ${type.code} balance is exhausted (${daysText(available)} available); reject the request or grant an unpaid type`,
+            details: { leave_request_id: id, leave_type_id: type.id, available: daysText(available) },
+          })
+        }
         if (capped) {
           for (const entry of entries) {
             if (new Dec(entry.day_index).greaterThan(credited)) {
