@@ -290,9 +290,17 @@ describe('the authorisation matrix is well formed', () => {
     // everybody in scope, writes a transition day that both projections then read FIRST,
     // and re-opens every approved day it touched. FR-ROS-6 makes it forward-only precisely
     // because it cannot be undone by editing anything — the correction is another flip.
+    //
+    // Phase 5 adds thirteen (P5-T03a; PD-190 deviation, recorded because the task's file
+    // list named only `matrix.ts`/`screen-permissions.spec.ts` but this exact-list assertion
+    // must move with `SENSITIVE_PERMISSIONS` or `pnpm gate` cannot be green):
+    // reopen/override-blocker, the three override steps, transfer apply, advance write-off,
+    // SS override and bounds, tax, EOS terminate, settings, and payment-file recall. Each is
+    // irreversible without the reason §7.3 makes mandatory.
     expect(SENSITIVE_PERMISSIONS.toSorted()).toEqual([
       'audit.override.approve',
       'classification.midnight_ph.decide',
+      'disbursement.file.recall',
       'iam.external.offboard',
       'iam.role.set_field_visibility',
       'iam.users.grant_role',
@@ -300,6 +308,18 @@ describe('the authorisation matrix is well formed', () => {
       'identity.contract.amend',
       'identity.merge.execute',
       'org.department.close',
+      'payroll.advance.write_off',
+      'payroll.eos.terminate',
+      'payroll.override.apply',
+      'payroll.override.approve',
+      'payroll.override.propose',
+      'payroll.period.override_blocker',
+      'payroll.period.reopen',
+      'payroll.settings.manage',
+      'payroll.ss.manage_bounds',
+      'payroll.ss.override',
+      'payroll.tax.manage',
+      'payroll.transfer.apply',
       'rostering.flip.confirm',
       'rules.rule_set.activate',
     ])

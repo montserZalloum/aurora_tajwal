@@ -13,6 +13,7 @@ import { markSeedRefreshConsumedForClassification } from './refresh-consumers.js
 import { seedPhase1 } from './p1/index.js'
 import { seedPhase2 } from './p2/index.js'
 import { seedPhase3 } from './p3/index.js'
+import { seedPhase5 } from './p5/index.js'
 
 loadEnv()
 
@@ -65,8 +66,8 @@ loadEnv()
  * ids, because a completeness report's `fix_link` carries a rule id and a developer's
  * bookmark should survive a re-seed.
  */
-/** The four phases the seed loads, in the order it loads them. */
-export const SEED_PHASES = ['p0', 'p1', 'p2', 'p3'] as const
+/** The five phases the seed loads, in the order it loads them. */
+export const SEED_PHASES = ['p0', 'p1', 'p2', 'p3', 'p5'] as const
 export type SeedPhase = (typeof SEED_PHASES)[number]
 
 /**
@@ -173,6 +174,14 @@ export async function seedThrough(phase: SeedPhase): Promise<void> {
   // than the backlog the seed left. Idempotent — a re-seed's newly bumped generations are
   // simply re-marked — and the reason `classification_run = 0` holds after a seed.
   await markSeedRefreshConsumedForClassification()
+
+  if (phase === 'p3') return
+
+  // 15. the phase-5 payroll reference load (P5-T03a): leave types + tiers + windows, the
+  // two effective-dated SS bounds, the tax brackets + taxable-base definition (PD-360) and
+  // the payroll reason codes. It runs after phase 3 because it is the tail of the prefix
+  // and references nothing phase 3 loaded, but keeping it last preserves the phase order.
+  await seedPhase5()
 }
 
 /**
@@ -181,7 +190,7 @@ export async function seedThrough(phase: SeedPhase): Promise<void> {
  * with the phases that spec does not read left out.
  */
 export async function seedAll(): Promise<void> {
-  await seedThrough('p3')
+  await seedThrough('p5')
 }
 
 const entry = process.argv[1]

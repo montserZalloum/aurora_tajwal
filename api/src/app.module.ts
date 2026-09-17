@@ -20,6 +20,16 @@ import { AttendanceAuthorisationModule } from './operations/attendance/attendanc
 import { AttendanceGridModule } from './operations/attendance/attendance-grid.module.js'
 import { AttendanceDeviceModule } from './operations/attendance/attendance-device.module.js'
 import { ClassificationModule } from './operations/classification/classification.module.js'
+import { PayrollRunModule } from './money/payroll/payroll-run.module.js'
+import { PayrollPeriodModule } from './money/payroll/payroll-period.module.js'
+import { PayrollLeaveModule } from './money/payroll/payroll-leave.module.js'
+import { PayrollComponentModule } from './money/payroll/payroll-component.module.js'
+import { PayrollAdvanceModule } from './money/payroll/payroll-advance.module.js'
+import { PayrollSsTaxModule } from './money/payroll/payroll-ss-tax.module.js'
+import { PayrollTransferModule } from './money/payroll/payroll-transfer.module.js'
+import { PayrollOverrideModule } from './money/payroll/payroll-override.module.js'
+import { PayCycleModule } from './money/payroll/pay-cycle.module.js'
+import { DisbursementModule } from './money/disbursement/disbursement.module.js'
 import { SyncModule } from './surfaces/sync/sync.module.js'
 import { LookupsModule } from './kernel/lookups/lookups.module.js'
 import { PriceListModule } from './kernel/org/price-list.module.js'
@@ -96,6 +106,22 @@ import { EventsController } from './platform/sse.js'
   //   AttendanceGridModule          P3-T11 T-1 grid · manual entry · paste · المقترح
   //   AttendanceDeviceModule        P3-T12 devices · pulls · health · travel matrix
   //   SyncModule                    P3-T13 reference slice · outbox · daily sheets (PD-145)
+  //
+  //   Phase 5 registers TEN modules here EMPTY, before wave 1 starts, for the same reason
+  //   (`ORCHESTRATION.md` §2.3). An empty module registers no controller and therefore no
+  //   route, so every phase-5 path still answers 404 in the real error envelope — which is
+  //   the correct red for the specs that assert against HTTP, and what makes registering
+  //   them now safe. T06, T07, T09 and T12 own no HTTP surface of their own and get none.
+  //   PayrollRunModule        P5-T05 runs · payslips · trace · person assembly
+  //   PayrollPeriodModule     P5-T15 periods · close/reopen · settings
+  //   PayrollLeaveModule      P5-T08 leave types · balances · requests
+  //   PayrollComponentModule  P5-T09 settlement components
+  //   PayrollAdvanceModule    P5-T11 advance windows · advances · recovery
+  //   PayrollSsTaxModule      P5-T10/T12 ss-assessments · wage bounds · tax brackets · EOS
+  //   PayrollTransferModule   P5-T14 internal transfers
+  //   PayrollOverrideModule   P5-T16 override preview/propose/approve/apply/void
+  //   PayCycleModule          P5-T17 pay cycles · halves · close-by-decision
+  //   DisbursementModule      P5-T13 settlements · payment files · hold/release
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     IdentityModule,
@@ -121,6 +147,16 @@ import { EventsController } from './platform/sse.js'
     AttendanceDeviceModule,
     ClassificationModule,
     SyncModule,
+    PayrollRunModule,
+    PayrollPeriodModule,
+    PayrollLeaveModule,
+    PayrollComponentModule,
+    PayrollAdvanceModule,
+    PayrollSsTaxModule,
+    PayrollTransferModule,
+    PayrollOverrideModule,
+    PayCycleModule,
+    DisbursementModule,
   ],
   controllers: [
     HealthController,

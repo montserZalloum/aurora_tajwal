@@ -299,6 +299,83 @@ export const PERMISSIONS = [
   // choice. The decide code is sensitive (the reason is mandatory and the write is audited).
   'classification.run.execute',
   'classification.midnight_ph.decide',
+
+  // payroll — phase 5 (spec §4 routes, §7.3 the segregations). Every code is denied to
+  // `external_client_rep` and `data_entry` — see the block comment at the foot of the
+  // grid; portal visibility of payroll state is phase 6.
+  //
+  // runs — spec §4 `POST/GET /payroll/runs*`, `GET /payslips/{id}*`,
+  // `GET /persons/{id}/payslip` (P-2, P-3, P-4).
+  'payroll.run.compute',
+  'payroll.run.read',
+  'payroll.run.freeze',
+  'payroll.payslip.read',
+  // periods — spec §4 `/payroll/periods*`, `POST …/propose-close|approve-close|reopen`
+  // (P-1, P-11). §7.3: the proposer is never the approver (the CHECK is the rail, the
+  // grid records the intent); a blocker override is sensitive.
+  'payroll.period.read',
+  'payroll.period.propose_close',
+  'payroll.period.approve_close',
+  'payroll.period.reopen',
+  'payroll.period.override_blocker',
+  // overrides — spec §2.18/§4 `/overrides/preview`, `POST /overrides`, `…/approve`,
+  // `…/apply`, `…/void` (P-2/P-4 money-effect). All three are sensitive and role-restricted.
+  'payroll.override.propose',
+  'payroll.override.approve',
+  'payroll.override.apply',
+  // settlements — spec §4 `POST /settlements`, `GET /settlements/{id}`,
+  // `POST /settlements/{id}/settle` (P-12), and the فروقات component write (P-7).
+  'payroll.settlement.read',
+  'payroll.settlement.assemble',
+  'payroll.settlement.settle',
+  'payroll.settlement_component.write',
+  // transfers — spec §4 `POST /internal-transfers`, `…/apply`, `…/void` (P-13, IR-8).
+  'payroll.transfer.write',
+  'payroll.transfer.apply',
+  // advances — spec §4 `/advance-windows`, `/advances*`, `/advances/reconciliation`,
+  // `/advances/{id}/recovery*` (P-6).
+  'payroll.advance.read',
+  'payroll.advance.request',
+  'payroll.advance.review',
+  'payroll.advance.approve',
+  'payroll.advance.voucher',
+  'payroll.advance.disburse',
+  'payroll.advance.recovery',
+  'payroll.advance.write_off',
+  // leave — spec §4 `/leave-types*`, `/leave-balances*`, `/leave-requests*` (A-7, P-5).
+  'payroll.leave.manage_types',
+  'payroll.leave.read',
+  'payroll.leave.request',
+  'payroll.leave.decide',
+  'payroll.leave.opening_balance',
+  // social security — spec §4 `/ss-assessments*`, `/ss-wage-bounds` (P-8).
+  'payroll.ss.read',
+  'payroll.ss.override',
+  'payroll.ss.acknowledge_warning',
+  'payroll.ss.manage_bounds',
+  // tax — spec §4 `GET/PUT /tax-brackets` (DD-5, P-8's sibling).
+  'payroll.tax.manage',
+  // end of service — spec §4 `GET /eos/{person_id}`, `POST /eos/{person_id}/terminate`
+  // (E-10).
+  'payroll.eos.read',
+  'payroll.eos.terminate',
+  // cycles — spec §4 `/pay-cycles*` (P-9, FR-PAY-16).
+  'payroll.cycle.read',
+  'payroll.cycle.manage',
+  // settings — spec §4 `GET/PUT /payroll/settings` (PD-353; the gate date is on
+  // `legal_entity`).
+  'payroll.settings.read',
+  'payroll.settings.manage',
+  // disbursement — spec §4 `POST /payments/files`, `…/export|transmit|recall`,
+  // `POST /payments/{id}/hold|release`, `PUT /payments/{id}/channel-data`,
+  // `GET /payments/held` (P-10). Release is the §7.3 holder ≠ releaser split.
+  'disbursement.instruction.read',
+  'disbursement.instruction.hold',
+  'disbursement.instruction.release',
+  'disbursement.channel_data.write',
+  'disbursement.file.generate',
+  'disbursement.file.transmit',
+  'disbursement.file.recall',
 ] as const
 
 export type PermissionCode = (typeof PERMISSIONS)[number]
@@ -335,6 +412,36 @@ export const SENSITIVE_PERMISSIONS = [
   // another queue item and a superseding row (PD-348) — and the spec makes the reason
   // mandatory and the write audited. Running a classification is recomputable and excluded.
   'classification.midnight_ph.decide',
+  // Phase 5 (spec §7.3 and §2.17–§2.18). Each of these is irreversible without its reason:
+  //   · `payroll.period.reopen` — supersedes the settlement already assembled and starts a
+  //     new run sequence; the reopen reason is the only record of WHY a closed month moved.
+  //   · `payroll.period.override_blocker` — waves a blocking queue item through the close;
+  //     the closed month can no longer be corrected by editing it.
+  //   · `payroll.override.propose/approve/apply` — the three-step deviation from a computed
+  //     number (BR-16, third meeting §5.2); apply writes the immutable ledger entry.
+  //   · `payroll.transfer.apply` — moves hours/money between payroll objects and zeroes the
+  //     source's payable; void is the reversal and is itself a recorded act.
+  //   · `payroll.advance.write_off` — money already out of the company is abandoned; needs a
+  //     reason code and a SECOND approver (`advance_recovery_write_off_*`).
+  //   · `payroll.ss.override` — overrides the statutory assessment for a person-month.
+  //   · `payroll.ss.manage_bounds` — changes the ceiling/rates every future month reads.
+  //   · `payroll.tax.manage` — changes the bracket table `income_tax` reads for every person.
+  //   · `payroll.eos.terminate` — ends a service and posts the final settlement.
+  //   · `payroll.settings.manage` — moves the OT authorisation gate for the whole entity.
+  //   · `disbursement.file.recall` — after transmission; the money resurfaces as فروقات.
+  'payroll.period.reopen',
+  'payroll.period.override_blocker',
+  'payroll.override.propose',
+  'payroll.override.approve',
+  'payroll.override.apply',
+  'payroll.transfer.apply',
+  'payroll.advance.write_off',
+  'payroll.ss.override',
+  'payroll.ss.manage_bounds',
+  'payroll.tax.manage',
+  'payroll.eos.terminate',
+  'payroll.settings.manage',
+  'disbursement.file.recall',
 ] as const satisfies readonly PermissionCode[]
 
 export type PermissionExpectation = 'allow' | 'deny'
@@ -1375,6 +1482,310 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
   'classification.midnight_ph.decide': {
     super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
     department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+
+  // ==================================================================== phase 5
+  //
+  // payroll and disbursement (spec §4, §7.3). THE TWO ROLES WITH NOTHING ARE A DECISION:
+  //
+  //   external_client_rep — portal visibility of payroll state (a man's own payslip, a
+  //     client's settlement) is PHASE 6's `portals.*` surface, and `permissionRealm()`
+  //     could not satisfy a `payroll.*`/`disbursement.*` code anyway (the module is not in
+  //     `EXTERNAL_PERMISSION_MODULES`). Granting one here would be a code that silently
+  //     never works.
+  //   data_entry — PD-36 scopes the role to identity capture and it decides nothing. Payroll
+  //     is a verdict about money, not a capture.
+  //
+  // The segregations the fields below cannot express are the CHECKs of §7.3: propose ≠
+  // approve (`accounting_period_segregation`), override proposer ≠ approver, hold ≠ release
+  // (`payment_instruction_hold_release_segregated`), write-off actor ≠ second approver
+  // (`advance_recovery_write_off_segregated`). The grid records INTENT; the schema is the
+  // rail.
+
+  // P-2. Starting a run is the accountant's and the governing side's; a site manager reads
+  // the matrix and never computes a month.
+  'payroll.run.compute': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'payroll.run.read': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  // Freezing the payment version is the accountant's lock, with super_admin.
+  'payroll.run.freeze': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // P-4. Reading a payslip is audited for every non-owning role (§7.3); the external rep
+  // gets it in phase 6, scoped to their own client.
+  'payroll.payslip.read': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  // P-1/P-11. Site and department management read the matrix because every other screen
+  // filters by it; they never propose or approve.
+  'payroll.period.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  // §7.3: the proposer is the accountant; super_admin administers the period.
+  'payroll.period.propose_close': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // §7.3: NEVER payroll_accountant — the proposer and the approver are disjoint sets in the
+  // grid as well as in `accounting_period_segregation`. HR joins the governing side.
+  'payroll.period.approve_close': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // SENSITIVE. Reopening supersedes an assembled settlement.
+  'payroll.period.reopen': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // SENSITIVE. Waving a blocking item through the close.
+  'payroll.period.override_blocker': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // SENSITIVE. The three-step override split: the accountant proposes and applies, the
+  // governing side (a different actor) approves.
+  'payroll.override.propose': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'payroll.override.approve': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'payroll.override.apply': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // P-12. The settlement assembly reads a person's whole month — payroll, HR and the
+  // auditor; the site roles and the rep do not.
+  'payroll.settlement.read': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  'payroll.settlement.assemble': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // The settlement's `net_payable` is written here and nowhere else (INV-6, second site).
+  'payroll.settlement.settle': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // P-7. فروقات are typed and signed; HR enters the employment-side component and payroll
+  // the money-side one.
+  'payroll.settlement_component.write': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // P-13. Creating a draft transfer is HR/payroll; APPLYING it is the accountant's and the
+  // admin's alone (sensitive), because applying zeroes the source's payable.
+  'payroll.transfer.write': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'payroll.transfer.apply': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // P-6. The request line: the site asks for its own people; the governing side reads and
+  // never requests.
+  'payroll.advance.read': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  'payroll.advance.request': {
+    super_admin: A, project_manager: D, site_manager: A, site_supervisor: D,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // Review adjusts the amount; approve is the governing side's and differs from the
+  // requester by the request line above.
+  'payroll.advance.review': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'payroll.advance.approve': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // INV-17: the voucher names a person and a non-empty number; it is the accountant's hand.
+  'payroll.advance.voucher': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'payroll.advance.disburse': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // Case H2. Detection is automatic; the stage machine and write-off are human.
+  'payroll.advance.recovery': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // SENSITIVE. The second approver is enforced by `advance_recovery_write_off_segregated`.
+  'payroll.advance.write_off': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // A-7. HR owns the leave catalogue; the payroll accountant must not, or the author of a
+  // leave rule could also choose its types.
+  'payroll.leave.manage_types': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // P-5. Wide among the operational and governing roles.
+  'payroll.leave.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  'payroll.leave.request': {
+    super_admin: A, project_manager: D, site_manager: A, site_supervisor: D,
+    department_head: A, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'payroll.leave.decide': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'payroll.leave.opening_balance': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // P-8. Reads are wide; overriding a statutory assessment and moving the bounds are the
+  // narrow, sensitive acts.
+  'payroll.ss.read': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  'payroll.ss.override': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'payroll.ss.acknowledge_warning': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'payroll.ss.manage_bounds': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'payroll.tax.manage': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // E-10.
+  'payroll.eos.read': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  'payroll.eos.terminate': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // P-9. Reading the cycle is wide; declaring/editing it is the commercial/accounting side.
+  'payroll.cycle.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  'payroll.cycle.manage': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // PD-353: `GET/PUT /payroll/settings` reads/writes the `legal_entity` gate column.
+  'payroll.settings.read': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  'payroll.settings.manage': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // P-10. The instruction read is payroll's document; the rep gets it in phase 6.
+  'disbursement.instruction.read': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+  },
+  // INV-14: hold and release are held by the same set on purpose — the CHECK and the service
+  // make the HOLDER the non-releaser, not the role.
+  'disbursement.instruction.hold': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'disbursement.instruction.release': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'disbursement.channel_data.write': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'disbursement.file.generate': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  'disbursement.file.transmit': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+  },
+  // SENSITIVE. After transmission the money resurfaces as فروقات, never an edit.
+  'disbursement.file.recall': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
     internal_auditor: D, data_entry: D,
   },
 }

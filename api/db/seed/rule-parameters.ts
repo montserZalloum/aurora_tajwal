@@ -29,25 +29,6 @@ import { TEMPLATE_PARAMETER_SCHEMAS, type RuleKind } from '@tajwal/contracts'
 export type ProfileFlavor = 'system' | 'PHOSPHATE' | 'MAINT' | 'GOLDEN' | 'SHUTDOWN'
 
 /**
- * Jordan's 2026 statutory personal income-tax brackets (DD-5), sourced from public
- * tax-guide summaries at seed time — 5% to JOD 5,000, then 10/15/20% on the next
- * three JOD 5,000 bands, 25% up to JOD 1,000,000, 30% above. This is the simple
- * bracket ladder the `income_tax` template models (`up_to`/`rate` pairs, `up_to:
- * null` the open top bracket); it does NOT include the JOD 9,000 personal exemption
- * or the 1% national-contribution surtax above JOD 200,000, neither of which the P0
- * schema has a parameter for. `brackets` is `unconfirmed` regardless of source
- * quality — DD-5 says the customer's accountant confirms it, not a public guide.
- */
-const JORDAN_2026_INCOME_TAX_BRACKETS = [
-  { up_to: '5000.0000', rate: '0.0500' },
-  { up_to: '10000.0000', rate: '0.1000' },
-  { up_to: '15000.0000', rate: '0.1500' },
-  { up_to: '20000.0000', rate: '0.2000' },
-  { up_to: '1000000.0000', rate: '0.2500' },
-  { up_to: null, rate: '0.3000' },
-]
-
-/**
  * Every kind whose DECISIONS.md row is `open` / `not evidenced` / "not in the
  * corpus" — as opposed to `Closed`, `Recorded`, or resolved `inference` — gets its
  * rule tagged. The gate only asserts the three DECISIONS.md calls out by name
@@ -128,7 +109,13 @@ function flavorOverride(kind: RuleKind, flavor: ProfileFlavor): Record<string, u
     if (flavor === 'GOLDEN') base.base_override = '290.0000'
     return base
   }
-  if (kind === 'income_tax') return { brackets: JORDAN_2026_INCOME_TAX_BRACKETS }
+  // PD-360 (v2): the income-tax brackets are the `income_tax_bracket` TABLE now, read by
+  // the template's `bracket_source = 'table'` default. The v1 parameter `brackets` stays in
+  // the schema (a v1 rule still parses) but the seed no longer authors it, so a v2 rule
+  // carries the template's own default `[]` and the run reads the effective-dated table.
+  // The values themselves live in `p5/tax-brackets.ts` (`JORDAN_2026_INCOME_TAX_BRACKETS`),
+  // which this file does not import: a seed-time literal here would be a second source.
+  if (kind === 'income_tax') return {}
 
   // rest_proration (spec §6.5): Phosphate = none, Maint = monthly, Golden = weekly,
   // Shutdown = disabled (the flat cycle's pay ignores the roster).

@@ -1,1 +1,548 @@
-// money/payroll — pay models, leave, allowances, advances, SS, tax, EOS, runs, settlements. Phase 5.
+import type {
+  AdvanceInstallmentsResponse,
+  AdvanceRecoveryResponse,
+  AdvanceRecoveryStageInput,
+  AdvanceReconciliationResponse,
+  AdvanceResponse,
+  AdvanceWriteOffInput,
+  AcknowledgeSsWarningInput,
+  AddPayCycleParticipantInput,
+  ApproveAdvanceInput,
+  ApproveClosePeriodInput,
+  ClosePayCycleByDecisionInput,
+  ClosePeriodResponse,
+  CreateAdvanceInput,
+  CreateAdvanceWindowInput,
+  CreateInternalTransferInput,
+  CreateLeaveBalanceOpeningInput,
+  CreateLeaveRequestInput,
+  CreateLeaveTypeInput,
+  CreatePayCycleInput,
+  CreateSettlementComponentInput,
+  DecideLeaveRequestInput,
+  DisburseAdvanceInput,
+  EosAccrualResponse,
+  EosQuery,
+  FreezePayrollRunResponse,
+  IncomeTaxBracketRow,
+  InternalTransferPreviewResponse,
+  InternalTransferResponse,
+  LeaveBalancesQuery,
+  LeaveBalancesResponse,
+  LeaveRequestApproveResponse,
+  LeaveRequestResponse,
+  LeaveTypeResponse,
+  LeaveTypesResponse,
+  OpenAdvanceRecoveryInput,
+  OverridePreviewQuery,
+  OverridePreviewResponse,
+  OverrideSsAssessmentInput,
+  PayCycleHalvesResponse,
+  PayCycleParticipantsResponse,
+  PayCycleResponse,
+  PayModelCode,
+  PayrollPeriodsQuery,
+  PayrollPeriodsResponse,
+  PayrollRunDiffResponse,
+  PayrollRunPayslipsQuery,
+  PayrollRunPayslipsResponse,
+  PayrollRunResponse,
+  PayrollRunsQuery,
+  PayrollRunsResponse,
+  PayrollSettingRow,
+  PayrollSettings,
+  ProposeClosePeriodInput,
+  ProposeOverrideInput,
+  PutSsWageBoundInput,
+  PutTaxBracketsInput,
+  ReopenPeriodInput,
+  ReviewAdvanceInput,
+  SsAssessmentsQuery,
+  SsAssessmentsResponse,
+  SsWageBoundsResponse,
+  StartPayrollRunInput,
+  StartPayrollRunResponse,
+  TaxBracketsQuery,
+  TaxBracketsResponse,
+  TerminatePreviewInput,
+  TerminatePreviewResponse,
+  UpdateLeaveTypeInput,
+  UpdatePayCycleInput,
+  UpdatePayrollSettingsInput,
+  UpdateSettlementComponentInput,
+  VoucherAdvanceInput,
+} from '@tajwal/contracts'
+import type { ScopeContext } from '../../kernel/iam/index.js'
+// `PeriodLock` is imported through the classification BARREL, never its internal
+// `runner.js`: a cross-module import goes through a module's public `index.ts`
+// (CONVENTIONS §1). payroll → classification is the ALLOWED direction — classification
+// never imports this module (`api/test/gates/p4/dependency-law.spec.ts`).
+import type { PeriodLock } from '../../operations/classification/index.js'
+import type { WriteContext } from '../../platform/db/repository.js'
+
+/**
+ * money/payroll — the module's PUBLIC API (PRD §2.3, CONVENTIONS §1, phase-5 spec §1–§4).
+ *
+ * WHAT THE MODULE OWNS. The pay cycle and its participants; the accounting period and its
+ * close/reopen; the payroll run, its input snapshot and its version diff; the payslip and
+ * its lines; rest entitlement and holiday allowance; leave types, requests, balances and
+ * leave pay; allowances, settlement components and mid-cycle rate changes; social
+ * security; advances and their recovery; income tax and end of service; internal transfers
+ * and the INV-4 duplicate detector; overrides into the payslip; the payroll settings.
+ *
+ * THE DEPENDENCY LAW (said first because everything downstream inherits a defect made in
+ * this module). `money/payroll` imports `kernel/*` and `operations/*` barrels and NEVER
+ * the reverse: `operations/classification` never imports payroll — payroll and billing are
+ * SIBLINGS reading classification's output (BR-15, AD-6) — and
+ * `api/test/gates/p4/dependency-law.spec.ts` scans for it. The classification `pricer`
+ * seam is the ONLY way JOD crosses into classification, and payroll implements that
+ * interface; classification gains no import.
+ *
+ * THE TWO TRUNCATION SITES THIS MODULE OWNS (INV-6, PD-355, BR-13). There are exactly two
+ * and both are phase 5:
+ *   · T06 — `payslip_line.amount = truncate(exact_amount, 4)` (migration 0504's CHECK
+ *     `payslip_line_amount_is_truncated_exact`). The full-precision `exact_amount` is
+ *     retained so the corpus diff can compare at 1e-9.
+ *   · T13 — `settlement.net_payable = truncate(net, 2)`, written ONLY by `settle()`
+ *     through the transaction-local GUC guard (migration 0510's
+ *     `settlement_net_payable_guard`, SQLSTATE P5002).
+ * PHASE 0's DRY-RUN TRUNCATION SITES ARE RETIRED BY T06. Phase 0 priced through
+ * `createMonthlyEvaluator()` and truncated inside the dry runner; T06 replaces
+ * `MonthlyEvaluator` with `PayrollEvaluator` behind the same `DryRunEvaluator` shape, and
+ * INV-6's `lint:money` / `inv-06` call-site allow-list moves with it. No truncation lives
+ * in a template or a dry runner after T06.
+ *
+ * WHY THE SIGNATURES ARE HERE BEFORE THE IMPLEMENTATIONS (the phase-3/4 barrel's
+ * rationale, restated): the orchestrator writes the contracts and the failing tests; the
+ * lanes make them green. The interfaces and factory signatures land with P5-T03a so every
+ * phase-5 spec is red because the behaviour is missing and never because the file does not
+ * compile. Until a lane lands, its factory THROWS and names the task that owes it
+ * (`not-implemented.ts`). The HTTP surface is each lane's controller inside its own Nest
+ * module; the factories below are what those controllers import.
+ */
+
+/* ─────────────────────────── the domain errors the run raises as HALTS (T02) */
+//
+// RE-EXPORTED, NEVER REDEFINED. Every one already exists in
+// `packages/contracts/src/errors.ts` and is asserted by CODE in a phase-5 gate row.
+// `PeriodClosed`, `BlockingItems` and `SameActor` are the three refusals a ROUTE returns;
+// the rest are the run's per-subject HALTS. A lane that needs one imports it from here and
+// never spells it again.
+
+export {
+  AmbiguousRuleResolution,
+  BlockingItems,
+  ContinuityViolation,
+  NegativeNet,
+  NoRuleResolves,
+  PeriodClosed,
+  RosterExceedsNominal,
+  SameActor,
+  TaxBracketsMissing,
+} from '@tajwal/contracts'
+
+/* ────────────────────────────────────────── the accounting_period lock hook (T15) */
+
+/**
+ * Phase 5's `accounting_period` lock (spec §2.9, migration 0502). Phase 4 declares the
+ * shape (`PeriodLockShape`, `runner.ts:87`) and ships the honest `NeverLocked` default;
+ * `run.job.ts` records that «a later phase registers the accounting_period lock». THAT
+ * PHASE IS T15, not this task: P5-T03a only EXPOSES the hook so classification's installed
+ * lock has somewhere to come from. T15 implements `accountingPeriodLock` over
+ * `accounting_period` and calls `install()` at boot; until then `installed()` returns
+ * `null` and classification keeps `NeverLocked`.
+ */
+export interface AccountingPeriodLockHook {
+  /** The installed lock, or `null` before T15 installs one. */
+  installed(): PeriodLock | null
+  /** Installs the lock and returns the previous one (T15's boot call). */
+  install(lock: PeriodLock): PeriodLock | null
+}
+
+/**
+ * The process-level registry T15 fills. DECLARED here and EXPOSED here; NOT implemented by
+ * this task — the registry itself is inert until T15's `install()` call, which is the only
+ * way classification's `setPeriodLock` learns about `accounting_period`.
+ */
+export const accountingPeriodLock: AccountingPeriodLockHook = (() => {
+  let current: PeriodLock | null = null
+  return {
+    installed: (): PeriodLock | null => current,
+    install: (lock: PeriodLock): PeriodLock | null => {
+      const previous = current
+      current = lock
+      return previous
+    },
+  }
+})()
+
+/* ───────────────────────────────────────────────── T05 · runs, snapshots, diff */
+
+/** T05 — the run lifecycle: start, read, list, freeze (spec §1.1, §2.1, §2.17). */
+export interface PayrollRunService {
+  start(input: StartPayrollRunInput, ctx: WriteContext): Promise<StartPayrollRunResponse>
+  get(ctx: ScopeContext, runId: string): Promise<PayrollRunResponse>
+  list(ctx: ScopeContext, query: PayrollRunsQuery): Promise<PayrollRunsResponse>
+  payslips(
+    ctx: ScopeContext,
+    runId: string,
+    query: PayrollRunPayslipsQuery,
+  ): Promise<PayrollRunPayslipsResponse>
+  freeze(runId: string, ctx: WriteContext): Promise<FreezePayrollRunResponse>
+}
+
+/** T05 — the pg-boss payload of an asynchronous payroll run (spec §2.1). */
+export type PayrollRunJobData = {
+  run_id: string
+  actor_id: string
+  actor_role: string
+  realm: 'staff' | 'external'
+  request_id: string
+  legal_entity_id?: string
+}
+
+/** T05 — the queued compute job: the worker `registerPayrollRunJob` drives. */
+export interface PayrollComputeJobHandler {
+  handle(data: PayrollRunJobData): Promise<void>
+}
+
+/** T05 — serialises the inputs a run read to the object store (AD-2, spec §1.1). */
+export interface PayrollInputSnapshotWriter {
+  write(
+    runId: string,
+    ctx: WriteContext,
+  ): Promise<{
+    snapshotId: string
+    contentHash: string
+    storageKey: string
+    rowCounts: Record<string, number>
+  }>
+}
+
+/** T05 — `GET /payroll/runs/{a}/diff/{b}` (spec §2.17). */
+export interface PayrollDiffService {
+  diff(ctx: ScopeContext, runA: string, runB: string): Promise<PayrollRunDiffResponse>
+}
+
+/* ─────────────────────────────────────────────────────── T06 · pay models */
+
+/**
+ * What the evaluator is handed for one contract-period. The bucket seconds are phase 4's
+ * `day_classification` rollup; the contract, projections and settings are read by the run.
+ */
+export type PayModelEvaluationInput = {
+  employmentContractId: string
+  personId: string
+  periodRef: string
+  basicSeconds: number
+  restEntitlementSeconds: number
+  holidayAllowanceSeconds: number
+  ruleSetId: string
+  ruleSetVersion: number
+}
+
+/** T06 — one priced payslip line before its INV-6 truncation (T06 owns that site). */
+export type EvaluatedLine = {
+  lineType: string
+  hourClass: string | null
+  quantitySeconds: number | null
+  quantity: string | null
+  unitRate: string | null
+  exactAmount: string
+  ruleId: string | null
+  sequence: number
+}
+
+/** T06 — the pay-model evaluator that replaces phase 0's `MonthlyEvaluator`. */
+export interface PayrollEvaluator {
+  evaluate(input: PayModelEvaluationInput, ctx: WriteContext): Promise<EvaluatedLine[]>
+}
+
+/** T06 — one pay model's pricer, resolved by `createPayModelPricer(code)`. */
+export interface PayModelPricer {
+  readonly code: PayModelCode
+  price(input: PayModelEvaluationInput): EvaluatedLine[]
+}
+
+/* ───────────────────────────────────────── T07 · rest and holiday allowance */
+
+/** T07 — `rest_entitlement` (migration 0505, BR-6a/BR-7/BR-23). */
+export type AllowanceEvaluationInput = {
+  employmentContractId: string
+  personId: string
+  periodRef: string
+}
+
+/** T07 — rest entitlement. */
+export interface RestEntitlementCalculator {
+  compute(input: AllowanceEvaluationInput, ctx: WriteContext): Promise<unknown>
+}
+
+/** T07 — the holiday allowance (`holiday_allowance`, BR-8/BR-22). */
+export interface HolidayAllowanceCalculator {
+  compute(input: AllowanceEvaluationInput, ctx: WriteContext): Promise<unknown>
+}
+
+/* ──────────────────────────────────────────────────────────── T08 · leave */
+
+/** T08 — leave types and their tiers/windows (A-7, FR-PAY-15). */
+export interface LeaveTypeService {
+  list(ctx: ScopeContext): Promise<LeaveTypesResponse>
+  create(input: CreateLeaveTypeInput, ctx: WriteContext): Promise<LeaveTypeResponse>
+  update(id: string, input: UpdateLeaveTypeInput, ctx: WriteContext): Promise<LeaveTypeResponse>
+}
+
+/** T08 — leave balances in DAYS (BR-10a, §2.7). */
+export interface LeaveBalanceService {
+  list(ctx: ScopeContext, query: LeaveBalancesQuery): Promise<LeaveBalancesResponse>
+  opening(input: CreateLeaveBalanceOpeningInput, ctx: WriteContext): Promise<LeaveBalancesResponse>
+}
+
+/** T08 — leave requests and their approval, tiers resolved at approval (§2.7). */
+export interface LeaveRequestService {
+  create(input: CreateLeaveRequestInput, ctx: WriteContext): Promise<LeaveRequestResponse>
+  decide(
+    id: string,
+    input: DecideLeaveRequestInput,
+    ctx: WriteContext,
+  ): Promise<LeaveRequestApproveResponse>
+}
+
+/** T08 — leave pay = roster hours × basic hourly × tier pct (BR-10b). */
+export interface LeavePayCalculator {
+  compute(
+    input: { leaveRequestId: string; employmentContractId: string },
+    ctx: WriteContext,
+  ): Promise<EvaluatedLine[]>
+}
+
+/* ─────────────────────────────── T09 · allowances, components, rate changes */
+
+/** T09 — general/personal/purpose allowance proration (§2.8, DD-14). */
+export interface AllowanceCalculator {
+  compute(
+    input: { employmentContractId: string; personId: string; periodRef: string },
+    ctx: WriteContext,
+  ): Promise<EvaluatedLine[]>
+}
+
+/** T09 — فروقات components: typed categories, signed amounts (§2.13, A-6). */
+export interface SettlementComponentService {
+  create(input: CreateSettlementComponentInput, ctx: WriteContext): Promise<{ id: string }>
+  update(
+    id: string,
+    input: UpdateSettlementComponentInput,
+    ctx: WriteContext,
+  ): Promise<{ id: string }>
+}
+
+/** T09 — the mid-cycle rate change split, effective day at the OLD rate (DD-9, §2.13). */
+export interface RateChangeSplitter {
+  split(
+    input: { employmentContractId: string; personId: string; periodRef: string },
+    ctx: WriteContext,
+  ): Promise<EvaluatedLine[]>
+}
+
+/* ──────────────────────────────────────────────── T10 · social security */
+
+/** T10 — the SS assessment (BR-9a…BR-9e, §2.9). */
+export interface SsAssessmentService {
+  list(ctx: ScopeContext, query: SsAssessmentsQuery): Promise<SsAssessmentsResponse>
+  /** `POST /ss-assessments/{person}/{month}/override`. */
+  override(input: OverrideSsAssessmentInput, ctx: WriteContext): Promise<unknown>
+  /** `POST /ss-assessments/{person}/{month}/acknowledge-warning` — reason is mandatory. */
+  acknowledgeWarning(input: AcknowledgeSsWarningInput, ctx: WriteContext): Promise<unknown>
+}
+
+/** T10 — resolves WHICH slip carries the deduction (§2.9). */
+export interface SsAllocationResolver {
+  resolve(
+    input: { personId: string; yearMonth: string; employmentContractIds: readonly string[] },
+    ctx: WriteContext,
+  ): Promise<string>
+}
+
+/** T10 — the effective-dated statutory bounds (BR-9d, `ss_wage_bound`). */
+export interface SsWageBoundService {
+  list(ctx: ScopeContext, asOf: string): Promise<SsWageBoundsResponse>
+  put(input: PutSsWageBoundInput, ctx: WriteContext): Promise<SsWageBoundsResponse>
+}
+
+/* ────────────────────────────────────────────────────── T11 · advances */
+
+/** T11 — the advance lifecycle: window → request → review → approve → voucher → disburse. */
+export interface AdvanceService {
+  openWindow(input: CreateAdvanceWindowInput, ctx: WriteContext): Promise<{ id: string }>
+  request(input: CreateAdvanceInput, ctx: WriteContext): Promise<AdvanceResponse>
+  review(id: string, input: ReviewAdvanceInput, ctx: WriteContext): Promise<AdvanceResponse>
+  approve(id: string, input: ApproveAdvanceInput, ctx: WriteContext): Promise<AdvanceResponse>
+  voucher(id: string, input: VoucherAdvanceInput, ctx: WriteContext): Promise<AdvanceResponse>
+  disburse(id: string, input: DisburseAdvanceInput, ctx: WriteContext): Promise<AdvanceResponse>
+  installments(ctx: ScopeContext, advanceId: string): Promise<AdvanceInstallmentsResponse>
+}
+
+/** T11 — Σ vouchers per cycle vs Σ withheld on slips (§2.12, H3). */
+export interface AdvanceReconciliationService {
+  reconcile(ctx: ScopeContext, cycle: string): Promise<AdvanceReconciliationResponse>
+}
+
+/** T11 — the H2 recovery state machine and its second-approver write-off. */
+export interface AdvanceRecoveryService {
+  open(input: OpenAdvanceRecoveryInput, ctx: WriteContext): Promise<AdvanceRecoveryResponse>
+  stage(
+    recoveryId: string,
+    input: AdvanceRecoveryStageInput,
+    ctx: WriteContext,
+  ): Promise<AdvanceRecoveryResponse>
+  writeOff(
+    recoveryId: string,
+    input: AdvanceWriteOffInput,
+    ctx: WriteContext,
+  ): Promise<AdvanceRecoveryResponse>
+}
+
+/* ─────────────────────────────────────────── T12 · income tax and EOS */
+
+/** T12 — the income-tax calculator (DD-5, §2.10); an empty bracket set is a HALT. */
+export interface IncomeTaxCalculator {
+  compute(
+    input: { personId: string; periodRef: string; taxableBase: string },
+    ctx: WriteContext,
+  ): Promise<EvaluatedLine[]>
+}
+
+/** T12 — the effective-dated bracket table (`income_tax_bracket`). */
+export interface IncomeTaxBracketService {
+  list(ctx: ScopeContext, query: TaxBracketsQuery): Promise<TaxBracketsResponse>
+  put(input: PutTaxBracketsInput, ctx: WriteContext): Promise<TaxBracketsResponse>
+  /** The brackets as of a date, in sequence order — `[]` is the halt's subject. */
+  asOf(ctx: ScopeContext, asOf: string): Promise<IncomeTaxBracketRow[]>
+}
+
+/** T12 — end of service accrued from `person.hire_date` (DD-6, §2.11). */
+export interface EosService {
+  accrual(ctx: ScopeContext, personId: string, query: EosQuery): Promise<EosAccrualResponse>
+  terminate(
+    personId: string,
+    input: TerminatePreviewInput,
+    ctx: WriteContext,
+  ): Promise<TerminatePreviewResponse>
+}
+
+/* ────────────────────────────────────────── T14 · transfers, duplicates */
+
+/** T14 — internal transfers that MOVE rather than copy (IR-8, BR-18, §2.15). */
+export interface InternalTransferService {
+  preview(
+    input: CreateInternalTransferInput,
+    ctx: ScopeContext,
+  ): Promise<InternalTransferPreviewResponse>
+  create(input: CreateInternalTransferInput, ctx: WriteContext): Promise<InternalTransferResponse>
+  apply(id: string, ctx: WriteContext): Promise<InternalTransferResponse>
+  void(id: string, ctx: WriteContext): Promise<InternalTransferResponse>
+}
+
+/** T14 — the detective half of INV-4 (§2.20). */
+export interface DuplicateDetector {
+  detect(input: { periodRef: string }, ctx: WriteContext): Promise<{ queueItemIds: string[] }>
+}
+
+/* ─────────────────────────────────── T15 · close, settings, period matrix */
+
+/** T15 — the accounting period close/reopen (BR-19, §2.17). */
+export interface AccountingPeriodService {
+  matrix(ctx: ScopeContext, query: PayrollPeriodsQuery): Promise<PayrollPeriodsResponse>
+  proposeClose(
+    periodId: string,
+    input: ProposeClosePeriodInput,
+    ctx: WriteContext,
+  ): Promise<ClosePeriodResponse>
+  approveClose(
+    periodId: string,
+    input: ApproveClosePeriodInput,
+    ctx: WriteContext,
+  ): Promise<ClosePeriodResponse>
+  reopen(periodId: string, input: ReopenPeriodInput, ctx: WriteContext): Promise<ClosePeriodResponse>
+}
+
+/** T15 — `GET/PUT /payroll/settings` (PD-353: the gate date lives on `legal_entity`). */
+export interface PayrollSettingsService {
+  get(ctx: ScopeContext): Promise<PayrollSettings>
+  update(input: UpdatePayrollSettingsInput, ctx: WriteContext): Promise<PayrollSettings>
+  /** The `payroll_setting` row (0500) — the three columns that are not on `legal_entity`. */
+  row(ctx: ScopeContext): Promise<PayrollSettingRow>
+}
+
+/** T15 — P-1's department × month matrix with blocking counts by kind and owner. */
+export interface PeriodMatrixQuery {
+  matrix(ctx: ScopeContext, query: PayrollPeriodsQuery): Promise<PayrollPeriodsResponse>
+}
+
+/* ───────────────────────────────────────────────────── T16 · overrides */
+
+/** T16 — the override → payroll write path (§2.18, third meeting §5.2). */
+export interface PayrollOverrideService {
+  preview(ctx: ScopeContext, query: OverridePreviewQuery): Promise<OverridePreviewResponse>
+  propose(input: ProposeOverrideInput, ctx: WriteContext): Promise<{ id: string }>
+  approve(id: string, ctx: WriteContext): Promise<{ id: string }>
+  apply(id: string, ctx: WriteContext): Promise<{ id: string }>
+  void(id: string, ctx: WriteContext): Promise<{ id: string }>
+}
+
+/* ────────────────────────────────────────────── T17 · free-date cycles */
+
+/** T17 — the free-date cycle: entity, participation, halves, close by decision. */
+export interface PayCycleService {
+  create(input: CreatePayCycleInput, ctx: WriteContext): Promise<PayCycleResponse>
+  update(id: string, input: UpdatePayCycleInput, ctx: WriteContext): Promise<PayCycleResponse>
+  addParticipant(
+    id: string,
+    input: AddPayCycleParticipantInput,
+    ctx: WriteContext,
+  ): Promise<PayCycleParticipantsResponse>
+  closeByDecision(
+    id: string,
+    input: ClosePayCycleByDecisionInput,
+    ctx: WriteContext,
+  ): Promise<PayCycleResponse>
+  halves(ctx: ScopeContext, id: string): Promise<PayCycleHalvesResponse>
+}
+
+/** T17 — attendance outside the declared cycle window raises `cycle_window_breach`. */
+export interface CycleWindowBreachDetector {
+  detect(input: { payCycleId: string }, ctx: WriteContext): Promise<{ queueItemIds: string[] }>
+}
+
+/* ────────────────────────────────────────────────────────────── the factories */
+//
+// One factories file per wave-1/2 lane, re-exported here once by the orchestrator before
+// the wave starts (`operations/classification/index.ts` is phase 4's precedent). A
+// controller imports its service factory from THIS file; the lane replaces only the body
+// of its own `*.factories.ts`. Nothing in a wave has a reason to edit this barrel.
+
+export * from './run.factories.js'
+export * from './pay-model.factories.js'
+export * from './rest.factories.js'
+export * from './leave.factories.js'
+export * from './allowances.factories.js'
+export * from './ss.factories.js'
+export * from './advances.factories.js'
+export * from './tax-eos.factories.js'
+export * from './transfers.factories.js'
+export * from './close.factories.js'
+export * from './overrides.factories.js'
+export * from './cycles.factories.js'
+
+// The types the factory files return, re-exported so a controller imports them from the
+// barrel in the same statement as the factory. `owedBy` is re-exported so a lane's own
+// internal seams can throw the same message without reaching around the barrel.
+export { owedBy } from './not-implemented.js'
+
+// The advance-recovery input types are re-exported from the barrel so the advances lane's
+// controller needs no second import path.
+export type {
+  OpenAdvanceRecoveryInput,
+  AdvanceRecoveryStageInput,
+  AdvanceWriteOffInput,
+} from '@tajwal/contracts'

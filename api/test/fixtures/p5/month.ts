@@ -1,0 +1,274 @@
+import type { ContractFixture, LookupsFixture, OrgFixture, PersonFixture } from '../p1/index.js'
+import type { AttendanceType, PayRateKind } from '@tajwal/contracts'
+import { createClassificationRunner } from '../../../src/operations/classification/index.js'
+import type { WriteContext } from '../../../src/platform/db/repository.js'
+import {
+  seedContractFixture,
+  seedLookupsFixture,
+  seedOrgFixture,
+  seedPersonFixture,
+} from '../p1/index.js'
+import { seedHolidayFixture, seedRosterCoverFixture } from '../p2/index.js'
+import { seedAttendanceMonthFixture } from '../p3/index.js'
+import { ownerPool } from '../../setup.js'
+
+/**
+ * `seedPayrollMonthFixture` — a person, one contract, a roster and a month of
+ * `attendance_record`, classified through the REAL phase-4 runner so `day_classification`
+ * is produced by the engine payroll reads (phase-5 spec §2.2), never hand-written.
+ *
+ * THIS IS THE PHASE-5 INPUT-TRUTH BUILDER (CONVENTIONS §5: a fixture creates the SUBJECT
+ * of a test, never its OUTCOME). The `weekdayMonth` pattern (through
+ * `seedRosterCoverFixture`) and the attendance records are the SUBJECT; the
+ * `day_classification` rows the runner writes are the outcome of PHASE 4 and are the input
+ * phase 5 reads. A payroll spec that wants to assert about a run's output never writes a
+ * `day_classification` row itself.
+ *
+ * PRECONDITIONS.
+ *   · An ACTIVE system rule set must exist before `classify: true` — call
+ *     `seedPayrollRuleLayer()` (or `seedAttendanceRuleLayer()`) first. This fixture does
+ *     not seed one: the rule layer is shared across a spec file and seeding it here would
+ *     activate 24 rules for every call.
+ *   · `period` must be a month the contract is effective in.
+ *
+ * WHAT IT COMPOSES (the atwil-496h chain, `gates/p4/atwil-496h.spec.ts:57-101`):
+ *   seedOrgFixture → seedLookupsFixture → seedPersonFixture → seedContractFixture →
+ *   seedRosterCoverFixture → seedHolidayFixture (when `publicHolidays`) →
+ *   seedAttendanceMonthFixture → `createClassificationRunner().run({ scope: 'person', … })`.
+ *
+ * PUBLIC HOLIDAYS. `seedRosterCoverFixture` builds its pattern with `weekdayMonth(…, {hours,
+ * restWeekdays, shiftTypeId})` and has NO `publicHolidays` option, so after the cover is
+ * built this fixture converts the pattern's WORK days on each PH date to `public_holiday`
+ * (keeping their seconds — the generator's own semantics, PD-66), and writes the holiday
+ * calendar through `seedHolidayFixture`. That conversion is the roster INPUT phase 4 reads;
+ * it is not a classification output.
+ *
+ * INV-7. A person with NO worked days is `workedDays: []` — no records at all. The fixture
+ * never writes a zero-second record for a WORK day unless `zeroSecondDays` names the day
+ * explicitly, because a typed zero IS a record and counts as a day.
+ *
+ * PUBLIC HOLIDAYS (orchestrator ruling, P5-T03a review). Phase 4 yields `ph_allowance`
+ * only from a record with `A = 0` on a `public_holiday` cover
+ * (`sources/roster-comparison.ts:66`), and the corpus grids carry exactly that typed zero
+ * on every unworked Eid day. So the DEFAULT `workedDays` are the pattern's WORK days only
+ * (a PH day is unworked unless the caller lists it), and every PH date in `publicHolidays`
+ * that is NOT in `workedDays` gets a zero-second record — the grid's own cell — unless
+ * `phZeroRecords: false` is passed (the «no record at all» shape, for a spec about a person
+ * who never appeared). Listing a PH day in `workedDays` writes a WORKED holiday (holiday
+ * hours, no allowance) — E2's «14 PH hours at ×1.5».
+ */
+
+const HOUR = 3600
+
+/** Per-call disambiguators for the builders keyed on `n` (`seedPersonFixture`, …). */
+let monthSequence = 0
+
+const MONTH_CTX: WriteContext = {
+  actorId: 'p5-fixture',
+  actorRole: 'system',
+  realm: 'staff',
+  requestId: 'p5-fixture-month',
+}
+
+export type SeedPayrollMonthOptions = {
+  /** `yyyy-MM`. */
+  period: string
+  attendanceType: AttendanceType
+  payRateKind: PayRateKind
+  /** A decimal STRING, as the column stores it (INV-5). */
+  payRate: string
+  nameAr?: string
+  /** Pattern hours per work day. 8 by default; 12/16 need a matching shift type. */
+  hoursPerDay?: number
+  /** Days of the month with a record. Default: every pattern WORK or PH day. */
+  workedDays?: readonly number[]
+  /** Per worked day. Default `hoursPerDay × 3600`. */
+  secondsPerWorkedDay?: number
+  /** ISO weekdays with no pattern day. Default `[5]` (Friday). */
+  restWeekdays?: readonly number[]
+  /** ISO dates recognised as public holidays for the site. */
+  publicHolidays?: readonly string[]
+  contractFrom?: string
+  contractTo?: string | null
+  hireDate?: string
+  departmentId?: string
+  siteId?: string
+  /** Reuse an existing org (a second contract at the same site). */
+  org?: OrgFixture
+  /** A second contract on an existing person. */
+  personId?: string
+  ssRegisteredWage?: string
+  ssEnrolled?: boolean
+  primary?: boolean
+  /** Default `true`; `false` seeds the month and skips the runner. */
+  classify?: boolean
+  /**
+   * Days to write a ZERO-second RECORD for (INV-7: a typed zero is a record). Omitted by
+   * default — the fixture never invents one.
+   */
+  zeroSecondDays?: readonly number[]
+  /**
+   * Default `true`: every PH date in `publicHolidays` not listed in `workedDays` gets a
+   * zero-second record (the corpus grid's typed zero — INV-7 — and the only shape phase 4
+   * prices `ph_allowance` from). `false` writes nothing for those days.
+   */
+  phZeroRecords?: boolean
+}
+
+export type PayrollMonthFixture = {
+  org: OrgFixture
+  lookups: LookupsFixture
+  person: Pick<PersonFixture, 'id' | 'nameAr' | 'masterJobNumber' | 'nationalId' | 'identifierId'>
+  contract: ContractFixture
+  department: { id: string }
+  period: string
+  /** The phase-4 `classification_run.id`, or `null` when `classify: false`. */
+  classificationRunId: string | null
+  /** `attendance_record` rows written for this contract in this period. */
+  dayCount: number
+}
+
+export async function seedPayrollMonthFixture(
+  options: SeedPayrollMonthOptions,
+): Promise<PayrollMonthFixture> {
+  monthSequence += 1
+  const n = monthSequence
+  const hoursPerDay = options.hoursPerDay ?? 8
+  const org = options.org ?? (await seedOrgFixture())
+  const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
+
+  const person = options.personId
+    ? await readPerson(options.personId)
+    : await seedPersonFixture({
+        n,
+        ...(options.nameAr === undefined ? {} : { nameAr: options.nameAr }),
+        ...(options.hireDate === undefined ? {} : { hireDate: options.hireDate }),
+        ...(options.ssRegisteredWage === undefined
+          ? {}
+          : { ssRegisteredWage: options.ssRegisteredWage }),
+        ...(options.ssEnrolled === undefined ? {} : { ssEnrolled: options.ssEnrolled }),
+      })
+
+  const departmentId = options.departmentId ?? org.openDepartmentId
+  const siteId = options.siteId ?? org.siteId
+  const contract = await seedContractFixture({
+    n,
+    personId: person.id,
+    siteId,
+    departmentId,
+    jobTitleId: lookups.jobTitleIds[0],
+    gradeId: lookups.gradeIds[0],
+    attendanceType: options.attendanceType,
+    payRateKind: options.payRateKind,
+    payRate: options.payRate,
+    effectiveFrom: options.contractFrom ?? '2026-01-01',
+    effectiveTo: options.contractTo ?? null,
+    isPrimary: options.primary ?? false,
+  })
+
+  const restWeekdays = options.restWeekdays ?? [5]
+  const cover = await seedRosterCoverFixture({
+    contractIds: [contract.id],
+    period: options.period,
+    hours: hoursPerDay,
+    restWeekdays,
+  })
+
+  if (options.publicHolidays && options.publicHolidays.length > 0) {
+    // PD-66: convert WORK days only, keeping their seconds. A rest day among them stays rest.
+    await ownerPool().query(
+      `UPDATE pattern_day SET day_kind = 'public_holiday'
+        WHERE roster_pattern_id = $1 AND date = ANY($2::date[]) AND day_kind = 'work'`,
+      [cover.patternId, [...options.publicHolidays]],
+    )
+    await seedHolidayFixture({ dates: options.publicHolidays })
+  }
+
+  const { rows: patternDays } = await ownerPool().query<{ day: number }>(
+    `SELECT extract(day FROM date)::int AS day
+       FROM pattern_day
+      WHERE roster_pattern_id = $1 AND day_kind = 'work'
+      ORDER BY date`,
+    [cover.patternId],
+  )
+  const workedDays = options.workedDays ?? patternDays.map((row) => row.day)
+  const phDaysUnworked = (options.publicHolidays ?? [])
+    .filter((date) => date.startsWith(`${options.period}-`))
+    .map((date) => Number(date.slice(8, 10)))
+    .filter((day) => !workedDays.includes(day))
+  const zeroSecondDays = [
+    ...(options.zeroSecondDays ?? []),
+    ...((options.phZeroRecords ?? true) ? phDaysUnworked : []),
+  ].filter((day, index, all) => all.indexOf(day) === index)
+  const secondsPerWorkedDay = options.secondsPerWorkedDay ?? hoursPerDay * HOUR
+
+  let dayCount = 0
+  if (workedDays.length > 0) {
+    const { recordCount } = await seedAttendanceMonthFixture({
+      contractIds: [contract.id],
+      period: options.period,
+      secondsPerDay: secondsPerWorkedDay,
+      days: workedDays,
+      payable: true,
+    })
+    // `seedAttendanceMonthFixture` returns the TOTAL for the contract-period, not the rows
+    // this call inserted, so a second call REPLACES the count rather than adding to it.
+    dayCount = recordCount
+  }
+  if (zeroSecondDays.length > 0) {
+    const { recordCount } = await seedAttendanceMonthFixture({
+      contractIds: [contract.id],
+      period: options.period,
+      secondsPerDay: 0,
+      days: zeroSecondDays,
+      payable: true,
+    })
+    dayCount = recordCount
+  }
+
+  let classificationRunId: string | null = null
+  if (options.classify ?? true) {
+    const runner = createClassificationRunner()
+    const { run_id } = await runner.run(
+      { scope: 'person', ref: person.id, period: options.period },
+      MONTH_CTX,
+    )
+    classificationRunId = run_id
+  }
+
+  return {
+    org,
+    lookups,
+    person,
+    contract,
+    department: { id: departmentId },
+    period: options.period,
+    classificationRunId,
+    dayCount,
+  }
+}
+
+/** The five public fields of a person the month fixture returns, by id. */
+async function readPerson(
+  personId: string,
+): Promise<Pick<PersonFixture, 'id' | 'nameAr' | 'masterJobNumber' | 'nationalId' | 'identifierId'>> {
+  const { rows } = await ownerPool().query<{
+    id: string
+    name_ar: string
+    master_job_number: string | null
+    national_id: string | null
+  }>('SELECT id, name_ar, master_job_number, national_id FROM person WHERE id = $1', [personId])
+  const row = rows[0]
+  if (!row) throw new Error(`seedPayrollMonthFixture: no person ${personId}`)
+  const { rows: identifiers } = await ownerPool().query<{ id: string }>(
+    `SELECT id FROM person_identifier WHERE person_id = $1 AND kind = 'internal_reference' LIMIT 1`,
+    [personId],
+  )
+  return {
+    id: row.id,
+    nameAr: row.name_ar,
+    masterJobNumber: row.master_job_number,
+    nationalId: row.national_id,
+    identifierId: identifiers[0]?.id ?? null,
+  }
+}
