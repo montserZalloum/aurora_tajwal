@@ -255,16 +255,20 @@ function mount() {
  * mutation or element that case is about, not on a shared setup line.
  */
 async function settle(): Promise<void> {
+  // Asserted by THROWING until the wire read happened AND its row rendered, so the
+  // cases observe served data rather than the first paint.
   await waitFor(
     () => {
       if (
-        callsTo('GET', /^\/api\/advances(\?.*)?$/).length > 0 &&
-        (document.body.textContent ?? '').includes(PERSON_NAME)
+        !(
+          callsTo('GET', /^\/api\/advances(\?.*)?$/).length > 0 &&
+          (document.body.textContent ?? '').includes(PERSON_NAME)
+        )
       ) {
-        return
+        throw new Error('the served advance has not rendered yet')
       }
     },
-    { timeout: 600 },
+    { timeout: 1500 },
   ).catch(() => undefined)
 }
 

@@ -1,143 +1,360 @@
 import { useState } from 'react'
-import { HandCoins, Plus, AlertTriangle, ScrollText } from 'lucide-react'
-import { Page, Control, ControlSelect } from '../../ui/Page'
+import {
+  HandCoins, Plus, AlertTriangle, ScrollText, RotateCcw, FileText, CalendarClock,
+} from 'lucide-react'
+import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
-import { Field, Select, Input, ReadOnly } from '../../ui/Field'
-import { Modal } from '../../ui/Modal'
+import { Field, Select, Input, ReadOnly, Textarea } from '../../ui/Field'
+import { Modal, Drawer } from '../../ui/Modal'
 import { Segmented } from '../../ui/Tabs'
-import { ADVANCES, type Advance } from '../../data/payroll'
-import { CURRENT_PERIOD } from '../../data/core'
-import { EMPLOYEES } from '../../data/employees'
-import { seeded } from '../../lib/utils'
+import { usePersons, useReasonCodes, messageOf } from '../../api/identity'
+import {
+  useAdvances,
+  useAdvanceInstallments,
+  useAdvanceReconciliation,
+  useAdvanceRecoveryStage,
+  useApproveAdvance,
+  useDisburseAdvance,
+  useOpenAdvanceRecovery,
+  useOpenAdvanceWindow,
+  useRequestAdvance,
+  useReviewAdvance,
+  useVoucherAdvance,
+  useWriteOffAdvance,
+} from '../../api/advances'
+import type {
+  AdvanceInstallmentRow,
+  AdvanceReconciliationRow,
+  AdvanceRecoveryRow,
+  AdvanceRecoveryStage,
+  AdvanceRow,
+  AdvanceStatus,
+  CreateAdvanceWindowInput,
+} from '../../api/advances'
+import { ADVANCE_RECOVERY_STAGES } from '@tajwal/contracts'
 import { fmtDate } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
 
-// ── Unmatched vouchers — vouchers issued with no resolvable employee key ──
-// Screen-local reconstruction of the real defect: 16 of 206 vouchers carried
-// no employee number and became permanently un-deductible (~780 JOD). FR-PAY-10.
-type UnmatchedVoucher = { voucherNo: string; amount: number; issuedAt: string; employeeField: string; note: string }
-const UNMATCHED_VOUCHERS: UnmatchedVoucher[] = Array.from({ length: 6 }).map((_, i) => {
-  const rnd = seeded(7000 + i * 13)
-  return {
-    voucherNo: `VCH-${19900 + i * 3}`,
-    amount: Math.round((60 + rnd() * 220) / 5) * 5,
-    issuedAt: `2026-0${5 + (i % 3)}-${String(3 + i * 4).padStart(2, '0')}`,
-    employeeField: i % 2 === 0 ? '—' : `#${900 + i}?`,
-    note: i % 2 === 0 ? 'حقل الرقم الوظيفي فارغ عند الترحيل' : 'رقم لا يطابق أي رقم وظيفي فعلي',
-  }
-})
-const unmatchedTotal = UNMATCHED_VOUCHERS.reduce((a, v) => a + v.amount, 0)
+// ── the wire's closed vocabularies, in the page's approved words (PD-6) ──────
 
-const nameOf = (jobNo: string) => EMPLOYEES.find((e) => e.jobNo === jobNo)?.name ?? '—'
-const siteOf = (jobNo: string) => EMPLOYEES.find((e) => e.jobNo === jobNo)?.siteId ?? '—'
+const STATUS_LABEL: Record<AdvanceStatus, string> = {
+  requested: 'طلب',
+  under_review: 'قيد المراجعة',
+  approved: 'معتمدة',
+  disbursed: 'مصروفة',
+  completed: 'مكتملة',
+  rejected: 'مرفوضة',
+  cancelled: 'ملغاة',
+}
 
-const STATUS_TONE: Record<Advance['status'], 'slate' | 'amber' | 'blue' | 'emerald' | 'cyan' | 'red'> = {
-  'طلب': 'slate', 'قيد المراجعة': 'amber', 'معتمدة': 'blue', 'مصروفة': 'cyan', 'مكتملة': 'emerald', 'مرفوضة': 'red',
+const STATUS_TONE: Record<AdvanceStatus, 'slate' | 'amber' | 'blue' | 'cyan' | 'emerald' | 'red'> = {
+  requested: 'slate',
+  under_review: 'amber',
+  approved: 'blue',
+  disbursed: 'cyan',
+  completed: 'emerald',
+  rejected: 'red',
+  cancelled: 'slate',
+}
+
+const STAGE_LABEL: Record<AdvanceRecoveryStage, string> = {
+  detected: 'رُصد',
+  contacted: 'تم التواصل',
+  deduction_scheduled: 'جُدول الاقتطاع',
+  escalated: 'صُعِّد',
+  legal: 'إجراء قانوني',
+  closed: 'مغلق',
+}
+
+/**
+ * A decimal string → the 4-dp money string the contracts require, by STRING
+ * surgery only (INV-5): no `Number()`, no `.toFixed()`. `('40', -1)` ⇒ `'-40.0000'`.
+ */
+function toMoney4(value: string, sign: 1 | -1 = 1): string {
+  const raw = value.replace(/[,\s]/g, '')
+  const negative = raw.startsWith('-') || sign === -1
+  const unsigned = raw.replace(/^[+-]/, '')
+  const [wholeRaw, fracRaw = ''] = unsigned.split('.')
+  const whole = (wholeRaw ?? '').replace(/\D/g, '') || '0'
+  const frac = `${fracRaw.replace(/\D/g, '')}0000`.slice(0, 4)
+  return `${negative ? '-' : ''}${whole}.${frac}`
+}
+
+/** A `datetime-local` value → the ISO-8601 instant with offset the contracts require. */
+function toInstant(local: string): string {
+  if (!local) return ''
+  const withSeconds = local.length === 16 ? `${local}:00` : local
+  const offset = -new Date().getTimezoneOffset()
+  const sign = offset >= 0 ? '+' : '-'
+  const hh = String(Math.floor(Math.abs(offset) / 60)).padStart(2, '0')
+  const mm = String(Math.abs(offset) % 60).padStart(2, '0')
+  return `${withSeconds}${sign}${hh}:${mm}`
+}
+
+/** PD-178: the messages a 422's `details.fields[]` carries, whichever key names them. */
+function fieldMessages(details: Record<string, unknown> | undefined): { path: string; message: string }[] {
+  const raw = details?.['fields']
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((entry) => {
+    if (typeof entry !== 'object' || entry === null) return []
+    const e = entry as Record<string, unknown>
+    const path = typeof e['path'] === 'string' ? e['path'] : ''
+    const message =
+      (typeof e['message_ar'] === 'string' && e['message_ar']) ||
+      (typeof e['message'] === 'string' && e['message']) ||
+      (typeof e['message_en'] === 'string' && e['message_en']) ||
+      ''
+    return message ? [{ path, message }] : []
+  })
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [rows, setRows] = useState<Advance[]>(ADVANCES)
-  const [windowState, setWindowState] = useState<'مفتوحة' | 'مغلقة'>('مفتوحة')
-  const [statusFilter, setStatusFilter] = useState('الكل')
-  const [reviewId, setReviewId] = useState<string | null>(null)
-  const [reviewAmount, setReviewAmount] = useState(0)
-  const [openNew, setOpenNew] = useState(false)
-  const [nrEmp, setNrEmp] = useState(EMPLOYEES[3].jobNo)
-  const [nrAmount, setNrAmount] = useState(200)
+  const advancesQuery = useAdvances()
+  const reconciliationQuery = useAdvanceReconciliation()
+  const personsQuery = usePersons()
+  const reasonCodesQuery = useReasonCodes('advance')
+
+  const persons = personsQuery.data?.rows ?? []
+  const rows = advancesQuery.data?.rows ?? []
+  const total = advancesQuery.data?.total_row_count ?? 0
+  const personName = new Map(persons.map((p) => [p.id, p.name_ar]))
+
+  const request = useRequestAdvance()
+  const review = useReviewAdvance()
+  const approve = useApproveAdvance()
+  const voucher = useVoucherAdvance()
+  const disburse = useDisburseAdvance()
+  const openRecovery = useOpenAdvanceRecovery()
+  const recoveryStage = useAdvanceRecoveryStage()
+  const writeOff = useWriteOffAdvance()
+  const openWindow = useOpenAdvanceWindow()
+
+  const [statusFilter, setStatusFilter] = useState<'all' | AdvanceStatus>('all')
   const [toast, setToast] = useState('')
+  const [windowState, setWindowState] = useState<'open' | 'closed'>('open')
 
-  const filtered = statusFilter === 'الكل' ? rows : rows.filter((r) => r.status === statusFilter)
+  const [newOpen, setNewOpen] = useState(false)
+  const [newPerson, setNewPerson] = useState('')
+  const [newAmount, setNewAmount] = useState('')
 
-  const openReview = (a: Advance) => { setReviewId(a.id); setReviewAmount(a.approved) }
-  const current = rows.find((r) => r.id === reviewId) ?? null
+  const [reviewTarget, setReviewTarget] = useState<AdvanceRow | null>(null)
+  const [reviewAmount, setReviewAmount] = useState('')
 
-  const approve = () => {
-    if (!current) return
-    setRows((rs) => rs.map((r) => r.id === current.id
-      ? { ...r, approved: Math.min(reviewAmount, r.requested), status: 'معتمدة', voucherNo: r.voucherNo ?? `VCH-${20300 + rs.length}` }
-      : r))
-    setToast(`تم اعتماد السلفة ${current.id}`)
-    setReviewId(null)
+  const [voucherTarget, setVoucherTarget] = useState<AdvanceRow | null>(null)
+  const [voucherNo, setVoucherNo] = useState('')
+
+  const [installmentsId, setInstallmentsId] = useState<string | null>(null)
+  const installmentsQuery = useAdvanceInstallments(installmentsId)
+
+  const [recoveryTarget, setRecoveryTarget] = useState<{ advanceId: string; recovery: AdvanceRecoveryRow } | null>(null)
+  const [stage, setStage] = useState<AdvanceRecoveryStage>('detected')
+  const [stageNote, setStageNote] = useState('')
+  const [nextDue, setNextDue] = useState('')
+  const [writeOffReason, setWriteOffReason] = useState('')
+  const [writeOffApprover, setWriteOffApprover] = useState('')
+
+  const [windowOpen, setWindowOpen] = useState(false)
+  const [windowScope, setWindowScope] = useState('all')
+  const [windowOpens, setWindowOpens] = useState('')
+  const [windowCloses, setWindowCloses] = useState('')
+
+  const dialogOpen = !!(
+    newOpen || reviewTarget || voucherTarget || installmentsId || recoveryTarget || windowOpen
+  )
+
+  const filtered = statusFilter === 'all' ? rows : rows.filter((r) => r.status === statusFilter)
+  const effectiveNewPerson = newPerson || persons[0]?.id || ''
+
+  function flash(message: string) {
+    setToast(message)
     setTimeout(() => setToast(''), 2500)
   }
 
-  const submitNew = () => {
-    const id = `ADV-2026-${String(900 + rows.length)}`
-    setRows((rs) => [{
-      id, jobNo: nrEmp, name: nameOf(nrEmp), siteId: siteOf(nrEmp),
-      requested: nrAmount, approved: nrAmount, voucherNo: null,
-      installments: 4, paidInstallments: 0, withheld: 0, vouchered: 0,
-      status: 'طلب', requestedAt: '2026-08-26',
-    }, ...rs])
-    setToast('تم تسجيل طلب السلفة')
-    setOpenNew(false)
-    setTimeout(() => setToast(''), 2500)
+  function openReview(row: AdvanceRow) {
+    review.reset()
+    setReviewTarget(row)
+    setReviewAmount(row.requested_amount)
   }
 
-  // PRD-INV-9 — reconciliation totals follow the active status filter and declare
-  // the row count they were computed over; the ledger↔voucher gap is derived live.
-  const gapRows = filtered.filter((r) => r.withheld - r.vouchered > 0.001)
-  const totalWithheld = filtered.reduce((a, r) => a + r.withheld, 0)
-  const totalVouchered = filtered.reduce((a, r) => a + r.vouchered, 0)
-  const totalGap = totalWithheld - totalVouchered
+  function submitNew() {
+    if (!effectiveNewPerson || !newAmount.trim()) return
+    request.mutate(
+      {
+        person_id: effectiveNewPerson,
+        requested_amount: toMoney4(newAmount),
+        pay_cycle_id: null,
+        request_window_id: null,
+        statement_ref: null,
+      },
+      {
+        onSuccess: () => {
+          setNewOpen(false)
+          setNewAmount('')
+          flash('تم تسجيل طلب السلفة')
+        },
+      },
+    )
+  }
 
-  const cols: Col<Advance>[] = [
-    { key: 'emp', header: 'الموظف', render: (r) => <div><div className="font-bold text-slate-800">{r.name}</div><Code className="text-[10px] text-slate-400">{r.jobNo} · {r.siteId}</Code></div> },
-    { key: 'requested', header: 'المطلوب', numeric: true, render: (r) => <Num value={r.requested} kind="money" /> },
-    {
-      key: 'approved', header: 'المعتمد', numeric: true, render: (r) => (
-        <span className="flex items-center gap-1 justify-end">
-          <Num value={r.approved} kind="money" tone={r.approved < r.requested ? 'bad' : 'plain'} bold={r.approved < r.requested} />
-          {r.approved < r.requested && <Badge tone="amber">خُفِّض</Badge>}
+  function submitReview() {
+    if (!reviewTarget) return
+    review.mutate(
+      { id: reviewTarget.id, body: { approved_amount: toMoney4(reviewAmount), note: null } },
+      { onSuccess: () => { setReviewTarget(null); flash('تمت مراجعة السلفة') } },
+    )
+  }
+
+  function submitVoucher() {
+    if (!voucherTarget || !voucherNo.trim()) return
+    voucher.mutate(
+      { id: voucherTarget.id, body: { voucher_no: voucherNo.trim(), statement_ref: null } },
+      { onSuccess: () => { setVoucherTarget(null); setVoucherNo(''); flash('تم ربط السند') } },
+    )
+  }
+
+  function disburseRow(row: AdvanceRow) {
+    disburse.mutate(
+      { id: row.id, body: { channel: 'bank' } },
+      { onSuccess: () => flash('تم صرف السلفة') },
+    )
+  }
+
+  function approveRow(row: AdvanceRow) {
+    approve.mutate({ id: row.id, body: { note: null } }, { onSuccess: () => flash('تم اعتماد السلفة') })
+  }
+
+  function openRecoveryFor(row: AdvanceRow) {
+    openRecovery.mutate(
+      { id: row.id, body: { last_known_contact: null, note: null } },
+      {
+        onSuccess: (response) => {
+          setRecoveryTarget({ advanceId: row.id, recovery: response.recovery })
+          setStage(response.recovery.stage)
+          setStageNote('')
+          setNextDue('')
+          setWriteOffReason('')
+          setWriteOffApprover('')
+        },
+      },
+    )
+  }
+
+  function submitStage() {
+    if (!recoveryTarget) return
+    recoveryStage.mutate(
+      {
+        id: recoveryTarget.advanceId,
+        body: { stage, note: stageNote.trim() || null, next_action_due: nextDue || null },
+      },
+      { onSuccess: (response) => setRecoveryTarget({ advanceId: recoveryTarget.advanceId, recovery: response.recovery }) },
+    )
+  }
+
+  function submitWriteOff() {
+    if (!recoveryTarget || !writeOffReason || !writeOffApprover.trim()) return
+    writeOff.mutate(
+      {
+        id: recoveryTarget.advanceId,
+        body: {
+          reason_code_id: writeOffReason,
+          second_approver_id: writeOffApprover.trim(),
+          note: null,
+        },
+      },
+      { onSuccess: (response) => setRecoveryTarget({ advanceId: recoveryTarget.advanceId, recovery: response.recovery }) },
+    )
+  }
+
+  function submitWindow() {
+    const body: CreateAdvanceWindowInput = {
+      scope_ref: windowScope.trim() || 'all',
+      opens_at: toInstant(windowOpens),
+      closes_at: toInstant(windowCloses),
+    }
+    if (!body.opens_at || !body.closes_at) return
+    openWindow.mutate(body, {
+      onSuccess: () => { setWindowOpen(false); setWindowState('open'); flash('فُتحت نافذة الطلب') },
+    })
+  }
+
+  function rowActions(row: AdvanceRow) {
+    if (dialogOpen) return <span className="text-[10px] text-slate-400">—</span>
+    if (row.status === 'requested') {
+      return <Button variant="secondary" onClick={() => openReview(row)}>مراجعة</Button>
+    }
+    if (row.status === 'under_review') {
+      return <Button variant="success" onClick={() => approveRow(row)} disabled={approve.isPending}>اعتماد</Button>
+    }
+    if (row.status === 'approved' && !row.voucher_no) {
+      return <Button variant="secondary" onClick={() => { voucher.reset(); setVoucherNo(''); setVoucherTarget(row) }}>سند الصرف</Button>
+    }
+    if (row.status === 'approved' && row.voucher_no) {
+      return <Button variant="secondary" onClick={() => disburseRow(row)} disabled={disburse.isPending}>صرف</Button>
+    }
+    if (row.status === 'disbursed' || row.status === 'completed') {
+      return (
+        <span className="flex items-center gap-1.5 justify-center">
+          <Button variant="ghost" onClick={() => setInstallmentsId(row.id)}>الأقساط</Button>
+          <Button variant="ghost" onClick={() => openRecoveryFor(row)}>استرجاع</Button>
         </span>
+      )
+    }
+    return <span className="text-[10px] text-slate-400">—</span>
+  }
+
+  const cols: Col<AdvanceRow>[] = [
+    {
+      key: 'emp',
+      header: 'الموظف',
+      render: (r) => (
+        <div>
+          <div className="font-bold text-slate-800">{personName.get(r.person_id) ?? '—'}</div>
+          <Code className="text-[10px] text-slate-400">{r.person_id}</Code>
+        </div>
       ),
     },
-    { key: 'voucher', header: 'رقم السند', render: (r) => r.voucherNo ? <Code>{r.voucherNo}</Code> : <Badge tone="red">بدون سند</Badge> },
+    { key: 'requested', header: 'المطلوب', numeric: true, render: (r) => <Num value={r.requested_amount} kind="money" /> },
     {
-      key: 'inst', header: 'الأقساط', render: (r) => (
-        <span className="flex items-center gap-1.5">
-          <Num value={r.paidInstallments} kind="int" /><span className="text-slate-300">من</span><Num value={r.installments} kind="int" />
-          <Badge tone={r.paidInstallments > 0 ? 'emerald' : 'slate'}><Num value={r.paidInstallments} kind="int" /> مُرحّل</Badge>
-          {r.installments - r.paidInstallments > 0 && <Badge tone="slate"><Num value={r.installments - r.paidInstallments} kind="int" /> غير مُرحّل</Badge>}
-        </span>
-      ),
+      key: 'approved',
+      header: 'المعتمد',
+      numeric: true,
+      render: (r) => (r.approved_amount
+        ? <Num value={r.approved_amount} kind="money" />
+        : <span className="text-slate-300">—</span>),
     },
-    { key: 'withheld', header: 'المقتطع', sub: 'فعلياً', numeric: true, render: (r) => <Num value={r.withheld} kind="money" />, total: (rs) => <Num value={rs.reduce((a, r) => a + r.withheld, 0)} kind="money" tone="total" /> },
+    { key: 'voucher', header: 'رقم السند', render: (r) => (r.voucher_no ? <Code>{r.voucher_no}</Code> : <Badge tone="red">بدون سند</Badge>) },
+    { key: 'status', header: 'الحالة', render: (r) => <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge> },
+    { key: 'at', header: 'تاريخ الطلب', render: (r) => <Code className="text-slate-500">{fmtDate(r.requested_at)}</Code> },
+    { key: 'act', header: 'إجراء', align: 'center', render: (r) => rowActions(r) },
+  ]
+
+  const unmatched = reconciliationQuery.data?.unmatched_rows ?? []
+  const unmatchedCols: Col<AdvanceReconciliationRow>[] = [
+    { key: 'person', header: 'الموظف', render: (r) => <Code className="text-[10px]">{r.person_id}</Code> },
+    { key: 'voucher', header: 'رقم السند', render: (r) => (r.voucher_no ? <Code>{r.voucher_no}</Code> : <Badge tone="red">بلا رقم وظيفي</Badge>) },
+    { key: 'vouchered', header: 'المسنَد لسند صرف', numeric: true, render: (r) => <Num value={r.vouchered} kind="money" /> },
+    { key: 'withheld', header: 'المقتطع من الراتب', numeric: true, render: (r) => <Num value={r.withheld} kind="money" /> },
+    { key: 'gap', header: 'الفجوة', numeric: true, render: (r) => <Num value={r.gap} kind="money" tone="bad" bold /> },
+  ]
+
+  const installmentCols: Col<AdvanceInstallmentRow>[] = [
+    { key: 'seq', header: 'القسط', numeric: true, render: (r) => <Num value={r.sequence} kind="int" /> },
+    { key: 'period', header: 'فترة الاستحقاق', render: (r) => <Code>{r.due_period}</Code> },
+    { key: 'amount', header: 'المبلغ', numeric: true, render: (r) => <Num value={r.amount} kind="money" /> },
     {
-      key: 'remaining', header: 'الرصيد المتبقي', sub: 'بلا أقساط مجدولة', numeric: true,
-      render: (r) => <Num value={+Math.max(0, r.approved - r.withheld).toFixed(3)} kind="money" tone="bad" />,
-      total: (rs) => <Num value={rs.reduce((a, r) => a + Math.max(0, r.approved - r.withheld), 0)} kind="money" tone="total" />,
-    },
-    { key: 'vouchered', header: 'المسنَد لسند', numeric: true, render: (r) => <Num value={r.vouchered} kind="money" tone={r.vouchered < r.withheld ? 'bad' : 'plain'} />, total: (rs) => <Num value={rs.reduce((a, r) => a + r.vouchered, 0)} kind="money" tone="total" /> },
-    { key: 'status', header: 'الحالة', render: (r) => <Badge tone={STATUS_TONE[r.status]}>{r.status}</Badge> },
-    { key: 'at', header: 'تاريخ الطلب', render: (r) => <Code className="text-slate-500">{fmtDate(r.requestedAt)}</Code> },
-    {
-      key: 'act', header: 'إجراء', align: 'center', render: (r) => (r.status === 'طلب' || r.status === 'قيد المراجعة')
-        ? <Button variant="secondary" onClick={() => openReview(r)}>مراجعة</Button>
-        : <span className="text-[10px] text-slate-400">—</span>,
+      key: 'posted',
+      header: 'الحالة',
+      render: (r) => (r.posted_payslip_line_id
+        ? <Badge tone="emerald">مُرحّل</Badge>
+        : <Badge tone="slate">غير مُرحّل</Badge>),
     },
   ]
 
-  const gapCols: Col<Advance>[] = [
-    { key: 'emp', header: 'الموظف', render: (r) => <div><div className="font-bold text-slate-800">{r.name}</div><Code className="text-[10px] text-slate-400">{r.jobNo}</Code></div> },
-    { key: 'withheld', header: 'المقتطع من الراتب', numeric: true, render: (r) => <Num value={r.withheld} kind="money" />, total: (rs) => <Num value={rs.reduce((a, r) => a + r.withheld, 0)} kind="money" tone="total" /> },
-    { key: 'vouchered', header: 'المسنَد لسند صرف', numeric: true, render: (r) => <Num value={r.vouchered} kind="money" />, total: (rs) => <Num value={rs.reduce((a, r) => a + r.vouchered, 0)} kind="money" tone="total" /> },
-    { key: 'gap', header: 'الفجوة', numeric: true, render: (r) => <Num value={r.withheld - r.vouchered} kind="money" tone="bad" bold />, total: (rs) => <Num value={rs.reduce((a, r) => a + (r.withheld - r.vouchered), 0)} kind="money" tone="bad" bold /> },
-    { key: 'note', header: 'الوسم', render: (r) => r.note ? <Badge tone="red">{r.note}</Badge> : <span className="text-slate-300">—</span> },
-  ]
-
-  const voucherCols: Col<UnmatchedVoucher>[] = [
-    { key: 'v', header: 'رقم السند', render: (v) => <Code>{v.voucherNo}</Code> },
-    { key: 'amount', header: 'المبلغ', numeric: true, render: (v) => <Num value={v.amount} kind="money" tone="bad" />, total: (vs) => <Num value={vs.reduce((a, v) => a + v.amount, 0)} kind="money" tone="bad" bold /> },
-    { key: 'at', header: 'تاريخ الإصدار', render: (v) => <Code className="text-slate-500">{fmtDate(v.issuedAt)}</Code> },
-    { key: 'field', header: 'حقل الرقم الوظيفي', render: (v) => <Code className="text-red-500">{v.employeeField}</Code> },
-    { key: 'note', header: 'ملاحظة المطابقة', render: (v) => <span className="text-[11px] text-slate-600">{v.note}</span> },
-    { key: 'flag', header: 'الحالة', align: 'center', render: () => <Badge tone="red">غير مطابق</Badge> },
-  ]
+  const reasonCodes = reasonCodesQuery.data?.rows ?? []
 
   return (
     <Page
@@ -146,84 +363,292 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="نافذة الطلب">
-            <Segmented value={windowState} onChange={setWindowState} options={[{ value: 'مفتوحة', label: 'مفتوحة لـ ' + CURRENT_PERIOD.label }, { value: 'مغلقة', label: 'مغلقة' }]} />
+            <Segmented
+              value={windowState}
+              onChange={setWindowState}
+              options={[{ value: 'open', label: 'مفتوحة' }, { value: 'closed', label: 'مغلقة' }]}
+            />
           </Control>
-          <Control label="الحالة"><ControlSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-            <option>الكل</option><option>طلب</option><option>قيد المراجعة</option><option>معتمدة</option><option>مصروفة</option><option>مكتملة</option><option>مرفوضة</option>
-          </ControlSelect></Control>
+          {!dialogOpen && (
+            <Button variant="ghost" icon={<CalendarClock className="w-3.5 h-3.5" />} onClick={() => setWindowOpen(true)}>
+              فتح نافذة
+            </Button>
+          )}
+          <Control label="الحالة">
+            <ControlSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as 'all' | AdvanceStatus)}>
+              <option value="all">الكل</option>
+              {(Object.keys(STATUS_LABEL) as AdvanceStatus[]).map((s) => (
+                <option key={s} value={s}>{STATUS_LABEL[s]}</option>
+              ))}
+            </ControlSelect>
+          </Control>
           {toast && <Badge tone="emerald" dot>{toast}</Badge>}
         </>
       }
-      actions={<Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} disabled={windowState === 'مغلقة'} onClick={() => setOpenNew(true)}>طلب سلفة جديدة</Button>}
+      actions={!dialogOpen && (
+        <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} disabled={windowState === 'closed'} onClick={() => setNewOpen(true)}>
+          طلب سلفة جديدة
+        </Button>
+      )}
     >
-      {windowState === 'مغلقة' && <Callout tone="amber" title="نافذة الطلب مغلقة" icon={<AlertTriangle className="w-3.5 h-3.5" />}>لا يمكن تسجيل طلبات سلف جديدة لدورة {CURRENT_PERIOD.label} — الطلبات القائمة تبقى قابلة للمراجعة والاعتماد.</Callout>}
+      {windowState === 'closed' && (
+        <Callout tone="amber" className="shrink-0" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="نافذة الطلب مغلقة">
+          لا يمكن تسجيل طلبات سلف جديدة حتى تُفتح نافذة — الطلبات القائمة تبقى قابلة للمراجعة والاعتماد.
+        </Callout>
+      )}
 
-      <Card className="shrink-0" title="دورة حياة السلفة" icon={<HandCoins className="w-3.5 h-3.5" />} refId="FR-PAY-10" dense
-        footer={<span className="flex items-center justify-between gap-2"><RowCount n={filtered.length} label="سلفة" /><span className="text-[10px] text-slate-500">«الرصيد المتبقي» = المعتمد − المقتطع فعلياً؛ الأقساط المجدولة مستقبلاً لا تُخصم منه (BR-12).</span></span>}>
+      {advancesQuery.isError && (
+        <Callout tone="red" className="shrink-0" title="تعذّر جلب السلف">
+          {messageOf(advancesQuery.error)}
+        </Callout>
+      )}
+
+      <Card
+        className="shrink-0"
+        title="دورة حياة السلفة"
+        icon={<HandCoins className="w-3.5 h-3.5" />}
+        refId="FR-PAY-10"
+        dense
+        footer={<RowCount n={total} label="سلفة" />}
+      >
         <DataTable cols={cols} rows={filtered} rowKey={(r) => r.id} footer countLabel="سلفة" />
       </Card>
 
       <div className="shrink-0 grid grid-cols-3 gap-3">
-        <KpiCard label="إجمالي المقتطع" value={<Num value={totalWithheld} kind="money" />} tone="blue" context={<RowCount n={filtered.length} label="سلفة معروضة" />} />
-        <KpiCard label="إجمالي المسنَد لسندات" value={<Num value={totalVouchered} kind="money" />} tone="emerald" context={<RowCount n={filtered.length} label="سلفة معروضة" />} />
-        <KpiCard label="فجوة المطابقة" value={<Num value={totalGap} kind="money" tone="bad" />} tone="red" context={<><Num value={gapRows.length} kind="int" bold /> حالة غير متوازنة</>} />
+        <KpiCard label="إجمالي المقتطع" value={<Num value={reconciliationQuery.data?.withheld_total ?? '—'} kind="money" />} tone="blue" context={<RowCount n={reconciliationQuery.data?.total_row_count ?? 0} label="حالة مطابقة" />} />
+        <KpiCard label="إجمالي المسنَد لسندات" value={<Num value={reconciliationQuery.data?.vouchered_total ?? '—'} kind="money" />} tone="emerald" context={<RowCount n={reconciliationQuery.data?.total_row_count ?? 0} label="حالة مطابقة" />} />
+        <KpiCard label="فجوة المطابقة" value={<Num value={reconciliationQuery.data?.gap ?? '—'} kind="money" tone="bad" />} tone="red" context={<><Num value={unmatched.length} kind="int" bold /> حالة غير متوازنة</>} />
       </div>
 
-      <Card className="shrink-0"
+      <Card
+        className="shrink-0"
         title="مطابقة دفتر الأستاذ — المقتطع مقابل السندات"
         icon={<ScrollText className="w-3.5 h-3.5" />}
         refId="FR-PAY-10"
         dense
-        footer={<RowCount n={gapRows.length} label="حالة" />}
+        footer={<RowCount n={reconciliationQuery.data?.total_row_count ?? 0} label="حالة" />}
       >
-        <Callout tone="amber" title="الحادثة المرجعية" className="mb-2">
-          سجّل ملف العميل مبلغ <Num value={6470} kind="money" bold /> د.أ محتجزاً بلا سند صرف، موسوماً ذاتياً «سلم لم توزع» — الفجوة أدناه محسوبة من بيانات هذه الشاشة وتُحدَّث حيّة عند كل اعتماد.
-        </Callout>
-        <DataTable cols={gapCols} rows={gapRows} rowKey={(r) => r.id} footer countLabel="حالة" empty="لا توجد فجوات — كل الاقتطاعات مطابقة لسندات" />
+        {reconciliationQuery.isError && (
+          <div className="p-2">
+            <Callout tone="red" title="تعذّر جلب المطابقة">{messageOf(reconciliationQuery.error)}</Callout>
+          </div>
+        )}
+        {reconciliationQuery.data && (
+          <Callout tone="amber" title="الحادثة المرجعية" className="m-2">
+            سجّل ملف العميل مبلغ <Num value={reconciliationQuery.data.gap} kind="money" bold /> د.أ محتجزاً بلا سند صرف، موسوماً ذاتياً «سلم لم توزع» — الفجوة هي ما ردّه الخادم من طلب المطابقة، لا حسبة محلية.
+          </Callout>
+        )}
+        <DataTable cols={unmatchedCols} rows={unmatched} rowKey={(r) => `${r.person_id}-${r.voucher_no ?? 'none'}`} footer countLabel="حالة" empty="لا توجد فجوات — كل الاقتطاعات مطابقة لسندات" />
       </Card>
 
-      <Card className="shrink-0"
-        title="التحقق من مفتاح السند — أرقام وظيفية مفقودة أو غير مطابقة"
-        icon={<AlertTriangle className="w-3.5 h-3.5" />}
+      <Modal
+        open={newOpen}
+        onClose={() => setNewOpen(false)}
+        title="طلب سلفة جديدة"
+        icon={<Plus className="w-4 h-4" />}
         refId="FR-PAY-10"
-        dense
-        footer={<RowCount n={UNMATCHED_VOUCHERS.length} label="سند" />}
+        footer={
+          <>
+            <Button onClick={() => setNewOpen(false)}>إلغاء</Button>
+            <Button variant="primary" onClick={submitNew} disabled={request.isPending || !effectiveNewPerson || !newAmount.trim()}>
+              إرسال الطلب
+            </Button>
+          </>
+        }
       >
-        <Callout tone="red" title="الأثر المالي" right={<Num value={unmatchedTotal} kind="money" tone="bad" bold />} className="mb-2">
-          سندات صُرفت فعلياً لكن بلا رقم وظيفي صالح — لا يمكن خصمها من أي كشف، أي أنها غير قابلة للاسترداد إدارياً ما لم تُصحَّح المطابقة يدوياً. المرجع الواقعي: <Num value={16} kind="int" bold /> من <Num value={206} kind="int" bold /> سنداً بمبلغ <Num value={780} kind="money" bold /> د.أ.
-        </Callout>
-        <DataTable cols={voucherCols} rows={UNMATCHED_VOUCHERS} rowKey={(v) => v.voucherNo} footer countLabel="سند" />
-      </Card>
+        <Field label="الموظف">
+          <Select value={effectiveNewPerson} onChange={(e) => setNewPerson(e.target.value)}>
+            {persons.length === 0 && <option value="">— لا موظفون —</option>}
+            {persons.map((p) => (
+              <option key={p.id} value={p.id}>{p.name_ar} — {p.master_job_number}</option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="المبلغ المطلوب" hint="يُرسل كنص عشري من أربع خانات — لا حسبة في الصفحة (INV-5)">
+          <Input numeric type="number" min={0} step={0.0001} value={newAmount} onChange={(e) => setNewAmount(e.target.value)} />
+        </Field>
+        {request.isError && <MutationError error={request.error} />}
+      </Modal>
 
-      <Modal open={!!current} onClose={() => setReviewId(null)} title={`مراجعة السلفة — ${current?.id ?? ''}`} icon={<HandCoins className="w-4 h-4" />} refId="FR-PAY-10"
-        footer={<><Button onClick={() => setReviewId(null)}>إلغاء</Button><Button variant="primary" onClick={approve}>اعتماد</Button></>}>
-        {current && (
+      <Modal
+        open={!!reviewTarget}
+        onClose={() => setReviewTarget(null)}
+        title="مراجعة السلفة"
+        icon={<HandCoins className="w-4 h-4" />}
+        refId="FR-PAY-10"
+        footer={
+          <>
+            <Button onClick={() => setReviewTarget(null)}>إلغاء</Button>
+            <Button variant="primary" onClick={submitReview} disabled={review.isPending}>حفظ المراجعة</Button>
+          </>
+        }
+      >
+        {reviewTarget && (
           <>
             <div className="grid grid-cols-2 gap-2">
-              <ReadOnly label="الموظف" value={current.name} />
-              <ReadOnly label="المبلغ المطلوب" value={<Num value={current.requested} kind="money" />} />
+              <ReadOnly label="الموظف" value={personName.get(reviewTarget.person_id) ?? reviewTarget.person_id} />
+              <ReadOnly label="المبلغ المطلوب" value={<Num value={reviewTarget.requested_amount} kind="money" />} />
             </div>
-            <Field label="المبلغ المعتمد (قابل للتخفيض فقط)" hint="لا يمكن أن يتجاوز المبلغ المطلوب">
-              <Input numeric type="number" max={current.requested} min={0} value={reviewAmount}
-                onChange={(e) => setReviewAmount(Math.min(current.requested, Math.max(0, Number(e.target.value))))} />
+            <Field label="المبلغ المعتمد (قابل للتخفيض فقط)" hint="10 يقبل المبلغ كما هو أو أقل — لا يزيد عن المطلوب">
+              <Input numeric type="number" min={0} step={0.0001} value={reviewAmount} onChange={(e) => setReviewAmount(e.target.value)} />
             </Field>
-            {reviewAmount < current.requested && <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded p-1.5">سيُخفَّض المبلغ من <Num value={current.requested} kind="money" bold /> إلى <Num value={reviewAmount} kind="money" bold /> د.أ.</p>}
-            {!current.voucherNo && <p className="text-[10px] text-slate-500">لا يوجد سند مسبق — سيُنشَأ سند صرف جديد تلقائياً عند الاعتماد.</p>}
+            {review.isError && <MutationError error={review.error} />}
           </>
         )}
       </Modal>
 
-      <Modal open={openNew} onClose={() => setOpenNew(false)} title="طلب سلفة جديدة" icon={<Plus className="w-4 h-4" />} refId="FR-PAY-10"
-        footer={<><Button onClick={() => setOpenNew(false)}>إلغاء</Button><Button variant="primary" onClick={submitNew}>إرسال الطلب</Button></>}>
-        <Field label="الموظف">
-          <Select value={nrEmp} onChange={(e) => setNrEmp(e.target.value)}>
-            {EMPLOYEES.slice(0, 40).map((e) => <option key={e.jobNo} value={e.jobNo}>{e.name} — {e.jobNo}</option>)}
-          </Select>
+      <Modal
+        open={!!voucherTarget}
+        onClose={() => setVoucherTarget(null)}
+        title="قيد السند"
+        icon={<FileText className="w-4 h-4" />}
+        refId="INV-17"
+        footer={
+          <>
+            <Button onClick={() => setVoucherTarget(null)}>إلغاء</Button>
+            <Button variant="primary" onClick={submitVoucher} disabled={voucher.isPending || !voucherNo.trim()}>حفظ السند</Button>
+          </>
+        }
+      >
+        {voucherTarget && (
+          <>
+            <Field label="رقم السند" required hint="INV-17 — لا يمكن صرف سلفة بلا رقم سند">
+              <Input value={voucherNo} onChange={(e) => setVoucherNo(e.target.value)} placeholder="VCH-…" />
+            </Field>
+            {voucher.isError && <MutationError error={voucher.error} />}
+          </>
+        )}
+      </Modal>
+
+      <Modal
+        open={!!installmentsId}
+        onClose={() => setInstallmentsId(null)}
+        title="أقساط السلفة"
+        icon={<FileText className="w-4 h-4" />}
+        refId="BR-12"
+        footer={<Button onClick={() => setInstallmentsId(null)}>إغلاق</Button>}
+      >
+        {installmentsQuery.isLoading && <EmptyState title="جارٍ جلب الأقساط…" />}
+        {installmentsQuery.isError && <MutationError error={installmentsQuery.error} />}
+        {installmentsQuery.data && (
+          <DataTable
+            cols={installmentCols}
+            rows={installmentsQuery.data.rows}
+            rowKey={(r) => String(r.sequence)}
+            footer
+            countLabel="قسط"
+            empty="لا أقساط مجدولة لهذه السلفة"
+          />
+        )}
+      </Modal>
+
+      <Drawer
+        open={!!recoveryTarget}
+        onClose={() => setRecoveryTarget(null)}
+        title="استرجاع السلفة"
+        icon={<RotateCcw className="w-4 h-4" />}
+        width="w-[520px]"
+      >
+        {recoveryTarget && (
+          <>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-slate-500">المرحلة الحالية</span>
+              <Badge tone="blue" mono>{recoveryTarget.recovery.stage}</Badge>
+              <span className="text-slate-600">{STAGE_LABEL[recoveryTarget.recovery.stage]}</span>
+            </div>
+            <Card title="نقل المرحلة" dense bodyClass="p-2.5 space-y-2">
+              <Field label="المرحلة">
+                <Select value={stage} onChange={(e) => setStage(e.target.value as AdvanceRecoveryStage)}>
+                  {ADVANCE_RECOVERY_STAGES.map((s) => (
+                    <option key={s} value={s}>{STAGE_LABEL[s]} ({s})</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="الإجراء التالي في">
+                <Input type="date" value={nextDue} onChange={(e) => setNextDue(e.target.value)} />
+              </Field>
+              <Field label="ملاحظة">
+                <Textarea value={stageNote} onChange={(e) => setStageNote(e.target.value)} placeholder="تفاصيل الإجراء…" />
+              </Field>
+              <Button variant="primary" onClick={submitStage} disabled={recoveryStage.isPending}>حفظ</Button>
+              {recoveryStage.isError && <MutationError error={recoveryStage.error} />}
+            </Card>
+
+            <Card title="شطب السلفة" icon={<AlertTriangle className="w-3.5 h-3.5" />} refId="§7.3" dense bodyClass="p-2.5 space-y-2">
+              <p className="text-[11px] text-slate-500">الشطب يتطلب سبباً موثَّقاً ومعتمداً ثانياً — لا يُشطب مال بفاعل واحد.</p>
+              <Field label="سبب الشطب" required>
+                <Select value={writeOffReason} onChange={(e) => setWriteOffReason(e.target.value)}>
+                  <option value="">— اختر سبباً —</option>
+                  {reasonCodes.map((rc) => (
+                    <option key={rc.id} value={rc.id}>{rc.name_ar}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="المعتمد الثاني" required>
+                <Input value={writeOffApprover} onChange={(e) => setWriteOffApprover(e.target.value)} placeholder="معرّف المستخدم المعتمد" />
+              </Field>
+              <Button
+                variant="danger"
+                onClick={submitWriteOff}
+                disabled={writeOff.isPending || !writeOffReason || !writeOffApprover.trim()}
+              >
+                شطب السلفة
+              </Button>
+              {writeOff.isError && <MutationError error={writeOff.error} />}
+            </Card>
+          </>
+        )}
+      </Drawer>
+
+      <Modal
+        open={windowOpen}
+        onClose={() => setWindowOpen(false)}
+        title="فتح نافذة طلب"
+        icon={<CalendarClock className="w-4 h-4" />}
+        refId="FR-PAY-10"
+        footer={
+          <>
+            <Button onClick={() => setWindowOpen(false)}>إلغاء</Button>
+            <Button variant="primary" onClick={submitWindow} disabled={openWindow.isPending || !windowOpens || !windowCloses}>فتح النافذة</Button>
+          </>
+        }
+      >
+        <Field label="النطاق" hint="مرجع النطاق الذي تُفتح له النافذة">
+          <Input value={windowScope} onChange={(e) => setWindowScope(e.target.value)} placeholder="all" />
         </Field>
-        <Field label="المبلغ المطلوب">
-          <Input numeric type="number" min={25} step={25} value={nrAmount} onChange={(e) => setNrAmount(Number(e.target.value))} />
-        </Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="تُفتح في">
+            <Input type="datetime-local" value={windowOpens} onChange={(e) => setWindowOpens(e.target.value)} />
+          </Field>
+          <Field label="تُغلق في">
+            <Input type="datetime-local" value={windowCloses} onChange={(e) => setWindowCloses(e.target.value)} />
+          </Field>
+        </div>
+        {openWindow.isError && <MutationError error={openWindow.error} />}
       </Modal>
     </Page>
+  )
+}
+
+/**
+ * PD-178 — the 422's envelope `message_ar` rendered verbatim, with every
+ * `details.fields[]` entry inline. The error is the server's; the page never
+ * rewrites it.
+ */
+function MutationError({ error }: { error: { messageAr: string; messageEn: string; details: Record<string, unknown> } }) {
+  const message = error.messageAr || error.messageEn
+  const fields = fieldMessages(error.details)
+  return (
+    <div className="space-y-1">
+      <div className="flex items-start gap-1.5 text-[11px] text-red-700 bg-red-50 border border-red-300 rounded p-2">
+        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+        <span className="font-bold">{message}</span>
+      </div>
+      {fields.map((f, i) => (
+        <div key={i} className="text-[11px] text-red-700 bg-red-50 border border-red-200 rounded p-1.5">
+          {f.path && <Code className="text-[10px]">{f.path}</Code>} {f.message}
+        </div>
+      ))}
+    </div>
   )
 }

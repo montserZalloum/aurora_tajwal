@@ -184,11 +184,18 @@ function mount() {
 }
 
 async function settle(): Promise<void> {
+  // Asserted by THROWING until the wire read happened AND its row rendered, so the
+  // cases observe served data rather than the first paint.
   await waitFor(
     () => {
-      if (callsTo('GET', /^\/api\/ss-assessments(\?.*)?$/).length > 0) return
+      if (callsTo('GET', /^\/api\/ss-assessments(\?.*)?$/).length === 0) {
+        throw new Error('no read of /ss-assessments yet')
+      }
+      if (!(document.body.textContent ?? '').includes('SS001')) {
+        throw new Error('the served assessment has not rendered yet')
+      }
     },
-    { timeout: 600 },
+    { timeout: 1500 },
   ).catch(() => undefined)
 }
 

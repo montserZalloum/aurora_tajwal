@@ -1,191 +1,224 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import {
-  ShieldCheck, ShieldAlert, AlertTriangle, Search, X, CheckCircle2, Users,
+  ShieldCheck, ShieldAlert, AlertTriangle, Users, CheckCircle2, HelpCircle, Sliders, X,
 } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
-import { DataTable, type Col, RowCount } from '../../ui/DataTable'
-import { Badge, RefTag } from '../../ui/Badge'
+import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
+import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
-import { Segmented } from '../../ui/Tabs'
-import { Drawer } from '../../ui/Modal'
-import { Field, Select, Textarea } from '../../ui/Field'
-import { WhyThisNumber, ScopeChain, type TraceStep } from '../../ui/Trace'
-import { SS_ASSESSMENTS, type SsAssessment } from '../../data/payroll'
-import { employeeByJobNo } from '../../data/employees'
-import { SITES, siteById, SS_EMPLOYEE_RATE, SS_EMPLOYER_RATE, SS_MIN_DAYS } from '../../data/core'
-import { seeded, pick } from '../../lib/utils'
+import { Field, Select, Textarea, Input, ReadOnly } from '../../ui/Field'
+import { Modal, Drawer } from '../../ui/Modal'
+import { ScopeChain } from '../../ui/Trace'
+import { useSites } from '../../api/org'
+import { useReasonCodes, messageOf } from '../../api/identity'
+import { useTrace } from '../../api/rules'
+import {
+  useAcknowledgeSsWarning,
+  useOverrideSsAssessment,
+  usePutSsWageBound,
+  useSsAssessments,
+  useSsWageBounds,
+} from '../../api/ss'
+import type { SsAssessmentRow, SsCoverageBasis, SsPotWarning } from '../../api/ss'
+import { SS_COVERAGE_BASES, SS_POT_WARNINGS } from '@tajwal/contracts'
 import type { ScreenDef } from '../../nav/screens'
 
-// ── Screen-specific fake data: per-statement day breakdown behind each aggregate ──
-
-type StatementDay = { label: string; days: number }
-
-const CONTEXTS = ['كشف الموقع الرئيسي', 'كشف الشت داون', 'كشف عقد ثانٍ متزامن', 'كشف نقل داخلي', 'كشف فرق شهر سابق']
-
-function buildStatements(a: SsAssessment): StatementDay[] {
-  const rnd = seeded(Number(a.jobNo) * 13 + 77)
-  const site = siteById(a.siteId)
-  let count: number
-  if (a.daysAcrossStatements >= 28) count = 3
-  else if (a.daysAcrossStatements >= 15) count = rnd() < 0.6 ? 2 : 1
-  else count = rnd() < 0.35 ? 2 : 1
-
-  if (count === 1) return [{ label: `${site.name} — ${CONTEXTS[0]}`, days: a.daysAcrossStatements }]
-
-  const base = Math.floor(a.daysAcrossStatements / count)
-  const rem = a.daysAcrossStatements - base * count
-  const parts = Array.from({ length: count }, (_, i) => base + (i < rem ? 1 : 0))
-  // deterministic jitter so splits aren't perfectly even (moves at most 2 days between two parts)
-  if (count === 2 && rnd() < 0.7 && parts[0] > 1 && parts[1] > 1) {
-    const move = Math.min(2, parts[0] - 1)
-    parts[0] -= move; parts[1] += move
-  }
-  const otherSites = SITES.filter((s) => s.id !== a.siteId)
-  return parts.map((days, i) => ({
-    label: i === 0 ? `${site.name} — ${CONTEXTS[0]}` : `${pick(rnd, otherSites).name} — ${pick(rnd, CONTEXTS.slice(1))}`,
-    days,
-  }))
+/** A decimal string → the 4-dp money string the contracts require (string surgery only, INV-5). */
+function toMoney4(value: string): string {
+  const raw = value.replace(/[,\s]/g, '')
+  const negative = raw.startsWith('-')
+  const unsigned = raw.replace(/^[+-]/, '')
+  const [wholeRaw, fracRaw = ''] = unsigned.split('.')
+  const whole = (wholeRaw ?? '').replace(/\D/g, '') || '0'
+  const frac = `${fracRaw.replace(/\D/g, '')}0000`.slice(0, 4)
+  return `${negative ? '-' : ''}${whole}.${frac}`
 }
 
-const OVERRIDE_REASONS = [
-  { code: 'SS-OV-1', label: 'تسجيل بأثر رجعي — تأكّد التجاوز' },
-  { code: 'SS-OV-2', label: 'تثبيت عدم الاشتراك مؤقتاً — بانتظار وثيقة' },
-  { code: 'SS-OV-3', label: 'تصحيح الوعاء يدوياً — فرق أجر تأميني مسجَّل' },
-  { code: 'SS-OV-4', label: 'استثناء بقرار الموارد البشرية' },
-]
-
-type Row = SsAssessment & {
-  perStatement: StatementDay[]
-  crossesThreshold: boolean
-  crossesOnlyInAggregate: boolean
-  enrolled: boolean
-  gapPct: number
-  exposure: number
+function currentPeriod(): string {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
 }
 
-type LocalOverride = { enrolled: boolean; reasonCode: string; note: string }
+/** The closed coverage-base vocabulary, in the page's own words (exhaustive — unknown = type error). */
+const BASIS_LABEL: Record<SsCoverageBasis, string> = {
+  monthly_salaried: 'شهري براتب',
+  daily_threshold_met: 'يومي بلغ الحد',
+  first_month_below_16: 'أول شهر دون 16',
+  below_threshold: 'دون الحد',
+  not_enrolled: 'غير مشترك',
+  enrolled_override: 'اشتراك بتجاوز',
+}
 
-function buildTrace(r: Row): TraceStep[] {
-  const steps: TraceStep[] = r.perStatement.map((s) =>
-    ({ layer: 'مدخل', label: s.label, detail: 'أيام حضور مميّزة (COUNT DISTINCT entry_date)', value: s.days, ruleRef: 'BR-9b' }))
-  steps.push({ layer: 'قالب', label: 'تجميع عبر كل كشف وموقع ودورة بنفس الشهر التقويمي', detail: 'الإجمالي = SUM أيام كل كشف، بلا ازدواج لنفس اليوم', value: r.daysAcrossStatements, ruleRef: 'BR-9b' })
-  steps.push({ layer: r.crossesThreshold ? 'ناتج' : 'استهداف', label: r.crossesThreshold ? `يتجاوز الحد الأدنى (${SS_MIN_DAYS} يوماً) ⇒ يوجب الاشتراك` : `دون الحد الأدنى (${SS_MIN_DAYS} يوماً)`, value: r.daysAcrossStatements })
-  return steps
+/** The closed pot-warning vocabulary (exhaustive). */
+const WARNING_LABEL: Record<SsPotWarning, string> = {
+  none: 'لا تنبيه',
+  pot_below_actual: 'الوعاء أدنى من الأجر الفعلي',
+  pot_above_actual: 'الوعاء أعلى من الأجر الفعلي',
+  pot_above_ceiling: 'الوعاء يتجاوز السقف',
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [siteFilter, setSiteFilter] = useState<string>('all')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'warning' | 'aggOnly' | 'overridden'>('all')
-  const [search, setSearch] = useState('')
-  const [selectedJobNo, setSelectedJobNo] = useState<string | null>(null)
-  const [overrides, setOverrides] = useState<Record<string, LocalOverride>>({})
-  const [form, setForm] = useState<{ enrolled: boolean; reasonCode: string; note: string }>({ enrolled: true, reasonCode: OVERRIDE_REASONS[0].code, note: '' })
-  const [savedFlash, setSavedFlash] = useState(false)
+  const [period, setPeriod] = useState(() => currentPeriod())
+  const [site, setSite] = useState('')
+  const [warning, setWarning] = useState<'' | SsPotWarning>('')
 
-  const rows: Row[] = useMemo(() => SS_ASSESSMENTS.map((a) => {
-    const statements = buildStatements(a)
-    const crossesThreshold = a.daysAcrossStatements >= SS_MIN_DAYS
-    const crossesOnlyInAggregate = statements.length > 1 && statements.every((s) => s.days < SS_MIN_DAYS) && crossesThreshold
-    const e = employeeByJobNo(a.jobNo)
-    const localOv = overrides[a.jobNo]
-    const enrolled = localOv ? localOv.enrolled : (e?.ssEnrolled ?? false)
-    const gapPct = a.actualWage > 0 ? +(((a.actualWage - a.coverageBasis) / a.actualWage) * 100).toFixed(1) : 0
-    const exposure = !enrolled && crossesThreshold
-      ? +(a.actualWage * (SS_EMPLOYEE_RATE + SS_EMPLOYER_RATE)).toFixed(3)
-      : a.coverageBasis < a.actualWage * 0.8
-        ? +((a.actualWage - a.coverageBasis) * (SS_EMPLOYEE_RATE + SS_EMPLOYER_RATE)).toFixed(3)
-        : 0
-    return { ...a, perStatement: statements, crossesThreshold, crossesOnlyInAggregate, enrolled, gapPct, exposure, overridden: a.overridden || !!localOv }
-  }), [overrides])
+  const assessmentsQuery = useSsAssessments({ period, site: site || undefined, warning: warning || undefined })
+  const sitesQuery = useSites()
+  const reasonCodesQuery = useReasonCodes('ss')
 
-  const filtered = rows.filter((r) => {
-    if (siteFilter !== 'all' && r.siteId !== siteFilter) return false
-    if (statusFilter === 'warning' && !r.warning) return false
-    if (statusFilter === 'aggOnly' && !r.crossesOnlyInAggregate) return false
-    if (statusFilter === 'overridden' && !r.overridden) return false
-    if (search.trim() && !r.name.includes(search) && !r.jobNo.includes(search)) return false
-    return true
-  })
+  const acknowledge = useAcknowledgeSsWarning()
+  const override = useOverrideSsAssessment()
 
-  // PRD-INV-9 — the KPI band totals the filtered cohort the table shows, not the
-  // whole population, and declares the row count it was computed over.
-  const kpi = useMemo(() => ({
-    assessed: filtered.length,
-    warnings: filtered.filter((r) => r.warning).length,
-    aggOnly: filtered.filter((r) => r.crossesOnlyInAggregate).length,
-    unenrolledCrossing: filtered.filter((r) => !r.enrolled && r.crossesThreshold).length,
-    overridden: filtered.filter((r) => r.overridden).length,
-    exposure: +filtered.reduce((s, r) => s + r.exposure, 0).toFixed(3),
-    empShare: +filtered.reduce((s, r) => s + r.employeeShare, 0).toFixed(3),
-    emplrShare: +filtered.reduce((s, r) => s + r.employerShare, 0).toFixed(3),
-  }), [filtered])
+  const [ackTarget, setAckTarget] = useState<SsAssessmentRow | null>(null)
+  const [ackReason, setAckReason] = useState('')
+  const [ackNote, setAckNote] = useState('')
 
-  const selected = rows.find((r) => r.jobNo === selectedJobNo) ?? null
-  const shdSite = siteById('SHD')
+  const [overrideTarget, setOverrideTarget] = useState<SsAssessmentRow | null>(null)
+  const [ovPot, setOvPot] = useState('')
+  const [ovBasis, setOvBasis] = useState<SsCoverageBasis>('monthly_salaried')
+  const [ovReason, setOvReason] = useState('')
+  const [ovNote, setOvNote] = useState('')
 
-  const bySite = useMemo(() => SITES.map((s) => {
-    const siteRows = rows.filter((r) => r.siteId === s.id)
-    return {
-      site: s,
-      assessed: siteRows.length,
-      warnings: siteRows.filter((r) => r.warning).length,
-      unenrolledCrossing: siteRows.filter((r) => !r.enrolled && r.crossesThreshold).length,
-      exposure: +siteRows.reduce((s2, r) => s2 + r.exposure, 0).toFixed(3),
-    }
-  }).filter((x) => x.assessed > 0).sort((a, b) => b.exposure - a.exposure), [rows])
+  const [traceTarget, setTraceTarget] = useState<SsAssessmentRow | null>(null)
+  const traceQuery = useTrace(traceTarget?.trace_id ?? undefined)
 
-  const cols: Col<Row>[] = [
-    {
-      key: 'name', header: 'الموظف', sticky: true, render: (r) => (
-        <button onClick={() => { setSelectedJobNo(r.jobNo); setForm({ enrolled: r.enrolled, reasonCode: OVERRIDE_REASONS[0].code, note: '' }) }} className="text-right hover:text-blue-700">
-          <div className="font-bold text-slate-800">{r.name}</div>
-          <Code className="text-[10px] text-slate-400">{r.jobNo}</Code>
-        </button>
-      ),
-    },
-    { key: 'site', header: 'الموقع', render: (r) => <Badge tone={siteById(r.siteId).tone}>{siteById(r.siteId).name}</Badge> },
-    {
-      key: 'perStatement', header: 'الأيام حسب الكشف', width: '140px', render: (r) => (
-        <div className="flex flex-wrap gap-1">
-          {r.perStatement.map((s, i) => (
-            <span key={i} title={s.label} className={`num text-[10px] font-bold rounded px-1.5 py-0.5 border ${s.days < SS_MIN_DAYS ? 'bg-slate-50 text-slate-500 border-slate-200' : 'bg-blue-50 text-blue-700 border-blue-200'}`}>{s.days}</span>
-          ))}
-        </div>
-      ),
-    },
-    {
-      key: 'total', header: 'الإجمالي المجمّع', sub: '§4.5', numeric: true, total: (rs) => <Num value={rs.reduce((s, r) => s + r.daysAcrossStatements, 0)} kind="int" tone="total" />,
-      render: (r) => <WhyThisNumber value={r.daysAcrossStatements} kind="num" steps={buildTrace(r)} />,
-    },
-    {
-      key: 'crosses', header: <>تجاوز <Num value={SS_MIN_DAYS} kind="int" /> يوماً</>, align: 'center', render: (r) => (
-        r.crossesThreshold
-          ? <Badge tone={r.crossesOnlyInAggregate ? 'amber' : 'emerald'}>{r.crossesOnlyInAggregate ? 'تجاوز بالتجميع فقط' : 'يتجاوز'}</Badge>
-          : <Badge tone="slate">ضمن الحد</Badge>
-      ),
-    },
-    { key: 'enrolled', header: 'حالة الاشتراك', align: 'center', render: (r) => <Badge tone={r.enrolled ? 'emerald' : 'red'}>{r.enrolled ? 'مشترك' : 'غير مشترك'}</Badge> },
-    { key: 'basis', header: 'أساس التغطية', numeric: true, total: (rs) => <Num value={rs.reduce((s, r) => s + r.coverageBasis, 0)} kind="money" tone="total" />, render: (r) => <Num value={r.coverageBasis} kind="money" /> },
-    { key: 'actual', header: 'الأجر الفعلي', numeric: true, render: (r) => <Num value={r.actualWage} kind="money" /> },
-    { key: 'gap', header: 'الفارق', numeric: true, render: (r) => <Num value={r.gapPct} kind="num" dp={1} suffix="%" tone={r.gapPct > 20 ? 'bad' : 'plain'} /> },
-    { key: 'emp', header: 'حصة العامل', numeric: true, total: (rs) => <Num value={rs.reduce((s, r) => s + r.employeeShare, 0)} kind="money" tone="total" />, render: (r) => <Num value={r.employeeShare} kind="money" /> },
-    { key: 'emplr', header: 'حصة صاحب العمل', numeric: true, total: (rs) => <Num value={rs.reduce((s, r) => s + r.employerShare, 0)} kind="money" tone="total" />, render: (r) => <Num value={r.employerShare} kind="money" tone="muted" /> },
-    {
-      key: 'warn', header: 'تنبيه', render: (r) => r.warning
-        ? <span className="flex items-center gap-1 text-[10px] text-red-700 font-semibold"><AlertTriangle className="w-3 h-3 shrink-0" />{r.warning}</span>
-        : <span className="text-slate-300">—</span>,
-    },
-    { key: 'ov', header: 'تجاوز يدوي', align: 'center', render: (r) => r.overridden ? <Badge tone="purple">متجاوز</Badge> : <span className="text-slate-300">—</span> },
-  ]
+  const [boundsOpen, setBoundsOpen] = useState(false)
+
+  const dialogOpen = !!(ackTarget || overrideTarget || traceTarget || boundsOpen)
+
+  const rows = assessmentsQuery.data?.rows ?? []
+  const total = assessmentsQuery.data?.total_row_count ?? 0
+  const reasonCodes = reasonCodesQuery.data?.rows ?? []
+  const sites = sitesQuery.data?.rows ?? []
+
+  const kpi = {
+    assessed: rows.length,
+    warnings: rows.filter((r) => r.pot_warning !== 'none').length,
+    covered: rows.filter((r) => r.covered).length,
+    unenrolled: rows.filter((r) => !r.covered).length,
+    overridden: rows.filter((r) => r.override_id !== null).length,
+  }
+
+  function openAck(row: SsAssessmentRow) {
+    acknowledge.reset()
+    setAckTarget(row)
+    setAckReason('')
+    setAckNote('')
+  }
+
+  function submitAck() {
+    if (!ackTarget || !ackReason) return
+    acknowledge.mutate(
+      { personId: ackTarget.person_id, month: ackTarget.year_month, body: { reason_code_id: ackReason, note: ackNote.trim() || null } },
+      { onSuccess: () => setAckTarget(null) },
+    )
+  }
+
+  function openOverride(row: SsAssessmentRow) {
+    override.reset()
+    setOverrideTarget(row)
+    setOvPot(row.pot ?? '')
+    setOvBasis(row.coverage_basis)
+    setOvReason('')
+    setOvNote('')
+  }
 
   function submitOverride() {
-    if (!selected) return
-    setOverrides((o) => ({ ...o, [selected.jobNo]: { enrolled: form.enrolled, reasonCode: form.reasonCode, note: form.note } }))
-    setSavedFlash(true)
-    setTimeout(() => setSavedFlash(false), 1800)
+    if (!overrideTarget || !ovReason) return
+    override.mutate(
+      {
+        personId: overrideTarget.person_id,
+        month: overrideTarget.year_month,
+        body: {
+          pot: toMoney4(ovPot),
+          coverage_basis: ovBasis,
+          reason_code_id: ovReason,
+          note: ovNote.trim() || null,
+        },
+      },
+      { onSuccess: () => setOverrideTarget(null) },
+    )
   }
+
+  const trace = traceQuery.data
+  const scopeChain = trace
+    ? trace.steps.filter((s) => s.kind === 'parameter').map((s) => s.from)
+    : []
+
+  const cols: Col<SsAssessmentRow>[] = [
+    {
+      key: 'person',
+      header: 'الموظف',
+      sticky: true,
+      render: (r) => <Code className="text-[10px]">{r.person_id}</Code>,
+    },
+    { key: 'types', header: 'نوع الدوام', render: (r) => <span className="flex flex-wrap gap-1">{r.employment_types.map((t, i) => <Badge key={i} tone="slate">{t}</Badge>)}</span> },
+    { key: 'days', header: 'الأيام المجمّعة', sub: '§2.9 · BR-9b', numeric: true, render: (r) => <Num value={r.aggregated_days} kind="int" bold /> },
+    {
+      key: 'statements',
+      header: 'الكشوف المساهمة',
+      render: (r) => (
+        <span className="flex flex-wrap gap-1">
+          {r.contributing_statement_ids.length === 0 && <span className="text-slate-300">—</span>}
+          {r.contributing_statement_ids.map((s, i) => <Code key={i} className="text-[10px] text-slate-500">{s}</Code>)}
+        </span>
+      ),
+    },
+    {
+      key: 'covered',
+      header: 'التغطية',
+      align: 'center',
+      render: (r) => (r.covered ? <Badge tone="emerald">مشترك</Badge> : <Badge tone="red">غير مشترك</Badge>),
+    },
+    {
+      key: 'basis',
+      header: 'أساس التغطية',
+      render: (r) => (
+        <span className="flex flex-col items-start gap-0.5">
+          <Badge tone="blue" mono>{r.coverage_basis}</Badge>
+          <span className="text-[10px] text-slate-500">{BASIS_LABEL[r.coverage_basis]}</span>
+        </span>
+      ),
+    },
+    { key: 'pot', header: 'الوعاء', numeric: true, render: (r) => (r.pot ? <Num value={r.pot} kind="money" /> : <span className="text-slate-300">—</span>) },
+    { key: 'emp', header: 'حصة العامل', numeric: true, render: (r) => (r.employee_share ? <Num value={r.employee_share} kind="money" /> : <span className="text-slate-300">—</span>) },
+    { key: 'emplr', header: 'حصة صاحب العمل', numeric: true, render: (r) => (r.employer_share ? <Num value={r.employer_share} kind="money" tone="muted" /> : <span className="text-slate-300">—</span>) },
+    {
+      key: 'posting',
+      header: 'قسيمة الترحيل',
+      render: (r) => (r.posting_payslip_id
+        ? <Code className="text-[10px]">{r.posting_payslip_id}</Code>
+        : <Badge tone="amber">محجوز <span className="num">reserved</span></Badge>),
+    },
+    {
+      key: 'warning',
+      header: 'تنبيه الوعاء',
+      render: (r) => (r.pot_warning === 'none'
+        ? <Badge tone="slate" mono>none</Badge>
+        : <span className="flex items-center gap-1 text-[10px] text-red-700 font-semibold"><AlertTriangle className="w-3 h-3 shrink-0" /><Badge tone="red" mono>{r.pot_warning}</Badge></span>),
+    },
+    {
+      key: 'act',
+      header: 'إجراء',
+      align: 'center',
+      render: (r) => {
+        if (dialogOpen) return <span className="text-[10px] text-slate-400">—</span>
+        return (
+          <span className="flex items-center gap-1 justify-center flex-wrap">
+            {r.pot_warning !== 'none' && (
+              <Button variant="danger" onClick={() => openAck(r)}>إقرار التنبيه</Button>
+            )}
+            <Button variant="secondary" onClick={() => openOverride(r)}>تجاوز</Button>
+            {r.trace_id && (
+              <Button variant="ghost" icon={<HelpCircle className="w-3 h-3" />} onClick={() => setTraceTarget(r)}>لماذا هذا الرقم؟</Button>
+            )}
+          </span>
+        )
+      },
+    },
+  ]
 
   return (
     <Page
@@ -193,129 +226,230 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<ShieldCheck className="w-4 h-4" />}
       toolbar={
         <>
-          <Control label={<Search className="w-3 h-3" />}>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="بحث بالاسم أو الرقم الوظيفي"
-              className="text-xs bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 w-44" />
-            {search && <button onClick={() => setSearch('')}><X className="w-3 h-3 text-slate-400" /></button>}
+          <Control label="الفترة">
+            <Input numeric type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="text-xs bg-transparent border-0" />
           </Control>
           <Control label="الموقع">
-            <ControlSelect value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}>
-              <option value="all">كل المواقع</option>
-              {SITES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            <ControlSelect value={site} onChange={(e) => setSite(e.target.value)}>
+              <option value="">كل المواقع</option>
+              {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </ControlSelect>
           </Control>
-          <Segmented
-            value={statusFilter}
-            onChange={setStatusFilter}
-            options={[
-              { value: 'all', label: 'الكل' },
-              { value: 'warning', label: 'تنبيهات فقط' },
-              { value: 'aggOnly', label: 'تجاوز بالتجميع فقط' },
-              { value: 'overridden', label: 'متجاوَز' },
-            ]}
-          />
+          <Control label="التنبيه">
+            <ControlSelect value={warning} onChange={(e) => setWarning(e.target.value as '' | SsPotWarning)}>
+              <option value="">الكل</option>
+              {SS_POT_WARNINGS.map((w) => <option key={w} value={w}>{w}</option>)}
+            </ControlSelect>
+          </Control>
+          <Button variant="ghost" icon={<Sliders className="w-3.5 h-3.5" />} onClick={() => setBoundsOpen(true)}>حدود الأجر</Button>
         </>
       }
     >
-      <Callout className="shrink-0" tone="amber" icon={<ShieldAlert className="w-4 h-4" />} title={`الأيام تُجمَّع عبر الكشوف قبل أي حكم (BR-9b)`}
-        right={<RefTag>BR-9b</RefTag>}>
-        عامل بـ <Num value={9} kind="int" /> أيام على كشف و<Num value={8} kind="int" /> أيام على كشف آخر بنفس الشهر التقويمي = <Num value={17} kind="int" bold /> يوماً مجمَّعاً — يتجاوز حد الاشتراك (<Num value={SS_MIN_DAYS} kind="int" /> يوماً) رغم أن كل كشف منفرد دونه.
-        هذا التجميع لم يكن يحدث بملفات الإكسل السابقة: <b><Num value={shdSite.headcount} kind="int" bold /> عامل حشد موسمي بلا اشتراك ضمان اجتماعي إطلاقاً</b> في موقع {shdSite.name}.
+      <Callout
+        className="shrink-0"
+        tone="amber"
+        icon={<ShieldAlert className="w-4 h-4" />}
+        title="الأيام تُجمَّع عبر الكشوف قبل أي حكم (BR-9b)"
+        right={<RefTag>BR-9b</RefTag>}
+      >
+        الأيام المجمّعة هي <Code>COUNT DISTINCT entry_date</Code> عبر كل كشف وموقع ودورة بنفس الشهر التقويمي؛ وعند تجاوز حد الاشتراك يجب أن يُسجَّل الاشتراك أو يُبرَّر التجاوز بسبب موثَّق.
       </Callout>
 
-      <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
-        <KpiCard label="عمّال مقيَّمون" value={<Num value={kpi.assessed} kind="int" />} icon={<Users className="w-4 h-4" />} tone="blue" context={<>من <Num value={rows.length} kind="int" bold /> حالة</>} />
-        <KpiCard label="تنبيهات" value={<Num value={kpi.warnings} kind="int" tone="bad" />} icon={<AlertTriangle className="w-4 h-4" />} tone="red" context={<RowCount n={kpi.assessed} label="حالة معروضة" />} />
-        <KpiCard label="تجاوز بالتجميع فقط" value={<Num value={kpi.aggOnly} kind="int" />} icon={<ShieldAlert className="w-4 h-4" />} tone="amber" context="BR-9b" />
-        <KpiCard label="غير مشترك رغم التجاوز" value={<Num value={kpi.unenrolledCrossing} kind="int" tone="bad" />} icon={<X className="w-4 h-4" />} tone="red" context={<RowCount n={kpi.assessed} label="حالة معروضة" />} />
-        <KpiCard label="تجاوزات يدوية" value={<Num value={kpi.overridden} kind="int" />} icon={<CheckCircle2 className="w-4 h-4" />} tone="purple" />
-        <KpiCard label="إجمالي حصة العامل" value={<Num value={kpi.empShare} kind="money" />} icon={<ShieldCheck className="w-4 h-4" />} tone="blue" context={<RowCount n={kpi.assessed} label="حالة معروضة" />} />
-        <KpiCard label="التعرض المالي التقديري" value={<Num value={kpi.exposure} kind="money" tone="bad" />} icon={<AlertTriangle className="w-4 h-4" />} tone="orange" context={<RowCount n={kpi.assessed} label="حالة معروضة" />} />
+      {assessmentsQuery.isError && (
+        <Callout tone="red" className="shrink-0" title="تعذّر جلب التقديرات">{messageOf(assessmentsQuery.error)}</Callout>
+      )}
+
+      <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-3">
+        <KpiCard label="عمّال مقيَّمون" value={<Num value={kpi.assessed} kind="int" />} icon={<Users className="w-4 h-4" />} tone="blue" context={<RowCount n={total} label="حالة" />} />
+        <KpiCard label="تنبيهات الوعاء" value={<Num value={kpi.warnings} kind="int" tone="bad" />} icon={<AlertTriangle className="w-4 h-4" />} tone="red" context={<RowCount n={total} label="حالة" />} />
+        <KpiCard label="مشتركون" value={<Num value={kpi.covered} kind="int" tone="good" />} icon={<ShieldCheck className="w-4 h-4" />} tone="emerald" context={<RowCount n={total} label="حالة" />} />
+        <KpiCard label="غير مشتركين" value={<Num value={kpi.unenrolled} kind="int" tone="bad" />} icon={<X className="w-4 h-4" />} tone="red" context={<RowCount n={total} label="حالة" />} />
+        <KpiCard label="تجاوزات يدوية" value={<Num value={kpi.overridden} kind="int" />} icon={<CheckCircle2 className="w-4 h-4" />} tone="purple" context="override_id" />
+        <KpiCard label="أساس التغطية (المجموعة المغلقة)" value={<Num value={SS_COVERAGE_BASES.length} kind="int" />} icon={<ShieldAlert className="w-4 h-4" />} tone="amber" context="SS_COVERAGE_BASES" />
       </div>
 
-      <Card className="shrink-0" title="التعرض حسب الموقع" icon={<ShieldAlert className="w-3.5 h-3.5" />} dense bodyClass="p-0">
-        <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 divide-x divide-x-reverse divide-slate-100">
-          {bySite.map((b) => (
-            <button key={b.site.id} onClick={() => setSiteFilter(b.site.id)}
-              className={`p-2.5 text-right hover:bg-slate-50 transition ${siteFilter === b.site.id ? 'bg-blue-50/60' : ''}`}>
-              <div className="flex items-center gap-1.5">
-                <Badge tone={b.site.tone} dot>{b.site.name}</Badge>
-              </div>
-              <div className="grid grid-cols-3 gap-1 mt-1.5 text-center">
-                <div><div className="text-[9px] text-slate-400">مقيَّم</div><Num value={b.assessed} kind="int" className="block text-xs font-bold" /></div>
-                <div><div className="text-[9px] text-slate-400">تنبيه</div><Num value={b.warnings} kind="int" tone={b.warnings ? 'bad' : 'muted'} className="block text-xs font-bold" /></div>
-                <div><div className="text-[9px] text-slate-400">غير مشترك</div><Num value={b.unenrolledCrossing} kind="int" tone={b.unenrolledCrossing ? 'bad' : 'muted'} className="block text-xs font-bold" /></div>
-              </div>
-              <Num value={b.exposure} kind="money" tone={b.exposure ? 'bad' : 'muted'} className="block text-[11px] font-bold mt-1" />
-            </button>
-          ))}
-        </div>
-      </Card>
-
-      <Card title="تقدير الضمان الاجتماعي — تجميع الأيام عبر الكشوف" icon={<ShieldCheck className="w-3.5 h-3.5" />} refId="BR-9b · §5.5.6" dense bodyClass="p-0" className="flex-1 min-h-0"
-        footer={<RowCount n={filtered.length} label="حالة مقيَّمة" />}>
+      <Card
+        className="flex-1 min-h-0"
+        title="تقدير الضمان الاجتماعي — تجميع الأيام عبر الكشوف"
+        icon={<ShieldCheck className="w-3.5 h-3.5" />}
+        refId="BR-9b · §2.9"
+        dense
+        bodyClass="p-0"
+        footer={<RowCount n={total} label="حالة مقيَّمة" />}
+      >
         <DataTable
           cols={cols}
-          rows={filtered}
-          rowKey={(r) => r.jobNo}
-          selectedKey={selectedJobNo ?? undefined}
-          onRowClick={(r) => { setSelectedJobNo(r.jobNo); setForm({ enrolled: r.enrolled, reasonCode: OVERRIDE_REASONS[0].code, note: '' }) }}
-          rowTone={(r) => !r.enrolled && r.crossesThreshold ? 'danger' : r.warning ? 'warn' : r.overridden ? 'info' : undefined}
+          rows={rows}
+          rowKey={(r) => `${r.person_id}-${r.year_month}`}
+          rowTone={(r) => (!r.covered ? 'danger' : r.pot_warning !== 'none' ? 'warn' : r.override_id ? 'info' : undefined)}
           footer
           countLabel="حالة"
+          empty="لا تقديرات لهذه الفترة"
         />
       </Card>
 
-      <Drawer open={!!selected} onClose={() => setSelectedJobNo(null)} title={selected ? `${selected.name} — ${selected.jobNo}` : ''} icon={<ShieldCheck className="w-4 h-4" />}>
-        {selected && (
+      {/* The acknowledgement drawer — a warning is closed only with a reason. */}
+      <Drawer
+        open={!!ackTarget}
+        onClose={() => setAckTarget(null)}
+        title="إقرار تنبيه الوعاء"
+        icon={<AlertTriangle className="w-4 h-4" />}
+        width="w-[460px]"
+      >
+        {ackTarget && (
           <>
-            <Card title="سلسلة الاستهداف" dense bodyClass="p-2.5">
-              <ScopeChain chain={[siteById(selected.siteId).name, 'نوع الدوام', selected.enrolled ? 'مشترك' : 'غير مشترك']} />
-            </Card>
-            <Card title="الأيام حسب كل كشف" dense bodyClass="p-0">
-              <ol className="divide-y divide-slate-100">
-                {selected.perStatement.map((s, i) => (
-                  <li key={i} className="px-3 py-1.5 flex items-center justify-between text-xs">
-                    <span className="text-slate-600">{s.label}</span>
-                    <Num value={s.days} kind="int" bold />
-                  </li>
-                ))}
-                <li className="px-3 py-1.5 flex items-center justify-between text-xs bg-slate-50 font-bold">
-                  <span>الإجمالي المجمّع (BR-9b)</span>
-                  <Num value={selected.daysAcrossStatements} kind="int" tone="total" />
-                </li>
-              </ol>
-            </Card>
-            <Card title="الوعاء والحصص" dense bodyClass="p-2.5 space-y-1.5 text-xs">
-              <div className="flex justify-between"><span className="text-slate-500">أساس التغطية</span><Num value={selected.coverageBasis} kind="money" /></div>
-              <div className="flex justify-between"><span className="text-slate-500">الأجر الفعلي</span><Num value={selected.actualWage} kind="money" /></div>
-              <div className="flex justify-between"><span className="text-slate-500">حصة العامل (7.50%)</span><Num value={selected.employeeShare} kind="money" /></div>
-              <div className="flex justify-between"><span className="text-slate-500">حصة صاحب العمل (14.25%)</span><Num value={selected.employerShare} kind="money" tone="muted" /></div>
-              {selected.warning && <p className="text-[11px] text-red-600 font-semibold pt-1 border-t border-slate-100">{selected.warning}</p>}
-            </Card>
-            <Card title="تجاوز القرار (بسبب موثَّق)" icon={<CheckCircle2 className="w-3.5 h-3.5" />} refId="FR-PAY-1" dense bodyClass="p-2.5 space-y-2">
-              <Field label="القرار">
-                <Select value={form.enrolled ? '1' : '0'} onChange={(e) => setForm((f) => ({ ...f, enrolled: e.target.value === '1' }))}>
-                  <option value="1">تثبيت الاشتراك (مشترك)</option>
-                  <option value="0">تثبيت عدم الاشتراك (غير مشترك)</option>
-                </Select>
-              </Field>
-              <Field label="سبب التجاوز" required>
-                <Select value={form.reasonCode} onChange={(e) => setForm((f) => ({ ...f, reasonCode: e.target.value }))}>
-                  {OVERRIDE_REASONS.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
-                </Select>
-              </Field>
-              <Field label="ملاحظة">
-                <Textarea value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} placeholder="تفاصيل إضافية…" />
-              </Field>
-              <div className="flex items-center gap-2 pt-1">
-                <Button variant="primary" onClick={submitOverride}>حفظ التجاوز</Button>
-                {savedFlash && <span className="text-emerald-600 text-[11px] font-semibold flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> تم الحفظ</span>}
-              </div>
-            </Card>
+            <Callout tone="amber" title={ackTarget.pot_warning}>
+              {WARNING_LABEL[ackTarget.pot_warning]} — الوعاء <Num value={ackTarget.pot ?? '—'} kind="money" /> مقابل حصص مستحقة على الأجر الفعلي. الإقرار يتطلب سبباً موثَّقاً (§5.5.6).
+            </Callout>
+            <Field label="سبب الإقرار" required hint="لا يمكن إقرار تنبيه بلا سبب">
+              <Select value={ackReason} onChange={(e) => setAckReason(e.target.value)}>
+                {reasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
+              </Select>
+            </Field>
+            <Field label="ملاحظة">
+              <Textarea value={ackNote} onChange={(e) => setAckNote(e.target.value)} placeholder="تفاصيل الإقرار…" />
+            </Field>
+            <div className="flex justify-end gap-2">
+              <Button onClick={() => setAckTarget(null)}>إلغاء</Button>
+              <Button variant="danger" onClick={submitAck} disabled={!ackReason || acknowledge.isPending}>تأكيد الإقرار</Button>
+            </div>
+            {acknowledge.isError && <Callout tone="red" title="تعذّر الإقرار">{messageOf(acknowledge.error)}</Callout>}
           </>
         )}
       </Drawer>
+
+      {/* The override drawer — pot, coverage basis and a reason. */}
+      <Drawer
+        open={!!overrideTarget}
+        onClose={() => setOverrideTarget(null)}
+        title="تجاوز قرار التغطية"
+        icon={<Sliders className="w-4 h-4" />}
+        width="w-[480px]"
+      >
+        {overrideTarget && (
+          <>
+            <Field label="الوعاء" hint="يُرسل كنص عشري من أربع خانات (INV-5)">
+              <Input numeric type="number" min={0} step={0.0001} value={ovPot} onChange={(e) => setOvPot(e.target.value)} />
+            </Field>
+            <Field label="سبب التجاوز" required>
+              <Select value={ovReason} onChange={(e) => setOvReason(e.target.value)}>
+                {reasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
+              </Select>
+            </Field>
+            <Field label="أساس التغطية">
+              <Select value={ovBasis} onChange={(e) => setOvBasis(e.target.value as SsCoverageBasis)}>
+                {SS_COVERAGE_BASES.map((b) => <option key={b} value={b}>{BASIS_LABEL[b]} ({b})</option>)}
+              </Select>
+            </Field>
+            <Field label="ملاحظة">
+              <Textarea value={ovNote} onChange={(e) => setOvNote(e.target.value)} placeholder="تفاصيل التجاوز…" />
+            </Field>
+            <div className="flex justify-end gap-2">
+              <Button onClick={() => setOverrideTarget(null)}>إلغاء</Button>
+              <Button variant="primary" onClick={submitOverride} disabled={!ovReason || override.isPending}>حفظ التجاوز</Button>
+            </div>
+            {override.isError && <Callout tone="red" title="تعذّر التجاوز">{messageOf(override.error)}</Callout>}
+          </>
+        )}
+      </Drawer>
+
+      {/* "Why this number?" — the served resolution trace, rendered as the SS scope chain. */}
+      <Modal
+        open={!!traceTarget}
+        onClose={() => setTraceTarget(null)}
+        title="لماذا هذا الرقم؟"
+        icon={<HelpCircle className="w-4 h-4" />}
+        refId="§4.5 · G1"
+        footer={<Button onClick={() => setTraceTarget(null)}>إغلاق</Button>}
+      >
+        {traceQuery.isLoading && <p className="text-xs text-slate-500">جارٍ جلب سلسلة الاستهداف…</p>}
+        {traceQuery.isError && <Callout tone="red" title="تعذّر جلب السلسلة">{messageOf(traceQuery.error)}</Callout>}
+        {trace && (
+          <>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-bold text-slate-600">سلسلة الاستهداف</span>
+              {scopeChain.length > 0 && <ScopeChain chain={scopeChain} />}
+            </div>
+            <ol className="divide-y divide-slate-100 border border-slate-200 rounded">
+              {trace.steps.map((s, i) => (
+                <li key={i} className="px-2.5 py-1.5 flex items-start gap-2 text-xs">
+                  <Badge tone="slate" mono>{s.kind}</Badge>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold text-slate-800">{s.label}</span>
+                    <span className="block text-[10px] text-slate-500">{s.expr ?? s.from}</span>
+                  </span>
+                  {s.ruleId && <Code className="text-[10px] text-slate-400 shrink-0">{s.ruleId}</Code>}
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+      </Modal>
+
+      {/* Wage bounds: the effective-dated statutory ceiling/floor (admin, sensitive). */}
+      <Modal
+        open={boundsOpen}
+        onClose={() => setBoundsOpen(false)}
+        title="حدود الأجر للضمان الاجتماعي"
+        icon={<Sliders className="w-4 h-4" />}
+        refId="§2.9"
+        footer={<Button onClick={() => setBoundsOpen(false)}>إغلاق</Button>}
+      >
+        {boundsOpen && <WageBoundsPanel />}
+      </Modal>
     </Page>
+  )
+}
+
+/**
+ * Mounted only while the bounds modal is open, so the read (and its write) never
+ * fires on a bare page load. `PUT /ss-wage-bounds` is admin and sensitive.
+ */
+function WageBoundsPanel() {
+  const boundsQuery = useSsWageBounds()
+  const put = usePutSsWageBound()
+  const rows = boundsQuery.data?.rows ?? []
+  const latest = rows[0]
+  const [ceiling, setCeiling] = useState('')
+  const [floor, setFloor] = useState('')
+  const [employeeRate, setEmployeeRate] = useState('')
+  const [employerRate, setEmployerRate] = useState('')
+  const [validFrom, setValidFrom] = useState('')
+
+  function submit() {
+    if (!validFrom || !ceiling) return
+    put.mutate({
+      valid_from: validFrom,
+      valid_to: null,
+      ceiling: toMoney4(ceiling),
+      floor: floor ? toMoney4(floor) : null,
+      employee_rate: employeeRate || '0',
+      employer_rate: employerRate || '0',
+      source: 'P-8 manual',
+      confirmed: false,
+    })
+  }
+
+  return (
+    <>
+      {latest && (
+        <div className="grid grid-cols-3 gap-2">
+          <ReadOnly label="الحد الأعلى الساري" value={<Num value={latest.ceiling} kind="money" />} />
+          <ReadOnly label="الحد الأدنى" value={latest.floor ? <Num value={latest.floor} kind="money" /> : '—'} />
+          <ReadOnly label="ساري من" value={<Code>{latest.valid_from}</Code>} />
+        </div>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="ساري من" required><Input type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} /></Field>
+        <Field label="الحد الأعلى" required><Input numeric type="number" min={0} step={0.0001} value={ceiling} onChange={(e) => setCeiling(e.target.value)} /></Field>
+        <Field label="الحد الأدنى"><Input numeric type="number" min={0} step={0.0001} value={floor} onChange={(e) => setFloor(e.target.value)} /></Field>
+        <Field label="نسبة العامل"><Input numeric value={employeeRate} onChange={(e) => setEmployeeRate(e.target.value)} placeholder="0.075000" /></Field>
+        <Field label="نسبة صاحب العمل"><Input numeric value={employerRate} onChange={(e) => setEmployerRate(e.target.value)} placeholder="0.142500" /></Field>
+      </div>
+      <div className="flex justify-end">
+        <Button variant="primary" onClick={submit} disabled={put.isPending || !validFrom || !ceiling}>حفظ الحدود</Button>
+      </div>
+      {put.isError && <Callout tone="red" title="تعذّر حفظ الحدود">{messageOf(put.error)}</Callout>}
+    </>
   )
 }

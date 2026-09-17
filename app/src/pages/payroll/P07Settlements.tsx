@@ -1,86 +1,237 @@
-import { useState, useMemo } from 'react'
-import { Scale, Plus, TrendingUp, TrendingDown } from 'lucide-react'
+import { useState } from 'react'
+import { Scale, Plus, TrendingUp, TrendingDown, Pencil } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
-import { Card, KpiCard } from '../../ui/Card'
+import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
-import { Badge, type Tone } from '../../ui/Badge'
+import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
-import { Field, Select, Input, Textarea } from '../../ui/Field'
+import { Field, Select, Input, ReadOnly, Textarea } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
-import { SETTLEMENTS, type Settlement } from '../../data/payroll'
-import { EMPLOYEES } from '../../data/employees'
-import { fmtDate } from '../../lib/format'
+import { Segmented } from '../../ui/Tabs'
+import { usePersons, messageOf } from '../../api/identity'
+import { useLookup } from '../../api/lookups'
+import { useAssembledPayslip } from '../../api/payroll'
+import {
+  useCreateSettlementComponent,
+  useSettlementComponents,
+  useUpdateSettlementComponent,
+} from '../../api/settlements'
+import type { SettlementCategoryRow } from '@tajwal/contracts'
 import type { ScreenDef } from '../../nav/screens'
 
-type Category = Settlement['category']
-const CATEGORIES: Category[] = ['فرق ساعات', 'فرق سعر', 'خصم إداري', 'مكافأة', 'تصحيح شهر سابق', 'نقل داخلي']
-const CAT_TONE: Record<Category, Tone> = {
-  'فرق ساعات': 'blue', 'فرق سعر': 'purple', 'خصم إداري': 'red', 'مكافأة': 'emerald', 'تصحيح شهر سابق': 'amber', 'نقل داخلي': 'cyan',
+/**
+ * A decimal string → the 4-dp money string the contracts require, by STRING
+ * surgery only (INV-5): no `Number()`, no `.toFixed()`. The SIGN is meaningful —
+ * `('40', -1)` ⇒ `'-40.0000'` (فروقات are ±).
+ */
+function toMoney4(value: string, sign: 1 | -1 = 1): string {
+  const raw = value.replace(/[,\s]/g, '')
+  const negative = raw.startsWith('-') || sign === -1
+  const unsigned = raw.replace(/^[+-]/, '')
+  const [wholeRaw, fracRaw = ''] = unsigned.split('.')
+  const whole = (wholeRaw ?? '').replace(/\D/g, '') || '0'
+  const frac = `${fracRaw.replace(/\D/g, '')}0000`.slice(0, 4)
+  return `${negative ? '-' : ''}${whole}.${frac}`
 }
-const STATUS_TONE: Record<Settlement['status'], Tone> = { 'مسوّدة': 'slate', 'معتمدة': 'blue', 'مرحّلة': 'emerald' }
-const PERIODS = ['تموز 2026', 'آب 2026']
+
+function currentPeriod(): string {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+}
+
+/** The list row as the page renders it — the wire's `settlement_component` line. */
+type ComponentView = {
+  id: string
+  personId: string
+  categoryId: string | null
+  amount: string
+  period: string
+  reason: string | null
+  lineType: string
+  /** `null` for a row this page just created (not yet read back from the wire). */
+  payable: boolean | null
+  local: boolean
+}
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [rows, setRows] = useState<Settlement[]>(SETTLEMENTS)
-  const [catFilter, setCatFilter] = useState<Category | 'الكل'>('الكل')
-  const [periodFilter, setPeriodFilter] = useState<string>('الكل')
-  const [statusFilter, setStatusFilter] = useState<Settlement['status'] | 'الكل'>('الكل')
+  const personsQuery = usePersons()
+  const categoriesQuery = useLookup('settlement-categories')
+  const componentsQuery = useSettlementComponents()
+  const create = useCreateSettlementComponent()
+  const update = useUpdateSettlementComponent()
+
+  const persons = personsQuery.data?.rows ?? []
+  const categories = (categoriesQuery.data?.rows ?? []) as SettlementCategoryRow[]
+  const categoryById = new Map(categories.map((c) => [c.id, c]))
+  const personName = new Map(persons.map((p) => [p.id, p.name_ar]))
+
   const [openNew, setOpenNew] = useState(false)
+  const [editTarget, setEditTarget] = useState<ComponentView | null>(null)
+  const [createdRows, setCreatedRows] = useState<ComponentView[]>([])
   const [toast, setToast] = useState('')
+  const [personFilter, setPersonFilter] = useState('all')
+  const [periodFilter, setPeriodFilter] = useState('all')
 
-  // New-settlement modal state
-  const [nEmp, setNEmp] = useState(EMPLOYEES[10].jobNo)
-  const [nCat, setNCat] = useState<Category>('مكافأة')
-  const [nAmount, setNAmount] = useState(50)
-  const [nSign, setNSign] = useState<'+' | '-'>('+')
-  const [nPeriod, setNPeriod] = useState('آب 2026')
-  const [nReason, setNReason] = useState('')
-  const [nExtra, setNExtra] = useState('')
+  const [fPerson, setFPerson] = useState('')
+  const [fCategory, setFCategory] = useState('')
+  const [fSign, setFSign] = useState<'+' | '-'>('+')
+  const [fAmount, setFAmount] = useState('')
+  const [fPeriod, setFPeriod] = useState(() => currentPeriod())
+  const [fReason, setFReason] = useState('')
 
-  const filtered = rows.filter((r) =>
-    (catFilter === 'الكل' || r.category === catFilter) &&
-    (periodFilter === 'الكل' || r.targetPeriod === periodFilter) &&
-    (statusFilter === 'الكل' || r.status === statusFilter))
+  const effectivePerson = fPerson || persons[0]?.id || ''
+  const effectiveCategory = fCategory || categories[0]?.id || ''
 
-  const { pos, neg, net } = useMemo(() => {
-    const pos = filtered.filter((r) => r.amount > 0).reduce((a, r) => a + r.amount, 0)
-    const neg = filtered.filter((r) => r.amount < 0).reduce((a, r) => a + r.amount, 0)
-    return { pos, neg, net: pos + neg }
-  }, [filtered])
+  // The component is written ON a payslip; the assembled السلب is the read that
+  // names one. Fetched only while the create form is open (no stray read on mount).
+  const assembledQuery = useAssembledPayslip(
+    openNew ? effectivePerson || null : null,
+    openNew ? fPeriod || null : null,
+  )
+  const payslipId = assembledQuery.data?.primary_payslip_id ?? assembledQuery.data?.slips[0]?.id ?? ''
 
-  const advance = (id: string) => setRows((rs) => rs.map((r) => r.id === id
-    ? { ...r, status: r.status === 'مسوّدة' ? 'معتمدة' : 'مرحّلة' }
-    : r))
+  const wireRows: ComponentView[] = (componentsQuery.data?.rows ?? [])
+    .filter((r) => r.line_type === 'settlement_component')
+    .map((r) => ({
+      id: r.id,
+      personId: r.person_id,
+      categoryId: r.settlement_category_id,
+      amount: r.amount,
+      period: r.period_ref,
+      reason: null,
+      lineType: r.line_type,
+      payable: r.payable,
+      local: false,
+    }))
 
-  const submitNew = () => {
-    const emp = EMPLOYEES.find((e) => e.jobNo === nEmp)!
-    const id = `STL-2026-${String(900 + rows.length)}`
-    setRows((rs) => [{
-      id, jobNo: emp.jobNo, name: emp.name, category: nCat,
-      amount: +(nSign === '-' ? -Math.abs(nAmount) : Math.abs(nAmount)).toFixed(3),
-      targetPeriod: nPeriod, reason: [nReason, nExtra].filter(Boolean).join(' — '),
-      by: 'أحمد الرياحي', at: '2026-08-26', status: 'مسوّدة',
-    }, ...rs])
-    setToast('تم إنشاء التسوية كمسوّدة')
-    setOpenNew(false)
-    setNReason(''); setNExtra('')
+  const byId = new Map<string, ComponentView>()
+  for (const row of [...createdRows, ...wireRows]) byId.set(row.id, row)
+  const visible = Array.from(byId.values())
+
+  const filtered = visible.filter((r) =>
+    (personFilter === 'all' || r.personId === personFilter) &&
+    (periodFilter === 'all' || r.period === periodFilter))
+
+  const periodOptions = Array.from(new Set([currentPeriod(), ...visible.map((r) => r.period)])).sort()
+  const positives = filtered.filter((r) => !r.amount.startsWith('-')).length
+  const negatives = filtered.length - positives
+  const total = componentsQuery.data?.total_row_count ?? visible.length
+
+  function flash(message: string) {
+    setToast(message)
     setTimeout(() => setToast(''), 2500)
   }
 
-  const cols: Col<Settlement>[] = [
-    { key: 'emp', header: 'الموظف', render: (r) => <div><div className="font-bold text-slate-800">{r.name}</div><Code className="text-[10px] text-slate-400">{r.jobNo}</Code></div> },
-    { key: 'cat', header: 'الفئة', render: (r) => <Badge tone={CAT_TONE[r.category]}>{r.category}</Badge> },
-    { key: 'amount', header: 'المبلغ ±', numeric: true, render: (r) => <Num value={r.amount} kind="money" bold />, total: (rs) => <Num value={rs.reduce((a, r) => a + r.amount, 0)} kind="money" tone="total" bold /> },
-    { key: 'period', header: 'الفترة المستهدفة', render: (r) => <Code>{r.targetPeriod}</Code> },
-    { key: 'reason', header: 'السبب', className: 'max-w-[220px] truncate', render: (r) => <span title={r.reason}>{r.reason}</span> },
-    { key: 'by', header: 'بواسطة', render: (r) => r.by },
-    { key: 'at', header: 'متى', render: (r) => <Code className="text-slate-500">{fmtDate(r.at)}</Code> },
-    { key: 'status', header: 'الحالة', render: (r) => <Badge tone={STATUS_TONE[r.status]}>{r.status}</Badge> },
+  function resetForm() {
+    setFPerson('')
+    setFCategory('')
+    setFSign('+')
+    setFAmount('')
+    setFPeriod(currentPeriod())
+    setFReason('')
+  }
+
+  function submitNew() {
+    if (!effectivePerson || !effectiveCategory || !fReason.trim()) return
+    const body = {
+      payslip_id: payslipId,
+      settlement_category_id: effectiveCategory,
+      amount: toMoney4(fAmount, fSign === '-' ? -1 : 1),
+      target_period: fPeriod,
+      reason: fReason.trim(),
+    }
+    create.mutate(body, {
+      onSuccess: (reply) => {
+        setCreatedRows((rows) => [{
+          id: reply.id,
+          personId: effectivePerson,
+          categoryId: effectiveCategory,
+          amount: body.amount,
+          period: body.target_period,
+          reason: body.reason,
+          lineType: 'settlement_component',
+          payable: null,
+          local: true,
+        }, ...rows])
+        setOpenNew(false)
+        resetForm()
+        flash('تم إنشاء التسوية كمسوّدة')
+      },
+    })
+  }
+
+  function startEdit(row: ComponentView) {
+    update.reset()
+    setEditTarget(row)
+    setFCategory(row.categoryId ?? '')
+    setFSign(row.amount.startsWith('-') ? '-' : '+')
+    setFAmount(row.amount.replace(/^-/, ''))
+    setFPeriod(row.period)
+    setFReason(row.reason ?? '')
+  }
+
+  function submitEdit() {
+    if (!editTarget || !fCategory || !fReason.trim()) return
+    update.mutate(
+      {
+        id: editTarget.id,
+        body: {
+          settlement_category_id: fCategory,
+          amount: toMoney4(fAmount, fSign === '-' ? -1 : 1),
+          target_period: fPeriod,
+          reason: fReason.trim(),
+        },
+      },
+      {
+        onSuccess: () => {
+          setCreatedRows((rows) => rows.map((r) => (r.id === editTarget.id
+            ? { ...r, categoryId: fCategory, amount: toMoney4(fAmount, fSign === '-' ? -1 : 1), period: fPeriod, reason: fReason.trim(), local: true }
+            : r)))
+          setEditTarget(null)
+          resetForm()
+          flash('تم تحديث التسوية')
+        },
+      },
+    )
+  }
+
+  const cols: Col<ComponentView>[] = [
     {
-      key: 'act', header: 'إجراء', align: 'center', render: (r) => r.status !== 'مرحّلة'
-        ? <Button variant="secondary" onClick={() => advance(r.id)}>{r.status === 'مسوّدة' ? 'اعتماد' : 'ترحيل'}</Button>
-        : <span className="text-[10px] text-slate-400">—</span>,
+      key: 'emp',
+      header: 'الموظف',
+      render: (r) => (
+        <div>
+          <div className="font-bold text-slate-800">{personName.get(r.personId) ?? '—'}</div>
+          <Code className="text-[10px] text-slate-400">{r.personId}</Code>
+        </div>
+      ),
+    },
+    {
+      key: 'cat',
+      header: 'الفئة',
+      render: (r) => <Badge tone={(categoryById.get(r.categoryId ?? '')?.sign ?? 1) < 0 ? 'red' : 'blue'}>{categoryById.get(r.categoryId ?? '')?.name_ar ?? r.categoryId ?? '—'}</Badge>,
+    },
+    { key: 'amount', header: 'المبلغ ±', numeric: true, render: (r) => <Num value={r.amount} kind="money" bold /> },
+    { key: 'period', header: 'الفترة المستهدفة', render: (r) => <Code>{r.period}</Code> },
+    { key: 'type', header: 'النوع', render: (r) => <Badge tone="slate" mono>{r.lineType}</Badge> },
+    {
+      key: 'status',
+      header: 'الحالة',
+      render: (r) => (r.payable === null
+        ? <Badge tone="amber">مسوّدة</Badge>
+        : r.payable
+          ? <Badge tone="emerald">قابل للصرف</Badge>
+          : <Badge tone="slate">غير قابل للصرف</Badge>),
+    },
+    { key: 'reason', header: 'السبب', className: 'max-w-[220px] truncate', render: (r) => <span title={r.reason ?? ''}>{r.reason ?? '—'}</span> },
+    {
+      key: 'act',
+      header: 'إجراء',
+      align: 'center',
+      render: (r) => (
+        <Button variant="secondary" icon={<Pencil className="w-3 h-3" />} onClick={() => startEdit(r)}>تعديل</Button>
+      ),
     },
   ]
 
@@ -90,72 +241,151 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<Scale className="w-4 h-4" />}
       toolbar={
         <>
-          <Control label="الفئة"><ControlSelect value={catFilter} onChange={(e) => setCatFilter(e.target.value as Category | 'الكل')}>
-            <option value="الكل">الكل</option>{CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-          </ControlSelect></Control>
-          <Control label="الفترة"><ControlSelect value={periodFilter} onChange={(e) => setPeriodFilter(e.target.value)}>
-            <option value="الكل">الكل</option>{PERIODS.map((p) => <option key={p} value={p}>{p}</option>)}
-          </ControlSelect></Control>
-          <Control label="الحالة"><ControlSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as Settlement['status'] | 'الكل')}>
-            <option value="الكل">الكل</option><option>مسوّدة</option><option>معتمدة</option><option>مرحّلة</option>
-          </ControlSelect></Control>
+          <Control label="الموظف">
+            <ControlSelect value={personFilter} onChange={(e) => setPersonFilter(e.target.value)}>
+              <option value="all">الكل</option>
+              {persons.map((p) => <option key={p.id} value={p.id}>{p.name_ar} — {p.master_job_number}</option>)}
+            </ControlSelect>
+          </Control>
+          <Control label="الفترة">
+            <ControlSelect value={periodFilter} onChange={(e) => setPeriodFilter(e.target.value)}>
+              <option value="all">الكل</option>
+              {periodOptions.map((p) => <option key={p} value={p}>{p}</option>)}
+            </ControlSelect>
+          </Control>
           {toast && <Badge tone="emerald" dot>{toast}</Badge>}
         </>
       }
-      actions={<Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => setOpenNew(true)}>تسوية جديدة</Button>}
+      actions={<Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => { create.reset(); resetForm(); setOpenNew(true) }}>تسوية جديدة</Button>}
     >
+      {componentsQuery.isError && (
+        <Callout tone="red" className="shrink-0" title="تعذّر جلب التسويات">{messageOf(componentsQuery.error)}</Callout>
+      )}
+
       <div className="shrink-0 grid grid-cols-4 gap-3">
-        <KpiCard label="صف بعد الفلترة" value={<Num value={filtered.length} kind="int" />} tone="slate" />
-        <KpiCard label="إجمالي موجب" value={<Num value={pos} kind="money" tone="good" />} icon={<TrendingUp className="w-4 h-4" />} tone="emerald" />
-        <KpiCard label="إجمالي سالب" value={<Num value={neg} kind="money" tone="bad" />} icon={<TrendingDown className="w-4 h-4" />} tone="red" />
-        <KpiCard label="الأثر الصافي" value={<Num value={net} kind="money" tone="total" />} tone="blue" />
+        <KpiCard label="صفوف معروضة" value={<Num value={filtered.length} kind="int" />} tone="slate" context={<RowCount n={total} label="تسوية" />} />
+        <KpiCard label="بنود موجبة" value={<Num value={positives} kind="int" tone="good" />} icon={<TrendingUp className="w-4 h-4" />} tone="emerald" context="فروقات لصالح العامل (±)" />
+        <KpiCard label="بنود سالبة" value={<Num value={negatives} kind="int" tone="bad" />} icon={<TrendingDown className="w-4 h-4" />} tone="red" context="فروقات خصم (±)" />
+        <KpiCard label="فئات المخالصة" value={<Num value={categories.length} kind="int" />} tone="blue" context="A-6 · settlement-categories" />
       </div>
 
-      <Card className="shrink-0"
+      <Card
+        className="shrink-0"
         title="التسويات والفروقات المصنَّفة"
         icon={<Scale className="w-3.5 h-3.5" />}
         refId="DS-58"
         dense
-        footer={<RowCount n={filtered.length} label="تسوية" />}
+        footer={<RowCount n={total} label="تسوية" />}
       >
-        <p className="text-[11px] text-slate-500 px-3 pt-2">كل فرق في هذا النظام مصنَّف بفئة ثابتة ومبلغ موقَّع (± ) — لا أرقام حرة. الفئة تحدِّد الحقول المطلوبة عند الإنشاء.</p>
+        <p className="text-[11px] text-slate-500 px-3 pt-2">كل فرق في هذا النظام مصنَّف بفئة من مرجعية A-6 ومبلغ موقَّع (± ) — لا أرقام حرة ولا فئات نصية. المعروض من نوع <Code>settlement_component</Code> فقط.</p>
         <DataTable cols={cols} rows={filtered} rowKey={(r) => r.id} footer countLabel="تسوية" />
       </Card>
 
-      <Modal open={openNew} onClose={() => setOpenNew(false)} title="تسوية جديدة" icon={<Scale className="w-4 h-4" />} refId="FR-PAY-8"
-        footer={<><Button onClick={() => setOpenNew(false)}>إلغاء</Button><Button variant="primary" onClick={submitNew} disabled={!nReason}>حفظ كمسوّدة</Button></>}>
+      <Modal
+        open={openNew}
+        onClose={() => setOpenNew(false)}
+        title="تسوية جديدة"
+        icon={<Scale className="w-4 h-4" />}
+        refId="FR-PAY-8"
+        footer={
+          <>
+            <Button onClick={() => setOpenNew(false)}>إلغاء</Button>
+            <Button variant="primary" onClick={submitNew} disabled={create.isPending || !effectivePerson || !effectiveCategory || !fReason.trim()}>
+              حفظ كمسوّدة
+            </Button>
+          </>
+        }
+      >
         <Field label="الموظف">
-          <Select value={nEmp} onChange={(e) => setNEmp(e.target.value)}>
-            {EMPLOYEES.slice(0, 40).map((e) => <option key={e.jobNo} value={e.jobNo}>{e.name} — {e.jobNo}</option>)}
+          <Select value={effectivePerson} onChange={(e) => setFPerson(e.target.value)}>
+            {persons.length === 0 && <option value="">— لا موظفون —</option>}
+            {persons.map((p) => (
+              <option key={p.id} value={p.id}>{p.name_ar} — {p.master_job_number}</option>
+            ))}
           </Select>
         </Field>
         <Field label="الفئة">
-          <Select value={nCat} onChange={(e) => setNCat(e.target.value as Category)}>
-            {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+          <Select value={effectiveCategory} onChange={(e) => setFCategory(e.target.value)}>
+            {categories.length === 0 && <option value="">— لا فئات —</option>}
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>{c.name_ar}</option>
+            ))}
           </Select>
         </Field>
         <div className="grid grid-cols-3 gap-2">
           <Field label="الإشارة">
-            <Select value={nSign} onChange={(e) => setNSign(e.target.value as '+' | '-')}>
-              <option value="+">إضافة (+)</option><option value="-">خصم (−)</option>
-            </Select>
+            <Segmented
+              value={fSign}
+              onChange={setFSign}
+              options={[{ value: '+', label: 'إضافة (+)' }, { value: '-', label: 'خصم (−)' }]}
+            />
           </Field>
-          <Field label="المبلغ" className="col-span-2">
-            <Input numeric type="number" min={0} step={0.001} value={nAmount} onChange={(e) => setNAmount(Number(e.target.value))} />
+          <Field label="المبلغ" className="col-span-2" hint="يُرسل كنص عشري موقَّع من أربع خانات (INV-5)">
+            <Input numeric type="number" min={0} step={0.0001} value={fAmount} onChange={(e) => setFAmount(e.target.value)} />
           </Field>
         </div>
-        <div className="text-[11px] text-slate-500">المعاينة: <Num value={nSign === '-' ? -Math.abs(nAmount) : Math.abs(nAmount)} kind="money" bold /></div>
         <Field label="الفترة المستهدفة">
-          <Select value={nPeriod} onChange={(e) => setNPeriod(e.target.value)}>{PERIODS.map((p) => <option key={p} value={p}>{p}</option>)}</Select>
+          <Select value={fPeriod} onChange={(e) => setFPeriod(e.target.value)}>
+            {periodOptions.map((p) => <option key={p} value={p}>{p}</option>)}
+          </Select>
         </Field>
-        <Field label="السبب" required><Textarea value={nReason} onChange={(e) => setNReason(e.target.value)} placeholder="سبب التسوية…" /></Field>
+        <ReadOnly label="قسيمة الراتب" refId="FR-PAY-7" value={payslipId ? <Code>{payslipId}</Code> : <span className="text-[11px] text-amber-700">لا قسيمة مُجمَّعة لهذه الفترة — تُحلّ عند الإنشاء</span>} />
+        <Field label="السبب" required>
+          <Textarea value={fReason} onChange={(e) => setFReason(e.target.value)} placeholder="سبب التسوية…" />
+        </Field>
+        {create.isError && (
+          <Callout tone="red" title="تعذّر إنشاء التسوية">{messageOf(create.error)}</Callout>
+        )}
+      </Modal>
 
-        {nCat === 'خصم إداري' && <Field label="مرجع وثيقة قرار اللجنة" required hint="خصم إداري يتطلب وثيقة مرفقة"><Input value={nExtra} onChange={(e) => setNExtra(e.target.value)} placeholder="رقم القرار / الوثيقة" /></Field>}
-        {nCat === 'فرق سعر' && <Field label="مرجع ملحق العقد" required hint="تعديل السعر بأثر رجعي يتطلب ملحقاً موثَّقاً"><Input value={nExtra} onChange={(e) => setNExtra(e.target.value)} placeholder="رقم الملحق" /></Field>}
-        {nCat === 'مكافأة' && <Field label="المعتمِد / المبرِّر" required><Input value={nExtra} onChange={(e) => setNExtra(e.target.value)} placeholder="اسم المعتمِد وسبب المكافأة" /></Field>}
-        {nCat === 'نقل داخلي' && <Field label="القسم المستهدف" required hint="«على راتبه» — توجيه المبلغ إلى القسم الجديد لا تصفير السعر (BR-18)"><Input value={nExtra} onChange={(e) => setNExtra(e.target.value)} placeholder="القسم المستقبِل" /></Field>}
-        {nCat === 'تصحيح شهر سابق' && <Field label="الفترة الأصلية المرجعية" required><Input value={nExtra} onChange={(e) => setNExtra(e.target.value)} placeholder="مثال: حزيران 2026" /></Field>}
-        {nCat === 'فرق ساعات' && <Field label="ملاحظة فارق الساعات" required><Input value={nExtra} onChange={(e) => setNExtra(e.target.value)} placeholder="عدد الساعات وسبب عدم الترحيل" /></Field>}
+      <Modal
+        open={!!editTarget}
+        onClose={() => setEditTarget(null)}
+        title="تعديل بند تسوية"
+        icon={<Pencil className="w-4 h-4" />}
+        refId="FR-PAY-8"
+        footer={
+          <>
+            <Button onClick={() => setEditTarget(null)}>إلغاء</Button>
+            <Button variant="primary" onClick={submitEdit} disabled={update.isPending || !fCategory || !fReason.trim()}>حفظ</Button>
+          </>
+        }
+      >
+        {editTarget && (
+          <>
+            <ReadOnly label="الموظف" value={personName.get(editTarget.personId) ?? editTarget.personId} />
+            <Field label="الفئة">
+              <Select value={fCategory} onChange={(e) => setFCategory(e.target.value)}>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name_ar}</option>
+                ))}
+              </Select>
+            </Field>
+            <div className="grid grid-cols-3 gap-2">
+              <Field label="الإشارة">
+                <Segmented
+                  value={fSign}
+                  onChange={setFSign}
+                  options={[{ value: '+', label: 'إضافة (+)' }, { value: '-', label: 'خصم (−)' }]}
+                />
+              </Field>
+              <Field label="المبلغ" className="col-span-2">
+                <Input numeric type="number" min={0} step={0.0001} value={fAmount} onChange={(e) => setFAmount(e.target.value)} />
+              </Field>
+            </div>
+            <Field label="الفترة المستهدفة">
+              <Select value={fPeriod} onChange={(e) => setFPeriod(e.target.value)}>
+                {periodOptions.map((p) => <option key={p} value={p}>{p}</option>)}
+              </Select>
+            </Field>
+            <Field label="السبب" required>
+              <Textarea value={fReason} onChange={(e) => setFReason(e.target.value)} placeholder="سبب التسوية…" />
+            </Field>
+            {update.isError && (
+              <Callout tone="red" title="تعذّر تحديث التسوية">{messageOf(update.error)}</Callout>
+            )}
+          </>
+        )}
       </Modal>
     </Page>
   )
