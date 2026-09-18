@@ -358,7 +358,11 @@ export async function seedUser(options: SeedUserOptions = {}): Promise<{
     await ownerPool().query(
       `INSERT INTO user_role (id, user_account_id, role_id, granted_by, valid_from)
        VALUES ($1, $2, $3, 'seed', DATE '2020-01-01')`,
-      [fixtureId(`UR${id.slice(-4)}`, index + 1), id, actualRoleId],
+      // The row id carries the per-process call counter as well as the account id's
+      // tail: two accounts whose ids end in the same four characters (P6-T02-A found
+      // `seedExternalRepFixture`'s fixed `…0001` colliding with the first default id) used
+      // to compute the same `user_role` id and the second INSERT died on the primary key.
+      [fixtureId(`UR${seededUsers}X${id.slice(-4)}`, index + 1), id, actualRoleId],
     )
   }
 
@@ -366,7 +370,7 @@ export async function seedUser(options: SeedUserOptions = {}): Promise<{
     await ownerPool().query(
       `INSERT INTO data_scope (id, user_account_id, scope_kind, scope_ref, granted_by, valid_from)
        VALUES ($1, $2, $3, $4, 'seed', DATE '2020-01-01')`,
-      [fixtureId(`DS${id.slice(-4)}`, index + 1), id, scope.kind, scope.ref],
+      [fixtureId(`DS${seededUsers}X${id.slice(-4)}`, index + 1), id, scope.kind, scope.ref],
     )
   }
 

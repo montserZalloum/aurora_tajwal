@@ -1,4 +1,11 @@
-import type { ChainScopeKind, StationGate, StationKind } from '@tajwal/contracts'
+import type {
+  ApprovalDecision,
+  ApprovalSubjectKind,
+  ChainScopeKind,
+  ClientApprovalState,
+  StationGate,
+  StationKind,
+} from '@tajwal/contracts'
 import { ROLE_REALM, type RoleCode } from '../../authz/matrix.js'
 import { ownerPool } from '../../setup.js'
 import { fixtureId } from '../p0/index.js'
@@ -240,4 +247,118 @@ export async function seedSubjectAtStation(
     )
   }
   return { recordId }
+}
+
+/**
+ * P6-T02A ADDITIVE (named in the task's report — ORCHESTRATION §2.5 A "reaches the
+ * writer"). A `client_approval` row is spec §2.4's PARALLEL client-track item, opened
+ * today only by the (nonexistent) `ApprovalService.act`. A case whose PRECONDITION is
+ * "a client item already exists in state X" — M1 case 2 needs a `pending` one to
+ * approve, M1 cases 3/9 need one already `approved`/`pending` for a REJECT to act on —
+ * cannot reach that precondition through the engine, so this writes the row DIRECTLY,
+ * the same idiom `seedSubjectAtStation` uses one function up. USE THIS ONLY FOR A
+ * CASE'S STARTING STATE, never for the state a case's own `act`/`reject` call is
+ * supposed to produce.
+ */
+export type SeedClientApprovalItemOptions = {
+  n?: number
+  attendanceRecordId: string
+  stationId: string
+  state: ClientApprovalState
+  requiredApprovals?: number
+  openedAt?: string
+  firstActionAt?: string | null
+  completedAt?: string | null
+  reopenedCount?: number
+  lastReasonCodeId?: string | null
+}
+
+export type ClientApprovalItemFixture = { id: string }
+
+export async function seedClientApprovalItem(
+  options: SeedClientApprovalItemOptions,
+): Promise<ClientApprovalItemFixture> {
+  const n = options.n ?? 1
+  const id = fixtureId('CAPR', n)
+  await ownerPool().query(
+    `INSERT INTO client_approval
+       (id, attendance_record_id, station_id, state, required_approvals,
+        opened_at, first_action_at, completed_at, reopened_count, last_reason_code_id)
+     VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $7::timestamptz, $8::timestamptz, $9, $10)`,
+    [
+      id,
+      options.attendanceRecordId,
+      options.stationId,
+      options.state,
+      options.requiredApprovals ?? 1,
+      options.openedAt ?? new Date().toISOString(),
+      options.firstActionAt ?? null,
+      options.completedAt ?? null,
+      options.reopenedCount ?? 0,
+      options.lastReasonCodeId ?? null,
+    ],
+  )
+  return { id }
+}
+
+/**
+ * P6-T02A ADDITIVE (named in the task's report). ONE `approval_action` row, written
+ * DIRECTLY — the same idiom as `seedClientApprovalItem` above, for a case whose
+ * PRECONDITION is "this actor already acted" (M1 case 3's negative control: the
+ * client's own earlier `approve` must survive a later HR reject, so the row has to
+ * exist BEFORE the reject under test runs) rather than the OUTCOME a case's own
+ * `act`/`reject` call is the one being asserted against. `approval_action` is
+ * append-only by privilege (0601) for the application role, not for the owner pool
+ * this helper writes through.
+ */
+export type SeedApprovalActionOptions = {
+  n?: number
+  subjectKind?: ApprovalSubjectKind
+  subjectRef: string
+  stationId: string | null
+  actorId: string
+  actingForUserId?: string | null
+  delegationId?: string | null
+  decision: ApprovalDecision
+  reasonCodeId?: string | null
+  note?: string | null
+  at?: string
+  batchId?: string | null
+  fromStationId?: string | null
+  toStationId?: string | null
+  subjectHoursSnapshot?: number | null
+}
+
+export type ApprovalActionFixture = { id: string }
+
+export async function seedApprovalActionFixture(
+  options: SeedApprovalActionOptions,
+): Promise<ApprovalActionFixture> {
+  const n = options.n ?? 1
+  const id = fixtureId('AACT', n)
+  await ownerPool().query(
+    `INSERT INTO approval_action
+       (id, subject_kind, subject_ref, station_id, actor_id, acting_for_user_id,
+        delegation_id, decision, reason_code_id, note, at, batch_id,
+        from_station_id, to_station_id, subject_hours_snapshot)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::timestamptz, $12, $13, $14, $15)`,
+    [
+      id,
+      options.subjectKind ?? 'attendance_record',
+      options.subjectRef,
+      options.stationId,
+      options.actorId,
+      options.actingForUserId ?? null,
+      options.delegationId ?? null,
+      options.decision,
+      options.reasonCodeId ?? null,
+      options.note ?? null,
+      options.at ?? new Date().toISOString(),
+      options.batchId ?? null,
+      options.fromStationId ?? null,
+      options.toStationId ?? null,
+      options.subjectHoursSnapshot ?? null,
+    ],
+  )
+  return { id }
 }

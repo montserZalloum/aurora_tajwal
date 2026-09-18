@@ -446,6 +446,16 @@ export const DOMAIN_ERROR_CODES = {
    * own role, not the route's permission, is what refuses here.
    */
   StationRoleMismatch: 'StationRoleMismatch',
+  /**
+   * `POST /approval-chains` for a scope already covered by a live chain at the SAME
+   * specificity, on an overlapping date range. 409, `details.standing_chain_id` names
+   * the chain already there (PD-461). Postgres raises `23P01` on
+   * `approval_chain_no_overlap` (0601's EXCLUDE); the chain service catches the
+   * SQLSTATE and answers this domain code instead of the 500 a raw constraint error
+   * renders everywhere else (spec §2.1: "configuration error at save time"). Added by
+   * P6-T02a (M11) — the one lane this wave allowed to touch this file.
+   */
+  ChainOverlap: 'ChainOverlap',
 } as const
 
 /**
