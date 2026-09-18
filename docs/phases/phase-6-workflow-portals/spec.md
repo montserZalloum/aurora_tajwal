@@ -290,7 +290,7 @@ Envelope, idempotency, `total_row_count`, trace ids as `CONVENTIONS.md` §4. All
 - **S-1** (touch, responsive): tabs identity / attendance / slip / advances / requests from `useMe*`; the slip shows every line with «لماذا هذا الرقم؟» from phase 5's trace; leave and advance request forms (RHF + the contracts' Zod schemas) with the pending state after submit; collapses to one column at phone width; no horizontal grids (third meeting §2.3).
 - **N-1**: list with kind and read filters bound to `useNotifications`; mark read / read all; drawer deep-links to the entity; the status bar's bell shows `unread_count` and animates on SSE arrival.
 - **P-1 / P-11** (phase 5 screens): the blocking-queue counts and SLA breaches per department; propose/approve buttons enabled by the session's role per `close_policy`; the blockers list by kind with owners; reopen with reason (top permission, DS-59 otherwise).
-- `app/src/nav/screens.ts`: C-1, C-2 require `portal.client.view` (external realm); S-1 requires `portal.employee.view`; the sidebar for an external session shows only the two portal screens and N-1.
+- `app/src/nav/screens.ts`: C-1, C-2 require `portals.client.view` (external realm); S-1 requires `workflow.employee.view` (PD-463 — `employee_self_service` is a staff-realm role and `portals.*` is the external realm's module by PD-34); N-1 requires `workflow.notification.read`; the sidebar for an external session shows only the two portal screens and N-1.
 
 ## 6. Seeds and fixtures
 

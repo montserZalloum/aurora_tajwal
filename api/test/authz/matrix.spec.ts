@@ -13,6 +13,8 @@ import {
   FIELD_MATRIX,
   OVERRIDE_APPROVAL_PERMISSIONS,
   OVERRIDE_PROPOSAL_PERMISSIONS,
+  CLOSE_PROPOSAL_PERMISSIONS,
+  CLOSE_APPROVAL_PERMISSIONS,
   PERMISSIONS,
   PERMISSION_MATRIX,
   ROLES,
@@ -229,15 +231,19 @@ describe('the authorisation matrix is well formed', () => {
     )
   })
 
-  it('covers the eight base roles of PRD §5.8 plus the two phase-1 additions', () => {
+  it('covers the eight base roles of PRD §5.8 plus the phase-1 and phase-6 additions', () => {
     // §5.8 says "eight base roles, extensible". Phase 1 extends it, because the
     // customer's own user list contains a مدقّق داخلي and a مدخلة بيانات and folding
     // either into `hr` would have handed both the right to merge two people into one.
-    // Adding an eleventh role is a decision, not an oversight, so it changes this line.
+    // Phase 6 (PD-454) adds `external_client_admin` and `employee_self_service` for
+    // the same reason: §5.8/§5.10 prose describes both roles with no code to carry
+    // them. Adding a role is a decision, not an oversight, so it changes this line.
     expect(ROLES.toSorted()).toEqual(
       [
         'data_entry',
         'department_head',
+        'employee_self_service',
+        'external_client_admin',
         'external_client_rep',
         'hr',
         'internal_auditor',
@@ -297,6 +303,13 @@ describe('the authorisation matrix is well formed', () => {
     // reopen/override-blocker, the three override steps, transfer apply, advance write-off,
     // SS override and bounds, tax, EOS terminate, settings, and payment-file recall. Each is
     // irreversible without the reason §7.3 makes mandatory.
+    //
+    // Phase 6 adds four (P6-T01b; the same PD-190 deviation as phase 5's — the task's file
+    // list named `matrix.ts` and not this exact-list assertion, and it has to move with
+    // `SENSITIVE_PERMISSIONS` or the suite cannot be green): chain reshaping, bulk approval
+    // (separate from the ordinary act, spec §2.5), close-policy ownership, and the client's
+    // own admin offboarding a rep — each irreversible without the reason PD-454 makes
+    // mandatory the same way §7.3 already does for every other row here.
     expect(SENSITIVE_PERMISSIONS.toSorted()).toEqual([
       'audit.override.approve',
       'classification.midnight_ph.decide',
@@ -320,16 +333,23 @@ describe('the authorisation matrix is well formed', () => {
       'payroll.ss.override',
       'payroll.tax.manage',
       'payroll.transfer.apply',
+      'portals.external_admin.offboard',
       'rostering.flip.confirm',
       'rules.rule_set.activate',
+      'workflow.approval.batch',
+      'workflow.approval_chain.update',
+      'workflow.close_policy.update',
     ])
   })
 
-  it('allows the external realm exactly one thing, and it is in the portals module', () => {
+  it('allows the external realm only what phase 6 names, and it is all in the portals module', () => {
     // Phase 0's surface was entirely internal and this assertion read `[]`. Phase 1
     // gives the external realm its first permission, because gate.md requires a client
     // rep to read the persons of their own client — scoped, and with the national id
-    // HIDDEN rather than masked.
+    // HIDDEN rather than masked. Phase 6 (PD-454) adds the second external role and its
+    // own codes: the rep reads and acts at a client station, the client's own admin
+    // reads and administers its client's accounts (never acts — `portals.client.act`
+    // and `.batch` stay the rep's alone, commented at their GRID rows above).
     //
     // The module matters more than the code. `permissionRealm()` derives the realm from
     // a code's first segment and `EXTERNAL_PERMISSION_MODULES` is `{ 'portals' }`, so an
@@ -339,10 +359,36 @@ describe('the authorisation matrix is well formed', () => {
     const externalAllows = PERMISSION_MATRIX.filter(
       (row) => ROLE_REALM[row.role] === 'external' && row.expect === 'allow',
     )
-    expect(externalAllows.map((row) => row.permission)).toEqual(['portals.person.read'])
     for (const row of externalAllows) {
       expect(row.permission.split('.')[0], 'an external allow outside `portals` can never be satisfied').toBe('portals')
     }
+    expect([...new Set(externalAllows.map((row) => row.permission))].toSorted()).toEqual([
+      'portals.client.act',
+      'portals.client.batch',
+      'portals.client.view',
+      'portals.external_admin.invite',
+      'portals.external_admin.offboard',
+      'portals.external_admin.reverify',
+      'portals.person.read',
+    ])
+    expect(
+      externalAllows
+        .filter((row) => row.role === 'external_client_rep')
+        .map((row) => row.permission)
+        .toSorted(),
+    ).toEqual(['portals.client.act', 'portals.client.batch', 'portals.client.view', 'portals.person.read'])
+    expect(
+      externalAllows
+        .filter((row) => row.role === 'external_client_admin')
+        .map((row) => row.permission)
+        .toSorted(),
+    ).toEqual([
+      'portals.client.view',
+      'portals.external_admin.invite',
+      'portals.external_admin.offboard',
+      'portals.external_admin.reverify',
+      'portals.person.read',
+    ])
   })
 
   it('keeps rule authors and rule activators disjoint (PRD §7.3 segregation of duties)', () => {
@@ -356,6 +402,16 @@ describe('the authorisation matrix is well formed', () => {
     expect(activators.size, 'somebody must be able to activate them').toBeGreaterThan(0)
     const both = [...authors].filter((role) => activators.has(role))
     expect(both, 'these roles may both write a rule and switch it on').toEqual([])
+  })
+
+  it('keeps close proposers and close approvers disjoint (PD-455 / PD-462)', () => {
+    const proposers = new Set(CLOSE_PROPOSAL_PERMISSIONS.flatMap((p) => rolesAllowed(p)))
+    const approvers = new Set(CLOSE_APPROVAL_PERMISSIONS.flatMap((p) => rolesAllowed(p)))
+    for (const role of proposers) {
+      expect(approvers.has(role), `${role} may both propose and approve a close`).toBe(false)
+    }
+    expect(proposers.size).toBeGreaterThan(0)
+    expect(approvers.size).toBeGreaterThan(0)
   })
 
   it('keeps override proposers and override approvers disjoint', () => {

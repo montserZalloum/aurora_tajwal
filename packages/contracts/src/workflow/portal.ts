@@ -1,0 +1,164 @@
+import { z } from 'zod'
+import { dateString, id, periodString } from '../common.js'
+import { advanceRowSchema, leaveBalanceRowSchema } from '../payroll/rows.js'
+import { createAdvanceSchema } from '../payroll/advance.js'
+import { createLeaveRequestSchema } from '../payroll/leave.js'
+import { clientApprovalState, subjectFlag } from './enums.js'
+
+/**
+ * The two portals (spec §2.10, C-1/C-2/S-1). Every read here is SCOPED and AUDITED
+ * (CONVENTIONS §4: reads of person-identifying data are audited; spec §2.10: one
+ * `audit_event(action = read)` per sheet VIEW, not per cell) — this module describes
+ * the shapes, the scoping and the audit write are api/src's.
+ */
+
+const nonNegativeInt = z.int().nonnegative()
+
+/** `GET /portal/client/sheets/daily?department_id=&date=` (spec §2.10, §4). */
+export const clientSheetDailyQuerySchema = z.strictObject({
+  department_id: id,
+  date: dateString,
+})
+export type ClientSheetDailyQuery = z.infer<typeof clientSheetDailyQuerySchema>
+
+/** `GET /portal/client/sheets/monthly?department_id=&period=` (spec §2.10, §4). */
+export const clientSheetMonthlyQuerySchema = z.strictObject({
+  department_id: id,
+  period: periodString,
+})
+export type ClientSheetMonthlyQuery = z.infer<typeof clientSheetMonthlyQuerySchema>
+
+/**
+ * One row of a client sheet (spec §2.10). `.strictObject()` is the assertion this row
+ * NEVER carries `national_id`, `pay_rate`, `ss_registered_wage` or a bank/wallet
+ * field — CONVENTIONS §4's "field visibility is projection filtering server-side" for
+ * an audience that gets none of PRD §7.3's four sensitive fields at any visibility,
+ * not even masked (`external_client_rep`/`external_client_admin` are `hidden` on every
+ * one, `matrix.ts`'s `FIELD_GRID`): a strict schema refuses the payload outright if a
+ * service ever attaches one by accident, rather than silently shipping it to a browser
+ * outside the company.
+ */
+export const clientSheetRowSchema = z.strictObject({
+  attendance_record_id: id,
+  person_id: id,
+  person_display_name: z.string().min(1),
+  entry_date: dateString,
+  payable_seconds: z.int().nonnegative(),
+  device_seconds: z.int().nonnegative(),
+  flags: z.array(z.strictObject({ flag: subjectFlag, reason_ar: z.string().min(1) })),
+  client_approval: z.strictObject({
+    state: clientApprovalState,
+    required_approvals: z.int().min(1).max(2),
+    received: nonNegativeInt,
+  }),
+  status: z.string().min(1),
+  current_station_id: id.nullable(),
+})
+export type ClientSheetRow = z.infer<typeof clientSheetRowSchema>
+
+/** Both sheet responses share this shape (spec §2.10). `station_id` is the CLIENT
+ *  station this rep/admin acts at within the resolved chain — the id `.act`/`.batch`
+ *  target, so C-1/C-2 never have to resolve it client-side. */
+export const clientSheetResponseSchema = z.strictObject({
+  rows: z.array(clientSheetRowSchema),
+  total_row_count: nonNegativeInt,
+  flagged_count: nonNegativeInt,
+  station_id: id,
+  view_receipt_id: id.nullable(),
+})
+export type ClientSheetResponse = z.infer<typeof clientSheetResponseSchema>
+
+/**
+ * `GET /portal/me` (spec §2.10, S-1). `job_no` mirrors `PersonRow.job_no`'s own
+ * nullable convention everywhere else in this package (PD-243) — never `''`.
+ *
+ * `contracts[].valid_from`/`valid_to` are this portal's own wire names for
+ * `employment_contract.effective_from`/`effective_to` (`EmploymentContractRow`,
+ * `identity.ts`) — S-1 is a summary view, not `identity.ts`'s column-for-column row,
+ * and the rest of this package's wire convention for a date range is `valid_from`/
+ * `valid_to` (`validitySchema`, `common.ts`); the service maps the two at the read.
+ */
+export const meResponseSchema = z.strictObject({
+  person_id: id,
+  display_name: z.string().min(1),
+  job_no: z.string().nullable(),
+  contracts: z.array(
+    z.strictObject({
+      id,
+      site_id: id,
+      department_id: id.nullable(),
+      /** `EmploymentContractRow.attendance_type` (identity.ts) — the customer's own
+       *  four words (شهري/شفتات/يوميات/مقطوع), not renamed for the portal. */
+      attendance_type: z.enum(['شهري', 'شفتات', 'يوميات', 'مقطوع']),
+      valid_from: dateString,
+      valid_to: dateString.nullable(),
+    }),
+  ),
+})
+export type MeResponse = z.infer<typeof meResponseSchema>
+
+/** `GET /portal/me/attendance?period=` (spec §2.10, §4). */
+export const myAttendanceQuerySchema = z.strictObject({
+  period: periodString,
+})
+export type MyAttendanceQuery = z.infer<typeof myAttendanceQuerySchema>
+
+/** One row of the employee's own T-1 grid, read-only (spec §2.10). */
+const myAttendanceRowSchema = z.strictObject({
+  attendance_record_id: id,
+  entry_date: dateString,
+  payable_seconds: z.int().nonnegative(),
+  status: z.string().min(1),
+})
+
+export const myAttendanceResponseSchema = z.strictObject({
+  rows: z.array(myAttendanceRowSchema),
+  total_row_count: nonNegativeInt,
+})
+export type MyAttendanceResponse = z.infer<typeof myAttendanceResponseSchema>
+
+/** `GET /portal/me/advances` (spec §2.10, §4). Reuses phase 5's `advanceRowSchema`
+ *  (payroll/rows.ts) unchanged — the scope predicate (`person_id = me`) is what makes
+ *  this the caller's OWN advances, not a different row shape. */
+export const myAdvancesResponseSchema = z.strictObject({
+  rows: z.array(advanceRowSchema),
+  total_row_count: nonNegativeInt,
+})
+export type MyAdvancesResponse = z.infer<typeof myAdvancesResponseSchema>
+
+/** `GET /portal/me/leave-balances` (spec §2.10, §4). Reuses phase 5's
+ *  `leaveBalanceRowSchema` unchanged, same reasoning as `myAdvancesResponseSchema`. */
+export const myLeaveBalancesResponseSchema = z.strictObject({
+  rows: z.array(leaveBalanceRowSchema),
+  total_row_count: nonNegativeInt,
+})
+export type MyLeaveBalancesResponse = z.infer<typeof myLeaveBalancesResponseSchema>
+
+/**
+ * `POST /portal/me/leave-requests` (spec §2.10, §4). Phase 5's `createLeaveRequestSchema`
+ * MINUS `person_id` — the server sets it from the session, never the body (a portal
+ * caller naming somebody else's `person_id` would be requesting leave FOR them).
+ *
+ * Built from `.shape` rather than `.omit()`: `createLeaveRequestSchema` carries a
+ * `superRefine` (`to_date` not before `from_date`), and zod v4 REFUSES `.omit()` on a
+ * refined object schema ("cannot be used on object schemas containing refinements") —
+ * confirmed against the installed zod (4.5.4), not assumed. `.shape` still reaches the
+ * same field schemas (the actual `dateString`/`daysString`/`id` instances, reused, not
+ * re-typed), so the fields stay one source of truth; only the two-line date check is
+ * necessarily restated, since the wrapped refinement itself has no field to omit past.
+ */
+const { person_id: _leaveRequestPersonId, ...submitLeaveRequestFields } = createLeaveRequestSchema.shape
+export const submitLeaveRequestSchema = z
+  .strictObject(submitLeaveRequestFields)
+  .superRefine((body, ctx) => {
+    if (body.to_date < body.from_date) {
+      ctx.addIssue({ code: 'custom', message: 'to_date must not precede from_date', path: ['to_date'] })
+    }
+  })
+export type SubmitLeaveRequestInput = z.infer<typeof submitLeaveRequestSchema>
+
+/** `POST /portal/me/advance-requests` (spec §2.10, §4). Phase 5's `createAdvanceSchema`
+ *  MINUS `person_id`, same reasoning as `submitLeaveRequestSchema` above.
+ *  `createAdvanceSchema` carries no refinement, so `.omit()` is plain here. */
+export const submitAdvanceRequestSchema = createAdvanceSchema.omit({ person_id: true })
+export type SubmitAdvanceRequestInput = z.infer<typeof submitAdvanceRequestSchema>

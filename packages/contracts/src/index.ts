@@ -577,3 +577,18 @@ export * from './classification/index.js'
 // pricer existed.
 
 export * from './payroll/index.js'
+
+// ------------------------------------------------------------------ phase 6
+//
+// Workflow and portals (phase-6 spec §1, §2 and §4): approval chains and stations, the
+// one-subject act/reject path, bulk approval (approve-all-except-flagged), the
+// parallel client track (`client_approval`, FR-WFL-4), notifications (the only
+// channel), close policy (owner/timing, never hard-coded), and the client/employee
+// portal shapes. Row schemas mirror migrations 0601–0607 column for column; the
+// advance/leave shapes the employee portal surfaces are phase 5's, reused unchanged.
+//
+// Note what is NOT here: no routes, no services, and no NEW `SameActor`/`BlockingItems`
+// — PD-458 reuses phase 5's (`errors.ts`) for the close-policy segregation and blocker
+// gate rather than naming second codes for the same two refusals.
+
+export * from './workflow/index.js'

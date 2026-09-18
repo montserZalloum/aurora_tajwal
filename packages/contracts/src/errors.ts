@@ -374,6 +374,78 @@ export const DOMAIN_ERROR_CODES = {
    * silently. Raises `review_queue(negative_net)`.
    */
   NegativeNet: 'NegativeNet',
+
+  // ---------------------------------------------------------------- phase 6
+  //
+  // Workflow and portals' refusals (spec §2.2, §2.5, §2.8, §2.9). `SameActor` and
+  // `BlockingItems` above are REUSED unchanged for this phase's close-policy segregation
+  // and blocker gate (PD-458: `workflow.closeBlockers()` IS `collectBlockers()`, spec
+  // §4's `CloseBlocked` IS `BlockingItems`, and spec §4's `ProposerIsApprover` is not a
+  // second code) — nothing new is added here for either. None of the eight below has a
+  // typed `DomainError` subclass: the house pattern (phase 2's `AssignmentOverlap`
+  // onward, phase 3's `SegregationOfDuties`) is that a class exists where a detail
+  // payload is complex enough to be worth constructing in one place; these eight carry
+  // small, self-describing detail objects a route can build inline, the same way phase
+  // 3's `NotOutOfRoster`/`DailySheetAlreadySigned` do.
+
+  /**
+   * `POST /approvals/{station}/batch` when the server-recomputed
+   * `|subjects − flagged|` disagrees with the request's `expected_count`. 409,
+   * `details = { current_count, flagged_count }` (spec §2.5 step 4). "The button's
+   * number must be true" — a batch that approves something other than the count a
+   * human looked at is worse than one that refuses.
+   */
+  CountMismatch: 'CountMismatch',
+  /**
+   * `POST /approvals/{station}/batch` over `workflow_setting.batch_view_threshold`
+   * with no `station_view_receipt` by this actor for this scope inside
+   * `view_receipt_ttl_minutes`. 409 (spec §2.5 step 5). "A batch above a configurable
+   * size requires the actor to have viewed the exceptions list" — the receipt is what
+   * makes that a checkable fact rather than an assumption.
+   */
+  ExceptionsNotViewed: 'ExceptionsNotViewed',
+  /**
+   * The second `approve` at a dual station (`allows_dual`) resolves to the SAME person
+   * as the first, counting delegations by `coalesce(acting_for_user_id, actor_id)`. 409
+   * (spec §2.2, §2.8). A dual station exists so two distinct people looked; one person
+   * acting twice — directly or through a delegation — is the single-approver station
+   * this one was deliberately configured NOT to be.
+   */
+  SameApproverTwice: 'SameApproverTwice',
+  /**
+   * `POST /delegations` for a `scope_ref` the delegator does not hold in their own
+   * `data_scope`. 403 (spec §2.8). A delegation can only hand away authority the
+   * delegator actually has — otherwise cover for one site quietly becomes cover for
+   * every site the delegate can reach.
+   */
+  DelegationOutOfScope: 'DelegationOutOfScope',
+  /**
+   * `POST /delegations` between a staff and an external account. 422 (spec §1.2 PLAN,
+   * §2.8; `delegation_same_realm`, 0603). The realm law (PD-34) is enforced twice on
+   * purpose — a trigger stops the write, this code is what turns the resulting `23514`
+   * into a refusal a form can bind to `to_user_id`.
+   */
+  DelegationCrossesRealm: 'DelegationCrossesRealm',
+  /**
+   * `POST /approvals/{station}/act|reject` when the subject's `current_station_id`
+   * is not the station in the path. 409 (spec §2.2). The station moved (or was never
+   * there) between the screen loading and the click; the retry is a fresh read, not a
+   * replay of the same body.
+   */
+  NotAtStation: 'NotAtStation',
+  /**
+   * No `approval_chain` covers the subject on its `entry_date` (spec §2.1). 409 — a
+   * configuration gap, not a default: a subject with nowhere to go must not silently
+   * sit at `captured` forever with no station anybody can see it from.
+   */
+  ChainNotResolved: 'ChainNotResolved',
+  /**
+   * The caller holds neither the station's `role_id` nor a covering delegation for
+   * this subject's scope and station. 403 (spec §2.2, §2.8). Distinct from the ordinary
+   * `PermissionDenied`: the caller DOES hold `workflow.approval.act` — the station's
+   * own role, not the route's permission, is what refuses here.
+   */
+  StationRoleMismatch: 'StationRoleMismatch',
 } as const
 
 /**

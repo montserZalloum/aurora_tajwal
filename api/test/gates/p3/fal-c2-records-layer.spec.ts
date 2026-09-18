@@ -695,7 +695,13 @@ describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the reco
         entryDate,
         deviceSeconds: eight,
         payableSeconds: eight,
-        status: 'rejected',
+        // PD-452: a rejected record has no status of its own — it steps back to
+        // `captured` (no chain, no prior station) or `in_chain` at the previous
+        // station. This fixture predates the chain, so `captured` is the record a
+        // rejection with nowhere to fall back to actually leaves behind; the point
+        // of the case (PD-276/PD-197 — a rejected record still counts toward the
+        // person-day sum) does not turn on which of the two it is.
+        status: 'captured',
       })
       expect(captured.outOfRoster).toBe(false)
       expect(rejected.outOfRoster).toBe(false)

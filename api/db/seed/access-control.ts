@@ -36,6 +36,9 @@ const ROLE_NAME_AR: Record<RoleCode, string> = {
   // (packages/seed-data USERS): مدقّق داخلي and مدخلة بيانات.
   internal_auditor: 'مدقّق داخلي',
   data_entry: 'مدخل بيانات',
+  // Phase 6's two additions (PD-454, spec §1.2, §2.10).
+  external_client_admin: 'مدير حسابات العميل',
+  employee_self_service: 'الخدمة الذاتية للموظف',
 }
 
 export async function seedRoles(): Promise<void> {
