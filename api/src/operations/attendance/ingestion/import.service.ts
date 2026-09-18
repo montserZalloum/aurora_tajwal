@@ -45,6 +45,7 @@ import { scopedByLegalEntity } from './import-support.js'
 import { parseCsvUpload } from './csv-upload.parser.js'
 import { parseBioTimeText, type ParsedFile } from './biotime-export.parser.js'
 import { parseFiloXlsFile } from './filo-xls.parser.js'
+import { isOoxmlWorkbook, parseBioTimeWorkbook } from './biotime-export-xlsx.reader.js'
 
 /**
  * `ingestion/import.service.ts` — the station-A writer behind `PunchSourceRunner.ingest()`
@@ -160,10 +161,19 @@ function applyDeclaredWindow(
  * a second, divergent parser path. `batch_error` is how every one of them reports a file
  * that cannot be trusted at all; the callers' existing failure vocabularies take it from
  * there.
+ *
+ * PD-444: `biotime_export` gets a byte sniff, not a second parser. Bytes that open with the
+ * zip signature (`isOoxmlWorkbook`) are the customer's real OOXML workbook shape
+ * (`Transaction_July_2026.xlsx`) and go through `parseBioTimeWorkbook`, which itself
+ * serialises the workbook back into the lines `parseBioTimeText` already understands and
+ * calls it — so this branch is a dispatch, not a second reading. Anything else keeps taking
+ * the existing UTF-8 text path exactly as before. `csv_upload` is UNCHANGED by this: it
+ * never sniffs bytes and never reaches the workbook reader.
  */
 function parseImportFile(sourceKind: ImportSourceKind, bytes: Uint8Array | Buffer): ParsedFile {
   if (sourceKind === 'csv_upload') return parseCsvUpload(bytes)
   if (sourceKind === 'filo_xls') return parseFiloXlsFile(Buffer.from(bytes))
+  if (sourceKind === 'biotime_export' && isOoxmlWorkbook(bytes)) return parseBioTimeWorkbook(Buffer.from(bytes))
   return { ...parseBioTimeText(Buffer.from(bytes).toString('utf8')) }
 }
 
