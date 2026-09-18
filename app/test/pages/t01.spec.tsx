@@ -1128,3 +1128,88 @@ describe('paste from Excel: matched by position, applies nothing until confirmed
     expect(headerOf(applyInit, 'Idempotency-Key')).toBeTruthy()
   })
 })
+
+// ── P3-T38: the paste dialog carries the BR-16 note (gate §3 item 5; P3-T22 blocker 4) ──
+//
+// The P3-T22 gate run (13 Sep 2026) could not apply an above-device paste from the UI: the
+// server refuses it BEFORE any write with 422 «need a note under BR-16, but input.note is
+// null» (`paste.service.ts:552-577`, `applyPasteSchema.note`, grid.ts:575) while the dialog
+// hardcoded `note: null` and had no field. The preview already TELLS the operator which rows
+// are discretions — `paste.service.ts:158`'s row note, pinned here as a literal because the
+// constant is not exported and the screen must not import the server's source anyway.
+const DISCRETION_ROW_NOTE = 'يتجاوز ما سجّله الجهاز — يتطلّب تعليلًا ضمن سقف BR-16'
+
+function buildDiscretionPasteDiff(): PasteDiffPreview {
+  const diff = buildPasteDiff()
+  const [change, ...rest] = diff.rows
+  if (!change) throw new Error('buildPasteDiff has no change row')
+  return { ...diff, rows: [{ ...change, note: DISCRETION_ROW_NOTE }, ...rest] }
+}
+
+describe('the paste dialog carries the BR-16 note (P3-T38; paste.service.ts:552-577, grid.ts:575)', () => {
+  it('has a note field; the typed note is sent trimmed as `note`, and an untouched field sends null', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
+    serve('POST', /^\/api\/attendance\/paste$/, { body: buildPasteDiff() })
+    const applyBodies: Array<Record<string, unknown>> = []
+    serve('POST', new RegExp(`^/api/attendance/paste/${DIFF_ID}/apply$`), (_match, init) => {
+      applyBodies.push(JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>)
+      return { body: buildApplyResult() }
+    })
+    mount()
+    await chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+    fireEvent.paste(dayCellEl(row, 25), { clipboardData: { getData: () => '9\t8\t7' } })
+    await waitFor(() => expect(screen.getAllByText(PASTE_ROW_STATUS_LABELS.change).length).toBeGreaterThan(0), { timeout: 500 })
+
+    const note = screen.getByRole('textbox', { name: /تعليل|ملاحظة/ })
+    fireEvent.change(note, { target: { value: '  اعتماد مدير المشروع للساعات الإضافية  ' } })
+    fireEvent.click(screen.getByRole('button', { name: /^تطبيق/ }))
+    await waitFor(() => expect(applyBodies).toHaveLength(1), { timeout: 500 })
+    expect(applyBodies[0]!.note, 'the note travels trimmed, never padded').toBe('اعتماد مدير المشروع للساعات الإضافية')
+    expect(applyBodies[0]!.reason_code_id).toBeTypeOf('string')
+  })
+
+  it('a 422 from apply (BR-16: a discretion with no note) keeps the dialog OPEN with the server\'s Arabic message, and the button is NOT dead — the operator types the note and applies again', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
+    serve('POST', /^\/api\/attendance\/paste$/, { body: buildDiscretionPasteDiff() })
+    const applyBodies: Array<Record<string, unknown>> = []
+    serve('POST', new RegExp(`^/api/attendance/paste/${DIFF_ID}/apply$`), (_match, init) => {
+      const body = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
+      applyBodies.push(body)
+      if (body.note === null) {
+        return {
+          status: 422,
+          body: {
+            code: 'ValidationFailed',
+            message_ar: 'بعض الخلايا تتجاوز ما سجّله الجهاز وتحتاج تعليلًا ضمن سقف BR-16',
+            message_en: `paste diff ${DIFF_ID}: 1 change row(s) exceed device_seconds and need a note under BR-16, but input.note is null`,
+            details: { diff_id: DIFF_ID, rows: [{ employment_contract_id: CONTRACT_ID, date: dateOf(25) }] },
+            trace_id: '01TRACE0000000000000000001',
+          },
+        }
+      }
+      return { body: buildApplyResult() }
+    })
+    mount()
+    await chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+    fireEvent.paste(dayCellEl(row, 25), { clipboardData: { getData: () => '9\t8\t7' } })
+    await waitFor(() => expect(screen.getAllByText(DISCRETION_ROW_NOTE).length).toBeGreaterThan(0), { timeout: 500 })
+
+    // First attempt with the field empty: the server refuses; the dialog stays.
+    fireEvent.click(screen.getByRole('button', { name: /^تطبيق/ }))
+    await waitFor(() => expect(applyBodies).toHaveLength(1), { timeout: 500 })
+    expect(applyBodies[0]!.note).toBeNull()
+    expect(await screen.findByText(/تحتاج تعليلًا ضمن سقف BR-16/)).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: /تعليل|ملاحظة/ }), 'the dialog is still open').toBeTruthy()
+    const button = screen.getByRole('button', { name: /^تطبيق/ }) as HTMLButtonElement
+    expect(button.disabled, 'a 422 is not the 409/404 «world moved» case — the diff is still live').toBe(false)
+
+    // Second attempt with the note: applied.
+    fireEvent.change(screen.getByRole('textbox', { name: /تعليل|ملاحظة/ }), { target: { value: 'اعتماد مدير المشروع' } })
+    fireEvent.click(button)
+    await waitFor(() => expect(applyBodies).toHaveLength(2), { timeout: 500 })
+    expect(applyBodies[1]!.note).toBe('اعتماد مدير المشروع')
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: /تعليل|ملاحظة/ })).toBeNull(), { timeout: 500 })
+  })
+})

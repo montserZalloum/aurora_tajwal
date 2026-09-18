@@ -650,3 +650,24 @@ describe('touch targets survive the wiring (screens.md:24,108; PRD.md:2061; DS-5
     }
   })
 })
+
+// ── P3-T37: the slice request names the tablet (PD-445; P3-T22 blocker 3) ──────────────
+//
+// `GET /sync/reference-data` learned `device_client_id` under PD-445: the server enrols the
+// tablet on first contact and issues the slice TO it, which is what `POST /sync/outbox`'s
+// `selectSliceGeneratedAt` (`issued_to = deviceId`) requires. A refresh that omits the id gets
+// PD-306's unissued slice, and every capture against it replays as 404 — the gate's decisive red
+// (STATUS.md, P3-T22 §3 item 11). The id is the PWA install id `pwa/device.ts` mints and keeps in
+// the outbox database; `fake-indexeddb` (test/setup.ts) is what lets this file read it back.
+describe('the slice request carries this tablet\'s device_client_id (P3-T37; PD-445; pwa/device.ts)', () => {
+  it('GET /api/sync/reference-data?…&device_client_id=<the id in the outbox database> — the same id the replay signs with', async () => {
+    serveSlice(FRESH_SCENARIO)
+    mount()
+    const call = await waitForSliceRequest()
+    const { getDevice } = await import('../../src/pwa/device')
+    const device = await getDevice()
+    const url = new URL(call.url, 'http://localhost')
+    expect(url.searchParams.get('device_client_id'), 'the tablet identifies itself so the slice is issued to it').toBe(device.device_client_id)
+    expect(device.device_client_id.length, 'deviceClientId is min(8) (sync.ts:66)').toBeGreaterThanOrEqual(8)
+  })
+})

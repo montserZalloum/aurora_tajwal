@@ -731,3 +731,28 @@ describe('DS-54 — 44px touch targets on the primary action (docs/screens.md:24
     ).toMatch(/min-h-\[44px\]/)
   })
 })
+
+// ── P3-T37: a tablet the server has never met (PD-445) ────────────────────────────────
+//
+// Before the first refresh the server holds no `sync_device_client` row for this install, so
+// `GET /sync/status?device_client_id=` is a 404 (PD-327). Under PD-445 that is the ORDINARY
+// first minute of a new tablet, not a fault: the screen must say so and point at the one action
+// that enrols it — «تحديث البيانات المرجعية» — rather than «الجهاز غير معروف — تحقّق من معرّف
+// الجهاز», which sends a supervisor looking for an id nobody can edit.
+describe('a never-enrolled tablet (P3-T37; PD-445; PD-327)', () => {
+  it('a 404 from GET /sync/status renders the enrol-by-refresh hint, not the «check the device id» text', async () => {
+    serve('GET', /^\/api\/sync\/status/, {
+      status: 404,
+      body: {
+        code: 'NotFound',
+        message_ar: 'الجهاز غير موجود',
+        message_en: 'sync_device_client pwa-… does not exist',
+        trace_id: '01TRACE0000000000000000002',
+      },
+    })
+    serve('GET', /^\/api\/review-queue/, { body: { rows: [], total_row_count: 0, totals: {} } })
+    mount()
+    expect(await screen.findByText(/لم يُسجَّل هذا الجهاز بعد|لم يسجَّل هذا الجهاز بعد/)).toBeTruthy()
+    expect(screen.queryByText(/تحقّق من معرّف الجهاز/), 'the old hint asks for something nobody can edit').toBeNull()
+  })
+})

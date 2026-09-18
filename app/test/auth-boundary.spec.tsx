@@ -112,6 +112,89 @@ describe('the auth boundary', () => {
   })
 })
 
+// ── P3-T37: a cold OFFLINE start keeps the last confirmed session (PRD §7.2, spec §2.15) ──
+//
+// The P3-T22 gate run's §3 item 11: «a cold offline start lands on the login screen
+// (`AuthBoundary`'s `GET /auth/me` cannot confirm offline)». A tablet in Shidiya that was
+// restarted cannot reach the server, and the outbox it holds is «the only copy of the day's
+// attendance» (tablet-provisioning.md §7) — showing a login form it cannot submit is the
+// «refuse» that §7.2 forbids. The rule (PD-446): a NETWORK failure (`ApiError.status === 0`,
+// client.ts:109-116) with a principal confirmed EARLIER on this device renders the app with that
+// principal; a 401 — the server SAID no — still shows the login screen and forgets the cached
+// principal; a network failure with nothing cached shows the login screen as today.
+const CACHED_ME_STORAGE_KEY = 'tajwal:me'
+
+/** Node ≥ 22 defines a `localStorage` global of its own (undefined without
+ *  `--localstorage-file`), and vitest's jsdom environment does not overwrite a global that
+ *  already exists — so `localStorage` is `undefined` here while `sessionStorage` is jsdom's.
+ *  A minimal in-memory `Storage` stands in; `vi.unstubAllGlobals()` (the file's `afterEach`)
+ *  removes it. The app code itself must tolerate a missing or throwing storage (private mode). */
+function memoryStorage(): Storage {
+  const map = new Map<string, string>()
+  return {
+    get length() { return map.size },
+    clear: () => map.clear(),
+    getItem: (key: string) => map.get(key) ?? null,
+    key: (index: number) => [...map.keys()][index] ?? null,
+    removeItem: (key: string) => { map.delete(key) },
+    setItem: (key: string, value: string) => { map.set(key, String(value)) },
+  }
+}
+
+describe('a cold offline start (P3-T37; PD-446; PRD §7.2)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', memoryStorage())
+  })
+
+  it('a confirmed session is remembered on this device once /auth/me answers', async () => {
+    fetchMock.mockResolvedValue(json(ME))
+    wrap(
+      <AuthBoundary>
+        <div>محتوى التطبيق</div>
+      </AuthBoundary>,
+    )
+    await waitFor(() => expect(screen.getByText('محتوى التطبيق')).toBeTruthy())
+    await waitFor(() => expect(localStorage.getItem(CACHED_ME_STORAGE_KEY)).toBeTruthy())
+    expect((JSON.parse(localStorage.getItem(CACHED_ME_STORAGE_KEY) ?? '{}') as { user?: { login?: string } }).user?.login).toBe('accountant')
+  })
+
+  it('offline (fetch rejects) with a remembered principal → the application renders, not the login form', async () => {
+    localStorage.setItem(CACHED_ME_STORAGE_KEY, JSON.stringify(ME))
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+    wrap(
+      <AuthBoundary>
+        <div>محتوى التطبيق</div>
+      </AuthBoundary>,
+    )
+    await waitFor(() => expect(screen.getByText('محتوى التطبيق')).toBeTruthy())
+    expect(screen.queryByRole('form', { name: /تسجيل الدخول/ })).toBeNull()
+  })
+
+  it('offline with NOTHING remembered → the login form, as before', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+    wrap(
+      <AuthBoundary>
+        <div>محتوى التطبيق</div>
+      </AuthBoundary>,
+    )
+    expect(await screen.findByRole('form', { name: /تسجيل الدخول/ })).toBeTruthy()
+    expect(screen.queryByText('محتوى التطبيق')).toBeNull()
+  })
+
+  it('a 401 — the server said no — shows the login form AND forgets the remembered principal', async () => {
+    localStorage.setItem(CACHED_ME_STORAGE_KEY, JSON.stringify(ME))
+    fetchMock.mockResolvedValue(json({ code: 'SessionInvalid', message_ar: '', message_en: '' }, 401))
+    wrap(
+      <AuthBoundary>
+        <div>محتوى التطبيق</div>
+      </AuthBoundary>,
+    )
+    expect(await screen.findByRole('form', { name: /تسجيل الدخول/ })).toBeTruthy()
+    expect(screen.queryByText('محتوى التطبيق')).toBeNull()
+    await waitFor(() => expect(localStorage.getItem(CACHED_ME_STORAGE_KEY)).toBeNull())
+  })
+})
+
 describe('the screen registry carries a permission per screen', () => {
   it('gives all 82 screens a permission code', () => {
     // A screen with no permission is a screen the sidebar cannot filter, which means

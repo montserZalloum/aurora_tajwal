@@ -29,8 +29,16 @@ import { ownerPool } from '../setup.js'
  *     interceptor, the error-envelope exception filter, the validation pipe and the
  *     pagination/totals serialiser. Installing a subset here is how a convention
  *     stays green in the gate and absent in production.
- *   - An initialised app (`await nest.init()`) that holds no port: supertest binds
- *     to `nest.getHttpServer()` directly.
+ *   - An initialised app (`await nest.init()`) whose HTTP server is LISTENING on an
+ *     ephemeral loopback port before any agent is handed out (P1-FIX-nn, 18 Sep 2026). It
+ *     used to hold no port and let supertest bind `nest.getHttpServer()` itself — but
+ *     supertest's `Test` calls `server.listen(0)` when it finds no address and
+ *     `server.close()` when ITS request ends, so two requests in flight on one server
+ *     (`Promise.all([agent.put(…), agent.patch(…)])`, `a09-hand-rate-override.spec.ts`)
+ *     had the first response close the server under the second: `read ECONNRESET`, the
+ *     a09 baseline every gate since 13 Sep carried. A server that already listens is one
+ *     supertest never opens or closes, so concurrent requests are safe and the app's own
+ *     `close()` remains the only thing that stops it.
  *   - Agents that carry a real session cookie. Every convention under test lives
  *     behind the auth guard, and a 401 arriving in the middle of an idempotency
  *     assertion tells nobody anything useful.
@@ -164,7 +172,16 @@ export async function createTestApp(): Promise<TestApp> {
   // from the same module graph without repeating the registration here.
   configureApp(nest)
   await nest.init()
-  const server = nest.getHttpServer()
+  const server = nest.getHttpServer() as import('node:http').Server
+  // Listen once, here, so supertest never calls `listen(0)`/`close()` per request (see the
+  // header). Port 0 = ephemeral; loopback only. `nest.close()` closes this server.
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      server.off('error', reject)
+      resolve()
+    })
+  })
 
   async function as(userAccountId: string): Promise<Agent> {
     const sessionId = await seedSession(userAccountId, { realm: 'staff' })
