@@ -7,6 +7,8 @@ import { EventsController } from '../../../src/platform/sse.js'
 import { createNotificationRouter } from '../../../src/surfaces/workflow/index.js'
 import { reconcileDeviceSilence } from '../../../src/operations/attendance/index.js'
 import { withTransaction } from '../../../src/platform/db/tx.js'
+import { seedUser } from '../../fixtures/p0/index.js'
+import { defaultLegalEntityId } from '../../fixtures/p1/index.js'
 import { ensureDeviceFixture } from '../../fixtures/p3/index.js'
 import { seedChainWorld } from '../../fixtures/p6/index.js'
 import {
@@ -143,14 +145,17 @@ describe('M10 (authored) — notifications, the only channel (spec §2.11, requi
         WHERE id = $1`,
       [device.id],
     )
-    const roleRow = await ownerPool().query<{ id: string }>(
-      `INSERT INTO role (id, code, name_ar, realm, is_system) VALUES ('ROLEP6T02CM10', 'p6t02c_m10_role', 'p6t02c_m10_role', 'staff', true)
-       ON CONFLICT (code) DO NOTHING RETURNING id`,
-    )
-    const { rows: roleRows } = await ownerPool().query<{ id: string }>(
-      `SELECT id FROM role WHERE code = 'p6t02c_m10_role'`,
-    )
-    const roleId = roleRow.rows[0]?.id ?? roleRows[0]?.id
+    // Orchestrator correction (review of the red wave): the lane inserted a bare role row
+    // that NO user held, so the notification the case asserts had no possible recipient —
+    // «reaches the writer» (ORCHESTRATION §2.5 A) needs a holder of `escalates_to_role_id`
+    // within scope. One staff account holds the role over the whole entity.
+    const holder = await seedUser({
+      login: 'm10-2b-holder',
+      roles: [{ code: 'p6t02c_m10_role', permissions: [] }],
+      scopes: [{ kind: 'legal_entity', ref: await defaultLegalEntityId() }],
+    })
+    const roleId = holder.roleIds[0]
+    expect(roleId, 'the holder carries the escalation role').toBeTruthy()
     await ownerPool().query(
       `INSERT INTO device_alert_rule (id, site_id, silent_hours, escalates_to_role_id, enabled)
        VALUES ('DARP6T02CM10', NULL, 6, $1, true)
@@ -169,13 +174,15 @@ describe('M10 (authored) — notifications, the only channel (spec §2.11, requi
 
     // NEW (P6-T08): a notification(kind = 'device_silent') to the rule's
     // escalates_to_role_id holders — nothing in the landed job or barrel writes this yet.
-    const { rows: notificationRows } = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM notification WHERE kind = 'device_silent'`,
+    const { rows: notificationRows } = await ownerPool().query<{ recipient_user_id: string; entity_id: string | null }>(
+      `SELECT recipient_user_id, entity_id FROM notification WHERE kind = 'device_silent'`,
     )
     expect(
-      Number(notificationRows[0]?.n),
+      notificationRows,
       'spec §2.11: device-silent subscribes to the phase-3 device-health event — P6-T08 owes it',
-    ).toBeGreaterThanOrEqual(1)
+    ).toHaveLength(1)
+    expect(notificationRows[0]?.recipient_user_id, 'to the holder of escalates_to_role_id').toBe(holder.id)
+    expect(notificationRows[0]?.entity_id, 'naming the device').toBe(device.id)
   })
 
   it('case 3 — SSE delivers {type: notification, id, kind} to the connected recipient within 2 s; a stream opened by another user sees nothing for it (RED: P6-T08 owes the router and the per-recipient stream)', async () => {
