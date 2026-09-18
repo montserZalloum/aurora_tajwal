@@ -591,6 +591,16 @@ export { overtimeAuthorisationHooks } from './authorisation/authorisation-hooks.
 export type { OvertimeAuthorisationEvent } from './authorisation/authorisation-hooks.js'
 
 /**
+ * The device-alert hook point (P6-T08, spec §2.11, §7.7/0304's own comment "phase 6
+ * routes them into the notification centre"). `silence.job.ts` runs this inside its own
+ * transaction, once per `device_alert` row it actually raises; the workflow module
+ * registers the one consumer at boot — the allowed direction stays workflow →
+ * attendance, the same shape the write-hook/overtime registries above use.
+ */
+export { deviceAlertHooks } from './devices/device-alert-hooks.js'
+export type { DeviceAlertEvent } from './devices/device-alert-hooks.js'
+
+/**
  * Raising a review-queue item, and resolving the `queue_sla` behind it.
  *
  * EXPORTED BECAUSE A SECOND MODULE NOW DETECTS. `raiseQueueItems` was `cleaning/`'s private

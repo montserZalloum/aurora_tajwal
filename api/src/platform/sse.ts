@@ -1,5 +1,6 @@
-import { Controller, Sse } from '@nestjs/common'
-import { Observable, Subject, merge } from 'rxjs'
+import { Controller, Req, Sse } from '@nestjs/common'
+import { Observable, Subject, filter, merge } from 'rxjs'
+import type { HttpRequest } from './http/http-request.js'
 
 /**
  * `GET /api/events` (CONVENTIONS §4, spec §4): job progress (payroll runs,
@@ -9,11 +10,28 @@ import { Observable, Subject, merge } from 'rxjs'
  * can tell "connected, nothing to report yet" from "the connection died".
  *
  * ONE in-process bus, shared by every subscriber and every producer (P4-T10's
- * classification progress is the first). It is deliberately NOT a second event bus:
- * it is this transport's own fan-out, and a producer publishes through
- * `publishEvent`. A subscriber that goes away unsubscribes from the bus with the
- * heartbeat (rxjs `merge` tears both down), so the stream is bounded and leaks no
- * listener.
+ * classification progress is the first, P6-T08's notification router the
+ * second). It is deliberately NOT a second event bus: it is this transport's
+ * own fan-out, and a producer publishes through `publishEvent`. A subscriber
+ * that goes away unsubscribes from the bus with the heartbeat (rxjs `merge`
+ * tears both down), so the stream is bounded and leaks no listener.
+ *
+ * PER-RECIPIENT FILTERING (P6-T08, spec §2.11). An event carrying
+ * `recipient_user_id` (the notification router's own push) reaches ONLY the
+ * stream opened by that user; an event with none — phase 4's classification
+ * progress — reaches every connected stream, exactly as before. `stream()`
+ * reads the principal off the request the same place every other handler does
+ * (`requestScope(request).principal`, `session.guard.ts`) but does NOT call
+ * `requestScope` itself, because that throws when there is no `scopeContext`
+ * and the phase-4 gate specs (`gates/p4/api-run.spec.ts`, `gates/p4/rule-
+ * activation-whole-population-run.spec.ts`) call `controller.stream()`
+ * directly, with NO request at all, and must keep seeing every event
+ * unfiltered. M10 case 3 calls it the other way —
+ * `controller.stream({scopeContext: {principal: {userAccountId, realm}}})`,
+ * the exact shape `SessionGuard` puts on a real request — so `request` is
+ * optional and read defensively: present with a principal → filtered; absent,
+ * or present without one → unfiltered (today's behaviour, preserved for the
+ * phase-4 callers).
  */
 
 /** The one shared fan-out. Module-scoped: the controller and its producers share it. */
@@ -31,16 +49,29 @@ export function publishEvent(payload: Record<string, unknown>): void {
 @Controller('events')
 export class EventsController {
   @Sse()
-  stream(): Observable<MessageEvent> {
+  stream(@Req() request?: HttpRequest): Observable<MessageEvent> {
+    const principal = request?.scopeContext?.principal
     const heartbeat = new Observable<MessageEvent>((subscriber) => {
       const timer = setInterval(() => {
         subscriber.next({ data: { type: 'heartbeat', at: new Date().toISOString() } } as MessageEvent)
       }, 30_000)
       return () => clearInterval(timer)
     })
+    const bus = principal
+      ? EVENTS.asObservable().pipe(
+          filter((message) => {
+            const data = (message as { data?: unknown }).data
+            const recipient =
+              data && typeof data === 'object'
+                ? (data as { recipient_user_id?: unknown }).recipient_user_id
+                : undefined
+            return recipient === undefined || recipient === principal.userAccountId
+          }),
+        )
+      : EVENTS.asObservable()
     // `merge` subscribes to the bus for as long as the heartbeat is live and
     // unsubscribes from it on teardown — the bounded, cleaned-up contract the SSE
     // spec relies on.
-    return merge(heartbeat, EVENTS.asObservable())
+    return merge(heartbeat, bus)
   }
 }
