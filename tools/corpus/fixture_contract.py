@@ -20,7 +20,10 @@ The seven rules (spec §6.3, task P5-T04):
         never joins on a name at run time; the map is hand-reviewed once).
   (iv)  `dropped` entries carry {cell|row, reason, file_value}.
   (v)   `exceptions` entries carry {cell, person_key, column, kind, file_value,
-        rule_value, delta, source}.
+        rule_value, delta, source}; an optional `line_type` (from the 0504
+        payslip vocabulary) wins over the column map for the override applied
+        (PD-430 (3)); an optional `employees[].grid_source: "hand_cells"` marks a
+        shutdown hand row whose day cells are the attendance input (PD-430 (4)).
   (vi)  `expected` cells are keyed `{person_key}:{column_code}` with a value text;
         the column resolves through `profile.column_map`.
   (vii) `profile` carries the nine keys spec §6.5 lists.
@@ -33,7 +36,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 # --------------------------------------------------------------------------- money
@@ -110,6 +113,25 @@ def hours_to_seconds(hours: Any) -> tuple[int | None, str | None]:
     return (int(decimal * 3600), None)
 
 
+def difference_line_type(value: Any) -> str | None:
+    """A فروقات cell's line_type by SIGN (PD-430 (3)).
+
+    Positive → `difference_positive`, negative → `difference_negative`; a zero,
+    blank or non-numeric value returns None (a zero cell is never emitted).
+    """
+    if value is None:
+        return None
+    try:
+        decimal = Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        return None
+    if decimal > 0:
+        return "difference_positive"
+    if decimal < 0:
+        return "difference_negative"
+    return None
+
+
 # ------------------------------------------------------------------- dataclass
 
 @dataclass
@@ -150,6 +172,39 @@ PROFILE_KEYS = (
 
 EXCEPTION_KINDS = frozenset({"يدوية", "محذوفة", "خاصة", "manual_region"})
 EXCEPTION_SOURCES = frozenset({"report", "declared_region"})
+
+# PD-430 (3): an exception may name the payslip line type it is an override of.
+# The vocabulary is 0504's `payslip_line.line_type`; when present it wins over the
+# column map for the override the harness applies.
+PAYSLIP_LINE_TYPES = frozenset(
+    {
+        "basic",
+        "rest_entitlement",
+        "holiday_allowance",
+        "overtime",
+        "rest_day_work",
+        "holiday_work",
+        "allowance_general",
+        "allowance_personal",
+        "allowance_purpose",
+        "bonus",
+        "leave_pay",
+        "difference_positive",
+        "difference_negative",
+        "advance_repayment",
+        "penalty",
+        "ss_employee",
+        "ss_employer_display",
+        "income_tax",
+        "eos_accrual",
+        "settlement_component",
+        "transfer_in",
+        "transfer_out",
+    }
+)
+
+# PD-430 (4): a shutdown hand row's hand-typed DAY cells are the attendance input.
+GRID_SOURCES = frozenset({"hand_cells"})
 
 
 def _check_money(node: Any, path: str, errors: list[str]) -> None:
@@ -254,6 +309,19 @@ def validate(extract: UnitExtract) -> list[str]:
                 "name is a failure (INV-8; map it by hand, null for a ghost with a note)"
             )
 
+    # --- (iii-b) `employees[].grid_source` is a closed set (PD-430 (4))
+    employees = extract.inputs.get("employees")
+    if isinstance(employees, list):
+        for index, employee in enumerate(employees):
+            if not isinstance(employee, dict) or "grid_source" not in employee:
+                continue
+            grid_source = employee["grid_source"]
+            if grid_source not in GRID_SOURCES:
+                errors.append(
+                    f"inputs.employees[{index}].grid_source: {grid_source!r} is not one of "
+                    f"{sorted(GRID_SOURCES)} (PD-430 (4))"
+                )
+
     # --- (vi) expected cells: person:column, column in column_map
     cells = extract.expected.get("cells") if isinstance(extract.expected, dict) else None
     if not isinstance(cells, dict) or not cells:
@@ -300,6 +368,14 @@ def validate(extract: UnitExtract) -> list[str]:
             if source not in EXCEPTION_SOURCES:
                 errors.append(
                     f"{path}.source: {source!r} is not one of {sorted(EXCEPTION_SOURCES)}"
+                )
+            line_type = entry.get("line_type")
+            if line_type is not None and (
+                not isinstance(line_type, str) or line_type not in PAYSLIP_LINE_TYPES
+            ):
+                errors.append(
+                    f"{path}.line_type: {line_type!r} is not a payslip line type "
+                    "(PD-430 (3); 0504's vocabulary)"
                 )
             person_key = entry.get("person_key")
             if isinstance(person_key, str) and person_key not in person_map:

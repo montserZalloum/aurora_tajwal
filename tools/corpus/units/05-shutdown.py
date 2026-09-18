@@ -74,7 +74,10 @@ COLUMNS: dict[str, tuple[str | None, str]] = {
     "AR": ("advance_repayment", "money:advances_manual"),
     "AS": ("penalty", "money:deductions_manual"),
     "AT": (None, "money:deduction_total"),
-    "AU": (None, "money:net_payslip_total"),
+    # PD-441 (18 Sep 2026): the row's net IS the bank-net column the gate compares on
+    # every unit (`settlement.net_payable`, one settlement per cycle person); it had been
+    # left a non-line and 456 cycle nets were never diffed.
+    "AU": ("net_payable", "money:net_payslip_total"),
 }
 for _code in DAY_COLUMNS:
     COLUMNS[_code] = (None, "classification:cycle_day_hours")
@@ -103,6 +106,14 @@ TWIN_EFFECTIVE_FROM = {
     "فادي احمد نواش هنداوي": "2026-04-30",
     "فايز عبدالرحيم علي المرايات": None,
 }
+
+# PD-430 (4): the two hand-written rows with no DATA match. r14's name's tokens are
+# REORDERED in DATA (`analysis/verification-analysis.md:325`), so a token-set match
+# recovers its DATA grid; r457 is absent from DATA entirely and its SALARY day cells
+# are read directly as the attendance input (`grid_source: hand_cells`). No other row
+# is touched: a row whose day cells are formulas stays as today.
+TOKEN_MATCH_ROWS = {14}
+HAND_GRID_ROWS = {14, 457}
 
 CHANNEL_CODES = {
     "علاونة": "exchange_house",
@@ -183,6 +194,40 @@ def _data_layer(formula_ws: Any, dropped: list[dict[str, Any]]) -> dict[str, dic
     return table
 
 
+def _salary_hand_grid(
+    formula_ws: Any, row: int, dropped: list[dict[str, Any]]
+) -> dict[str, int]:
+    """A hand-written SALARY row's own day cells as the attendance input (PD-430 (4)).
+
+    The SAME rule as `_data_layer`: a formula cell is dropped with
+    `formula_in_input_region`; an empty/`PH` cell is skipped; a non-exact hours cell
+    is dropped with its reason. The hand-typed cells ARE the subject, never the outcome.
+    """
+    grid: dict[str, int] = {}
+    for day in range(1, DAYS + 1):
+        cell = formula_ws.cell(row=row, column=DAY0 + day - 1)
+        raw = cell.value
+        if raw is None or raw == "PH":
+            continue
+        if _is_formula(raw):
+            dropped.append(
+                {
+                    "cell": cell.coordinate,
+                    "reason": "formula_in_input_region",
+                    "file_value": as_text(raw),
+                }
+            )
+            continue
+        seconds, reason = hours_to_seconds(raw)
+        if reason is not None:
+            dropped.append(
+                {"cell": cell.coordinate, "reason": reason, "file_value": as_text(raw)}
+            )
+            continue
+        grid[str(day)] = grid.get(str(day), 0) + seconds
+    return grid
+
+
 def _employees(
     formula_ws: Any,
     value_ws: Any,
@@ -196,8 +241,45 @@ def _employees(
         if not isinstance(raw_name, str) or not raw_name.strip():
             continue
         name = _normalise(raw_name)
-        source = data_layer.get(name, {"hours_by_day": {}, "profession": None, "rate": None})
+        source = data_layer.get(name)
+        matched_data_name: str | None = None
+        if source is None and row in TOKEN_MATCH_ROWS:
+            # PD-430 (4): r14's name's tokens are reordered in DATA — a unique
+            # same-token-set DATA row is the same person; DATA is the input.
+            tokens = set(name.split())
+            candidates = [
+                data_name for data_name in data_layer if set(data_name.split()) == tokens
+            ]
+            if len(candidates) == 1:
+                matched_data_name = candidates[0]
+                source = data_layer[matched_data_name]
+                person_map[matched_data_name] = {
+                    "person_key": _person_key(row, name),
+                    "note": (
+                        f"r{row}: the DATA spelling of this person's name (tokens reordered) — "
+                        "the grid is read from DATA (analysis/verification-analysis.md:325)"
+                    ),
+                }
+        if source is None:
+            source = {"hours_by_day": {}, "profession": None, "rate": None}
         hours_by_day = dict(source["hours_by_day"])
+        grid_source: str | None = None
+        if row in HAND_GRID_ROWS and matched_data_name is None:
+            # PD-430 (4): no DATA row — the SALARY row's own hand-typed day cells ARE
+            # the attendance input (the ledger keeps them as the يدوية (a) evidence).
+            hours_by_day = _salary_hand_grid(formula_ws, row, dropped)
+            grid_source = "hand_cells"
+        if row in HAND_GRID_ROWS:
+            read_seconds = sum(hours_by_day.values())
+            an_seconds, _an_reason = hours_to_seconds(
+                value_ws.cell(row=row, column=S_AN).value
+            )
+            print(
+                f"  shutdown r{row} ({name}): hours_by_day = {read_seconds} s "
+                f"({read_seconds / 3600:g} h) vs file AN = "
+                f"{as_text(value_ws.cell(row=row, column=S_AN).value)} h "
+                f"({'MATCH' if an_seconds == read_seconds else 'MISMATCH'})"
+            )
 
         # RULE 1: the daily rate is a RAW cell when hand-written, else the RAW
         # `DATA` rate the XLOOKUP would have read — never the formula's cached value.
@@ -221,23 +303,25 @@ def _employees(
         else:
             person_map.setdefault(name, _person_key(row, name))
 
-        employees.append(
-            {
-                "person_key": name,
-                "source_row": row,
-                "attendance_type": "يوميات",
-                "pay_rate_kind": "daily",
-                "pay_rate": as_text(rate_value),
-                "pattern_code": None,
-                "hours_per_day": 12,
-                "rest_weekdays": [],
-                "worked_days": worked,
-                "hours_by_day": hours_by_day,
-                "public_holidays": [],
-                "profession": profession,
-                "channel": as_text(channel),
-            }
-        )
+        employee: dict[str, Any] = {
+            "person_key": name,
+            "source_row": row,
+            "attendance_type": "يوميات",
+            "pay_rate_kind": "daily",
+            "pay_rate": as_text(rate_value),
+            "pattern_code": None,
+            "hours_per_day": 12,
+            "rest_weekdays": [],
+            "worked_days": worked,
+            "hours_by_day": hours_by_day,
+            "public_holidays": [],
+            "profession": profession,
+            "channel": as_text(channel),
+        }
+        if grid_source is not None:
+            # PD-430 (4): the hand-typed DAY cells ARE the attendance input.
+            employee["grid_source"] = grid_source
+        employees.append(employee)
 
     _resolve_twins(person_map)
     return employees, person_map
@@ -394,6 +478,50 @@ def _advances(
                 unmatched_count += 1
                 unmatched_total += _num(amount)
     return matched, {"unmatched_count": unmatched_count, "unmatched_total": unmatched_total}
+
+
+def _undeducted_voucher_cells(
+    employees: list[dict[str, Any]], advances: list[dict[str, Any]], expected_cells: dict[str, str]
+) -> list[dict[str, Any]]:
+    """PD-443: AU/AR accepted entries for a worker with vouchers and a BLANK manual AR."""
+    from collections import defaultdict
+    from decimal import Decimal
+
+    vouchers: dict[str, Decimal] = defaultdict(Decimal)
+    for advance in advances:
+        vouchers[advance["person_key"]] += Decimal(advance["amount"])
+    out: list[dict[str, Any]] = []
+    for employee in employees:
+        name = employee["person_key"]
+        total = vouchers.get(name)
+        if not total:
+            continue
+        # `AR` is not an expected column here; `AT` (the row's deductions total) is. The
+        # file deducted LESS than the ledger's vouchers ⇒ at least one voucher went undeducted.
+        at = expected_cells.get(f"{name}:AT")
+        withheld = Decimal(at) if at not in (None, "") else Decimal(0)
+        if withheld >= total:
+            continue
+        reason = (
+            f"SALARY!AT withholds {withheld} for a worker whose voucher ledger (السلف المصدر) holds "
+            f"{total} JOD: the manual advance column left vouchers undeducted (تحقق برمجي «دورة "
+            "السلف» — AR carries no VLOOKUP/SUMIF, the file's Σ withheld 25,750 ≠ 19,280 "
+            "vouchered); the engine deducts the seeded vouchers (spec §2.9), so AU differs by "
+            "exactly the vouchers. File rule, not an engine defect."
+        )
+        value = expected_cells.get(f"{name}:AU")
+        if value is None:
+            continue
+        out.append(
+            {
+                "person_key": name,
+                "column": "AU",
+                "reason": reason,
+                "file_value": value,
+                "rule": "advance_repayment from the voucher ledger (spec §2.9)",
+            }
+        )
+    return out
 
 
 def _aggregate_manual_exceptions(formula_wb: Any) -> list[dict[str, Any]]:
@@ -566,6 +694,12 @@ def extract(workbook_path: Path) -> UnitExtract:
                     "reason": "advance column AR is manual (no formula); Σ withheld 25,750 vs 19,280 vouchered — the file's own «سلم لم توزع» 6,470 has no person rows (report §)",
                     "amount": "6470.00",
                 },
+                # PD-443 (18 Sep 2026): the per-person face of the same finding — a worker
+                # whose vouchers the ledger holds while the manual AR cell is BLANK: the file
+                # deducted nothing, the engine deducts the seeded vouchers (spec §2.9), and
+                # the row's net differs by exactly the vouchers. File rule (تحقق برمجي
+                # «دورة السلف»: «عمود السلف AR قيم يدوية بحتة»), not an engine defect.
+                *_undeducted_voucher_cells(employees, adv_matched, expected_cells),
                 {
                     "reason": "DATA!AZ (pasted price layer, 102,626.87) prices the same hours differently from the payroll formula AO (187,127.00); the payroll layer is authoritative for this fixture",
                     "amount": "84500.13",

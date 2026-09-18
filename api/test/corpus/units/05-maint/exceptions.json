@@ -2116,6 +2116,7 @@
       "delta": null,
       "file_value": "18.75",
       "kind": "manual_region",
+      "line_type": "difference_positive",
       "person_key": "خالد علي عوض الله عيد",
       "rule_value": null,
       "source": "declared_region"
@@ -2126,6 +2127,7 @@
       "delta": null,
       "file_value": "12.5",
       "kind": "manual_region",
+      "line_type": "difference_positive",
       "person_key": "كايد محمد عبدالله ابو ارقيبه",
       "rule_value": null,
       "source": "declared_region"
@@ -2136,6 +2138,7 @@
       "delta": null,
       "file_value": "33.85416666666663",
       "kind": "manual_region",
+      "line_type": "difference_positive",
       "person_key": "محمود اسحاق فرهود عيد",
       "rule_value": null,
       "source": "declared_region"

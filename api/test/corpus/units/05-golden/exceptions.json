@@ -226,6 +226,8 @@
       "delta": "274.78",
       "file_value": "274.78",
       "kind": "يدوية",
+      "line_type": "difference_positive",
+      "note": "requirements.md:614 §L6 fully manual payment row",
       "person_key": "حسن غريب المطري",
       "rule_value": "0.00",
       "source": "report"
@@ -666,6 +668,7 @@
       "delta": null,
       "file_value": "64.17",
       "kind": "manual_region",
+      "line_type": "difference_positive",
       "person_key": "محمود جاد اللة بخيت السوالقة",
       "rule_value": null,
       "source": "declared_region"
@@ -676,6 +679,7 @@
       "delta": null,
       "file_value": "5.19",
       "kind": "manual_region",
+      "line_type": "difference_positive",
       "person_key": "محمد رائد ناهض ياسين",
       "rule_value": null,
       "source": "declared_region"
@@ -686,6 +690,7 @@
       "delta": null,
       "file_value": "4.92",
       "kind": "manual_region",
+      "line_type": "difference_positive",
       "person_key": "طراد ياسين موفق عبد ياسين",
       "rule_value": null,
       "source": "declared_region"

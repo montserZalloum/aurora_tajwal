@@ -5,6 +5,27 @@
       "reason": "advance column AR is manual (no formula); Σ withheld 25,750 vs 19,280 vouchered — the file's own «سلم لم توزع» 6,470 has no person rows (report §)"
     },
     {
+      "column": "AU",
+      "file_value": "230",
+      "person_key": "حسن جندل حسين نعيمي",
+      "reason": "SALARY!AT withholds 50 for a worker whose voucher ledger (السلف المصدر) holds 150 JOD: the manual advance column left vouchers undeducted (تحقق برمجي «دورة السلف» — AR carries no VLOOKUP/SUMIF, the file's Σ withheld 25,750 ≠ 19,280 vouchered); the engine deducts the seeded vouchers (spec §2.9), so AU differs by exactly the vouchers. File rule, not an engine defect.",
+      "rule": "advance_repayment from the voucher ledger (spec §2.9)"
+    },
+    {
+      "column": "AU",
+      "file_value": "0",
+      "person_key": "عماد خالد مصطفى الضمور",
+      "reason": "SALARY!AT withholds 0 for a worker whose voucher ledger (السلف المصدر) holds 40 JOD: the manual advance column left vouchers undeducted (تحقق برمجي «دورة السلف» — AR carries no VLOOKUP/SUMIF, the file's Σ withheld 25,750 ≠ 19,280 vouchered); the engine deducts the seeded vouchers (spec §2.9), so AU differs by exactly the vouchers. File rule, not an engine defect.",
+      "rule": "advance_repayment from the voucher ledger (spec §2.9)"
+    },
+    {
+      "column": "AU",
+      "file_value": "80",
+      "person_key": "وسيم عصمت محمد الحمران",
+      "reason": "SALARY!AT withholds 0 for a worker whose voucher ledger (السلف المصدر) holds 60 JOD: the manual advance column left vouchers undeducted (تحقق برمجي «دورة السلف» — AR carries no VLOOKUP/SUMIF, the file's Σ withheld 25,750 ≠ 19,280 vouchered); the engine deducts the seeded vouchers (spec §2.9), so AU differs by exactly the vouchers. File rule, not an engine defect.",
+      "rule": "advance_repayment from the voucher ledger (spec §2.9)"
+    },
+    {
       "amount": "84500.13",
       "reason": "DATA!AZ (pasted price layer, 102,626.87) prices the same hours differently from the payroll formula AO (187,127.00); the payroll layer is authoritative for this fixture"
     },
@@ -46,7 +67,7 @@
     "AR": "advance_repayment",
     "AS": "penalty",
     "AT": null,
-    "AU": null,
+    "AU": "net_payable",
     "D": null,
     "E": null,
     "F": null,
@@ -134,6 +155,10 @@
     "ابراهيم نصرالدين مطاوع ايوب": "shutdown:11:ابراهيم نصرالدين مطاوع ايوب",
     "احمد ابراهيم سليم ابو شباب": "shutdown:12:احمد ابراهيم سليم ابو شباب",
     "احمد ابراهيم مصطفى ابراهيم": "shutdown:13:احمد ابراهيم مصطفى ابراهيم",
+    "احمد ابراهيم منصور العوضي": {
+      "note": "r14: the DATA spelling of this person's name (tokens reordered) — the grid is read from DATA (analysis/verification-analysis.md:325)",
+      "person_key": "shutdown:14:احمد منصور ابراهيم العوضي"
+    },
     "احمد حسن احمد ابو عمره": "shutdown:15:احمد حسن احمد ابو عمره",
     "احمد حسن احمد ابو عمره1": {
       "note": "twins row — split by a «1» suffix in the sheet; the memo date is carried here",

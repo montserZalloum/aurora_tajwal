@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { describe, expect, it } from 'vitest'
-import { DERIVE_FUNCTIONS, deriveRow7Coverage, loadUnit } from '../../corpus/harness.js'
+import { DERIVE_FUNCTIONS, deriveRow1Jpmc, deriveRow7Coverage, loadUnit } from '../../corpus/harness.js'
 
 /**
  * `gate.md` §2.3's `expected-deltas-derived.spec.ts`:
@@ -24,7 +24,9 @@ import { DERIVE_FUNCTIONS, deriveRow7Coverage, loadUnit } from '../../corpus/har
 const deltaSchema = z
   .object({
     row: z.int().min(1).max(10),
-    unit: z.string().min(1),
+    // PD-429: a row names either one `unit` or several (`units[]`), never both.
+    unit: z.string().min(1).optional(),
+    units: z.array(z.string().min(1)).optional(),
     measured_on: z.string().min(1),
     line_types: z.array(z.string().min(1)),
     expected: z
@@ -40,6 +42,9 @@ const deltaSchema = z
         message: 'a computed_from_fixture row must name its derive function',
       }),
     status: z.string().min(1),
+  })
+  .refine((row) => (row.unit !== undefined) !== (row.units !== undefined), {
+    message: 'a row names unit xor units',
   })
   .refine((row) => row.line_types.length > 0 || row.status === 'asserted_as_warnings', {
     message: 'a row with no line_types is only the warnings row',
@@ -68,6 +73,11 @@ describe('p5 gate · expected deltas are derived before asserted', () => {
   it('derives row 7 coverage from the shutdown fixture (RED: P5-T26 owes it)', () => {
     const coverage = deriveRow7Coverage(loadUnit('05/shutdown'))
     expect(coverage.amount, 'row 7 reports a count + amount, bucket (c) until confirmed').toBeDefined()
+  })
+
+  it('derives row 1 OT hours from jpmc\u2019s deleted-formula ledger (PRD \u00a78.2 row 1: 385.5 h)', () => {
+    const row1 = deriveRow1Jpmc(loadUnit('07/jpmc-shadeeh'))
+    expect(row1.hours, 'Σ the ledger\u2019s محذوفة AN rule_value over the seven monthly rows').toBe('385.5')
   })
 
   it('carries a non-null figure for every asserted row', () => {

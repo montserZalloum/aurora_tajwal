@@ -27,6 +27,7 @@ import hashlib
 import re
 from datetime import date
 from pathlib import Path
+from decimal import Decimal
 from typing import Any
 
 import openpyxl
@@ -72,6 +73,19 @@ LV_SUM, LV_BAL, LV_TAKEN = 35, 37, 38  # AI, AK, AL
 AD_JULY, AD_REMAIN = 26, 33            # Z, AG
 
 MANUAL_REGION_COLUMNS = ("BB", "BM")
+
+# PD-431: مجدي صبح's file defect — `COUNT()` counts his 31 typed zeros as attendance
+# days and deducts SS from a person with 0 hours. The spec (G4 / INV-7) says the system
+# must NOT reproduce the number, so the cells it produces are accepted differences —
+# never a (d) that would demand the defect be re-implemented.
+MAGDY_DEFECT_NAME = "مجدي محمد محمد السيد صبح"
+MAGDY_DEFECT_COLUMNS = ("BJ", "BN", "BO", "BQ")
+MAGDY_DEFECT_REASON = (
+    "SALARY!BJ = IF(COUNT(F:AI) ≥ 8, C × 7.5 %, 0): COUNT() counts the 31 typed zeros as "
+    "attendance days and deducts SS from a person with 0 hours; the engine's INV-7 counts "
+    "a typed zero-hour day only when classification says work (spec §2 G4, spec.md:539; "
+    "تحقق برمجي §1) — file defect, never reproduced"
+)
 
 EXPECTED_COLUMNS = (
     "AM", "AN", "AO", "AP", "AQ",
@@ -339,31 +353,69 @@ def _expected_cells(formula_ws: Any, value_ws: Any, employees: list[dict[str, An
 
 
 def _accepted_differences(
-    patterns: list[dict[str, Any]], employees: list[dict[str, Any]], expected_cells: dict[str, str]
+    patterns: list[dict[str, Any]],
+    employees: list[dict[str, Any]],
+    expected_cells: dict[str, str],
+    leave_ledgers: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    """Ruling 1 (T27-C4): the file's BASIC is capped at the pattern's المطلوب.
+    """PD-431's accepted cells, and the Annual sheet's two file rules (تحقق برمجي §4).
 
-    `SALARY!AM = الدوام!BP = Σ MIN(actual, pattern_day)` — the six-hour Sunday transition
-    days of A1/A3/A4/B1/B3/B4/F are capped at 6 h. The engine's phase-4 classified basic
-    prices the uniform declared shift cover (12 h) on those days, so it prices the
-    overage as basic; `AN` and `AV = AM × C ÷ المطلوب` follow. File rule, not an engine
-    defect (spec §2.2 `basic := MIN(actual, roster)`; report §[2]).
+    Until 18 Sep 2026 this also emitted AM/AN/AV entries for the transition-day patterns
+    («the engine's phase-4 classified basic uses the uniform declared shift cover (12 h)»,
+    T27-C4 / PD-417). That was the HARNESS's ordering — it classified before aligning the
+    seeded pattern to the fixture's 6 h Sunday days — not a file rule: spec §2.2
+    `basic := MIN(actual, roster)` is exactly the file's `Σ MIN(actual, pattern_day)`, and
+    once the harness classifies after the alignment the cells match. The entries are gone
+    so the (c) bucket carries no reason a reviewer would now refuse.
     """
-    transition = {
-        pattern["pattern_code"]
-        for pattern in patterns
-        if len({seconds for seconds in pattern["hours_by_day"].values() if seconds > 0}) > 1
-    }
     out: list[dict[str, Any]] = []
-    for employee in employees:
-        if employee["pattern_code"] not in transition:
+    # تحقق برمجي §4 («المصدر غير متناظر»): `SALARY!BG = Annual!AL = IF(AJ − AI ≥ 0, AI, AJ)` —
+    # the paid ANNUAL hours are the typed hours CAPPED at the sheet's balance, and the typed
+    # cells are hours, not roster days (12 h typed on a 6 h transition Sunday; a 2 h partial
+    # day). Spec §2.7 grants leave in whole roster days priced at the day's roster hours
+    # (`leave-day-value-is-roster-hours`), and the fixture carries no opening balance (the
+    # balance is a migrated opening figure, left-questions §الأرصدة الافتتاحية), so the engine
+    # prices the ledger's contiguous days at their roster hours and grants them in full.
+    # Both are FILE RULES the analysis names — accepted with the formula (PD-417); the
+    # opening-balance subject is carried forward as a fixture task, not absorbed.
+    pattern_hours = {p["pattern_code"]: p["hours_by_day"] for p in patterns}
+    for ledger in leave_ledgers:
+        if ledger.get("leave_type") != "annual":
             continue
-        name = employee["person_key"]
-        for column, file_rule, spec_rule in (
-            ("AM", "AM = Σ MIN(actual, pattern_day) ≤ المطلوب", "spec §2.2 basic := MIN(actual, roster)"),
-            ("AN", "AN = actual − Σ MIN(actual, pattern_day)", "spec §2.4 overtime := the excess over the pattern day"),
-            ("AV", "AV = AM × (C ÷ المطلوب)", "engine prices the classified basic on the uniform declared shift cover"),
-        ):
+        name = ledger["person_key"]
+        employee = next((e for e in employees if e["person_key"] == name), None)
+        grid = ledger.get("hours_by_day") or {}
+        if employee is None or not grid:
+            continue
+        typed = sum(grid.values()) / 3600
+        days = sorted(int(d) for d in grid)
+        # The contiguous run the placement uses, priced at the pattern's roster hours.
+        run: list[int] = []
+        for day in days:
+            if run and day != run[-1] + 1:
+                break
+            run.append(day)
+        pattern = pattern_hours.get(employee.get("pattern_code") or "", {})
+        roster = sum((pattern.get(str(d), 0) or 0) for d in run) / 3600
+        bg = expected_cells.get(f"{name}:BG")
+        if bg is None:
+            continue
+        file_hours = Decimal(bg)
+        capped = file_hours != Decimal(str(typed))
+        partial = len(run) != len(days) or roster != typed
+        if not capped and not partial:
+            continue
+        cause = []
+        if capped:
+            cause.append(
+                f"Annual!AL caps the paid hours at the sheet's balance (typed {typed:g} h, paid {bg})"
+            )
+        if partial:
+            cause.append(
+                f"the typed cells are hours, not roster days (ledger days {days}: {typed:g} h typed, "
+                f"{roster:g} h of roster on the contiguous run {run})"
+            )
+        for column in ("BG", "BH"):
             value = expected_cells.get(f"{name}:{column}")
             if value is None:
                 continue
@@ -372,16 +424,30 @@ def _accepted_differences(
                     "person_key": name,
                     "column": column,
                     "reason": (
-                        f"SALARY!{column}: the file's {file_rule} — the pattern carries 6 h "
-                        "Sunday transition days, capped at the pattern's المطلوب. The "
-                        f"engine's phase-4 classified basic uses the uniform declared shift "
-                        f"cover (12 h), which differs. File rule, not an engine defect "
-                        f"({spec_rule}; verification-scripts/07/phosphate §[2])."
+                        f"SALARY!{column}: annual leave — " + "; ".join(cause) + ". Spec §2.7 grants "
+                        "leave in whole roster days priced at the day's roster hours and the fixture "
+                        "carries no opening balance (a migrated figure); the engine grants the "
+                        "ledger's contiguous days in full. File rule (تحقق برمجي §4), not an engine "
+                        "defect; the opening-balance subject is a carried-forward fixture task."
                     ),
                     "file_value": value,
-                    "rule": spec_rule,
+                    "rule": "leave_policy: whole roster days; balance = migrated opening figure (spec §2.7)",
                 }
             )
+    # PD-431: the file DEFECT's cells for مجدي صبح — whichever of them the file states.
+    for column in MAGDY_DEFECT_COLUMNS:
+        value = expected_cells.get(f"{MAGDY_DEFECT_NAME}:{column}")
+        if value is None:
+            continue
+        out.append(
+            {
+                "person_key": MAGDY_DEFECT_NAME,
+                "column": column,
+                "reason": MAGDY_DEFECT_REASON,
+                "file_value": value,
+                "rule": "G4 / INV-7",
+            }
+        )
     return out
 
 
@@ -717,7 +783,8 @@ def extract(workbook_path: Path) -> UnitExtract:
             formula_ws, value_ws, formula_wb[FRIDAY], value_wb[FRIDAY], employees
         )
         exceptions.sort(key=lambda entry: (entry["source"], entry["cell"]))
-        accepted = _accepted_differences(patterns, employees, expected)
+        leave_ledgers = _leave_ledgers(formula_wb, employees, dropped)
+        accepted = _accepted_differences(patterns, employees, expected, leave_ledgers)
         dropped.extend(_dropped_blocks(formula_wb, formula_ws, value_ws))
 
         profile: dict[str, Any] = {
@@ -737,7 +804,7 @@ def extract(workbook_path: Path) -> UnitExtract:
             inputs={
                 "roster_patterns": patterns,
                 "employees": employees,
-                "leave_ledgers": _leave_ledgers(formula_wb, employees, dropped),
+                "leave_ledgers": leave_ledgers,
                 "advances": _advances(formula_wb, employees, dropped),
                 "ss_pots": _ss_pots(employees),
                 "channels": _channels(value_ws, employees),

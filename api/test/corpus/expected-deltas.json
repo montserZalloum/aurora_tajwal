@@ -123,15 +123,15 @@
   },
   {
     "row": 10,
-    "unit": "05/gas",
+    "units": ["05/gas", "07/phosphate"],
     "measured_on": "OT / PH / rest-day lines, every shifts row",
     "line_types": ["overtime", "holiday_work", "rest_day_work"],
     "expected": {
       "kind": "computed_from_fixture",
-      "derive": "deriveRow10Gas",
+      "derive": "deriveRow10PremiumDenominator",
       "amount": null,
-      "per_row_formula": "premium_hours × salary × (1/المطلوب − 1/248) per employee (GAS1 156 h, GAS2 144 h)",
-      "note": "differs by design (INV-16 forbids the observed inversion)"
+      "per_row_formula": "premium JOD × (248 ÷ المطلوب − 1) per employee per column (AW/AX/AY)",
+      "note": "05/gas GAS1 156 / GAS2 144; 07/phosphate ÷248 on July, 13 shifts persons; every shifts premium cell differs by design (INV-16 forbids the observed inversion)"
     },
     "status": "computed_from_fixture"
   }

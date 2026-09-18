@@ -3,6 +3,7 @@ import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   Dec,
+  PAYSLIP_LINE_TYPES,
   SCOPE_LEVELS,
   type AttendanceType,
   type DisbursementChannel,
@@ -11,6 +12,7 @@ import {
   type RuleKind,
 } from '@tajwal/contracts'
 import { createPayrollOverrideService, createPayrollRunService } from '../../src/money/payroll/index.js'
+import { createClassificationRunner } from '../../src/operations/classification/index.js'
 import { createSettlementService } from '../../src/money/disbursement/index.js'
 import { DEDUCTION_LINE_TYPES } from '../../src/money/payroll/slip-totals.js'
 import { payModelTemplateId, templateId } from '../../db/seed/templates.js'
@@ -35,6 +37,8 @@ import {
 import { ownerPool } from '../setup.js'
 import { legalCoverHoursFor } from './cover-hours.js'
 import { columnLineTypes, columnMeasure, corpusProfileFor, leaveColumnKindOf } from './profiles.js'
+
+type DecValue = InstanceType<typeof Dec>
 
 /**
  * `api/test/corpus/harness.ts` — spec §6.2's load → seed → configure → overrides →
@@ -114,6 +118,12 @@ export type CorpusException = {
   rule_value: string | null
   delta: string | null
   source: 'report' | 'declared_region'
+  /**
+   * PD-430 ruling 3: the extractor knows the sign of a فروقات cell (or the catalogue type
+   * of a hand-typed GROSS). When present it wins over `column_map` for the override's line
+   * type, so a cell on a `{line_type: null}` column can be reproduced.
+   */
+  line_type?: string
 }
 
 export type CorpusExceptions = { exceptions: CorpusException[] }
@@ -362,6 +372,16 @@ export function validateUnit(unit: CorpusUnit): void {
           errors.push(`${path}.${nullable}: must be text (or null)`)
         }
       }
+      // PD-430 ruling 3: the extractor may name the override's line type explicitly.
+      if (
+        record.line_type !== undefined &&
+        record.line_type !== null &&
+        !(PAYSLIP_LINE_TYPES as readonly string[]).includes(String(record.line_type))
+      ) {
+        errors.push(
+          `${path}.line_type: ${JSON.stringify(record.line_type)} is not a documented payslip line type`,
+        )
+      }
     })
   }
 
@@ -534,6 +554,16 @@ function pad2(value: number): string {
   return String(value).padStart(2, '0')
 }
 
+/**
+ * PD-436 / PD-39: the calendar day AFTER an ISO date. `effective_to` is the first day NOT
+ * live, so a cycle half's inclusive last day becomes `to + 1`. Dates are UTC, never local.
+ */
+function nextCalendarDay(iso: string): string {
+  const date = new Date(`${iso}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + 1)
+  return date.toISOString().slice(0, 10)
+}
+
 function isPositiveMoney(value: string): boolean {
   const dec = new Dec(value)
   return !dec.isNegative() && !dec.isZero()
@@ -599,17 +629,19 @@ function leavePlacement(
   const firstEmpty = workDays.find((day) => !(day in grid) && (patternHours[String(day)] ?? 0) > 0)
   if (firstEmpty === undefined || coverHours <= 0) return null
   // The engine's leave calculator counts the ROSTER seconds of every pattern work day in
-  // the request range — the cover's hours, not the pattern's nominal day — so the ledger
-  // is consumed at `coverHours` per eligible day.
+  // the request range. Since PD-432 the seeded pattern carries the fixture's own per-day
+  // hours (a 6 h transition day stays 6 h), so the ledger is consumed at the PATTERN's
+  // hours per eligible day — `coverHours` only where the pattern names no length.
   let remaining = hours
   let last = firstEmpty
   let placed = 0
   let days = 0
   for (const day of workDays) {
     if (day < firstEmpty) continue
-    if ((patternHours[String(day)] ?? 0) <= 0) continue
-    remaining -= coverHours
-    placed += coverHours
+    const dayHours = (patternHours[String(day)] ?? 0) / 3600
+    if (dayHours <= 0) continue
+    remaining -= dayHours
+    placed += dayHours
     last = day
     days += 1
     if (remaining <= 1e-9) break
@@ -617,11 +649,23 @@ function leavePlacement(
   return { from: `${period}-${pad2(firstEmpty)}`, to: `${period}-${pad2(last)}`, days, placedHours: placed }
 }
 
-/** Distinct positive hours a pattern's grid carries; > 1 means it has short transition days. */
-function hasTransitionDays(pattern: CorpusRosterPattern): boolean {
-  const distinct = new Set<number>()
-  for (const seconds of Object.values(pattern.hours_by_day)) if (seconds > 0) distinct.add(seconds)
-  return distinct.size > 1
+/**
+ * PD-432: whether the pattern's Σ `hours_by_day` (its work days) differs from the
+ * seeded cover's Σ — `coverHours` charged uniformly across the same work days by
+ * `seedRosterCoverFixture`. A superset of the old "has transition days" check
+ * (distinct positive values > 1): it also catches a UNIFORM pattern whose per-day
+ * hours are not a legal 8/12/16 cover length (tadamon's 10 h days snapped up to a
+ * 12 h cover — BB's المطلوب would read 21 × 12 = 252 h against the file's 210 h).
+ */
+function patternHoursDifferFromCover(pattern: CorpusRosterPattern, coverHours: number): boolean {
+  let patternSeconds = 0
+  let workDays = 0
+  for (const seconds of Object.values(pattern.hours_by_day)) {
+    if (seconds <= 0) continue
+    patternSeconds += seconds
+    workDays += 1
+  }
+  return workDays > 0 && patternSeconds !== coverHours * 3600 * workDays
 }
 
 /**
@@ -631,8 +675,11 @@ function hasTransitionDays(pattern: CorpusRosterPattern): boolean {
  * salary ÷ المطلوب` on the pattern's own grid — 6 h transition days included — so pattern
  * `B1` is 204 h, not 19 days × 12 = 228, and `F` is 228, not 240. The harness re-points
  * each seeded `pattern_day` at the fixture's per-day hours (the pattern's ONE true shape)
- * when the grid is non-uniform, so the projection the run reads IS the file's المطلوب.
- * A uniform grid is left alone (identical either way, and every other unit's is uniform).
+ * whenever its Σ differs from the seeded cover's Σ (PD-432: not just non-uniform
+ * transition-day grids — a UNIFORM grid whose day length is not a legal cover, e.g.
+ * tadamon's 10 h day snapped to a 12 h cover, needs the same correction), so the
+ * projection the run reads IS the file's المطلوب. A grid that already matches the cover
+ * is left alone (a no-op either way).
  */
 async function alignPatternDayHours(contractId: string, pattern: CorpusRosterPattern): Promise<void> {
   const { rows } = await ownerPool().query<{ roster_pattern_id: string }>(
@@ -731,14 +778,16 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
   for (const employee of unit.inputs.employees) {
     try {
       const pot = potByPerson.get(employee.person_key)
+      // PD-408 ruling 5: a no-pattern unit's cover is its own grid's modal day (AMCO's
+      // 8 h); a patterned unit keeps its declared per-day length. PD-432 reuses this
+      // value below to decide whether the seeded pattern needs `alignPatternDayHours`.
+      const coverHours = legalCoverHoursFor(employee.hours_by_day, employee.hours_per_day)
       const seedBase = {
         attendanceType: employee.attendance_type as AttendanceType,
         payRateKind: (employee.pay_rate_kind ?? 'monthly') as PayRateKind,
         payRate: employee.pay_rate ?? '0.0000',
         nameAr: employee.person_key,
-        // PD-408 ruling 5: a no-pattern unit's cover is its own grid's modal day (AMCO's
-        // 8 h); a patterned unit keeps its declared per-day length.
-        hoursPerDay: legalCoverHoursFor(employee.hours_by_day, employee.hours_per_day),
+        hoursPerDay: coverHours,
         // The grid decides what is worked; the pattern only supplies the REST days and PH
         // block (PD-401 item 3). `workedDays: []` stops the fixture inventing records on
         // the pattern's own work days.
@@ -791,15 +840,22 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
         }
         const contracts: string[] = []
         let personId: string | undefined
+        // PD-430 ruling 4: a person with an EMPTY grid (`hours_by_day: {}`) is still seeded
+        // once per half with an empty `secondsByDay`, so the run persists the zero slip and
+        // a hand-typed cell can attach a line to it (05/shutdown r14/r457).
+        const hasAnyGrid = Object.keys(employee.hours_by_day ?? {}).length > 0
         for (const half of cycleInput!.halves ?? []) {
-          const grid = byHalf.get(half.year_month)
+          const grid = byHalf.get(half.year_month) ?? (hasAnyGrid ? undefined : {})
           if (grid === undefined) continue
           const month = await seedOne({
             ...seedBase,
             period: half.year_month,
             secondsByDay: grid,
             contractFrom: half.from,
-            contractTo: half.to,
+            // PD-436 / PD-39: `effective_to` is the first day the contract is NOT live, so
+            // the half's contract is clipped at the day AFTER its inclusive last day — the
+            // run's `[from, to)` walk otherwise falls off the roster on the boundary day.
+            contractTo: nextCalendarDay(half.to),
             ...(personId === undefined ? {} : { personId }),
             ...(org ? { org } : {}),
           })
@@ -842,6 +898,15 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
       // the employee (`rest_weekdays`); a patterned unit keeps the pattern's `rest_days`
       // (the cover's rest weekdays stay empty so the grid alone decides presence).
       const restWeekdays = pattern ? [] : (employee.rest_weekdays ?? [])
+      // PD-432: point the seeded pattern at the fixture's own per-day grid whenever its Σ
+      // differs from the seeded cover's Σ, so المطلوب = Σ pattern hours — Phosphate's
+      // transition days (B1 204, not 228) and tadamon's uniform-but-non-legal day length
+      // (BB 210, not 21 × 12 = 252) alike. The fixture classifies INSIDE `seedOne`, so the
+      // alignment must come first: classify after it (18 Sep 2026 — the phosphate
+      // transition days read basic 12 / OT 0 against a 6 h pattern day because the runner
+      // had seen the 12 h cover; PD-417's «file rule» (c) on AM/AN/AV was this ordering,
+      // not the file — spec §2.2 `basic := MIN(actual, roster)` is what the file does).
+      const needsAlignment = pattern !== undefined && patternHoursDifferFromCover(pattern, coverHours)
       const month = await seedOne({
         ...seedBase,
         restWeekdays,
@@ -850,11 +915,14 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
         ...(restDates.length > 0 ? { restDates } : {}),
         ...(holidayDates.size > 0 ? { publicHolidays: [...holidayDates] } : {}),
         ...(org ? { org } : {}),
+        ...(needsAlignment ? { classify: false } : {}),
       })
-      // PD-416 ruling 3: point the seeded pattern at the fixture's own per-day grid when
-      // it has short transition days, so المطلوب = Σ pattern hours (Phosphate B1 204, not 228).
-      if (pattern && hasTransitionDays(pattern)) {
+      if (needsAlignment && pattern) {
         await alignPatternDayHours(month.contract.id, pattern)
+        await createClassificationRunner().run(
+          { scope: 'person', ref: month.person.id, period },
+          HARNESS_CTX,
+        )
       }
       months[employee.person_key] = month
     } catch (error) {
@@ -1161,6 +1229,8 @@ export type CorpusRunLine = {
   measure: 'money' | 'hours'
   /** PD-403 ruling 4: the person had no slip, so the diff routes the row to bucket (d) first. */
   no_slip?: boolean
+  /** PD-440: the person's slip halted (`payslip.halt_reason`) — a `net_payable` row then has no payable figure. */
+  halt_reason?: string
   /**
    * PD-414 ruling 3: an EXPECTED file value for a row the workbook has no cell for (the
    * off-sheet SS manual list). When set the diff uses it instead of `expected.cells`.
@@ -1193,6 +1263,9 @@ export type CorpusRun = {
   failure?: string
 }
 
+/** `leaveColumnKindOf`'s kind to `seedLeaveTypesFixture`'s `leave_type.code` (PD-433). */
+const LEAVE_KIND_TO_CODE: Record<'sick' | 'annual', string> = { sick: 'SICK', annual: 'ANNUAL' }
+
 /**
  * PD-401 item 4: for EVERY `expected.cells` key `{person}:{COLUMN}`, the system value is
  * Σ `payslip_line.exact_amount` over the person's slips for the run whose `line_type` is
@@ -1208,18 +1281,22 @@ export async function collectRunLines(
   runId: string,
 ): Promise<{ lines: CorpusRunLine[]; notes: string[] }> {
   const [{ rows: sums }, { rows: slips }, { rows: nets }, { rows: slipTotals }, { rows: lineCounts }] = await Promise.all([
-    ownerPool().query<{ person_id: string; line_type: string; total: string; seconds: string }>(
-      `SELECT p.person_id, l.line_type,
+    ownerPool().query<{ person_id: string; line_type: string; leave_code: string | null; total: string; seconds: string }>(
+      // PD-433: a `leave_pay` row's leave_type_id joins to its leave_type.code (SICK /
+      // ANNUAL / …), grouped in ADDITION to (person, line_type) so a person carrying BOTH
+      // types in one month keeps two Σ, not one folded row (0519).
+      `SELECT p.person_id, l.line_type, lt.code AS leave_code,
               COALESCE(SUM(l.exact_amount), 0)::text AS total,
               COALESCE(SUM(l.quantity_seconds), 0)::text AS seconds
          FROM payslip_line l
          JOIN payslip p ON p.id = l.payslip_id
+         LEFT JOIN leave_type lt ON lt.id = l.leave_type_id
         WHERE p.payroll_run_id = $1
-        GROUP BY p.person_id, l.line_type`,
+        GROUP BY p.person_id, l.line_type, lt.code`,
       [runId],
     ),
-    ownerPool().query<{ person_id: string }>(
-      'SELECT DISTINCT person_id FROM payslip WHERE payroll_run_id = $1',
+    ownerPool().query<{ person_id: string; halt_reason: string | null }>(
+      'SELECT DISTINCT person_id, halt_reason FROM payslip WHERE payroll_run_id = $1',
       [runId],
     ),
     context.cycleId
@@ -1256,11 +1333,36 @@ export async function collectRunLines(
   ])
   const sumByKey = new Map<string, string>()
   const secondsByKey = new Map<string, string>()
+  // PD-433: a `leave_pay` row's Σ is split further by leave_type code — kept in its own
+  // maps, keyed `person|CODE`, so it never collides with `sumByKey`/`secondsByKey`'s
+  // `person|line_type` key (a person with two leave types would otherwise overwrite one
+  // Σ with the other under the single `leave_pay` key).
+  const leaveSumByCode = new Map<string, string>()
+  const leaveSecondsByCode = new Map<string, string>()
   for (const row of sums) {
+    if (row.line_type === 'leave_pay' && row.leave_code) {
+      leaveSumByCode.set(`${row.person_id}|${row.leave_code}`, row.total)
+      leaveSecondsByCode.set(`${row.person_id}|${row.leave_code}`, row.seconds)
+      continue
+    }
     sumByKey.set(`${row.person_id}|${row.line_type}`, row.total)
     secondsByKey.set(`${row.person_id}|${row.line_type}`, row.seconds)
   }
   const withSlip = new Set(slips.map((row) => row.person_id))
+  // PD-440: a person any of whose slips halted `negative_net` carries the reason on the
+  // `net_payable` row — the settlement has no payable figure to compare.
+  // The run's own halt is on `payslip.halt_reason`; a net that turns negative only after
+  // the ledger's overrides (an SS or advance the file skipped) is INV-12's `NegativeNet` in
+  // `settle()`: the settlement stays `assembled` with no `net_payable` and the slips' Σ net
+  // is below zero — the same person condition, detected on the settlement.
+  const haltByPerson = new Map<string, string>()
+  for (const row of slips) if (row.halt_reason === 'negative_net') haltByPerson.set(row.person_id, row.halt_reason)
+  for (const row of slipTotals) {
+    const settled = nets.find((candidate) => candidate.person_id === row.person_id)
+    if (settled && settled.net_payable === null && new Dec(row.net).isNegative()) {
+      haltByPerson.set(row.person_id, 'negative_net')
+    }
+  }
   const netByPerson = new Map(nets.map((row) => [row.person_id, row.net_payable]))
   const slipTotalsByPerson = new Map(slipTotals.map((row) => [row.person_id, row]))
   const lineCountByPerson = new Map(lineCounts.map((row) => [row.person_id, Number(row.line_count)]))
@@ -1268,21 +1370,34 @@ export async function collectRunLines(
   const lines: CorpusRunLine[] = []
   const notes: string[] = []
   const notedNoSlip = new Set<string>()
-  // PD-408 ruling 2 / PD-416 ruling 2: the file's four leave columns split SICK from
-  // ANNUAL, per unit window. The engine's `leave_pay` line_type does NOT carry the type,
-  // so a column whose type THIS PERSON seeded NO ledger for must read 0 (the file's own
-  // zero), never the other type's line. Per PERSON, not per unit: Golden seeds annual for
-  // صابرين and sick for محمد, and a unit-wide set would pair each with the other's line.
-  // (A person with BOTH types seeded cannot be split — PD-412's recorded limitation.)
-  const seededLeaveTypes = new Set(
-    (context.leaveLedgers as Array<Record<string, unknown>>)
-      .filter((ledger) => Number(ledger['hours'] ?? 0) > 0)
-      .map((ledger) => `${String(ledger['person_key'] ?? '')}|${String(ledger['leave_type'] ?? '').toLowerCase()}`),
-  )
+  // PD-433 supersedes PD-408 ruling 2 / PD-416 ruling 2: the file's four leave columns
+  // split SICK from ANNUAL, per unit window, and the engine's `leave_pay` lines now carry
+  // `leave_type_id` (0519) — so the Σ per column is read straight off `leaveSumByCode` /
+  // `leaveSecondsByCode` below, keyed by the request's own leave_type code, instead of
+  // inferring «which type this person seeded a ledger for» from the corpus fixture input.
+  // A person with BOTH types in one month (golden يوسف زعل حسين أبو نوير) is no longer an
+  // unsplittable case (PD-412's limitation, closed by PD-433 / P5-FIX-21).
+  // PD-430 ruling 2: columns sharing ONE money line type (`BL`/`BM` → advance_repayment,
+  // golden `BK`/`BL`) are diffed as ONE Σ row per person (`BL+BM`) — file = Σ the siblings'
+  // expected cells, system = Σ lines of the type. Leave columns keep their own type split;
+  // `COLUMN_LINES` is a different mechanism.
+  const mergedGroupByColumn = new Map<string, { lineType: string; columns: string[] }>()
+  {
+    const seenTypes = new Set<string>()
+    for (const mapped of Object.values(unit.profile.column_map)) {
+      if (typeof mapped !== 'string' || seenTypes.has(mapped)) continue
+      seenTypes.add(mapped)
+      const group = sharedMoneyColumns(unit, mapped)
+      if (group.length > 1) {
+        for (const column of group) mergedGroupByColumn.set(column, { lineType: mapped, columns: group })
+      }
+    }
+  }
   for (const key of Object.keys(unit.expected.cells)) {
     const split = key.lastIndexOf(':')
     const personKey = key.slice(0, split)
     const column = key.slice(split + 1)
+    if (mergedGroupByColumn.has(column)) continue
     const mapped = unit.profile.column_map[column]
     const lineType = typeof mapped === 'string' ? mapped : null
     // PD-408 ruling 3: `COLUMN_LINES` is consulted BEFORE the unit's `column_map` — a
@@ -1307,10 +1422,6 @@ export async function collectRunLines(
       continue
     }
     const leaveKind = leaveColumnKindOf(unit.ref, column)
-    if (lineType === 'leave_pay' && leaveKind !== null && !seededLeaveTypes.has(`${personKey}|${leaveKind}`)) {
-      lines.push({ person_key: personKey, column_code: column, exact_amount: '0', measure })
-      continue
-    }
     let amount: string
     if (columnLines !== undefined) {
       let total = new Dec(0)
@@ -1323,6 +1434,15 @@ export async function collectRunLines(
       amount = total.toString()
     } else if (lineType === 'net_payable') {
       amount = netByPerson.get(month.person.id) ?? '0'
+    } else if (lineType === 'leave_pay' && leaveKind !== null) {
+      // PD-433: Σ over this person's leave_pay lines whose leave_type resolves to THIS
+      // column's kind (SICK/ANNUAL) — a type the person carries no line of reads 0, the
+      // file's own zero, with no need to consult the corpus fixture's ledger input.
+      const leaveKey = `${month.person.id}|${LEAVE_KIND_TO_CODE[leaveKind]}`
+      amount =
+        measure === 'hours'
+          ? new Dec(leaveSecondsByCode.get(leaveKey) ?? '0').div(3600).toString()
+          : leaveSumByCode.get(leaveKey) ?? '0'
     } else if (lineType === 'gross' || lineType === 'net') {
       const totals = slipTotalsByPerson.get(month.person.id)
       amount = (lineType === 'gross' ? totals?.gross : totals?.net) ?? '0'
@@ -1332,12 +1452,53 @@ export async function collectRunLines(
     } else {
       amount = sumByKey.get(`${month.person.id}|${lineType}`) ?? '0'
     }
+    const haltReason = lineType === 'net_payable' ? haltByPerson.get(month.person.id) : undefined
     lines.push({
       person_key: personKey,
       column_code: column,
       exact_amount: amount,
       measure,
       line_count: lineCountByPerson.get(month.person.id),
+      ...(haltReason === undefined ? {} : { halt_reason: haltReason }),
+    })
+  }
+  // PD-430 ruling 2: emit the merged Σ row once per person for each shared money line type.
+  const mergedEmitted = new Set<string>()
+  for (const key of Object.keys(unit.expected.cells)) {
+    const split = key.lastIndexOf(':')
+    const personKey = key.slice(0, split)
+    const column = key.slice(split + 1)
+    const group = mergedGroupByColumn.get(column)
+    if (!group) continue
+    const groupKey = `${personKey}|${group.lineType}`
+    if (mergedEmitted.has(groupKey)) continue
+    mergedEmitted.add(groupKey)
+    const columnCode = group.columns.join('+')
+    const fileTotal = group.columns.reduce((total, code) => {
+      const text = unit.expected.cells[`${personKey}:${code}`]
+      return text === undefined || text === '' ? total : total.add(text)
+    }, new Dec(0))
+    const month = context.months[personKey]
+    if (!month) {
+      lines.push({ person_key: personKey, column_code: columnCode, exact_amount: '0', measure: 'money', no_slip: true, line_type: group.lineType, expected: fileTotal.toString() })
+      notes.push(`no slip · ${personKey}: person not seeded (${columnCode})`)
+      continue
+    }
+    if (!withSlip.has(month.person.id)) {
+      lines.push({ person_key: personKey, column_code: columnCode, exact_amount: '0', measure: 'money', no_slip: true, line_type: group.lineType, expected: fileTotal.toString() })
+      if (!notedNoSlip.has(personKey)) {
+        notedNoSlip.add(personKey)
+        notes.push(`no slip · ${personKey}: the run produced no payslip`)
+      }
+      continue
+    }
+    lines.push({
+      person_key: personKey,
+      column_code: columnCode,
+      exact_amount: sumByKey.get(`${month.person.id}|${group.lineType}`) ?? '0',
+      measure: 'money',
+      line_type: group.lineType,
+      expected: fileTotal.toString(),
     })
   }
   // PD-414 ruling 3: a unit whose workbook settled SS off-sheet has no `BK` expected cell,
@@ -1360,6 +1521,28 @@ export async function collectRunLines(
         matched_row: 3,
       })
     }
+  }
+  // PD-435: a person whose SS formula the workbook DELETED (`محذوفة` on `BK`) has no `BK`
+  // expected cell, so the engine's `ss_employee` line is never diffed and the net it moves
+  // reads (d). The harness synthesises the row (file `0`, system the engine's own line);
+  // `bucketFor` then sees the محذوفة entry and buckets it (c) «deleted formula».
+  const deletedSsPersons = new Set(
+    unit.exceptions.exceptions.filter((entry) => entry.kind === 'محذوفة' && entry.column === 'BK').map((entry) => entry.person_key),
+  )
+  for (const personKey of deletedSsPersons) {
+    if (`${personKey}:BK` in unit.expected.cells) continue
+    const month = context.months[personKey]
+    if (month === undefined || !withSlip.has(month.person.id)) continue
+    const amount = sumByKey.get(`${month.person.id}|ss_employee`) ?? '0'
+    if (new Dec(amount).isZero()) continue
+    lines.push({
+      person_key: personKey,
+      column_code: 'BK',
+      exact_amount: amount,
+      measure: 'money',
+      expected: '0',
+      line_type: 'ss_employee',
+    })
   }
   // spec §2.10 (spec.md:543): «the 2026 corpus carries no tax line, so the parallel run
   // asserts the ABSENCE of a tax line where the profile marks the population exempt
@@ -1481,13 +1664,28 @@ export async function loadExceptions(
     // A `Friday!…` cell is one of the six weekly component slots, not the salary column's
     // whole value; it is a declared input the engine cannot be handed as a line override.
     const isComponentSlot = exception.cell.startsWith('Friday!')
+    // PD-435: a `محذوفة` cell is a DELETED formula, not a hand-typed decision (BR-16 covers
+    // typed cells): the produced line stands and the diff buckets the cell (b) when a row's
+    // figure matches, else (c) «deleted formula». Never propose/approve/apply.
+    if (exception.kind === 'محذوفة') {
+      loaded.push({
+        exception,
+        outcome: 'accepted',
+        overrideId: null,
+        message: 'deleted formula — the produced line stands (PD-435)',
+      })
+      continue
+    }
     if (exception.file_value === null || exception.file_value === undefined) {
       loaded.push({ exception, outcome: 'unmatched', overrideId: null, message: 'no file value to apply' })
       continue
     }
     const mapped = unit.profile.column_map[exception.column]
-    const lineType = typeof mapped === 'string' ? mapped : null
-    if (lineType === null || SLIP_TOTAL_LINE_TYPES.has(lineType)) {
+    const mappedType = typeof mapped === 'string' ? mapped : null
+    // PD-430 ruling 3: an exception's explicit `line_type` wins over `column_map`, so a
+    // فروقات cell on a `{line_type: null}` column (or a hand-typed GROSS) is reproducible.
+    const lineType = exception.line_type ?? mappedType
+    if (lineType === null || lineType === undefined || SLIP_TOTAL_LINE_TYPES.has(lineType)) {
       loaded.push({
         exception,
         outcome: 'accepted',
@@ -1497,10 +1695,20 @@ export async function loadExceptions(
       continue
     }
     const month = context.months[exception.person_key]
+    const declared = exception.source === 'declared_region' || exception.kind === 'خاصة'
+    // PD-430 ruling 1: a report `يدوية` cell with a NON-ZERO file value is reproducible even
+    // with no produced line; `محذوفة` (a deleted formula) and zero values stay unmatched.
+    const handTyped =
+      exception.kind === 'يدوية' &&
+      exception.file_value !== null &&
+      !new Dec(exception.file_value).isZero()
+    // PD-430 ruling 2: a declared/يدوية cell on a SHARED money line type is reproduced as a
+    // `payslip_line_new` (the sibling columns are diffed as one Σ row). When the run ALREADY
+    // produced the shared line, a new line would double it — the cell stays accepted, as
+    // PD-414 ruling 1 had it.
+    const sharedType = !lineTypeIsUnique(unit, lineType)
     const line = month ? await findLine(run.runId, month.person.id, lineType) : null
-    const sharedLineType =
-      exception.source === 'declared_region' && !lineTypeIsUnique(unit, lineType)
-    if (sharedLineType) {
+    if (sharedType && line !== null) {
       loaded.push({
         exception,
         outcome: 'accepted',
@@ -1511,6 +1719,41 @@ export async function loadExceptions(
     }
     try {
       if (line !== null) {
+        // 18 Sep 2026 (shutdown AR15): the run may carry SEVERAL lines of the type (two
+        // seeded advances, 20 + 50) and the ledger cell is the column's TOTAL (70). A cell
+        // the run already reproduced by rule is not overridden at all; a cell that differs
+        // is applied to the FIRST line so that the column's Σ equals the file (the other
+        // lines stay what the rule made them). Money lines only — an hour-class line keeps
+        // the single-line path below.
+        if (line.hourClass === null && columnMeasure(unit.ref, exception.column) !== 'hours') {
+          const siblings = await sumLinesOfType(run.runId, month!.person.id, lineType)
+          const target = new Dec(exception.file_value)
+          if (siblings.total.sub(target).abs().lte(Dec.max('1', target.abs()).mul('1e-9'))) {
+            loaded.push({
+              exception,
+              outcome: 'accepted',
+              overrideId: null,
+              message: `column ${exception.column}: the run's ${lineType} lines already sum to the file's ${exception.file_value} — nothing to override`,
+            })
+            continue
+          }
+          if (siblings.count > 1) {
+            const others = siblings.total.sub(new Dec(line.exactAmount))
+            const proposed = await service.propose(
+              {
+                subject: { payslip_line: line.id },
+                applied_value: target.sub(others).toString(),
+                reason_code_id: reasonCodeId,
+                note: `corpus exception ${exception.cell} (${exception.kind}) — the column's total over ${siblings.count} ${lineType} lines`,
+              },
+              proposer,
+            )
+            await service.approve(proposed.id, approver)
+            await service.apply(proposed.id, approver)
+            loaded.push({ exception, outcome: 'applied', overrideId: proposed.id })
+            continue
+          }
+        }
         if (isComponentSlot && line.hourClass !== null) {
           loaded.push({
             exception,
@@ -1550,21 +1793,23 @@ export async function loadExceptions(
         loaded.push({ exception, outcome: 'applied', overrideId: proposed.id })
         continue
       }
-      // No line produced. A DECLARED money cell becomes a NEW line of its mapped type; an
-      // hour cell has no line-level subject the service can invent (its value is hours),
-      // and a report-table `محذوفة`/`يدوية` cell is not invented (the file deleted a
-      // formula there; a synthesized line would price money the file shows as absent —
-      // measured: it adds a (d) row on cementra-main, 129 → 130).
+      // No line produced. A DECLARED or hand-typed money cell becomes a NEW line of its
+      // mapped (or explicit) type; an hour cell has no line-level subject the service can
+      // invent (its value is hours); a report-table `محذوفة` cell is never invented.
       const measure = columnMeasure(unit.ref, exception.column)
       const payslipId = month ? await findPayslipId(run.runId, month.person.id) : null
-      const declared = exception.source === 'declared_region' || exception.kind === 'خاصة'
-      if (declared && measure === 'money' && payslipId !== null) {
+      if ((declared || handTyped) && measure === 'money' && payslipId !== null) {
+        // PD-430 ruling 3: a NEGATIVE فروقات cell is a deduction stored positive.
+        let appliedValue = exception.file_value
+        if (lineType === 'difference_negative' && new Dec(appliedValue).isNegative()) {
+          appliedValue = new Dec(appliedValue).abs().toString()
+        }
         const proposed = await service.propose(
           {
             subject: {
               payslip_line_new: { payslip_id: payslipId, line_type: lineType },
             },
-            applied_value: exception.file_value,
+            applied_value: appliedValue,
             reason_code_id: reasonCodeId,
             note: `corpus exception ${exception.cell} (${exception.kind}) — new ${lineType} line`,
           },
@@ -1577,7 +1822,7 @@ export async function loadExceptions(
       }
       loaded.push({
         exception,
-        outcome: declared ? 'accepted' : 'unmatched',
+        outcome: declared || handTyped ? 'accepted' : 'unmatched',
         overrideId: null,
         message: `no ${lineType} line for ${exception.person_key} (${measure} cell) — not overridden`,
       })
@@ -1656,6 +1901,18 @@ type OverrideLine = {
 }
 
 /** The person's first line of a line_type in the run (deterministic; a cycle has two halves). */
+/** The Σ and count of a person's money lines of one type in the run (several advances → several lines). */
+async function sumLinesOfType(runId: string, personId: string, lineType: string): Promise<{ total: DecValue; count: number }> {
+  const { rows } = await ownerPool().query<{ total: string; count: string }>(
+    `SELECT COALESCE(SUM(l.exact_amount), 0)::text AS total, COUNT(l.id)::text AS count
+       FROM payslip_line l
+       JOIN payslip p ON p.id = l.payslip_id
+      WHERE p.payroll_run_id = $1 AND p.person_id = $2 AND l.line_type = $3`,
+    [runId, personId, lineType],
+  )
+  return { total: new Dec(rows[0]?.total ?? '0'), count: Number(rows[0]?.count ?? 0) }
+}
+
 async function findLine(runId: string, personId: string, lineType: string): Promise<OverrideLine | null> {
   const { rows } = await ownerPool().query<{
     id: string
@@ -1725,17 +1982,34 @@ async function findPayslipId(runId: string, personId: string): Promise<string | 
 }
 
 /**
- * PD-414 ruling 1: a declared manual cell can only be a line-level override when its
- * column is the ONLY column mapped to that line type. `BL`/`BM` both map to
- * `advance_repayment` and `BF`/`BG`/`BH`/`BI` all to `leave_pay` — a declared cell there
- * names only its own column's share, so writing it onto the one line corrupts the others.
+ * PD-430 ruling 2: the columns of a line type that are diffed as ONE money Σ row —
+ * several money columns mapping to the same type (`BL`/`BM` → advance_repayment; golden
+ * `BK`/`BL`). Leave columns are excluded (their own type split, PD-412/PD-433) and a
+ * `COLUMN_LINES` column is a different mechanism (PD-408 ruling 3).
+ */
+function sharedMoneyColumns(unit: CorpusUnit, lineType: string): string[] {
+  // Only `advance_repayment` (BL/BM, golden BK/BL) is a genuine split of ONE line into
+  // sibling columns. `allowance_general`'s BA/BD are the SAME cell mirrored, so a Σ would
+  // double it; every other shared type is an hours/money pair (AM/AV) or a `COLUMN_LINES`
+  // aggregate — not this mechanism.
+  if (lineType !== 'advance_repayment') return []
+  const columns: string[] = []
+  for (const [code, mapped] of Object.entries(unit.profile.column_map)) {
+    if (typeof mapped !== 'string' || mapped !== lineType) continue
+    if (columnLineTypes(unit.ref, code) !== undefined) continue
+    if (columnMeasure(unit.ref, code) !== 'money') continue
+    columns.push(code)
+  }
+  return columns.toSorted()
+}
+
+/**
+ * PD-414 ruling 1 / PD-430 ruling 2: a manual cell can only be a line-level override when
+ * its column is the ONLY money column mapped to that line type; on a shared type the cell
+ * is a `payslip_line_new` and the columns are diffed as one Σ row.
  */
 function lineTypeIsUnique(unit: CorpusUnit, lineType: string): boolean {
-  let count = 0
-  for (const mapped of Object.values(unit.profile.column_map)) {
-    if (typeof mapped === 'string' && mapped === lineType) count += 1
-  }
-  return count <= 1
+  return sharedMoneyColumns(unit, lineType).length <= 1
 }
 
 /* ────────────────────────────────────────────────────────────── the diff */
@@ -1752,6 +2026,15 @@ export type CellDifference = {
   delta: string
   bucket: DiffBucket
   matched_row?: number
+  /**
+   * PD-427: a row that CLAIMED the difference (by unit + line_type) but whose per-person
+   * figure did not match — the report prints `claimed row N, derived F, observed Δ`.
+   */
+  claimed_row?: number
+  /** PD-427: the figure the claimed row derived from the fixture (null when none exists). */
+  derived_figure?: string | null
+  /** PD-440: the person's slip halted with this reason; a `net_payable` row is then (c) when its components are explained. */
+  halt_reason?: string
   /** PD-408 ruling 1: the column codes whose bucketed deltas explain this total row. */
   explained_by?: string[]
   /** PD-408 ruling 1: the unexplained residual beside the explained part. */
@@ -1772,7 +2055,10 @@ export type DiffResult = { unit: string; run_id: string; differences: CellDiffer
 
 export type ExpectedDelta = {
   row: number
-  unit: string
+  /** The single unit a row measures (kept on all rows but row 10). */
+  unit?: string
+  /** PD-429: a row measured on several units (`row 10` on every ÷248 shifts unit). */
+  units?: string[]
   measured_on: string
   line_types: string[]
   expected: {
@@ -1786,44 +2072,161 @@ export type ExpectedDelta = {
   status: string
 }
 
+/** PD-429: a row applies to a unit through `unit` or `units[]`. */
+function rowAppliesToUnit(row: ExpectedDelta, ref: string): boolean {
+  return row.unit === ref || (row.units?.includes(ref) ?? false)
+}
+
 const EXPECTED_DELTAS = JSON.parse(
   readFileSync(fileURLToPath(new URL('./expected-deltas.json', import.meta.url)), 'utf8'),
 ) as ExpectedDelta[]
 
+/** PD-427: the columns of a merged Σ row (`BL+BM`) or the single column itself. */
+function siblingColumns(columnCode: string): string[] {
+  return columnCode.includes('+') ? columnCode.split('+') : [columnCode]
+}
+
+/** PD-430 ruling 2: an exception on any sibling makes a merged Σ row (a). */
+function exceptionFor(unit: CorpusUnit, personKey: string, columnCode: string): CorpusException | undefined {
+  const columns = siblingColumns(columnCode)
+  return unit.exceptions.exceptions.find(
+    (entry) => entry.person_key === personKey && columns.includes(entry.column),
+  )
+}
+
+/** PD-435: the (c) reason for a deleted-formula cell. */
+function deletedFormulaReason(entry: CorpusException): string {
+  return `deleted formula: SALARY!${entry.cell} reads 0, the ledger's rule value is ${entry.rule_value ?? '—'} (${entry.source} §…)`
+}
+
+/** PD-431: the accepted_differences entry naming a `{person, column}`, if any. */
+function acceptedDifferenceFor(unit: CorpusUnit, personKey: string, columnCode: string) {
+  const columns = siblingColumns(columnCode)
+  return unit.profile.accepted_differences.find(
+    (entry) => isRecord(entry) && entry.person_key === personKey && columns.includes(String(entry.column)),
+  )
+}
+
+/**
+ * PD-427: the derivation's per-person (and per-column) figure for a row. A merged Σ row
+ * sums its siblings' figures; a person-wide entry (no column) is the fallback.
+ */
+function figureForRow(unit: CorpusUnit, row: number, personKey: string, columnCode: string): string | null {
+  const index = derivations.derivedFigures(unit)
+  if (columnCode.includes('+')) {
+    let sum = new Dec(0)
+    for (const column of siblingColumns(columnCode)) {
+      const figure = index.get(`${row}|${personKey}|${column}`)
+      if (figure === undefined) return null
+      sum = sum.add(figure)
+    }
+    return sum.toString()
+  }
+  const direct = index.get(`${row}|${personKey}|${columnCode}`)
+  if (direct !== undefined) return direct
+  return index.get(`${row}|${personKey}|`) ?? null
+}
+
+/** PD-427/PD-416: the cell's INV-6 budget — 0.01 on `net_payable`, `0.0001 × line_count` on `gross`/`net`, 1e-9 relative on a line. */
+function withinBudget(observed: DecValue, figure: string, lineType: string, lineCount: number | undefined): boolean {
+  const target = new Dec(figure)
+  const gap = observed.sub(target).abs()
+  if (lineType === 'net_payable') return gap.lte('0.01')
+  if (lineType === 'gross' || lineType === 'net') {
+    return gap.lte(new Dec('0.0001').mul(lineCount ?? 1))
+  }
+  return gap.lte(Dec.max('1', observed.abs(), target.abs()).mul('1e-9'))
+}
+
 /**
  * Every difference lands in exactly one bucket (spec §6.4): (a) an exception the system
- * reproduced as a flagged override; (b) one of the ten expected deltas; (c) a documented
- * accepted difference; (d) a defect.
+ * reproduced as a flagged override; (b) one of the ten expected deltas VERIFIED to the
+ * figure (PD-427); (c) a documented accepted difference; (d) a defect.
+ *
+ * PD-427: a row that merely CLAIMS a difference by unit + line_type is not (b) — its
+ * per-person (per-column) figure derived from the fixture must equal the observed delta
+ * within the cell's INV-6 budget. A failed claim is (d) carrying the claimed row, the
+ * derived figure and the observed delta.
  */
+type BucketResult = {
+  bucket: DiffBucket
+  matched_row?: number
+  claimed_row?: number
+  derived_figure?: string | null
+  reason?: string
+}
+
 function bucketFor(
   unit: CorpusUnit,
   personKey: string,
   columnCode: string,
   lineType: string,
-): { bucket: DiffBucket; matched_row?: number } {
-  const exception = unit.exceptions.exceptions.find(
-    (entry) => entry.person_key === personKey && entry.column === columnCode,
-  )
-  if (exception) return { bucket: 'a' }
+  delta: DecValue,
+  lineCount: number | undefined,
+  matchedRow?: number,
+): BucketResult {
+  // PD-435: a `محذوفة` cell is never (a) — the deleted formula is not a hand-typed decision
+  // (BR-16 covers typed cells). PD-430 ruling 2: any OTHER ledger entry on the cell is (a).
+  const entry = exceptionFor(unit, personKey, columnCode)
+  if (entry && entry.kind !== 'محذوفة') return { bucket: 'a' }
 
-  const delta = EXPECTED_DELTAS.find(
-    (row) => row.unit === unit.ref && row.line_types.some((type) => type === lineType),
-  )
-  if (delta) return { bucket: 'b', matched_row: delta.row }
-
-  // PD-408 ruling 6: a formula-amount advance's BL/BM cells are expected deltas (the
-  // amount is not an input, PD-402) — they bucket (b) against the derivation's row 11.
-  if (derivations.formulaAdvanceCells(unit).has(`${personKey}:${columnCode}`)) {
-    return { bucket: 'b', matched_row: 11 }
+  // PD-435: order is (b) first, then a `محذوفة` cell's own reason, then
+  // `accepted_differences`, then (d) — applied at EVERY point this function is about to
+  // give up on a cell (a claimed row with no matching figure, a synthetic row's own
+  // named derivation, the row-11 advance check, or no candidate row at all). Golden's
+  // three يوميات rest-day rows (PD-438) are exactly this: row 2 claims the cell (its
+  // line_type is `rest_day_work`) but derives no figure for a daily-wage person, and the
+  // extractor's own `accepted_differences` entry must still be reached, not shadowed by
+  // the claim's fallthrough to (d).
+  const unresolved = (claimedRow?: number, derivedFigure?: string | null): BucketResult => {
+    if (entry) return { bucket: 'c', reason: deletedFormulaReason(entry) }
+    if (acceptedDifferenceFor(unit, personKey, columnCode)) return { bucket: 'c' }
+    return { bucket: 'd', claimed_row: claimedRow, derived_figure: derivedFigure }
   }
 
-  const accepted = unit.profile.accepted_differences.some((entry) => {
-    if (!isRecord(entry)) return false
-    return entry.person_key === personKey && entry.column === columnCode
-  })
-  if (accepted) return { bucket: 'c' }
+  // PD-414 ruling 3: a synthetic row names its derivation row directly; still verified.
+  if (matchedRow !== undefined) {
+    const figure = figureForRow(unit, matchedRow, personKey, columnCode)
+    if (figure !== null && withinBudget(delta, figure, lineType, lineCount)) {
+      return { bucket: 'b', matched_row: matchedRow, derived_figure: figure }
+    }
+    return unresolved(matchedRow, figure)
+  }
 
-  return { bucket: 'd' }
+  // PD-427: candidate rows by unit + line_type; the first whose figure matches wins.
+  const claims = EXPECTED_DELTAS.filter(
+    (row) => rowAppliesToUnit(row, unit.ref) && row.line_types.some((type) => type === lineType),
+  )
+  if (claims.length > 0) {
+    // Row 7 (the shutdown SS coverage nobody ever computed) is bucket (c) «until the owner
+    // confirms» — never (b) and never (d); the report carries the row's own note.
+    const unconfirmed = claims.find((row) => row.row === 7)
+    if (unconfirmed) return { bucket: 'c', claimed_row: 7, reason: unconfirmed.expected.note }
+    let claimedRow = claims[0]!.row
+    let claimedFigure: string | null = null
+    for (const row of claims) {
+      const figure = figureForRow(unit, row.row, personKey, columnCode)
+      if (claimedFigure === null) {
+        claimedRow = row.row
+        claimedFigure = figure
+      }
+      if (figure !== null && withinBudget(delta, figure, lineType, lineCount)) {
+        return { bucket: 'b', matched_row: row.row, derived_figure: figure }
+      }
+    }
+    return unresolved(claimedRow, claimedFigure)
+  }
+
+  // PD-408 ruling 6 / PD-427: a formula-advance cell (row 11) is verified at `0 − file`.
+  const advanceFigure = figureForRow(unit, 11, personKey, columnCode)
+  if (advanceFigure !== null) {
+    if (withinBudget(delta, advanceFigure, lineType, lineCount)) {
+      return { bucket: 'b', matched_row: 11, derived_figure: advanceFigure }
+    }
+    return unresolved(11, advanceFigure)
+  }
+
+  return unresolved()
 }
 
 /**
@@ -1862,30 +2265,41 @@ export function diffUnit(unit: CorpusUnit, run: CorpusRun): DiffResult {
     const threshold = Dec.max('1', system.abs(), file.abs()).mul('1e-9')
     if (delta.abs().lte(threshold)) continue
     const lineType = line.line_type ?? lineTypeOfColumn(unit, line.column_code)
-    // PD-403 ruling 4: a person with no slip is a defect BEFORE the expected-delta
-    // matching — a missing slip must never be absorbed into bucket (b). PD-414 ruling 3:
-    // a synthetic row is bucketed (b) against its named derivation row directly.
-    const { bucket, matched_row } = line.no_slip
-      ? { bucket: 'd' as const, matched_row: undefined }
-      : line.matched_row !== undefined
-        ? { bucket: 'b' as const, matched_row: line.matched_row }
-        : line.accepted_reason !== undefined
-          ? { bucket: 'c' as const, matched_row: undefined }
-          : bucketFor(unit, line.person_key, line.column_code, lineType)
+    // PD-431: a person the run gave no slip is (d) UNLESS an accepted entry names the
+    // cell — then (c) with its reason. Never (b). PD-403 ruling 4 still wins otherwise.
+    const acceptedEntry = acceptedDifferenceFor(unit, line.person_key, line.column_code)
+    const matched: {
+      bucket: DiffBucket
+      matched_row?: number
+      claimed_row?: number
+      derived_figure?: string | null
+      reason?: string
+    } = line.accepted_reason !== undefined
+      ? { bucket: 'c', reason: line.accepted_reason }
+      : line.no_slip
+        ? acceptedEntry
+          ? { bucket: 'c', reason: isRecord(acceptedEntry) ? String(acceptedEntry.reason ?? '') : undefined }
+          : { bucket: 'd' }
+        : bucketFor(unit, line.person_key, line.column_code, lineType, delta, line.line_count, line.matched_row)
+    const { bucket, matched_row, claimed_row, derived_figure, reason } = matched
     // PD-416 ruling 1: a money delta below the cell's own stated scale is (c) display
     // precision, applied AFTER the (a)/(b) matching (never stealing an expected delta).
-    // INV-6 cuts the line at 4 dp; the 2-dp settlement `net_payable` is the one exception.
+    // INV-6 cuts the line at 4 dp; the 2-dp settlement `net_payable` is handled after the
+    // totals are attributed (PD-434 needs the person's gross/net buckets first).
     let precisionScale: string | undefined
-    if (bucket === 'd' && !line.no_slip && line.matched_row === undefined && line.measure === 'money') {
+    if (
+      bucket === 'd' &&
+      !line.no_slip &&
+      line.matched_row === undefined &&
+      line.measure === 'money' &&
+      lineType !== 'net_payable'
+    ) {
       // A `gross`/`net` total is a Σ of lines each cut at INV-6's 4 dp, so its budget is
-      // the per-line `0.0001 × line_count`; a single line is one 4-dp cut; the settlement's
-      // `net_payable` is 2 dp by construction.
+      // the per-line `0.0001 × line_count`; a single line is one 4-dp cut.
       const scale =
-        lineType === 'net_payable'
-          ? new Dec('0.01')
-          : (lineType === 'gross' || lineType === 'net') && line.line_count !== undefined
-            ? new Dec('0.0001').mul(line.line_count)
-            : new Dec('0.0001')
+        (lineType === 'gross' || lineType === 'net') && line.line_count !== undefined
+          ? new Dec('0.0001').mul(line.line_count)
+          : new Dec('0.0001')
       if (delta.abs().lt(scale)) {
         precisionScale = scale.toString()
         differences.push({
@@ -1913,14 +2327,66 @@ export function diffUnit(unit: CorpusUnit, run: CorpusRun): DiffResult {
       delta: delta.toString(),
       bucket,
       ...(matched_row === undefined ? {} : { matched_row }),
+      ...(claimed_row === undefined ? {} : { claimed_row }),
+      ...(derived_figure === undefined ? {} : { derived_figure }),
       ...(line.line_count === undefined ? {} : { line_count: line.line_count }),
-      ...(line.accepted_reason === undefined ? {} : { reason: line.accepted_reason }),
+      ...(reason === undefined ? {} : { reason }),
+      ...(line.halt_reason === undefined ? {} : { halt_reason: line.halt_reason }),
     })
   }
   // PD-408 ruling 1: attribute a `gross`/`net`/`net_payable` total to the SAME person's
   // already-bucketed component rows whose signed Σ equals its delta.
   attributeTotals(differences)
+  // PD-434: a one-cent `net_payable` residual is display precision when the person's
+  // `gross`/`net` rows carry no (d).
+  applyNetPayablePrecision(differences)
+  applyNegativeNetHalt(differences)
   return { unit: unit.ref, run_id: run.runId, differences }
+}
+
+/**
+ * PD-440: a person the run halted `negative_net` has NO payable figure — the system
+ * refuses to pay (INV-12 / BR-9d) where the file paid a net that only existed because its
+ * deductions were dead. The `net_payable` row is (c) «negative net halt» PROVIDED every
+ * other difference of the person is already bucketed (a)/(b)/(c); an unexplained component
+ * keeps the row (d).
+ */
+function applyNegativeNetHalt(differences: CellDifference[]): void {
+  for (const difference of differences) {
+    if (difference.bucket !== 'd' || difference.line_type !== 'net_payable') continue
+    if (difference.halt_reason !== 'negative_net') continue
+    const unexplained = differences.some(
+      (other) =>
+        other.person_key === difference.person_key && other !== difference && other.bucket === 'd',
+    )
+    if (unexplained) continue
+    difference.bucket = 'c'
+    difference.reason =
+      `negative net: the file paid ${difference.file} where the system's net is negative once the ` +
+      'deductions the file skipped are posted — the person halts into review_queue(negative_net) ' +
+      '(INV-12 / BR-9d) and the settlement carries no net_payable (PD-440)'
+  }
+}
+
+/**
+ * PD-434: `|Δ| ≤ 0.01` on `net_payable` is display precision (the 4-dp line cuts move the
+ * exact net across the 2-dp boundary) ONLY when none of the person's `gross`/`net`
+ * differences is (d). A cent the line budgets do not explain stays (d).
+ */
+function applyNetPayablePrecision(differences: CellDifference[]): void {
+  for (const difference of differences) {
+    if (difference.bucket !== 'd' || difference.line_type !== 'net_payable') continue
+    if (new Dec(difference.delta).abs().gt('0.01')) continue
+    const grossNetDefect = differences.some(
+      (other) =>
+        other.person_key === difference.person_key &&
+        (other.line_type === 'gross' || other.line_type === 'net') &&
+        other.bucket === 'd',
+    )
+    if (grossNetDefect) continue
+    difference.bucket = 'c'
+    difference.precision_scale = '0.01'
+  }
 }
 
 /** The slip/settlement totals PD-408 ruling 1 attributes; never components themselves. */
@@ -2008,8 +2474,12 @@ export function reportUnit(unit: CorpusUnit, diff: DiffResult, extras: ReportExt
   lines.push('')
   lines.push('## Bucket counts')
   lines.push('')
+  const verifiedFigures = diff.differences.filter(
+    (difference) => difference.bucket === 'b' && difference.derived_figure !== undefined,
+  ).length
   lines.push(`- (a) documented overrides: ${counts.a}`)
   lines.push(`- (b) expected deltas: ${counts.b}`)
+  lines.push(`- (b) verified against ${verifiedFigures} derived figures`)
   lines.push(`- (c) accepted differences: ${counts.c}`)
   lines.push(`- (d) defects: ${counts.d}`)
   lines.push('')
@@ -2020,8 +2490,12 @@ export function reportUnit(unit: CorpusUnit, diff: DiffResult, extras: ReportExt
     lines.push('none — bucket (d) is empty')
   } else {
     for (const defect of defects) {
+      const claimed =
+        defect.claimed_row === undefined
+          ? ''
+          : ` — claimed row ${defect.claimed_row}, derived ${defect.derived_figure ?? '—'}, observed ${defect.delta}`
       lines.push(
-        `- ${defect.person_key} ${defect.column_code} (${defect.line_type}, ${defect.measure}): file ${defect.file}, system ${defect.system}, delta ${defect.delta}`,
+        `- ${defect.person_key} ${defect.column_code} (${defect.line_type}, ${defect.measure}): file ${defect.file}, system ${defect.system}, delta ${defect.delta}${claimed}`,
       )
     }
     if (unit.ref === '05/shutdown') {
@@ -2049,7 +2523,9 @@ export function reportUnit(unit: CorpusUnit, diff: DiffResult, extras: ReportExt
           `- ${item.person_key} ${item.column_code} → ${item.delta} (explained by ${item.explained_by.join(', ')}; residual ${item.residual ?? '0'})`,
         )
       } else {
-        lines.push(`- row ${item.matched_row}: ${item.person_key} ${item.column_code} → ${item.delta}`)
+        lines.push(
+          `- row ${item.matched_row} · derived ${item.derived_figure ?? '—'} · observed ${item.delta}: ${item.person_key} ${item.column_code}`,
+        )
       }
     }
   lines.push('')
@@ -2134,6 +2610,11 @@ export type DerivedDelta = {
   note: string
 }
 
+/** Row 1 — JPMC July: the deleted OT link on 7 monthly rows (PD-435). */
+export function deriveRow1Jpmc(unit: CorpusUnit): derivations.DerivedRow {
+  return derivations.deriveRow1Jpmc(unit)
+}
+
 /** Row 2 — Golden May: Friday 29 inside Eid paid twice. RED at P5-T26. */
 export function deriveRow2Golden(_unit: CorpusUnit): DerivedDelta {
   return derivations.deriveRow2Golden(_unit)
@@ -2154,9 +2635,9 @@ export function deriveRow7Coverage(_unit: CorpusUnit): DerivedDelta {
   return derivations.deriveRow7Coverage(_unit)
 }
 
-/** Row 10 — GAS premium denominator (INV-16). RED at P5-T26. */
-export function deriveRow10Gas(_unit: CorpusUnit): DerivedDelta {
-  return derivations.deriveRow10Gas(_unit)
+/** Row 10 — the ÷248 premium denominator on every shifts unit (PD-429; INV-16). */
+export function deriveRow10PremiumDenominator(_unit: CorpusUnit): DerivedDelta {
+  return derivations.deriveRow10PremiumDenominator(_unit)
 }
 
 /** Row 11 — Tadamon's formula-amount advances (PD-408 ruling 6; PD-402). */
@@ -2171,11 +2652,12 @@ export function deriveRow3ManualSs(unit: CorpusUnit): derivations.DerivedRow {
 
 /** The name → derive-function table `expected-deltas-derived.spec.ts` checks. */
 export const DERIVE_FUNCTIONS = {
+  deriveRow1Jpmc,
   deriveRow2Golden,
   deriveRow3ManualSs,
   deriveRow5Tadamon,
   deriveRow6Phosphate,
   deriveRow7Coverage,
-  deriveRow10Gas,
+  deriveRow10PremiumDenominator,
   deriveRow11TadamonAdvances,
 } as const

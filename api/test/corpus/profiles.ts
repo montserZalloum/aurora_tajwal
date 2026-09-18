@@ -204,6 +204,10 @@ const RAW_PROFILES: Record<UnitRef, RawProfile> = {
         // INV-16: only the CORRECT denominator source is configured; the file's ÷248
         // inversion stays unconfigured (row 10 is the expected delta).
         pay_model: { code: 'shifts', parameters: { premium_denominator_source: 'basic' } },
+        // PD-428: a shifts rest day is priced 1.25 (requirements.md:180, PRD.md:1052 «1.5
+        // monthly · 1.25 shifts · 1.0 daily-wage — per attendance type in each site
+        // profile»). The file prices it at 1.25; the seed default is 1.5.
+        rules: { rest_day_multiplier: { multiplier: '1.2500' } },
       },
       {
         attendance_type: 'يوميات',
@@ -384,6 +388,9 @@ const RAW_PROFILES: Record<UnitRef, RawProfile> = {
       {
         attendance_type: 'شفتات',
         pay_model: { code: 'shifts', parameters: { premium_denominator_source: 'basic' } },
+        // PD-428: shifts rest-day work is priced 1.25 (requirements.md:180, PRD.md:1052);
+        // the file prices it at 1.25, the seed default is 1.5.
+        rules: { rest_day_multiplier: { multiplier: '1.2500' } },
       },
       {
         // §6.5: the file's يوميات branch is textually identical to shifts (dead branch).
@@ -422,7 +429,10 @@ const RAW_PROFILES: Record<UnitRef, RawProfile> = {
     cohorts: [
       {
         attendance_type: 'شهري',
-        pay_model: { code: 'all_or_prorate', parameters: { threshold_hours: '260.0000' } },
+        // PD-432: the file's threshold is each PATTERN's own المطلوب (T 260 / TT 310 /
+        // A 300 / BB 210), not one stored number — `threshold_source: 'pattern'`
+        // reads the contract's pattern denominator instead (P5-FIX-20).
+        pay_model: { code: 'all_or_prorate', parameters: { threshold_source: 'pattern' } },
       },
     ],
   },

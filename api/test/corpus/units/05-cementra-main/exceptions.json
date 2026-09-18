@@ -36,6 +36,7 @@
       "delta": null,
       "file_value": "24.166666666666686",
       "kind": "يدوية",
+      "line_type": "difference_positive",
       "person_key": "شاكر محمد سعيد المنصور",
       "rule_value": null,
       "source": "declared_region"
@@ -46,6 +47,7 @@
       "delta": null,
       "file_value": "21.75",
       "kind": "يدوية",
+      "line_type": "difference_positive",
       "person_key": "عبدالله محمد عبدالله ارديسات",
       "rule_value": null,
       "source": "declared_region"
@@ -56,6 +58,7 @@
       "delta": null,
       "file_value": "12.083333333333371",
       "kind": "يدوية",
+      "line_type": "difference_positive",
       "person_key": "عصام محمد صالح الخوالده",
       "rule_value": null,
       "source": "declared_region"
@@ -66,6 +69,7 @@
       "delta": null,
       "file_value": "9",
       "kind": "يدوية",
+      "line_type": "difference_positive",
       "person_key": "علي عوض مصطفى",
       "rule_value": null,
       "source": "declared_region"
@@ -76,6 +80,7 @@
       "delta": null,
       "file_value": "24.16666666666663",
       "kind": "يدوية",
+      "line_type": "difference_positive",
       "person_key": "قيس عبدالله فلاح البدارين",
       "rule_value": null,
       "source": "declared_region"
@@ -86,6 +91,7 @@
       "delta": null,
       "file_value": "21.75",
       "kind": "يدوية",
+      "line_type": "difference_positive",
       "person_key": "متولي الهادي عبدالغني ابراهيم",
       "rule_value": null,
       "source": "declared_region"
@@ -96,6 +102,7 @@
       "delta": null,
       "file_value": "11.273750000000007",
       "kind": "يدوية",
+      "line_type": "difference_positive",
       "person_key": "محمد عبدالله فلاح البدارين",
       "rule_value": null,
       "source": "declared_region"
@@ -106,6 +113,7 @@
       "delta": null,
       "file_value": "12.083333333333371",
       "kind": "يدوية",
+      "line_type": "difference_positive",
       "person_key": "محمد نصار ساكت الخوالده",
       "rule_value": null,
       "source": "declared_region"
@@ -116,6 +124,7 @@
       "delta": null,
       "file_value": "12.083333333333371",
       "kind": "يدوية",
+      "line_type": "difference_positive",
       "person_key": "محمود يوسف محمود المشاقبه",
       "rule_value": null,
       "source": "declared_region"
@@ -126,6 +135,7 @@
       "delta": null,
       "file_value": "-40",
       "kind": "يدوية",
+      "line_type": "difference_negative",
       "person_key": "معاذ حسن يوسف المشاقبه",
       "rule_value": null,
       "source": "declared_region"

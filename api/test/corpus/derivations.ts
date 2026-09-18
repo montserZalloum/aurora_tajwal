@@ -17,7 +17,16 @@ import type { CorpusUnit } from './harness.js'
  * so — the burn-down (T27) reads it, the harness is never bent to make a unit green.
  */
 
-export type DerivedPerRow = { person_key: string; figure: string }
+export type DerivedPerRow = {
+  person_key: string
+  figure: string
+  /**
+   * PD-427: the workbook column the figure is measured on when the row measures several
+   * columns per person (row 10's AW/AX/AY, row 2's AY, row 6's BF/BH, row 5's BI, row
+   * 3/4's BK, row 11's BL/BM/… cells). Absent when the figure is person-wide.
+   */
+  column?: string
+}
 
 /** What a `deriveRow*` function returns: the row number, its figure(s), the rows, and why. */
 export type DerivedRow = {
@@ -70,6 +79,41 @@ function unitMoney(value: DecValue): string {
   return value.toString()
 }
 
+/* ─────────────────────────────────────────────────────────────── row 1 · JPMC */
+
+/**
+ * Row 1 (PD-435) — JPMC's seven monthly rows whose OT link was DELETED (`محذوفة`). The
+ * file's `AN` and `AW` read 0; the hours PRD §8.2 row 1 says the system pays are the
+ * analysis's own reconstruction, the ledger's `rule_value` on the deleted `AN` cell —
+ * never the fixture's `AW`/`AN` (which the deletion zeroed). Per person: `AN` figure =
+ * the ledger hours, `AW` figure = `hours × salary ÷ 248 × 1.25`. Σ AN over the seven
+ * monthly rows is 385.5 h (asserted in `expected-deltas-derived.spec.ts`).
+ */
+export function deriveRow1Jpmc(unit: CorpusUnit): DerivedRow {
+  const per_row: DerivedPerRow[] = []
+  let hours = new Dec(0)
+  let amount = new Dec(0)
+  for (const exception of unit.exceptions.exceptions) {
+    if (exception.kind !== 'محذوفة' || exception.column !== 'AN') continue
+    const employee = employeeOf(unit, exception.person_key)
+    if (!employee || employee.attendance_type !== 'شهري') continue
+    const otHours = decimal(exception.rule_value)
+    if (otHours.isZero()) continue
+    const pay = otHours.mul(decimal(employee.pay_rate)).div(248).mul('1.25')
+    hours = hours.add(otHours)
+    amount = amount.add(pay)
+    per_row.push({ person_key: employee.person_key, column: 'AN', figure: unitMoney(otHours) })
+    per_row.push({ person_key: employee.person_key, column: 'AW', figure: unitMoney(pay) })
+  }
+  return {
+    row: 1,
+    hours: unitMoney(hours),
+    amount: unitMoney(amount),
+    per_row,
+    note: `JPMC OT the file deleted: Σ the ledger's محذوفة AN rule_value × salary ÷ 248 × 1.25 (${per_row.length / 2} monthly rows)`,
+  }
+}
+
 /* ────────────────────────────────────────────────────────────────── row 2 · Golden */
 
 /**
@@ -103,11 +147,10 @@ export function deriveRow2Golden(unit: CorpusUnit): DerivedRow {
       const salary = decimal(employee.pay_rate)
       const money = salary.mul(slot).div(248)
       amount = amount.sub(money)
-      per_row.push({ person_key: personKey, figure: unitMoney(money.neg()) })
-    } else {
-      // A daily-wage row is priced by INV-4, not BR-6a — no monthly denominator exists.
-      per_row.push({ person_key: personKey, figure: '0' })
+      per_row.push({ person_key: personKey, column: 'AY', figure: unitMoney(money.neg()) })
     }
+    // A daily-wage row is priced by INV-4, not BR-6a — no monthly denominator exists, so
+    // PD-427 leaves the person with no figure (a difference there is (d), never (b)).
   }
 
   const dailyWage = types.has('يوميات')
@@ -150,7 +193,7 @@ export function deriveRow5Tadamon(unit: CorpusUnit): DerivedRow {
     const pay = decimal(employee.pay_rate).mul(hours).div(denominator)
     amount = amount.add(pay)
     omittedHours = omittedHours.add(hours)
-    per_row.push({ person_key: personKey, figure: unitMoney(pay) })
+    per_row.push({ person_key: personKey, column: 'BI', figure: unitMoney(pay) })
   }
 
   return {
@@ -188,23 +231,28 @@ export function deriveRow6Phosphate(unit: CorpusUnit): DerivedRow {
 
   for (const employee of unit.inputs.employees) {
     const personKey = employee.person_key
-    const sick = cell(unit, personKey, 'BE') ?? new Dec(0)
-    const annual = cell(unit, personKey, 'BG') ?? new Dec(0)
-    const leaveHours = sick.add(annual)
-    if (leaveHours.isZero()) continue
-    const file =
-      (cell(unit, personKey, 'BF') ?? new Dec(0)).add(cell(unit, personKey, 'BH') ?? new Dec(0))
     const salary = decimal(employee.pay_rate)
     const denominator =
       employee.attendance_type === 'شهري'
         ? new Dec(days * HOURS_PER_DAY)
         : required[employee.pattern_code ?? ''] ?? new Dec(0)
     if (denominator.isZero()) continue
-    const system = salary.mul(leaveHours).div(denominator)
-    const delta = system.sub(file)
-    amount = amount.add(delta)
-    hours = hours.add(leaveHours)
-    per_row.push({ person_key: personKey, figure: unitMoney(delta) })
+    // PD-427: row 6 measures BF (sick pay) and BH (annual pay) per person — a per-column
+    // figure, never the two types' sum. The file's BE/BG are the hours (the request's input),
+    // BF/BH the pay it produced.
+    for (const type of [
+      { hoursCol: 'BE', payCol: 'BF' },
+      { hoursCol: 'BG', payCol: 'BH' },
+    ] as const) {
+      const leaveHours = cell(unit, personKey, type.hoursCol) ?? new Dec(0)
+      if (leaveHours.isZero()) continue
+      const file = cell(unit, personKey, type.payCol) ?? new Dec(0)
+      const system = salary.mul(leaveHours).div(denominator)
+      const delta = system.sub(file)
+      amount = amount.add(delta)
+      hours = hours.add(leaveHours)
+      per_row.push({ person_key: personKey, column: type.payCol, figure: unitMoney(delta) })
+    }
   }
 
   return {
@@ -275,20 +323,20 @@ export function deriveRow7Coverage(unit: CorpusUnit): DerivedRow {
   }
 }
 
-/* ─────────────────────────────────────────────────────────────────────── row 10 · GAS */
+/* ──────────────────────────────────── row 10 · the ÷248 premium denominator */
 
 /**
- * Row 10 — GAS's premium denominator. The file prices every premium off `÷248`
- * (`AW/AX/AY = hours × salary ÷ 248 × multiplier`); INV-16 forbids the observed
- * inversion (a premium hour cheaper than a basic hour), so the system prices them off
- * the basic denominator — the pattern's المطلوب (GAS1 156, GAS2 144).
+ * Row 10 — BR-3's premium denominator wherever a شفتات file prices premiums off `÷248`
+ * (`AW/AX/AY = hours × salary ÷ 248 × multiplier`). INV-16 forbids the observed inversion
+ * (a premium hour cheaper than a basic hour), so the system prices them off the basic
+ * denominator — the pattern's المطلوب (GAS1 156, GAS2 144; Phosphate A1 168 … B 204).
  *
- * `system − file = premium JOD × (248 ÷ المطلوب − 1)` per shifts row, the premium
- * JOD read from the fixture's own `AW`/`AX`/`AY` (so the file's multipliers are
- * carried, never invented). Only shifts rows are measured; GAS's daily K branch has
- * its own rule (`₹1.00` per OT hour) and is outside this delta.
+ * PD-429: one row, every ÷248 shifts unit (`units[]`), not GAS alone. PD-427: the figure is
+ * per person PER COLUMN — `file premium JOD × (248 ÷ المطلوب − 1)` for each of `AW`/`AX`/`AY`
+ * (the file's multipliers are carried, never invented), never the three cells' sum. Only
+ * shifts rows are measured.
  */
-export function deriveRow10Gas(unit: CorpusUnit): DerivedRow {
+export function deriveRow10PremiumDenominator(unit: CorpusUnit): DerivedRow {
   const required = requiredHoursByPattern(unit)
   const per_row: DerivedPerRow[] = []
   let amount = new Dec(0)
@@ -298,25 +346,20 @@ export function deriveRow10Gas(unit: CorpusUnit): DerivedRow {
     const personKey = employee.person_key
     const match = required[employee.pattern_code ?? '']
     if (match === undefined || match.isZero()) continue
-    let premium = new Dec(0)
     for (const column of ['AW', 'AX', 'AY']) {
       const value = cell(unit, personKey, column)
-      if (value !== null) premium = premium.add(value)
+      if (value === null || value.isZero()) continue
+      const delta = value.mul(new Dec(248).div(match).sub(1))
+      amount = amount.add(delta)
+      per_row.push({ person_key: personKey, column, figure: unitMoney(delta) })
     }
-    if (premium.isZero()) {
-      per_row.push({ person_key: personKey, figure: '0' })
-      continue
-    }
-    const delta = premium.mul(new Dec(248).div(match).sub(1))
-    amount = amount.add(delta)
-    per_row.push({ person_key: personKey, figure: unitMoney(delta) })
   }
 
   return {
     row: 10,
     amount: unitMoney(amount),
     per_row,
-    note: 'premium denominator: file ÷248 vs system ÷المطلوب (GAS1 156 / GAS2 144); INV-16 forbids the observed inversion, so every shifts premium cell differs by design',
+    note: 'premium denominator: file ÷248 vs system ÷المطلوب, per shifts person per column (AW/AX/AY); INV-16 forbids the observed inversion, so every shifts premium cell differs by design',
   }
 }
 
@@ -354,17 +397,30 @@ export function formulaAdvanceCells(unit: CorpusUnit): Set<string> {
   return cells
 }
 
+/**
+ * PD-427: a row-11 cell's expected delta is the file's own figure, `system 0 − file`
+ * (the formula advance was never seeded, PD-402) — per cell, never a per-person sum.
+ */
+export function formulaAdvanceFigure(unit: CorpusUnit, personKey: string, column: string): string | null {
+  if (!formulaAdvanceCells(unit).has(`${personKey}:${column}`)) return null
+  const file = cell(unit, personKey, column)
+  if (file === null) return null
+  return unitMoney(file.neg())
+}
+
 /** Row 11 as a `DerivedRow` (the report / derived-delta surface). */
 export function deriveRow11TadamonAdvances(unit: CorpusUnit): DerivedRow {
-  const per_row: DerivedPerRow[] = [...formulaAdvanceCells(unit)].map((key) => ({
-    person_key: key.slice(0, key.lastIndexOf(':')),
-    figure: '0',
-  }))
+  const per_row: DerivedPerRow[] = [...formulaAdvanceCells(unit)].map((key) => {
+    const split = key.lastIndexOf(':')
+    const person_key = key.slice(0, split)
+    const column = key.slice(split + 1)
+    return { person_key, column, figure: formulaAdvanceFigure(unit, person_key, column) ?? '0' }
+  })
   return {
     row: 11,
     amount: null,
     per_row,
-    note: `advance amount is a formula in the source — spec §6.3 rule 1; ${per_row.length} BL/BM cells bucket (b)`,
+    note: `advance amount is a formula in the source — spec §6.3 rule 1; ${per_row.length} cells bucket (b) at 0 − file`,
   }
 }
 
@@ -387,9 +443,6 @@ export const MANUAL_SS_LIST_UNITS: ReadonlySet<string> = new Set([
 export function deriveRow3ManualSs(unit: CorpusUnit): DerivedRow {
   const per_row: DerivedPerRow[] = []
   let amount = new Dec(0)
-  if (!MANUAL_SS_LIST_UNITS.has(unit.ref)) {
-    return { row: 3, amount: null, per_row, note: `${unit.ref} does not settle SS off-sheet` }
-  }
   for (const pot of (unit.inputs.ss_pots ?? []) as Array<Record<string, unknown>>) {
     const personKey = String(pot['person_key'] ?? '')
     if (personKey === '') continue
@@ -397,12 +450,58 @@ export function deriveRow3ManualSs(unit: CorpusUnit): DerivedRow {
     const rate = decimal(String(pot['employee_rate'] ?? '0.0750'), '0.0750')
     const share = decimal(String(pot['pot'] ?? '0')).mul(rate)
     amount = amount.add(share)
-    per_row.push({ person_key: personKey, figure: unitMoney(share) })
+    per_row.push({ person_key: personKey, column: 'BK', figure: unitMoney(share) })
   }
+  const offSheet = MANUAL_SS_LIST_UNITS.has(unit.ref)
   return {
     row: 3,
     amount: unitMoney(amount),
     per_row,
-    note: `SS on a manual list: file net carries NO ss_employee; engine deducts pot × employee_rate (${per_row.length} ss_pots persons, Σ ${unitMoney(amount)})`,
+    note: offSheet
+      ? `SS on a manual list: file net carries NO ss_employee; engine deducts pot × employee_rate (${per_row.length} ss_pots persons, Σ ${unitMoney(amount)})`
+      : `SS per person: pot × employee_rate on ss_employee (${per_row.length} ss_pots persons, Σ ${unitMoney(amount)})`,
   }
+}
+
+/* ─────────────────────────────────────────── row 4 · GAS's wrongful SS */
+
+/**
+ * Row 4 (PD-427) — GAS's two ss_employee rows the file left blank while the run deducts:
+ * the per-person figure is the same pot × employee_rate the engine posts (`2 × 21.75` /
+ * `300 × 7.5 %`), read from the fixture's `ss_pots`. `advance_repayment` deltas on this row
+ * are the `+200` vouchered deduction; where the fixture cannot name the person the figure is
+ * absent and the difference is (d).
+ */
+export function deriveRow4Gas(unit: CorpusUnit): DerivedRow {
+  return { ...deriveRow3ManualSs(unit), row: 4, note: 'GAS wrongful SS: pot × employee_rate per person' }
+}
+
+const FIGURE_INDEX_CACHE = new WeakMap<CorpusUnit, Map<string, string>>()
+
+/**
+ * PD-427: the `(row, person_key, column)` → figure index the harness verifies a difference
+ * against, built from every per-row derivation once per unit. A person-wide entry (`column`
+ * absent) is keyed with an empty column and used as the fallback for any column.
+ */
+export function derivedFigures(unit: CorpusUnit): Map<string, string> {
+  const cached = FIGURE_INDEX_CACHE.get(unit)
+  if (cached) return cached
+  const index = new Map<string, string>()
+  const rows: DerivedRow[] = [
+    deriveRow1Jpmc(unit),
+    deriveRow2Golden(unit),
+    deriveRow3ManualSs(unit),
+    deriveRow4Gas(unit),
+    deriveRow5Tadamon(unit),
+    deriveRow6Phosphate(unit),
+    deriveRow10PremiumDenominator(unit),
+    deriveRow11TadamonAdvances(unit),
+  ]
+  for (const row of rows) {
+    for (const entry of row.per_row) {
+      index.set(`${row.row}|${entry.person_key}|${entry.column ?? ''}`, entry.figure)
+    }
+  }
+  FIGURE_INDEX_CACHE.set(unit, index)
+  return index
 }

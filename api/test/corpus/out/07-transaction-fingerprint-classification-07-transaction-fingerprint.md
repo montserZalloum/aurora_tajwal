@@ -7,6 +7,7 @@ Input truth: machine-backed 99.6 %
 
 - (a) documented overrides: 0
 - (b) expected deltas: 0
+- (b) verified against 0 derived figures
 - (c) accepted differences: 0
 - (d) defects: 0
 

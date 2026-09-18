@@ -21,6 +21,7 @@ import hashlib
 import re
 from datetime import date
 from pathlib import Path
+from decimal import Decimal
 from typing import Any
 
 import openpyxl
@@ -338,6 +339,32 @@ def _accepted_differences(
     out: list[dict[str, Any]] = []
     for employee in employees:
         name = employee["person_key"]
+        # PD-427 surfaced (18 Sep 2026): the يوميات rows' rest-day work `AY = AQ` — one
+        # dinar per hour, whatever the person's rate (تحقق برمجي §7-ب: «عمل يوم الراحة
+        # يُدفع ديناراً للساعة … أهذا عقد أم إسقاط عمود»). requirements.md:180 prices a
+        # daily-wage rest hour at the PLAIN rate (no multiplier) and no template carries a
+        # flat rest variant, so the engine posts hours × the personal hourly. A file rule
+        # the analysis names, not an engine defect — accepted (PD-417 mechanism).
+        if employee.get("attendance_type") == "يوميات":
+            ay = expected_cells.get(f"{name}:AY")
+            if ay is not None and Decimal(ay) != 0:
+                out.append(
+                    {
+                        "person_key": name,
+                        "column": "AY",
+                        "reason": (
+                            "SALARY!AY = AQ for a يوميات row: rest-day work paid ONE dinar per "
+                            "hour regardless of the rate (تحقق برمجي §7-ب asks whether this "
+                            "is a contract or a dropped column). requirements.md:180 prices "
+                            "a daily-wage rest hour at the plain personal rate and no "
+                            "template has a flat rest variant; the engine posts "
+                            "rest hours × (salary ÷ 27 ÷ 12). File rule, not an engine defect."
+                        ),
+                        "file_value": ay,
+                        "rule": "rest_day_multiplier daily-wage = plain rate (requirements §4.4)",
+                    }
+                )
+            continue
         if employee.get("attendance_type") != "شهري":
             continue
         ap = expected_cells.get(f"{name}:AP")
@@ -461,18 +488,22 @@ def _report_exceptions(employees: list[dict[str, Any]]) -> list[dict[str, Any]]:
             }
         )
     for column, row, file_value, delta in MANUAL_CELLS:
-        out.append(
-            {
-                "cell": f"{column}{row}",
-                "person_key": by_row[row]["person_key"],
-                "column": column,
-                "kind": "يدوية",
-                "file_value": file_value,
-                "rule_value": "0.00",
-                "delta": delta,
-                "source": "report",
-            }
-        )
+        entry: dict[str, Any] = {
+            "cell": f"{column}{row}",
+            "person_key": by_row[row]["person_key"],
+            "column": column,
+            "kind": "يدوية",
+            "file_value": file_value,
+            "rule_value": "0.00",
+            "delta": delta,
+            "source": "report",
+        }
+        if column == "BI" and row == 40:
+            # PD-430 (3): a hand-typed GROSS on a slip the run gave no lines (حسن غريب
+            # المطري, zero attendance) is a `difference_positive` carrying its catalogue id.
+            entry["line_type"] = "difference_positive"
+            entry["note"] = "requirements.md:614 §L6 fully manual payment row"
+        out.append(entry)
     for column, row in SPECIAL_THRESHOLD_CELLS:
         out.append(
             {
@@ -539,18 +570,24 @@ def _declared_regions(
             value = formula_sheet.cell(row=row, column=index).value
             if value is None:
                 continue
-            out.append(
-                {
-                    "cell": f"{column}{row}",
-                    "person_key": by_row[row]["person_key"],
-                    "column": column,
-                    "kind": "manual_region",
-                    "file_value": fixture_contract.as_text(value),
-                    "rule_value": None,
-                    "delta": None,
-                    "source": "declared_region",
-                }
-            )
+            entry: dict[str, Any] = {
+                "cell": f"{column}{row}",
+                "person_key": by_row[row]["person_key"],
+                "column": column,
+                "kind": "manual_region",
+                "file_value": fixture_contract.as_text(value),
+                "rule_value": None,
+                "delta": None,
+                "source": "declared_region",
+            }
+            if column == "BD":
+                # PD-430 (3): the raw فروقات region is typed by the file value's sign;
+                # a zero cell is not emitted. `file_value` stays SIGNED as the file shows.
+                line_type = fixture_contract.difference_line_type(value)
+                if line_type is None:
+                    continue
+                entry["line_type"] = line_type
+            out.append(entry)
     return out
 
 

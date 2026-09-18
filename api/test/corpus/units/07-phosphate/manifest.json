@@ -186,7 +186,7 @@
       "reason": "formula_in_advance_amount_not_a_raw_input"
     }
   ],
-  "extracted_at": "2026-09-17T19:05:48.848835+00:00",
+  "extracted_at": "2026-09-18T08:54:29.600964+00:00",
   "extractor_sha256": "54909d14889fac5af34e4bbfd4a1ebfdd50114557397db3b669a744eed29a63b",
   "script_version": "P5-T25:07/phosphate:full",
   "unit": "07/phosphate",

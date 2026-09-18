@@ -558,18 +558,24 @@ def _declared_regions(
             value = formula_sheet.cell(row=row, column=index).value
             if value is None:
                 continue
-            out.append(
-                {
-                    "cell": f"{column}{row}",
-                    "person_key": employee["person_key"],
-                    "column": column,
-                    "kind": "manual_region",
-                    "file_value": fixture_contract.as_text(value),
-                    "rule_value": None,
-                    "delta": None,
-                    "source": "declared_region",
-                }
-            )
+            entry: dict[str, Any] = {
+                "cell": f"{column}{row}",
+                "person_key": employee["person_key"],
+                "column": column,
+                "kind": "manual_region",
+                "file_value": fixture_contract.as_text(value),
+                "rule_value": None,
+                "delta": None,
+                "source": "declared_region",
+            }
+            if column == "BE":
+                # PD-430 (3): the raw فروقات region is typed by the file value's sign;
+                # a zero cell is not emitted. `file_value` stays SIGNED as the file shows.
+                line_type = fixture_contract.difference_line_type(value)
+                if line_type is None:
+                    continue
+                entry["line_type"] = line_type
+            out.append(entry)
     return out
 
 

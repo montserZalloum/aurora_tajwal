@@ -463,18 +463,25 @@ def _manual_exceptions(
             value = value_ws.cell(row=row, column=col).value
             if value is None or value == 0:
                 continue
-            exceptions.append(
-                {
-                    "cell": f"{code}{row}",
-                    "person_key": name,
-                    "column": code,
-                    "kind": "يدوية",
-                    "file_value": as_text(value),
-                    "rule_value": None,
-                    "delta": None,
-                    "source": "declared_region",
-                }
-            )
+            entry: dict[str, Any] = {
+                "cell": f"{code}{row}",
+                "person_key": name,
+                "column": code,
+                "kind": "يدوية",
+                "file_value": as_text(value),
+                "rule_value": None,
+                "delta": None,
+                "source": "declared_region",
+            }
+            if code == "BE":
+                # PD-430 (3): the raw فروقات region is typed by the file value's sign;
+                # a zero cell is not emitted (already skipped above). `file_value` stays
+                # SIGNED as the file shows it.
+                line_type = fixture_contract.difference_line_type(value)
+                if line_type is None:
+                    continue
+                entry["line_type"] = line_type
+            exceptions.append(entry)
     return exceptions
 
 

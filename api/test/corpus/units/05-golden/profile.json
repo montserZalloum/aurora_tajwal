@@ -61,6 +61,27 @@
       "rule": "holiday_allowance = 0 (the workbook carries no PH marker; delta row 2)"
     },
     {
+      "column": "AY",
+      "file_value": "8",
+      "person_key": "احمد حمدي عبد السند امين عبد السند",
+      "reason": "SALARY!AY = AQ for a يوميات row: rest-day work paid ONE dinar per hour regardless of the rate (تحقق برمجي §7-ب asks whether this is a contract or a dropped column). requirements.md:180 prices a daily-wage rest hour at the plain personal rate and no template has a flat rest variant; the engine posts rest hours × (salary ÷ 27 ÷ 12). File rule, not an engine defect.",
+      "rule": "rest_day_multiplier daily-wage = plain rate (requirements §4.4)"
+    },
+    {
+      "column": "AY",
+      "file_value": "8",
+      "person_key": "احمد جمال احمد عبدالكريم",
+      "reason": "SALARY!AY = AQ for a يوميات row: rest-day work paid ONE dinar per hour regardless of the rate (تحقق برمجي §7-ب asks whether this is a contract or a dropped column). requirements.md:180 prices a daily-wage rest hour at the plain personal rate and no template has a flat rest variant; the engine posts rest hours × (salary ÷ 27 ÷ 12). File rule, not an engine defect.",
+      "rule": "rest_day_multiplier daily-wage = plain rate (requirements §4.4)"
+    },
+    {
+      "column": "AY",
+      "file_value": "8",
+      "person_key": "محمد إبراهيم عبداللطيف إبراهيم",
+      "reason": "SALARY!AY = AQ for a يوميات row: rest-day work paid ONE dinar per hour regardless of the rate (تحقق برمجي §7-ب asks whether this is a contract or a dropped column). requirements.md:180 prices a daily-wage rest hour at the plain personal rate and no template has a flat rest variant; the engine posts rest hours × (salary ÷ 27 ÷ 12). File rule, not an engine defect.",
+      "rule": "rest_day_multiplier daily-wage = plain rate (requirements §4.4)"
+    },
+    {
       "column": "AP",
       "file_value": "0",
       "person_key": "حسن غريب المطري",
