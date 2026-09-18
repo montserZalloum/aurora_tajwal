@@ -379,8 +379,13 @@ export function useOffboardExternalUser(): UseMutationResult<
   const { client } = useAmbientClient()
   return useMutation(
     {
+      // A-18 is Tajwal's own admin screen (the client's own admin has no UI here yet),
+      // so `side` is always `'tajwal'` — the server would otherwise default a missing
+      // `side` the same way, but naming it here is one line and reads better than a
+      // silent server default (`offboardUserSchema`'s own doc comment, packages/
+      // contracts/src/users.ts).
       mutationFn: ({ userId, reason }: { userId: string; reason: string }) =>
-        api.post<ExternalRepRow>(`/users/${userId}/offboard`, { reason }),
+        api.post<ExternalRepRow>(`/users/${userId}/offboard`, { reason, side: 'tajwal' }),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.externalAll })
       },

@@ -7,6 +7,8 @@ import {
   type AcceptInvitationInput,
   type ExternalRepRow,
   type InviteUserInput,
+  type NotificationKind,
+  type NotificationSeverity,
   type OffboardUserInput,
   type ReverifyUserInput,
   type UserRow,
@@ -246,6 +248,100 @@ export async function suspendAccount(
   })
 }
 
+// -------------------------------------------------------------- notifications
+//
+// `surfaces/workflow`'s `NotificationRouter` (P6-T08) is the eventual single writer for
+// every kind in `NOTIFICATION_KINDS`; it is a CONCURRENT, still-`owedBy` lane while this
+// file's own notifications land, so this is a small, direct writer instead — the same
+// dedupe-then-insert shape PD-456 describes for the router itself, so swapping one for
+// the other later is a body replacement, not a behaviour change.
+//
+// P6-T08: replace writeNotification()'s body with createNotificationRouter().notify()
+// once that lane lands, and delete this comment block.
+
+/**
+ * A `notification` row plus its `notification_dedupe` guard, written together in the
+ * caller's transaction. PD-456: the dedupe row is inserted FIRST and the whole write is
+ * skipped on a `dedupe_key` conflict — the same account/day (or account/contract) never
+ * gets a second row for the same fact, whether that is because a job re-ran on the same
+ * `asOf` or because two call sites raced. Returns whether a row was actually written.
+ */
+export async function writeNotification(
+  tx: Tx,
+  args: {
+    recipientUserId: string
+    kind: NotificationKind
+    severity: NotificationSeverity
+    titleAr: string
+    bodyAr: string
+    entityType?: string | null
+    entityId?: string | null
+    link?: string | null
+    dedupeKey: string
+    sourceRef?: Record<string, unknown> | null
+  },
+): Promise<boolean> {
+  const id = ulid()
+  const { rowCount } = await tx.query(
+    `INSERT INTO notification_dedupe (dedupe_key, notification_id, created_at)
+     VALUES ($1, $2, now())
+     ON CONFLICT (dedupe_key) DO NOTHING`,
+    [args.dedupeKey, id],
+  )
+  if (rowCount === 0) return false
+
+  await tx.query(
+    `INSERT INTO notification
+       (id, recipient_user_id, kind, severity, title_ar, body_ar, entity_type, entity_id,
+        link, dedupe_key, source_ref)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+    [
+      id,
+      args.recipientUserId,
+      args.kind,
+      args.severity,
+      args.titleAr,
+      args.bodyAr,
+      args.entityType ?? null,
+      args.entityId ?? null,
+      args.link ?? null,
+      args.dedupeKey,
+      args.sourceRef ? JSON.stringify(args.sourceRef) : null,
+    ],
+  )
+  return true
+}
+
+/**
+ * Every ACTIVE `project_manager` scoped to `clientId` — "the commercial owner" the
+ * matrix's own comment on `iam.external.*` names, and the recipient §2.6's client-side
+ * aging and this file's lapse/cascade notifications both address. Exported so the daily
+ * lapse job (`platform/jobs/external-lifecycle.ts`) reads the SAME definition rather than
+ * a second query that could silently drift from this one.
+ */
+export async function commercialOwnersOf(
+  tx: Tx,
+  clientId: string,
+  asOf: BusinessDate,
+): Promise<string[]> {
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT DISTINCT ua.id
+       FROM user_role ur
+       JOIN role r ON r.id = ur.role_id
+       JOIN data_scope ds ON ds.user_account_id = ur.user_account_id
+       JOIN user_account ua ON ua.id = ur.user_account_id
+      WHERE r.code = 'project_manager'
+        AND ds.scope_kind = 'client' AND ds.scope_ref = $1
+        AND ur.withdrawn_at IS NULL AND ur.valid_from <= $2::date
+        AND (ur.valid_to IS NULL OR ur.valid_to > $2::date)
+        AND ds.withdrawn_at IS NULL AND ds.valid_from <= $2::date
+        AND (ds.valid_to IS NULL OR ds.valid_to > $2::date)
+        AND ua.status = 'active'`,
+    [clientId, asOf],
+  )
+  return rows.map((row) => row.id)
+}
+
 // ------------------------------------------------------------ the reps tab row
 
 const REP_COLUMNS = `l.user_account_id, l.client_id, c.name_ar AS client_name_ar,
@@ -383,6 +479,18 @@ class PgExternalUserService implements ExternalUserService {
     return latest[0]?.external_reverify_days ?? DEFAULT_REVERIFY_DAYS
   }
 
+  /** Same "live on `asOf`" predicate `cadenceFor` resolves a cadence from — see `reverify()`. */
+  private async hasLiveContract(clientId: string, tx: Tx): Promise<boolean> {
+    const { rows } = await tx.query(
+      `SELECT 1 FROM commercial_contract
+        WHERE client_id = $1 AND status <> 'ended' AND valid_from <= $2::date
+          AND (valid_to IS NULL OR $2::date < valid_to)
+        LIMIT 1`,
+      [clientId, this.asOf()],
+    )
+    return rows.length > 0
+  }
+
   async invite(input: InviteUserInput, by: string): Promise<InvitationIssued> {
     assertRealmLaw(input)
     const clientId = input.client_id
@@ -393,6 +501,12 @@ class PgExternalUserService implements ExternalUserService {
     const asOf = this.asOf()
 
     const issued = await withTransaction(async (tx) => {
+      // The client's own external admin invites only ITS OWN client's reps (spec §2.9,
+      // PD-454); Tajwal staff — the common case — is unrestricted. `by` is the actor's
+      // `user_account.id` either way, so one lookup answers both "is this a staff actor"
+      // and "which client is this external actor bound to" (see the function's own doc).
+      await assertActorSharesClient(tx, by, clientId)
+
       const cadence = await this.cadenceFor(clientId, tx)
       const id = ulid()
       const { rows } = await tx.query<{ invitation_expires_at: Date }>(
@@ -418,10 +532,10 @@ class PgExternalUserService implements ExternalUserService {
       // `external_user_link_verified_has_due_date` says from the database.
       await tx.query(
         `INSERT INTO external_user_link
-           (user_account_id, client_id, contact_email, sponsor_contact, verified_at,
-            reverify_due_at, reverify_interval_days, invited_by, invited_at)
-         VALUES ($1, $2, $3, NULL, NULL, NULL, $4, $5, $6::timestamptz)`,
-        [id, clientId, input.contact_email, cadence, by, now],
+           (user_account_id, client_id, contact_email, sponsor_contact, sponsor_user_id,
+            verified_at, reverify_due_at, reverify_interval_days, invited_by, invited_at)
+         VALUES ($1, $2, $3, NULL, $4, NULL, NULL, $5, $6, $7::timestamptz)`,
+        [id, clientId, input.contact_email, input.sponsor_user_id ?? null, cadence, by, now],
       )
       await grantRolesAndScopes(tx, {
         userAccountId: id,
@@ -443,6 +557,21 @@ class PgExternalUserService implements ExternalUserService {
         action: 'create',
         after: { status: 'invited', realm: 'external', client_id: clientId, login: input.login },
       })
+      // §2.9/§2.11: the sponsor is told a rep was invited on their say-so. No sponsor, no
+      // notification — an invitation with no `sponsor_user_id` (0604: legal, 0105's seeded
+      // U-171 predates the column) has nobody to tell.
+      if (input.sponsor_user_id) {
+        await writeNotification(tx, {
+          recipientUserId: input.sponsor_user_id,
+          kind: 'invitation',
+          severity: 'info',
+          titleAr: 'دعوة ممثل خارجي جديد',
+          bodyAr: `تمت دعوة ${input.display_name} (${input.login}) كممثل خارجي جديد`,
+          entityType: 'user_account',
+          entityId: id,
+          dedupeKey: `invitation:${id}:${input.sponsor_user_id}`,
+        })
+      }
       const row = rows[0]
       if (!row) throw new Error(`user_account ${id} was not inserted`)
       return {
@@ -497,26 +626,40 @@ class PgExternalUserService implements ExternalUserService {
         details: { user_account_id: userAccountId },
       })
     }
-    // The authority is a realm question before it is a role question (PRD §7.3): the
-    // sponsor confirms to Tajwal, and Tajwal records it. An external principal —
-    // anybody's — never advances somebody else's clock.
-    if (actor.realm !== 'staff') {
-      throw new NotAllowedHere(
-        'إعادة التحقق من حساب خارجي تتم من طرف تجوال',
-        're-verification is performed by Tajwal, not from the external realm',
-        { realm: actor.realm },
-      )
-    }
 
     const now = this.clock.now()
     await withTransaction(async (tx) => {
-      const { rows } = await tx.query<{ reverify_due_at: Date | null; sponsor_contact: string | null }>(
-        `SELECT reverify_due_at, sponsor_contact FROM external_user_link
+      const { rows } = await tx.query<{
+        reverify_due_at: Date | null
+        sponsor_contact: string | null
+        client_id: string
+      }>(
+        `SELECT reverify_due_at, sponsor_contact, client_id FROM external_user_link
           WHERE user_account_id = $1 FOR UPDATE`,
         [userAccountId],
       )
       const before = rows[0]
       if (!before) throw new Error(`external_user_link ${userAccountId} does not exist`)
+
+      // The authority is a realm-AND-tenancy question (PRD §7.3, PD-450): Tajwal always
+      // may; the client's own external principal may re-verify only a rep of ITS OWN
+      // client (spec §2.9's "sponsor / commercial owner / external_client_admin").
+      await assertActorSharesClient(tx, actor.userAccountId, before.client_id)
+
+      // Silence deactivates; RE-VERIFYING is what undoes it — but only the LAPSE, never a
+      // suspension the account is under for a DIFFERENT reason. The only such other
+      // reason today is `cascadeContractExpiry` (the client's commercial contract
+      // ended): re-verifying the PERSON does not revive a DEAD CONTRACT, and there is no
+      // per-suspension-reason column to read back (`suspendAccount`'s `reason` goes to
+      // `audit_event`, and a raw administrative status flip — as a support script might
+      // do — writes no audit event at all, so that reason cannot be the general signal).
+      // A LIVE `commercial_contract` on the client is the one durable fact that tells
+      // them apart.
+      const { rows: acctRows } = await tx.query<{ status: string }>(
+        'SELECT status FROM user_account WHERE id = $1 FOR UPDATE',
+        [userAccountId],
+      )
+      const wasSuspended = acctRows[0]?.status === 'suspended'
 
       // Advanced from NOW, by the interval — not from the old due date, which would
       // let a late confirmation quietly buy back the days nobody was watching.
@@ -528,6 +671,13 @@ class PgExternalUserService implements ExternalUserService {
           WHERE user_account_id = $1`,
         [userAccountId, now, input.sponsor_contact],
       )
+
+      if (wasSuspended && (await this.hasLiveContract(before.client_id, tx))) {
+        await tx.query("UPDATE user_account SET status = 'active' WHERE id = $1", [
+          userAccountId,
+        ])
+      }
+
       // No `reason`, deliberately (see `phase1.ts`): who confirmed and when is the fact
       // anyone will actually ask for, and that is this event.
       await writeAudit({
@@ -550,7 +700,23 @@ class PgExternalUserService implements ExternalUserService {
     actor: Principal,
   ): Promise<ExternalRepRow> {
     const reason = requireReason(input.reason, 'iam.external.offboard')
+    // The side is a fact about WHO is offboarding, so it follows the actor's realm: the
+    // client's own delegated admin (external) offboards from the client side, Tajwal's
+    // staff from Tajwal's. `side` on the wire is optional (see the schema's doc comment)
+    // and, when stated, must agree with the realm — a staff actor claiming «client» is a
+    // misfiled record, refused at the edge.
+    const side: 'tajwal' | 'client' = actor.realm === 'external' ? 'client' : 'tajwal'
+    if (input.side !== undefined && input.side !== side) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.ValidationFailed,
+        status: 422,
+        messageAr: 'جهة إنهاء الحساب لا تطابق نطاق المستخدم',
+        messageEn: `side must be '${side}' for a ${actor.realm}-realm actor`,
+        details: { fields: [{ path: 'side', code: 'custom' }] },
+      })
+    }
     const now = this.clock.now()
+    const asOf = this.asOf()
 
     await withTransaction(async (tx) => {
       const { rows } = await tx.query<{ client_id: string; offboarded_at: Date | null }>(
@@ -559,13 +725,14 @@ class PgExternalUserService implements ExternalUserService {
       )
       const link = rows[0]
       if (!link) throw new Error(`external_user_link ${userAccountId} does not exist`)
-      await assertMayOffboard(tx, actor, link.client_id)
+      await assertActorSharesClient(tx, actor.userAccountId, link.client_id)
 
       await tx.query(
         `UPDATE external_user_link
-            SET offboarded_at = $2::timestamptz, offboarded_reason = $3, offboarded_by = $4
+            SET offboarded_at = $2::timestamptz, offboarded_reason = $3, offboarded_by = $4,
+                offboarded_side = $5
           WHERE user_account_id = $1`,
-        [userAccountId, now, reason, actor.userAccountId],
+        [userAccountId, now, reason, actor.userAccountId, side],
       )
       // Archival, not deletion (INV-10): the row stays and its holder is refused entry.
       // The three `deactivated_*` columns are set together because
@@ -579,6 +746,30 @@ class PgExternalUserService implements ExternalUserService {
         [userAccountId, now, actor.userAccountId, reason],
       )
       await revokeSessionsOf(tx, userAccountId, reason)
+
+      // spec §2.9: offboarding ends every live delegation the account touches, either
+      // direction — a delegation FROM an offboarded rep is cover nobody can still be
+      // giving, and one TO an offboarded rep is cover nobody can still be receiving.
+      // Archival like everything else here (INV-10): `revoked_at`/`revoked_by`/
+      // `revoked_reason` are set and the row stays.
+      await tx.query(
+        `UPDATE delegation
+            SET revoked_at = now(), revoked_by = $2, revoked_reason = 'offboarded'
+          WHERE (from_user_id = $1 OR to_user_id = $1) AND revoked_at IS NULL`,
+        [userAccountId, actor.userAccountId],
+      )
+
+      // spec §2.9: every data_scope closes valid_to = today (0005's half-open dating).
+      // `withdrawn_at` too (0110): a date alone closes at MIDNIGHT, and an offboarding —
+      // like every other withdrawal 0110 was written for — takes effect NOW.
+      await tx.query(
+        `UPDATE data_scope
+            SET valid_to = $2::date, withdrawn_at = now()
+          WHERE user_account_id = $1 AND withdrawn_at IS NULL
+            AND (valid_to IS NULL OR valid_to > $2::date)`,
+        [userAccountId, asOf],
+      )
+
       await writeAudit({
         actorId: actor.userAccountId,
         actorRole: actor.roles[0] ?? null,
@@ -586,7 +777,11 @@ class PgExternalUserService implements ExternalUserService {
         entityType: 'user_account',
         entityId: userAccountId,
         action: 'deactivate',
-        after: { status: 'deactivated', offboarded_at: isoRequired(now, 'offboarded_at') },
+        after: {
+          status: 'deactivated',
+          offboarded_at: isoRequired(now, 'offboarded_at'),
+          offboarded_side: side,
+        },
         reason,
       })
     })
@@ -610,8 +805,14 @@ class PgExternalUserService implements ExternalUserService {
       )
     }
 
-    const { rows: contracts } = await tx.query<{ client_id: string; code: string }>(
-      'SELECT client_id, code FROM commercial_contract WHERE id = $1',
+    const { rows: contracts } = await tx.query<{
+      client_id: string
+      code: string
+      client_name_ar: string
+    }>(
+      `SELECT cc.client_id, cc.code, cl.name_ar AS client_name_ar
+         FROM commercial_contract cc JOIN client cl ON cl.id = cc.client_id
+        WHERE cc.id = $1`,
       [commercialContractId],
     )
     const contract = contracts[0]
@@ -654,6 +855,30 @@ class PgExternalUserService implements ExternalUserService {
       })
       suspended.push(account.id)
     }
+
+    // Tell every commercial owner of this client — once per contract, not once per
+    // suspended account, so a client with a dozen reps does not flood its own owner.
+    //
+    // `contract_expired` (PD-464, 0609): a fifteenth kind, because spec §1.4's fourteen had
+    // no name for this event and N-1 would otherwise label it تصعيد.
+    if (suspended.length > 0) {
+      const owners = await commercialOwnersOf(tx, contract.client_id, this.asOf())
+      for (const ownerId of owners) {
+        await writeNotification(tx, {
+          recipientUserId: ownerId,
+          kind: 'contract_expired',
+          severity: 'warning',
+          titleAr: `انتهاء عقد ${contract.client_name_ar}`,
+          bodyAr:
+            `انتهى العقد التجاري ${contract.code} الخاص بـ ${contract.client_name_ar}، ` +
+            `وتم تعليق ${suspended.length} حساباً خارجياً تبعاً لذلك.`,
+          entityType: 'commercial_contract',
+          entityId: commercialContractId,
+          dedupeKey: `contract_expired:${commercialContractId}:${ownerId}`,
+        })
+      }
+    }
+
     return { commercialContractId, clientId: contract.client_id, suspended }
   }
 }
@@ -748,22 +973,37 @@ export async function spendInvitation(
 }
 
 /**
- * Who may offboard. Tajwal always may — the endpoint's own permission decides which
- * staff role. The CLIENT's own delegated admin may too, and only for their own client:
- * waiting for Tajwal to notice that somebody left the client is the exact failure §5.8
- * exists to prevent, and PRD §8.5 frames this surface as the one deciding whether a
- * client rep can reach another client's data.
+ * Who may invite/reverify/offboard for a given client — the one gate all three share.
+ * Tajwal always may; the endpoint's own permission decides which staff role. The
+ * CLIENT's own external principal (any session bound to that client — PD-454's
+ * `portals.external_admin.*` codes decide WHICH role reaches the route at all) may act
+ * on its OWN client only: waiting for Tajwal to notice that somebody left the client is
+ * the exact failure §5.8 exists to prevent, and PRD §8.5 frames this surface as the one
+ * deciding whether a client rep can reach another client's data.
+ *
+ * Takes a bare account id and looks up BOTH realm and client_id itself, rather than
+ * trusting a `Principal.realm` the caller already has: `invite()` only ever receives
+ * `by: string` (`UserAdminService.invite`'s signature, `kernel/iam/phase1.ts`, out of
+ * this task's file set), so a version that required a `Principal` could not be shared
+ * with it. One query, one implementation, all three callers.
  */
-async function assertMayOffboard(tx: Tx, actor: Principal, clientId: string): Promise<void> {
-  if (actor.realm === 'staff') return
-  const { rows } = await tx.query<{ client_id: string | null }>(
-    'SELECT client_id FROM user_account WHERE id = $1',
-    [actor.userAccountId],
+async function assertActorSharesClient(
+  tx: Tx,
+  actorUserAccountId: string,
+  clientId: string,
+): Promise<void> {
+  const { rows } = await tx.query<{ realm: Realm; client_id: string | null }>(
+    'SELECT realm, client_id FROM user_account WHERE id = $1',
+    [actorUserAccountId],
   )
-  if (rows[0]?.client_id === clientId) return
+  const actor = rows[0]
+  // No row (a fixture's synthetic actor id, e.g. gates/p1's literal 'admin') behaves
+  // like staff: unrestricted. A real external actor always has a real row.
+  if (!actor || actor.realm === 'staff') return
+  if (actor.client_id === clientId) return
   throw new NotAllowedHere(
-    'لا يجوز لممثل عميل إنهاء حساب يتبع عميلاً آخر',
-    "an external principal may only offboard accounts of their own client",
+    'لا يجوز لمسؤول عميل التصرف في حساب يتبع عميلاً آخر',
+    'an external principal may only act on accounts of their own client',
     { client_id: clientId },
   )
 }

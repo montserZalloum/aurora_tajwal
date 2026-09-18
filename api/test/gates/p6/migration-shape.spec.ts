@@ -305,4 +305,46 @@ describe('phase-6 gate · migration shape (P6-T01a)', () => {
       }
     })
   })
+
+  describe('external_user_link_offboarding_has_side (0608, PD-450 T07 — carried forward from 0604/T01a)', () => {
+    it('refuses an offboarding with no side, accepts one that names it', async () => {
+      const clientId = fixtureId('CLIOSIDE', 1)
+      await ownerPool().query(
+        `INSERT INTO client (id, code, name_ar) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+        [clientId, 'CLI-P6-T01A-0608', 'عميل فحص 0608'],
+      )
+      const { id: userAccountId } = await seedUser({
+        id: fixtureId('USREXTSD', 1),
+        realm: 'external',
+      })
+      await ownerPool().query(
+        `INSERT INTO external_user_link (user_account_id, client_id, contact_email, invited_by)
+         VALUES ($1, $2, 'rep@client.example', 'gate-spec')`,
+        [userAccountId, clientId],
+      )
+
+      // NOT VALID skips the one-time scan of rows already on disk — it does not relax
+      // enforcement on a write from this point on (the migration's own header note).
+      await expect(
+        ownerPool().query(
+          `UPDATE external_user_link
+              SET offboarded_at = now(), offboarded_reason = 'x'
+            WHERE user_account_id = $1`,
+          [userAccountId],
+        ),
+      ).rejects.toMatchObject({ code: CHECK_VIOLATION })
+
+      await ownerPool().query(
+        `UPDATE external_user_link
+            SET offboarded_at = now(), offboarded_reason = 'x', offboarded_side = 'tajwal'
+          WHERE user_account_id = $1`,
+        [userAccountId],
+      )
+      const { rows } = await ownerPool().query<{ offboarded_side: string | null }>(
+        'SELECT offboarded_side FROM external_user_link WHERE user_account_id = $1',
+        [userAccountId],
+      )
+      expect(rows[0]?.offboarded_side).toBe('tajwal')
+    })
+  })
 })

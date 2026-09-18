@@ -103,11 +103,14 @@ export class UsersAdminController {
 
   /**
    * The realm law lives behind this endpoint and not only in the schema: `external`
-   * requires `client_id`, `staff` refuses one. Two codes, because one endpoint serves
-   * both realms of ACCOUNT — the permission guard OR-s them, and the realm law inside
-   * `can()` keeps that from widening anything.
+   * requires `client_id`, `staff` refuses one. THREE codes, because one endpoint serves
+   * both realms of ACCOUNT plus the client's own delegated admin (PD-454, spec §2.9) —
+   * the permission guard OR-s them, and the realm law inside `can()` keeps that from
+   * widening anything. `portals.external_admin.invite` reaches an external session only
+   * (PD-34); `assertActorSharesClient` inside `external.service.ts`'s `invite()` bounds
+   * that admin to its OWN client (a different `client_id` in the body → 403).
    */
-  @RequirePermission('iam.users.invite', 'iam.external.invite')
+  @RequirePermission('iam.users.invite', 'iam.external.invite', 'portals.external_admin.invite')
   @Post('invite')
   async invite(
     @Body(zodBody(inviteUserSchema)) body: InviteUserInput,
@@ -140,8 +143,13 @@ export class UsersAdminController {
     return notFoundOnMissing(() => services().deactivate(id, body, actorOf(req).userAccountId))
   }
 
-  /** The sponsor said the person still works there; Tajwal records it and the clock moves. */
-  @RequirePermission('iam.external.reverify')
+  /**
+   * The sponsor said the person still works there; Tajwal — or, since phase 6,
+   * the client's own delegated admin (PD-454) — records it and the clock moves.
+   * `portals.external_admin.reverify` reaches an external session only (PD-34); the
+   * service's `assertActorSharesClient` bounds it to the admin's OWN client.
+   */
+  @RequirePermission('iam.external.reverify', 'portals.external_admin.reverify')
   @Post(':id/reverify')
   async reverify(
     @Param('id') id: string,
@@ -155,12 +163,12 @@ export class UsersAdminController {
    * Sensitive. The SERVICE additionally admits the client's own delegated admin — an
    * external principal of the same client — because waiting for Tajwal to notice that
    * somebody left the client is the exact failure §5.8 exists to prevent. That path is
-   * not reachable through THIS route in phase 1: `iam.external.offboard` is a staff code
-   * and `permissionRealm()` derives the realm from the module, so no external session
-   * can satisfy it (PD-34). Giving the client its own door needs a `portals.*` code and
-   * a row in the authorisation matrix — a decision, not an edit.
+   * reachable through THIS route as of phase 6 (PD-454): `portals.external_admin.
+   * offboard` reaches an external session (PD-34's `permissionRealm()` maps it to
+   * `portals.*` only), OR'ed with the staff code; `external.service.ts`'s
+   * `assertActorSharesClient` is the service-side bound to the admin's OWN client.
    */
-  @RequirePermission('iam.external.offboard')
+  @RequirePermission('iam.external.offboard', 'portals.external_admin.offboard')
   @Post(':id/offboard')
   async offboard(
     @Param('id') id: string,

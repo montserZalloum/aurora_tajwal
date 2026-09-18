@@ -97,6 +97,8 @@ export const NOTIFICATION_KINDS = [
   'batch_completed',
   'close_target_alert',
   'invitation',
+  /** PD-464: a commercial contract's expiry suspended its reps — to the commercial owner. */
+  'contract_expired',
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 

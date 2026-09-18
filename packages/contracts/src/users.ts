@@ -166,6 +166,14 @@ export const inviteUserSchema = z
     login: loginName,
     display_name: displayName,
     contact_email: contactEmail,
+    /**
+     * `external_user_link.sponsor_user_id` (0604, phase 6): the STAFF commercial owner
+     * who vouches for this account and receives the `invitation`/`reverification_due`/
+     * `reverification_lapsed` notifications (spec §2.9, §2.11). External-realm only,
+     * same shape as `client_id` — a staff invite carrying one is the same "quiet"
+     * mistake `client_id` guards against, one module over.
+     */
+    sponsor_user_id: id.nullable().optional(),
     /** Role ids; the service dates the grants from the invitation. `PUT …/roles` redates them. */
     roles: z.array(id),
     /** Scopes, dated the same way. May be empty — `PUT …/scopes` is the maintenance path. */
@@ -185,6 +193,14 @@ export const inviteUserSchema = z
         code: 'custom',
         message: 'a staff account is not scoped to one client: client_id is not accepted',
         path: ['client_id'],
+      })
+    }
+    const sponsorUserId = invite.sponsor_user_id ?? null
+    if (invite.realm === 'staff' && sponsorUserId !== null) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'a staff account has no external sponsor: sponsor_user_id is not accepted',
+        path: ['sponsor_user_id'],
       })
     }
   })
@@ -233,17 +249,27 @@ export const deactivateUserSchema = z.object({
 export type DeactivateUserInput = z.infer<typeof deactivateUserSchema>
 
 /**
- * `POST /users/{id}/offboard {reason}` — the external counterpart, available to the
+ * `POST /users/{id}/offboard {reason, side}` — the external counterpart, available to the
  * CLIENT's own delegated admin as well as to Tajwal, because waiting for Tajwal to notice
  * that somebody left the client is the exact failure §5.8 exists to prevent. Sets
- * `offboarded_at` and `offboarded_reason` (`external_user_link_offboarding_has_reason`)
- * and deactivates the account.
+ * `offboarded_at`, `offboarded_reason` (`external_user_link_offboarding_has_reason`) and
+ * `offboarded_side` (`external_user_link_offboarding_has_side`, 0608) and deactivates the
+ * account.
  *
  * The same shape as deactivate today, kept as its own schema because they are different
  * authorities over different lifecycles and will not stay identical.
+ *
+ * `side` is OPTIONAL here rather than required, even though every NEW caller should send
+ * it: `kernel/iam/phase1.ts`'s `ExternalUserService.offboard`/`UserAdminService.offboard`
+ * (both out of this task's file set) type their `input` parameter as `OffboardUserInput`
+ * directly, and `gates/p1/external-lifecycle.spec.ts` (untouchable — P6-T02's file, kept
+ * green) calls the SERVICE with a bare `{ reason }` literal three times. Making `side`
+ * required would fail `pnpm -C api typecheck` on that file. The service defaults a
+ * missing `side` to `'tajwal'` at the call site instead (`external.service.ts`).
  */
 export const offboardUserSchema = z.object({
   reason: reasonText,
+  side: z.enum(['tajwal', 'client']).optional(),
 })
 export type OffboardUserInput = z.infer<typeof offboardUserSchema>
 
