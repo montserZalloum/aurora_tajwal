@@ -11,6 +11,7 @@ import {
   type ChainFixtureStation,
 } from '../../fixtures/p6/index.js'
 import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
+import { seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
@@ -244,13 +245,38 @@ describe('M9 (authored) — SLA escalation (spec §2.6, PRD "Station SLAs and es
     expect(itemRows[0]?.status).toBe('escalated')
     expect(itemRows[0]?.escalated_at).not.toBeNull()
 
-    // NEW (P6-T09), and where this case goes RED: EscalationJob.closeBlockers throws owedBy
-    // — DELEGATES to phase 5's collectBlockers() once implemented (PD-450), cited rather
-    // than re-derived (gates/p5/close-blocked-by-unauthorised-ot.spec.ts already proves the
-    // underlying query names the kind + owner).
-    await expect(withTransaction((tx) => createEscalationJob().closeBlockers('any-period-id', tx))).rejects.toThrow(
-      /not implemented yet — P6-T09 owes it/,
+    // NEW (P6-T09), and where this case goes RED. Orchestrator correction (review of
+    // the red wave): the lane had written `rejects.toThrow(/owes it/)` — green today,
+    // red the day T09 lands. A red spec asserts tomorrow:
+    //   (a) `closeBlockers(period)` DELEGATES to phase 5's collectBlockers() (PD-450) and
+    //       lists the blocking item with its kind and owner role;
+    //   (b) the 15-minute job (`runStationEscalation` — spec §2.6 names BOTH sweeps for
+    //       it, stations and queue kinds; PD-465) writes an `escalation` notification to
+    //       every holder of the rule's escalates_to role within scope — here one
+    //       payroll_accountant scoped to the department.
+    const period = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: '2026-05' })
+    const blockers = await withTransaction((tx) => createEscalationJob().closeBlockers(period.id, tx))
+    expect(blockers.items.map((b) => b.kind), 'the blocks_close kind is listed').toContain('unauthorised_overtime')
+    expect(blockers.items.find((b) => b.kind === 'unauthorised_overtime')?.owner_role, 'with its owner role').toBe(
+      'payroll_accountant',
     )
+
+    const holder = await seedStationActor(app, {
+      roleCode: 'payroll_accountant',
+      scopes: [{ kind: 'department', ref: org.openDepartmentId }],
+    })
+    await withTransaction((tx) => createEscalationJob().runStationEscalation(tx, asOf))
+    const { rows: notifRows } = await ownerPool().query<{ recipient_user_id: string; entity_id: string | null }>(
+      `SELECT recipient_user_id, entity_id FROM notification WHERE kind = 'escalation'`,
+    )
+    expect(notifRows, 'one escalation notification, to the holder of the rule\'s role in scope').toHaveLength(1)
+    expect(notifRows[0]?.recipient_user_id).toBe(holder.userAccountId)
+    expect(notifRows[0]?.entity_id).toBe(blocking.id)
+    await withTransaction((tx) => createEscalationJob().runStationEscalation(tx, asOf))
+    const { rows: again } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM notification WHERE kind = 'escalation'`,
+    )
+    expect(Number(again[0]?.n), 'a second run writes nothing (dedupe per item/recipient/day)').toBe(1)
   })
 
   it('case 3 — a client_approval pending 49 h (past the client station\'s 48 h SLA) escalates and notifies the commercial owner; idempotent on a second run (RED)', async () => {
