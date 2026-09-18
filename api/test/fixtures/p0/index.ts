@@ -417,11 +417,17 @@ export async function seedReasonCode(
 // P0-T07 brief consolidates them.
 
 /** An open, unexpired session. `buildScopeContext()` is the only route to a Principal. */
+let seededSessions = 0
+
 export async function seedSession(
   userAccountId: string,
   options: { realm?: 'staff' | 'external'; expiresInHours?: number; revoked?: boolean } = {},
 ): Promise<string> {
-  const id = fixtureId(`SESS${userAccountId.slice(-4)}`, 1)
+  // A per-process counter beside the account id's tail: two accounts ending in the
+  // same four characters (a fixed-id external rep and the first default staff id both
+  // end `…0001`) used to mint the same session id — P6-T02-C found it.
+  seededSessions += 1
+  const id = fixtureId(`SESS${seededSessions}X${userAccountId.slice(-4)}`, 1)
   await ownerPool().query(
     `INSERT INTO session (id, user_account_id, realm, expires_at, revoked_at)
      VALUES ($1, $2, $3, now() + make_interval(hours => $4), $5)`,

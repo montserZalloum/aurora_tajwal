@@ -8,3 +8,7 @@
 export * from './chains.js'
 export * from './actors.js'
 export * from './subjects.js'
+export * from './external-users.js'
+export * from './delegations.js'
+export * from './shutdown-batch.js'
+export * from './notifications.js'
