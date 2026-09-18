@@ -1,4 +1,7 @@
-import { Module } from '@nestjs/common'
+import { Module, type OnModuleInit } from '@nestjs/common'
+import { ApprovalController } from './approval.controller.js'
+import { NotificationsController } from './notifications/notifications.controller.js'
+import { registerNotificationSubscriptions } from './notifications/subscriptions.js'
 
 /**
  * P6-T02a registers this EMPTY, before wave 1 starts (ORCHESTRATION §2.3): an
@@ -20,6 +23,17 @@ import { Module } from '@nestjs/common'
  *
  * Delegation CRUD (`/delegations`) stays on `IamPhase1Module` (landed phase 1,
  * PD-450) — nothing here duplicates it.
+ *
+ * P6-T08 (spec §2.11): `onModuleInit` registers the device-silent subscription on
+ * `operations/attendance`'s `deviceAlertHooks` — name-keyed, so a second `AppModule`
+ * construction (`createTestApp()` per spec file) REPLACES the consumer rather than
+ * duplicating it (`notifications/subscriptions.ts`'s own header, PD-335's precedent).
  */
-@Module({})
-export class WorkflowModule {}
+@Module({
+  controllers: [ApprovalController, NotificationsController],
+})
+export class WorkflowModule implements OnModuleInit {
+  onModuleInit(): void {
+    registerNotificationSubscriptions()
+  }
+}

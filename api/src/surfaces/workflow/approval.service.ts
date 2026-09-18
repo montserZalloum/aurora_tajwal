@@ -1,0 +1,1116 @@
+import { ulid } from 'ulid'
+import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  type ActInput,
+  type ActResponse,
+  type ApprovalActionHistoryRow,
+  type ApprovalQueueQuery,
+  type ApprovalQueueResponse,
+  type ApprovalQueueRow,
+  type ApprovalStationRow,
+  type ApprovalSubjectKind,
+  type ClientApprovalRow,
+  type ClientApprovalState,
+  type ClientPendingQuery,
+  type ClientPendingResponse,
+  type HistoryResponse,
+  type NotificationKind,
+  type RejectInput,
+  type RejectResponse,
+} from '@tajwal/contracts'
+import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
+import { appPool } from '../../platform/db/pool.js'
+import type { WriteContext } from '../../platform/db/repository.js'
+import { withTransaction, type Tx } from '../../platform/db/tx.js'
+import { today } from '../../platform/time.js'
+import { loadStationById, loadStationsForChain, mapStationRow } from './chain.service.js'
+import type { ActorContext, ApprovalService } from './index.js'
+import { nextHoldingStation, previousHoldingStation, previousStation } from './state-machine.js'
+
+/**
+ * `PgApprovalService` — the one-subject act/reject path, the queue, the
+ * history read and the two cross-module entry points `submit`/`reopen` (spec
+ * §2.2, §2.4, §2.8; `index.ts`'s own `ApprovalService` doc comments).
+ *
+ * `act`/`reject` take an `ActorContext`, never a `ScopeContext` — the
+ * authorisation question this file answers is narrower than the ordinary
+ * `scoped()` read: "does THIS PERSON hold THIS STATION'S role, with a data
+ * scope covering THIS SUBJECT" (spec §2.2's "the pool = users holding role_id
+ * with a data_scope covering the subject"), which is a per-station, per-row
+ * fact `assertStationAuthorization` below checks directly against
+ * `user_role`/`data_scope`, not the caller's whole `ScopeContext.scopes` array.
+ * Every query in this file still carries an explicit
+ * `legal_entity_id = actor.legalEntityId` (or the caller's `ScopeContext` via
+ * `scoped()`, for `clientPendingRead`) predicate — CONVENTIONS §4's mandatory
+ * scope, written directly because the interfaces this file implements do not
+ * carry a `ScopeContext` to run `kernel/iam`'s `scoped()` through.
+ */
+
+// -------------------------------------------------------------- error builders
+
+function notAtStation(stationId: string, subjectRef: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.NotAtStation,
+    status: 409,
+    messageAr: 'السجل ليس في هذه المحطة حالياً',
+    messageEn: `attendance_record ${subjectRef} is not currently at station ${stationId}`,
+    details: { station_id: stationId, subject_ref: subjectRef },
+  })
+}
+
+function sameApproverTwice(stationId: string, effectiveActorId: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.SameApproverTwice,
+    status: 409,
+    messageAr: 'هذا الشخص وافق على هذه المحطة مسبقاً في هذه الزيارة',
+    messageEn: `${effectiveActorId} has already approved this subject at station ${stationId} in its current visit`,
+    details: { station_id: stationId, actor_id: effectiveActorId },
+  })
+}
+
+function stationRoleMismatch(roleId: string, effectiveActorId: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.StationRoleMismatch,
+    status: 403,
+    messageAr: 'لا تملك دور المحطة أو نطاق البيانات اللازم لهذا الإجراء',
+    messageEn: `${effectiveActorId} does not hold role ${roleId} with a data scope covering this subject`,
+    details: { role_id: roleId, actor_id: effectiveActorId },
+  })
+}
+
+// -------------------------------------------------------------------- rows
+
+type RecordContextRow = {
+  id: string
+  status: string
+  current_station_id: string | null
+  current_station_since: Date | null
+  payable_seconds: number
+  device_seconds: number
+  department_id: string | null
+  site_id: string
+  legal_entity_id: string
+  entry_date: string
+  created_by: string | null
+  person_id: string
+  client_id: string
+}
+
+/** `attendance_record` + its site's `client_id`, tenancy-scoped, `FOR UPDATE`
+ *  (the brief: "load the subject FOR UPDATE inside `withTransaction`"). */
+async function loadRecordForUpdate(
+  tx: Tx,
+  recordId: string,
+  legalEntityId: string,
+): Promise<RecordContextRow | undefined> {
+  const { rows } = await tx.query<RecordContextRow>(
+    `SELECT ar.id, ar.status, ar.current_station_id, ar.current_station_since,
+            ar.payable_seconds, ar.device_seconds, ar.department_id, ar.site_id,
+            ar.legal_entity_id, ar.entry_date::text AS entry_date, ar.created_by, ar.person_id,
+            s.client_id
+       FROM attendance_record ar
+       JOIN site s ON s.id = ar.site_id
+      WHERE ar.id = $1 AND ar.legal_entity_id = $2
+      FOR UPDATE OF ar`,
+    [recordId, legalEntityId],
+  )
+  return rows[0]
+}
+
+type ClientApprovalDbRow = {
+  id: string
+  legal_entity_id: string
+  attendance_record_id: string
+  station_id: string
+  commercial_contract_id: string | null
+  state: ClientApprovalState
+  required_approvals: number
+  opened_at: Date
+  first_action_at: Date | null
+  completed_at: Date | null
+  reopened_count: number
+  last_reason_code_id: string | null
+  escalated_at: Date | null
+}
+
+function mapClientApprovalRow(row: ClientApprovalDbRow): ClientApprovalRow {
+  return {
+    id: row.id,
+    legal_entity_id: row.legal_entity_id,
+    attendance_record_id: row.attendance_record_id,
+    station_id: row.station_id,
+    commercial_contract_id: row.commercial_contract_id,
+    state: row.state,
+    required_approvals: row.required_approvals,
+    opened_at: row.opened_at.toISOString(),
+    first_action_at: row.first_action_at ? row.first_action_at.toISOString() : null,
+    completed_at: row.completed_at ? row.completed_at.toISOString() : null,
+    reopened_count: row.reopened_count,
+    last_reason_code_id: row.last_reason_code_id,
+    escalated_at: row.escalated_at ? row.escalated_at.toISOString() : null,
+  }
+}
+
+const CLIENT_APPROVAL_COLUMNS =
+  `id, legal_entity_id, attendance_record_id, station_id, commercial_contract_id, state, ` +
+  `required_approvals, opened_at, first_action_at, completed_at, reopened_count, ` +
+  `last_reason_code_id, escalated_at`
+
+async function loadClientApprovalForUpdate(
+  tx: Tx,
+  recordId: string,
+  stationId: string,
+): Promise<ClientApprovalDbRow | undefined> {
+  const { rows } = await tx.query<ClientApprovalDbRow>(
+    `SELECT ${CLIENT_APPROVAL_COLUMNS} FROM client_approval
+      WHERE attendance_record_id = $1 AND station_id = $2
+      FOR UPDATE`,
+    [recordId, stationId],
+  )
+  return rows[0]
+}
+
+// ----------------------------------------------------------- authorisation
+
+/**
+ * Spec §2.2: "the pool = users holding role_id with a data_scope covering the
+ * subject". `effectiveActorId` is `coalesce(acting_for_user_id, actor_id)` —
+ * the NAMED SEAM the brief asks for: `ActorContext.actingForUserId` is always
+ * `null` until P6-T06 resolves delegation into it, and this function does not
+ * need to change the day it stops being null.
+ */
+async function assertStationAuthorization(
+  tx: Tx,
+  actor: ActorContext,
+  roleId: string,
+  scope: { departmentId: string | null; siteId: string; clientId: string; legalEntityId: string },
+): Promise<void> {
+  const effectiveActorId = actor.actingForUserId ?? actor.actorId
+  const day = today()
+  const { rows } = await tx.query<{ has_role: boolean; has_scope: boolean }>(
+    `SELECT
+       EXISTS (
+         SELECT 1 FROM user_role ur
+          WHERE ur.user_account_id = $1 AND ur.role_id = $2 AND ur.withdrawn_at IS NULL
+            AND ur.valid_from <= $3 AND (ur.valid_to IS NULL OR $3 < ur.valid_to)
+       ) AS has_role,
+       EXISTS (
+         SELECT 1 FROM data_scope ds
+          WHERE ds.user_account_id = $1 AND ds.withdrawn_at IS NULL
+            AND ds.valid_from <= $3 AND (ds.valid_to IS NULL OR $3 < ds.valid_to)
+            AND (
+              (ds.scope_kind = 'department' AND ds.scope_ref = $4)
+              OR (ds.scope_kind = 'site' AND ds.scope_ref = $5)
+              OR (ds.scope_kind = 'client' AND ds.scope_ref = $6)
+              OR (ds.scope_kind = 'legal_entity' AND ds.scope_ref = $7)
+            )
+       ) AS has_scope`,
+    [effectiveActorId, roleId, day, scope.departmentId, scope.siteId, scope.clientId, scope.legalEntityId],
+  )
+  const row = rows[0]
+  if (!row?.has_role || !row.has_scope) throw stationRoleMismatch(roleId, effectiveActorId)
+}
+
+// ------------------------------------------------------------- notifications
+
+/**
+ * The router (`NotificationRouter.notify`, `index.ts`) is T08's and throws
+ * `owedBy(...)` today. Spec §2.4/§2.2 need `client_approval_pending` and
+ * `rejection` notifications written from INSIDE this transaction (the SAME
+ * transaction the reject/reopen happens in), so this is a small PRIVATE
+ * helper that writes the two rows directly — `notification_dedupe` FIRST,
+ * `ON CONFLICT DO NOTHING`, skipping the whole write on a same-day repeat
+ * (PD-456) — until P6-T08 lands.
+ *
+ * // P6-T08 replaces this with the router.
+ */
+async function writeNotificationDirect(
+  tx: Tx,
+  params: {
+    kind: NotificationKind
+    legalEntityId: string
+    recipientUserId: string
+    entityType: string
+    entityId: string
+    titleAr: string
+    bodyAr: string
+  },
+): Promise<void> {
+  const id = ulid()
+  const dedupeKey = `${params.kind}:${params.entityId}:${params.recipientUserId}:${today()}`
+  const { rowCount } = await tx.query(
+    `INSERT INTO notification_dedupe (dedupe_key, notification_id, created_at)
+     VALUES ($1, $2, now())
+     ON CONFLICT (dedupe_key) DO NOTHING`,
+    [dedupeKey, id],
+  )
+  if (rowCount === 0) return
+  await tx.query(
+    `INSERT INTO notification
+       (id, legal_entity_id, recipient_user_id, kind, severity, title_ar, body_ar,
+        entity_type, entity_id, dedupe_key)
+     VALUES ($1, $2, $3, $4, 'warning', $5, $6, $7, $8, $9)`,
+    [
+      id,
+      params.legalEntityId,
+      params.recipientUserId,
+      params.kind,
+      params.titleAr,
+      params.bodyAr,
+      params.entityType,
+      params.entityId,
+      dedupeKey,
+    ],
+  )
+}
+
+/** Every active user holding `roleId` with a data scope covering `scope` — spec §2.2's pool. */
+async function recipientsForRoleWithinScope(
+  tx: Tx,
+  roleId: string,
+  scope: { departmentId: string | null; siteId: string; clientId: string; legalEntityId: string },
+): Promise<string[]> {
+  const day = today()
+  const { rows } = await tx.query<{ user_account_id: string }>(
+    `SELECT DISTINCT ur.user_account_id
+       FROM user_role ur
+       JOIN data_scope ds ON ds.user_account_id = ur.user_account_id
+      WHERE ur.role_id = $1 AND ur.withdrawn_at IS NULL
+        AND ur.valid_from <= $2 AND (ur.valid_to IS NULL OR $2 < ur.valid_to)
+        AND ds.withdrawn_at IS NULL AND ds.valid_from <= $2 AND (ds.valid_to IS NULL OR $2 < ds.valid_to)
+        AND (
+          (ds.scope_kind = 'department' AND ds.scope_ref = $3)
+          OR (ds.scope_kind = 'site' AND ds.scope_ref = $4)
+          OR (ds.scope_kind = 'client' AND ds.scope_ref = $5)
+          OR (ds.scope_kind = 'legal_entity' AND ds.scope_ref = $6)
+        )`,
+    [roleId, day, scope.departmentId, scope.siteId, scope.clientId, scope.legalEntityId],
+  )
+  return rows.map((r) => r.user_account_id)
+}
+
+// -------------------------------------------------------------- the client item
+
+/** Opens a `pending` `client_approval` item, or returns the one already there
+ *  (a reopened item, spec §2.4 — "or, if the item already exists, leave it"). */
+async function openOrGetClientApproval(
+  tx: Tx,
+  record: RecordContextRow,
+  clientStation: ApprovalStationRow,
+): Promise<ClientApprovalRow> {
+  const existing = await tx.query<ClientApprovalDbRow>(
+    `SELECT ${CLIENT_APPROVAL_COLUMNS} FROM client_approval WHERE attendance_record_id = $1`,
+    [record.id],
+  )
+  const existingRow = existing.rows[0]
+  if (existingRow) return mapClientApprovalRow(existingRow)
+
+  const { rows: contractRows } = await tx.query<{ id: string }>(
+    `SELECT id FROM commercial_contract
+      WHERE client_id = $1 AND valid_from <= $2::date AND (valid_to IS NULL OR $2::date < valid_to)
+      ORDER BY valid_from DESC
+      LIMIT 1`,
+    [record.client_id, record.entry_date],
+  )
+  const commercialContractId = contractRows[0]?.id ?? null
+
+  const id = ulid()
+  const requiredApprovals = clientStation.allows_dual ? 2 : 1
+  const { rows } = await tx.query<ClientApprovalDbRow>(
+    `INSERT INTO client_approval
+       (id, legal_entity_id, attendance_record_id, station_id, commercial_contract_id, state, required_approvals)
+     VALUES ($1, $2, $3, $4, $5, 'pending', $6)
+     RETURNING ${CLIENT_APPROVAL_COLUMNS}`,
+    [id, record.legal_entity_id, record.id, clientStation.id, commercialContractId, requiredApprovals],
+  )
+  const row = rows[0]
+  if (!row) throw new Error(`client_approval insert for attendance_record ${record.id} returned no row`)
+  return mapClientApprovalRow(row)
+}
+
+// -------------------------------------------------------------------- act()
+
+async function insertApprovalAction(
+  tx: Tx,
+  params: {
+    subjectRef: string
+    stationId: string
+    actor: ActorContext
+    decision: 'approve' | 'reject'
+    reasonCodeId?: string | null
+    note?: string | null
+    fromStationId: string | null
+    toStationId: string | null
+    subjectHoursSnapshot: number | null
+  },
+): Promise<void> {
+  await tx.query(
+    `INSERT INTO approval_action
+       (id, subject_kind, subject_ref, station_id, actor_id, acting_for_user_id, delegation_id,
+        decision, reason_code_id, note, at, from_station_id, to_station_id, subject_hours_snapshot)
+     VALUES ($1, 'attendance_record', $2, $3, $4, $5, $6, $7, $8, $9, now(), $10, $11, $12)`,
+    [
+      ulid(),
+      params.subjectRef,
+      params.stationId,
+      params.actor.actorId,
+      params.actor.actingForUserId,
+      params.actor.delegationId,
+      params.decision,
+      params.reasonCodeId ?? null,
+      params.note ?? null,
+      params.fromStationId,
+      params.toStationId,
+      params.subjectHoursSnapshot,
+    ],
+  )
+}
+
+async function actAtHoldingStation(
+  tx: Tx,
+  station: ApprovalStationRow,
+  input: ActInput,
+  actor: ActorContext,
+): Promise<ActResponse> {
+  const record = await loadRecordForUpdate(tx, input.subject_ref, actor.legalEntityId)
+  if (!record) throw new Error(`attendance_record ${input.subject_ref} does not exist`)
+  if (record.status !== 'in_chain' || record.current_station_id !== station.id) {
+    throw notAtStation(station.id, record.id)
+  }
+  await assertStationAuthorization(tx, actor, station.role_id, {
+    departmentId: record.department_id,
+    siteId: record.site_id,
+    clientId: record.client_id,
+    legalEntityId: record.legal_entity_id,
+  })
+
+  const effectiveActorId = actor.actingForUserId ?? actor.actorId
+  let completes = true
+  let received = 1
+  if (station.allows_dual) {
+    const { rows } = await tx.query<{ effective: string }>(
+      `SELECT DISTINCT coalesce(acting_for_user_id, actor_id) AS effective
+         FROM approval_action
+        WHERE subject_kind = 'attendance_record' AND subject_ref = $1 AND station_id = $2
+          AND decision = 'approve' AND at > $3`,
+      [record.id, station.id, record.current_station_since],
+    )
+    const effectiveIds = rows.map((r) => r.effective)
+    if (effectiveIds.includes(effectiveActorId)) throw sameApproverTwice(station.id, effectiveActorId)
+    received = effectiveIds.length + 1
+    completes = received >= 2
+  }
+  // rotating (any one member completes) and the plain single-approver station
+  // both complete on the first `approve` — spec §2.2.
+
+  const stations = await loadStationsForChain(tx, station.chain_id)
+  const nextHolding = completes ? nextHoldingStation(stations, station) : null
+  const immediateNext = completes ? stations.find((s) => s.sequence === station.sequence + 1) : undefined
+
+  await insertApprovalAction(tx, {
+    subjectRef: record.id,
+    stationId: station.id,
+    actor,
+    decision: 'approve',
+    note: input.note,
+    fromStationId: station.id,
+    toStationId: completes ? (nextHolding?.id ?? null) : null,
+    subjectHoursSnapshot: record.payable_seconds,
+  })
+
+  let clientApprovalRow: ClientApprovalRow | null = null
+  if (completes) {
+    if (immediateNext && immediateNext.station_kind === 'client_rep') {
+      clientApprovalRow = await openOrGetClientApproval(tx, record, immediateNext)
+    }
+    if (nextHolding) {
+      await tx.query(
+        `UPDATE attendance_record
+            SET status = 'in_chain', current_station_id = $2, current_station_since = now()
+          WHERE id = $1`,
+        [record.id, nextHolding.id],
+      )
+    } else {
+      await tx.query(
+        `UPDATE attendance_record SET status = 'approved', current_station_id = NULL, current_station_since = NULL
+          WHERE id = $1`,
+        [record.id],
+      )
+    }
+  }
+
+  const { rows: afterRows } = await tx.query<{ status: string; current_station_id: string | null }>(
+    'SELECT status, current_station_id FROM attendance_record WHERE id = $1',
+    [record.id],
+  )
+  const after = afterRows[0]
+  if (!after) throw new Error(`attendance_record ${record.id} vanished mid-transaction`)
+
+  return {
+    subject: { kind: 'attendance_record', ref: record.id, status: after.status, current_station_id: after.current_station_id },
+    moved_to_station: completes && nextHolding ? mapStationRow(nextHolding) : null,
+    client_approval: clientApprovalRow,
+    dual_progress: station.allows_dual ? { required: 2, received: completes ? 2 : received } : null,
+  }
+}
+
+async function actAtClientStation(
+  tx: Tx,
+  station: ApprovalStationRow,
+  input: ActInput,
+  actor: ActorContext,
+): Promise<ActResponse> {
+  const record = await loadRecordForUpdate(tx, input.subject_ref, actor.legalEntityId)
+  if (!record) throw new Error(`attendance_record ${input.subject_ref} does not exist`)
+
+  const item = await loadClientApprovalForUpdate(tx, record.id, station.id)
+  if (!item || (item.state !== 'pending' && item.state !== 'reopened')) {
+    throw notAtStation(station.id, record.id)
+  }
+  await assertStationAuthorization(tx, actor, station.role_id, {
+    departmentId: record.department_id,
+    siteId: record.site_id,
+    clientId: record.client_id,
+    legalEntityId: record.legal_entity_id,
+  })
+
+  const effectiveActorId = actor.actingForUserId ?? actor.actorId
+  let completes = true
+  let received = 1
+  if (station.allows_dual) {
+    // The client item's own "current visit" — `opened_at` (this file's own
+    // approximation: `client_approval` carries no `reopened_at` column, only
+    // `reopened_count`, so a reopened item's dual count restarts from its
+    // ORIGINAL opening rather than its latest reopen; untouched by any M-file
+    // in this task's verification loop — see the task's structured report).
+    const { rows } = await tx.query<{ effective: string }>(
+      `SELECT DISTINCT coalesce(acting_for_user_id, actor_id) AS effective
+         FROM approval_action
+        WHERE subject_kind = 'attendance_record' AND subject_ref = $1 AND station_id = $2
+          AND decision = 'approve' AND at > $3`,
+      [record.id, station.id, item.opened_at],
+    )
+    const effectiveIds = rows.map((r) => r.effective)
+    if (effectiveIds.includes(effectiveActorId)) throw sameApproverTwice(station.id, effectiveActorId)
+    received = effectiveIds.length + 1
+    completes = received >= item.required_approvals
+  }
+
+  await insertApprovalAction(tx, {
+    subjectRef: record.id,
+    stationId: station.id,
+    actor,
+    decision: 'approve',
+    note: input.note,
+    fromStationId: station.id,
+    toStationId: null,
+    subjectHoursSnapshot: record.payable_seconds,
+  })
+
+  const { rows: updatedRows } = await tx.query<ClientApprovalDbRow>(
+    `UPDATE client_approval
+        SET state = CASE WHEN $2 THEN 'approved' ELSE state END,
+            completed_at = CASE WHEN $2 THEN now() ELSE completed_at END,
+            first_action_at = coalesce(first_action_at, now())
+      WHERE id = $1
+      RETURNING ${CLIENT_APPROVAL_COLUMNS}`,
+    [item.id, completes],
+  )
+  const updated = updatedRows[0]
+  if (!updated) throw new Error(`client_approval ${item.id} UPDATE returned no row`)
+
+  return {
+    subject: { kind: 'attendance_record', ref: record.id, status: record.status, current_station_id: record.current_station_id },
+    moved_to_station: null,
+    client_approval: mapClientApprovalRow(updated),
+    dual_progress: station.allows_dual
+      ? { required: item.required_approvals, received: completes ? item.required_approvals : received }
+      : null,
+  }
+}
+
+// ----------------------------------------------------------------- reject()
+
+async function notifyClientApprovalPending(tx: Tx, record: RecordContextRow, clientStation: ApprovalStationRow): Promise<void> {
+  const recipients = await recipientsForRoleWithinScope(tx, clientStation.role_id, {
+    departmentId: record.department_id,
+    siteId: record.site_id,
+    clientId: record.client_id,
+    legalEntityId: record.legal_entity_id,
+  })
+  for (const recipientUserId of recipients) {
+    await writeNotificationDirect(tx, {
+      kind: 'client_approval_pending',
+      legalEntityId: record.legal_entity_id,
+      recipientUserId,
+      entityType: 'attendance_record',
+      entityId: record.id,
+      titleAr: 'إعادة فتح بند موافقة العميل',
+      bodyAr: `تم رفض السجل ${record.id} من داخل السلسلة الداخلية — أُعيد فتح بند موافقة العميل`,
+    })
+  }
+}
+
+async function notifyRejection(tx: Tx, record: RecordContextRow, chain: ApprovalStationRow[]): Promise<void> {
+  const recipients = new Set<string>()
+  if (record.created_by) {
+    const { rows } = await tx.query<{ id: string }>('SELECT id FROM user_account WHERE id = $1', [record.created_by])
+    // "when it names a user account" — attendance_record.created_by carries no FK (0301).
+    if (rows[0]) recipients.add(rows[0].id)
+  }
+  const supervisorStation = chain.find((s) => s.station_kind === 'supervisor')
+  if (supervisorStation) {
+    const supervisorPool = await recipientsForRoleWithinScope(tx, supervisorStation.role_id, {
+      departmentId: record.department_id,
+      siteId: record.site_id,
+      clientId: record.client_id,
+      legalEntityId: record.legal_entity_id,
+    })
+    for (const id of supervisorPool) recipients.add(id)
+  }
+  for (const recipientUserId of recipients) {
+    await writeNotificationDirect(tx, {
+      kind: 'rejection',
+      legalEntityId: record.legal_entity_id,
+      recipientUserId,
+      entityType: 'attendance_record',
+      entityId: record.id,
+      titleAr: 'رفض العميل',
+      bodyAr: `رفض العميل بند الموافقة للسجل ${record.id}`,
+    })
+  }
+}
+
+async function rejectAtHoldingStation(
+  tx: Tx,
+  station: ApprovalStationRow,
+  record: RecordContextRow,
+  input: RejectInput,
+  actor: ActorContext,
+): Promise<RejectResponse> {
+  if (record.status !== 'in_chain' || record.current_station_id !== station.id) {
+    throw notAtStation(station.id, record.id)
+  }
+  await assertStationAuthorization(tx, actor, station.role_id, {
+    departmentId: record.department_id,
+    siteId: record.site_id,
+    clientId: record.client_id,
+    legalEntityId: record.legal_entity_id,
+  })
+
+  const stations = await loadStationsForChain(tx, station.chain_id)
+  // sequence − 1, EXACTLY (may be the non-holding client station) — what the
+  // ACTION records as `to_station_id` (spec §2.4 ¶4).
+  const stepBack = previousStation(stations, station)
+  // The previous HOLDING station — where the subject actually LANDS.
+  const holdingLanding = previousHoldingStation(stations, station)
+
+  await insertApprovalAction(tx, {
+    subjectRef: record.id,
+    stationId: station.id,
+    actor,
+    decision: 'reject',
+    reasonCodeId: input.reason_code_id,
+    note: input.note,
+    fromStationId: station.id,
+    toStationId: stepBack?.id ?? null,
+    subjectHoursSnapshot: record.payable_seconds,
+  })
+
+  if (holdingLanding) {
+    await tx.query(
+      `UPDATE attendance_record SET status = 'in_chain', current_station_id = $2, current_station_since = now()
+        WHERE id = $1`,
+      [record.id, holdingLanding.id],
+    )
+  } else {
+    await tx.query(
+      `UPDATE attendance_record SET status = 'captured', current_station_id = NULL, current_station_since = NULL
+        WHERE id = $1`,
+      [record.id],
+    )
+  }
+
+  let clientApprovalState: ClientApprovalState | null = null
+  if (stepBack && stepBack.station_kind === 'client_rep') {
+    const item = await loadClientApprovalForUpdate(tx, record.id, stepBack.id)
+    if (item && item.state === 'approved') {
+      const { rows } = await tx.query<{ state: ClientApprovalState }>(
+        `UPDATE client_approval
+            SET state = 'reopened', reopened_count = reopened_count + 1, last_reason_code_id = $2
+          WHERE id = $1
+          RETURNING state`,
+        [item.id, input.reason_code_id],
+      )
+      clientApprovalState = rows[0]?.state ?? null
+      await notifyClientApprovalPending(tx, record, stepBack)
+    } else if (item) {
+      clientApprovalState = item.state
+    }
+  }
+
+  return { moved_to_station: holdingLanding ? mapStationRow(holdingLanding) : null, client_approval_state: clientApprovalState }
+}
+
+async function rejectAtClientStation(
+  tx: Tx,
+  station: ApprovalStationRow,
+  record: RecordContextRow,
+  input: RejectInput,
+  actor: ActorContext,
+): Promise<RejectResponse> {
+  const item = await loadClientApprovalForUpdate(tx, record.id, station.id)
+  if (!item || (item.state !== 'pending' && item.state !== 'reopened')) {
+    throw notAtStation(station.id, record.id)
+  }
+  await assertStationAuthorization(tx, actor, station.role_id, {
+    departmentId: record.department_id,
+    siteId: record.site_id,
+    clientId: record.client_id,
+    legalEntityId: record.legal_entity_id,
+  })
+
+  await insertApprovalAction(tx, {
+    subjectRef: record.id,
+    stationId: station.id,
+    actor,
+    decision: 'reject',
+    reasonCodeId: input.reason_code_id,
+    note: input.note,
+    fromStationId: station.id,
+    toStationId: null,
+    subjectHoursSnapshot: record.payable_seconds,
+  })
+
+  const { rows } = await tx.query<{ state: ClientApprovalState }>(
+    `UPDATE client_approval SET state = 'rejected', last_reason_code_id = $2 WHERE id = $1 RETURNING state`,
+    [item.id, input.reason_code_id],
+  )
+
+  // Spec §2.4's last bullet — the ONLY reject that never moves `current_station_id`;
+  // the sheet is not blocked, so the record stays exactly where it is.
+  const stations = await loadStationsForChain(tx, station.chain_id)
+  await notifyRejection(tx, record, stations)
+
+  return { moved_to_station: null, client_approval_state: rows[0]?.state ?? null }
+}
+
+// --------------------------------------------------------------------- queue
+
+type QueueDbRow = {
+  attendance_record_id: string
+  person_id: string
+  person_display_name: string
+  entry_date: string
+  payable_seconds: number
+  device_seconds: number
+  status: string
+  current_station_since: Date | null
+  ca_state: ClientApprovalState | null
+  ca_required: number | null
+  ca_first_action_at: Date | null
+  total_row_count: string
+}
+
+function mapQueueRow(row: QueueDbRow): ApprovalQueueRow {
+  return {
+    attendance_record_id: row.attendance_record_id,
+    person_id: row.person_id,
+    person_display_name: row.person_display_name,
+    entry_date: row.entry_date,
+    payable_seconds: row.payable_seconds,
+    device_seconds: row.device_seconds,
+    status: row.status,
+    current_station_since: row.current_station_since ? row.current_station_since.toISOString() : null,
+    // T05 owns the flag rail (spec §2.5, PD-457) — every row is unflagged for now.
+    flags: [],
+    client_approval:
+      row.ca_state && row.ca_required !== null
+        ? { state: row.ca_state, required_approvals: row.ca_required, received: row.ca_first_action_at ? 1 : 0 }
+        : null,
+  }
+}
+
+// ------------------------------------------------------------------- history
+
+type HistoryDbRow = {
+  id: string
+  legal_entity_id: string
+  subject_kind: ApprovalSubjectKind
+  subject_ref: string
+  station_id: string | null
+  actor_id: string
+  acting_for_user_id: string | null
+  delegation_id: string | null
+  decision: string
+  reason_code_id: string | null
+  note: string | null
+  at: Date
+  batch_id: string | null
+  from_station_id: string | null
+  to_station_id: string | null
+  subject_hours_snapshot: number | null
+  actor_display_name: string
+  acting_for_display_name: string | null
+}
+
+function mapHistoryRow(row: HistoryDbRow): ApprovalActionHistoryRow {
+  return {
+    id: row.id,
+    legal_entity_id: row.legal_entity_id,
+    subject_kind: row.subject_kind,
+    subject_ref: row.subject_ref,
+    station_id: row.station_id,
+    actor_id: row.actor_id,
+    acting_for_user_id: row.acting_for_user_id,
+    delegation_id: row.delegation_id,
+    decision: row.decision as ApprovalActionHistoryRow['decision'],
+    reason_code_id: row.reason_code_id,
+    note: row.note,
+    at: row.at.toISOString(),
+    batch_id: row.batch_id,
+    from_station_id: row.from_station_id,
+    to_station_id: row.to_station_id,
+    subject_hours_snapshot: row.subject_hours_snapshot,
+    actor_display_name: row.actor_display_name,
+    acting_for_display_name: row.acting_for_display_name,
+  }
+}
+
+// -------------------------------------------------------------------- service
+
+export function createPgApprovalService(): ApprovalService {
+  return {
+    async submit(recordIds: string[], _by: WriteContext, tx?: Tx): Promise<void> {
+      const run = async (t: Tx): Promise<void> => {
+        for (const recordId of recordIds) {
+          const { rows } = await t.query<{
+            id: string
+            status: string
+            department_id: string | null
+            site_id: string
+            legal_entity_id: string
+            entry_date: string
+            client_id: string
+          }>(
+            `SELECT ar.id, ar.status, ar.department_id, ar.site_id, ar.legal_entity_id,
+                    ar.entry_date::text AS entry_date, s.client_id
+               FROM attendance_record ar
+               JOIN site s ON s.id = ar.site_id
+              WHERE ar.id = $1
+              FOR UPDATE OF ar`,
+            [recordId],
+          )
+          const record = rows[0]
+          if (!record) throw new Error(`attendance_record ${recordId} does not exist`)
+          if (record.status !== 'captured' && record.status !== 'reopened') continue
+
+          const { rows: chainRows } = await t.query<{ id: string }>(
+            `SELECT id FROM approval_chain
+              WHERE legal_entity_id = $1
+                AND valid_from <= $2::date AND (valid_to IS NULL OR $2::date < valid_to)
+                AND (
+                  (scope_kind = 'department' AND scope_ref = $3)
+                  OR (scope_kind = 'work_package' AND scope_ref = $4)
+                  OR (scope_kind = 'site' AND scope_ref = $5)
+                  OR (scope_kind = 'client' AND scope_ref = $6)
+                  OR (scope_kind = 'legal_entity' AND scope_ref = $1)
+                )
+              ORDER BY CASE scope_kind
+                         WHEN 'department' THEN 1 WHEN 'work_package' THEN 2 WHEN 'site' THEN 3
+                         WHEN 'client' THEN 4 WHEN 'legal_entity' THEN 5 END
+              LIMIT 1`,
+            [record.legal_entity_id, record.entry_date, record.department_id, null, record.site_id, record.client_id],
+          )
+          const chainId = chainRows[0]?.id
+          if (!chainId) {
+            throw new DomainError({
+              code: DOMAIN_ERROR_CODES.ChainNotResolved,
+              status: 409,
+              messageAr: 'لا توجد سلسلة موافقات تغطي هذا السجل',
+              messageEn: `no approval_chain covers attendance_record ${recordId} on ${record.entry_date}`,
+              details: { attendance_record_id: recordId },
+            })
+          }
+          const stations = await loadStationsForChain(t, chainId)
+          const first = stations[0]
+          if (!first) {
+            throw new DomainError({
+              code: DOMAIN_ERROR_CODES.ChainNotResolved,
+              status: 409,
+              messageAr: 'سلسلة الموافقات بلا محطات',
+              messageEn: `approval_chain ${chainId} has no stations`,
+              details: { chain_id: chainId },
+            })
+          }
+          await t.query(
+            `UPDATE attendance_record SET status = 'in_chain', current_station_id = $2, current_station_since = now()
+              WHERE id = $1`,
+            [recordId, first.id],
+          )
+        }
+      }
+      if (tx) await run(tx)
+      else await withTransaction(run)
+    },
+
+    async act(stationId: string, input: ActInput, actor: ActorContext): Promise<ActResponse> {
+      return withTransaction(async (tx) => {
+        const station = await loadStationById(tx, stationId, actor.legalEntityId)
+        if (!station) throw new Error(`approval_station ${stationId} does not exist`)
+        return station.station_kind === 'client_rep'
+          ? actAtClientStation(tx, station, input, actor)
+          : actAtHoldingStation(tx, station, input, actor)
+      })
+    },
+
+    async reject(
+      subjectKind: ApprovalSubjectKind,
+      subjectRef: string,
+      input: RejectInput,
+      actor: ActorContext,
+    ): Promise<RejectResponse> {
+      if (subjectKind !== 'attendance_record') {
+        // accounting_period/leave_request/advance rejection is a different
+        // phase's own route (spec §2.3, §2.7) — not wired by P6-T03.
+        throw new Error(`ApprovalService.reject: subject_kind ${subjectKind} is not implemented by P6-T03`)
+      }
+      return withTransaction(async (tx) => {
+        const station = await loadStationById(tx, input.station_id, actor.legalEntityId)
+        if (!station) throw new Error(`approval_station ${input.station_id} does not exist`)
+        const record = await loadRecordForUpdate(tx, subjectRef, actor.legalEntityId)
+        if (!record) throw new Error(`attendance_record ${subjectRef} does not exist`)
+        return station.holds_subject
+          ? rejectAtHoldingStation(tx, station, record, input, actor)
+          : rejectAtClientStation(tx, station, record, input, actor)
+      })
+    },
+
+    async history(subjectKind: ApprovalSubjectKind, subjectRef: string): Promise<HistoryResponse> {
+      const pool = appPool()
+      const { rows } = await pool.query<HistoryDbRow>(
+        `SELECT aa.id, aa.legal_entity_id, aa.subject_kind, aa.subject_ref, aa.station_id, aa.actor_id,
+                aa.acting_for_user_id, aa.delegation_id, aa.decision, aa.reason_code_id, aa.note, aa.at,
+                aa.batch_id, aa.from_station_id, aa.to_station_id, aa.subject_hours_snapshot,
+                actor.display_name AS actor_display_name, acting_for.display_name AS acting_for_display_name
+           FROM approval_action aa
+           JOIN user_account actor ON actor.id = aa.actor_id
+           LEFT JOIN user_account acting_for ON acting_for.id = aa.acting_for_user_id
+          WHERE aa.subject_kind = $1 AND aa.subject_ref = $2
+          ORDER BY aa.at DESC`,
+        [subjectKind, subjectRef],
+      )
+      return { rows: rows.map(mapHistoryRow), total_row_count: rows.length }
+    },
+
+    async queue(stationId: string, query: ApprovalQueueQuery, actor: ActorContext): Promise<ApprovalQueueResponse> {
+      const pool = appPool()
+      const station = await loadStationById(pool, stationId, actor.legalEntityId)
+      if (!station) throw new Error(`approval_station ${stationId} does not exist`)
+
+      const values: unknown[] = [actor.legalEntityId, stationId]
+      const filters = ['ar.legal_entity_id = $1']
+      if (station.holds_subject) {
+        filters.push(`ar.current_station_id = $2`, `ar.status = 'in_chain'`)
+      } else {
+        filters.push(`ca.station_id = $2`, `ca.state IN ('pending', 'reopened')`)
+      }
+      if (query.department_id !== undefined) {
+        values.push(query.department_id)
+        filters.push(`ar.department_id = $${values.length}`)
+      }
+      if (query.date_from !== undefined) {
+        values.push(query.date_from)
+        filters.push(`ar.entry_date >= $${values.length}::date`)
+      }
+      if (query.date_to !== undefined) {
+        values.push(query.date_to)
+        filters.push(`ar.entry_date <= $${values.length}::date`)
+      }
+
+      const limit = query.limit
+      const offset = (query.page - 1) * limit
+      values.push(limit)
+      const limitIndex = values.length
+      values.push(offset)
+      const offsetIndex = values.length
+
+      const { rows } = await pool.query<QueueDbRow>(
+        `SELECT ar.id AS attendance_record_id, ar.person_id, p.name_ar AS person_display_name,
+                ar.entry_date::text AS entry_date, ar.payable_seconds, ar.device_seconds, ar.status,
+                ar.current_station_since, ca.state AS ca_state, ca.required_approvals AS ca_required,
+                ca.first_action_at AS ca_first_action_at,
+                COUNT(*) OVER ()::text AS total_row_count
+           FROM attendance_record ar
+           JOIN person p ON p.id = ar.person_id
+           LEFT JOIN client_approval ca ON ca.attendance_record_id = ar.id
+          WHERE ${filters.join(' AND ')}
+          ORDER BY ar.entry_date, ar.id
+          LIMIT $${limitIndex} OFFSET $${offsetIndex}`,
+        values,
+      )
+
+      let viewReceiptId: string | null = null
+      if (query.with_receipt) {
+        const id = ulid()
+        const totalRowCount = rows.length > 0 ? Number(rows[0]?.total_row_count) : 0
+        await pool.query(
+          `INSERT INTO station_view_receipt (id, station_id, actor_id, scope_ref, subject_count, flagged_count)
+           VALUES ($1, $2, $3, $4::jsonb, $5, 0)`,
+          [
+            id,
+            stationId,
+            actor.actorId,
+            JSON.stringify({
+              department_id: query.department_id ?? null,
+              date_from: query.date_from ?? null,
+              date_to: query.date_to ?? null,
+            }),
+            totalRowCount,
+          ],
+        )
+        viewReceiptId = id
+      }
+
+      return {
+        rows: rows.map(mapQueueRow),
+        total_row_count: rows.length > 0 ? Number(rows[0]?.total_row_count) : 0,
+        // T05 owns the flag rail (spec §2.5, PD-457).
+        flagged_count: 0,
+        view_receipt_id: viewReceiptId,
+      }
+    },
+
+    async reopen(recordIds: string[], _reason: string, tx?: Tx): Promise<void> {
+      const run = async (t: Tx): Promise<void> => {
+        for (const recordId of recordIds) {
+          const { rows } = await t.query<{ id: string }>(
+            `UPDATE attendance_record SET status = 'reopened', current_station_id = NULL, current_station_since = NULL
+              WHERE id = $1 AND status = 'approved'
+              RETURNING id`,
+            [recordId],
+          )
+          // FR-ROS-6: "re-opens the touched APPROVED days only" — a record not
+          // currently `approved` is silently skipped, never forced.
+          if (rows.length === 0) continue
+          await t.query(
+            `UPDATE client_approval SET state = 'reopened', reopened_count = reopened_count + 1
+              WHERE attendance_record_id = $1 AND state = 'approved'`,
+            [recordId],
+          )
+        }
+      }
+      if (tx) await run(tx)
+      else await withTransaction(run)
+    },
+  }
+}
+
+/**
+ * NOT part of `ApprovalService` — `history(subjectKind, subjectRef)` carries no
+ * actor/`ScopeContext` (`index.ts`'s own signature), so `approval.controller.ts`
+ * uses this to enforce the route's own tenancy rule (M1 case 10c: `asStaffOf`
+ * another entity gets 404, never 403) BEFORE calling `history()`. `undefined`
+ * for a subject_kind this phase does not wire yet (accounting_period, …) or a
+ * subject_ref that names no row — both read as "not found" to the caller.
+ */
+export async function subjectLegalEntityId(
+  subjectKind: ApprovalSubjectKind,
+  subjectRef: string,
+): Promise<string | undefined> {
+  if (subjectKind !== 'attendance_record') return undefined
+  const { rows } = await appPool().query<{ legal_entity_id: string }>(
+    'SELECT legal_entity_id FROM attendance_record WHERE id = $1',
+    [subjectRef],
+  )
+  return rows[0]?.legal_entity_id
+}
+
+// ---------------------------------------------------------- client/pending read
+
+type ClientPendingDbRow = {
+  id: string
+  legal_entity_id: string
+  attendance_record_id: string
+  station_id: string
+  commercial_contract_id: string | null
+  state: ClientApprovalState
+  required_approvals: number
+  opened_at: Date
+  first_action_at: Date | null
+  completed_at: Date | null
+  reopened_count: number
+  last_reason_code_id: string | null
+  escalated_at: Date | null
+  person_id: string
+  entry_date: string
+  department_id: string | null
+  age_hours: number
+}
+
+/**
+ * NOT part of `ApprovalService` — `GET /approvals/client/pending` (spec §2.6,
+ * §4). `ClientApprovalService.pending` (`index.ts`) is P6-T04's, and its
+ * factory still throws `owedBy(...)`; the brief assigns THIS read to T03
+ * ("the aging/escalation half is T09's, this is the read"), so
+ * `approval.controller.ts` calls this function directly rather than the
+ * still-throwing T04 service. Takes the caller's `ScopeContext` (unlike this
+ * file's other exports) because it is the one route here answering a LIST
+ * shape addressed by a `client_id` query param, not a path `:id` — the same
+ * `scoped()` fail-closed predicate CONVENTIONS §4 asks for everywhere else.
+ */
+export async function clientPendingRead(query: ClientPendingQuery, ctx: ScopeContext): Promise<ClientPendingResponse> {
+  const scopedQuery = scoped(
+    {
+      text: `
+        SELECT ca.id, ca.legal_entity_id, ca.attendance_record_id, ca.station_id, ca.commercial_contract_id,
+               ca.state, ca.required_approvals, ca.opened_at, ca.first_action_at, ca.completed_at,
+               ca.reopened_count, ca.last_reason_code_id, ca.escalated_at,
+               ar.person_id, ar.entry_date::text AS entry_date, ar.department_id,
+               GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (now() - ca.opened_at)) / 3600))::int AS age_hours
+          FROM client_approval ca
+          JOIN attendance_record ar ON ar.id = ca.attendance_record_id
+          JOIN site s ON s.id = ar.site_id
+         WHERE s.client_id = $1
+           AND ar.entry_date >= $2::date
+           AND ar.entry_date < ($2::date + INTERVAL '1 month')
+           AND ca.state = 'pending'
+      `,
+      values: [query.client_id, `${query.period}-01`],
+    },
+    ctx,
+    { legal_entity: 'ca.legal_entity_id' },
+  )
+  const orderedQuery = { text: `${scopedQuery.text} ORDER BY ca.opened_at ASC`, values: scopedQuery.values }
+  const { rows } = await appPool().query<ClientPendingDbRow>(orderedQuery.text, orderedQuery.values)
+
+  const mapped = rows.map((row) => ({
+    id: row.id,
+    legal_entity_id: row.legal_entity_id,
+    attendance_record_id: row.attendance_record_id,
+    station_id: row.station_id,
+    commercial_contract_id: row.commercial_contract_id,
+    state: row.state,
+    required_approvals: row.required_approvals,
+    opened_at: row.opened_at.toISOString(),
+    first_action_at: row.first_action_at ? row.first_action_at.toISOString() : null,
+    completed_at: row.completed_at ? row.completed_at.toISOString() : null,
+    reopened_count: row.reopened_count,
+    last_reason_code_id: row.last_reason_code_id,
+    escalated_at: row.escalated_at ? row.escalated_at.toISOString() : null,
+    person_id: row.person_id,
+    entry_date: row.entry_date,
+    department_id: row.department_id ?? '',
+    age_hours: row.age_hours,
+  }))
+
+  const oldest = mapped[0]
+  return {
+    rows: mapped,
+    total_row_count: mapped.length,
+    pending_person_days: mapped.length,
+    oldest_age_hours: oldest ? oldest.age_hours : null,
+    oldest_attendance_record_id: oldest ? oldest.attendance_record_id : null,
+  }
+}

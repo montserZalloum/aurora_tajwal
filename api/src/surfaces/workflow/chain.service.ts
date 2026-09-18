@@ -1,0 +1,625 @@
+import type pg from 'pg'
+import { ulid } from 'ulid'
+import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  type ApprovalChainRow,
+  type ApprovalChainWithStations,
+  type ApprovalStationRow,
+  type ChainsQuery,
+  type CreateApprovalChainInput,
+  type FieldError,
+  type StationGate,
+  type StationKind,
+  type UpdateApprovalChainInput,
+  type UpdateStationInput,
+} from '@tajwal/contracts'
+import { createAuditWriter } from '../../kernel/audit/index.js'
+import { appPool } from '../../platform/db/pool.js'
+import type { WriteContext } from '../../platform/db/repository.js'
+import { inTransaction, type Tx } from '../../platform/db/tx.js'
+import type { ChainService } from './index.js'
+
+/**
+ * `PgChainService` — chain resolution (spec §2.1), chain CRUD and the station
+ * edit (spec §1.1, §4). No `ScopeContext` reaches this file's interface (fixed
+ * by P6-T02a, `index.ts`): `list`/`get` take no actor, so a per-caller tenancy
+ * predicate cannot live IN these two methods — `approval.controller.ts`
+ * enforces the id-addressed routes' 404-not-403 rule itself, the same way
+ * `resolve`'s own `legal_entity_id` filter below is the tenancy this method
+ * CAN carry (a chain query always names the subject's own entity).
+ */
+
+type Queryable = Pick<pg.Pool | pg.PoolClient, 'query'>
+
+// pg's `exclusion_violation` — `approval_chain_no_overlap` (0601, PD-461).
+const EXCLUSION_VIOLATION = '23P01'
+
+function pgErrorCode(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null || !('code' in error)) return undefined
+  const code = (error as { code: unknown }).code
+  return typeof code === 'string' ? code : undefined
+}
+
+function fieldError(path: string, code: string, messageEn: string, messageAr: string): FieldError {
+  return { path, code, message_en: messageEn, message_ar: messageAr }
+}
+
+function validationFailed(fields: FieldError[]): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 422,
+    messageAr: 'فشل التحقق من صحة الطلب',
+    messageEn: `request body failed validation: ${fields.map((f) => `${f.path}: ${f.message_en}`).join('; ')}`,
+    details: { fields },
+  })
+}
+
+// ------------------------------------------------------------------- rows
+
+type ChainDbRow = {
+  id: string
+  legal_entity_id: string
+  scope_kind: ApprovalChainRow['scope_kind']
+  scope_ref: string
+  name_ar: string
+  client_approval_enabled: boolean
+  valid_from: string
+  valid_to: string | null
+  created_by: string | null
+  created_at: Date
+}
+
+function mapChainRow(row: ChainDbRow): ApprovalChainRow {
+  return {
+    id: row.id,
+    legal_entity_id: row.legal_entity_id,
+    scope_kind: row.scope_kind,
+    scope_ref: row.scope_ref,
+    name_ar: row.name_ar,
+    client_approval_enabled: row.client_approval_enabled,
+    valid_from: row.valid_from,
+    valid_to: row.valid_to,
+    created_by: row.created_by,
+    created_at: row.created_at.toISOString(),
+  }
+}
+
+type StationDbRow = {
+  id: string
+  legal_entity_id: string
+  chain_id: string
+  sequence: number
+  role_id: string
+  is_external: boolean
+  allows_dual: boolean
+  rotating: boolean
+  turnaround_sla_hours: number | null
+  escalates_to_role_id: string | null
+  station_kind: StationKind
+  holds_subject: boolean
+  gates: StationGate[]
+}
+
+/** Exported for `approval.service.ts` (same module, CONVENTIONS §1) — the act/reject/
+ *  queue path maps `approval_station` rows the same way chain reads do. */
+export function mapStationRow(row: StationDbRow): ApprovalStationRow {
+  return {
+    id: row.id,
+    legal_entity_id: row.legal_entity_id,
+    chain_id: row.chain_id,
+    sequence: row.sequence,
+    role_id: row.role_id,
+    is_external: row.is_external,
+    allows_dual: row.allows_dual,
+    rotating: row.rotating,
+    turnaround_sla_hours: row.turnaround_sla_hours,
+    escalates_to_role_id: row.escalates_to_role_id,
+    station_kind: row.station_kind,
+    holds_subject: row.holds_subject,
+    gates: row.gates,
+  }
+}
+
+const CHAIN_COLUMNS =
+  `id, legal_entity_id, scope_kind, scope_ref, name_ar, client_approval_enabled, ` +
+  `valid_from::text AS valid_from, valid_to::text AS valid_to, created_by, created_at`
+
+const STATION_COLUMNS =
+  `id, legal_entity_id, chain_id, sequence, role_id, is_external, allows_dual, rotating, ` +
+  `turnaround_sla_hours, escalates_to_role_id, station_kind, holds_subject, gates`
+
+/** Exported as `loadStationsForChain` — `approval.service.ts` loads a chain's stations
+ *  the same way to run `state-machine.ts`'s pure functions over them. */
+export async function loadStations(runner: Queryable, chainId: string): Promise<ApprovalStationRow[]> {
+  const { rows } = await runner.query(
+    `SELECT ${STATION_COLUMNS} FROM approval_station WHERE chain_id = $1 ORDER BY sequence`,
+    [chainId],
+  )
+  return (rows as StationDbRow[]).map(mapStationRow)
+}
+export { loadStations as loadStationsForChain }
+
+/** One station, tenancy-scoped by `legal_entity_id` (`approval.service.ts`'s act/reject/
+ *  queue path — a mismatched entity finds no row, which is the 404 tenancy needs). */
+export async function loadStationById(
+  runner: Queryable,
+  id: string,
+  legalEntityId: string,
+): Promise<ApprovalStationRow | undefined> {
+  const { rows } = await runner.query(
+    `SELECT ${STATION_COLUMNS} FROM approval_station WHERE id = $1 AND legal_entity_id = $2`,
+    [id, legalEntityId],
+  )
+  const row = (rows as StationDbRow[])[0]
+  return row ? mapStationRow(row) : undefined
+}
+
+async function loadChainDbRow(runner: Queryable, id: string): Promise<ChainDbRow | undefined> {
+  const { rows } = await runner.query(`SELECT ${CHAIN_COLUMNS} FROM approval_chain WHERE id = $1`, [id])
+  return (rows as ChainDbRow[])[0]
+}
+
+async function loadChainWithStations(runner: Queryable, id: string): Promise<ApprovalChainWithStations> {
+  const chain = await loadChainDbRow(runner, id)
+  if (!chain) throw new Error(`approval_chain ${id} does not exist`)
+  const stations = await loadStations(runner, id)
+  return { ...mapChainRow(chain), stations }
+}
+
+/**
+ * `approval_station.station_kind` decides `is_external`/`holds_subject`/
+ * `gates` — byte-for-byte `fixtures/p6/chains.ts:deriveFromStationKind`
+ * (spec §1.1, §2.4, `approval_station_client_rep_no_hold` 0601).
+ */
+function deriveFromStationKind(
+  stationKind: StationKind,
+): { isExternal: boolean; holdsSubject: boolean; gates: StationGate[] } {
+  if (stationKind === 'client_rep') return { isExternal: true, holdsSubject: false, gates: ['invoice'] }
+  return { isExternal: false, holdsSubject: true, gates: ['payroll', 'invoice'] }
+}
+
+/**
+ * The realm law (spec §1.1, gate.md M11 row): a `client_rep` station's role must
+ * be `external`-realm, every other kind's role must be `staff`-realm. Needs a DB
+ * round trip (role realm is not knowable from the payload) — never a plain zod
+ * check, so this runs inside `create`/`fork`, not `createApprovalChainSchema`.
+ * Returns one `FieldError` per station whose role names the wrong realm (or no
+ * role at all), path `stations.<i>.role_id` — gate.md's own words.
+ */
+async function realmMismatchErrors(
+  runner: Queryable,
+  stations: ReadonlyArray<{ role_id: string; station_kind: StationKind }>,
+): Promise<FieldError[]> {
+  const roleIds = [...new Set(stations.map((s) => s.role_id))]
+  if (roleIds.length === 0) return []
+  const { rows } = await runner.query('SELECT id, realm FROM role WHERE id = ANY($1)', [roleIds])
+  const realmById = new Map((rows as Array<{ id: string; realm: string }>).map((r) => [r.id, r.realm]))
+  const errors: FieldError[] = []
+  stations.forEach((station, index) => {
+    const expected = station.station_kind === 'client_rep' ? 'external' : 'staff'
+    const actual = realmById.get(station.role_id)
+    if (actual === undefined) {
+      errors.push(
+        fieldError(
+          `stations.${index}.role_id`,
+          'unknown_role',
+          `role_id ${station.role_id} does not name a role`,
+          'الدور غير موجود',
+        ),
+      )
+      return
+    }
+    if (actual !== expected) {
+      errors.push(
+        fieldError(
+          `stations.${index}.role_id`,
+          'realm_mismatch',
+          `station_kind ${station.station_kind} needs a ${expected}-realm role; ${station.role_id} is ${actual}`,
+          'واقع الدور لا يطابق نوع المحطة',
+        ),
+      )
+    }
+  })
+  return errors
+}
+
+/** Finds the standing chain an overlapping INSERT hit — PD-461's `details.standing_chain_id`. */
+async function findStandingChain(
+  runner: Queryable,
+  legalEntityId: string,
+  scopeKind: string,
+  scopeRef: string,
+  validFrom: string,
+  validTo: string | null,
+): Promise<string | undefined> {
+  const { rows } = await runner.query(
+    `SELECT id FROM approval_chain
+      WHERE legal_entity_id = $1 AND scope_kind = $2 AND scope_ref = $3
+        AND daterange(valid_from, valid_to, '[)') && daterange($4::date, $5::date, '[)')
+      ORDER BY valid_from
+      LIMIT 1`,
+    [legalEntityId, scopeKind, scopeRef, validFrom, validTo],
+  )
+  return (rows as Array<{ id: string }>)[0]?.id
+}
+
+function chainOverlapError(standingChainId: string | undefined): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ChainOverlap,
+    status: 409,
+    messageAr: 'توجد سلسلة موافقات قائمة على نفس النطاق والفترة',
+    messageEn: `an approval_chain already covers this scope for an overlapping period` +
+      (standingChainId ? ` (standing chain ${standingChainId})` : ''),
+    details: { standing_chain_id: standingChainId ?? null },
+  })
+}
+
+async function insertStation(
+  tx: Tx,
+  chainId: string,
+  legalEntityId: string,
+  station: {
+    sequence: number
+    role_id: string
+    station_kind: StationKind
+    allows_dual: boolean
+    rotating: boolean
+    turnaround_sla_hours: number | null
+    escalates_to_role_id: string | null
+  },
+): Promise<ApprovalStationRow> {
+  const derived = deriveFromStationKind(station.station_kind)
+  const id = ulid()
+  const { rows } = await tx.query(
+    `INSERT INTO approval_station
+       (id, legal_entity_id, chain_id, sequence, role_id, is_external, allows_dual, rotating,
+        turnaround_sla_hours, escalates_to_role_id, station_kind, holds_subject, gates)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::text[])
+     RETURNING ${STATION_COLUMNS}`,
+    [
+      id,
+      legalEntityId,
+      chainId,
+      station.sequence,
+      station.role_id,
+      derived.isExternal,
+      station.allows_dual,
+      station.rotating,
+      station.turnaround_sla_hours,
+      station.escalates_to_role_id,
+      station.station_kind,
+      derived.holdsSubject,
+      derived.gates,
+    ],
+  )
+  const row = (rows as StationDbRow[])[0]
+  if (!row) throw new Error(`approval_station insert for chain ${chainId} returned no row`)
+  return mapStationRow(row)
+}
+
+// ------------------------------------------------------------------- service
+
+export function createPgChainService(): ChainService {
+  return {
+    async resolve(subject, tx) {
+      const runner: Queryable = tx ?? appPool()
+      // Spec §2.1: candidates valid on entry_date, `[from, to)`; specificity
+      // department > work_package > site > client > legal_entity, expressed as a
+      // CASE ORDER BY so one query answers the whole fallback ladder. A null
+      // departmentId/workPackageId simply never matches (scope_ref is NOT NULL),
+      // which is what lets case 1's four-rung fallback work with one query shape.
+      const { rows } = await runner.query(
+        `SELECT ${CHAIN_COLUMNS}
+           FROM approval_chain
+          WHERE legal_entity_id = $1
+            AND valid_from <= $2::date
+            AND (valid_to IS NULL OR $2::date < valid_to)
+            AND (
+              (scope_kind = 'department' AND scope_ref = $3)
+              OR (scope_kind = 'work_package' AND scope_ref = $4)
+              OR (scope_kind = 'site' AND scope_ref = $5)
+              OR (scope_kind = 'client' AND scope_ref = $6)
+              OR (scope_kind = 'legal_entity' AND scope_ref = $1)
+            )
+          ORDER BY CASE scope_kind
+                     WHEN 'department' THEN 1
+                     WHEN 'work_package' THEN 2
+                     WHEN 'site' THEN 3
+                     WHEN 'client' THEN 4
+                     WHEN 'legal_entity' THEN 5
+                   END
+          LIMIT 1`,
+        [
+          subject.legalEntityId,
+          subject.entryDate,
+          subject.departmentId,
+          subject.workPackageId ?? null,
+          subject.siteId,
+          subject.clientId,
+        ],
+      )
+      const chainRow = (rows as ChainDbRow[])[0]
+      if (!chainRow) {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.ChainNotResolved,
+          status: 409,
+          messageAr: 'لا توجد سلسلة موافقات تغطي هذا الموظف بهذا التاريخ',
+          messageEn:
+            `no approval_chain covers legal_entity ${subject.legalEntityId} ` +
+            `(department ${subject.departmentId ?? '—'}, site ${subject.siteId}, client ${subject.clientId}) ` +
+            `on ${subject.entryDate}`,
+          details: { subject },
+        })
+      }
+      const stations = await loadStations(runner, chainRow.id)
+      return { chain: mapChainRow(chainRow), stations }
+    },
+
+    async list(query: ChainsQuery): Promise<ApprovalChainWithStations[]> {
+      const filters: string[] = []
+      const values: unknown[] = []
+      if (query.scope_kind !== undefined) {
+        values.push(query.scope_kind)
+        filters.push(`scope_kind = $${values.length}`)
+      }
+      if (query.scope_ref !== undefined) {
+        values.push(query.scope_ref)
+        filters.push(`scope_ref = $${values.length}`)
+      }
+      const where = filters.length > 0 ? `WHERE ${filters.join(' AND ')}` : ''
+      const pool = appPool()
+      const { rows } = await pool.query(
+        `SELECT ${CHAIN_COLUMNS} FROM approval_chain ${where} ORDER BY scope_kind, scope_ref, valid_from`,
+        values,
+      )
+      const chains = (rows as ChainDbRow[]).map(mapChainRow)
+      const withStations: ApprovalChainWithStations[] = []
+      for (const chain of chains) {
+        withStations.push({ ...chain, stations: await loadStations(pool, chain.id) })
+      }
+      return withStations
+    },
+
+    async get(id: string): Promise<ApprovalChainWithStations> {
+      return loadChainWithStations(appPool(), id)
+    },
+
+    // `by` is unused: create() writes no audit_event of its own (only
+    // updateStation() does, per the brief) — named `_by` so `noUnusedParameters`
+    // does not fail a signature the `ChainService` interface fixes positionally.
+    async create(input: CreateApprovalChainInput, _by: WriteContext): Promise<ApprovalChainWithStations> {
+      const pool = appPool()
+      const mismatches = await realmMismatchErrors(pool, input.stations)
+      if (mismatches.length > 0) throw validationFailed(mismatches)
+
+      // Resolved once, up front: needed both for the INSERT (explicit, never left
+      // to the column DEFAULT, so this function and the 23P01 branch below always
+      // agree on it) and for `findStandingChain` if the write collides.
+      const { rows: entityRows } = await pool.query('SELECT default_legal_entity_id() AS id')
+      const legalEntityId = (entityRows as Array<{ id: string }>)[0]?.id
+      if (!legalEntityId) throw new Error('create: default_legal_entity_id() returned no row')
+
+      return inTransaction(async (tx) => {
+        const chainId = ulid()
+        try {
+          await tx.query(
+            `INSERT INTO approval_chain
+               (id, legal_entity_id, scope_kind, scope_ref, name_ar, client_approval_enabled, valid_from)
+             VALUES ($1, $2, $3, $4, $5, $6, $7::date)`,
+            [
+              chainId,
+              legalEntityId,
+              input.scope_kind,
+              input.scope_ref,
+              input.name_ar,
+              input.client_approval_enabled,
+              input.valid_from,
+            ],
+          )
+        } catch (error) {
+          if (pgErrorCode(error) === EXCLUSION_VIOLATION) {
+            const standingId = await findStandingChain(
+              appPool(),
+              legalEntityId,
+              input.scope_kind,
+              input.scope_ref,
+              input.valid_from,
+              null,
+            )
+            throw chainOverlapError(standingId)
+          }
+          throw error
+        }
+
+        const stations: ApprovalStationRow[] = []
+        for (const station of input.stations) {
+          stations.push(await insertStation(tx, chainId, legalEntityId, station))
+        }
+        const chain = await loadChainDbRow(tx, chainId)
+        if (!chain) throw new Error(`approval_chain ${chainId} was not created`)
+        return { ...mapChainRow(chain), stations }
+      })
+    },
+
+    // `by` unused for the same reason create()'s is — see that method's comment.
+    async fork(
+      id: string,
+      input: UpdateApprovalChainInput,
+      _by: WriteContext,
+    ): Promise<ApprovalChainWithStations> {
+      const pool = appPool()
+      const oldChain = await loadChainDbRow(pool, id)
+      if (!oldChain) throw new Error(`approval_chain ${id} does not exist`)
+      const oldStations = await loadStations(pool, id)
+
+      return inTransaction(async (tx) => {
+        // NEVER an in-place edit (0601's own comment): the OLD chain row ends at
+        // the fork date; subjects already in flight keep `current_station_id`,
+        // which still points at an OLD `approval_station` row — nothing to
+        // migrate (spec §2.1, §1.1).
+        await tx.query('UPDATE approval_chain SET valid_to = $2::date WHERE id = $1', [id, input.valid_from])
+
+        const newChainId = ulid()
+        try {
+          await tx.query(
+            `INSERT INTO approval_chain
+               (id, legal_entity_id, scope_kind, scope_ref, name_ar, client_approval_enabled, valid_from)
+             VALUES ($1, $2, $3, $4, $5, $6, $7::date)`,
+            [
+              newChainId,
+              oldChain.legal_entity_id,
+              oldChain.scope_kind,
+              oldChain.scope_ref,
+              oldChain.name_ar,
+              input.client_approval_enabled,
+              input.valid_from,
+            ],
+          )
+        } catch (error) {
+          if (pgErrorCode(error) === EXCLUSION_VIOLATION) {
+            const standingId = await findStandingChain(
+              appPool(),
+              oldChain.legal_entity_id,
+              oldChain.scope_kind,
+              oldChain.scope_ref,
+              input.valid_from,
+              null,
+            )
+            throw chainOverlapError(standingId)
+          }
+          throw error
+        }
+
+        // The successor's stations: the old chain's stations MINUS any client_rep
+        // one, plus a fresh client_rep station when the toggle turns it ON — spec
+        // §2.1's own default shape (`fixtures/p6/chains.ts:defaultStations`),
+        // renumbered by sequence so the gap a dropped station leaves closes.
+        const nonClientOld = oldStations.filter((s) => s.station_kind !== 'client_rep')
+        const supervisorIndex = nonClientOld.findIndex((s) => s.station_kind === 'supervisor')
+        const newStations: ApprovalStationRow[] = []
+        let sequence = 1
+        for (const [index, old] of nonClientOld.entries()) {
+          newStations.push(
+            await insertStation(tx, newChainId, oldChain.legal_entity_id, {
+              sequence: sequence++,
+              role_id: old.role_id,
+              station_kind: old.station_kind,
+              allows_dual: old.allows_dual,
+              rotating: old.rotating,
+              turnaround_sla_hours: old.turnaround_sla_hours,
+              escalates_to_role_id: old.escalates_to_role_id,
+            }),
+          )
+          if (input.client_approval_enabled && index === supervisorIndex) {
+            const { rows: roleRows } = await tx.query(
+              "SELECT id FROM role WHERE code = 'external_client_rep'",
+            )
+            const clientRoleId = (roleRows as Array<{ id: string }>)[0]?.id
+            if (!clientRoleId) {
+              throw new Error(
+                "fork: client_approval_enabled turned ON but no 'external_client_rep' role is seeded",
+              )
+            }
+            newStations.push(
+              await insertStation(tx, newChainId, oldChain.legal_entity_id, {
+                sequence: sequence++,
+                role_id: clientRoleId,
+                station_kind: 'client_rep',
+                allows_dual: false,
+                rotating: false,
+                turnaround_sla_hours: 48,
+                escalates_to_role_id: null,
+              }),
+            )
+          }
+        }
+
+        const newChain = await loadChainDbRow(tx, newChainId)
+        if (!newChain) throw new Error(`approval_chain ${newChainId} was not created`)
+        return { ...mapChainRow(newChain), stations: newStations }
+      })
+    },
+
+    async updateStation(
+      chainId: string,
+      stationId: string,
+      input: UpdateStationInput,
+      by: WriteContext,
+    ): Promise<ApprovalStationRow> {
+      const pool = appPool()
+      const { rows: beforeRows } = await pool.query(
+        `SELECT ${STATION_COLUMNS} FROM approval_station WHERE id = $1 AND chain_id = $2`,
+        [stationId, chainId],
+      )
+      const before = (beforeRows as StationDbRow[])[0]
+      if (!before) throw new Error(`approval_station ${stationId} does not exist on chain ${chainId}`)
+
+      const [mismatch] = await realmMismatchErrors(pool, [
+        { role_id: input.role_id, station_kind: before.station_kind },
+      ])
+      if (mismatch) throw validationFailed([{ ...mismatch, path: 'role_id' }])
+
+      return inTransaction(async (tx) => {
+        const { rows } = await tx.query(
+          `UPDATE approval_station
+              SET role_id = $2, allows_dual = $3, rotating = $4,
+                  turnaround_sla_hours = $5, escalates_to_role_id = $6
+            WHERE id = $1
+            RETURNING ${STATION_COLUMNS}`,
+          [
+            stationId,
+            input.role_id,
+            input.allows_dual,
+            input.rotating,
+            input.turnaround_sla_hours,
+            input.escalates_to_role_id,
+          ],
+        )
+        const after = (rows as StationDbRow[])[0]
+        if (!after) throw new Error(`approval_station ${stationId} UPDATE returned no row`)
+
+        await createAuditWriter().write({
+          actorId: by.actorId,
+          actorRole: by.actorRole,
+          realm: by.realm,
+          entityType: 'approval_station',
+          entityId: stationId,
+          action: 'update',
+          before: before as unknown as Record<string, unknown>,
+          after: after as unknown as Record<string, unknown>,
+          reason: by.reason ?? null,
+          reasonCodeId: null,
+          ip: by.ip ?? null,
+          station: by.station ?? null,
+          requestId: by.requestId,
+        })
+
+        return mapStationRow(after)
+      })
+    },
+  }
+}
+
+/**
+ * NOT part of `ChainService` — a small extra `chain.service.ts` export
+ * `approval.controller.ts` uses to fill `resolve()`'s subject from
+ * `GET /approval-chains/resolve?department_id=&date=` (spec §4), which names
+ * only a department: `department -> site -> client` (0101) is the join this
+ * route needs and `ChainService.resolve`'s own signature does not describe how
+ * to obtain.
+ */
+export async function loadDepartmentSubjectContext(
+  departmentId: string,
+): Promise<{ legalEntityId: string; siteId: string; clientId: string } | undefined> {
+  const { rows } = await appPool().query(
+    `SELECT d.legal_entity_id, d.site_id, s.client_id
+       FROM department d
+       JOIN site s ON s.id = d.site_id
+      WHERE d.id = $1`,
+    [departmentId],
+  )
+  const row = (rows as Array<{ legal_entity_id: string; site_id: string; client_id: string }>)[0]
+  if (!row) return undefined
+  return { legalEntityId: row.legal_entity_id, siteId: row.site_id, clientId: row.client_id }
+}
