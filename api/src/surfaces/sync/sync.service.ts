@@ -985,17 +985,20 @@ async function writeRejectedReceipt(
 /* ------------------------------------------------------------------ the reference slice */
 
 /**
- * `GET /sync/reference-data` (§2.15:414, §4:469; P3-T26, PD-305/PD-306). Every request cuts
- * a FRESH slice: one `sync_reference_slice` row (`issued_to` null — the query carries no
- * device id) and one `stored_object` in bucket `sync-slices` holding the five collections
- * as JSON, so a tablet can later be handed exactly the bytes it was handed before
- * (sync.ts:96-100). No re-serve of an earlier slice this phase — the query offers no way
- * to ask for one, and a row per request is what makes `reference_slice_id` on a command
- * name one fixed thing.
+ * `GET /sync/reference-data` (§2.15:414, §4:469; P3-T26, PD-305/PD-306; PD-445 for
+ * enrolment). Every request cuts a FRESH slice: one `sync_reference_slice` row
+ * (`issued_to` null only when the query carries no device id — PD-445) and one
+ * `stored_object` in bucket `sync-slices` holding the five collections as JSON, so a
+ * tablet can later be handed exactly the bytes it was handed before (sync.ts:96-100). No
+ * re-serve of an earlier slice this phase — the query offers no way to ask for one, and a
+ * row per request is what makes `reference_slice_id` on a command name one fixed thing.
  *
- * NOTHING IS WRITTEN before the site (and department, when given) checks pass: the route
- * WRITES a row naming the site, so a site the caller cannot see — or a department outside
- * the named site — is a 404 in the envelope, never an empty 200 that wrote something
+ * NOTHING IS WRITTEN before the site (and department, when given) checks pass, NOR before
+ * the device check when `device_client_id` is present (PD-445 — `enrolSliceDevice`, a
+ * THIRD by-id check run the same way): the route WRITES a row naming the site (and,
+ * when given, upserts a row naming the device), so a site the caller cannot see, a
+ * department outside the named site, a device id in another entity, or a retired device
+ * is a refusal in the envelope, never an empty 200 or a 409 that wrote something
  * (PD-305; unlike `suggest`, which is a pure query filter and answers empty).
  */
 
@@ -1044,6 +1047,66 @@ async function loadSliceDepartment(
     throw new NotFoundException(`department ${departmentId} does not exist`)
   }
   return row
+}
+
+/**
+ * PD-445: the tablet enrols on first contact. Unlike `loadSliceSite`/`loadSliceDepartment`,
+ * the SELECT below is deliberately NOT entity-scoped — the tenancy probe (CASE 3 of
+ * `sync-enrolment.spec.ts`) needs to know whether the id exists in ANOTHER legal entity, and
+ * a scoped read would return no row either way, which would upsert this entity's site onto a
+ * tablet another entity already owns. An id in another entity is 404 in the envelope (never
+ * 403 — a 403 would leak that the id exists somewhere); a retired id (INV-10: retired, never
+ * deleted) is 409 `DeviceRetired` so a tablet cannot quietly re-enrol itself by refreshing.
+ * Both throw BEFORE the upsert, and the upsert itself runs before the slice's object-store
+ * write (PD-305 — see the section comment above `referenceSlice`).
+ */
+async function enrolSliceDevice(
+  deviceClientId: string,
+  label: string | undefined,
+  siteId: string,
+  departmentId: string | null,
+  ctx: ScopeContext,
+): Promise<void> {
+  const { rows } = await appPool().query<{ legal_entity_id: string; retired_at: string | null }>(
+    'SELECT legal_entity_id, retired_at FROM sync_device_client WHERE id = $1',
+    [deviceClientId],
+  )
+  const existing = rows[0]
+  if (existing) {
+    if (existing.legal_entity_id !== ctx.principal.legalEntityId) {
+      throw new NotFoundException(`sync_device_client ${deviceClientId} does not exist`)
+    }
+    if (existing.retired_at !== null) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.DeviceRetired,
+        status: 409,
+        messageAr: `الجهاز اللوحي ${deviceClientId} متقاعد ولا يمكن أن يُسجِّل نفسه من جديد`,
+        messageEn: `sync_device_client ${deviceClientId} is retired and cannot re-enrol itself`,
+        details: { device_client_id: deviceClientId, retired_at: existing.retired_at },
+      })
+    }
+  }
+  // INSERT on first contact, UPDATE on every later one — one row per tablet, ever
+  // (`enrolled_at` is never touched again). `label` keeps the enrolled value when a later
+  // contact omits it (CASE 2); `$5` seeds the INSERT's label with the query's label or, when
+  // none is given, the id itself, so `label` (NOT NULL, 0305:112) is never empty.
+  await appPool().query(
+    `INSERT INTO sync_device_client (id, legal_entity_id, site_id, department_id, label, last_seen_at)
+     VALUES ($1, $2, $3, $4, $5, now())
+     ON CONFLICT (id) DO UPDATE
+       SET site_id = EXCLUDED.site_id,
+           department_id = EXCLUDED.department_id,
+           last_seen_at = now(),
+           label = COALESCE($6, sync_device_client.label)`,
+    [
+      deviceClientId,
+      ctx.principal.legalEntityId,
+      siteId,
+      departmentId,
+      label ?? deviceClientId,
+      label ?? null,
+    ],
+  )
 }
 
 type SliceContractDbRow = {
@@ -1235,6 +1298,13 @@ export class PgSyncService implements SyncService {
         ? (await loadSliceDepartment(query.department, site.id, ctx)).id
         : null
 
+    // PD-445: a THIRD by-id check, run in the same place and for the same reason (PD-305
+    // — nothing written before a by-id check passes). Without `device_client_id` this is a
+    // no-op and PD-306's shape stands unchanged (CASE 4).
+    if (query.device_client_id !== undefined) {
+      await enrolSliceDevice(query.device_client_id, query.label, site.id, departmentId, ctx)
+    }
+
     const contracts = await loadSliceContracts(ctx, site.id, departmentId, coversFrom, coversTo)
     const contractIds = contracts.map((row) => row.employment_contract_id)
     const dates: string[] = []
@@ -1392,11 +1462,15 @@ export class PgSyncService implements SyncService {
     // INSERT, UPDATE, REFERENCES ON TABLES` (0305's own GRANT block revokes only
     // DELETE/TRUNCATE, and the outbox's receipt INSERT — landed in this same file — is
     // the running proof).
+    //
+    // PD-445: `issued_to` is `query.device_client_id ?? null` — null only when the query
+    // carries no device id (CASE 4, PD-306's original shape); `enrolSliceDevice` above has
+    // already upserted that id's `sync_device_client` row by this point.
     const { rows: inserted } = await appPool().query<{ generated_at: Date }>(
       `INSERT INTO sync_reference_slice
          (id, legal_entity_id, site_id, department_id, payload_key, roster_version_hash,
           employee_count, covers_from, covers_to, issued_to)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULL)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING generated_at`,
       [
         sliceId,
@@ -1408,6 +1482,7 @@ export class PgSyncService implements SyncService {
         employees.length,
         coversFrom,
         coversTo,
+        query.device_client_id ?? null,
       ],
     )
     const generatedAt = inserted[0]?.generated_at

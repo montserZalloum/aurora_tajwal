@@ -374,6 +374,11 @@ export async function seedSecondLegalEntity(): Promise<SecondLegalEntity> {
       // before the `department`/`site`/`client` chain it references; `reason_code` has no
       // dependents of its own.
       await pool.query('DELETE FROM overtime_authorization WHERE legal_entity_id = $1', [entityId])
+      // A tablet re-homed into the second entity (`sync-enrolment.spec.ts` CASE 3): its slices
+      // and receipts first (both reference the device), then the device row.
+      await pool.query('DELETE FROM sync_outbox_receipt WHERE device_client_id IN (SELECT id FROM sync_device_client WHERE legal_entity_id = $1)', [entityId])
+      await pool.query('DELETE FROM sync_reference_slice WHERE legal_entity_id = $1 OR issued_to IN (SELECT id FROM sync_device_client WHERE legal_entity_id = $1)', [entityId])
+      await pool.query('DELETE FROM sync_device_client WHERE legal_entity_id = $1', [entityId])
       await pool.query('DELETE FROM department WHERE legal_entity_id = $1', [entityId])
       await pool.query('DELETE FROM site WHERE legal_entity_id = $1', [entityId])
       await pool.query('DELETE FROM client WHERE legal_entity_id = $1', [entityId])

@@ -170,8 +170,8 @@ describe('GET /api/sync/reference-data enrols the tablet on first contact — P3
           payload: {
             contract_id: contract.id,
             entry_date: ENTRY_DATE,
-            in_at: `${ENTRY_DATE}T07:00:00+03:00`,
-            out_at: `${ENTRY_DATE}T15:00:00+03:00`,
+            in_at: '07:00',
+            out_at: '15:00',
             accepted_suggestion: false,
             suggested_seconds: null,
             reason_code_id: null,
@@ -224,7 +224,7 @@ describe('GET /api/sync/reference-data enrols the tablet on first contact — P3
       const { agent } = await app.asStaff()
       const response = await agent.get(sliceUrl({ site: org.siteId, as_of: AS_OF, device_client_id: foreign.id }))
       assertSanity(response, [404])
-      expect((response.body as ErrorEnvelope).code).toBe('NotFound')
+      expect((response.body as ErrorEnvelope).code, 'the landed 404 envelope code (reference-slice.spec.ts:570)').toBe('NotFoundException')
       expect(response.body).toHaveProperty('trace_id')
       const { rows: slicesAfter } = await ownerPool().query<{ n: string }>('SELECT count(*)::text AS n FROM sync_reference_slice')
       expect(slicesAfter[0]?.n, 'nothing was written for the foreign tablet').toBe(slicesBefore[0]?.n)

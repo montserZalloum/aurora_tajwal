@@ -179,7 +179,7 @@ export type DailySheetRow = {
 /* ------------------------------------------------------- GET /sync/reference-data */
 
 /**
- * `GET /sync/reference-data?site=&department=&as_of=&covers_days=`.
+ * `GET /sync/reference-data?site=&department=&as_of=&covers_days=&device_client_id=&label=`.
  *
  * `covers_days` is not in the spec's API row, and the slice does not work without it. §1.3
  * gives `sync_reference_slice` a `covers_from`/`covers_to` RANGE, the API row offers only a
@@ -187,6 +187,13 @@ export type DailySheetRow = {
  * a one-day slice means the supervisor who drove to Shidiya on Sunday has no roster for
  * Monday, and «degrade, never refuse» becomes «refuse on day two». Defaulted to 1, so the
  * single-day call the spec describes behaves exactly as written.
+ *
+ * `device_client_id` and `label` are PD-445: when the tablet's own install id
+ * (`deviceClientId` above) is present, the route enrols it on first contact — one
+ * `sync_device_client` row upserted in the caller's entity before the slice is cut — and the
+ * fresh slice is `issued_to` that device; `label` names the tablet (1–120 chars) and is kept
+ * from a later contact that omits it. Both optional: without `device_client_id` PD-306's
+ * shape stands unchanged (`issued_to` null, no device row).
  */
 export const syncReferenceDataQuerySchema = z.strictObject({
   site: id,
@@ -201,6 +208,11 @@ export const syncReferenceDataQuerySchema = z.strictObject({
     (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v),
     z.int().min(1).max(31).default(1),
   ),
+  /** PD-445: the tablet enrols on first contact when this is present; omitted keeps
+   *  PD-306's shape (`issued_to` null, no `sync_device_client` row touched). */
+  device_client_id: deviceClientId.optional(),
+  /** PD-445: the tablet's label, 1–120 chars, kept on a later contact that omits it. */
+  label: z.string().trim().min(1).max(120).optional(),
 })
 export type SyncReferenceDataQuery = z.infer<typeof syncReferenceDataQuerySchema>
 
