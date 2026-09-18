@@ -537,3 +537,24 @@ export function createAuthService(): AuthService {
 export async function buildScopeContext(sessionId: string, asOf: string): Promise<ScopeContext> {
   return contextFromSession(await loadLiveSession(sessionId), asOf)
 }
+
+/**
+ * One active `delegation` row TO a principal, as of a date (phase-6 spec §2.8;
+ * PD-450 — phase 1 already ships `delegation` CRUD, P6-T06 owes the guard
+ * consulting it). `stationId` is `null` for a delegation scoped to a
+ * `scope_ref` with no single station (`delegation.station_id`, 0105/0601 — a
+ * plain column until this phase's `approval_station` exists to reference).
+ *
+ * `PermissionGuard` (untouched by this task — P6-T06's own file) resolves the
+ * actor's own grants, THEN the active delegations TO the actor: a delegated
+ * permission is valid only inside `scopeRef`/`stationId` (spec §2.8's own
+ * wording). `resolveActiveDelegations` is the seam that lookup runs through.
+ */
+export type DelegationResolution = {
+  delegationId: string
+  fromUserId: string
+  scopeRef: string
+  stationId: string | null
+}
+
+export { resolveActiveDelegations } from './delegation-resolution.factories.js'

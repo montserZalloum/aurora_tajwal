@@ -31,6 +31,8 @@ import { PayrollOverrideModule } from './money/payroll/payroll-override.module.j
 import { PayCycleModule } from './money/payroll/pay-cycle.module.js'
 import { DisbursementModule } from './money/disbursement/disbursement.module.js'
 import { SyncModule } from './surfaces/sync/sync.module.js'
+import { WorkflowModule } from './surfaces/workflow/workflow.module.js'
+import { PortalsModule } from './surfaces/portals/portals.module.js'
 import { LookupsModule } from './kernel/lookups/lookups.module.js'
 import { PriceListModule } from './kernel/org/price-list.module.js'
 import { IamPhase1Module } from './kernel/iam/iam-phase1.module.js'
@@ -122,6 +124,17 @@ import { EventsController } from './platform/sse.js'
   //   PayrollOverrideModule   P5-T16 override preview/propose/approve/apply/void
   //   PayCycleModule          P5-T17 pay cycles · halves · close-by-decision
   //   DisbursementModule      P5-T13 settlements · payment files · hold/release
+  //
+  //   Phase 6 registers TWO modules here EMPTY, before wave 1 starts (P6-T02a,
+  //   ORCHESTRATION §2.3). An empty module registers no controller and therefore no
+  //   route, so every phase-6 path still answers 404 in the real error envelope — the
+  //   correct red for the M-file specs that assert against HTTP (§2.5 A "red for the
+  //   right reason": a controller registered now with a throwing factory would answer
+  //   500, not 404). Delegation CRUD (`/delegations`) stays on `IamPhase1Module`
+  //   (landed phase 1, PD-450) — neither module below duplicates it.
+  //   WorkflowModule  P6-T03 approval-chains/act/reject/history/queue · P6-T05 batch ·
+  //                    P6-T08 notifications · P6-T09 stats/queue-slas · P6-T11 close-policy
+  //   PortalsModule   P6-T10 client sheets · employee me/*
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     IdentityModule,
@@ -157,6 +170,8 @@ import { EventsController } from './platform/sse.js'
     PayrollOverrideModule,
     PayCycleModule,
     DisbursementModule,
+    WorkflowModule,
+    PortalsModule,
   ],
   controllers: [
     HealthController,
