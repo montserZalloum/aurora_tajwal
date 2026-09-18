@@ -2,6 +2,8 @@
 
 Owner `orchestrator` = Opus 5, the orchestrator, directly. Owner `implementer` = Sonnet 5 (PD-98; the orchestrator takes the task back per `ORCHESTRATION.md` §3), from a brief written with the §7 template, against tests that already exist and fail. Sizes are implementer hours (≤ 2 h each). This phase runs in parallel with phase 5: the two tasks marked **needs phase 5** are last and are skipped-with-a-note if phase 5 is not done (`STATUS.md` → *Open blockers*).
 
+> **Re-scoped at wave 0 (18 Sep 2026, PD-450…PD-461).** Phases 1, 3 and 5 already ship the external-rep lifecycle, delegation CRUD, queue-kind escalation and the two-step close with blockers; T06/T07/T09/T11 build on those files (named in PD-450) and never re-implement them. T01 ran as two Sonnet lanes (T01a migrations, T01b contracts + matrix) and T02 as a shared-surface lane (T02a) plus three spec lanes (A: M1/M2/M11; B: M4–M7/M12/INV-14/portal gates/portal perf; C: M3/M8–M10/platform gates/batch + escalation perf); the wave-1 «tests to make green» columns map onto the M files and the four `gates/p6` files of `gate.md` §2 — the extra names below (`chain-resolution`, `dual-rotating`, `client-reopen-on-hr-reject`, `batch-count-mismatch`, `batch-exceptions-not-viewed`, `close-blockers`, `escalation-idempotent`, `notification-dedupe`, `notification-sse`, `external-admin-own-client-only`, `close-target-alert-not-lock`) are cases inside those files, not files.
+
 ## Wave 0 — orchestrator only
 
 | Id | Title | Owner | Depends | Files | Done when |
