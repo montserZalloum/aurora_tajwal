@@ -42,8 +42,14 @@
 import pg from 'pg'
 import { dbConfig } from '../db/config.js'
 
-/** The two tables migration 0007 partitions monthly. Phase 3 adds `punch_event`. */
-const PARTITIONED_TABLES = ['audit_event', 'resolution_trace'] as const
+/**
+ * The two tables migration 0007 partitions monthly (this list never gained the
+ * `punch_event` the header comment used to promise — pre-existing, out of scope here)
+ * plus 0606's `notification` (spec §1.4, PD-456 — P6-T01a). `notification` is seeded
+ * 0..12 months ahead at migration time (0606), the same runway this job maintains from
+ * offset 0, so a freshly migrated database has no hole in it for the job to find.
+ */
+const PARTITIONED_TABLES = ['audit_event', 'resolution_trace', 'notification'] as const
 
 /** How far ahead of the current month the job keeps the runway (spec §7, migration 0007). */
 const RUNWAY_MONTHS_AHEAD = 12
