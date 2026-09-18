@@ -14,6 +14,7 @@ import { WhyThisNumber, type TraceStep } from '../../ui/Trace'
 import { Field, Input, Textarea, Select } from '../../ui/Field'
 import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
 import { usePersons, useReasonCodes, fieldErrorsOf } from '../../api/identity'
+import { useLeaveTypes } from '../../api/leave'
 import {
   useAssembledPayslip,
   usePayslip,
@@ -307,7 +308,7 @@ function VoidOverrideModal({ row, onClose }: { row: PayrollOverrideRow; onClose:
 }
 
 function LineRow({
-  line, steps, onOverride, displayOnly, locked,
+  line, steps, onOverride, displayOnly, locked, leaveTypeNames,
 }: {
   line: PayslipLineWire
   steps: TraceStep[]
@@ -315,14 +316,24 @@ function LineRow({
   displayOnly?: boolean
   /** DS-59: a settled slip is closed — its lines are read-only, never an error on attempted edit. */
   locked?: boolean
+  /** PD-433: `leave_pay`'s leave type, id → `name_ar`, from `GET /leave-types` (§4/A-7). */
+  leaveTypeNames: Map<string, string>
 }) {
   const hourTwin = line.quantity_twin && 'seconds' in line.quantity_twin ? line.quantity_twin : null
+  // PD-433: only a `leave_pay` line carries a leave type (0519); while the leave-types
+  // query hasn't resolved yet, or the id has no served match, the label renders alone —
+  // never a placeholder that could be mistaken for a type.
+  const leaveTypeName =
+    line.line_type === 'leave_pay' && line.leave_type_id
+      ? leaveTypeNames.get(line.leave_type_id)
+      : undefined
   return (
     <div className="border-b border-slate-100 last:border-0">
       <div className="flex items-center justify-between gap-2 px-3 py-2 hover:bg-slate-50">
         <div className="min-w-0">
           <div className="text-xs font-semibold text-slate-700 truncate flex items-center gap-1.5">
             {LINE_TYPE_LABEL[line.line_type]}
+            {leaveTypeName && <span className="font-normal text-slate-500">— {leaveTypeName}</span>}
             {displayOnly && <Badge tone="slate">معلوماتي — لا تُخصم من الصافي</Badge>}
             {line.is_override && <Badge tone="amber">تجاوز</Badge>}
           </div>
@@ -358,12 +369,14 @@ function LineRow({
 }
 
 function SlipCards({
-  slip, lines, stepsByLine, onOverride,
+  slip, lines, stepsByLine, onOverride, leaveTypeNames,
 }: {
   slip: PayslipRow
   lines: PayslipLineWire[]
   stepsByLine: Map<string, TraceStep[]>
   onOverride: (line: PayslipLineWire) => void
+  /** PD-433: `leave_type_id` → `name_ar`, forwarded to every `LineRow`. */
+  leaveTypeNames: Map<string, string>
 }) {
   const earn = lines.filter((l) => EARNING_TYPES.has(l.line_type))
   const ssEmployee = lines.filter((l) => l.line_type === 'ss_employee')
@@ -391,7 +404,7 @@ function SlipCards({
         >
           {earn.length === 0
             ? <div className="px-3 py-1.5 text-[10px] text-slate-400">لا يوجد بند استحقاق لهذا الشهر</div>
-            : earn.map((l) => <LineRow key={l.id} line={l} steps={stepFor(l)} onOverride={onOverride} locked={locked} />)}
+            : earn.map((l) => <LineRow key={l.id} line={l} steps={stepFor(l)} onOverride={onOverride} locked={locked} leaveTypeNames={leaveTypeNames} />)}
         </Card>
 
         <Card
@@ -411,8 +424,8 @@ function SlipCards({
           {ssEmployee.length === 0 && ssEmployer.length === 0 && (
             <div className="px-3 py-1.5 text-[10px] text-slate-400">لا يوجد بند ضمان اجتماعي لهذا الشهر</div>
           )}
-          {ssEmployee.map((l) => <LineRow key={l.id} line={l} steps={stepFor(l)} onOverride={onOverride} locked={locked} />)}
-          {ssEmployer.map((l) => <LineRow key={l.id} line={l} steps={stepFor(l)} onOverride={onOverride} displayOnly locked={locked} />)}
+          {ssEmployee.map((l) => <LineRow key={l.id} line={l} steps={stepFor(l)} onOverride={onOverride} locked={locked} leaveTypeNames={leaveTypeNames} />)}
+          {ssEmployer.map((l) => <LineRow key={l.id} line={l} steps={stepFor(l)} onOverride={onOverride} displayOnly locked={locked} leaveTypeNames={leaveTypeNames} />)}
           <div className="px-3 py-2 border-b border-slate-100">
             <p className="text-[10px] text-slate-400 leading-snug">
               تُعرض الحصتان معاً لأن حصة صاحب العمل التزام مسجَّل على الشركة ولا تُخصم من صافي الموظف
@@ -425,7 +438,7 @@ function SlipCards({
               <div className="px-3 py-1 bg-slate-50 text-[10px] font-bold text-slate-500 border-b border-t border-slate-100">
                 قسط السلفة
               </div>
-              {advances.map((l) => <LineRow key={l.id} line={l} steps={stepFor(l)} onOverride={onOverride} locked={locked} />)}
+              {advances.map((l) => <LineRow key={l.id} line={l} steps={stepFor(l)} onOverride={onOverride} locked={locked} leaveTypeNames={leaveTypeNames} />)}
             </>
           )}
 
@@ -434,7 +447,7 @@ function SlipCards({
           </div>
           {otherDeductions.length === 0
             ? <div className="px-3 py-1.5 text-[10px] text-slate-400">لا توجد خصومات أخرى هذا الشهر</div>
-            : otherDeductions.map((l) => <LineRow key={l.id} line={l} steps={stepFor(l)} onOverride={onOverride} locked={locked} />)}
+            : otherDeductions.map((l) => <LineRow key={l.id} line={l} steps={stepFor(l)} onOverride={onOverride} locked={locked} leaveTypeNames={leaveTypeNames} />)}
         </Card>
       </div>
 
@@ -626,6 +639,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return map
   }, [traceQuery.data])
 
+  // PD-433: a `leave_pay` line carries its leave type; `LineRow` cannot call the hook
+  // itself (it renders many times per slip), so the read happens once here and the
+  // id → name_ar map is handed down. Unresolved yet ⇒ an empty map ⇒ the label alone.
+  const leaveTypesQuery = useLeaveTypes()
+  const leaveTypeNames = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const row of leaveTypesQuery.data?.rows ?? []) map.set(row.id, row.name_ar)
+    return map
+  }, [leaveTypesQuery.data])
+
   const tabs: TabDef[] = [
     ...slips.map((s) => ({
       id: s.id,
@@ -768,7 +791,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {lines.length === 0
               ? <div className="px-3 py-1.5 text-[10px] text-slate-400">لا توجد بنود شخصية لهذه الفترة</div>
               : lines.map((l) => (
-                <LineRow key={l.id} line={l} steps={stepsByLine.get(l.id) ?? []} onOverride={setOverrideLine} locked={assembled?.status === 'settled'} />
+                <LineRow key={l.id} line={l} steps={stepsByLine.get(l.id) ?? []} onOverride={setOverrideLine} locked={assembled?.status === 'settled'} leaveTypeNames={leaveTypeNames} />
               ))}
           </div>
         </Card>
@@ -779,7 +802,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       ) : payslipQuery.isLoading ? (
         <EmptyState icon={<ReceiptText className="w-5 h-5" />} title="جارٍ تحميل القسيمة…" />
       ) : slip ? (
-        <SlipCards slip={slip} lines={lines} stepsByLine={stepsByLine} onOverride={setOverrideLine} />
+        <SlipCards slip={slip} lines={lines} stepsByLine={stepsByLine} onOverride={setOverrideLine} leaveTypeNames={leaveTypeNames} />
       ) : (
         <EmptyState icon={<ReceiptText className="w-5 h-5" />} title="لا توجد قسيمة لهذا الشخص في هذه الفترة" />
       )}

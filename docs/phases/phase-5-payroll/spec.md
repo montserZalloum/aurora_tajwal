@@ -98,9 +98,11 @@ payslip(id, payroll_run_id, person_id, employment_contract_id,
     -- PLAN: + status ∈ {computed, halted, approved, settled, held}, halt_reason NULL,
     --   period_ref (year_month or the cycle half's year_month), legal_entity_id.
 
-payslip_line(id, payslip_id, line_type, hour_class NULL, quantity, unit_rate,
+payslip_line(id, payslip_id, line_type, leave_type_id NULL, hour_class NULL, quantity, unit_rate,
              amount NUMERIC(18,4), rule_id, rule_version_id, trace_id, is_override,
              override_reason_code_id, override_actor_id)
+    -- PD-433 (0519, P5-FIX-21): leave_type_id is set on every leave_pay line and NULL on every
+    --   other line_type; a payslip_line_new override of leave_pay must name a type.
     line_type ∈ {basic, rest_entitlement, holiday_allowance, overtime, rest_day_work,
                  holiday_work, allowance_general, allowance_personal, allowance_purpose,
                  bonus, leave_pay, difference_positive, difference_negative,

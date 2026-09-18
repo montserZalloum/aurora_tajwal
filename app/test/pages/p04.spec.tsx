@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   AssembledPayslipResponse,
+  LeaveTypeRow,
+  LeaveTypesResponse,
   OverridePreviewResponse,
   PayrollOverrideRow,
   PayslipLineWire,
@@ -759,5 +761,75 @@ describe('P-4 lists a line\'s overrides and acts on them (PD-425)', () => {
       ).toBeGreaterThan(0),
     )
     expect(screen.queryAllByText(/التجاوزات/)).toHaveLength(0)
+  })
+})
+
+// ── PD-433: the leave_pay line carries its leave type (0519's leave_type_id) ─
+
+describe('P-4 shows the leave type on a leave_pay line (PD-433)', () => {
+  const LEAVE_TYPE_ID = 'LT-ANNUAL'
+  const LEAVE_TYPE_NAME = 'إجازة سنوية'
+
+  // Row shape copied from the served `LeaveTypeRow` fixtures in p05.spec.tsx / a07.spec.tsx
+  // so the strict Zod schema (`leaveTypeRowSchema`, rows.ts:305-320) accepts it.
+  const LEAVE_TYPE_ANNUAL: LeaveTypeRow = {
+    id: LEAVE_TYPE_ID,
+    legal_entity_id: 'TAJWAL',
+    code: 'annual',
+    name_ar: LEAVE_TYPE_NAME,
+    annual_entitlement_days: '14.00',
+    accrual_rule: 'monthly_pro_rata',
+    carries_over: true,
+    expires_with_contract_year: false,
+    balance_cap_days: '45.00',
+    requires_document: false,
+    direct_grant: false,
+    counts_toward_rest_week: true,
+    archived_at: null,
+    created_at: '2026-01-01T00:00:00.000Z',
+  }
+
+  it("renders the served leave type's name_ar beside a leave_pay line, and not on the slip's basic line", async () => {
+    const leavePayLine = line('01PAYLINE00000000P04LVE1', PRIMARY_SLIP, 'leave_pay', '50.0000', 5, {
+      leave_type_id: LEAVE_TYPE_ID,
+    })
+    serveP4()
+    const leaveTypesBody: LeaveTypesResponse = { rows: [LEAVE_TYPE_ANNUAL], total_row_count: 1 }
+    serve('GET', /^\/api\/leave-types(\?.*)?$/, { body: leaveTypesBody })
+    // Same PRIMARY_SLIP route serveP4() already set, overridden with the leave_pay line
+    // appended beside the existing basic line — both land in «بنود الاستحقاق».
+    serve('GET', new RegExp(`^/api/payslips/${PRIMARY_SLIP}$`), {
+      body: payslipResponse(PRIMARY_SLIP, [...PRIMARY_LINES, leavePayLine]),
+    })
+    mount()
+    await awaitAssembled()
+
+    await waitFor(() =>
+      expect(
+        callsTo('GET', /^\/api\/leave-types(\?|$)/).length,
+        'P-4 sent nothing to GET /leave-types',
+      ).toBeGreaterThan(0),
+    )
+    await waitFor(() =>
+      expect(
+        document.body.textContent,
+        'the served leave type name_ar never reached the leave_pay line',
+      ).toContain(LEAVE_TYPE_NAME),
+    )
+
+    const rows = [...document.querySelectorAll('.border-b.border-slate-100')]
+    const leaveRow = rows.find((r) => r.textContent?.includes('أجر إجازة'))
+    expect(leaveRow, 'no line row renders the leave_pay label').toBeTruthy()
+    expect(
+      leaveRow!.textContent,
+      'the leave_pay line does not carry its leave type name beside the label',
+    ).toContain(LEAVE_TYPE_NAME)
+
+    const basicRow = rows.find((r) => r.textContent?.includes('الأجر الأساسي'))
+    expect(basicRow, 'no line row renders the basic label').toBeTruthy()
+    expect(
+      basicRow!.textContent,
+      'a basic line must never carry a leave type name',
+    ).not.toContain(LEAVE_TYPE_NAME)
   })
 })
