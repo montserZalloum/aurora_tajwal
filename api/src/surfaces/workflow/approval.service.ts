@@ -27,6 +27,7 @@ import { today } from '../../platform/time.js'
 import { loadStationById, loadStationsForChain, mapStationRow } from './chain.service.js'
 import type { ActorContext, ApprovalService } from './index.js'
 import { nextHoldingStation, previousHoldingStation, previousStation } from './state-machine.js'
+import { createNotificationRouter } from './notifications.factories.js'
 
 /**
  * `PgApprovalService` — the one-subject act/reject path, the queue, the
@@ -215,15 +216,9 @@ async function assertStationAuthorization(
 // ------------------------------------------------------------- notifications
 
 /**
- * The router (`NotificationRouter.notify`, `index.ts`) is T08's and throws
- * `owedBy(...)` today. Spec §2.4/§2.2 need `client_approval_pending` and
- * `rejection` notifications written from INSIDE this transaction (the SAME
- * transaction the reject/reopen happens in), so this is a small PRIVATE
- * helper that writes the two rows directly — `notification_dedupe` FIRST,
- * `ON CONFLICT DO NOTHING`, skipping the whole write on a same-day repeat
- * (PD-456) — until P6-T08 lands.
- *
- * // P6-T08 replaces this with the router.
+ * Spec §2.4/§2.2 need `client_approval_pending` and `rejection` notifications written
+ * from INSIDE this transaction (the SAME transaction the reject/reopen happens in) —
+ * the router takes the caller's `tx` and pushes over SSE only after it commits.
  */
 async function writeNotificationDirect(
   tx: Tx,
@@ -237,31 +232,19 @@ async function writeNotificationDirect(
     bodyAr: string
   },
 ): Promise<void> {
-  const id = ulid()
-  const dedupeKey = `${params.kind}:${params.entityId}:${params.recipientUserId}:${today()}`
-  const { rowCount } = await tx.query(
-    `INSERT INTO notification_dedupe (dedupe_key, notification_id, created_at)
-     VALUES ($1, $2, now())
-     ON CONFLICT (dedupe_key) DO NOTHING`,
-    [dedupeKey, id],
-  )
-  if (rowCount === 0) return
-  await tx.query(
-    `INSERT INTO notification
-       (id, legal_entity_id, recipient_user_id, kind, severity, title_ar, body_ar,
-        entity_type, entity_id, dedupe_key)
-     VALUES ($1, $2, $3, $4, 'warning', $5, $6, $7, $8, $9)`,
-    [
-      id,
-      params.legalEntityId,
-      params.recipientUserId,
-      params.kind,
-      params.titleAr,
-      params.bodyAr,
-      params.entityType,
-      params.entityId,
-      dedupeKey,
-    ],
+  // P6-T08 landed: the router owns the dedupe side table, the row and the post-commit
+  // SSE push. The key keeps this file's shape (kind:entity:recipient:day — spec §1.4).
+  await createNotificationRouter().notify(
+    {
+      kind: params.kind,
+      severity: 'warning',
+      entity: { type: params.entityType, id: params.entityId },
+      recipients: { userIds: [params.recipientUserId] },
+      titleAr: params.titleAr,
+      bodyAr: params.bodyAr,
+      dedupeKey: `${params.kind}:${params.entityId}:${params.recipientUserId}:${today()}`,
+    },
+    tx,
   )
 }
 
