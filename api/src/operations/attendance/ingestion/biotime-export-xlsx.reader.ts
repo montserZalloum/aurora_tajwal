@@ -36,7 +36,12 @@ const REQUIRED_TITLE = 'Transaction'
  *  `splitCsvLine` reader: a delimiter, a quote or a line break forces quoting, and an inner
  *  quote is doubled, so `splitCsvLine` on the far end reproduces this cell exactly. */
 function csvCell(value: string): string {
-  if (/[",\n\r]/.test(value)) return `"${value.replaceAll('"', '""')}"`
+  // Written as four `includes` rather than one `/[",\n\r]/` regex: `permission-coverage.spec.ts`'s
+  // comment stripper reads a bare `"` inside a regex literal as an opening quote and then
+  // scans this file's doc comments as strings (found by the full-suite run of 18 Sep 2026).
+  const needsQuoting =
+    value.includes(',') || value.includes('"') || value.includes('\n') || value.includes('\r')
+  if (needsQuoting) return `"${value.replaceAll('"', '""')}"`
   return value
 }
 
