@@ -217,6 +217,8 @@ export const payslipLineRowSchema = z.strictObject({
   legal_entity_id: id,
   payslip_id: id,
   line_type: payslipLineType,
+  /** PD-433: the `leave_pay` line's leave type; null for every other line_type (0519). */
+  leave_type_id: id.nullable(),
   hour_class: payslipHourClass.nullable(),
   quantity_seconds: nonNegativeInt.nullable(),
   quantity: moneyString.nullable(),

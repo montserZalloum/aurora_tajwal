@@ -82,6 +82,7 @@ export function line(fields: {
   unitRate: string | null
   exactAmount: string
   ruleId: string | null
+  leaveTypeId?: string | null
 }): EvaluatedLine {
   return {
     lineType: fields.lineType,
@@ -92,6 +93,7 @@ export function line(fields: {
     exactAmount: fields.exactAmount,
     ruleId: fields.ruleId,
     sequence: 0,
+    leaveTypeId: fields.leaveTypeId ?? null,
   }
 }
 

@@ -131,6 +131,9 @@ export function createPayrollEvaluator(): PayrollEvaluator {
           from: 'day_classification rollup (phase 4)',
         },
         ...foldSteps,
+        // A pricer may carry its own trace steps on a line (BR-20's flat_cycle names the
+        // overtime hours it priced at the plain rate); they ride the contract trace here.
+        ...priced.flatMap((entry) => entry.trace ?? []),
         {
           kind: 'input',
           label: 'rest_entitlement',

@@ -129,7 +129,7 @@ function sums(lines: readonly PayslipLine[]): { gross: Money; deductions: Money;
 function isEmployedOn(input: PayrollInputs, date: string): boolean {
   return (
     input.contract.effectiveFrom <= date &&
-    (input.contract.effectiveTo === null || input.contract.effectiveTo >= date)
+    (input.contract.effectiveTo === null || date < input.contract.effectiveTo)
   )
 }
 
@@ -473,9 +473,10 @@ async function evaluateAndPersist(
     await tx.query(
       `INSERT INTO payslip_line
          (id, legal_entity_id, payslip_id, line_type, hour_class, quantity_seconds, quantity,
-          unit_rate, exact_amount, amount, rule_id, rule_set_id, rule_set_version, trace_id, sequence, payable)
+          unit_rate, exact_amount, amount, rule_id, rule_set_id, rule_set_version, trace_id, sequence, payable,
+          leave_type_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9::numeric, $10::numeric,
-               $11, $12, $13, $14, $15, true)`,
+               $11, $12, $13, $14, $15, true, $16)`,
       [
         ulid(),
         legalEntityId,
@@ -492,6 +493,7 @@ async function evaluateAndPersist(
         input.ruleSetVersion,
         traceId,
         line.sequence,
+        line.leaveTypeId ?? null,
       ],
     )
   }
@@ -814,7 +816,7 @@ async function choosePrimarySlip(tx: Tx, slips: readonly PersistedSlip[]): Promi
   const { rows } = await tx.query<{ id: string }>(
     `SELECT id FROM employment_contract
       WHERE person_id = $1 AND effective_from <= $3::date
-        AND (effective_to IS NULL OR effective_to >= $2::date)
+        AND (effective_to IS NULL OR effective_to > $2::date)
       ORDER BY effective_from, id LIMIT 1`,
     [first.personId, first.input.periodStart, first.input.periodEnd],
   )
@@ -872,9 +874,10 @@ async function appendLines(
     await tx.query(
       `INSERT INTO payslip_line
          (id, legal_entity_id, payslip_id, line_type, hour_class, quantity_seconds, quantity,
-          unit_rate, exact_amount, amount, rule_id, rule_set_id, rule_set_version, trace_id, sequence, payable)
+          unit_rate, exact_amount, amount, rule_id, rule_set_id, rule_set_version, trace_id, sequence, payable,
+          leave_type_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9::numeric, $10::numeric,
-               $11, $12, $13, $14, $15, true)`,
+               $11, $12, $13, $14, $15, true, $16)`,
       [
         lineId,
         legalEntityId,
@@ -891,6 +894,7 @@ async function appendLines(
         input.ruleSetVersion,
         traceId,
         sequence,
+        built.leaveTypeId ?? null,
       ],
     )
     if (LEDGER_LINE_TYPES.has(built.lineType)) {

@@ -341,6 +341,8 @@ export type EvaluatedLine = {
   exactAmount: string
   ruleId: string | null
   sequence: number
+  /** PD-433: the `leave_pay` line's leave type (0519); null for every other line_type. */
+  leaveTypeId?: string | null
   /**
    * PD-390: a person-level line's own «why this number» steps (PRD §4.5). The contract
    * pricer's steps travel on `EvaluatedContract.trace`; a person-level service (SS, tax,

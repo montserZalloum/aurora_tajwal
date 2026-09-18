@@ -372,7 +372,7 @@ async function loadContracts(
      WHERE ec.legal_entity_id = $1
        AND ec.status = 'active'
        AND ec.effective_from <= $2::date
-       AND (ec.effective_to IS NULL OR ec.effective_to >= $3::date)`
+       AND (ec.effective_to IS NULL OR ec.effective_to > $3::date)`
   if (run.pay_cycle_id) {
     const { rows } = await queryable().query<ContractRow>(
       `${base}
@@ -479,10 +479,11 @@ async function resolveRules(
 /** The employment day window, in calendar days the contract was live in the period. */
 function employedDays(contract: ContractRow, window: PeriodWindow): number {
   const start = contract.effective_from > window.periodStart ? contract.effective_from : window.periodStart
+  // PD-436/PD-39: `effective_to` is the FIRST DAY NOT COVERED, so the last live day is
+  // `effective_to − 1` — the same clip the rostering walk does (0204:111).
+  const lastLive = contract.effective_to === null ? null : addDays(contract.effective_to, -1)
   const end =
-    contract.effective_to !== null && contract.effective_to < window.periodEnd
-      ? contract.effective_to
-      : window.periodEnd
+    lastLive !== null && lastLive < window.periodEnd ? lastLive : window.periodEnd
   if (end < start) return 0
   return daysBetween(start, end)
 }
@@ -490,7 +491,7 @@ function employedDays(contract: ContractRow, window: PeriodWindow): number {
 function isEmployedOn(contract: ContractRow, date: string): boolean {
   return (
     contract.effective_from <= date &&
-    (contract.effective_to === null || contract.effective_to >= date)
+    (contract.effective_to === null || date < contract.effective_to)
   )
 }
 
@@ -506,7 +507,7 @@ function periodDates(window: PeriodWindow): string[] {
 }
 
 async function readRollup(
-  contractId: string,
+  contract: ContractRow,
   window: PeriodWindow,
 ): Promise<{ rollup: PayrollRollup; days: PayrollClassifiedDay[] }> {
   const { rows } = await queryable().query<{
@@ -529,7 +530,7 @@ async function readRollup(
        FROM day_classification
       WHERE employment_contract_id = $1 AND entry_date BETWEEN $2::date AND $3::date
       ORDER BY entry_date`,
-    [contractId, window.periodStart, window.periodEnd],
+    [contract.id, window.periodStart, window.periodEnd],
   )
 
   const rollup: PayrollRollup = {
@@ -544,6 +545,10 @@ async function readRollup(
   }
   const days: PayrollClassifiedDay[] = []
   for (const row of rows) {
+    // PD-436: a classified day the contract is not LIVE on (`effective_to` is the first
+    // day NOT covered) is never priced — a stray record past the boundary falls back to
+    // the same «no record» treatment as a date with no `day_classification` row at all.
+    if (!isEmployedOn(contract, row.entry_date)) continue
     rollup.basicSeconds += row.basic_seconds ?? 0
     rollup.overtimeSeconds += row.overtime_seconds ?? 0
     rollup.authorisedOvertimeSeconds += row.authorised_overtime_seconds ?? 0
@@ -788,7 +793,7 @@ async function readContractInputs(
   if (cycle?.pay_model_rule_id && !halt) {
     resolved.pay_model = await resolveCyclePayModel(run, cycle, subject)
   }
-  const { rollup, days } = await readRollup(contract.id, window)
+  const { rollup, days } = await readRollup(contract, window)
   const { byDate, requiredSeconds } = await readPattern(contract.id, window)
   const calendarDays = daysBetween(window.periodStart, window.periodEnd)
   const employed = employedDays(contract, window)
@@ -924,7 +929,7 @@ export async function readPayrollInputs(
   for (const window of windows) {
     for (const contract of contracts) {
       if (contract.effective_from > window.periodEnd) continue
-      if (contract.effective_to !== null && contract.effective_to < window.periodStart) continue
+      if (contract.effective_to !== null && contract.effective_to <= window.periodStart) continue
       inputs.push(await readContractInputs(run, window, contract, cycle))
     }
   }

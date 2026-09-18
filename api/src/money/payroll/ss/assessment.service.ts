@@ -169,7 +169,7 @@ async function readLiveContracts(
             to_char(effective_from, 'YYYY-MM-DD') AS effective_from
        FROM employment_contract
       WHERE person_id = $1 AND effective_from <= $3::date
-        AND (effective_to IS NULL OR effective_to >= $2::date)
+        AND (effective_to IS NULL OR effective_to > $2::date)
       ORDER BY effective_from, id`,
     [personId, start, end],
   );
@@ -714,7 +714,7 @@ export function createSsAssessmentService(): SsAssessmentService {
                     WHERE ec.person_id = a.person_id AND ec.site_id = $${values.length}
                       AND ec.effective_from <= (a.year_month || '-01')::date + INTERVAL '1 month - 1 day'
                       AND (ec.effective_to IS NULL
-                           OR ec.effective_to >= (a.year_month || '-01')::date))`,
+                           OR ec.effective_to > (a.year_month || '-01')::date))`,
         );
       }
       const scopedQuery = scoped(

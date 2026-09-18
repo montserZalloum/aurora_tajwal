@@ -200,6 +200,7 @@ describe('phase 5 · money strings (INV-5, PRD-INV-6)', () => {
       legal_entity_id: 'LE-1',
       payslip_id: 'PS-1',
       line_type: 'basic',
+      leave_type_id: null,
       hour_class: null,
       quantity_seconds: null,
       quantity: '1.0000',

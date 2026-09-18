@@ -38,6 +38,7 @@ function mapLine(row: Record<string, unknown>): PayslipLineWire {
     legal_entity_id: String(row['legal_entity_id']),
     payslip_id: String(row['payslip_id']),
     line_type: row['line_type'] as PayslipLineWire['line_type'],
+    leave_type_id: (row['leave_type_id'] as string | null) ?? null,
     hour_class: hourClass as PayslipLineWire['hour_class'],
     quantity_seconds: quantitySeconds,
     quantity,

@@ -111,14 +111,24 @@ export const payModelLumpSumParameters = z.strictObject({
 export type PayModelLumpSumParameters = z.infer<typeof payModelLumpSumParameters>
 
 /**
- * `pay_model.all_or_prorate` (spec §2.3, §3): full salary if `hours ≥ threshold_hours`,
- * else `(basic + friday) × salary ÷ المطلوب`. `threshold_hours` is the ONE stored
- * required-hours number; spec §3.2.3's dry run validates it against المطلوب (T06's
- * check, not this schema's).
+ * `pay_model.all_or_prorate` (spec §2.3, §3; PD-432): full salary if `hours ≥ threshold`,
+ * else `(basic + friday) × salary ÷ المطلوب`.
+ *
+ * `threshold_source` selects WHERE the threshold is read:
+ *   · `stored` (default, the shipped behaviour) — the ONE stored required-hours number
+ *     `threshold_hours`; spec §3.2.3's dry run validates it against المطلوب (T06's check,
+ *     not this schema's).
+ *   · `pattern` — the threshold IS the contract's pattern المطلوب for the period
+ *     (`requiredSeconds`), and `threshold_hours` is IGNORED. Tadamon's file rule is
+ *     `AV = IF(AK ≥ AL, salary, (AM+AQ) × salary ÷ AL)` with AL = the pattern's OWN hours
+ *     (T 260 / TT 310 / A 300 / BB 210); one stored number cannot be four patterns'
+ *     threshold, and §3.2.3's divergence warning exists because the intent is
+ *     threshold = المطلوب.
  */
 export const payModelAllOrProrateParameters = z.strictObject({
   enabled: templateEnabled,
   threshold_hours: templateMoney.default('0.0000'),
+  threshold_source: z.enum(['stored', 'pattern']).default('stored'),
 })
 export type PayModelAllOrProrateParameters = z.infer<typeof payModelAllOrProrateParameters>
 

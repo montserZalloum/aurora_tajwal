@@ -53,6 +53,7 @@ type LineRow = {
   legal_entity_id: string
   payslip_id: string
   line_type: string
+  leave_type_id: string | null
   hour_class: string | null
   quantity_seconds: number | null
   quantity: string | null
@@ -152,7 +153,7 @@ function mapOverrideListRow(row: OverrideListDbRow): PayrollOverrideRow {
 
 /** The line types the slip's totals treat as deductions (copied from `run/compute.ts`). */
 
-const LINE_COLUMNS = `id, legal_entity_id, payslip_id, line_type, hour_class, quantity_seconds,
+const LINE_COLUMNS = `id, legal_entity_id, payslip_id, line_type, leave_type_id, hour_class, quantity_seconds,
        quantity::text AS quantity, unit_rate::text AS unit_rate,
        exact_amount::text AS exact_amount, amount::text AS amount, sequence,
        is_override, override_id`
@@ -200,6 +201,23 @@ async function loadSlip(tx: Tx, id: string): Promise<SlipRow> {
   const row = rows[0]
   if (!row) throw notFound('payslip', id)
   return row
+}
+
+/**
+ * P5-FIX-25 (PD-442): a `payslip_line_new` subject names a slip the CALLER's entity owns —
+ * unknown and foreign are the same 404 (PD-191), at propose AND at apply. Without this a
+ * proposer in entity A could attach a line to entity B's slip (`insertLineOverride` had read
+ * the slip's `legal_entity_id` straight off the row).
+ */
+async function loadOwnSlipId(tx: Tx, payslipId: string, ctx: ActorCtx): Promise<string> {
+  const entity = await callerEntity(tx, ctx)
+  const { rows } = await tx.query<{ legal_entity_id: string }>(
+    `SELECT legal_entity_id FROM payslip WHERE id = $1 AND legal_entity_id = $2`,
+    [payslipId, entity],
+  )
+  const row = rows[0]
+  if (!row) throw notFound('payslip', payslipId)
+  return row.legal_entity_id
 }
 
 /** PD-191: an override is visible in the CALLER's entity only — unknown and foreign are the same 404. */
@@ -271,15 +289,19 @@ async function recomputeSlipTotals(
   return readSlipTotals(tx, payslipId)
 }
 
-async function supersedeSettlement(
-  tx: Tx,
-  slip: Pick<SlipRow, 'person_id' | 'period_ref'>,
-): Promise<void> {
+/**
+ * PD-441: supersedes the settlement that CONTAINS the affected slip, never «this
+ * person's settlement of the slip's period_ref» — a free-date cycle's settlement carries
+ * the CYCLE'S END month, not a half's own month, so period_ref never matched a first-half
+ * slip's override. No live settlement containing the slip is a no-op: the slip was never
+ * settled.
+ */
+async function supersedeSettlement(tx: Tx, slipId: string): Promise<void> {
   const { rows } = await tx.query<{ payslip_ids: string[] }>(
     `UPDATE settlement SET status = 'superseded'
-      WHERE person_id = $1 AND period_ref = $2 AND status IN ('assembled', 'settled')
+      WHERE payslip_ids @> ARRAY[$1]::text[] AND status IN ('assembled', 'settled')
       RETURNING payslip_ids`,
-    [slip.person_id, slip.period_ref],
+    [slipId],
   )
   // P5-FIX-09: the superseded settlement's slips are free to be assembled again (STATUS
   // only, PD-374 — the money on them is what the override just moved); without this the
@@ -409,6 +431,13 @@ async function computeEffect(
 ): Promise<Effect> {
   const lineRef = subject['payslip_line']
   if (typeof lineRef === 'string') return effectForLine(tx, lineRef, appliedValue, ctx)
+  const newLine = subject['payslip_line_new']
+  if (newLine && typeof newLine === 'object') {
+    // P5-FIX-25: the slip must be the caller's; `propose` swallows compute errors, so the
+    // 404 is thrown from `propose` itself (see there) — this call only validates.
+    const payslipId = String((newLine as Record<string, unknown>)['payslip_id'] ?? '')
+    if (payslipId) await loadOwnSlipId(tx, payslipId, ctx)
+  }
   return effectForLedgerSubject(tx, appliedValue)
 }
 
@@ -446,6 +475,7 @@ async function insertLineOverride(
   spec: Record<string, unknown>,
   appliedValue: string,
   actorId: string,
+  ctx: ActorCtx,
 ): Promise<string> {
   const payslipId = String(spec['payslip_id'] ?? '')
   if (!payslipId) {
@@ -457,12 +487,22 @@ async function insertLineOverride(
       details: { override_id: override.id },
     })
   }
-  const { rows: slips } = await tx.query<{ legal_entity_id: string }>(
-    `SELECT legal_entity_id FROM payslip WHERE id = $1`,
-    [payslipId],
-  )
-  const legalEntityId = slips[0]?.legal_entity_id
-  if (!legalEntityId) throw notFound('payslip', payslipId)
+  const lineType = String(spec['line_type'] ?? 'bonus')
+  const specLeaveTypeId =
+    typeof spec['leave_type_id'] === 'string' && spec['leave_type_id'] ? spec['leave_type_id'] : null
+  // PD-433 (0519's CHECK): a leave_pay line ALWAYS names its type. Refusing here keeps
+  // a typeless leave line out (BR-16) rather than letting the raw 23514 surface as a 500.
+  if (lineType === 'leave_pay' && !specLeaveTypeId) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'سطر إجازة جديد (payslip_line_new) يحتاج leave_type_id',
+      messageEn: 'a payslip_line_new override of type leave_pay needs a leave_type_id',
+      details: { override_id: override.id },
+    })
+  }
+  // P5-FIX-25 (PD-442): the slip is resolved through the CALLER's entity, never bare by id.
+  const legalEntityId = await loadOwnSlipId(tx, payslipId, ctx)
   const { rows: maxRows } = await tx.query<{ max: number | null }>(
     `SELECT MAX(sequence) AS max FROM payslip_line WHERE payslip_id = $1`,
     [payslipId],
@@ -474,14 +514,14 @@ async function insertLineOverride(
     `INSERT INTO payslip_line
        (id, legal_entity_id, payslip_id, line_type, hour_class, quantity_seconds, quantity,
         unit_rate, exact_amount, amount, is_override, override_id, override_reason_code_id,
-        override_actor_id, sequence, payable)
+        override_actor_id, sequence, payable, leave_type_id)
      VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9::numeric, $10::numeric,
-             true, $11, $12, $13, $14, true)`,
+             true, $11, $12, $13, $14, true, $15)`,
     [
       lineId,
       legalEntityId,
       payslipId,
-      String(spec['line_type'] ?? 'bonus'),
+      lineType,
       (spec['hour_class'] as string | null) ?? null,
       (spec['quantity_seconds'] as number | null) ?? null,
       (spec['quantity'] as string | null) ?? null,
@@ -492,6 +532,7 @@ async function insertLineOverride(
       override.reason_code_id,
       actorId,
       sequence,
+      lineType === 'leave_pay' ? specLeaveTypeId : null,
     ],
   )
   return lineId
@@ -609,6 +650,13 @@ export function createPayrollOverrideService(): PayrollOverrideService {
       if (ssRef && typeof ssRef === 'object') return proposeSsAssessment(subject, input, ctx)
       const writeCtx = ctx as ActorCtx
       return withTransaction(async (tx) => {
+        // P5-FIX-25 (PD-442): a `payslip_line_new` target outside the caller's entity is a
+        // 404 at PROPOSAL — never a proposal that apply would later write across entities.
+        const newLineSubject = subject['payslip_line_new']
+        if (newLineSubject && typeof newLineSubject === 'object') {
+          const payslipId = String((newLineSubject as Record<string, unknown>)['payslip_id'] ?? '')
+          if (payslipId) await loadOwnSlipId(tx, payslipId, writeCtx)
+        }
         let effect: Effect | null = null
         try {
           effect = await computeEffect(tx, subject, input.applied_value, writeCtx)
@@ -709,6 +757,7 @@ export function createPayrollOverrideService(): PayrollOverrideService {
               newLine as Record<string, unknown>,
               String(override.applied_value),
               ctx.actorId,
+              writeCtx,
             )
             const { rows } = await tx.query<{ payslip_id: string }>(
               `SELECT payslip_id FROM payslip_line WHERE id = $1`,
@@ -722,7 +771,7 @@ export function createPayrollOverrideService(): PayrollOverrideService {
               `UPDATE payslip SET gross = $2::numeric, deductions = $3::numeric, net = $4::numeric WHERE id = $1`,
               [affectedSlip.id, totals.gross, totals.deductions, totals.net],
             )
-            await supersedeSettlement(tx, affectedSlip)
+            await supersedeSettlement(tx, affectedSlip.id)
           }
           await createOverrideService().apply(id, ctx.actorId)
           // The deviation is a sensitive act (BR-16): the audit spine records who applied
@@ -813,9 +862,9 @@ export function createPayrollOverrideService(): PayrollOverrideService {
                 `INSERT INTO payslip_line
                    (id, legal_entity_id, payslip_id, line_type, hour_class, quantity_seconds, quantity,
                     unit_rate, exact_amount, amount, is_override, override_id, override_reason_code_id,
-                    override_actor_id, sequence, payable)
+                    override_actor_id, sequence, payable, leave_type_id)
                  VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9::numeric, $10::numeric,
-                         true, $11, $12, $13, $14, true)`,
+                         true, $11, $12, $13, $14, true, $15)`,
                 [
                   ulid(),
                   added.legal_entity_id,
@@ -831,6 +880,10 @@ export function createPayrollOverrideService(): PayrollOverrideService {
                   override.reason_code_id,
                   ctx.actorId,
                   (maxRows[0]?.max ?? 0) + 1,
+                  // The reversal copies the reversed line's own type: NULL for every
+                  // non-leave line, and — since `insertLineOverride` never let a typeless
+                  // leave_pay line through — always set when `added.line_type` is leave_pay.
+                  added.leave_type_id,
                 ],
               )
             }
@@ -843,7 +896,7 @@ export function createPayrollOverrideService(): PayrollOverrideService {
             `UPDATE payslip SET gross = $2::numeric, deductions = $3::numeric, net = $4::numeric WHERE id = $1`,
             [affectedSlip.id, totals.gross, totals.deductions, totals.net],
           )
-          await supersedeSettlement(tx, affectedSlip)
+          await supersedeSettlement(tx, affectedSlip.id)
         }
         return { id }
       })

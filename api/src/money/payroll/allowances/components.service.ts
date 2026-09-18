@@ -312,6 +312,8 @@ function mapComponentListRow(row: Record<string, unknown>): SettlementComponentR
     legal_entity_id: String(row['legal_entity_id']),
     payslip_id: String(row['payslip_id']),
     line_type: row['line_type'] as SettlementComponentRow['line_type'],
+    // This list is filtered to line_type = 'settlement_component' (never leave_pay).
+    leave_type_id: null,
     hour_class: (row['hour_class'] ?? null) as SettlementComponentRow['hour_class'],
     quantity_seconds:
       row['quantity_seconds'] === null || row['quantity_seconds'] === undefined
@@ -431,9 +433,9 @@ export function createSettlementComponentService(): SettlementComponentService {
           `INSERT INTO payslip_line
              (id, legal_entity_id, payslip_id, line_type, hour_class, quantity_seconds,
               quantity, unit_rate, exact_amount, amount, settlement_category_id, sequence,
-              trace_id)
+              trace_id, leave_type_id)
            VALUES ($1, $2, $3, 'settlement_component', NULL, NULL, $4::numeric, NULL,
-                   $5::numeric, $5::numeric, $6, $7, $8)`,
+                   $5::numeric, $5::numeric, $6, $7, $8, NULL)`,
           [
             lineId,
             slip.legal_entity_id,

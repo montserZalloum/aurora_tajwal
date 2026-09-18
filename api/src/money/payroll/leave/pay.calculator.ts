@@ -341,6 +341,7 @@ export function createLeavePayCalculator(): LeavePayCalculator {
           unitRate: scale20(hourly),
           exactAmount: exact.toString(),
           ruleId: policy.ruleId,
+          leaveTypeId: request.leave_type_id,
         }),
       ]
     },

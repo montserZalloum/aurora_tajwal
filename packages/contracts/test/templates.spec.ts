@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   PAY_MODEL_CODES,
   PAY_MODEL_TEMPLATE_SCHEMAS,
+  payModelAllOrProrateParameters,
   payModelDailyWageParameters,
   payModelMonthlyParameters,
   payModelParametersFor,
@@ -89,12 +90,22 @@ describe('phase 5 · pay_model codes (PD-359)', () => {
     expect(PAY_MODEL_TEMPLATE_SCHEMAS.all_or_prorate?.parse({})).toEqual({
       enabled: true,
       threshold_hours: '0.0000',
+      threshold_source: 'stored',
     })
     expect(PAY_MODEL_TEMPLATE_SCHEMAS.flat_cycle?.parse({})).toEqual({
       enabled: true,
       standard_day_hours: 12,
       daily_rate_source: 'participation_personal_rate',
     })
+  })
+
+  it('all_or_prorate.threshold_source defaults to `stored` and refuses anything else (PD-432)', () => {
+    // PD-432: `stored` keeps `threshold_hours` as shipped; `pattern` reads the
+    // contract's pattern. The enum is closed — a typo is refused, not silently defaulted.
+    expect(payModelAllOrProrateParameters.parse({}).threshold_source).toBe('stored')
+    expect(payModelAllOrProrateParameters.parse({ threshold_source: 'pattern' }).threshold_source)
+      .toBe('pattern')
+    expect(payModelAllOrProrateParameters.safeParse({ threshold_source: 'anything' }).success).toBe(false)
   })
 })
 

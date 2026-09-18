@@ -283,8 +283,8 @@ async function insertTransferLine(
   await tx.query(
     `INSERT INTO payslip_line
        (id, legal_entity_id, payslip_id, line_type, hour_class, quantity_seconds, quantity,
-        unit_rate, exact_amount, amount, transfer_id, sequence)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9::numeric, $10::numeric, $11, $12)`,
+        unit_rate, exact_amount, amount, transfer_id, sequence, leave_type_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9::numeric, $10::numeric, $11, $12, $13)`,
     [
       ulid(),
       slip.legal_entity_id,
@@ -298,6 +298,8 @@ async function insertTransferLine(
       built.amount,
       transferId,
       sequence,
+      // transfer_in/transfer_out only — never leave_pay — so explicitly NULL.
+      null,
     ],
   )
 }
