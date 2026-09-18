@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import type { LoginInput, Realm } from '@tajwal/contracts'
-import { api } from './client'
+import { api, type ApiError } from './client'
 
 /**
  * Auth hooks over `GET /auth/me`, `POST /auth/login`, `POST /auth/logout`
@@ -40,14 +40,63 @@ export type MeResponse = {
 export const ME_QUERY_KEY = ['auth', 'me'] as const
 
 /**
+ * PD-446: the last confirmed principal on THIS device — written on every successful
+ * `GET /auth/me`, read by `AuthBoundary` when a cold OFFLINE start cannot confirm a session
+ * (`ApiError.status === 0`) so a tablet that was restarted out of coverage does not land on a
+ * login form it cannot submit (PRD §7.2 «degrade, never refuse»; tablet-provisioning.md §7 —
+ * the outbox is «the only copy of the day's attendance»). This is a RENDERING decision, not
+ * the security boundary; see `AuthBoundary.tsx`'s header.
+ *
+ * Every read/write is wrapped in try/catch and tolerant of a missing `localStorage` — private
+ * browsing and a bare Node environment both either throw on access or never define it at all.
+ */
+export const CACHED_ME_STORAGE_KEY = 'tajwal:me'
+
+export function readCachedMe(): MeResponse | null {
+  try {
+    if (typeof localStorage === 'undefined') return null
+    const raw = localStorage.getItem(CACHED_ME_STORAGE_KEY)
+    if (!raw) return null
+    return JSON.parse(raw) as MeResponse
+  } catch {
+    return null
+  }
+}
+
+function writeCachedMe(data: MeResponse): void {
+  try {
+    if (typeof localStorage === 'undefined') return
+    localStorage.setItem(CACHED_ME_STORAGE_KEY, JSON.stringify(data))
+  } catch {
+    // Quota / private-mode write refusal. Losing the remembered principal is acceptable;
+    // failing the bootstrap because of it is not.
+  }
+}
+
+export function clearCachedMe(): void {
+  try {
+    if (typeof localStorage === 'undefined') return
+    localStorage.removeItem(CACHED_ME_STORAGE_KEY)
+  } catch {
+    // as above
+  }
+}
+
+async function fetchMe(): Promise<MeResponse> {
+  const data = await api.get<MeResponse>('/auth/me')
+  writeCachedMe(data)
+  return data
+}
+
+/**
  * The shell's bootstrap call. `retry: false` is deliberate and independent of
  * whatever the app's QueryClient defaults are: a 401 here means "show the login
  * screen", and retrying it three times with backoff would just delay that.
  */
-export function useMe(): UseQueryResult<MeResponse> {
+export function useMe(): UseQueryResult<MeResponse, ApiError> {
   return useQuery({
     queryKey: ME_QUERY_KEY,
-    queryFn: () => api.get<MeResponse>('/auth/me'),
+    queryFn: fetchMe,
     retry: false,
     refetchOnWindowFocus: false,
     staleTime: 60_000,

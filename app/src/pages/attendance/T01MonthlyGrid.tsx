@@ -111,6 +111,18 @@ const TOUCH_BREAKPOINT = 900
  * show. The server accepts any `YYYY-MM`; the picker now lets the reader ask for one.
  */
 const MONTH_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const
+
+/**
+ * §2.8 / BR-16: the paste preview's own note on a discretionary row (`paste.service.ts:158`),
+ * pinned here as a literal — the constant is not exported by the server and this screen must
+ * not import the server's source. Used only to flag the confirm dialog's note field as
+ * required when the diff needs one; the server stays the authority (P3-T22 blocker 4).
+ */
+const PASTE_DISCRETION_NOTE = 'يتجاوز ما سجّله الجهاز — يتطلّب تعليلًا ضمن سقف BR-16'
+
+/** `applyPasteSchema.note` is `reasonText.nullable()` (grid.ts:575) — `reasonText =
+ *  z.string().min(3).max(1000)` (common.ts:109). The textarea's ceiling mirrors the server's. */
+const PASTE_NOTE_MAX_LENGTH = 1000
 const DENSITY_OPTIONS = [
   { value: 'auto' as const, label: 'تلقائي' },
   { value: 'desktop' as const, label: 'سطح مكتب' },
@@ -498,6 +510,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [pasteError, setPasteError] = useState<string | null>(null)
   /** A 409/404 on apply means the diff is DEAD (stale or expired) — the apply button stays disabled. */
   const [pasteDead, setPasteDead] = useState(false)
+  /** §2.8 / BR-16: the discretionary-change note — trimmed and sent as `null` when empty
+   *  (grid.ts:575). A 422 refusal is NOT a dead diff (P3-T38): the operator types the note
+   *  here and applies the same diff again. */
+  const [pasteNote, setPasteNote] = useState('')
 
   const cellRefs = useRef(new Map<string, HTMLDivElement>())
   const popoverRef = useRef<HTMLDivElement | null>(null)
@@ -1001,6 +1017,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           setPasteReason('')
           setPasteError(null)
           setPasteDead(false)
+          setPasteNote('')
           setPastePreview(preview)
         },
         onError: (err) => showToast(err.messageAr || err.messageEn || 'تعذّرت معاينة اللصق'),
@@ -1013,6 +1030,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setPasteError(null)
     setPasteReason('')
     setPasteDead(false)
+    setPasteNote('')
   }
 
   function confirmPaste() {
@@ -1020,10 +1038,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (!preview || applyPaste.isPending || pasteDead) return
     const reasonId = pasteReason || reasonRows[0]?.id || ''
     if (!reasonId) { setPasteError('اختر رمز السبب قبل التطبيق — إلزامي (§2.8)'); return }
+    const note = pasteNote.trim() === '' ? null : pasteNote.trim()
     applyPaste.mutate(
       {
         diffId: preview.diff_id,
-        body: { expected_change_count: preview.totals.change, reason_code_id: reasonId, note: null },
+        body: { expected_change_count: preview.totals.change, reason_code_id: reasonId, note },
       },
       {
         onSuccess: (result) => {
@@ -1066,6 +1085,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   /** The diff is multi-contract — the dialog says how many, never one borrowed name. */
   const pasteContractCount = pastePreview ? new Set(pastePreview.rows.map((r) => r.employment_contract_id)).size : 0
+  /** §2.8: a hint only — the server is the authority and refuses (422) with no note on a
+   *  discretionary row; the button is never blocked client-side on this (P3-T38). */
+  const pasteNoteRequired = pastePreview ? pastePreview.rows.some((r) => r.note === PASTE_DISCRETION_NOTE) : false
 
   return (
     <Page
@@ -1529,6 +1551,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </Select>
             </Field>
           )}
+          <Field
+            label="تعليل التغيير (BR-16) — إلزامي عندما تتجاوز الساعات ما سجّله الجهاز"
+            required={pasteNoteRequired}
+            hint={pasteNoteRequired ? 'صف واحد أو أكثر يتجاوز ما سجّله الجهاز — الخادم يرفض التطبيق بلا تعليل (§2.8)' : undefined}
+          >
+            <Textarea
+              rows={2}
+              maxLength={PASTE_NOTE_MAX_LENGTH}
+              aria-label="تعليل التغيير (BR-16)"
+              disabled={applyPaste.isPending || pasteDead}
+              value={pasteNote}
+              onChange={(e) => setPasteNote(e.target.value)}
+              placeholder="تعليل يوضّح سبب تجاوز الساعات المسجَّلة على الجهاز"
+            />
+          </Field>
           {pasteError && <Callout tone="red">{pasteError}</Callout>}
           <DataTable<PasteDiffRow>
             cols={diffCols}

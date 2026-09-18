@@ -116,7 +116,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   // The refresh path — the cache is the render source; a successful fetch is STORED and the
   // live query above re-renders. The hook stores nothing itself (api/sync.ts:82-83).
-  const sliceQuery = useReferenceSlice({ site, coversDays: 7 }, { enabled: online })
+  // PD-445: `deviceClientId` names the tablet so the fresh slice is ISSUED TO it — omitted,
+  // the replay of every capture against it 404s. `device === undefined` (the row is still
+  // being read) keeps the query disabled, so the very first request never goes out without
+  // the id (PD-291's disabled-until-known, applied here to the id rather than a whole button).
+  const sliceQuery = useReferenceSlice(
+    { site, coversDays: 7, deviceClientId: device?.device_client_id },
+    { enabled: online && device !== undefined },
+  )
   useEffect(() => {
     const data = sliceQuery.data
     if (data) void storeSlice(data)

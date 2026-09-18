@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useMe } from './auth'
+import { useQueryClient } from '@tanstack/react-query'
+import { ApiError } from './client'
+import { ME_QUERY_KEY, clearCachedMe, readCachedMe, useMe } from './auth'
 import Login from '../pages/Login'
 
 /** Where the deep link a visitor was denied gets parked until they log in (gate.md §3.8). */
@@ -33,28 +35,61 @@ function takeRememberedDeepLink(): string {
 /**
  * Bootstraps the whole app from `GET /api/auth/me` (spec §5).
  *
- * Three states, and only three:
+ * Four states:
  *   - session unknown yet → render nothing (no flash of the shell/nav taxonomy
  *     to a visitor who has not logged in).
- *   - no valid session (401, or any other failure to confirm one) → render the
- *     login screen in place of the app, remembering the deep link that was
+ *   - no valid session (401/403, or any other failure to confirm one) → render
+ *     the login screen in place of the app, remembering the deep link that was
  *     denied.
  *   - session confirmed → render the app, and if a deep link was parked,
  *     return to it instead of the home screen.
+ *   - PD-446: a NETWORK failure (`ApiError.status === 0` — the request never
+ *     reached the server) while a principal from an earlier successful
+ *     `/auth/me` is remembered on this device (`auth.ts`'s `readCachedMe`) →
+ *     seed it into the `['auth','me']` query cache and render the app, same as
+ *     a confirmed session. A cold OFFLINE start on a tablet that was restarted
+ *     in Shidiya must not land on a login form it cannot submit (PRD §7.2
+ *     «degrade, never refuse»). A 401/403 — the server SAID no — still shows
+ *     the login screen and forgets the remembered principal.
  *
  * This is not the security boundary — the API is (spec §5's own words about the
- * sidebar apply here too) — it only decides what the browser shows before the
- * first real request goes out.
+ * sidebar apply here too; PD-446 repeats it) — it only decides what the browser
+ * shows before the first real request goes out. The offline branch above
+ * renders a principal the server confirmed EARLIER; every request the app then
+ * makes is still refused by the server if the session has actually expired —
+ * the outbox replay is what would be refused, not this screen.
  */
 export function AuthBoundary({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient()
   const { data, error, isPending } = useMe()
   const location = useLocation()
   const navigate = useNavigate()
   const wasShowingLogin = useRef(false)
 
+  const isNetworkFailure = error instanceof ApiError && error.status === 0
+  const cachedPrincipal = isNetworkFailure ? readCachedMe() : null
+
   useEffect(() => {
     if (isPending) return
+    if (isNetworkFailure) {
+      const cached = readCachedMe()
+      if (cached) {
+        // PD-446: seed the cache so every OTHER `useMe()` consumer in the tree
+        // (sidebar, status bar, …) sees the same remembered principal.
+        queryClient.setQueryData(ME_QUERY_KEY, cached)
+        if (wasShowingLogin.current) {
+          wasShowingLogin.current = false
+          navigate(takeRememberedDeepLink(), { replace: true })
+        }
+        return
+      }
+    }
     if (error) {
+      if (error.isUnauthenticated || error.status === 403) {
+        // The server said no — a remembered principal from a different session
+        // would be a false «offline but still logged in» on the next network drop.
+        clearCachedMe()
+      }
       wasShowingLogin.current = true
       rememberDeepLink(currentPath(location.pathname, location.search, location.hash))
       return
@@ -65,10 +100,13 @@ export function AuthBoundary({ children }: { children: React.ReactNode }) {
     }
     // location deliberately excluded: this effect reacts to the *auth* state
     // transition (pending/error), not to ordinary navigation while logged in.
-  }, [isPending, error, navigate])
+  }, [isPending, error, navigate, isNetworkFailure, queryClient])
 
   if (isPending) return null
-  if (error) return <Login />
+  if (error) {
+    if (isNetworkFailure && cachedPrincipal) return <>{children}</>
+    return <Login />
+  }
   if (!data) return null
   return <>{children}</>
 }

@@ -145,6 +145,7 @@ function line(
     settlement_category_id: null,
     transfer_id: null,
     attendance_record_id: null,
+    leave_type_id: null,
     payable: true,
     source_status: null,
     sequence,

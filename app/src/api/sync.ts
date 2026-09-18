@@ -47,6 +47,14 @@ export type ReferenceSliceParams = {
   asOf?: string
   /** 1–31 (`sync.ts:198`); a tablet leaving for a week asks for 7. */
   coversDays?: number
+  /**
+   * PD-445: the tablet's own install id (`pwa/device.ts`). The server enrols the device on
+   * first contact and issues the fresh slice TO it (`issued_to = device_client_id`) — without
+   * it PD-306's unissued slice stands and every offline capture against it 404s on replay.
+   */
+  deviceClientId?: string
+  /** Omitted = the server defaults it to the id itself (PD-445). Never invented client-side. */
+  label?: string
 }
 
 export type SyncStatusParams = {
@@ -64,6 +72,8 @@ const KEYS = {
       params.department ?? null,
       params.asOf ?? null,
       params.coversDays ?? null,
+      params.deviceClientId ?? null,
+      params.label ?? null,
     ] as const,
   status: (params: SyncStatusParams) =>
     ['sync', 'status', params.deviceClientId ?? null, params.since ?? null, params.limit ?? null] as const,
@@ -95,6 +105,8 @@ export function useReferenceSlice(
   if (params.department) search.set('department', params.department)
   if (params.asOf) search.set('as_of', params.asOf)
   if (params.coversDays !== undefined) search.set('covers_days', String(params.coversDays))
+  if (params.deviceClientId) search.set('device_client_id', params.deviceClientId)
+  if (params.label) search.set('label', params.label)
   return useQuery(
     {
       queryKey: KEYS.slice(params),

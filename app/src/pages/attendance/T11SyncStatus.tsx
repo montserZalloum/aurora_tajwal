@@ -171,8 +171,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const statusQuery = useSyncStatus({ deviceClientId: device?.device_client_id })
   const status = statusQuery.data ?? null
   /** The one-tap refresh: never fires on its own (`enabled: false`) — `refetch()` on tap,
-   *  only while «متصل», then `storeSlice()` rebuilds the disposable cache (§2.15). */
-  const sliceQuery = useReferenceSlice({ site, coversDays: 7 }, { enabled: false })
+   *  only while «متصل», then `storeSlice()` rebuilds the disposable cache (§2.15).
+   *  PD-445: `deviceClientId` names this tablet so the fresh slice is ISSUED TO it — a
+   *  refresh that omits it gets PD-306's unissued slice and every capture 404s on replay.
+   *  `refreshReference()` below also refuses to fire before the device row is read. */
+  const sliceQuery = useReferenceSlice(
+    { site, coversDays: 7, deviceClientId: device?.device_client_id },
+    { enabled: false },
+  )
   // Scoped to this tablet's SITE — the queue has no per-device filter (queueQuerySchema) and
   // an unscoped list would offer another site's conflicts under this device's KPI (found in
   // review). The KPI above counts THIS DEVICE's (sync.ts:679-686); the card says «هذا الموقع».
@@ -206,7 +212,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   async function refreshReference() {
-    if (!onlineSel || sliceQuery.isFetching) return
+    // PD-291: disabled-until-known — the device row must be read before the id can travel.
+    if (!onlineSel || sliceQuery.isFetching || device === undefined) return
     const result = await sliceQuery.refetch()
     if (result.data !== undefined) {
       await storeSlice(result.data)
@@ -345,13 +352,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
       )}
 
-      {/* A 404 here names a real device, unknown or foreign (PD-327) — never a crash; the
-          LOCAL numbers below render regardless. */}
+      {/* A 404 here is a tablet the server has never met — the ORDINARY first minute of a
+          new device (PD-445), not a fault; never a crash. The LOCAL numbers below render
+          regardless. */}
       {statusQuery.isError && (
         <Callout tone="red" title="تعذّر تحميل حالة المزامنة من الخادم" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
           {statusQuery.error.messageAr || statusQuery.error.messageEn || 'تعذّر الاتصال بالخادم'}
           {statusQuery.error.status === 404 && (
-            <span className="block mt-1">الجهاز غير معروف — تحقّق من معرّف الجهاز.</span>
+            <span className="block mt-1">لم يُسجَّل هذا الجهاز بعد — يُسجَّل تلقائياً عند الضغط على «تحديث البيانات المرجعية» أثناء الاتصال.</span>
           )}
           {statusQuery.error.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {statusQuery.error.traceId}</span>}
         </Callout>
@@ -370,7 +378,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           title="تقترب شريحة الروستر من سقف التقادم — زامن قبل التوجه إلى الموقع"
           className="shrink-0"
           right={
-            <Button touch variant="secondary" disabled={!onlineSel || sliceQuery.isFetching} onClick={() => void refreshReference()}>
+            <Button touch variant="secondary" disabled={!onlineSel || sliceQuery.isFetching || device === undefined} onClick={() => void refreshReference()}>
               تحديث البيانات المرجعية
             </Button>
           }
@@ -423,7 +431,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           refId="§7.2"
           actions={
             <Button touch variant="secondary" icon={<RefreshCcwDot className={sliceQuery.isFetching ? 'w-3.5 h-3.5 animate-spin' : 'w-3.5 h-3.5'} />}
-              disabled={!onlineSel || sliceQuery.isFetching} onClick={() => void refreshReference()}>
+              disabled={!onlineSel || sliceQuery.isFetching || device === undefined} onClick={() => void refreshReference()}>
               {sliceQuery.isFetching ? 'جارٍ التحديث…' : 'تحديث البيانات المرجعية'}
             </Button>
           }

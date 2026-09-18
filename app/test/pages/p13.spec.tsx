@@ -122,6 +122,7 @@ function transferLine(over: Partial<PayslipLineWire> = {}): PayslipLineWire {
     settlement_category_id: null,
     transfer_id: TRANSFER_ID,
     attendance_record_id: null,
+    leave_type_id: null,
     payable: false,
     source_status: 'transferred',
     sequence: 1,
