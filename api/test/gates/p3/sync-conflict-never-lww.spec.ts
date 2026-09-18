@@ -287,7 +287,7 @@ describe(
         )
         await bumpAndCheck(
           'status',
-          "UPDATE attendance_record SET status = 'supervisor_signed' WHERE id = $1",
+          "UPDATE attendance_record SET status = 'approved' WHERE id = $1",
           [record.id],
         )
         // manual_in_at and manual_out_at travel TOGETHER (attendance_record_manual_pair,
@@ -467,6 +467,8 @@ describe(
             // THE CENTRAL EDIT. `status` is one of the seven named columns (0301:320-326) —
             // chosen deliberately over the field THIS SCENARIO'S OWN command corrects
             // (payable_seconds, via to_seconds): PD-156/R-43's whole point is that the
+            // (PD-452, 0602: `approved` stands in for the central status change — the six
+            // phase-3 status values were never written and are gone from the CHECK.)
             // natural central edit is not merely outside the seven, it is STRUCTURALLY
             // outside it, so the correction below could never serve double duty as its own
             // precondition. `PUT /attendance/{id}` (P3-T11's) does not exist yet, so a raw
@@ -474,7 +476,7 @@ describe(
             // centrally" today — standing in for a real central action (a supervisor's own
             // sign-off, an HR correction) that has no service to drive it yet.
             await ownerPool().query(
-              "UPDATE attendance_record SET status = 'supervisor_signed' WHERE id = $1",
+              "UPDATE attendance_record SET status = 'approved' WHERE id = $1",
               [record.id],
             )
             const versionAfterCentralEdit = await readVersion(record.id)
@@ -578,7 +580,7 @@ describe(
               afterReply.version,
               'a conflict does not touch the record at all — still exactly the central edit\'s version, never a third',
             ).toBe(2)
-            expect(afterReply.status).toBe('supervisor_signed')
+            expect(afterReply.status).toBe('approved')
 
             const { rows: adjustmentRows } = await ownerPool().query<{ n: string }>(
               'SELECT count(*)::text AS n FROM attendance_adjustment WHERE attendance_record_id = $1',
