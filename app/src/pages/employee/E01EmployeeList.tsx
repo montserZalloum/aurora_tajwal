@@ -10,10 +10,11 @@ import { Button } from '../../ui/Button'
 import { Drawer } from '../../ui/Modal'
 import { useTags } from '../../api/tags'
 import {
-  messageOf, usePersonByJobNumber, usePersons, useSiteCatalogue,
+  usePersonByJobNumber, usePersons, useSiteCatalogue,
   PERSON_STATUS_AR,
   type PersonListRow, type PersonStatus,
 } from '../../api/identity'
+import { messageOf } from '../../lib/api-errors'
 import { SCREENS, type ScreenDef } from '../../nav/screens'
 
 /**

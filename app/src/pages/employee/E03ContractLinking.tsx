@@ -15,11 +15,13 @@ import { Modal } from '../../ui/Modal'
 import { cn } from '../../lib/utils'
 import { fmtDate } from '../../lib/format'
 import {
-  PAY_RATE_KIND_AR, dayAfter, fieldErrorFor, messageOf, todayIso,
+  PAY_RATE_KIND_AR,
   useAmendContract, useCloseContract, useContracts, useCreateContract, usePerson,
   useReasonCodes, useSetPrimaryContract,
   type ContractAmendResult, type ContractWarning, type EmploymentContractRow,
 } from '../../api/identity'
+import { fieldErrorFor, messageOf } from '../../lib/api-errors'
+import { dayAfter, todayIso } from '../../lib/iso-date'
 import type { ScreenDef } from '../../nav/screens'
 
 /**

@@ -14,6 +14,8 @@ import { Modal } from '../../ui/Modal'
 import { InvitationLinkModal } from '../../ui/InvitationLinkModal'
 import { SearchSelect, type SearchSelectOption } from '../../ui/SearchSelect'
 import { fmtDate, fmtDateTime } from '../../lib/format'
+import { todayIso } from '../../lib/iso-date'
+import { reasonGiven } from '../../lib/reason-text'
 import {
   useDeactivateUser, useFieldVisibility, useInviteUser, useResendInvitation, useRoles,
   useSetFieldVisibility, useSetUserRoles, useSetUserScopes, useUsers,
@@ -115,17 +117,7 @@ const TABS: TabDef[] = [
   { id: 'fields', label: 'ظهور الحقول', icon: <Eye className="w-3.5 h-3.5" /> },
 ]
 
-/** The operator's own calendar date — "has this grant ended" is a question about the wall. */
-function todayIso(): string {
-  const now = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-}
-
 const fieldKey = (row: { entity: string; field: string }) => `${row.entity}.${row.field}`
-
-/** §5.8 / `reasonText`: min 3 after trimming — "mandatory" has to mean more than non-empty. */
-const reasonGiven = (value: string) => value.trim().length >= 3
 
 type Tab = 'users' | 'matrix' | 'fields'
 type GrantMode = 'role' | 'scope'

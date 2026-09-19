@@ -18,6 +18,7 @@ import {
   useAct, useBatchApprove, useClientDepartments, useClientSheet, useHistory, useReject,
 } from '../../api/portal'
 import { fmtDate, fmtDateTime } from '../../lib/format'
+import { reasonGiven } from '../../lib/reason-text'
 import type { ClientApprovalState, ClientSheetRow } from '@tajwal/contracts'
 import type { ScreenDef } from '../../nav/screens'
 
@@ -80,9 +81,6 @@ const RECORD_STATUS_LABEL: Record<string, string> = {
   approved: 'معتمد',
   reopened: 'أُعيد فتحه',
 }
-
-/** §5.8 / `reasonText`: min 3 after trimming — "mandatory" must mean more than non-empty. */
-const reasonGiven = (value: string) => value.trim().length >= 3
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [searchParams] = useSearchParams()

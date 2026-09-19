@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { UserCheck, CalendarDays, AlertTriangle, Search, MoonStar, Lock } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Segmented } from '../../ui/Tabs'
@@ -23,6 +23,7 @@ import { usePersonByJobNumber } from '../../api/identity'
 import { CURRENT_PERIOD } from '../../data/core'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr, MONTHS_AR } from '../../lib/format'
+import { useNarrowViewport } from '../../lib/useNarrowViewport'
 
 /**
  * T-4 — شهر الموظف الواحد. One person, all their contracts, side by side —
@@ -50,23 +51,6 @@ const DENSITY_OPTIONS = [
   { value: 'desktop' as const, label: 'سطح مكتب' },
   { value: 'touch' as const, label: 'لمس' },
 ]
-
-/** Breakpoint watcher — the dual collapse. Deterministic: no media API ⇒ desktop. */
-function useNarrowViewport(maxWidth: number) {
-  const query = `(max-width: ${maxWidth}px)`
-  const [narrow, setNarrow] = useState(
-    () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches,
-  )
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const mq = window.matchMedia(query)
-    const onChange = () => setNarrow(mq.matches)
-    onChange()
-    mq.addEventListener?.('change', onChange)
-    return () => mq.removeEventListener?.('change', onChange)
-  }, [query])
-  return narrow
-}
 
 /**
  * Every month of the year, not the three the mockup shipped (P4-FIX-16). The gate walks the

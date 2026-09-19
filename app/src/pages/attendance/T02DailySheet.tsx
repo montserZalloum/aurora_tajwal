@@ -35,6 +35,7 @@ import { useReasonCodes } from '../../api/identity'
 import { ApiError } from '../../api/client'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr } from '../../lib/format'
+import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
 
 /**
  * T-2 — كشف الدوام اليومي للقسم (`docs/screens.md:100`): one department, one day, on a
@@ -103,18 +104,6 @@ const SOURCE_TONE: Record<SourceFlag | 'مقترح' | 'غير مسجل', 'emeral
 
 /** The cell editor's reason-code domain (PD-286 — `api/db/seed/catalog.ts:38`). */
 const ADJUST_REASON_DOMAIN = 'attendance_correction'
-
-/** Day arithmetic in UTC — parsing `${iso}T00:00:00` is LOCAL midnight and
- *  `toISOString()` reads UTC back, so under TZ=Asia/Amman the day drifted one day per
- *  navigation step (same defect T-3's `addDaysIso` documents). */
-function addDaysIso(iso: string, delta: number) {
-  const y = Number(iso.slice(0, 4))
-  const m = Number(iso.slice(5, 7))
-  const d = Number(iso.slice(8, 10))
-  return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10)
-}
-function ym(iso: string) { return iso.slice(0, 7) }
-function dayOfMonth(iso: string) { return Number(iso.slice(8, 10)) }
 
 type RowEntry = { group: GridPersonGroup; row: GridContractRow }
 

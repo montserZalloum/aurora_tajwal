@@ -14,6 +14,7 @@ import { Tabs } from '../../ui/Tabs'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { fmtDate } from '../../lib/format'
+import { reasonGiven } from '../../lib/reason-text'
 import {
   useClientCatalogue, useExternalUsers, useInviteUser,
   useOffboardExternalUser, useResendInvitation, useReverifyExternalUser, useRoles,
@@ -104,9 +105,6 @@ type RepFilter = (typeof REP_FILTERS)[number]
  * sent from here names a role the server cannot resolve.
  */
 const EXTERNAL_REP_ROLE_CODE = 'external_client_rep'
-
-/** §5.8 / `reasonText`: min 3 after trimming — "mandatory" must mean more than non-empty. */
-const reasonGiven = (value: string) => value.trim().length >= 3
 
 type Tab = 'reps' | 'delegations'
 

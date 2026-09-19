@@ -61,6 +61,7 @@ import { ApiError } from '../../api/client'
 import { CURRENT_PERIOD } from '../../data/core'
 import { cn } from '../../lib/utils'
 import { dayOfWeekAr, fmtDate, fmtDateTime, MONTHS_AR } from '../../lib/format'
+import { useNarrowViewport } from '../../lib/useNarrowViewport'
 
 /**
  * T-1 — شبكة الدوام الشهرية (موظف × يوم). PRD §6.4.1. WIRED (P3-T14):
@@ -128,23 +129,6 @@ const DENSITY_OPTIONS = [
   { value: 'desktop' as const, label: 'سطح مكتب' },
   { value: 'touch' as const, label: 'لمس' },
 ]
-
-/** Breakpoint watcher — the dual collapse. Deterministic: no media API ⇒ desktop. */
-function useNarrowViewport(maxWidth: number) {
-  const query = `(max-width: ${maxWidth}px)`
-  const [narrow, setNarrow] = useState(
-    () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches,
-  )
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const mq = window.matchMedia(query)
-    const onChange = () => setNarrow(mq.matches)
-    onChange()
-    mq.addEventListener?.('change', onChange)
-    return () => mq.removeEventListener?.('change', onChange)
-  }, [query])
-  return narrow
-}
 
 // ── presentation tables (the client keeps these — grid.ts:46-48) ─────────
 

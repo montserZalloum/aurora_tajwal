@@ -10,6 +10,7 @@ import { Field, Input, Select, Textarea } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import type { ScreenDef } from '../../nav/screens'
 import { fmtDate } from '../../lib/format'
+import { todayIso } from '../../lib/iso-date'
 import {
   useAddTagMembership, useCreateTag, useEndTagMembership, useTagMembers, useTags,
 } from '../../api/tags'
@@ -38,14 +39,6 @@ const APPLIES_TONE: Record<TagAppliesTo, Tone> = {
   person: 'blue', contract: 'purple', department: 'amber', record: 'slate',
 }
 const APPLIES_OPTIONS: TagAppliesTo[] = ['person', 'contract', 'department', 'record']
-
-/** The operator's own calendar date (Y-M-D, local) — "today" for a membership
- *  question is the day on the wall, not a UTC boundary. */
-function todayIso(): string {
-  const now = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-}
 
 type AddTagForm = { name: string; appliesTo: TagAppliesTo; description: string }
 const emptyAddTag = (): AddTagForm => ({ name: '', appliesTo: 'person', description: '' })

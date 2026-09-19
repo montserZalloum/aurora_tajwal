@@ -14,6 +14,7 @@ import { Select, Input, Textarea } from '../../ui/Field'
 import { Num, Code } from '../../ui/Num'
 import { Modal } from '../../ui/Modal'
 import { ApiError } from '../../api/client'
+import { refusalOf } from '../../lib/api-errors'
 import {
   useCommitMobilizationBatch, useCreateMobilizationBatch, useMobilizationBatch,
   type MobilizationCommitRow, type MobilizationPreview, type MobilizationRowInput,
@@ -147,12 +148,6 @@ function sumRates(rows: SheetRow[]): string {
 
 function ratedRows(rows: SheetRow[]): number {
   return rows.filter((row) => RATE_SHAPE.test(row.daily_rate.trim())).length
-}
-
-/** The Arabic the operator must read when the server refuses — never a generic «حدث خطأ». */
-function refusalOf(error: unknown): string {
-  if (error instanceof ApiError) return error.messageAr || error.messageEn || 'تعذّر إتمام الإجراء'
-  return 'تعذّر إتمام الإجراء'
 }
 
 function ReadinessChip({ active, label, onClick, disabled }: { active: boolean; label: string; onClick: () => void; disabled?: boolean }) {

@@ -12,7 +12,7 @@ import type { ScreenDef } from '../../nav/screens'
 import { SITES, siteById } from '../../data/core'
 import { EMPLOYEES, employeesBySite } from '../../data/employees'
 import { fmtDate } from '../../lib/format'
-import { ApiError } from '../../api/client'
+import { refusalOf } from '../../lib/api-errors'
 import { useCreateDevice, useDevices, useRetireDevice, type DeviceRow } from '../../api/devices'
 import { useUnresolvedBadges } from '../../api/identity'
 import type { BadgeSource, DeviceConnection } from '@tajwal/contracts'
@@ -63,12 +63,6 @@ const ALL_BADGES: EnrolledBadge[] = EMPLOYEES.flatMap((e) =>
 
 type FormState = { serial: string; name: string; model: string; siteId: string; location: string; source: BadgeSource; poll: number }
 const EMPTY_FORM: FormState = { serial: '', name: '', model: '', siteId: SITES[0].id, location: '', source: 'device', poll: 15 }
-
-/** The Arabic the operator reads when the server refuses (PD-44). */
-function refusalOf(error: unknown): string {
-  if (error instanceof ApiError) return error.messageAr || error.messageEn || 'تعذّر إتمام الإجراء'
-  return 'تعذّر إتمام الإجراء'
-}
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [siteFilter, setSiteFilter] = useState<string>('الكل')

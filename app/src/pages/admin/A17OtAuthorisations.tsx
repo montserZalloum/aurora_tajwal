@@ -18,7 +18,7 @@ import {
   SITES, siteById, EMPLOYEES, WORK_PACKAGES, CURRENT_PERIOD,
 } from '../../data'
 import type { ScreenDef } from '../../nav/screens'
-import { ApiError } from '../../api/client'
+import { refusalOf } from '../../lib/api-errors'
 import {
   useCreateAuthorization,
   useOvertimeAuthorizations,
@@ -88,12 +88,6 @@ const firstContractOfSite = (siteId: string) => CONTRACT_OPTIONS.find((c) => c.s
  *  `Hours` converts once for display — never a bare `seconds / 3600` (INV-5). */
 function hoursText(seconds: { seconds: number }): string {
   return Hours.fromSeconds(seconds.seconds).toDecimalHours().toDecimalPlaces(1).toString()
-}
-
-/** The Arabic the supervisor reads when the server refuses (PD-44). */
-function refusalOf(error: unknown): string {
-  if (error instanceof ApiError) return error.messageAr || error.messageEn || 'تعذّر إتمام الإجراء'
-  return 'تعذّر إتمام الإجراء'
 }
 
 type Draft = {

@@ -30,6 +30,7 @@ import { useReasonCodes } from '../../api/identity'
 import { ApiError } from '../../api/client'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr } from '../../lib/format'
+import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
 
 /**
  * T-3 — كشف الدوام الأسبوعي للقسم (`docs/screens.md:101`: «نفس اليومي، بمدى
@@ -110,22 +111,7 @@ function isZeroHours(hours: string): boolean {
   }
 }
 
-/**
- * Week arithmetic in UTC, never local midnight: `new Date(iso + 'T00:00:00')`
- * parses LOCAL midnight and `toISOString()` reads UTC back, so under
- * TZ=Asia/Amman the week began a day early ('2026-08-16' became '2026-08-15')
- * and drifted one day per navigation step — and `ym(weekDates[0])` then asked
- * for the wrong `period` whenever Sunday falls on the 1st.
- */
-function addDaysIso(iso: string, delta: number) {
-  const y = Number(iso.slice(0, 4))
-  const m = Number(iso.slice(5, 7))
-  const d = Number(iso.slice(8, 10))
-  return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10)
-}
-function ym(iso: string) { return iso.slice(0, 7) }
 function dm(iso: string) { return `${iso.slice(8, 10)}/${iso.slice(5, 7)}` }
-function dayOfMonth(iso: string) { return Number(iso.slice(8, 10)) }
 
 type RowEntry = { group: GridPersonGroup; row: GridContractRow }
 

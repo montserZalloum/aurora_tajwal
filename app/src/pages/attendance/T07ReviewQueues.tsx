@@ -14,6 +14,7 @@ import { Field, Input, Select, Textarea, Checkbox, Stat } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { cn } from '../../lib/utils'
 import { fmtDate, fmtDateTime } from '../../lib/format'
+import { useNarrowViewport } from '../../lib/useNarrowViewport'
 import {
   useAssignQueueItem,
   useDeferQueueItem,
@@ -62,23 +63,6 @@ import type { ScreenDef } from '../../nav/screens'
 /** T-7 is `device: 'dual'` — the rail/list/detail already reflow at `lg`; below it the
  *  same components switch to touch density (DS-54) rather than becoming a second screen. */
 const TOUCH_BREAKPOINT = 1023
-
-/** Breakpoint watcher. Deterministic: no media API ⇒ desktop density. */
-function useNarrowViewport(maxWidth: number) {
-  const query = `(max-width: ${maxWidth}px)`
-  const [narrow, setNarrow] = useState(
-    () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches,
-  )
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const mq = window.matchMedia(query)
-    const onChange = () => setNarrow(mq.matches)
-    onChange()
-    mq.addEventListener?.('change', onChange)
-    return () => mq.removeEventListener?.('change', onChange)
-  }, [query])
-  return narrow
-}
 
 /** The rail's Arabic label per CONTRACT kind — the prototype's seventeen labels verbatim
  *  (`packages/seed-data/src/attendance.ts`'s display table, which five other pages keep

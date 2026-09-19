@@ -12,7 +12,8 @@ import { Field, Select, Textarea, Input, ReadOnly } from '../../ui/Field'
 import { Modal, Drawer } from '../../ui/Modal'
 import { ScopeChain } from '../../ui/Trace'
 import { useSites } from '../../api/org'
-import { useReasonCodes, messageOf } from '../../api/identity'
+import { useReasonCodes } from '../../api/identity'
+import { messageOf } from '../../lib/api-errors'
 import { useTrace } from '../../api/rules'
 import {
   useAcknowledgeSsWarning,

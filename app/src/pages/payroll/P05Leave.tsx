@@ -26,6 +26,7 @@ import type {
   LeaveTypeRow,
 } from '../../api/leave'
 import { fmtDate } from '../../lib/format'
+import { todayIso } from '../../lib/iso-date'
 import type { ScreenDef } from '../../nav/screens'
 
 // ── display law for the wire's closed vocabularies (PD-6 keeps the approved page's own words) ──
@@ -50,12 +51,6 @@ const CONDITIONS: { value: string; label: string }[] = [
   { value: 'hospitalised', label: 'دخول مستشفى' },
   { value: 'medical_committee', label: 'قرار لجنة طبية' },
 ]
-
-function todayIso(): string {
-  const now = new Date()
-  const p = (v: number) => String(v).padStart(2, '0')
-  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`
-}
 
 function inclusiveDays(from: string, to: string): string {
   const f = new Date(`${from}T00:00:00`)

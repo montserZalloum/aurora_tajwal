@@ -13,7 +13,8 @@ import { Modal } from '../../ui/Modal'
 import { WhyThisNumber, type TraceStep } from '../../ui/Trace'
 import { Field, Input, Textarea, Select } from '../../ui/Field'
 import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
-import { usePersons, useReasonCodes, fieldErrorsOf } from '../../api/identity'
+import { usePersons, useReasonCodes } from '../../api/identity'
+import { fieldErrorsOf } from '../../lib/api-errors'
 import { useLeaveTypes } from '../../api/leave'
 import {
   useAssembledPayslip,

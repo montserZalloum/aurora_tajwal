@@ -12,7 +12,8 @@ import { Field, Select, Input, ReadOnly, Textarea } from '../../ui/Field'
 import { PersonPicker } from '../../ui/PersonPicker'
 import { Modal, Drawer } from '../../ui/Modal'
 import { Segmented } from '../../ui/Tabs'
-import { usePersons, useReasonCodes, messageOf } from '../../api/identity'
+import { usePersons, useReasonCodes } from '../../api/identity'
+import { messageOf } from '../../lib/api-errors'
 import {
   useAdvances,
   useAdvanceInstallments,
