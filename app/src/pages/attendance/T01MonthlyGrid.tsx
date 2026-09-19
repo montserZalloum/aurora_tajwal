@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ClipboardEvent as RClipboardEvent, KeyboardEvent as RKeyboardEvent } from 'react'
 import { useVirtualizer, observeElementRect } from '@tanstack/react-virtual'
 import {
-  Table2, ClipboardPaste, Download, BookOpenText, Lock, MoonStar, AlertTriangle,
+  Table2, Download, BookOpenText, Lock, MoonStar, AlertTriangle,
   Users2, CheckCircle2, PenLine,
 } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
@@ -12,18 +12,12 @@ import { Badge, type Tone } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
 import { Field, Input, Select, Textarea, Checkbox } from '../../ui/Field'
-import { Modal } from '../../ui/Modal'
-import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { RowCount } from '../../ui/DataTable'
 import type { ScreenDef } from '../../nav/screens'
 import {
-  Hours,
-  MANUAL_ENTRY_MAX_SECONDS,
-  PASTE_ROW_STATUS_LABELS,
   classificationTraceStepSchema,
   type AttendanceType,
   type ClassificationTraceStep,
-  type PasteRowStatus,
-  type SecondsObject,
 } from '@tajwal/contracts'
 import {
   useAdjust,
@@ -42,7 +36,6 @@ import {
   type GridPersonGroup,
   type GridTotals,
   type PasteDiffPreview,
-  type PasteDiffRow,
   type SuggestResponse,
 } from '../../api/attendance'
 import { useDepartments, useSites } from '../../api/org'
@@ -56,11 +49,24 @@ import { useTrace } from '../../api/rules'
 import { classificationTraceToDisplaySteps } from '../../api/traces'
 import { KIND_TINT, SOURCE_UNDERLINE, NO_SOURCE_UNDERLINE, ALERT_TONE } from './cell-styles'
 import { useReasonCatalogue } from './useReasonCatalogue'
+import {
+  cellKey,
+  cellTooltip,
+  fillToast,
+  isZeroHours,
+  nextCellKey,
+  parsePasteBlock,
+  planEditorWrite,
+  planSuggestedFill,
+  withClassification,
+  type RowEntry,
+} from './T01/logic'
+import { PasteConfirmModal } from './T01/PasteConfirmModal'
 import { WhyThisNumber } from '../../ui/Trace'
 import { ApiError } from '../../api/client'
 import { CURRENT_PERIOD } from '../../data/core'
 import { cn } from '../../lib/utils'
-import { dayOfWeekAr, fmtDate, fmtDateTime, MONTHS_AR } from '../../lib/format'
+import { dayOfWeekAr, MONTHS_AR } from '../../lib/format'
 import { useNarrowViewport } from '../../lib/useNarrowViewport'
 
 /**
@@ -80,6 +86,11 @@ import { useNarrowViewport } from '../../lib/useNarrowViewport'
  * ONLY [tabindex] elements; `<Code>{employment_contract_id}</Code>` sits in
  * the row's name column (no `dir` of its own — `.closest('[dir="ltr"]')`
  * from it lands on the row).
+ *
+ * Siblings: the pure decision logic (editor commits, Ctrl+D fill, paste-block
+ * parsing, tooltips) is `./T01/logic.ts`; the paste-confirm dialog is
+ * `./T01/PasteConfirmModal.tsx`; the hours parser T-1/T-2/T-3 share is
+ * `./hours-draft.ts`.
  */
 
 // ── layout metrics ───────────────────────────────────────────────────────
@@ -113,17 +124,6 @@ const TOUCH_BREAKPOINT = 900
  */
 const MONTH_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const
 
-/**
- * §2.8 / BR-16: the paste preview's own note on a discretionary row (`paste.service.ts:158`),
- * pinned here as a literal — the constant is not exported by the server and this screen must
- * not import the server's source. Used only to flag the confirm dialog's note field as
- * required when the diff needs one; the server stays the authority (P3-T22 blocker 4).
- */
-const PASTE_DISCRETION_NOTE = 'يتجاوز ما سجّله الجهاز — يتطلّب تعليلًا ضمن سقف BR-16'
-
-/** `applyPasteSchema.note` is `reasonText.nullable()` (grid.ts:575) — `reasonText =
- *  z.string().min(3).max(1000)` (common.ts:109). The textarea's ceiling mirrors the server's. */
-const PASTE_NOTE_MAX_LENGTH = 1000
 const DENSITY_OPTIONS = [
   { value: 'auto' as const, label: 'تلقائي' },
   { value: 'desktop' as const, label: 'سطح مكتب' },
@@ -173,23 +173,6 @@ type ClassificationBucketKey =
   | 'rest_day'
   | 'holiday'
 
-/**
- * A contract row's classification columns come from the summary row the server
- * returned for that contract ID — never re-derived from the rendered grid rows.
- * Without a summary row the grid payload's own (nullable) values stand.
- */
-function withClassification(totals: GridTotals, summaryRow: ClassificationSummaryRow | undefined): GridTotals {
-  if (!summaryRow) return totals
-  return {
-    ...totals,
-    basic: summaryRow.basic.hours,
-    ot_authorised: summaryRow.overtime_authorised.hours,
-    ot_unauthorised: summaryRow.overtime_unauthorised.hours,
-    rest: summaryRow.rest_day.hours,
-    holiday: summaryRow.holiday.hours,
-  }
-}
-
 const SITE_DOT: Record<Tone, string> = {
   blue: 'bg-blue-500', emerald: 'bg-emerald-500', amber: 'bg-amber-500', purple: 'bg-purple-500',
   red: 'bg-red-500', cyan: 'bg-cyan-500', orange: 'bg-orange-500', slate: 'bg-slate-500', pink: 'bg-pink-500',
@@ -200,27 +183,11 @@ const ATT_TYPE_TONE: Record<AttendanceType, Tone> = {
   'شهري': 'blue', 'شفتات': 'emerald', 'يوميات': 'amber', 'مقطوع': 'purple',
 }
 
-/** Paste verdict → badge tone (the labels themselves come from `PASTE_ROW_STATUS_LABELS`, never retyped). */
-const DIFF_TONE: Record<PasteRowStatus, Tone> = { same: 'slate', change: 'blue', locked_conflict: 'red', invalid: 'amber' }
-
 /**
  * The F2 editor's reason-code domain: `reason_code.domain` for «تعديل دوام»
  * (`api/db/seed/catalog.ts:38` maps the customer's Arabic domain onto this slug).
  */
 const ADJUST_REASON_DOMAIN = 'attendance_correction'
-
-/**
- * INV-7's grey zero, answered by the contracts' `Hours` — never by parsing the string
- * here. A malformed `hours` string must not throw at RENDER and blank the whole grid
- * (there is no ErrorBoundary in app/src): one odd cell stays one odd, non-grey cell.
- */
-function isZeroHours(hours: string): boolean {
-  try {
-    return Hours.fromDecimalHours(hours).isZero()
-  } catch {
-    return false
-  }
-}
 
 // ── small presentational helpers ─────────────────────────────────────────
 function LegendSwatch({ className, label }: { className: string; label: string }) {
@@ -392,7 +359,6 @@ function DayDetailBody({ data }: { data: ClassificationDayResponse }) {
   )
 }
 
-type RowEntry = { group: GridPersonGroup; row: GridContractRow }
 type FlatItem = { kind: 'group'; group: GridPersonGroup } | { kind: 'row'; group: GridPersonGroup; row: GridContractRow }
 
 /** The recorded day whose classification detail is open — record id plus its cell coordinates. */
@@ -446,14 +412,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [draftError, setDraftError] = useState<string | null>(null)
 
   const [pastePreview, setPastePreview] = useState<PasteDiffPreview | null>(null)
-  const [pasteReason, setPasteReason] = useState('')
-  const [pasteError, setPasteError] = useState<string | null>(null)
-  /** A 409/404 on apply means the diff is DEAD (stale or expired) — the apply button stays disabled. */
-  const [pasteDead, setPasteDead] = useState(false)
-  /** §2.8 / BR-16: the discretionary-change note — trimmed and sent as `null` when empty
-   *  (grid.ts:575). A 422 refusal is NOT a dead diff (P3-T38): the operator types the note
-   *  here and applies the same diff again. */
-  const [pasteNote, setPasteNote] = useState('')
 
   const cellRefs = useRef(new Map<string, HTMLDivElement>())
   const popoverRef = useRef<HTMLDivElement | null>(null)
@@ -525,6 +483,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const adjust = useAdjust()
   const suggest = useSuggest()
   const pasteDiff = usePasteDiff()
+  // Page-owned, passed to the dialog as a prop: TanStack Query drops mutate-level
+  // callbacks once the observer has no listeners, so an apply that lands AFTER the
+  // operator cancelled the dialog still toasts only if the mutation outlives it.
   const applyPaste = useApplyPaste()
 
   /** DS-59's TWO locks: the column lock is `locked_days`; the cell lock is `GridCell.locked` (PD-143/PD-244). */
@@ -580,7 +541,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   useEffect(() => { rowVirtualizer.measure() }, [m, rowVirtualizer])
 
   // ── focus / keyboard editing ───────────────────────────────────────────
-  const cellKey = (contractId: string, day: number) => `${contractId}:${day}`
   function focusCell(key: string) { cellRefs.current.get(key)?.focus() }
 
   /**
@@ -605,23 +565,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   function moveFocus(contractId: string, day: number, dir: 'down' | 'up' | 'left' | 'right') {
-    const idx = flatRows.findIndex((e) => e.row.employment_contract_id === contractId)
-    if (idx === -1) return
-    let nextIdx = idx, nextDay = day
-    if (dir === 'down') nextIdx = Math.min(idx + 1, flatRows.length - 1)
-    else if (dir === 'up') nextIdx = Math.max(idx - 1, 0)
-    else if (dir === 'right') nextDay = Math.min(day + 1, dim)
-    else if (dir === 'left') nextDay = Math.max(day - 1, 1)
-    const next = flatRows[nextIdx]
+    // The clamping arithmetic is pure (`nextCellKey` in ./T01/logic.ts); only the
+    // focus/scroll side effects live here.
+    const next = nextCellKey(flatRows, dim, contractId, day, dir)
     if (!next) return
-    const key = cellKey(next.row.employment_contract_id, nextDay)
-    if (cellRefs.current.has(key)) { focusCell(key); return }
+    if (cellRefs.current.has(next.key)) { focusCell(next.key); return }
     // The target row is outside the rendered window — scroll it in, then focus.
-    const flatIndex = flatItems.findIndex((it) => it.kind === 'row' && it.row.employment_contract_id === next.row.employment_contract_id)
+    const flatIndex = flatItems.findIndex((it) => it.kind === 'row' && it.row.employment_contract_id === next.contractId)
     if (flatIndex >= 0) {
       // `elementScroll` optional-calls `element.scrollTo` — a no-op under jsdom, never a throw.
       rowVirtualizer.scrollToIndex(flatIndex, { align: 'auto' })
-      window.setTimeout(() => focusCell(key), 0)
+      window.setTimeout(() => focusCell(next.key), 0)
     }
   }
 
@@ -683,99 +637,37 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     // A 422 (DiscretionCeilingExceeded) or 409 keeps the editor OPEN with the server's Arabic message.
     const onError = (err: ApiError) => setDraftError(err.messageAr || err.messageEn || 'تعذّر حفظ التعديل')
 
-    if (editorMode === 'hours') {
-      const text = draftHours.trim()
-      if (text === (ed.hours ?? '')) {
-        // Unchanged — a string compare against the cell's own text, no parsing: no write.
-        // (Subsumes INV-7's blank-on-blank no-op: blank ≠ 0, there is nothing to write.)
+    // The whole write decision — validation order, refusals, payload shape — is pure
+    // (`planEditorWrite` in ./T01/logic.ts); this switch only executes it.
+    const plan = planEditorWrite({
+      mode: editorMode,
+      editor: {
+        recordId: ed.recordId,
+        version: ed.version,
+        hours: ed.hours,
+        contractId: ed.contractId,
+        date: ed.date,
+      },
+      draftHours,
+      draftIn,
+      draftOut,
+      draftKind,
+      reasonCodeId: effectiveReason,
+      note,
+    })
+    switch (plan.kind) {
+      case 'noop':
         finish()
         return
-      }
-      if (ed.recordId !== null && text === '') {
-        setDraftError('سجل موجود لا يُلغى من هنا — blank ≠ صفر (PRD-INV-7)')
+      case 'error':
+        setDraftError(plan.message)
         return
-      }
-      let seconds: SecondsObject
-      try {
-        // The one sanctioned conversion — never Number()/parseFloat on an hours value.
-        seconds = Hours.fromDecimalHours(text).toJSON()
-      } catch {
-        setDraftError('قيمة ساعات غير صالحة — أدخل وقتاً عشرياً مثل 8 أو 7.5')
+      case 'adjust':
+        adjust.mutate({ id: plan.id, body: plan.body }, { onSuccess: finish, onError })
         return
-      }
-      if (seconds.seconds < 0 || seconds.seconds > MANUAL_ENTRY_MAX_SECONDS) {
-        setDraftError('القيمة يجب أن تكون بين 0 و 24 ساعة')
+      case 'manual':
+        manualEntry.mutate(plan.body, { onSuccess: finish, onError })
         return
-      }
-      if (ed.recordId !== null) {
-        if (ed.version === null) { setDraftError('نسخة السجل غير معروفة — أعد تحميل الشبكة'); return }
-        if (!effectiveReason) { setDraftError('اختر رمز السبب'); return }
-        adjust.mutate(
-          {
-            id: ed.recordId,
-            body: {
-              kind: draftKind,
-              to_seconds: seconds,
-              reason_code_id: effectiveReason,
-              note,
-              override_id: null,
-              expected_version: ed.version,
-            },
-          },
-          { onSuccess: finish, onError },
-        )
-      } else {
-        manualEntry.mutate(
-          {
-            contract_id: ed.contractId,
-            entry_date: ed.date,
-            seconds,
-            accepted_suggestion: false,
-            suggested_seconds: null,
-            reason_code_id: effectiveReason || null,
-            note,
-          },
-          { onSuccess: finish, onError },
-        )
-      }
-      return
-    }
-
-    // from–to mode (PD-12): both clock times or neither, and never equal.
-    if (!draftIn || !draftOut) { setDraftError('أدخل وقتي الدخول والخروج معاً — لا نصف قياس (PD-12)'); return }
-    if (draftIn === draftOut) { setDraftError('وقت الخروج يجب أن يختلف عن وقت الدخول'); return }
-    if (ed.recordId !== null) {
-      if (ed.version === null) { setDraftError('نسخة السجل غير معروفة — أعد تحميل الشبكة'); return }
-      if (!effectiveReason) { setDraftError('اختر رمز السبب'); return }
-      adjust.mutate(
-        {
-          id: ed.recordId,
-          body: {
-            kind: draftKind,
-            in_at: draftIn,
-            out_at: draftOut,
-            reason_code_id: effectiveReason,
-            note,
-            override_id: null,
-            expected_version: ed.version,
-          },
-        },
-        { onSuccess: finish, onError },
-      )
-    } else {
-      manualEntry.mutate(
-        {
-          contract_id: ed.contractId,
-          entry_date: ed.date,
-          in_at: draftIn,
-          out_at: draftOut,
-          accepted_suggestion: false,
-          suggested_seconds: null,
-          reason_code_id: effectiveReason || null,
-          note,
-        },
-        { onSuccess: finish, onError },
-      )
     }
   }
 
@@ -833,24 +725,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const byContract = new Map(suggestion.rows.map((r) => [r.employment_contract_id, r]))
     const startIdx = flatRows.findIndex((e) => e.row.employment_contract_id === entry.row.employment_contract_id)
     if (startIdx === -1) return
+    // Which rows to write and which to skip is pure (`planSuggestedFill` in
+    // ./T01/logic.ts); only the sequential writes and the counting happen here.
+    const { fills, skipped } = planSuggestedFill(flatRows, startIdx, day, byContract, lockedDaySet)
     let filled = 0
-    let skipped = 0
     let refused = 0
     let firstRefusal: string | null = null
-    for (const e of flatRows.slice(startIdx)) {
-      const c = e.row.cells[day - 1]
-      const s = byContract.get(e.row.employment_contract_id)
-      if (!c || c.record_id !== null || c.locked || lockedDaySet.has(day) || !s || s.suggested_seconds === null) {
-        skipped += 1
-        continue
-      }
+    for (const fill of fills) {
       try {
         await manualEntryBatch.mutateAsync({
-          contract_id: e.row.employment_contract_id,
-          entry_date: c.date,
-          seconds: s.suggested_seconds,
+          contract_id: fill.contractId,
+          entry_date: fill.date,
+          seconds: fill.seconds,
           accepted_suggestion: true,
-          suggested_seconds: s.suggested_seconds,
+          suggested_seconds: fill.seconds,
           reason_code_id: null,
           note: null,
         })
@@ -863,13 +751,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       }
     }
     if (filled > 0) invalidateGrid()
-    if (refused > 0) {
-      showToast(`عُبِّئت ${filled} خلية · تخطّي ${skipped} · مرفوض ${refused} — ${firstRefusal}`)
-    } else if (filled > 0) {
-      showToast(`عُبِّئت ${filled} خلية · تخطّي ${skipped}`)
-    } else {
-      showToast('لا يوجد اقتراح قابل للتعبئة في هذا العمود من الصف الحالي فما دون')
-    }
+    showToast(fillToast(filled, skipped, refused, firstRefusal))
   }
 
   function handleCellKeyDown(e: RKeyboardEvent<HTMLDivElement>, entry: RowEntry, day: number) {
@@ -903,41 +785,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setSelectedDay({ recordId: cell.record_id, contractId: entry.row.employment_contract_id, day })
   }
 
-  function cellTooltip(name: string, cell: GridCell, locked: boolean): string {
-    const parts = [`${name} — يوم ${cell.day} (${dayOfWeekAr(cell.date)})`, cell.kind]
-    parts.push(cell.hours === null ? 'بلا سجل (blank)' : `${cell.hours} ساعة`)
-    if (cell.source !== null) parts.push(`المصدر: ${cell.source}`)
-    if (cell.adjusted) parts.push('تعديل/تجاوز يدوي مطبَّق')
-    if (cell.crosses_midnight) {
-      // BR-5a: the split is phase 4's (`GridCell.midnight_split`) — never halved locally.
-      let note = 'وردية ليلية تعبر منتصف الليل — تُحتسب مرة واحدة في يوم الدخول (BR-5)'
-      note += cell.midnight_split
-        ? ` — ${cell.midnight_split.holiday_hours} س عطلة + ${cell.midnight_split.basic_hours} س أساسي (BR-5a)`
-        : ' — التفصيل الكامل في التتبّع (BR-5a)'
-      parts.push(note)
-    }
-    if (cell.suggested_hours !== null) parts.push(`المقترح: ${cell.suggested_hours} ساعة`)
-    if (cell.out_of_roster) parts.push(cell.out_of_roster_accepted_at === null ? 'خارج الروستر — بانتظار القبول (FR-ATT-6)' : 'خارج الروستر — مقبول')
-    if (locked) parts.push('مقفل (DS-59)')
-    // P4-FIX-08: the MONTHLY `ClassificationSummaryRow` values were removed from the cell
-    // tooltip. The tooltip keeps the crossing and ordinary attendance facts; the day's own
-    // buckets live in the day-detail panel (GET /classification/day), and the summary is
-    // kept solely for the department/contract totals (INV-9).
-    if (cell.note) parts.push(cell.note)
-    return parts.join(' · ')
-  }
-
   // ── paste from Excel: position-anchored, server-diffed, applied on confirm ──
   function handlePaste(e: RClipboardEvent<HTMLDivElement>, row: GridContractRow, day: number) {
     const text = e.clipboardData.getData('text/plain')
     e.preventDefault()
     if (!text || departmentId === '') return
-    const lines = text.replace(/\r\n?/g, '\n').split('\n')
-    // Excel copies carry a trailing newline per row — strip ALL trailing empty lines,
-    // never just one, or "8\n\n" would send a phantom [""] row. Keeping the last line
-    // when everything is empty leaves exactly one cell, so `block` is never empty.
-    while (lines.length > 1 && lines[lines.length - 1] === '') lines.pop()
-    const block = lines.map((line) => line.split('\t'))
+    const block = parsePasteBlock(text)
     pasteDiff.mutate(
       {
         department: departmentId,
@@ -947,81 +800,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         exceptions_only: exceptionsOnly,
       },
       {
-        onSuccess: (preview) => {
-          setPasteReason('')
-          setPasteError(null)
-          setPasteDead(false)
-          setPasteNote('')
-          setPastePreview(preview)
-        },
+        onSuccess: (preview) => setPastePreview(preview),
         onError: (err) => showToast(err.messageAr || err.messageEn || 'تعذّرت معاينة اللصق'),
       },
     )
   }
-
-  function closePaste() {
-    setPastePreview(null)
-    setPasteError(null)
-    setPasteReason('')
-    setPasteDead(false)
-    setPasteNote('')
-  }
-
-  function confirmPaste() {
-    const preview = pastePreview
-    if (!preview || applyPaste.isPending || pasteDead) return
-    const reasonId = pasteReason || reasonRows[0]?.id || ''
-    if (!reasonId) { setPasteError('اختر رمز السبب قبل التطبيق — إلزامي (§2.8)'); return }
-    const note = pasteNote.trim() === '' ? null : pasteNote.trim()
-    applyPaste.mutate(
-      {
-        diffId: preview.diff_id,
-        body: { expected_change_count: preview.totals.change, reason_code_id: reasonId, note },
-      },
-      {
-        onSuccess: (result) => {
-          setPastePreview(null)
-          const skipped = result.totals.same + result.totals.locked_conflict + result.totals.invalid
-          showToast(
-            `تم تطبيق ${result.totals.change} خلية بعد التأكيد — تم تجاهل ${skipped} (مقفل/غير صالح/مطابق)` +
-            (result.out_of_range_cell_count > 0 ? ` · تجاهل ${result.out_of_range_cell_count} خلية خارج النطاق` : ''),
-          )
-        },
-        // 409 PreviewStale / 404: the message stays INSIDE the modal, and the dead diff
-        // cannot be re-clicked — the world moved; cancel and paste again.
-        onError: (err) => {
-          setPasteError(err.messageAr || err.messageEn || 'تعذّر تطبيق اللصق')
-          if (err.status === 409 || err.status === 404) setPasteDead(true)
-        },
-      },
-    )
-  }
-
-  // Identity FIRST: the diff is matched by position, and the user confirms against
-  // identities, not against an ordering promise (grid.ts:462-465, :478-484).
-  const diffCols: Col<PasteDiffRow>[] = [
-    { key: 'name', header: 'الاسم', render: (r) => <span className="font-semibold text-slate-700">{r.person_name_ar}</span> },
-    { key: 'jobNo', header: 'الرقم', render: (r) => (r.job_no === null ? <span className="text-slate-300">—</span> : <Code>{r.job_no}</Code>) },
-    { key: 'contract', header: 'العقد', render: (r) => <Code className="text-[10px]">{r.employment_contract_id}</Code> },
-    { key: 'day', header: 'اليوم', width: '46px', align: 'center', render: (r) => <span className="num font-bold">{r.day}</span> },
-    { key: 'date', header: 'التاريخ', render: (r) => <span className="num text-[10px] text-slate-500">{fmtDate(r.date)}</span> },
-    {
-      key: 'before', header: 'الحالي', numeric: true,
-      render: (r) => (r.before === null ? <span className="text-slate-300">فارغ</span> : <span className="num font-bold">{r.before}</span>),
-    },
-    {
-      key: 'after', header: 'الملصق', numeric: true,
-      render: (r) => (r.after === null ? <span className="text-slate-300">—</span> : <span className={cn('num font-bold', r.status === 'change' && 'text-blue-700')}>{r.after}</span>),
-    },
-    { key: 'status', header: 'الحالة', align: 'center', render: (r) => <Badge tone={DIFF_TONE[r.status]}>{PASTE_ROW_STATUS_LABELS[r.status]}</Badge> },
-    { key: 'note', header: 'ملاحظة', render: (r) => <span className="text-[10px] text-slate-500">{r.note}</span> },
-  ]
-
-  /** The diff is multi-contract — the dialog says how many, never one borrowed name. */
-  const pasteContractCount = pastePreview ? new Set(pastePreview.rows.map((r) => r.employment_contract_id)).size : 0
-  /** §2.8: a hint only — the server is the authority and refuses (422) with no note on a
-   *  discretionary row; the button is never blocked client-side on this (P3-T38). */
-  const pasteNoteRequired = pastePreview ? pastePreview.rows.some((r) => r.note === PASTE_DISCRETION_NOTE) : false
 
   return (
     <Page
@@ -1447,69 +1230,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )}
 
       {pastePreview && (
-        <Modal
-          open
-          onClose={closePaste}
-          title="تأكيد اللصق من Excel — مطابقة بالموضع"
-          icon={<ClipboardPaste className="w-4 h-4" />}
-          refId="§6.4.1"
-          width="max-w-3xl"
-          footer={
-            <>
-              <Button variant="secondary" onClick={closePaste}>إلغاء</Button>
-              <Button
-                variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />}
-                disabled={pastePreview.totals.change === 0 || applyPaste.isPending || pasteDead || reasonCodesError !== null}
-                onClick={confirmPaste}
-              >
-                تطبيق {pastePreview.totals.change} خلية متغيّرة
-              </Button>
-            </>
-          }
-        >
-          <Callout tone="amber" title="لا يوجد تطبيق تلقائي" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
-            كل خلية من الكتلة الملصقة تُطابَق بالموضع (اليوم) مع القيمة الحالية وتُتحقق فردياً في الخادم قبل عرضها هنا؛ التأكيد يطبّق فقط صفوف «تغيير» — الخلايا المقفلة وغير الصالحة تُستبعد تلقائياً.
-          </Callout>
-          <div className="text-[11px] text-slate-600">
-            يشمل <span className="num font-bold">{pasteContractCount}</span> عقداً — العقد المرجع: <Code>{pastePreview.anchor.employment_contract_id}</Code> · كتلة تبدأ من يوم{' '}
-            <span className="num font-bold">{pastePreview.anchor.day}</span> — <span className="num">{pastePreview.total_row_count}</span> خلية
-            {pastePreview.out_of_range_cell_count > 0 && <> · <span className="num">{pastePreview.out_of_range_cell_count}</span> خلية خارج النطاق</>}
-            {' · '}صالح حتى <span className="num">{fmtDateTime(pastePreview.expires_at)}</span>
-          </div>
-          {reasonCodesError !== null ? (
-            <p className="text-[10px] text-red-600">{reasonCodesError}</p>
-          ) : (
-            <Field label="رمز السبب — إلزامي عند التطبيق (§2.8)">
-              <Select value={pasteReason || reasonRows[0]?.id || ''} onChange={(e) => setPasteReason(e.target.value)}>
-                {reasonRows.map((rc) => <option key={rc.id} value={rc.id}>{rc.code} — {rc.name_ar}</option>)}
-              </Select>
-            </Field>
-          )}
-          <Field
-            label="تعليل التغيير (BR-16) — إلزامي عندما تتجاوز الساعات ما سجّله الجهاز"
-            required={pasteNoteRequired}
-            hint={pasteNoteRequired ? 'صف واحد أو أكثر يتجاوز ما سجّله الجهاز — الخادم يرفض التطبيق بلا تعليل (§2.8)' : undefined}
-          >
-            <Textarea
-              rows={2}
-              maxLength={PASTE_NOTE_MAX_LENGTH}
-              aria-label="تعليل التغيير (BR-16)"
-              disabled={applyPaste.isPending || pasteDead}
-              value={pasteNote}
-              onChange={(e) => setPasteNote(e.target.value)}
-              placeholder="تعليل يوضّح سبب تجاوز الساعات المسجَّلة على الجهاز"
-            />
-          </Field>
-          {pasteError && <Callout tone="red">{pasteError}</Callout>}
-          <DataTable<PasteDiffRow>
-            cols={diffCols}
-            rows={[...pastePreview.rows]}
-            rowKey={(r) => `${r.employment_contract_id}:${r.day}`}
-            footer
-            countLabel="خلية"
-            rowTone={(r) => (r.status === 'locked_conflict' || r.status === 'invalid' ? 'danger' : r.status === 'change' ? 'warn' : undefined)}
-          />
-        </Modal>
+        // Mounting the dialog only while a preview exists, keyed by `diff_id`, reproduces
+        // the FIELD reset `handlePaste.onSuccess` and the old `closePaste` performed:
+        // every diff gets fresh reason/error/dead/note state, and closing is just unmount.
+        // The apply mutation itself stays page-owned (above), so an apply that lands
+        // after a cancel still toasts.
+        <PasteConfirmModal
+          key={pastePreview.diff_id}
+          preview={pastePreview}
+          reasonRows={reasonRows}
+          reasonCodesError={reasonCodesError}
+          applyPaste={applyPaste}
+          onApplied={(msg) => { setPastePreview(null); showToast(msg) }}
+          onClose={() => setPastePreview(null)}
+        />
       )}
     </Page>
   )

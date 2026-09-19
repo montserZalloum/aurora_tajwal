@@ -12,7 +12,6 @@ import { Field, Input, Select, Textarea, Stat } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import type { ScreenDef } from '../../nav/screens'
 import {
-  Hours,
   MANUAL_ENTRY_MAX_SECONDS,
   type SecondsObject,
   type SourceFlag,
@@ -33,6 +32,7 @@ import { useDepartments, useSites } from '../../api/org'
 import { ApiError } from '../../api/client'
 import { KIND_TINT } from './cell-styles'
 import { useReasonCatalogue } from './useReasonCatalogue'
+import { parseHoursDraft, HOURS_RANGE_AR } from './hours-draft'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr } from '../../lib/format'
 import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
@@ -294,16 +294,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (accepted && s.suggested_seconds) {
       seconds = s.suggested_seconds
     } else {
-      try {
-        // The one sanctioned conversion — never Number()/parseFloat on an hours value.
-        seconds = Hours.fromDecimalHours(text).toJSON()
-      } catch {
-        flash('قيمة ساعات غير صالحة — أدخل وقتاً عشرياً مثل 8 أو 7.5')
-        return
-      }
+      const parsed = parseHoursDraft(text)
+      if (!parsed.ok) { flash(parsed.error); return }
+      seconds = parsed.seconds
     }
+    // The accepted-suggestion path bypasses the parser, so the range check stays shared.
     if (seconds.seconds < 0 || seconds.seconds > MANUAL_ENTRY_MAX_SECONDS) {
-      flash('القيمة يجب أن تكون بين 0 و 24 ساعة')
+      flash(HOURS_RANGE_AR)
       return
     }
     manualEntry.mutate(
@@ -360,17 +357,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       setEditError('سجل موجود لا يُلغى من هنا — blank ≠ صفر (PRD-INV-7)')
       return
     }
-    let seconds: SecondsObject
-    try {
-      seconds = Hours.fromDecimalHours(text).toJSON()
-    } catch {
-      setEditError('قيمة ساعات غير صالحة — أدخل وقتاً عشرياً مثل 8 أو 7.5')
-      return
-    }
-    if (seconds.seconds < 0 || seconds.seconds > MANUAL_ENTRY_MAX_SECONDS) {
-      setEditError('القيمة يجب أن تكون بين 0 و 24 ساعة')
-      return
-    }
+    const parsed = parseHoursDraft(text)
+    if (!parsed.ok) { setEditError(parsed.error); return }
+    const seconds = parsed.seconds
     const reason = editReason || reasonRows[0]?.id || ''
     const note = editNote.trim() === '' ? null : editNote.trim()
     const onError = (err: ApiError) => setEditError(err.messageAr || err.messageEn || 'تعذّر حفظ التعديل')

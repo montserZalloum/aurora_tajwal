@@ -9,11 +9,7 @@ import { Button } from '../../ui/Button'
 import { Field, Input, Select, Textarea, Stat } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import type { ScreenDef } from '../../nav/screens'
-import {
-  Hours,
-  MANUAL_ENTRY_MAX_SECONDS,
-  type SecondsObject,
-} from '@tajwal/contracts'
+import { Hours } from '@tajwal/contracts'
 import {
   useAdjust,
   useGrid,
@@ -27,6 +23,7 @@ import { useDepartments, useSites } from '../../api/org'
 import { ApiError } from '../../api/client'
 import { KIND_TINT, SOURCE_UNDERLINE, NO_SOURCE_UNDERLINE } from './cell-styles'
 import { useReasonCatalogue } from './useReasonCatalogue'
+import { parseHoursDraft } from './hours-draft'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr } from '../../lib/format'
 import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
@@ -273,18 +270,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       setEditError('سجل موجود لا يُلغى من هنا — blank ≠ صفر (PRD-INV-7)')
       return
     }
-    let seconds: SecondsObject
-    try {
-      // The one sanctioned conversion — never Number()/parseFloat on an hours value.
-      seconds = Hours.fromDecimalHours(text).toJSON()
-    } catch {
-      setEditError('قيمة ساعات غير صالحة — أدخل وقتاً عشرياً مثل 8 أو 7.5')
-      return
-    }
-    if (seconds.seconds < 0 || seconds.seconds > MANUAL_ENTRY_MAX_SECONDS) {
-      setEditError('القيمة يجب أن تكون بين 0 و 24 ساعة')
-      return
-    }
+    const parsed = parseHoursDraft(text)
+    if (!parsed.ok) { setEditError(parsed.error); return }
+    const seconds = parsed.seconds
     /** The reason the commit carries: the picker's selection, pre-selected to the first row. */
     const reason = editReason || reasonRows[0]?.id || ''
     const note = editNote.trim() === '' ? null : editNote.trim()
