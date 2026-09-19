@@ -187,7 +187,7 @@ async function ensurePriorRejectionFlow(
       await APPROVAL_SERVICE.reject(
         'attendance_record',
         recordId,
-        { station_id: hrStationId, reason_code_id: reasonCodeId('RC-01'), note: 'اختبار إعادة فتح — بوابة العميل' },
+        { station_id: hrStationId, reason_code_id: reasonCodeId('RC-W1'), note: 'اختبار إعادة فتح — بوابة العميل' },
         actorCtx(HR_ACTOR, legalEntityId),
       )
     }

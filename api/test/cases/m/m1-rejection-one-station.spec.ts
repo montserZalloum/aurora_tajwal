@@ -210,7 +210,8 @@ describe('M1 (authored) — rejection steps exactly one station back (FR-WFL-3, 
     const hrStation = stationOf(world.chain, 'hr')
     const clientStation = stationOf(world.chain, 'client_rep')
     const R = world.records[0]!
-    const reasonCodeId = await seedReasonCode({ domain: 'workflow', code: 'M1_HR_REJECT' })
+    // requires_note false: M1 is about the station step, not the note (P6-FIX-04 enforces requires_note)
+    const reasonCodeId = await seedReasonCode({ domain: 'workflow', code: 'M1_HR_REJECT', requiresNote: false })
     await seedSubjectAtStation({ recordId: R.id, stationId: hrStation.id })
     const item = await seedClientApprovalItem({
       attendanceRecordId: R.id,
@@ -311,7 +312,7 @@ describe('M1 (authored) — rejection steps exactly one station back (FR-WFL-3, 
     const supervisorStation = stationOf(world.chain, 'supervisor')
     const hrStation = stationOf(world.chain, 'hr')
     const R = world.records[0]!
-    const reasonCodeId = await seedReasonCode({ domain: 'workflow', code: 'M1_HR_REJECT_OFF' })
+    const reasonCodeId = await seedReasonCode({ domain: 'workflow', code: 'M1_HR_REJECT_OFF', requiresNote: false })
     await seedSubjectAtStation({ recordId: R.id, stationId: hrStation.id })
 
     const res = await world.actors.hr.agent
@@ -342,7 +343,7 @@ describe('M1 (authored) — rejection steps exactly one station back (FR-WFL-3, 
     const world = await seedChainWorld(app, { clientApprovalEnabled: true, records: 1 })
     const supervisorStation = stationOf(world.chain, 'supervisor')
     const R = world.records[0]!
-    const reasonCodeId = await seedReasonCode({ domain: 'workflow', code: 'M1_SUP_REJECT' })
+    const reasonCodeId = await seedReasonCode({ domain: 'workflow', code: 'M1_SUP_REJECT', requiresNote: false })
     await seedSubjectAtStation({ recordId: R.id, stationId: supervisorStation.id })
 
     const res = await world.actors.supervisor.agent
@@ -436,7 +437,7 @@ describe('M1 (authored) — rejection steps exactly one station back (FR-WFL-3, 
     const rep = world.actors.clientRep
     if (!rep) throw new Error('expected a client rep when clientApprovalEnabled')
     const R = world.records[0]!
-    const reasonCodeId = await seedReasonCode({ domain: 'workflow', code: 'M1_CLIENT_REJECT' })
+    const reasonCodeId = await seedReasonCode({ domain: 'workflow', code: 'M1_CLIENT_REJECT', requiresNote: false })
     await seedSubjectAtStation({ recordId: R.id, stationId: hrStation.id })
     await seedClientApprovalItem({ attendanceRecordId: R.id, stationId: clientStation.id, state: 'pending' })
 
@@ -505,7 +506,7 @@ describe('M1 (authored) — rejection steps exactly one station back (FR-WFL-3, 
     const world = await seedChainWorld(app, { clientApprovalEnabled: true, records: 1 })
     const hrStation = stationOf(world.chain, 'hr')
     const R = world.records[0]!
-    const reasonCodeId = await seedReasonCode({ domain: 'workflow', code: 'M1_10B' })
+    const reasonCodeId = await seedReasonCode({ domain: 'workflow', code: 'M1_10B', requiresNote: false })
     await seedSubjectAtStation({ recordId: R.id, stationId: hrStation.id })
 
     const control = await world.actors.hr.agent

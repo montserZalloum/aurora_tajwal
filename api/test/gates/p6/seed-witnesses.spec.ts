@@ -121,6 +121,18 @@ describe('P6 · seed witnesses (gate.md §3)', () => {
     expect(Number(rejectRows[0]?.n ?? 0), 'item 3\'s reject must be a real approval_action').toBeGreaterThan(0)
   })
 
+  it('item 3 · the workflow rejection vocabulary: ≥ 3 active reason_code rows with domain = workflow, one requiring a note', async () => {
+    const { rows } = await ownerPool().query<{ code: string; requires_note: boolean; retired_at: string | null }>(
+      `SELECT code, requires_note, retired_at FROM reason_code WHERE domain = 'workflow'`,
+    )
+    const active = rows.filter((row) => row.retired_at === null)
+    expect(
+      active.length,
+      'C-1/C-2\'s reject modal (useReasonCodes(\'workflow\')) has nothing to offer without these',
+    ).toBeGreaterThanOrEqual(3)
+    expect(active.some((row) => row.requires_note), 'at least one workflow code must require a note').toBe(true)
+  })
+
   it('item 5 · a delegation from the JPMC supervisor to a colleague for next week', async () => {
     const departmentId = departmentIdFor('JPMC', 'التعدين — شفت A')
     const { rows } = await ownerPool().query<{

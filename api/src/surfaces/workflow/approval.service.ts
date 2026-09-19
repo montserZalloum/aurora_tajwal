@@ -13,6 +13,7 @@ import {
   type ClientApprovalState,
   type ClientPendingQuery,
   type ClientPendingResponse,
+  type FieldError,
   type HistoryResponse,
   type NotificationKind,
   type RejectInput,
@@ -92,6 +93,75 @@ function delegationOutOfScope(stationId: string, actorId: string): DomainError {
     messageEn: `${actorId} holds an active delegation, but none of them covers station ${stationId} for this subject`,
     details: { station_id: stationId, actor_id: actorId },
   })
+}
+
+/** PD-344's shape (`overtime-authorization.service.ts` `revoke()`'s own copy): a
+ *  `reason_code_id` that does not resolve in the caller's legal entity, or names a
+ *  retired row, is a 422 `ValidationFailed` naming the field — never a bare FK
+ *  violation and never a write that then has to be undone. */
+function reasonCodeNotFound(reasonCodeId: string): DomainError {
+  const fields: FieldError[] = [
+    {
+      path: 'reason_code_id',
+      code: 'not_found',
+      message_en: 'no reason_code row named by reason_code_id',
+      message_ar: 'سبب الرفض غير موجود',
+    },
+  ]
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 422,
+    messageAr: 'مرجع غير صالح في طلب الرفض',
+    messageEn: `reason_code_id ${reasonCodeId} does not resolve in the caller's legal entity`,
+    details: { fields },
+  })
+}
+
+/** `reason_code.requires_note` (RC-W4: «سبب آخر — يلزم بيان») is a per-code demand,
+ *  not a blanket one — a blank or under-length note is the same 422 shape as a
+ *  non-resolving reason, on `note` rather than `reason_code_id`. */
+function noteRequired(reasonCodeId: string): DomainError {
+  const fields: FieldError[] = [
+    {
+      path: 'note',
+      code: 'required',
+      message_en: 'this reason code requires a note',
+      message_ar: 'هذا السبب يتطلب بياناً',
+    },
+  ]
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 422,
+    messageAr: 'يلزم بيان مع هذا السبب',
+    messageEn: `reason_code_id ${reasonCodeId} requires a note`,
+    details: { fields },
+  })
+}
+
+/** PD-344: the reason code must resolve in the CALLER's legal entity, and must not be
+ *  retired, before `reject()` writes anything — the same rule `revoke()` already
+ *  enforces for `revoke_reason_code_id`; only the FK held here before this fix. Also
+ *  enforces the code's own `requires_note` (a note under 3 characters after trimming
+ *  counts as absent — the same "blank note" a human would reject on sight). Called
+ *  once from `reject()`'s single dispatch point, so both the holding-station and the
+ *  client-station branches are covered by the one check. */
+async function assertReasonCodeResolves(
+  tx: Tx,
+  reasonCodeId: string,
+  legalEntityId: string,
+  note: string | null,
+): Promise<void> {
+  const { rows } = await tx.query<{ id: string; requires_note: boolean }>(
+    'SELECT id, requires_note FROM reason_code WHERE id = $1 AND legal_entity_id = $2 AND retired_at IS NULL',
+    [reasonCodeId, legalEntityId],
+  )
+  const row = rows[0]
+  if (!row) {
+    throw reasonCodeNotFound(reasonCodeId)
+  }
+  if (row.requires_note && (note === null || note.trim().length < 3)) {
+    throw noteRequired(reasonCodeId)
+  }
 }
 
 // -------------------------------------------------------------------- rows
@@ -982,6 +1052,8 @@ export function createPgApprovalService(): ApprovalService {
         if (!station) throw new Error(`approval_station ${input.station_id} does not exist`)
         const record = await loadRecordForUpdate(tx, subjectRef, actor.legalEntityId)
         if (!record) throw new Error(`attendance_record ${subjectRef} does not exist`)
+        // PD-344, before either branch writes anything.
+        await assertReasonCodeResolves(tx, input.reason_code_id, actor.legalEntityId, input.note)
         return station.holds_subject
           ? rejectAtHoldingStation(tx, station, record, input, actor)
           : rejectAtClientStation(tx, station, record, input, actor)
