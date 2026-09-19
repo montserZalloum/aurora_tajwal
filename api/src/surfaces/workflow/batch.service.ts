@@ -186,9 +186,9 @@ async function hasValidReceipt(
 
 type SubjectRow = { id: string; person_id: string; entry_date: string; payable_seconds: number }
 
-/** Spec §2.5 step 2: "records in_chain at the station within scope (department +
- *  [date_from, date_to] inclusive dates) — the FULL set, never a page." */
-async function loadSubjects(
+/** Spec §2.5 step 2, a HOLDING station: "records in_chain at the station within scope
+ *  (department + [date_from, date_to] inclusive dates) — the FULL set, never a page." */
+async function loadHoldingSubjects(
   runner: Queryable,
   stationId: string,
   legalEntityId: string,
@@ -200,6 +200,39 @@ async function loadSubjects(
       WHERE ar.legal_entity_id = $1
         AND ar.current_station_id = $2
         AND ar.status = 'in_chain'
+        AND ar.department_id = $3
+        AND ar.entry_date >= $4::date
+        AND ar.entry_date <= $5::date
+      ORDER BY ar.entry_date, ar.id`,
+    [legalEntityId, stationId, scope.department_id, scope.date_from, scope.date_to],
+  )
+  return rows
+}
+
+/**
+ * Spec §2.4/§2.5, a CLIENT (`holds_subject = false`) station: the client station never
+ * holds the record (`current_station_id` never equals a client station's id — the engine
+ * moves the record straight on to the next HOLDING station the moment the item opens),
+ * so the batch's subject set here is the OPEN client items (`pending`/`reopened`) for
+ * records within scope — the SAME set `ApprovalService.queue()`'s own client-station
+ * branch reads (`approval.service.ts`: `ca.station_id = $2 AND ca.state IN ('pending',
+ * 'reopened')`). Before this fix, `loadHoldingSubjects` was used unconditionally and a
+ * client station's `current_station_id` predicate matched nothing — `current_count 0`
+ * on every client-station batch (this task's own defect (b)).
+ */
+async function loadClientSubjects(
+  runner: Queryable,
+  stationId: string,
+  legalEntityId: string,
+  scope: BatchInput['scope'],
+): Promise<SubjectRow[]> {
+  const { rows } = await runner.query<SubjectRow>(
+    `SELECT ar.id, ar.person_id, ar.entry_date::text AS entry_date, ar.payable_seconds
+       FROM attendance_record ar
+       JOIN client_approval ca ON ca.attendance_record_id = ar.id
+      WHERE ar.legal_entity_id = $1
+        AND ca.station_id = $2
+        AND ca.state IN ('pending', 'reopened')
         AND ar.department_id = $3
         AND ar.entry_date >= $4::date
         AND ar.entry_date <= $5::date
@@ -252,8 +285,11 @@ export function createPgBatchService(): BatchService {
           ? { ...actor, actingForUserId: resolution.actingForUserId, delegationId: resolution.delegationId }
           : actor
 
-      // (2) subjects — the full set, server-side.
-      const subjects = await loadSubjects(pool, stationId, actor.legalEntityId, input.scope)
+      // (2) subjects — the full set, server-side. Spec §2.4: a CLIENT station never holds
+      // the record, so its subject set is the open client items, never `current_station_id`.
+      const subjects = station.holds_subject
+        ? await loadHoldingSubjects(pool, stationId, actor.legalEntityId, input.scope)
+        : await loadClientSubjects(pool, stationId, actor.legalEntityId, input.scope)
       const subjectIds = subjects.map((s) => s.id)
       const subjectById = new Map(subjects.map((s) => [s.id, s]))
 
@@ -288,10 +324,13 @@ export function createPgBatchService(): BatchService {
         if (!valid) throw exceptionsNotViewed(subjectIds.length, setting.threshold)
       }
 
-      // (6) ONE transaction — the writes, in bulk.
-      const stations = await loadStationsForChain(pool, station.chain_id)
-      const nextHolding = nextHoldingStation(stations, station)
-      const immediateNext = stations.find((s) => s.sequence === station.sequence + 1)
+      // (6) ONE transaction — the writes, in bulk. None of the "where does the record go
+      // next" resolution applies at a CLIENT station (spec §2.4: it never holds the
+      // record, so nothing here ever moves it) — `nextHolding`/`opensClientItem` stay at
+      // their empty defaults for that branch.
+      const stations = station.holds_subject ? await loadStationsForChain(pool, station.chain_id) : []
+      const nextHolding = station.holds_subject ? nextHoldingStation(stations, station) : null
+      const immediateNext = station.holds_subject ? stations.find((s) => s.sequence === station.sequence + 1) : undefined
       const opensClientItem = immediateNext !== undefined && immediateNext.station_kind === 'client_rep'
 
       const batchId = ulid()
@@ -362,14 +401,29 @@ export function createPgBatchService(): BatchService {
             )
           }
 
-          await tx.query(
-            `UPDATE attendance_record
-                SET status = CASE WHEN $2::text IS NOT NULL THEN 'in_chain' ELSE 'approved' END,
-                    current_station_id = $2,
-                    current_station_since = CASE WHEN $2::text IS NOT NULL THEN now() ELSE NULL END
-              WHERE id = ANY($1::text[])`,
-            [unflaggedIds, nextHolding?.id ?? null],
-          )
+          if (station.holds_subject) {
+            await tx.query(
+              `UPDATE attendance_record
+                  SET status = CASE WHEN $2::text IS NOT NULL THEN 'in_chain' ELSE 'approved' END,
+                      current_station_id = $2,
+                      current_station_since = CASE WHEN $2::text IS NOT NULL THEN now() ELSE NULL END
+                WHERE id = ANY($1::text[])`,
+              [unflaggedIds, nextHolding?.id ?? null],
+            )
+          } else {
+            // Spec §2.4: the client station never holds the record — its own item is the
+            // only thing this decision touches. No `attendance_record` UPDATE (the record
+            // already sits at whatever holding station it was moved to when the item
+            // opened) and no new `client_approval` row (`loadClientSubjects` only ever
+            // returns records that already carry one, `pending`/`reopened`).
+            await tx.query(
+              `UPDATE client_approval
+                  SET state = 'approved', completed_at = now(),
+                      first_action_at = coalesce(first_action_at, now())
+                WHERE attendance_record_id = ANY($1::text[]) AND station_id = $2`,
+              [unflaggedIds, stationId],
+            )
+          }
         }
 
         await createNotificationRouter().notify(

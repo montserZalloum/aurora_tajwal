@@ -49,9 +49,12 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *     here — PD-459 pins the read's own 403 shape).
  *   · DECISIONS.md PD-459: a denied sheet is 403 `PermissionDenied`, `message_ar` shown.
  *   · packages/contracts/src/workflow/portal.ts:17-69 — `clientSheetDailyQuerySchema
- *     {department_id, date}`, `clientSheetRowSchema` (flags[], client_approval{state,
- *     required_approvals,received}, status, current_station_id), `clientSheetResponseSchema
- *     {rows, total_row_count, flagged_count, station_id, view_receipt_id}`.
+ *     {department_id, date}`, `clientSheetRowSchema` (flags[], client_approval — NULLABLE,
+ *     {state,required_approvals,received} or null when the record has no item yet
+ *     (P6-FIX-02) — status, current_station_id), `clientSheetResponseSchema
+ *     {rows, total_row_count, pending_count, flagged_count, station_id, view_receipt_id}`
+ *     — `pending_count` (P6-FIX-02) is rows whose item is pending/reopened; `flagged_count`
+ *     is flagged AMONG those, never among every row of the day.
  *   · packages/contracts/src/workflow/batch.ts:42-81 — `batchSchema {scope{department_id,
  *     date_from,date_to}, filter{exclude_flagged:true}, expected_count, reason,
  *     view_receipt_id}`; `batchResponseSchema`.
@@ -109,9 +112,11 @@ const VIEW_RECEIPT_ID = '01RECEIPT000000000C01RC1'
 const ROW1_ID = '01AREC00000000000C01ROW01'
 const ROW2_ID = '01AREC00000000000C01ROW02'
 const ROW3_ID = '01AREC00000000000C01ROW03'
+const ROW4_ID = '01AREC00000000000C01ROW04'
 const PERSON1 = '01PERSON000000000C01PER01'
 const PERSON2 = '01PERSON000000000C01PER02'
 const PERSON3 = '01PERSON000000000C01PER03'
+const PERSON4 = '01PERSON000000000C01PER04'
 
 /** `GET /portal/client/departments` (PD-473) — the session's own scope, ALREADY
  *  narrowed server-side; the out-of-scope department is simply never one of these rows. */
@@ -143,7 +148,7 @@ function sheetRow(over: Partial<ClientSheetRow> = {}): ClientSheetRow {
     payable_seconds: 28800, // 8h → fmtHours(8) = "8.0"
     device_seconds: 28800,
     flags: [],
-    client_approval: { state: 'not_required', required_approvals: 1, received: 0 },
+    client_approval: { state: 'pending', required_approvals: 1, received: 0 },
     status: 'in_chain',
     current_station_id: STATION_ID,
     ...over,
@@ -164,15 +169,29 @@ const ROW_DUAL_PENDING = sheetRow({
   person_display_name: 'عامل اختبار ثلاثة',
   client_approval: { state: 'pending', required_approvals: 2, received: 1 },
 })
+/** This task's own defect (a): a record not yet at the client (still at the supervisor,
+ *  say) carries NO client_approval item — `client_approval: null`, never a synthesised
+ *  `pending`. It renders «لم يصل بعد» and no act/reject buttons at all. */
+const ROW_NOT_YET_ARRIVED = sheetRow({
+  attendance_record_id: ROW4_ID,
+  person_id: PERSON4,
+  person_display_name: 'عامل اختبار أربعة',
+  client_approval: null,
+})
 
 const SHEET_RESPONSE: ClientSheetResponse = {
-  rows: [ROW_PLAIN, ROW_FLAGGED, ROW_DUAL_PENDING],
+  rows: [ROW_PLAIN, ROW_FLAGGED, ROW_DUAL_PENDING, ROW_NOT_YET_ARRIVED],
   total_row_count: 456,
+  // Distinct from total_row_count on purpose — the button must read PENDING_COUNT, not
+  // every row of the day (this task's own defect (a)). 452 also never appears as a
+  // substring of 427 (unlike the old 456/431 pair), so the two numbers stay
+  // independently checkable in the rendered button text.
+  pending_count: 452,
   flagged_count: 25,
   station_id: STATION_ID,
   view_receipt_id: VIEW_RECEIPT_ID,
 }
-const EXPECTED_APPROVE_COUNT = SHEET_RESPONSE.total_row_count - SHEET_RESPONSE.flagged_count // 431
+const EXPECTED_APPROVE_COUNT = SHEET_RESPONSE.pending_count - SHEET_RESPONSE.flagged_count // 427
 
 const REASON_CODE_ROW: ReasonCodeRow = {
   id: '01REASON00000000000C01RC1',
@@ -433,12 +452,40 @@ describe('C-1 reads the daily sheet and renders the served rows', () => {
       'the dual-approver progress (received=1, required=2) does not render as «1 من 2»',
     ).toBeGreaterThan(0)
   })
+
+  it('a row with client_approval: null renders «لم يصل بعد» and no act/reject buttons (this task\'s own defect (a))', async () => {
+    serveC1()
+    mount()
+    await awaitSheetRead()
+
+    await waitFor(() =>
+      expect(
+        screen.queryAllByText('عامل اختبار أربعة').length,
+        'the not-yet-arrived row (client_approval: null) is not on screen',
+      ).toBeGreaterThan(0),
+    )
+    expect(
+      screen.queryAllByText('لم يصل بعد').length,
+      'client_approval: null does not render «لم يصل بعد» — it must never be shown as a synthesised «معلّق»/«غير مطلوب»',
+    ).toBeGreaterThan(0)
+
+    // Four rows are served, one of them (ROW_NOT_YET_ARRIVED) carries no item — only the
+    // other three may offer an act/reject control.
+    expect(
+      screen.queryAllByTitle('اعتماد الصف').length,
+      'the not-yet-arrived row renders an "اعتماد الصف" control it must not have',
+    ).toBe(3)
+    expect(
+      screen.queryAllByTitle('رفض — يتطلب سبباً').length,
+      'the not-yet-arrived row renders a "رفض" control it must not have',
+    ).toBe(3)
+  })
 })
 
 // ── the batch button's two server numbers (gate.md §2 Frontend row) ──────────
 
 describe('C-1 primary button states the SERVER\'S two numbers, not the rendered rows\' length', () => {
-  it('reads «اعتماد 431 يوم-شخص؛ 25 مؤشَّرة تبقى للمراجعة» from total_row_count=456, flagged_count=25 while only 3 rows are on screen', async () => {
+  it('reads «اعتماد 427 يوم-شخص؛ 25 مؤشَّرة تبقى للمراجعة» from pending_count=452, flagged_count=25 while only 4 rows are on screen (one of them not yet arrived)', async () => {
     serveC1()
     mount()
     await awaitSheetRead()
@@ -453,10 +500,13 @@ describe('C-1 primary button states the SERVER\'S two numbers, not the rendered 
       return found
     })
 
-    expect(button.textContent, 'the button does not state 431 (= total_row_count 456 − flagged_count 25)').toMatch(/431/)
+    expect(button.textContent, 'the button does not state 427 (= pending_count 452 − flagged_count 25)').toMatch(/427/)
     expect(button.textContent, 'the button does not state 25 (flagged_count), the served exclusion count').toMatch(/25/)
-    // The three served rows must never leak into the count the button states.
-    expect(button.textContent, 'the button appears to be counting the 3 RENDERED rows, not the server total').not.toMatch(/\b3\b/)
+    // This task's own defect (a): the OLD (wrong) formula, total_row_count(456) −
+    // flagged_count(25) = 431, must never appear — that counted the not-yet-arrived row too.
+    expect(button.textContent, 'the button appears to be using total_row_count, not pending_count').not.toMatch(/431/)
+    // The four served rows must never leak into the count the button states.
+    expect(button.textContent, 'the button appears to be counting the 4 RENDERED rows, not the server total').not.toMatch(/\b4\b/)
   })
 })
 
@@ -488,7 +538,7 @@ describe('C-1 batch approval posts the server-verified count and the view receip
       ).toBeGreaterThan(0),
     )
     const body = bodyOf(callsTo('POST', new RegExp(`/approvals/${STATION_ID}/batch$`))[0]) as Record<string, unknown>
-    expect(body.expected_count, 'expected_count is not the server-verified 431').toBe(EXPECTED_APPROVE_COUNT)
+    expect(body.expected_count, 'expected_count is not the server-verified 427').toBe(EXPECTED_APPROVE_COUNT)
     expect((body.filter as Record<string, unknown> | undefined)?.exclude_flagged, 'filter.exclude_flagged is not true').toBe(true)
     expect(body.view_receipt_id, 'the served view_receipt_id was not carried on the batch request').toBe(VIEW_RECEIPT_ID)
     expect(typeof body.reason, 'no reason string on the batch request (batchSchema.reason is mandatory)').toBe('string')

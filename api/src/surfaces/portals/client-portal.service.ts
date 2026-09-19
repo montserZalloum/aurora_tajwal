@@ -145,7 +145,7 @@ async function readSheet(
   const deptContext = await loadDepartmentContext(departmentId)
   if (!deptContext) throw new Error(`department ${departmentId} does not exist`)
 
-  const { chain, stations } = await createChainService().resolve({
+  const { stations } = await createChainService().resolve({
     legalEntityId: deptContext.legalEntityId,
     departmentId,
     siteId: deptContext.siteId,
@@ -164,43 +164,52 @@ async function readSheet(
     dateFrom,
     dateTo,
   })
-  const flaggedCount = allIds.filter((id) => (flagsMap[id]?.length ?? 0) > 0).length
 
-  const mappedRows: ClientSheetRow[] = rows.map((row) => ({
-    attendance_record_id: row.attendance_record_id,
-    person_id: row.person_id,
-    person_display_name: row.person_display_name,
-    entry_date: row.entry_date,
-    payable_seconds: row.payable_seconds,
-    device_seconds: row.device_seconds,
-    flags: flagsMap[row.attendance_record_id] ?? [],
-    client_approval:
-      row.ca_state !== null
-        ? {
-            state: row.ca_state,
-            required_approvals: row.ca_required ?? 1,
-            received: row.ca_first_action_at ? 1 : 0,
-          }
-        : {
-            // No `client_approval` row yet (the record has not reached the client
-            // station this visit): `not_required` when the chain never opens one
-            // (client_approval_enabled off), `pending` otherwise — the same
-            // `required_approvals` the row would open with (`openOrGetClientApproval`,
-            // approval.service.ts), read here rather than duplicated.
-            state: chain.client_approval_enabled ? 'pending' : 'not_required',
-            required_approvals: clientStation?.allows_dual ? 2 : 1,
-            received: 0,
-          },
-    status: row.status,
-    current_station_id: row.current_station_id,
-  }))
+  // This task's own defect (a): a row with no `client_approval` ITEM yet (the record has
+  // not reached the client station this visit — still at the supervisor, say) used to be
+  // synthesised as `pending` and counted by the button. `pending_count`/`flagged_count`
+  // are now both keyed on the item's actual state — `pending`/`reopened` — never on
+  // "every row of the day" (`total_row_count`, unchanged, stays every row).
+  let pendingCount = 0
+  let flaggedAmongPendingCount = 0
+  const mappedRows: ClientSheetRow[] = rows.map((row) => {
+    const isPendingItem = row.ca_state === 'pending' || row.ca_state === 'reopened'
+    const flags = flagsMap[row.attendance_record_id] ?? []
+    if (isPendingItem) {
+      pendingCount += 1
+      if (flags.length > 0) flaggedAmongPendingCount += 1
+    }
+    return {
+      attendance_record_id: row.attendance_record_id,
+      person_id: row.person_id,
+      person_display_name: row.person_display_name,
+      entry_date: row.entry_date,
+      payable_seconds: row.payable_seconds,
+      device_seconds: row.device_seconds,
+      flags,
+      // NULL when the record carries no client_approval item yet — regardless of WHY
+      // (not yet at the client station, or the chain has no client_rep station at all,
+      // PD-472): either way there is no item to show, never a synthesised state.
+      client_approval:
+        row.ca_state !== null
+          ? {
+              state: row.ca_state,
+              required_approvals: row.ca_required ?? 1,
+              received: row.ca_first_action_at ? 1 : 0,
+            }
+          : null,
+      status: row.status,
+      current_station_id: row.current_station_id,
+    }
+  })
 
   await auditRead(actor, departmentId, 'served', { record_ids: allIds, ...dateOrPeriod })
 
   return {
     rows: mappedRows,
     total_row_count: mappedRows.length,
-    flagged_count: flaggedCount,
+    pending_count: pendingCount,
+    flagged_count: flaggedAmongPendingCount,
     station_id: clientStation?.id ?? null,
     // Neither `clientSheetDailyQuerySchema` nor `clientSheetMonthlyQuerySchema`
     // carries a `with_receipt` field (packages/contracts/src/workflow/portal.ts,

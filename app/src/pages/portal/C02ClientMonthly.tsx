@@ -129,7 +129,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [rejectReasonCodeId, setRejectReasonCodeId] = useState('')
   const [rejectNote, setRejectNote] = useState('')
 
-  const approvableCount = sheet ? sheet.total_row_count - sheet.flagged_count : 0
+  // N is `pending_count − flagged_count` (this task's own defect (a) — see
+  // C01ClientDaily.tsx's header comment on the same fix).
+  const approvableCount = sheet ? sheet.pending_count - sheet.flagged_count : 0
   const flaggedCount = sheet?.flagged_count ?? 0
 
   function openBatch() {
@@ -206,6 +208,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               ))}
             </div>
           )}
+          {g.rows[0]?.client_approval === null && (
+            // No client_approval item on this person's own row action target yet — the
+            // record has not reached this station this visit (spec §2.4). Never a
+            // synthesised "pending"/"not required" state.
+            <span className="mt-0.5 block text-[10px] font-semibold text-slate-500">لم يصل بعد</span>
+          )}
         </div>
       ),
     },
@@ -213,6 +221,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'action', header: 'إجراء', align: 'center', width: '110px',
       render: (g) => {
         const target = g.rows[0]
+        if (target && target.client_approval === null) {
+          // No item to act on yet (spec §2.4) — no act/reject controls at all, not merely
+          // disabled ones (this task's own defect (a), the same fix as C01ClientDaily.tsx).
+          return <span className="text-[10px] text-slate-400 text-center block">—</span>
+        }
         return (
           <div className="flex items-center justify-center gap-1.5">
             <IconButton

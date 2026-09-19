@@ -30,12 +30,15 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *   · packages/contracts/src/workflow/portal.ts:24-29 — `clientSheetMonthlyQuerySchema
  *     {department_id, period}`. The RESPONSE schema is the SAME
  *     `clientSheetResponseSchema` c01 uses (portal.ts:62-69) — one row per (person,
- *     entry_date), not one row per employee: `total_row_count`/`flagged_count` are
- *     PERSON-DAY counts over the whole period (spec §2.5's "14,136 person-days" is the
- *     same unit), and C-2's own "per-employee" grid is the CLIENT grouping the day-rows
- *     by `person_id`, exactly the way the prototype's `buildMonthRows` already groups
+ *     entry_date), not one row per employee: `total_row_count`/`pending_count`/
+ *     `flagged_count` are PERSON-DAY counts over the whole period (spec §2.5's "14,136
+ *     person-days" is the same unit; `pending_count`/`flagged_count`, P6-FIX-02, are
+ *     narrowed to rows whose item is pending/reopened — never every row of the period),
+ *     and C-2's own "per-employee" grid is the CLIENT grouping the day-rows by
+ *     `person_id`, exactly the way the prototype's `buildMonthRows` already groups
  *     `buildGridRows`'s day cells today — that grouping is presentational, the served
- *     rows are still per-day.
+ *     rows are still per-day. A row's `client_approval` is NULLABLE (P6-FIX-02): null
+ *     when the record has not reached the client station this visit.
  *   · packages/contracts/src/workflow/batch.ts:42-60 — `batchSchema.scope
  *     {department_id, date_from, date_to}`; for the monthly screen these are the
  *     period's first and last calendar day.
@@ -72,6 +75,8 @@ const PERSON1 = '01PERSON000000000C02PER01'
 const PERSON1_NAME = 'عامل شهري اختبار واحد'
 const PERSON2 = '01PERSON000000000C02PER02'
 const PERSON2_NAME = 'عامل شهري اختبار اثنان'
+const PERSON3 = '01PERSON000000000C02PER03'
+const PERSON3_NAME = 'عامل شهري اختبار ثلاثة'
 
 /** `GET /portal/client/departments` (PD-473) — the session's own scope, already
  *  narrowed server-side. */
@@ -99,7 +104,7 @@ function dayRow(over: Partial<ClientSheetRow>): ClientSheetRow {
     payable_seconds: 28800,
     device_seconds: 28800,
     flags: [],
-    client_approval: { state: 'not_required', required_approvals: 1, received: 0 },
+    client_approval: { state: 'pending', required_approvals: 1, received: 0 },
     status: 'in_chain',
     current_station_id: STATION_ID,
     ...over,
@@ -116,16 +121,28 @@ const ROWS: ClientSheetRow[] = [
     payable_seconds: 43200, // 12h — over_16h is not triggered, unauthorised_overtime is the flag pinned below
     flags: [{ flag: 'unauthorised_overtime', reason_ar: 'عمل إضافي غير مصرَّح' }],
   }),
+  // This task's own defect (a): a record not yet at the client (still at the supervisor,
+  // say) carries NO client_approval item — `client_approval: null`, never a synthesised
+  // `pending`. It renders «لم يصل بعد» and no act/reject buttons at all.
+  dayRow({
+    person_id: PERSON3,
+    person_display_name: PERSON3_NAME,
+    entry_date: '2026-08-01',
+    client_approval: null,
+  }),
 ]
 
 const SHEET_RESPONSE: ClientSheetResponse = {
   rows: ROWS,
-  total_row_count: 62, // 2 employees × 31 days — a PERSON-DAY count, not rows.length (3)
+  total_row_count: 62, // a PERSON-DAY count over the whole period, not rows.length (4)
+  // Distinct from total_row_count on purpose — the button must read PENDING_COUNT, not
+  // every row of the period (this task's own defect (a)).
+  pending_count: 59,
   flagged_count: 5,
   station_id: STATION_ID,
   view_receipt_id: VIEW_RECEIPT_ID,
 }
-const EXPECTED_APPROVE_COUNT = SHEET_RESPONSE.total_row_count - SHEET_RESPONSE.flagged_count // 57
+const EXPECTED_APPROVE_COUNT = SHEET_RESPONSE.pending_count - SHEET_RESPONSE.flagged_count // 54
 
 const REASON_CODE_ROW: ReasonCodeRow = {
   id: '01REASON00000000000C02RC1',
@@ -283,12 +300,40 @@ describe('C-2 reads the monthly sheet, not buildGridRows()', () => {
       'the served row flag reason_ar is not shown for the flagged employee',
     ).toBeGreaterThan(0)
   })
+
+  it('a row with client_approval: null renders «لم يصل بعد» and no act/reject buttons for that employee (this task\'s own defect (a))', async () => {
+    serveC2()
+    mount()
+    await awaitSheetRead()
+
+    await waitFor(() =>
+      expect(
+        screen.queryAllByText(PERSON3_NAME).length,
+        'the not-yet-arrived employee (client_approval: null) is not on screen',
+      ).toBeGreaterThan(0),
+    )
+    expect(
+      screen.queryAllByText('لم يصل بعد').length,
+      'client_approval: null does not render «لم يصل بعد» — it must never be shown as a synthesised «معلّق»/«غير مطلوب»',
+    ).toBeGreaterThan(0)
+
+    // Three employees are on screen (PERSON1, PERSON2, PERSON3); only PERSON3's earliest
+    // day row carries no item, so only two act/reject controls may render.
+    expect(
+      screen.queryAllByTitle('اعتماد الصف').length,
+      'the not-yet-arrived employee renders an "اعتماد الصف" control it must not have',
+    ).toBe(2)
+    expect(
+      screen.queryAllByTitle('رفض — يتطلب سبباً').length,
+      'the not-yet-arrived employee renders a "رفض" control it must not have',
+    ).toBe(2)
+  })
 })
 
 // ── the batch button's two server numbers ─────────────────────────────────────
 
 describe('C-2 primary button states the server\'s two person-day numbers', () => {
-  it('reads 57 and 5 from total_row_count=62, flagged_count=5 while only 3 day-rows are served', async () => {
+  it('reads 54 and 5 from pending_count=59, flagged_count=5 while only 3 employees are served', async () => {
     serveC2()
     mount()
     await awaitSheetRead()
@@ -302,8 +347,11 @@ describe('C-2 primary button states the server\'s two person-day numbers', () =>
       }
       return found
     })
-    expect(button.textContent, 'the button does not state 57 (= total_row_count 62 − flagged_count 5)').toMatch(/57/)
+    expect(button.textContent, 'the button does not state 54 (= pending_count 59 − flagged_count 5)').toMatch(/54/)
     expect(button.textContent, 'the button does not state 5 (flagged_count)').toMatch(/\b5\b/)
+    // This task's own defect (a): the OLD (wrong) formula, total_row_count(62) −
+    // flagged_count(5) = 57, must never appear.
+    expect(button.textContent, 'the button appears to be using total_row_count, not pending_count').not.toMatch(/57/)
   })
 })
 
@@ -344,7 +392,7 @@ describe('C-2 batch posts the period\'s date range, not a single day', () => {
     expect(body.scope?.department_id, 'scope.department_id is missing on the monthly batch').toBeTruthy()
     expect(body.scope?.date_from, `scope.date_from is not the period's first day (${PERIOD_FROM})`).toBe(PERIOD_FROM)
     expect(body.scope?.date_to, `scope.date_to is not the period's last day (${PERIOD_TO})`).toBe(PERIOD_TO)
-    expect(body.expected_count, 'expected_count is not the server-verified 57').toBe(EXPECTED_APPROVE_COUNT)
+    expect(body.expected_count, 'expected_count is not the server-verified 54').toBe(EXPECTED_APPROVE_COUNT)
     expect(body.filter?.exclude_flagged, 'filter.exclude_flagged is not true').toBe(true)
   })
 })

@@ -1,13 +1,19 @@
 import {
   approvalQueueResponseSchema,
   batchResponseSchema,
+  clientSheetResponseSchema,
   type BatchResponse,
   type ErrorEnvelope,
 } from '@tajwal/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
+import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
+import { seedAttendanceRecordFixture, seedReviewQueueItemFixture } from '../../fixtures/p3/index.js'
 import { seedUser } from '../../fixtures/p0/index.js'
 import {
+  seedChainFixture,
   seedChainWorld,
+  seedClientRepActor,
   seedShutdownBatchFixture,
   seedSubjectAtStation,
   type ShutdownBatchFixture,
@@ -423,4 +429,260 @@ describe('M3 (authored) — bulk approve-except-flagged, 14,136-row shutdown bat
     )
     expect(rows[0]?.n, 'nothing written across the tenancy boundary').toBe('0')
   })
+
+  /**
+   * P6-FIX-02 — the gate walk's C-1 finding (gate.md §3 item 2): (a) the client's sheet
+   * showed a `pending` item on a record that had not reached the client station yet, and
+   * the button counted it; (b) `POST /approvals/{clientStation}/batch` approved nothing
+   * at a CLIENT station (`current_count 0`) — the batch only knew HOLDING stations
+   * (`loadHoldingSubjects`'s `ar.current_station_id = stationId` predicate, which a
+   * client station's own `current_station_id` never matches — spec §2.4). Five records,
+   * one day: four reach the client (approved by the supervisor, opening four `pending`
+   * client_approval items — spec §2.4's own parallel-gate move), one flagged by an open
+   * queue item; the fifth stays at the supervisor, never opening an item at all.
+   */
+  it(
+    'case 8 — bulk approval AT a CLIENT station: the portal sheet (pending_count/flagged_count/null item), ' +
+      'the real batch (subject_count 3, no record moved), CountMismatch BEFORE it, and PD-468\'s dual refusal',
+    async () => {
+      const world = await seedChainWorld(app, { clientApprovalEnabled: true, records: 0 })
+      const clientRep = world.actors.clientRep
+      if (!clientRep) throw new Error('m3-8: seedChainWorld with clientApprovalEnabled must return a client rep')
+      const supervisorStation = world.chain.stations.find((s) => s.stationKind === 'supervisor')
+      const clientStation = world.chain.stations.find((s) => s.stationKind === 'client_rep')
+      const hrStation = world.chain.stations.find((s) => s.stationKind === 'hr')
+      if (!supervisorStation || !clientStation || !hrStation) {
+        throw new Error('m3-8: the fixture chain is missing a station')
+      }
+
+      const ENTRY_DATE = '2026-05-01'
+      const PERIOD = '2026-05'
+
+      // Five records, ONE PERSON EACH, all dated the SAME day — a daily sheet's own scope
+      // (spec §2.10: one `date=`) — never seedChainWorld's own "one person × N days" shape.
+      const recordIds: string[] = []
+      const personIds: string[] = []
+      const contractIds: string[] = []
+      for (let i = 1; i <= 5; i += 1) {
+        const n = 8_020 + i // disambiguator: never collides with seedChainWorld's own n=1 person/contract
+        const person = await seedPersonFixture({ n, nameAr: `عامل دفعة العميل ${i}` })
+        const contract = await seedContractFixture({
+          n,
+          personId: person.id,
+          siteId: world.org.siteId,
+          departmentId: world.org.openDepartmentId,
+        })
+        await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8, restWeekdays: [] })
+        const record = await seedAttendanceRecordFixture({
+          employmentContractId: contract.id,
+          departmentId: world.org.openDepartmentId,
+          entryDate: ENTRY_DATE,
+          payableSeconds: 8 * 3600,
+          deviceSeconds: 8 * 3600,
+          status: 'captured',
+        })
+        personIds.push(person.id)
+        contractIds.push(contract.id)
+        recordIds.push(record.id)
+      }
+      const r1 = recordIds[0]!
+      const r2 = recordIds[1]!
+      const r3 = recordIds[2]!
+      const r4 = recordIds[3]!
+      const r5 = recordIds[4]!
+      const flaggedRecordId = r2
+
+      // All five reach the supervisor; the first four are approved THROUGH THE REAL
+      // ENGINE — opening four `pending` client_approval items and moving each record on
+      // to HR (spec §2.4: the client station never holds). The 5th stays put — no item.
+      for (const recordId of recordIds) {
+        await seedSubjectAtStation({ recordId, stationId: supervisorStation.id })
+      }
+      for (const recordId of [r1, r2, r3, r4]) {
+        const res = await world.actors.supervisor.agent
+          .post(`/api/approvals/${supervisorStation.id}/act`)
+          .set('Idempotency-Key', `m3-8-supervisor-approve-${recordId}`)
+          .send({ subject_kind: 'attendance_record', subject_ref: recordId, decision: 'approve' })
+        expect(res.status, `supervisor approving ${recordId} — got ${res.status} (${res.text})`).toBe(200)
+      }
+
+      // One of the four flagged by an open queue item (spec §2.5's third kind, 0607).
+      await seedReviewQueueItemFixture({
+        kind: 'unauthorised_overtime',
+        subjectRef: { employment_contract_id: contractIds[1]!, entry_date: ENTRY_DATE },
+        status: 'open',
+        departmentId: world.org.openDepartmentId,
+        siteId: world.org.siteId,
+        personId: personIds[1]!,
+        period: PERIOD,
+      })
+
+      // ── the rep's sheet: total_row_count 5, pending_count 4, flagged_count 1, the 5th
+      // row's client_approval null (P6-FIX-02's own defect (a)) ──
+      const sheetRes = await clientRep.agent.get(
+        `/api/portal/client/sheets/daily?department_id=${world.org.openDepartmentId}&date=${ENTRY_DATE}`,
+      )
+      expect(sheetRes.status, `the rep's sheet read — got ${sheetRes.status} (${sheetRes.text})`).toBe(200)
+      const sheet = clientSheetResponseSchema.parse(sheetRes.body)
+      expect(sheet.total_row_count, 'five records for the day').toBe(5)
+      expect(sheet.pending_count, 'four reached the client station').toBe(4)
+      expect(sheet.flagged_count, 'one of the four pending items is flagged').toBe(1)
+      expect(sheet.station_id).toBe(clientStation.id)
+      const row5 = sheet.rows.find((r) => r.attendance_record_id === r5)
+      if (!row5) throw new Error('m3-8: the 5th record is missing from the sheet')
+      expect(
+        row5.client_approval,
+        'the 5th record never reached the client station — client_approval must be null, never a synthesised pending',
+      ).toBeNull()
+      const flaggedRow = sheet.rows.find((r) => r.attendance_record_id === flaggedRecordId)
+      if (!flaggedRow) throw new Error('m3-8: the flagged record is missing from the sheet')
+      expect(flaggedRow.flags.length, 'the flagged record carries at least one flag').toBeGreaterThan(0)
+
+      // ── the negative control BEFORE the real batch: expected_count 4 (wrong — the
+      // server-recomputed unflagged count is 3) → 409 CountMismatch {current_count: 3,
+      // flagged_count: 1} ──
+      const mismatch = await clientRep.agent
+        .post(`/api/approvals/${clientStation.id}/batch`)
+        .set('Idempotency-Key', 'm3-8-mismatch')
+        .send({
+          scope: { department_id: world.org.openDepartmentId, date_from: ENTRY_DATE, date_to: ENTRY_DATE },
+          filter: { exclude_flagged: true },
+          expected_count: 4,
+          reason: 'دفعة اختبار — عدد غير مطابق عند محطة العميل (M3.8)',
+        })
+      expect(mismatch.status, `client-station CountMismatch — got ${mismatch.status} (${mismatch.text})`).toBe(409)
+      const mismatchEnvelope = mismatch.body as ErrorEnvelope
+      expect(mismatchEnvelope.code).toBe('CountMismatch')
+      const mismatchDetails = mismatchEnvelope.details as { current_count?: number; flagged_count?: number }
+      expect(mismatchDetails.current_count, 'the button\'s number must be true at a client station too').toBe(3)
+      expect(mismatchDetails.flagged_count).toBe(1)
+      const { rows: batchCountAfterMismatch } = await ownerPool().query<{ n: string }>(
+        'SELECT count(*)::text AS n FROM approval_batch WHERE station_id = $1',
+        [clientStation.id],
+      )
+      expect(batchCountAfterMismatch[0]?.n, 'a refused batch writes nothing').toBe('0')
+
+      // ── the real batch at the CLIENT station — 200, 3 approved, 1 excluded ──
+      const batch = await clientRep.agent
+        .post(`/api/approvals/${clientStation.id}/batch`)
+        .set('Idempotency-Key', 'm3-8-real-batch')
+        .send({
+          scope: { department_id: world.org.openDepartmentId, date_from: ENTRY_DATE, date_to: ENTRY_DATE },
+          filter: { exclude_flagged: true },
+          expected_count: 3,
+          reason: 'دفعة اختبار — محطة العميل (M3.8)',
+        })
+      expect(batch.status, `the client-station batch must succeed — got ${batch.status} (${batch.text})`).toBe(200)
+      const batchBody: BatchResponse = batchResponseSchema.parse(batch.body)
+      expect(batchBody.approved_count).toBe(3)
+      expect(batchBody.excluded).toHaveLength(1)
+      expect(batchBody.excluded[0]?.attendance_record_id).toBe(flaggedRecordId)
+
+      // DB: ONE approval_batch at the client station.
+      const { rows: batchRows } = await ownerPool().query<{ id: string; subject_count: number }>(
+        'SELECT id, subject_count FROM approval_batch WHERE station_id = $1',
+        [clientStation.id],
+      )
+      expect(batchRows, 'exactly one approval_batch row at the client station (AD-3)').toHaveLength(1)
+      const batchRow = batchRows[0]!
+      expect(Number(batchRow.subject_count)).toBe(3)
+
+      // DB: 3 approval_action rows AT THE CLIENT STATION with that batch id.
+      const { rows: actionRows } = await ownerPool().query<{ n: string; distinct_subjects: string }>(
+        `SELECT count(*)::text AS n, count(DISTINCT subject_ref)::text AS distinct_subjects
+           FROM approval_action WHERE batch_id = $1 AND station_id = $2`,
+        [batchRow.id, clientStation.id],
+      )
+      expect(actionRows[0]?.n, '3 approval_action rows, one per client item').toBe('3')
+      expect(actionRows[0]?.distinct_subjects).toBe('3')
+
+      // DB: the 3 items are approved, with completed_at; the flagged item stays pending.
+      const { rows: itemRows } = await ownerPool().query<{
+        attendance_record_id: string
+        state: string
+        completed_at: string | null
+      }>(
+        `SELECT attendance_record_id, state, completed_at::text FROM client_approval
+          WHERE attendance_record_id = ANY($1::text[])`,
+        [[r1, r2, r3, r4]],
+      )
+      for (const row of itemRows) {
+        if (row.attendance_record_id === flaggedRecordId) {
+          expect(row.state, `${row.attendance_record_id} (flagged) must stay pending`).toBe('pending')
+          expect(row.completed_at, `${row.attendance_record_id} (flagged) must carry no completed_at`).toBeNull()
+        } else {
+          expect(row.state, `${row.attendance_record_id} must be approved`).toBe('approved')
+          expect(row.completed_at, `${row.attendance_record_id} needs a completed_at`).toBeTruthy()
+        }
+      }
+
+      // DB: NO record moved — the client station never holds (spec §2.4). All four
+      // approved-at-supervisor records still sit at HR, unchanged by the client batch.
+      const { rows: stationRows } = await ownerPool().query<{ id: string; current_station_id: string | null }>(
+        'SELECT id, current_station_id FROM attendance_record WHERE id = ANY($1::text[])',
+        [[r1, r2, r3, r4]],
+      )
+      expect(stationRows).toHaveLength(4)
+      for (const row of stationRows) {
+        expect(
+          row.current_station_id,
+          `${row.id} must stay at HR — POST .../batch at a client station never moves a record`,
+        ).toBe(hrStation.id)
+      }
+      // The 5th (never approved at the supervisor) is untouched, still there.
+      const { rows: r5Rows } = await ownerPool().query<{ current_station_id: string | null }>(
+        'SELECT current_station_id FROM attendance_record WHERE id = $1',
+        [r5],
+      )
+      expect(r5Rows[0]?.current_station_id, 'the 5th record never left the supervisor').toBe(supervisorStation.id)
+
+      // ── batch_completed to the REP (the client-station batch's own actor) ──
+      const { rows: notificationRows } = await ownerPool().query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM notification WHERE kind = 'batch_completed' AND recipient_user_id = $1`,
+        [clientRep.userAccountId],
+      )
+      expect(
+        Number(notificationRows[0]?.n),
+        'a batch_completed notification to the rep (spec §2.11)',
+      ).toBeGreaterThanOrEqual(1)
+
+      // ── PD-468: a batch at a DUAL client station is refused (409), a separate small
+      // world so its own chain never collides with the one above ──
+      const dualOrg = await seedOrgFixture({ n: 8_468, clientCode: 'CST-M38-DUAL' })
+      const dualChain = await seedChainFixture({
+        n: 2, // distinct from seedChainWorld's own chain (n defaults to 1) — approval_chain_pkey
+        scopeKind: 'department',
+        scopeRef: dualOrg.openDepartmentId,
+        clientApprovalEnabled: true,
+        stations: [
+          { sequence: 1, stationKind: 'supervisor', roleCode: 'site_supervisor' },
+          { sequence: 2, stationKind: 'client_rep', roleCode: 'external_client_rep', allowsDual: true },
+          { sequence: 3, stationKind: 'hr', roleCode: 'hr' },
+          { sequence: 4, stationKind: 'payroll_intake', roleCode: 'payroll_accountant' },
+        ],
+      })
+      const dualClientStation = dualChain.stations.find((s) => s.stationKind === 'client_rep')
+      if (!dualClientStation) throw new Error('m3-8: the dual-world chain has no client_rep station')
+      const dualClientRep = await seedClientRepActor(app, {
+        n: 2, // distinct from the world's own client rep (n defaults to 1) — user_account_pkey
+        clientId: dualOrg.clientId,
+        scopes: [{ kind: 'department', ref: dualOrg.openDepartmentId }],
+      })
+      const dualRefusal = await dualClientRep.agent
+        .post(`/api/approvals/${dualClientStation.id}/batch`)
+        .set('Idempotency-Key', 'm3-8-dual-refusal')
+        .send({
+          scope: { department_id: dualOrg.openDepartmentId, date_from: ENTRY_DATE, date_to: ENTRY_DATE },
+          filter: { exclude_flagged: true },
+          expected_count: 0,
+          reason: 'دفعة اختبار — محطة عميل مزدوجة (PD-468)',
+        })
+      expect(
+        dualRefusal.status,
+        `PD-468: a batch at a dual station is refused, a CLIENT station included — got ${dualRefusal.status} (${dualRefusal.text})`,
+      ).toBe(409)
+      expect((dualRefusal.body as ErrorEnvelope).code).toBe('SameApproverTwice')
+    },
+    900_000,
+  )
 })

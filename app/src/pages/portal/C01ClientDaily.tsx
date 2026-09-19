@@ -117,8 +117,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const historyQuery = useHistory('attendance_record', historyTarget?.attendance_record_id)
 
-  // INV-9 / gate.md §2: the SERVER'S two numbers — never rows.length.
-  const approvableCount = sheet ? sheet.total_row_count - sheet.flagged_count : 0
+  // INV-9 / gate.md §2: the SERVER'S two numbers — never rows.length. N is
+  // `pending_count − flagged_count` (this task's own defect (a): the button used to
+  // read `total_row_count − flagged_count`, which counted rows that had not even
+  // reached the client station yet, `client_approval: null`, toward "approvable").
+  const approvableCount = sheet ? sheet.pending_count - sheet.flagged_count : 0
   const flaggedCount = sheet?.flagged_count ?? 0
 
   function openBatch() {
@@ -197,7 +200,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (r) => (
         <div className="space-y-0.5">
           <Badge tone="blue">{RECORD_STATUS_LABEL[r.status] ?? r.status}</Badge>
-          {r.client_approval.state !== 'not_required' && (
+          {r.client_approval === null ? (
+            // No client_approval item yet — the record has not reached this station this
+            // visit (spec §2.4). Never a synthesised "pending"/"not required" state.
+            <Badge tone="slate">لم يصل بعد</Badge>
+          ) : (
             <div className="flex items-center gap-1.5">
               <Badge tone={CLIENT_APPROVAL_STATE_TONE[r.client_approval.state]}>
                 {CLIENT_APPROVAL_STATE_LABEL[r.client_approval.state]}
@@ -217,7 +224,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     },
     {
       key: 'action', header: 'إجراء', align: 'center', width: '120px',
-      render: (r) => (
+      render: (r) => r.client_approval === null ? (
+        // No item to act on yet (spec §2.4) — no act/reject controls at all, not merely
+        // disabled ones.
+        <span className="text-[10px] text-slate-400 text-center block">—</span>
+      ) : (
         <div className="flex items-center justify-center gap-1.5">
           <IconButton
             touch icon={<CheckCircle2 className="w-4 h-4 text-emerald-600" />} title="اعتماد الصف"
