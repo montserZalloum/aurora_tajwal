@@ -1,0 +1,150 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { seedThrough } from '../../../db/seed/index.js'
+import { ownerPool, truncateAll } from '../../setup.js'
+
+/**
+ * Phase-6 seed gate (P6-T16a; spec §6; gate.md §3) — the sibling of `gates/p3`'s file of
+ * the same name, over the phase-6 tables: `pnpm db:seed` twice must add, delete and
+ * duplicate nothing.
+ *
+ * `seedThrough('p6', { walk: false })`, not `seedAll`/`{ walk: true }`: PD-418's rule,
+ * carried from phase 5 into phase 6 by `p6/walk.ts`'s own header — the WALK layer
+ * DRIVES real workflow services (`ApprovalService.submit/act/reject`), and every one of
+ * those writes `approval_action.at`/`client_approval.opened_at` from the SERVER clock at
+ * call time, not from a seeded literal. This gate is about the DERIVED seed; the walk's
+ * own re-runnability (idempotent, never re-submits a record already `in_chain`) is
+ * `seed-witnesses.spec.ts`'s.
+ *
+ * Two floors, for two different reasons:
+ *
+ *   - `DERIVED_TABLES` — `close_policy`: its one row's id is `p6Id('close_policy',
+ *     'default')` (a `seedId` hash), so two INDEPENDENT from-scratch seeds
+ *     (`truncateAll()` between them) must produce the identical primary key — the same
+ *     property `gates/p0`/`p1`/`p3`'s own files assert over their own tables.
+ *   - `SERVICE_TABLES` — `approval_chain`, `approval_station`, `external_user_link`,
+ *     `delegation`, `notification`, `notification_dedupe`: `ChainService.create`/
+ *     `ExternalUserService.invite`/`DelegationService.create` all mint their own
+ *     `ulid()` (no id-injection seam — `p6/keys.ts`'s own header), and each ALSO writes
+ *     its own `notification`/`notification_dedupe` row as a side effect (`invitation`,
+ *     `reverification_lapsed`, `delegation_started` × 2) whose id and `dedupe_key` are
+ *     built from THOSE ulids — `notifications.ts`'s fifteen direct, `p6Id`-keyed rows
+ *     share both tables with them. A NATURAL-KEY detection query is what keeps a SECOND
+ *     seed of the SAME database a no-op (row counts AND ids unchanged, asserted below),
+ *     but two INDEPENDENT from-scratch seeds legitimately mint different ulids (and,
+ *     downstream, different notification ids/dedupe keys) for the identical set of
+ *     rows. Only ROW COUNTS are compared across that case.
+ */
+
+const DERIVED_TABLES = ['close_policy'] as const
+const SERVICE_TABLES = [
+  'approval_chain',
+  'approval_station',
+  'external_user_link',
+  'delegation',
+  'notification',
+  'notification_dedupe',
+] as const
+const PHASE_6_TABLES = [...DERIVED_TABLES, ...SERVICE_TABLES] as const
+
+async function rowCounts(): Promise<Record<string, number>> {
+  const counts: Record<string, number> = {}
+  for (const table of PHASE_6_TABLES) {
+    const { rows } = await ownerPool().query<{ n: string }>(`SELECT count(*)::text AS n FROM "${table}"`)
+    counts[table] = Number(rows[0]?.n ?? -1)
+  }
+  return counts
+}
+
+async function primaryKeyColumns(table: string): Promise<string[]> {
+  const { rows } = await ownerPool().query<{ name: string }>(
+    `SELECT a.attname AS name
+       FROM pg_index i
+       JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey)
+      WHERE i.indrelid = to_regclass($1) AND i.indisprimary
+      ORDER BY a.attnum`,
+    [table],
+  )
+  if (rows.length === 0) throw new Error(`${table} has no primary key — nothing to fingerprint`)
+  return rows.map((row) => row.name)
+}
+
+async function keyFingerprint(tables: readonly string[]): Promise<Record<string, string[]>> {
+  const fingerprint: Record<string, string[]> = {}
+  for (const table of tables) {
+    const columns = await primaryKeyColumns(table)
+    const projection = columns.map((column) => `"${column}"`).join(', ')
+    const { rows } = await ownerPool().query<{ key: string }>(
+      `SELECT concat_ws('|', ${projection}) AS key FROM "${table}" ORDER BY 1`,
+    )
+    fingerprint[table] = rows.map((row) => row.key)
+  }
+  return fingerprint
+}
+
+function expectPopulated(counts: Record<string, number>): void {
+  expect(
+    Object.entries(counts)
+      .filter(([, n]) => n <= 0)
+      .map(([table, n]) => `${table} = ${n}`),
+    'a phase-6 table the seed never filled: idempotent and useless',
+  ).toEqual([])
+}
+
+async function runSeed(): Promise<void> {
+  await seedThrough('p6', { walk: false })
+}
+
+describe('P6 · the phase-6 seed is idempotent', () => {
+  let firstCounts: Record<string, number>
+  let firstDerivedKeys: Record<string, string[]>
+  let firstServiceKeys: Record<string, string[]>
+
+  // `beforeEach`, not `beforeAll` — `test/setup.ts` truncates every business table before
+  // EACH case (`p3/seed-idempotent.spec.ts`'s own documented trap).
+  beforeEach(async () => {
+    await runSeed()
+    firstCounts = await rowCounts()
+    firstDerivedKeys = await keyFingerprint(DERIVED_TABLES)
+    firstServiceKeys = await keyFingerprint(SERVICE_TABLES)
+  }, 300_000)
+
+  it('every phase-6 table holds rows — the seed is not vacuously idempotent', () => {
+    expectPopulated(firstCounts)
+  })
+
+  it('re-seeding an already-seeded database changes no count and no id', async () => {
+    expectPopulated(firstCounts)
+    await runSeed()
+    expect(await rowCounts(), 'a second pnpm db:seed must add, delete and duplicate nothing').toEqual(
+      firstCounts,
+    )
+    expect(
+      await keyFingerprint(DERIVED_TABLES),
+      'a derived id moved on a same-database re-seed',
+    ).toEqual(firstDerivedKeys)
+    expect(
+      await keyFingerprint(SERVICE_TABLES),
+      'a service-minted id moved on a same-database re-seed — the natural-key detection query is not finding the row it already wrote',
+    ).toEqual(firstServiceKeys)
+  }, 300_000)
+
+  it('seeding an EMPTY database again produces the same DERIVED ids', async () => {
+    await truncateAll()
+    await runSeed()
+    const counts = await rowCounts()
+    expectPopulated(counts)
+    expect(
+      await keyFingerprint(DERIVED_TABLES),
+      'a derived id moved between two from-scratch seeds — something calls ulid() for a directly-inserted row',
+    ).toEqual(firstDerivedKeys)
+    // SERVICE_TABLES: only the COUNT is compared across two independent from-scratch
+    // seeds (see this file's header) — the ids themselves are `ulid()`s minted fresh
+    // each time by `ChainService.create`/`ExternalUserService.invite`/
+    // `DelegationService.create`.
+    for (const table of SERVICE_TABLES) {
+      expect(counts[table], `${table}'s row count moved between two from-scratch seeds`).toBe(
+        firstCounts[table],
+      )
+    }
+  }, 300_000)
+})

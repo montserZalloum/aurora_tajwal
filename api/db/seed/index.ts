@@ -14,6 +14,7 @@ import { seedPhase1 } from './p1/index.js'
 import { seedPhase2 } from './p2/index.js'
 import { seedPhase3 } from './p3/index.js'
 import { seedPhase5 } from './p5/index.js'
+import { seedPhase6 } from './p6/index.js'
 
 loadEnv()
 
@@ -66,8 +67,8 @@ loadEnv()
  * ids, because a completeness report's `fix_link` carries a rule id and a developer's
  * bookmark should survive a re-seed.
  */
-/** The five phases the seed loads, in the order it loads them. */
-export const SEED_PHASES = ['p0', 'p1', 'p2', 'p3', 'p5'] as const
+/** The six phases the seed loads, in the order it loads them. */
+export const SEED_PHASES = ['p0', 'p1', 'p2', 'p3', 'p5', 'p6'] as const
 export type SeedPhase = (typeof SEED_PHASES)[number]
 
 /**
@@ -182,6 +183,16 @@ export async function seedThrough(phase: SeedPhase, options: { walk?: boolean } 
   // the payroll reason codes. It runs after phase 3 because it is the tail of the prefix
   // and references nothing phase 3 loaded, but keeping it last preserves the phase order.
   await seedPhase5({ walk: options.walk ?? true })
+
+  if (phase === 'p5') return
+
+  // 16. the phase-6 workflow/portals load (P6-T16a): chains + stations per seeded
+  // department, U-171's link and the two new external accounts, delegations, the
+  // default close policy, N-1's notification fixtures and the walk layer that submits
+  // and approves real August attendance records into the JPMC chain. It runs last
+  // because it reads phase 1's org, phase 3's generated month and phase 5's payroll
+  // reference tables, and forks its own `walk` option the same way phase 5's does.
+  await seedPhase6({ walk: options.walk ?? true })
 }
 
 /**
@@ -189,13 +200,14 @@ export async function seedThrough(phase: SeedPhase, options: { walk?: boolean } 
  * the complete database asks for. Prefer `seedThrough(phase)` in a spec: it is the same seed
  * with the phases that spec does not read left out.
  *
- * `walk: false` leaves out phase 5's WALK layer (`p5/walk.ts`, PD-418): the walk DRIVES the
- * runtime services (classification runs, payroll runs, advances, settlements), whose ids and
- * instants are the runtime's, not the seed's — the phase-3 idempotency gate compares the
- * derived seed without it. `TAJWAL_SEED_SKIP_WALK=1` does the same for `pnpm db:seed`.
+ * `walk: false` leaves out phase 5's and phase 6's WALK layers (`p5/walk.ts`, PD-418;
+ * `p6/walk.ts`): the walk DRIVES the runtime services (classification runs, payroll runs,
+ * advances, settlements, approval submit/act/reject), whose ids and instants are the
+ * runtime's, not the seed's — the phase-3 idempotency gate compares the derived seed
+ * without it. `TAJWAL_SEED_SKIP_WALK=1` does the same for `pnpm db:seed`.
  */
 export async function seedAll(options: { walk?: boolean } = {}): Promise<void> {
-  await seedThrough('p5', options)
+  await seedThrough('p6', options)
 }
 
 const entry = process.argv[1]
