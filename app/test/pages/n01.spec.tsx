@@ -225,12 +225,11 @@ describe('N-1 filters change the served query, not a local array filter', () => 
     mount()
     await awaitListRead()
 
-    try {
+    await waitFor(() => {
       const select = document.querySelector('select')
-      if (select) fireEvent.change(select, { target: { value: 'escalation' } })
-    } catch {
-      // the assertion below is the red
-    }
+      if (!select) throw new Error('no kind-filter <select> rendered yet')
+      fireEvent.change(select, { target: { value: 'escalation' } })
+    })
 
     await waitFor(
       () =>
@@ -247,12 +246,11 @@ describe('N-1 filters change the served query, not a local array filter', () => 
     mount()
     await awaitListRead()
 
-    try {
+    await waitFor(() => {
       const unreadOption = screen.queryAllByText('غير مقروء').find((el) => el.closest('button'))
-      if (unreadOption) fireEvent.click(unreadOption.closest('button') ?? unreadOption)
-    } catch {
-      // the assertion below is the red
-    }
+      if (!unreadOption) throw new Error('no «غير مقروء» filter control rendered yet')
+      fireEvent.click(unreadOption.closest('button') ?? unreadOption)
+    })
 
     await waitFor(
       () =>
@@ -273,12 +271,11 @@ describe('N-1 mark-read posts to the server, not local useState', () => {
     mount()
     await awaitListRead()
 
-    try {
+    await waitFor(() => {
       const row = screen.queryAllByText(ROW_UNREAD.title_ar).find((el) => el.closest('button'))
-      if (row) fireEvent.click(row.closest('button') ?? row)
-    } catch {
-      // the assertion below is the red
-    }
+      if (!row) throw new Error('no served row rendered yet for the served title_ar')
+      fireEvent.click(row.closest('button') ?? row)
+    })
 
     await waitFor(
       () =>
@@ -295,12 +292,11 @@ describe('N-1 mark-read posts to the server, not local useState', () => {
     mount()
     await awaitListRead()
 
-    try {
+    await waitFor(() => {
       const markAll = screen.queryAllByRole('button').find((el) => /تحديد الكل كمقروء|قراءة الكل/.test(el.textContent ?? ''))
-      if (markAll) fireEvent.click(markAll)
-    } catch {
-      // the assertion below is the red
-    }
+      if (!markAll) throw new Error('no «تحديد الكل كمقروء» control rendered yet')
+      fireEvent.click(markAll)
+    })
 
     await waitFor(
       () =>
@@ -327,12 +323,11 @@ describe('N-1 drawer deep-links to the served row\'s link field', () => {
     mount()
     await awaitListRead()
 
-    try {
+    await waitFor(() => {
       const row = screen.queryAllByText(ROW_UNREAD.title_ar).find((el) => el.closest('button'))
-      if (row) fireEvent.click(row.closest('button') ?? row)
-    } catch {
-      // the assertion below is the red
-    }
+      if (!row) throw new Error('no served row rendered yet for the served title_ar')
+      fireEvent.click(row.closest('button') ?? row)
+    })
 
     await waitFor(() => {
       const link = document.querySelector(`a[href="${ROW_LINK}"], a[href="/api${ROW_LINK}"]`)

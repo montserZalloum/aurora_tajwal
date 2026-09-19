@@ -415,12 +415,11 @@ describe('S-1 slip tab reads the assembled GET /api/portal/me/payslip?period=', 
       'the served ss_employer_display line amount (the employer\'s own share) is not shown',
     ).toBeGreaterThan(0)
 
-    try {
+    await waitFor(() => {
       const why = document.querySelector<HTMLElement>('button[title="لماذا هذا الرقم؟"]')
-      if (why) fireEvent.click(why)
-    } catch {
-      // the assertion below is the red
-    }
+      if (!why) throw new Error('no «لماذا هذا الرقم؟» trigger rendered yet for the ss_employee/ss_employer_display lines')
+      fireEvent.click(why)
+    })
 
     await waitFor(
       () =>
@@ -487,12 +486,11 @@ describe('S-1 leave tab reads GET /api/portal/me/leave-balances, not the local L
     goToTab('طلب إجازة')
     await awaitMeRead()
 
-    try {
+    await waitFor(() => {
       const submit = screen.queryAllByRole('button').find((el) => /إرسال الطلب/.test(el.textContent ?? ''))
-      if (submit) fireEvent.click(submit)
-    } catch {
-      // the assertion below is the red
-    }
+      if (!submit) throw new Error('no «إرسال الطلب» submit control rendered yet on the leave-request form')
+      fireEvent.click(submit)
+    })
 
     await waitFor(
       () =>
@@ -529,25 +527,24 @@ describe('S-1 advance request form posts POST /api/portal/me/advance-requests', 
     await awaitMeRead()
 
     let requestButton: HTMLElement | undefined
-    try {
+    await waitFor(() => {
       requestButton = screen.queryAllByRole('button').find((el) => /طلب سلفة|تقديم طلب سلفة|سلفة جديدة/.test(el.textContent ?? ''))
-    } catch {
-      // handled by the assertion below
-    }
-    expect(
-      requestButton,
-      'no advance-request control on the advance tab — today\'s AdvanceTab only displays the balance, spec §2.10 requires a request form',
-    ).toBeTruthy()
-    if (requestButton) fireEvent.click(requestButton)
+      if (!requestButton) {
+        throw new Error(
+          'no advance-request control on the advance tab — today\'s AdvanceTab only displays the balance, spec §2.10 requires a request form',
+        )
+      }
+      fireEvent.click(requestButton)
+    })
 
-    try {
+    await waitFor(() => {
       const amountInput = document.querySelector<HTMLInputElement>('input[type="number"], input.fld-num, input[inputmode="decimal"]')
-      if (amountInput) fireEvent.change(amountInput, { target: { value: '75' } })
+      if (!amountInput) throw new Error('no amount input rendered yet on the advance-request form')
+      fireEvent.change(amountInput, { target: { value: '75' } })
       const submit = screen.queryAllByRole('button').find((el) => /إرسال|تأكيد/.test(el.textContent ?? '') && el !== requestButton)
-      if (submit) fireEvent.click(submit)
-    } catch {
-      // the assertion below is the red
-    }
+      if (!submit) throw new Error('no submit control rendered yet on the advance-request form')
+      fireEvent.click(submit)
+    })
 
     await waitFor(
       () =>

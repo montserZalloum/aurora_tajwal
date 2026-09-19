@@ -1,53 +1,136 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
 import {
   Smartphone, UserSquare2, CalendarDays, ReceiptText, Wallet, CalendarPlus,
-  Phone, ChevronRight, ChevronLeft, CheckCircle2, Send, ShieldCheck,
+  Building2, AlertTriangle, CheckCircle2, Send, Plus,
 } from 'lucide-react'
-import { Page } from '../../ui/Page'
+import { submitAdvanceRequestSchema, submitLeaveRequestSchema } from '@tajwal/contracts'
+import type { AdvanceStatus, LeaveRequestStatus, PayslipLineType } from '@tajwal/contracts'
+import { Page, EmptyState } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
 import { Num, Code } from '../../ui/Num'
 import { Badge, type Tone } from '../../ui/Badge'
-import { Button, IconButton } from '../../ui/Button'
-import { Field, Select, Input, Stat, ReadOnly, Checkbox } from '../../ui/Field'
+import { Button } from '../../ui/Button'
+import { Field, Select, Input, Stat, ReadOnly } from '../../ui/Field'
 import { Segmented } from '../../ui/Tabs'
-import { WhyThisNumber } from '../../ui/Trace'
+import { Modal } from '../../ui/Modal'
+import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { WhyThisNumber, type TraceStep } from '../../ui/Trace'
 import {
-  ADVANCES, EMPLOYEES, employeeByJobNo, buildGridRows, buildPayslip, siteById,
-  LEAVE_TYPES, KIND_TINT, ATT_TYPE_TONE,
-} from '../../data'
-import { fmtDate, MONTHS_AR, daysInMonth, isoDay, dayOfWeekAr } from '../../lib/format'
-import { seeded, cn } from '../../lib/utils'
+  useMe, useMyAttendance, useMyPayslip, useMyAdvances, useMyLeaveBalances,
+  useSubmitLeaveRequest, useSubmitAdvanceRequest,
+  type LeaveBalanceRow, type MeResponse, type MyAttendanceResponse,
+  type SubmitAdvanceRequestInput, type SubmitLeaveRequestInput,
+} from '../../api/employee'
+import { usePayslipTrace } from '../../api/payroll'
+import { payrollTraceToDisplaySteps } from '../../api/traces'
+import { fmtDate } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
 
-/** S-1 — بوابة الموظف. FR-EMP-12, §5.10 — own data only, read-only except leave/advance requests. */
+/**
+ * S-1 — بوابة الموظف. WIRED (P6-T14). `FR-EMP-12`, spec §2.10/§5; PD-463 (the
+ * screen's own permission is `workflow.employee.view`/`.request`, never
+ * `portals.*` — this is the same SPA, no third device class).
+ *
+ * Every read is `useMe*` over `/portal/me/*` (`../../api/employee.ts`), scoped
+ * server-side to the session's own `person_id` — nothing here reads `../../data`
+ * or a local `ME` constant any more. The slip tab reuses P-4's own trace hook
+ * (`usePayslipTrace`, `../../api/payroll.ts`) and display-step mapper
+ * (`payrollTraceToDisplaySteps`, `../../api/traces.ts`) rather than duplicating
+ * either — the assembled response IS phase 5's own shape (`AssembledPayslipResponse`).
+ *
+ * DS-54 (touch, ≥44px, `text-sm`): `Page`'s `contentClass="text-sm"`, `Segmented`/
+ * `Button`/`DataTable` all carry `touch`. Every grid is MOBILE-FIRST
+ * (`grid-cols-1 …`) so it collapses to one column at phone width without any JS
+ * breakpoint watcher (spec §5, third meeting §2.3 — no horizontal grids).
+ */
 
-// ── The logged-in worker for this prototype session — fixed, deterministic ──
-const ADV0 = ADVANCES[7] ?? ADVANCES[0]
-const ME = employeeByJobNo(ADV0.jobNo) ?? EMPLOYEES[0]
-const CONTRACT = ME.contracts.find((c) => c.primary) ?? ME.contracts[0]
-const SECOND_CONTRACT = ME.contracts.find((c) => !c.primary)
-const SITE = siteById(ME.siteId)
-const MY_ADVANCE = ADVANCES.find((a) => a.jobNo === ME.jobNo) ?? ADV0
-
-const MONTH_OPTIONS = [{ year: 2026, month: 6 }, { year: 2026, month: 7 }, { year: 2026, month: 8 }]
-const DEFAULT_MONTH_INDEX = 2
-
-/** Balance per leave type — deterministic mock; LV-01 mirrors the employee's real annual balance. */
-const LEAVE_BALANCES: Record<string, number> = Object.fromEntries(
-  LEAVE_TYPES.map((t, i) => {
-    if (t.code === 'LV-01') return [t.code, ME.leaveBalance]
-    const rnd = seeded(Number(ME.jobNo) * 13 + i * 7 + 3)
-    return [t.code, +(rnd() * t.annualDays * 0.55).toFixed(1)]
-  }),
-)
+/** The live month (`yyyy-MM`), computed once off the clock — never a pinned month
+ *  (CONVENTIONS §6; P-1's own idiom). The worker's portal opens on the current period. */
+function currentMonth(): string {
+  const now = new Date()
+  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`
+}
+const DEFAULT_PERIOD = currentMonth()
 
 /** DS-54 — ≥44px form control on the worker's tablet. */
 const TOUCH_FLD = 'min-h-[44px] text-sm'
 
-const LEGEND: { kind: keyof typeof KIND_TINT; label: string }[] = [
-  { kind: 'عمل', label: 'عمل' }, { kind: 'راحة', label: 'راحة/جمعة' }, { kind: 'عطلة رسمية', label: 'عطلة' },
-  { kind: 'غياب', label: 'غياب' }, { kind: 'إجازة معتمدة', label: 'إجازة' }, { kind: 'خارج الروستر', label: 'استثناء' },
-]
+/**
+ * `WhyThisNumber.value` is typed `number`, but its `<Num>` renders an amount
+ * STRING at the server's own scale (INV-5). The wire string is handed through
+ * unchanged — a render projection, never arithmetic. Same idiom as
+ * `P04Payslip.tsx`'s own `wireAmount` — copied, not imported (CONVENTIONS §1).
+ */
+const wireAmount = (amount: string): number => amount as unknown as number
+
+/** Inclusive day count between two `yyyy-MM-dd` strings, never negative. */
+function dayCount(from: string, to: string): number {
+  if (!from || !to) return 0
+  const a = Date.parse(`${from}T00:00:00`)
+  const b = Date.parse(`${to}T00:00:00`)
+  if (Number.isNaN(a) || Number.isNaN(b)) return 0
+  return Math.max(0, Math.round((b - a) / 86400000) + 1)
+}
+
+/** `payslip_line.line_type` (spec §1.2) — 22 values. Same labels as
+ *  `P04Payslip.tsx`'s own `LINE_TYPE_LABEL` — copied, not imported. */
+const LINE_TYPE_LABEL: Record<PayslipLineType, string> = {
+  basic: 'الأجر الأساسي',
+  rest_entitlement: 'استحقاق يوم الراحة',
+  holiday_allowance: 'بدل العطلة الرسمية',
+  overtime: 'العمل الإضافي',
+  rest_day_work: 'العمل في يوم الراحة',
+  holiday_work: 'العمل في العطلة',
+  allowance_general: 'بدل عام',
+  allowance_personal: 'بدل شخصي',
+  allowance_purpose: 'بدل غايات',
+  bonus: 'مكافأة',
+  leave_pay: 'أجر إجازة',
+  difference_positive: 'فرق موجب',
+  difference_negative: 'فرق سالب',
+  advance_repayment: 'قسط سلفة',
+  penalty: 'غرامة',
+  ss_employee: 'الضمان الاجتماعي — حصة العامل',
+  ss_employer_display: 'الضمان الاجتماعي — حصة صاحب العمل',
+  income_tax: 'ضريبة الدخل',
+  eos_accrual: 'استحقاق نهاية الخدمة',
+  settlement_component: 'بند تسوية',
+  transfer_in: 'نقل وارد',
+  transfer_out: 'نقل صادر',
+}
+
+const LEAVE_STATUS_LABEL: Record<LeaveRequestStatus, string> = {
+  requested: 'قيد المراجعة',
+  approved: 'معتمدة',
+  rejected: 'مرفوضة',
+  cancelled: 'ملغاة',
+}
+/** Narrower than `Tone` — `Callout`'s own tone union has no `purple`/`orange`/`cyan`/`pink`. */
+const LEAVE_STATUS_TONE: Record<LeaveRequestStatus, 'amber' | 'emerald' | 'red' | 'slate'> = {
+  requested: 'amber', approved: 'emerald', rejected: 'red', cancelled: 'slate',
+}
+
+const ADVANCE_STATUS_LABEL: Record<AdvanceStatus, string> = {
+  requested: 'قيد المراجعة',
+  under_review: 'قيد الدراسة',
+  approved: 'معتمدة',
+  disbursed: 'مصروفة',
+  completed: 'مكتملة',
+  rejected: 'مرفوضة',
+  cancelled: 'ملغاة',
+}
+const ADVANCE_STATUS_TONE: Record<AdvanceStatus, Tone> = {
+  requested: 'amber', under_review: 'amber', approved: 'blue', disbursed: 'emerald',
+  completed: 'slate', rejected: 'red', cancelled: 'slate',
+}
+
+/** `attendance_record.status` has no closed wire vocabulary (`z.string()`) —
+ *  a best-effort tone for the common values, `slate` for anything else. */
+const ATTENDANCE_STATUS_TONE: Record<string, Tone> = {
+  approved: 'emerald', pending: 'amber', rejected: 'red', flagged: 'amber',
+}
 
 const TABS = [
   { id: 'id', label: 'بياناتي', icon: <UserSquare2 className="w-4 h-4" /> },
@@ -58,141 +141,138 @@ const TABS = [
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
-type LeaveRequest = { id: string; typeCode: string; from: string; to: string; days: number; note: string; status: 'قيد المراجعة' | 'معتمدة' | 'مرفوضة'; submittedAt: string }
-
-const SEEDED_REQUESTS: LeaveRequest[] = [
-  { id: 'LR-1001', typeCode: 'LV-01', from: '2026-06-14', to: '2026-06-16', days: 3, note: 'زيارة عائلية', status: 'معتمدة', submittedAt: '2026-06-01' },
-  { id: 'LR-1002', typeCode: 'LV-02', from: '2026-07-22', to: '2026-07-22', days: 1, note: 'مراجعة طبية', status: 'معتمدة', submittedAt: '2026-07-20' },
-]
-
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [tab, setTab] = useState<TabId>('id')
+  const meQuery = useMe()
+  const me = meQuery.data
 
   return (
-    <Page screen={screen} icon={<Smartphone className="w-4 h-4" />}>
+    <Page screen={screen} icon={<Smartphone className="w-4 h-4" />} contentClass="text-sm">
       <Card bodyClass="p-3 flex items-center justify-between gap-3 flex-wrap" className="shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <span className="w-11 h-11 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-base shrink-0">
-            {ME.name.slice(0, 1)}
+            {me?.display_name.slice(0, 1) ?? '؟'}
           </span>
           <div className="min-w-0">
-            <div className="text-sm font-bold text-slate-800 truncate">{ME.name}</div>
+            <div className="text-sm font-bold text-slate-800 truncate">{me?.display_name ?? '—'}</div>
             <div className="text-[11px] text-slate-500 truncate">
-              <Code>{ME.jobNo}</Code> · {ME.jobTitle} · {SITE.name} — {ME.department}
+              {me?.job_no ? <Code>{me.job_no}</Code> : '—'}
             </div>
           </div>
         </div>
-        <Badge tone={ATT_TYPE_TONE[ME.attendanceType]}>{ME.attendanceType}</Badge>
       </Card>
 
-      <Segmented touch value={tab} onChange={(v) => setTab(v as TabId)} options={TABS.map((t) => ({ value: t.id, label: t.label, icon: t.icon }))} className="shrink-0 self-start" />
+      <Segmented
+        touch
+        value={tab}
+        onChange={(v) => setTab(v as TabId)}
+        options={TABS.map((t) => ({ value: t.id, label: t.label, icon: t.icon }))}
+        className="shrink-0 self-start"
+      />
 
-      {tab === 'id' && <IdentityTab />}
-      {tab === 'att' && <AttendanceTab />}
-      {tab === 'slip' && <SlipTab />}
-      {tab === 'advance' && <AdvanceTab />}
-      {tab === 'leave' && <LeaveTab />}
+      {meQuery.isError ? (
+        <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل بياناتك">
+          {meQuery.error.messageAr || meQuery.error.messageEn}
+        </Callout>
+      ) : (
+        <>
+          {tab === 'id' && (me ? <IdentityTab me={me} /> : <EmptyState title="جارٍ تحميل بياناتك…" />)}
+          {tab === 'att' && <AttendanceTab />}
+          {tab === 'slip' && <SlipTab />}
+          {tab === 'advance' && <AdvanceTab />}
+          {tab === 'leave' && <LeaveTab contractId={me?.contracts[0]?.id ?? null} />}
+        </>
+      )}
     </Page>
   )
 }
 
 // ── بياناتي ──────────────────────────────────────────────────────────────────
-function IdentityTab() {
+function IdentityTab({ me }: { me: MeResponse }) {
   return (
     <>
       <Card title="الهوية الشخصية" refId="FR-EMP-12">
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          <Stat label="الاسم الكامل" value={ME.name} />
-          <Stat label="الرقم الوظيفي الموحّد" value={<Code>{ME.jobNo}</Code>} />
-          <Stat label="الرقم الوطني" value={ME.nationalId ? <Code>{ME.nationalId}</Code> : '—'} />
-          <Stat label="الجنسية" value={ME.nationality} />
-          <Stat label="تاريخ الميلاد" value={<span className="num">{fmtDate(ME.birthDate)}</span>} />
-          <Stat label="تاريخ التعيين" value={<span className="num">{fmtDate(ME.hireDate)}</span>} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+          <Stat label="الاسم الكامل" value={me.display_name} />
+          <Stat label="الرقم الوظيفي الموحّد" value={me.job_no ? <Code>{me.job_no}</Code> : '—'} />
+          <Stat label="عدد العقود النشطة" value={<Num value={me.contracts.length} kind="int" />} />
         </div>
       </Card>
 
-      <Card title="الموقع والعقد" refId="§5.10">
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          <Stat label="الموقع" value={SITE.name} />
-          <Stat label="القسم" value={ME.department} />
-          <Stat label="المسمى الوظيفي" value={ME.jobTitle} />
-          <Stat label="الدرجة" value={<Badge tone="slate">{ME.grade}</Badge>} />
-          <Stat label="نوع الدوام" value={<Badge tone={ATT_TYPE_TONE[ME.attendanceType]}>{ME.attendanceType}</Badge>} />
-          <Stat label="حالة الموظف" value={<Badge tone={ME.status === 'نشط' ? 'emerald' : 'amber'}>{ME.status}</Badge>} />
-          <Stat label="رقم العقد" value={<Code>{CONTRACT.id}</Code>} />
-          <Stat label="بداية العقد" value={<span className="num">{fmtDate(CONTRACT.from)}</span>} />
-          <Stat label="مؤهل للعمل الإضافي" value={<Badge tone={CONTRACT.otEligible ? 'emerald' : 'slate'}>{CONTRACT.otEligible ? 'نعم' : 'لا'}</Badge>} />
-        </div>
-        {SECOND_CONTRACT && (
-          <Callout tone="purple" className="mt-3" title="لديك عقد ثانٍ نشط متزامن">
-            {SECOND_CONTRACT.department} — عقد <Code>{SECOND_CONTRACT.id}</Code>، دوام {SECOND_CONTRACT.attendanceType}
-          </Callout>
-        )}
-      </Card>
-
-      <Card title="التواصل والصرف" icon={<Phone className="w-3.5 h-3.5" />}>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          <Stat label="رقم الهاتف" value={<Code>{ME.phone}</Code>} />
-          <Stat label="البنك" value={ME.bank} />
-          <Stat label="آيبان" value={<Code>{ME.iban}</Code>} />
-          <Stat label="قناة الصرف" value={ME.channel} />
-        </div>
-      </Card>
+      {me.contracts.length === 0 ? (
+        <Callout tone="amber">لا يوجد عقد نشط على حسابك حالياً.</Callout>
+      ) : (
+        me.contracts.map((c) => (
+          <Card key={c.id} title="العقد" icon={<Building2 className="w-3.5 h-3.5" />} refId="§5.10">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+              <Stat label="رقم العقد" value={<Code>{c.id}</Code>} />
+              <Stat label="نوع الدوام" value={<Badge tone="slate">{c.attendance_type}</Badge>} />
+              <Stat label="الموقع" value={<Code>{c.site_id}</Code>} />
+              <Stat label="القسم" value={c.department_id ? <Code>{c.department_id}</Code> : '—'} />
+              <Stat label="بداية العقد" value={<span className="num">{fmtDate(c.valid_from)}</span>} />
+              <Stat
+                label="نهاية العقد"
+                value={c.valid_to ? <span className="num">{fmtDate(c.valid_to)}</span> : <Badge tone="emerald">ساري</Badge>}
+              />
+            </div>
+          </Card>
+        ))
+      )}
     </>
   )
 }
 
 // ── دوامي ────────────────────────────────────────────────────────────────────
-function AttendanceTab() {
-  const [idx, setIdx] = useState(DEFAULT_MONTH_INDEX)
-  const { year, month } = MONTH_OPTIONS[idx]
-  const dim = daysInMonth(year, month)
-  const row = useMemo(
-    () => buildGridRows(SITE.id, ME.department, year, month).find((r) => r.contractId === CONTRACT.id),
-    [year, month],
-  )
+type MyAttendanceRow = MyAttendanceResponse['rows'][number]
 
-  // DS-54 — the month stepper is a ≥44px target: this is a worker's tablet, not a payroll desk.
+function AttendanceTab() {
+  const attendanceQuery = useMyAttendance(DEFAULT_PERIOD)
+
+  if (attendanceQuery.isError) {
+    return (
+      <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل دوامك">
+        {attendanceQuery.error.messageAr || attendanceQuery.error.messageEn}
+      </Callout>
+    )
+  }
+
+  const data = attendanceQuery.data
+  const rows = data?.rows ?? []
+  const totalHours = rows.reduce((s, r) => s + r.payable_seconds, 0) / 3600
+
+  const cols: Col<MyAttendanceRow>[] = [
+    { key: 'date', header: 'التاريخ', render: (r) => <span className="num">{fmtDate(r.entry_date)}</span> },
+    {
+      key: 'hours', header: 'الساعات المستحقة', numeric: true,
+      render: (r) => <Num value={r.payable_seconds / 3600} kind="hours" />,
+    },
+    {
+      key: 'status', header: 'الحالة',
+      render: (r) => <Badge tone={ATTENDANCE_STATUS_TONE[r.status] ?? 'slate'}>{r.status}</Badge>,
+    },
+  ]
+
   return (
     <Card
-      title="دوامي هذا الشهر" icon={<CalendarDays className="w-3.5 h-3.5" />} refId="§5.10"
-      actions={
-        <div className="flex items-center gap-1.5">
-          <IconButton touch icon={<ChevronRight className="w-4 h-4" />} title="الشهر السابق" onClick={() => setIdx((i) => Math.max(0, i - 1))} disabled={idx <= 0} />
-          <span className="text-sm font-bold whitespace-nowrap">{MONTHS_AR[month - 1]} <span className="num">{year}</span></span>
-          <IconButton touch icon={<ChevronLeft className="w-4 h-4" />} title="الشهر التالي" onClick={() => setIdx((i) => Math.min(MONTH_OPTIONS.length - 1, i + 1))} disabled={idx >= MONTH_OPTIONS.length - 1} />
+      title={`دوامي — ${DEFAULT_PERIOD}`}
+      icon={<CalendarDays className="w-3.5 h-3.5" />}
+      refId="§5.10"
+      bodyClass="p-0"
+      footer={
+        <div className="flex items-center justify-between">
+          <RowCount n={data?.total_row_count ?? rows.length} label="يوم" />
+          <span className="font-bold text-slate-700">
+            إجمالي الساعات <Num value={totalHours} kind="hours" className="mr-1" />
+          </span>
         </div>
       }
     >
-      {!row ? (
-        <p className="text-[11px] text-slate-500">لا يوجد عقد نشط لهذا الشهر.</p>
+      {!data ? (
+        <EmptyState icon={<CalendarDays className="w-5 h-5" />} title="جارٍ التحميل…" />
+      ) : rows.length === 0 ? (
+        <EmptyState icon={<CalendarDays className="w-5 h-5" />} title="لا يوجد دوام مسجَّل لهذه الفترة" />
       ) : (
-        <>
-          <div dir="ltr" className="flex gap-1.5 overflow-x-auto pb-2">
-            {Array.from({ length: dim }, (_, i) => row.days[i]).map((day) => (
-              <div key={day.date} className={cn('shrink-0 w-14 rounded border border-slate-200 text-center py-1.5', KIND_TINT[day.kind] || 'bg-white')}>
-                <div className="text-[9px] text-slate-400 font-semibold">{dayOfWeekAr(isoDay(year, month, day.day)).slice(0, 2)}</div>
-                <div className="num text-sm font-bold text-slate-800">{day.day}</div>
-                {day.hours === null
-                  ? <div className="text-[10px] text-slate-300">—</div>
-                  : <Num value={day.hours} kind="hours" dp={0} className={cn('text-[11px]', day.adjusted && 'text-blue-600 font-bold')} />}
-              </div>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-2 mt-1 mb-3">
-            {LEGEND.map((l) => (
-              <span key={l.kind} className="flex items-center gap-1 text-[10px] text-slate-600">
-                <span className={cn('w-2.5 h-2.5 rounded-sm border border-slate-300', KIND_TINT[l.kind] || 'bg-white')} /> {l.label}
-              </span>
-            ))}
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
-            <KpiCard label="إجمالي الساعات الفعلية" value={<Num value={row.actual} kind="hours" />} tone="blue" />
-            <KpiCard label="المطلوب (المرجع)" value={<Num value={row.matloub} kind="hours" />} tone="slate" />
-            <KpiCard label="إضافي (مصرَّح/غير مصرَّح)" value={<span><Num value={row.otAuthorised} kind="hours" tone="good" />{' / '}<Num value={row.otUnauthorised} kind="hours" tone={row.otUnauthorised > 0 ? 'bad' : 'auto'} /></span>} tone="amber" />
-            <KpiCard label="راحة + عطلة رسمية" value={<Num value={row.rest + row.holiday} kind="hours" />} tone="purple" />
-          </div>
-        </>
+        <DataTable touch cols={cols} rows={rows} rowKey={(r) => r.attendance_record_id} />
       )}
     </Card>
   )
@@ -200,201 +280,333 @@ function AttendanceTab() {
 
 // ── قسيمتي ───────────────────────────────────────────────────────────────────
 function SlipTab() {
-  const slip = useMemo(() => buildPayslip(ME.jobNo), [])
-  const earnings = slip.lines.filter((l) => l.kind === 'استحقاق')
-  const deductions = slip.lines.filter((l) => l.kind === 'استقطاع')
+  const payslipQuery = useMyPayslip(DEFAULT_PERIOD)
+  const assembled = payslipQuery.data
+  const slips = assembled?.slips ?? []
+  const primarySlipId = assembled?.primary_payslip_id ?? slips[0]?.id ?? null
+
+  const traceQuery = usePayslipTrace(primarySlipId)
+  const stepsByLine = useMemo(() => {
+    const map = new Map<string, TraceStep[]>()
+    for (const entry of traceQuery.data?.lines ?? []) {
+      map.set(entry.line_id, payrollTraceToDisplaySteps(entry.steps))
+    }
+    return map
+  }, [traceQuery.data])
+
+  if (payslipQuery.isError) {
+    return (
+      <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل قسيمتك">
+        {payslipQuery.error.messageAr || payslipQuery.error.messageEn}
+      </Callout>
+    )
+  }
+  if (!assembled) {
+    return <EmptyState icon={<ReceiptText className="w-5 h-5" />} title="جارٍ تحميل القسيمة…" />
+  }
+  if (slips.length === 0) {
+    return <EmptyState icon={<ReceiptText className="w-5 h-5" />} title="لا توجد قسيمة لهذه الفترة" />
+  }
+
+  const lines = assembled.person_level_lines
 
   return (
-    <Card title={`قسيمة راتب — ${slip.period}`} icon={<ReceiptText className="w-3.5 h-3.5" />} refId="FR-PAY-7"
-      footer={
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] text-slate-500">باقي السلفة بعد هذا القسط</span>
-          <Num value={slip.advanceRemaining} kind="money" suffix=" د.أ" tone="total" />
-        </div>
-      }
-    >
-      {slip.blockReason && <Callout tone="red" title="القسيمة محجوبة">{slip.blockReason}</Callout>}
-      <div className="space-y-1 mt-2">
-        <div className="text-[10px] font-bold text-slate-500 mb-1">الاستحقاقات</div>
-        {earnings.map((l) => (
-          <div key={l.code} className="flex items-center justify-between text-xs border-b border-slate-100 py-1.5">
-            <span className="text-slate-700">{l.label}{l.hours !== undefined && <span className="text-[10px] text-slate-400"> — <Num value={l.hours} kind="hours" className="text-[10px]" /> س</span>}</span>
-            <WhyThisNumber value={l.amount} kind="money" steps={l.trace} />
-          </div>
+    <>
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+        {slips.map((s) => (
+          <KpiCard
+            key={s.id}
+            label={s.is_person_primary ? 'الصافي — العقد الرئيسي' : 'الصافي — عقد شقيق'}
+            value={<Num value={s.net} kind="money" tone="total" />}
+            tone="blue"
+          />
         ))}
+        {slips.length > 1 && (
+          <KpiCard label="الصافي المجمَّع" value={<Num value={assembled.summed_net} kind="money" tone="total" />} tone="emerald" />
+        )}
       </div>
-      <div className="space-y-1 mt-3">
-        <div className="text-[10px] font-bold text-slate-500 mb-1">الاستقطاعات</div>
-        {deductions.length === 0 && <p className="text-[11px] text-slate-400">لا استقطاعات هذا الشهر.</p>}
-        {deductions.map((l) => (
-          <div key={l.code} className="flex items-center justify-between text-xs border-b border-slate-100 py-1.5">
-            <span className="text-slate-700">{l.label}</span>
-            <WhyThisNumber value={-l.amount} kind="money" steps={l.trace} />
-          </div>
-        ))}
-        <div className="flex items-center justify-between text-xs py-1.5">
-          <span className="text-slate-500">الضمان الاجتماعي — حصة الشركة (لا تُخصم منك)</span>
-          <Num value={slip.ssEmployer} kind="money" tone="muted" />
+
+      <Card title={`قسيمة راتب — ${assembled.period}`} icon={<ReceiptText className="w-3.5 h-3.5" />} refId="FR-PAY-7">
+        <div className="space-y-1">
+          {slips.map((s) => (
+            <div key={s.id} className="flex items-center justify-between gap-3 text-xs border-b border-slate-100 py-1.5">
+              <span className="text-slate-500 flex items-center gap-1.5 min-w-0">
+                {s.is_person_primary ? 'العقد الرئيسي' : 'عقد شقيق'}
+                <Code className="text-[10px] text-slate-400">{s.employment_contract_id.slice(-6)}</Code>
+              </span>
+              <span className="flex items-center gap-3 shrink-0">
+                <Num value={s.gross} kind="money" />
+                <Num value={s.deductions} kind="money" tone="bad" />
+                <Num value={s.net} kind="money" tone="total" bold />
+              </span>
+            </div>
+          ))}
         </div>
-      </div>
-      <div className="grid grid-cols-3 gap-2.5 mt-3 pt-3 border-t border-slate-200">
-        <KpiCard label="إجمالي الاستحقاق" value={<Num value={slip.gross} kind="money" />} tone="blue" />
-        <KpiCard label="إجمالي الاستقطاع" value={<Num value={slip.deductions} kind="money" tone="bad" />} tone="red" />
-        <KpiCard label="الصافي" value={<Num value={slip.net} kind="money" tone="total" />} tone="emerald" />
-      </div>
-    </Card>
+
+        <div className="text-[10px] font-bold text-slate-500 mt-3 mb-1">
+          بنود على مستوى الشخص — الضمان الاجتماعي وما شابه
+        </div>
+        {lines.length === 0 ? (
+          <p className="text-[11px] text-slate-400">لا توجد بنود شخصية لهذه الفترة.</p>
+        ) : (
+          lines.map((l) => (
+            <div key={l.id} className="flex items-center justify-between gap-2 text-xs border-b border-slate-100 py-1.5">
+              <span className="text-slate-700 flex items-center gap-1.5 flex-wrap">
+                {LINE_TYPE_LABEL[l.line_type]}
+                {l.line_type === 'ss_employer_display' && (
+                  <Badge tone="slate">معلوماتي — لا تُخصم من صافيك</Badge>
+                )}
+              </span>
+              <WhyThisNumber value={wireAmount(l.amount)} kind="money" steps={stepsByLine.get(l.id) ?? []} />
+            </div>
+          ))
+        )}
+      </Card>
+    </>
   )
 }
 
 // ── رصيد سلفتي ───────────────────────────────────────────────────────────────
 function AdvanceTab() {
-  const a = MY_ADVANCE
-  const installmentAmount = a.installments ? +(a.approved / a.installments).toFixed(3) : 0
-  const remainingInstallments = Math.max(0, a.installments - a.paidInstallments)
-  const pct = a.installments ? Math.round((a.paidInstallments / a.installments) * 100) : 0
+  const advancesQuery = useMyAdvances()
+  const submitAdvance = useSubmitAdvanceRequest()
+  const [requesting, setRequesting] = useState(false)
+
+  const data = advancesQuery.data
+  const rows = data?.rows ?? []
 
   return (
-    <Card title="رصيد سلفتي" icon={<Wallet className="w-3.5 h-3.5" />} refId="FR-PAY-7">
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 mb-3">
-        <KpiCard label="الرصيد الحالي المتبقي" value={<Num value={ME.advanceBalance} kind="money" suffix=" د.أ" />} tone="amber" />
-        <KpiCard label="المبلغ المعتمد أصلاً" value={<Num value={a.approved} kind="money" suffix=" د.أ" />} tone="blue" />
-        <KpiCard label="قسط شهري ثابت" value={<Num value={installmentAmount} kind="money" suffix=" د.أ" />} tone="slate" />
-      </div>
-
-      <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1">
-        <span>الأقساط المسدَّدة</span>
-        <span className="num font-bold text-slate-700">{a.paidInstallments} / {a.installments}</span>
-      </div>
-      <div dir="ltr" className="h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200 mb-3">
-        <div className="h-full bg-blue-600" style={{ width: `${pct}%` }} />
-      </div>
-
-      {a.note && <Callout tone="amber" className="mb-3">{a.note}</Callout>}
-
-      <div className="text-[10px] font-bold text-slate-500 mb-1.5">جدول الأقساط</div>
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-        {Array.from({ length: a.installments }, (_, i) => i + 1).map((n) => (
-          <div key={n} className={cn('border rounded p-2 flex items-center justify-between', n <= a.paidInstallments ? 'bg-emerald-50/60 border-emerald-200' : 'bg-white border-slate-200')}>
-            <span className="text-[11px] font-semibold text-slate-600">القسط {n}</span>
-            <div className="flex items-center gap-1.5">
-              <Num value={installmentAmount} kind="money" className="text-[11px]" />
-              <Badge tone={n <= a.paidInstallments ? 'emerald' : 'slate'}>{n <= a.paidInstallments ? 'مسدَّد' : 'قادم'}</Badge>
-            </div>
+    <>
+      <Card
+        title="سلفياتي"
+        icon={<Wallet className="w-3.5 h-3.5" />}
+        refId="FR-PAY-7"
+        actions={
+          <Button variant="primary" touch icon={<Plus className="w-4 h-4" />} onClick={() => setRequesting(true)}>
+            طلب سلفة جديدة
+          </Button>
+        }
+        footer={<RowCount n={data?.total_row_count ?? rows.length} label="سلفة" />}
+      >
+        {submitAdvance.isSuccess && submitAdvance.data && (
+          <Callout tone="emerald" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>
+            أُرسل طلب سلفتك — الحالة: {ADVANCE_STATUS_LABEL[submitAdvance.data.status]}
+          </Callout>
+        )}
+        {advancesQuery.isError ? (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+            {advancesQuery.error.messageAr || advancesQuery.error.messageEn}
+          </Callout>
+        ) : !data ? (
+          <EmptyState icon={<Wallet className="w-5 h-5" />} title="جارٍ التحميل…" />
+        ) : rows.length === 0 ? (
+          <EmptyState icon={<Wallet className="w-5 h-5" />} title="لا توجد سلف مسجَّلة" hint="اضغط «طلب سلفة جديدة» لتقديم طلب." />
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {rows.map((a) => (
+              <div key={a.id} className="flex items-center justify-between gap-2 py-2 text-xs flex-wrap">
+                <div>
+                  <div className="text-slate-500 text-[10px]">طُلبت <span className="num">{fmtDate(a.requested_at)}</span></div>
+                  <Badge tone={ADVANCE_STATUS_TONE[a.status]}>{ADVANCE_STATUS_LABEL[a.status]}</Badge>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Stat label="المطلوب" value={<Num value={a.requested_amount} kind="money" />} />
+                  <Stat label="المعتمد" value={a.approved_amount ? <Num value={a.approved_amount} kind="money" /> : '—'} />
+                </div>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      <p className="text-[10px] text-slate-400 mt-2">متبقٍ <span className="num font-bold">{remainingInstallments}</span> قسطاً · طلب بتاريخ <span className="num">{fmtDate(a.requestedAt)}</span></p>
-    </Card>
+        )}
+      </Card>
+
+      {requesting && (
+        <AdvanceRequestModal
+          submit={submitAdvance}
+          onClose={() => setRequesting(false)}
+        />
+      )}
+    </>
+  )
+}
+
+function AdvanceRequestModal({
+  submit, onClose,
+}: {
+  submit: ReturnType<typeof useSubmitAdvanceRequest>
+  onClose: () => void
+}) {
+  // No explicit `useForm<T>()` generic: `submitAdvanceRequestSchema`'s three
+  // `.nullable().default(null)` fields make zod's OWN input/output types diverge
+  // (input: optional; output, `SubmitAdvanceRequestInput`: always present) —
+  // `zodResolver`'s inferred type already reconciles the two; naming
+  // `SubmitAdvanceRequestInput` here a second time just fights it.
+  const {
+    register, handleSubmit, formState: { errors },
+  } = useForm({
+    resolver: zodResolver(submitAdvanceRequestSchema),
+    defaultValues: { requested_amount: '', pay_cycle_id: null, request_window_id: null, statement_ref: null },
+  })
+
+  const onSubmit = handleSubmit((values) => {
+    submit.mutate(values as SubmitAdvanceRequestInput, { onSuccess: onClose })
+  })
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="طلب سلفة جديدة"
+      icon={<Wallet className="w-4 h-4" />}
+      width="max-w-sm"
+      refId="§2.10"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>إلغاء</Button>
+          <Button variant="primary" touch onClick={onSubmit} disabled={submit.isPending}>
+            إرسال طلب السلفة
+          </Button>
+        </>
+      }
+    >
+      <Field label="المبلغ المطلوب (د.أ)" required error={errors.requested_amount && 'أدخل مبلغاً صحيحاً'}>
+        <Input numeric className={TOUCH_FLD} {...register('requested_amount')} placeholder="مثال: 150" />
+      </Field>
+      {submit.isError && <p className="text-[11px] text-red-600">{submit.error.messageAr || submit.error.messageEn}</p>}
+    </Modal>
   )
 }
 
 // ── طلب إجازة ────────────────────────────────────────────────────────────────
-function LeaveTab() {
-  const [typeCode, setTypeCode] = useState(LEAVE_TYPES[0].code)
-  const [from, setFrom] = useState('2026-09-05')
-  const [to, setTo] = useState('2026-09-06')
-  const [note, setNote] = useState('')
-  const [docConfirmed, setDocConfirmed] = useState(false)
-  const [requests, setRequests] = useState<LeaveRequest[]>(SEEDED_REQUESTS)
-  const [justSubmitted, setJustSubmitted] = useState(false)
-
-  const type = LEAVE_TYPES.find((t) => t.code === typeCode) ?? LEAVE_TYPES[0]
-  const days = Math.max(0, Math.round((new Date(to + 'T00:00:00').getTime() - new Date(from + 'T00:00:00').getTime()) / 86400000) + 1)
-  const usedPending = requests.filter((r) => r.typeCode === typeCode && r.status !== 'مرفوضة').reduce((s, r) => s + r.days, 0)
-  const available = LEAVE_BALANCES[typeCode] - usedPending
-  const exceeds = days > available
-  const missingDoc = type.requiresDoc && !docConfirmed
-  const canSubmit = days > 0 && !exceeds && !missingDoc
-
-  function submit() {
-    if (!canSubmit) return
-    const req: LeaveRequest = {
-      id: `LR-${1003 + requests.length}`, typeCode, from, to, days, note,
-      status: 'قيد المراجعة', submittedAt: '2026-08-26',
-    }
-    setRequests((prev) => [req, ...prev])
-    setNote(''); setDocConfirmed(false); setJustSubmitted(true)
-  }
+function LeaveTab({ contractId }: { contractId: string | null }) {
+  const balancesQuery = useMyLeaveBalances()
+  const submitLeave = useSubmitLeaveRequest()
+  const data = balancesQuery.data
+  const rows = data?.rows ?? []
 
   return (
     <>
       <Card title="أرصدة الإجازات" refId="A-7">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
-          {LEAVE_TYPES.map((t) => (
-            <Stat key={t.code} label={t.name} value={<Num value={LEAVE_BALANCES[t.code]} kind="hours" dp={1} suffix=" يوم" />} />
-          ))}
-        </div>
+        {balancesQuery.isError ? (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+            {balancesQuery.error.messageAr || balancesQuery.error.messageEn}
+          </Callout>
+        ) : !data ? (
+          <EmptyState icon={<CalendarPlus className="w-5 h-5" />} title="جارٍ التحميل…" />
+        ) : rows.length === 0 ? (
+          <EmptyState icon={<CalendarPlus className="w-5 h-5" />} title="لا توجد أرصدة إجازات مسجَّلة" />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+            {rows.map((b) => (
+              <Stat
+                key={b.id}
+                label={<Code className="text-[10px]">{b.leave_type_id.slice(-8)}</Code>}
+                value={<Num value={b.available} kind="hours" suffix=" يوم" tone={Number(b.available) <= 0 ? 'bad' : 'good'} />}
+              />
+            ))}
+          </div>
+        )}
       </Card>
 
-      <Card title="طلب إجازة جديد" icon={<CalendarPlus className="w-3.5 h-3.5" />} refId="§5.10">
-        {/* DS-54 — touch form: ≥44px controls and text-sm, same components as the ERP desks. */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="نوع الإجازة" required>
-            <Select className={TOUCH_FLD} value={typeCode} onChange={(e) => { setTypeCode(e.target.value); setJustSubmitted(false) }}>
-              {LEAVE_TYPES.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
-            </Select>
-          </Field>
-          <ReadOnly label="الرصيد المتاح لهذا النوع" value={<Num value={available} kind="hours" dp={1} suffix=" يوم" tone={available <= 0 ? 'bad' : 'good'} />} />
-          <Field label="من تاريخ" required>
-            <Input className={TOUCH_FLD} type="date" numeric value={from} onChange={(e) => { setFrom(e.target.value); setJustSubmitted(false) }} />
-          </Field>
-          <Field label="إلى تاريخ" required>
-            <Input className={TOUCH_FLD} type="date" numeric value={to} onChange={(e) => { setTo(e.target.value); setJustSubmitted(false) }} />
-          </Field>
-        </div>
+      {submitLeave.isSuccess && submitLeave.data && (
+        <Callout tone={LEAVE_STATUS_TONE[submitLeave.data.status]} icon={<CheckCircle2 className="w-3.5 h-3.5" />}>
+          أُرسل طلبك ودخل طابور المراجعة — الحالة: {LEAVE_STATUS_LABEL[submitLeave.data.status]}
+        </Callout>
+      )}
 
-        <Field label="ملاحظة (اختياري)" className="mt-3">
-          <Input className={TOUCH_FLD} value={note} onChange={(e) => setNote(e.target.value)} placeholder="سبب الإجازة…" />
+      {contractId && rows.length > 0 && (
+        <LeaveRequestForm contractId={contractId} balances={rows} submit={submitLeave} />
+      )}
+    </>
+  )
+}
+
+function LeaveRequestForm({
+  contractId, balances, submit,
+}: {
+  contractId: string
+  balances: LeaveBalanceRow[]
+  submit: ReturnType<typeof useSubmitLeaveRequest>
+}) {
+  const today = useMemo(() => new Date().toISOString().slice(0, 10), [])
+  // Same reasoning as `AdvanceRequestModal` — no explicit `useForm<T>()` generic;
+  // `submitLeaveRequestSchema`'s `document_key` field has the same input/output
+  // divergence `zodResolver`'s own inference already reconciles.
+  const {
+    register, handleSubmit, watch, setValue, formState: { errors },
+  } = useForm({
+    resolver: zodResolver(submitLeaveRequestSchema),
+    defaultValues: {
+      employment_contract_id: contractId,
+      leave_type_id: balances[0]?.leave_type_id ?? '',
+      from_date: today,
+      to_date: today,
+      days: '1',
+      document_key: null,
+    },
+  })
+
+  const fromDate = watch('from_date')
+  const toDate = watch('to_date')
+  const leaveTypeId = watch('leave_type_id')
+  const days = useMemo(() => dayCount(fromDate, toDate), [fromDate, toDate])
+  useEffect(() => {
+    setValue('days', String(days))
+  }, [days, setValue])
+
+  const balance = balances.find((b) => b.leave_type_id === leaveTypeId)
+  const exceeds = balance ? days > Number(balance.available) : false
+
+  const onSubmit = handleSubmit((values) => {
+    submit.mutate(values as SubmitLeaveRequestInput)
+  })
+
+  return (
+    <Card title="طلب إجازة جديد" icon={<CalendarPlus className="w-3.5 h-3.5" />} refId="§5.10">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Field label="نوع الإجازة" required>
+          <Select className={TOUCH_FLD} {...register('leave_type_id')}>
+            {balances.map((b) => (
+              <option key={b.leave_type_id} value={b.leave_type_id}>
+                {b.leave_type_id.slice(-8)} — متاح {b.available} يوم
+              </option>
+            ))}
+          </Select>
         </Field>
+        <ReadOnly
+          label="الرصيد المتاح لهذا النوع"
+          value={balance ? <Num value={balance.available} kind="hours" suffix=" يوم" tone={exceeds ? 'bad' : 'good'} /> : '—'}
+        />
+        <Field label="من تاريخ" required error={errors.from_date && 'تاريخ غير صالح'}>
+          <Input className={TOUCH_FLD} type="date" numeric {...register('from_date')} />
+        </Field>
+        <Field label="إلى تاريخ" required error={errors.to_date && 'يجب أن يكون بعد تاريخ البداية'}>
+          <Input className={TOUCH_FLD} type="date" numeric {...register('to_date')} />
+        </Field>
+      </div>
 
-        {type.requiresDoc && (
-          <Checkbox className="mt-2 min-h-[44px] !text-sm" checked={docConfirmed} onChange={(e) => setDocConfirmed(e.target.checked)} label={`أرفقت المستند المطلوب لـ«${type.name}»`} />
-        )}
-
-        <div className="mt-3">
-          {days <= 0 ? (
-            <Callout tone="red">تاريخ النهاية يجب أن يكون بعد تاريخ البداية.</Callout>
-          ) : exceeds ? (
-            <Callout tone="red" title="الرصيد لا يكفي">
-              الطلب <Num value={days} kind="int" /> يوم، والمتاح فقط <Num value={available} kind="hours" dp={1} /> يوم لهذا النوع.
-            </Callout>
-          ) : (
-            <Callout tone="blue" title="فحص الرصيد الحي">
-              سيُستهلك <Num value={days} kind="int" /> يوم، ويتبقى بعد الطلب <Num value={+(available - days).toFixed(1)} kind="hours" dp={1} /> يوم.
-            </Callout>
-          )}
-        </div>
-
-        {justSubmitted && (
-          <Callout tone="emerald" icon={<CheckCircle2 className="w-4 h-4" />} className="mt-2">
-            أُرسل طلبك ودخل طابور المراجعة — ستصلك حالة الاعتماد عبر الإشعارات.
+      <div className="mt-3">
+        {days <= 0 ? (
+          <Callout tone="red">تاريخ النهاية يجب أن يكون بعد تاريخ البداية أو يساويه.</Callout>
+        ) : exceeds ? (
+          <Callout tone="red" title="الرصيد لا يكفي">
+            الطلب <Num value={days} kind="int" /> يوم، والمتاح فقط <Num value={balance?.available ?? '0'} kind="hours" /> يوم لهذا النوع.
+          </Callout>
+        ) : (
+          <Callout tone="blue" title="فحص الرصيد الحي">
+            سيُستهلك <Num value={days} kind="int" /> يوم من رصيدك.
           </Callout>
         )}
+      </div>
 
-        <Button variant="primary" touch icon={<Send className="w-4 h-4" />} className="mt-3" disabled={!canSubmit} onClick={submit}>
-          إرسال الطلب
-        </Button>
-      </Card>
+      {submit.isError && <p className="text-[11px] text-red-600 mt-2">{submit.error.messageAr || submit.error.messageEn}</p>}
 
-      <Card title="طلباتي" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
-        <div className="space-y-1.5">
-          {requests.map((r) => {
-            const t = LEAVE_TYPES.find((x) => x.code === r.typeCode)!
-            const tone: Tone = r.status === 'معتمدة' ? 'emerald' : r.status === 'مرفوضة' ? 'red' : 'amber'
-            return (
-              <div key={r.id} className="flex items-center justify-between gap-2 border-b border-slate-100 py-1.5 text-xs">
-                <div className="min-w-0">
-                  <div className="font-bold text-slate-800">{t.name}</div>
-                  <div className="text-[10px] text-slate-500">
-                    <span className="num">{fmtDate(r.from)}</span> → <span className="num">{fmtDate(r.to)}</span> · <Num value={r.days} kind="int" /> يوم
-                  </div>
-                </div>
-                <Badge tone={tone}>{r.status}</Badge>
-              </div>
-            )
-          })}
-        </div>
-      </Card>
-    </>
+      <Button
+        variant="primary" touch icon={<Send className="w-4 h-4" />} className="mt-3"
+        disabled={submit.isPending || exceeds || days <= 0}
+        onClick={onSubmit}
+      >
+        إرسال الطلب
+      </Button>
+    </Card>
   )
 }
