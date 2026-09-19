@@ -228,15 +228,29 @@ describe('M12 (authored) — the employee portal, own data only (spec §2.10; PD
   })
 
   it('case 6 — the portal routes are reachable with workflow.employee.view/.request and nothing else (RED: unregistered)', async () => {
-    const { agent: narrow } = await app.asStaffWith(['workflow.employee.view'])
+    // Orchestrator correction (review, PD-472): the employee portal is a PERSON's view —
+    // an account with no person is refused on every /portal/me/* route, so the
+    // «reachable with the two codes and nothing else» claim binds its accounts to one.
+    const narrowPerson = await seedPersonFixture({ n: 9126 })
+    const narrowStaff = await app.asStaffWith(['workflow.employee.view'])
+    await ownerPool().query('UPDATE user_account SET person_id = $2 WHERE id = $1', [
+      narrowStaff.userAccountId,
+      narrowPerson.id,
+    ])
+    const narrow = narrowStaff.agent
     const narrowRes = await narrow.get('/api/portal/me')
     expect(narrowRes.status, narrowRes.text).toBe(200)
 
     const everyOtherCode = PERMISSIONS.filter(
       (code) => code !== 'workflow.employee.view' && code !== 'workflow.employee.request',
     )
-    const { agent: broad } = await app.asStaffWith(everyOtherCode)
-    const broadRes = await broad.get('/api/portal/me')
+    const broadPerson = await seedPersonFixture({ n: 9127 })
+    const broadStaff = await app.asStaffWith(everyOtherCode)
+    await ownerPool().query('UPDATE user_account SET person_id = $2 WHERE id = $1', [
+      broadStaff.userAccountId,
+      broadPerson.id,
+    ])
+    const broadRes = await broadStaff.agent.get('/api/portal/me')
     expect(broadRes.status, 'every staff code EXCEPT the two employee-portal ones — ' + broadRes.text).toBe(
       403,
     )

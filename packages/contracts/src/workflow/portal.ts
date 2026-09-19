@@ -63,7 +63,9 @@ export const clientSheetResponseSchema = z.strictObject({
   rows: z.array(clientSheetRowSchema),
   total_row_count: nonNegativeInt,
   flagged_count: nonNegativeInt,
-  station_id: id,
+  /** NULL when the department's chain has no client_rep station (client approval off):
+   *  the sheet is read-only — there is no station to act at (PD-472). */
+  station_id: id.nullable(),
   view_receipt_id: id.nullable(),
 })
 export type ClientSheetResponse = z.infer<typeof clientSheetResponseSchema>

@@ -1000,6 +1000,18 @@ export function createPgApprovalService(): ApprovalService {
       const pool = appPool()
       const station = await loadStationById(pool, stationId, actor.legalEntityId)
       if (!station) throw new Error(`approval_station ${stationId} does not exist`)
+      // PD-472: an external session reads a CLIENT station's queue and nothing else —
+      // `portals.client.view` opens the route, the station's kind decides the station
+      // (M5 §2: a rep on the HR station's queue is 403, realm first).
+      if (actor.realm === 'external' && station.station_kind !== 'client_rep') {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.PermissionDenied,
+          status: 403,
+          messageAr: 'ليست لديك صلاحية لهذا الإجراء',
+          messageEn: `an external session may read a client station's queue only — ${stationId} is ${station.station_kind}`,
+          details: { station_id: stationId, station_kind: station.station_kind },
+        })
+      }
 
       const values: unknown[] = [actor.legalEntityId, stationId]
       const filters = ['ar.legal_entity_id = $1']
