@@ -10,6 +10,7 @@ import { Drawer } from '../../ui/Modal'
 import { Checkbox } from '../../ui/Field'
 import { useSites, useDepartmentsOfSites } from '../../api/org'
 import { usePayrollPeriods, type PayrollPeriodRow } from '../../api/payroll'
+import { useApprovalStats } from '../../api/close'
 import type { AccountingPeriodStatus, QueueKind } from '@tajwal/contracts'
 import type { ScreenDef } from '../../nav/screens'
 
@@ -28,6 +29,14 @@ import type { ScreenDef } from '../../nav/screens'
  * FR-WFL-4); a `closed` month legitimately reads «مقفل» (DS-59). Every number renders
  * through `<Num>`/`<Code>` (DS-11/DS-51); the footer declares the envelope's
  * `total_row_count`, never `rows.length` (INV-9).
+ *
+ * P6-T15 adds phase-6's own per-department workflow counts (spec §5 «P-1»): a SINGLE
+ * unfiltered `GET /approvals/stats` read (`app/src/api/close.ts`'s re-exported
+ * `useApprovalStats`, landed on `./workflow.ts` by P6-T12 — never redefined here),
+ * indexed by `departments[].department_id` so every matrix row's `sla_breaches` /
+ * `blocking_queue_items` cell is one lookup rather than one call per row. CONVENTIONS
+ * §6: a department absent from the response, or the read failing outright, renders «—»
+ * — never `0`, which would claim "no breaches" about a department that was never read.
  */
 
 /** One `department × month` cell joined to its catalogue names for display. */
@@ -138,6 +147,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const departmentIndex = departments.byId
   const siteIndex = new Map(sites.map((s) => [s.id, s]))
 
+  // P6-T15 — one unfiltered read for the whole matrix (spec §5 P-1), indexed by
+  // department_id; a department absent here, or the read failing, renders «—» below.
+  const statsQuery = useApprovalStats()
+  const statsFailed = statsQuery.isError
+  const statsByDepartment = new Map(
+    (statsQuery.data?.departments ?? []).map((d) => [d.department_id, d] as const),
+  )
+
   const cells = periodsQuery.data?.rows ?? []
   const joined: MatrixRow[] = cells.map((cell) => {
     const department = departmentIndex.get(cell.department_id)
@@ -198,6 +215,33 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     render: (r) => <Badge tone={STATE_TONE[r.status]}>{STATE_LABEL[r.status]}</Badge>,
   }
 
+  // P6-T15 — spec §5 P-1: "the blocking-queue counts and SLA breaches per department",
+  // from `GET /approvals/stats` (phase 6's own department-level aggregate) — NEVER the
+  // matrix cell's own by-KIND `blocking[]` (phase 5, joined below in `blockingCol`).
+  const slaBreachesCol: Col<MatrixRow> = {
+    key: 'sla_breaches',
+    header: 'خروقات SLA',
+    align: 'center',
+    width: '100px',
+    render: (r) => {
+      const stat = statsByDepartment.get(r.department_id)
+      if (statsFailed || !stat) return <span className="text-slate-300">—</span>
+      return <Num value={stat.sla_breaches} kind="int" tone={stat.sla_breaches > 0 ? 'bad' : 'good'} />
+    },
+  }
+
+  const blockingQueueItemsCol: Col<MatrixRow> = {
+    key: 'blocking_queue_items',
+    header: 'عناصر حاجبة (طابور)',
+    align: 'center',
+    width: '110px',
+    render: (r) => {
+      const stat = statsByDepartment.get(r.department_id)
+      if (statsFailed || !stat) return <span className="text-slate-300">—</span>
+      return <Num value={stat.blocking_queue_items} kind="int" tone={stat.blocking_queue_items > 0 ? 'bad' : 'good'} />
+    },
+  }
+
   const blockingCol: Col<MatrixRow> = {
     key: 'blocking',
     header: 'الحجب — بالنوع والمالك',
@@ -237,7 +281,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       ),
   }
 
-  const cols = [nameCol, monthCol, statusCol, blockingCol, alertCol]
+  const cols = [nameCol, monthCol, statusCol, slaBreachesCol, blockingQueueItemsCol, blockingCol, alertCol]
 
   return (
     <Page
@@ -339,7 +383,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* Dual — collapses to a touch list at the breakpoint (never a separate screen, PRD §6.0). */}
       <div className="shrink-0 md:hidden space-y-2">
-        {rows.map((r) => (
+        {rows.map((r) => {
+          const stat = statsFailed ? undefined : statsByDepartment.get(r.department_id)
+          return (
           <button
             key={`${r.department_id}::${r.year_month}`}
             onClick={() => setSelected(r)}
@@ -354,6 +400,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 </div>
               </div>
               <Badge tone={STATE_TONE[r.status]}>{STATE_LABEL[r.status]}</Badge>
+            </div>
+            <div className="flex items-center gap-3 mt-1.5 text-[10px] text-slate-500">
+              <span className="flex items-center gap-1">
+                خروقات SLA: {stat ? <Num value={stat.sla_breaches} kind="int" /> : <span className="text-slate-300">—</span>}
+              </span>
+              <span className="flex items-center gap-1">
+                عناصر حاجبة: {stat ? <Num value={stat.blocking_queue_items} kind="int" /> : <span className="text-slate-300">—</span>}
+              </span>
             </div>
             <div className="flex items-center justify-between mt-2 text-[11px]">
               <span className="flex flex-wrap items-center gap-1.5">
@@ -372,7 +426,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               )}
             </div>
           </button>
-        ))}
+          )
+        })}
       </div>
 
       <Drawer
@@ -394,6 +449,29 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <div className="micro">اليوم المستهدف</div>
                 <div className="text-lg font-bold mt-0.5">
                   {selected.target_day === null ? <span className="text-slate-300">—</span> : <Num value={selected.target_day} kind="int" />}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div className="border border-slate-200 rounded p-2.5">
+                <div className="micro">خروقات SLA (GET /approvals/stats)</div>
+                <div className="text-lg font-bold mt-0.5">
+                  {statsFailed || !statsByDepartment.get(selected.department_id) ? (
+                    <span className="text-slate-300 text-sm">—</span>
+                  ) : (
+                    <Num value={statsByDepartment.get(selected.department_id)?.sla_breaches ?? 0} kind="int" tone="bad" />
+                  )}
+                </div>
+              </div>
+              <div className="border border-slate-200 rounded p-2.5">
+                <div className="micro">عناصر حاجبة (GET /approvals/stats)</div>
+                <div className="text-lg font-bold mt-0.5">
+                  {statsFailed || !statsByDepartment.get(selected.department_id) ? (
+                    <span className="text-slate-300 text-sm">—</span>
+                  ) : (
+                    <Num value={statsByDepartment.get(selected.department_id)?.blocking_queue_items ?? 0} kind="int" tone="bad" />
+                  )}
                 </div>
               </div>
             </div>

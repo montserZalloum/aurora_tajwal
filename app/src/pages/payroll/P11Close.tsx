@@ -28,6 +28,8 @@ import {
   type PayrollBlockingItems,
 } from '../../api/periods'
 import { usePayrollRuns } from '../../api/payroll'
+import { useRoles } from '../../api/users'
+import { useClosePolicies, useCloseBlockers, useOverrideBlocker, useSessionMe } from '../../api/close'
 
 /**
  * P-11 «إقفال الفترة» — wired to the phase-5 `/payroll/periods` surface (spec §4,
@@ -43,6 +45,22 @@ import { usePayrollRuns } from '../../api/payroll'
  * (`audit.controller.ts`). Money and hours are never computed here (INV-5); every
  * list declares the served `total_row_count` (PD-94); a 404 is «does not exist»
  * (PD-191); a closed period shows «مقفل» with disabled fields, never an error (DS-59).
+ *
+ * P6-T15 adds phase-6's own pieces on top (spec §5 «P-1 / P-11»): propose/approve are
+ * enabled by the SESSION's own role (`GET /auth/me` + `GET /roles`) against the
+ * governing `close_policy`'s `proposer_role_id`/`approver_role_id`
+ * (`app/src/api/close.ts`'s `useClosePolicies`) — a role match we cannot prove (no
+ * policy for the department, or the policy/role/session reads have not settled yet)
+ * never disables either button, so a department with no configured policy keeps the
+ * matrix's own permission-only split (PD-471) and this screen degrades to its
+ * pre-phase-6 behaviour rather than locking up. The «اليوم المستهدف» KPI reads the
+ * POLICY's `target_day_of_month`, never the periods-matrix row's own `target_day`
+ * (falls back to the matrix cell only while no policy is being served). A dedicated
+ * `GET …/close-blockers` read (PD-458 — the SAME shape `propose-close`'s own 409
+ * carries) lists the blocking items by kind/owner without needing a 409 first, each
+ * with an «تجاوز» control that posts `POST …/override-blocker
+ * {queue_item_id, reason_code_id, note}` — DS-59 disabled (+ «مقفل») without
+ * `payroll.period.override_blocker` in the session's permissions (PD-460).
  */
 
 const STATE_LABEL_AR: Record<AccountingPeriodStatus, string> = {
@@ -84,18 +102,57 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [reopenOpen, setReopenOpen] = useState(false)
   const [reopenReasonCode, setReopenReasonCode] = useState('')
   const [reopenNote, setReopenNote] = useState('')
+  const [overrideTarget, setOverrideTarget] = useState<{ queue_item_id: string; kind: string } | null>(null)
+  const [overrideReasonCode, setOverrideReasonCode] = useState('')
+  const [overrideNote, setOverrideNote] = useState('')
 
   const periodsQuery = usePayrollPeriods(PICKER_WINDOW)
   const periods = periodsQuery.data?.rows ?? []
   const selectedRow = periods.find((row) => periodKey(row) === selected) ?? periods[0] ?? null
   const periodId = selectedRow ? periodIdOf(selectedRow) : null
   const periodRef = selectedRow?.year_month ?? null
+  const departmentId = selectedRow?.department_id
 
   const runsQuery = usePayrollRuns({ period: periodRef ?? undefined }, { enabled: !!periodRef })
   const auditQuery = useAccountingPeriodAudit(periodId)
   // P5-FIX-17: the reopen reason is the payroll domain's RC-P02 «إعادة فتح شهر مقفل» (no
-  // `period` domain is seeded, so the list was empty and the reopen unreachable).
+  // `period` domain is seeded, so the list was empty and the reopen unreachable). PD-190:
+  // spec §3 says a close override's reason is `reason_code(domain = close)`, but no
+  // `close` domain is seeded anywhere — `close/periods.service.ts:329,336,341` and
+  // `db/seed/p5/reason-codes.ts:53` both resolve the override's own default (RC-P07)
+  // under `domain = 'payroll'`. The override modal below reuses THIS read rather than
+  // opening a second one for a domain nothing serves.
   const reasonCodesQuery = useReasonCodes('payroll')
+
+  // P6-T15 — the session's own role vs. the governing close_policy (spec §1.3, PD-455,
+  // PD-471). `GET /roles` resolves the session's role CODES (`MeResponse.roles`, PD-29)
+  // to the policy's role IDS — the same catalogue A-18 already reads.
+  const meQuery = useSessionMe()
+  const rolesQuery = useRoles()
+  const policiesQuery = useClosePolicies(departmentId, { enabled: !!departmentId })
+  const blockersQuery = useCloseBlockers(periodId)
+  const overrideBlocker = useOverrideBlocker(periodId)
+
+  const me = meQuery.data
+  const roleIdByCode = new Map((rolesQuery.data?.rows ?? []).map((role) => [role.code, role.id] as const))
+  const myRoleIds = new Set(
+    (me?.roles ?? []).map((code) => roleIdByCode.get(code)).filter((id): id is string => !!id),
+  )
+  const policies = policiesQuery.data ?? []
+  const policy =
+    policies.find((p) => p.department_id === departmentId) ?? policies.find((p) => p.department_id === null) ?? null
+  // A role match we cannot yet PROVE (session/roles/policy still loading or errored, or
+  // no policy configured for the department) never disables either button — PD-471's
+  // "a department with no configured close_policy row keeps the matrix's own split", and
+  // the same fail-open reading for a read that has not settled (§5.5.9: an alert, never
+  // a lock, extends to "we don't know yet" too).
+  const roleKnown = meQuery.isSuccess && rolesQuery.isSuccess && policiesQuery.isSuccess && policy !== null
+  const proposeDisabledByRole = roleKnown && policy !== null && !myRoleIds.has(policy.proposer_role_id)
+  const approveDisabledByRole = roleKnown && policy !== null && !myRoleIds.has(policy.approver_role_id)
+  const canOverride = (me?.permissions ?? []).includes('payroll.period.override_blocker')
+
+  const targetDay = policy?.target_day_of_month ?? selectedRow?.target_day ?? null
+  const closeBlockerItems = blockersQuery.data?.items ?? []
 
   const propose = useProposeClosePeriod()
   const approve = useApproveClosePeriod()
@@ -118,6 +175,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function submitApprove() {
     if (!periodId) return
     approve.mutate({ id: periodId, body: { reason_code_id: null, note: null } })
+  }
+
+  function submitOverride() {
+    if (!periodId || !overrideTarget) return
+    overrideBlocker.mutate(
+      {
+        queue_item_id: overrideTarget.queue_item_id,
+        reason_code_id: overrideReasonCode || null,
+        note: overrideNote.trim() === '' ? null : overrideNote.trim(),
+      },
+      { onSuccess: () => { setOverrideTarget(null); setOverrideReasonCode(''); setOverrideNote('') } },
+    )
   }
 
   function submitReopen() {
@@ -210,6 +279,36 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
       </Modal>
 
+      <Modal
+        open={!!overrideTarget}
+        onClose={() => setOverrideTarget(null)}
+        title={overrideTarget ? `تجاوز بند حاجب — ${overrideTarget.kind}` : 'تجاوز بند حاجب'}
+        icon={<LockOpen className="w-4 h-4" />}
+        refId="PD-460 · §2.6"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setOverrideTarget(null)}>إلغاء</Button>
+            <Button variant="danger" disabled={overrideBlocker.isPending} onClick={submitOverride}>تأكيد التجاوز</Button>
+          </>
+        }
+      >
+        <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تجاوز بند حاجب للإقفال">
+          يُسجَّل التجاوز على الفترة ويُستبعَد هذا البند من قائمة الحجب — يشترط سبباً أو ملاحظة (BR-16، PD-460).
+        </Callout>
+        <Field label="سبب التجاوز" hint="من قاموس أسباب الرواتب — يشترط سبباً أو ملاحظة.">
+          <Select aria-label="سبب التجاوز" value={overrideReasonCode} onChange={(e) => setOverrideReasonCode(e.target.value)}>
+            <option value="">— بلا سبب —</option>
+            {reasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
+          </Select>
+        </Field>
+        <Field label="ملاحظة" hint="إلزامية إن لم يُختر سبب.">
+          <Textarea aria-label="ملاحظة التجاوز" value={overrideNote} onChange={(e) => setOverrideNote(e.target.value)} placeholder="وضّح سبب التجاوز" />
+        </Field>
+        {overrideBlocker.error && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر التجاوز">{overrideBlocker.error.messageAr}</Callout>
+        )}
+      </Modal>
+
       {!selectedRow && (
         <Card className="shrink-0" refId="§5.5.9">
           <EmptyState icon={<Lock className="w-5 h-5" />} title="لا فترات قسم × شهر في النطاق" hint="تُقرأ المصفوفة من GET /payroll/periods." />
@@ -238,7 +337,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
             <KpiCard label="حالة القسم" value={STATE_LABEL_AR[status]} tone={status === 'closed' ? 'slate' : status === 'proposed' ? 'amber' : status === 'reopened' ? 'purple' : 'red'} icon={<Lock className="w-4 h-4" />} />
             <KpiCard label="بنود حاجبة معلَنة" value={<Num value={matrixBlocking.reduce((sum, item) => sum + item.count, 0)} kind="int" />} tone={matrixBlocking.length ? 'amber' : 'emerald'} icon={<ListChecks className="w-4 h-4" />} context={<RowCount n={matrixBlocking.length} label="نوع حاجب" />} />
-            <KpiCard label="اليوم المستهدف" value={selectedRow.target_day === null ? <span className="text-slate-400 text-sm">غير محدَّد</span> : <Num value={selectedRow.target_day} kind="int" />} tone="blue" icon={<Archive className="w-4 h-4" />} />
+            <KpiCard label="اليوم المستهدف" value={targetDay === null ? <span className="text-slate-400 text-sm">غير محدَّد</span> : <Num value={targetDay} kind="int" />} tone="blue" icon={<Archive className="w-4 h-4" />} context="تنبيه لا قفل — close_policy (§5.5.9)" />
             <KpiCard label="التأخير عن اليوم المستهدف" value={<Num value={selectedRow.days_late} kind="int" />} tone={selectedRow.days_late > 0 ? 'red' : 'emerald'} icon={<AlertTriangle className="w-4 h-4" />} context={selectedRow.alert ? 'تنبيه مُعلَن (§5.5.9)' : 'لا تنبيه'} />
           </div>
 
@@ -300,9 +399,47 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             )}
           </Card>
 
+          <Card
+            className="shrink-0"
+            title="عناصر الطابور الحاجبة — من القراءة المخصّصة (بلا حاجة إلى 409)"
+            icon={<ListChecks className="w-3.5 h-3.5" />}
+            refId="PD-458 · PD-460"
+            bodyClass="p-0"
+            footer={<RowCount n={closeBlockerItems.length} label="بند حاجب من GET /close-blockers" />}
+          >
+            {closeBlockerItems.length === 0 ? (
+              <div className="p-4 flex items-center gap-2 text-[11px] text-emerald-700">
+                <CheckCircle2 className="w-4 h-4" /> لا عناصر حاجبة من قراءة GET …/close-blockers.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {closeBlockerItems.map((item) => (
+                  <div key={item.queue_item_id} className="p-2.5 flex items-center justify-between gap-2 text-[11px]">
+                    <span className="flex items-center gap-2">
+                      <Code className="font-bold text-slate-800">{item.kind}</Code>
+                      <span className="text-slate-500">— المالك: {item.owner_role}</span>
+                      <Code className="text-[10px] text-slate-400">{item.queue_item_id}</Code>
+                    </span>
+                    <span className="flex items-center gap-2">
+                      {!canOverride && <Badge tone="slate" dot><Lock className="w-2.5 h-2.5" />مقفل</Badge>}
+                      <Button
+                        variant="secondary"
+                        icon={<LockOpen className="w-3 h-3" />}
+                        disabled={!canOverride}
+                        onClick={() => setOverrideTarget({ queue_item_id: item.queue_item_id, kind: item.kind })}
+                      >
+                        تجاوز
+                      </Button>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
-            <Button variant="primary" icon={<Send className="w-3.5 h-3.5" />} disabled={!periodId || status === 'closed' || propose.isPending} onClick={submitPropose}>اقتراح الإقفال</Button>
-            <Button variant="success" icon={<CheckCircle2 className="w-3.5 h-3.5" />} disabled={!periodId || status === 'closed' || approve.isPending} onClick={submitApprove}>اعتماد الإقفال</Button>
+            <Button variant="primary" icon={<Send className="w-3.5 h-3.5" />} disabled={!periodId || status === 'closed' || propose.isPending || proposeDisabledByRole} onClick={submitPropose}>اقتراح الإقفال</Button>
+            <Button variant="success" icon={<CheckCircle2 className="w-3.5 h-3.5" />} disabled={!periodId || status === 'closed' || approve.isPending || approveDisabledByRole} onClick={submitApprove}>اعتماد الإقفال</Button>
             <Button variant="danger" icon={<LockOpen className="w-3.5 h-3.5" />} disabled={!periodId} onClick={() => setReopenOpen(true)}>إعادة الفتح</Button>
           </div>
 
