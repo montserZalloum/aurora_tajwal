@@ -9,7 +9,6 @@ import {
 import type {
   ApproveClosePeriodInput,
   ClosePeriodResponse,
-  ClosePolicyRow,
   PayrollPeriodsQuery,
   PayrollPeriodsResponse,
   ProposeClosePeriodInput,
@@ -18,149 +17,43 @@ import type {
 import { createOverrideService } from '../../../kernel/audit/index.js'
 import { effectiveIdentities } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
-import type { Tx } from '../../../platform/db/tx.js'
 import { withTransaction } from '../../../platform/db/tx.js'
 import { today } from '../../../platform/time.js'
 import { createPayrollRunService } from '../run/service.js'
 import type { AccountingPeriodService, PeriodMatrixQuery } from '../index.js'
 import { createPeriodMatrixQuery } from './matrix.query.js'
 import {
-  actorHoldsRoleInDepartment,
   collectBlockers,
-  departmentLocation,
   latestPaymentRun,
   loadPeriodScoped,
   lockPeriodScoped,
-  roleCodeById,
   scopeFromWrite,
   writePeriodAudit,
   type ActorCtx,
-  type PeriodRow,
+  type BlockingItem,
 } from './support.js'
-import {
-  createChainService,
-  createClosePolicyService,
-  createNotificationRouter,
-} from '../../../surfaces/workflow/index.js'
-import { isShippedDefaultClosePolicy } from '../../../surfaces/workflow/close-policy.service.js'
+import { closeHooks, type CloseHookEvent } from './close-hooks.js'
 
 /**
- * P6-T11 — the actor must hold the department's resolved `close_policy` role (the
- * proposer's for `proposeClose`, the approver's for `approveClose`) within the
- * department — else 403 `PermissionDenied` naming it (`details.required_role`,
- * `details.close_policy_id`; M8 case 2's own pin, spec §2.7, PD-455). Runs AFTER the
- * route's own coarse `payroll.period.propose_close`/`.approve_close` permission (a
- * role that never holds the coarse permission never reaches this check at all) and
- * BEFORE anything the action itself would otherwise do.
+ * P6-T11b — the department's `close_policy` role check, the `approval_action
+ * (subject_kind = 'accounting_period')` row, and the `close_state_change`
+ * notification (P6-T11's own additions, spec §2.7, PD-455) moved OUT of this module
+ * and into `surfaces/workflow/subscriptions/close.ts`, which registers on
+ * `closeHooks` (`close-hooks.ts`) at `WorkflowModule.onModuleInit` — CONVENTIONS §1:
+ * the arrow is `WFL → PAY`, never the reverse, and this file used to import
+ * `createChainService`/`createClosePolicyService`/`createNotificationRouter`/
+ * `isShippedDefaultClosePolicy` from `surfaces/workflow` directly, the violation
+ * this task removes. `runCloseHooks({phase, period, actor, tx, reasonCodeId})`
+ * below is the only trace of that behaviour left in `money/payroll`: a `before_*`
+ * subscriber may throw (the policy refusal, propagated before anything is written);
+ * an `after_*` subscriber runs inside the same transaction, right after the
+ * period's own `UPDATE`.
  *
- * A department with NO configured `close_policy` row (department- or entity-level —
- * `isShippedDefaultClosePolicy`) is skipped: the shipped default names exactly the
- * roles the matrix already restricts `propose_close`/`approve_close` to, so there is
- * nothing this check would catch that the guard has not already decided, and a test
- * actor holding the coarse permission through a broader grant than any one of the
- * matrix's named roles (`gates/p5/close-two-actors.spec.ts`'s `asStaff()`, landed
- * BEFORE this task and kept green) is not a hole this narrows — only a department
- * that has CONFIGURED a policy narrows who may act beyond what the matrix decided.
+ * A DomainError thrown by a `before_*` subscriber (the policy refusal) propagates
+ * unwrapped — `platform/hooks.ts` lets a domain answer through and wraps only defects.
  */
-async function requireClosePolicyRole(
-  tx: Tx,
-  actorCtx: ActorCtx,
-  period: PeriodRow,
-  roleKey: 'proposer_role_id' | 'approver_role_id',
-): Promise<ClosePolicyRow> {
-  const policy = await createClosePolicyService().resolveFor(period.department_id, today())
-  if (isShippedDefaultClosePolicy(policy)) return policy
-  const roleId = policy[roleKey]
-  const holds = await actorHoldsRoleInDepartment(tx, actorCtx.actorId, roleId, period.department_id, today())
-  if (!holds) {
-    const code = await roleCodeById(tx, roleId)
-    throw new DomainError({
-      code: DOMAIN_ERROR_CODES.PermissionDenied,
-      status: 403,
-      messageAr: 'ليست لديك الصلاحية وفق سياسة إقفال هذا القسم',
-      messageEn: `close_policy for department ${period.department_id} requires role ${code ?? roleId}`,
-      details: { required_role: code ?? roleId, close_policy_id: policy.id },
-    })
-  }
-  return policy
-}
-
-/**
- * `approval_action(subject_kind = 'accounting_period')` (spec §2.3, §2.7) — one row
- * per propose/approve/reopen, no station (a payroll object has no station; M8 case
- * 1's own pin). `subject_ref` is plain TEXT on this table (0601), the period id.
- */
-async function writeCloseAction(
-  tx: Tx,
-  period: PeriodRow,
-  actorCtx: ActorCtx,
-  decision: 'propose' | 'approve' | 'reopen',
-): Promise<void> {
-  await tx.query(
-    `INSERT INTO approval_action (id, subject_kind, subject_ref, station_id, actor_id, decision, at)
-     VALUES ($1, 'accounting_period', $2, NULL, $3, $4, now())`,
-    [ulid(), period.id, actorCtx.actorId, decision],
-  )
-}
-
-/**
- * `close_state_change` to "the department's stations" (spec §2.7): the holders, within
- * scope, of the roles on the department's `approval_chain` (`createChainService()
- * .resolve()`, PD-450's bridge to phase 6); a department with no chain covering it
- * (`ChainNotResolved`) falls back to the close policy's own two roles. Nothing wider —
- * a person is told about a close because a station or the policy names their role.
- */
-async function notifyCloseStateChange(
-  tx: Tx,
-  period: PeriodRow,
-  bodyAr: string,
-  action: 'propose' | 'approve' | 'reopen',
-): Promise<void> {
-  const router = createNotificationRouter()
-  const runId = ulid()
-  const titleAr = 'تحديث حالة إقفال الفترة'
-  const location = await departmentLocation(tx, period.department_id)
-  let stationRoleIds: string[] = []
-  if (location) {
-    try {
-      const resolved = await createChainService().resolve(
-        {
-          legalEntityId: period.legal_entity_id,
-          departmentId: period.department_id,
-          siteId: location.siteId,
-          clientId: location.clientId,
-          entryDate: `${period.year_month}-01`,
-        },
-        tx,
-      )
-      stationRoleIds = [...new Set(resolved.stations.map((station) => station.role_id))]
-    } catch (error) {
-      if (!(error instanceof DomainError && error.code === DOMAIN_ERROR_CODES.ChainNotResolved)) throw error
-    }
-  }
-  if (stationRoleIds.length === 0) {
-    const policy = await createClosePolicyService().resolveFor(period.department_id, today())
-    stationRoleIds = [policy.proposer_role_id, policy.approver_role_id]
-  }
-
-  for (const roleId of stationRoleIds) {
-    const code = await roleCodeById(tx, roleId)
-    if (!code) continue
-    await router.notify(
-      {
-        kind: 'close_state_change',
-        severity: 'info',
-        entity: { type: 'accounting_period', id: period.id },
-        recipients: { roleCode: code, scope: { kind: 'department', ref: period.department_id } },
-        titleAr,
-        bodyAr,
-        link: null,
-        dedupeKey: `close_state_change:${period.id}:${action}:${runId}:role:${roleId}`,
-      },
-      tx,
-    )
-  }
-
+async function runCloseHooks(event: CloseHookEvent): Promise<void> {
+  await closeHooks.run(event)
 }
 
 /**
@@ -200,9 +93,17 @@ export function createAccountingPeriodService(
             status: period.status,
           })
         }
-        // P6-T11 (spec §2.7, PD-455): the actor must hold the department's close_policy
-        // proposer role, on top of the route's own coarse `payroll.period.propose_close`.
-        await requireClosePolicyRole(tx, actorCtx, period, 'proposer_role_id')
+        // P6-T11b: the department's close_policy proposer-role check now lives in
+        // `surfaces/workflow/subscriptions/close.ts`, registered on this `before_propose`
+        // hook — on top of the route's own coarse `payroll.period.propose_close`. A
+        // subscriber that throws propagates here before anything is written.
+        await runCloseHooks({
+          phase: 'before_propose',
+          period,
+          actor: actorCtx,
+          tx,
+          reasonCodeId: input.reason_code_id ?? null,
+        })
         const blockers = await collectBlockers(tx, period)
         if (blockers.length > 0) {
           throw new BlockingItems({ items: blockers })
@@ -221,15 +122,16 @@ export function createAccountingPeriodService(
           after: { status: 'proposed', proposed_by: actorCtx.actorId },
           reasonCodeId: input.reason_code_id ?? null,
         })
-        // P6-T11 (spec §2.3, §2.7): the accounting_period's own approval_action row and
-        // the close_state_change notification, on top of phase 5's own audit_event.
-        await writeCloseAction(tx, period, actorCtx, 'propose')
-        await notifyCloseStateChange(
-          tx,
+        // P6-T11b: the accounting_period's own approval_action row and the
+        // close_state_change notification (on top of phase 5's own audit_event) are
+        // `after_propose` subscribers — `surfaces/workflow/subscriptions/close.ts`.
+        await runCloseHooks({
+          phase: 'after_propose',
           period,
-          `اقترح ${actorCtx.actorId} إقفال فترة ${period.year_month}`,
-          'propose',
-        )
+          actor: actorCtx,
+          tx,
+          reasonCodeId: input.reason_code_id ?? null,
+        })
         return { period_id: period.id, status: 'proposed' }
       })
     },
@@ -252,9 +154,16 @@ export function createAccountingPeriodService(
             details: { period_id: period.id, status: period.status },
           })
         }
-        // P6-T11 (spec §2.7, PD-455): the actor must hold the department's close_policy
-        // approver role, on top of the route's own coarse `payroll.period.approve_close`.
-        await requireClosePolicyRole(tx, actorCtx, period, 'approver_role_id')
+        // P6-T11b: the department's close_policy approver-role check now lives in
+        // `surfaces/workflow/subscriptions/close.ts`, registered on this `before_approve`
+        // hook — on top of the route's own coarse `payroll.period.approve_close`.
+        await runCloseHooks({
+          phase: 'before_approve',
+          period,
+          actor: actorCtx,
+          tx,
+          reasonCodeId: _input.reason_code_id ?? null,
+        })
         // §7.3: the proposer is never the approver, and segregation SURVIVES delegation
         // (spec §2.8, INV-14-portal): a delegate acting for the proposer — or whom the
         // proposer delegated FOR — cannot approve either, even when the delegate also
@@ -298,15 +207,16 @@ export function createAccountingPeriodService(
           after: { status: 'closed', snapshot_run_id: run.id },
           reasonCodeId: _input.reason_code_id ?? null,
         })
-        // P6-T11 (spec §2.3, §2.7): the accounting_period's own approval_action row and
-        // the close_state_change notification, on top of phase 5's own audit_event.
-        await writeCloseAction(tx, period, actorCtx, 'approve')
-        await notifyCloseStateChange(
-          tx,
+        // P6-T11b: the accounting_period's own approval_action row and the
+        // close_state_change notification (on top of phase 5's own audit_event) are
+        // `after_approve` subscribers — `surfaces/workflow/subscriptions/close.ts`.
+        await runCloseHooks({
+          phase: 'after_approve',
           period,
-          `اعتمد ${actorCtx.actorId} إقفال فترة ${period.year_month} وتم تجميدها`,
-          'approve',
-        )
+          actor: actorCtx,
+          tx,
+          reasonCodeId: _input.reason_code_id ?? null,
+        })
         return { period_id: period.id, status: 'closed' }
       })
     },
@@ -373,15 +283,18 @@ export function createAccountingPeriodService(
           },
           reasonCodeId: input.reason_code_id,
         })
-        // P6-T11 (spec §2.3, §2.7): the accounting_period's own approval_action row and
-        // the close_state_change notification, on top of phase 5's own audit_event.
-        await writeCloseAction(tx, period, actorCtx, 'reopen')
-        await notifyCloseStateChange(
-          tx,
+        // P6-T11b: the accounting_period's own approval_action row and the
+        // close_state_change notification (on top of phase 5's own audit_event) are an
+        // `after_reopen` subscriber — `surfaces/workflow/subscriptions/close.ts`. No
+        // `before_reopen` phase exists: reopen carries no close_policy role check (P6-T11
+        // never added one here either — only propose/approve resolve the policy's roles).
+        await runCloseHooks({
+          phase: 'after_reopen',
           period,
-          `أعاد ${actorCtx.actorId} فتح فترة ${period.year_month} بعد إقفالها`,
-          'reopen',
-        )
+          actor: actorCtx,
+          tx,
+          reasonCodeId: input.reason_code_id,
+        })
         return { period_id: period.id, status: 'reopened' }
       })
     },
@@ -500,4 +413,28 @@ export async function overrideBlocker(
   await overrideService.apply(overrideId, ctx.actorId)
 
   return { period_id: period.id, queue_item_id: input.queue_item_id, override_id: overrideId }
+}
+
+/* ─────────────────────────────────────────── P6-T11b · the close-blockers route */
+
+export type CloseBlockersListResponse = { items: BlockingItem[] }
+
+/**
+ * `GET /payroll/periods/{id}/close-blockers` (P6-T11b, spec §2.6, §4; PD-458). The SAME
+ * `collectBlockers` the propose-close 409 (`BlockingItems`, above) and `surfaces/
+ * workflow/escalation.job.ts`'s own `closeBlockers(periodId, tx)` both call — this route
+ * calls it DIRECTLY, never through `createEscalationJob()` (CONVENTIONS §1: the arrow is
+ * `WFL → PAY`; `escalation.job.ts` reaches INTO `money/payroll` for this exact function,
+ * never the other way around — a payroll route depending on `surfaces/workflow` to serve
+ * its own period's blockers would be the violation this task removes, repeated).
+ *
+ * Tenancy: `loadPeriodScoped` makes a foreign-entity period the same does-not-exist a
+ * missing one is (404, never 403 — PD-191); the controller's `notFound()` wrapper turns
+ * the "does not exist" Error into the envelope, the same as every sibling route.
+ */
+export async function closeBlockers(periodId: string, ctx: ActorCtx): Promise<CloseBlockersListResponse> {
+  const scope = scopeFromWrite(ctx)
+  const period = await loadPeriodScoped(scope, periodId)
+  const items = await withTransaction((tx) => collectBlockers(tx, period))
+  return { items }
 }

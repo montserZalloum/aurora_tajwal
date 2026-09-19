@@ -272,76 +272,13 @@ export async function latestPaymentRun(
   return rows[0] ?? null
 }
 
-/* ──────────────────────── P6-T11 · close-policy role checks and notifications */
-
 /**
- * `department` → its `site_id`/`client_id`/`legal_entity_id`, the ancestor chain
- * `data_scope` coverage and `ChainService.resolve()`'s `subject` both need. `null`
- * when the department itself does not exist (never a caller's fault to fold into a
- * blank ancestor chain).
+ * P6-T11b — `departmentLocation`/`actorHoldsRoleInDepartment`/`roleCodeById` (P6-T11's
+ * close-policy role-check helpers) MOVED to `surfaces/workflow/subscriptions/close.ts`:
+ * only that file's `before_propose`/`before_approve` hook subscriber ever called them
+ * (CONVENTIONS §1 — the arrow is `WFL → PAY`; `money/payroll` keeps only what
+ * `collectBlockers` itself uses, below and above).
  */
-export async function departmentLocation(
-  tx: Tx,
-  departmentId: string,
-): Promise<{ siteId: string; clientId: string; legalEntityId: string } | null> {
-  const { rows } = await tx.query<{ site_id: string; client_id: string; legal_entity_id: string }>(
-    `SELECT d.site_id, s.client_id, s.legal_entity_id
-       FROM department d JOIN site s ON s.id = d.site_id
-      WHERE d.id = $1`,
-    [departmentId],
-  )
-  const row = rows[0]
-  return row ? { siteId: row.site_id, clientId: row.client_id, legalEntityId: row.legal_entity_id } : null
-}
-
-/**
- * Whether `actorId` holds `roleId` (a `close_policy.proposer_role_id`/`approver_role_id`
- * value) with a LIVE `data_scope` covering `departmentId` — the same ancestor walk
- * `NotificationRouter`'s `coveringScopesFor` uses (department ⊆ site ⊆ client ⊆
- * legal_entity), duplicated here rather than imported: `money/payroll` does not reach
- * into `surfaces/workflow/notifications` for a single EXISTS check (CONVENTIONS §1 —
- * this module IS reached FROM that one for the chain/notification calls the brief
- * names, not the other way for this one).
- */
-export async function actorHoldsRoleInDepartment(
-  tx: Tx,
-  actorId: string,
-  roleId: string,
-  departmentId: string,
-  asOfDate: string,
-): Promise<boolean> {
-  const { rows } = await tx.query<{ ok: boolean }>(
-    `SELECT EXISTS (
-       SELECT 1
-         FROM department d
-         JOIN site s ON s.id = d.site_id
-         JOIN user_role ur
-           ON ur.user_account_id = $1 AND ur.role_id = $2
-          AND ur.withdrawn_at IS NULL
-          AND ur.valid_from <= $4::date AND (ur.valid_to IS NULL OR $4::date < ur.valid_to)
-         JOIN data_scope ds
-           ON ds.user_account_id = $1
-          AND ds.withdrawn_at IS NULL
-          AND ds.valid_from <= $4::date AND (ds.valid_to IS NULL OR $4::date < ds.valid_to)
-          AND (
-            (ds.scope_kind = 'department' AND ds.scope_ref = d.id)
-            OR (ds.scope_kind = 'site' AND ds.scope_ref = d.site_id)
-            OR (ds.scope_kind = 'client' AND ds.scope_ref = s.client_id)
-            OR (ds.scope_kind = 'legal_entity' AND ds.scope_ref = s.legal_entity_id)
-          )
-        WHERE d.id = $3
-     ) AS ok`,
-    [actorId, roleId, departmentId, asOfDate],
-  )
-  return rows[0]?.ok ?? false
-}
-
-
-/** `role.id` → `role.code`, the shape `NotificationRouter`'s role-within-scope branch needs. */
-export async function roleCodeById(tx: Tx, roleId: string): Promise<string | null> {
-  const { rows } = await tx.query<{ code: string }>('SELECT code FROM role WHERE id = $1', [roleId])
-  return rows[0]?.code ?? null
-}
 
 export async function writePeriodAudit(args: {
   ctx: ActorCtx

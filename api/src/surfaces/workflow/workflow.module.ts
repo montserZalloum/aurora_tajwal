@@ -4,6 +4,7 @@ import { ClosePolicyController } from './close-policy.controller.js'
 import { EscalationController } from './escalation.controller.js'
 import { NotificationsController } from './notifications/notifications.controller.js'
 import { registerNotificationSubscriptions } from './notifications/subscriptions.js'
+import { registerCloseSubscriptions } from './subscriptions/close.js'
 import { registerEditReopenSubscriptions } from './subscriptions/edits.js'
 
 /**
@@ -43,6 +44,12 @@ import { registerEditReopenSubscriptions } from './subscriptions/edits.js'
  * reopen-on-edit subscriptions on `operations/attendance`'s `attendanceRecordWriteHooks`
  * and `operations/rostering`'s `flipHooks` (`subscriptions/edits.ts`) — same name-keyed
  * replace-on-reconstruct reasoning.
+ *
+ * P6-T11b (CONVENTIONS §1 — the arrow is `WFL → PAY`, never the reverse): `onModuleInit`
+ * ADDITIVELY also registers the close-policy role check / `approval_action` / `close_
+ * state_change` subscriber on `money/payroll`'s `closeHooks` (`subscriptions/close.ts`),
+ * replacing what `periods.service.ts` used to import from this module directly. Same
+ * name-keyed replace-on-reconstruct reasoning.
  */
 @Module({
   controllers: [ApprovalController, NotificationsController, EscalationController, ClosePolicyController],
@@ -51,5 +58,6 @@ export class WorkflowModule implements OnModuleInit {
   onModuleInit(): void {
     registerNotificationSubscriptions()
     registerEditReopenSubscriptions()
+    registerCloseSubscriptions()
   }
 }

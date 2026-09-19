@@ -1,3 +1,4 @@
+import { DomainError } from '@tajwal/contracts'
 /**
  * A tiny process-level hook registry — the shared shape behind P4-FIX-12a's attendance
  * classification trigger, and generic on purpose because two later repairs (rule activation,
@@ -58,9 +59,15 @@ export function createHookRegistry<TEvent, TResult = unknown>(
         try {
           results.push(await hook(event))
         } catch (error) {
-          // The registry is named — a write that 500s because a later consumer's hook threw
-          // must say WHICH registry failed. The cause travels with it, and the throw still
-          // rolls the caller's transaction back: a genuine defect is never swallowed.
+          // A DomainError is a consumer's ANSWER, not its failure — a `before_*` hook is a
+          // policy point (P6-T11b: the close policy refusing a proposer, 403) and its
+          // refusal reaches the client as itself, in the envelope, and rolls the caller's
+          // transaction back like any other throw.
+          if (error instanceof DomainError) throw error
+          // Anything else is a defect. The registry is named — a write that 500s because a
+          // later consumer's hook threw must say WHICH registry failed. The cause travels
+          // with it, and the throw still rolls the caller's transaction back: a genuine
+          // defect is never swallowed.
           throw new Error(`${name}: a registered hook failed`, { cause: error })
         }
       }

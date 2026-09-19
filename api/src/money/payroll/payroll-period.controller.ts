@@ -20,6 +20,7 @@ import {
   updatePayrollSettingsSchema,
   type ApproveClosePeriodInput,
   type ClosePeriodResponse,
+  type CloseBlockersResponse,
   type PayrollPeriodsQuery,
   type PayrollPeriodsResponse,
   type PayrollSettings,
@@ -37,6 +38,7 @@ import {
   createPayrollSettingsService,
 } from './index.js'
 import {
+  closeBlockers as closeBlockersService,
   overrideBlocker as overrideBlockerService,
   type OverrideBlockerInput,
   type OverrideBlockerResponse,
@@ -131,6 +133,21 @@ export class PayrollPeriodController {
     return notFound(() =>
       createAccountingPeriodService().reopen(periodId, body, writeContextFor(request)),
     )
+  }
+
+  /**
+   * `GET /payroll/periods/{id}/close-blockers` (P6-T11b, spec §2.6, §4; PD-458) — the
+   * blocking list `propose-close`'s own `BlockingItems` 409 already lists, read WITHOUT
+   * attempting the close. `payroll.period.read`, not a sensitive permission: this is a
+   * read of the same rows the matrix already shows.
+   */
+  @RequirePermission('payroll.period.read')
+  @Get('payroll/periods/:periodId/close-blockers')
+  async closeBlockers(
+    @Param('periodId') periodId: string,
+    @Req() request: HttpRequest,
+  ): Promise<CloseBlockersResponse> {
+    return notFound(() => closeBlockersService(periodId, writeContextFor(request)))
   }
 
   /** `POST /payroll/periods/{id}/override-blocker` (PD-460, spec §2.6) — sensitive. */

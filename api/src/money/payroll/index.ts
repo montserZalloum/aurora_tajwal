@@ -807,6 +807,18 @@ export interface DuplicateDetector {
  */
 export { collectBlockers, QueueSlaResolver, type PeriodRow, type BlockingItem } from './close/support.js'
 
+/**
+ * P6-T11b — payroll's OWN hook registry for the close (CONVENTIONS §1: the arrow is
+ * `WFL → PAY`, never the reverse; `close/close-hooks.ts`'s own header). `surfaces/
+ * workflow/subscriptions/close.ts` registers on this through the SAME barrel
+ * discipline `collectBlockers` above already keeps.
+ */
+export {
+  closeHooks,
+  type CloseHookEvent,
+  type CloseHookPhase,
+} from './close/close-hooks.js'
+
 /** T15 — the accounting period close/reopen (BR-19, §2.17). */
 export interface AccountingPeriodService {
   matrix(ctx: ScopeContext, query: PayrollPeriodsQuery): Promise<PayrollPeriodsResponse>
