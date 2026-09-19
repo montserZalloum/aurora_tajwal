@@ -389,6 +389,9 @@ type QueueSlaStationRow = {
   station_id: string
   chain_id: string
   station_kind: StationKind
+  role_id: string
+  allows_dual: boolean
+  rotating: boolean
   turnaround_sla_hours: number | null
   escalates_to_role_id: string | null
 }
@@ -418,8 +421,10 @@ export async function queueSlasRead(legalEntityId: string): Promise<QueueSlasRes
   }
 
   const { rows: stationRows } = await appPool().query<QueueSlaStationRow>(
-    `SELECT id AS station_id, chain_id, station_kind, turnaround_sla_hours, escalates_to_role_id
-       FROM approval_station WHERE legal_entity_id = $1`,
+    `SELECT id AS station_id, chain_id, station_kind, role_id, allows_dual, rotating,
+            turnaround_sla_hours, escalates_to_role_id
+       FROM approval_station WHERE legal_entity_id = $1
+      ORDER BY chain_id, sequence`,
     [legalEntityId],
   )
 

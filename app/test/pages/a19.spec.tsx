@@ -60,10 +60,16 @@ const QUEUE_KIND_ROW = {
   blocks_close: false,
 }
 
+// The served station row carries role_id/allows_dual/rotating beside the SLA columns
+// (orchestrator: `queueSlaStationRowSchema` serves them so the five-field station PUT is
+// the served row plus the edited hours, never a guess).
 const STATION_ROW = {
   station_id: STATION_ID,
   chain_id: CHAIN_ID,
   station_kind: 'supervisor',
+  role_id: 'ROLE-A19-SUP',
+  allows_dual: false,
+  rotating: true,
   turnaround_sla_hours: 61,
   escalates_to_role_id: ROLE_ESC_ID,
 }
@@ -261,6 +267,10 @@ describe('A-19 a station SLA edit posts PUT /approval-chains/{id}/stations/{sid}
     expect(Object.keys(body).sort(), 'the station body is not updateStationSchema {role_id, allows_dual, rotating, turnaround_sla_hours, escalates_to_role_id}').toEqual(
       ['allows_dual', 'escalates_to_role_id', 'role_id', 'rotating', 'turnaround_sla_hours'],
     )
+    // The three non-SLA fields are the SERVED station's, echoed back unchanged.
+    expect(body.role_id).toBe('ROLE-A19-SUP')
+    expect(body.rotating).toBe(true)
+    expect(body.allows_dual).toBe(false)
   })
 })
 

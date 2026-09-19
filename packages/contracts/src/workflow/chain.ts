@@ -205,6 +205,11 @@ const queueSlaStationRowSchema = z.strictObject({
   station_id: id,
   chain_id: id,
   station_kind: stationKind,
+  /** The three columns A-19's station edit (`updateStationSchema`) must send back
+   *  unchanged beside the SLA fields — served here so the screen never invents them. */
+  role_id: id,
+  allows_dual: z.boolean(),
+  rotating: z.boolean(),
   turnaround_sla_hours: z.int().positive().nullable(),
   escalates_to_role_id: id.nullable(),
 })

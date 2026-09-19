@@ -59,13 +59,6 @@ const LANDED_PHASES = new Set(['P0', 'P1', 'P2', 'P3', 'P5'])
  * pass: a code on a LANDED phase's screen belongs in `matrix.ts` or is simply wrong.
  */
 const KNOWN_UNBACKED: readonly string[] = [
-  // phase 6 — workflow and portals
-  'portals.client_daily_sheet.approve',
-  'portals.client_monthly_sheet.approve',
-  'portals.employee_portal.read',
-  'portals.notification.read',
-  'workflow.approval_chain.manage',
-  'workflow.queue_sla.manage',
   // phase 7 — billing
   'billing.amco_sheet.read',
   'billing.billing_line.read',
