@@ -1,7 +1,5 @@
-import { useContext, useEffect } from 'react'
+import { useEffect } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -9,6 +7,7 @@ import {
 } from '@tanstack/react-query'
 import type { NotificationsQuery, NotificationsResponse } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
 
 /**
  * P6-T14 — notifications (N-1) and the status-bar bell over SSE (spec §2.11, §4,
@@ -36,20 +35,9 @@ import { api, type ApiError } from './client'
  * anything else) is inert — PD-469's own words.
  *
  * Same shape as `./workflow.ts` / `./leave.ts`, THE REFERENCE MODULES —
- * `useAmbientClient` is copied from them verbatim so every hook survives
+ * `useAmbientClient` comes from `./query-plumbing.ts` so every hook survives
  * `app/test/render.test.tsx`'s bare mount.
  */
-
-// ── the provider-less render-smoke-test escape hatch (mirrors ./workflow.ts) ──
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 // ── the contracts' payload shapes, re-exported so a page imports one module ──
 

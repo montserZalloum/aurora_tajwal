@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -19,11 +16,12 @@ import type {
   RunClassificationResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over the classification endpoints (phase-4 spec §4, §5) — T-1/T-4/T-7's
  * server surface. Same shape as `./queues.ts`, `./attendance.ts` and `./imports.ts`,
- * THE REFERENCE MODULES — `useAmbientClient` is copied from them verbatim so every
+ * THE REFERENCE MODULES — `useAmbientClient` comes from `./query-plumbing.ts` so every
  * hook survives `app/test/render.test.tsx`'s bare mount (no `<QueryClientProvider>`,
  * and `enabled: hasProvider` keeps a bare mount from firing any fetch).
  *
@@ -37,17 +35,6 @@ import { api, type ApiError } from './client'
  * CLOSES the queue item, so its success invalidates the `['review-queue']` prefix
  * T-7 reads as well as this module's own keys.
  */
-
-// ── the provider-less render-smoke-test escape hatch (mirrors ./queues.ts) ──
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 // ── the contracts' payload shapes, re-exported so consumers import one module ─
 

@@ -1,6 +1,6 @@
-import { useContext, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
-  QueryClient, QueryClientContext, useQuery, type UseQueryResult,
+  useQuery, type UseQueryResult,
 } from '@tanstack/react-query'
 import {
   Repeat, Building2, Users, User, CalendarClock, RefreshCw, AlertTriangle,
@@ -16,6 +16,7 @@ import { Field, Select, Textarea, Stat } from '../../ui/Field'
 import { Segmented } from '../../ui/Tabs'
 import { fmtDate, dayOfWeekAr, MONTHS_AR } from '../../lib/format'
 import { api, type ApiError } from '../../api/client'
+import { useAmbientClient } from '../../api/query-plumbing'
 import {
   useFlips, usePreviewFlip, useConfirmFlip, usePatterns, TRANSITION_DAY_RULES,
   type FlipScopeKind, type FlipPreviewInput, type FlipEventRow,
@@ -55,16 +56,8 @@ const RULE_LABEL_AR: Record<TransitionDayRule, string> = {
 // edit), not in `org.ts`, not in `identity.ts`. Page-local, following
 // `A11SiteProfiles.tsx`'s own precedent for a route too small to warrant a shared module,
 // and keeping `rules.ts`'s provider-less-render contract (`render.test.tsx` mounts every
-// screen with no `<QueryClientProvider>`).
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
+// screen with no `<QueryClientProvider>`) via `useAmbientClient` from
+// `../../api/query-plumbing`.
 
 function useDepartmentContracts(
   siteId: string,

@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -9,6 +6,8 @@ import {
 } from '@tanstack/react-query'
 import type { RuleKind, ScopeLevel, Targeting, TargetingSubject, ResolutionTrace } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
+import type { ListResponse } from './query-plumbing'
 
 /**
  * Hooks over `kernel/rules` (spec §5, §4) — the REFERENCE module every later
@@ -23,35 +22,12 @@ import { api, type ApiError } from './client'
  *   Every hook survives being called with NO `<QueryClientProvider>` above it.
  *   `app/test/render.test.tsx` mounts all 81 screens directly — no provider, no
  *   session, "the demo the client clicks through" — so a screen that has been wired
- *   must not crash that smoke test. See `useAmbientClient` below for how.
+ *   must not crash that smoke test. See `./query-plumbing.ts` for how.
  */
-
-// ── the provider-less render-smoke-test escape hatch ────────────────────────
-
-/**
- * A private, otherwise-inert `QueryClient`. `useQuery`/`useMutation` accept an
- * explicit client as their SECOND argument in TanStack Query v5, which bypasses
- * `useContext` entirely — so a hook below always has a client to call, whether or
- * not an ancestor mounted `<QueryClientProvider>`. When one is mounted (the real
- * app's `main.tsx`, or a test's own wrapper — `a09.spec.tsx`, `a12.spec.tsx`) that
- * REAL client is what gets used, and mutations invalidate on it correctly. This
- * fallback is reached only in `render.test.tsx`'s bare `<C screen={s} />` mount,
- * where `enabled: hasProvider` below additionally keeps every query from ever
- * firing a real `fetch` — a screen rendered outside the real app shows its own
- * loading state and nothing else, never a crash and never a stray network call.
- */
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 // ── shapes (CONVENTIONS §4 envelope; camelCase mirrors kernel/rules/index.ts) ─
 
-export type ListResponse<T> = { rows: T[]; total_row_count: number; totals: Record<string, unknown> }
+export type { ListResponse }
 
 export type RuleSetKind = 'system' | 'site_profile'
 export type RuleSetStatus = 'draft' | 'dry_run_ready' | 'active' | 'superseded' | 'retired'

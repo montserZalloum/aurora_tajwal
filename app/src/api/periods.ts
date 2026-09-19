@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -16,6 +13,7 @@ import type {
   UpdatePayrollSettingsInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
 import { BlockingItems as BlockingItemsError } from '@tajwal/contracts'
 
 /**
@@ -33,21 +31,10 @@ import { BlockingItems as BlockingItemsError } from '@tajwal/contracts'
  * API sent (INV-5) and every list answer declares `total_row_count` (PD-94).
  *
  * Same shape as `./payroll.ts` / `./disbursement.ts`, THE REFERENCE MODULES —
- * `useAmbientClient` is copied from them verbatim so every hook survives
+ * `useAmbientClient` comes from `./query-plumbing.ts` so every hook survives
  * `app/test/render.test.tsx`'s bare mount (no `<QueryClientProvider>`, and
  * `enabled: hasProvider` keeps a bare mount from firing any fetch).
  */
-
-// ── the provider-less render-smoke-test escape hatch (mirrors ./payroll.ts) ──
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 // ── the matrix read, shared with T19's P-1 ───────────────────────────────────
 

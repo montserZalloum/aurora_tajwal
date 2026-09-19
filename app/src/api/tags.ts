@@ -1,19 +1,19 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
+import type { ListResponse } from './query-plumbing'
 
 /**
  * Hooks over `kernel/rules/tag.controller.ts` (spec §4, §1.2, third meeting §5.4).
  * Same shape as `./rules.ts`, the reference module — including the one subtlety
  * that keeps the 81-screen render smoke test alive: every hook here survives being
- * called with NO `<QueryClientProvider>` above it (`useAmbientClient` below), because
+ * called with NO `<QueryClientProvider>` above it (`useAmbientClient` from
+ * `./query-plumbing.ts`), because
  * `app/test/render.test.tsx` mounts every screen bare and TanStack Query v5 throws
  * at render without a client.
  *
@@ -22,20 +22,9 @@ import { api, type ApiError } from './client'
  * the server's behalf.
  */
 
-// ── the provider-less render-smoke-test escape hatch (mirrors ./rules.ts) ──────
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
-
 // ── shapes (CONVENTIONS §4 envelope; snake_case straight off `tag.controller.ts`) ─
 
-export type ListResponse<T> = { rows: T[]; total_row_count: number; totals: Record<string, unknown> }
+export type { ListResponse }
 
 /** `applies_to` is a closed set of four (migration 0006, third meeting §5.4):
  *  `contract` is first-class — a person with two concurrent contracts can be

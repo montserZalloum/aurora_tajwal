@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -17,6 +14,7 @@ import type {
   RerunImportInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over `operations/imports` — T-5's console (P3-T16). All five `/imports*`
@@ -28,8 +26,8 @@ import { api, type ApiError } from './client'
  * `GET /imports/{id}/cleaning-report`. T05ImportConsole.tsx renders an `ApiError` as a
  * callout, never a crash — the 409 travels that path.
  *
- * Same shape as `./attendance.ts`, THE REFERENCE MODULE — `useAmbientClient` is
- * copied from it verbatim so every hook survives a bare mount with no
+ * Same shape as `./attendance.ts`, THE REFERENCE MODULE — `useAmbientClient`
+ * comes from `./query-plumbing.ts` so every hook survives a bare mount with no
  * `<QueryClientProvider>`.
  *
  * PD-292 (the owner's ruling): T-5 reports import progress by POLLING
@@ -37,15 +35,6 @@ import { api, type ApiError } from './client'
  * (`completed | completed_with_warnings | failed | superseded`), never SSE — no
  * `EventSource` anywhere in `app/src`.
  */
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 export type {
   CleaningActionRow,

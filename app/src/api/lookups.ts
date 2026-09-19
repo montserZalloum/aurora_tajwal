@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -19,6 +16,8 @@ import type {
   UpdateJobTitleInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { qs, useAmbientClient } from './query-plumbing'
+import type { ListResponse } from './query-plumbing'
 
 /**
  * Hooks over `kernel/lookups` (spec §1.4, §4 and §5's A-5/A-6 bullets) — the six A-6
@@ -26,7 +25,8 @@ import { api, type ApiError } from './client'
  * rates A-5's matrix reads.
  *
  * The shape is `api/rules.ts`'s, deliberately and to the letter, including the
- * `useAmbientClient` escape hatch: `app/test/render.test.tsx` mounts all 81 screens with
+ * `useAmbientClient` escape hatch (now in `./query-plumbing.ts`):
+ * `app/test/render.test.tsx` mounts all 81 screens with
  * NO `<QueryClientProvider>` above them, so a hook that throws at render breaks the smoke
  * test for every screen at once.
  *
@@ -50,29 +50,9 @@ import { api, type ApiError } from './client'
  *   screen that only knows about the row it just added still shows the predecessor as open.
  */
 
-// ── the provider-less render-smoke-test escape hatch ────────────────────────
-
-/**
- * A private, otherwise-inert `QueryClient`. `useQuery`/`useMutation` take an explicit
- * client as their SECOND argument in TanStack Query v5, which bypasses `useContext`
- * entirely — so a hook below always has a client to call, provider or no provider. When a
- * real one is mounted (the app's `main.tsx`, or a spec's own wrapper) that is what gets
- * used and invalidation works normally; this fallback is reached only in
- * `render.test.tsx`'s bare mount, where `enabled: hasProvider` additionally keeps every
- * query from firing a real `fetch`.
- */
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
-
 // ── shapes (CONVENTIONS §4 envelope; snake_case, straight off the controllers) ─
 
-export type ListResponse<T> = { rows: T[]; total_row_count: number; totals: Record<string, unknown> }
+export type { ListResponse }
 
 export type LookupKind = (typeof LOOKUP_KINDS)[number]
 
@@ -202,17 +182,6 @@ const KEYS = {
   /** `as_of` is part of the key: the same title on two dates is two different answers. */
   rates: (id: string | undefined, asOf: string | undefined) =>
     ['job-titles', id, 'rates', asOf ?? 'history'] as const,
-}
-
-/** `?a=1&b=true`, or `''` — a `false`/blank parameter is OMITTED, never sent as `false`. */
-function qs(params: Record<string, string | boolean | undefined>): string {
-  const search = new URLSearchParams()
-  for (const [key, value] of Object.entries(params)) {
-    if (value === undefined || value === false || value === '') continue
-    search.set(key, value === true ? 'true' : value)
-  }
-  const query = search.toString()
-  return query ? `?${query}` : ''
 }
 
 // ── the six lookups (spec §4, `GET|POST|PUT /lookups/{kind}[/{id}]`) ────────

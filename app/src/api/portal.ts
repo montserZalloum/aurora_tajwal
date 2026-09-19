@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -19,6 +16,7 @@ import type {
   RejectResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over the client portal's departments/sheet reads (C-1/C-2, spec §2.10) and the
@@ -27,7 +25,7 @@ import { api, type ApiError } from './client'
  * A-14's queue posts to).
  *
  * Same shape as `./payroll.ts`/`./users.ts`, THE REFERENCE MODULES — `useAmbientClient`
- * is copied verbatim so every hook survives `app/test/render.test.tsx`'s bare mount (no
+ * comes from `./query-plumbing.ts` so every hook survives `app/test/render.test.tsx`'s bare mount (no
  * `<QueryClientProvider>`, `enabled: hasProvider` keeps it from firing any fetch).
  *
  * INV-9: `useClientSheet`'s response carries the server's OWN `total_row_count` and
@@ -45,17 +43,6 @@ import { api, type ApiError } from './client'
  * carries `station_id: null` (PD-472) and the pages already render that read-only
  * (`!stationId` disables every act/reject/batch control).
  */
-
-// ── the provider-less render-smoke-test escape hatch (mirrors ./payroll.ts) ──
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 export type ClientSheetKind = 'daily' | 'monthly'
 

@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -18,13 +15,14 @@ import type {
   ReviewQueueListResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over the review queue — T-7 «إجراءات تحت التحقق» (P3-T17), against
  * `packages/contracts/src/attendance/queue.ts`'s real types.
  *
  * Same shape as `./attendance.ts` and `./imports.ts`, THE REFERENCE MODULES —
- * `useAmbientClient` is copied from them verbatim so every hook survives
+ * `useAmbientClient` comes from `./query-plumbing.ts` so every hook survives
  * `app/test/render.test.tsx`'s bare mount (no `<QueryClientProvider>`, and
  * `enabled: hasProvider` keeps a bare mount from firing any fetch).
  *
@@ -57,17 +55,6 @@ import { api, type ApiError } from './client'
  *   `['review-queue']` prefix (list AND item keys share it) and the server
  *   re-answers.
  */
-
-// ── the provider-less render-smoke-test escape hatch (mirrors ./imports.ts) ──
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 // ── the contracts' payload shapes, re-exported so the page imports one module ─
 

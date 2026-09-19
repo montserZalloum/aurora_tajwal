@@ -1,13 +1,9 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query'
-import { ulid } from 'ulid'
 import type {
   AttendanceType,
   DocumentKind,
@@ -17,7 +13,9 @@ import type {
   OcrSuggestionField,
   OnboardingStatus,
 } from '@tajwal/contracts'
-import { ApiError, api } from './client'
+import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
+import type { ListResponse } from './query-plumbing'
 
 /**
  * Hooks over `kernel/identity/onboarding` — E-7 «التسجيل الميداني» and E-8 «كشف
@@ -27,8 +25,7 @@ import { ApiError, api } from './client'
  *   Every hook survives being called with NO `<QueryClientProvider>` above it.
  *   `app/test/render.test.tsx` mounts all 81 screens directly — no provider, no
  *   session — so a wired screen must not crash that smoke test. See
- *   `useAmbientClient` below, copied from `rules.ts` for the same reason it exists
- *   there.
+ *   `./query-plumbing.ts`, which exists for the same reason it did in `rules.ts`.
  *
  *   A daily rate is a STRING end to end. `mobilizationRowSchema.daily_rate` is
  *   `positiveMoneyString` over a `NUMERIC(18,4)` column: "40.0000" leaves the tablet
@@ -41,102 +38,10 @@ import { ApiError, api } from './client'
  *   values travel afterwards on `useUpdateOnboarding`, with a human behind them.
  */
 
-// ── the provider-less render-smoke-test escape hatch ────────────────────────
-
-/**
- * A private, otherwise-inert `QueryClient`. `useQuery`/`useMutation` accept an explicit
- * client as their SECOND argument in TanStack Query v5, which bypasses `useContext`
- * entirely — so a hook below always has a client to call, whether or not an ancestor
- * mounted `<QueryClientProvider>`. When one is mounted (the real app's `main.tsx`, or a
- * test's own wrapper) that REAL client is what gets used. This fallback is reached only
- * in `render.test.tsx`'s bare `<C screen={s} />` mount, where `enabled: hasProvider`
- * additionally keeps every query from ever firing a real `fetch`.
- */
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
-
-// ── multipart, which `client.ts` deliberately does not do ───────────────────
-
-/**
- * `POST` a `FormData` body.
- *
- * `client.ts` sets `content-type: application/json` and `JSON.stringify`s whatever it is
- * given, and a `File` has no enumerable properties — `JSON.stringify(file)` is `{}`, so
- * routing a photograph through `api.post()` uploads an empty document and gets a 200 for
- * it. `POST /onboarding/{id}/documents` is multipart (`FileInterceptor('file')` reads the
- * part named `file`, `uploadDocumentSchema` reads `kind` beside it), so the boundary has
- * to be the browser's to choose and the content type has to be left unset.
- *
- * This duplicates `client.ts`'s envelope handling rather than extending it because
- * `client.ts` is outside this task's change list; it should grow a `postForm` and this
- * should collapse into it (flagged in the P1-T16 handover). Everything else is kept
- * identical on purpose: same base, same cookie credentials, same `Idempotency-Key` on
- * every non-GET (CONVENTIONS §4), same typed `ApiError`.
- */
-const BASE_URL = '/api'
-
-async function postMultipart<T>(path: string, form: FormData, idempotencyKey?: string): Promise<T> {
-  let response: Response
-  try {
-    response = await fetch(`${BASE_URL}${path}`, {
-      method: 'POST',
-      credentials: 'include',
-      // No `content-type`: the browser adds `multipart/form-data; boundary=…` itself,
-      // and a hand-set one produces a part the server cannot split.
-      headers: { 'Idempotency-Key': idempotencyKey ?? ulid() },
-      body: form,
-    })
-  } catch {
-    throw new ApiError({
-      status: 0,
-      code: 'NetworkError',
-      messageAr: 'تعذّر الاتصال بالخادم',
-      messageEn: 'the network request failed before a response arrived',
-    })
-  }
-
-  const raw = await response.text()
-  let parsed: unknown
-  try {
-    parsed = raw ? (JSON.parse(raw) as unknown) : undefined
-  } catch {
-    parsed = undefined
-  }
-
-  if (!response.ok) {
-    const envelope =
-      typeof parsed === 'object' && parsed !== null && 'code' in parsed
-        ? (parsed as Record<string, unknown>)
-        : undefined
-    throw new ApiError({
-      status: response.status,
-      code: typeof envelope?.['code'] === 'string' ? envelope['code'] : `HttpError${response.status}`,
-      messageAr: typeof envelope?.['message_ar'] === 'string' ? envelope['message_ar'] : '',
-      messageEn:
-        typeof envelope?.['message_en'] === 'string'
-          ? envelope['message_en']
-          : response.statusText || 'request failed',
-      details:
-        typeof envelope?.['details'] === 'object' && envelope?.['details'] !== null
-          ? (envelope['details'] as Record<string, unknown>)
-          : undefined,
-      traceId: typeof envelope?.['trace_id'] === 'string' ? envelope['trace_id'] : undefined,
-    })
-  }
-
-  return parsed as T
-}
-
 // ── shapes (CONVENTIONS §4 envelope; snake_case off the Zod schemas) ────────
 
-/** The list envelope every list endpoint returns. Same shape as `rules.ts`'s. */
-export type ListResponse<T> = { rows: T[]; total_row_count: number; totals: Record<string, unknown> }
+/** The list envelope every list endpoint returns — re-exported from `./query-plumbing`. */
+export type { ListResponse }
 
 /** `OcrSuggestion` — `packages/contracts/src/onboarding.ts`. */
 export type OcrSuggestion = {
@@ -443,7 +348,7 @@ export function useUploadOnboardingDocument(): UseMutationResult<
         const form = new FormData()
         form.append('file', file)
         form.append('kind', kind)
-        return postMultipart<PersonDocument>(`/onboarding/${draftId}/documents`, form)
+        return api.postMultipart<PersonDocument>(`/onboarding/${draftId}/documents`, form)
       },
     },
     client,

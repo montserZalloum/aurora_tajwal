@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -18,6 +15,7 @@ import {
   type UnauthorisedOvertimeListResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over `operations/attendance`'s overtime-authorisation endpoints — A-17
@@ -42,17 +40,6 @@ import { api, type ApiError } from './client'
  *   `revokeAuthorizationSchema` requires a `reason_code_id`; the row stays on
  *   screen afterwards, re-read from the server with its `revoked` state.
  */
-
-// ── the provider-less render-smoke-test escape hatch (mirrors ./attendance.ts)
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 // ── the contracts' payload shapes, re-exported so pages import one module ────
 

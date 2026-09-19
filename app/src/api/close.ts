@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -14,6 +11,7 @@ import type {
   UpdateClosePolicyInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
 import { PAYROLL_QUERY_ROOT } from './payroll'
 import { ME_QUERY_KEY, type MeResponse } from './auth'
 
@@ -31,7 +29,7 @@ import { ME_QUERY_KEY, type MeResponse } from './auth'
  * directly; the implementation stays the one in `./workflow.ts`.
  *
  * Same shape as `./periods.ts` / `./workflow.ts`, THE REFERENCE MODULES —
- * `useAmbientClient` is copied from them verbatim so every hook survives
+ * `useAmbientClient` comes from `./query-plumbing.ts` so every hook survives
  * `app/test/render.test.tsx`'s bare mount (no `<QueryClientProvider>`, and
  * `enabled: hasProvider` keeps a bare mount from firing any fetch).
  *
@@ -63,17 +61,6 @@ export type { ApprovalStatsQuery, ApprovalStatsResponse } from './workflow'
 export type { MeResponse } from './auth'
 
 export type { CloseBlockersResponse, ClosePoliciesQuery, ClosePolicyRow, UpdateClosePolicyInput } from '@tajwal/contracts'
-
-// ── the provider-less render-smoke-test escape hatch (mirrors ./periods.ts) ──
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 // ── query keys ────────────────────────────────────────────────────────────
 

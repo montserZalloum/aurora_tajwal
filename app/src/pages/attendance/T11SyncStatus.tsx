@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react'
-import { QueryClient, QueryClientContext } from '@tanstack/react-query'
+import { QueryClientContext } from '@tanstack/react-query'
 import { RefreshCcwDot, Inbox, Clock, AlertTriangle, CheckCircle2, Wifi, CloudOff, GitCompareArrows, Database, ShieldAlert, HardDriveDownload, KeyRound } from 'lucide-react'
 import type { SyncCommandInput, SyncCommandKind } from '@tajwal/contracts'
 import { Page, Control, ControlSelect, Timeline } from '../../ui/Page'
@@ -20,6 +20,7 @@ import {
 import { useSyncStatus, useReferenceSlice } from '../../api/sync'
 import { useReviewQueue, useResolveQueueItem, type ReviewQueueItemRow, type ResolutionKind } from '../../api/queues'
 import { useSites } from '../../api/org'
+import { FALLBACK_QUERY_CLIENT } from '../../api/query-plumbing'
 
 /**
  * T-11 — حالة المزامنة والبيانات المرجعية (spec.md §2.15, §5; screens.md:109). WIRED (P3-T19, lane B).
@@ -61,12 +62,6 @@ import { useSites } from '../../api/org'
  * numbers regardless of the server call's own outcome — an unknown or foreign
  * `device_client_id` is a real 404 now (PD-327), not a route that is merely owed.
  */
-
-/** Provider-less escape hatch, mirrored from app/src/api/queues.ts so render.test.tsx's
- *  bare mount (no QueryClientProvider) renders without throwing. */
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
 
 /** One badge per outbox command kind — SYNC_COMMAND_KINDS has exactly these three
  *  (enums.ts:410; the prototype's «بصمة يدوية» exists on no endpoint, sync.ts:420-426). */

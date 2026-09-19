@@ -1,8 +1,6 @@
-import { useContext, useState } from 'react'
+import { useState } from 'react'
 import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
 import {
-  QueryClient,
-  QueryClientContext,
   useQuery,
   type UseQueryResult,
 } from '@tanstack/react-query'
@@ -16,6 +14,7 @@ import { Button } from '../../ui/Button'
 import { Input } from '../../ui/Field'
 import type { AssembledPayslipResponse, PayslipRow, PersonListRow, SettlementRow } from '@tajwal/contracts'
 import { api, type ApiError } from '../../api/client'
+import { useAmbientClient } from '../../api/query-plumbing'
 import { useAssembleSettlement, useSettleSettlement } from '../../api/disbursement'
 import { usePayCycleHalves, usePayCycles } from '../../api/cycles'
 import { fmtDate } from '../../lib/format'
@@ -34,16 +33,7 @@ import type { ScreenDef } from '../../nav/screens'
 /** A deterministic month seed for the period control — not domain data. */
 const DEFAULT_PERIOD = new Date().toISOString().slice(0, 7)
 
-// ── the assembly bootstrap (mirrors the api modules' ambient-client escape) ──
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
+// ── the assembly bootstrap (ambient client from ../../api/query-plumbing) ────
 
 type P12Bootstrap = {
   persons: PersonListRow[]

@@ -1,7 +1,5 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
+  type QueryClient,
   useMutation,
   useQueries,
   useQuery,
@@ -28,8 +26,9 @@ import type {
   UnresolvedBadgeSighting,
   UpsertDisbursementProfileInput,
 } from '@tajwal/contracts'
-import { ulid } from 'ulid'
 import { api, ApiError } from './client'
+import { qs, useAmbientClient } from './query-plumbing'
+import type { ListResponse } from './query-plumbing'
 
 /**
  * Hooks over `kernel/identity` — E-1 … E-6 (spec §4, §5). The shape is
@@ -42,7 +41,7 @@ import { api, ApiError } from './client'
  *
  *   Every hook survives being called with NO `<QueryClientProvider>` above it.
  *   `app/test/render.test.tsx` mounts all 81 screens bare, so a wired screen must not
- *   crash that smoke test — see `useAmbientClient`.
+ *   crash that smoke test — see `./query-plumbing.ts`.
  *
  * A third convention belongs to this module in particular. PD-26: a MASKED field
  * arrives as the literal `'•••'` with its key named in `_masked`; a HIDDEN field's key
@@ -51,20 +50,9 @@ import { api, ApiError } from './client'
  * to carry it to the pixel unchanged.
  */
 
-// ── the provider-less render-smoke-test escape hatch (mirrors ./rules.ts) ────
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
-
 // ── shapes (CONVENTIONS §4 envelope) ────────────────────────────────────────
 
-export type ListResponse<T> = { rows: T[]; total_row_count: number; totals: Record<string, unknown> }
+export type { ListResponse }
 
 export type {
   AttendanceType,
@@ -278,15 +266,6 @@ const KEYS = {
     ['unresolved-badges', siteId ?? 'all', status] as const,
 }
 
-function queryString(params: Record<string, string | undefined>): string {
-  const qs = new URLSearchParams()
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== '') qs.set(key, value)
-  }
-  const text = qs.toString()
-  return text ? `?${text}` : ''
-}
-
 // ── reads: the person register (E-1) ────────────────────────────────────────
 
 /**
@@ -308,7 +287,7 @@ export function usePersons(
   return useQuery(
     {
       queryKey: KEYS.persons(params),
-      queryFn: () => api.get<ListResponse<PersonListRow>>(`/persons${queryString(params)}`),
+      queryFn: () => api.get<ListResponse<PersonListRow>>(`/persons${qs(params)}`),
       enabled: hasProvider && options.enabled !== false,
     },
     client,
@@ -402,7 +381,7 @@ export function useContracts(
       queryKey: KEYS.contracts(personId, asOf),
       queryFn: () =>
         api.get<ListResponse<EmploymentContractRow>>(
-          `/persons/${personId}/contracts${queryString({ as_of: asOf })}`,
+          `/persons/${personId}/contracts${qs({ as_of: asOf })}`,
         ),
       enabled: hasProvider && !!personId,
     },
@@ -491,7 +470,7 @@ export function useReasonCodes(domain?: string): UseQueryResult<ListResponse<Rea
   return useQuery(
     {
       queryKey: KEYS.reasonCodes(domain),
-      queryFn: () => api.get<ListResponse<ReasonCodeRow>>(`/reason-codes${queryString({ domain })}`),
+      queryFn: () => api.get<ListResponse<ReasonCodeRow>>(`/reason-codes${qs({ domain })}`),
       enabled: hasProvider,
     },
     client,
@@ -517,7 +496,7 @@ export function useUnresolvedBadges(
       queryKey: KEYS.unresolvedBadges(siteId, status),
       queryFn: () =>
         api.get<ListResponse<UnresolvedBadgeSighting>>(
-          `/identity/unresolved-badges${queryString({ site_id: siteId, status })}`,
+          `/identity/unresolved-badges${qs({ site_id: siteId, status })}`,
         ),
       enabled: hasProvider,
     },
@@ -541,7 +520,7 @@ export function useMergeCandidates(
       queryKey: KEYS.mergeCandidates(status),
       queryFn: () =>
         api.get<ListResponse<MergeCandidateRow>>(
-          `/identity/merge-candidates${queryString({ status })}`,
+          `/identity/merge-candidates${qs({ status })}`,
         ),
       enabled: hasProvider,
     },
@@ -708,64 +687,10 @@ export function useUpsertDisbursement(
  * `POST /persons/{id}/documents` — MULTIPART, because the bytes go to the ObjectStore
  * and the metadata to `person_document` in one call (`FileInterceptor('file')`). A JSON
  * body cannot carry the file and a base64 field would push a 10 MB scan through the
- * database connection the row is written on.
- *
- * `client.ts` JSON-encodes every body it is given, so this one request goes through
- * `fetch` directly — with the same `credentials`, the same `Idempotency-Key`
- * (CONVENTIONS §4) and the same `ApiError` envelope, and deliberately WITHOUT a
- * `content-type` header so the browser writes the multipart boundary itself.
+ * database connection the row is written on. Goes through `api.postMultipart`
+ * (`./client.ts`), which sends the FormData WITHOUT a `content-type` header so the
+ * browser writes the multipart boundary itself.
  */
-async function postMultipart<T>(path: string, form: FormData): Promise<T> {
-  let response: Response
-  try {
-    response = await fetch(`/api${path}`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Idempotency-Key': ulid() },
-      body: form,
-    })
-  } catch {
-    throw new ApiError({
-      status: 0,
-      code: 'NetworkError',
-      messageAr: 'تعذّر الاتصال بالخادم',
-      messageEn: 'the network request failed before a response arrived',
-    })
-  }
-
-  const raw = await response.text()
-  let parsed: unknown
-  try {
-    parsed = raw ? JSON.parse(raw) : undefined
-  } catch {
-    parsed = undefined
-  }
-
-  if (!response.ok) {
-    const envelope = (typeof parsed === 'object' && parsed !== null ? parsed : {}) as {
-      code?: unknown
-      message_ar?: unknown
-      message_en?: unknown
-      details?: unknown
-      trace_id?: unknown
-    }
-    throw new ApiError({
-      status: response.status,
-      code: typeof envelope.code === 'string' ? envelope.code : `HttpError${response.status}`,
-      messageAr: typeof envelope.message_ar === 'string' ? envelope.message_ar : '',
-      messageEn:
-        typeof envelope.message_en === 'string' ? envelope.message_en : response.statusText || 'request failed',
-      details:
-        typeof envelope.details === 'object' && envelope.details !== null
-          ? (envelope.details as Record<string, unknown>)
-          : undefined,
-      traceId: typeof envelope.trace_id === 'string' ? envelope.trace_id : undefined,
-    })
-  }
-
-  return parsed as T
-}
-
 export function useUploadDocument(
   personId: string | undefined,
 ): UseMutationResult<PersonDocument, ApiError, { file: File; kind: string; expires_on?: string | null }> {
@@ -777,7 +702,7 @@ export function useUploadDocument(
         form.append('file', file)
         form.append('kind', kind)
         if (expires_on) form.append('expires_on', expires_on)
-        return postMultipart<PersonDocument>(`/persons/${personId}/documents`, form)
+        return api.postMultipart<PersonDocument>(`/persons/${personId}/documents`, form)
       },
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.documents(personId) })

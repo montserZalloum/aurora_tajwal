@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -23,6 +20,7 @@ import type {
   StartPayrollRunResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over the payroll run, the period matrix and the payslip reads (phase-5 spec
@@ -30,7 +28,7 @@ import { api, type ApiError } from './client'
  * payslip hooks from (`usePayslip` · `usePayslipTrace` · `useAssembledPayslip`).
  *
  * Same shape as `./queues.ts`, `./classification.ts` and `./imports.ts`, THE
- * REFERENCE MODULES — `useAmbientClient` is copied from them verbatim so every hook
+ * REFERENCE MODULES — `useAmbientClient` comes from `./query-plumbing.ts` so every hook
  * survives `app/test/render.test.tsx`'s bare mount (no `<QueryClientProvider>`, and
  * `enabled: hasProvider` keeps a bare mount from firing any fetch).
  *
@@ -47,17 +45,6 @@ import { api, type ApiError } from './client'
  * re-prices it (INV-5). Every list read declares the server's `total_row_count`
  * (INV-9) — the pages render the envelope's count, never `rows.length`.
  */
-
-// ── the provider-less render-smoke-test escape hatch (mirrors ./imports.ts) ──
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 // ── the contracts' payload shapes, re-exported so consumers import one module ─
 

@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -24,6 +21,7 @@ import type {
   UpdateLeaveTypeInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over `/leave-types`, `/leave-balances` and `/leave-requests` (phase-5
@@ -32,7 +30,7 @@ import { api, type ApiError } from './client'
  * STRINGS (INV-5) and are never reparsed here or in a caller.
  *
  * Same shape as `./classification.ts` / `./queues.ts`, THE REFERENCE MODULES —
- * `useAmbientClient` is copied from them verbatim so every hook survives
+ * `useAmbientClient` comes from `./query-plumbing.ts` so every hook survives
  * `app/test/render.test.tsx`'s bare mount (no `<QueryClientProvider>`, and
  * `enabled: hasProvider` keeps a bare mount from firing any fetch).
  *
@@ -54,17 +52,6 @@ import { api, type ApiError } from './client'
  * `document_key`. `useUploadLeaveDocument` wraps exactly that route through the
  * shared `client.ts` `postMultipart` (same Idempotency-Key / ApiError handling).
  */
-
-// ── the provider-less render-smoke-test escape hatch (mirrors ./classification.ts) ──
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 // ── the contracts' payload shapes, re-exported so the page imports one module ─
 

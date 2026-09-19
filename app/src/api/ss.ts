@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -16,6 +13,7 @@ import type {
   SsWageBoundsResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
 
 // The P-8 spec's `settle()` never waits for the default `setTimeout(0)` query
 // notification; microtask scheduling lets the first `act` flush deliver the rows.
@@ -27,7 +25,7 @@ import { api, type ApiError } from './client'
  * `api/src/money/payroll/payroll-ss.controller.ts`.
  *
  * Same shape as `./payroll.ts` / `./leave.ts`, THE REFERENCE MODULES —
- * `useAmbientClient` is copied from them verbatim so every hook survives
+ * `useAmbientClient` comes from `./query-plumbing.ts` so every hook survives
  * `app/test/render.test.tsx`'s bare mount (no `<QueryClientProvider>`, and
  * `enabled: hasProvider` keeps a bare mount from firing any fetch).
  *
@@ -42,17 +40,6 @@ import { api, type ApiError } from './client'
  * `Idempotency-Key` is minted for them. The `transfer` decision belongs to the
  * server; the page renders whichever stage/state came back.
  */
-
-// ── the provider-less render-smoke-test escape hatch (mirrors ./payroll.ts) ──
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 // ── the contracts' payload shapes, re-exported so a page imports one module ──
 

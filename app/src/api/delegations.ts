@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -10,6 +7,8 @@ import {
 import type { CreateDelegationInput, DelegationRow, RevokeDelegationInput } from '@tajwal/contracts'
 import { ME_QUERY_KEY, type MeResponse } from './auth'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
+import type { ListResponse } from './query-plumbing'
 
 /**
  * Hooks over `kernel/iam`'s delegation surface — A-18's delegations tab, phase 6 (spec
@@ -32,18 +31,7 @@ import { api, type ApiError } from './client'
  * delegator covering their own absence needs no admin"), never an invented list.
  */
 
-// ── the provider-less render-smoke-test escape hatch (mirrors ./portal.ts) ───
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
-
-export type ListResponse<T> = { rows: T[]; total_row_count: number; totals: Record<string, unknown> }
+export type { ListResponse }
 
 const KEYS = {
   delegations: (scope: string | undefined) => ['delegations', 'list', scope ?? 'all'] as const,

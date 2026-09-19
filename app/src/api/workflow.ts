@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -20,6 +17,7 @@ import type {
   UpdateStationInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
 
 /**
  * P6-T12 — the approval-chain half of the phase-6 workflow surface (spec §5's
@@ -37,7 +35,7 @@ import { api, type ApiError } from './client'
  * `useRoles()` in `./users.ts` — already landed, reused rather than duplicated.
  *
  * Same shape as `./periods.ts` / `./queues.ts`, THE REFERENCE MODULES —
- * `useAmbientClient` is copied from them verbatim so every hook survives
+ * `useAmbientClient` comes from `./query-plumbing.ts` so every hook survives
  * `app/test/render.test.tsx`'s bare mount (no `<QueryClientProvider>`, and
  * `enabled: hasProvider` keeps a bare mount from firing any fetch).
  *
@@ -65,17 +63,6 @@ import { api, type ApiError } from './client'
  *   `A19QueueSlas.tsx`'s own comment; PD-190: the contract cannot serve those three
  *   fields from `GET /queue-slas` alone).
  */
-
-// ── the provider-less render-smoke-test escape hatch (mirrors ./periods.ts) ──
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 // ── the contracts' payload shapes, re-exported so a page imports one module ──
 

@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -24,6 +21,7 @@ import type {
   SettlementResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over `/settlements` and `/payments` (phase-5 spec §4, §5 «P-12»/«P-10»;
@@ -32,7 +30,7 @@ import { api, type ApiError } from './client'
  * `api/src/money/disbursement/disbursement.controller.ts`.
  *
  * Same shape as `./payroll.ts` / `./advances.ts`, THE REFERENCE MODULES —
- * `useAmbientClient` is copied from them verbatim so every hook survives
+ * `useAmbientClient` comes from `./query-plumbing.ts` so every hook survives
  * `app/test/render.test.tsx`'s bare mount (no `<QueryClientProvider>`, and
  * `enabled: hasProvider` keeps a bare mount from firing any fetch).
  *
@@ -44,17 +42,6 @@ import { api, type ApiError } from './client'
  * `SameActor` (INV-14). Every list answer declares `total_row_count` (PD-94) and
  * a missing/foreign id is the same 404 (PD-191).
  */
-
-// ── the provider-less render-smoke-test escape hatch (mirrors ./payroll.ts) ──
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 // ── the contracts' payload shapes, re-exported so consumers import one module ─
 

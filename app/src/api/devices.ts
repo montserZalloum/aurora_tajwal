@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -20,6 +17,7 @@ import type {
   TravelMatrixWriteResult,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over `operations/devices` — the registry T-5's upload dialogue and (later,
@@ -30,15 +28,6 @@ import { api, type ApiError } from './client'
  *
  * Same shape as `./attendance.ts`, THE REFERENCE MODULE.
  */
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 export type { DeviceHealthResponse, DeviceHealthRow, DeviceListResponse, DevicePullRow, DeviceRow, DeviceSilence } from '@tajwal/contracts'
 export type { TravelMatrixResponse, TravelMatrixRow, TravelMatrixWriteResult } from '@tajwal/contracts'

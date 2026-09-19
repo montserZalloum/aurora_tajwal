@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -23,14 +20,15 @@ import type {
   SuggestResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over `operations/attendance` — T-1's monthly grid and its write paths
  * (spec §2.10–§2.12, §4; `packages/contracts/src/attendance/grid.ts` and
  * `record.ts`). Later tasks add T-2/T-4/T-7 hooks to this same module.
  *
- * Same shape as `./rules.ts`, THE REFERENCE MODULE — `useAmbientClient` below is
- * copied from it verbatim so every hook survives `app/test/render.test.tsx`'s
+ * Same shape as `./rules.ts`, THE REFERENCE MODULE — `useAmbientClient` comes
+ * from `./query-plumbing.ts` so every hook survives `app/test/render.test.tsx`'s
  * bare mount (no `<QueryClientProvider>`, and `enabled: hasProvider` keeps a
  * bare mount from firing any fetch). Two module-specific points:
  *
@@ -52,17 +50,6 @@ import { api, type ApiError } from './client'
  * `Hours.fromDecimalHours(text).toJSON()`, never `Number()`/`parseFloat()`
  * (INV-5, CONVENTIONS §6; `pnpm lint:money` enforces).
  */
-
-// ── the provider-less render-smoke-test escape hatch (mirrors ./rules.ts) ────
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 // ── the contracts' payload shapes, re-exported so pages import one module ────
 

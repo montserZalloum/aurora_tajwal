@@ -1,6 +1,6 @@
-import { useContext, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
-  QueryClient, QueryClientContext, useMutation, useQuery,
+  useMutation, useQuery,
   type UseMutationResult, type UseQueryResult,
 } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
@@ -19,6 +19,7 @@ import { Field, Input, Textarea, Stat } from '../../ui/Field'
 import type { ScreenDef } from '../../nav/screens'
 import { fmtDate } from '../../lib/format'
 import { api, type ApiError } from '../../api/client'
+import { useAmbientClient } from '../../api/query-plumbing'
 import { useRuleSet, useRuleTemplates } from '../../api/rules'
 import type { ListResponse, RuleRow, TemplateRow } from '../../api/rules'
 import { ParamsForm } from './rule-editor/ParamsForm'
@@ -36,7 +37,8 @@ import { KIND_LABEL_AR } from './rule-editor/vocab'
  * this screen needs (list, clone) are small enough that the task brief scoped this
  * file alone as the place to wire them, so the query/mutation hooks below are
  * page-local rather than a shared module. They still follow `rules.ts`'s
- * provider-less-render contract exactly (`useAmbientClient` below) — `render.test.tsx`
+ * provider-less-render contract exactly (`useAmbientClient`, see
+ * `../../api/query-plumbing.ts`) — `render.test.tsx`
  * mounts this screen with no `<QueryClientProvider>`, and TanStack Query v5 throws
  * at render without one.
  *
@@ -45,17 +47,6 @@ import { KIND_LABEL_AR } from './rule-editor/vocab'
  * generated form)"). It is rendered `disabled` here: A-11 only shows what a profile
  * currently carries, the edit path is cloning into a draft and opening it in A-10.
  */
-
-// ── the provider-less render-smoke-test escape hatch (mirrors ../../api/rules) ─
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 // ── shapes (`site-profile.controller.ts` — snake_case, straight off the SELECT) ─
 

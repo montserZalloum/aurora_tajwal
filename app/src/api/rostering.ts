@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -81,6 +78,8 @@ import {
   type VarianceRow,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { qs, useAmbientClient } from './query-plumbing'
+import type { ListResponse } from './query-plumbing'
 
 /**
  * Hooks over `operations/rostering` — shift types, cycles and the generator, patterns and
@@ -99,7 +98,7 @@ import { api, type ApiError } from './client'
  *
  *   **Every hook survives being called with NO `<QueryClientProvider>` above it.**
  *   `app/test/render.test.tsx` mounts all 81 screens bare, so a wired screen must not
- *   crash. `useAmbientClient()` below is copied from `./rules.ts` verbatim — an explicit
+ *   crash. `useAmbientClient()` comes from `./query-plumbing.ts` — an explicit
  *   client is passed as the second argument to `useQuery`/`useMutation`, and every query
  *   is gated on `enabled: hasProvider` so a bare mount fires no fetch.
  *
@@ -127,20 +126,9 @@ import { api, type ApiError } from './client'
  *   batch endpoint that does not exist.
  */
 
-// ── the provider-less render-smoke-test escape hatch (mirrors ./rules.ts) ────
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
-
 // ── shapes (CONVENTIONS §4 envelope; rows are the contracts' own row types) ──
 
-export type ListResponse<T> = { rows: T[]; total_row_count: number; totals: Record<string, unknown> }
+export type { ListResponse }
 
 /** Re-exported so a caller wiring a screen does not also have to import `@tajwal/contracts`. */
 export {
@@ -336,13 +324,6 @@ const KEYS = {
   transitionDaysAll: () => ['rostering', 'transition-days'] as const,
 }
 
-function qs(pairs: Array<[string, string | undefined]>): string {
-  const search = new URLSearchParams()
-  for (const [key, value] of pairs) if (value !== undefined && value !== '') search.set(key, value)
-  const query = search.toString()
-  return query ? `?${query}` : ''
-}
-
 // ── shift types (R-1) ────────────────────────────────────────────────────
 
 /**
@@ -371,10 +352,7 @@ function normaliseShiftType(row: ShiftTypeRow): ShiftTypeRow {
 
 export function useShiftTypes(params?: ShiftTypeListParams): UseQueryResult<ListResponse<ShiftTypeRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([
-    ['site', params?.site],
-    ['include_retired', params?.includeRetired ? 'true' : undefined],
-  ])
+  const query = qs({ site: params?.site, include_retired: params?.includeRetired ? 'true' : undefined })
   return useQuery(
     {
       queryKey: KEYS.shiftTypes(params),
@@ -450,10 +428,7 @@ export function useRetireShiftType(): UseMutationResult<ShiftTypeRow, ApiError, 
 
 export function useCycles(params?: CycleListParams): UseQueryResult<ListResponse<CycleRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([
-    ['site', params?.site],
-    ['department', params?.department],
-  ])
+  const query = qs({ site: params?.site, department: params?.department })
   return useQuery(
     {
       queryKey: KEYS.cycles(params),
@@ -536,13 +511,13 @@ export function useGenerateCycle(): UseMutationResult<
 
 export function usePatterns(params: PatternListParams): UseQueryResult<ListResponse<PatternRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([
-    ['site', params.site],
-    ['department', params.department],
-    ['period', params.period],
-    ['person', params.person],
-    ['include_retired', params.include_retired ? 'true' : undefined],
-  ])
+  const query = qs({
+    site: params.site,
+    department: params.department,
+    period: params.period,
+    person: params.person,
+    include_retired: params.include_retired ? 'true' : undefined,
+  })
   return useQuery(
     {
       queryKey: KEYS.patterns(params),
@@ -568,10 +543,7 @@ export function usePatternDuplicates(
   params: PatternDuplicatesParams,
 ): UseQueryResult<ListResponse<DuplicateCandidate>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([
-    ['site', params.site],
-    ['period', params.period],
-  ])
+  const query = qs({ site: params.site, period: params.period })
   return useQuery(
     {
       queryKey: KEYS.patternDuplicates(params),
@@ -600,10 +572,7 @@ export function usePatternDays(
   params: PatternDaysParams = {},
 ): UseQueryResult<ListResponse<PatternDayRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([
-    ['from', params.from],
-    ['to', params.to],
-  ])
+  const query = qs({ from: params.from, to: params.to })
   return useQuery(
     {
       queryKey: KEYS.patternDays(id, params),
@@ -715,12 +684,12 @@ export function useAssignments(
   params?: ListAssignmentsQuery,
 ): UseQueryResult<ListResponse<AssignmentRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([
-    ['contract', params?.contract],
-    ['person', params?.person],
-    ['department', params?.department],
-    ['period', params?.period],
-  ])
+  const query = qs({
+    contract: params?.contract,
+    person: params?.person,
+    department: params?.department,
+    period: params?.period,
+  })
   return useQuery(
     {
       queryKey: KEYS.assignments(params),
@@ -817,11 +786,7 @@ export function useConfirmFlip(): UseMutationResult<FlipEventRow, ApiError, Conf
 
 export function useFlips(params?: ListFlipsQuery): UseQueryResult<ListResponse<FlipEventRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([
-    ['scope_kind', params?.scope_kind],
-    ['scope_ref', params?.scope_ref],
-    ['period', params?.period],
-  ])
+  const query = qs({ scope_kind: params?.scope_kind, scope_ref: params?.scope_ref, period: params?.period })
   return useQuery(
     {
       queryKey: KEYS.flips(params),
@@ -848,7 +813,7 @@ export function useFlip(id: string | undefined): UseQueryResult<FlipEventRow, Ap
 
 export function useHolidayCalendars(year?: number): UseQueryResult<ListResponse<HolidayCalendarRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([['year', year === undefined ? undefined : String(year)]])
+  const query = qs({ year: year === undefined ? undefined : String(year) })
   return useQuery(
     {
       queryKey: KEYS.holidayCalendars(year),
@@ -887,11 +852,11 @@ export function useHolidays(
   params?: HolidayListParams,
 ): UseQueryResult<ListResponse<HolidayRow> & { warnings: HolidayRecognitionWarning[] }, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([
-    ['id', params?.id],
-    ['year', params?.year === undefined ? undefined : String(params.year)],
-    ['calendar_id', params?.calendarId],
-  ])
+  const query = qs({
+    id: params?.id,
+    year: params?.year === undefined ? undefined : String(params.year),
+    calendar_id: params?.calendarId,
+  })
   return useQuery(
     {
       queryKey: KEYS.holidays(params),
@@ -1003,10 +968,7 @@ export function useSpecialPeriods(
   params?: SpecialPeriodListParams,
 ): UseQueryResult<ListResponse<SpecialPeriodRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([
-    ['id', params?.id],
-    ['scope_ref', params?.scopeRef],
-  ])
+  const query = qs({ id: params?.id, scope_ref: params?.scopeRef })
   return useQuery(
     {
       queryKey: KEYS.specialPeriods(params),
@@ -1101,13 +1063,13 @@ export function useDeclarations(
   params?: DeclarationListParams,
 ): UseQueryResult<ListResponse<DeclarationRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([
-    ['department', params?.department],
-    ['period', params?.period],
-    ['contract', params?.contract],
-    ['limit', params?.limit === undefined ? undefined : String(params.limit)],
-    ['offset', params?.offset === undefined ? undefined : String(params.offset)],
-  ])
+  const query = qs({
+    department: params?.department,
+    period: params?.period,
+    contract: params?.contract,
+    limit: params?.limit === undefined ? undefined : String(params.limit),
+    offset: params?.offset === undefined ? undefined : String(params.offset),
+  })
   return useQuery(
     {
       queryKey: KEYS.declarations(params),
@@ -1145,13 +1107,13 @@ export function useRosterVariance(
   params: RosterVarianceParams,
 ): UseQueryResult<ListResponse<VarianceRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([
-    ['period', params.period],
-    ['department', params.department],
-    ['contract', params.contract],
-    ['limit', params.limit === undefined ? undefined : String(params.limit)],
-    ['offset', params.offset === undefined ? undefined : String(params.offset)],
-  ])
+  const query = qs({
+    period: params.period,
+    department: params.department,
+    contract: params.contract,
+    limit: params.limit === undefined ? undefined : String(params.limit),
+    offset: params.offset === undefined ? undefined : String(params.offset),
+  })
   return useQuery(
     {
       queryKey: KEYS.rosterVariance(params),
@@ -1181,13 +1143,13 @@ export function useRequiredHours(
   params: RequiredHoursParams,
 ): UseQueryResult<ListResponse<RequiredHoursResponse>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([
-    ['person', params.person],
-    ['contract', params.contract],
-    ['department', params.department],
-    ['period', params.period],
-    ['face', params.face],
-  ])
+  const query = qs({
+    person: params.person,
+    contract: params.contract,
+    department: params.department,
+    period: params.period,
+    face: params.face,
+  })
   return useQuery(
     {
       queryKey: KEYS.requiredHours(params),
@@ -1208,12 +1170,12 @@ export function useRosterHours(
   params: RosterHoursQuery,
 ): UseQueryResult<ListResponse<RosterHoursResponse>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([
-    ['person', params.person],
-    ['contract', params.contract],
-    ['department', params.department],
-    ['period', params.period],
-  ])
+  const query = qs({
+    person: params.person,
+    contract: params.contract,
+    department: params.department,
+    period: params.period,
+  })
   return useQuery(
     {
       queryKey: KEYS.rosterHours(params),
@@ -1230,11 +1192,11 @@ export function useTransitionDays(
   params?: ListTransitionDaysQuery,
 ): UseQueryResult<ListResponse<TransitionDayRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([
-    ['contract', params?.contract],
-    ['department', params?.department],
-    ['period', params?.period],
-  ])
+  const query = qs({
+    contract: params?.contract,
+    department: params?.department,
+    period: params?.period,
+  })
   return useQuery(
     {
       queryKey: KEYS.transitionDays(params),

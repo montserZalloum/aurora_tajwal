@@ -1,9 +1,7 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
+  type QueryClient,
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query'
@@ -17,6 +15,7 @@ import type {
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
 import { PAYROLL_QUERY_ROOT } from './payroll'
+import { useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over the payroll override surface (phase-5 spec §4, §2.18; P-4) —
@@ -37,21 +36,10 @@ import { PAYROLL_QUERY_ROOT } from './payroll'
  * (`PeriodClosed`) arrive as 409 `ApiError`s the strip shows VERBATIM (`messageAr`).
  *
  * Same shape as `./payroll.ts` and `./eos.ts`, THE REFERENCE MODULES —
- * `useAmbientClient` is copied verbatim so the hook survives a provider-less
+ * `useAmbientClient` comes from `./query-plumbing.ts` so the hook survives a provider-less
  * mount. Money (`line_delta`, `slip_net_delta`, `settlement_net_payable_delta`, and the
  * row's `applied_value` / `money_effect`) stays the string the server sent (INV-5).
  */
-
-// ── the provider-less render-smoke-test escape hatch (mirrors ./payroll.ts) ──
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 // ── the contracts' payload shapes, re-exported so the page imports one module ─
 

@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQueries,
   useQuery,
@@ -34,6 +31,8 @@ import type {
   WorkPackageStatus,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { qs, useAmbientClient } from './query-plumbing'
+import type { ListResponse } from './query-plumbing'
 
 /**
  * Hooks over `kernel/org` — clients, commercial contracts, sites, dated departments,
@@ -67,23 +66,12 @@ import { api, type ApiError } from './client'
  *
  * Every hook survives being called with NO `<QueryClientProvider>` above it:
  * `app/test/render.test.tsx` mounts all 81 screens bare, and TanStack Query v5 throws at
- * render without a client. See `useAmbientClient` below.
+ * render without a client. See `./query-plumbing.ts`.
  */
-
-// ── the provider-less render-smoke-test escape hatch (mirrors ./rules.ts) ─────
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 // ── shapes (CONVENTIONS §4 envelope; rows are the contracts' own row types) ───
 
-export type ListResponse<T> = { rows: T[]; total_row_count: number; totals: Record<string, unknown> }
+export type { ListResponse }
 
 export type {
   ClientRow,
@@ -156,13 +144,6 @@ const KEYS = {
   grades: (titleId: string | undefined) => ['org', 'job-titles', titleId, 'grades'] as const,
 }
 
-function qs(pairs: Array<[string, string | undefined]>): string {
-  const search = new URLSearchParams()
-  for (const [key, value] of pairs) if (value !== undefined && value !== '') search.set(key, value)
-  const query = search.toString()
-  return query ? `?${query}` : ''
-}
-
 // ── clients (A-1) ────────────────────────────────────────────────────────────
 
 /**
@@ -173,10 +154,7 @@ function qs(pairs: Array<[string, string | undefined]>): string {
  */
 export function useClients(params?: ClientListParams): UseQueryResult<ListResponse<ClientRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([
-    ['status', params?.status],
-    ['q', params?.q],
-  ])
+  const query = qs({ status: params?.status, q: params?.q })
   return useQuery(
     {
       queryKey: KEYS.clients(params),
@@ -197,7 +175,7 @@ export function useCommercialContracts(
   asOf?: string,
 ): UseQueryResult<ListResponse<CommercialContractRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([['as_of', asOf]])
+  const query = qs({ as_of: asOf })
   return useQuery(
     {
       queryKey: KEYS.contracts(clientId, asOf),
@@ -394,7 +372,7 @@ export function useCreateContractSuccessor(): UseMutationResult<
 
 export function useSites(clientId?: string): UseQueryResult<ListResponse<SiteRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([['client', clientId]])
+  const query = qs({ client: clientId })
   return useQuery(
     {
       queryKey: KEYS.sites(clientId),
@@ -420,10 +398,7 @@ export function useDepartments(
   params: DepartmentListParams = {},
 ): UseQueryResult<ListResponse<DepartmentRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([
-    ['as_of', params.asOf],
-    ['include_closed', params.includeClosed ? 'true' : undefined],
-  ])
+  const query = qs({ as_of: params.asOf, include_closed: params.includeClosed ? 'true' : undefined })
   return useQuery(
     {
       queryKey: KEYS.departments(siteId, params),
@@ -444,10 +419,7 @@ export function useAllDepartments(
   params: DepartmentListParams = {},
 ): UseQueryResult<ListResponse<DepartmentRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([
-    ['as_of', params.asOf],
-    ['include_closed', params.includeClosed ? 'true' : undefined],
-  ])
+  const query = qs({ as_of: params.asOf, include_closed: params.includeClosed ? 'true' : undefined })
   return useQuery(
     {
       queryKey: KEYS.allDepartments(params),
@@ -528,11 +500,7 @@ export function useWorkPackages(
   params?: WorkPackageListParams,
 ): UseQueryResult<ListResponse<WorkPackageRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs([
-    ['client', params?.client],
-    ['contract', params?.contract],
-    ['status', params?.status],
-  ])
+  const query = qs({ client: params?.client, contract: params?.contract, status: params?.status })
   return useQuery(
     {
       queryKey: KEYS.workPackages(params),

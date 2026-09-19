@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -15,6 +12,7 @@ import type {
   SignSheetInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over the daily-sheet surface — T-9's signed print view now, T-2's
@@ -23,7 +21,7 @@ import { api, type ApiError } from './client'
  * `signSheetSchema`).
  *
  * Same shape as `./attendance.ts` and `./rules.ts`, THE REFERENCE MODULES —
- * `useAmbientClient` below is copied from them verbatim so every hook survives
+ * `useAmbientClient` comes from `./query-plumbing.ts` so every hook survives
  * `app/test/render.test.tsx`'s bare mount (no `<QueryClientProvider>`, and
  * `enabled: hasProvider` keeps a bare mount from firing any fetch).
  *
@@ -39,17 +37,6 @@ import { api, type ApiError } from './client'
  * `DailySheetListRow.actual` is integer `{ seconds }` — neither is ever parsed
  * into a float here (CONVENTIONS §6; `pnpm lint:money` enforces).
  */
-
-// ── the provider-less render-smoke-test escape hatch (mirrors ./attendance.ts) ──
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 // ── the contracts' payload shapes, re-exported so pages import one module ────
 

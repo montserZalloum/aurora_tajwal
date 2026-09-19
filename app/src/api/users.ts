@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -19,6 +16,8 @@ import type {
   UserStatus,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
+import type { ListResponse } from './query-plumbing'
 
 /**
  * Hooks over `kernel/iam`'s user administration — A-13 (`users`, `roles`,
@@ -31,7 +30,7 @@ import { api, type ApiError } from './client'
  *
  *   Every hook survives being called with NO `<QueryClientProvider>` above it.
  *   `app/test/render.test.tsx` mounts all 81 screens bare — no provider, no session —
- *   so a wired screen must not crash it. See `useAmbientClient` below.
+ *   so a wired screen must not crash it. `useAmbientClient` now lives in `./query-plumbing.ts`.
  *
  *   Nothing here parses a value the server sent. There is no money on these rows, but
  *   `days_to_due` is the same kind of promise: it is whole days to `reverify_due_at`
@@ -57,20 +56,9 @@ import { api, type ApiError } from './client'
  * Both are flagged in the task report; neither is fixable from `app/`.
  */
 
-// ── the provider-less render-smoke-test escape hatch (mirrors ./rules.ts) ────
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
-
 // ── shapes (CONVENTIONS §4 envelope) ────────────────────────────────────────
 
-export type ListResponse<T> = { rows: T[]; total_row_count: number; totals: Record<string, unknown> }
+export type { ListResponse }
 
 /**
  * `POST /users/invite` → `InvitationIssued` (`kernel/iam/phase1.ts`): the created

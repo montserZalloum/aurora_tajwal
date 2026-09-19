@@ -1,7 +1,4 @@
-import { useContext } from 'react'
 import {
-  QueryClient,
-  QueryClientContext,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -9,6 +6,7 @@ import {
 } from '@tanstack/react-query'
 import type { ManualPairInput, ManualPairResult, PunchListResponse } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over `operations/punches` — T-6's inspector (P3-T16). Both routes are served:
@@ -18,15 +16,6 @@ import { api, type ApiError } from './client'
  *
  * Same shape as `./attendance.ts`, THE REFERENCE MODULE.
  */
-
-const FALLBACK_QUERY_CLIENT = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-})
-
-function useAmbientClient(): { client: QueryClient; hasProvider: boolean } {
-  const ctx = useContext(QueryClientContext)
-  return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
-}
 
 export type {
   ManualPairInput,
