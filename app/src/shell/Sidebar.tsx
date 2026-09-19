@@ -56,7 +56,10 @@ export function Sidebar() {
   const tree = filterTree(navTree(), me?.permissions ?? null)
   const screenCount = tree.reduce((a, m) => a + m.groups.reduce((b, g) => b + g.screens.length, 0), 0)
   const activeModule = tree.find((m) => m.groups.some((g) => g.screens.some((s) => s.path === loc.pathname)))?.module
-  const [collapsed, setCollapsed] = useState(false)
+  // PD-476 (the gate walk at 375 px): at phone width the tree starts as the 48 px rail so
+  // the touch screens (S-1, C-1, C-2) get the page — one column, no horizontal scroll
+  // (spec §2.10, third meeting §2.3). The rail still lists the session's screens.
+  const [collapsed, setCollapsed] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768)
   const [openModules, setOpenModules] = useState<Record<string, boolean>>({
     admin: true, employee: true, roster: true, attendance: true, payroll: true, billing: true, portal: true,
   })

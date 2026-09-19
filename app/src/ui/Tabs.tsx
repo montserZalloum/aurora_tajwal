@@ -71,14 +71,14 @@ export function Segmented<T extends string>({
   touch?: boolean
 }) {
   return (
-    <div className={cn('inline-flex items-center bg-slate-100 border border-slate-300 rounded p-0.5 gap-0.5', className)}>
+    <div className={cn('inline-flex flex-wrap items-center bg-slate-100 border border-slate-300 rounded p-0.5 gap-0.5', className)}>
       {options.map((o) => (
         <button
           key={o.value}
           onClick={() => onChange(o.value)}
           className={cn(
             'flex items-center gap-1 rounded transition whitespace-nowrap',
-            touch ? 'px-4 min-h-[40px] text-sm' : 'px-2.5 py-1 text-[11px]',
+            touch ? 'px-4 min-h-[44px] text-sm' : 'px-2.5 py-1 text-[11px]',
             value === o.value ? 'bg-white text-blue-700 font-bold shadow-sm border border-slate-200' : 'text-slate-600 hover:text-slate-900 font-semibold',
           )}
         >

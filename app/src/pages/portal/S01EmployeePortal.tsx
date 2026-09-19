@@ -54,6 +54,39 @@ function currentMonth(): string {
 }
 const DEFAULT_PERIOD = currentMonth()
 
+/** `yyyy-MM` ± n months (UTC arithmetic on the first of the month). */
+function shiftMonth(period: string, delta: number): string {
+  const [y, m] = period.split('-').map(Number)
+  const d = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1 + delta, 1))
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
+}
+
+/** The month stepper the attendance and slip tabs share — a worker looks at LAST month's
+ *  slip as often as this month's (the walk: the live month had no slip yet). */
+function MonthStepper({ period, onChange }: { period: string; onChange: (p: string) => void }) {
+  return (
+    <div className="flex items-center gap-2 shrink-0">
+      <button
+        type="button"
+        className="min-h-[44px] min-w-[44px] px-3 rounded border border-slate-300 bg-white text-sm"
+        onClick={() => onChange(shiftMonth(period, -1))}
+        title="الشهر السابق"
+      >
+        ‹
+      </button>
+      <span className="num text-sm font-bold text-slate-800">{period}</span>
+      <button
+        type="button"
+        className="min-h-[44px] min-w-[44px] px-3 rounded border border-slate-300 bg-white text-sm"
+        onClick={() => onChange(shiftMonth(period, 1))}
+        title="الشهر التالي"
+      >
+        ›
+      </button>
+    </div>
+  )
+}
+
 /** DS-54 — ≥44px form control on the worker's tablet. */
 const TOUCH_FLD = 'min-h-[44px] text-sm'
 
@@ -143,6 +176,7 @@ type TabId = (typeof TABS)[number]['id']
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [tab, setTab] = useState<TabId>('id')
+  const [period, setPeriod] = useState<string>(DEFAULT_PERIOD)
   const meQuery = useMe()
   const me = meQuery.data
 
@@ -177,8 +211,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       ) : (
         <>
           {tab === 'id' && (me ? <IdentityTab me={me} /> : <EmptyState title="جارٍ تحميل بياناتك…" />)}
-          {tab === 'att' && <AttendanceTab />}
-          {tab === 'slip' && <SlipTab />}
+          {tab === 'att' && <AttendanceTab period={period} onPeriod={setPeriod} />}
+          {tab === 'slip' && <SlipTab period={period} onPeriod={setPeriod} />}
           {tab === 'advance' && <AdvanceTab />}
           {tab === 'leave' && <LeaveTab contractId={me?.contracts[0]?.id ?? null} />}
         </>
@@ -225,8 +259,8 @@ function IdentityTab({ me }: { me: MeResponse }) {
 // ── دوامي ────────────────────────────────────────────────────────────────────
 type MyAttendanceRow = MyAttendanceResponse['rows'][number]
 
-function AttendanceTab() {
-  const attendanceQuery = useMyAttendance(DEFAULT_PERIOD)
+function AttendanceTab({ period, onPeriod }: { period: string; onPeriod: (p: string) => void }) {
+  const attendanceQuery = useMyAttendance(period)
 
   if (attendanceQuery.isError) {
     return (
@@ -254,7 +288,8 @@ function AttendanceTab() {
 
   return (
     <Card
-      title={`دوامي — ${DEFAULT_PERIOD}`}
+      title={`دوامي — ${period}`}
+      actions={<MonthStepper period={period} onChange={onPeriod} />}
       icon={<CalendarDays className="w-3.5 h-3.5" />}
       refId="§5.10"
       bodyClass="p-0"
@@ -279,8 +314,8 @@ function AttendanceTab() {
 }
 
 // ── قسيمتي ───────────────────────────────────────────────────────────────────
-function SlipTab() {
-  const payslipQuery = useMyPayslip(DEFAULT_PERIOD)
+function SlipTab({ period, onPeriod }: { period: string; onPeriod: (p: string) => void }) {
+  const payslipQuery = useMyPayslip(period)
   const assembled = payslipQuery.data
   const slips = assembled?.slips ?? []
   const primarySlipId = assembled?.primary_payslip_id ?? slips[0]?.id ?? null
@@ -294,24 +329,34 @@ function SlipTab() {
     return map
   }, [traceQuery.data])
 
+  const stepper = (
+    <div className="flex items-center justify-between gap-2 shrink-0">
+      <span className="text-sm font-semibold text-slate-700">قسيمة راتب</span>
+      <MonthStepper period={period} onChange={onPeriod} />
+    </div>
+  )
   if (payslipQuery.isError) {
     return (
-      <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل قسيمتك">
-        {payslipQuery.error.messageAr || payslipQuery.error.messageEn}
-      </Callout>
+      <>
+        {stepper}
+        <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل قسيمتك">
+          {payslipQuery.error.messageAr || payslipQuery.error.messageEn}
+        </Callout>
+      </>
     )
   }
   if (!assembled) {
-    return <EmptyState icon={<ReceiptText className="w-5 h-5" />} title="جارٍ تحميل القسيمة…" />
+    return <>{stepper}<EmptyState icon={<ReceiptText className="w-5 h-5" />} title="جارٍ تحميل القسيمة…" /></>
   }
   if (slips.length === 0) {
-    return <EmptyState icon={<ReceiptText className="w-5 h-5" />} title="لا توجد قسيمة لهذه الفترة" />
+    return <>{stepper}<EmptyState icon={<ReceiptText className="w-5 h-5" />} title="لا توجد قسيمة لهذه الفترة" /></>
   }
 
   const lines = assembled.person_level_lines
 
   return (
     <>
+      {stepper}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
         {slips.map((s) => (
           <KpiCard
