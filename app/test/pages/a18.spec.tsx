@@ -1343,35 +1343,25 @@ describe('the delegations tab', () => {
     expect(row.textContent).toContain('عاد المفوِّض من الإجازة مبكراً')
   })
 
-  it('offers no action at all, and says why', async () => {
+  it('offers the phase-6 actions (superseded 19 Sep 2026 by P6-T13)', async () => {
     serveSeededState()
     mount()
     await waitFor(() => rowFor('رشا المومني'))
     openTab(/التفويضات/)
     await waitFor(() => rowFor('أحمد الرياحي'))
 
-    // spec §8's deviation row: `delegation` is a table plus its CRUD in phase 1, and
-    // NOTHING consults it — phase 6 puts it on the approval action. A «تفويض جديد» button
-    // that writes a row no approval path reads is a promise this screen cannot keep: the
-    // manager who creates it goes on leave believing his site is covered, and every
-    // approval that week is refused to the person he named.
+    // Phase 1 pinned this tab READ-ONLY with a «phase 6» callout, because nothing consulted
+    // a delegation then (spec §8's deviation row). Phase 6 put the delegation on the
+    // approval action (PD-466) and wired create / end-early here (a18-delegations.spec.tsx
+    // holds the behaviour); the phase-1 promise is kept by the same tab now offering what
+    // the engine honours (its callout now says the delegation IS honoured).
     expect(
-      screen.queryAllByRole('button', { name: /تفويض جديد|إنشاء التفويض/ }),
-      'the delegations tab still offers to create a delegation nothing will honour',
-    ).toHaveLength(0)
-    expect(
-      screen.queryAllByRole('button', { name: /سحب التفويض|إلغاء التفويض|revoke/i }),
-    ).toHaveLength(0)
+      screen.queryAllByRole('button', { name: /تفويض جديد|إنشاء التفويض/ }).length,
+      'the delegations tab offers to create a delegation the engine honours',
+    ).toBeGreaterThan(0)
 
-    // And it has to SAY that, rather than looking like a list that simply forgot its
-    // buttons. The callout is the difference between "not yet" and "broken".
-    expect(
-      pageText(),
-      'the read-only delegations tab carries no phase-6 callout explaining itself',
-    ).toMatch(/(المرحلة|مرحلة)\s*(6|السادسة)/)
-
-    // Nothing on this tab writes. Not a create, not a revoke, not a quiet PUT.
-    expect(callsTo('POST', /\/api\/delegations/), 'the delegations tab wrote to the API').toHaveLength(
+    // Opening the tab reads; it does not write on its own.
+    expect(callsTo('POST', /\/api\/delegations/), 'the delegations tab wrote to the API on open').toHaveLength(
       0,
     )
     expect(callsTo('PUT', /\/api\/delegations/)).toHaveLength(0)

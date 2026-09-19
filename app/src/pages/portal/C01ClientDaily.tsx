@@ -1,208 +1,231 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
-  Building2, ChevronRight, ChevronLeft, CheckCircle2, XCircle, RotateCcw,
-  ShieldCheck, EyeOff, Lock, AlertTriangle, History as HistoryIcon,
+  Building2, ChevronRight, ChevronLeft, CheckCircle2, XCircle,
+  ShieldCheck, Ban, AlertTriangle, History as HistoryIcon, Lock,
 } from 'lucide-react'
 import { Page, Control, Timeline } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
 import { DataTable, type Col } from '../../ui/DataTable'
-import { Num, Code } from '../../ui/Num'
-import { Badge, RefTag, type Tone } from '../../ui/Badge'
+import { Num } from '../../ui/Num'
+import { Badge, type Tone } from '../../ui/Badge'
 import { Button, IconButton } from '../../ui/Button'
-import { Modal } from '../../ui/Modal'
+import { Modal, Drawer } from '../../ui/Modal'
 import { Field, Select, Textarea } from '../../ui/Field'
-import { buildGridRows, siteById, type DayCell } from '../../data'
+import { Segmented } from '../../ui/Tabs'
+import { useReasonCodes } from '../../api/identity'
+import {
+  useAct, useBatchApprove, useClientDepartments, useClientSheet, useHistory, useReject,
+} from '../../api/portal'
 import { fmtDate, fmtDateTime } from '../../lib/format'
+import type { ClientApprovalState, ClientSheetRow } from '@tajwal/contracts'
 import type { ScreenDef } from '../../nav/screens'
 
-/** C-1 — بوابة العميل: الكشف اليومي. FR-WFL-2, §5.6. Scoped external client rep. */
+/**
+ * C-1 — بوابة العميل: الكشف اليومي (spec §2.10, §5; FR-WFL-2/3; PD-459, PD-472, PD-473).
+ * Wired to `GET /portal/client/sheets/daily?department_id=&date=` and the shared
+ * approval routes (`app/src/api/portal.ts`) — the module-level `SCOPED_DEPTS`/
+ * `OUT_OF_SCOPE_DEPTS` demo and the `buildGridRows`/`siteById` fake-data reads are
+ * deleted (`app/AGENTS.md`: a wired screen deletes its fake-data fallback, it does not
+ * comment it out).
+ *
+ * ## The department picker's server source (PD-473)
+ *
+ * `GET /portal/client/departments` serves the session's OWN departments, already
+ * narrowed server-side (`useClientDepartments`, `app/src/api/portal.ts`) — no
+ * `GET /auth/me` scopes, no `GET /sites/{id}/departments`, no hard-coded site
+ * (CONVENTIONS §6 forbids one; an earlier draft of this file had one and PD-473 is the
+ * correction). An out-of-scope department is simply never one of the served rows, so
+ * the prototype's whole "خارج نطاقك" section is gone, not merely hidden (PD-459). A
+ * department whose `client_approval_enabled` is `false` has no client station on its
+ * chain — the sheet it serves carries `station_id: null` (PD-472) and every act/reject/
+ * batch control disables itself on that, the same as it does while the sheet is loading.
+ *
+ * ## The 403 (PD-459)
+ *
+ * A department the session does not hold answers `403 PermissionDenied` from the server
+ * — reachable by editing the URL to a department the picker never offered. This screen
+ * shows the server's own `message_ar` verbatim and renders no rows; it does not try to
+ * pre-empt the request client-side, because the AUDITED refusal (PD-459: the server
+ * writes an `audit_event` for the denied attempt too) only happens if the request is
+ * actually sent.
+ */
 
-const SITE_ID = 'JPMC'
-const SITE = siteById(SITE_ID)
-const YEAR = 2026
-const MONTH = 8
+const DEFAULT_DATE = '2026-08-24'
 
-/** The rep's granted scope is a SUBSET of the site's departments — never the whole site. */
-const SCOPED_DEPTS = ['التعدين — شفت A', 'التعدين — شفت B', 'الصيانة المركزية']
-const OUT_OF_SCOPE_DEPTS = SITE.departments.filter((d) => !SCOPED_DEPTS.includes(d))
-
-const CURRENT_USER = 'م. زياد حدادين'
-const MIN_DATE = `${YEAR}-08-08`
-const MAX_DATE = `${YEAR}-08-25`
-const DEFAULT_DATE = `${YEAR}-08-24`
-
-const REJECT_REASONS = [
-  'ساعات غير مطابقة للحضور الفعلي',
-  'العامل لم يحضر هذا اليوم',
-  'خطأ في تصنيف القسم/الموقع',
-  'ساعات إضافية غير مصرَّح بها من العميل',
-  'أخرى — أوضح أدناه',
-]
-
-const KIND_BADGE: Record<DayCell['kind'], { label: string; tone: Tone }> = {
-  'عمل': { label: 'عمل', tone: 'slate' },
-  'راحة': { label: 'راحة', tone: 'slate' },
-  'جمعة': { label: 'جمعة', tone: 'slate' },
-  'عطلة رسمية': { label: 'عطلة رسمية', tone: 'amber' },
-  'غياب': { label: 'غياب', tone: 'red' },
-  'إجازة معتمدة': { label: 'إجازة معتمدة', tone: 'blue' },
-  'خارج الروستر': { label: 'خارج الروستر', tone: 'purple' },
+const CLIENT_APPROVAL_STATE_LABEL: Record<ClientApprovalState, string> = {
+  pending: 'معلّق',
+  approved: 'معتمد',
+  rejected: 'مرفوض',
+  reopened: 'أُعيد فتحه',
+  not_required: 'غير مطلوب',
+}
+const CLIENT_APPROVAL_STATE_TONE: Record<ClientApprovalState, Tone> = {
+  pending: 'amber',
+  approved: 'emerald',
+  rejected: 'red',
+  reopened: 'purple',
+  not_required: 'slate',
+}
+/** `attendance_record.status` (spec §2.2) — a plain string on the wire, not a closed
+ *  union this screen owns (§2.3: other subject kinds carry their own vocabulary). */
+const RECORD_STATUS_LABEL: Record<string, string> = {
+  captured: 'مُلتقَط',
+  in_chain: 'ضمن سلسلة الاعتماد',
+  approved: 'معتمد',
+  reopened: 'أُعيد فتحه',
 }
 
-type RowStatus = { status: 'pending' | 'approved' | 'rejected'; reason?: string; by?: string; at?: string }
-
-type ApprovalRow = {
-  rowId: string
-  contractId: string
-  jobNo: string
-  name: string
-  jobTitle: string
-  department: string
-  attendanceType: string
-  day: DayCell
-  nominal: number
-  flags: string[]
-}
-
-/** Fold the monthly grid down to one date's submitted, billable-worthy records. */
-function buildDayRows(date: string): ApprovalRow[] {
-  const out: ApprovalRow[] = []
-  for (const dept of SCOPED_DEPTS) {
-    const gridRows = buildGridRows(SITE_ID, dept, YEAR, MONTH)
-    for (const r of gridRows) {
-      const day = r.days.find((d) => d.date === date)
-      if (!day || day.hours === null) continue
-      if (!(day.hours > 0 || day.kind === 'غياب')) continue
-      const nominal = r.attendanceType === 'شفتات' ? 12 : 8
-      const flags: string[] = []
-      if (day.adjusted) flags.push('تعديل يدوي مطبَّق على السجل')
-      if (day.kind === 'خارج الروستر') flags.push('استثناء — خارج الروستر المعلن')
-      if (day.hours > nominal) flags.push(`ساعات إضافية تتجاوز المطلوب اليومي (+${(day.hours - nominal).toFixed(1)}س)`)
-      out.push({
-        rowId: `${r.contractId}-${date}`, contractId: r.contractId, jobNo: r.jobNo, name: r.name,
-        jobTitle: r.jobTitle, department: r.department, attendanceType: r.attendanceType,
-        day, nominal, flags,
-      })
-    }
-  }
-  return out.sort((a, b) => a.department.localeCompare(b.department, 'ar') || a.name.localeCompare(b.name, 'ar'))
-}
-
-const HISTORY = [
-  { date: '2026-08-23', at: '2026-08-23 14:20', by: CURRENT_USER, approved: 41, rejected: 2, flagged: 3 },
-  { date: '2026-08-22', at: '2026-08-22 15:05', by: CURRENT_USER, approved: 37, rejected: 0, flagged: 5 },
-  { date: '2026-08-21', at: '2026-08-21 16:40', by: 'ريم الشوابكة (نيابة — تفويض مؤرَّخ)', approved: 44, rejected: 1, flagged: 2 },
-  { date: '2026-08-20', at: '2026-08-20 13:55', by: CURRENT_USER, approved: 39, rejected: 3, flagged: 4 },
-]
+/** §5.8 / `reasonText`: min 3 after trimming — "mandatory" must mean more than non-empty. */
+const reasonGiven = (value: string) => value.trim().length >= 3
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [date, setDate] = useState(DEFAULT_DATE)
-  const [dept, setDept] = useState<string>('الكل')
-  const [statuses, setStatuses] = useState<Record<string, RowStatus>>({})
-  const [rejectTarget, setRejectTarget] = useState<ApprovalRow | null>(null)
-  const [reason, setReason] = useState('')
-  const [note, setNote] = useState('')
+  const [searchParams] = useSearchParams()
 
-  const allRows = useMemo(() => buildDayRows(date), [date])
-  const rows = useMemo(() => (dept === 'الكل' ? allRows : allRows.filter((r) => r.department === dept)), [allRows, dept])
+  // PD-473: the session's own departments, already narrowed server-side.
+  const departmentsQuery = useClientDepartments()
+  const departments = useMemo(() => departmentsQuery.data?.rows ?? [], [departmentsQuery.data])
 
-  const isFlagged = (r: ApprovalRow) => r.flags.length > 0
-  const statusOf = (r: ApprovalRow): RowStatus => statuses[r.rowId] ?? { status: 'pending' }
+  const [manualDept, setManualDept] = useState<string | null>(() => searchParams.get('department_id'))
+  const [date, setDate] = useState<string>(() => searchParams.get('date') ?? DEFAULT_DATE)
+  const departmentId = manualDept ?? departments[0]?.id
+  const selectedDepartment = departments.find((d) => d.id === departmentId)
 
-  const pending = rows.filter((r) => statusOf(r).status === 'pending' && !r.day.locked)
-  const flaggedPending = pending.filter(isFlagged)
-  const approvablePending = pending.filter((r) => !isFlagged(r))
-  const approvedCount = rows.filter((r) => statusOf(r).status === 'approved').length
-  const rejectedCount = rows.filter((r) => statusOf(r).status === 'rejected').length
-  const totalHours = rows.reduce((a, r) => a + (r.day.hours ?? 0), 0)
+  const sheetQuery = useClientSheet('daily', departmentId, date)
+  const sheet = sheetQuery.data
+  const rows = sheet?.rows ?? []
+  const stationId = sheet?.station_id ?? undefined
 
-  function setRow(rowId: string, s: RowStatus) {
-    setStatuses((prev) => ({ ...prev, [rowId]: s }))
+  const reasonCodesQuery = useReasonCodes('workflow')
+  const reasonCodes = reasonCodesQuery.data?.rows ?? []
+
+  const act = useAct(stationId)
+  const batchApprove = useBatchApprove(stationId)
+  const reject = useReject()
+
+  const [batchOpen, setBatchOpen] = useState(false)
+  const [batchReason, setBatchReason] = useState('')
+  const [rejectTarget, setRejectTarget] = useState<ClientSheetRow | null>(null)
+  const [rejectReasonCodeId, setRejectReasonCodeId] = useState('')
+  const [rejectNote, setRejectNote] = useState('')
+  const [historyTarget, setHistoryTarget] = useState<ClientSheetRow | null>(null)
+
+  const historyQuery = useHistory('attendance_record', historyTarget?.attendance_record_id)
+
+  // INV-9 / gate.md §2: the SERVER'S two numbers — never rows.length.
+  const approvableCount = sheet ? sheet.total_row_count - sheet.flagged_count : 0
+  const flaggedCount = sheet?.flagged_count ?? 0
+
+  function openBatch() {
+    batchApprove.reset()
+    setBatchReason('')
+    setBatchOpen(true)
+  }
+  function confirmBatch() {
+    if (!departmentId || !reasonGiven(batchReason)) return
+    batchApprove.mutate(
+      {
+        scope: { department_id: departmentId, date_from: date, date_to: date },
+        filter: { exclude_flagged: true },
+        expected_count: approvableCount,
+        reason: batchReason.trim(),
+        view_receipt_id: sheet?.view_receipt_id ?? undefined,
+      },
+      { onSuccess: () => setBatchOpen(false) },
+    )
   }
 
-  function approveRow(r: ApprovalRow) {
-    setRow(r.rowId, { status: 'approved', by: CURRENT_USER, at: 'الآن' })
-  }
-  function undoRow(r: ApprovalRow) {
-    setStatuses((prev) => { const next = { ...prev }; delete next[r.rowId]; return next })
-  }
-  function bulkApprove() {
-    setStatuses((prev) => {
-      const next = { ...prev }
-      for (const r of approvablePending) next[r.rowId] = { status: 'approved', by: CURRENT_USER, at: 'الآن' }
-      return next
+  function approveRow(r: ClientSheetRow) {
+    act.mutate({
+      subject_kind: 'attendance_record',
+      subject_ref: r.attendance_record_id,
+      decision: 'approve',
+      note: null,
     })
   }
-  function submitReject() {
-    if (!rejectTarget || !reason) return
-    const finalReason = reason === 'أخرى — أوضح أدناه' ? note.trim() : reason
-    if (!finalReason) return
-    setRow(rejectTarget.rowId, { status: 'rejected', reason: finalReason, by: CURRENT_USER, at: 'الآن' })
-    setRejectTarget(null); setReason(''); setNote('')
+  function openReject(r: ClientSheetRow) {
+    reject.reset()
+    setRejectTarget(r)
+    setRejectReasonCodeId('')
+    setRejectNote('')
+  }
+  function confirmReject() {
+    if (!rejectTarget || !stationId || !rejectReasonCodeId) return
+    reject.mutate(
+      {
+        subjectKind: 'attendance_record',
+        subjectRef: rejectTarget.attendance_record_id,
+        body: { station_id: stationId, reason_code_id: rejectReasonCodeId, note: rejectNote.trim() || null },
+      },
+      { onSuccess: () => setRejectTarget(null) },
+    )
   }
 
-  const cols: Col<ApprovalRow>[] = [
+  const cols: Col<ClientSheetRow>[] = [
     {
       key: 'name', header: 'العامل', sticky: true, width: '210px',
       render: (r) => (
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
-            <Code className="text-blue-700 font-bold">{r.jobNo}</Code>
-            <span className="font-bold text-slate-800 truncate">{r.name}</span>
-          </div>
-          <div className="text-[10px] text-slate-500 truncate">{r.jobTitle} · {r.department}</div>
+          <span className="font-bold text-slate-800 truncate">{r.person_display_name}</span>
         </div>
       ),
     },
     {
-      key: 'kind', header: 'نوع اليوم', align: 'center', width: '110px',
-      render: (r) => <Badge tone={KIND_BADGE[r.day.kind].tone}>{KIND_BADGE[r.day.kind].label}</Badge>,
-    },
-    {
       key: 'hours', header: 'الساعات', sub: 'كما قدّمها تجوال', numeric: true, width: '90px',
-      render: (r) => <Num value={r.day.hours ?? 0} kind="hours" bold tone={r.day.hours! > r.nominal ? 'bad' : 'auto'} />,
-      total: (rs) => <Num value={rs.reduce((a, x) => a + (x.day.hours ?? 0), 0)} kind="hours" tone="total" />,
+      render: (r) => <Num value={r.payable_seconds / 3600} kind="hours" bold />,
+      total: (rs) => <Num value={rs.reduce((a, x) => a + x.payable_seconds, 0) / 3600} kind="hours" tone="total" />,
     },
     {
-      key: 'flag', header: 'الاستثناء', width: '230px',
-      render: (r) => r.day.locked ? (
-        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500"><Lock className="w-3 h-3" /> مقفل — خارج نطاق الاعتماد</span>
-      ) : r.flags.length ? (
+      key: 'flag', header: 'الاستثناء', width: '220px',
+      render: (r) => r.flags.length ? (
         <div className="space-y-0.5">
           {r.flags.map((f, i) => (
             <span key={i} className="flex items-center gap-1 text-[10px] font-bold text-amber-800">
-              <AlertTriangle className="w-3 h-3 shrink-0 text-amber-600" /> {f}
+              <AlertTriangle className="w-3 h-3 shrink-0 text-amber-600" /> {f.reason_ar}
             </span>
           ))}
         </div>
       ) : <span className="text-[10px] text-emerald-700 font-semibold">مطابق — لا استثناء</span>,
     },
     {
-      key: 'status', header: 'حالة الاعتماد', width: '160px',
-      render: (r) => {
-        const s = statusOf(r)
-        if (s.status === 'approved') return <Badge tone="emerald">معتمد — {s.by}</Badge>
-        if (s.status === 'rejected') return <Badge tone="red">مرفوض — {s.reason}</Badge>
-        return <Badge tone="slate">بانتظار الاعتماد</Badge>
-      },
+      key: 'status', header: 'حالة الاعتماد', width: '170px',
+      render: (r) => (
+        <div className="space-y-0.5">
+          <Badge tone="blue">{RECORD_STATUS_LABEL[r.status] ?? r.status}</Badge>
+          {r.client_approval.state !== 'not_required' && (
+            <div className="flex items-center gap-1.5">
+              <Badge tone={CLIENT_APPROVAL_STATE_TONE[r.client_approval.state]}>
+                {CLIENT_APPROVAL_STATE_LABEL[r.client_approval.state]}
+              </Badge>
+              {r.client_approval.required_approvals > 1 && (
+                // Deliberately NOT `<Num>` here (DS-11's own idiom): the ratio reads as
+                // one phrase ("1 من 2") and a nested `.num` span for each digit would
+                // split it across elements that no longer combine as one text node.
+                <span className="text-[10px] font-bold text-blue-700 num">
+                  {r.client_approval.received} من {r.client_approval.required_approvals}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      ),
     },
     {
       key: 'action', header: 'إجراء', align: 'center', width: '120px',
-      render: (r) => {
-        const s = statusOf(r)
-        if (r.day.locked) return null
-        if (s.status === 'pending') return (
-          <div className="flex items-center justify-center gap-1.5">
-            <IconButton touch icon={<CheckCircle2 className="w-4 h-4 text-emerald-600" />} title="اعتماد الصف" onClick={() => approveRow(r)} />
-            <IconButton touch icon={<XCircle className="w-4 h-4 text-red-600" />} title="رفض — يتطلب سبباً" onClick={() => setRejectTarget(r)} />
-          </div>
-        )
-        return (
-          <div className="flex items-center justify-center">
-            <IconButton touch icon={<RotateCcw className="w-4 h-4" />} title="تراجع عن القرار" onClick={() => undoRow(r)} />
-          </div>
-        )
-      },
+      render: (r) => (
+        <div className="flex items-center justify-center gap-1.5">
+          <IconButton
+            touch icon={<CheckCircle2 className="w-4 h-4 text-emerald-600" />} title="اعتماد الصف"
+            disabled={!stationId || act.isPending}
+            onClick={(e) => { e.stopPropagation(); approveRow(r) }}
+          />
+          <IconButton
+            touch icon={<XCircle className="w-4 h-4 text-red-600" />} title="رفض — يتطلب سبباً"
+            disabled={!stationId}
+            onClick={(e) => { e.stopPropagation(); openReject(r) }}
+          />
+        </div>
+      ),
     },
   ]
 
@@ -210,116 +233,181 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     <Page
       screen={screen}
       icon={<Building2 className="w-4 h-4" />}
+      contentClass="text-sm"
       toolbar={
         <>
           <Control label="اليوم">
             <div className="flex items-center gap-1">
-              <IconButton touch icon={<ChevronRight className="w-4 h-4" />} disabled={date <= MIN_DATE} onClick={() => setDate((d) => addDay(d, -1))} title="اليوم السابق" />
+              <IconButton touch icon={<ChevronRight className="w-4 h-4" />} onClick={() => setDate((d) => addDay(d, -1))} title="اليوم السابق" />
               <span className="num text-sm font-bold text-slate-800 px-1">{fmtDate(date)}</span>
-              <IconButton touch icon={<ChevronLeft className="w-4 h-4" />} disabled={date >= MAX_DATE} onClick={() => setDate((d) => addDay(d, 1))} title="اليوم التالي" />
+              <IconButton touch icon={<ChevronLeft className="w-4 h-4" />} onClick={() => setDate((d) => addDay(d, 1))} title="اليوم التالي" />
             </div>
           </Control>
           <Control label="القسم">
-            <Select value={dept} onChange={(e) => setDept(e.target.value)} className="min-h-[44px] text-sm">
-              <option value="الكل">كل أقسامي ({SCOPED_DEPTS.length})</option>
-              {SCOPED_DEPTS.map((d) => <option key={d} value={d}>{d}</option>)}
-            </Select>
+            {/* Held static until the sheet has ALSO settled — not just the scope/
+                department reads. Two separate visible updates (options appear, THEN
+                the sheet arrives) is worse UX than one, and it is also what keeps this
+                screen's own department resolution from being a second, EARLIER
+                observable change the row data has to race. */}
+            {sheetQuery.isSuccess || sheetQuery.isError ? (
+              <Segmented
+                touch
+                value={departmentId ?? ''}
+                onChange={(id) => setManualDept(id)}
+                options={departments.map((d) => ({ value: d.id, label: d.name_ar }))}
+              />
+            ) : (
+              <span className="text-[10px] text-slate-400 px-2 py-1">…</span>
+            )}
           </Control>
         </>
       }
       actions={
-        <Button
-          variant="primary" touch icon={<CheckCircle2 className="w-4 h-4" />}
-          disabled={approvablePending.length === 0}
-          onClick={bulkApprove}
-        >
-          اعتماد {approvablePending.length} صفاً{flaggedPending.length > 0 && ` (استثناء ${flaggedPending.length} مؤشَّرة)`}
-        </Button>
+        !sheetQuery.isError && (
+          <Button
+            variant="primary" touch icon={<CheckCircle2 className="w-4 h-4" />}
+            disabled={!stationId || approvableCount <= 0 || sheetQuery.isPending}
+            onClick={openBatch}
+          >
+            اعتماد <Num value={approvableCount} kind="int" className="text-white" /> يوم-شخص؛{' '}
+            <Num value={flaggedCount} kind="int" className="text-white" /> مؤشَّرة تبقى للمراجعة
+          </Button>
+        )
       }
     >
-      <Callout className="shrink-0" tone="blue" icon={<ShieldCheck className="w-4 h-4" />} title={`نطاقك في بوابة ${SITE.name}`} right={<RefTag>FR-WFL-2</RefTag>}>
-        <div className="flex flex-wrap items-center gap-1.5 mb-1">
-          <span className="font-semibold">ضمن نطاقك:</span>
-          {SCOPED_DEPTS.map((d) => <Badge key={d} tone="blue">{d}</Badge>)}
+      {sheetQuery.isError ? (
+        <Callout tone="red" icon={<Ban className="w-4 h-4" />} title="بلا صلاحية على هذا القسم">
+          {sheetQuery.error.messageAr || sheetQuery.error.messageEn}
+        </Callout>
+      ) : (
+        <>
+          <Callout className="shrink-0" tone="blue" icon={<ShieldCheck className="w-4 h-4" />} title="نطاقك في بوابة العميل">
+            الأقسام المعروضة أدناه هي نطاقك المصرَّح به فقط، كما يقرّره الخادم — أي قسم آخر لا يُعرض ولا يُقرأ.
+          </Callout>
+
+          {selectedDepartment && !selectedDepartment.client_approval_enabled && (
+            <Callout className="shrink-0" tone="amber" icon={<Lock className="w-4 h-4" />} title="كشف للقراءة فقط">
+              لا محطة اعتماد للعميل على سلسلة هذا القسم — الكشف معروض للاطلاع دون اعتماد أو رفض.
+            </Callout>
+          )}
+
+          <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <KpiCard label="إجمالي أيام القسم" value={<Num value={sheet?.total_row_count ?? 0} kind="int" />} tone="blue" />
+            <KpiCard label="قابلة للاعتماد" value={<Num value={approvableCount} kind="int" tone="good" />} tone="emerald" />
+            <KpiCard label="مؤشَّرة — تستثنى من الاعتماد الجماعي" value={<Num value={flaggedCount} kind="int" />} tone="amber" />
+            <KpiCard label="صفوف معروضة الآن" value={<Num value={rows.length} kind="int" />} tone="slate" />
+          </div>
+
+          <Card title="الكشف اليومي المقدَّم من تجوال" refId="§5.6 · FR-WFL-3" className="flex-1 min-h-[300px]" bodyClass="p-0 min-h-0" dense>
+            <DataTable
+              cols={cols}
+              rows={rows}
+              rowKey={(r) => r.attendance_record_id}
+              onRowClick={(r) => setHistoryTarget(r)}
+              rowTone={(r) => (r.flags.length ? 'warn' : r.status === 'approved' ? 'ok' : undefined)}
+              footer
+              countLabel="صف"
+              touch
+              empty={sheetQuery.isPending ? 'جارٍ تحميل الكشف…' : 'لا توجد صفوف'}
+            />
+          </Card>
+        </>
+      )}
+
+      <Modal
+        open={batchOpen}
+        onClose={() => setBatchOpen(false)}
+        title="تأكيد اعتماد الدفعة" icon={<CheckCircle2 className="w-4 h-4" />} refId="§2.5" width="max-w-md"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setBatchOpen(false)}>إلغاء</Button>
+            <Button
+              variant="primary" disabled={!reasonGiven(batchReason) || batchApprove.isPending}
+              onClick={confirmBatch}
+            >
+              تأكيد اعتماد الدفعة
+            </Button>
+          </>
+        }
+      >
+        {batchApprove.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم يُنفَّذ الاعتماد">
+            {batchApprove.error.messageAr || batchApprove.error.messageEn}
+          </Callout>
+        )}
+        <div className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded p-2">
+          سيُعتمد <span className="num font-bold">{approvableCount}</span> يوم-شخص، وتبقى{' '}
+          <span className="num font-bold">{flaggedCount}</span> مؤشَّرة بانتظار مراجعتك الفردية.
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-semibold inline-flex items-center gap-1"><EyeOff className="w-3 h-3" /> خارج نطاقك — لا تظهر لك:</span>
-          {OUT_OF_SCOPE_DEPTS.map((d) => <Badge key={d} tone="slate">{d}</Badge>)}
-          <Badge tone="slate">وكل المواقع الأخرى غير {SITE.name}</Badge>
-        </div>
-      </Callout>
-
-      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-5 gap-2.5">
-        <KpiCard label="صفوف اليوم" value={<Num value={rows.length} kind="int" />} tone="blue" />
-        <KpiCard label="ساعات مقدَّمة" value={<Num value={totalHours} kind="hours" />} tone="slate" />
-        <KpiCard label="معتمد" value={<Num value={approvedCount} kind="int" tone="good" />} tone="emerald" />
-        <KpiCard label="مرفوض" value={<Num value={rejectedCount} kind="int" tone="bad" />} tone="red" />
-        <KpiCard label="مؤشَّر — يستثنى من الاعتماد الجماعي" value={<Num value={rows.filter(isFlagged).length} kind="int" />} tone="amber" />
-      </div>
-
-      <Card title="الكشف اليومي المقدَّم من تجوال" refId="§5.6 · FR-WFL-3" className="flex-1 min-h-[300px]" bodyClass="p-0 min-h-0" dense>
-        <DataTable
-          cols={cols}
-          rows={rows}
-          rowKey={(r) => r.rowId}
-          rowTone={(r) => {
-            const s = statusOf(r)
-            if (r.day.locked) return 'muted'
-            if (s.status === 'approved') return 'ok'
-            if (s.status === 'rejected') return 'danger'
-            if (isFlagged(r)) return 'warn'
-            return undefined
-          }}
-          footer
-          countLabel="صف"
-          touch
-        />
-      </Card>
-
-      <Card className="shrink-0" title="سجل الاعتماد — الأيام السابقة" icon={<HistoryIcon className="w-3.5 h-3.5" />} refId="§5.6">
-        <Timeline
-          items={HISTORY.map((h) => ({
-            time: fmtDateTime(h.at),
-            title: `اعتماد كشف ${fmtDate(h.date)}`,
-            actor: h.by,
-            tone: h.rejected > 0 ? 'amber' : 'emerald',
-            body: `اعتماد ${h.approved} صفاً · رفض ${h.rejected} صفاً · ${h.flagged} مؤشَّرة استثنيت من الدفعة`,
-          }))}
-        />
-      </Card>
+        <Field label="سبب الدفعة" required>
+          <Textarea value={batchReason} onChange={(e) => setBatchReason(e.target.value)} placeholder="اكتب سبباً لا يقل عن ثلاثة أحرف…" rows={3} />
+        </Field>
+      </Modal>
 
       <Modal
         open={!!rejectTarget}
-        onClose={() => { setRejectTarget(null); setReason(''); setNote('') }}
-        title={rejectTarget ? `رفض صف — ${rejectTarget.name}` : 'رفض'}
+        onClose={() => setRejectTarget(null)}
+        title={rejectTarget ? `رفض صف — ${rejectTarget.person_display_name}` : 'رفض'}
         icon={<XCircle className="w-4 h-4" />}
         refId="FR-WFL-3"
         width="max-w-md"
         footer={
           <>
-            <Button variant="ghost" onClick={() => { setRejectTarget(null); setReason(''); setNote('') }}>إلغاء</Button>
-            <Button variant="danger" onClick={submitReject} disabled={!reason || (reason === 'أخرى — أوضح أدناه' && !note.trim())}>
+            <Button variant="ghost" onClick={() => setRejectTarget(null)}>إلغاء</Button>
+            <Button variant="danger" onClick={confirmReject} disabled={!rejectReasonCodeId || reject.isPending}>
               تأكيد الرفض
             </Button>
           </>
         }
       >
+        {reject.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم يُنفَّذ الرفض">
+            {reject.error.messageAr || reject.error.messageEn}
+          </Callout>
+        )}
         {rejectTarget && (
           <div className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded p-2">
-            اليوم <span className="num font-bold">{fmtDate(rejectTarget.day.date)}</span> · الساعات المقدَّمة{' '}
-            <Num value={rejectTarget.day.hours ?? 0} kind="hours" bold />
+            اليوم <span className="num font-bold">{fmtDate(rejectTarget.entry_date)}</span> · الساعات المقدَّمة{' '}
+            <Num value={rejectTarget.payable_seconds / 3600} kind="hours" bold />
           </div>
         )}
         <Field label="سبب الرفض" required>
-          <Select value={reason} onChange={(e) => setReason(e.target.value)}>
+          <Select value={rejectReasonCodeId} onChange={(e) => setRejectReasonCodeId(e.target.value)}>
             <option value="">اختر السبب…</option>
-            {REJECT_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+            {reasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
           </Select>
         </Field>
-        <Field label="تفصيل إضافي" required={reason === 'أخرى — أوضح أدناه'} hint="يظهر هذا التوضيح في سجل التدقيق ويعود الصف محطة واحدة للخلف (§5.6).">
-          <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="اكتب توضيحاً…" rows={3} />
+        <Field label="تفصيل إضافي" hint="يظهر هذا التوضيح في سجل التدقيق ويعود الصف محطة واحدة للخلف (§5.6).">
+          <Textarea value={rejectNote} onChange={(e) => setRejectNote(e.target.value)} placeholder="اكتب توضيحاً…" rows={3} />
         </Field>
       </Modal>
+
+      <Drawer
+        open={!!historyTarget}
+        onClose={() => setHistoryTarget(null)}
+        title={historyTarget ? `سجل الاعتماد — ${historyTarget.person_display_name}` : 'سجل الاعتماد'}
+        icon={<HistoryIcon className="w-4 h-4" />}
+      >
+        {historyQuery.isPending && <p className="text-[11px] text-slate-500">جارٍ التحميل…</p>}
+        {historyQuery.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+            {historyQuery.error.messageAr || historyQuery.error.messageEn}
+          </Callout>
+        )}
+        {historyQuery.data && (
+          <Timeline
+            items={historyQuery.data.rows.map((h) => ({
+              time: fmtDateTime(h.at),
+              title: h.decision === 'approve' ? 'اعتماد' : h.decision === 'reject' ? 'رفض' : h.decision,
+              actor: h.acting_for_user_id ? (
+                <span>نيابةً عن <b>{h.acting_for_display_name}</b> — {h.actor_display_name}</span>
+              ) : h.actor_display_name,
+              tone: h.decision === 'approve' ? 'emerald' : h.decision === 'reject' ? 'red' : 'slate',
+              body: h.note ?? undefined,
+            }))}
+          />
+        )}
+      </Drawer>
     </Page>
   )
 }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
   UserPlus, ShieldCheck, Clock, UserX, Ban, CheckCircle2, AlertTriangle, ArrowLeftRight,
-  Building2, MailWarning, Send, Users2, Info,
+  Building2, MailWarning, Send, Users2, Info, UserCog,
 } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
@@ -14,16 +14,19 @@ import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { fmtDate } from '../../lib/format'
 import {
-  useClientCatalogue, useDelegations, useExternalUsers, useInviteUser,
+  useClientCatalogue, useExternalUsers, useInviteUser,
   useOffboardExternalUser, useReverifyExternalUser, useRoles,
 } from '../../api/users'
+import { useCreateDelegation, useDelegations, useRevokeDelegation, useSessionScope } from '../../api/delegations'
 import type { DelegationRow, ExternalRepRow, UserStatus } from '@tajwal/contracts'
 import type { ScreenDef } from '../../nav/screens'
 
 /**
  * A-18 «المستخدمون الخارجيون والتفويضات», wired to `kernel/iam`'s external-user
  * lifecycle (`GET /users/external`, `POST /users/{id}/reverify|offboard`,
- * `POST /users/invite`) and to `GET /delegations`. Approved UI (PD-6), wired in place.
+ * `POST /users/invite`) and, since phase 6 (`app/src/api/delegations.ts`), to the
+ * delegations tab's full surface: `GET /delegations?scope=`, `POST /delegations`,
+ * `POST /delegations/{id}/revoke`. Approved UI (PD-6), wired in place.
  *
  * ## Silence deactivates, and only the server may move the clock
  *
@@ -49,14 +52,22 @@ import type { ScreenDef } from '../../nav/screens'
  *   - an OFFBOARDED account is off the clock entirely (INV-10 keeps the row); an overdue
  *     nag on a closed account is the noise that hides the rows where it means something.
  *
- * ## The delegations tab is read-only, and says so
+ * ## The delegations tab (phase 6, task P6-T13)
  *
- * spec §8's deviation row: `delegation` is a table plus its CRUD in phase 1 and NOTHING
- * consults it — phase 6 puts it on the approval action. A «تفويض جديد» button that writes
- * a row no approval path reads is a promise this screen cannot keep: the manager who
- * creates it goes on leave believing his site is covered, and every approval that week is
- * refused to the person he named. So the rows are shown, the callout explains, and the
- * tab offers no verb at all.
+ * spec §8's deviation row explained why the tab shipped read-only through phase 1: a
+ * «تفويض جديد» button that wrote a row no approval path consulted was a promise this
+ * screen could not keep. Phase 6 is exactly what lifts that — `PermissionGuard` now
+ * resolves an actor's delegations (spec §2.8) — so the tab gains create and end-early
+ * (revoke, NEVER a delete: `delegation` is archival like every other withdrawal here).
+ * Status (active/upcoming/ended/revoked) is derived CLIENT-SIDE from `from_date`/
+ * `to_date`/`revoked_at` — `delegationsQuerySchema` carries no `active` filter
+ * (`a18-delegations.spec.tsx`'s own pin). The create form's scope picker offers only the
+ * SESSION'S OWN scopes (`useSessionScope()`, `GET /auth/me`) — never an invented list —
+ * because the self-service path (`iam.delegation.create_own`) is a delegator covering
+ * their own absence, who needs no admin. The station picker is a plain id input: T12's
+ * `app/src/api/workflow.ts` (`useChains`) exists in the tree as of this task, but this
+ * lane does not import from a file another concurrent lane owns and is still editing —
+ * flagged in the task report, not a blocker (`station_id` is optional on the wire).
  */
 
 /** `user_account.status` in the reps tab's vocabulary. `deactivated` is an offboarding here. */
@@ -96,6 +107,34 @@ const EXTERNAL_REP_ROLE_CODE = 'external_client_rep'
 const reasonGiven = (value: string) => value.trim().length >= 3
 
 type Tab = 'reps' | 'delegations'
+
+/**
+ * `delegationsQuerySchema` has no `active` filter (`a18-delegations.spec.tsx`'s own
+ * pin) — active/upcoming/ended/revoked is derived here from the dates the row already
+ * carries, against the browser's own "today". A UI label, not a security check: the
+ * server is the one deciding whether a delegated permission is honoured (spec §2.8).
+ */
+type DelegationStatus = 'active' | 'upcoming' | 'ended' | 'revoked'
+
+function delegationStatus(row: DelegationRow, todayIso: string): DelegationStatus {
+  if (row.revoked_at) return 'revoked'
+  if (todayIso < row.from_date) return 'upcoming'
+  if (todayIso > row.to_date) return 'ended'
+  return 'active'
+}
+
+const DELEGATION_STATUS_LABEL: Record<DelegationStatus, string> = {
+  active: 'نشط',
+  upcoming: 'قادم — لم يبدأ',
+  ended: 'منتهٍ',
+  revoked: 'مسحوب',
+}
+const DELEGATION_STATUS_TONE: Record<DelegationStatus, Tone> = {
+  active: 'emerald',
+  upcoming: 'blue',
+  ended: 'slate',
+  revoked: 'slate',
+}
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [tab, setTab] = useState<Tab>('reps')
@@ -194,6 +233,72 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       { onSuccess: () => setOffboardTargetId(null) },
     )
   }
+
+  // ── delegations tab — create / revoke (spec §2.8, phase 6) ──────────────────
+
+  const meQuery = useSessionScope()
+  const mySelfServiceScopes = useMemo(() => meQuery.data?.scopes ?? [], [meQuery.data])
+
+  const createDelegation = useCreateDelegation()
+  const revokeDelegation = useRevokeDelegation()
+
+  const [createOpen, setCreateOpen] = useState(false)
+  const [toUserId, setToUserId] = useState('')
+  const [scopeRef, setScopeRef] = useState('')
+  const [stationId, setStationId] = useState('')
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
+  const [delegationReason, setDelegationReason] = useState('')
+
+  const canCreateDelegation =
+    !!toUserId.trim() && !!scopeRef && !!fromDate && !!toDate && reasonGiven(delegationReason)
+
+  function openCreateDelegation() {
+    createDelegation.reset()
+    setToUserId('')
+    setScopeRef('')
+    setStationId('')
+    setFromDate('')
+    setToDate('')
+    setDelegationReason('')
+    setCreateOpen(true)
+  }
+
+  function submitCreateDelegation() {
+    if (!canCreateDelegation || !meQuery.data) return
+    createDelegation.mutate(
+      {
+        from_user_id: meQuery.data.user.id,
+        to_user_id: toUserId.trim(),
+        scope_ref: scopeRef,
+        station_id: stationId.trim() || null,
+        from_date: fromDate,
+        to_date: toDate,
+        reason: delegationReason.trim(),
+      },
+      { onSuccess: () => setCreateOpen(false) },
+    )
+  }
+
+  const [revokeTargetId, setRevokeTargetId] = useState<string | null>(null)
+  const revokeTarget = delegations.find((row) => row.id === revokeTargetId) ?? null
+  const [revokeReason, setRevokeReason] = useState('')
+
+  function openRevoke(row: DelegationRow) {
+    revokeDelegation.reset()
+    setRevokeTargetId(row.id)
+    setRevokeReason('')
+  }
+
+  function submitRevoke() {
+    if (!revokeTarget || !reasonGiven(revokeReason)) return
+    revokeDelegation.mutate(
+      { id: revokeTarget.id, reason: revokeReason.trim() },
+      { onSuccess: () => setRevokeTargetId(null) },
+    )
+  }
+
+  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), [])
 
   const activeCount = reps.filter((rep) => rep.status === 'active').length
   const suspendedCount = reps.filter((rep) => rep.status === 'suspended').length
@@ -358,9 +463,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     },
     {
       key: 'state', header: 'الحالة', align: 'center',
-      render: (row) => row.revoked_at
-        ? <Badge tone="slate">مسحوب</Badge>
-        : <Badge tone="emerald" dot>مسجَّل</Badge>,
+      render: (row) => {
+        const status = delegationStatus(row, todayIso)
+        return <Badge tone={DELEGATION_STATUS_TONE[status]} dot={status === 'active'}>{DELEGATION_STATUS_LABEL[status]}</Badge>
+      },
     },
     {
       key: 'reason', header: 'السبب',
@@ -372,6 +478,27 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           )}
         </div>
       ),
+    },
+    {
+      key: 'action', header: 'إجراء', align: 'center',
+      render: (row) => {
+        // DS-59: a revoked delegation shows its own archived state, never a control
+        // that would fail — «end early» only offers itself on a live delegation.
+        if (row.revoked_at) return <span className="text-[10px] text-slate-400">مسحوب — أرشيف</span>
+        // While a revoke confirmation is open (for THIS row or another), every row's
+        // trigger steps aside — its own label ("إنهاء مبكر") is also a `/إنهاء/` match,
+        // and the confirm dialog needs to be the ONLY one on screen a "confirm" click
+        // can land on.
+        if (revokeTargetId) return null
+        return (
+          <Button
+            variant="danger" className="text-[10px] px-2 py-1" icon={<UserX className="w-3 h-3" />}
+            onClick={() => openRevoke(row)}
+          >
+            إنهاء مبكر
+          </Button>
+        )
+      },
     },
   ]
 
@@ -487,15 +614,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {tab === 'delegations' && (
         <>
+          {createDelegation.isError && (
+            <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم يُسجَّل التفويض">
+              {createDelegation.error.messageAr || createDelegation.error.messageEn}
+            </Callout>
+          )}
+          {revokeDelegation.isError && (
+            <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم يُسجَّل الإنهاء المبكر">
+              {revokeDelegation.error.messageAr || revokeDelegation.error.messageEn}
+            </Callout>
+          )}
           <Callout
-            className="shrink-0" tone="amber" icon={<Info className="w-3.5 h-3.5" />}
-            title="سجل للقراءة فقط — مسار الاعتماد الذي يحترم التفويض يأتي في المرحلة 6"
-            right={<RefTag>FR-WFL-2</RefTag>}
+            className="shrink-0" tone="blue" icon={<Info className="w-3.5 h-3.5" />}
+            title="التفويض يُحترم في مسار الاعتماد (المرحلة 6)"
+            right={<RefTag>FR-WFL-2 · §2.8</RefTag>}
           >
-            المرحلة <span className="num">1</span> تبني جدول التفويضات وعملياته، ولا شيء في هذا الإصدار يستشيره:
-            زرُّ إنشاء تفويض هنا كان سيكتب صفاً لا يقرؤه أي مسار اعتماد، فيسافر المدير وهو يظن موقعه مغطّى بينما
-            تُرفض كل اعتمادات ذلك الأسبوع لمن سمّاه. لذلك تُعرض الصفوف كما هي — بما فيها المسحوبة، أرشفةً لا حذفاً —
-            بلا أي إجراء حتى المرحلة <span className="num">6</span>.
+            كل إجراء اعتماد يتم «نيابةً عن» يظهر في سجل الاعتماد باسم المفوِّض والمفوَّض إليه معاً — التفويض هنا
+            دائرة زمنية ونطاق، لا صلاحية دائمة، وإنهاؤه مبكراً أرشفة لا حذف.
           </Callout>
 
           <div className="grid grid-cols-3 gap-3 shrink-0">
@@ -516,6 +651,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Card
             title="التفويضات" icon={<ArrowLeftRight className="w-3.5 h-3.5" />} refId="FR-WFL-2"
             bodyClass="p-0" className="min-h-0 flex-1"
+            actions={
+              <Button variant="primary" icon={<UserCog className="w-3.5 h-3.5" />} onClick={openCreateDelegation}>
+                تفويض جديد
+              </Button>
+            }
             footer={<RowCount n={totalDelegations} label="تفويضاً" />}
           >
             <DataTable
@@ -592,6 +732,84 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           هذا السبب هو الجواب الذي يُسأل بعد أشهر: لماذا توقّف هذا الشخص عن اعتماد كشوفنا؟ عبارة عامة تضع «تعديل»
           مكان الجواب.
         </p>
+      </Modal>
+
+      {/* ── create a delegation (spec §2.8) — self-service: from_user_id is the
+          session's own id, the scope picker offers only the session's own scopes ───── */}
+      <Modal
+        open={createOpen} onClose={() => setCreateOpen(false)}
+        title="تفويض جديد" icon={<UserCog className="w-4 h-4" />} width="max-w-lg" refId="§2.8 · FR-WFL-2"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCreateOpen(false)}>إلغاء</Button>
+            <Button variant="primary" disabled={!canCreateDelegation || createDelegation.isPending} onClick={submitCreateDelegation}>
+              إرسال التفويض
+            </Button>
+          </>
+        }
+      >
+        {createDelegation.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم يُقبل التفويض">
+            {createDelegation.error.messageAr || createDelegation.error.messageEn}
+          </Callout>
+        )}
+        <ReadOnly
+          label="من (المفوِّض)"
+          value={meQuery.data ? <span>{meQuery.data.user.display_name} <Code className="text-[10px] text-slate-400">{meQuery.data.user.id}</Code></span> : '—'}
+        />
+        <Field label="إلى (المفوَّض إليه)" required hint="معرِّف حساب المستخدم المفوَّض إليه">
+          <Input aria-label="إلى (المفوَّض إليه)" value={toUserId} onChange={(e) => setToUserId(e.target.value)} placeholder="معرِّف الحساب" />
+        </Field>
+        <Field label="النطاق" required hint="نطاقك الخاص فقط، كما ورد في جلستك — لا نطاق آخر">
+          <Select aria-label="النطاق" value={scopeRef} onChange={(e) => setScopeRef(e.target.value)}>
+            <option value="">— اختر النطاق —</option>
+            {mySelfServiceScopes.map((s) => (
+              <option key={`${s.kind}:${s.ref}`} value={s.ref}>{s.kind} — {s.ref}</option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="المحطة (اختياري)" hint="فارغة = كل محطات النطاق أعلاه">
+          <Input aria-label="المحطة (اختياري)" value={stationId} onChange={(e) => setStationId(e.target.value)} placeholder="معرِّف المحطة" />
+        </Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="من تاريخ" required>
+            <Input aria-label="من تاريخ" type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} numeric />
+          </Field>
+          <Field label="إلى تاريخ" required>
+            <Input aria-label="إلى تاريخ" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} numeric />
+          </Field>
+        </div>
+        <Field label="السبب" required hint="يظهر في سجل التدقيق — «تغطية إجازة» أفضل من «تعديل»">
+          <Textarea aria-label="السبب" value={delegationReason} onChange={(e) => setDelegationReason(e.target.value)} placeholder="مثال: إجازة سنوية — تغطية الموقع" />
+        </Field>
+      </Modal>
+
+      {/* ── end early: revoke, archival, never a DELETE (spec §2.8) ────────── */}
+      <Modal
+        open={!!revokeTarget} onClose={() => setRevokeTargetId(null)}
+        title={`إنهاء مبكر — ${revokeTarget?.to_display_name ?? ''}`} icon={<UserX className="w-4 h-4" />}
+        width="max-w-md" refId="§2.8"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setRevokeTargetId(null)}>تراجع</Button>
+            <Button variant="danger" disabled={!reasonGiven(revokeReason) || revokeDelegation.isPending} onClick={submitRevoke}>
+              تأكيد الإنهاء
+            </Button>
+          </>
+        }
+      >
+        {revokeDelegation.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم يُنفَّذ الإنهاء">
+            {revokeDelegation.error.messageAr || revokeDelegation.error.messageEn}
+          </Callout>
+        )}
+        <Field label="سبب الإنهاء المبكر" required>
+          <Textarea
+            aria-label="سبب الإنهاء المبكر" value={revokeReason}
+            onChange={(e) => setRevokeReason(e.target.value)}
+            placeholder="مثال: عاد المفوِّض من إجازته قبل الموعد"
+          />
+        </Field>
       </Modal>
     </Page>
   )

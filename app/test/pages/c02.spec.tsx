@@ -2,13 +2,23 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BatchResponse, ClientSheetResponse, ClientSheetRow, DepartmentRow } from '@tajwal/contracts'
+import type {
+  BatchResponse,
+  ClientDepartmentRow,
+  ClientDepartmentsResponse,
+  ClientSheetResponse,
+  ClientSheetRow,
+} from '@tajwal/contracts'
 import type { ReasonCodeRow } from '../../src/api/identity'
 import C02ClientMonthly from '../../src/pages/portal/C02ClientMonthly'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
  * C-2 «بوابة العميل — الكشف الشهري» — RED against today's prototype (`C02ClientMonthly.tsx`).
+ *
+ * Delta (PD-473, orchestrator review): `GET /portal/client/departments` landed — see
+ * c01.spec.tsx's header for the full shape. C-2's picker reads it the same way c01's
+ * does; the page never calls `GET /sites/{id}/departments` and never hard-codes a site.
  *
  * Task P6-T13s. Same wire as c01.spec.tsx (its header carries the full source list);
  * this file only restates what differs for the monthly view:
@@ -48,9 +58,7 @@ const C2 = screenDef('C-2')
 
 const SITE_ID = '01SITE00000000000000C02ST'
 const DEPT_A = '01DEPT000000000000000C02A'
-const DEPT_OOS = '01DEPT0000000000000C02OOS'
 const DEPT_A_NAME = 'التعدين — اختبار شهري A'
-const DEPT_OOS_NAME = 'قسم خارج النطاق — لا يظهر'
 const PERIOD_FROM = '2026-08-01'
 const PERIOD_TO = '2026-08-31'
 const STATION_ID = '01STATION0000000000C02ST1'
@@ -61,35 +69,22 @@ const PERSON1_NAME = 'عامل شهري اختبار واحد'
 const PERSON2 = '01PERSON000000000C02PER02'
 const PERSON2_NAME = 'عامل شهري اختبار اثنان'
 
-function departmentRow(id: string, name: string, siteId = SITE_ID): DepartmentRow {
+/** `GET /portal/client/departments` (PD-473) — the session's own scope, already
+ *  narrowed server-side. */
+function clientDepartmentRow(id: string, name: string, siteId = SITE_ID): ClientDepartmentRow {
   return {
     id,
-    legal_entity_id: 'TAJWAL',
-    site_id: siteId,
-    code: id.slice(-4),
     name_ar: name,
-    name_en: null,
-    opened_on: '2020-01-01',
-    closed_on: null,
-    outside_base_contract: false,
-    price_list_override_id: null,
-    cost_centre: null,
-    headcount: 8,
-    created_by: null,
-    created_at: '2020-01-01T00:00:00Z',
+    site_id: siteId,
+    site_name_ar: 'موقع اختبار شهري',
+    client_approval_enabled: true,
   }
 }
 
-const ME_RESPONSE = {
-  user: { id: 'U-C02-REP', login: 'ziad.haddadin', display_name: 'م. زياد حدادين' },
-  realm: 'external',
-  roles: ['external_client_rep'],
-  permissions: ['portals.client.view'],
-  scopes: [{ kind: 'department', ref: DEPT_A }],
-  field_visibility: {},
+const CLIENT_DEPARTMENTS_RESPONSE: ClientDepartmentsResponse = {
+  rows: [clientDepartmentRow(DEPT_A, DEPT_A_NAME)],
+  total_row_count: 1,
 }
-
-const ALL_SITE_DEPARTMENTS: DepartmentRow[] = [departmentRow(DEPT_A, DEPT_A_NAME), departmentRow(DEPT_OOS, DEPT_OOS_NAME)]
 
 function dayRow(over: Partial<ClientSheetRow>): ClientSheetRow {
   return {
@@ -204,10 +199,7 @@ afterEach(() => {
 })
 
 function serveC2(sheet: ClientSheetResponse = SHEET_RESPONSE) {
-  serve('GET', /^\/api\/auth\/me(\?.*)?$/, { body: ME_RESPONSE })
-  serve('GET', /^\/api\/sites\/[^/]+\/departments(\?.*)?$/, {
-    body: { rows: ALL_SITE_DEPARTMENTS, total_row_count: ALL_SITE_DEPARTMENTS.length, totals: {} },
-  })
+  serve('GET', /^\/api\/portal\/client\/departments(\?.*)?$/, { body: CLIENT_DEPARTMENTS_RESPONSE })
   serve('GET', /^\/api\/portal\/client\/sheets\/monthly(\?.*)?$/, { body: sheet })
   serve('GET', /^\/api\/reason-codes(\?.*)?$/, { body: { rows: [REASON_CODE_ROW], total_row_count: 1, totals: {} } })
   serve('POST', new RegExp(`^/api/approvals/${STATION_ID}/batch$`), { body: BATCH_RESPONSE })
@@ -264,6 +256,11 @@ describe('C-2 reads the monthly sheet, not buildGridRows()', () => {
     const url = new URL(request.url, 'http://c2.test')
     expect(url.searchParams.get('department_id'), 'no department_id on the monthly read').toBeTruthy()
     expect(url.searchParams.get('period'), 'no period on the monthly read').toBeTruthy()
+
+    expect(
+      callsTo('GET', /\/sites\/[^/]+\/departments/).length,
+      'the picker still reads GET /sites/{id}/departments — PD-473: it must read the server-narrowed GET /portal/client/departments only',
+    ).toBe(0)
   })
 
   it('renders the served person and the served row flag, not the seed-data roster', async () => {

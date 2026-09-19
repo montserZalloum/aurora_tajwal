@@ -6,9 +6,10 @@ import type {
   ActResponse,
   ApprovalActionHistoryRow,
   BatchResponse,
+  ClientDepartmentRow,
+  ClientDepartmentsResponse,
   ClientSheetResponse,
   ClientSheetRow,
-  DepartmentRow,
   HistoryResponse,
   RejectResponse,
 } from '@tajwal/contracts'
@@ -18,6 +19,18 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
  * C-1 «بوابة العميل — الكشف اليومي» — RED against today's prototype (`C01ClientDaily.tsx`).
+ *
+ * Delta (PD-473, orchestrator review): `GET /portal/client/departments` landed —
+ * `clientDepartmentsResponseSchema` (`packages/contracts/src/workflow/portal.ts:74-92`)
+ * `{rows: [{id, name_ar, site_id, site_name_ar, client_approval_enabled}],
+ * total_row_count}` — the session's own scoped departments, decided server-side
+ * (`client-portal.controller.ts`'s `departments` handler). The page no longer infers
+ * scope from `GET /auth/me` + `GET /sites/{id}/departments`; CONVENTIONS §6 forbids a
+ * hard-coded site the way the earlier draft of this file (and of `C01ClientDaily.tsx`)
+ * used one. `client_approval_enabled: false` on a served department means its chain has
+ * no client station — the sheet the page then reads carries `station_id: null` (PD-472)
+ * and is read-only, already covered below by the act/reject/batch tests all depending
+ * on a non-null `station_id`.
  *
  * Task P6-T13s. Sources:
  *   · spec.md §2.10 (243–247): scoped reads, 403 out-of-scope + audit, flags/client
@@ -61,13 +74,9 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *     app/src/ui/Button.tsx:14-35, `IconButton` — `touch` → `min-h-[44px]`/`w-11 h-11`.
  *   · app/src/api/client.ts:38-66 — `ApiError.messageAr`/`.code`.
  *
- * PIN NEEDED (see report): spec §4 lists no dedicated "my scoped departments" read for
- * the client portal — only the two sheet reads. The department picker's server source
- * is therefore INFERRED from `GET /auth/me`'s `scopes` (kind = department) resolved to
- * display names through the already-landed `GET /sites/{id}/departments` (`org.ts:407-
- * 428`) — both are served below so whichever the implementer picks answers correctly;
- * the assertion is on the OUTCOME (the out-of-scope name never renders), not the
- * mechanism.
+ * The department picker's server source is `GET /portal/client/departments` (PD-473) —
+ * the rows it serves ARE the session's scope, already narrowed; the page never calls
+ * `GET /sites/{id}/departments` and never hard-codes a site (CONVENTIONS §6).
  *
  * Today's prototype reads `SCOPED_DEPTS`/`OUT_OF_SCOPE_DEPTS` (module consts) and
  * `buildGridRows` from `../../data` — no `fetch` leaves the browser. Every case below
@@ -104,44 +113,26 @@ const PERSON1 = '01PERSON000000000C01PER01'
 const PERSON2 = '01PERSON000000000C01PER02'
 const PERSON3 = '01PERSON000000000C01PER03'
 
-function departmentRow(id: string, name: string, siteId = SITE_ID): DepartmentRow {
+/** `GET /portal/client/departments` (PD-473) — the session's own scope, ALREADY
+ *  narrowed server-side; the out-of-scope department is simply never one of these rows. */
+function clientDepartmentRow(id: string, name: string, siteId = SITE_ID): ClientDepartmentRow {
   return {
     id,
-    legal_entity_id: 'TAJWAL',
-    site_id: siteId,
-    code: id.slice(-4),
     name_ar: name,
-    name_en: null,
-    opened_on: '2020-01-01',
-    closed_on: null,
-    outside_base_contract: false,
-    price_list_override_id: null,
-    cost_centre: null,
-    headcount: 12,
-    created_by: null,
-    created_at: '2020-01-01T00:00:00Z',
+    site_id: siteId,
+    site_name_ar: 'موقع اختبار',
+    client_approval_enabled: true,
   }
 }
 
-const ME_RESPONSE = {
-  user: { id: 'U-C01-REP', login: 'ziad.haddadin', display_name: 'م. زياد حدادين' },
-  realm: 'external',
-  roles: ['external_client_rep'],
-  permissions: ['portals.client.view'],
-  scopes: [
-    { kind: 'department', ref: DEPT_A },
-    { kind: 'department', ref: DEPT_B },
-    { kind: 'department', ref: DEPT_C },
+const CLIENT_DEPARTMENTS_RESPONSE: ClientDepartmentsResponse = {
+  rows: [
+    clientDepartmentRow(DEPT_A, DEPT_A_NAME),
+    clientDepartmentRow(DEPT_B, DEPT_B_NAME),
+    clientDepartmentRow(DEPT_C, DEPT_C_NAME),
   ],
-  field_visibility: {},
+  total_row_count: 3,
 }
-
-const ALL_SITE_DEPARTMENTS: DepartmentRow[] = [
-  departmentRow(DEPT_A, DEPT_A_NAME),
-  departmentRow(DEPT_B, DEPT_B_NAME),
-  departmentRow(DEPT_C, DEPT_C_NAME),
-  departmentRow(DEPT_OOS, DEPT_OOS_NAME),
-]
 
 function sheetRow(over: Partial<ClientSheetRow> = {}): ClientSheetRow {
   return {
@@ -311,10 +302,7 @@ afterEach(() => {
 })
 
 function serveC1(sheet: ClientSheetResponse = SHEET_RESPONSE) {
-  serve('GET', /^\/api\/auth\/me(\?.*)?$/, { body: ME_RESPONSE })
-  serve('GET', /^\/api\/sites\/[^/]+\/departments(\?.*)?$/, {
-    body: { rows: ALL_SITE_DEPARTMENTS, total_row_count: ALL_SITE_DEPARTMENTS.length, totals: {} },
-  })
+  serve('GET', /^\/api\/portal\/client\/departments(\?.*)?$/, { body: CLIENT_DEPARTMENTS_RESPONSE })
   serve('GET', /^\/api\/portal\/client\/sheets\/daily(\?.*)?$/, { body: sheet })
   serve('GET', /^\/api\/reason-codes(\?.*)?$/, {
     body: { rows: [REASON_CODE_ROW], total_row_count: 1, totals: {} },
@@ -385,6 +373,11 @@ describe('C-1 department picker is the served scope, not the prototype constant'
         `the scoped department "${name}" is not offered — the picker is still reading the prototype's SCOPED_DEPTS constant`,
       ).toBeGreaterThan(0)
     }
+
+    expect(
+      callsTo('GET', /\/sites\/[^/]+\/departments/).length,
+      'the picker still reads GET /sites/{id}/departments — PD-473: it must read the server-narrowed GET /portal/client/departments only',
+    ).toBe(0)
   })
 })
 
@@ -502,10 +495,7 @@ describe('C-1 batch approval posts the server-verified count and the view receip
   })
 
   it('shows the 409 CountMismatch message_ar verbatim and re-reads the sheet', async () => {
-    serve('GET', /^\/api\/auth\/me(\?.*)?$/, { body: ME_RESPONSE })
-    serve('GET', /^\/api\/sites\/[^/]+\/departments(\?.*)?$/, {
-      body: { rows: ALL_SITE_DEPARTMENTS, total_row_count: ALL_SITE_DEPARTMENTS.length, totals: {} },
-    })
+    serve('GET', /^\/api\/portal\/client\/departments(\?.*)?$/, { body: CLIENT_DEPARTMENTS_RESPONSE })
     serve('GET', /^\/api\/portal\/client\/sheets\/daily(\?.*)?$/, { body: SHEET_RESPONSE })
     serve('GET', /^\/api\/reason-codes(\?.*)?$/, { body: { rows: [REASON_CODE_ROW], total_row_count: 1, totals: {} } })
     serve('POST', new RegExp(`^/api/approvals/${STATION_ID}/batch$`), { status: 409, body: COUNT_MISMATCH_409 })
@@ -689,10 +679,9 @@ describe('C-1 is a touch screen (DS-54)', () => {
 
 describe('C-1 refuses an out-of-scope department by URL as a 403, not as UI', () => {
   it('shows the served message_ar and no rows', async () => {
-    serve('GET', /^\/api\/auth\/me(\?.*)?$/, { body: ME_RESPONSE })
-    serve('GET', /^\/api\/sites\/[^/]+\/departments(\?.*)?$/, {
-      body: { rows: ALL_SITE_DEPARTMENTS, total_row_count: ALL_SITE_DEPARTMENTS.length, totals: {} },
-    })
+    // The server-narrowed department list does not even carry the out-of-scope id — this
+    // is a URL edit that bypasses the picker entirely; the SHEET read is what refuses it.
+    serve('GET', /^\/api\/portal\/client\/departments(\?.*)?$/, { body: CLIENT_DEPARTMENTS_RESPONSE })
     serve(
       'GET',
       new RegExp(`^/api/portal/client/sheets/daily\\?.*department_id=${DEPT_OOS}`),
