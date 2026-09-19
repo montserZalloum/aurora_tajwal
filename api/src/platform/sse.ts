@@ -1,6 +1,7 @@
 import { Controller, Req, Sse } from '@nestjs/common'
 import { Observable, Subject, filter, merge } from 'rxjs'
 import type { HttpRequest } from './http/http-request.js'
+import { SelfService } from './http/permission.guard.js'
 
 /**
  * `GET /api/events` (CONVENTIONS §4, spec §4): job progress (payroll runs,
@@ -48,6 +49,20 @@ export function publishEvent(payload: Record<string, unknown>): void {
 
 @Controller('events')
 export class EventsController {
+  /**
+   * `@SelfService()`, not `@RequirePermission` (P6-FIX-05, PD-469 — the gate walk
+   * found `GET /api/events` answering 403: `PermissionGuard`'s declare-or-deny rule,
+   * `platform/http/permission.guard.ts:35-41`/`:86-102`, refuses any handler that
+   * names neither `@RequirePermission` nor `@SelfService` nor `@Public`). This
+   * stream IS the caller's own: the per-recipient filter below never lets an
+   * addressed message (`recipient_user_id`) reach anyone but the principal it names,
+   * and the one broadcast kind today — phase 4's classification run progress —
+   * carries no row data, only run state. Gating either on a permission grant would
+   * mean an account whose grants lapsed mid-shift could not even see its own
+   * notifications arrive, which is exactly what `@SelfService`'s own doc comment
+   * (`permission.guard.ts:61-70`) says self-service is for.
+   */
+  @SelfService()
   @Sse()
   stream(@Req() request?: HttpRequest): Observable<MessageEvent> {
     const principal = request?.scopeContext?.principal
