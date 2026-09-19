@@ -13,6 +13,7 @@ import type {
   CreateApprovalChainInput,
   QueueSlasResponse,
   ResolveChainQuery,
+  StationKind,
   UpdateApprovalChainInput,
   UpdateStationInput,
 } from '@tajwal/contracts'
@@ -75,9 +76,20 @@ export type {
   CreateApprovalChainInput,
   QueueSlasResponse,
   ResolveChainQuery,
+  StationKind,
   UpdateApprovalChainInput,
   UpdateStationInput,
 } from '@tajwal/contracts'
+
+/** Approval-station kind → Arabic label — A-14/A-19's one shared map (tones and icons
+ *  stay page-local). */
+export const STATION_KIND_AR: Record<StationKind, string> = {
+  supervisor: 'مشرف',
+  client_rep: 'ممثل العميل',
+  hr: 'موارد بشرية',
+  payroll_intake: 'استلام الرواتب',
+  custom: 'محطة مخصَّصة',
+}
 
 // ── query keys ────────────────────────────────────────────────────────────
 

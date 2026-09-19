@@ -140,7 +140,6 @@ const KEYS = {
   priceLists: (contractId: string | undefined) => ['org', 'price-lists', 'list', contractId] as const,
   priceListsAll: () => ['org', 'price-lists'] as const,
   priceListItems: (listId: string | undefined) => ['org', 'price-lists', listId, 'items'] as const,
-  jobTitles: () => ['org', 'job-titles', 'list'] as const,
   grades: (titleId: string | undefined) => ['org', 'job-titles', titleId, 'grades'] as const,
 }
 
@@ -635,23 +634,9 @@ export function useClonePriceList(): UseMutationResult<
 //
 // A `price_list_item` row carries `billing_title_id`, `grade_id` and `hour_class` — ids
 // and an enum. «المسمى الفوتري» is a NAME, and a ULID in that column is not a billing
-// title anybody can check a rate card against. `GET /job-titles` and
-// `GET /job-titles/{id}/grades` are §4's routes for it; they belong to the lookups module
-// (A-5/A-6) as WRITE surfaces, and these two read-only hooks are declared here so A-4
-// does not depend on another lane's file. If `app/src/api/lookups.ts` later exports the
-// same reads, these two are the ones to delete.
-
-export function useJobTitles(): UseQueryResult<ListResponse<JobTitleRow>, ApiError> {
-  const { client, hasProvider } = useAmbientClient()
-  return useQuery(
-    {
-      queryKey: KEYS.jobTitles(),
-      queryFn: () => api.get<ListResponse<JobTitleRow>>('/job-titles'),
-      enabled: hasProvider,
-    },
-    client,
-  )
-}
+// title anybody can check a rate card against. The title list itself is read through
+// `useJobTitles` in `app/src/api/lookups.ts`; only the per-title grades read
+// (`GET /job-titles/{id}/grades`, §4) remains here with A-4's other org hooks.
 
 /** Grades are per title, never global — the same letter means different things under
  *  different titles — so they are read one title at a time and merged by id here. */

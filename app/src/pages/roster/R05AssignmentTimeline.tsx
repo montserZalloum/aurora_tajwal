@@ -9,10 +9,10 @@ import { Field, Select, Stat } from '../../ui/Field'
 import { Drawer } from '../../ui/Modal'
 import type { ScreenDef } from '../../nav/screens'
 import { useAssignments, usePutAssignment, useCloseAssignment, usePatterns, type AssignmentRow } from '../../api/rostering'
-import type { ApiError } from '../../api/client'
 import { usePersons, type PersonListRow } from '../../api/identity'
 import { useSites, type SiteRow } from '../../api/org'
 import { fmtDate, daysInMonth, isoDay, MONTHS_AR } from '../../lib/format'
+import { messageOf } from '../../lib/api-errors'
 import { cn } from '../../lib/utils'
 
 /**
@@ -48,8 +48,6 @@ function badgeTone(value: string | null | undefined): Tone {
  * building one would mean re-implementing the `EXCLUDE` in the browser — the
  * defect this file exists to remove.
  */
-
-const apiMessage = (e?: ApiError | null) => e?.messageAr || e?.messageEn || ''
 
 const YEAR = new Date().getFullYear()
 const yearStart = (y: number) => Date.UTC(y, 0, 1)
@@ -284,7 +282,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     >
       {assignmentsQuery.isError && (
         <Callout className="shrink-0" tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل خط الزمن — لا تُعرض أي بيانات بديلة">
-          {apiMessage(assignmentsQuery.error)}
+          {messageOf(assignmentsQuery.error)}
         </Callout>
       )}
 
@@ -415,7 +413,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {putMutation.isError && (
                 <div className="text-[11px] text-red-600 bg-red-50 border border-red-200 rounded px-2 py-1.5 flex items-start gap-1.5">
                   <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  <span>{apiMessage(putMutation.error)}</span>
+                  <span>{messageOf(putMutation.error)}</span>
                 </div>
               )}
             </div>
@@ -437,7 +435,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {closeMutation.isError && (
                 <div className="text-[11px] text-red-600 bg-red-50 border border-red-200 rounded px-2 py-1.5 flex items-start gap-1.5">
                   <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  <span>{apiMessage(closeMutation.error)}</span>
+                  <span>{messageOf(closeMutation.error)}</span>
                 </div>
               )}
             </div>

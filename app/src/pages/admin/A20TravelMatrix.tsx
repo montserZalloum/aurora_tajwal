@@ -7,9 +7,9 @@ import { Num } from '../../ui/Num'
 import { RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { cn } from '../../lib/utils'
-import { SITES, siteById, type Site, type Tone } from '../../data'
+import { SITES, siteById, type Site, type Tone } from '@tajwal/seed-data'
 import type { ScreenDef } from '../../nav/screens'
-import { ApiError } from '../../api/client'
+import { refusalOf } from '../../lib/api-errors'
 import { useSaveTravelMatrix, useTravelMatrix } from '../../api/devices'
 
 /**
@@ -47,12 +47,6 @@ function pairKey(a: string, b: string) {
 const DOT: Record<Tone, string> = {
   blue: 'bg-blue-500', emerald: 'bg-emerald-500', amber: 'bg-amber-500', purple: 'bg-purple-500',
   cyan: 'bg-cyan-500', orange: 'bg-orange-500', pink: 'bg-pink-500', red: 'bg-red-500', slate: 'bg-slate-400',
-}
-
-/** The Arabic the operator reads when the server refuses (PD-44). */
-function refusalOf(error: unknown): string {
-  if (error instanceof ApiError) return error.messageAr || error.messageEn || 'تعذّر إتمام الإجراء'
-  return 'تعذّر إتمام الإجراء'
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {

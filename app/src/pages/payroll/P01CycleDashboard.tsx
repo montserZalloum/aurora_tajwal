@@ -11,6 +11,7 @@ import { Checkbox } from '../../ui/Field'
 import { useSites, useDepartmentsOfSites } from '../../api/org'
 import { usePayrollPeriods, type PayrollPeriodRow } from '../../api/payroll'
 import { useApprovalStats } from '../../api/close'
+import { QUEUE_KIND_AR } from '../../api/queues'
 import type { AccountingPeriodStatus, QueueKind } from '@tajwal/contracts'
 import type { ScreenDef } from '../../nav/screens'
 
@@ -87,40 +88,6 @@ const STATE_HINT: Record<AccountingPeriodStatus, string> = {
   proposed: 'اقتُرح — بانتظار اعتماد محطة ثانية',
   closed: 'معتمد ومجمَّد',
   reopened: 'أُعيد فتحه بسبب موثَّق',
-}
-
-/**
- * The closed queue-kind vocabulary in Arabic. A `Record<QueueKind, string>` is
- * deliberate: a kind the contract adds without a label here is a compile error, never
- * a raw server value printed at a clerk (a `?? kind` fallback would be exactly that).
- */
-const QUEUE_KIND_LABEL: Record<QueueKind, string> = {
-  unpaired_punch: 'بصمات غير مقترنة',
-  orphan_out: 'بصمة يتيمة',
-  over_20h_span: 'امتداد يتجاوز 20 ساعة',
-  over_16h_person_day: 'يوم شخص يتجاوز 16 ساعة',
-  over_24h_person_day: 'يوم شخص يتجاوز 24 ساعة',
-  attribution_ambiguous: 'إسناد ملتبس بين قسمين',
-  unknown_badge: 'بطاقة مجهولة',
-  ambiguous_badge: 'بطاقة ملتبسة',
-  foreign_candidate: 'مرشّح من موقع آخر',
-  department_string_mismatch: 'عدم تطابق اسم القسم',
-  roster_mismatch: 'عدم تطابق مع الروستر',
-  punch_state_breach: 'خرق تسلسل حالات البصمة',
-  geographic_implausibility: 'استحالة جغرافية',
-  sync_conflict: 'تعارض مزامنة',
-  stale_reference_disagreement: 'اختلاف بيانات مرجعية قديمة',
-  midnight_ph_choice: 'اختيار منتصف الليل / العطلة',
-  unauthorised_overtime: 'عمل إضافي غير مفوَّض',
-  cross_statement_duplicate: 'تكرار عبر الكشوف',
-  negative_rest_gap: 'فجوة راحة سالبة',
-  advance_recovery: 'استرداد سلفة معلّق',
-  negative_net: 'صافي سالب',
-  tax_brackets_missing: 'شرائح الضريبة مفقودة',
-  roster_exceeds_nominal: 'الروستر يتجاوز اليوم الاسمي',
-  cycle_window_breach: 'حضور خارج نافذة الدورة',
-  ss_pot_divergence: 'فارق وعاء الضمان عن الأجر',
-  advance_reconciliation_gap: 'فجوة مطابقة السلف',
 }
 
 /** T-7's filter link for one blocking kind — the only route a blocking count opens. */
@@ -256,7 +223,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               to={queuesHref(b.kind)}
               className="inline-flex items-center gap-1.5 hover:underline"
             >
-              <Badge tone="red">{QUEUE_KIND_LABEL[b.kind]}</Badge>
+              <Badge tone="red">{QUEUE_KIND_AR[b.kind]}</Badge>
               <Num value={b.count} kind="int" bold />
               <span className="text-[10px] text-slate-500">{b.owner_role}</span>
             </Link>
@@ -413,7 +380,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <span className="flex flex-wrap items-center gap-1.5">
                 {r.blocking.map((b) => (
                   <Link key={b.kind} to={queuesHref(b.kind)} className="inline-flex items-center gap-1">
-                    <Badge tone="red">{QUEUE_KIND_LABEL[b.kind]}</Badge>
+                    <Badge tone="red">{QUEUE_KIND_AR[b.kind]}</Badge>
                     <Num value={b.count} kind="int" />
                   </Link>
                 ))}
@@ -500,7 +467,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     {
                       key: 'kind',
                       header: 'نوع الطابور',
-                      render: (b) => <Badge tone="red">{QUEUE_KIND_LABEL[b.kind]}</Badge>,
+                      render: (b) => <Badge tone="red">{QUEUE_KIND_AR[b.kind]}</Badge>,
                     },
                     { key: 'owner', header: 'المالك', render: (b) => b.owner_role },
                     {

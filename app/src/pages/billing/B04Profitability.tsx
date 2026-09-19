@@ -6,9 +6,7 @@ import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
-import { PROFITABILITY, type Profitability } from '../../data/billing'
-import { CLIENTS, SITES } from '../../data/core'
-import { SPECIAL_MONTHS, ROSTER_VARIANCE } from '../../data/roster'
+import { PROFITABILITY, type Profitability, CLIENTS, SITES, SPECIAL_MONTHS, ROSTER_VARIANCE } from '@tajwal/seed-data'
 import type { ScreenDef } from '../../nav/screens'
 
 const PERIODS = ['حزيران 2026', 'تموز 2026', 'آب 2026']

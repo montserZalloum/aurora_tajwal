@@ -10,7 +10,6 @@ import { RowCount } from '../../ui/DataTable'
 import type { ScreenDef } from '../../nav/screens'
 import {
   Hours,
-  type AttendanceDayKind,
   type RosterVsActualDay,
   type RosterVsActualRow,
   type SecondsObject,
@@ -18,9 +17,10 @@ import {
 import { useRosterVsActual } from '../../api/attendance'
 import { useDepartments, useSites } from '../../api/org'
 import { usePersons } from '../../api/identity'
-import { CURRENT_PERIOD } from '../../data/core'
+import { CURRENT_PERIOD } from '@tajwal/seed-data'
 import { cn } from '../../lib/utils'
 import { dayOfWeekAr } from '../../lib/format'
+import { KIND_TINT } from './cell-styles'
 
 /**
  * T-14 — الروستر مقابل الفعلي (spec §2.17's second half). WIRED at creation
@@ -37,18 +37,6 @@ import { dayOfWeekAr } from '../../lib/format'
  * recorded zero); every total comes from the payload's `totals` /
  * `column_totals`, never a re-sum (INV-9).
  */
-
-/** DS-57 — cell tint per day kind. Copied byte-identical from
- *  `packages/seed-data/src/attendance.ts` (T-1's own `KIND_TINT`, verbatim). */
-const KIND_TINT: Record<AttendanceDayKind, string> = {
-  'عمل': '',
-  'راحة': 'bg-slate-100',
-  'جمعة': 'bg-slate-100',
-  'عطلة رسمية': 'bg-amber-50',
-  'غياب': 'bg-red-50',
-  'إجازة معتمدة': 'bg-blue-50',
-  'خارج الروستر': 'bg-violet-50',
-}
 
 const DAY_W = 30
 const LABEL_W = 64

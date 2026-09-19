@@ -11,6 +11,7 @@ import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Select, Stat } from '../../ui/Field'
 import { fmtDate } from '../../lib/format'
+import { messageOf } from '../../lib/api-errors'
 import { cn } from '../../lib/utils'
 import {
   useDeclarations, useImportDeclaration, useSetDeclarationMapping, usePatterns,
@@ -31,8 +32,6 @@ import type { ScreenDef } from '../../nav/screens'
  * nothing until confirmed; mapping a code onto a pattern is a human policy
  * (س62), never inferred.
  */
-
-const apiMessage = (e?: ApiError | null) => e?.messageAr || e?.messageEn || ''
 
 function fieldErrorsOf(error?: ApiError | null): { path: string; message_ar?: string; message_en?: string }[] {
   const fields = (error?.details as { fields?: unknown } | undefined)?.fields
@@ -264,7 +263,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {declarationsQuery.isError && (
         <Callout className="shrink-0" tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل الإعلان — لا تُعرض أي بيانات بديلة">
-          {apiMessage(declarationsQuery.error)}
+          {messageOf(declarationsQuery.error)}
         </Callout>
       )}
 
@@ -281,7 +280,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </div>
         {importMutation.isError && (
           <Callout tone="red" className="mt-2" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر الاستيراد">
-            {apiMessage(importMutation.error)}
+            {messageOf(importMutation.error)}
             {fieldErrorsOf(importMutation.error).map((f, i) => (
               <div key={i} className="mt-1"><Code className="font-bold">{f.path}</Code> — {f.message_ar || f.message_en}</div>
             ))}
@@ -346,7 +345,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           empty={declarationsQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد بيانات'}
         />
         {mappingMutation.isError && (
-          <div className="px-2 pt-2 text-[11px] text-red-600">{apiMessage(mappingMutation.error)}</div>
+          <div className="px-2 pt-2 text-[11px] text-red-600">{messageOf(mappingMutation.error)}</div>
         )}
       </Card>
     </Page>

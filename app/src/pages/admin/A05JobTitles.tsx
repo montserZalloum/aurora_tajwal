@@ -14,6 +14,7 @@ import { Modal } from '../../ui/Modal'
 import { Tabs } from '../../ui/Tabs'
 import type { ScreenDef } from '../../nav/screens'
 import { fmtDate } from '../../lib/format'
+import { todayIso } from '../../lib/iso-date'
 import {
   useCreateGrade, useCreateJobTitle, useCreateTitleRate, useJobTitleGrades, useJobTitles,
   useTitleRates, useUpdateJobTitle,
@@ -44,13 +45,6 @@ import type { GradeRow, JobTitleGradeRateRow, JobTitleRow, PayRateKind } from '.
  * renders "48.0000" without ever parsing it, and the amount an operator types is posted
  * back as the string they typed it as.
  */
-
-/** Today, as `yyyy-MM-dd` — the date the matrix opens on. Read once, never in render. */
-function todayIso(): string {
-  const now = new Date()
-  const pad = (v: number) => String(v).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-}
 
 const RATE_KIND_LABEL_AR: Record<PayRateKind, string> = {
   monthly: 'شهري',

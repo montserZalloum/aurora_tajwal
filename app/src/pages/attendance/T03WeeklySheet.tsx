@@ -9,13 +9,7 @@ import { Button } from '../../ui/Button'
 import { Field, Input, Select, Textarea, Stat } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import type { ScreenDef } from '../../nav/screens'
-import {
-  Hours,
-  MANUAL_ENTRY_MAX_SECONDS,
-  type AttendanceDayKind,
-  type SecondsObject,
-  type SourceFlag,
-} from '@tajwal/contracts'
+import { Hours } from '@tajwal/contracts'
 import {
   useAdjust,
   useGrid,
@@ -26,10 +20,13 @@ import {
   type GridResponse,
 } from '../../api/attendance'
 import { useDepartments, useSites } from '../../api/org'
-import { useReasonCodes } from '../../api/identity'
 import { ApiError } from '../../api/client'
+import { KIND_TINT, SOURCE_UNDERLINE, NO_SOURCE_UNDERLINE } from './cell-styles'
+import { useReasonCatalogue } from './useReasonCatalogue'
+import { parseHoursDraft } from './hours-draft'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr } from '../../lib/format'
+import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
 
 /**
  * T-3 — كشف الدوام الأسبوعي للقسم (`docs/screens.md:101`: «نفس اليومي، بمدى
@@ -73,27 +70,6 @@ import { fmtDate, dayOfWeekAr } from '../../lib/format'
 
 // ── presentation tables (the client keeps these — grid.ts:46-48) ─────────
 
-/** DS-57 — cell tint per day kind. The same strings T-1 uses. */
-const KIND_TINT: Record<AttendanceDayKind, string> = {
-  'عمل': '',
-  'راحة': 'bg-slate-100',
-  'جمعة': 'bg-slate-100',
-  'عطلة رسمية': 'bg-amber-50',
-  'غياب': 'bg-red-50',
-  'إجازة معتمدة': 'bg-blue-50',
-  'خارج الروستر': 'bg-violet-50',
-}
-
-/** Source flag → underline (PRD §6.4.1 layer 4): solid آلي · dashed يدوي · dotted مقترح · double مرحّل. */
-const SOURCE_UNDERLINE: Record<SourceFlag, string> = {
-  'آلي': 'border-b border-slate-300',
-  'يدوي': 'border-b border-dashed border-blue-500',
-  'مقترح': 'border-b border-dotted border-slate-400',
-  'مرحّل': 'border-b-[3px] border-double border-emerald-500',
-}
-/** `source` is null exactly when `record_id` is (INV-7) — a blank cell gets the plain row border. */
-const NO_SOURCE_UNDERLINE = 'border-b border-slate-100'
-
 /** The cell editor's reason-code domain (PD-286 — `api/db/seed/catalog.ts:38`). */
 const ADJUST_REASON_DOMAIN = 'attendance_correction'
 
@@ -110,22 +86,7 @@ function isZeroHours(hours: string): boolean {
   }
 }
 
-/**
- * Week arithmetic in UTC, never local midnight: `new Date(iso + 'T00:00:00')`
- * parses LOCAL midnight and `toISOString()` reads UTC back, so under
- * TZ=Asia/Amman the week began a day early ('2026-08-16' became '2026-08-15')
- * and drifted one day per navigation step — and `ym(weekDates[0])` then asked
- * for the wrong `period` whenever Sunday falls on the 1st.
- */
-function addDaysIso(iso: string, delta: number) {
-  const y = Number(iso.slice(0, 4))
-  const m = Number(iso.slice(5, 7))
-  const d = Number(iso.slice(8, 10))
-  return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10)
-}
-function ym(iso: string) { return iso.slice(0, 7) }
 function dm(iso: string) { return `${iso.slice(8, 10)}/${iso.slice(5, 7)}` }
-function dayOfMonth(iso: string) { return Number(iso.slice(8, 10)) }
 
 type RowEntry = { group: GridPersonGroup; row: GridContractRow }
 
@@ -177,15 +138,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const departmentsQuery = useDepartments(effectiveSiteId || undefined)
   const departments = useMemo(() => departmentsQuery.data?.rows ?? [], [departmentsQuery.data])
   const effectiveDepartmentId = departmentId || departments[0]?.id || ''
-  const reasonCodesQuery = useReasonCodes(ADJUST_REASON_DOMAIN)
-  const reasonRows = useMemo(() => reasonCodesQuery.data?.rows ?? [], [reasonCodesQuery.data])
+  const { rows: reasonRows, error: reasonCodesError } = useReasonCatalogue(ADJUST_REASON_DOMAIN)
   /** The pickers have no empty-but-happy state: a failed catalogue is said out loud. */
   const catalogueError: ApiError | null = sitesQuery.error ?? departmentsQuery.error ?? null
-  const reasonCodesError: string | null = reasonCodesQuery.isError
-    ? `تعذّر تحميل رموز السبب — ${reasonCodesQuery.error.messageAr || reasonCodesQuery.error.messageEn || 'خطأ غير متوقع'}`
-    : reasonCodesQuery.isSuccess && reasonRows.length === 0
-      ? `تعذّر تحميل رموز السبب — لا رموز في النطاق ${ADJUST_REASON_DOMAIN}`
-      : null
 
   /**
    * The grid query's department is the DEFERRED copy of the picker's value — not
@@ -315,18 +270,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       setEditError('سجل موجود لا يُلغى من هنا — blank ≠ صفر (PRD-INV-7)')
       return
     }
-    let seconds: SecondsObject
-    try {
-      // The one sanctioned conversion — never Number()/parseFloat on an hours value.
-      seconds = Hours.fromDecimalHours(text).toJSON()
-    } catch {
-      setEditError('قيمة ساعات غير صالحة — أدخل وقتاً عشرياً مثل 8 أو 7.5')
-      return
-    }
-    if (seconds.seconds < 0 || seconds.seconds > MANUAL_ENTRY_MAX_SECONDS) {
-      setEditError('القيمة يجب أن تكون بين 0 و 24 ساعة')
-      return
-    }
+    const parsed = parseHoursDraft(text)
+    if (!parsed.ok) { setEditError(parsed.error); return }
+    const seconds = parsed.seconds
     /** The reason the commit carries: the picker's selection, pre-selected to the first row. */
     const reason = editReason || reasonRows[0]?.id || ''
     const note = editNote.trim() === '' ? null : editNote.trim()

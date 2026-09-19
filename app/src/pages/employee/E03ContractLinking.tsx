@@ -15,12 +15,15 @@ import { Modal } from '../../ui/Modal'
 import { cn } from '../../lib/utils'
 import { fmtDate } from '../../lib/format'
 import {
-  PAY_RATE_KIND_AR, dayAfter, fieldErrorFor, messageOf, todayIso,
+  PAY_RATE_KIND_AR,
   useAmendContract, useCloseContract, useContracts, useCreateContract, usePerson,
   useReasonCodes, useSetPrimaryContract,
   type ContractAmendResult, type ContractWarning, type EmploymentContractRow,
 } from '../../api/identity'
+import { fieldErrorFor, messageOf } from '../../lib/api-errors'
+import { dayAfter, todayIso } from '../../lib/iso-date'
 import type { ScreenDef } from '../../nav/screens'
+import { RATE_KIND_OF, monthRange, toAmendChanges, toCreateBody, type AddForm } from './E03/logic'
 
 /**
  * E-3 «ربط وإدارة العقود المتعددة» — the reference implementation for FR-EMP-2, wired
@@ -56,41 +59,13 @@ const ATT_TONE: Record<string, 'blue' | 'purple' | 'amber' | 'emerald' | 'slate'
   'شهري': 'blue', 'شفتات': 'purple', 'يوميات': 'amber', 'مقطوع': 'emerald',
 }
 
-/** `pay_rate_kind` follows the attendance type: a يوميات contract is priced per day. */
-const RATE_KIND_OF: Record<string, 'monthly' | 'daily' | 'hourly'> = {
-  'شهري': 'monthly', 'يوميات': 'daily', 'شفتات': 'hourly', 'مقطوع': 'monthly',
-}
-
 const YEAR = 2026
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-/** Clip a contract's `[from, to)` to the 2026 month axis; open-ended runs to year end. */
-function monthRange(from: string, to: string | null): [number, number] {
-  const start = from.slice(0, 4) < String(YEAR) ? 1 : from.slice(0, 4) > String(YEAR) ? 12 : Number(from.slice(5, 7))
-  let end = 12
-  if (to) {
-    end = to.slice(0, 4) < String(YEAR) ? 1 : to.slice(0, 4) > String(YEAR) ? 12 : Number(to.slice(5, 7))
-  }
-  return [Math.min(Math.max(start, 1), 12), Math.min(Math.max(end, 1), 12)]
-}
 
 const ADD_DATE_ERROR_ID = 'e3-add-effective-from-error'
 const ADD_DATE_TO_ERROR_ID = 'e3-add-effective-to-error'
 const AMEND_DATE_ERROR_ID = 'e3-amend-effective-from-error'
 const AMEND_REASON_ERROR_ID = 'e3-amend-reason-error'
-
-type AddForm = {
-  site_id: string
-  department_id: string
-  job_title_id: string
-  attendance_type: string
-  pay_rate: string
-  billing_rate: string
-  effective_from: string
-  effective_to: string
-  overtime_eligible: boolean
-  is_primary: boolean
-}
 
 const emptyAddForm = (): AddForm => ({
   site_id: '', department_id: '', job_title_id: '', attendance_type: 'يوميات',
@@ -187,25 +162,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function submitAdd() {
     if (!addForm) return
     createContract.mutate(
-      {
-        site_id: addForm.site_id,
-        department_id: addForm.department_id || null,
-        work_package_id: null,
-        job_title_id: addForm.job_title_id,
-        grade_id: null,
-        contract_type_id: null,
-        attendance_type: addForm.attendance_type as 'شهري',
-        effective_from: addForm.effective_from,
-        effective_to: addForm.effective_to || null,
-        pay_rate_kind: RATE_KIND_OF[addForm.attendance_type] ?? 'hourly',
-        pay_rate: addForm.pay_rate,
-        billing_title_id: null,
-        billing_rate: addForm.billing_rate || null,
-        overtime_eligible: addForm.overtime_eligible,
-        is_primary: addForm.is_primary,
-        pay_model_override_id: null,
-        device_work_code: null,
-      },
+      toCreateBody(addForm),
       {
         onSuccess: (result) => {
           setWarnings(result.warnings ?? [])
@@ -226,14 +183,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       return
     }
     setReasonMissing(false)
-    const changes: Record<string, unknown> = {}
-    if (amendForm.pay_rate.trim()) changes.pay_rate = amendForm.pay_rate.trim()
-    if (amendForm.billing_rate.trim()) changes.billing_rate = amendForm.billing_rate.trim()
     amendContract.mutate(
       {
         contractId: amendForm.contract.id,
         effective_from: amendForm.effective_from,
-        changes,
+        changes: toAmendChanges(amendForm),
         reason: amendForm.reason.trim(),
       },
       {
@@ -500,7 +454,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="text-[11px] text-slate-400 text-center py-3">لا يوجد عقد لعرضه على المحور الزمني</div>
             )}
             {rows.map((c) => {
-              const [s, e] = monthRange(c.effective_from, c.effective_to)
+              const [s, e] = monthRange(c.effective_from, c.effective_to, YEAR)
               return (
                 <div key={c.id} className="flex items-center gap-2">
                   <div className="w-40 text-[10px] font-bold text-slate-600 truncate"><Code>{c.id}</Code></div>

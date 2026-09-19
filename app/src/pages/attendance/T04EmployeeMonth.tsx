@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { UserCheck, CalendarDays, AlertTriangle, Search, MoonStar, Lock } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Segmented } from '../../ui/Tabs'
@@ -10,19 +10,19 @@ import { Drawer } from '../../ui/Modal'
 import type { ScreenDef } from '../../nav/screens'
 import {
   Hours,
-  type AttendanceDayKind,
   type AttendanceType,
   type ConcurrencyCheckKind,
   type PersonDayTotal,
   type SecondsObject,
-  type SourceFlag,
 } from '@tajwal/contracts'
-import { usePersonMonth, type PersonMonthContractStrip } from '../../api/attendance'
+import { usePersonMonth, PERSON_DAY_ALERT_AR, type PersonMonthContractStrip } from '../../api/attendance'
 import { usePersonDay } from '../../api/classification'
 import { usePersonByJobNumber } from '../../api/identity'
-import { CURRENT_PERIOD } from '../../data/core'
+import { CURRENT_PERIOD } from '@tajwal/seed-data'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr, MONTHS_AR } from '../../lib/format'
+import { useNarrowViewport } from '../../lib/useNarrowViewport'
+import { KIND_TINT, SOURCE_UNDERLINE, NO_SOURCE_UNDERLINE, ALERT_TONE } from './cell-styles'
 
 /**
  * T-4 — شهر الموظف الواحد. One person, all their contracts, side by side —
@@ -51,23 +51,6 @@ const DENSITY_OPTIONS = [
   { value: 'touch' as const, label: 'لمس' },
 ]
 
-/** Breakpoint watcher — the dual collapse. Deterministic: no media API ⇒ desktop. */
-function useNarrowViewport(maxWidth: number) {
-  const query = `(max-width: ${maxWidth}px)`
-  const [narrow, setNarrow] = useState(
-    () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches,
-  )
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const mq = window.matchMedia(query)
-    const onChange = () => setNarrow(mq.matches)
-    onChange()
-    mq.addEventListener?.('change', onChange)
-    return () => mq.removeEventListener?.('change', onChange)
-  }, [query])
-  return narrow
-}
-
 /**
  * Every month of the year, not the three the mockup shipped (P4-FIX-16). The gate walks the
  * seeded May 2026 Cementra witnesses (phase-4 `gate.md` §3 items 2, 3 and 5) and the picker
@@ -76,42 +59,9 @@ function useNarrowViewport(maxWidth: number) {
  */
 const MONTH_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const
 
-/** DS-57 — cell tint per day kind. Copied byte-identical from
- *  `packages/seed-data/src/attendance.ts` (T-1's own `KIND_TINT`, verbatim). */
-const KIND_TINT: Record<AttendanceDayKind, string> = {
-  'عمل': '',
-  'راحة': 'bg-slate-100',
-  'جمعة': 'bg-slate-100',
-  'عطلة رسمية': 'bg-amber-50',
-  'غياب': 'bg-red-50',
-  'إجازة معتمدة': 'bg-blue-50',
-  'خارج الروستر': 'bg-violet-50',
-}
-
-/** Source flag → underline (PRD §6.4.1 precedence layer 4). Copied byte-identical
- *  from `packages/seed-data/src/attendance.ts`'s `SOURCE_UNDERLINE`. */
-const SOURCE_UNDERLINE: Record<SourceFlag, string> = {
-  'آلي': 'border-b border-slate-300',
-  'يدوي': 'border-b border-dashed border-blue-500',
-  'مقترح': 'border-b border-dotted border-slate-400',
-  'مرحّل': 'border-b-[3px] border-double border-emerald-500',
-}
-/** `source` is null exactly when the day has no record — a blank cell gets the plain row border. */
-const NO_SOURCE_UNDERLINE = 'border-b border-slate-100'
-
 /** DS-53 — attendance-type badge tones (T-1's own local map, `T01MonthlyGrid.tsx:160-162`). */
 const ATT_TYPE_TONE: Record<AttendanceType, Tone> = {
   'شهري': 'blue', 'شفتات': 'emerald', 'يوميات': 'amber', 'مقطوع': 'purple',
-}
-
-/** §2.9's person-day alert kinds → badge text/tone (`PersonDayTotal.alert`). */
-const ALERT_LABEL: Record<'over_16h_person_day' | 'over_24h_person_day', string> = {
-  over_16h_person_day: 'تجاوز 16س/يوم',
-  over_24h_person_day: 'تجاوز 24س/يوم',
-}
-const ALERT_TONE: Record<'over_16h_person_day' | 'over_24h_person_day', Tone> = {
-  over_16h_person_day: 'amber',
-  over_24h_person_day: 'red',
 }
 
 /** `{ seconds }` → the display string, through the contracts' own decimal walk — never
@@ -276,7 +226,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Callout tone={monthData.alerts.some((a) => a.kind === 'over_24h_person_day') ? 'red' : 'amber'} title="تنبيهات اليوم الشخصي" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
               {monthData.alerts.map((a) => (
                 <div key={`${a.entry_date}-${a.kind}`} className="flex items-center gap-2">
-                  <Badge tone={ALERT_TONE[a.kind]}>{ALERT_LABEL[a.kind]}</Badge>
+                  <Badge tone={ALERT_TONE[a.kind]}>{PERSON_DAY_ALERT_AR[a.kind]}</Badge>
                   <span className="num text-[10px]">{fmtDate(a.entry_date)}</span>
                 </div>
               ))}
@@ -400,7 +350,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       >
                         {conflict && <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-purple-600" title="أكثر من عقد له سجل هذا اليوم" />}
                         {entry.alert && (
-                          <span className={cn('absolute bottom-0.5 right-0.5 w-1.5 h-1.5 rounded-full', critical ? 'bg-red-600' : 'bg-amber-600')} title={ALERT_LABEL[entry.alert]} />
+                          <span className={cn('absolute bottom-0.5 right-0.5 w-1.5 h-1.5 rounded-full', critical ? 'bg-red-600' : 'bg-amber-600')} title={PERSON_DAY_ALERT_AR[entry.alert]} />
                         )}
                         {hasRecord && (
                           <span className={cn('num font-bold', m.cellText, critical ? 'text-red-700' : warn ? 'text-amber-700' : 'text-slate-700')}>

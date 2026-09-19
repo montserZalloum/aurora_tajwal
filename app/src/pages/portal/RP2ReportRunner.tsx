@@ -15,7 +15,7 @@ import { Tabs } from '../../ui/Tabs'
 import {
   SITES, CLIENTS, USERS, siteById, employeeByJobNo,
   PROFITABILITY, ROSTER_VARIANCE, SPECIAL_MONTHS, SS_ASSESSMENTS, ADVANCES, SETTLEMENTS, BILLING_LINES,
-} from '../../data'
+} from '@tajwal/seed-data'
 import { fmtDateTime, fmtDate } from '../../lib/format'
 import { cn } from '../../lib/utils'
 import type { ScreenDef } from '../../nav/screens'

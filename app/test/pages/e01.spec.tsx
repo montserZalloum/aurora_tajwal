@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PersonListRow, PersonRow, SiteRow } from '@tajwal/contracts'
 import E01EmployeeList from '../../src/pages/employee/E01EmployeeList'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
-import { EMPLOYEES } from '../../src/data'
+import { EMPLOYEES } from '@tajwal/seed-data'
 
 /**
  * E-1 «سجل الموظفين» against the real API (spec §5, task P1-T15).

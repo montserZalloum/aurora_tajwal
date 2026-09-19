@@ -15,6 +15,7 @@ import { useReasonCodes } from '../../api/identity'
 import { useAct, useBatchApprove, useClientDepartments, useClientSheet, useReject } from '../../api/portal'
 import { MONTHS_AR, daysInMonth, isoDay, dayOfWeekAr } from '../../lib/format'
 import { cn } from '../../lib/utils'
+import { reasonGiven } from '../../lib/reason-text'
 import type { ClientSheetRow } from '@tajwal/contracts'
 import type { ScreenDef } from '../../nav/screens'
 
@@ -59,8 +60,6 @@ const DEFAULT_PERIOD = currentMonth()
 /** A stable reference — `sheet?.rows ?? []` would otherwise mint a fresh empty array
  *  every render the sheet has no data yet, defeating `groups`'s memoization. */
 const EMPTY_ROWS: ClientSheetRow[] = []
-
-const reasonGiven = (value: string) => value.trim().length >= 3
 
 function periodYearMonth(period: string): { year: number; month: number } {
   const [year, month] = period.split('-').map(Number)

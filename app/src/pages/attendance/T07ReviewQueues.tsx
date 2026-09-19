@@ -14,6 +14,7 @@ import { Field, Input, Select, Textarea, Checkbox, Stat } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { cn } from '../../lib/utils'
 import { fmtDate, fmtDateTime } from '../../lib/format'
+import { useNarrowViewport } from '../../lib/useNarrowViewport'
 import {
   useAssignQueueItem,
   useDeferQueueItem,
@@ -21,6 +22,7 @@ import {
   useResolveQueueItem,
   useReviewQueue,
   useReviewQueueItem,
+  QUEUE_KIND_AR,
   type QueueKind,
   type QueueSeverity,
   type ResolutionKind,
@@ -31,6 +33,7 @@ import {
 import { useUsers } from '../../api/users'
 import { useSites } from '../../api/org'
 import { useReasonCodes } from '../../api/identity'
+import { admissibleFromDetails, defaultDeferUntil, evidenceText, remainingHours, resolveAction } from './T07/logic'
 import MidnightPhChoice from './queue-payloads/MidnightPhChoice'
 import UnauthorisedOvertime from './queue-payloads/UnauthorisedOvertime'
 import type { ScreenDef } from '../../nav/screens'
@@ -62,56 +65,6 @@ import type { ScreenDef } from '../../nav/screens'
 /** T-7 is `device: 'dual'` — the rail/list/detail already reflow at `lg`; below it the
  *  same components switch to touch density (DS-54) rather than becoming a second screen. */
 const TOUCH_BREAKPOINT = 1023
-
-/** Breakpoint watcher. Deterministic: no media API ⇒ desktop density. */
-function useNarrowViewport(maxWidth: number) {
-  const query = `(max-width: ${maxWidth}px)`
-  const [narrow, setNarrow] = useState(
-    () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches,
-  )
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const mq = window.matchMedia(query)
-    const onChange = () => setNarrow(mq.matches)
-    onChange()
-    mq.addEventListener?.('change', onChange)
-    return () => mq.removeEventListener?.('change', onChange)
-  }, [query])
-  return narrow
-}
-
-/** The rail's Arabic label per CONTRACT kind — the prototype's seventeen labels verbatim
- *  (`packages/seed-data/src/attendance.ts`'s display table, which five other pages keep
- *  reading), plus the three kinds it never carried (PD-146's twenty). */
-const KIND_LABEL_AR: Record<QueueKind, string> = {
-  unpaired_punch: 'بصمات غير مقترنة',
-  orphan_out: 'بصمة يتيمة',
-  over_20h_span: 'امتداد يتجاوز 20 ساعة',
-  over_16h_person_day: 'يوم شخص يتجاوز 16 ساعة',
-  over_24h_person_day: 'يوم شخص يتجاوز 24 ساعة',
-  attribution_ambiguous: 'إسناد ملتبس بين قسمين',
-  unknown_badge: 'بطاقة مجهولة',
-  ambiguous_badge: 'بطاقة ملتبسة',
-  foreign_candidate: 'مرشّح من موقع آخر',
-  department_string_mismatch: 'عدم تطابق اسم القسم',
-  roster_mismatch: 'عدم تطابق مع الروستر',
-  punch_state_breach: 'خرق تسلسل حالات البصمة',
-  geographic_implausibility: 'استحالة جغرافية',
-  sync_conflict: 'تعارض مزامنة',
-  stale_reference_disagreement: 'اختلاف بيانات مرجعية قديمة',
-  midnight_ph_choice: 'اختيار منتصف الليل / العطلة',
-  unauthorised_overtime: 'عمل إضافي غير مفوَّض',
-  cross_statement_duplicate: 'تكرار عبر الكشوف',
-  negative_rest_gap: 'فجوة راحة سالبة',
-  advance_recovery: 'استرداد سلفة معلّق',
-  // phase 5 (spec §3) — raised by the payroll run and its services
-  negative_net: 'صافي سالب',
-  tax_brackets_missing: 'شرائح الضريبة مفقودة',
-  roster_exceeds_nominal: 'الروستر يتجاوز اليوم الاسمي',
-  cycle_window_breach: 'حضور خارج نافذة الدورة',
-  ss_pot_divergence: 'فارق وعاء الضمان عن الأجر',
-  advance_reconciliation_gap: 'فجوة مطابقة السلف',
-}
 
 /** Per-ITEM severity (queue.ts:283-284 — the prototype's per-kind `tone` could never say
  *  one unpaired punch is critical and the next routine). */
@@ -162,23 +115,6 @@ const CLASSIFICATION_PAYLOADS: Partial<Record<QueueKind, ComponentType<Classific
 /** The defer reason-code domain — «تعديل دوام»'s slug (PD-286, `api/db/seed/catalog.ts:38`),
  *  the same domain T-1/T-2/T-6's pickers read. */
 const REASON_DOMAIN = 'attendance_correction'
-
-/** `evidence` is detector-written and deliberately open (queue.ts:241) — rendered
- *  verbatim, never summed and never filtered on. */
-function evidenceText(value: unknown): string {
-  if (value === null || value === undefined) return '—'
-  if (typeof value === 'string') return value
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
-  return JSON.stringify(value)
-}
-
-/** The defer modal's «حتى» default: tomorrow at the same clock time, in the local
- *  `datetime-local` shape. Called from the open handler, never in the render path. */
-function defaultDeferUntil(): string {
-  const t = new Date(Date.now() + 24 * 60 * 60 * 1000)
-  const p = (v: number) => String(v).padStart(2, '0')
-  return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}T${p(t.getHours())}:${p(t.getMinutes())}`
-}
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   /** Null until the list answers — the rail's FIRST entry then becomes the selected kind
@@ -297,7 +233,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function openDefer(item: ReviewQueueItemDetail) {
     deferMutation.reset()
     setDeferItemId(item.id)
-    setDeferUntil(defaultDeferUntil())
+    setDeferUntil(defaultDeferUntil(Date.now()))
     setDeferReason(reasonCodes[0]?.id ?? '')
     setDeferNote('')
   }
@@ -335,22 +271,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
    *  uses the candidate the operator already chose (the must-pick guard survives);
    *  anything else opens the inline ref form for its one required key. */
   function startResolve(item: ReviewQueueItemDetail, rk: ResolutionKind) {
-    const refField = item.resolution_ref_field[rk]
-    if (refField === null) {
-      postResolve(item, rk, null)
-      return
-    }
-    if (refField === 'candidate_key') {
-      const picked = choice[item.id]
-      if (!picked) {
-        setFlash('اختر أحد الاحتسابين المُسعّرين أولاً')
+    const action = resolveAction(item, rk, choice[item.id])
+    switch (action.kind) {
+      case 'post':
+        postResolve(item, rk, action.ref)
         return
-      }
-      postResolve(item, rk, { candidate_key: picked })
-      return
+      case 'need-choice':
+        setFlash(action.message)
+        return
+      case 'ask-ref':
+        setResolvingWith(rk)
+        setRefText('')
+        return
     }
-    setResolvingWith(rk)
-    setRefText('')
   }
 
   function confirmResolveRef(item: ReviewQueueItemDetail) {
@@ -369,12 +302,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const actionError = assignMutation.error ?? escalateMutation.error ?? resolveMutation.error
-  const rawAdmissible = actionError?.details?.admissible
   /** A 422 `InadmissibleResolutionDetails` carries the admissible list (queue.ts:449-456) —
    *  the refusal names what the caller may pick instead. */
-  const admissibleInError = Array.isArray(rawAdmissible)
-    ? rawAdmissible.filter((k): k is string => typeof k === 'string')
-    : []
+  const admissibleInError = admissibleFromDetails(actionError?.details)
 
   const deferReasonEffective = deferReason || reasonCodes[0]?.id || ''
   /** PD-291: «تأكيد التأجيل» stays DISABLED until the reason catalogue has loaded and a
@@ -405,7 +335,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         if (i.due_at === null) return <Badge tone="slate">لا موعد</Badge>
         // The remaining window is a CLOCK delta against `due_at` — not money arithmetic —
         // rendered as whole hours (INV-5's `/3600` ban is about `age`, which stays seconds).
-        const remaining = Math.max(0, Math.floor((new Date(i.due_at).getTime() - mountedAt) / 3_600_000))
+        const remaining = remainingHours(i.due_at, mountedAt)
         return (
           <Badge tone={remaining < 6 ? 'amber' : 'emerald'}>
             متبقٍ <Num kind="int" value={remaining} /> س
@@ -416,7 +346,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'assignee', header: 'المكلَّف', render: (i) => i.assigned_to_name_ar ?? 'غير مكلَّف' },
   ]
 
-  const kindTitle = blocksSelected ? 'يحجب إقفال الشهر — كل الأنواع' : activeKind ? KIND_LABEL_AR[activeKind] : 'طابور المراجعة'
+  const kindTitle = blocksSelected ? 'يحجب إقفال الشهر — كل الأنواع' : activeKind ? QUEUE_KIND_AR[activeKind] : 'طابور المراجعة'
   const kindRefId = blocksSelected ? 'A-19' : (activeKind ?? undefined)
 
   return (
@@ -486,7 +416,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         : active ? 'bg-blue-600 border-blue-700 text-white shadow-sm' : 'bg-white border-slate-200 hover:bg-slate-50')}
                   >
                     <div className="flex items-center justify-between gap-1.5">
-                      <span className={cn('text-[11px] font-bold truncate', !active && 'text-slate-700')}>{KIND_LABEL_AR[entry.kind]}</span>
+                      <span className={cn('text-[11px] font-bold truncate', !active && 'text-slate-700')}>{QUEUE_KIND_AR[entry.kind]}</span>
                       {entry.blocks_close && <ShieldAlert className={cn('w-3 h-3 shrink-0', active ? 'text-white' : 'text-red-500')} />}
                     </div>
                     <div className="flex items-center gap-2 mt-1">
@@ -584,7 +514,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 </Callout>
               ) : detail ? (
                 <>
-                  <Card title={KIND_LABEL_AR[detail.kind]} icon={<ListChecks className="w-3.5 h-3.5" />} refId={detail.id}>
+                  <Card title={QUEUE_KIND_AR[detail.kind]} icon={<ListChecks className="w-3.5 h-3.5" />} refId={detail.id}>
                     {/* The SLA line reads the RAIL entry's rule answer for this kind
                         (PD-146 — never a client-side table); no rule → «لا توجد قاعدة». */}
                     {detailRail && detailRail.due_after_hours !== null ? (

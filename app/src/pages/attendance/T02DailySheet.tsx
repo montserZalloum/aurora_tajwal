@@ -11,13 +11,7 @@ import { Button, IconButton } from '../../ui/Button'
 import { Field, Input, Select, Textarea, Stat } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import type { ScreenDef } from '../../nav/screens'
-import {
-  Hours,
-  MANUAL_ENTRY_MAX_SECONDS,
-  type AttendanceDayKind,
-  type SecondsObject,
-  type SourceFlag,
-} from '@tajwal/contracts'
+import type { SourceFlag } from '@tajwal/contracts'
 import {
   useAcceptOutOfRoster,
   useAdjust,
@@ -31,10 +25,14 @@ import {
 } from '../../api/attendance'
 import { useDailySheets, useSignSheet } from '../../api/sheets'
 import { useDepartments, useSites } from '../../api/org'
-import { useReasonCodes } from '../../api/identity'
 import { ApiError } from '../../api/client'
+import { KIND_TINT } from './cell-styles'
+import { useReasonCatalogue } from './useReasonCatalogue'
+import { parseHoursDraft } from './hours-draft'
+import { decideCommit, isDayChange, prefillDrafts } from './T02/logic'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr } from '../../lib/format'
+import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
 
 /**
  * T-2 — كشف الدوام اليومي للقسم (`docs/screens.md:100`): one department, one day, on a
@@ -78,17 +76,6 @@ import { fmtDate, dayOfWeekAr } from '../../lib/format'
 
 // ── presentation tables (the client keeps these — grid.ts:46-48) ─────────────
 
-/** DS-57 — day-kind tint, the same strings T-1/T-3 use. */
-const KIND_TINT: Record<AttendanceDayKind, string> = {
-  'عمل': '',
-  'راحة': 'bg-slate-100',
-  'جمعة': 'bg-slate-100',
-  'عطلة رسمية': 'bg-amber-50',
-  'غياب': 'bg-red-50',
-  'إجازة معتمدة': 'bg-blue-50',
-  'خارج الروستر': 'bg-violet-50',
-}
-
 /** spec.md:364 — out-of-roster violet. DataTable's `rowTone` has no violet member
  *  (DataTable.tsx:54-60), so this screen renders its own <tr> and states the class. */
 const OUT_OF_ROSTER_ROW = 'bg-violet-50 hover:bg-violet-100/60'
@@ -103,18 +90,6 @@ const SOURCE_TONE: Record<SourceFlag | 'مقترح' | 'غير مسجل', 'emeral
 
 /** The cell editor's reason-code domain (PD-286 — `api/db/seed/catalog.ts:38`). */
 const ADJUST_REASON_DOMAIN = 'attendance_correction'
-
-/** Day arithmetic in UTC — parsing `${iso}T00:00:00` is LOCAL midnight and
- *  `toISOString()` reads UTC back, so under TZ=Asia/Amman the day drifted one day per
- *  navigation step (same defect T-3's `addDaysIso` documents). */
-function addDaysIso(iso: string, delta: number) {
-  const y = Number(iso.slice(0, 4))
-  const m = Number(iso.slice(5, 7))
-  const d = Number(iso.slice(8, 10))
-  return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10)
-}
-function ym(iso: string) { return iso.slice(0, 7) }
-function dayOfMonth(iso: string) { return Number(iso.slice(8, 10)) }
 
 type RowEntry = { group: GridPersonGroup; row: GridContractRow }
 
@@ -166,14 +141,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const departmentsQuery = useDepartments(effectiveSiteId || undefined)
   const departments = useMemo(() => departmentsQuery.data?.rows ?? [], [departmentsQuery.data])
   const effectiveDepartmentId = departmentId || departments[0]?.id || ''
-  const reasonCodesQuery = useReasonCodes(ADJUST_REASON_DOMAIN)
-  const reasonRows = useMemo(() => reasonCodesQuery.data?.rows ?? [], [reasonCodesQuery.data])
+  const { rows: reasonRows, error: reasonCodesError } = useReasonCatalogue(ADJUST_REASON_DOMAIN)
   const catalogueError: ApiError | null = sitesQuery.error ?? departmentsQuery.error ?? null
-  const reasonCodesError: string | null = reasonCodesQuery.isError
-    ? `تعذّر تحميل رموز السبب — ${reasonCodesQuery.error.messageAr || reasonCodesQuery.error.messageEn || 'خطأ غير متوقع'}`
-    : reasonCodesQuery.isSuccess && reasonRows.length === 0
-      ? `تعذّر تحميل رموز السبب — لا رموز في النطاق ${ADJUST_REASON_DOMAIN}`
-      : null
 
   /** Deferred, exactly as T-3: the grid request must not leave inside the same commit
    *  that paints the department option (T03WeeklySheet.tsx's deferred-department note). */
@@ -232,10 +201,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const dayKeyRef = useRef<string | null>(null)
   useEffect(() => {
     const prev = dayKeyRef.current
-    dayKeyRef.current = `${deferredDepartmentId}|${date}`
-    if (prev === null) return // mount — everything is already at its initial value
-    const [prevDept, prevDate] = prev.split('|')
-    if (prevDept === '' && prevDate === date) return // '' → id on the same day
+    const next = `${deferredDepartmentId}|${date}`
+    dayKeyRef.current = next
+    if (!isDayChange(prev, next)) return
     setDrafts({})
     setJustSigned(false)
     setSignError(null)
@@ -267,16 +235,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // record), a null suggestion IS an answer and fills nothing (grid.ts:633-635).
   useEffect(() => {
     if (suggestions.size === 0) return
-    setDrafts((prev) => {
-      const next = { ...prev }
-      for (const [contractId, s] of suggestions) {
-        if (contractId in next) continue // a supervisor's edit outranks a re-fill
-        const cell = cellOf(contractId)
-        if (!cell || cell.record_id !== null || cell.locked || s.suggested_hours === null) continue
-        next[contractId] = s.suggested_hours
-      }
-      return next
-    })
+    setDrafts((prev) => prefillDrafts(prev, suggestions, (contractId) => cellOf(contractId) ?? undefined))
     // `byContract` is a dependency on purpose: the suggest answer can land BEFORE the grid,
     // and the effect is idempotent (a contract already drafted is skipped).
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -303,59 +262,42 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function commitCell(entry: RowEntry, rawText: string, viaEnter: boolean) {
     if (writePending || sheetLocked) return
     const cell = entry.row.cells[day - 1]
-    if (!cell || cell.locked) return
     const text = rawText.trim()
     const visit = focusVisit.current
     focusVisit.current = null
-    // A blur on an untouched field — no request (PD-288's dirty check, no parsing).
-    if (!viaEnter && !(visit?.contractId === entry.row.employment_contract_id && visit.touched)) return
-    if (cell.record_id !== null) {
-      if (text === (cell.hours ?? '')) return // unchanged from the cell's own text: nothing to write
-      if (text === '') { flash('سجل موجود لا يُلغى من هنا — blank ≠ صفر (PRD-INV-7)'); return }
-      openEditor(entry, text)
-      return
-    }
-    if (text === '') return // blank on blank — INV-7's no-op
-    const s = suggestions.get(entry.row.employment_contract_id)
-    const accepted = !!s && s.suggested_hours !== null && s.suggested_hours === text
-    let seconds: SecondsObject
-    if (accepted && s.suggested_seconds) {
-      seconds = s.suggested_seconds
-    } else {
-      try {
-        // The one sanctioned conversion — never Number()/parseFloat on an hours value.
-        seconds = Hours.fromDecimalHours(text).toJSON()
-      } catch {
-        flash('قيمة ساعات غير صالحة — أدخل وقتاً عشرياً مثل 8 أو 7.5')
+    const decision = decideCommit({
+      cell,
+      text,
+      viaEnter,
+      // A blur on an untouched field — no request (PD-288's dirty check, no parsing).
+      visitTouched: visit?.contractId === entry.row.employment_contract_id && visit.touched,
+      suggestion: suggestions.get(entry.row.employment_contract_id),
+      contractId: entry.row.employment_contract_id,
+    })
+    switch (decision.kind) {
+      case 'noop':
         return
-      }
+      case 'refuse':
+        flash(decision.message)
+        return
+      case 'open-editor':
+        openEditor(entry, decision.text)
+        return
+      case 'write':
+        break
     }
-    if (seconds.seconds < 0 || seconds.seconds > MANUAL_ENTRY_MAX_SECONDS) {
-      flash('القيمة يجب أن تكون بين 0 و 24 ساعة')
-      return
-    }
-    manualEntry.mutate(
-      {
-        contract_id: entry.row.employment_contract_id,
-        entry_date: cell.date,
-        seconds,
-        accepted_suggestion: accepted,
-        suggested_seconds: s?.suggested_seconds ?? null,
-        reason_code_id: null,
-        note: null,
+    const accepted = decision.accepted
+    manualEntry.mutate(decision.body, {
+      onSuccess: () => {
+        setDrafts((prev) => {
+          const next = { ...prev }
+          delete next[entry.row.employment_contract_id]
+          return next
+        })
+        flash(accepted ? 'تم قبول المقترح وتثبيت السجل.' : 'تم تثبيت الإدخال اليدوي وربطه بسجل التدقيق (BR-16).')
       },
-      {
-        onSuccess: () => {
-          setDrafts((prev) => {
-            const next = { ...prev }
-            delete next[entry.row.employment_contract_id]
-            return next
-          })
-          flash(accepted ? 'تم قبول المقترح وتثبيت السجل.' : 'تم تثبيت الإدخال اليدوي وربطه بسجل التدقيق (BR-16).')
-        },
-        onError: (err) => flash(err.messageAr || err.messageEn || 'تعذّرت كتابة السجل'),
-      },
-    )
+      onError: (err) => flash(err.messageAr || err.messageEn || 'تعذّرت كتابة السجل'),
+    })
   }
 
   // ── the per-row editor (a record's adjustment — the modal supplies reason + note) ──
@@ -388,17 +330,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       setEditError('سجل موجود لا يُلغى من هنا — blank ≠ صفر (PRD-INV-7)')
       return
     }
-    let seconds: SecondsObject
-    try {
-      seconds = Hours.fromDecimalHours(text).toJSON()
-    } catch {
-      setEditError('قيمة ساعات غير صالحة — أدخل وقتاً عشرياً مثل 8 أو 7.5')
-      return
-    }
-    if (seconds.seconds < 0 || seconds.seconds > MANUAL_ENTRY_MAX_SECONDS) {
-      setEditError('القيمة يجب أن تكون بين 0 و 24 ساعة')
-      return
-    }
+    const parsed = parseHoursDraft(text)
+    if (!parsed.ok) { setEditError(parsed.error); return }
+    const seconds = parsed.seconds
     const reason = editReason || reasonRows[0]?.id || ''
     const note = editNote.trim() === '' ? null : editNote.trim()
     const onError = (err: ApiError) => setEditError(err.messageAr || err.messageEn || 'تعذّر حفظ التعديل')

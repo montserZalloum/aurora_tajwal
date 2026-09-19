@@ -1,0 +1,132 @@
+import { isMasked, type PersonRow, type PersonStatus } from '../../../api/identity'
+
+/**
+ * E-2's pure logic, lifted out of `../E02EmployeeFile.tsx` so the masked-field rules,
+ * the digit-shifting percentage, and the two request-body builders are testable
+ * without a DOM. NOTHING here imports React or calls a hook: these functions decide,
+ * the page executes (`mutate`, `onSuccess`, the tab guard). Every coercion, every
+ * conditional key and the key order are byte-identical to the code that lived in the
+ * page — the DOM-level spec (`app/test/pages/e02.spec.tsx`) is the proof nothing
+ * moved semantically.
+ */
+
+export const CHANNELS = ['bank', 'cash', 'exchange_house', 'wallet', 'cheque'] as const
+
+/** A value the caller may edit: present, and not the projection's sentinel. */
+export function editableValue(value: string | null | undefined): string | undefined {
+  if (value === undefined) return undefined
+  if (isMasked(value)) return undefined
+  return value ?? ''
+}
+
+export type PersonForm = {
+  name_ar: string
+  name_en: string
+  hire_date: string
+  gender: string
+  status: PersonStatus
+  ss_enrolled: boolean
+  ss_number: string
+  fingerprint_exempt: boolean
+  phone: string
+  notes: string
+  national_id?: string
+  passport_no?: string
+  birth_date?: string
+}
+
+export function makePersonForm(person: PersonRow): PersonForm {
+  return {
+    name_ar: person.name_ar,
+    name_en: person.name_en ?? '',
+    hire_date: person.hire_date,
+    gender: person.gender ?? 'male',
+    status: person.status,
+    ss_enrolled: person.ss_enrolled,
+    ss_number: person.ss_number ?? '',
+    fingerprint_exempt: person.fingerprint_exempt,
+    phone: person.phone ?? '',
+    notes: person.notes ?? '',
+    national_id: editableValue(person.national_id),
+    passport_no: editableValue(person.passport_no),
+    birth_date: editableValue(person.birth_date),
+  }
+}
+
+export type DisbursementForm = {
+  channel: string
+  bank_id: string | null
+  iban: string
+  swift: string
+  account_name_en: string
+  exchange_house: string
+  wallet_provider: string
+  wallet_phone: string
+  valid_from: string
+}
+
+export const EMPTY_DISBURSEMENT: DisbursementForm = {
+  channel: '', bank_id: null, iban: '', swift: '', account_name_en: '',
+  exchange_house: '', wallet_provider: '', wallet_phone: '', valid_from: '',
+}
+
+/**
+ * A statutory rate as the percentage a reader recognises: `"0.0750"` → `"7.50"`.
+ *
+ * By digits, not by arithmetic. The rates are exact decimal STRINGS in
+ * `@tajwal/contracts` precisely so nothing multiplies them (INV-5), and `0.075 * 100`
+ * is `7.500000000000001` in this language — a display bug here, and the shape of a real
+ * one the day somebody reaches for the same expression next to a wage.
+ */
+export function asPercent(rate: string): string {
+  const [whole = '0', fraction = ''] = rate.split('.')
+  // The point moves two places right; the digits do not move at all.
+  const point = whole.length + 2
+  const padded = `${whole}${fraction}`.padEnd(point + 2, '0')
+  const head = padded.slice(0, point).replace(/^0+(?=\d)/, '')
+  return `${head}.${padded.slice(point, point + 2)}`
+}
+
+/**
+ * The `PUT /persons/{id}` body. The masked fields are never in `form` as the sentinel
+ * — `makePersonForm` already turned them into `undefined` — so the three conditional
+ * keys are added ONLY when the operator may actually edit the field, and no body that
+ * leaves this builder can carry the sentinel back to the server (PD-26).
+ */
+export function toPersonBody(form: PersonForm): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    name_ar: form.name_ar,
+    name_en: form.name_en || null,
+    hire_date: form.hire_date,
+    gender: form.gender,
+    status: form.status,
+    ss_enrolled: form.ss_enrolled,
+    ss_number: form.ss_number || null,
+    fingerprint_exempt: form.fingerprint_exempt,
+    phone: form.phone || null,
+    notes: form.notes || null,
+  }
+  if (form.national_id !== undefined) body.national_id = form.national_id || null
+  if (form.passport_no !== undefined) body.passport_no = form.passport_no || null
+  if (form.birth_date !== undefined) body.birth_date = form.birth_date || null
+  return body
+}
+
+/**
+ * The `PUT /persons/{id}/disbursement` body: empty strings become `null`, and an
+ * unset `valid_from` falls back to the day the page is saved — the caller passes
+ * `todayIso()`, so this builder stays pure.
+ */
+export function toDisbursementBody(profile: DisbursementForm, today: string) {
+  return {
+    channel: profile.channel as (typeof CHANNELS)[number],
+    bank_id: profile.bank_id,
+    iban: profile.iban || null,
+    swift: profile.swift || null,
+    account_name_en: profile.account_name_en || null,
+    exchange_house: profile.exchange_house || null,
+    wallet_provider: profile.wallet_provider || null,
+    wallet_phone: profile.wallet_phone || null,
+    valid_from: profile.valid_from || today,
+  }
+}

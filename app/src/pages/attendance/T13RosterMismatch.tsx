@@ -11,7 +11,7 @@ import type { ScreenDef } from '../../nav/screens'
 import { Hours, DEFAULT_MISMATCH_TOLERANCE_SECONDS, type MismatchResponse, type MismatchRollupRow, type MismatchRow, type SecondsObject } from '@tajwal/contracts'
 import { useMismatch } from '../../api/attendance'
 import { useDepartments, useSites } from '../../api/org'
-import { CURRENT_PERIOD } from '../../data/core'
+import { CURRENT_PERIOD } from '@tajwal/seed-data'
 import { cn } from '../../lib/utils'
 
 /**

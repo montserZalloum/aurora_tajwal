@@ -11,6 +11,7 @@ import { WhyThisNumber, type TraceStep } from '../../ui/Trace'
 import { fmtDate, fmtHours, MONTHS_AR } from '../../lib/format'
 import {
   useRequiredHours, useRosterHours, useTransitionDays,
+  DAY_KIND_AR,
   type BreakdownEntry, type DayKind, type TransitionDayRow,
 } from '../../api/rostering'
 import { usePersons } from '../../api/identity'
@@ -40,7 +41,6 @@ const arSub = (main: string, sub: string) => (
   <>{main}<span className="block text-[9px] text-slate-400 font-normal">{sub}</span></>
 )
 
-const DAY_KIND_LABEL: Record<DayKind, string> = { work: 'عمل', rest: 'راحة', public_holiday: 'عطلة رسمية' }
 const DAY_KIND_TONE: Record<DayKind, 'amber' | 'slate' | 'purple'> = {
   work: 'amber', rest: 'slate', public_holiday: 'purple',
 }
@@ -80,7 +80,7 @@ function dayKindBadge(entry: BreakdownEntry) {
   if (entry.source === 'none') return <Badge tone="red">بلا إسناد</Badge>
   if (entry.source === 'override') return <Badge tone="blue">يوم انتقال</Badge>
   const kind = entry.day_kind ?? 'work'
-  return <Badge tone={DAY_KIND_TONE[kind]}>{DAY_KIND_LABEL[kind]}</Badge>
+  return <Badge tone={DAY_KIND_TONE[kind]}>{DAY_KIND_AR[kind]}</Badge>
 }
 
 type DayView = { date: string; entry: BreakdownEntry; transition: TransitionDayRow | undefined }

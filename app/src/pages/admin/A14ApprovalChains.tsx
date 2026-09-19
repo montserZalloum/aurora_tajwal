@@ -3,7 +3,6 @@ import {
   Workflow, ChevronLeft, Users2, UserCheck, Repeat, Building2, Landmark, ShieldCheck,
   AlertTriangle, CheckCircle2, Pencil, Save, Globe2,
 } from 'lucide-react'
-import type { StationKind } from '@tajwal/contracts'
 import { Page, Control, EmptyState } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
 import { Badge, type Tone } from '../../ui/Badge'
@@ -13,7 +12,8 @@ import { Modal } from '../../ui/Modal'
 import { Num } from '../../ui/Num'
 import {
   useApprovalStats, useChains, useForkChain, useUpdateStation,
-  type ApprovalChainWithStations, type ApprovalStationRow,
+  STATION_KIND_AR,
+  type ApprovalChainWithStations, type ApprovalStationRow, type StationKind,
 } from '../../api/workflow'
 import { useRoles } from '../../api/users'
 import type { ScreenDef } from '../../nav/screens'
@@ -47,13 +47,6 @@ function modeOf(station: Pick<ApprovalStationRow, 'allows_dual' | 'rotating'>): 
 
 const MODE_TONE: Record<ApproverMode, Tone> = { 'فرد': 'slate', 'مزدوج': 'purple', 'دوّار': 'cyan' }
 
-const STATION_KIND_LABEL_AR: Record<StationKind, string> = {
-  supervisor: 'مشرف',
-  client_rep: 'ممثل العميل',
-  hr: 'موارد بشرية',
-  payroll_intake: 'استلام الرواتب',
-  custom: 'محطة مخصَّصة',
-}
 const STATION_KIND_TONE: Record<StationKind, Tone> = {
   supervisor: 'blue', client_rep: 'cyan', hr: 'amber', payroll_intake: 'emerald', custom: 'purple',
 }
@@ -289,7 +282,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <span className="flex items-center gap-1.5">
                         <span className="w-5 h-5 rounded-full bg-slate-800 text-white text-[10px] font-bold flex items-center justify-center num shrink-0">{station.sequence}</span>
                         <Badge tone={STATION_KIND_TONE[station.station_kind]} className="gap-1">
-                          {STATION_KIND_ICON[station.station_kind]}{STATION_KIND_LABEL_AR[station.station_kind]}
+                          {STATION_KIND_ICON[station.station_kind]}{STATION_KIND_AR[station.station_kind]}
                         </Badge>
                       </span>
                       {station.is_external && <Badge tone="cyan"><Globe2 className="w-2.5 h-2.5" />خارجي</Badge>}

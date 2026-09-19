@@ -32,6 +32,15 @@ export type { ListResponse }
 export type RuleSetKind = 'system' | 'site_profile'
 export type RuleSetStatus = 'draft' | 'dry_run_ready' | 'active' | 'superseded' | 'retired'
 
+/** Rule-set status → Arabic label — A-9/A-10's one shared map. */
+export const RULE_SET_STATUS_AR: Record<RuleSetStatus, string> = {
+  draft: 'مسوّدة',
+  dry_run_ready: 'جاهزة للتفعيل',
+  active: 'نشط',
+  superseded: 'مؤرشف',
+  retired: 'مسحوب',
+}
+
 /** `GET /rule-sets` row — snake_case, straight off `RuleSetController.list`'s SELECT. */
 export type RuleSetListRow = {
   id: string

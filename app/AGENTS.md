@@ -8,9 +8,10 @@ non-GET — `CONVENTIONS.md` §4 and §6), and an `AuthBoundary` bootstraps ever
 load from `GET /api/auth/me` before anything else renders.
 
 A screen is wired one task at a time. Until its task lands, it keeps reading
-fake data from `src/data` (itself a re-export of `packages/seed-data`, PD-7) —
+fake data from `@tajwal/seed-data` (`packages/seed-data`, PD-7; the old `src/data`
+re-export seam is gone) —
 that is what keeps the client's demo working while the rest of the system is
-still being built. A wired screen replaces its `src/data` import with hooks
+still being built. A wired screen replaces its `@tajwal/seed-data` import with hooks
 from `src/api/<module>.ts` and **deletes** its fake-data fallback; it does not
 comment it out.
 
@@ -44,8 +45,8 @@ src/shell/       app shell (top bar, sidebar, status bar) — DO NOT EDIT, excep
                   the auth boundary wiring and the status-bar's current-user line
 src/nav/screens.ts   the 81-screen registry, routes, nav tree — DO NOT EDIT,
                   except each row's `permission` column (below)
-src/data/        shared fake domain data   — DO NOT EDIT, import only
-src/lib/         cn, seeded, formatters    — DO NOT EDIT
+@tajwal/seed-data  shared fake domain data (packages/seed-data) — DO NOT EDIT, import only
+src/lib/         cn, formatters, api-errors, iso-date, reason-text — DO NOT EDIT
 src/api/         the typed client (`client.ts`), the auth boundary, and one
                   hooks module per domain (`auth.ts`, and one per module as it
                   is wired) — TanStack Query, CONVENTIONS.md §6
@@ -61,10 +62,10 @@ src/pages/<module>/<File>.tsx   ← you write ONLY these, plus src/pages/Login.t
 auth-boundary/status-bar-user edges of `src/shell/` named above. If your screen
 needs data the shared layer doesn't have, define it as a module-level `const`
 **inside your own page file** (deterministic — no `Math.random()` at render
-time, no `Date.now()` in the render path). Never add to `src/data/`, never edit
+time, no `Date.now()` in the render path). Never add to `packages/seed-data`, never edit
 a file another agent might touch.
 
-**Wiring a screen** (`CONVENTIONS.md` §6): replace its `src/data` import with
+**Wiring a screen** (`CONVENTIONS.md` §6): replace its `@tajwal/seed-data` import with
 hooks from `src/api/<module>.ts`; replace local mutation `useState` with a
 mutation that carries an `Idempotency-Key` (the client adds one automatically —
 pass `idempotencyKey` yourself only to make a retry a retry, never a fresh
@@ -150,7 +151,11 @@ ROSTER_VARIANCE · TRANSITION_DAYS`
 
 Formatters in `../../lib/format`: `fmtNum fmtHours fmtMoney fmtInt fmtDate fmtDateTime
 MONTHS_AR DAYS_AR dayOfWeekAr daysInMonth isoDay`.
-Helpers in `../../lib/utils`: `cn seeded pick`.
+Helpers: `cn` in `../../lib/utils`; `seeded pick` from `@tajwal/seed-data`; `messageOf refusalOf
+fieldErrorsOf` in `../../lib/api-errors`; `todayIso dayAfter addDaysIso` in `../../lib/iso-date`;
+`reasonGiven` in `../../lib/reason-text`. A screen's sibling files (modals, hooks, vocab, pure
+logic) live in `pages/<module>/<ScreenId>/` (e.g. `admin/A18/`, `attendance/T01/`) — never as a
+depth-2 `.tsx`, because `test/render.test.tsx` globs `pages/*/*.tsx` one file per screen.
 
 ## What "done" means for a screen
 

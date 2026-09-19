@@ -14,11 +14,12 @@ import { cn } from '../../lib/utils'
 import { fmtDate } from '../../lib/format'
 import {
   MERGE_CANDIDATE_STATUS_AR, MERGE_ENTITY_AR, MERGE_SIGNAL_AR, PERSON_STATUS_AR,
-  isMasked, messageOf,
+  isMasked,
   useDismissMergeCandidate, useMerge, useMergeCandidates, useMergePreview, usePersonFiles,
   useReasonCodes, useScanMergeCandidates,
   type MergeCandidateRow, type MergeCandidateStatus, type MergeResult, type PersonRow,
 } from '../../api/identity'
+import { messageOf } from '../../lib/api-errors'
 import type { ScreenDef } from '../../nav/screens'
 
 /**

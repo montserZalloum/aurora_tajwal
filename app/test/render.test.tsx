@@ -29,10 +29,15 @@ describe('all 82 screens render without throwing', () => {
   for (const s of SCREENS) {
     it(`${s.id} — ${s.titleAr}`, async () => {
       const prefix = fileOf(s.id)
-      const key = Object.keys(mods).find(
+      // Exactly one depth-2 file may carry a screen's prefix: sibling files of a screen
+      // (its modals, hooks, vocab, pure logic) live in a per-screen folder such as `admin/A18/`,
+      // which this glob does not descend into. A second match here means a
+      // sibling landed at depth 2 and this smoke test would mount the wrong module for it.
+      const candidates = Object.keys(mods).filter(
         (k) => k.includes(`/pages/${s.module}/`) && (k.split('/').pop() ?? '').startsWith(prefix),
       )
-      expect(key, `no module found for ${s.id}`).toBeTruthy()
+      expect(candidates, `${s.id}: expected exactly one page module, found ${candidates.join(', ') || 'none'}`).toHaveLength(1)
+      const key = candidates[0]
       const mod = await mods[key!]()
       const C = mod.default
       expect(typeof C, `${s.id} has no default export`).toBe('function')

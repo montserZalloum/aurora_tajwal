@@ -7,9 +7,10 @@ import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { fmtDate } from '../../lib/format'
 import {
-  ADVANCE_STATUS_AR, messageOf, useFinancialAccount,
+  ADVANCE_STATUS_AR, useFinancialAccount,
   type AdvanceRow, type InstallmentRow, type LeaveBalanceRow, type LedgerRow,
 } from '../../api/identity'
+import { messageOf } from '../../lib/api-errors'
 import type { ScreenDef } from '../../nav/screens'
 
 /**

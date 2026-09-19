@@ -108,7 +108,7 @@ function dayCount(from: string, to: string): number {
 }
 
 /** `payslip_line.line_type` (spec §1.2) — 22 values. Same labels as
- *  `P04Payslip.tsx`'s own `LINE_TYPE_LABEL` — copied, not imported. */
+ *  `PAYSLIP_LINE_TYPE_AR` in `pages/payroll/P04/vocab.ts` — copied, not imported. */
 const LINE_TYPE_LABEL: Record<PayslipLineType, string> = {
   basic: 'الأجر الأساسي',
   rest_entitlement: 'استحقاق يوم الراحة',

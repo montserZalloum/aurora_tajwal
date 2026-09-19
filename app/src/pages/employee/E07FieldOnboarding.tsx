@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { useRef, useState, type ComponentType } from 'react'
 import {
   Camera, IdCard, FileText, Award, UserSquare2, CheckCircle2, Send, ClipboardCheck,
   WifiOff, Pencil, ChevronLeft, ChevronRight, ShieldCheck, XCircle, AlertTriangle,
@@ -13,7 +13,8 @@ import { Button, IconButton } from '../../ui/Button'
 import { Field, Select, Input, Textarea, Stat } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { Num, Code } from '../../ui/Num'
-import { ApiError } from '../../api/client'
+import { refusalOf } from '../../lib/api-errors'
+import { useOnline } from '../../pwa/online'
 import {
   useApproveOnboarding, useCreateOnboarding, useOcrSuggest, useRejectOnboarding, useSites,
   useSubmitOnboarding, useUpdateOnboarding, useUploadOnboardingDocument,
@@ -92,14 +93,6 @@ const STEPS: { n: 1 | 2 | 3 | 4; label: string }[] = [
   { n: 3, label: 'الملف المؤقت' },
   { n: 4, label: 'الاعتماد' },
 ]
-
-/** The Arabic the user must read when the server refuses (PD-44; never a generic «حدث خطأ»). */
-function refusalOf(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.messageAr || error.messageEn || 'تعذّر إتمام الإجراء'
-  }
-  return 'تعذّر إتمام الإجراء'
-}
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
@@ -677,26 +670,4 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Modal>
     </Page>
   )
-}
-
-/**
- * `navigator.onLine` plus the two window events. Read once at mount so a screen that
- * opens with no signal opens already saying so — spec §5's offline bullet is about the
- * tablet the engineer is holding, not about a connection that drops while he watches.
- */
-function useOnline(): boolean {
-  const [online, setOnline] = useState(() =>
-    typeof navigator === 'undefined' ? true : navigator.onLine !== false,
-  )
-  useEffect(() => {
-    const up = () => setOnline(true)
-    const down = () => setOnline(false)
-    window.addEventListener('online', up)
-    window.addEventListener('offline', down)
-    return () => {
-      window.removeEventListener('online', up)
-      window.removeEventListener('offline', down)
-    }
-  }, [])
-  return online
 }

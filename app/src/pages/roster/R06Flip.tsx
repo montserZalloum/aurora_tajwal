@@ -15,6 +15,9 @@ import { Button } from '../../ui/Button'
 import { Field, Select, Textarea, Stat } from '../../ui/Field'
 import { Segmented } from '../../ui/Tabs'
 import { fmtDate, dayOfWeekAr, MONTHS_AR } from '../../lib/format'
+import { messageOf } from '../../lib/api-errors'
+import { todayIso } from '../../lib/iso-date'
+import { reasonGiven } from '../../lib/reason-text'
 import { api, type ApiError } from '../../api/client'
 import { useAmbientClient } from '../../api/query-plumbing'
 import {
@@ -35,12 +38,6 @@ import type { ScreenDef } from '../../nav/screens'
  * applied is the picture the actor saw. This screen never computes المطلوب, the
  * transition day, or the pay impact itself; every number below is the server's.
  */
-
-const apiMessage = (e?: ApiError | null) => e?.messageAr || e?.messageEn || ''
-
-const pad = (n: number) => String(n).padStart(2, '0')
-const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-const todayIso = () => isoOf(new Date())
 
 const RULE_LABEL_AR: Record<TransitionDayRule, string> = {
   split_at_handover: 'تقسيم عند لحظة التسليم',
@@ -142,7 +139,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }
   }
 
-  const canPreview = !!scopeRef && !!newPatternId && !!effectiveDate && reason.trim().length >= 3
+  const canPreview = !!scopeRef && !!newPatternId && !!effectiveDate && reasonGiven(reason)
 
   function requestPreview() {
     if (!canPreview) return
@@ -224,7 +221,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 required
                 refId="FR-ROS-6"
                 hint={`يُطبَّق قدَماً من اليوم المحدد — لا رجعية. اليوم: ${fmtDate(todayIso())}`}
-                error={previewMutation.isError ? apiMessage(previewMutation.error) : undefined}
+                error={previewMutation.isError ? messageOf(previewMutation.error) : undefined}
               >
                 <input
                   type="date"
@@ -256,7 +253,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
           {previewMutation.isError && previewMutation.error.code !== 'BackdatedFlip' && (
             <Callout tone="red" title="تعذّرت معاينة القلب" icon={<AlertTriangle className="w-4 h-4" />}>
-              {apiMessage(previewMutation.error)}
+              {messageOf(previewMutation.error)}
             </Callout>
           )}
 
@@ -370,7 +367,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
           {confirmMutation.isError && (
             <Callout tone="red" title="تعذّر تأكيد القلب" icon={<AlertTriangle className="w-4 h-4" />}>
-              {apiMessage(confirmMutation.error)}
+              {messageOf(confirmMutation.error)}
               {confirmMutation.error.code === 'PreviewStale' && (
                 <div className="mt-2">
                   <Button variant="secondary" touch icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={repreview} disabled={previewMutation.isPending}>
@@ -399,7 +396,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Card title="آخر عمليات القلب" icon={<History className="w-4 h-4" />} refId="§4" dense footer={<RowCount n={flipsQuery.data?.total_row_count ?? 0} label="عملية" />}>
         {flipsQuery.isError ? (
           <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل سجل القلبات">
-            {apiMessage(flipsQuery.error)}
+            {messageOf(flipsQuery.error)}
           </Callout>
         ) : (
           <DataTable cols={flipCols} rows={flipsQuery.data?.rows ?? []} rowKey={(f) => f.id} footer countLabel="عملية" empty={flipsQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد عمليات قلب مسجَّلة'} />

@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest'
+import type { PersonRow } from '../../src/api/identity'
+import { MASK } from '../../src/api/identity'
+import {
+  editableValue, makePersonForm, asPercent, toDisbursementBody, toPersonBody,
+  EMPTY_DISBURSEMENT,
+  type PersonForm,
+} from '../../src/pages/employee/E02/logic'
+
+/**
+ * E-2's pure seam (`app/src/pages/employee/E02/logic.ts`), no DOM: the masked/hidden
+ * sentinel rules (PD-26), the digit-shifting percentage (INV-5), and the two
+ * request-body builders `handleSave` now calls. The fixture copies the shape of
+ * `e02.spec.tsx`'s `atwilForHr`; the DOM-level spec is unchanged and still pins the
+ * bodies field-for-field end to end.
+ */
+
+// ── fixture — the shape e02.spec.tsx serves, defaulted ───────────────────────
+
+const basePerson: PersonRow = {
+  id: '01PERSON000000000000ATWIL',
+  legal_entity_id: 'TAJWAL',
+  master_job_number: '82401',
+  name_ar: 'عتويل علي سالم',
+  name_en: null,
+  national_id: '9990000002',
+  passport_no: null,
+  nationality_id: '01NATIONALITY000000000JOR',
+  hire_date: '2026-05-01',
+  birth_date: '1984-03-11',
+  gender: 'male',
+  status: 'active',
+  ss_registered_wage: '600.0000',
+  ss_enrolled: true,
+  ss_number: 'SS-82401',
+  fingerprint_exempt: false,
+  primary_contract_id: '01CONTRACT0000000ATWIL001',
+  phone: '0790000002',
+  notes: null,
+  merged_into_person_id: null,
+  merged: false,
+  archived_at: null,
+  created_at: '2026-05-01T06:00:00.000Z',
+}
+
+const fullForm: PersonForm = {
+  name_ar: 'عتويل علي سالم',
+  name_en: '',
+  hire_date: '2026-05-01',
+  gender: 'male',
+  status: 'active',
+  ss_enrolled: true,
+  ss_number: '',
+  fingerprint_exempt: false,
+  phone: '',
+  notes: '',
+}
+
+// ── asPercent — INV-5: by digits, never by arithmetic ────────────────────────
+
+describe('asPercent', () => {
+  it.each([
+    ['0.0750', '7.50'],
+    ['0.1425', '14.25'],
+    ['1', '100.00'],
+    ['0.005', '0.50'],
+    ['0', '0.00'],
+    ['0.1', '10.00'],
+  ])('%s → %s', (rate, expected) => {
+    expect(asPercent(rate)).toBe(expected)
+  })
+})
+
+// ── editableValue — the three states of a sensitive field ────────────────────
+
+describe('editableValue', () => {
+  it('hidden (key absent) stays undefined', () => {
+    expect(editableValue(undefined)).toBeUndefined()
+  })
+  it('the masked sentinel stays undefined — it is never put in an editable control', () => {
+    expect(editableValue(MASK)).toBeUndefined()
+  })
+  it('null becomes the empty string an input can hold', () => {
+    expect(editableValue(null)).toBe('')
+  })
+  it('a real value passes through unchanged', () => {
+    expect(editableValue('x')).toBe('x')
+  })
+})
+
+// ── makePersonForm ───────────────────────────────────────────────────────────
+
+describe('makePersonForm', () => {
+  it('turns nullable fields into empty strings', () => {
+    const form = makePersonForm({ ...basePerson, name_en: null, ss_number: null, phone: null, notes: null })
+    expect(form.name_en).toBe('')
+    expect(form.ss_number).toBe('')
+    expect(form.phone).toBe('')
+    expect(form.notes).toBe('')
+  })
+  it("defaults gender to 'male' when the row has none", () => {
+    expect(makePersonForm({ ...basePerson, gender: null }).gender).toBe('male')
+  })
+  it('a masked national_id is undefined in the form, never the sentinel', () => {
+    const form = makePersonForm({ ...basePerson, national_id: MASK, _masked: { national_id: true } })
+    expect(form.national_id).toBeUndefined()
+  })
+})
+
+// ── toPersonBody ─────────────────────────────────────────────────────────────
+
+describe('toPersonBody', () => {
+  it('coerces empty strings to null on the nullable fields', () => {
+    const body = toPersonBody(fullForm)
+    expect(body.name_en).toBeNull()
+    expect(body.ss_number).toBeNull()
+    expect(body.phone).toBeNull()
+    expect(body.notes).toBeNull()
+    expect(body.name_ar).toBe('عتويل علي سالم')
+    expect(body.ss_enrolled).toBe(true)
+  })
+  it('carries the masked keys ONLY when the form field is not undefined', () => {
+    const without = toPersonBody(fullForm)
+    expect('national_id' in without).toBe(false)
+    expect('passport_no' in without).toBe(false)
+    expect('birth_date' in without).toBe(false)
+
+    const withKeys = toPersonBody({ ...fullForm, national_id: '9990000002', passport_no: '', birth_date: '1984-03-11' })
+    expect(withKeys.national_id).toBe('9990000002')
+    expect(withKeys.passport_no).toBeNull()
+    expect(withKeys.birth_date).toBe('1984-03-11')
+  })
+  it('keeps the key order the page built', () => {
+    expect(Object.keys(toPersonBody({ ...fullForm, national_id: 'x', passport_no: 'y', birth_date: 'z' }))).toEqual([
+      'name_ar', 'name_en', 'hire_date', 'gender', 'status', 'ss_enrolled', 'ss_number',
+      'fingerprint_exempt', 'phone', 'notes', 'national_id', 'passport_no', 'birth_date',
+    ])
+  })
+})
+
+// ── toDisbursementBody ───────────────────────────────────────────────────────
+
+describe('toDisbursementBody', () => {
+  it('coerces the six empty strings to null', () => {
+    const body = toDisbursementBody({ ...EMPTY_DISBURSEMENT, channel: 'bank' }, '2026-09-19')
+    expect(body.iban).toBeNull()
+    expect(body.swift).toBeNull()
+    expect(body.account_name_en).toBeNull()
+    expect(body.exchange_house).toBeNull()
+    expect(body.wallet_provider).toBeNull()
+    expect(body.wallet_phone).toBeNull()
+    expect(body.bank_id).toBeNull()
+  })
+  it('falls back to today when valid_from is unset, and keeps it when set', () => {
+    expect(toDisbursementBody({ ...EMPTY_DISBURSEMENT, channel: 'cash' }, '2026-09-19').valid_from).toBe('2026-09-19')
+    expect(
+      toDisbursementBody({ ...EMPTY_DISBURSEMENT, channel: 'cash', valid_from: '2026-01-01' }, '2026-09-19').valid_from,
+    ).toBe('2026-01-01')
+  })
+})

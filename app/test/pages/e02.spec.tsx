@@ -10,7 +10,7 @@ import type {
   PersonRow,
 } from '@tajwal/contracts'
 import E02EmployeeFile from '../../src/pages/employee/E02EmployeeFile'
-import { FEATURED } from '../../src/data'
+import { FEATURED } from '@tajwal/seed-data'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
