@@ -513,9 +513,14 @@ async function actAtHoldingStation(
       clientApprovalRow = await openOrGetClientApproval(tx, record, immediateNext)
     }
     if (nextHolding) {
+      // P6-T09 (spec §2.6): the subject is ENTERING a new station, so a breach recorded
+      // against the station it just left must not silently suppress that new station's own
+      // SLA notification — `escalated_at IS NULL` is the escalation job's whole idempotency
+      // guard, and a carried-forward timestamp from the PREVIOUS station would read as
+      // "already notified" for a breach that has not happened yet.
       await tx.query(
         `UPDATE attendance_record
-            SET status = 'in_chain', current_station_id = $2, current_station_since = now()
+            SET status = 'in_chain', current_station_id = $2, current_station_since = now(), escalated_at = NULL
           WHERE id = $1`,
         [record.id, nextHolding.id],
       )
@@ -717,8 +722,11 @@ async function rejectAtHoldingStation(
   })
 
   if (holdingLanding) {
+    // P6-T09: the same reset as `act`'s own forward move, above — a reject steps the
+    // subject BACK to a holding station it may re-breach independently; the station it just
+    // left having been escalated must not suppress that.
     await tx.query(
-      `UPDATE attendance_record SET status = 'in_chain', current_station_id = $2, current_station_since = now()
+      `UPDATE attendance_record SET status = 'in_chain', current_station_id = $2, current_station_since = now(), escalated_at = NULL
         WHERE id = $1`,
       [record.id, holdingLanding.id],
     )
@@ -1097,7 +1105,7 @@ export function createPgApprovalService(): ApprovalService {
       const run = async (t: Tx): Promise<void> => {
         for (const recordId of recordIds) {
           const { rows } = await t.query<{ id: string }>(
-            `UPDATE attendance_record SET status = 'reopened', current_station_id = NULL, current_station_since = NULL
+            `UPDATE attendance_record SET status = 'reopened', current_station_id = NULL, current_station_since = NULL, escalated_at = NULL
               WHERE id = $1 AND status = 'approved'
               RETURNING id`,
             [recordId],

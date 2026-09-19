@@ -142,6 +142,26 @@ const HALT_QUEUE_KIND: Record<string, QueueKind> = {
 }
 
 /**
+ * P6-T11 / PD-460: the `queue_item_id`s the close-blocker override route has waved
+ * through for this period — an open item whose id is in this set is not a blocker.
+ * `subject_ref` is free-form JSONB (0004); this file's own convention (M8's own pin,
+ * matched here) is `{kind: 'accounting_period', accounting_period_id, queue_item_id}`,
+ * and `accounting_period_ref` (0004) is ALSO set so the lookup does not depend on the
+ * JSONB shape alone. Only `approved`/`applied` counts — a `proposed` override has not
+ * taken effect yet (0004's state machine), and `rejected`/`void` never did.
+ */
+async function overriddenQueueItemIds(tx: Tx, periodId: string): Promise<Set<string>> {
+  const { rows } = await tx.query<{ queue_item_id: string | null }>(
+    `SELECT subject_ref->>'queue_item_id' AS queue_item_id
+       FROM "override"
+      WHERE accounting_period_ref = $1
+        AND status IN ('approved', 'applied')`,
+    [periodId],
+  )
+  return new Set(rows.map((row) => row.queue_item_id).filter((id): id is string => id !== null))
+}
+
+/**
  * The blocking list of `spec.md:600-607` §2.17:
  *
  *  (a) open `review_queue_item`s of the department × month whose resolved `blocks_close` is
@@ -150,6 +170,10 @@ const HALT_QUEUE_KIND: Record<string, QueueKind> = {
  *  (b) halted slips in the period's latest run. Their halt reason maps to a queue kind where
  *      one exists; `roster_exceeds_nominal` is the halt that raises no queue item, so its
  *      entry is named from the slip itself. Deduplicated by `queue_item_id` against (a).
+ *
+ * P6-T11 / PD-460: an item in `overriddenQueueItemIds` (an approved/applied `override`
+ * row naming it) is skipped in BOTH lists — `POST .../override-blocker` waves a single
+ * item through, never a whole kind.
  */
 export async function collectBlockers(
   tx: Tx,
@@ -157,21 +181,37 @@ export async function collectBlockers(
 ): Promise<BlockingItem[]> {
   const code = await legalEntityCode(tx, period.legal_entity_id)
   const sla = new QueueSlaResolver(code)
+  const overridden = await overriddenQueueItemIds(tx, period.id)
   const items: BlockingItem[] = []
   const seen = new Set<string>()
 
-  const { rows: openItems } = await tx.query<{ id: string; kind: QueueKind; site_id: string | null }>(
-    `SELECT id, kind, site_id FROM review_queue_item
-      WHERE status <> 'resolved'
-        AND legal_entity_id = $1
-        AND department_id = $2
-        AND period = $3`,
+  const { rows: openItems } = await tx.query<{
+    id: string
+    kind: QueueKind
+    site_id: string | null
+    owner_role_code: string | null
+  }>(
+    `SELECT rqi.id, rqi.kind, rqi.site_id, r.code AS owner_role_code
+       FROM review_queue_item rqi
+       LEFT JOIN role r ON r.id = rqi.escalates_to_role_id
+      WHERE rqi.status <> 'resolved'
+        AND rqi.legal_entity_id = $1
+        AND rqi.department_id = $2
+        AND rqi.period = $3`,
     [period.legal_entity_id, period.department_id, period.year_month],
   )
   for (const item of openItems) {
+    if (overridden.has(item.id)) continue
     const resolved = await sla.for(item.kind, item.site_id)
     if (!resolved.blocks_close) continue
-    items.push({ kind: item.kind, owner_role: resolved.escalates_to_role, queue_item_id: item.id })
+    // PD-470: the item's OWN escalation role — written at detection from the rule that
+    // applied then (P3-FIX-05) — is its owner; the active rule set is the fallback for an
+    // item detected before that column was written.
+    items.push({
+      kind: item.kind,
+      owner_role: item.owner_role_code ?? resolved.escalates_to_role,
+      queue_item_id: item.id,
+    })
     seen.add(item.id)
   }
 
@@ -204,7 +244,7 @@ export async function collectBlockers(
       const kind = HALT_QUEUE_KIND[slip.halt_reason] ?? 'negative_net'
       const resolved = await sla.for(kind, slip.site_id)
       const queueItemId = haltByPerson.get(slip.person_id)?.queue_item_id ?? slip.id
-      if (seen.has(queueItemId)) continue
+      if (seen.has(queueItemId) || overridden.has(queueItemId)) continue
       items.push({
         kind,
         owner_role: resolved.escalates_to_role,
@@ -230,6 +270,77 @@ export async function latestPaymentRun(
     [accountingPeriodId],
   )
   return rows[0] ?? null
+}
+
+/* ──────────────────────── P6-T11 · close-policy role checks and notifications */
+
+/**
+ * `department` → its `site_id`/`client_id`/`legal_entity_id`, the ancestor chain
+ * `data_scope` coverage and `ChainService.resolve()`'s `subject` both need. `null`
+ * when the department itself does not exist (never a caller's fault to fold into a
+ * blank ancestor chain).
+ */
+export async function departmentLocation(
+  tx: Tx,
+  departmentId: string,
+): Promise<{ siteId: string; clientId: string; legalEntityId: string } | null> {
+  const { rows } = await tx.query<{ site_id: string; client_id: string; legal_entity_id: string }>(
+    `SELECT d.site_id, s.client_id, s.legal_entity_id
+       FROM department d JOIN site s ON s.id = d.site_id
+      WHERE d.id = $1`,
+    [departmentId],
+  )
+  const row = rows[0]
+  return row ? { siteId: row.site_id, clientId: row.client_id, legalEntityId: row.legal_entity_id } : null
+}
+
+/**
+ * Whether `actorId` holds `roleId` (a `close_policy.proposer_role_id`/`approver_role_id`
+ * value) with a LIVE `data_scope` covering `departmentId` — the same ancestor walk
+ * `NotificationRouter`'s `coveringScopesFor` uses (department ⊆ site ⊆ client ⊆
+ * legal_entity), duplicated here rather than imported: `money/payroll` does not reach
+ * into `surfaces/workflow/notifications` for a single EXISTS check (CONVENTIONS §1 —
+ * this module IS reached FROM that one for the chain/notification calls the brief
+ * names, not the other way for this one).
+ */
+export async function actorHoldsRoleInDepartment(
+  tx: Tx,
+  actorId: string,
+  roleId: string,
+  departmentId: string,
+  asOfDate: string,
+): Promise<boolean> {
+  const { rows } = await tx.query<{ ok: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1
+         FROM department d
+         JOIN site s ON s.id = d.site_id
+         JOIN user_role ur
+           ON ur.user_account_id = $1 AND ur.role_id = $2
+          AND ur.withdrawn_at IS NULL
+          AND ur.valid_from <= $4::date AND (ur.valid_to IS NULL OR $4::date < ur.valid_to)
+         JOIN data_scope ds
+           ON ds.user_account_id = $1
+          AND ds.withdrawn_at IS NULL
+          AND ds.valid_from <= $4::date AND (ds.valid_to IS NULL OR $4::date < ds.valid_to)
+          AND (
+            (ds.scope_kind = 'department' AND ds.scope_ref = d.id)
+            OR (ds.scope_kind = 'site' AND ds.scope_ref = d.site_id)
+            OR (ds.scope_kind = 'client' AND ds.scope_ref = s.client_id)
+            OR (ds.scope_kind = 'legal_entity' AND ds.scope_ref = s.legal_entity_id)
+          )
+        WHERE d.id = $3
+     ) AS ok`,
+    [actorId, roleId, departmentId, asOfDate],
+  )
+  return rows[0]?.ok ?? false
+}
+
+
+/** `role.id` → `role.code`, the shape `NotificationRouter`'s role-within-scope branch needs. */
+export async function roleCodeById(tx: Tx, roleId: string): Promise<string | null> {
+  const { rows } = await tx.query<{ code: string }>('SELECT code FROM role WHERE id = $1', [roleId])
+  return rows[0]?.code ?? null
 }
 
 export async function writePeriodAudit(args: {

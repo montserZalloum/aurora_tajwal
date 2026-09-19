@@ -10,6 +10,7 @@ import {
   Query,
   Req,
 } from '@nestjs/common'
+import { z } from 'zod'
 import {
   DomainError,
   approveClosePeriodSchema,
@@ -35,6 +36,38 @@ import {
   createAccountingPeriodService,
   createPayrollSettingsService,
 } from './index.js'
+import {
+  overrideBlocker as overrideBlockerService,
+  type OverrideBlockerInput,
+  type OverrideBlockerResponse,
+} from './close/periods.service.js'
+
+/**
+ * `POST /payroll/periods/{id}/override-blocker` (PD-460, spec §2.6). NOT exported from
+ * `@tajwal/contracts` — packages/** is out of this task's scope (P6-T11's brief), so
+ * this one route's body is validated with a schema local to its controller, the same
+ * `zodBody()` pipe every other route uses. The reason is mandatory (`reason_code_id`
+ * OR `note`; M8's case 3/6 send a null `reason_code_id` with a `note` and expect
+ * success) — `close/periods.service.ts`'s `overrideBlocker` re-asserts this at the
+ * service layer too (belt-and-braces for the in-process callers this edge does not
+ * cover), so the 422 here is a fast edge rejection, not the only rail.
+ */
+const overrideBlockerSchema = z
+  .strictObject({
+    queue_item_id: z.string().min(1).max(64),
+    reason_code_id: z.string().min(1).max(64).nullable().default(null),
+    note: z.string().max(1000).nullable().default(null),
+  })
+  .superRefine((body, ctx) => {
+    if (!body.reason_code_id && !body.note) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'a reason_code_id or a note is required (BR-16)',
+        path: ['note'],
+      })
+    }
+  })
+type OverrideBlockerBody = z.infer<typeof overrideBlockerSchema>
 
 /**
  * P5-T15 — the accounting-period HTTP surface (spec §4, §2.17; BR-19, FR-WFL-5).
@@ -97,6 +130,20 @@ export class PayrollPeriodController {
   ): Promise<ClosePeriodResponse> {
     return notFound(() =>
       createAccountingPeriodService().reopen(periodId, body, writeContextFor(request)),
+    )
+  }
+
+  /** `POST /payroll/periods/{id}/override-blocker` (PD-460, spec §2.6) — sensitive. */
+  @RequirePermission('payroll.period.override_blocker')
+  @HttpCode(200)
+  @Post('payroll/periods/:periodId/override-blocker')
+  async overrideBlocker(
+    @Param('periodId') periodId: string,
+    @Body(zodBody(overrideBlockerSchema)) body: OverrideBlockerBody,
+    @Req() request: HttpRequest,
+  ): Promise<OverrideBlockerResponse> {
+    return notFound(() =>
+      overrideBlockerService(periodId, body satisfies OverrideBlockerInput, writeContextFor(request)),
     )
   }
 

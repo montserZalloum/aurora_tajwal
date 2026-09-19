@@ -568,3 +568,15 @@ export { resolveActiveDelegations } from './delegation-resolution.factories.js'
  * '../../kernel/iam/index.js'` (the kernel arrow money → kernel is allowed).
  */
 export { effectiveIdentities } from './delegation-resolution.js'
+
+/**
+ * P6-T09 ADDITIVE: "every ACTIVE `project_manager` scoped to `clientId`" — the matrix's own
+ * comment on `iam.external.*` names this as "the commercial owner", and spec §2.6's
+ * client-side aging notifies exactly this set (`runClientAging`,
+ * `surfaces/workflow/escalation.job.ts`). Re-exported here rather than a second query so the
+ * escalation job reaches the SAME definition `external.service.ts`'s own lapse/cascade jobs
+ * already use (`external.service.ts`'s own doc comment on `commercialOwnersOf`) — the kernel
+ * arrow surfaces/workflow → kernel is the same one `effectiveIdentities` above documents for
+ * money.
+ */
+export { commercialOwnersOf } from './external.service.js'

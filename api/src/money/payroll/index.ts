@@ -794,6 +794,19 @@ export interface DuplicateDetector {
 
 /* ─────────────────────────────────── T15 · close, settings, period matrix */
 
+/**
+ * P6-T09 ADDITIVE: `workflow.closeBlockers()` IS `collectBlockers()` (PD-450) — the
+ * escalation job DELEGATES to it rather than re-deriving the blocking-item query, and
+ * CONVENTIONS §1 ("cross-module imports go through [the module's] index.ts") means that
+ * delegation has to reach `close/support.ts` through THIS barrel, not by a direct import
+ * into `close/**` (T11's own territory this wave). `PeriodRow`/`BlockingItem` are the two
+ * shapes `closeBlockers(periodId, tx)` needs to load the period and hand back `{items}`;
+ * `QueueSlaResolver` is the same "one resolved rule answers all twenty kinds" machinery
+ * `collectBlockers` itself uses, reused (not re-implemented) for the queue-kind escalation
+ * notification's own role-code lookup (spec §2.6, PD-450).
+ */
+export { collectBlockers, QueueSlaResolver, type PeriodRow, type BlockingItem } from './close/support.js'
+
 /** T15 — the accounting period close/reopen (BR-19, §2.17). */
 export interface AccountingPeriodService {
   matrix(ctx: ScopeContext, query: PayrollPeriodsQuery): Promise<PayrollPeriodsResponse>

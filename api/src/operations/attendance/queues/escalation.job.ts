@@ -1,3 +1,4 @@
+import type { QueueKind } from '@tajwal/contracts'
 import type { Tx } from '../../../platform/db/tx.js'
 
 /**
@@ -28,13 +29,37 @@ import type { Tx } from '../../../platform/db/tx.js'
  * no index — so an item whose kind resolved no `queue_sla` rule is invisible to this job
  * forever. That is not this job's defect to fix; it is why `queue_sla_rule_id` is now
  * written at detection (P3-FIX-05).
+ *
+ * P6-T09 ADDITIVE (spec §2.6, PD-465): `runStationEscalation`'s queue-kind sweep needs to
+ * know WHICH items this UPDATE touched — not merely how many — so it can raise one
+ * `escalation` notification per escalated item to the `queue_sla` rule's role within the
+ * item's scope. `escalateOverdueQueueItemsReturning` runs the IDENTICAL UPDATE (same WHERE,
+ * same SET) with a `RETURNING` clause, and `escalateOverdueQueueItems` becomes a thin
+ * wrapper over it (`rows.length` is exactly the old `rowCount ?? 0`) — one query, one
+ * behaviour, never re-run twice for one call. `gates/p3/queue-sla-escalation.spec.ts` and
+ * M9 case 2 both call the count-returning form directly and are unaffected: the SQL text
+ * and the rows it touches are unchanged, only what the function hands back grew a sibling.
  */
-export async function escalateOverdueQueueItems(tx: Tx, asOf: string): Promise<number> {
-  const result = await tx.query(
+export type EscalatedQueueItem = {
+  id: string
+  kind: QueueKind
+  department_id: string | null
+  site_id: string | null
+  legal_entity_id: string
+  escalates_to_role_id: string | null
+}
+
+export async function escalateOverdueQueueItemsReturning(tx: Tx, asOf: string): Promise<EscalatedQueueItem[]> {
+  const { rows } = await tx.query<EscalatedQueueItem>(
     `UPDATE review_queue_item
         SET status = 'escalated', escalated_at = $1::timestamptz
-      WHERE status = 'open' AND due_at IS NOT NULL AND due_at < $1::timestamptz`,
+      WHERE status = 'open' AND due_at IS NOT NULL AND due_at < $1::timestamptz
+      RETURNING id, kind, department_id, site_id, legal_entity_id, escalates_to_role_id`,
     [asOf],
   )
-  return result.rowCount ?? 0
+  return rows
+}
+
+export async function escalateOverdueQueueItems(tx: Tx, asOf: string): Promise<number> {
+  return (await escalateOverdueQueueItemsReturning(tx, asOf)).length
 }

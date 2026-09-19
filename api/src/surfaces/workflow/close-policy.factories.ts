@@ -1,5 +1,5 @@
 import type { ClosePolicyService } from './index.js'
-import { owedBy } from './not-implemented.js'
+import { createPgClosePolicyService } from './close-policy.service.js'
 
 /**
  * P6-T11 — two-step close policy, segregation and the target-day alert
@@ -9,10 +9,5 @@ import { owedBy } from './not-implemented.js'
  * re-declare either.
  */
 export function createClosePolicyService(): ClosePolicyService {
-  return {
-    list: () => owedBy('ClosePolicyService.list', 'P6-T11'),
-    update: () => owedBy('ClosePolicyService.update', 'P6-T11'),
-    resolveFor: () => owedBy('ClosePolicyService.resolveFor', 'P6-T11'),
-    runCloseTargetAlerts: () => owedBy('ClosePolicyService.runCloseTargetAlerts', 'P6-T11'),
-  }
+  return createPgClosePolicyService()
 }

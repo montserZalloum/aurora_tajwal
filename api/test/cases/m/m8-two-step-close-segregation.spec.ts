@@ -8,7 +8,7 @@ import {
   seedPayrollRuleLayer,
   seedPayrollRunFixture,
 } from '../../fixtures/p5/index.js'
-import { seedStationActor } from '../../fixtures/p6/index.js'
+import { seedChainFixture, seedStationActor } from '../../fixtures/p6/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, seedSecondLegalEntity, type SecondLegalEntity, type TestApp } from '../../support/app.js'
 
@@ -126,9 +126,12 @@ describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ON
       proposerRoleId: proposer.roleId,
       approverRoleId: approver.roleId,
     })
-    // A recipient the close_state_change notification (case 1) should reach — a station
-    // role holder in scope of the department, so "the department's stations" is a
-    // falsifiable claim rather than "any user".
+    // A recipient the close_state_change notification (case 1) should reach — a holder of
+    // a STATION role of the department's chain, in scope, so "the department's stations"
+    // is a falsifiable claim rather than "any user". Orchestrator correction (review): the
+    // department's chain is seeded — without one there is no station to name and the
+    // fallback is the policy's own two roles, which the supervisor does not hold.
+    await seedChainFixture({ scopeKind: 'department', scopeRef: org.openDepartmentId, clientApprovalEnabled: false })
     const supervisor = await seedStationActor(app, {
       roleCode: 'site_supervisor',
       scopes: [{ kind: 'department', ref: org.openDepartmentId }],
@@ -191,19 +194,28 @@ describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ON
       roleCode: 'hr',
       scopes: [{ kind: 'legal_entity', ref: org.legalEntityId }],
     })
+    // Orchestrator correction (review): HR never reaches the policy — the matrix refuses
+    // `payroll.period.propose_close` at the guard (PD-462: only payroll_accountant holds
+    // it), and the guard's envelope carries `details.required`, not the policy's role. The
+    // case the pin describes is an ACCOUNTANT proposing where the department's policy names
+    // another proposer role: the coarse code passes, the policy refuses and names its role.
+    const manager = await seedStationActor(app, {
+      roleCode: 'project_manager',
+      scopes: [{ kind: 'legal_entity', ref: org.legalEntityId }],
+    })
     await seedClosePolicy({
       departmentId: org.openDepartmentId,
-      proposerRoleId: proposer.roleId,
-      approverRoleId: approver.roleId,
+      proposerRoleId: approver.roleId, // hr proposes here, by this department's policy
+      approverRoleId: manager.roleId,
     })
 
-    const res = await approver.agent
+    const res = await proposer.agent
       .post(`/api/payroll/periods/${period.id}/propose-close`)
       .set('Idempotency-Key', 'm8-2')
       .send({})
     expect(
       res.status,
-      `HR lacks payroll.period.propose_close in the authz matrix ALREADY — got ${res.status} (${res.text})`,
+      `the accountant holds the code but is not this department's proposer role — got ${res.status} (${res.text})`,
     ).toBe(403)
     const envelope = res.body as ErrorEnvelope
     expect(envelope.code).toBe('PermissionDenied')
@@ -211,7 +223,7 @@ describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ON
     expect(
       (envelope.details as { required_role?: unknown }).required_role,
       'PIN (this file\'s own, PD-455/spec §2.7): the refusal names the policy\'s proposer role',
-    ).toBeTruthy()
+    ).toBe('hr')
   })
 
   it('case 3 — an open unauthorised_overtime item blocks the close (ALREADY PROVEN, cited); override-blocker is NEW and 404 (RED: P6-T11/route unregistered)', async () => {
@@ -249,8 +261,15 @@ describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ON
     expect(blocked.status, 'BlockingItems IS CloseBlocked (PD-458), already proven by gates/p5').toBe(409)
     expect((blocked.body as ErrorEnvelope).code).toBe('BlockingItems')
 
-    // NEW: POST /payroll/periods/{id}/override-blocker (PD-460) — unregistered anywhere.
-    const override = await proposer.agent
+    // NEW: POST /payroll/periods/{id}/override-blocker (PD-460). Orchestrator correction
+    // (review): waving a blocker through is the PROJECT MANAGER's act (the matrix since
+    // phase 5; third meeting §5.2 — override actions to named roles), never the accountant
+    // who proposes the close.
+    const manager = await seedStationActor(app, {
+      roleCode: 'project_manager',
+      scopes: [{ kind: 'legal_entity', ref: org.legalEntityId }],
+    })
+    const override = await manager.agent
       .post(`/api/payroll/periods/${period.id}/override-blocker`)
       .set('Idempotency-Key', 'm8-3-override')
       .send({ queue_item_id: blocking.id, reason_code_id: null, note: 'تجاوز — اختبار M8.3' })

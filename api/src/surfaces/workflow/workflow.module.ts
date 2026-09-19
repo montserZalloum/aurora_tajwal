@@ -1,5 +1,7 @@
 import { Module, type OnModuleInit } from '@nestjs/common'
 import { ApprovalController } from './approval.controller.js'
+import { ClosePolicyController } from './close-policy.controller.js'
+import { EscalationController } from './escalation.controller.js'
 import { NotificationsController } from './notifications/notifications.controller.js'
 import { registerNotificationSubscriptions } from './notifications/subscriptions.js'
 import { registerEditReopenSubscriptions } from './subscriptions/edits.js'
@@ -17,10 +19,17 @@ import { registerEditReopenSubscriptions } from './subscriptions/edits.js'
  *   ApprovalController      P6-T03 `/approval-chains`, `/approvals/{station}/act`,
  *                            `/{subject_kind}/{subject_ref}/reject`, `/history`,
  *                            `/{station}/queue`
- *   BatchController          P6-T05 `/approvals/{station}/batch`
+ *   BatchController          P6-T05 `/approvals/{station}/batch` — landed AS A ROUTE on
+ *                            `ApprovalController` itself (`approval.controller.ts`'s own
+ *                            `.batch` handler), not a separate class; this row is kept so
+ *                            the task→route mapping stays complete.
  *   NotificationController   P6-T08 `/notifications`, SSE event on `/api/events`
- *   EscalationController     P6-T09 `/approvals/stats`, `/queue-slas`
- *   ClosePolicyController    P6-T11 `/close-policies`, the phase-5 close hooks
+ *   EscalationController     P6-T09 `/approvals/stats`, `/queue-slas` — LANDED, registered
+ *                            below.
+ *   ClosePolicyController    P6-T11 `/close-policies` — LANDED, registered below. The
+ *                            phase-5 close hooks (propose/approve/reopen/override-blocker)
+ *                            stay on `PayrollPeriodController` (money/payroll), extended in
+ *                            place — this controller owns only the policy CRUD.
  *
  * Delegation CRUD (`/delegations`) stays on `IamPhase1Module` (landed phase 1,
  * PD-450) — nothing here duplicates it.
@@ -36,7 +45,7 @@ import { registerEditReopenSubscriptions } from './subscriptions/edits.js'
  * replace-on-reconstruct reasoning.
  */
 @Module({
-  controllers: [ApprovalController, NotificationsController],
+  controllers: [ApprovalController, NotificationsController, EscalationController, ClosePolicyController],
 })
 export class WorkflowModule implements OnModuleInit {
   onModuleInit(): void {

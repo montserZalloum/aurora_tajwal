@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedReviewQueueItemFixture } from '../../fixtures/p3/index.js'
-import { escalateOverdueQueueItems } from '../../../src/operations/attendance/index.js'
 import { createEscalationJob } from '../../../src/surfaces/workflow/index.js'
 import { withTransaction } from '../../../src/platform/db/tx.js'
 import {
@@ -154,11 +153,13 @@ describe('M9 (authored) — SLA escalation (spec §2.6, PRD "Station SLAs and es
     const escalated = await withTransaction((tx) => createEscalationJob().runStationEscalation(tx, asOf.toISOString()))
     expect(escalated, 'exactly the one breaching record').toBe(1)
 
-    const { rows: afterRows } = await ownerPool().query<{ escalated_at: string | null }>(
-      'SELECT escalated_at::text FROM attendance_record WHERE id = $1',
+    // An instant is read as a Date and compared as one (`instants-on-the-wire`: never
+    // `timestamptz::text`, which Postgres renders without the T/Z) — orchestrator correction.
+    const { rows: afterRows } = await ownerPool().query<{ escalated_at: Date | null }>(
+      'SELECT escalated_at FROM attendance_record WHERE id = $1',
       [record.id],
     )
-    expect(afterRows[0]?.escalated_at, 'escalated_at = asOf').toBe(asOf.toISOString())
+    expect(afterRows[0]?.escalated_at?.toISOString(), 'escalated_at = asOf').toBe(asOf.toISOString())
 
     const { rows: notified } = await ownerPool().query<{ recipient_user_id: string }>(
       `SELECT recipient_user_id FROM notification WHERE kind = 'sla_breach'`,
@@ -234,15 +235,21 @@ describe('M9 (authored) — SLA escalation (spec §2.6, PRD "Station SLAs and es
       dueAt: '2026-05-05T00:00:00+03:00',
     })
 
-    // CITED, GREEN (phase 3, gates/p3/queue-sla-escalation.spec.ts): the real job.
+    // The phase-6 sweep CALLS phase 3's job (`escalateOverdueQueueItems`, cited GREEN in
+    // gates/p3/queue-sla-escalation.spec.ts) — so the item is escalated THROUGH the sweep
+    // below, and the sweep knows which items it touched (orchestrator correction: calling
+    // the phase-3 job first left nothing `open` for the sweep to notify about).
     const asOf = '2026-05-06T00:00:00+03:00'
-    const count = await withTransaction((tx) => escalateOverdueQueueItems(tx, asOf))
-    expect(count, 'the seeded item is past due_at — already proven by gates/p3').toBeGreaterThanOrEqual(1)
+    const holder = await seedStationActor(app, {
+      roleCode: 'payroll_accountant',
+      scopes: [{ kind: 'department', ref: org.openDepartmentId }],
+    })
+    await withTransaction((tx) => createEscalationJob().runStationEscalation(tx, asOf))
     const { rows: itemRows } = await ownerPool().query<{ status: string; escalated_at: string | null }>(
       'SELECT status, escalated_at FROM review_queue_item WHERE id = $1',
       [blocking.id],
     )
-    expect(itemRows[0]?.status).toBe('escalated')
+    expect(itemRows[0]?.status, 'the seeded item is past due_at — phase 3\'s job, called by the sweep').toBe('escalated')
     expect(itemRows[0]?.escalated_at).not.toBeNull()
 
     // NEW (P6-T09), and where this case goes RED. Orchestrator correction (review of
@@ -261,11 +268,6 @@ describe('M9 (authored) — SLA escalation (spec §2.6, PRD "Station SLAs and es
       'payroll_accountant',
     )
 
-    const holder = await seedStationActor(app, {
-      roleCode: 'payroll_accountant',
-      scopes: [{ kind: 'department', ref: org.openDepartmentId }],
-    })
-    await withTransaction((tx) => createEscalationJob().runStationEscalation(tx, asOf))
     const { rows: notifRows } = await ownerPool().query<{ recipient_user_id: string; entity_id: string | null }>(
       `SELECT recipient_user_id, entity_id FROM notification WHERE kind = 'escalation'`,
     )
@@ -311,11 +313,11 @@ describe('M9 (authored) — SLA escalation (spec §2.6, PRD "Station SLAs and es
     const escalated = await withTransaction((tx) => createEscalationJob().runClientAging(tx, asOf.toISOString()))
     expect(escalated, 'the one pending item past the client SLA').toBe(1)
 
-    const { rows: itemRows } = await ownerPool().query<{ escalated_at: string | null }>(
-      'SELECT escalated_at::text FROM client_approval WHERE id = $1',
+    const { rows: itemRows } = await ownerPool().query<{ escalated_at: Date | null }>(
+      'SELECT escalated_at FROM client_approval WHERE id = $1',
       [item.id],
     )
-    expect(itemRows[0]?.escalated_at, 'escalated_at = asOf').toBe(asOf.toISOString())
+    expect(itemRows[0]?.escalated_at?.toISOString(), 'escalated_at = asOf').toBe(asOf.toISOString())
 
     const { rows: notified } = await ownerPool().query<{ n: string }>(
       `SELECT count(*)::text AS n FROM notification

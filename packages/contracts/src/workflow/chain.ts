@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { dateString, id, nameAr } from '../common.js'
-import { instantString } from '../attendance/enums.js'
+import { instantString, queueKind } from '../attendance/enums.js'
 import { chainScopeKind, stationGate, stationKind } from './enums.js'
 
 /**
@@ -177,3 +177,40 @@ export const approvalStatsResponseSchema = z.strictObject({
   departments: z.array(departmentStatSchema),
 })
 export type ApprovalStatsResponse = z.infer<typeof approvalStatsResponseSchema>
+
+/** `GET /approvals/stats?department_id=` (spec §4). Unfiltered = every department/station
+ *  the caller's own entity resolves (P6-T09), the same optional-filter shape every other
+ *  GET route in this file validates its query through. */
+export const approvalStatsQuerySchema = z.strictObject({
+  department_id: id.optional(),
+})
+export type ApprovalStatsQuery = z.infer<typeof approvalStatsQuerySchema>
+
+/**
+ * `GET /queue-slas` (spec §4, A-19). NO schema existed for this route before P6-T09 — added
+ * here, additively, alongside the sibling KPI schemas this same file already carries. Two
+ * arrays: the active `queue_sla` rule's answer for EVERY kind (`resolveQueueSlaForEntity` +
+ * the template's own defaults where no rule resolves — `QueueSlaResolver`'s own fallback,
+ * `money/payroll/close/support.ts`), and every `approval_station`'s own SLA columns —
+ * A-19's combined table (station SLA + queue-kind SLA).
+ */
+const queueSlaRuleRowSchema = z.strictObject({
+  kind: queueKind,
+  due_after_hours: nonNegativeInt,
+  escalates_to_role: z.string().min(1),
+  blocks_close: z.boolean(),
+})
+
+const queueSlaStationRowSchema = z.strictObject({
+  station_id: id,
+  chain_id: id,
+  station_kind: stationKind,
+  turnaround_sla_hours: z.int().positive().nullable(),
+  escalates_to_role_id: id.nullable(),
+})
+
+export const queueSlasResponseSchema = z.strictObject({
+  queue_kinds: z.array(queueSlaRuleRowSchema),
+  stations: z.array(queueSlaStationRowSchema),
+})
+export type QueueSlasResponse = z.infer<typeof queueSlasResponseSchema>
