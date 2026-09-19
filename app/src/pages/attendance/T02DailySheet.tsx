@@ -11,11 +11,7 @@ import { Button, IconButton } from '../../ui/Button'
 import { Field, Input, Select, Textarea, Stat } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import type { ScreenDef } from '../../nav/screens'
-import {
-  MANUAL_ENTRY_MAX_SECONDS,
-  type SecondsObject,
-  type SourceFlag,
-} from '@tajwal/contracts'
+import type { SourceFlag } from '@tajwal/contracts'
 import {
   useAcceptOutOfRoster,
   useAdjust,
@@ -32,7 +28,8 @@ import { useDepartments, useSites } from '../../api/org'
 import { ApiError } from '../../api/client'
 import { KIND_TINT } from './cell-styles'
 import { useReasonCatalogue } from './useReasonCatalogue'
-import { parseHoursDraft, HOURS_RANGE_AR } from './hours-draft'
+import { parseHoursDraft } from './hours-draft'
+import { decideCommit, isDayChange, prefillDrafts } from './T02/logic'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr } from '../../lib/format'
 import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
@@ -204,10 +201,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const dayKeyRef = useRef<string | null>(null)
   useEffect(() => {
     const prev = dayKeyRef.current
-    dayKeyRef.current = `${deferredDepartmentId}|${date}`
-    if (prev === null) return // mount — everything is already at its initial value
-    const [prevDept, prevDate] = prev.split('|')
-    if (prevDept === '' && prevDate === date) return // '' → id on the same day
+    const next = `${deferredDepartmentId}|${date}`
+    dayKeyRef.current = next
+    if (!isDayChange(prev, next)) return
     setDrafts({})
     setJustSigned(false)
     setSignError(null)
@@ -239,16 +235,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // record), a null suggestion IS an answer and fills nothing (grid.ts:633-635).
   useEffect(() => {
     if (suggestions.size === 0) return
-    setDrafts((prev) => {
-      const next = { ...prev }
-      for (const [contractId, s] of suggestions) {
-        if (contractId in next) continue // a supervisor's edit outranks a re-fill
-        const cell = cellOf(contractId)
-        if (!cell || cell.record_id !== null || cell.locked || s.suggested_hours === null) continue
-        next[contractId] = s.suggested_hours
-      }
-      return next
-    })
+    setDrafts((prev) => prefillDrafts(prev, suggestions, (contractId) => cellOf(contractId) ?? undefined))
     // `byContract` is a dependency on purpose: the suggest answer can land BEFORE the grid,
     // and the effect is idempotent (a contract already drafted is skipped).
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -275,56 +262,42 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function commitCell(entry: RowEntry, rawText: string, viaEnter: boolean) {
     if (writePending || sheetLocked) return
     const cell = entry.row.cells[day - 1]
-    if (!cell || cell.locked) return
     const text = rawText.trim()
     const visit = focusVisit.current
     focusVisit.current = null
-    // A blur on an untouched field — no request (PD-288's dirty check, no parsing).
-    if (!viaEnter && !(visit?.contractId === entry.row.employment_contract_id && visit.touched)) return
-    if (cell.record_id !== null) {
-      if (text === (cell.hours ?? '')) return // unchanged from the cell's own text: nothing to write
-      if (text === '') { flash('سجل موجود لا يُلغى من هنا — blank ≠ صفر (PRD-INV-7)'); return }
-      openEditor(entry, text)
-      return
+    const decision = decideCommit({
+      cell,
+      text,
+      viaEnter,
+      // A blur on an untouched field — no request (PD-288's dirty check, no parsing).
+      visitTouched: visit?.contractId === entry.row.employment_contract_id && visit.touched,
+      suggestion: suggestions.get(entry.row.employment_contract_id),
+      contractId: entry.row.employment_contract_id,
+    })
+    switch (decision.kind) {
+      case 'noop':
+        return
+      case 'refuse':
+        flash(decision.message)
+        return
+      case 'open-editor':
+        openEditor(entry, decision.text)
+        return
+      case 'write':
+        break
     }
-    if (text === '') return // blank on blank — INV-7's no-op
-    const s = suggestions.get(entry.row.employment_contract_id)
-    const accepted = !!s && s.suggested_hours !== null && s.suggested_hours === text
-    let seconds: SecondsObject
-    if (accepted && s.suggested_seconds) {
-      seconds = s.suggested_seconds
-    } else {
-      const parsed = parseHoursDraft(text)
-      if (!parsed.ok) { flash(parsed.error); return }
-      seconds = parsed.seconds
-    }
-    // The accepted-suggestion path bypasses the parser, so the range check stays shared.
-    if (seconds.seconds < 0 || seconds.seconds > MANUAL_ENTRY_MAX_SECONDS) {
-      flash(HOURS_RANGE_AR)
-      return
-    }
-    manualEntry.mutate(
-      {
-        contract_id: entry.row.employment_contract_id,
-        entry_date: cell.date,
-        seconds,
-        accepted_suggestion: accepted,
-        suggested_seconds: s?.suggested_seconds ?? null,
-        reason_code_id: null,
-        note: null,
+    const accepted = decision.accepted
+    manualEntry.mutate(decision.body, {
+      onSuccess: () => {
+        setDrafts((prev) => {
+          const next = { ...prev }
+          delete next[entry.row.employment_contract_id]
+          return next
+        })
+        flash(accepted ? 'تم قبول المقترح وتثبيت السجل.' : 'تم تثبيت الإدخال اليدوي وربطه بسجل التدقيق (BR-16).')
       },
-      {
-        onSuccess: () => {
-          setDrafts((prev) => {
-            const next = { ...prev }
-            delete next[entry.row.employment_contract_id]
-            return next
-          })
-          flash(accepted ? 'تم قبول المقترح وتثبيت السجل.' : 'تم تثبيت الإدخال اليدوي وربطه بسجل التدقيق (BR-16).')
-        },
-        onError: (err) => flash(err.messageAr || err.messageEn || 'تعذّرت كتابة السجل'),
-      },
-    )
+      onError: (err) => flash(err.messageAr || err.messageEn || 'تعذّرت كتابة السجل'),
+    })
   }
 
   // ── the per-row editor (a record's adjustment — the modal supplies reason + note) ──

@@ -33,6 +33,7 @@ import {
 import { useUsers } from '../../api/users'
 import { useSites } from '../../api/org'
 import { useReasonCodes } from '../../api/identity'
+import { admissibleFromDetails, defaultDeferUntil, evidenceText, remainingHours, resolveAction } from './T07/logic'
 import MidnightPhChoice from './queue-payloads/MidnightPhChoice'
 import UnauthorisedOvertime from './queue-payloads/UnauthorisedOvertime'
 import type { ScreenDef } from '../../nav/screens'
@@ -114,23 +115,6 @@ const CLASSIFICATION_PAYLOADS: Partial<Record<QueueKind, ComponentType<Classific
 /** The defer reason-code domain — «تعديل دوام»'s slug (PD-286, `api/db/seed/catalog.ts:38`),
  *  the same domain T-1/T-2/T-6's pickers read. */
 const REASON_DOMAIN = 'attendance_correction'
-
-/** `evidence` is detector-written and deliberately open (queue.ts:241) — rendered
- *  verbatim, never summed and never filtered on. */
-function evidenceText(value: unknown): string {
-  if (value === null || value === undefined) return '—'
-  if (typeof value === 'string') return value
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
-  return JSON.stringify(value)
-}
-
-/** The defer modal's «حتى» default: tomorrow at the same clock time, in the local
- *  `datetime-local` shape. Called from the open handler, never in the render path. */
-function defaultDeferUntil(): string {
-  const t = new Date(Date.now() + 24 * 60 * 60 * 1000)
-  const p = (v: number) => String(v).padStart(2, '0')
-  return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}T${p(t.getHours())}:${p(t.getMinutes())}`
-}
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   /** Null until the list answers — the rail's FIRST entry then becomes the selected kind
@@ -249,7 +233,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function openDefer(item: ReviewQueueItemDetail) {
     deferMutation.reset()
     setDeferItemId(item.id)
-    setDeferUntil(defaultDeferUntil())
+    setDeferUntil(defaultDeferUntil(Date.now()))
     setDeferReason(reasonCodes[0]?.id ?? '')
     setDeferNote('')
   }
@@ -287,22 +271,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
    *  uses the candidate the operator already chose (the must-pick guard survives);
    *  anything else opens the inline ref form for its one required key. */
   function startResolve(item: ReviewQueueItemDetail, rk: ResolutionKind) {
-    const refField = item.resolution_ref_field[rk]
-    if (refField === null) {
-      postResolve(item, rk, null)
-      return
-    }
-    if (refField === 'candidate_key') {
-      const picked = choice[item.id]
-      if (!picked) {
-        setFlash('اختر أحد الاحتسابين المُسعّرين أولاً')
+    const action = resolveAction(item, rk, choice[item.id])
+    switch (action.kind) {
+      case 'post':
+        postResolve(item, rk, action.ref)
         return
-      }
-      postResolve(item, rk, { candidate_key: picked })
-      return
+      case 'need-choice':
+        setFlash(action.message)
+        return
+      case 'ask-ref':
+        setResolvingWith(rk)
+        setRefText('')
+        return
     }
-    setResolvingWith(rk)
-    setRefText('')
   }
 
   function confirmResolveRef(item: ReviewQueueItemDetail) {
@@ -321,12 +302,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const actionError = assignMutation.error ?? escalateMutation.error ?? resolveMutation.error
-  const rawAdmissible = actionError?.details?.admissible
   /** A 422 `InadmissibleResolutionDetails` carries the admissible list (queue.ts:449-456) —
    *  the refusal names what the caller may pick instead. */
-  const admissibleInError = Array.isArray(rawAdmissible)
-    ? rawAdmissible.filter((k): k is string => typeof k === 'string')
-    : []
+  const admissibleInError = admissibleFromDetails(actionError?.details)
 
   const deferReasonEffective = deferReason || reasonCodes[0]?.id || ''
   /** PD-291: «تأكيد التأجيل» stays DISABLED until the reason catalogue has loaded and a
@@ -357,7 +335,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         if (i.due_at === null) return <Badge tone="slate">لا موعد</Badge>
         // The remaining window is a CLOCK delta against `due_at` — not money arithmetic —
         // rendered as whole hours (INV-5's `/3600` ban is about `age`, which stays seconds).
-        const remaining = Math.max(0, Math.floor((new Date(i.due_at).getTime() - mountedAt) / 3_600_000))
+        const remaining = remainingHours(i.due_at, mountedAt)
         return (
           <Badge tone={remaining < 6 ? 'amber' : 'emerald'}>
             متبقٍ <Num kind="int" value={remaining} /> س
