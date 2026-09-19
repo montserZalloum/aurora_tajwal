@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FieldVisibility, FieldVisibilityRow, RoleRow, UserRow } from '@tajwal/contracts'
 import A13Users from '../../src/pages/admin/A13Users'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
-import { EMPLOYEES } from '../../src/data'
+import { EMPLOYEES } from '@tajwal/seed-data'
 
 /**
  * A-13 «المستخدمون والأدوار والصلاحيات» against the real API (spec §5).

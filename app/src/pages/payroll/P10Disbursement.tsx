@@ -3,11 +3,15 @@ import {
   Banknote, Landmark, Smartphone, Coins, Lock, Download, Store,
   CheckCircle2, AlertTriangle, ShieldAlert, Send, Undo2,
 } from 'lucide-react'
-import {
-  Page, EmptyState, Control, ControlSelect, Card, KpiCard, Callout, DataTable, RowCount,
-  Num, Code, Badge, RefTag, Button, Modal, Select, Tabs,
-  type Col, type TabDef, type Tone,
-} from '../../ui'
+import { Page, EmptyState, Control, ControlSelect } from '../../ui/Page'
+import { Card, KpiCard, Callout } from '../../ui/Card'
+import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Num, Code } from '../../ui/Num'
+import { Badge, RefTag, type Tone } from '../../ui/Badge'
+import { Button } from '../../ui/Button'
+import { Modal } from '../../ui/Modal'
+import { Select } from '../../ui/Field'
+import { Tabs, type TabDef } from '../../ui/Tabs'
 import { useReasonCodes } from '../../api/identity'
 import {
   PAYMENT_CHANNEL_LABEL_AR,

@@ -16,7 +16,7 @@ import { Segmented } from '../../ui/Tabs'
 import { fmtDate } from '../../lib/format'
 import {
   SITES, siteById, EMPLOYEES, WORK_PACKAGES, CURRENT_PERIOD,
-} from '../../data'
+} from '@tajwal/seed-data'
 import type { ScreenDef } from '../../nav/screens'
 import { refusalOf } from '../../lib/api-errors'
 import {

@@ -8,9 +8,7 @@ import { Badge, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Modal } from '../../ui/Modal'
 import { Field, Select, Input } from '../../ui/Field'
-import { NON_LABOR, INVOICES, type NonLaborItem } from '../../data/billing'
-import { CLIENTS, CURRENT_PERIOD } from '../../data/core'
-import { seeded } from '../../lib/utils'
+import { NON_LABOR, INVOICES, type NonLaborItem, CLIENTS, CURRENT_PERIOD, seeded } from '@tajwal/seed-data'
 import type { ScreenDef } from '../../nav/screens'
 
 const KIND_OPTIONS = ['مواد', 'عدد وأدوات', 'آليات', 'سقالات', 'حراريات'] as const

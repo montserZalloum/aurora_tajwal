@@ -11,9 +11,8 @@ import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Field, Select, Textarea } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
-import { EMPLOYEES, employeeByJobNo, SITES, siteById, REASON_CODES, USERS, SETTLEMENTS, ADVANCES, SS_ASSESSMENTS } from '../../data'
+import { EMPLOYEES, employeeByJobNo, SITES, siteById, REASON_CODES, USERS, SETTLEMENTS, ADVANCES, SS_ASSESSMENTS, seeded, pick } from '@tajwal/seed-data'
 import { fmtDate } from '../../lib/format'
-import { seeded, pick } from '../../lib/utils'
 import type { ScreenDef } from '../../nav/screens'
 
 // ── The exceptions ledger — assembled across settlements, advances, SS ─────

@@ -17,7 +17,7 @@ import {
 import { useRosterVsActual } from '../../api/attendance'
 import { useDepartments, useSites } from '../../api/org'
 import { usePersons } from '../../api/identity'
-import { CURRENT_PERIOD } from '../../data/core'
+import { CURRENT_PERIOD } from '@tajwal/seed-data'
 import { cn } from '../../lib/utils'
 import { dayOfWeekAr } from '../../lib/format'
 import { KIND_TINT } from './cell-styles'

@@ -11,7 +11,7 @@ import type {
 } from '@tajwal/contracts'
 import E05DuplicateMerge from '../../src/pages/employee/E05DuplicateMerge'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
-import { DUPLICATE_CANDIDATES } from '../../src/data'
+import { DUPLICATE_CANDIDATES } from '@tajwal/seed-data'
 
 /**
  * E-5 «دمج السجلات المكرّرة» against the real API (spec §5, `FR-EMP-5`).

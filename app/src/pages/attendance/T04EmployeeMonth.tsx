@@ -18,7 +18,7 @@ import {
 import { usePersonMonth, PERSON_DAY_ALERT_AR, type PersonMonthContractStrip } from '../../api/attendance'
 import { usePersonDay } from '../../api/classification'
 import { usePersonByJobNumber } from '../../api/identity'
-import { CURRENT_PERIOD } from '../../data/core'
+import { CURRENT_PERIOD } from '@tajwal/seed-data'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr, MONTHS_AR } from '../../lib/format'
 import { useNarrowViewport } from '../../lib/useNarrowViewport'

@@ -8,9 +8,9 @@ import { Card, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Badge } from '../../ui/Badge'
 import { Stat } from '../../ui/Field'
-import { EMPLOYEES, siteById, PAYSLIPS, INVOICES, USERS, REASON_CODES } from '../../data'
+import { EMPLOYEES, siteById, PAYSLIPS, INVOICES, USERS, REASON_CODES, seeded, pick } from '@tajwal/seed-data'
 import { fmtDate } from '../../lib/format'
-import { seeded, pick, cn } from '../../lib/utils'
+import { cn } from '../../lib/utils'
 import type { ScreenDef } from '../../nav/screens'
 
 // ── Entity picker & synthetic change history — §7.4 audit explorer ────────

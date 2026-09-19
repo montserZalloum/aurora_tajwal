@@ -16,8 +16,9 @@ import { fmtDate } from '../../lib/format'
 import { cn } from '../../lib/utils'
 import {
   compareMoneyStrings, useClients, useClonePriceList, useCommercialContracts, useGradesOfTitles,
-  useJobTitles, usePriceListItems, usePriceLists, useReplacePriceListItems,
+  usePriceListItems, usePriceLists, useReplacePriceListItems,
 } from '../../api/org'
+import { useJobTitles } from '../../api/lookups'
 import type { PriceListItemDiffRow, PriceListItemRow, PriceListItemsDiff, PriceListRow } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
 

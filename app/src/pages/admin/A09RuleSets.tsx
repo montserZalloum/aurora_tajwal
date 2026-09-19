@@ -18,7 +18,7 @@ import { Tabs } from '../../ui/Tabs'
 import { Field, Textarea, Stat } from '../../ui/Field'
 import { ScopeChain } from '../../ui/Trace'
 import type { ScreenDef } from '../../nav/screens'
-import { SITES } from '../../data'
+import { SITES } from '@tajwal/seed-data'
 import { fmtDate } from '../../lib/format'
 import {
   useActivate, useDryRunReport, useForkRuleSet, useRuleSet, useRuleSetDiff, useRuleSets,

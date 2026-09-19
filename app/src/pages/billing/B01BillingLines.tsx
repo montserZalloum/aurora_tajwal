@@ -6,8 +6,7 @@ import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { WhyThisNumber, type TraceStep } from '../../ui/Trace'
-import { BILLING_LINES, type BillingLine } from '../../data/billing'
-import { CLIENTS, SITES, HOUR_CLASSES } from '../../data/core'
+import { BILLING_LINES, type BillingLine, CLIENTS, SITES, HOUR_CLASSES } from '@tajwal/seed-data'
 import type { ScreenDef } from '../../nav/screens'
 
 const clientName = (id: string) => CLIENTS.find((c) => c.id === id)?.name ?? id

@@ -3,7 +3,6 @@ import {
   Scale, Wallet, Vault, ShieldAlert, CalendarClock, ShieldCheck, FileWarning,
   CheckCircle2, TriangleAlert, Download, ArrowLeftRight, Search,
 } from 'lucide-react'
-import { seeded } from '../../lib/utils'
 import { Page, Control } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
 import { DataTable, type Col, RowCount } from '../../ui/DataTable'
@@ -11,7 +10,7 @@ import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Num, Code } from '../../ui/Num'
 import { fmtDate } from '../../lib/format'
-import { EMPLOYEES, ADVANCES, SETTLEMENTS, DUPLICATE_CANDIDATES, siteById, type Employee, type Advance } from '../../data'
+import { EMPLOYEES, ADVANCES, SETTLEMENTS, DUPLICATE_CANDIDATES, siteById, type Employee, type Advance, seeded } from '@tajwal/seed-data'
 import type { ScreenDef } from '../../nav/screens'
 
 /* ── page-local fake data (§5.11 — migration & opening balances) ─────────── */
