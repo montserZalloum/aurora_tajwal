@@ -186,11 +186,23 @@ export function createPgClosePolicyService(): ClosePolicyService {
     async list(query: ClosePoliciesQuery): Promise<ClosePoliciesResponse> {
       const pool = appPool()
       if (query.department_id !== undefined) {
-        const { rows } = await pool.query<ClosePolicyDbRow>(
-          `SELECT ${COLUMNS} FROM close_policy WHERE department_id = $1 ORDER BY valid_from DESC`,
+        // The policy that GOVERNS this department (spec §1.3): its own dated row, else the
+        // entity-level row (department_id NULL). An empty answer means the shipped default
+        // — the screen then reads payroll_setting.close_target_day and the matrix's split.
+        // (The walk found P-11 showing the matrix's day 5 beside an entity policy of 3.)
+        const { rows: own } = await pool.query<ClosePolicyDbRow>(
+          `SELECT ${COLUMNS} FROM close_policy
+            WHERE department_id = $1 AND valid_from <= CURRENT_DATE AND (valid_to IS NULL OR CURRENT_DATE < valid_to)
+            ORDER BY valid_from DESC LIMIT 1`,
           [query.department_id],
         )
-        return { rows: rows.map(mapRow), total_row_count: rows.length }
+        if (own.length > 0) return { rows: own.map(mapRow), total_row_count: own.length }
+        const { rows: entity } = await pool.query<ClosePolicyDbRow>(
+          `SELECT ${COLUMNS} FROM close_policy
+            WHERE department_id IS NULL AND valid_from <= CURRENT_DATE AND (valid_to IS NULL OR CURRENT_DATE < valid_to)
+            ORDER BY valid_from DESC LIMIT 1`,
+        )
+        return { rows: entity.map(mapRow), total_row_count: entity.length }
       }
       const { rows } = await pool.query<ClosePolicyDbRow>(
         `SELECT ${COLUMNS} FROM close_policy ORDER BY department_id NULLS FIRST, valid_from DESC`,

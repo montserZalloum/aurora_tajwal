@@ -103,6 +103,39 @@ describe('gates/p6/close-policy-resolution — resolveFor precedence and update 
     expect(resolvedOther.approver_role_id).toBe(entityApproverRoleId)
   })
 
+  it('case 1b — list(?department_id=) answers the GOVERNING policy: the department\'s own row, else the entity row, else nothing (the walk found P-11 reading the matrix\'s day beside an entity policy)', async () => {
+    const org = await seedOrgFixture({ n: 23 })
+    const proposer = await roleFor('payroll_accountant', 'p6t11-c1b-proposer')
+    const approver = await roleFor('hr', 'p6t11-c1b-approver')
+    const { createClosePolicyService } = await import('../../../src/surfaces/workflow/index.js')
+    const none = await createClosePolicyService().list({ department_id: org.openDepartmentId })
+    expect(none.rows, 'no row at all → empty (the shipped default is the reader\'s)').toHaveLength(0)
+    expect(none.total_row_count).toBe(0)
+
+    await seedPolicy({
+      id: 'P6T11CPOLICYENTY0000000003',
+      departmentId: null,
+      legalEntityId: org.legalEntityId,
+      proposerRoleId: proposer,
+      approverRoleId: approver,
+      targetDay: 3,
+    })
+    const entity = await createClosePolicyService().list({ department_id: org.openDepartmentId })
+    expect(entity.rows.map((r) => r.department_id), 'the entity row governs a department without its own').toEqual([null])
+    expect(entity.rows[0]?.target_day_of_month).toBe(3)
+
+    await seedPolicy({
+      id: 'P6T11CPOLICYDEPT0000000003',
+      departmentId: org.openDepartmentId,
+      proposerRoleId: proposer,
+      approverRoleId: approver,
+      targetDay: 7,
+    })
+    const own = await createClosePolicyService().list({ department_id: org.openDepartmentId })
+    expect(own.rows.map((r) => r.department_id)).toEqual([org.openDepartmentId])
+    expect(own.rows[0]?.target_day_of_month).toBe(7)
+  })
+
   it('case 2 — no row at all (department or entity-wide) resolves the shipped default', async () => {
     const org = await seedOrgFixture({ n: 23 })
     // The shipped default names payroll_accountant/hr by CODE — seed those two role
