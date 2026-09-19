@@ -21,7 +21,11 @@ export function ScreenGate({ screen }: { screen: ScreenDef }) {
   const { data: me } = useMe()
   const C = screen.component
 
-  if (me && !me.permissions.includes(screen.permission)) {
+  const opens =
+    me !== undefined &&
+    (me.permissions.includes(screen.permission) ||
+      (screen.alsoPermission !== undefined && me.permissions.includes(screen.alsoPermission)))
+  if (me && !opens) {
     return <LockedScreen screen={screen} />
   }
   return <C screen={screen} />

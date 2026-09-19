@@ -73,7 +73,7 @@ const KNOWN_UNBACKED: readonly string[] = [
   'reporting.report_definition.manage',
 ]
 
-type Screen = { id: string; permission: string; phase: string }
+type Screen = { id: string; permission: string; alsoPermission?: string; phase: string }
 
 /**
  * `{ id: 'R-1', permission: '…', … phase: 'P2', … }` out of the source.
@@ -84,11 +84,12 @@ type Screen = { id: string; permission: string; phase: string }
 function screensFromSource(): Screen[] {
   const source = readFileSync(SCREENS_TS, 'utf8')
   const entries = source.matchAll(
-    /\{\s*id:\s*'([^']+)',\s*permission:\s*'([^']+)',[\s\S]*?phase:\s*'([^']+)'/g,
+    /\{\s*id:\s*'([^']+)',\s*permission:\s*'([^']+)',(?:\s*alsoPermission:\s*'([^']+)',)?[\s\S]*?phase:\s*'([^']+)'/g,
   )
-  return [...entries].map(([, id, permission, phase]) => ({
+  return [...entries].map(([, id, permission, alsoPermission, phase]) => ({
     id: id as string,
     permission: permission as string,
+    alsoPermission: alsoPermission as string | undefined,
     phase: phase as string,
   }))
 }
@@ -97,6 +98,14 @@ const KNOWN = new Set(PERMISSIONS as readonly string[])
 
 describe('every screen is gated on a permission that exists', () => {
   const screens = screensFromSource()
+
+  it('every `alsoPermission` (the OR a screen offers a second realm — N-1, PD-454) is a matrix code', () => {
+    const also = screens.filter((screen) => screen.alsoPermission !== undefined)
+    expect(also.map((s) => s.id), 'N-1 is the one screen with a second code today').toEqual(['N-1'])
+    for (const screen of also) {
+      expect(KNOWN.has(screen.alsoPermission as string), `${screen.id}'s alsoPermission ${screen.alsoPermission}`).toBe(true)
+    }
+  })
 
   it('read all 82 screens out of screens.ts — the floor under every claim below', () => {
     // Without this, a regex that matched nothing would prove every screen correct.

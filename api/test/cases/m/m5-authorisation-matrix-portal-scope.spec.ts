@@ -183,6 +183,21 @@ describe('M5 §2–§6 (authored) — realm-first, audited denial, hidden fields
     const me = await rep.agent.get('/api/auth/me')
     expect(me.body.roles).not.toContain('hr')
     expect(me.body.permissions).not.toContain('workflow.approval.read')
+
+    // PD-474 (orchestrator, from the gate walk): every guard-level 403 is an audited
+    // attempt — gate.md §3 item 1's «the attempt appears in the audit endpoint» for the
+    // rep's deep link to a staff screen. One `read` event, outcome denied, per refusal.
+    const { rows: denied } = await ownerPool().query<{ entity_id: string; after: { outcome?: string; required?: string[] } }>(
+      `SELECT entity_id, after FROM audit_event
+        WHERE actor_id = $1 AND entity_type = 'route' AND action = 'read' AND after ->> 'outcome' = 'denied'`,
+      [rep.userAccountId],
+    )
+    // (The HR-station queue refusal is the service's station-kind rule — PD-472 — behind
+    // a route the rep's `portals.client.view` opens; the guard audits what IT refuses.)
+    expect(denied.map((r) => r.entity_id)).toEqual(
+      expect.arrayContaining(['GET /api/approval-chains', 'GET /api/users']),
+    )
+    expect(denied.find((r) => r.entity_id === 'GET /api/users')?.after.required).toContain('iam.user_account.read')
   })
 
   it('§3 — the JPMC rep requesting a Cementra sheet → 403 and one denied audit_event per PD-459', async () => {

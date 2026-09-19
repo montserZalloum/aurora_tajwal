@@ -38,7 +38,12 @@ function filterTree(tree: NavTree, permissions: readonly string[] | null): NavTr
     .map((m) => ({
       ...m,
       groups: m.groups
-        .map((g) => ({ ...g, screens: g.screens.filter((s) => allowed.has(s.permission)) }))
+        .map((g) => ({
+          ...g,
+          screens: g.screens.filter(
+            (s) => allowed.has(s.permission) || (s.alsoPermission !== undefined && allowed.has(s.alsoPermission)),
+          ),
+        }))
         .filter((g) => g.screens.length > 0),
     }))
     .filter((m) => m.groups.length > 0)

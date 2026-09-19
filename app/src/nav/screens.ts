@@ -26,6 +26,13 @@ export type ScreenDef = {
    * code is not in the matrix, so this cannot drift back.
    */
   permission: string
+  /**
+   * A second code that ALSO opens the screen (PD-34's OR, as the routes do): N-1 is
+   * `workflow.notification.read` for staff and `portals.client.view` for the external
+   * realm, which can hold no `workflow.*` code (PD-454). The sidebar and the gate accept
+   * either; the api's screen-permissions spec checks both against the matrix.
+   */
+  alsoPermission?: string
   titleAr: string
   summary: string
   module: ModuleKey
@@ -140,7 +147,7 @@ export const SCREENS: ScreenDef[] = [
   { id: 'C-1', permission: 'portals.client.view', titleAr: 'بوابة العميل — الكشف اليومي', summary: 'مُنطَّقة، اعتماد/رفض مع سبب، السجل؛ «اعتماد الكل عدا المؤشَّر» مع ذكر العدد على الزر', module: 'portal', group: 'بوابة العميل', device: 'touch', phase: 'P6', icon: 'Building2', path: '/portal/client-daily', component: p('portal', 'C01ClientDaily') },
   { id: 'C-2', permission: 'portals.client.view', titleAr: 'بوابة العميل — الكشف الشهري', summary: 'نفس اليومي، بمدى شهر', module: 'portal', group: 'بوابة العميل', device: 'touch', phase: 'P6', icon: 'CalendarCheck2', path: '/portal/client-monthly', component: p('portal', 'C02ClientMonthly') },
   { id: 'S-1', permission: 'workflow.employee.view', titleAr: 'بوابة الموظف', summary: 'بياناته، دوامه، قسيمته، رصيد سلفته، طلب إجازة', module: 'portal', group: 'بوابة الموظف', device: 'touch', phase: 'P6', icon: 'Smartphone', path: '/portal/employee', component: p('portal', 'S01EmployeePortal') },
-  { id: 'N-1', permission: 'workflow.notification.read', titleAr: 'مركز الإشعارات', summary: 'الإشعارات داخل النظام هي القناة الوحيدة: الإسنادات، التصعيدات، الرفوضات، تغيّر حالة الإقفال، تنبيهات صمت الأجهزة', module: 'portal', group: 'الإشعارات', device: 'desktop', phase: 'P6', icon: 'Bell', path: '/portal/notifications', component: p('portal', 'N01Notifications') },
+  { id: 'N-1', permission: 'workflow.notification.read', alsoPermission: 'portals.client.view', titleAr: 'مركز الإشعارات', summary: 'الإشعارات داخل النظام هي القناة الوحيدة: الإسنادات، التصعيدات، الرفوضات، تغيّر حالة الإقفال، تنبيهات صمت الأجهزة', module: 'portal', group: 'الإشعارات', device: 'desktop', phase: 'P6', icon: 'Bell', path: '/portal/notifications', component: p('portal', 'N01Notifications') },
   { id: 'RP-1', permission: 'reporting.report_definition.manage', titleAr: 'مصمّم التقارير', summary: 'حقول دلالية، مرشّحات بلغة الطبقة 1، تجميع، إجماليات مع أعداد الصفوف — بديل Crystal Reports', module: 'portal', group: 'التقارير', device: 'desktop', phase: 'P8', icon: 'PenTool', path: '/reports/designer', component: p('portal', 'RP1ReportDesigner') },
   { id: 'RP-2', permission: 'reporting.report.run', titleAr: 'مشغّل التقارير والتصدير', summary: 'تشغيل، جدولة، تصدير Excel و PDF', module: 'portal', group: 'التقارير', device: 'desktop', phase: 'P8', icon: 'Download', path: '/reports/runner', component: p('portal', 'RP2ReportRunner') },
   { id: 'RP-3', permission: 'reporting.exception.read', titleAr: 'سجل الاستثناءات والتجاوزات', summary: 'كل انحراف بفاعله وسببه وفارقه — التقرير الذي يحل محل ~200 خلية غير مرئية', module: 'portal', group: 'التقارير', device: 'desktop', phase: 'P8', icon: 'FileWarning', path: '/reports/exceptions', component: p('portal', 'RP3Exceptions') },
