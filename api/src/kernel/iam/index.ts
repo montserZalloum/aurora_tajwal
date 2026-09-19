@@ -65,6 +65,24 @@ export class MissingScopeContext extends DomainError {
 }
 
 /** 401. Deliberately says nothing about which part of the credential failed. */
+/**
+ * PD-475: CORRECT credentials on a `suspended` account — a lapsed re-verification
+ * (spec §2.9) or a contract cascade — are told why, so the rep asks the sponsor rather
+ * than the help desk; nothing is revealed to a caller who does not hold the password
+ * (a wrong password on the same account stays `InvalidCredentials`). Other non-active
+ * states (`invited`, `deactivated`) keep the phase-1 answer.
+ */
+export class AccountSuspended extends DomainError {
+  constructor() {
+    super({
+      code: DOMAIN_ERROR_CODES.AccountSuspended,
+      status: 403,
+      messageAr: 'حسابك معلَّق: انتهت مدة إعادة التحقق أو انتهى عقد العميل — تواصل مع الجهة الراعية لإعادة التحقق',
+      messageEn: 'the account is suspended (re-verification lapsed or the contract ended) — ask your sponsor to re-verify',
+    })
+  }
+}
+
 export class InvalidCredentials extends DomainError {
   constructor() {
     super({
@@ -450,6 +468,7 @@ class PgAuthService extends AuthService {
         entityId: account.id,
         ip: meta.ip,
       })
+      if (account.status === 'suspended') throw new AccountSuspended()
       throw new InvalidCredentials()
     }
 

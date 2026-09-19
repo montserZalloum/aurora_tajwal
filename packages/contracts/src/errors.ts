@@ -45,6 +45,8 @@ export const DOMAIN_ERROR_CODES = {
   InvalidCredentials: 'InvalidCredentials',
   /** Too many failed attempts; the account is locked until `details.locked_until`. 429. */
   AccountLocked: 'AccountLocked',
+  /** Correct credentials on a `suspended` account (a lapsed re-verification, a contract cascade) — 403 with the lapse message (PD-475). */
+  AccountSuspended: 'AccountSuspended',
   /** The session row is revoked or expired. 401. */
   SessionInvalid: 'SessionInvalid',
 
