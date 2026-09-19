@@ -1,5 +1,6 @@
 import { Controller, Get, Query, Req } from '@nestjs/common'
 import {
+  type ClientDepartmentsResponse,
   clientSheetDailyQuerySchema,
   clientSheetMonthlyQuerySchema,
   type ClientSheetDailyQuery,
@@ -36,14 +37,21 @@ function actorContextFrom(req: HttpRequest): ActorContext {
   }
 }
 
-@Controller('portal/client/sheets')
+@Controller('portal/client')
 export class ClientPortalController {
+  /** `GET /portal/client/departments` — the session's own departments (PD-473). */
+  @RequirePermission('portals.client.view')
+  @Get('departments')
+  async departments(@Req() req: HttpRequest): Promise<ClientDepartmentsResponse> {
+    return createClientPortalService().departments(actorContextFrom(req))
+  }
+
   // A FRESH service per request (`notifications.controller.ts`'s own precedent) —
   // `createTestApp()` compiles the whole `AppModule` per spec file, so a factory
   // resolved at construction time would take every spec down while this module was
   // still `@Module({})`.
   @RequirePermission('portals.client.view')
-  @Get('daily')
+  @Get('sheets/daily')
   async daily(
     @Query(zodBody(clientSheetDailyQuerySchema)) query: ClientSheetDailyQuery,
     @Req() req: HttpRequest,
@@ -52,7 +60,7 @@ export class ClientPortalController {
   }
 
   @RequirePermission('portals.client.view')
-  @Get('monthly')
+  @Get('sheets/monthly')
   async monthly(
     @Query(zodBody(clientSheetMonthlyQuerySchema)) query: ClientSheetMonthlyQuery,
     @Req() req: HttpRequest,

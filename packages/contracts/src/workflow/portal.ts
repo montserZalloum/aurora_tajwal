@@ -71,6 +71,27 @@ export const clientSheetResponseSchema = z.strictObject({
 export type ClientSheetResponse = z.infer<typeof clientSheetResponseSchema>
 
 /**
+ * `GET /portal/client/departments` (PD-473): the departments the SESSION may open a
+ * sheet for — the rep's client's departments narrowed by the rep's own data scopes
+ * (department, site or client kind). The server says which; the page never hard-codes
+ * a site or filters a wider list itself.
+ */
+export const clientDepartmentRowSchema = z.strictObject({
+  id,
+  name_ar: z.string().min(1),
+  site_id: id,
+  site_name_ar: z.string().min(1),
+  /** The chain's client_rep station for this department, or null when client approval is off (read-only). */
+  client_approval_enabled: z.boolean(),
+})
+export type ClientDepartmentRow = z.infer<typeof clientDepartmentRowSchema>
+export const clientDepartmentsResponseSchema = z.strictObject({
+  rows: z.array(clientDepartmentRowSchema),
+  total_row_count: z.int().nonnegative(),
+})
+export type ClientDepartmentsResponse = z.infer<typeof clientDepartmentsResponseSchema>
+
+/**
  * `GET /portal/me` (spec §2.10, S-1). `job_no` mirrors `PersonRow.job_no`'s own
  * nullable convention everywhere else in this package (PD-243) — never `''`.
  *

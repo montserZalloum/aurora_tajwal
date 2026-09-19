@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { clientDepartmentsResponseSchema } from '@tajwal/contracts'
 import { seedOrgFixture, type OrgFixture } from '../../fixtures/p1/index.js'
 import { seedChainFixture, seedExternalRepOf } from '../../fixtures/p6/index.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
@@ -67,6 +68,28 @@ describe('portal-scope-predicate (gates/p6, authored) — the hard client_id/per
       `/api/portal/client/sheets/monthly?department_id=${clientB.openDepartmentId}&period=2026-05`,
     )
     expect(monthly.status, `monthly answered ${monthly.status}`).toBe(403)
+  })
+
+  it('4 — GET /portal/client/departments lists the client\'s departments inside the session\'s scopes and never another client\'s (PD-473)', async () => {
+    // Scoped to ONE of client A's departments and, by misconfiguration, to a department of
+    // client B: the read serves the one A department and never B's.
+    const rep = await seedExternalRepOf(app, {
+      clientId: clientA.clientId,
+      scopes: [
+        { kind: 'department', ref: clientA.openDepartmentId },
+        { kind: 'department', ref: clientB.openDepartmentId },
+      ],
+    })
+    const res = await rep.agent.get('/api/portal/client/departments')
+    expect(res.status, res.text).toBe(200)
+    const body = clientDepartmentsResponseSchema.parse(res.body)
+    expect(body.rows.map((r) => r.id)).toContain(clientA.openDepartmentId)
+    expect(body.rows.map((r) => r.id), "client B's department never appears").not.toContain(clientB.openDepartmentId)
+    expect(body.total_row_count).toBe(body.rows.length)
+
+    // A staff session cannot read it (realm first).
+    const { agent: staff } = await app.asStaff()
+    expect((await staff.get('/api/portal/client/departments')).status).toBe(403)
   })
 
   it('2 — a fully-permitted STAFF session 403s on the client routes (realm first, portals.client.view is external-realm only)', async () => {

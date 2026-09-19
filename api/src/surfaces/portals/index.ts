@@ -3,6 +3,7 @@ import type {
   AssembledPayslipResponse,
   ClientSheetDailyQuery,
   ClientSheetMonthlyQuery,
+  ClientDepartmentsResponse,
   ClientSheetResponse,
   LeaveRequestRow,
   MeResponse,
@@ -48,6 +49,9 @@ export interface ClientPortalService {
 
   /** `GET /portal/client/sheets/monthly?department_id=&period=`. Same scope/audit rule as `dailySheet`. */
   monthlySheet(query: ClientSheetMonthlyQuery, actor: ActorContext): Promise<ClientSheetResponse>
+
+  /** `GET /portal/client/departments` (PD-473): the departments this session may open a sheet for. */
+  departments(actor: ActorContext): Promise<ClientDepartmentsResponse>
 }
 
 /**

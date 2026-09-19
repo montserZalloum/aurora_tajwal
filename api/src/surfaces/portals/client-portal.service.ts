@@ -1,4 +1,5 @@
 import {
+  type ClientDepartmentsResponse,
   type ClientApprovalState,
   type ClientSheetDailyQuery,
   type ClientSheetMonthlyQuery,
@@ -208,8 +209,58 @@ async function readSheet(
   }
 }
 
+/**
+ * PD-473: the departments a rep's session may open — the client's departments (through
+ * `site.client_id`) narrowed by the session's dated data scopes: a `client` scope
+ * admits them all, a `site` scope its site's, a `department` scope that one.
+ */
+async function scopedDepartments(actor: ActorContext): Promise<ClientDepartmentsResponse> {
+  const pool = appPool()
+  const clientId = await externalClientOf(actor.actorId, pool)
+  const { rows } = await pool.query<{
+    id: string
+    name_ar: string
+    site_id: string
+    site_name_ar: string
+    client_approval_enabled: boolean | null
+  }>(
+    `SELECT d.id, d.name_ar, d.site_id, s.name_ar AS site_name_ar,
+            (SELECT c.client_approval_enabled FROM approval_chain c
+              WHERE c.scope_kind = 'department' AND c.scope_ref = d.id
+                AND c.valid_from <= CURRENT_DATE AND (c.valid_to IS NULL OR CURRENT_DATE < c.valid_to)
+              LIMIT 1) AS client_approval_enabled
+       FROM department d
+       JOIN site s ON s.id = d.site_id
+      WHERE d.legal_entity_id = $1 AND s.client_id = $2
+        AND (d.closed_on IS NULL OR d.closed_on > CURRENT_DATE)
+        AND EXISTS (
+          SELECT 1 FROM data_scope ds
+           WHERE ds.user_account_id = $3 AND ds.withdrawn_at IS NULL
+             AND ds.valid_from <= CURRENT_DATE AND (ds.valid_to IS NULL OR CURRENT_DATE < ds.valid_to)
+             AND ((ds.scope_kind = 'department' AND ds.scope_ref = d.id)
+               OR (ds.scope_kind = 'site' AND ds.scope_ref = d.site_id)
+               OR (ds.scope_kind = 'client' AND ds.scope_ref = s.client_id)))
+      ORDER BY s.name_ar, d.name_ar`,
+    [actor.legalEntityId, clientId, actor.actorId],
+  )
+  return {
+    rows: rows.map((r) => ({
+      id: r.id,
+      name_ar: r.name_ar,
+      site_id: r.site_id,
+      site_name_ar: r.site_name_ar,
+      client_approval_enabled: r.client_approval_enabled ?? false,
+    })),
+    total_row_count: rows.length,
+  }
+}
+
 export function createPgClientPortalService(): ClientPortalService {
   return {
+    async departments(actor: ActorContext): Promise<ClientDepartmentsResponse> {
+      return scopedDepartments(actor)
+    },
+
     async dailySheet(query: ClientSheetDailyQuery, actor: ActorContext): Promise<ClientSheetResponse> {
       return readSheet(actor, query.department_id, query.date, query.date, query.date, { date: query.date })
     },
