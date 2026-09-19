@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put, Req } from '@nestjs/common'
+import { Body, Controller, Get, Param, Post, Put, Query, Req } from '@nestjs/common'
 import {
   closeDepartmentSchema,
   createDepartmentSchema,
@@ -9,18 +9,32 @@ import {
   type UpdateDepartmentInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
+import type { ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import { createDepartmentService } from './index.js'
-import { notFoundOn404, writeContextFrom } from './support.js'
+import { boolParam, notFoundOn404, writeContextFrom } from './support.js'
 
 /**
  * `POST /departments` · `PUT /departments/{id}` · `POST /departments/{id}/close`
- * (spec §4). Listing is the site's own `GET /sites/{id}/departments?as_of=`
- * (`SiteController`) — a department has no meaning outside the site it belongs to.
+ * (spec §4). `GET /sites/{id}/departments?as_of=` (`SiteController`) is A-2's own
+ * site-scoped list; `GET /departments?site=&as_of=` below is the flat cross-site one —
+ * a data-scope grant (A13Users, §2.8) picks a department by id with no site chosen
+ * first, so it needs a list that is not nested under one.
  */
 @Controller('departments')
 export class DepartmentController {
+  @RequirePermission('org.department.read')
+  @Get()
+  async list(@Query() query: Record<string, string>): Promise<ListResponse<DepartmentRow>> {
+    const rows = await createDepartmentService().list({
+      siteId: query['site'],
+      asOf: query['as_of'],
+      includeClosed: boolParam(query, 'include_closed'),
+    })
+    return { rows, total_row_count: rows.length, totals: {} }
+  }
+
   @RequirePermission('org.department.read')
   @Get(':id')
   async get(@Param('id') id: string): Promise<DepartmentRow> {

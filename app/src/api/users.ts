@@ -253,6 +253,47 @@ export function useInviteUser(): UseMutationResult<
 }
 
 /**
+ * `POST /users/{id}/resend-invitation` — only while `status = 'invited'`. The token
+ * `useInviteUser` got back is gone the moment its dialog closes (never stored in the
+ * clear); this is how an admin gets a link back, and it mints a NEW one, so the old
+ * link stops working the moment this call lands.
+ */
+export function useResendInvitation(): UseMutationResult<InvitationIssued, ApiError, string> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (userId) => api.post<InvitationIssued>(`/users/${userId}/resend-invitation`),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.users })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /users/{id}/accept-invitation` — PUBLIC, called from the unauthenticated
+ * `AcceptInvitation` page (`AuthBoundary` special-cases that route). The token IS the
+ * authentication: the account has no password until this call sets one. Returns the
+ * plain `UserRow`, not a session — the invited user still logs in afterward through
+ * the ordinary login form.
+ */
+export function useAcceptInvitation(): UseMutationResult<
+  UserRow,
+  ApiError,
+  { userId: string; token: string; password: string }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ userId, token, password }) =>
+        api.post<UserRow>(`/users/${userId}/accept-invitation`, { token, password }),
+    },
+    client,
+  )
+}
+
+/**
  * `POST /users/{id}/deactivate {reason}` — archival, never deletion (INV-10): the row
  * stays and the status changes. `user_account_deactivation_is_reasoned` says the same
  * thing in the database that `deactivateUserSchema` says on the wire, and this hook

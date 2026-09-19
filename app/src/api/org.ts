@@ -145,6 +145,8 @@ const KEYS = {
   departments: (siteId: string | undefined, params: DepartmentListParams) =>
     ['org', 'sites', siteId, 'departments', params.asOf ?? null, params.includeClosed ?? false] as const,
   departmentsOf: (siteId: string | undefined) => ['org', 'sites', siteId, 'departments'] as const,
+  allDepartments: (params: DepartmentListParams) =>
+    ['org', 'departments', 'list', params.asOf ?? null, params.includeClosed ?? false] as const,
   workPackages: (params?: WorkPackageListParams) => ['org', 'work-packages', 'list', params ?? {}] as const,
   workPackagesAll: () => ['org', 'work-packages'] as const,
   priceLists: (contractId: string | undefined) => ['org', 'price-lists', 'list', contractId] as const,
@@ -427,6 +429,30 @@ export function useDepartments(
       queryKey: KEYS.departments(siteId, params),
       queryFn: () => api.get<ListResponse<DepartmentRow>>(`/sites/${siteId}/departments${query}`),
       enabled: hasProvider && !!siteId,
+    },
+    client,
+  )
+}
+
+/**
+ * `GET /departments?as_of=&include_closed=` — the flat, cross-site list. A department
+ * has no meaning outside the site it belongs to (`DepartmentController`'s own note),
+ * but a data-scope picker (A13Users, §2.8) resolves one by id with no site chosen
+ * first, so it cannot go through `useDepartments(siteId, …)`.
+ */
+export function useAllDepartments(
+  params: DepartmentListParams = {},
+): UseQueryResult<ListResponse<DepartmentRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs([
+    ['as_of', params.asOf],
+    ['include_closed', params.includeClosed ? 'true' : undefined],
+  ])
+  return useQuery(
+    {
+      queryKey: KEYS.allDepartments(params),
+      queryFn: () => api.get<ListResponse<DepartmentRow>>(`/departments${query}`),
+      enabled: hasProvider,
     },
     client,
   )

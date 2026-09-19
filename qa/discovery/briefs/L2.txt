@@ -1,0 +1,70 @@
+# Context (read first)
+
+You are a READ-ONLY discovery reader for a QA-mapping phase of **Tajwal**, an Arabic (RTL) HR / rostering / attendance / payroll / billing system built for a Jordanian manpower-outsourcing company (sites: Cementra, GAS, Golden, Maint/MHD, Shutdown, JPMC, Phosphate, Tadamon, AMCO, Attarat …). The repo is `/Users/montaser/projects/corex-customers/tajwal`. Backend: NestJS + Drizzle + PostgreSQL 16 under `api/`; frontend: React + Vite under `app/`; shared contracts under `packages/contracts`. The build is phase-driven (`docs/phases/`): phases 0–2 done, 3 partial, 4 done, 5 in progress, 6–8 not started.
+
+Your job in this lane is ONLY to read the sources assigned below and write ONE Markdown report to the exact output path given. An orchestrator will verify your report against the sources and merge it with other lanes into a QA map.
+
+## Hard rules
+
+1. **Do NOT modify, create, move or delete any file inside the repo.** Write ONLY to the output path given below (it is outside the repo). `git status` must be unchanged when you finish.
+2. Do NOT write tests, do NOT run the application, do NOT run vitest/pnpm, do NOT run `git` commands that change state. Running read-only python (`tools/corpus/.venv/bin/python`) to open Excel files is allowed when your lane says so.
+3. Do NOT assume the implementation is correct because the code does something. Documentation, Excel evidence and verification scripts are the primary sources for *expected* behaviour; code tells you what *exists*.
+4. Do NOT guess answers to unclear rules. Record the ambiguity with both sources cited.
+5. Every claim carries a pointer: `path` + section heading or line range (for markdown), `file!sheet!cell` (for Excel), function/route name (for code). Unpointed claims will be discarded.
+6. English prose; keep Arabic domain terms verbatim in quotes (e.g. «المطلوب», «نسبة الجمعة», «إجراءات تحت التحقق»).
+7. Report size target: 25–45 KB. Prefer tables. No preamble, no apologies, no restating these rules.
+8. Big files: index headings first (`grep -n "^#"`), then read the sections that matter; use `sed -n 'a,bp'` for ranges. Do not read the whole of `docs/phases/STATUS.md` (462 KB) or `docs/phases/DECISIONS.md` (450 KB) unless your lane tells you which sections.
+
+## Shared domain keys (use EXACTLY these in your report so lanes can be merged)
+
+| Key | Domain | Screen prefixes |
+|---|---|---|
+| D0 | Platform: IAM, roles/permissions/scopes, audit, rules engine (rule sets, templates, targeting, resolution trace, dry run, completeness), tags, site profiles | A-9 A-10 A-11 A-12 A-13 A-16 |
+| D1 | Org & commercial setup: clients, commercial contracts, sites, dated departments, work packages/POs, price lists, job titles/grades, lookups, holiday calendar | A-1 A-2 A-3 A-4 A-5 A-6 A-8 |
+| D2 | Employees & contracts: persons, employment contracts, ID mapping (badge/fingerprint IDs), duplicate merge, financial account, field onboarding, mobilization, end of service | E-1 … E-8 E-10 |
+| D3 | Rostering & «المطلوب»: shift types, cycles, patterns, yearly plan, assignments, flips, required hours, special months/periods, client declaration, variance, transition days | R-1 … R-11 |
+| D4 | Attendance capture & ingestion: BioTime/FILO imports, cleaning, pairing, monthly grid, daily/weekly sheets, manual from-to entry, punch inspector, review queues («إجراءات تحت التحقق»), adjustments/overrides, signed sheets, offline PWA capture & sync, devices, OT authorisation, travel-time matrix, roster mismatch, roster-vs-actual | T-1 … T-14 A-15 A-17 A-20 |
+| D5 | Hour classification engine (BR-1: basic / overtime / rest-day / holiday buckets, midnight & PH split, multipliers, qualifying day, contract-level and person-day layers) | (no screens; feeds T-7 and P-4) |
+| D6 | Payroll: pay models (monthly, shifts, daily wage variants, lump sum …), rest-day entitlement / «نسبة الجمعة», holiday allowance, leave, allowances, advances, social security, income tax, EOS, settlements, disbursement channels, versions/diff, close, free-date (shutdown) cycle, transfers | P-1 … P-13 A-7 E-10 |
+| D7 | Workflow & approvals: approval chains/stations, SLAs & escalation, delegation, external users, notifications, two-step close | A-14 A-18 A-19 N-1 |
+| D8 | Portals: client portal (daily/monthly), employee self-service | C-1 C-2 S-1 |
+| D9 | Billing & profitability: billing lines, dual pricing, invoices, non-labor, credit notes, quotations, coverage commitment, profitability, AMCO/checkout & calendar classification sources | B-1 … B-6 |
+| D10 | Reporting, audit explorer, exceptions ledger, report designer/runner | RP-1 … RP-4 |
+| D11 | Migration & opening balances, data-quality tooling, hire-date capture | E-9 |
+| DX | Cross-cutting: effective dating/temporal model, money & hours types, RTL/i18n/typography, performance budgets, security/threat model, backup/DR, offline sync, non-functional | (shell) |
+
+If something fits no key, use `D?` and say why.
+
+# Lane L2 — Excel evidence & verification scripts (the customer's real numbers)
+
+Output path (write ONLY here): `/private/tmp/claude-501/-Users-montaser-projects-corex-customers-tajwal/c0c4169a-bfca-4462-8a18-b342b08437b7/scratchpad/reports/L2-excel-verification.md`
+
+## Sources to read
+1. `verification-scripts/05/README.md` and `verification-scripts/07/README.md` — read fully.
+2. Every unit folder under `verification-scripts/05/`, `verification-scripts/07/` and `verification-scripts/08-filo/`: read each `تحقق برمجي.md` fully, the `… — تقرير التحقق.txt` report (head -120 and the totals/exception sections), skim the `.py` (what inputs it reads, what it recomputes, exit codes) and whether an `اختبار التخريب.py` sabotage test exists.
+3. `analysis/excel-05-analysis.md`, `analysis/excel-07-analysis.md`, `analysis/verification-analysis.md` — read fully (earlier forensic passes; they contain formulas, parameter matrices, the ~200 hand-override ledger, and a contradiction ledger).
+4. The Excel files in `docs/files-sent-from-them/` (13 files). You MAY open them read-only with `/Users/montaser/projects/corex-customers/tajwal/tools/corpus/.venv/bin/python` (has openpyxl 3.1.5 and xlrd 2.0.2) to list sheet names, dimensions and header rows — e.g. `openpyxl.load_workbook(path, read_only=True, data_only=False)` then `wb.sheetnames`, `ws.max_row`, `ws.max_column`, first 3 rows. Do NOT save anything. `FILO_20260815-101013.xls` is legacy BIFF (xlrd). Also note that `docs/first-meeting/first-meeting-docs/` holds 5 duplicates — check with `cmp` whether they are byte-identical to the `files-sent-from-them` copies.
+5. `api/test/corpus/README.md` if it exists, else `api/test/corpus/harness.ts` header comments and `api/test/corpus/units/` listing, and `tools/corpus/README.md` — to learn how the 12 units became the automated "corpus parallel-run gate" (PRD §8.2). Skim only; another lane covers code.
+
+## What to produce (sections, in this order)
+
+### 1. Workbook inventory
+One row per Excel/PDF/xls file: `File` · `Month/cycle` · `Site/client` · `Kind` (payroll sheet / fingerprint export / roster / housekeeping) · `Sheets (name → rows×cols, what it holds)` · `Pay models present` (شهري / شفتات / يوميات / مقطوع …) · `Row count of employees` · `Verification unit folder` · `Domains` (keys). Note duplicates and the byte-identity check.
+
+### 2. Verification unit catalogue
+One row per unit (12): `Unit` · `Input file(s)+sheets` · `What the script recomputes (columns/cells)` · `Cells matched (as the report states)` · `Result` · `Sabotage test present? what it mutates` · `Exception / hand-override count and where listed` · `Domains`.
+
+### 3. Formulas per site and pay model (the calculations QA must reproduce)
+For every site × pay model: basic hours, overtime, rest-day work, holiday work, «نسبة الجمعة» / rest-day allowance, holiday allowance (48 h), denominators (248 / pattern denominator / 26 / 31 …), multipliers (×1.25 ×1.5 …), social security (rate, thresholds > 15 / ≥ 16 / > 8 days, base), sick leave ÷3, advances, transfers, channels, rounding — each with the pointer (script line or تحقق برمجي.md section and the workbook cell where observable). Flag where the same named rule differs between files.
+
+### 4. Fingerprint / attendance evidence
+For `Transaction_July_2026.xlsx` (BioTime) and `FILO_20260815-101013.xls`: column layout, punch pathologies observed (duplicates, orphans, night crossing, unknown badges …), pairing rule as verified, counts. For the Phosphate yearly roster decode (س6, 6-hour transition day) summarise what the evidence shows.
+
+### 5. Data-quality catalogue
+Hand overrides, deleted formulas, stale blocks copied from other months, contradicting parallel sheets inside one workbook, template rows, name-based joins — grouped by the domain they threaten (D2 identity, D4 attendance, D6 payroll …) with counts and pointers.
+
+### 6. Contradictions and open questions raised by the evidence
+Rows: `Id (س-number or unit name)` · `What disagrees` · `Pointers` · `Domain`. Do NOT resolve.
+
+### 7. What the evidence does NOT cover
+Months, sites, pay models, features (leave, EOS, tax, billing, approvals …) that no workbook or script exercises — this is where QA has no ground truth.

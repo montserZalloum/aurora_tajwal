@@ -155,6 +155,16 @@ export interface UserAdminService {
   invite(input: InviteUserInput, by: string): Promise<InvitationIssued>
 
   /**
+   * `POST /users/{id}/resend-invitation`, only while `status = 'invited'` (422
+   * `InvitationNotPending` otherwise): mints a fresh token, overwriting the same
+   * `invitation_token_hash`/`invitation_expires_at` columns `invite()` set — the
+   * previous link stops working. The plaintext token is never stored, so this is the
+   * only way an admin gets a link back once the invite dialog has closed. Delegates the
+   * external branch to `ExternalUserService.resendInvitation`.
+   */
+  resendInvitation(userAccountId: string, by: string): Promise<InvitationIssued>
+
+  /**
    * `POST /users/{id}/accept-invitation` — PUBLIC. The token is the whole
    * authentication: the account has no password until this call sets one (argon2), and
    * the row moves to `status = 'active'`. For an external account this delegates to
@@ -248,6 +258,18 @@ export interface ExternalUserService {
    * old one.
    */
   invite(input: InviteUserInput, by: string): Promise<InvitationIssued>
+
+  /**
+   * `POST /users/{id}/resend-invitation`, only while `status = 'invited'` (422
+   * `InvitationNotPending` otherwise): mints a fresh one-time token and overwrites
+   * `user_account.invitation_token_hash`/`invitation_expires_at` — there is one such
+   * column per account, so the previous link stops working the moment this runs. The
+   * plaintext was never stored in the first place (`invite()`'s own comment), which is
+   * why this exists at all: it is the only way to get a link back once the invite
+   * dialog has closed. Same client-ownership gate as `invite`/`reverify`/`offboard` — a
+   * client's own external admin may resend only its own reps' invitations.
+   */
+  resendInvitation(userAccountId: string, by: string): Promise<InvitationIssued>
 
   /**
    * Accepting sets the password, `status = 'active'`, `verified_at = clock.now()` and

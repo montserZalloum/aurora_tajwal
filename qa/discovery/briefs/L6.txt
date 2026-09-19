@@ -1,0 +1,74 @@
+# Context (read first)
+
+You are a READ-ONLY discovery reader for a QA-mapping phase of **Tajwal**, an Arabic (RTL) HR / rostering / attendance / payroll / billing system built for a Jordanian manpower-outsourcing company (sites: Cementra, GAS, Golden, Maint/MHD, Shutdown, JPMC, Phosphate, Tadamon, AMCO, Attarat …). The repo is `/Users/montaser/projects/corex-customers/tajwal`. Backend: NestJS + Drizzle + PostgreSQL 16 under `api/`; frontend: React + Vite under `app/`; shared contracts under `packages/contracts`. The build is phase-driven (`docs/phases/`): phases 0–2 done, 3 partial, 4 done, 5 in progress, 6–8 not started.
+
+Your job in this lane is ONLY to read the sources assigned below and write ONE Markdown report to the exact output path given. An orchestrator will verify your report against the sources and merge it with other lanes into a QA map.
+
+## Hard rules
+
+1. **Do NOT modify, create, move or delete any file inside the repo.** Write ONLY to the output path given below (it is outside the repo). `git status` must be unchanged when you finish.
+2. Do NOT write tests, do NOT run the application, do NOT run vitest/pnpm, do NOT run `git` commands that change state. Running read-only python (`tools/corpus/.venv/bin/python`) to open Excel files is allowed when your lane says so.
+3. Do NOT assume the implementation is correct because the code does something. Documentation, Excel evidence and verification scripts are the primary sources for *expected* behaviour; code tells you what *exists*.
+4. Do NOT guess answers to unclear rules. Record the ambiguity with both sources cited.
+5. Every claim carries a pointer: `path` + section heading or line range (for markdown), `file!sheet!cell` (for Excel), function/route name (for code). Unpointed claims will be discarded.
+6. English prose; keep Arabic domain terms verbatim in quotes (e.g. «المطلوب», «نسبة الجمعة», «إجراءات تحت التحقق»).
+7. Report size: at least 25 KB; there is NO upper bound — never trim or condense content to hit a size. Prefer tables. No preamble, no apologies, no restating these rules.
+8. Big files: index headings first (`grep -n "^#"`), then read the sections that matter; use `sed -n 'a,bp'` for ranges. Do not read the whole of `docs/phases/STATUS.md` (462 KB) or `docs/phases/DECISIONS.md` (450 KB) unless your lane tells you which sections.
+
+## Shared domain keys (use EXACTLY these in your report so lanes can be merged)
+
+| Key | Domain | Screen prefixes |
+|---|---|---|
+| D0 | Platform: IAM, roles/permissions/scopes, audit, rules engine (rule sets, templates, targeting, resolution trace, dry run, completeness), tags, site profiles | A-9 A-10 A-11 A-12 A-13 A-16 |
+| D1 | Org & commercial setup: clients, commercial contracts, sites, dated departments, work packages/POs, price lists, job titles/grades, lookups, holiday calendar | A-1 A-2 A-3 A-4 A-5 A-6 A-8 |
+| D2 | Employees & contracts: persons, employment contracts, ID mapping (badge/fingerprint IDs), duplicate merge, financial account, field onboarding, mobilization, end of service | E-1 … E-8 E-10 |
+| D3 | Rostering & «المطلوب»: shift types, cycles, patterns, yearly plan, assignments, flips, required hours, special months/periods, client declaration, variance, transition days | R-1 … R-11 |
+| D4 | Attendance capture & ingestion: BioTime/FILO imports, cleaning, pairing, monthly grid, daily/weekly sheets, manual from-to entry, punch inspector, review queues («إجراءات تحت التحقق»), adjustments/overrides, signed sheets, offline PWA capture & sync, devices, OT authorisation, travel-time matrix, roster mismatch, roster-vs-actual | T-1 … T-14 A-15 A-17 A-20 |
+| D5 | Hour classification engine (BR-1: basic / overtime / rest-day / holiday buckets, midnight & PH split, multipliers, qualifying day, contract-level and person-day layers) | (no screens; feeds T-7 and P-4) |
+| D6 | Payroll: pay models (monthly, shifts, daily wage variants, lump sum …), rest-day entitlement / «نسبة الجمعة», holiday allowance, leave, allowances, advances, social security, income tax, EOS, settlements, disbursement channels, versions/diff, close, free-date (shutdown) cycle, transfers | P-1 … P-13 A-7 E-10 |
+| D7 | Workflow & approvals: approval chains/stations, SLAs & escalation, delegation, external users, notifications, two-step close | A-14 A-18 A-19 N-1 |
+| D8 | Portals: client portal (daily/monthly), employee self-service | C-1 C-2 S-1 |
+| D9 | Billing & profitability: billing lines, dual pricing, invoices, non-labor, credit notes, quotations, coverage commitment, profitability, AMCO/checkout & calendar classification sources | B-1 … B-6 |
+| D10 | Reporting, audit explorer, exceptions ledger, report designer/runner | RP-1 … RP-4 |
+| D11 | Migration & opening balances, data-quality tooling, hire-date capture | E-9 |
+| DX | Cross-cutting: effective dating/temporal model, money & hours types, RTL/i18n/typography, performance budgets, security/threat model, backup/DR, offline sync, non-functional | (shell) |
+
+If something fits no key, use `D?` and say why.
+
+# Lane L6 — Build state, known debt, audit reports and handoffs (where the risk already is)
+
+Output path (write ONLY here): `/private/tmp/claude-501/-Users-montaser-projects-corex-customers-tajwal/c0c4169a-bfca-4462-8a18-b342b08437b7/scratchpad/reports/L6-debt-and-risk.md`
+
+## Sources to read
+1. `docs/phases/STATUS.md` — do NOT read all 462 KB. Read: lines 1–20 (phase table); the sections found by `grep -n "^## " docs/phases/STATUS.md` titled *Open blockers*, *Carried forward (not blockers, but do not lose them)*, *Handoff notes*, *Where the next session resumes (phase 5 — payroll)*, *Phase 4 close-out*, *P3-T22 gate run (13 Sep 2026)*, *P4-T14 gate re-run*, *Phase 5 wave 0*, *Implementer log*, *One test database, one vitest at a time*. Use `sed -n 'a,bp'` with the line numbers from the grep.
+2. `docs/reports-for-phases-1-to-3-implementation/README.md` and `AGENT-BRIEFING.md` fully; then `2026-09-05-decisions-and-open-items.md`, `2026-09-05-prd-alignment.md`, `2026-09-05-state-of-the-build.md`, `2026-09-05-verification-traceability.md`, `2026-09-05-test-and-gate-evidence.md`, `2026-09-05-phase-3-state.md` — these are 95–120 KB each: index headings, read the summary/findings/tables sections, and extract every finding row (id, severity, domain, status). `2026-09-05-verified-findings.json` — parse with `jq` or python: count findings by severity/status/domain and list the ids with one-line titles.
+3. `docs/handoffs/*.md` (5 files) — read fully.
+4. `docs/phases/phase-3-attendance/tasks.md` and `docs/phases/phase-5-payroll/tasks.md` — read the task tables to list tasks marked open/partial/debt.
+5. `api/test/corpus/expected-deltas.json` and the newest 3 files in `api/test/corpus/out/` — what the corpus parallel-run gate currently reports per unit (buckets a/b/c/d, counts). `api/test/corpus/harness.ts` header comment only.
+6. `analysis/README.md` — read fully.
+
+## What to produce (sections, in this order)
+
+### 1. Build state per domain (as of the sources' dates)
+Table: domain key · what is landed (features, screens wired) · what is partial · what is not started · latest gate verdict with date and commit · pointer.
+
+### 2. Known-defect and debt register
+Every open blocker, carried-forward item, RED gate item, known limitation, deferred task, and every finding from the 5 Sep reports / verified-findings.json that is still open or "carried forward": `Id` · `Title` · `Domain` · `Severity (as stated)` · `Status (as stated)` · `Pointer`. Group by domain. This is the seed of the QA risk register.
+
+### 3. Verification traceability as the reports see it
+From `2026-09-05-verification-traceability.md`: which requirements / case-bank cases / verification units are traced to tests and which are not — summarise the untraced set per domain.
+
+### 4. Corpus gate state
+Per unit (12): current bucket counts / status from expected-deltas.json and the latest out/ files; which units are hours-only vs payroll; what "bucket (d)" means as the harness defines it.
+
+### 5. Test-infrastructure facts QA must know
+One test DB, one vitest at a time; lane DB clones by TEMPLATE; the a09 ECONNRESET baseline; perf baselines and budgets; the tablet-enrollment/offline-sync blocker; anything else the sources state about running tests reliably. Pointers.
+
+### 6. Ruling ledger that changed expected behaviour (PD-xxx cited in these sources)
+Every PD/Q id these sources cite as changing a business rule or gate expectation: id, one-line effect, domain, pointer.
+
+### 7. Contradictions between these sources
+Where STATUS, handoffs, the 5 Sep reports and the phase gates disagree about what is done or green (e.g. a phase "done" whose gate lists RED items; a "carried forward" item a later handoff calls closed). One row each with both pointers. Do NOT resolve.
+
+## Shell note
+This machine's shell hook requires every Bash command to be prefixed with `rtk ` (e.g. `rtk sed -n '10,80p' docs/x.md`, `rtk grep -n "^## " file`); `rtk` passes commands through unchanged when it has no filter. Read/Grep/Glob tools work normally.

@@ -24,6 +24,7 @@ import { SELF_GRANT_CODE } from './phase1.js'
 import {
   assertRealmLaw,
   grantRolesAndScopes,
+  InvitationNotPending,
   invitationTokenHash,
   isoRequired,
   loadUserRow,
@@ -189,6 +190,45 @@ class PgUserAdminService implements UserAdminService {
     })
 
     return { user: await loadUserRow(id, by), token, expiresAt }
+  }
+
+  async resendInvitation(userAccountId: string, by: string): Promise<InvitationIssued> {
+    const { rows } = await appPool().query<{ realm: string }>(
+      'SELECT realm FROM user_account WHERE id = $1',
+      [userAccountId],
+    )
+    const realm = rows[0]?.realm
+    if (realm === undefined) throw new Error(`user_account ${userAccountId} does not exist`)
+    if (realm === 'external') return this.external.resendInvitation(userAccountId, by)
+
+    const token = newInvitationToken()
+    const expiresAt = await withTransaction(async (tx) => {
+      const before = await statusOf(tx, userAccountId)
+      if (before !== 'invited') throw new InvitationNotPending()
+
+      const { rows } = await tx.query<{ invitation_expires_at: Date }>(
+        `UPDATE user_account
+            SET invitation_token_hash = $2,
+                invitation_expires_at = now() + make_interval(hours => $3::int)
+          WHERE id = $1
+          RETURNING invitation_expires_at`,
+        [userAccountId, invitationTokenHash(token), INVITATION_TTL_HOURS],
+      )
+      await writeAudit({
+        actorId: by,
+        realm: 'staff',
+        entityType: 'user_account',
+        entityId: userAccountId,
+        action: 'update',
+        after: { status: 'invited', realm: 'staff' },
+        reason: 'إعادة إرسال دعوة',
+      })
+      const row = rows[0]
+      if (!row) throw new Error(`user_account ${userAccountId} was not updated`)
+      return isoRequired(row.invitation_expires_at, 'user_account.invitation_expires_at')
+    })
+
+    return { user: await loadUserRow(userAccountId, by), token, expiresAt }
   }
 
   async acceptInvitation(

@@ -1,0 +1,75 @@
+# Context (read first)
+
+You are a READ-ONLY discovery reader for a QA-mapping phase of **Tajwal**, an Arabic (RTL) HR / rostering / attendance / payroll / billing system built for a Jordanian manpower-outsourcing company (sites: Cementra, GAS, Golden, Maint/MHD, Shutdown, JPMC, Phosphate, Tadamon, AMCO, Attarat …). The repo is `/Users/montaser/projects/corex-customers/tajwal`. Backend: NestJS + Drizzle + PostgreSQL 16 under `api/`; frontend: React + Vite under `app/`; shared contracts under `packages/contracts`. The build is phase-driven (`docs/phases/`): phases 0–2 done, 3 partial, 4 done, 5 in progress, 6–8 not started.
+
+Your job in this lane is ONLY to read the sources assigned below and write ONE Markdown report to the exact output path given. An orchestrator will verify your report against the sources and merge it with other lanes into a QA map.
+
+## Hard rules
+
+1. **Do NOT modify, create, move or delete any file inside the repo.** Write ONLY to the output path given below (it is outside the repo). `git status` must be unchanged when you finish.
+2. Do NOT write tests, do NOT run the application, do NOT run vitest/pnpm, do NOT run `git` commands that change state. Running read-only python (`tools/corpus/.venv/bin/python`) to open Excel files is allowed when your lane says so.
+3. Do NOT assume the implementation is correct because the code does something. Documentation, Excel evidence and verification scripts are the primary sources for *expected* behaviour; code tells you what *exists*.
+4. Do NOT guess answers to unclear rules. Record the ambiguity with both sources cited.
+5. Every claim carries a pointer: `path` + section heading or line range (for markdown), `file!sheet!cell` (for Excel), function/route name (for code). Unpointed claims will be discarded.
+6. English prose; keep Arabic domain terms verbatim in quotes (e.g. «المطلوب», «نسبة الجمعة», «إجراءات تحت التحقق»).
+7. Report size: at least 25 KB; there is NO upper bound — never trim or condense content to hit a size. Prefer tables. No preamble, no apologies, no restating these rules.
+8. Big files: index headings first (`grep -n "^#"`), then read the sections that matter; use `sed -n 'a,bp'` for ranges. Do not read the whole of `docs/phases/STATUS.md` (462 KB) or `docs/phases/DECISIONS.md` (450 KB) unless your lane tells you which sections.
+
+## Shared domain keys (use EXACTLY these in your report so lanes can be merged)
+
+| Key | Domain | Screen prefixes |
+|---|---|---|
+| D0 | Platform: IAM, roles/permissions/scopes, audit, rules engine (rule sets, templates, targeting, resolution trace, dry run, completeness), tags, site profiles | A-9 A-10 A-11 A-12 A-13 A-16 |
+| D1 | Org & commercial setup: clients, commercial contracts, sites, dated departments, work packages/POs, price lists, job titles/grades, lookups, holiday calendar | A-1 A-2 A-3 A-4 A-5 A-6 A-8 |
+| D2 | Employees & contracts: persons, employment contracts, ID mapping (badge/fingerprint IDs), duplicate merge, financial account, field onboarding, mobilization, end of service | E-1 … E-8 E-10 |
+| D3 | Rostering & «المطلوب»: shift types, cycles, patterns, yearly plan, assignments, flips, required hours, special months/periods, client declaration, variance, transition days | R-1 … R-11 |
+| D4 | Attendance capture & ingestion: BioTime/FILO imports, cleaning, pairing, monthly grid, daily/weekly sheets, manual from-to entry, punch inspector, review queues («إجراءات تحت التحقق»), adjustments/overrides, signed sheets, offline PWA capture & sync, devices, OT authorisation, travel-time matrix, roster mismatch, roster-vs-actual | T-1 … T-14 A-15 A-17 A-20 |
+| D5 | Hour classification engine (BR-1: basic / overtime / rest-day / holiday buckets, midnight & PH split, multipliers, qualifying day, contract-level and person-day layers) | (no screens; feeds T-7 and P-4) |
+| D6 | Payroll: pay models (monthly, shifts, daily wage variants, lump sum …), rest-day entitlement / «نسبة الجمعة», holiday allowance, leave, allowances, advances, social security, income tax, EOS, settlements, disbursement channels, versions/diff, close, free-date (shutdown) cycle, transfers | P-1 … P-13 A-7 E-10 |
+| D7 | Workflow & approvals: approval chains/stations, SLAs & escalation, delegation, external users, notifications, two-step close | A-14 A-18 A-19 N-1 |
+| D8 | Portals: client portal (daily/monthly), employee self-service | C-1 C-2 S-1 |
+| D9 | Billing & profitability: billing lines, dual pricing, invoices, non-labor, credit notes, quotations, coverage commitment, profitability, AMCO/checkout & calendar classification sources | B-1 … B-6 |
+| D10 | Reporting, audit explorer, exceptions ledger, report designer/runner | RP-1 … RP-4 |
+| D11 | Migration & opening balances, data-quality tooling, hire-date capture | E-9 |
+| DX | Cross-cutting: effective dating/temporal model, money & hours types, RTL/i18n/typography, performance budgets, security/threat model, backup/DR, offline sync, non-functional | (shell) |
+
+If something fits no key, use `D?` and say why.
+
+# Lane L5 — Customer meetings, answers and adjudication (what the customer actually said)
+
+Output path (write ONLY here): `/private/tmp/claude-501/-Users-montaser-projects-corex-customers-tajwal/c0c4169a-bfca-4462-8a18-b342b08437b7/scratchpad/reports/L5-customer-voice.md`
+
+## Sources to read (all Arabic-heavy; keep Arabic terms verbatim)
+1. `docs/first-meeting/01_وثيقة متطلبات.md`, `docs/first-meeting/وثيقة_المتطلبات_المؤكدة_v1.0.md`, `docs/first-meeting/أسئلة_استيضاح_المتطلبات_للعميل.md`, `docs/first-meeting/ملف الأسئلة — نسخة العميل v1 (1).md` — read fully.
+2. `docs/second-meeting/تحليل الاجتماع الثاني — 15 آب 2026.md`, `docs/second-meeting/تحليل ملفات أشهر 45 والبصمة — 15 آب 2026.md`, `docs/second-meeting/وثيقة المتطلبات — نسخة العميل v3.md` — read fully.
+3. `docs/third-meeting/تحليل الاجتماع الثالث — 1 أيلول 2026.md` — read fully. `docs/third-meeting-answer-kit.html` and `docs/third-meeting-screens-review.html` — strip tags (`sed 's/<[^>]*>//g'`) and skim for decisions.
+4. `docs/fourth-meeting/meeting-summary.md` fully; `docs/fourth-meeting/meeting-transcript.md` — read fully (59 KB) and extract every decision, request, and open point. Note the two PDFs in `docs/fourth-meeting/docs-from-logistic-company-in-aqaba/` by name only (logistics module — out of scope).
+5. `docs/answers/*.md` (4 files) — read fully.
+6. `analysis/questions-adjudication.md` — read fully (per-question verdicts against evidence, and the new questions س49–س64).
+7. `docs/samples/*.html` — strip tags and describe what each sample screen shows (they are the customer's old-system samples). `docs/files-sent-from-them/old hr system.docx` is image-only (40 embedded pictures, no text) — do NOT try to extract it; just note it exists.
+
+## What to produce (sections, in this order)
+
+### 1. Meeting-by-meeting decision ledger
+For each meeting (1st 11–12 Aug, 2nd 15 Aug, 3rd 1 Sep, 4th): a table `Decision / answer` · `Domain key` · `Pointer` · `Did a later meeting change it? (pointer)`.
+
+### 2. Customer answer ledger by question number
+The س-numbered questions (س1 … س64) and any other numbering system: `Number` · `Question (short)` · `Answer as recorded` · `Where answered (pointer)` · `Status (answered / partially / open / superseded)` · `Domain`. Note explicitly that three numbering systems exist if the sources say so.
+
+### 3. Rules stated by the customer that are NOT in a workbook
+Verbal rules (e.g. approval flows, who signs, portal expectations, holiday recognition per client, OT authorisation, tablets, offline, reports they want) — one row each with pointer and domain. These have no Excel ground truth and QA will need customer confirmation.
+
+### 4. Requirement evolution and reversals
+v1 → v3 → third/fourth meeting: rules that changed, were reversed, or silently dropped (docs-analysis-style). Pointers to both versions.
+
+### 5. Old-system samples and expectations
+What `docs/samples/*.html` and the old-system docx show: screen names, columns, reports the customer is used to — these shape UI-acceptance expectations.
+
+### 6. Open questions, contradictions and unclear rules from the customer side
+One row each: `Id` · `Issue` · `Sources (pointers)` · `Domain` · `Status as stated`. Do NOT resolve.
+
+### 7. Out-of-scope and deferred items the customer mentioned
+Golden Triangle logistics, companies dimension, anything explicitly parked — with pointer.
+
+## Shell note
+This machine's shell hook requires every Bash command to be prefixed with `rtk ` (e.g. `rtk sed -n '10,80p' docs/x.md`, `rtk grep -n "^## " file`); `rtk` passes commands through unchanged when it has no filter. Read/Grep/Glob tools work normally.

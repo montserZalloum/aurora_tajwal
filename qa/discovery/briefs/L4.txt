@@ -1,0 +1,73 @@
+# Context (read first)
+
+You are a READ-ONLY discovery reader for a QA-mapping phase of **Tajwal**, an Arabic (RTL) HR / rostering / attendance / payroll / billing system built for a Jordanian manpower-outsourcing company (sites: Cementra, GAS, Golden, Maint/MHD, Shutdown, JPMC, Phosphate, Tadamon, AMCO, Attarat …). The repo is `/Users/montaser/projects/corex-customers/tajwal`. Backend: NestJS + Drizzle + PostgreSQL 16 under `api/`; frontend: React + Vite under `app/`; shared contracts under `packages/contracts`. The build is phase-driven (`docs/phases/`): phases 0–2 done, 3 partial, 4 done, 5 in progress, 6–8 not started.
+
+Your job in this lane is ONLY to read the sources assigned below and write ONE Markdown report to the exact output path given. An orchestrator will verify your report against the sources and merge it with other lanes into a QA map.
+
+## Hard rules
+
+1. **Do NOT modify, create, move or delete any file inside the repo.** Write ONLY to the output path given below (it is outside the repo). `git status` must be unchanged when you finish.
+2. Do NOT write tests, do NOT run the application, do NOT run vitest/pnpm, do NOT run `git` commands that change state. Running read-only python (`tools/corpus/.venv/bin/python`) to open Excel files is allowed when your lane says so.
+3. Do NOT assume the implementation is correct because the code does something. Documentation, Excel evidence and verification scripts are the primary sources for *expected* behaviour; code tells you what *exists*.
+4. Do NOT guess answers to unclear rules. Record the ambiguity with both sources cited.
+5. Every claim carries a pointer: `path` + section heading or line range (for markdown), `file!sheet!cell` (for Excel), function/route name (for code). Unpointed claims will be discarded.
+6. English prose; keep Arabic domain terms verbatim in quotes (e.g. «المطلوب», «نسبة الجمعة», «إجراءات تحت التحقق»).
+7. Report size: at least 25 KB; there is NO upper bound — never trim or condense content to hit a size. Prefer tables. No preamble, no apologies, no restating these rules.
+8. Big files: index headings first (`grep -n "^#"`), then read the sections that matter; use `sed -n 'a,bp'` for ranges. Do not read the whole of `docs/phases/STATUS.md` (462 KB) or `docs/phases/DECISIONS.md` (450 KB) unless your lane tells you which sections.
+
+## Shared domain keys (use EXACTLY these in your report so lanes can be merged)
+
+| Key | Domain | Screen prefixes |
+|---|---|---|
+| D0 | Platform: IAM, roles/permissions/scopes, audit, rules engine (rule sets, templates, targeting, resolution trace, dry run, completeness), tags, site profiles | A-9 A-10 A-11 A-12 A-13 A-16 |
+| D1 | Org & commercial setup: clients, commercial contracts, sites, dated departments, work packages/POs, price lists, job titles/grades, lookups, holiday calendar | A-1 A-2 A-3 A-4 A-5 A-6 A-8 |
+| D2 | Employees & contracts: persons, employment contracts, ID mapping (badge/fingerprint IDs), duplicate merge, financial account, field onboarding, mobilization, end of service | E-1 … E-8 E-10 |
+| D3 | Rostering & «المطلوب»: shift types, cycles, patterns, yearly plan, assignments, flips, required hours, special months/periods, client declaration, variance, transition days | R-1 … R-11 |
+| D4 | Attendance capture & ingestion: BioTime/FILO imports, cleaning, pairing, monthly grid, daily/weekly sheets, manual from-to entry, punch inspector, review queues («إجراءات تحت التحقق»), adjustments/overrides, signed sheets, offline PWA capture & sync, devices, OT authorisation, travel-time matrix, roster mismatch, roster-vs-actual | T-1 … T-14 A-15 A-17 A-20 |
+| D5 | Hour classification engine (BR-1: basic / overtime / rest-day / holiday buckets, midnight & PH split, multipliers, qualifying day, contract-level and person-day layers) | (no screens; feeds T-7 and P-4) |
+| D6 | Payroll: pay models (monthly, shifts, daily wage variants, lump sum …), rest-day entitlement / «نسبة الجمعة», holiday allowance, leave, allowances, advances, social security, income tax, EOS, settlements, disbursement channels, versions/diff, close, free-date (shutdown) cycle, transfers | P-1 … P-13 A-7 E-10 |
+| D7 | Workflow & approvals: approval chains/stations, SLAs & escalation, delegation, external users, notifications, two-step close | A-14 A-18 A-19 N-1 |
+| D8 | Portals: client portal (daily/monthly), employee self-service | C-1 C-2 S-1 |
+| D9 | Billing & profitability: billing lines, dual pricing, invoices, non-labor, credit notes, quotations, coverage commitment, profitability, AMCO/checkout & calendar classification sources | B-1 … B-6 |
+| D10 | Reporting, audit explorer, exceptions ledger, report designer/runner | RP-1 … RP-4 |
+| D11 | Migration & opening balances, data-quality tooling, hire-date capture | E-9 |
+| DX | Cross-cutting: effective dating/temporal model, money & hours types, RTL/i18n/typography, performance budgets, security/threat model, backup/DR, offline sync, non-functional | (shell) |
+
+If something fits no key, use `D?` and say why.
+
+# Lane L4 — Phase specs and gates (designed behaviour, invariants, what each gate proves)
+
+Output path (write ONLY here): `/private/tmp/claude-501/-Users-montaser-projects-corex-customers-tajwal/c0c4169a-bfca-4462-8a18-b342b08437b7/scratchpad/reports/L4-phase-specs.md`
+
+## Sources to read
+1. `docs/phases/README.md` — read fully (phase → tables / invariants / case groups / screens / rule kinds allocation).
+2. For EACH phase folder `docs/phases/phase-0-foundation` … `phase-8-reporting-migration`: read `README.md` fully, `spec.md` §"Behaviour"/§2 and §"Rules engine touch points" and §"Deviations from the PRD" fully (index headings first with `grep -n "^## \|^### "`; the §1 domain-model table lists are long — skim them for entity names and CHECK constraints only), and `gate.md` fully (the exit criteria, the automated table, the manual checklist §3, and the evidence section if present). Skip `tasks.md` and `references.md`.
+3. `docs/phases/CONVENTIONS.md` — read fully (money/hours types, dating, error envelope, audit rules — these are cross-cutting QA rules).
+4. `docs/ops/*.md` and `docs/ops/runbooks/*.md` — read fully (attendance evidence ladder, capacity, threat model, tablet provisioning, a11y tokens, and the five runbooks: device dark across month boundary, payment file transmitted, payroll run dies at 400, reopen closed month, wrong parameter after 300 payslips). These describe operational failure scenarios QA must cover.
+5. `docs/phases/DECISIONS.md` — do NOT read fully. Read lines 1–70 (the DD and PD tables) and then `grep -n "^\*\*PD-\|^### PD-\|^| PD-" ` to build an index of PD numbers with their one-line titles; read the full text only for PDs that change a money or hours rule (grep for "multiplier|denominator|248|rest|holiday|PH|overtime|SS|ضمان|tax|leave|advance|rounding").
+
+## What to produce (sections, in this order)
+
+### 1. Phase → domain → status matrix
+Table per phase: phase, domains it delivers (keys), screens, status per README/STATUS (done / partial-RED / in progress / not started), gate verdict and date, what the gate's automated suites cover, what the manual checklist §3 walked, what was left RED/partial (quote the gate).
+
+### 2. Designed business rules and calculations index (by domain)
+For each domain key: a table `Rule / engine` · `Statement as specified` · `spec.md pointer (phase, §, line)` · `Rule kind / implementation_key` (e.g. `pay_model.daily_wage`, `rest_proration`, `ss_policy`, `midnight_ph`, `transition_day`) · `Parameters` · `Gate case / invariant that proves it`. Be exhaustive for D3 (المطلوب projection, transition days, flips, special periods), D4 (cleaning, pairing, rounding, grace, OT authorisation gate, queue SLAs), D5 (BR-1, BR-5/5a, bucket_source, multipliers, qualifying day, continuity CHECK), D6 (all six pay models and their variants, BR-6a rest entitlement, holiday allowance, leave tiers, SS + allocation, tax brackets, EOS, advances recovery, settlements, channels/suspense, versions/diff/close, exceptions ledger write path), D9 (dual pricing, billing recognition, correction policy, credit notes, coverage commitment), D11 (opening balances, reconciliation).
+
+### 3. Invariants and CHECK constraints
+INV-1…INV-22 and every DB CHECK / uniqueness rule the specs name (e.g. continuity CHECK on classification, `pattern_assignment_valid_range`, rule-set window disjointness): statement, phase, domain, gate that asserts it.
+
+### 4. Deviations from the PRD recorded by the specs
+Every `§8 Deviations` item across phases: what the PRD said, what the plan does instead, the PD number, the domain.
+
+### 5. Operational scenarios from docs/ops
+For each runbook / ops doc: the scenario, the domains it touches, the expected system behaviour, what QA would need to reproduce it.
+
+### 6. Cross-cutting conventions QA must assert
+From CONVENTIONS.md: money/hours representation (no floats, `*_seconds`, `exact_amount`), effective dating, instants on the wire (ISO), error envelope shape, audit-event requirements, idempotency, pagination, RTL/day-axis rule, permission naming — each with a pointer.
+
+### 7. Open questions, deferred items and risks the specs/gates admit
+Q-P2-1, Q-P4-*, "carried forward", "deferred to phase N", "not client-reviewed", RED gate items, known limitations (e.g. `createAuditWriter()` attribution). One row each with pointer and domain. Do NOT resolve.
+
+## Shell note
+This machine's shell hook requires every Bash command to be prefixed with `rtk ` (e.g. `rtk sed -n '10,80p' docs/x.md`, `rtk grep -n "^## " file`); `rtk` passes commands through unchanged when it has no filter. Read/Grep/Glob tools work normally.

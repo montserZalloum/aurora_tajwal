@@ -96,6 +96,22 @@ export class InvalidInvitation extends DomainError {
   }
 }
 
+/**
+ * 422: resending an invitation only means something before it has been accepted.
+ * `status` is not `invited` — active, suspended or deactivated — so there is nothing
+ * pending to reissue a link for.
+ */
+export class InvitationNotPending extends DomainError {
+  constructor() {
+    super({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'لا توجد دعوة قيد الانتظار لهذا الحساب',
+      messageEn: 'this account has no pending invitation to resend',
+    })
+  }
+}
+
 /** 422 (PD-44): a sensitive action attempted without a reason. Whitespace is not one. */
 export class ReasonRequired extends DomainError {
   constructor(what: string) {
@@ -583,6 +599,55 @@ class PgExternalUserService implements ExternalUserService {
     // The token is handed back ONCE, to be emailed by the caller; only its hash was
     // stored. Nothing may log this value and nothing reads it back.
     return { user: await loadUserRow(issued.id, by), token, expiresAt: issued.expiresAt }
+  }
+
+  /**
+   * The admin's only way to get a link back once the invite dialog has closed: the
+   * plaintext was never stored (`invite()`'s own comment), so there is nothing to
+   * redisplay — this mints a FRESH token instead and overwrites the one column that
+   * holds it, which is also why the previous link stops working the moment this runs.
+   * Same client-ownership gate as `invite`/`reverify`/`offboard` (`assertActorSharesClient`):
+   * a client's own external admin may resend only its own reps' invitations.
+   */
+  async resendInvitation(userAccountId: string, by: string): Promise<InvitationIssued> {
+    const token = newInvitationToken()
+
+    const expiresAt = await withTransaction(async (tx) => {
+      const { rows } = await tx.query<{ status: string; client_id: string | null }>(
+        'SELECT status, client_id FROM user_account WHERE id = $1 FOR UPDATE',
+        [userAccountId],
+      )
+      const account = rows[0]
+      if (!account) throw new Error(`user_account ${userAccountId} does not exist`)
+      if (account.client_id === null) {
+        throw new Error(`user_account ${userAccountId} has no client_id`)
+      }
+      await assertActorSharesClient(tx, by, account.client_id)
+      if (account.status !== 'invited') throw new InvitationNotPending()
+
+      const { rows: updated } = await tx.query<{ invitation_expires_at: Date }>(
+        `UPDATE user_account
+            SET invitation_token_hash = $2,
+                invitation_expires_at = now() + make_interval(hours => $3::int)
+          WHERE id = $1
+          RETURNING invitation_expires_at`,
+        [userAccountId, invitationTokenHash(token), INVITATION_TTL_HOURS],
+      )
+      await writeAudit({
+        actorId: by,
+        realm: 'staff',
+        entityType: 'user_account',
+        entityId: userAccountId,
+        action: 'update',
+        after: { status: 'invited', realm: 'external' },
+        reason: 'إعادة إرسال دعوة',
+      })
+      const row = updated[0]
+      if (!row) throw new Error(`user_account ${userAccountId} was not updated`)
+      return isoRequired(row.invitation_expires_at, 'user_account.invitation_expires_at')
+    })
+
+    return { user: await loadUserRow(userAccountId, by), token, expiresAt }
   }
 
   async accept(userAccountId: string, input: AcceptInvitationInput): Promise<ExternalRepRow> {

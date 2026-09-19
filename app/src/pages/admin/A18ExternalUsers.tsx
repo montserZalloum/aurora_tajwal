@@ -9,13 +9,15 @@ import { Badge, RefTag, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Field, Input, Select, Textarea, ReadOnly } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
+import { InvitationLinkModal } from '../../ui/InvitationLinkModal'
 import { Tabs } from '../../ui/Tabs'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { fmtDate } from '../../lib/format'
 import {
   useClientCatalogue, useExternalUsers, useInviteUser,
-  useOffboardExternalUser, useReverifyExternalUser, useRoles,
+  useOffboardExternalUser, useResendInvitation, useReverifyExternalUser, useRoles,
+  type InvitationIssued,
 } from '../../api/users'
 import { useCreateDelegation, useDelegations, useRevokeDelegation, useSessionScope } from '../../api/delegations'
 import type { DelegationRow, ExternalRepRow, UserStatus } from '@tajwal/contracts'
@@ -171,6 +173,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const reverify = useReverifyExternalUser()
   const offboard = useOffboardExternalUser()
   const invite = useInviteUser()
+  const resend = useResendInvitation()
+  const [invitationIssued, setInvitationIssued] = useState<InvitationIssued | null>(null)
 
   /**
    * The catalogue, so the first invitation for a client that has no rep yet is possible
@@ -210,11 +214,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         scopes: [{ scope_kind: 'client', scope_ref: inviteClientId }],
       },
       {
-        onSuccess: () => {
+        onSuccess: (issued) => {
           setInviteOpen(false)
           setInviteName('')
           setInviteClientId('')
           setInviteEmail('')
+          setInvitationIssued(issued)
         },
       },
     )
@@ -397,6 +402,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         }
         return (
           <span className="flex items-center justify-center gap-1 flex-wrap">
+            {rep.status === 'invited' && (
+              <Button
+                className="text-[10px] px-2 py-1" icon={<Send className="w-3 h-3" />}
+                disabled={resend.isPending}
+                onClick={() =>
+                  resend.mutate(rep.user_account_id, { onSuccess: (issued) => setInvitationIssued(issued) })
+                }
+              >
+                توليد رابط دعوة جديد
+              </Button>
+            )}
             {rep.status !== 'invited' && (
               <Button
                 className="text-[10px] px-2 py-1" icon={<CheckCircle2 className="w-3 h-3" />}
@@ -811,6 +827,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           />
         </Field>
       </Modal>
+
+      <InvitationLinkModal issued={invitationIssued} onClose={() => setInvitationIssued(null)} />
     </Page>
   )
 }

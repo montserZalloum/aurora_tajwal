@@ -11,6 +11,20 @@ const pkg = (name: string) =>
 // published ones. — P0-T01
 export default defineConfig({
   plugins: [react()],
+  // Repo-root .env holds every secret (CONVENTIONS §7); only the VITE_-prefixed
+  // ones are ever exposed to client code, so pointing envDir here (instead of
+  // the default app/) does not leak DATABASE_URL/SESSION_SECRET/etc. into the
+  // bundle — it only lets the dev-only superadmin quick-login button read
+  // VITE_DEV_SUPERADMIN_LOGIN/PASSWORD.
+  envDir: fileURLToPath(new URL('..', import.meta.url)),
+  // The app fetches `/api` relative to its own origin (src/api/client.ts), so the
+  // dev server forwards it to the API on PORT (repo-root .env, default 3000) — the
+  // same shape the walk's serve.mjs gives app/dist. Without it Vite answers 404.
+  server: {
+    proxy: {
+      '/api': { target: `http://localhost:${process.env.PORT ?? 3000}`, changeOrigin: true },
+    },
+  },
   resolve: {
     alias: {
       '@tajwal/contracts': pkg('contracts'),

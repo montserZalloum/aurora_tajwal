@@ -115,12 +115,15 @@ export type CommercialContractListQuery = AsOfQuery & {
 }
 
 /**
- * `GET /sites/{id}/departments?as_of=`. `asOf` picks the departments live on the date;
- * `includeClosed` widens to every row the site ever had, because A-2 lists a closed
- * department with a «مغلق» badge rather than hiding it.
+ * `GET /sites/{id}/departments?as_of=` (site-scoped, `SiteController`) and
+ * `GET /departments?site=&as_of=` (flat, `DepartmentController` — a data-scope picker
+ * needs to resolve a department by id across every site, not just one). `asOf` picks the
+ * departments live on the date; `includeClosed` widens to every row the site ever had,
+ * because A-2 lists a closed department with a «مغلق» badge rather than hiding it.
  */
 export type DepartmentListQuery = AsOfQuery & {
-  siteId: string
+  /** Omitted only by the flat route — every other caller scopes to one site. */
+  siteId?: string
   includeClosed?: boolean
 }
 

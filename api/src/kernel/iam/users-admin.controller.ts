@@ -120,6 +120,22 @@ export class UsersAdminController {
   }
 
   /**
+   * The admin's only way to get a link back once the invite dialog has closed: the
+   * token is never stored in the clear (`invite()`'s own comment), so this mints a
+   * FRESH one rather than redisplaying the old one — which is also why the previous
+   * link stops working the moment this runs. Same three codes as `invite` (resend is a
+   * sub-action of it, not a separately grantable permission).
+   */
+  @RequirePermission('iam.users.invite', 'iam.external.invite', 'portals.external_admin.invite')
+  @Post(':id/resend-invitation')
+  async resendInvitation(
+    @Param('id') id: string,
+    @Req() req: HttpRequest,
+  ): Promise<InvitationIssued> {
+    return notFoundOnMissing(() => services().resendInvitation(id, actorOf(req).userAccountId))
+  }
+
+  /**
    * PUBLIC, and the token is the whole authentication: the account has no password
    * until this call sets one. `@Public()` skips the session guard — a person accepting
    * an invitation has no session yet, by definition.

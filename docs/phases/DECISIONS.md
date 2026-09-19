@@ -40,7 +40,7 @@ Rule for sessions: build with the shipped default, tag the parameter `unconfirme
 | PD-3 | **Sessions are signed cookies backed by a Postgres table**; two realms enforced at authorisation | PRD §7.3 realms; no external IdP is available at the customer | low |
 | PD-4 | **pnpm workspace monorepo** (`api/`, `app/`, `packages/*`) | pnpm is installed; shared contracts need one lockfile | low |
 | PD-5 | **Vitest** for api and app; real Postgres in tests, no in-memory substitute | exclusion constraints, partitions and grants are the invariants; a fake DB cannot prove them | — |
-| PD-6 | **`app/` keeps HashRouter and its prototype pages**; screens are wired in place, not rewritten | 28k lines of approved UI; the client clicks through it; rewriting is not the task | — |
+| PD-6 | ~~`app/` keeps HashRouter~~ — **reversed 2026-09-19: switched to BrowserRouter** (prototype pages are still wired in place, not rewritten) | 28k lines of approved UI; the client clicks through it; rewriting is not the task; clean URLs requested, and `ops/nginx.conf`'s `try_files $uri /index.html` already gives the needed SPA fallback in production | — (a future session's ephemeral `serve.mjs` walk harness must add its own SPA fallback, e.g. `sirv({ single: true })`) |
 | PD-7 | **`app/src/data` moves to `packages/seed-data`** in phase 0 and becomes the seed source | one deterministic dataset the client recognises, used by seeds, tests and unwired screens | low |
 | PD-8 | **Override and exceptions ledger are two entities** from phase 0 | third meeting §5.2: the ledger is evidence and must be immutable; the override is an action with state and approval | — |
 | PD-9 | **`special_month_adjustment` becomes `special_period_adjustment`** (dated window) | third meeting §3.2 | — |

@@ -4,6 +4,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ApiError } from './client'
 import { ME_QUERY_KEY, clearCachedMe, readCachedMe, useMe } from './auth'
 import Login from '../pages/Login'
+import AcceptInvitation from '../pages/AcceptInvitation'
+import { ACCEPT_INVITATION_PATH } from '../lib/invitation-link'
 
 /** Where the deep link a visitor was denied gets parked until they log in (gate.md §3.8). */
 export const AFTER_LOGIN_STORAGE_KEY = 'tajwal:after-login'
@@ -35,7 +37,12 @@ function takeRememberedDeepLink(): string {
 /**
  * Bootstraps the whole app from `GET /api/auth/me` (spec §5).
  *
- * Four states:
+ * Five states, checked in this order:
+ *   - the URL is an invitation link (`ACCEPT_INVITATION_PATH`) → render
+ *     `AcceptInvitation`, whatever the session says. `POST /users/{id}/accept-invitation`
+ *     is `@Public()`: the visitor has no session yet, by definition, and this is not a
+ *     denied deep link (nothing is remembered for after login — an invitation is
+ *     one-time and unrelated to whatever an already-known user was trying to reach).
  *   - session unknown yet → render nothing (no flash of the shell/nav taxonomy
  *     to a visitor who has not logged in).
  *   - no valid session (401/403, or any other failure to confirm one) → render
@@ -68,8 +75,14 @@ export function AuthBoundary({ children }: { children: React.ReactNode }) {
 
   const isNetworkFailure = error instanceof ApiError && error.status === 0
   const cachedPrincipal = isNetworkFailure ? readCachedMe() : null
+  // A visitor with no session yet, by definition — `POST /users/{id}/accept-invitation`
+  // is `@Public()`. Not a "deep link denied" (nothing here is remembered for after
+  // login: an invitation link is one-time and unrelated to whatever page a returning,
+  // already-known user was trying to reach).
+  const isAcceptInvitation = location.pathname === ACCEPT_INVITATION_PATH
 
   useEffect(() => {
+    if (isAcceptInvitation) return
     if (isPending) return
     if (isNetworkFailure) {
       const cached = readCachedMe()
@@ -102,6 +115,7 @@ export function AuthBoundary({ children }: { children: React.ReactNode }) {
     // transition (pending/error), not to ordinary navigation while logged in.
   }, [isPending, error, navigate, isNetworkFailure, queryClient])
 
+  if (isAcceptInvitation) return <AcceptInvitation />
   if (isPending) return null
   if (error) {
     if (isNetworkFailure && cachedPrincipal) return <>{children}</>

@@ -650,6 +650,18 @@ function chooseOption(value: string, label: RegExp) {
     fireEvent.change(select, { target: { value: option.value } })
     return
   }
+  // A searchable select (`SearchSelect`): focus the combobox, let the list open, and
+  // click the option whose text matches — the way an admin reaches it.
+  for (const combobox of Array.from(document.querySelectorAll<HTMLInputElement>('input[role="combobox"]'))) {
+    fireEvent.focus(combobox)
+    const option = screen.queryAllByRole('option').find((candidate) => label.test(candidate.textContent ?? ''))
+    if (!option) {
+      fireEvent.blur(combobox)
+      continue
+    }
+    fireEvent.click(option)
+    return
+  }
 }
 
 /** Click the first button whose name matches; returns it so a test can read `disabled`. */

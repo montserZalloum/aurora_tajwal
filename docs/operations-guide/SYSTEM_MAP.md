@@ -1,0 +1,123 @@
+# Tajwal — Business System Map
+
+> A BUSINESS map, not a software map. It answers: what does the company do, which business areas exist in the system, how do they connect, and in what order must things be done. Updated as the guide grows. Last updated: 2026-09-19 (Phase 1).
+
+## 1. What the business does
+
+Tajwal (تجوال) is a Jordanian **manpower contractor**. It employs ~650 permanent workers (and mobilises hundreds more in emergency "shutdown" surges) and places them at industrial clients' sites — Jordan Phosphate (الفوسفات), Attarat, AMCO, Cementra (سمنترا), GAS, Golden Triangle, Tadamon, the refinery and others.
+
+The money loop is simple to state and complicated to run:
+
+1. A **client** signs a **commercial contract** that fixes the **sale rates** (what the client pays per hour, per job title and grade).
+2. Tajwal **hires people** and gives each of them one or more **employment contracts** (what Tajwal pays them, per site).
+3. Every worker is put on a **roster** (a shift pattern) at a client **site → department**.
+4. Every day, **attendance** is captured (fingerprint devices, client devices, Excel imports, or a supervisor's tablet sheet).
+5. The captured hours are **cleaned** (review queues), **classified** into basic / overtime / rest-day / holiday hours, and pushed through an **approval chain** that can include the client's own representative.
+6. Approved hours drive **payroll** (monthly cycles or free-date "shutdown" cycles; advances, leave, social security, settlements, payment channels) and — the same hours priced at sale rates — **billing** to the client.
+
+Everything is **Arabic-first, right-to-left**. Almost every rule (pay model, divisors, overtime multipliers, holiday recognition, approval stations, queue deadlines) is **configuration**, not a fixed rule — each client, site, department, month and even person can differ.
+
+## 2. Build status (what exists today)
+
+| Business area | Screens | Status |
+|---|---|---|
+| Foundation: rule sets, tags, site profiles, configuration completeness | A-9, A-10, A-11, A-12, A-16 | Built |
+| Clients & commercial contracts, sites & departments, work packages/POs, price lists, job titles & grades, lookups | A-1 … A-6 | Built |
+| Users, roles, data scope, field visibility; external (client) users & delegations | A-13, A-18 | Built |
+| Employees, contracts, badge mapping, duplicate merge, financial account, field onboarding, bulk mobilisation | E-1 … E-8 | Built |
+| Holiday calendar, shift types, cycles, patterns, yearly plan, assignments, flip, المطلوب, special months, client roster declaration, variance, transition days | A-8, R-1 … R-11 | Built |
+| Attendance: monthly grid, daily/weekly sheets, per-employee month, import console, punch inspector, review queues, adjustments, signed sheet, offline capture & sync, device health, roster mismatch | T-1 … T-14, A-15, A-17, A-20 | Built |
+| Hour classification (no screen of its own; feeds queues and payslip traces) | — | Built |
+| Approval chains, queue SLAs, client portal (daily/monthly), employee portal, notification centre | A-14, A-19, C-1, C-2, S-1, N-1 | Built (phase 6 in progress) |
+| Payroll: cycle dashboard, run, version diff, payslip, leave, advances, settlements, social security, free-date cycle, disbursement, close, settlement assembly, transfers, leave types, end of service | P-1 … P-13, A-7, E-10 | Built |
+| Billing: billing lines, invoice builder, non-labour catalogue, profitability, AMCO sheet, credit notes | B-1 … B-6 | **Not built** (screens listed in the menu may be placeholders) |
+| Reporting, audit explorer, opening balances (migration) | RP-1 … RP-4, E-9 | **Not built** |
+
+## 3. The end-to-end lifecycle
+
+```
+SETUP (senior admin, once)
+  rule sets · tags · site profiles · configuration completeness check
+        │
+        ▼
+COMMERCIAL ONBOARDING (per client)                 ◄── Phase 1 of this guide
+  client → commercial contract (period, price list, invoice template,
+  holiday recognition) → sites → departments (dated: open / close)
+  → work packages / POs → price list rows (title × grade × hour class → rate)
+        │
+        ▼
+REFERENCE DATA (once, then maintained)             ◄── Phase 1 of this guide
+  job titles & grades · lookups (nationalities, contract types, banks,
+  reason codes, allowance types, settlement categories …) · holiday calendar
+        │
+        ▼
+ACCESS (per person who uses the system)            ◄── Phase 1 of this guide
+  internal users with roles + data scope · external client representatives
+  (invitation → verification → re-verification → offboarding) · delegations
+        │
+        ▼
+PEOPLE (per hire)
+  employee file (one master job number) → employment contract(s)
+  (site, title + grade, pay rate, billing rate, attendance type)
+  → badge / device mapping → financial account
+        │
+        ▼
+ROSTERS (per site/department/month)
+  shift types → cycles → patterns → assignment segments per employee
+  → المطلوب (required hours, derived, never typed) → flips when the plan changes
+        │
+        ▼
+ATTENDANCE (every day)
+  device pulls / imports / supervisor sheets (suggested fill from the roster,
+  edit exceptions only, sign) / offline capture
+  → review queues (unpaired punches, unknown badges, >16 h days, …)
+  → adjustments & overtime authorisations (always with a reason code)
+        │
+        ▼
+APPROVAL (every day, per record)
+  supervisor's signature = submission into the chain
+  → internal stations (supervisor → HR → payroll intake)
+  → client representative approves / rejects on the client portal (in parallel;
+     never delays payroll — only the invoice)
+        │
+        ▼
+CLASSIFICATION (automatic)
+  basic + overtime + rest-day + holiday = total actual hours (the continuity rule)
+        │
+        ▼
+PAYROLL (monthly, or free-date for shutdowns)
+  leave · advances · run (audit → post-audit → payment versions) · payslip (السلب)
+  · social security · settlements & فروقات · internal transfers (نقل / على راتبه)
+  · disbursement by channel (bank, cash, exchange house, wallet) · held (موقف)
+        │
+        ▼
+PERIOD CLOSE (per department × month)
+  propose → approve (a different person) → locked snapshot → reopen only with a reason
+        │
+        ▼
+BILLING (not built)  →  REPORTING (not built)
+```
+
+## 4. Dependency rules a new admin must know
+
+| To do this … | … this must already exist |
+|---|---|
+| Create a site or department | The client (and its commercial contract) |
+| Create an employment contract for a person | The employee file, a job title + grade, and the site/department |
+| Map a fingerprint badge to a person | The employee and a registered device |
+| Put a person on a roster | A shift pattern (which needs shift types and a cycle) and the person's contract |
+| See المطلوب (required hours) for a month | An assignment segment — it is derived, never entered |
+| Get a suggested fill on the daily sheet | The person's roster assignment for that day |
+| Submit attendance into approval | An approval chain configured for the department (or its site / client). With no chain the record is **skipped**, not blocked |
+| Have a client representative approve on the portal | An invitation (external user) tied to that client, and a client station in the chain |
+| Compute payroll for a department-month | Classified hours and an open accounting period |
+| Propose closing a month | No open "blocks-close" review-queue item for that department × month |
+| Approve closing a month | The period is proposed, a payment-version run exists, and the approver is **not** the proposer |
+
+## 5. Who does what (roles at a glance)
+
+Detailed in Phase 1, lesson 3. In short: a **Super Admin** configures everything; **project / site managers** and **site supervisors** capture and sign attendance for their scope; **department heads** and **HR** approve stations; the **payroll accountant** runs, closes and disburses; **external client representatives** approve or reject on the portal only; **employees** see their own data on the employee portal.
+
+## 6. Where the guide goes next
+
+Recommended training order (dependency order): Orientation & commercial setup (Phase 1) → People: employees, contracts, badges (Phase 2) → Rosters & required hours (Phase 3) → Attendance capture & the daily sheet (Phase 4) → Cleaning, review queues, adjustments & overtime authorisation (Phase 5) → Approval chains & the client portal (Phase 6) → Payroll cycle (Phase 7) → Month close & reopen (Phase 8) → Shutdown / free-date cycles (Phase 9) → Employee portal, delegations & notifications (Phase 10) → Billing & reporting (when built).

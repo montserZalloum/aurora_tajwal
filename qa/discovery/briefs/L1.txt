@@ -1,0 +1,71 @@
+# Context (read first)
+
+You are a READ-ONLY discovery reader for a QA-mapping phase of **Tajwal**, an Arabic (RTL) HR / rostering / attendance / payroll / billing system built for a Jordanian manpower-outsourcing company (sites: Cementra, GAS, Golden, Maint/MHD, Shutdown, JPMC, Phosphate, Tadamon, AMCO, Attarat …). The repo is `/Users/montaser/projects/corex-customers/tajwal`. Backend: NestJS + Drizzle + PostgreSQL 16 under `api/`; frontend: React + Vite under `app/`; shared contracts under `packages/contracts`. The build is phase-driven (`docs/phases/`): phases 0–2 done, 3 partial, 4 done, 5 in progress, 6–8 not started.
+
+Your job in this lane is ONLY to read the sources assigned below and write ONE Markdown report to the exact output path given. An orchestrator will verify your report against the sources and merge it with other lanes into a QA map.
+
+## Hard rules
+
+1. **Do NOT modify, create, move or delete any file inside the repo.** Write ONLY to the output path given below (it is outside the repo). `git status` must be unchanged when you finish.
+2. Do NOT write tests, do NOT run the application, do NOT run vitest/pnpm, do NOT run `git` commands that change state. Running read-only python (`tools/corpus/.venv/bin/python`) to open Excel files is allowed when your lane says so.
+3. Do NOT assume the implementation is correct because the code does something. Documentation, Excel evidence and verification scripts are the primary sources for *expected* behaviour; code tells you what *exists*.
+4. Do NOT guess answers to unclear rules. Record the ambiguity with both sources cited.
+5. Every claim carries a pointer: `path` + section heading or line range (for markdown), `file!sheet!cell` (for Excel), function/route name (for code). Unpointed claims will be discarded.
+6. English prose; keep Arabic domain terms verbatim in quotes (e.g. «المطلوب», «نسبة الجمعة», «إجراءات تحت التحقق»).
+7. Report size target: 25–45 KB. Prefer tables. No preamble, no apologies, no restating these rules.
+8. Big files: index headings first (`grep -n "^#"`), then read the sections that matter; use `sed -n 'a,bp'` for ranges. Do not read the whole of `docs/phases/STATUS.md` (462 KB) or `docs/phases/DECISIONS.md` (450 KB) unless your lane tells you which sections.
+
+## Shared domain keys (use EXACTLY these in your report so lanes can be merged)
+
+| Key | Domain | Screen prefixes |
+|---|---|---|
+| D0 | Platform: IAM, roles/permissions/scopes, audit, rules engine (rule sets, templates, targeting, resolution trace, dry run, completeness), tags, site profiles | A-9 A-10 A-11 A-12 A-13 A-16 |
+| D1 | Org & commercial setup: clients, commercial contracts, sites, dated departments, work packages/POs, price lists, job titles/grades, lookups, holiday calendar | A-1 A-2 A-3 A-4 A-5 A-6 A-8 |
+| D2 | Employees & contracts: persons, employment contracts, ID mapping (badge/fingerprint IDs), duplicate merge, financial account, field onboarding, mobilization, end of service | E-1 … E-8 E-10 |
+| D3 | Rostering & «المطلوب»: shift types, cycles, patterns, yearly plan, assignments, flips, required hours, special months/periods, client declaration, variance, transition days | R-1 … R-11 |
+| D4 | Attendance capture & ingestion: BioTime/FILO imports, cleaning, pairing, monthly grid, daily/weekly sheets, manual from-to entry, punch inspector, review queues («إجراءات تحت التحقق»), adjustments/overrides, signed sheets, offline PWA capture & sync, devices, OT authorisation, travel-time matrix, roster mismatch, roster-vs-actual | T-1 … T-14 A-15 A-17 A-20 |
+| D5 | Hour classification engine (BR-1: basic / overtime / rest-day / holiday buckets, midnight & PH split, multipliers, qualifying day, contract-level and person-day layers) | (no screens; feeds T-7 and P-4) |
+| D6 | Payroll: pay models (monthly, shifts, daily wage variants, lump sum …), rest-day entitlement / «نسبة الجمعة», holiday allowance, leave, allowances, advances, social security, income tax, EOS, settlements, disbursement channels, versions/diff, close, free-date (shutdown) cycle, transfers | P-1 … P-13 A-7 E-10 |
+| D7 | Workflow & approvals: approval chains/stations, SLAs & escalation, delegation, external users, notifications, two-step close | A-14 A-18 A-19 N-1 |
+| D8 | Portals: client portal (daily/monthly), employee self-service | C-1 C-2 S-1 |
+| D9 | Billing & profitability: billing lines, dual pricing, invoices, non-labor, credit notes, quotations, coverage commitment, profitability, AMCO/checkout & calendar classification sources | B-1 … B-6 |
+| D10 | Reporting, audit explorer, exceptions ledger, report designer/runner | RP-1 … RP-4 |
+| D11 | Migration & opening balances, data-quality tooling, hire-date capture | E-9 |
+| DX | Cross-cutting: effective dating/temporal model, money & hours types, RTL/i18n/typography, performance budgets, security/threat model, backup/DR, offline sync, non-functional | (shell) |
+
+If something fits no key, use `D?` and say why.
+
+# Lane L1 — Requirements & PRD (the "what" and the "how" as documented)
+
+Output path (write ONLY here): `/private/tmp/claude-501/-Users-montaser-projects-corex-customers-tajwal/c0c4169a-bfca-4462-8a18-b342b08437b7/scratchpad/reports/L1-requirements-prd.md`
+
+## Sources to read (all in the repo root)
+1. `docs/requirements.md` — read fully (138 KB). It owns *what* the business needs. Note its §10 case bank (Groups A–L), §14 open questions, §15 contradictions, §16 traceability, §9.1 per-site parameter matrix.
+2. `docs/PRD.md` — index headings, then read §1, §2.3 (module map), §3.2 (aggregates — skim table names only), §3.3 (invariants INV-1…INV-22: list them all), §3.4, §3.5, §4 (rules engine), §5.0–§5.11 (functional design per module — read fully), §7 (non-functional), §8 (validation strategy incl. §8.2 corpus gate and §8.3 case bank), §9 (delivery plan/phases), §10 risks, §11 open items. Skip §6 (screen catalog — another lane covers screens) and §12.
+3. `docs/PRD copy.md` — do NOT read fully; run `diff "docs/PRD copy.md" docs/PRD.md | head -80` and report what differs (it is an older snapshot).
+4. `docs/left-questions.md` — read fully.
+5. `docs/مراجعة PRD v1.0 — 16 آب 2026.md` — read fully (the PRD review).
+6. `analysis/docs-analysis.md` — read fully (an earlier forensic pass over the customer docs; contains a contradictions section and the v1→v3 requirement evolution).
+
+## What to produce (sections, in this order)
+
+### 1. Domain → documentation map
+For each domain key D0…D11, DX: a table of the requirements.md sections (FR-* / BR-* ids and headings with line numbers), PRD.md sections (§ numbers with line numbers), and the case-bank groups (A–L) that belong to that domain.
+
+### 2. Business rules & calculations index
+For each domain: a table with columns `Rule id / name` · `One-line statement` · `Where stated (file § line)` · `Type` (calculation / validation / state-machine / permission / import rule) · `Parameters involved` (e.g. 248 denominator, ×1.25, ×1.5, >15-day SS threshold, ÷3 sick-leave …). Be exhaustive for D3, D4, D5, D6, D9 — these carry the money. List every invariant INV-1…INV-22 with the domain it guards.
+
+### 3. Workflows and state machines
+From requirements §6 and PRD §5.x: every entity with states (attendance record, review queue item, payroll run, invoice, approval, leave request, advance, cycle close …) — states, transitions, who triggers, which domain.
+
+### 4. Cross-domain dependencies
+A dependency table: which domain's output is which domain's input (e.g. D3 المطلوب → D5; D5 buckets → D6 and D9; D7 approval gates D6 close …), each with a pointer.
+
+### 5. Per-site parameter matrix
+Reproduce (compactly) requirements §9.1's observed per-site/contract/month parameter sets — this is what QA fixtures must vary.
+
+### 6. Contradictions, open questions, ambiguities
+Everything requirements §14/§15, PRD §11, left-questions.md, the PRD review and docs-analysis.md list as open, contradictory or unclear. One row each: `Id (as in source)` · `Question / contradiction` · `Sources that disagree (pointers)` · `Domain` · `Status as the source states it` (open / decided as PD-xx / superseded). Do NOT resolve them.
+
+### 7. High-risk areas as the documents themselves flag them
+PRD §10 risks, requirements §15, anything marked "not client-reviewed", "assumed", "inferred" (§13).

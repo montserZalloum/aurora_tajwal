@@ -155,18 +155,24 @@ export class PgDepartmentService implements DepartmentService {
 
   async list(query: DepartmentListQuery): Promise<DepartmentRow[]> {
     const asOf = headcountAsOf(query.asOf)
+    const asOfIdx = query.siteId ? 2 : 1
+    const params = query.siteId ? [query.siteId, asOf] : [asOf]
+    const siteWhere = query.siteId ? 'site_id = $1' : null
     if (query.includeClosed) {
       const { rows } = await appPool().query<DepartmentRow>(
-        `SELECT ${columnsWithHeadcount(2)} FROM department WHERE site_id = $1 ORDER BY code, opened_on`,
-        [query.siteId, asOf],
+        `SELECT ${columnsWithHeadcount(asOfIdx)} FROM department
+          ${siteWhere ? `WHERE ${siteWhere}` : ''}
+          ORDER BY code, opened_on`,
+        params,
       )
       return rows
     }
+    const dateWhere = `opened_on <= $${asOfIdx}::date AND (closed_on IS NULL OR $${asOfIdx}::date < closed_on)`
     const { rows } = await appPool().query<DepartmentRow>(
-      `SELECT ${columnsWithHeadcount(2)} FROM department
-        WHERE site_id = $1 AND opened_on <= $2::date AND (closed_on IS NULL OR $2::date < closed_on)
+      `SELECT ${columnsWithHeadcount(asOfIdx)} FROM department
+        WHERE ${siteWhere ? `${siteWhere} AND ` : ''}${dateWhere}
         ORDER BY code`,
-      [query.siteId, asOf],
+      params,
     )
     return rows
   }

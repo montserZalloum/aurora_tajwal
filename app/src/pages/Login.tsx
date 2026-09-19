@@ -2,7 +2,7 @@ import { useId } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { loginSchema, REALMS, type LoginInput } from '@tajwal/contracts'
-import { Loader2, Lock, LogIn as LogInIcon } from 'lucide-react'
+import { Loader2, Lock, LogIn as LogInIcon, ShieldCheck } from 'lucide-react'
 import { Card } from '../ui/Card'
 import { Button } from '../ui/Button'
 import { Field, Input, Select } from '../ui/Field'
@@ -23,6 +23,10 @@ import { useLogin, REALM_LABEL_AR } from '../api/auth'
  * `POST /auth/login` validates the body with (CONVENTIONS §6). The error
  * *text* shown here is still ours and stays Arabic; only the validation
  * *rules* (required, max length, which realms exist) come from the schema.
+ *
+ * The seeded-superadmin quick-login button below is dev-only: gated on
+ * `import.meta.env.DEV` so `vite build` tree-shakes both the button and the
+ * `VITE_DEV_SUPERADMIN_*` credentials it reads out of the production bundle.
  */
 export default function Login() {
   const headingId = useId()
@@ -30,6 +34,7 @@ export default function Login() {
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
@@ -41,6 +46,19 @@ export default function Login() {
   })
 
   const pending = login.isPending || isSubmitting
+
+  const superadminLogin = import.meta.env.VITE_DEV_SUPERADMIN_LOGIN as string | undefined
+  const superadminPassword = import.meta.env.VITE_DEV_SUPERADMIN_PASSWORD as string | undefined
+  const showSuperadminButton = import.meta.env.DEV && !!superadminLogin && !!superadminPassword
+
+  const loginAsSuperadmin = () => {
+    if (!superadminLogin || !superadminPassword) return
+    const values: LoginInput = { realm: 'staff', login: superadminLogin, password: superadminPassword }
+    setValue('realm', values.realm)
+    setValue('login', values.login)
+    setValue('password', values.password)
+    login.mutate(values)
+  }
 
   return (
     <div className="h-screen w-screen flex items-center justify-center bg-slate-100 p-4">
@@ -80,6 +98,26 @@ export default function Login() {
             {pending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LogInIcon className="w-3.5 h-3.5" />}
             دخول
           </Button>
+
+          {showSuperadminButton && (
+            <>
+              <div className="flex items-center gap-2 text-[10px] text-slate-400">
+                <div className="h-px flex-1 bg-slate-200" />
+                للتطوير فقط
+                <div className="h-px flex-1 bg-slate-200" />
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={pending}
+                onClick={loginAsSuperadmin}
+                className="justify-center"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                دخول كمشرف عام (تجريبي)
+              </Button>
+            </>
+          )}
         </form>
       </Card>
     </div>

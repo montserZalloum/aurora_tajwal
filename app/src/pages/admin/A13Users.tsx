@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import {
-  UserCog, Users, ShieldCheck, Eye, Plus, Ban, CheckCircle2, AlertTriangle, Lock, KeyRound,
+  UserCog, Users, ShieldCheck, Eye, Plus, Ban, CheckCircle2, AlertTriangle, Lock, KeyRound, Send,
 } from 'lucide-react'
 import { Page } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
@@ -11,11 +11,15 @@ import { Button } from '../../ui/Button'
 import { Field, Input, Select, Textarea } from '../../ui/Field'
 import { Tabs, Segmented, type TabDef } from '../../ui/Tabs'
 import { Modal } from '../../ui/Modal'
+import { InvitationLinkModal } from '../../ui/InvitationLinkModal'
+import { SearchSelect, type SearchSelectOption } from '../../ui/SearchSelect'
 import { fmtDate, fmtDateTime } from '../../lib/format'
 import {
-  useDeactivateUser, useFieldVisibility, useInviteUser, useRoles, useSetFieldVisibility,
-  useSetUserRoles, useSetUserScopes, useUsers,
+  useDeactivateUser, useFieldVisibility, useInviteUser, useResendInvitation, useRoles,
+  useSetFieldVisibility, useSetUserRoles, useSetUserScopes, useUsers,
+  type InvitationIssued,
 } from '../../api/users'
+import { useAllDepartments, useClients, useSites, useWorkPackages } from '../../api/org'
 import type {
   DataScopeGrant, FieldVisibility, FieldVisibilityRow, RoleGrant, RoleRow, ScopeKind, UserRoleRow,
   UserRow, UserStatus,
@@ -78,6 +82,19 @@ const SCOPE_KIND_LABEL: Record<ScopeKind, string> = {
   work_package: 'حزمة عمل',
 }
 
+/**
+ * `legal_entity`'s only row (0003's seed, `default_legal_entity_id()`): third meeting
+ * §2.4 deferred multi-company operation, and `kernel/org/index.ts` records that no
+ * screen offers a choice among legal entities yet — so this scope kind is not a picker,
+ * it is this one fixed id shown as a locked selection (`org.legal_entity_one_default`
+ * keeps it true at the database).
+ */
+const DEFAULT_LEGAL_ENTITY: SearchSelectOption = {
+  value: '00000000000000000000000000',
+  label: 'تجوال',
+  hint: 'TAJWAL — الكيان الافتراضي الوحيد',
+}
+
 const VISIBILITIES: FieldVisibility[] = ['visible', 'masked', 'hidden']
 
 const VISIBILITY_LABEL: Record<FieldVisibility, string> = {
@@ -128,6 +145,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return [...rows].sort((a, b) => a.login.localeCompare(b.login))
   }, [usersQuery.data])
   const roles: RoleRow[] = useMemo(() => rolesQuery.data?.rows ?? [], [rolesQuery.data])
+  // The grant editor's role picker: the code beside the name (PD-29 — the code is what an
+  // audit row names), the English name matched but not shown.
+  const roleOptions: SearchSelectOption[] = useMemo(
+    () => roles.map((r) => ({ value: r.id, label: r.name_ar, hint: `${r.code} · ${r.realm === 'external' ? 'خارجي' : 'داخلي'}`, keywords: r.name_en ?? undefined })),
+    [roles],
+  )
   const totalUsers = usersQuery.data?.total_row_count ?? users.length
 
   // ── the dated-grant editor ────────────────────────────────────────────────
@@ -137,6 +160,47 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [pendingRoleId, setPendingRoleId] = useState('')
   const [pendingScopeKind, setPendingScopeKind] = useState<ScopeKind>('site')
   const [pendingScopeRef, setPendingScopeRef] = useState('')
+
+  // The scope editor's «مرجع الصف» picker (§2.8): one options source per `scope_kind`,
+  // so a grant can never carry a code that does not resolve to a real row (PD-46's
+  // ancestor-chain matching in `kernel/iam/delegation.service.ts` reads `scope_ref`
+  // literally — a typo used to close the scope silently instead of failing loudly).
+  const clientsQuery = useClients()
+  const sitesQuery = useSites()
+  const allDepartmentsQuery = useAllDepartments()
+  const workPackagesQuery = useWorkPackages()
+  const scopeRefOptions: SearchSelectOption[] = useMemo(() => {
+    switch (pendingScopeKind) {
+      case 'legal_entity':
+        return [DEFAULT_LEGAL_ENTITY]
+      case 'client':
+        return (clientsQuery.data?.rows ?? []).map((c) => (
+          { value: c.id, label: c.name_ar, hint: c.code, keywords: c.name_en ?? undefined }
+        ))
+      case 'site':
+        return (sitesQuery.data?.rows ?? []).map((s) => (
+          { value: s.id, label: s.name_ar, hint: s.code, keywords: s.name_en ?? undefined }
+        ))
+      case 'department': {
+        const siteById = new Map((sitesQuery.data?.rows ?? []).map((s) => [s.id, s] as const))
+        return (allDepartmentsQuery.data?.rows ?? []).map((d) => {
+          const site = siteById.get(d.site_id)
+          return {
+            value: d.id, label: d.name_ar,
+            hint: site ? `${d.code} · ${site.name_ar}` : d.code,
+            keywords: d.name_en ?? undefined,
+          }
+        })
+      }
+      case 'work_package':
+        return (workPackagesQuery.data?.rows ?? []).map((w) => (
+          { value: w.id, label: w.name, hint: w.po_number ?? undefined }
+        ))
+      default:
+        return []
+    }
+  }, [pendingScopeKind, clientsQuery.data, sitesQuery.data, allDepartmentsQuery.data, workPackagesQuery.data])
+
   const [validFrom, setValidFrom] = useState('')
   const [validTo, setValidTo] = useState('')
   const [grantReason, setGrantReason] = useState('')
@@ -168,6 +232,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const setScopes = useSetUserScopes()
   const deactivate = useDeactivateUser()
   const invite = useInviteUser()
+  const resend = useResendInvitation()
+  const [invitationIssued, setInvitationIssued] = useState<InvitationIssued | null>(null)
   const setFieldVisibility = useSetFieldVisibility()
 
   const shownVisibility = (row: FieldVisibilityRow): FieldVisibility =>
@@ -268,7 +334,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         roles: inviteRoleId ? [inviteRoleId] : [],
         scopes: [],
       },
-      { onSuccess: () => setInviteOpen(false) },
+      {
+        onSuccess: (issued) => {
+          setInviteOpen(false)
+          setInvitationIssued(issued)
+        },
+      },
     )
   }
 
@@ -360,10 +431,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (u) => u.is_self ? (
         <span className="text-[10px] text-slate-400">لا يعدّل المستخدم صلاحياته بنفسه</span>
       ) : (
-        <span className="flex items-center justify-center gap-1">
+        <span className="flex items-center justify-center gap-1 flex-wrap">
           <Button className="text-[10px] px-2 py-1" icon={<KeyRound className="w-3 h-3" />} onClick={() => openGrants(u)}>
             الأدوار
           </Button>
+          {u.status === 'invited' && (
+            <Button
+              className="text-[10px] px-2 py-1" icon={<Send className="w-3 h-3" />}
+              disabled={resend.isPending}
+              onClick={() => resend.mutate(u.id, { onSuccess: (issued) => setInvitationIssued(issued) })}
+            >
+              توليد رابط دعوة جديد
+            </Button>
+          )}
           {u.status !== 'deactivated' && (
             <Button variant="danger" className="text-[10px] px-2 py-1" icon={<Ban className="w-3 h-3" />} onClick={() => openDeactivate(u)}>
               تعطيل
@@ -647,20 +727,40 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
         {grantMode === 'role' ? (
           <Field label="الدور المضاف" refId="§2.5">
-            <Select aria-label="الدور المضاف" value={pendingRoleId} onChange={(e) => setPendingRoleId(e.target.value)}>
-              <option value="">— بلا إضافة —</option>
-              {roles.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
-            </Select>
+            <SearchSelect
+              aria-label="الدور المضاف"
+              value={pendingRoleId}
+              onChange={setPendingRoleId}
+              options={roleOptions}
+              emptyLabel="— بلا إضافة —"
+              placeholder="ابحث باسم الدور أو رمزه…"
+            />
           </Field>
         ) : (
           <div className="grid grid-cols-2 gap-3">
             <Field label="نوع النطاق" refId="§2.8">
-              <Select aria-label="نوع النطاق" value={pendingScopeKind} onChange={(e) => setPendingScopeKind(e.target.value as ScopeKind)}>
+              <Select
+                aria-label="نوع النطاق" value={pendingScopeKind}
+                onChange={(e) => {
+                  const kind = e.target.value as ScopeKind
+                  setPendingScopeKind(kind)
+                  setPendingScopeRef(kind === 'legal_entity' ? DEFAULT_LEGAL_ENTITY.value : '')
+                }}
+              >
                 {SCOPE_KINDS.map((k) => <option key={k} value={k}>{SCOPE_KIND_LABEL[k]}</option>)}
               </Select>
             </Field>
-            <Field label="مرجع الصف" hint="معرّف الموقع أو العميل أو القسم الذي يُطبَّق عليه النطاق">
-              <Input aria-label="مرجع النطاق" value={pendingScopeRef} onChange={(e) => setPendingScopeRef(e.target.value)} placeholder="CEM" />
+            <Field label="مرجع الصف" hint="السجل الذي يُطبَّق عليه النطاق">
+              <SearchSelect
+                aria-label="مرجع النطاق"
+                value={pendingScopeRef}
+                onChange={setPendingScopeRef}
+                options={scopeRefOptions}
+                disabled={pendingScopeKind === 'legal_entity'}
+                clearable={pendingScopeKind !== 'legal_entity'}
+                emptyLabel="— اختر —"
+                placeholder="ابحث بالاسم أو الرمز…"
+              />
             </Field>
           </div>
         )}
@@ -750,6 +850,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           يبدو تضييقاً بريئاً وهو في الحقيقة حساب Tajwal تعامله ارتباطات النطاق لاحقاً كحساب عميل. دعوة ممثل العميل من A-18.
         </p>
       </Modal>
+
+      <InvitationLinkModal issued={invitationIssued} onClose={() => setInvitationIssued(null)} />
     </Page>
   )
 }
