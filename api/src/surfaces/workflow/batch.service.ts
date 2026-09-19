@@ -11,7 +11,7 @@ import {
 } from '@tajwal/contracts'
 import { appPool } from '../../platform/db/pool.js'
 import { withTransaction, type Tx } from '../../platform/db/tx.js'
-import { today } from '../../platform/time.js'
+import { assertStationAuthorization } from './approval.service.js'
 import { loadDepartmentSubjectContext, loadStationById, loadStationsForChain } from './chain.service.js'
 import type { ActorContext, BatchService } from './index.js'
 import { createNotificationRouter } from './notifications.factories.js'
@@ -23,30 +23,16 @@ import { nextHoldingStation } from './state-machine.js'
  * five actor-independent flags from `approval_subject_flag` (0607) PLUS the
  * actor-dependent sixth, `edited_since_last_view`, ANDed in here — never in the view.
  *
- * `assertStationRoleAndScope` below DUPLICATES `approval.service.ts`'s
- * `assertStationAuthorization` query rather than importing it: that function is not
- * exported (T06's region, `approval.service.ts`'s `assertStationAuthorization`/`act`/
- * `reject` bodies — this task's brief forbids editing it, even to add `export`), so the
- * only legal move is to reproduce the same check here. Same query, same rule (spec
- * §2.2: "the pool = users holding role_id with a data_scope covering the subject") —
- * for `batch()` the "subject" is the STATION's own department scope (resolved via
- * `loadDepartmentSubjectContext`), since a batch has no single subject row to derive
- * site/client from before the subject set is even known.
+ * The station authorisation is `approval.service.ts`'s `assertStationAuthorization` (PD-466:
+ * the actor's own right, else a live delegation whose delegator is recorded on every action
+ * of the batch); the batch's «subject» for the scope check is the station's department
+ * (`loadDepartmentSubjectContext`), since a batch has no single subject row.
  */
 
 type Queryable = Pick<pg.Pool | pg.PoolClient, 'query'>
 
 // ------------------------------------------------------------------ error builders
 
-function stationRoleMismatch(roleId: string, actorId: string): DomainError {
-  return new DomainError({
-    code: DOMAIN_ERROR_CODES.StationRoleMismatch,
-    status: 403,
-    messageAr: 'لا تملك دور المحطة أو نطاق البيانات اللازم لهذا الإجراء',
-    messageEn: `${actorId} does not hold role ${roleId} with a data scope covering this batch's scope`,
-    details: { role_id: roleId, actor_id: actorId },
-  })
-}
 
 function countMismatch(currentCount: number, flaggedCount: number, expectedCount: number): DomainError {
   return new DomainError({
@@ -160,38 +146,6 @@ async function flagsForImpl(
 
 // -------------------------------------------------------------------- authorisation
 
-/** See this file's header — the duplicated half of T06's `assertStationAuthorization`. */
-async function assertStationRoleAndScope(
-  runner: Queryable,
-  actor: ActorContext,
-  roleId: string,
-  scope: { departmentId: string; siteId: string; clientId: string; legalEntityId: string },
-): Promise<void> {
-  const effectiveActorId = actor.actingForUserId ?? actor.actorId
-  const day = today()
-  const { rows } = await runner.query<{ has_role: boolean; has_scope: boolean }>(
-    `SELECT
-       EXISTS (
-         SELECT 1 FROM user_role ur
-          WHERE ur.user_account_id = $1 AND ur.role_id = $2 AND ur.withdrawn_at IS NULL
-            AND ur.valid_from <= $3 AND (ur.valid_to IS NULL OR $3 < ur.valid_to)
-       ) AS has_role,
-       EXISTS (
-         SELECT 1 FROM data_scope ds
-          WHERE ds.user_account_id = $1 AND ds.withdrawn_at IS NULL
-            AND ds.valid_from <= $3 AND (ds.valid_to IS NULL OR $3 < ds.valid_to)
-            AND (
-              (ds.scope_kind = 'department' AND ds.scope_ref = $4)
-              OR (ds.scope_kind = 'site' AND ds.scope_ref = $5)
-              OR (ds.scope_kind = 'client' AND ds.scope_ref = $6)
-              OR (ds.scope_kind = 'legal_entity' AND ds.scope_ref = $7)
-            )
-       ) AS has_scope`,
-    [effectiveActorId, roleId, day, scope.departmentId, scope.siteId, scope.clientId, scope.legalEntityId],
-  )
-  const row = rows[0]
-  if (!row?.has_role || !row.has_scope) throw stationRoleMismatch(roleId, effectiveActorId)
-}
 
 // ------------------------------------------------------------------ workflow_setting
 
@@ -268,7 +222,8 @@ export function createPgBatchService(): BatchService {
       return flagsForImpl(tx ?? appPool(), recordIds, actorId, scope)
     },
 
-    async batch(stationId: string, input: BatchInput, actor: ActorContext): Promise<BatchResponse> {
+    async batch(stationId: string, input: BatchInput, actorIn: ActorContext): Promise<BatchResponse> {
+      let actor = actorIn
       const pool = appPool()
 
       // (1) the station, tenancy-scoped (a foreign entity's station does not exist to
@@ -281,12 +236,21 @@ export function createPgBatchService(): BatchService {
 
       const deptContext = await loadDepartmentSubjectContext(input.scope.department_id)
       if (!deptContext) throw new Error(`department ${input.scope.department_id} does not exist`)
-      await assertStationRoleAndScope(pool, actor, station.role_id, {
-        departmentId: input.scope.department_id,
-        siteId: deptContext.siteId,
-        clientId: deptContext.clientId,
-        legalEntityId: deptContext.legalEntityId,
-      })
+      // The same authorisation the single act uses (PD-466): the actor's own right, else
+      // a live delegation — whose delegator is then recorded on every action of the batch.
+      const resolution = await withTransaction((tx) =>
+        assertStationAuthorization(tx, actor, station.role_id, station.id, {
+          departmentId: input.scope.department_id,
+          siteId: deptContext.siteId,
+          clientId: deptContext.clientId,
+          legalEntityId: deptContext.legalEntityId,
+          entryDate: input.scope.date_from,
+        }),
+      )
+      actor =
+        resolution.actingForUserId !== null
+          ? { ...actor, actingForUserId: resolution.actingForUserId, delegationId: resolution.delegationId }
+          : actor
 
       // (2) subjects — the full set, server-side.
       const subjects = await loadSubjects(pool, stationId, actor.legalEntityId, input.scope)

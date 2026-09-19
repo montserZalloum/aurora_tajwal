@@ -192,9 +192,8 @@ type StationScope = {
   siteId: string
   clientId: string
   legalEntityId: string
-  /** The SUBJECT's own business date — `resolveActiveDelegations`'s "on" (spec
-   *  §2.8), never `today()`: a delegation is a span of working days a human
-   *  typed to cover the subject, not a window measured against the click. */
+  /** The subject's own business date (informational — PD-466: a delegation is live on
+   *  the day of the ACT, `today()`, never on the subject's entry_date). */
   entryDate: string
 }
 
@@ -270,7 +269,7 @@ function delegationCoversSubject(scopeRef: string, scope: StationScope): boolean
  * `StationRoleMismatch` (`resolveActiveDelegations` already filters by date —
  * an expired delegation is indistinguishable from no delegation at all).
  */
-async function assertStationAuthorization(
+export async function assertStationAuthorization(
   tx: Tx,
   actor: ActorContext,
   roleId: string,
