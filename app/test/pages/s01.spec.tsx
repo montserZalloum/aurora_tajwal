@@ -1,0 +1,628 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type {
+  AdvanceRow,
+  AssembledPayslipResponse,
+  LeaveBalanceRow,
+  LeaveRequestRow,
+  MyAdvancesResponse,
+  MyAttendanceResponse,
+  MyLeaveBalancesResponse,
+  PayslipLineWire,
+  PayslipTraceResponse,
+} from '@tajwal/contracts'
+import type { MeResponse as PortalMeResponse } from '@tajwal/contracts'
+import S01EmployeePortal from '../../src/pages/portal/S01EmployeePortal'
+import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+
+/**
+ * S-1 «بوابة الموظف» — RED against today's prototype (`S01EmployeePortal.tsx`).
+ *
+ * Task P6-T13s. Sources:
+ *   · spec.md §2.10: "role `employee_self_service`, scope `person_id = session.user.
+ *     person_id`, endpoints under `/api/portal/me/*` ... Read-only except leave/advance
+ *     requests ... The slip is phase 5's assembled `GET /persons/{id}/payslip?period=`
+ *     with both SS shares (`ss_employee`, `ss_employer_display`) ... a responsive
+ *     touch-class screen set of the same SPA."
+ *   · spec.md §5: "tabs identity/attendance/slip/advances/requests from `useMe*`; the
+ *     slip shows every line with «لماذا هذا الرقم؟» from phase 5's trace; leave and
+ *     advance request forms (RHF + the contracts' Zod schemas) with the pending state
+ *     after submit; collapses to one column at phone width."
+ *   · gate.md §2 Frontend row: S-1 asserts ≥44px targets and text-sm base (DS-54).
+ *   · gate.md §3 item 9: "S-1 on a phone-width viewport (375 px): one column, ≥44px
+ *     targets, the slip shows both SS shares and «لماذا هذا الرقم؟» opens the trace."
+ *   · DECISIONS.md PD-463: S-1's permission is `workflow.employee.view` (reads) /
+ *     `workflow.employee.request` (the two writes) — NOT `portals.*` (external realm).
+ *   · api/src/surfaces/portals/employee-portal.controller.ts:49-104 (landed) —
+ *     `@Controller('portal/me')`: `GET` (me), `GET attendance`, `GET payslip` →
+ *     `AssembledPayslipResponse` (CONFIRMS spec's "assembled slip" — not a per-line
+ *     `GET /payslips/{id}`), `GET advances`, `GET leave-balances`, `POST leave-requests`
+ *     → `LeaveRequestRow`, `POST advance-requests` → `AdvanceRow`.
+ *   · packages/contracts/src/workflow/portal.ts:81-164 — `meResponseSchema {person_id,
+ *     display_name, job_no, contracts[]}`; `myAttendanceResponseSchema`;
+ *     `submitLeaveRequestSchema` (`createLeaveRequestSchema` minus `person_id`);
+ *     `submitAdvanceRequestSchema` (`createAdvanceSchema` minus `person_id`).
+ *   · packages/contracts/src/payroll/payslip.ts:96-106 — `assembledPayslipResponseSchema
+ *     {person_id, period, slips, primary_payslip_id, person_level_lines, halves,
+ *     summed_net, status}`; the two SS shares are `payslip_line.line_type` values
+ *     (`ss_employee`, `ss_employer_display`, `enums.ts:36-38`) inside `person_level_lines`.
+ *   · app/test/pages/p04.spec.tsx (P-4, the reused idiom for the trace):
+ *     `GET /payslips/{id}/trace` → `PayslipTraceResponse`, the `button[title="لماذا هذا
+ *     الرقم؟"]` control (`p04.spec.tsx:517`).
+ *   · app/src/pages/attendance/T04EmployeeMonth.tsx:53-65 — the ONLY landed JS-driven
+ *     responsive idiom in this codebase (`window.matchMedia((max-width:…)).matches`) —
+ *     Tailwind's `md:`-prefixed classes are strings jsdom never evaluates, so a
+ *     `grid-cols-1`/`flex-col` assertion is what a phone-width case can pin.
+ *   · app/src/lib/format.ts:1-7 — `fmtHours(n) = fmtNum(n,1)`.
+ *
+ * Today's prototype reads `ADVANCES`/`EMPLOYEES`/`employeeByJobNo`/`buildGridRows`/
+ * `buildPayslip`/`LEAVE_TYPES` from `../../data` and a hardcoded `ME` — no `fetch`
+ * leaves the browser, and the leave/advance forms mutate local `useState`.
+ */
+
+function screenDef(id: string): ScreenDef {
+  const found = SCREENS.find((entry) => entry.id === id)
+  if (!found) throw new Error(`${id} is missing from the screen registry`)
+  return found
+}
+
+const S1 = screenDef('S-1')
+
+// ── the fixture ─────────────────────────────────────────────────────────────
+
+const PERSON_ID = '01PERSON000000000S01PER01'
+const JOB_NO = '90501'
+const DISPLAY_NAME = 'موظف اختبار الذاتية'
+const PERIOD = '2026-08'
+const CONTRACT_ID = '01CONTRACT00000000S01C001'
+
+const ME_RESPONSE: PortalMeResponse = {
+  person_id: PERSON_ID,
+  display_name: DISPLAY_NAME,
+  job_no: JOB_NO,
+  contracts: [
+    {
+      id: CONTRACT_ID,
+      site_id: '01SITE00000000000000S01ST',
+      department_id: '01DEPT000000000000000S01D',
+      attendance_type: 'شهري',
+      valid_from: '2024-01-01',
+      valid_to: null,
+    },
+  ],
+}
+
+const ATTENDANCE_RESPONSE: MyAttendanceResponse = {
+  rows: [
+    { attendance_record_id: '01AREC00000000000S01A001', entry_date: '2026-08-01', payable_seconds: 30600, status: 'approved' }, // 8.5h
+  ],
+  total_row_count: 1,
+}
+
+const SLIP_ID = '01PAYSLIP0000000S01SLIP01'
+const SS_EMPLOYEE_AMOUNT = '21.5000'
+const SS_EMPLOYER_AMOUNT = '40.8500'
+const BASIC_AMOUNT = '520.0000'
+
+function line(id: string, lineType: PayslipLineWire['line_type'], amount: string, sequence: number, over: Partial<PayslipLineWire> = {}): PayslipLineWire {
+  return {
+    id,
+    legal_entity_id: 'TAJWAL',
+    payslip_id: SLIP_ID,
+    line_type: lineType,
+    hour_class: null,
+    quantity_seconds: null,
+    quantity: null,
+    unit_rate: null,
+    exact_amount: `${amount}0000000000000000`,
+    amount,
+    rule_id: null,
+    rule_set_id: null,
+    rule_set_version: null,
+    trace_id: '01TRACE000000000S01LINE1',
+    is_override: false,
+    override_id: null,
+    override_reason_code_id: null,
+    override_actor_id: null,
+    settlement_category_id: null,
+    transfer_id: null,
+    attendance_record_id: null,
+    leave_type_id: null,
+    payable: true,
+    source_status: null,
+    sequence,
+    quantity_twin: { quantity: amount },
+    ...over,
+  }
+}
+
+const BASIC_LINE = line('01PAYLINE00000000S01BAS1', 'basic', BASIC_AMOUNT, 1)
+const SS_EMPLOYEE_LINE = line('01PAYLINE00000000S01SSE1', 'ss_employee', SS_EMPLOYEE_AMOUNT, 2)
+const SS_EMPLOYER_LINE = line('01PAYLINE00000000S01SSR1', 'ss_employer_display', SS_EMPLOYER_AMOUNT, 3, { payable: false })
+
+const ASSEMBLED_PAYSLIP: AssembledPayslipResponse = {
+  person_id: PERSON_ID,
+  period: PERIOD,
+  slips: [
+    {
+      id: SLIP_ID,
+      legal_entity_id: 'TAJWAL',
+      payroll_run_id: '01RUN00000000000000S01RUN',
+      person_id: PERSON_ID,
+      employment_contract_id: CONTRACT_ID,
+      is_person_primary: true,
+      gross: '541.5000',
+      deductions: '62.3500',
+      net: '479.1500',
+      trace_id: null,
+      status: 'computed',
+      halt_reason: null,
+      period_ref: PERIOD,
+    },
+  ],
+  primary_payslip_id: SLIP_ID,
+  person_level_lines: [SS_EMPLOYEE_LINE, SS_EMPLOYER_LINE],
+  halves: [],
+  summed_net: '479.1500',
+  status: 'computed',
+}
+
+const TRACE: PayslipTraceResponse = {
+  payslip_id: SLIP_ID,
+  lines: [
+    { line_id: BASIC_LINE.id, trace_id: BASIC_LINE.trace_id, steps: [{ kind: 'formula', label: 'الصيغة المطبَّقة', from: 'pay_model', value: BASIC_AMOUNT, unit: 'JOD' }] },
+    { line_id: SS_EMPLOYEE_LINE.id, trace_id: SS_EMPLOYEE_LINE.trace_id, steps: [{ kind: 'formula', label: 'الوعاء × 7.50%', from: 'ss_policy', value: SS_EMPLOYEE_AMOUNT, unit: 'JOD' }] },
+    { line_id: SS_EMPLOYER_LINE.id, trace_id: SS_EMPLOYER_LINE.trace_id, steps: [{ kind: 'formula', label: 'الوعاء × 14.25%', from: 'ss_policy', value: SS_EMPLOYER_AMOUNT, unit: 'JOD' }] },
+  ],
+}
+
+const ADVANCE_ROW: AdvanceRow = {
+  id: '01ADVANCE00000000S01ADV01',
+  legal_entity_id: 'TAJWAL',
+  person_id: PERSON_ID,
+  requested_amount: '150.0000',
+  approved_amount: '120.0000',
+  voucher_no: null,
+  pay_cycle_id: null,
+  channel: null,
+  disbursed_at: null,
+  status: 'approved',
+  recovery_status: 'none',
+  recovery_opened_at: null,
+  requested_at: '2026-07-01T09:00:00Z',
+  reviewed_by: null,
+  approved_by: 'U-ACCOUNTANT-1',
+  statement_ref: null,
+  request_window_id: null,
+  created_at: '2026-07-01T09:00:00Z',
+}
+const ADVANCES_RESPONSE: MyAdvancesResponse = { rows: [ADVANCE_ROW], total_row_count: 1 }
+
+const LEAVE_TYPE_ID = '01LEAVETYPE0000000S01LT01'
+const LEAVE_BALANCE_ROW: LeaveBalanceRow = {
+  id: '01LEAVEBAL00000000S01LB01',
+  legal_entity_id: 'TAJWAL',
+  person_id: PERSON_ID,
+  leave_type_id: LEAVE_TYPE_ID,
+  as_of: '2026-08-26',
+  opening_days: '14.00',
+  accrued: '7.00',
+  taken: '3.00',
+  adjusted: '0.00',
+  available: '18.00',
+  contract_year_anchor: '2024-01-01',
+  source: 'accrual',
+  reason_code_id: null,
+  created_at: '2026-08-01T00:00:00Z',
+}
+const LEAVE_BALANCES_RESPONSE: MyLeaveBalancesResponse = { rows: [LEAVE_BALANCE_ROW], total_row_count: 1 }
+
+const SUBMITTED_LEAVE_REQUEST: LeaveRequestRow = {
+  id: '01LEAVEREQ0000000S01LR001',
+  legal_entity_id: 'TAJWAL',
+  person_id: PERSON_ID,
+  employment_contract_id: CONTRACT_ID,
+  leave_type_id: LEAVE_TYPE_ID,
+  from_date: '2026-09-05',
+  to_date: '2026-09-06',
+  days: '2.00',
+  status: 'requested',
+  document_key: null,
+  approved_by: null,
+  capped_at_balance: false,
+  tier_applied: [],
+  requested_at: '2026-08-26T10:00:00Z',
+  decided_at: null,
+  counts_toward_rest_week: null,
+}
+
+const SUBMITTED_ADVANCE_REQUEST: AdvanceRow = {
+  ...ADVANCE_ROW,
+  id: '01ADVANCE00000000S01ADV02',
+  requested_amount: '75.0000',
+  approved_amount: null,
+  status: 'requested',
+  approved_by: null,
+}
+
+// ── the fetch stub (house idiom) ──────────────────────────────────────────────
+
+type Reply = { status?: number; body: unknown }
+type Route = { method: string; path: RegExp; reply: Reply }
+
+let routes: Route[] = []
+let calls: Array<{ method: string; url: string; init: RequestInit }> = []
+
+function serve(method: string, path: RegExp, reply: Reply) {
+  routes.unshift({ method, path, reply })
+}
+function bodyOf(call: { init: RequestInit } | undefined): unknown {
+  return call?.init.body ? JSON.parse(String(call.init.body)) : undefined
+}
+function callsTo(method: string, pattern: RegExp) {
+  return calls.filter((call) => call.method === method && pattern.test(call.url))
+}
+
+let fetchMock: ReturnType<typeof vi.fn>
+
+beforeEach(() => {
+  routes = []
+  calls = []
+  fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
+    const url = String(input)
+    const method = (init.method ?? 'GET').toUpperCase()
+    calls.push({ method, url, init })
+    for (const route of routes) {
+      if (route.method !== method || !route.path.test(url)) continue
+      return Promise.resolve(
+        new Response(JSON.stringify(route.reply.body), {
+          status: route.reply.status ?? 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      )
+    }
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          code: 'NoRouteInSpec',
+          message_ar: 'لا يوجد ردّ معرّف لهذا الطلب في هذا الاختبار',
+          message_en: `s01.spec.tsx has no route for ${method} ${url}`,
+        }),
+        { status: 501, headers: { 'content-type': 'application/json' } },
+      ),
+    )
+  })
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+function serveS1() {
+  serve('GET', /^\/api\/portal\/me(\?.*)?$/, { body: ME_RESPONSE })
+  serve('GET', /^\/api\/portal\/me\/attendance(\?.*)?$/, { body: ATTENDANCE_RESPONSE })
+  serve('GET', /^\/api\/portal\/me\/payslip(\?.*)?$/, { body: ASSEMBLED_PAYSLIP })
+  serve('GET', new RegExp(`^/api/payslips/${SLIP_ID}/trace$`), { body: TRACE })
+  serve('GET', /^\/api\/portal\/me\/advances(\?.*)?$/, { body: ADVANCES_RESPONSE })
+  serve('GET', /^\/api\/portal\/me\/leave-balances(\?.*)?$/, { body: LEAVE_BALANCES_RESPONSE })
+  serve('POST', /^\/api\/portal\/me\/leave-requests$/, { status: 201, body: SUBMITTED_LEAVE_REQUEST })
+  serve('POST', /^\/api\/portal\/me\/advance-requests$/, { status: 201, body: SUBMITTED_ADVANCE_REQUEST })
+}
+
+function mount() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
+  })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[S1.path]}>
+        <S01EmployeePortal screen={S1} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+async function awaitMeRead() {
+  try {
+    await waitFor(() => expect(callsTo('GET', /\/portal\/me(\?|$)/).length).toBeGreaterThan(0), { timeout: 1200 })
+  } catch {
+    // the case's own assertion is the red
+  }
+}
+
+/** Switch tab by its Segmented label — best effort, the tab labels are the prototype's
+ *  own and are very likely preserved across wiring (only the data source changes). */
+function goToTab(label: string) {
+  const tab = screen.queryAllByText(label).find((el) => el.closest('button'))
+  if (tab) fireEvent.click(tab.closest('button') ?? tab)
+}
+
+// ── identity tab (spec §5) ────────────────────────────────────────────────────
+
+describe('S-1 identity tab reads GET /api/portal/me, not the prototype\'s ME constant', () => {
+  it('renders the served display_name and job_no', async () => {
+    serveS1()
+    mount()
+    await awaitMeRead()
+
+    await waitFor(() =>
+      expect(
+        callsTo('GET', /\/portal\/me(\?|$)/).length,
+        'no GET /api/portal/me — the identity tab still reads the local ME constant',
+      ).toBeGreaterThan(0),
+    )
+    await waitFor(() =>
+      expect(screen.queryAllByText(DISPLAY_NAME).length, 'the served display_name is not shown').toBeGreaterThan(0),
+    )
+    expect(screen.queryAllByText(JOB_NO).length, 'the served job_no is not shown').toBeGreaterThan(0)
+  })
+})
+
+// ── attendance tab (spec §5) ───────────────────────────────────────────────────
+
+describe('S-1 attendance tab reads GET /api/portal/me/attendance?period=', () => {
+  it('renders the served payable_seconds as hours, not buildGridRows()', async () => {
+    serveS1()
+    mount()
+    goToTab('دوامي')
+    await awaitMeRead()
+
+    await waitFor(
+      () =>
+        expect(
+          callsTo('GET', /\/portal\/me\/attendance/).length,
+          'no GET /api/portal/me/attendance?period= — the tab still reads buildGridRows() from ../../data',
+        ).toBeGreaterThan(0),
+      { timeout: 1500 },
+    )
+    // fmtHours(30600/3600) = fmtHours(8.5) = "8.5"
+    await waitFor(() =>
+      expect(screen.queryAllByText('8.5').length, 'the served day\'s payable_seconds (30600s) is not rendered as "8.5"').toBeGreaterThan(0),
+    )
+  })
+})
+
+// ── slip tab: both SS shares + trace (spec §2.10, §5; gate.md §3 item 9) ─────
+
+describe('S-1 slip tab reads the assembled GET /api/portal/me/payslip?period=', () => {
+  it('renders ss_employee AND ss_employer_display, and «لماذا هذا الرقم؟» opens the trace', async () => {
+    serveS1()
+    mount()
+    goToTab('قسيمتي')
+    await awaitMeRead()
+
+    await waitFor(
+      () =>
+        expect(
+          callsTo('GET', /\/portal\/me\/payslip/).length,
+          'no GET /api/portal/me/payslip?period= — the slip tab still reads buildPayslip() from ../../data',
+        ).toBeGreaterThan(0),
+      { timeout: 1500 },
+    )
+    await waitFor(() =>
+      expect(
+        screen.queryAllByText(SS_EMPLOYEE_AMOUNT).length,
+        'the served ss_employee line amount is not shown',
+      ).toBeGreaterThan(0),
+    )
+    expect(
+      screen.queryAllByText(SS_EMPLOYER_AMOUNT).length,
+      'the served ss_employer_display line amount (the employer\'s own share) is not shown',
+    ).toBeGreaterThan(0)
+
+    try {
+      const why = document.querySelector<HTMLElement>('button[title="لماذا هذا الرقم؟"]')
+      if (why) fireEvent.click(why)
+    } catch {
+      // the assertion below is the red
+    }
+
+    await waitFor(
+      () =>
+        expect(
+          callsTo('GET', new RegExp(`/payslips/${SLIP_ID}/trace`)).length,
+          'no GET /api/payslips/{id}/trace — «لماذا هذا الرقم؟» opens no trace',
+        ).toBeGreaterThan(0),
+      { timeout: 1500 },
+    )
+  })
+})
+
+// ── advances tab (spec §2.10) ─────────────────────────────────────────────────
+
+describe('S-1 advances tab reads GET /api/portal/me/advances', () => {
+  it('renders the served advance, not the local ADVANCES/MY_ADVANCE fixture', async () => {
+    serveS1()
+    mount()
+    goToTab('رصيد سلفتي')
+    await awaitMeRead()
+
+    await waitFor(
+      () =>
+        expect(
+          callsTo('GET', /\/portal\/me\/advances/).length,
+          'no GET /api/portal/me/advances — the tab still reads ADVANCES/MY_ADVANCE from ../../data',
+        ).toBeGreaterThan(0),
+      { timeout: 1500 },
+    )
+    await waitFor(() =>
+      expect(
+        screen.queryAllByText(/120\.000/).length,
+        'the served advance.approved_amount (120.0000) is not shown',
+      ).toBeGreaterThan(0),
+    )
+  })
+})
+
+// ── leave balances + request form (spec §2.10, §5) ───────────────────────────
+
+describe('S-1 leave tab reads GET /api/portal/me/leave-balances, not the local LEAVE_BALANCES map', () => {
+  it('renders the served available balance', async () => {
+    serveS1()
+    mount()
+    goToTab('طلب إجازة')
+    await awaitMeRead()
+
+    await waitFor(
+      () =>
+        expect(
+          callsTo('GET', /\/portal\/me\/leave-balances/).length,
+          'no GET /api/portal/me/leave-balances — the tab still computes LEAVE_BALANCES locally',
+        ).toBeGreaterThan(0),
+      { timeout: 1500 },
+    )
+    await waitFor(() =>
+      expect(screen.queryAllByText(/18\.0/).length, 'the served available balance (18.00) is not shown').toBeGreaterThan(0),
+    )
+  })
+
+  it('posts POST /api/portal/me/leave-requests through submitLeaveRequestSchema and shows the pending state after 201', async () => {
+    serveS1()
+    mount()
+    goToTab('طلب إجازة')
+    await awaitMeRead()
+
+    try {
+      const submit = screen.queryAllByRole('button').find((el) => /إرسال الطلب/.test(el.textContent ?? ''))
+      if (submit) fireEvent.click(submit)
+    } catch {
+      // the assertion below is the red
+    }
+
+    await waitFor(
+      () =>
+        expect(
+          callsTo('POST', /\/portal\/me\/leave-requests$/).length,
+          'no POST /api/portal/me/leave-requests — the form still appends to local useState (SEEDED_REQUESTS)',
+        ).toBeGreaterThan(0),
+      { timeout: 1500 },
+    )
+    const body = bodyOf(callsTo('POST', /\/portal\/me\/leave-requests$/)[0]) as Record<string, unknown>
+    expect(body, 'the posted body has no person_id-free leave-request shape (leave_type_id)').toHaveProperty('leave_type_id')
+    expect(body).toHaveProperty('from_date')
+    expect(body).toHaveProperty('to_date')
+    expect(body, 'the posted body must never carry person_id — the server sets it from the session (portal.ts:139-141)').not.toHaveProperty(
+      'person_id',
+    )
+
+    await waitFor(() =>
+      expect(
+        screen.queryAllByText(/قيد المراجعة|بانتظار الموافقة/).length,
+        'no pending-state indicator for the submitted request after the 201 (LeaveRequestRow.status = "requested")',
+      ).toBeGreaterThan(0),
+    )
+  })
+})
+
+// ── advance request form — the control does not exist yet (spec §2.10) ───────
+
+describe('S-1 advance request form posts POST /api/portal/me/advance-requests', () => {
+  it('has a request control (today\'s AdvanceTab has none) and shows the pending state after 201', async () => {
+    serveS1()
+    mount()
+    goToTab('رصيد سلفتي')
+    await awaitMeRead()
+
+    let requestButton: HTMLElement | undefined
+    try {
+      requestButton = screen.queryAllByRole('button').find((el) => /طلب سلفة|تقديم طلب سلفة|سلفة جديدة/.test(el.textContent ?? ''))
+    } catch {
+      // handled by the assertion below
+    }
+    expect(
+      requestButton,
+      'no advance-request control on the advance tab — today\'s AdvanceTab only displays the balance, spec §2.10 requires a request form',
+    ).toBeTruthy()
+    if (requestButton) fireEvent.click(requestButton)
+
+    try {
+      const amountInput = document.querySelector<HTMLInputElement>('input[type="number"], input.fld-num, input[inputmode="decimal"]')
+      if (amountInput) fireEvent.change(amountInput, { target: { value: '75' } })
+      const submit = screen.queryAllByRole('button').find((el) => /إرسال|تأكيد/.test(el.textContent ?? '') && el !== requestButton)
+      if (submit) fireEvent.click(submit)
+    } catch {
+      // the assertion below is the red
+    }
+
+    await waitFor(
+      () =>
+        expect(
+          callsTo('POST', /\/portal\/me\/advance-requests$/).length,
+          'no POST /api/portal/me/advance-requests',
+        ).toBeGreaterThan(0),
+      { timeout: 1500 },
+    )
+    const body = bodyOf(callsTo('POST', /\/portal\/me\/advance-requests$/)[0]) as Record<string, unknown>
+    expect(body, 'requested_amount missing from the advance-request body').toHaveProperty('requested_amount')
+    expect(body, 'the posted body must never carry person_id').not.toHaveProperty('person_id')
+  })
+})
+
+// ── responsive: one column at phone width (spec §5; gate.md §3 item 9) ───────
+
+describe('S-1 collapses to one column at 375px (spec §5)', () => {
+  /**
+   * Two candidate mechanisms (brief: "window.innerWidth stubbed / matchMedia"):
+   * a Tailwind MOBILE-FIRST class (`grid-cols-1 md:grid-cols-3` — the bare, unprefixed
+   * class is the phone-width default, no JS needed) or a JS-driven breakpoint watcher,
+   * the ONLY landed precedent for which is `T04EmployeeMonth.tsx:53-65`'s
+   * `window.matchMedia((max-width:…)).matches`. Both are stubbed/probed so either
+   * answers correctly; `main`'s own structural `flex flex-col` (`Page.tsx:55`, present
+   * regardless of viewport) is explicitly excluded so it can never produce a false pass.
+   */
+  function stubNarrowViewport() {
+    Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 375 })
+    ;(window as unknown as { matchMedia: (q: string) => MediaQueryList }).matchMedia = ((query: string) => ({
+      matches: true,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as (q: string) => MediaQueryList
+    window.dispatchEvent(new Event('resize'))
+  }
+
+  it('renders a bare grid-cols-1 (mobile-first) somewhere in the tab content, not only the desktop grid-cols-2/3', async () => {
+    stubNarrowViewport()
+    serveS1()
+    mount()
+    await awaitMeRead()
+
+    const main = document.querySelector('main')
+    await waitFor(() => {
+      const candidates = document.querySelectorAll('[class*="grid-cols-1"]')
+      const oneColumn = Array.from(candidates).some((el) => {
+        if (el === main) return false
+        const cls = el.getAttribute('class') ?? ''
+        return /(?:^|\s)grid-cols-1(?:\s|$)/.test(cls)
+      })
+      expect(
+        oneColumn,
+        'no tab-content element declares a bare grid-cols-1 at 375px — the identity/attendance grids still render the fixed grid-cols-2 md:grid-cols-3 desktop classes unconditionally',
+      ).toBe(true)
+    })
+  })
+})
+
+// ── DS-54's other half: text-sm density (the buttons already carry `touch`) ──
+
+describe('S-1 renders at touch density (DS-54)', () => {
+  it('gives the main content a text-sm base', async () => {
+    serveS1()
+    mount()
+    await awaitMeRead()
+
+    expect(
+      document.querySelector('main')?.getAttribute('class') ?? '',
+      'the touch screen main content is not text-sm density (DS-54) — `Page` needs `contentClass="text-sm"`',
+    ).toMatch(/text-sm/)
+  })
+})
