@@ -9,11 +9,11 @@ import { Badge, RefTag, type Tone } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
 import { Field, Input, Select, Textarea } from '../../ui/Field'
-import { Tabs, Segmented, type TabDef } from '../../ui/Tabs'
+import { Tabs, type TabDef } from '../../ui/Tabs'
 import { Modal } from '../../ui/Modal'
 import { InvitationLinkModal } from '../../ui/InvitationLinkModal'
-import { SearchSelect, type SearchSelectOption } from '../../ui/SearchSelect'
-import { fmtDate, fmtDateTime } from '../../lib/format'
+import type { SearchSelectOption } from '../../ui/SearchSelect'
+import { fmtDateTime } from '../../lib/format'
 import { todayIso } from '../../lib/iso-date'
 import { reasonGiven } from '../../lib/reason-text'
 import {
@@ -21,12 +21,12 @@ import {
   useSetFieldVisibility, useSetUserRoles, useSetUserScopes, useUsers,
   type InvitationIssued,
 } from '../../api/users'
-import { useAllDepartments, useClients, useSites, useWorkPackages } from '../../api/org'
 import type {
-  DataScopeGrant, FieldVisibility, FieldVisibilityRow, RoleGrant, RoleRow, ScopeKind, UserRoleRow,
-  UserRow, UserStatus,
+  FieldVisibility, FieldVisibilityRow, RoleRow, UserRow, UserStatus,
 } from '@tajwal/contracts'
 import type { ScreenDef } from '../../nav/screens'
+import { GrantsEditor } from './A13/GrantsEditor'
+import { SCOPE_KIND_LABEL, isEnded } from './A13/grants'
 
 /**
  * A-13 «المستخدمون والأدوار والصلاحيات», wired to `kernel/iam`'s user administration
@@ -57,6 +57,8 @@ import type { ScreenDef } from '../../nav/screens'
  *   exists. A checkbox says the same thing about both. Enforcement is server-side
  *   projection; this screen reflects it and never implements it, which is why the
  *   preview below holds no person at all.
+ *
+ * The dated-grant editor lives in ./A13/GrantsEditor.tsx, its pure logic in ./A13/grants.ts.
  */
 
 const STATUS_LABEL: Record<UserStatus, string> = {
@@ -71,30 +73,6 @@ const STATUS_TONE: Record<UserStatus, Tone> = {
   active: 'emerald',
   suspended: 'amber',
   deactivated: 'slate',
-}
-
-/** `data_scope.scope_kind` — the CHECK in 0005_iam.sql, in the order it lists them. */
-const SCOPE_KINDS: ScopeKind[] = ['legal_entity', 'client', 'site', 'department', 'work_package']
-
-const SCOPE_KIND_LABEL: Record<ScopeKind, string> = {
-  legal_entity: 'كيان قانوني',
-  client: 'عميل',
-  site: 'موقع',
-  department: 'قسم',
-  work_package: 'حزمة عمل',
-}
-
-/**
- * `legal_entity`'s only row (0003's seed, `default_legal_entity_id()`): third meeting
- * §2.4 deferred multi-company operation, and `kernel/org/index.ts` records that no
- * screen offers a choice among legal entities yet — so this scope kind is not a picker,
- * it is this one fixed id shown as a locked selection (`org.legal_entity_one_default`
- * keeps it true at the database).
- */
-const DEFAULT_LEGAL_ENTITY: SearchSelectOption = {
-  value: '00000000000000000000000000',
-  label: 'تجوال',
-  hint: 'TAJWAL — الكيان الافتراضي الوحيد',
 }
 
 const VISIBILITIES: FieldVisibility[] = ['visible', 'masked', 'hidden']
@@ -120,7 +98,6 @@ const TABS: TabDef[] = [
 const fieldKey = (row: { entity: string; field: string }) => `${row.entity}.${row.field}`
 
 type Tab = 'users' | 'matrix' | 'fields'
-type GrantMode = 'role' | 'scope'
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [tab, setTab] = useState<Tab>('users')
@@ -145,57 +122,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   )
   const totalUsers = usersQuery.data?.total_row_count ?? users.length
 
-  // ── the dated-grant editor ────────────────────────────────────────────────
+  // ── the dated-grant editor (./A13/GrantsEditor.tsx) ───────────────────────
   const [grantsTargetId, setGrantsTargetId] = useState<string | null>(null)
   const grantsTarget = users.find((u) => u.id === grantsTargetId) ?? null
-  const [grantMode, setGrantMode] = useState<GrantMode>('role')
-  const [pendingRoleId, setPendingRoleId] = useState('')
-  const [pendingScopeKind, setPendingScopeKind] = useState<ScopeKind>('site')
-  const [pendingScopeRef, setPendingScopeRef] = useState('')
-
-  // The scope editor's «مرجع الصف» picker (§2.8): one options source per `scope_kind`,
-  // so a grant can never carry a code that does not resolve to a real row (PD-46's
-  // ancestor-chain matching in `kernel/iam/delegation.service.ts` reads `scope_ref`
-  // literally — a typo used to close the scope silently instead of failing loudly).
-  const clientsQuery = useClients()
-  const sitesQuery = useSites()
-  const allDepartmentsQuery = useAllDepartments()
-  const workPackagesQuery = useWorkPackages()
-  const scopeRefOptions: SearchSelectOption[] = useMemo(() => {
-    switch (pendingScopeKind) {
-      case 'legal_entity':
-        return [DEFAULT_LEGAL_ENTITY]
-      case 'client':
-        return (clientsQuery.data?.rows ?? []).map((c) => (
-          { value: c.id, label: c.name_ar, hint: c.code, keywords: c.name_en ?? undefined }
-        ))
-      case 'site':
-        return (sitesQuery.data?.rows ?? []).map((s) => (
-          { value: s.id, label: s.name_ar, hint: s.code, keywords: s.name_en ?? undefined }
-        ))
-      case 'department': {
-        const siteById = new Map((sitesQuery.data?.rows ?? []).map((s) => [s.id, s] as const))
-        return (allDepartmentsQuery.data?.rows ?? []).map((d) => {
-          const site = siteById.get(d.site_id)
-          return {
-            value: d.id, label: d.name_ar,
-            hint: site ? `${d.code} · ${site.name_ar}` : d.code,
-            keywords: d.name_en ?? undefined,
-          }
-        })
-      }
-      case 'work_package':
-        return (workPackagesQuery.data?.rows ?? []).map((w) => (
-          { value: w.id, label: w.name, hint: w.po_number ?? undefined }
-        ))
-      default:
-        return []
-    }
-  }, [pendingScopeKind, clientsQuery.data, sitesQuery.data, allDepartmentsQuery.data, workPackagesQuery.data])
-
-  const [validFrom, setValidFrom] = useState('')
-  const [validTo, setValidTo] = useState('')
-  const [grantReason, setGrantReason] = useState('')
 
   // ── deactivation ──────────────────────────────────────────────────────────
   const [deactivateTargetId, setDeactivateTargetId] = useState<string | null>(null)
@@ -231,60 +160,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const shownVisibility = (row: FieldVisibilityRow): FieldVisibility =>
     edits[fieldKey(row)] ?? row.visibility
 
+  const [grantsOpenCount, setGrantsOpenCount] = useState(0)
   function openGrants(user: UserRow) {
+    // Every open bumps the count that keys GrantsEditor below — the fresh mount is
+    // the reset of every form field, even when the same user is opened twice without
+    // a close in between (keyboard re-trigger); the MUTATIONS are page-owned (their
+    // refusal Callout must linger after close), so their reset stays explicit here.
     setGrantsTargetId(user.id)
-    setGrantMode('role')
-    setPendingRoleId('')
-    setPendingScopeKind('site')
-    setPendingScopeRef('')
-    setValidFrom('')
-    setValidTo('')
-    setGrantReason('')
+    setGrantsOpenCount((n) => n + 1)
     setRoles.reset()
     setScopes.reset()
-  }
-
-  function submitGrants() {
-    if (!grantsTarget || !reasonGiven(grantReason)) return
-    if (grantMode === 'role') {
-      // The COMPLETE dated grant set, newest first: the grants the account already holds
-      // travel with the new one, closed periods included. A delta API produces an audit
-      // trail that has to be replayed to be read, and dropping a period that ended
-      // deletes the answer to "who could approve this in May".
-      const grants: RoleGrant[] = []
-      if (pendingRoleId && validFrom) {
-        grants.push({ role_id: pendingRoleId, valid_from: validFrom, valid_to: validTo || null })
-      }
-      for (const held of grantsTarget.roles) {
-        grants.push({ role_id: held.role_id, valid_from: held.valid_from, valid_to: held.valid_to })
-      }
-      setRoles.mutate(
-        { userId: grantsTarget.id, grants, reason: grantReason.trim() },
-        { onSuccess: () => setGrantsTargetId(null) },
-      )
-      return
-    }
-    const scopes: DataScopeGrant[] = []
-    if (pendingScopeRef.trim() && validFrom) {
-      scopes.push({
-        scope_kind: pendingScopeKind,
-        scope_ref: pendingScopeRef.trim(),
-        valid_from: validFrom,
-        valid_to: validTo || null,
-      })
-    }
-    for (const held of grantsTarget.scopes) {
-      scopes.push({
-        scope_kind: held.scope_kind,
-        scope_ref: held.scope_ref,
-        valid_from: held.valid_from,
-        valid_to: held.valid_to,
-      })
-    }
-    setScopes.mutate(
-      { userId: grantsTarget.id, scopes, reason: grantReason.trim() },
-      { onSuccess: () => setGrantsTargetId(null) },
-    )
   }
 
   function openDeactivate(user: UserRow) {
@@ -360,8 +245,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const suspendedCount = users.filter((u) => u.status === 'suspended').length
   const externalCount = users.filter((u) => u.realm === 'external').length
 
-  const ended = (validityTo: string | null) => validityTo !== null && validityTo <= today
-
   const userCols: Col<UserRow>[] = [
     {
       key: 'name', header: 'المستخدم', sticky: true,
@@ -380,7 +263,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {u.roles.map((grant) => (
             <Badge
               key={`${grant.role_id}-${grant.valid_from}`}
-              tone={ended(grant.valid_to) ? 'slate' : 'blue'}
+              tone={isEnded(grant.valid_to, today) ? 'slate' : 'blue'}
             >
               {grant.name_ar}
             </Badge>
@@ -485,24 +368,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     },
   ]
 
-  /** PD-46: a grant is a period, and a withdrawn one is a period that CLOSED. Both dates
-   *  are their own `<Code>` so each is readable — and monospace/LTR (DS-11 / DS-51). */
-  const grantCols: Col<UserRoleRow>[] = [
-    { key: 'role', header: 'الدور', sticky: true, render: (g) => <Badge tone={ended(g.valid_to) ? 'slate' : 'blue'}>{g.name_ar}</Badge> },
-    { key: 'code', header: 'الرمز', render: (g) => <Code className="text-[10px]">{g.code}</Code> },
-    { key: 'from', header: 'من تاريخ', render: (g) => <Code>{fmtDate(g.valid_from)}</Code> },
-    { key: 'to', header: 'حتى تاريخ', render: (g) => g.valid_to ? <Code>{fmtDate(g.valid_to)}</Code> : <Badge tone="emerald">مفتوح</Badge> },
-    { key: 'state', header: 'الحالة', align: 'center', render: (g) => ended(g.valid_to) ? <Badge tone="slate">فترة منتهية</Badge> : <Badge tone="emerald" dot>سارٍ</Badge> },
-  ]
-
-  const scopeCols: Col<DataScopeGrant>[] = [
-    { key: 'kind', header: 'النوع', sticky: true, render: (s) => <Badge tone="purple">{SCOPE_KIND_LABEL[s.scope_kind]}</Badge> },
-    { key: 'ref', header: 'المرجع', render: (s) => <Code className="font-bold">{s.scope_ref}</Code> },
-    { key: 'from', header: 'من تاريخ', render: (s) => <Code>{fmtDate(s.valid_from)}</Code> },
-    { key: 'to', header: 'حتى تاريخ', render: (s) => s.valid_to ? <Code>{fmtDate(s.valid_to)}</Code> : <Badge tone="emerald">مفتوح</Badge> },
-  ]
-
-  const grantsSaving = setRoles.isPending || setScopes.isPending
   const grantsError = setRoles.error ?? setScopes.error
 
   return (
@@ -681,102 +546,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </div>
 
       {/* ── the dated-grant editor (PD-46, INV-10, §2.8) ───────────────────── */}
-      <Modal
-        open={!!grantsTarget} onClose={() => setGrantsTargetId(null)}
-        title={`الأدوار ونطاقات البيانات — ${grantsTarget?.display_name ?? ''}`}
-        icon={<KeyRound className="w-4 h-4" />} width="max-w-3xl" refId="§2.5 · §2.8"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setGrantsTargetId(null)}>إلغاء</Button>
-            <Button variant="primary" disabled={!reasonGiven(grantReason) || grantsSaving} onClick={submitGrants}>حفظ</Button>
-          </>
-        }
-      >
-        <Card title="الأدوار الممنوحة" icon={<ShieldCheck className="w-3.5 h-3.5" />} bodyClass="p-0">
-          <DataTable
-            cols={grantCols}
-            rows={grantsTarget?.roles ?? []}
-            rowKey={(g) => `${g.role_id}-${g.valid_from}`}
-            rowTone={(g) => ended(g.valid_to) ? 'muted' : undefined}
-            empty="لا أدوار ممنوحة"
-          />
-        </Card>
-
-        <Card title="نطاقات البيانات" icon={<ShieldCheck className="w-3.5 h-3.5" />} bodyClass="p-0">
-          <DataTable
-            cols={scopeCols}
-            rows={grantsTarget?.scopes ?? []}
-            rowKey={(s) => `${s.scope_kind}-${s.scope_ref}-${s.valid_from}`}
-            empty="لا نطاقات مسندة"
-          />
-        </Card>
-
-        <Segmented
-          value={grantMode}
-          onChange={(v) => setGrantMode(v)}
-          options={[{ value: 'role', label: 'الأدوار' }, { value: 'scope', label: 'نطاقات البيانات' }]}
-        />
-
-        {grantMode === 'role' ? (
-          <Field label="الدور المضاف" refId="§2.5">
-            <SearchSelect
-              aria-label="الدور المضاف"
-              value={pendingRoleId}
-              onChange={setPendingRoleId}
-              options={roleOptions}
-              emptyLabel="— بلا إضافة —"
-              placeholder="ابحث باسم الدور أو رمزه…"
-            />
-          </Field>
-        ) : (
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="نوع النطاق" refId="§2.8">
-              <Select
-                aria-label="نوع النطاق" value={pendingScopeKind}
-                onChange={(e) => {
-                  const kind = e.target.value as ScopeKind
-                  setPendingScopeKind(kind)
-                  setPendingScopeRef(kind === 'legal_entity' ? DEFAULT_LEGAL_ENTITY.value : '')
-                }}
-              >
-                {SCOPE_KINDS.map((k) => <option key={k} value={k}>{SCOPE_KIND_LABEL[k]}</option>)}
-              </Select>
-            </Field>
-            <Field label="مرجع الصف" hint="السجل الذي يُطبَّق عليه النطاق">
-              <SearchSelect
-                aria-label="مرجع النطاق"
-                value={pendingScopeRef}
-                onChange={setPendingScopeRef}
-                options={scopeRefOptions}
-                disabled={pendingScopeKind === 'legal_entity'}
-                clearable={pendingScopeKind !== 'legal_entity'}
-                emptyLabel="— اختر —"
-                placeholder="ابحث بالاسم أو الرمز…"
-              />
-            </Field>
-          </div>
-        )}
-
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="من تاريخ" required>
-            <Input type="date" numeric aria-label="بداية الفترة" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} />
-          </Field>
-          <Field label="حتى تاريخ" hint="تغطية بلا تاريخ انتهاء هي منح دائم">
-            <Input type="date" numeric aria-label="نهاية الفترة" value={validTo} onChange={(e) => setValidTo(e.target.value)} />
-          </Field>
-        </div>
-
-        <Field label="سبب التغيير" required refId="§5.8 · PD-44">
-          <Textarea
-            aria-label="سبب التغيير" value={grantReason} onChange={(e) => setGrantReason(e.target.value)}
-            placeholder="مثال: تغطية إجازة رئيس القسم — بموجب كتاب مدير المشروع"
-          />
-        </Field>
-        <p className="text-[10px] text-slate-500">
-          يُرسَل مجموع المنح كاملاً لا الفرق: الفترات المنتهية تبقى مع الجديد، لأن المنح المسحوب فترةٌ أُغلقت لا صفٌّ حُذف
-          (<span className="num">INV-10</span>).
-        </p>
-      </Modal>
+      {/* The key IS the form-field reset: every openGrants mounts a FRESH
+          GrantsEditor (fresh field state) — the reset openGrants used to do by
+          hand. The mutations stay page-owned so their refusal Callout above
+          lingers after close; openGrants resets them explicitly. */}
+      <GrantsEditor
+        key={grantsTargetId ? `${grantsTargetId}:${grantsOpenCount}` : 'closed'}
+        user={grantsTarget}
+        roleOptions={roleOptions}
+        today={today}
+        onClose={() => setGrantsTargetId(null)}
+        setRoles={setRoles}
+        setScopes={setScopes}
+      />
 
       {/* ── deactivation (INV-10, §5.8) ────────────────────────────────────── */}
       <Modal

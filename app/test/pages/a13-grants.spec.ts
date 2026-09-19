@@ -1,0 +1,211 @@
+import { describe, expect, it } from 'vitest'
+import type {
+  ClientRow, DataScopeGrant, DepartmentRow, SiteRow, UserRoleRow, WorkPackageRow,
+} from '@tajwal/contracts'
+import {
+  DEFAULT_LEGAL_ENTITY, buildRoleGrants, buildScopeGrants, isEnded, scopeRefOptionsFor,
+} from '../../src/pages/admin/A13/grants'
+
+/**
+ * Unit pin for the pure half of A-13's dated-grant editor (`A13/grants.ts`), split out
+ * of `A13Users.tsx` behaviour-preservingly. The DOM-level contract (PUT bodies, the
+ * modal's fields) stays pinned by `a13.spec.tsx`; this spec pins the builders' ORDER
+ * (the pending grant first, then every held grant — INV-10's complete set), the
+ * empty-string → null date coercion, the `scope_ref` trim guard (PD-46), the
+ * closed-period boundary, and the scope-catalogue option shapes. Fixture shapes copied
+ * from `a13.spec.tsx`'s rows (not imported).
+ */
+
+const heldRoles: UserRoleRow[] = [
+  {
+    role_id: '01ROLE0000000000000000001', code: 'site_supervisor', name_ar: 'مشرف الموقع',
+    valid_from: '2026-01-01', valid_to: null,
+  },
+  {
+    role_id: '01ROLE0000000000000000002', code: 'department_head', name_ar: 'رئيس القسم',
+    valid_from: '2026-03-01', valid_to: '2026-06-30',
+  },
+]
+
+const heldScopes: DataScopeGrant[] = [
+  { scope_kind: 'site', scope_ref: 'CEM', valid_from: '2026-01-01', valid_to: null },
+  { scope_kind: 'site', scope_ref: 'GLD', valid_from: '2026-02-01', valid_to: '2026-02-28' },
+]
+
+const client: ClientRow = {
+  id: '01CLIENT00000000000000001',
+  legal_entity_id: '00000000000000000000000000',
+  code: 'CL-02',
+  name_ar: 'سمنترا',
+  name_en: 'Cementra',
+  tags: [],
+  status: 'active',
+  archived_at: null,
+  created_by: null,
+  created_at: '2026-01-01T08:00:00+03:00',
+}
+
+const site: SiteRow = {
+  id: '01SITE00000000000000000001',
+  legal_entity_id: '00000000000000000000000000',
+  client_id: client.id,
+  code: 'CEM',
+  name_ar: 'موقع سمنترا',
+  name_en: null,
+  geo_label: null,
+  geo_lat: null,
+  geo_lng: null,
+  timezone: 'Asia/Amman',
+  profile_id: null,
+  tone: null,
+  archived_at: null,
+  created_by: null,
+  created_at: '2026-01-01T08:00:00+03:00',
+}
+
+const department: DepartmentRow = {
+  id: '01DEPT000000000000000000001',
+  legal_entity_id: '00000000000000000000000000',
+  site_id: site.id,
+  code: 'D-MAINT',
+  name_ar: 'قسم الصيانة',
+  name_en: null,
+  opened_on: '2026-01-01',
+  closed_on: null,
+  outside_base_contract: false,
+  price_list_override_id: null,
+  cost_centre: null,
+  headcount: 12,
+  created_by: null,
+  created_at: '2026-01-01T08:00:00+03:00',
+}
+
+const workPackage: WorkPackageRow = {
+  id: '01WP0000000000000000000001',
+  legal_entity_id: '00000000000000000000000000',
+  client_id: client.id,
+  commercial_contract_id: null,
+  po_number: 'PO-466',
+  name: 'حزمة أعمال الصيانة الشاملة',
+  valid_from: '2026-01-01',
+  valid_to: null,
+  status: 'active',
+  budget: null,
+  created_by: null,
+  created_at: '2026-01-01T08:00:00+03:00',
+}
+
+describe('buildRoleGrants', () => {
+  it('puts the pending grant first, then every held grant in the given order (INV-10)', () => {
+    const grants = buildRoleGrants(heldRoles, {
+      roleId: '01ROLE0000000000000000003', validFrom: '2026-09-01', validTo: '2026-12-01',
+    })
+    expect(grants).toEqual([
+      { role_id: '01ROLE0000000000000000003', valid_from: '2026-09-01', valid_to: '2026-12-01' },
+      { role_id: heldRoles[0].role_id, valid_from: '2026-01-01', valid_to: null },
+      { role_id: heldRoles[1].role_id, valid_from: '2026-03-01', valid_to: '2026-06-30' },
+    ])
+  })
+
+  it("coerces an empty validTo to null — an open-ended grant, never the string ''", () => {
+    const grants = buildRoleGrants([], {
+      roleId: '01ROLE0000000000000000003', validFrom: '2026-09-01', validTo: '',
+    })
+    expect(grants).toEqual([
+      { role_id: '01ROLE0000000000000000003', valid_from: '2026-09-01', valid_to: null },
+    ])
+  })
+
+  it('adds no pending grant when roleId is empty, even with a period picked', () => {
+    expect(buildRoleGrants(heldRoles, { roleId: '', validFrom: '2026-09-01', validTo: '' })).toEqual([
+      { role_id: heldRoles[0].role_id, valid_from: '2026-01-01', valid_to: null },
+      { role_id: heldRoles[1].role_id, valid_from: '2026-03-01', valid_to: '2026-06-30' },
+    ])
+  })
+
+  it('adds no pending grant when validFrom is empty, even with a role picked', () => {
+    expect(buildRoleGrants(heldRoles, { roleId: '01ROLE0000000000000000003', validFrom: '', validTo: '' })).toEqual([
+      { role_id: heldRoles[0].role_id, valid_from: '2026-01-01', valid_to: null },
+      { role_id: heldRoles[1].role_id, valid_from: '2026-03-01', valid_to: '2026-06-30' },
+    ])
+  })
+})
+
+describe('buildScopeGrants', () => {
+  it('puts the pending scope first, then every held scope in the given order (INV-10)', () => {
+    const scopes = buildScopeGrants(heldScopes, {
+      scopeKind: 'department', scopeRef: 'D-MAINT', validFrom: '2026-09-01', validTo: '',
+    })
+    expect(scopes).toEqual([
+      { scope_kind: 'department', scope_ref: 'D-MAINT', valid_from: '2026-09-01', valid_to: null },
+      { scope_kind: 'site', scope_ref: 'CEM', valid_from: '2026-01-01', valid_to: null },
+      { scope_kind: 'site', scope_ref: 'GLD', valid_from: '2026-02-01', valid_to: '2026-02-28' },
+    ])
+  })
+
+  it('trims the pending scope_ref before sending it (PD-46 reads scope_ref literally)', () => {
+    const scopes = buildScopeGrants([], {
+      scopeKind: 'site', scopeRef: '  CEM  ', validFrom: '2026-09-01', validTo: '',
+    })
+    expect(scopes).toEqual([
+      { scope_kind: 'site', scope_ref: 'CEM', valid_from: '2026-09-01', valid_to: null },
+    ])
+  })
+
+  it('treats a whitespace-only scope_ref as no pending scope at all', () => {
+    expect(buildScopeGrants(heldScopes, {
+      scopeKind: 'site', scopeRef: '   ', validFrom: '2026-09-01', validTo: '',
+    })).toEqual([
+      { scope_kind: 'site', scope_ref: 'CEM', valid_from: '2026-01-01', valid_to: null },
+      { scope_kind: 'site', scope_ref: 'GLD', valid_from: '2026-02-01', valid_to: '2026-02-28' },
+    ])
+  })
+
+  it('adds no pending scope when validFrom is empty', () => {
+    expect(buildScopeGrants(heldScopes, {
+      scopeKind: 'site', scopeRef: 'CEM', validFrom: '', validTo: '',
+    })).toEqual([
+      { scope_kind: 'site', scope_ref: 'CEM', valid_from: '2026-01-01', valid_to: null },
+      { scope_kind: 'site', scope_ref: 'GLD', valid_from: '2026-02-01', valid_to: '2026-02-28' },
+    ])
+  })
+})
+
+describe('isEnded', () => {
+  it('never ends an open period (valid_to null)', () => {
+    expect(isEnded(null, '2026-09-19')).toBe(false)
+  })
+
+  it('a period whose valid_to IS today has closed (boundary is inclusive)', () => {
+    expect(isEnded('2026-09-19', '2026-09-19')).toBe(true)
+  })
+
+  it('a period ending tomorrow is still running', () => {
+    expect(isEnded('2026-09-20', '2026-09-19')).toBe(false)
+  })
+})
+
+describe('scopeRefOptionsFor', () => {
+  const catalogues = {
+    clients: [client],
+    sites: [site],
+    departments: [department],
+    workPackages: [workPackage],
+  }
+
+  it("department options name the owning site in the hint: 'CODE · <site name_ar>'", () => {
+    expect(scopeRefOptionsFor('department', catalogues)).toEqual([
+      { value: department.id, label: 'قسم الصيانة', hint: 'D-MAINT · موقع سمنترا', keywords: undefined },
+    ])
+  })
+
+  it('department options fall back to the bare code when the site is unknown', () => {
+    expect(scopeRefOptionsFor('department', { ...catalogues, sites: [] })).toEqual([
+      { value: department.id, label: 'قسم الصيانة', hint: 'D-MAINT', keywords: undefined },
+    ])
+  })
+
+  it('legal_entity is the single default row, not a picker (third meeting §2.4)', () => {
+    expect(scopeRefOptionsFor('legal_entity', catalogues)).toEqual([DEFAULT_LEGAL_ENTITY])
+  })
+})
