@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import {
-  ReceiptText, Printer, ShieldCheck, Wallet, AlertTriangle, Building2, Users, Pencil, XCircle,
+  ReceiptText, Printer, ShieldCheck, Wallet, AlertTriangle, Building2, Users, Pencil,
 } from 'lucide-react'
 import { Page, Control, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
@@ -11,10 +11,8 @@ import { Button } from '../../ui/Button'
 import { Tabs, type TabDef } from '../../ui/Tabs'
 import { Modal } from '../../ui/Modal'
 import { WhyThisNumber, type TraceStep } from '../../ui/Trace'
-import { Field, Input, Textarea, Select } from '../../ui/Field'
 import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
-import { usePersons, useReasonCodes } from '../../api/identity'
-import { fieldErrorsOf } from '../../lib/api-errors'
+import { usePersons } from '../../api/identity'
 import { useLeaveTypes } from '../../api/leave'
 import {
   useAssembledPayslip,
@@ -23,28 +21,22 @@ import {
   type PayslipLineWire,
   type PayslipRow,
 } from '../../api/payroll'
-import {
-  useOverridePreview,
-  useProposeOverride,
-  useLineOverrides,
-  useApproveOverride,
-  useApplyOverride,
-  useVoidOverride,
-  type PayrollOverrideRow,
-  type OverrideStatus,
-} from '../../api/overrides'
 import { payrollTraceToDisplaySteps } from '../../api/traces'
-import { proposeOverrideSchema } from '@tajwal/contracts'
-import type { PayslipHaltReason, PayslipLineType, PayslipStatus } from '@tajwal/contracts'
 import type { ScreenDef } from '../../nav/screens'
+import { OverrideModal, OverrideStrip } from './P04/Overrides'
+import {
+  groupSlipLines,
+  PAYSLIP_HALT_REASON_AR,
+  PAYSLIP_LINE_TYPE_AR,
+  PAYSLIP_STATUS_AR,
+} from './P04/vocab'
 
 /**
  * P-4 «قسيمة الراتب (السلب)» — WIRED (P5-T20). Reads the ASSEMBLED السلب from
  * `GET /persons/{id}/payslip?period=` (`useAssembledPayslip`, T19's
  * `./payroll.ts`), each slip's lines from `GET /payslips/{id}` and its trace from
- * `GET /payslips/{id}/trace`; the override entry asks
- * `GET /overrides/preview?subject=&applied_value=` for `money_effect` BEFORE any
- * approval and proposes with `POST /overrides` (`./overrides.ts`).
+ * `GET /payslips/{id}/trace`. The override feature (§2.18 · BR-16 · PD-425) lives
+ * in `./P04/Overrides.tsx`.
  *
  * The approved page's demo modes are DELETED, not hidden (CONVENTIONS §6): the
  * held/negative/primary-sibling fixtures and the whole `src/data` slip-builder
@@ -67,246 +59,6 @@ const DEFAULT_PERIOD = '2026-08'
  * unchanged — this is a render projection, never arithmetic.
  */
 const wireAmount = (amount: string): number => amount as unknown as number
-
-/** `payslip.status` (spec §1.2) — a closed vocabulary, so a new member is a typecheck error. */
-const STATUS_LABEL: Record<PayslipStatus, string> = {
-  computed: 'محسوبة',
-  halted: 'محجوبة',
-  approved: 'معتمدة',
-  settled: 'مُسوّاة',
-  held: 'موقوفة للصرف',
-}
-
-/** `PAYSLIP_HALT_REASONS` (spec §2.1) — the operator-facing sentence per reason. */
-const HALT_LABEL: Record<PayslipHaltReason, string> = {
-  negative_net: 'صافي سالب — محجوب هيكلياً',
-  continuity: 'خرق استمرارية التصنيف',
-  no_rule: 'قاعدة احتساب مفقودة',
-  ambiguous_rule: 'قاعدة احتساب ملتبسة',
-  tax_brackets_empty: 'شرائح الضريبة مفقودة',
-  roster_exceeds_nominal: 'الساعات تتجاوز الاسمي',
-  ss_reservation_pending: 'حجز اشتراك الضمان معلَّق',
-  denominator_inversion: 'انقلاب مقام القسط',
-  ss_pot_missing: 'وعاء الضمان مفقود',
-}
-
-/** `override.status` (migration 0004) — a closed vocabulary, so a new member is a typecheck error. */
-const OVERRIDE_STATUS_LABEL: Record<OverrideStatus, string> = {
-  proposed: 'بانتظار الاعتماد',
-  approved: 'معتمد — بانتظار التطبيق',
-  applied: 'مُطبَّق',
-  rejected: 'مرفوض',
-  void: 'ملغى',
-}
-
-/** The strip's status pills (DS-41): pending amber, approved blue, applied amber, closed slate/red. */
-const OVERRIDE_STATUS_TONE: Record<OverrideStatus, 'amber' | 'blue' | 'slate' | 'red'> = {
-  proposed: 'amber',
-  approved: 'blue',
-  applied: 'amber',
-  rejected: 'red',
-  void: 'slate',
-}
-
-/** `payslip_line.line_type` (spec §1.2) — 22 values, the screen's own labels. */
-const LINE_TYPE_LABEL: Record<PayslipLineType, string> = {
-  basic: 'الأجر الأساسي',
-  rest_entitlement: 'استحقاق يوم الراحة',
-  holiday_allowance: 'بدل العطلة الرسمية',
-  overtime: 'العمل الإضافي',
-  rest_day_work: 'العمل في يوم الراحة',
-  holiday_work: 'العمل في العطلة',
-  allowance_general: 'بدل عام',
-  allowance_personal: 'بدل شخصي',
-  allowance_purpose: 'بدل غايات',
-  bonus: 'مكافأة',
-  leave_pay: 'أجر إجازة',
-  difference_positive: 'فرق موجب',
-  difference_negative: 'فرق سالب',
-  advance_repayment: 'قسط سلفة',
-  penalty: 'غرامة',
-  ss_employee: 'الضمان الاجتماعي — حصة العامل',
-  ss_employer_display: 'الضمان الاجتماعي — حصة صاحب العمل',
-  income_tax: 'ضريبة الدخل',
-  eos_accrual: 'استحقاق نهاية الخدمة',
-  settlement_component: 'بند تسوية',
-  transfer_in: 'نقل وارد',
-  transfer_out: 'نقل صادر',
-}
-
-const EARNING_TYPES = new Set<PayslipLineType>([
-  'basic', 'rest_entitlement', 'holiday_allowance', 'overtime', 'rest_day_work',
-  'holiday_work', 'allowance_general', 'allowance_personal', 'allowance_purpose',
-  'bonus', 'leave_pay', 'difference_positive', 'transfer_in',
-])
-
-const DEDUCTION_TYPES = new Set<PayslipLineType>([
-  'difference_negative', 'advance_repayment', 'penalty', 'ss_employee',
-  'income_tax', 'eos_accrual', 'transfer_out',
-])
-
-/**
- * The «التجاوزات» strip under a line (PD-425): each pending/applied override with its
- * status, proposer, applied value and money effect, and the action the status allows —
- * `proposed` → اعتماد / إلغاء, `approved` → تطبيق, `applied` → the amber «تجاوز» mark the
- * line already renders. The server's 409 `SameActor` (approve by the proposer) and
- * `PeriodClosed` (apply after close) envelopes are shown VERBATIM (`messageAr`), never
- * swallowed. Renders nothing for a line with no override.
- */
-function OverrideStrip({ line, locked }: { line: PayslipLineWire; locked?: boolean }) {
-  const overridesQuery = useLineOverrides(line.id)
-  const approve = useApproveOverride()
-  const apply = useApplyOverride()
-  const [voiding, setVoiding] = useState<PayrollOverrideRow | null>(null)
-  // BR-16: `apply` is a SENSITIVE action — the server refuses it `ReasonRequired` without
-  // a reason, so the strip asks for one before the button enables (the walk found the
-  // bare `{}` apply answered 422).
-  const [applyReason, setApplyReason] = useState('')
-
-  const rows = (overridesQuery.data?.rows ?? []).filter(
-    (row) => row.status === 'proposed' || row.status === 'approved' || row.status === 'applied',
-  )
-  if (rows.length === 0) return null
-  const actionError = approve.error ?? apply.error
-
-  return (
-    <div className="px-3 py-1.5 bg-amber-50/70 border-b border-amber-100">
-      <div className="micro text-amber-700">التجاوزات — §2.18 · BR-16</div>
-      {rows.map((row) => (
-        <div key={row.id} className="flex items-center justify-between gap-2 py-0.5">
-          <div className="flex items-center gap-1.5 text-[11px] min-w-0 flex-wrap">
-            <Badge tone={OVERRIDE_STATUS_TONE[row.status]}>{OVERRIDE_STATUS_LABEL[row.status]}</Badge>
-            <span className="text-slate-500">المقترح</span>
-            <Code className="text-[10px] text-slate-600">{row.proposed_by}</Code>
-            {row.approved_by && (
-              <>
-                <span className="text-slate-300">·</span>
-                <span className="text-slate-500">المعتمد</span>
-                <Code className="text-[10px] text-slate-600">{row.approved_by}</Code>
-              </>
-            )}
-            <span className="text-slate-300">·</span>
-            <span className="text-slate-500">القيمة المطبَّقة</span>
-            <Num value={row.applied_value} kind="money" className="font-bold" />
-            {row.money_effect && (
-              <>
-                <span className="text-slate-300">·</span>
-                <span className="text-slate-500">الأثر</span>
-                <Num value={row.money_effect} kind="money" tone={row.money_effect.startsWith('-') ? 'bad' : 'good'} />
-              </>
-            )}
-          </div>
-          <div className="flex items-center gap-1 shrink-0">
-            {row.status === 'proposed' && (
-              <>
-                <Button
-                  variant="secondary"
-                  className="!text-[10px]"
-                  disabled={approve.isPending || locked}
-                  onClick={() => approve.mutate({ id: row.id })}
-                >
-                  اعتماد
-                </Button>
-                <Button
-                  variant="ghost"
-                  className="!text-red-600 !text-[10px]"
-                  disabled={locked}
-                  onClick={() => setVoiding(row)}
-                >
-                  إلغاء
-                </Button>
-              </>
-            )}
-            {row.status === 'approved' && (
-              <>
-                <input
-                  aria-label="سبب التطبيق"
-                  className="text-[10px] border border-slate-200 rounded px-1.5 py-0.5 w-40"
-                  placeholder="سبب التطبيق (BR-16)…"
-                  value={applyReason}
-                  onChange={(e) => setApplyReason(e.target.value)}
-                />
-                <Button
-                  variant="primary"
-                  className="!text-[10px]"
-                  disabled={apply.isPending || locked || applyReason.trim() === ''}
-                  onClick={() => apply.mutate({ id: row.id, body: { reason: applyReason.trim() } })}
-                >
-                  تطبيق
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
-      ))}
-      {actionError && (
-        <Callout tone="red" className="mt-1" icon={<AlertTriangle className="w-3 h-3" />} title="رُفض الإجراء — الحالة من الخادم">
-          {actionError.messageAr || actionError.messageEn}
-        </Callout>
-      )}
-      {voiding && <VoidOverrideModal row={voiding} onClose={() => setVoiding(null)} />}
-    </div>
-  )
-}
-
-/** «إلغاء» — void with a mandatory reason (the reversal the ledger records, BR-16). */
-function VoidOverrideModal({ row, onClose }: { row: PayrollOverrideRow; onClose: () => void }) {
-  const [reasonCodeId, setReasonCodeId] = useState('')
-  const [note, setNote] = useState('')
-  const reasonCodes = useReasonCodes('payroll')
-  const voidOverride = useVoidOverride()
-
-  function submit() {
-    if (!reasonCodeId) return
-    voidOverride.mutate(
-      {
-        id: row.id,
-        body: { reason_code_id: reasonCodeId, note: note.trim() === '' ? null : note.trim() },
-      },
-      { onSuccess: onClose },
-    )
-  }
-
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title="إلغاء تجاوز"
-      icon={<XCircle className="w-4 h-4" />}
-      width="max-w-md"
-      refId="§2.18 · BR-16"
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>رجوع</Button>
-          <Button variant="danger" onClick={submit} disabled={!reasonCodeId || voidOverride.isPending}>
-            تأكيد الإلغاء
-          </Button>
-        </>
-      }
-    >
-      <p className="text-[11px] text-slate-500">
-        الإلغاء كتابة عكسية في سجل الاستثناءات، ويلزمه رمز سبب (§2.18).
-      </p>
-      <Field label="سبب الإلغاء" required refId="reason_code_id">
-        <Select value={reasonCodeId} onChange={(e) => setReasonCodeId(e.target.value)}>
-          <option value="">اختر السبب…</option>
-          {(reasonCodes.data?.rows ?? []).map((r) => (
-            <option key={r.id} value={r.id}>{r.name_ar}</option>
-          ))}
-        </Select>
-      </Field>
-      {reasonCodes.isError && (
-        <p className="text-[10px] text-red-600">{reasonCodes.error.messageAr || reasonCodes.error.messageEn}</p>
-      )}
-      <Field label="ملاحظة" refId="note">
-        <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري" />
-      </Field>
-      {voidOverride.error && (
-        <p className="text-[11px] text-red-600">{voidOverride.error.messageAr || voidOverride.error.messageEn}</p>
-      )}
-    </Modal>
-  )
-}
 
 function LineRow({
   line, steps, onOverride, displayOnly, locked, leaveTypeNames,
@@ -333,7 +85,7 @@ function LineRow({
       <div className="flex items-center justify-between gap-2 px-3 py-2 hover:bg-slate-50">
         <div className="min-w-0">
           <div className="text-xs font-semibold text-slate-700 truncate flex items-center gap-1.5">
-            {LINE_TYPE_LABEL[line.line_type]}
+            {PAYSLIP_LINE_TYPE_AR[line.line_type]}
             {leaveTypeName && <span className="font-normal text-slate-500">— {leaveTypeName}</span>}
             {displayOnly && <Badge tone="slate">معلوماتي — لا تُخصم من الصافي</Badge>}
             {line.is_override && <Badge tone="amber">تجاوز</Badge>}
@@ -379,13 +131,7 @@ function SlipCards({
   /** PD-433: `leave_type_id` → `name_ar`, forwarded to every `LineRow`. */
   leaveTypeNames: Map<string, string>
 }) {
-  const earn = lines.filter((l) => EARNING_TYPES.has(l.line_type))
-  const ssEmployee = lines.filter((l) => l.line_type === 'ss_employee')
-  const ssEmployer = lines.filter((l) => l.line_type === 'ss_employer_display')
-  const advances = lines.filter((l) => l.line_type === 'advance_repayment')
-  const otherDeductions = lines.filter(
-    (l) => DEDUCTION_TYPES.has(l.line_type) && l.line_type !== 'ss_employee' && l.line_type !== 'advance_repayment',
-  )
+  const { earn, ssEmployee, ssEmployer, advances, otherDeductions } = groupSlipLines(lines)
   const stepFor = (line: PayslipLineWire) => stepsByLine.get(line.id) ?? []
   const locked = slip.status === 'settled'
 
@@ -479,128 +225,6 @@ function SlipCards({
   )
 }
 
-function OverrideModal({ line, onClose }: { line: PayslipLineWire; onClose: () => void }) {
-  const [appliedValue, setAppliedValue] = useState('')
-  const [reasonCodeId, setReasonCodeId] = useState('')
-  const [note, setNote] = useState('')
-  const [schemaError, setSchemaError] = useState<string | null>(null)
-
-  const subject = JSON.stringify({ payslip_line: line.id })
-  const preview = useOverridePreview(subject, appliedValue)
-  const reasonCodes = useReasonCodes()
-  const propose = useProposeOverride()
-  const serverFieldErrors = fieldErrorsOf(propose.error)
-
-  function submit() {
-    setSchemaError(null)
-    const parsed = proposeOverrideSchema.safeParse({
-      subject: { payslip_line: line.id },
-      applied_value: appliedValue,
-      reason_code_id: reasonCodeId,
-      note: note.trim() === '' ? null : note.trim(),
-    })
-    if (!parsed.success) {
-      setSchemaError(parsed.error.issues[0]?.message ?? 'يرجى إكمال الحقول المطلوبة')
-      return
-    }
-    propose.mutate(parsed.data, { onSuccess: onClose })
-  }
-
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title="تجاوز يدوي على بند القسيمة"
-      icon={<Pencil className="w-4 h-4" />}
-      width="max-w-lg"
-      refId="§2.18 · BR-16"
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>إلغاء</Button>
-          <Button
-            variant="primary"
-            onClick={submit}
-            disabled={!appliedValue || !reasonCodeId || propose.isPending}
-          >
-            اقتراح التجاوز
-          </Button>
-        </>
-      }
-    >
-      <div className="rounded border border-slate-200 bg-slate-50 p-2.5 text-[11px]">
-        <div className="flex items-center justify-between">
-          <span className="text-slate-500">البند</span>
-          <span className="font-bold text-slate-700">{LINE_TYPE_LABEL[line.line_type]}</span>
-        </div>
-        <div className="flex items-center justify-between mt-1">
-          <span className="text-slate-500">القيمة المحسوبة</span>
-          <Num value={line.amount} kind="money" />
-        </div>
-      </div>
-
-      <Field label="القيمة المطبَّقة" required refId="applied_value">
-        <Input
-          numeric
-          value={appliedValue}
-          onChange={(e) => setAppliedValue(e.target.value)}
-          placeholder="مثال: 210"
-        />
-      </Field>
-
-      <div className="rounded border border-slate-200 p-2.5 space-y-1.5">
-        <div className="micro">أثر التعديل قبل الاعتماد — money_effect</div>
-        {!appliedValue && <p className="text-[11px] text-slate-400">أدخل قيمة لعرض أثرها على المبلغ قبل الاعتماد.</p>}
-        {appliedValue && preview.isFetching && <p className="text-[11px] text-slate-400">…جارٍ حساب الأثر</p>}
-        {preview.isError && <p className="text-[11px] text-red-600">{preview.error.messageAr || preview.error.messageEn}</p>}
-        {preview.data && (
-          <>
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-500">أثر السطر</span>
-              <Num value={preview.data.money_effect.line_delta} kind="money" bold />
-            </div>
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-500">أثر صافي القسيمة</span>
-              <Num value={preview.data.money_effect.slip_net_delta} kind="money" />
-            </div>
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-500">أثر صافي التسوية</span>
-              <Num value={preview.data.money_effect.settlement_net_payable_delta} kind="money" />
-            </div>
-          </>
-        )}
-      </div>
-
-      <Field label="سبب التجاوز" required refId="reason_code_id">
-        <Select value={reasonCodeId} onChange={(e) => setReasonCodeId(e.target.value)}>
-          <option value="">اختر السبب…</option>
-          {(reasonCodes.data?.rows ?? []).map((r) => (
-            <option key={r.id} value={r.id}>{r.name_ar}</option>
-          ))}
-        </Select>
-      </Field>
-      {reasonCodes.isError && (
-        <p className="text-[10px] text-red-600">{reasonCodes.error.messageAr || reasonCodes.error.messageEn}</p>
-      )}
-
-      <Field label="ملاحظة" refId="note">
-        <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري" />
-      </Field>
-
-      {schemaError && <p className="text-[11px] text-red-600">{schemaError}</p>}
-      {propose.isError && !serverFieldErrors.length && (
-        <p className="text-[11px] text-red-600">{propose.error.messageAr || propose.error.messageEn}</p>
-      )}
-      {serverFieldErrors.length > 0 && (
-        <ul className="text-[11px] text-red-600 space-y-0.5">
-          {serverFieldErrors.map((f) => (
-            <li key={f.path}>{f.message_ar ?? f.message_en ?? f.path}</li>
-          ))}
-        </ul>
-      )}
-    </Modal>
-  )
-}
-
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [personId, setPersonId] = useState<string | null>(null)
   const [picked, setPicked] = useState<PersonRef | null>(null)
@@ -668,7 +292,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { id: 'assembled', label: 'السلب المجمّع للشخص', icon: <Users className="w-3.5 h-3.5" /> },
   ]
 
-  const haltLabel = slip && slip.status === 'halted' && slip.halt_reason ? HALT_LABEL[slip.halt_reason] : null
+  const haltLabel = slip && slip.status === 'halted' && slip.halt_reason ? PAYSLIP_HALT_REASON_AR[slip.halt_reason] : null
 
   if (personsQuery.isError) {
     return (
@@ -728,7 +352,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <Code className="text-[11px] bg-slate-100 border border-slate-200 rounded px-1.5 py-0.5">
                     {selectedRef?.master_job_number}
                   </Code>
-                  <Badge tone={slip.status === 'halted' ? 'red' : 'slate'}>{STATUS_LABEL[slip.status]}</Badge>
+                  <Badge tone={slip.status === 'halted' ? 'red' : 'slate'}>{PAYSLIP_STATUS_AR[slip.status]}</Badge>
                   {slip.status === 'settled' && <Badge tone="slate">مقفل</Badge>}
                   {slip.is_person_primary && <Badge tone="blue">رئيسي</Badge>}
                 </div>
@@ -827,7 +451,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <tbody>
               {lines.map((l) => (
                 <tr key={`pr-${l.id}`} className="border-b border-slate-100">
-                  <td className="py-1">{LINE_TYPE_LABEL[l.line_type]}</td>
+                  <td className="py-1">{PAYSLIP_LINE_TYPE_AR[l.line_type]}</td>
                   <td className="py-1 text-left"><Num value={l.amount} kind="money" /></td>
                 </tr>
               ))}
