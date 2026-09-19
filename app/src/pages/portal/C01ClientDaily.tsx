@@ -51,7 +51,12 @@ import type { ScreenDef } from '../../nav/screens'
  * actually sent.
  */
 
-const DEFAULT_DATE = '2026-08-24'
+/** Yesterday (`yyyy-MM-dd`, the day whose sheet a rep opens in the morning), computed once
+ *  off the clock — never a pinned date (CONVENTIONS §6). `?date=` overrides it. */
+function yesterday(): string {
+  return new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+}
+const DEFAULT_DATE = yesterday()
 
 const CLIENT_APPROVAL_STATE_LABEL: Record<ClientApprovalState, string> = {
   pending: 'معلّق',

@@ -48,7 +48,13 @@ import type { ScreenDef } from '../../nav/screens'
  * flagged in the task report as a judgement call, not a contradiction.
  */
 
-const DEFAULT_PERIOD = '2026-08'
+/** The live month (`yyyy-MM`), computed once off the clock — never a pinned month
+ *  (CONVENTIONS §6). */
+function currentMonth(): string {
+  const now = new Date()
+  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`
+}
+const DEFAULT_PERIOD = currentMonth()
 
 /** A stable reference — `sheet?.rows ?? []` would otherwise mint a fresh empty array
  *  every render the sheet has no data yet, defeating `groups`'s memoization. */

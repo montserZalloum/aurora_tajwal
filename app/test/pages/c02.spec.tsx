@@ -59,8 +59,12 @@ const C2 = screenDef('C-2')
 const SITE_ID = '01SITE00000000000000C02ST'
 const DEPT_A = '01DEPT000000000000000C02A'
 const DEPT_A_NAME = 'التعدين — اختبار شهري A'
-const PERIOD_FROM = '2026-08-01'
-const PERIOD_TO = '2026-08-31'
+// The page opens on the LIVE month (CONVENTIONS §6 — no pinned period), so the batch's
+// expected scope is derived from the same clock the page reads.
+const NOW = new Date()
+const PERIOD = `${NOW.getUTCFullYear()}-${String(NOW.getUTCMonth() + 1).padStart(2, '0')}`
+const PERIOD_FROM = `${PERIOD}-01`
+const PERIOD_TO = `${PERIOD}-${String(new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth() + 1, 0)).getUTCDate()).padStart(2, '0')}`
 const STATION_ID = '01STATION0000000000C02ST1'
 const VIEW_RECEIPT_ID = '01RECEIPT000000000C02RC1'
 
