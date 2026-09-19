@@ -1,10 +1,12 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common'
+import { Body, Controller, Get, Post, Query, Req } from '@nestjs/common'
 import { ulid } from 'ulid'
 import { z } from 'zod'
 import { appPool } from '../../platform/db/pool.js'
+import type { HttpRequest } from '../../platform/http/http-request.js'
 import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagination.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
+import { requestScope } from '../../platform/http/session.guard.js'
 
 /**
  * `GET /api/reason-codes` · `POST /api/reason-codes` (spec §4). The closed
@@ -44,13 +46,35 @@ const COLUMNS =
 
 @Controller('reason-codes')
 export class ReasonCodeController {
-  @RequirePermission('audit.reason_code.read')
+  /**
+   * PD-481: the route also opens on `portals.client.act` (PD-34's OR-at-the-door,
+   * the same shape PD-474 gave `GET /persons`) — the rep's reject modal (C-1/C-2,
+   * `useReasonCodes('workflow')`) has no other way to load the rejection
+   * vocabulary (`domain = 'workflow'`, PD-478). An EXTERNAL principal is answered
+   * that vocabulary ONLY, whatever `?domain=` it sent: `domain` is forced to
+   * `'workflow'` and `retired_at IS NULL` is added, both to the count and the
+   * rows — a narrowing, never a wider read. A staff session (`audit.reason_code
+   * .read`) is unaffected; this is the external realm's one legitimate reason-
+   * code read.
+   */
+  @RequirePermission('audit.reason_code.read', 'portals.client.act')
   @Get()
-  async list(@Query() query: Record<string, string>): Promise<ListResponse<ReasonCodeRow>> {
+  async list(@Query() query: Record<string, string>, @Req() req: HttpRequest): Promise<ListResponse<ReasonCodeRow>> {
     const { limit, offset } = pageOf(query)
-    const domain = stringParam(query, 'domain')
-    const where = domain ? 'WHERE domain = $1' : ''
-    const values = domain ? [domain] : []
+    const { principal } = requestScope(req)
+    const isExternal = principal.realm === 'external'
+    const domain = isExternal ? 'workflow' : stringParam(query, 'domain')
+
+    const conditions: string[] = []
+    const values: string[] = []
+    if (domain !== undefined) {
+      values.push(domain)
+      conditions.push(`domain = $${values.length}`)
+    }
+    if (isExternal) {
+      conditions.push('retired_at IS NULL')
+    }
+    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
 
     const [{ rows: countRows }, { rows }] = await Promise.all([
       appPool().query<{ count: string }>(`SELECT count(*)::text AS count FROM reason_code ${where}`, values),
