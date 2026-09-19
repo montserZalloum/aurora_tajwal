@@ -29,7 +29,7 @@ import type {
   UpdateClosePolicyInput,
   UpdateStationInput,
 } from '@tajwal/contracts'
-import type { Realm } from '../../kernel/iam/index.js'
+import type { Realm, ScopeContext } from '../../kernel/iam/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import type { Tx } from '../../platform/db/tx.js'
 
@@ -213,8 +213,14 @@ export interface ApprovalService {
  * own client-reopen, which is the REJECTION path (§2.4's second bullet).
  */
 export interface ClientApprovalService {
-  /** `GET /approvals/client/pending?client_id=&period=` (spec §2.6, §4). */
-  pending(query: ClientPendingQuery): Promise<ClientPendingResponse>
+  /**
+   * `GET /approvals/client/pending?client_id=&period=` (spec §2.6, §4). Takes the
+   * caller's `ScopeContext` — P6-T04 ADDITIVE on this interface (the route itself calls
+   * `approval.service.ts`'s `clientPendingRead` directly, per that function's own doc
+   * comment; this method delegates to the SAME function so the interface is whole, never
+   * a second, divergent read).
+   */
+  pending(query: ClientPendingQuery, ctx: ScopeContext): Promise<ClientPendingResponse>
 
   /**
    * Re-opens an `approved` client item with the given reason; `reasonCodeId`

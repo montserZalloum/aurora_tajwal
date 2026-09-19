@@ -291,7 +291,18 @@ export async function seedClientApprovalItem(
       options.stationId,
       options.state,
       options.requiredApprovals ?? 1,
-      options.openedAt ?? new Date().toISOString(),
+      // P6-T06: a MINUTE before "now", not "now" itself. `actAtClientStation`'s own dual-
+      // completion count (approval.service.ts) reads `approval_action WHERE … at >
+      // $opened_at` — the real engine always opens the item FIRST (`openOrGetClientApproval`)
+      // and every action comes strictly after. A case whose PRECONDITION is "an approval
+      // already exists" (M4 case 5's own header: "the fixtures place … the prior approval
+      // directly") calls `seedApprovalActionFixture` BEFORE this one, and both default to
+      // `new Date()` at their own call time — so the prior action's `at` would otherwise
+      // land a few milliseconds BEFORE this item's `opened_at` and silently drop out of the
+      // count. Backdating the default is a no-op for every caller that never inspects
+      // `opened_at`'s exact value (none does — grepped) and for every caller that passes its
+      // own `openedAt` explicitly (M2, M9, gates/p6/client-item-reopen-on-edit).
+      options.openedAt ?? new Date(Date.now() - 60_000).toISOString(),
       options.firstActionAt ?? null,
       options.completedAt ?? null,
       options.reopenedCount ?? 0,

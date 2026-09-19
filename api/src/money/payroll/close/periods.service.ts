@@ -13,7 +13,9 @@ import type {
   ProposeClosePeriodInput,
   ReopenPeriodInput,
 } from '@tajwal/contracts'
+import { effectiveIdentities } from '../../../kernel/iam/index.js'
 import { withTransaction } from '../../../platform/db/tx.js'
+import { today } from '../../../platform/time.js'
 import { createPayrollRunService } from '../run/service.js'
 import type { AccountingPeriodService, PeriodMatrixQuery } from '../index.js'
 import { createPeriodMatrixQuery } from './matrix.query.js'
@@ -103,10 +105,17 @@ export function createAccountingPeriodService(
             details: { period_id: period.id, status: period.status },
           })
         }
-        // §7.3: the proposer is never the approver. The service check names the refusal;
-        // `accounting_period_segregation` (0502) is the rail that makes it a schema fact.
-        if (period.proposed_by !== null && period.proposed_by === actorCtx.actorId) {
-          throw new SameActor({ periodId: period.id, actorId: actorCtx.actorId })
+        // §7.3: the proposer is never the approver, and segregation SURVIVES delegation
+        // (spec §2.8, INV-14-portal): a delegate acting for the proposer — or whom the
+        // proposer delegated FOR — cannot approve either, even when the delegate also
+        // holds `payroll.period.approve_close` independently. The service check names
+        // the refusal; `accounting_period_segregation` (0502) is the rail that makes it
+        // a schema fact for the plain (non-delegated) case.
+        if (period.proposed_by !== null) {
+          const approverIdentities = await effectiveIdentities(tx, actorCtx.actorId, today())
+          if (approverIdentities.has(period.proposed_by)) {
+            throw new SameActor({ periodId: period.id, actorId: actorCtx.actorId })
+          }
         }
         const run = await latestPaymentRun(tx, period.id)
         if (!run) {

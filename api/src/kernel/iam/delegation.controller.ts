@@ -34,8 +34,14 @@ export class DelegationController {
     return { rows, total_row_count, totals: {} }
   }
 
-  /** Sensitive (§5.8): the audit reads better than the dates ever will. */
-  @RequirePermission('iam.delegation.create')
+  /**
+   * Sensitive (§5.8): the audit reads better than the dates ever will. OR-ed
+   * with `iam.delegation.create_own` (spec §2.8, PD-454): a delegator covering
+   * their own absence needs no admin. `PgDelegationService.create` tells the
+   * two paths apart by `input.from_user_id === principal.userAccountId`, never
+   * by which of these two codes the caller happened to hold.
+   */
+  @RequirePermission('iam.delegation.create', 'iam.delegation.create_own')
   @Post()
   async create(
     @Body(zodBody(createDelegationSchema)) body: CreateDelegationInput,

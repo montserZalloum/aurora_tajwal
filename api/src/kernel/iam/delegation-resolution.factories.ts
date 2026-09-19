@@ -1,21 +1,10 @@
-import type { DelegationResolution, Principal } from './index.js'
-
 /**
- * P6-T06 owes this (phase-6 spec §2.8, PD-450): the active `delegation` rows
- * TO `principal` as of date `on`, for `PermissionGuard` to consult after the
- * principal's own grants. Same throwing-stub idiom as
- * `surfaces/workflow/not-implemented.ts`'s `owedBy` — inlined here rather than
- * imported, because `kernel` modules never depend on `surfaces` modules
- * (CONVENTIONS §1's dependency law runs the other way) and this is `kernel/
- * iam`'s only phase-6 seam, not a reason to add a per-module helper file this
- * task's "Change" list does not name.
- *
- * `Do not touch the guard` (P6-T02a's own brief): `permission.guard.ts` is not
- * edited by this task and does not call this function yet.
+ * P6-T06's own seam (phase-6 spec §2.8, PD-450): re-exports the now-real
+ * `resolveActiveDelegations` from `delegation-resolution.ts`. This file used to
+ * be the throwing stub (`P6-T02a`'s "same throwing-stub idiom as `surfaces/
+ * workflow/not-implemented.ts`'s `owedBy`") kept separate from `index.ts` so
+ * `kernel/iam`'s barrel never had to change shape while the body was still
+ * owed; the indirection stays now that the body has landed, so a caller that
+ * already imports through `index.ts` sees no difference.
  */
-export async function resolveActiveDelegations(
-  _principal: Principal,
-  _on: string,
-): Promise<DelegationResolution[]> {
-  throw new Error('resolveActiveDelegations is not implemented yet — P6-T06 owes it')
-}
+export { resolveActiveDelegations } from './delegation-resolution.js'

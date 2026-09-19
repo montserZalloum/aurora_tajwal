@@ -9,7 +9,7 @@ import {
 import { appPool } from '../../../platform/db/pool.js'
 import { Repository, type WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
-import type { ApprovalReopenSource, PayImpactEvaluator } from '../index.js'
+import { flipHooks, type ApprovalReopenSource, type PayImpactEvaluator } from '../index.js'
 import { drainRefreshQueue } from '../projections/drain.js'
 import { UlidRowIds, type RowIdSource } from '../row-ids.js'
 import { computeFlipPreview } from './preview.js'
@@ -216,11 +216,11 @@ class FlipEventRepository extends Repository<Record<string, unknown>> {
   }
 }
 
-type ContractDepartment = { department_id: string | null; person_id: string }
+type ContractDepartment = { department_id: string | null; person_id: string; legal_entity_id: string }
 
 async function contractDepartment(tx: Tx, contractId: string): Promise<ContractDepartment> {
   const { rows } = await tx.query<ContractDepartment>(
-    'SELECT department_id, person_id FROM employment_contract WHERE id = $1',
+    'SELECT department_id, person_id, legal_entity_id FROM employment_contract WHERE id = $1',
     [contractId],
   )
   const row = rows[0]
@@ -373,6 +373,22 @@ export async function confirmFlip(
 
     for (const contractId of report.affected_contract_ids) {
       await deps.approvals.reopen(contractId, report.effective_from, flipEventId)
+
+      // P6-T04 ADDITIVE: `ApprovalReopenSource` above stays `NoApprovals` (a landed
+      // phase-2 gate pins `preview.reopen_source` to it — `flip/reopen-hooks.ts`'s own
+      // header) — this is a SEPARATE registry, fired in the SAME transaction, that
+      // actually re-opens the touched approved days' client items and internal chain
+      // position (FR-ROS-6). `contractDepartment` is re-read here (not carried from the
+      // `transition_days` loop above) because `affected_contract_ids` is its own list.
+      const identity = await contractDepartment(tx, contractId)
+      await flipHooks.run({
+        tx,
+        legalEntityId: identity.legal_entity_id,
+        contractId,
+        personId: identity.person_id,
+        actorId: ctx.actorId,
+        dates: [report.effective_from],
+      })
     }
 
     await tx.query(

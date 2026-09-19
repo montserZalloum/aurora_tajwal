@@ -15,9 +15,10 @@ import {
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../kernel/audit/index.js'
 import { createDisbursementService } from '../../kernel/identity/onboarding/index.js'
-import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
+import { effectiveIdentities, scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import { type Tx } from '../../platform/db/tx.js'
+import { today } from '../../platform/time.js'
 import type { PaymentInstructionService } from './index.js'
 import {
   lastDayOfMonth,
@@ -267,9 +268,14 @@ export function createPaymentInstructionService(): PaymentInstructionService {
             details: { status: current.status },
           })
         }
-        // INV-14: the holder may not release their own hold. The CHECK is the rail; the
+        // INV-14: the holder may not release their own hold, and segregation SURVIVES
+        // delegation (spec §2.8, INV-14-portal): a delegate acting for the holder — or
+        // who the holder delegated FOR — cannot release it either, even when the
+        // delegate also holds `disbursement.instruction.release` independently. The
+        // CHECK (`payment_instruction_hold_release_segregated`, 0510) is the rail; the
         // service answers first so the refusal is a named 409 and not a 23514.
-        if (ctx.actorId === current.held_by) {
+        const releaserIdentities = await effectiveIdentities(tx, ctx.actorId, today())
+        if (current.held_by !== null && releaserIdentities.has(current.held_by)) {
           throw new SameActor({ periodId: id, actorId: ctx.actorId })
         }
 

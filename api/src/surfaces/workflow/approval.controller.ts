@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Put, Query, Req } from '@nestjs/common'
 import {
   actSchema,
+  batchSchema,
   chainsQuerySchema,
   clientPendingQuerySchema,
   createApprovalChainSchema,
@@ -16,6 +17,8 @@ import {
   type ApprovalQueueResponse,
   type ApprovalStationRow,
   type ApprovalSubjectKind,
+  type BatchInput,
+  type BatchResponse,
   type ChainsQuery,
   type ClientPendingQuery,
   type ClientPendingResponse,
@@ -33,7 +36,7 @@ import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import { clientPendingRead, subjectLegalEntityId } from './approval.service.js'
 import { loadDepartmentSubjectContext } from './chain.service.js'
-import { createApprovalService, createChainService, type ActorContext } from './index.js'
+import { createApprovalService, createBatchService, createChainService, type ActorContext } from './index.js'
 
 /**
  * `ApprovalController` — the chain CRUD/resolve routes and the single-subject
@@ -209,6 +212,23 @@ export class ApprovalController {
     @Req() req: HttpRequest,
   ): Promise<ApprovalQueueResponse> {
     return notFoundOn404(() => createApprovalService().queue(station, query, actorContextFrom(req)))
+  }
+
+  /**
+   * `POST /approvals/{station}/batch` (spec §2.5, §4; PD-454). Separate permission
+   * from `.act` (M3 case 5a: `.act` without `.batch` is 403 by name, not merely a
+   * narrower route). Idempotency as every other write — `IdempotencyInterceptor` is
+   * global (`idempotency.interceptor.ts`), so no per-route wiring is needed here.
+   */
+  @RequirePermission('workflow.approval.batch', 'portals.client.batch')
+  @HttpCode(200)
+  @Post('approvals/:station/batch')
+  async batch(
+    @Param('station') station: string,
+    @Body(zodBody(batchSchema)) body: BatchInput,
+    @Req() req: HttpRequest,
+  ): Promise<BatchResponse> {
+    return notFoundOn404(() => createBatchService().batch(station, body, actorContextFrom(req)))
   }
 
   @RequirePermission('workflow.approval.act', 'portals.client.act')

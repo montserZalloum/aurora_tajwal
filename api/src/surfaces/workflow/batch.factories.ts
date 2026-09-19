@@ -1,5 +1,5 @@
 import type { BatchService } from './index.js'
-import { owedBy } from './not-implemented.js'
+import { createPgBatchService } from './batch.service.js'
 
 /**
  * P6-T05 — approve-all-except-flagged and the station view receipt (`tasks.md`
@@ -8,8 +8,5 @@ import { owedBy } from './not-implemented.js'
  * `edited_since_last_view` predicate here — never in the view.
  */
 export function createBatchService(): BatchService {
-  return {
-    batch: () => owedBy('BatchService.batch', 'P6-T05'),
-    flagsFor: () => owedBy('BatchService.flagsFor', 'P6-T05'),
-  }
+  return createPgBatchService()
 }

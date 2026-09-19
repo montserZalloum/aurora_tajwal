@@ -558,3 +558,13 @@ export type DelegationResolution = {
 }
 
 export { resolveActiveDelegations } from './delegation-resolution.factories.js'
+
+/**
+ * `{userAccountId} ∪ {fromUserId of every live delegation TO userAccountId}` —
+ * see `delegation-resolution.ts`'s own header. Exported here (rather than only
+ * from that file) so `money/disbursement/instruction.service.ts` and `money/
+ * payroll/close/periods.service.ts` reach it the same way every other
+ * `kernel/iam` consumer does — `import { effectiveIdentities } from
+ * '../../kernel/iam/index.js'` (the kernel arrow money → kernel is allowed).
+ */
+export { effectiveIdentities } from './delegation-resolution.js'

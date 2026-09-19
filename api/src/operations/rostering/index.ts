@@ -341,6 +341,16 @@ export type { RefreshConsumer, RefreshPair } from './projections/drain.js'
 export { holidayRecognitionHooks } from './holiday-hooks.js'
 export type { HolidayRecognitionEvent } from './holiday-hooks.js'
 
+/**
+ * P6-T04 ADDITIVE — the flip's own re-open trigger (FR-ROS-6, spec §2.2's last bullet).
+ * NOT `ApprovalReopenSource` above, which a landed phase-2 gate pins to `NoApprovals` —
+ * see `flip/reopen-hooks.ts`'s own header for why this is a separate registry. Re-exported
+ * here for the same reason `holidayRecognitionHooks` is: a module that wants to subscribe
+ * goes through this barrel (CONVENTIONS §1).
+ */
+export { flipHooks } from './flip/reopen-hooks.js'
+export type { FlipReopenEvent } from './flip/reopen-hooks.js'
+
 export type GenerateRequest = {
   cycleId: string
   from: string

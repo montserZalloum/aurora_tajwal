@@ -545,11 +545,16 @@ async function adjust(
 
     // P4-FIX-12a: the adjustment, its payable trace and its audit event are written; the
     // registered consumer reclassifies the record on THIS transaction (spec §2.9).
+    // P6-T04 ADDITIVE: `adjustment` on the event — this is the ONE writer that sets it
+    // (`AttendanceRecordWriteEvent`'s own doc comment) — lets `surfaces/workflow/
+    // subscriptions/edits.ts` tell an EDIT of an existing record from a create/acceptance
+    // and reopen an approved client item / re-enter the chain (FR-ROS-6).
     await attendanceRecordWriteHooks.run({
       tx,
       legalEntityId: ctx.legalEntityId,
       attendanceRecordIds: [recordId],
       ctx,
+      adjustment: { reasonCodeId: input.reason_code_id },
     })
 
     return { record, adjustment, payable: trace, trace_id: trace.trace_id }

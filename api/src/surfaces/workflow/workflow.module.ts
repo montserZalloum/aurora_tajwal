@@ -2,6 +2,7 @@ import { Module, type OnModuleInit } from '@nestjs/common'
 import { ApprovalController } from './approval.controller.js'
 import { NotificationsController } from './notifications/notifications.controller.js'
 import { registerNotificationSubscriptions } from './notifications/subscriptions.js'
+import { registerEditReopenSubscriptions } from './subscriptions/edits.js'
 
 /**
  * P6-T02a registers this EMPTY, before wave 1 starts (ORCHESTRATION §2.3): an
@@ -28,6 +29,11 @@ import { registerNotificationSubscriptions } from './notifications/subscriptions
  * `operations/attendance`'s `deviceAlertHooks` — name-keyed, so a second `AppModule`
  * construction (`createTestApp()` per spec file) REPLACES the consumer rather than
  * duplicating it (`notifications/subscriptions.ts`'s own header, PD-335's precedent).
+ *
+ * P6-T04 (FR-ROS-6, spec §2.2/§2.4): `onModuleInit` ADDITIVELY also registers the
+ * reopen-on-edit subscriptions on `operations/attendance`'s `attendanceRecordWriteHooks`
+ * and `operations/rostering`'s `flipHooks` (`subscriptions/edits.ts`) — same name-keyed
+ * replace-on-reconstruct reasoning.
  */
 @Module({
   controllers: [ApprovalController, NotificationsController],
@@ -35,5 +41,6 @@ import { registerNotificationSubscriptions } from './notifications/subscriptions
 export class WorkflowModule implements OnModuleInit {
   onModuleInit(): void {
     registerNotificationSubscriptions()
+    registerEditReopenSubscriptions()
   }
 }

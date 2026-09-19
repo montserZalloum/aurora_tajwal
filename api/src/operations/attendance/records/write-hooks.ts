@@ -28,6 +28,18 @@ export type AttendanceRecordWriteEvent = {
   legalEntityId: string
   attendanceRecordIds: readonly string[]
   ctx: WriteContext
+  /**
+   * ADDITIVE (P6-T04, FR-ROS-6/spec §2.2/§2.4). Set ONLY by `manual-entry.service.ts`'s
+   * `adjust()` (`PUT /attendance/{id}`): the write is a phase-3 EDIT of an EXISTING
+   * record's `payable_seconds`/`device_seconds`/`manual_*`/`source_flag`, distinct from a
+   * create (`manualEntry`, `POST /attendance/manual`) or an out-of-roster acceptance
+   * (`acceptOutOfRoster`), neither of which touches those columns. Carries the
+   * adjustment's reason code so a downstream subscriber (`surfaces/workflow/
+   * subscriptions/edits.ts`) can attribute a client-item reopen to it
+   * (`client_approval.last_reason_code_id`) and record it on the `approval_action` row.
+   * `undefined` for every other writer.
+   */
+  adjustment?: { reasonCodeId: string | null }
 }
 
 export const attendanceRecordWriteHooks = createHookRegistry<AttendanceRecordWriteEvent>(

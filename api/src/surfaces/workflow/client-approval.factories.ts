@@ -1,15 +1,13 @@
+import { createPgClientApprovalService } from './client-approval.service.js'
 import type { ClientApprovalService } from './index.js'
-import { owedBy } from './not-implemented.js'
 
 /**
  * P6-T04 — the parallel client gate, `payroll_eligible` and the client-approval
- * item (`tasks.md` wave 1, spec §2.4/FR-WFL-4). `reopenOnEdit` is the seam
- * phase 3's adjustment path and the roster flip (`ApprovalService.reopen`) both
- * reach through once T04 lands; it throws like the rest until then.
+ * item (`tasks.md` wave 1, spec §2.4/FR-WFL-4). Landed: returns
+ * `PgClientApprovalService` (`client-approval.service.ts`). `reopenOnEdit` is the seam
+ * phase 3's adjustment path and the roster-flip subscription both reach through
+ * (`surfaces/workflow/subscriptions/edits.ts`).
  */
 export function createClientApprovalService(): ClientApprovalService {
-  return {
-    pending: () => owedBy('ClientApprovalService.pending', 'P6-T04'),
-    reopenOnEdit: () => owedBy('ClientApprovalService.reopenOnEdit', 'P6-T04'),
-  }
+  return createPgClientApprovalService()
 }

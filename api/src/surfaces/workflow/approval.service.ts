@@ -7,7 +7,6 @@ import {
   type ApprovalActionHistoryRow,
   type ApprovalQueueQuery,
   type ApprovalQueueResponse,
-  type ApprovalQueueRow,
   type ApprovalStationRow,
   type ApprovalSubjectKind,
   type ClientApprovalRow,
@@ -19,7 +18,7 @@ import {
   type RejectInput,
   type RejectResponse,
 } from '@tajwal/contracts'
-import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
+import { resolveActiveDelegations, scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { withTransaction, type Tx } from '../../platform/db/tx.js'
@@ -28,6 +27,7 @@ import { loadStationById, loadStationsForChain, mapStationRow } from './chain.se
 import type { ActorContext, ApprovalService } from './index.js'
 import { nextHoldingStation, previousHoldingStation, previousStation } from './state-machine.js'
 import { createNotificationRouter } from './notifications.factories.js'
+import { createBatchService } from './batch.factories.js'
 
 /**
  * `PgApprovalService` — the one-subject act/reject path, the queue, the
@@ -77,6 +77,19 @@ function stationRoleMismatch(roleId: string, effectiveActorId: string): DomainEr
     messageAr: 'لا تملك دور المحطة أو نطاق البيانات اللازم لهذا الإجراء',
     messageEn: `${effectiveActorId} does not hold role ${roleId} with a data scope covering this subject`,
     details: { role_id: roleId, actor_id: effectiveActorId },
+  })
+}
+
+/** Spec §2.8: a live delegation exists TO the actor, but none of them covers this
+ *  station/scope/date for this subject — distinct from `stationRoleMismatch` (no
+ *  live delegation at all, M4 case 3's "outside dates"). */
+function delegationOutOfScope(stationId: string, actorId: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.DelegationOutOfScope,
+    status: 403,
+    messageAr: 'التفويض القائم لا يغطي محطة أو نطاق هذا الإجراء',
+    messageEn: `${actorId} holds an active delegation, but none of them covers station ${stationId} for this subject`,
+    details: { station_id: stationId, actor_id: actorId },
   })
 }
 
@@ -174,21 +187,27 @@ async function loadClientApprovalForUpdate(
 
 // ----------------------------------------------------------- authorisation
 
-/**
- * Spec §2.2: "the pool = users holding role_id with a data_scope covering the
- * subject". `effectiveActorId` is `coalesce(acting_for_user_id, actor_id)` —
- * the NAMED SEAM the brief asks for: `ActorContext.actingForUserId` is always
- * `null` until P6-T06 resolves delegation into it, and this function does not
- * need to change the day it stops being null.
- */
-async function assertStationAuthorization(
+type StationScope = {
+  departmentId: string | null
+  siteId: string
+  clientId: string
+  legalEntityId: string
+  /** The SUBJECT's own business date — `resolveActiveDelegations`'s "on" (spec
+   *  §2.8), never `today()`: a delegation is a span of working days a human
+   *  typed to cover the subject, not a window measured against the click. */
+  entryDate: string
+}
+
+/** Spec §2.2: "the pool = users holding role_id with a data_scope covering the
+ *  subject" — the SAME EXISTS pair `assertStationAuthorization` runs for the
+ *  actor's own grant and, per candidate, a delegation's `fromUserId`. */
+async function hasRoleAndScope(
   tx: Tx,
-  actor: ActorContext,
+  userId: string,
   roleId: string,
-  scope: { departmentId: string | null; siteId: string; clientId: string; legalEntityId: string },
-): Promise<void> {
-  const effectiveActorId = actor.actingForUserId ?? actor.actorId
-  const day = today()
+  scope: StationScope,
+  day: string,
+): Promise<boolean> {
   const { rows } = await tx.query<{ has_role: boolean; has_scope: boolean }>(
     `SELECT
        EXISTS (
@@ -207,10 +226,89 @@ async function assertStationAuthorization(
               OR (ds.scope_kind = 'legal_entity' AND ds.scope_ref = $7)
             )
        ) AS has_scope`,
-    [effectiveActorId, roleId, day, scope.departmentId, scope.siteId, scope.clientId, scope.legalEntityId],
+    [userId, roleId, day, scope.departmentId, scope.siteId, scope.clientId, scope.legalEntityId],
   )
   const row = rows[0]
-  if (!row?.has_role || !row.has_scope) throw stationRoleMismatch(roleId, effectiveActorId)
+  return Boolean(row?.has_role && row.has_scope)
+}
+
+/**
+ * `delegation.scope_ref` (0105) carries no `scope_kind` — a delegation covers the
+ * subject when its `scope_ref` names the subject's department, or the
+ * department's OWN site/client/legal_entity (the same `legal_entity ⊇ client ⊇
+ * site ⊇ department` covering rule `notifications/router.ts`'s
+ * `coveringScopesFor` uses, restated here because every id in this schema is
+ * unique regardless of kind, so equality against any one of the four ancestors
+ * IS the covering test — no lookup needed).
+ */
+function delegationCoversSubject(scopeRef: string, scope: StationScope): boolean {
+  return (
+    scopeRef === scope.legalEntityId ||
+    scopeRef === scope.clientId ||
+    scopeRef === scope.siteId ||
+    (scope.departmentId !== null && scopeRef === scope.departmentId)
+  )
+}
+
+/**
+ * Spec §2.8: `PermissionGuard` resolves the actor's own grants, then the active
+ * delegations to the actor. A MATCHING delegation (scope + station + date all
+ * satisfied, and the delegator ITSELF would pass this same check) is preferred
+ * over the actor's own independent grant — INV-14-portal's own header: "a live
+ * delegation from the holder/proposer to the actor taints the release/approval
+ * EVEN WHEN the actor holds the permission independently", and M4 case 5 pins
+ * the same rule for dual-station distinctness (a delegate who also happens to
+ * hold the station in their own right still collapses with their delegator's
+ * prior approval, `coalesce(acting_for_user_id, actor_id)`, T03's own SQL,
+ * unchanged). Only once no delegation fully matches does the actor's own grant
+ * decide it; `actingForUserId`/`delegationId` land on `approval_action` exactly
+ * as spec §2.8 names them (`actor_id` = who clicked, `acting_for_user_id`,
+ * `delegation_id`).
+ *
+ * outside scope/station → 403 `DelegationOutOfScope` (a delegation exists, none
+ * of them reaches this subject/station); outside dates → the plain 403
+ * `StationRoleMismatch` (`resolveActiveDelegations` already filters by date —
+ * an expired delegation is indistinguishable from no delegation at all).
+ */
+async function assertStationAuthorization(
+  tx: Tx,
+  actor: ActorContext,
+  roleId: string,
+  stationId: string,
+  scope: StationScope,
+): Promise<{ actingForUserId: string | null; delegationId: string | null }> {
+  const day = today()
+  // The actor's OWN right comes first (orchestrator ruling on review, PD-466): an
+  // approval given in one's own right is never attributed to a colleague who happens
+  // to have delegated to the same person — otherwise two legitimate approvers, one of
+  // whom also covers for the other, would collapse into «the same person twice».
+  if (await hasRoleAndScope(tx, actor.actorId, roleId, scope, day)) {
+    return { actingForUserId: null, delegationId: null }
+  }
+
+  // A delegation is DATED cover for the delegator's absence: it is live on the day the
+  // delegate ACTS, never on the subject's entry_date (a May delegation does not let its
+  // holder act in September on May's records).
+  const delegations = await resolveActiveDelegations(
+    {
+      userAccountId: actor.actorId,
+      realm: actor.realm,
+      roles: [],
+      permissions: [],
+      legalEntityId: actor.legalEntityId,
+    },
+    day,
+  )
+
+  for (const delegation of delegations) {
+    if (delegation.stationId !== null && delegation.stationId !== stationId) continue
+    if (!delegationCoversSubject(delegation.scopeRef, scope)) continue
+    if (!(await hasRoleAndScope(tx, delegation.fromUserId, roleId, scope, day))) continue
+    return { actingForUserId: delegation.fromUserId, delegationId: delegation.delegationId }
+  }
+
+  if (delegations.length > 0) throw delegationOutOfScope(stationId, actor.actorId)
+  throw stationRoleMismatch(roleId, actor.actorId)
 }
 
 // ------------------------------------------------------------- notifications
@@ -248,8 +346,11 @@ async function writeNotificationDirect(
   )
 }
 
-/** Every active user holding `roleId` with a data scope covering `scope` — spec §2.2's pool. */
-async function recipientsForRoleWithinScope(
+/** Every active user holding `roleId` with a data scope covering `scope` — spec §2.2's
+ *  pool. Exported for `client-approval.service.ts` (P6-T04, same module boundary,
+ *  CONVENTIONS §1) — `reopenOnEdit`'s own `client_approval_pending` notification reuses
+ *  this exact query rather than a second copy of it. */
+export async function recipientsForRoleWithinScope(
   tx: Tx,
   roleId: string,
   scope: { departmentId: string | null; siteId: string; clientId: string; legalEntityId: string },
@@ -361,14 +462,19 @@ async function actAtHoldingStation(
   if (record.status !== 'in_chain' || record.current_station_id !== station.id) {
     throw notAtStation(station.id, record.id)
   }
-  await assertStationAuthorization(tx, actor, station.role_id, {
+  const resolution = await assertStationAuthorization(tx, actor, station.role_id, station.id, {
     departmentId: record.department_id,
     siteId: record.site_id,
     clientId: record.client_id,
     legalEntityId: record.legal_entity_id,
+    entryDate: record.entry_date,
   })
+  const effectiveActor: ActorContext =
+    resolution.actingForUserId !== null
+      ? { ...actor, actingForUserId: resolution.actingForUserId, delegationId: resolution.delegationId }
+      : actor
 
-  const effectiveActorId = actor.actingForUserId ?? actor.actorId
+  const effectiveActorId = effectiveActor.actingForUserId ?? effectiveActor.actorId
   let completes = true
   let received = 1
   if (station.allows_dual) {
@@ -394,7 +500,7 @@ async function actAtHoldingStation(
   await insertApprovalAction(tx, {
     subjectRef: record.id,
     stationId: station.id,
-    actor,
+    actor: effectiveActor,
     decision: 'approve',
     note: input.note,
     fromStationId: station.id,
@@ -451,14 +557,19 @@ async function actAtClientStation(
   if (!item || (item.state !== 'pending' && item.state !== 'reopened')) {
     throw notAtStation(station.id, record.id)
   }
-  await assertStationAuthorization(tx, actor, station.role_id, {
+  const resolution = await assertStationAuthorization(tx, actor, station.role_id, station.id, {
     departmentId: record.department_id,
     siteId: record.site_id,
     clientId: record.client_id,
     legalEntityId: record.legal_entity_id,
+    entryDate: record.entry_date,
   })
+  const effectiveActor: ActorContext =
+    resolution.actingForUserId !== null
+      ? { ...actor, actingForUserId: resolution.actingForUserId, delegationId: resolution.delegationId }
+      : actor
 
-  const effectiveActorId = actor.actingForUserId ?? actor.actorId
+  const effectiveActorId = effectiveActor.actingForUserId ?? effectiveActor.actorId
   let completes = true
   let received = 1
   if (station.allows_dual) {
@@ -483,7 +594,7 @@ async function actAtClientStation(
   await insertApprovalAction(tx, {
     subjectRef: record.id,
     stationId: station.id,
-    actor,
+    actor: effectiveActor,
     decision: 'approve',
     note: input.note,
     fromStationId: station.id,
@@ -575,12 +686,17 @@ async function rejectAtHoldingStation(
   if (record.status !== 'in_chain' || record.current_station_id !== station.id) {
     throw notAtStation(station.id, record.id)
   }
-  await assertStationAuthorization(tx, actor, station.role_id, {
+  const resolution = await assertStationAuthorization(tx, actor, station.role_id, station.id, {
     departmentId: record.department_id,
     siteId: record.site_id,
     clientId: record.client_id,
     legalEntityId: record.legal_entity_id,
+    entryDate: record.entry_date,
   })
+  const effectiveActor: ActorContext =
+    resolution.actingForUserId !== null
+      ? { ...actor, actingForUserId: resolution.actingForUserId, delegationId: resolution.delegationId }
+      : actor
 
   const stations = await loadStationsForChain(tx, station.chain_id)
   // sequence − 1, EXACTLY (may be the non-holding client station) — what the
@@ -592,7 +708,7 @@ async function rejectAtHoldingStation(
   await insertApprovalAction(tx, {
     subjectRef: record.id,
     stationId: station.id,
-    actor,
+    actor: effectiveActor,
     decision: 'reject',
     reasonCodeId: input.reason_code_id,
     note: input.note,
@@ -647,17 +763,22 @@ async function rejectAtClientStation(
   if (!item || (item.state !== 'pending' && item.state !== 'reopened')) {
     throw notAtStation(station.id, record.id)
   }
-  await assertStationAuthorization(tx, actor, station.role_id, {
+  const resolution = await assertStationAuthorization(tx, actor, station.role_id, station.id, {
     departmentId: record.department_id,
     siteId: record.site_id,
     clientId: record.client_id,
     legalEntityId: record.legal_entity_id,
+    entryDate: record.entry_date,
   })
+  const effectiveActor: ActorContext =
+    resolution.actingForUserId !== null
+      ? { ...actor, actingForUserId: resolution.actingForUserId, delegationId: resolution.delegationId }
+      : actor
 
   await insertApprovalAction(tx, {
     subjectRef: record.id,
     stationId: station.id,
-    actor,
+    actor: effectiveActor,
     decision: 'reject',
     reasonCodeId: input.reason_code_id,
     note: input.note,
@@ -694,25 +815,6 @@ type QueueDbRow = {
   ca_required: number | null
   ca_first_action_at: Date | null
   total_row_count: string
-}
-
-function mapQueueRow(row: QueueDbRow): ApprovalQueueRow {
-  return {
-    attendance_record_id: row.attendance_record_id,
-    person_id: row.person_id,
-    person_display_name: row.person_display_name,
-    entry_date: row.entry_date,
-    payable_seconds: row.payable_seconds,
-    device_seconds: row.device_seconds,
-    status: row.status,
-    current_station_since: row.current_station_since ? row.current_station_since.toISOString() : null,
-    // T05 owns the flag rail (spec §2.5, PD-457) — every row is unflagged for now.
-    flags: [],
-    client_approval:
-      row.ca_state && row.ca_required !== null
-        ? { state: row.ca_state, required_approvals: row.ca_required, received: row.ca_first_action_at ? 1 : 0 }
-        : null,
-  }
 }
 
 // ------------------------------------------------------------------- history
@@ -912,35 +1014,48 @@ export function createPgApprovalService(): ApprovalService {
         filters.push(`ar.entry_date <= $${values.length}::date`)
       }
 
-      const limit = query.limit
-      const offset = (query.page - 1) * limit
-      values.push(limit)
-      const limitIndex = values.length
-      values.push(offset)
-      const offsetIndex = values.length
-
-      const { rows } = await pool.query<QueueDbRow>(
+      // T05 (spec §2.5, PD-457): flags/flagged_count need the FULL matching set, never
+      // just the page — computed BEFORE pagination and BEFORE `?flagged=` narrows which
+      // rows come back, the same way `total_row_count` already had to be a full-set
+      // fact. No `COUNT(*) OVER()`/`LIMIT`/`OFFSET` in the SQL any more: the flag rail
+      // and the `?flagged=` filter both need the ordered id list first.
+      type FullQueueRow = Omit<QueueDbRow, 'total_row_count'>
+      const { rows: allRows } = await pool.query<FullQueueRow>(
         `SELECT ar.id AS attendance_record_id, ar.person_id, p.name_ar AS person_display_name,
                 ar.entry_date::text AS entry_date, ar.payable_seconds, ar.device_seconds, ar.status,
                 ar.current_station_since, ca.state AS ca_state, ca.required_approvals AS ca_required,
-                ca.first_action_at AS ca_first_action_at,
-                COUNT(*) OVER ()::text AS total_row_count
+                ca.first_action_at AS ca_first_action_at
            FROM attendance_record ar
            JOIN person p ON p.id = ar.person_id
            LEFT JOIN client_approval ca ON ca.attendance_record_id = ar.id
           WHERE ${filters.join(' AND ')}
-          ORDER BY ar.entry_date, ar.id
-          LIMIT $${limitIndex} OFFSET $${offsetIndex}`,
+          ORDER BY ar.entry_date, ar.id`,
         values,
       )
+
+      const allIds = allRows.map((r) => r.attendance_record_id)
+      const flagsMap = await createBatchService().flagsFor(allIds, actor.actorId, {
+        departmentId: query.department_id ?? '',
+        dateFrom: query.date_from ?? '',
+        dateTo: query.date_to ?? '',
+      })
+      const flaggedCount = allIds.filter((id) => (flagsMap[id]?.length ?? 0) > 0).length
+
+      const filteredRows =
+        query.flagged === undefined
+          ? allRows
+          : allRows.filter((r) => ((flagsMap[r.attendance_record_id]?.length ?? 0) > 0) === query.flagged)
+
+      const limit = query.limit
+      const offset = (query.page - 1) * limit
+      const pageRows = filteredRows.slice(offset, offset + limit)
 
       let viewReceiptId: string | null = null
       if (query.with_receipt) {
         const id = ulid()
-        const totalRowCount = rows.length > 0 ? Number(rows[0]?.total_row_count) : 0
         await pool.query(
           `INSERT INTO station_view_receipt (id, station_id, actor_id, scope_ref, subject_count, flagged_count)
-           VALUES ($1, $2, $3, $4::jsonb, $5, 0)`,
+           VALUES ($1, $2, $3, $4::jsonb, $5, $6)`,
           [
             id,
             stationId,
@@ -950,17 +1065,31 @@ export function createPgApprovalService(): ApprovalService {
               date_from: query.date_from ?? null,
               date_to: query.date_to ?? null,
             }),
-            totalRowCount,
+            allIds.length,
+            flaggedCount,
           ],
         )
         viewReceiptId = id
       }
 
       return {
-        rows: rows.map(mapQueueRow),
-        total_row_count: rows.length > 0 ? Number(rows[0]?.total_row_count) : 0,
-        // T05 owns the flag rail (spec §2.5, PD-457).
-        flagged_count: 0,
+        rows: pageRows.map((row) => ({
+          attendance_record_id: row.attendance_record_id,
+          person_id: row.person_id,
+          person_display_name: row.person_display_name,
+          entry_date: row.entry_date,
+          payable_seconds: row.payable_seconds,
+          device_seconds: row.device_seconds,
+          status: row.status,
+          current_station_since: row.current_station_since ? row.current_station_since.toISOString() : null,
+          flags: flagsMap[row.attendance_record_id] ?? [],
+          client_approval:
+            row.ca_state && row.ca_required !== null
+              ? { state: row.ca_state, required_approvals: row.ca_required, received: row.ca_first_action_at ? 1 : 0 }
+              : null,
+        })),
+        total_row_count: filteredRows.length,
+        flagged_count: flaggedCount,
         view_receipt_id: viewReceiptId,
       }
     },

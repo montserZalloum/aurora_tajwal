@@ -89,6 +89,19 @@ import {
  * - **Tenancy probe.** Case 7, `.../act`.
  */
 
+/**
+ * A delegation is DATED cover for the DELEGATOR's absence, so it is evaluated on the day
+ * the delegate ACTS (the business date of the act), never on the subject's entry_date —
+ * a May delegation must not authorise acting in September on May's records (spec §2.8;
+ * PD-466, orchestrator ruling on review). The window therefore brackets the real clock;
+ * case 3's «outside dates» delegation stays pinned to January 2026.
+ */
+function isoDay(offsetDays: number): string {
+  return new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10)
+}
+const COVER_FROM = isoDay(-1)
+const COVER_TO = isoDay(30)
+
 function stationOf(chain: ChainFixture, kind: 'supervisor' | 'client_rep' | 'hr' | 'payroll_intake'): ChainFixtureStation {
   const station = chain.stations.find((s) => s.stationKind === kind)
   if (!station) throw new Error(`stationOf: chain ${chain.chainId} has no ${kind} station`)
@@ -127,8 +140,8 @@ describe('M4 (authored) — delegation and dual approval (spec §2.8; PD-450, PD
       to_user_id: S2.userAccountId,
       scope_ref: world.org.openDepartmentId,
       station_id: supervisorStation.id,
-      from_date: '2026-05-01',
-      to_date: '2026-05-31',
+      from_date: COVER_FROM,
+      to_date: COVER_TO,
       reason: 'تغطية إجازة سنوية',
     }
 
@@ -168,8 +181,8 @@ describe('M4 (authored) — delegation and dual approval (spec §2.8; PD-450, PD
       to: S2.userAccountId,
       scopeRef: world.org.openDepartmentId,
       stationId: supervisorStation.id,
-      fromDate: '2026-05-01',
-      toDate: '2026-05-31',
+      fromDate: COVER_FROM,
+      toDate: COVER_TO,
     })
 
     const res = await S2.agent
@@ -216,22 +229,26 @@ describe('M4 (authored) — delegation and dual approval (spec §2.8; PD-450, PD
     const R = world.records[0]!
     await seedSubjectAtStation({ recordId: R.id, stationId: supervisorStation.id })
 
-    await seedDelegationFixture({
+    const covering = await seedDelegationFixture({
       n: 1,
       from: S1.userAccountId,
       to: S2.userAccountId,
       scopeRef: world.org.openDepartmentId,
       stationId: supervisorStation.id,
-      fromDate: '2026-05-01',
-      toDate: '2026-05-31',
+      fromDate: COVER_FROM,
+      toDate: COVER_TO,
     })
 
     // Another department: same station id physically, but the RECORD belongs to the
     // org's closed department — outside inScope's scope_ref.
+    // Orchestrator correction (review): the p3 fixture's INSERT is `ON CONFLICT (person,
+    // contract, entry_date) DO NOTHING` and the world already holds this contract's
+    // 2026-05-02 row IN THE OPEN DEPARTMENT — the «other department» record was that row,
+    // and the negative control was unreachable. A day the world never seeded.
     const outOfDeptRecord = await seedAttendanceRecordFixture({
       employmentContractId: world.employmentContractId,
       departmentId: world.org.closedDepartmentId,
-      entryDate: '2026-05-02',
+      entryDate: '2026-06-15',
       payableSeconds: 28_800,
       deviceSeconds: 28_800,
       status: 'captured',
@@ -244,6 +261,14 @@ describe('M4 (authored) — delegation and dual approval (spec §2.8; PD-450, PD
       .send({ subject_kind: 'attendance_record', subject_ref: outOfDeptRecord.id, decision: 'approve' })
     expect(outOfDept.status, 'a record outside scope_ref (spec §2.8) — ' + outOfDept.text).toBe(403)
     expect((outOfDept.body as ErrorEnvelope).code).toBe(DOMAIN_ERROR_CODES.DelegationOutOfScope)
+
+    // Orchestrator correction (review): the covering delegation above would keep
+    // authorising S2 on R for the two probes below — it is ended first, so each probe's
+    // ONLY delegation is the one under test (a real end, `revoked_at`, PD-451).
+    await ownerPool().query(
+      `UPDATE delegation SET revoked_at = now(), revoked_by = $2, revoked_reason = 'm4 case 3' WHERE id = $1`,
+      [covering.id, S1.userAccountId],
+    )
 
     // Outside dates: the delegation's own to_date is well before the real clock.
     await seedDelegationFixture({
@@ -268,8 +293,8 @@ describe('M4 (authored) — delegation and dual approval (spec §2.8; PD-450, PD
       to: S2.userAccountId,
       scopeRef: world.org.openDepartmentId,
       stationId: hrStation.id,
-      fromDate: '2026-05-01',
-      toDate: '2026-05-31',
+      fromDate: COVER_FROM,
+      toDate: COVER_TO,
     })
     const wrongStation = await S2.agent
       .post(`/api/approvals/${supervisorStation.id}/act`)
@@ -292,8 +317,8 @@ describe('M4 (authored) — delegation and dual approval (spec §2.8; PD-450, PD
         to_user_id: rep.userAccountId,
         scope_ref: world.org.openDepartmentId,
         station_id: null,
-        from_date: '2026-05-01',
-        to_date: '2026-05-31',
+        from_date: COVER_FROM,
+        to_date: COVER_TO,
         reason: 'محاولة تفويض عبر النطاقين',
       })
     expect(
@@ -328,6 +353,15 @@ describe('M4 (authored) — delegation and dual approval (spec §2.8; PD-450, PD
       n: 4022,
       scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],
     })
+    // Orchestrator correction (review, PD-466): an actor's OWN right is tried before any
+    // delegation, so a rep whose own scopes cover the department approves as HIMSELF — a
+    // second distinct person, which legitimately completes a dual station. For B's
+    // approval to be «for A» (the collision under test), B must hold NO covering scope of
+    // his own: his scope rows are ended and the delegation is his only authority.
+    await ownerPool().query(
+      `UPDATE data_scope SET valid_to = CURRENT_DATE, withdrawn_at = now() WHERE user_account_id = $1`,
+      [repB.userAccountId],
+    )
     const repC = await seedExternalRepOf(app, {
       clientId: world.org.clientId,
       n: 4023,
@@ -353,8 +387,8 @@ describe('M4 (authored) — delegation and dual approval (spec §2.8; PD-450, PD
       to: repB.userAccountId,
       scopeRef: world.org.openDepartmentId,
       stationId: clientStation.id,
-      fromDate: '2026-05-01',
-      toDate: '2026-05-31',
+      fromDate: COVER_FROM,
+      toDate: COVER_TO,
     })
 
     const bRes = await repB.agent
@@ -384,7 +418,16 @@ describe('M4 (authored) — delegation and dual approval (spec §2.8; PD-450, PD
       clientStation.id,
     ])
     const R = world.records[0]!
-    await seedSubjectAtStation({ recordId: R.id, stationId: clientStation.id })
+    // Orchestrator correction (review): a client station never HOLDS the subject (spec
+    // §2.4) — the act at it targets the parallel client_approval item. The record sits at
+    // HR with a pending item, exactly as the engine leaves it after the supervisor's approve.
+    await seedSubjectAtStation({ recordId: R.id, stationId: stationOf(world.chain, 'hr').id })
+    await seedClientApprovalItem({
+      attendanceRecordId: R.id,
+      stationId: clientStation.id,
+      state: 'pending',
+      requiredApprovals: 1,
+    })
 
     const res = await world.actors.clientRep!.agent
       .post(`/api/approvals/${clientStation.id}/act`)
@@ -411,8 +454,8 @@ describe('M4 (authored) — delegation and dual approval (spec §2.8; PD-450, PD
         to_user_id: S2.userAccountId,
         scope_ref: world.org.openDepartmentId,
         station_id: supervisorStation.id,
-        from_date: '2026-05-01',
-        to_date: '2026-05-31',
+        from_date: COVER_FROM,
+        to_date: COVER_TO,
         reason: 'تغطية إجازة سنوية',
       })
     expect(createRes.status, createRes.text).toBe(201)
