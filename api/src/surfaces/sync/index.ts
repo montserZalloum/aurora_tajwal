@@ -79,3 +79,12 @@ export interface DailySheetService {
 }
 
 export { createSyncService, createDailySheetService } from './sync.factories.js'
+
+/**
+ * P6-FIX-03 — re-exported here (rather than left as a sibling-file import) the same
+ * way `operations/attendance`'s barrel carries `attendanceRecordWriteHooks`: the
+ * OTHER module's subscriber (`surfaces/workflow/subscriptions/sign.ts`) reaches this
+ * registry through the module's public API, never a deep import of `sign-hooks.ts`
+ * itself (CONVENTIONS §1).
+ */
+export { dailySheetSignedHooks, type DailySheetSignedEvent } from './sign-hooks.js'

@@ -17,6 +17,7 @@ import {
   type NotificationKind,
   type RejectInput,
   type RejectResponse,
+  type SubmitResponse,
 } from '@tajwal/contracts'
 import { resolveActiveDelegations, scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
@@ -874,8 +875,10 @@ function mapHistoryRow(row: HistoryDbRow): ApprovalActionHistoryRow {
 
 export function createPgApprovalService(): ApprovalService {
   return {
-    async submit(recordIds: string[], _by: WriteContext, tx?: Tx): Promise<void> {
-      const run = async (t: Tx): Promise<void> => {
+    async submit(recordIds: string[], _by: WriteContext, tx?: Tx): Promise<SubmitResponse> {
+      const run = async (t: Tx): Promise<SubmitResponse> => {
+        let submitted = 0
+        const skipped: SubmitResponse['skipped'] = []
         for (const recordId of recordIds) {
           const { rows } = await t.query<{
             id: string
@@ -896,7 +899,14 @@ export function createPgApprovalService(): ApprovalService {
           )
           const record = rows[0]
           if (!record) throw new Error(`attendance_record ${recordId} does not exist`)
-          if (record.status !== 'captured' && record.status !== 'reopened') continue
+          if (record.status !== 'captured' && record.status !== 'reopened') {
+            // Already `in_chain`/`approved` (or any other status this phase names) —
+            // untouched, never a second move. P6-FIX-03's `SubmitResponse` reports it
+            // under the same `not_captured` reason `POST /approvals/submit` uses for
+            // an `approved` subject named by id.
+            skipped.push({ attendance_record_id: recordId, reason: 'not_captured' })
+            continue
+          }
 
           const { rows: chainRows } = await t.query<{ id: string }>(
             `SELECT id FROM approval_chain
@@ -916,35 +926,34 @@ export function createPgApprovalService(): ApprovalService {
             [record.legal_entity_id, record.entry_date, record.department_id, null, record.site_id, record.client_id],
           )
           const chainId = chainRows[0]?.id
-          if (!chainId) {
-            throw new DomainError({
-              code: DOMAIN_ERROR_CODES.ChainNotResolved,
-              status: 409,
-              messageAr: 'لا توجد سلسلة موافقات تغطي هذا السجل',
-              messageEn: `no approval_chain covers attendance_record ${recordId} on ${record.entry_date}`,
-              details: { attendance_record_id: recordId },
-            })
-          }
-          const stations = await loadStationsForChain(t, chainId)
+          const stations = chainId ? await loadStationsForChain(t, chainId) : []
           const first = stations[0]
-          if (!first) {
-            throw new DomainError({
-              code: DOMAIN_ERROR_CODES.ChainNotResolved,
-              status: 409,
-              messageAr: 'سلسلة الموافقات بلا محطات',
-              messageEn: `approval_chain ${chainId} has no stations`,
-              details: { chain_id: chainId },
-            })
+          if (!chainId || !first) {
+            // P6-FIX-03: a department (or its site/client/legal-entity ancestor, §2.1)
+            // with NO configured `approval_chain` — or a configured chain with no
+            // stations, a save-time configuration error `ChainService.create`/`.fork`
+            // already refuses — has nowhere to move this record TO. SKIPPED, never
+            // thrown: this method now runs from TWO bulk producers (the daily-sheet
+            // SIGN path, a creator's own multi-record submission) where one record's
+            // missing configuration must not roll back every OTHER record's move.
+            // `ChainNotResolved` (409) stays reserved for `ChainService.resolve`,
+            // called from a place the caller can act on the refusal directly
+            // (`chain.service.ts`'s own resolve route, `subscriptions/close.ts`'s
+            // fallback) — never here.
+            skipped.push({ attendance_record_id: recordId, reason: 'no_chain' })
+            continue
           }
           await t.query(
             `UPDATE attendance_record SET status = 'in_chain', current_station_id = $2, current_station_since = now()
               WHERE id = $1`,
             [recordId, first.id],
           )
+          submitted += 1
         }
+        return { submitted, skipped }
       }
-      if (tx) await run(tx)
-      else await withTransaction(run)
+      if (tx) return run(tx)
+      return withTransaction(run)
     },
 
     async act(stationId: string, input: ActInput, actor: ActorContext): Promise<ActResponse> {

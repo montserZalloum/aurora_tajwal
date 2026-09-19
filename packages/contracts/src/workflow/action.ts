@@ -57,6 +57,46 @@ export const historyResponseSchema = z.strictObject({
 })
 export type HistoryResponse = z.infer<typeof historyResponseSchema>
 
+/**
+ * `POST /approvals/submit` (P6-FIX-03; spec §2.2: "submit (creator, or automatic for
+ * آلي/مقترح)"). The creator's own submission of one or more `attendance_record` rows
+ * into their department's chain — `captured`/`reopened` → `in_chain` @ the first
+ * station, the SAME transition the daily-sheet SIGN path fires without a route of its
+ * own (`ApprovalService.submit`, called both here and from `sync`'s
+ * `dailySheetSignedHooks`). `subject_kind` is a literal, not `approvalSubjectKind`:
+ * spec §2.2's submit is an `attendance_record`-only transition — an
+ * `accounting_period`/`leave_request`/`advance` object has its own propose/submit path
+ * (§2.3, §2.7), never this route.
+ */
+export const submitSchema = z.strictObject({
+  subject_kind: z.literal('attendance_record'),
+  subject_refs: z.array(id).min(1),
+})
+export type SubmitInput = z.infer<typeof submitSchema>
+
+const submitSkipReason = z.enum(['not_captured', 'no_chain'])
+
+/**
+ * The `.submit` response. A subject NOT `captured`/`reopened` (already `in_chain`,
+ * `approved`, or unknown to the caller's own entity — tenancy is a 404 before this
+ * schema is ever reached) skips with `not_captured`; a `captured`/`reopened` subject
+ * whose department (or its site/client/legal-entity ancestor, §2.1) names no
+ * `approval_chain` skips with `no_chain` — `submit` never throws `ChainNotResolved`
+ * for this (that code stays `ChainService.resolve`'s own, a route the caller can act
+ * on directly; a bulk submission must not roll back every OTHER subject's move over
+ * one subject's missing chain configuration).
+ */
+export const submitResponseSchema = z.strictObject({
+  submitted: nonNegativeInt,
+  skipped: z.array(
+    z.strictObject({
+      attendance_record_id: id,
+      reason: submitSkipReason,
+    }),
+  ),
+})
+export type SubmitResponse = z.infer<typeof submitResponseSchema>
+
 /** `POST /approvals/{station}/act` (spec §4). One subject; dual/rotating completion is
  *  resolved server-side (§2.2). `decision` is pinned to the literal `'approve'` — the
  *  single-subject refusal path is `rejectSchema` below, a DIFFERENT route with a

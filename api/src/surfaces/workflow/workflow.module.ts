@@ -6,6 +6,7 @@ import { NotificationsController } from './notifications/notifications.controlle
 import { registerNotificationSubscriptions } from './notifications/subscriptions.js'
 import { registerCloseSubscriptions } from './subscriptions/close.js'
 import { registerEditReopenSubscriptions } from './subscriptions/edits.js'
+import { registerSignSubscriptions } from './subscriptions/sign.js'
 
 /**
  * P6-T02a registers this EMPTY, before wave 1 starts (ORCHESTRATION §2.3): an
@@ -50,6 +51,14 @@ import { registerEditReopenSubscriptions } from './subscriptions/edits.js'
  * state_change` subscriber on `money/payroll`'s `closeHooks` (`subscriptions/close.ts`),
  * replacing what `periods.service.ts` used to import from this module directly. Same
  * name-keyed replace-on-reconstruct reasoning.
+ *
+ * P6-FIX-03 (requirements.md §6, spec §2.2): `onModuleInit` ADDITIVELY also registers the
+ * daily-sheet SIGN subscriber on `sync`'s `dailySheetSignedHooks` (`subscriptions/
+ * sign.ts`) — the arrow is `sync → nothing`, `WFL → sync`'s registry, never the reverse
+ * (`sync` does not import `surfaces/workflow`). Same name-keyed replace-on-reconstruct
+ * reasoning. `POST /approvals/submit` (`ApprovalController`, this module's own route) is
+ * the OTHER producer spec §2.2 names — a route, not a subscription, so it needs no entry
+ * here.
  */
 @Module({
   controllers: [ApprovalController, NotificationsController, EscalationController, ClosePolicyController],
@@ -59,5 +68,6 @@ export class WorkflowModule implements OnModuleInit {
     registerNotificationSubscriptions()
     registerEditReopenSubscriptions()
     registerCloseSubscriptions()
+    registerSignSubscriptions()
   }
 }

@@ -8,6 +8,7 @@ import {
   createApprovalChainSchema,
   resolveChainQuerySchema,
   rejectSchema,
+  submitSchema,
   updateApprovalChainSchema,
   updateStationSchema,
   approvalQueueQuerySchema,
@@ -28,6 +29,8 @@ import {
   type RejectInput,
   type RejectResponse,
   type ResolveChainQuery,
+  type SubmitInput,
+  type SubmitResponse,
   type UpdateApprovalChainInput,
   type UpdateStationInput,
 } from '@tajwal/contracts'
@@ -203,6 +206,46 @@ export class ApprovalController {
     @Req() req: HttpRequest,
   ): Promise<ClientPendingResponse> {
     return clientPendingRead(query, requestScope(req))
+  }
+
+  /**
+   * `POST /approvals/submit` (P6-FIX-03; spec §2.2: "submit (creator, or automatic
+   * for آلي/مقترح)"). The OTHER production producer of spec §2.2's `captured → submit
+   * → in_chain @ first station` — the daily-sheet SIGN path is the first
+   * (`sync`'s `dailySheetSignedHooks`, `subscriptions/sign.ts`). Declared as a
+   * STATIC path, same convention `clientPending` above documents (never collides
+   * with `:station/...` — `submit` names no station segment).
+   *
+   * TENANCY (CONVENTIONS §5): `ApprovalService.submit` carries no `ActorContext`/
+   * `ScopeContext` of its own (`index.ts`'s signature — it is also called from
+   * INTERNAL producers that have already resolved their own subjects), so this
+   * route checks every named `subject_ref` against the caller's own
+   * `legal_entity_id` BEFORE calling it — `subjectLegalEntityId`, the SAME
+   * per-subject tenancy read `history()` below already reuses for its own
+   * id-addressed check ("the actor's own scope must cover the records'
+   * department" collapses to this: `ActorContext` carries only
+   * `legalEntityId`, the one scope fact `queue()` above checks for a staff
+   * actor too). A foreign or unknown subject reads as 404, never 403 — M1
+   * 10a–c's rule, applied here.
+   *
+   * Idempotent like every other write (`IdempotencyInterceptor` is global,
+   * `batch()`'s own comment above) — no per-route wiring needed.
+   */
+  @RequirePermission('workflow.approval.act')
+  @HttpCode(200)
+  @Post('approvals/submit')
+  async submit(
+    @Body(zodBody(submitSchema)) body: SubmitInput,
+    @Req() req: HttpRequest,
+  ): Promise<SubmitResponse> {
+    const actor = actorContextFrom(req)
+    for (const subjectRef of body.subject_refs) {
+      const legalEntityId = await subjectLegalEntityId(body.subject_kind, subjectRef)
+      if (legalEntityId === undefined || legalEntityId !== actor.legalEntityId) {
+        throw new NotFoundException(`${body.subject_kind} ${subjectRef} does not exist`)
+      }
+    }
+    return createApprovalService().submit(body.subject_refs, writeContextFrom(req))
   }
 
   @RequirePermission('workflow.approval.read', 'portals.client.view')

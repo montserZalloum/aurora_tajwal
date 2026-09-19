@@ -21,6 +21,7 @@ import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
 import { BUSINESS_TIMEZONE, toBusinessDate } from '../../platform/time.js'
 import type { DailySheetService } from './index.js'
+import { dailySheetSignedHooks } from './sign-hooks.js'
 import { deriveDayKind, hoursOf, scopedByLegalEntity } from './sync-support.js'
 
 /**
@@ -694,6 +695,29 @@ export class PgDailySheetService implements DailySheetService {
           scope.principal.legalEntityId,
           ctx,
         )
+
+        // P6-FIX-03 (requirements.md §6): "the supervisor's signature of the daily
+        // sheet IS the sheet's submission to the chain" — the sheet's own
+        // (department_id, sheet_date) is exactly the pair `attendance_record`
+        // carries (0301:39,41-42), the SAME join `loadPrintRecords` above uses to
+        // find a sheet's records, so no new cross-module reach is needed to resolve
+        // them here. Fired INSIDE this transaction, after the sheet's own UPDATE —
+        // `dailySheetSignedHooks`'s own doc comment (`sign-hooks.ts`) says why.
+        const { rows: sheetRecordRows } = await tx.query<{ id: string }>(
+          `SELECT id FROM attendance_record
+            WHERE legal_entity_id = $1 AND department_id = $2 AND entry_date = $3::date`,
+          [after.legal_entity_id, after.department_id, after.sheet_date],
+        )
+        await dailySheetSignedHooks.run({
+          legalEntityId: after.legal_entity_id,
+          dailySheetId: after.id,
+          departmentId: after.department_id,
+          entryDate: after.sheet_date,
+          attendanceRecordIds: sheetRecordRows.map((row) => row.id),
+          actor: ctx,
+          tx,
+        })
+
         return mapDailySheetRow(after)
       } catch (error) {
         if (error instanceof DailySheetAlreadySignedRefusal) {

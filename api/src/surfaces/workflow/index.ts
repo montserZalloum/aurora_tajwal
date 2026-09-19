@@ -27,6 +27,7 @@ import type {
   RejectInput,
   RejectResponse,
   SubjectFlag,
+  SubmitResponse,
   UpdateApprovalChainInput,
   UpdateClosePolicyInput,
   UpdateStationInput,
@@ -159,8 +160,26 @@ export interface ChainService {
  * call `reopen` (FR-ROS-6).
  */
 export interface ApprovalService {
-  /** captured → in_chain @ the first station (spec §2.2). Never called on a record already `in_chain`/`approved`. */
-  submit(recordIds: string[], by: WriteContext, tx?: Tx): Promise<void>
+  /**
+   * captured/reopened → in_chain @ the first station (spec §2.2). Two producers, both
+   * cross the module boundary the same way: the daily-sheet SIGN path (`sync`'s
+   * `dailySheetSignedHooks`, `surfaces/workflow/subscriptions/sign.ts`) and the
+   * creator's own `POST /approvals/submit` (`approval.controller.ts`) — P6-FIX-03,
+   * requirements.md §6 ("the supervisor's signature of the daily sheet IS the sheet's
+   * submission to the chain").
+   *
+   * NEVER THROWS FOR AN ORDINARY BUSINESS REASON. A record not `captured`/`reopened`
+   * (already `in_chain`/`approved`, left untouched) or `captured`/`reopened` but
+   * covered by NO `approval_chain` is SKIPPED, not thrown — `ChainNotResolved` (409)
+   * stays `ChainService.resolve`'s own code, for a caller (a route, `subscriptions/
+   * close.ts`'s fallback) that can act on the refusal directly; a bulk submission
+   * (every record of a signed sheet, or a creator's whole day) must not roll back
+   * every OTHER record's move over one record's missing chain configuration. The
+   * returned `{submitted, skipped}` — ADDITIVE (this method used to return `void`) —
+   * is what `POST /approvals/submit` reports back; the sign path and the seed/specs
+   * that call this directly ignore it.
+   */
+  submit(recordIds: string[], by: WriteContext, tx?: Tx): Promise<SubmitResponse>
 
   /**
    * `POST /approvals/{station}/act` (spec §2.2, §4). One subject; `decision`
