@@ -1,6 +1,7 @@
 import type pg from 'pg'
 import { ulid } from 'ulid'
 import {
+  type ApprovalChainsResponse,
   DOMAIN_ERROR_CODES,
   DomainError,
   type ApprovalChainRow,
@@ -356,7 +357,7 @@ export function createPgChainService(): ChainService {
       return { chain: mapChainRow(chainRow), stations }
     },
 
-    async list(query: ChainsQuery): Promise<ApprovalChainWithStations[]> {
+    async list(query: ChainsQuery): Promise<ApprovalChainsResponse> {
       const filters: string[] = []
       const values: unknown[] = []
       if (query.scope_kind !== undefined) {
@@ -378,7 +379,7 @@ export function createPgChainService(): ChainService {
       for (const chain of chains) {
         withStations.push({ ...chain, stations: await loadStations(pool, chain.id) })
       }
-      return withStations
+      return { rows: withStations, total_row_count: withStations.length }
     },
 
     async get(id: string): Promise<ApprovalChainWithStations> {

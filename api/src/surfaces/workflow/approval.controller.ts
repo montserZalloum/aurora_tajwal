@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Put, Query, Req } from '@nestjs/common'
 import {
+  type ApprovalChainsResponse,
   actSchema,
   batchSchema,
   chainsQuerySchema,
@@ -122,7 +123,7 @@ export class ApprovalController {
 
   @RequirePermission('workflow.approval_chain.read')
   @Get('approval-chains')
-  async list(@Query(zodBody(chainsQuerySchema)) query: ChainsQuery): Promise<ApprovalChainWithStations[]> {
+  async list(@Query(zodBody(chainsQuerySchema)) query: ChainsQuery): Promise<ApprovalChainsResponse> {
     return createChainService().list(query)
   }
 

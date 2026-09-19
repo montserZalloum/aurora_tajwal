@@ -138,7 +138,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const myRoleIds = new Set(
     (me?.roles ?? []).map((code) => roleIdByCode.get(code)).filter((id): id is string => !!id),
   )
-  const policies = policiesQuery.data ?? []
+  const policies = policiesQuery.data?.rows ?? []
   const policy =
     policies.find((p) => p.department_id === departmentId) ?? policies.find((p) => p.department_id === null) ?? null
   // A role match we cannot yet PROVE (session/roles/policy still loading or errored, or

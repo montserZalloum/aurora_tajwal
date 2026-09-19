@@ -86,7 +86,7 @@ function editFrom(station: ApprovalStationRow): StationEdit {
 export default function Screen({ screen }: { screen: ScreenDef }) {
   // ── the served chains — no more local CHAINS array ─────────────────────────
   const chainsQuery = useChains()
-  const chains = chainsQuery.data ?? []
+  const chains = chainsQuery.data?.rows ?? []
   const [selectedChainId, setSelectedChainId] = useState<string | null>(null)
   const selectedChain: ApprovalChainWithStations | null =
     chains.find((c) => c.id === selectedChainId) ?? chains[0] ?? null

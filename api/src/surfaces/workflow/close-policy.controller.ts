@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Put, Query, Req } from '@nestjs/common'
 import {
+  type ClosePoliciesResponse,
   closePoliciesQuerySchema,
   updateClosePolicySchema,
   type ClosePoliciesQuery,
@@ -25,7 +26,7 @@ export class ClosePolicyController {
   @Get()
   async list(
     @Query(zodBody(closePoliciesQuerySchema)) query: ClosePoliciesQuery,
-  ): Promise<ClosePolicyRow[]> {
+  ): Promise<ClosePoliciesResponse> {
     return createClosePolicyService().list(query)
   }
 

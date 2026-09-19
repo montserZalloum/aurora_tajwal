@@ -1,5 +1,7 @@
 import type {
   ActInput,
+  ApprovalChainsResponse,
+  ClosePoliciesResponse,
   ActResponse,
   ApprovalChainWithStations,
   ApprovalChainRow,
@@ -111,7 +113,7 @@ export interface ChainService {
   ): Promise<{ chain: ApprovalChainRow; stations: ApprovalStationRow[] }>
 
   /** `GET /approval-chains?scope_kind=&scope_ref=` (spec §4). Unfiltered = A-14's own list. */
-  list(query: ChainsQuery): Promise<ApprovalChainWithStations[]>
+  list(query: ChainsQuery): Promise<ApprovalChainsResponse>
 
   /** One chain with its stations, ordered by `sequence` — the order §2.1's engine walks. */
   get(id: string): Promise<ApprovalChainWithStations>
@@ -334,7 +336,7 @@ export interface EscalationJob {
  */
 export interface ClosePolicyService {
   /** `GET /close-policies?department_id=` (spec §4). */
-  list(query: ClosePoliciesQuery): Promise<ClosePolicyRow[]>
+  list(query: ClosePoliciesQuery): Promise<ClosePoliciesResponse>
 
   /** `PUT /close-policies/{id}` (spec §4, sensitive). */
   update(id: string, input: UpdateClosePolicyInput, by: WriteContext): Promise<ClosePolicyRow>

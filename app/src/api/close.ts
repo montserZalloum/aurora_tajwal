@@ -10,6 +10,7 @@ import {
 import type {
   CloseBlockersResponse,
   ClosePolicyRow,
+  ClosePoliciesResponse,
   UpdateClosePolicyInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
@@ -108,7 +109,7 @@ export function useSessionMe(): UseQueryResult<MeResponse, ApiError> {
 // ── close_policy — governance read/write (spec §1.3) ─────────────────────────
 
 /**
- * `GET /close-policies?department_id=` (`closePoliciesQuerySchema`) → `ClosePolicyRow[]`.
+ * `GET /close-policies?department_id=` (`closePoliciesQuerySchema`) → `{rows: ClosePolicyRow[], total_row_count}` (INV-9).
  * `department_id` optional — an unfiltered read is the entity's whole set. Mirrors
  * `useApprovalStats`'s own `options.enabled` escape hatch (`./workflow.ts`): a caller
  * that resolves its OWN `departmentId` from another query (P-11 — the selected period's
@@ -118,7 +119,7 @@ export function useSessionMe(): UseQueryResult<MeResponse, ApiError> {
 export function useClosePolicies(
   departmentId?: string,
   options?: { enabled?: boolean },
-): UseQueryResult<ClosePolicyRow[], ApiError> {
+): UseQueryResult<ClosePoliciesResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
   const search = new URLSearchParams()
   if (departmentId) search.set('department_id', departmentId)
@@ -126,7 +127,7 @@ export function useClosePolicies(
   return useQuery(
     {
       queryKey: KEYS.policies(departmentId),
-      queryFn: () => api.get<ClosePolicyRow[]>(qs ? `/close-policies?${qs}` : '/close-policies'),
+      queryFn: () => api.get<ClosePoliciesResponse>(qs ? `/close-policies?${qs}` : '/close-policies'),
       enabled: hasProvider && (options?.enabled ?? true),
     },
     client,

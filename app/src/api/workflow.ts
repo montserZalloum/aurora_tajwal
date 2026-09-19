@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-query'
 import type {
   ApprovalChainWithStations,
+  ApprovalChainsResponse,
   ApprovalStationRow,
   ApprovalStatsResponse,
   ChainsQuery,
@@ -106,12 +107,12 @@ const KEYS = {
 
 // ── the chain list (spec §4 — unfiltered is A-14's own list) ────────────────
 
-/** `GET /approval-chains?scope_kind=&scope_ref=` → `ApprovalChainWithStations[]`,
+/** `GET /approval-chains?scope_kind=&scope_ref=` → `{rows, total_row_count}` (INV-9),
  *  stations already ordered by `sequence` (chain.ts's own doc comment). Both filters
  *  optional; an unfiltered read is admitted. */
 export function useChains(
   params: ChainsQuery = {},
-): UseQueryResult<ApprovalChainWithStations[], ApiError> {
+): UseQueryResult<ApprovalChainsResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
   const search = new URLSearchParams()
   if (params.scope_kind) search.set('scope_kind', params.scope_kind)
@@ -120,7 +121,7 @@ export function useChains(
   return useQuery(
     {
       queryKey: KEYS.chains(params),
-      queryFn: () => api.get<ApprovalChainWithStations[]>(qs ? `/approval-chains?${qs}` : '/approval-chains'),
+      queryFn: () => api.get<ApprovalChainsResponse>(qs ? `/approval-chains?${qs}` : '/approval-chains'),
       enabled: hasProvider,
     },
     client,

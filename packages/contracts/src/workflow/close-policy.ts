@@ -33,6 +33,13 @@ export const closePolicyRowSchema = z.strictObject({
 })
 export type ClosePolicyRow = z.infer<typeof closePolicyRowSchema>
 
+/** `GET /close-policies?department_id=` — a list read carries its `total_row_count` (INV-9). */
+export const closePoliciesResponseSchema = z.strictObject({
+  rows: z.array(closePolicyRowSchema),
+  total_row_count: z.int().nonnegative(),
+})
+export type ClosePoliciesResponse = z.infer<typeof closePoliciesResponseSchema>
+
 /** `GET /close-policies?department_id=` (spec §4). */
 export const closePoliciesQuerySchema = z.strictObject({
   department_id: id.optional(),

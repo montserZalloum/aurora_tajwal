@@ -1,4 +1,5 @@
 import {
+  type ClosePoliciesResponse,
   DOMAIN_ERROR_CODES,
   DomainError,
   type ClosePoliciesQuery,
@@ -182,19 +183,19 @@ async function resolveForImpl(departmentId: string, on: string): Promise<ClosePo
 
 export function createPgClosePolicyService(): ClosePolicyService {
   return {
-    async list(query: ClosePoliciesQuery): Promise<ClosePolicyRow[]> {
+    async list(query: ClosePoliciesQuery): Promise<ClosePoliciesResponse> {
       const pool = appPool()
       if (query.department_id !== undefined) {
         const { rows } = await pool.query<ClosePolicyDbRow>(
           `SELECT ${COLUMNS} FROM close_policy WHERE department_id = $1 ORDER BY valid_from DESC`,
           [query.department_id],
         )
-        return rows.map(mapRow)
+        return { rows: rows.map(mapRow), total_row_count: rows.length }
       }
       const { rows } = await pool.query<ClosePolicyDbRow>(
         `SELECT ${COLUMNS} FROM close_policy ORDER BY department_id NULLS FIRST, valid_from DESC`,
       )
-      return rows.map(mapRow)
+      return { rows: rows.map(mapRow), total_row_count: rows.length }
     },
 
     async update(id: string, input: UpdateClosePolicyInput, by: WriteContext): Promise<ClosePolicyRow> {

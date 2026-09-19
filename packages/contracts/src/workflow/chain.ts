@@ -53,6 +53,13 @@ export const approvalChainWithStationsSchema = z.strictObject({
 })
 export type ApprovalChainWithStations = z.infer<typeof approvalChainWithStationsSchema>
 
+/** `GET /approval-chains` — a list read carries its `total_row_count` (INV-9, CONVENTIONS §4). */
+export const approvalChainsResponseSchema = z.strictObject({
+  rows: z.array(approvalChainWithStationsSchema),
+  total_row_count: z.int().nonnegative(),
+})
+export type ApprovalChainsResponse = z.infer<typeof approvalChainsResponseSchema>
+
 /**
  * One station in a `POST /approval-chains` payload. `is_external`, `holds_subject` and
  * `gates` are DERIVED server-side from `station_kind` (spec §1.1's own rule —

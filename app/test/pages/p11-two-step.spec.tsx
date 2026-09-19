@@ -22,7 +22,7 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  * `close_policy.target_day_of_month`.
  *
  * PINS.
- *   `GET /close-policies?department_id=` → `ClosePolicyRow[]` — `proposer_role_id`/
+ *   `GET /close-policies?department_id=` → `{rows: ClosePolicyRow[], total_row_count}` — `proposer_role_id`/
  *   `approver_role_id` (`packages/contracts/src/workflow/close-policy.ts:19-33`),
  *   `target_day_of_month` (falls back to `payroll_setting.close_target_day` — same
  *   file's own comment, a SERVICE fallback, not a schema default).
@@ -196,7 +196,7 @@ function serveLanded() {
 
 /** The phase-6 additions this file pins. */
 function serveP6(me: unknown) {
-  serve('GET', /^\/api\/close-policies(\?.*)?$/, { body: [CLOSE_POLICY] })
+  serve('GET', /^\/api\/close-policies(\?.*)?$/, { body: { rows: [CLOSE_POLICY], total_row_count: 1 } })
   serve('GET', /^\/api\/roles(\?.*)?$/, { body: ROLES })
   serve('GET', /^\/api\/auth\/me$/, { body: me })
   serve('GET', /^\/api\/payroll\/periods\/[^/]+\/close-blockers$/, { body: CLOSE_BLOCKERS_RESPONSE })

@@ -171,7 +171,7 @@ function bodyOf(call: { init: RequestInit } | undefined): Record<string, unknown
 }
 
 function serveBase() {
-  serve('GET', /^\/api\/approval-chains(\?.*)?$/, { body: [CHAIN] })
+  serve('GET', /^\/api\/approval-chains(\?.*)?$/, { body: { rows: [CHAIN], total_row_count: 1 } })
   serve('GET', /^\/api\/approvals\/stats(\?.*)?$/, { body: STATS })
   serve('GET', /^\/api\/roles(\?.*)?$/, { body: ROLES })
 }
