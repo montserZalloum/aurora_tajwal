@@ -44,6 +44,11 @@ const BASE_ROLES = [
   // مدخلة بيانات who captures identity data and decides none of it.
   'internal_auditor',
   'data_entry',
+  // Phase 6's two (PD-454): the client's own delegated admin (external — invites and
+  // re-verifies the client's reps) and the worker's self-service identity (staff,
+  // bound to a person).
+  'external_client_admin',
+  'employee_self_service',
 ]
 
 /** Guardrail 4 (PRD §4.4): the four ready-made profiles a new site starts from. */
@@ -153,7 +158,7 @@ describe('phase-0 gate · what the seed loads (spec §6)', () => {
     expect(rows[0]?.is_default).toBe(true)
   })
 
-  it('loads the eight base roles, one of them external', async () => {
+  it('loads the base roles (eight, extended by phases 1 and 6), two of them external', async () => {
     const { rows } = await ownerPool().query<{ code: string; realm: string }>(
       'SELECT code, realm FROM role',
     )
@@ -162,7 +167,7 @@ describe('phase-0 gate · what the seed loads (spec §6)', () => {
     // §7.3: the realms are separate. The client representative is the only identity
     // that is not staff, and nothing in the seed may quietly file it as one.
     const external = rows.filter((row) => row.realm === 'external').map((row) => row.code)
-    expect(external).toEqual(['external_client_rep'])
+    expect(external.toSorted()).toEqual(['external_client_admin', 'external_client_rep'])
   })
 
   it('loads the permission catalog and grants it to the roles', async () => {
@@ -221,9 +226,12 @@ describe('phase-0 gate · what the seed loads (spec §6)', () => {
     for (const role of ROLES) {
       const allowed = allowedPermissions(role)
       if (role === 'external_client_rep') {
-        expect(allowed, 'a rep reads their own client’s people, and nothing else').toEqual([
-          'portals.person.read',
-        ])
+        // Phase 6 grows the rep's surface by exactly three `portals.*` codes (PD-454): the
+        // client sheets, the client station's act and its batch — still nothing outside `portals`.
+        expect(
+          allowed.toSorted(),
+          'a rep reads their own client’s people and sheets, acts (singly or in a batch) at the client station, and nothing else',
+        ).toEqual(['portals.client.act', 'portals.client.batch', 'portals.client.view', 'portals.person.read'])
       } else {
         expect(allowed.length, `${role} must be able to do something`).toBeGreaterThan(0)
       }

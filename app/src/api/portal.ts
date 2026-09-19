@@ -112,7 +112,13 @@ export function useClientSheet(
   return useQuery(
     {
       queryKey: KEYS.sheet(kind, departmentId, dateOrPeriod),
-      queryFn: () => api.get<ClientSheetResponse>(`/portal/client/sheets/${kind}?${search.toString()}`),
+      // The two paths are written out (not `sheets/${kind}`): the route is a static
+      // segment, and gates/p1/wired-routes-exist reads an interpolated segment as a
+      // path PARAMETER the server would have to serve as `sheets/:x`.
+      queryFn: () =>
+        api.get<ClientSheetResponse>(
+          `${kind === 'daily' ? '/portal/client/sheets/daily' : '/portal/client/sheets/monthly'}?${search.toString()}`,
+        ),
       enabled: hasProvider && !!departmentId && !!dateOrPeriod,
     },
     client,

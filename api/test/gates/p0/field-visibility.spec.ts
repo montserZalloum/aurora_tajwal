@@ -267,7 +267,10 @@ const SENSITIVE_KEYS = ['national_id', 'ss_registered_wage', 'pay_rate', 'iban']
  * when phase 5 wired it (P5-T23 — the server now decides what `iban` holds); S-1 is
  * phase 6's.
  */
-const UNWIRED_PROTOTYPE_SCREENS = ['pages/portal/S01EmployeePortal.tsx']
+// Empty since P6-T13 wired S-1 (`useMe()`/`useMySlip()` — the server decides what
+// `national_id`/`iban` hold, PD-25); the list stays so the two assertions below keep
+// their shape for the next prototype screen.
+const UNWIRED_PROTOTYPE_SCREENS: string[] = []
 
 /** `import … from '../../data'` or `'../../data/employees'`, or the seed-data package. */
 const READS_PROTOTYPE_DATA = /from\s+'(?:(?:\.\.\/)+data(?:\/[^']*)?|@tajwal\/seed-data)'/
