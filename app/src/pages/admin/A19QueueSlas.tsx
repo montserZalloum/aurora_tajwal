@@ -4,7 +4,6 @@ import {
   ListChecks, TrendingUp, AlertTriangle, History, ExternalLink,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import type { StationKind } from '@tajwal/contracts'
 import { Page } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
 import { Badge } from '../../ui/Badge'
@@ -15,9 +14,10 @@ import { Num, Code } from '../../ui/Num'
 import { fmtDateTime } from '../../lib/format'
 import {
   useQueueSlas, useUpdateStation,
+  STATION_KIND_AR,
   type QueueSlasResponse,
 } from '../../api/workflow'
-import { useReviewQueue, type QueueKind, type ReviewQueueItemRow } from '../../api/queues'
+import { useReviewQueue, QUEUE_KIND_AR, type ReviewQueueItemRow } from '../../api/queues'
 import { useRoles } from '../../api/users'
 import type { ScreenDef } from '../../nav/screens'
 
@@ -40,47 +40,6 @@ import type { ScreenDef } from '../../nav/screens'
  *   «أقدم العناصر المتأخرة» reads the landed T-7 route, `GET
  *   /review-queue?overdue=true` (`useReviewQueue` in `./queues.ts`).
  */
-
-/** The closed queue-kind vocabulary in Arabic — copied from
- *  `app/src/pages/payroll/P01CycleDashboard.tsx`'s own `QUEUE_KIND_LABEL` (the house
- *  precedent for a page-local, EXHAUSTIVE `Record<QueueKind, string>`: a kind the
- *  contract adds without a label here is a compile error, never a raw server value). */
-const KIND_LABEL_AR: Record<QueueKind, string> = {
-  unpaired_punch: 'بصمات غير مقترنة',
-  orphan_out: 'بصمة يتيمة',
-  over_20h_span: 'امتداد يتجاوز 20 ساعة',
-  over_16h_person_day: 'يوم شخص يتجاوز 16 ساعة',
-  over_24h_person_day: 'يوم شخص يتجاوز 24 ساعة',
-  attribution_ambiguous: 'إسناد ملتبس بين قسمين',
-  unknown_badge: 'بطاقة مجهولة',
-  ambiguous_badge: 'بطاقة ملتبسة',
-  foreign_candidate: 'مرشّح من موقع آخر',
-  department_string_mismatch: 'عدم تطابق اسم القسم',
-  roster_mismatch: 'عدم تطابق مع الروستر',
-  punch_state_breach: 'خرق تسلسل حالات البصمة',
-  geographic_implausibility: 'استحالة جغرافية',
-  sync_conflict: 'تعارض مزامنة',
-  stale_reference_disagreement: 'اختلاف بيانات مرجعية قديمة',
-  midnight_ph_choice: 'اختيار منتصف الليل / العطلة',
-  unauthorised_overtime: 'عمل إضافي غير مفوَّض',
-  cross_statement_duplicate: 'تكرار عبر الكشوف',
-  negative_rest_gap: 'فجوة راحة سالبة',
-  advance_recovery: 'استرداد سلفة معلّق',
-  negative_net: 'صافي سالب',
-  tax_brackets_missing: 'شرائح الضريبة مفقودة',
-  roster_exceeds_nominal: 'الروستر يتجاوز اليوم الاسمي',
-  cycle_window_breach: 'حضور خارج نافذة الدورة',
-  ss_pot_divergence: 'فارق وعاء الضمان عن الأجر',
-  advance_reconciliation_gap: 'فجوة مطابقة السلف',
-}
-
-const STATION_KIND_LABEL_AR: Record<StationKind, string> = {
-  supervisor: 'مشرف',
-  client_rep: 'ممثل العميل',
-  hr: 'موارد بشرية',
-  payroll_intake: 'استلام الرواتب',
-  custom: 'محطة مخصَّصة',
-}
 
 type QueueSlaRuleRow = QueueSlasResponse['queue_kinds'][number]
 type QueueSlaStationRow = QueueSlasResponse['stations'][number]
@@ -158,7 +117,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'kind', header: 'نوع الطابور', sticky: true,
       render: (k) => (
         <div className="min-w-0">
-          <div className="font-bold truncate">{KIND_LABEL_AR[k.kind]}</div>
+          <div className="font-bold truncate">{QUEUE_KIND_AR[k.kind]}</div>
           <Code className="text-[9px] text-slate-400">{k.kind}</Code>
         </div>
       ),
@@ -178,7 +137,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const stationCols: Col<QueueSlaStationRow>[] = [
     {
       key: 'station', header: 'المحطة', sticky: true,
-      render: (s) => <Badge tone="blue">{STATION_KIND_LABEL_AR[s.station_kind]}</Badge>,
+      render: (s) => <Badge tone="blue">{STATION_KIND_AR[s.station_kind]}</Badge>,
     },
     {
       key: 'sla', header: 'هدف الدوران (ساعة)', numeric: true,
@@ -213,7 +172,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </div>
       ),
     },
-    { key: 'kind', header: 'الطابور', render: (it) => <Badge tone={it.blocks_close ? 'red' : 'slate'}>{KIND_LABEL_AR[it.kind]}</Badge> },
+    { key: 'kind', header: 'الطابور', render: (it) => <Badge tone={it.blocks_close ? 'red' : 'slate'}>{QUEUE_KIND_AR[it.kind]}</Badge> },
     { key: 'due', header: 'الاستحقاق', render: (it) => it.due_at ? <Code>{fmtDateTime(it.due_at)}</Code> : '—' },
     { key: 'assignee', header: 'المسؤول', render: (it) => it.assigned_to_name_ar ?? 'غير مكلَّف' },
     { key: 'blocks', header: 'يحجب الإقفال', align: 'center', render: (it) => it.blocks_close ? <Badge tone="red">نعم</Badge> : <Badge tone="slate">لا</Badge> },
@@ -246,7 +205,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       <Callout className="shrink-0" tone="amber" icon={<ShieldAlert className="w-3.5 h-3.5" />} title="طوابير حاجبة للإقفال حالياً">
         {blockingKinds.length
-          ? blockingKinds.map((k) => KIND_LABEL_AR[k.kind]).join(' · ')
+          ? blockingKinds.map((k) => QUEUE_KIND_AR[k.kind]).join(' · ')
           : 'لا يوجد نوع طابور حاجب للإقفال في الإعداد الحالي.'}
         {' '}— بند لم يُحلّ من هذه الأنواع يمنع إقفال الدورة إلا بتجاوز مسبَّب (§5.6).
       </Callout>

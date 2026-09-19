@@ -213,6 +213,10 @@ export type {
   VarianceRow,
 }
 
+/** `DayKind` → Arabic label — R-4/R-7's one shared map (their `DAY_KIND_TONE` twins
+ *  stay page-local; tone maps never live in `src/api`). */
+export const DAY_KIND_AR: Record<DayKind, string> = { work: 'عمل', rest: 'راحة', public_holiday: 'عطلة رسمية' }
+
 /** One warning per (holiday, commercial contract) with no `client_holiday_recognition`
  *  row (`PgHolidayService.list`'s own `RecognitionWarning`, not exported by the contracts
  *  package). Riding on `GET /holidays`'s envelope — case B7's "warns about nobody who

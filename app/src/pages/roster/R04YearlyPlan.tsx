@@ -8,7 +8,7 @@ import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { fmtDate, MONTHS_AR } from '../../lib/format'
 import { cn } from '../../lib/utils'
-import { usePatterns, usePatternDays, useSlicePattern } from '../../api/rostering'
+import { usePatterns, usePatternDays, useSlicePattern, DAY_KIND_AR } from '../../api/rostering'
 import type { DayKind, PatternDayRow, PatternRow } from '../../api/rostering'
 import type { ScreenDef } from '../../nav/screens'
 
@@ -30,7 +30,6 @@ const arSub = (main: string, sub: string) => (
   <>{main}<span className="block text-[9px] text-slate-400 font-normal">{sub}</span></>
 )
 
-const DAY_KIND_LABEL: Record<DayKind, string> = { work: 'عمل', rest: 'راحة', public_holiday: 'عطلة رسمية' }
 const DAY_KIND_TONE: Record<DayKind, 'amber' | 'slate' | 'purple'> = {
   work: 'amber', rest: 'slate', public_holiday: 'purple',
 }
@@ -174,7 +173,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'date', header: 'التاريخ', render: (d) => <Code>{fmtDate(d.date)}</Code> },
     {
       key: 'kind', header: 'نوع اليوم',
-      render: (d) => <Badge tone={DAY_KIND_TONE[d.day_kind]}>{DAY_KIND_LABEL[d.day_kind]}</Badge>,
+      render: (d) => <Badge tone={DAY_KIND_TONE[d.day_kind]}>{DAY_KIND_AR[d.day_kind]}</Badge>,
     },
     {
       key: 'hours', header: 'الساعات', numeric: true,
@@ -346,7 +345,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           return (
                             <div
                               key={i}
-                              title={`${fmtDate(day.date)} — ${DAY_KIND_LABEL[day.day_kind]} — ${hours} ساعة${half ? ' — نصف يوم عند حد الدورة' : ''}`}
+                              title={`${fmtDate(day.date)} — ${DAY_KIND_AR[day.day_kind]} — ${hours} ساعة${half ? ' — نصف يوم عند حد الدورة' : ''}`}
                               className={cn(
                                 'rounded-[2px] flex items-center justify-center text-[8px] font-bold text-slate-700',
                                 half ? 'w-2.5 h-5' : 'w-5 h-5',

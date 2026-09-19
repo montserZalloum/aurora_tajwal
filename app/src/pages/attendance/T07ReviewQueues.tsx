@@ -22,6 +22,7 @@ import {
   useResolveQueueItem,
   useReviewQueue,
   useReviewQueueItem,
+  QUEUE_KIND_AR,
   type QueueKind,
   type QueueSeverity,
   type ResolutionKind,
@@ -63,39 +64,6 @@ import type { ScreenDef } from '../../nav/screens'
 /** T-7 is `device: 'dual'` — the rail/list/detail already reflow at `lg`; below it the
  *  same components switch to touch density (DS-54) rather than becoming a second screen. */
 const TOUCH_BREAKPOINT = 1023
-
-/** The rail's Arabic label per CONTRACT kind — the prototype's seventeen labels verbatim
- *  (`packages/seed-data/src/attendance.ts`'s display table, which five other pages keep
- *  reading), plus the three kinds it never carried (PD-146's twenty). */
-const KIND_LABEL_AR: Record<QueueKind, string> = {
-  unpaired_punch: 'بصمات غير مقترنة',
-  orphan_out: 'بصمة يتيمة',
-  over_20h_span: 'امتداد يتجاوز 20 ساعة',
-  over_16h_person_day: 'يوم شخص يتجاوز 16 ساعة',
-  over_24h_person_day: 'يوم شخص يتجاوز 24 ساعة',
-  attribution_ambiguous: 'إسناد ملتبس بين قسمين',
-  unknown_badge: 'بطاقة مجهولة',
-  ambiguous_badge: 'بطاقة ملتبسة',
-  foreign_candidate: 'مرشّح من موقع آخر',
-  department_string_mismatch: 'عدم تطابق اسم القسم',
-  roster_mismatch: 'عدم تطابق مع الروستر',
-  punch_state_breach: 'خرق تسلسل حالات البصمة',
-  geographic_implausibility: 'استحالة جغرافية',
-  sync_conflict: 'تعارض مزامنة',
-  stale_reference_disagreement: 'اختلاف بيانات مرجعية قديمة',
-  midnight_ph_choice: 'اختيار منتصف الليل / العطلة',
-  unauthorised_overtime: 'عمل إضافي غير مفوَّض',
-  cross_statement_duplicate: 'تكرار عبر الكشوف',
-  negative_rest_gap: 'فجوة راحة سالبة',
-  advance_recovery: 'استرداد سلفة معلّق',
-  // phase 5 (spec §3) — raised by the payroll run and its services
-  negative_net: 'صافي سالب',
-  tax_brackets_missing: 'شرائح الضريبة مفقودة',
-  roster_exceeds_nominal: 'الروستر يتجاوز اليوم الاسمي',
-  cycle_window_breach: 'حضور خارج نافذة الدورة',
-  ss_pot_divergence: 'فارق وعاء الضمان عن الأجر',
-  advance_reconciliation_gap: 'فجوة مطابقة السلف',
-}
 
 /** Per-ITEM severity (queue.ts:283-284 — the prototype's per-kind `tone` could never say
  *  one unpaired punch is critical and the next routine). */
@@ -400,7 +368,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'assignee', header: 'المكلَّف', render: (i) => i.assigned_to_name_ar ?? 'غير مكلَّف' },
   ]
 
-  const kindTitle = blocksSelected ? 'يحجب إقفال الشهر — كل الأنواع' : activeKind ? KIND_LABEL_AR[activeKind] : 'طابور المراجعة'
+  const kindTitle = blocksSelected ? 'يحجب إقفال الشهر — كل الأنواع' : activeKind ? QUEUE_KIND_AR[activeKind] : 'طابور المراجعة'
   const kindRefId = blocksSelected ? 'A-19' : (activeKind ?? undefined)
 
   return (
@@ -470,7 +438,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         : active ? 'bg-blue-600 border-blue-700 text-white shadow-sm' : 'bg-white border-slate-200 hover:bg-slate-50')}
                   >
                     <div className="flex items-center justify-between gap-1.5">
-                      <span className={cn('text-[11px] font-bold truncate', !active && 'text-slate-700')}>{KIND_LABEL_AR[entry.kind]}</span>
+                      <span className={cn('text-[11px] font-bold truncate', !active && 'text-slate-700')}>{QUEUE_KIND_AR[entry.kind]}</span>
                       {entry.blocks_close && <ShieldAlert className={cn('w-3 h-3 shrink-0', active ? 'text-white' : 'text-red-500')} />}
                     </div>
                     <div className="flex items-center gap-2 mt-1">
@@ -568,7 +536,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 </Callout>
               ) : detail ? (
                 <>
-                  <Card title={KIND_LABEL_AR[detail.kind]} icon={<ListChecks className="w-3.5 h-3.5" />} refId={detail.id}>
+                  <Card title={QUEUE_KIND_AR[detail.kind]} icon={<ListChecks className="w-3.5 h-3.5" />} refId={detail.id}>
                     {/* The SLA line reads the RAIL entry's rule answer for this kind
                         (PD-146 — never a client-side table); no rule → «لا توجد قاعدة». */}
                     {detailRail && detailRail.due_after_hours !== null ? (

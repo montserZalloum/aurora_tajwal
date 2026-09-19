@@ -18,6 +18,7 @@ import {
 } from '../../api/sheets'
 import { cn } from '../../lib/utils'
 import { fmtDate, fmtDateTime } from '../../lib/format'
+import { KIND_TINT } from './cell-styles'
 
 /**
  * T-9 — الكشف اليومي الموقَّع، مطبوعاً (gate.md:138; docs/screens.md:107;
@@ -54,17 +55,6 @@ const STATUS_LABEL: Record<DailySheetStatus, string> = {
   supervisor_signed: 'موقَّع من المشرف',
   client_signed: 'موقَّع من العميل',
   locked: 'مقفل',
-}
-
-/** DS-57's tint vocabulary, on the hours cell — the same strings T-1/T-3 use. */
-const KIND_TINT: Record<AttendanceDayKind, string> = {
-  'عمل': '',
-  'راحة': 'bg-slate-100',
-  'جمعة': 'bg-slate-100',
-  'عطلة رسمية': 'bg-amber-50',
-  'غياب': 'bg-red-50',
-  'إجازة معتمدة': 'bg-blue-50',
-  'خارج الروستر': 'bg-violet-50',
 }
 
 /** Non-عمل kinds carry a badge beside the name so the paper says what the day was. */

@@ -12,9 +12,10 @@ import { fmtDate } from '../../lib/format'
 import { Hours } from '@tajwal/contracts'
 import type { CleaningState, PairConfidence, PairingMethod, PunchState } from '@tajwal/contracts'
 import { usePunches, useManualPair, type PunchEventRow } from '../../api/punches'
-import { usePersons, useReasonCodes } from '../../api/identity'
+import { usePersons } from '../../api/identity'
 import { ApiError } from '../../api/client'
 import type { ScreenDef } from '../../nav/screens'
+import { useReasonCatalogue } from './useReasonCatalogue'
 
 /**
  * T-6 — فاحص البصمات (`docs/screens.md:104`). WIRED (P3-T16): `GET /api/punches` (a
@@ -110,14 +111,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const personsQuery = usePersons({ q: search || undefined })
   const persons = useMemo(() => personsQuery.data?.rows ?? [], [personsQuery.data])
   const effectivePersonId = personId || persons[0]?.id || ''
-  const reasonCodesQuery = useReasonCodes(REASON_DOMAIN)
-  const reasonRows = useMemo(() => reasonCodesQuery.data?.rows ?? [], [reasonCodesQuery.data])
+  const { rows: reasonRows, error: reasonCodesError } = useReasonCatalogue(REASON_DOMAIN)
   const catalogueError: ApiError | null = personsQuery.error ?? null
-  const reasonCodesError: string | null = reasonCodesQuery.isError
-    ? `تعذّر تحميل رموز السبب — ${reasonCodesQuery.error.messageAr || reasonCodesQuery.error.messageEn}`
-    : reasonCodesQuery.isSuccess && reasonCodesQuery.data.rows.length === 0
-      ? 'تعذّر تحميل رموز السبب — لا رموز في النطاق attendance_correction'
-      : null
 
   // ── the day's punches (both are required — punch.ts:471-492) ────────────
   const punchesQuery = usePunches({ person: effectivePersonId || undefined, date, includeCleaned: true })

@@ -17,6 +17,7 @@ import {
   usePayrollRun,
   usePayrollRunPayslips,
   useStartPayrollRun,
+  PAYROLL_VERSION_KIND_AR,
 } from '../../api/payroll'
 import { usePayCycleHalves, usePayCycles } from '../../api/cycles'
 import { useDepartmentsOfSites, useSites } from '../../api/org'
@@ -53,12 +54,6 @@ function monthsBack(count: number): { from: string; to: string } {
   return { from, to }
 }
 const PICKER_WINDOW = monthsBack(3)
-
-const VERSION_KIND_LABEL: Record<PayrollVersionKind, string> = {
-  audit: 'تدقيق',
-  post_audit: 'ما بعد التدقيق',
-  payment: 'الصرف',
-}
 
 const RUN_STATUS_LABEL: Record<string, string> = {
   queued: 'بالانتظار',
@@ -324,7 +319,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             >
               {PAYROLL_VERSION_KINDS.map((kind) => (
                 <option key={kind} value={kind}>
-                  {VERSION_KIND_LABEL[kind]}
+                  {PAYROLL_VERSION_KIND_AR[kind]}
                 </option>
               ))}
             </ControlSelect>

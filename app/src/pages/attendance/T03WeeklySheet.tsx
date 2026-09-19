@@ -12,9 +12,7 @@ import type { ScreenDef } from '../../nav/screens'
 import {
   Hours,
   MANUAL_ENTRY_MAX_SECONDS,
-  type AttendanceDayKind,
   type SecondsObject,
-  type SourceFlag,
 } from '@tajwal/contracts'
 import {
   useAdjust,
@@ -26,8 +24,9 @@ import {
   type GridResponse,
 } from '../../api/attendance'
 import { useDepartments, useSites } from '../../api/org'
-import { useReasonCodes } from '../../api/identity'
 import { ApiError } from '../../api/client'
+import { KIND_TINT, SOURCE_UNDERLINE, NO_SOURCE_UNDERLINE } from './cell-styles'
+import { useReasonCatalogue } from './useReasonCatalogue'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr } from '../../lib/format'
 import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
@@ -73,27 +72,6 @@ import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
  */
 
 // ── presentation tables (the client keeps these — grid.ts:46-48) ─────────
-
-/** DS-57 — cell tint per day kind. The same strings T-1 uses. */
-const KIND_TINT: Record<AttendanceDayKind, string> = {
-  'عمل': '',
-  'راحة': 'bg-slate-100',
-  'جمعة': 'bg-slate-100',
-  'عطلة رسمية': 'bg-amber-50',
-  'غياب': 'bg-red-50',
-  'إجازة معتمدة': 'bg-blue-50',
-  'خارج الروستر': 'bg-violet-50',
-}
-
-/** Source flag → underline (PRD §6.4.1 layer 4): solid آلي · dashed يدوي · dotted مقترح · double مرحّل. */
-const SOURCE_UNDERLINE: Record<SourceFlag, string> = {
-  'آلي': 'border-b border-slate-300',
-  'يدوي': 'border-b border-dashed border-blue-500',
-  'مقترح': 'border-b border-dotted border-slate-400',
-  'مرحّل': 'border-b-[3px] border-double border-emerald-500',
-}
-/** `source` is null exactly when `record_id` is (INV-7) — a blank cell gets the plain row border. */
-const NO_SOURCE_UNDERLINE = 'border-b border-slate-100'
 
 /** The cell editor's reason-code domain (PD-286 — `api/db/seed/catalog.ts:38`). */
 const ADJUST_REASON_DOMAIN = 'attendance_correction'
@@ -163,15 +141,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const departmentsQuery = useDepartments(effectiveSiteId || undefined)
   const departments = useMemo(() => departmentsQuery.data?.rows ?? [], [departmentsQuery.data])
   const effectiveDepartmentId = departmentId || departments[0]?.id || ''
-  const reasonCodesQuery = useReasonCodes(ADJUST_REASON_DOMAIN)
-  const reasonRows = useMemo(() => reasonCodesQuery.data?.rows ?? [], [reasonCodesQuery.data])
+  const { rows: reasonRows, error: reasonCodesError } = useReasonCatalogue(ADJUST_REASON_DOMAIN)
   /** The pickers have no empty-but-happy state: a failed catalogue is said out loud. */
   const catalogueError: ApiError | null = sitesQuery.error ?? departmentsQuery.error ?? null
-  const reasonCodesError: string | null = reasonCodesQuery.isError
-    ? `تعذّر تحميل رموز السبب — ${reasonCodesQuery.error.messageAr || reasonCodesQuery.error.messageEn || 'خطأ غير متوقع'}`
-    : reasonCodesQuery.isSuccess && reasonRows.length === 0
-      ? `تعذّر تحميل رموز السبب — لا رموز في النطاق ${ADJUST_REASON_DOMAIN}`
-      : null
 
   /**
    * The grid query's department is the DEFERRED copy of the picker's value — not

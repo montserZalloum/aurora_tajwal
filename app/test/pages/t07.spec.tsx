@@ -130,8 +130,8 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *
  *   Per-kind identity assertions beyond counts: the "five greyed" test checks a
  *   COUNT (`QUEUE_KINDS_CONTRACT.length` minus the phase-3 ones), never WHICH
- *   five — the rail's Arabic labels come from the page's own `KIND_LABEL_AR`
- *   table and no doc fixes a per-kind correspondence this file could assert
+ *   five — the rail's Arabic labels come from `QUEUE_KIND_AR` (app/src/api/queues.ts)
+ *   and no doc fixes a per-kind correspondence this file could assert
  *   against.
  */
 

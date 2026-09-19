@@ -14,7 +14,6 @@ import type { ScreenDef } from '../../nav/screens'
 import {
   Hours,
   MANUAL_ENTRY_MAX_SECONDS,
-  type AttendanceDayKind,
   type SecondsObject,
   type SourceFlag,
 } from '@tajwal/contracts'
@@ -31,8 +30,9 @@ import {
 } from '../../api/attendance'
 import { useDailySheets, useSignSheet } from '../../api/sheets'
 import { useDepartments, useSites } from '../../api/org'
-import { useReasonCodes } from '../../api/identity'
 import { ApiError } from '../../api/client'
+import { KIND_TINT } from './cell-styles'
+import { useReasonCatalogue } from './useReasonCatalogue'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr } from '../../lib/format'
 import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
@@ -78,17 +78,6 @@ import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
  */
 
 // ── presentation tables (the client keeps these — grid.ts:46-48) ─────────────
-
-/** DS-57 — day-kind tint, the same strings T-1/T-3 use. */
-const KIND_TINT: Record<AttendanceDayKind, string> = {
-  'عمل': '',
-  'راحة': 'bg-slate-100',
-  'جمعة': 'bg-slate-100',
-  'عطلة رسمية': 'bg-amber-50',
-  'غياب': 'bg-red-50',
-  'إجازة معتمدة': 'bg-blue-50',
-  'خارج الروستر': 'bg-violet-50',
-}
 
 /** spec.md:364 — out-of-roster violet. DataTable's `rowTone` has no violet member
  *  (DataTable.tsx:54-60), so this screen renders its own <tr> and states the class. */
@@ -155,14 +144,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const departmentsQuery = useDepartments(effectiveSiteId || undefined)
   const departments = useMemo(() => departmentsQuery.data?.rows ?? [], [departmentsQuery.data])
   const effectiveDepartmentId = departmentId || departments[0]?.id || ''
-  const reasonCodesQuery = useReasonCodes(ADJUST_REASON_DOMAIN)
-  const reasonRows = useMemo(() => reasonCodesQuery.data?.rows ?? [], [reasonCodesQuery.data])
+  const { rows: reasonRows, error: reasonCodesError } = useReasonCatalogue(ADJUST_REASON_DOMAIN)
   const catalogueError: ApiError | null = sitesQuery.error ?? departmentsQuery.error ?? null
-  const reasonCodesError: string | null = reasonCodesQuery.isError
-    ? `تعذّر تحميل رموز السبب — ${reasonCodesQuery.error.messageAr || reasonCodesQuery.error.messageEn || 'خطأ غير متوقع'}`
-    : reasonCodesQuery.isSuccess && reasonRows.length === 0
-      ? `تعذّر تحميل رموز السبب — لا رموز في النطاق ${ADJUST_REASON_DOMAIN}`
-      : null
 
   /** Deferred, exactly as T-3: the grid request must not leave inside the same commit
    *  that paints the department option (T03WeeklySheet.tsx's deferred-department note). */

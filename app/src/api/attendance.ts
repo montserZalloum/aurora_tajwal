@@ -4,11 +4,13 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query'
+import { ADJUSTMENT_KINDS } from '@tajwal/contracts'
 import type {
   AcceptOutOfRosterInput,
   AdjustRecordInput,
   ApplyPasteInput,
   AttendanceWriteResult,
+  GridPersonAlert,
   GridResponse,
   ManualEntryInput,
   MismatchResponse,
@@ -85,6 +87,26 @@ export type {
   SuggestResponse,
   SuggestedFillRow,
 } from '@tajwal/contracts'
+
+// ── the module's enum vocabularies, labelled in Arabic once ──────────────────
+
+/** §2.9's person-day alert kinds → badge text (`GridPersonGroup.alerts`). The tone map
+ *  lives in `src/pages/attendance/cell-styles.ts` — class/tone maps never live here. */
+export const PERSON_DAY_ALERT_AR: Record<GridPersonAlert['kind'], string> = {
+  over_16h_person_day: 'تجاوز 16س/يوم',
+  over_24h_person_day: 'تجاوز 24س/يوم',
+  attribution_ambiguous: 'إسناد ملتبس',
+  geographic_implausibility: 'تعذّر جغرافي',
+}
+
+/** `adjustRecordSchema.kind` excludes 'grace' (record.ts:412) — grace is what the RULE does, never a person. */
+export type AdjustmentWriteKind = AdjustRecordInput['kind']
+export const ADJUSTMENT_WRITE_KINDS = ADJUSTMENT_KINDS.filter((k): k is AdjustmentWriteKind => k !== 'grace')
+export const ADJUSTMENT_KIND_AR: Record<AdjustmentWriteKind, string> = {
+  correction: 'تصحيح',
+  discretion: 'تقدير (BR-16)',
+  repair: 'إصلاح',
+}
 
 // ── query keys ───────────────────────────────────────────────────────────────
 

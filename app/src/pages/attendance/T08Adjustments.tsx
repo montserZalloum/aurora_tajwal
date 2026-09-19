@@ -11,18 +11,23 @@ import type { ScreenDef } from '../../nav/screens'
 import {
   ADJUSTMENT_KINDS,
   Hours,
-  type AdjustRecordInput,
   type AttendanceWriteResult,
   type GridContractRow,
   type GridPersonGroup,
   type PayableAdjustmentStep,
   type SecondsObject,
 } from '@tajwal/contracts'
-import { useAdjust, useGrid } from '../../api/attendance'
+import {
+  useAdjust,
+  useGrid,
+  ADJUSTMENT_KIND_AR,
+  ADJUSTMENT_WRITE_KINDS,
+  type AdjustmentWriteKind,
+} from '../../api/attendance'
 import { useDepartments, useSites } from '../../api/org'
-import { useReasonCodes } from '../../api/identity'
 import { ApiError } from '../../api/client'
 import { fmtDateTime, MONTHS_AR } from '../../lib/format'
+import { useReasonCatalogue } from './useReasonCatalogue'
 
 /**
  * T-8 — إدخال التعديلات والتجاوزات (`docs/screens.md:106`: «From → to, reason code,
@@ -61,18 +66,10 @@ import { fmtDateTime, MONTHS_AR } from '../../lib/format'
 const PERIOD = '2026-08'
 const PERIOD_LABEL = `${MONTHS_AR[7] ?? 'آب'} 2026`
 
-/** `adjustRecordSchema.kind` excludes 'grace' (record.ts:424) — grace is what the RULE does. */
-type AdjustmentWriteKind = AdjustRecordInput['kind']
-const ADJUST_KIND_OPTIONS = ADJUSTMENT_KINDS.filter((k): k is AdjustmentWriteKind => k !== 'grace')
-const ADJUST_KIND_LABEL: Record<AdjustmentWriteKind, string> = {
-  correction: 'تصحيح',
-  discretion: 'تقدير (BR-16)',
-  repair: 'إصلاح',
-}
 /** The trace can carry a rule-driven `grace` step — label it too. */
 const STEP_KIND_LABEL: Record<(typeof ADJUSTMENT_KINDS)[number], string> = {
   grace: 'سماح',
-  ...ADJUST_KIND_LABEL,
+  ...ADJUSTMENT_KIND_AR,
 }
 
 /** The reason-code domain «تعديل دوام» maps to (PD-286 — `api/db/seed/catalog.ts:38`). */
@@ -111,14 +108,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const departmentsQuery = useDepartments(effectiveSiteId || undefined)
   const departments = useMemo(() => departmentsQuery.data?.rows ?? [], [departmentsQuery.data])
   const effectiveDepartmentId = departmentId || departments[0]?.id || ''
-  const reasonCodesQuery = useReasonCodes(ADJUST_REASON_DOMAIN)
-  const reasonRows = useMemo(() => reasonCodesQuery.data?.rows ?? [], [reasonCodesQuery.data])
+  const { rows: reasonRows, error: reasonCodesError } = useReasonCatalogue(ADJUST_REASON_DOMAIN)
   const catalogueError: ApiError | null = sitesQuery.error ?? departmentsQuery.error ?? null
-  const reasonCodesError: string | null = reasonCodesQuery.isError
-    ? `تعذّر تحميل رموز السبب — ${reasonCodesQuery.error.messageAr || reasonCodesQuery.error.messageEn || 'خطأ غير متوقع'}`
-    : reasonCodesQuery.isSuccess && reasonRows.length === 0
-      ? `تعذّر تحميل رموز السبب — لا رموز في النطاق ${ADJUST_REASON_DOMAIN}`
-      : null
 
   /** Deferred, exactly as T-3 — the grid request must not leave inside the commit
    *  that paints the department option. */
@@ -342,7 +333,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
             <Field label="نوع التعديل" required hint="السماح (grace) آلي تحسبه القاعدة — لا يُدخل يدوياً (FR-ATT-14)">
               <Select className="min-h-[44px] text-sm" value={kind} disabled={!contractId} onChange={(e) => setKind(e.target.value as AdjustmentWriteKind)}>
-                {ADJUST_KIND_OPTIONS.map((k) => <option key={k} value={k}>{ADJUST_KIND_LABEL[k]}</option>)}
+                {ADJUSTMENT_WRITE_KINDS.map((k) => <option key={k} value={k}>{ADJUSTMENT_KIND_AR[k]}</option>)}
               </Select>
             </Field>
 

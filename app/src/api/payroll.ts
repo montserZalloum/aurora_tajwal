@@ -14,6 +14,7 @@ import type {
   PayrollRunResponse,
   PayrollRunsQuery,
   PayrollRunsResponse,
+  PayrollVersionKind,
   PayslipResponse,
   PayslipTraceResponse,
   StartPayrollRunInput,
@@ -64,6 +65,7 @@ export type {
   PayrollRunRow,
   PayrollRunsQuery,
   PayrollRunsResponse,
+  PayrollVersionKind,
   PayslipLineWire,
   PayslipResponse,
   PayslipRow,
@@ -71,6 +73,13 @@ export type {
   StartPayrollRunInput,
   StartPayrollRunResponse,
 } from '@tajwal/contracts'
+
+/** Payroll-run version kind → Arabic label — P-2/P-3's one shared map. */
+export const PAYROLL_VERSION_KIND_AR: Record<PayrollVersionKind, string> = {
+  audit: 'تدقيق',
+  post_audit: 'ما بعد التدقيق',
+  payment: 'الصرف',
+}
 
 // ── the terminal statuses the run poll stops on ─────────────────────────────
 

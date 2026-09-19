@@ -22,18 +22,11 @@ import { SITES } from '../../data'
 import { fmtDate } from '../../lib/format'
 import {
   useActivate, useDryRunReport, useForkRuleSet, useRuleSet, useRuleSetDiff, useRuleSets,
+  RULE_SET_STATUS_AR,
 } from '../../api/rules'
 import type { DryRunRow, RuleRow, RuleSetDiff, RuleSetListRow, RuleSetStatus } from '../../api/rules'
 
 // ── vocabulary — the API's status/attribute strings translated once, here ───
-
-const STATUS_LABEL_AR: Record<RuleSetStatus, string> = {
-  draft: 'مسوّدة',
-  dry_run_ready: 'جاهزة للتفعيل',
-  active: 'نشط',
-  superseded: 'مؤرشف',
-  retired: 'مسحوب',
-}
 
 const STATUS_TONE: Record<RuleSetStatus, Tone> = {
   draft: 'slate',
@@ -175,7 +168,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const versionCols: Col<RuleSetListRow>[] = [
     { key: 'version', header: 'الإصدار', width: '64px', render: (r) => <Code className="font-bold">v{r.version}</Code> },
     { key: 'name', header: 'الاسم', render: (r) => <span className="font-semibold">{r.name}</span> },
-    { key: 'status', header: 'الحالة', render: (r) => <Badge tone={STATUS_TONE[r.status]} dot={r.status === 'active'}>{STATUS_LABEL_AR[r.status]}</Badge> },
+    { key: 'status', header: 'الحالة', render: (r) => <Badge tone={STATUS_TONE[r.status]} dot={r.status === 'active'}>{RULE_SET_STATUS_AR[r.status]}</Badge> },
     {
       key: 'range', header: 'مدى السريان', render: (r) => (
         <span className="flex items-center gap-1 text-[10px]">
@@ -280,7 +273,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {effectiveId && (
         <Card
           className="shrink-0"
-          title={<span className="flex items-center gap-1.5"><GitBranch className="w-3.5 h-3.5" />{detail ? <>الإصدار <Code>v{detail.version}</Code> — {STATUS_LABEL_AR[detail.status]}</> : 'جارٍ تحميل الإصدار…'}</span>}
+          title={<span className="flex items-center gap-1.5"><GitBranch className="w-3.5 h-3.5" />{detail ? <>الإصدار <Code>v{detail.version}</Code> — {RULE_SET_STATUS_AR[detail.status]}</> : 'جارٍ تحميل الإصدار…'}</span>}
           refId="§4.4 G2–G3"
           actions={
             canActivate ? (
@@ -301,7 +294,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             ) : detail?.status === 'active' ? (
               <Badge tone="emerald" dot>نشط الآن</Badge>
             ) : detail ? (
-              <Badge tone="slate">{STATUS_LABEL_AR[detail.status]} — للاطلاع فقط</Badge>
+              <Badge tone="slate">{RULE_SET_STATUS_AR[detail.status]} — للاطلاع فقط</Badge>
             ) : null
           }
         >

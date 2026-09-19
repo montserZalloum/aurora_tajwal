@@ -16,8 +16,8 @@ import { Field, Input, Select, Textarea } from '../../ui/Field'
 import { Code } from '../../ui/Num'
 import { cn } from '../../lib/utils'
 import type { ScreenDef } from '../../nav/screens'
-import { useRuleSet, useRuleTemplates, useSaveRule } from '../../api/rules'
-import type { RuleRow, RuleSetStatus } from '../../api/rules'
+import { useRuleSet, useRuleTemplates, useSaveRule, RULE_SET_STATUS_AR } from '../../api/rules'
+import type { RuleRow } from '../../api/rules'
 import { ApiError } from '../../api/client'
 import { GroupBox } from './rule-editor/ConditionBuilder'
 import { ParamsForm } from './rule-editor/ParamsForm'
@@ -46,14 +46,6 @@ import { KIND_LABEL_AR, SCOPE_LABEL_AR } from './rule-editor/vocab'
  * (`min_hours` in `a10.spec.tsx`'s fixture) and the form grows the field the moment
  * that version is picked, with no redeploy.
  */
-
-const RULE_SET_STATUS_LABEL_AR: Record<RuleSetStatus, string> = {
-  draft: 'مسوّدة',
-  dry_run_ready: 'جاهزة للتفعيل',
-  active: 'نشط',
-  superseded: 'مؤرشف',
-  retired: 'مسحوب',
-}
 
 const SCOPE_TONE: Record<ScopeName, Tone> = {
   system: 'slate',
@@ -216,7 +208,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Code className="font-bold">{existingRule?.id ?? 'قاعدة جديدة'}</Code>
             {detail && (
               <span>
-                · مجموعة القواعد <b className="text-slate-600">{detail.name}</b> — <Code>v{detail.version}</Code> — {RULE_SET_STATUS_LABEL_AR[detail.status]}
+                · مجموعة القواعد <b className="text-slate-600">{detail.name}</b> — <Code>v{detail.version}</Code> — {RULE_SET_STATUS_AR[detail.status]}
               </span>
             )}
           </span>

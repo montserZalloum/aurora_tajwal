@@ -7,7 +7,7 @@ import { Num, Code } from '../../ui/Num'
 import { Badge, type Tone } from '../../ui/Badge'
 import { DIFF_REASONS } from '@tajwal/contracts'
 import type { DiffReason, PayrollRunDiffRow, PayrollRunRow } from '@tajwal/contracts'
-import { usePayrollRunDiff, usePayrollRuns } from '../../api/payroll'
+import { usePayrollRunDiff, usePayrollRuns, PAYROLL_VERSION_KIND_AR } from '../../api/payroll'
 import type { ScreenDef } from '../../nav/screens'
 
 /**
@@ -25,12 +25,6 @@ import type { ScreenDef } from '../../nav/screens'
  * `totals` are shown instead, and the footer declares the server's `total_row_count`
  * (INV-9).
  */
-
-const VERSION_KIND_LABEL: Record<PayrollRunRow['version_kind'], string> = {
-  audit: 'تدقيق',
-  post_audit: 'ما بعد التدقيق',
-  payment: 'الصرف',
-}
 
 const DIFF_REASON_LABEL: Record<DiffReason, string> = {
   rule_set_change: 'تغيير مجموعة قواعد',
@@ -51,7 +45,7 @@ const DIFF_REASON_TONE: Record<DiffReason, Tone> = {
 }
 
 function runLabel(run: PayrollRunRow): string {
-  return `${VERSION_KIND_LABEL[run.version_kind]} · #${run.sequence}`
+  return `${PAYROLL_VERSION_KIND_AR[run.version_kind]} · #${run.sequence}`
 }
 
 /** The envelope's row count, declared the way the table footer does (INV-9). */

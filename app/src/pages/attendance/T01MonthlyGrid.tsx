@@ -16,17 +16,14 @@ import { Modal } from '../../ui/Modal'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import type { ScreenDef } from '../../nav/screens'
 import {
-  ADJUSTMENT_KINDS,
   Hours,
   MANUAL_ENTRY_MAX_SECONDS,
   PASTE_ROW_STATUS_LABELS,
   classificationTraceStepSchema,
-  type AttendanceDayKind,
   type AttendanceType,
   type ClassificationTraceStep,
   type PasteRowStatus,
   type SecondsObject,
-  type SourceFlag,
 } from '@tajwal/contracts'
 import {
   useAdjust,
@@ -36,10 +33,12 @@ import {
   useManualEntry,
   usePasteDiff,
   useSuggest,
-  type AdjustRecordInput,
+  ADJUSTMENT_KIND_AR,
+  ADJUSTMENT_WRITE_KINDS,
+  PERSON_DAY_ALERT_AR,
+  type AdjustmentWriteKind,
   type GridCell,
   type GridContractRow,
-  type GridPersonAlert,
   type GridPersonGroup,
   type GridTotals,
   type PasteDiffPreview,
@@ -47,7 +46,6 @@ import {
   type SuggestResponse,
 } from '../../api/attendance'
 import { useDepartments, useSites } from '../../api/org'
-import { useReasonCodes } from '../../api/identity'
 import {
   useClassificationSummary,
   useDayClassification,
@@ -56,6 +54,8 @@ import {
 } from '../../api/classification'
 import { useTrace } from '../../api/rules'
 import { classificationTraceToDisplaySteps } from '../../api/traces'
+import { KIND_TINT, SOURCE_UNDERLINE, NO_SOURCE_UNDERLINE, ALERT_TONE } from './cell-styles'
+import { useReasonCatalogue } from './useReasonCatalogue'
 import { WhyThisNumber } from '../../ui/Trace'
 import { ApiError } from '../../api/client'
 import { CURRENT_PERIOD } from '../../data/core'
@@ -190,27 +190,6 @@ function withClassification(totals: GridTotals, summaryRow: ClassificationSummar
   }
 }
 
-/** DS-57 — cell tint per day kind. The strings `packages/seed-data`'s table has always used. */
-const KIND_TINT: Record<AttendanceDayKind, string> = {
-  'عمل': '',
-  'راحة': 'bg-slate-100',
-  'جمعة': 'bg-slate-100',
-  'عطلة رسمية': 'bg-amber-50',
-  'غياب': 'bg-red-50',
-  'إجازة معتمدة': 'bg-blue-50',
-  'خارج الروستر': 'bg-violet-50',
-}
-
-/** Source flag → underline (PRD §6.4.1 precedence layer 4): solid آلي · dashed يدوي · dotted مقترح · double مرحّل. */
-const SOURCE_UNDERLINE: Record<SourceFlag, string> = {
-  'آلي': 'border-b border-slate-300',
-  'يدوي': 'border-b border-dashed border-blue-500',
-  'مقترح': 'border-b border-dotted border-slate-400',
-  'مرحّل': 'border-b-[3px] border-double border-emerald-500',
-}
-/** `source` is null exactly when `record_id` is (INV-7) — a blank cell gets the plain row border. */
-const NO_SOURCE_UNDERLINE = 'border-b border-slate-100'
-
 const SITE_DOT: Record<Tone, string> = {
   blue: 'bg-blue-500', emerald: 'bg-emerald-500', amber: 'bg-amber-500', purple: 'bg-purple-500',
   red: 'bg-red-500', cyan: 'bg-cyan-500', orange: 'bg-orange-500', slate: 'bg-slate-500', pink: 'bg-pink-500',
@@ -221,31 +200,8 @@ const ATT_TYPE_TONE: Record<AttendanceType, Tone> = {
   'شهري': 'blue', 'شفتات': 'emerald', 'يوميات': 'amber', 'مقطوع': 'purple',
 }
 
-/** §2.9's person-day alert kinds → badge text/tone (`GridPersonGroup.alerts`). */
-const ALERT_LABEL: Record<GridPersonAlert['kind'], string> = {
-  over_16h_person_day: 'تجاوز 16س/يوم',
-  over_24h_person_day: 'تجاوز 24س/يوم',
-  attribution_ambiguous: 'إسناد ملتبس',
-  geographic_implausibility: 'تعذّر جغرافي',
-}
-const ALERT_TONE: Record<GridPersonAlert['kind'], Tone> = {
-  over_16h_person_day: 'amber',
-  over_24h_person_day: 'red',
-  attribution_ambiguous: 'purple',
-  geographic_implausibility: 'purple',
-}
-
 /** Paste verdict → badge tone (the labels themselves come from `PASTE_ROW_STATUS_LABELS`, never retyped). */
 const DIFF_TONE: Record<PasteRowStatus, Tone> = { same: 'slate', change: 'blue', locked_conflict: 'red', invalid: 'amber' }
-
-/** `adjustRecordSchema.kind` excludes 'grace' (record.ts:412) — grace is what the RULE does, never a person. */
-type AdjustmentWriteKind = AdjustRecordInput['kind']
-const ADJUST_KIND_OPTIONS = ADJUSTMENT_KINDS.filter((k): k is AdjustmentWriteKind => k !== 'grace')
-const ADJUST_KIND_LABEL: Record<AdjustmentWriteKind, string> = {
-  correction: 'تصحيح',
-  discretion: 'تقدير (BR-16)',
-  repair: 'إصلاح',
-}
 
 /**
  * The F2 editor's reason-code domain: `reason_code.domain` for «تعديل دوام»
@@ -520,15 +476,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const effectiveSiteId = siteId || sites[0]?.id || ''
   const departmentsQuery = useDepartments(effectiveSiteId || undefined)
   const departments = useMemo(() => departmentsQuery.data?.rows ?? [], [departmentsQuery.data])
-  const reasonCodesQuery = useReasonCodes(ADJUST_REASON_DOMAIN)
-  const reasonRows = useMemo(() => reasonCodesQuery.data?.rows ?? [], [reasonCodesQuery.data])
+  const { rows: reasonRows, error: reasonCodesError } = useReasonCatalogue(ADJUST_REASON_DOMAIN)
   /** The reason pickers have no empty-but-happy state: a failed or empty catalogue is said out loud. */
   const catalogueError: ApiError | null = sitesQuery.error ?? departmentsQuery.error ?? null
-  const reasonCodesError: string | null = reasonCodesQuery.isError
-    ? `تعذّر تحميل رموز السبب — ${reasonCodesQuery.error.messageAr || reasonCodesQuery.error.messageEn || 'خطأ غير متوقع'}`
-    : reasonCodesQuery.isSuccess && reasonRows.length === 0
-      ? `تعذّر تحميل رموز السبب — لا رموز في النطاق ${ADJUST_REASON_DOMAIN}`
-      : null
 
   const period = `${year}-${String(month).padStart(2, '0')}`
   // grid.ts:79-83 — ONE DEPARTMENT AT A TIME: «كل الأقسام» (departmentId '') has
@@ -1256,7 +1206,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           <span className="text-[10px] text-slate-500 shrink-0">عقود: <span className="num font-bold text-slate-700">{item.group.contract_count}</span></span>
                           {item.group.alerts.map((a) => (
                             <span key={a.kind} title={`أيام: ${a.days.join(', ')}`}>
-                              <Badge tone={ALERT_TONE[a.kind]} dot>{ALERT_LABEL[a.kind]} × {a.days.length}</Badge>
+                              <Badge tone={ALERT_TONE[a.kind]} dot>{PERSON_DAY_ALERT_AR[a.kind]} × {a.days.length}</Badge>
                             </span>
                           ))}
                         </div>
@@ -1432,7 +1382,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {editor.recordId !== null && (
               <Field label="نوع التعديل" hint="«سماح» يصنعه النظام وحده — لا يُختار هنا (record.ts:412)">
                 <Select disabled={writePending} value={draftKind} onChange={(e) => setDraftKind(e.target.value as AdjustmentWriteKind)}>
-                  {ADJUST_KIND_OPTIONS.map((k) => <option key={k} value={k}>{ADJUST_KIND_LABEL[k]}</option>)}
+                  {ADJUSTMENT_WRITE_KINDS.map((k) => <option key={k} value={k}>{ADJUSTMENT_KIND_AR[k]}</option>)}
                 </Select>
               </Field>
             )}
