@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   CalendarCheck, ChevronRight, ChevronLeft, CheckCheck, Edit3, Lock, CheckCircle2,
   AlertTriangle, Check, FileSignature, Sliders, Wifi, MoonStar,
@@ -24,7 +24,6 @@ import {
   type SuggestedFillRow,
 } from '../../api/attendance'
 import { useDailySheets, useSignSheet } from '../../api/sheets'
-import { useDepartments, useSites } from '../../api/org'
 import { ApiError } from '../../api/client'
 import { KIND_TINT } from './cell-styles'
 import { useReasonCatalogue } from './useReasonCatalogue'
@@ -33,6 +32,7 @@ import { decideCommit, isDayChange, prefillDrafts } from './T02/logic'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr } from '../../lib/format'
 import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
+import { useSiteDepartmentScope } from './site-department-scope'
 
 /**
  * T-2 — كشف الدوام اليومي للقسم (`docs/screens.md:100`): one department, one day, on a
@@ -135,18 +135,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   /** Confirm tapped while the sheet list was still landing — see the header note. */
 
   // ── the wired toolbar catalogues (PD-286): first site / first department ──
-  const sitesQuery = useSites()
-  const sites = useMemo(() => sitesQuery.data?.rows ?? [], [sitesQuery.data])
-  const effectiveSiteId = siteId || sites[0]?.id || ''
-  const departmentsQuery = useDepartments(effectiveSiteId || undefined)
-  const departments = useMemo(() => departmentsQuery.data?.rows ?? [], [departmentsQuery.data])
-  const effectiveDepartmentId = departmentId || departments[0]?.id || ''
+  const {
+    sites,
+    departments,
+    effectiveSiteId,
+    effectiveDepartmentId,
+    deferredDepartmentId,
+    catalogueError,
+  } = useSiteDepartmentScope({ siteId, departmentId })
   const { rows: reasonRows, error: reasonCodesError } = useReasonCatalogue(ADJUST_REASON_DOMAIN)
-  const catalogueError: ApiError | null = sitesQuery.error ?? departmentsQuery.error ?? null
-
-  /** Deferred, exactly as T-3: the grid request must not leave inside the same commit
-   *  that paints the department option (T03WeeklySheet.tsx's deferred-department note). */
-  const deferredDepartmentId = useDeferredValue(effectiveDepartmentId)
 
   const period = ym(date)
   const day = dayOfMonth(date)

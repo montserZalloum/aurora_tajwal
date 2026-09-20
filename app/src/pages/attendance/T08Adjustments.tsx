@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { PenLine, AlertTriangle, CheckCircle2, ListChecks } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
@@ -24,10 +24,9 @@ import {
   ADJUSTMENT_WRITE_KINDS,
   type AdjustmentWriteKind,
 } from '../../api/attendance'
-import { useDepartments, useSites } from '../../api/org'
-import { ApiError } from '../../api/client'
 import { fmtDateTime, MONTHS_AR } from '../../lib/format'
 import { useReasonCatalogue } from './useReasonCatalogue'
+import { useSiteDepartmentScope } from './site-department-scope'
 
 /**
  * T-8 — إدخال التعديلات والتجاوزات (`docs/screens.md:106`: «From → to, reason code,
@@ -102,18 +101,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [lastWriteId, setLastWriteId] = useState<string | null>(null)
 
   // ── the wired toolbar catalogues (PD-286): first site / first department ──
-  const sitesQuery = useSites()
-  const sites = useMemo(() => sitesQuery.data?.rows ?? [], [sitesQuery.data])
-  const effectiveSiteId = siteId || sites[0]?.id || ''
-  const departmentsQuery = useDepartments(effectiveSiteId || undefined)
-  const departments = useMemo(() => departmentsQuery.data?.rows ?? [], [departmentsQuery.data])
-  const effectiveDepartmentId = departmentId || departments[0]?.id || ''
+  const {
+    sites,
+    departments,
+    effectiveSiteId,
+    effectiveDepartmentId,
+    deferredDepartmentId,
+    catalogueError,
+  } = useSiteDepartmentScope({ siteId, departmentId })
   const { rows: reasonRows, error: reasonCodesError } = useReasonCatalogue(ADJUST_REASON_DOMAIN)
-  const catalogueError: ApiError | null = sitesQuery.error ?? departmentsQuery.error ?? null
-
-  /** Deferred, exactly as T-3 — the grid request must not leave inside the commit
-   *  that paints the department option. */
-  const deferredDepartmentId = useDeferredValue(effectiveDepartmentId)
 
   const gridQuery = useGrid({ department: deferredDepartmentId || undefined, period: PERIOD, exceptionsOnly: false })
   const grid = gridQuery.data ?? null
