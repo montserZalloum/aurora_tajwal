@@ -391,6 +391,10 @@ export async function seedReasonCode(
   // mode P3-T03 is forbidden to produce. Phase 3 walks straight into it: every adjustment,
   // deferral and overtime authorisation reaches for a reason code, and `attendance` is a new
   // domain over codes phase 0 already used. Found by the P3-T03a fixture review.
+  // `requires_note` defaults to FALSE here as it does on the column (0004_audit.sql): the
+  // three specs that exercise the note rule say `requiresNote: true` themselves, and the
+  // ~50 attendance specs that adjust, defer or authorise without a note never meant to
+  // seed a code that demands one — which the T08 writer now enforces server-side.
   const domain = options.domain ?? 'payroll'
   const id = fixtureId(
     `RSN${domain.replaceAll('_', '')}${(options.code ?? 'ADJ').replaceAll('_', '')}`,
@@ -399,7 +403,7 @@ export async function seedReasonCode(
   await ownerPool().query(
     `INSERT INTO reason_code (id, domain, code, name_ar, requires_note)
      VALUES ($1, $2, $3, $3, $4) ON CONFLICT (domain, code) DO NOTHING`,
-    [id, domain, options.code ?? 'ADJ', options.requiresNote ?? true],
+    [id, domain, options.code ?? 'ADJ', options.requiresNote ?? false],
   )
   const { rows } = await ownerPool().query<{ id: string }>(
     'SELECT id FROM reason_code WHERE domain = $1 AND code = $2',
