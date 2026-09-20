@@ -16,7 +16,7 @@ Internal notes for whoever maintains the guide: evidence, confidence, and defect
 | 02 | Login labels/messages, lockout 5/15 (env-configurable), 12 h session, home page content, sidebar/top bar/status bar content, locked-screen text, live bell in status bar | Ctrl+K wiring not verified; offline-cache behaviour described from `AuthBoundary.tsx` only |
 | 03 | A-13 tabs, table, dialogs, labels, reason rule, self-lock; role permissions from `matrix.ts`; A-18 lifecycle from page + `external.service.ts` + gate walks | The invitation delivery gap (Q-05); which role "the Admin" is (Q-10) |
 | 04 | A-1 labels, statuses, empty-chain «إنشاء عقد» gate, first-contract dialogue and defaults, validation/server-refusal messages, future-versus-started lock semantics, successor wording and half-open range, overlap constraint, expiry cascade (`A01Clients.tsx`, `a01.spec.tsx`, `commercial-contract.service.ts`; E-3 has no commercial-contract successor label) | Q-01 is no longer unverified: A-1 creates the first contract after the server answers with an empty chain, and the lesson now teaches the on-screen path. No browser walk has been performed; production deployment differences remain unverified. |
-| 05 | All A-2 labels, department dating, close semantics, reopen-as-new-row, exclusion constraint (gate spec) | Site creation path (Q-02) |
+| 05 | All A-2 labels, department dating, close semantics, reopen-as-new-row, exclusion constraint (gate spec); site creation dialog labels/validation/permission from `matrix.ts:851-856` and the authoritative spec for «موقع جديد» (2026-09-20) | Site editing (remainder of Q-02); `profile_id` semantics on create (Q-13) (Q-14 closed 2026-09-20: one business timezone, Asia/Amman — all sites are in Jordan) |
 | 06 | All A-5 labels, successor-rate semantics, default-rate-not-in-money-path (gate spec) | — |
 | 07 | All A-6 labels, six domains, archive semantics, SWIFT regex | Seeded allowance kinds all `allowance` (Q-12) |
 | 08 | A-3 columns/status cycle/full-body PUT; A-4 statuses, preview→confirm, clone, active-list refusal, archive-not-delete, exact-decimal compare (gate specs) | Package/price-list creation and activation (Q-03, Q-04); contract-liveness check (Q-11) |
@@ -25,7 +25,7 @@ Internal notes for whoever maintains the guide: evidence, confidence, and defect
 
 ## Defects / inconsistencies noticed (NOT fixed — investigation only)
 
-1. A-2: no site create/edit UI; `العميل` column and site stat render the raw client id.
+1. A-2: site creation is now on screen («موقع جديد», 2026-09-20); site *editing* still has no UI (`PUT /sites/{id}` server-only), and the `العميل` column and site stat still render the raw client id.
 2. A-3: no create UI; only status cycling. Consumption always 0 by design until billing.
 3. A-4: no create-empty-list or activate action in the UI; `PUT /price-lists/:id` (header/status) has no hook.
 4. A-13/A-18: invitation token never displayed; no e-mail transport; no accept-invitation page in the app.

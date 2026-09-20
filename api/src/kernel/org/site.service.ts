@@ -1,10 +1,27 @@
 import { ulid } from 'ulid'
-import type { CreateSiteInput, SiteRow, UpdateSiteInput } from '@tajwal/contracts'
+import { DOMAIN_ERROR_CODES, DomainError, type CreateSiteInput, type SiteRow, type UpdateSiteInput } from '@tajwal/contracts'
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { appPool } from '../../platform/db/pool.js'
 import { inTransaction } from '../../platform/db/tx.js'
 import type { SiteListQuery, SiteService } from './index.js'
-import { onlyRow } from './support.js'
+import { isUniqueViolation, onlyRow } from './support.js'
+
+/**
+ * `POST /sites` and `PUT /sites/{id}`: `site.code` is UNIQUE across every client
+ * (0101:108, constraint `site_code_key`), so the refusal names the code and not the
+ * client that holds it — `DOMAIN_ERROR_CODES.SiteCodeExists`'s own doc comment
+ * (contracts/errors.ts:100-106), the same shape as `DeviceSerialExists`
+ * (`operations/attendance/devices/registry.ts`).
+ */
+function siteCodeExistsError(code: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.SiteCodeExists,
+    status: 409,
+    messageAr: `رمز الموقع «${code}» مستخدم من قبل لموقع آخر`,
+    messageEn: `site code "${code}" is already used by another site`,
+    details: { code },
+  })
+}
 
 /**
  * `site` (PRD §3.2.1, migration 0101). No dated overlap: a site is a place, not a
@@ -107,12 +124,26 @@ export class PgSiteService implements SiteService {
   }
 
   async create(input: CreateSiteInput, ctx: WriteContext): Promise<SiteRow> {
-    return inTransaction(() => this.repo.create(input, ctx))
+    // Caught OUTSIDE `inTransaction`, the way `support.ts`'s `withOverlapMapped` catches
+    // around its own `write()`: by the time this runs, the transaction that hit `23505`
+    // has already rolled back (`tx.ts`'s `withTransaction` catch), so the DomainError
+    // thrown here replaces a failed write rather than racing it.
+    try {
+      return await inTransaction(() => this.repo.create(input, ctx))
+    } catch (error) {
+      if (isUniqueViolation(error, 'site_code_key')) throw siteCodeExistsError(input.code)
+      throw error
+    }
   }
 
   async update(id: string, input: UpdateSiteInput, ctx: WriteContext): Promise<SiteRow> {
     const before = await this.get(id)
-    return inTransaction(() => this.repo.update(id, input, ctx, before))
+    try {
+      return await inTransaction(() => this.repo.update(id, input, ctx, before))
+    } catch (error) {
+      if (isUniqueViolation(error, 'site_code_key')) throw siteCodeExistsError(input.code)
+      throw error
+    }
   }
 
   async archive(id: string, ctx: WriteContext): Promise<SiteRow> {

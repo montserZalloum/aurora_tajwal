@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { KeyRound, ShieldCheck } from 'lucide-react'
-import { Card } from '../../../ui/Card'
+import { AlertTriangle, KeyRound, ShieldCheck, Undo2 } from 'lucide-react'
+import { Card, Callout } from '../../../ui/Card'
 import { DataTable, type Col } from '../../../ui/DataTable'
 import { Badge } from '../../../ui/Badge'
 import { Code } from '../../../ui/Num'
@@ -14,13 +14,19 @@ import { reasonGiven } from '../../../lib/reason-text'
 import type { useSetUserRoles, useSetUserScopes } from '../../../api/users'
 import { useAllDepartments, useClients, useSites, useWorkPackages } from '../../../api/org'
 import type {
-  DataScopeGrant, ScopeKind, UserRoleRow, UserRow,
+  DataScopeRow, ScopeKind, UserRoleRow, UserRow,
 } from '@tajwal/contracts'
 import {
   DEFAULT_LEGAL_ENTITY, SCOPE_KINDS, SCOPE_KIND_LABEL,
-  buildRoleGrants, buildScopeGrants, isEnded, scopeRefOptionsFor,
+  buildRoleGrants, buildScopeGrants, isClosed, scopeRefLabel, scopeRefOptionsFor,
+  withdrawRoleGrant, withdrawScopeGrant,
   type GrantMode,
 } from './grants'
+
+/** The row an admin asked to withdraw — one at a time, confirmed with its own reason. */
+type Withdrawal =
+  | { kind: 'role'; grant: UserRoleRow }
+  | { kind: 'scope'; grant: DataScopeRow }
 
 // Sibling of A13Users.tsx; lives in A13/ so the screen glob in test/render.test.tsx
 // (depth 2) sees exactly one A-13 page file.
@@ -36,6 +42,7 @@ import {
 export function GrantsEditor({
   user,
   roleOptions,
+  scopeNames,
   today,
   onClose,
   setRoles,
@@ -43,6 +50,12 @@ export function GrantsEditor({
 }: {
   user: UserRow | null
   roleOptions: SearchSelectOption[]
+  scopeNames: {
+    clientNameById: Map<string, string>
+    siteNameById: Map<string, string>
+    departmentNameById: Map<string, string>
+    workPackageNameById: Map<string, string>
+  }
   today: string
   onClose: () => void
   setRoles: ReturnType<typeof useSetUserRoles>
@@ -55,6 +68,8 @@ export function GrantsEditor({
   const [validFrom, setValidFrom] = useState('')
   const [validTo, setValidTo] = useState('')
   const [grantReason, setGrantReason] = useState('')
+  const [withdrawal, setWithdrawal] = useState<Withdrawal | null>(null)
+  const [withdrawReason, setWithdrawReason] = useState('')
 
   // The scope editor's «مرجع الصف» picker (§2.8): one options source per `scope_kind`,
   // so a grant can never carry a code that does not resolve to a real row (PD-46's
@@ -93,24 +108,96 @@ export function GrantsEditor({
     )
   }
 
+  const grantsSaving = setRoles.isPending || setScopes.isPending
+
+  /**
+   * Withdrawing is the SAME complete-set PUT as adding (INV-10): the set minus this row
+   * (`withdrawRoleGrant`/`withdrawScopeGrant`, ./grants.ts), and the server closes the
+   * row it no longer finds — `valid_to = today` — instead of deleting it, so the row is
+   * still on screen afterwards as «فترة منتهية». Its own reason, its own confirmation:
+   * an admin must never have to add something in order to take something away.
+   */
+  function submitWithdrawal() {
+    if (!user || !withdrawal || !reasonGiven(withdrawReason)) return
+    const reason = withdrawReason.trim()
+    if (withdrawal.kind === 'role') {
+      setRoles.mutate(
+        { userId: user.id, grants: withdrawRoleGrant(user.roles, withdrawal.grant), reason },
+        { onSuccess: onClose },
+      )
+      return
+    }
+    setScopes.mutate(
+      { userId: user.id, scopes: withdrawScopeGrant(user.scopes, withdrawal.grant), reason },
+      { onSuccess: onClose },
+    )
+  }
+
+  function withdrawButton(onClick: () => void) {
+    return (
+      <Button
+        className="text-[10px] px-2 py-1" icon={<Undo2 className="w-3 h-3" />}
+        disabled={!!withdrawal || grantsSaving} onClick={onClick}
+      >
+        سحب
+      </Button>
+    )
+  }
+
+  /**
+   * «حتى تاريخ»: the end date when the period has one; otherwise the day it was WITHDRAWN
+   * (0110 — a grant taken back on or before its first day keeps `valid_to` open, and
+   * showing «مفتوح» there would call a withdrawn grant permanent); otherwise «مفتوح».
+   */
+  function untilCell(g: { valid_to: string | null; withdrawn_at: string | null }) {
+    if (g.valid_to) return <Code>{fmtDate(g.valid_to)}</Code>
+    if (g.withdrawn_at) return <span className="text-[10px] text-slate-500">سُحب <Code>{fmtDate(g.withdrawn_at)}</Code></span>
+    return <Badge tone="emerald">مفتوح</Badge>
+  }
+
+  function stateBadge(g: { valid_to: string | null; withdrawn_at: string | null }) {
+    if (g.withdrawn_at !== null) return <Badge tone="slate">مسحوب</Badge>
+    if (isClosed(g, today)) return <Badge tone="slate">فترة منتهية</Badge>
+    return <Badge tone="emerald" dot>سارٍ</Badge>
+  }
+
   /** PD-46: a grant is a period, and a withdrawn one is a period that CLOSED. Both dates
    *  are their own `<Code>` so each is readable — and monospace/LTR (DS-11 / DS-51). */
   const grantCols: Col<UserRoleRow>[] = [
-    { key: 'role', header: 'الدور', sticky: true, render: (g) => <Badge tone={isEnded(g.valid_to, today) ? 'slate' : 'blue'}>{g.name_ar}</Badge> },
+    { key: 'role', header: 'الدور', sticky: true, render: (g) => <Badge tone={isClosed(g, today) ? 'slate' : 'blue'}>{g.name_ar}</Badge> },
     { key: 'code', header: 'الرمز', render: (g) => <Code className="text-[10px]">{g.code}</Code> },
     { key: 'from', header: 'من تاريخ', render: (g) => <Code>{fmtDate(g.valid_from)}</Code> },
-    { key: 'to', header: 'حتى تاريخ', render: (g) => g.valid_to ? <Code>{fmtDate(g.valid_to)}</Code> : <Badge tone="emerald">مفتوح</Badge> },
-    { key: 'state', header: 'الحالة', align: 'center', render: (g) => isEnded(g.valid_to, today) ? <Badge tone="slate">فترة منتهية</Badge> : <Badge tone="emerald" dot>سارٍ</Badge> },
+    { key: 'to', header: 'حتى تاريخ', render: (g) => untilCell(g) },
+    { key: 'state', header: 'الحالة', align: 'center', render: (g) => stateBadge(g) },
+    // A closed period has nothing left to withdraw — the action is offered on live (and
+    // not-yet-started) grants only.
+    { key: 'act', header: '', align: 'end', render: (g) => isClosed(g, today) ? null : withdrawButton(() => setWithdrawal({ kind: 'role', grant: g })) },
   ]
 
-  const scopeCols: Col<DataScopeGrant>[] = [
-    { key: 'kind', header: 'النوع', sticky: true, render: (s) => <Badge tone="purple">{SCOPE_KIND_LABEL[s.scope_kind]}</Badge> },
-    { key: 'ref', header: 'المرجع', render: (s) => <Code className="font-bold">{s.scope_ref}</Code> },
+  const scopeCols: Col<DataScopeRow>[] = [
+    { key: 'kind', header: 'النوع', sticky: true, render: (s) => <Badge tone={isClosed(s, today) ? 'slate' : 'purple'}>{SCOPE_KIND_LABEL[s.scope_kind]}</Badge> },
+    { key: 'ref', header: 'المرجع', render: (s) => <Code className="font-bold">{scopeRefLabel(s, scopeNames)}</Code> },
     { key: 'from', header: 'من تاريخ', render: (s) => <Code>{fmtDate(s.valid_from)}</Code> },
-    { key: 'to', header: 'حتى تاريخ', render: (s) => s.valid_to ? <Code>{fmtDate(s.valid_to)}</Code> : <Badge tone="emerald">مفتوح</Badge> },
+    { key: 'to', header: 'حتى تاريخ', render: (s) => untilCell(s) },
+    { key: 'state', header: 'الحالة', align: 'center', render: (s) => stateBadge(s) },
+    { key: 'act', header: '', align: 'end', render: (s) => isClosed(s, today) ? null : withdrawButton(() => setWithdrawal({ kind: 'scope', grant: s })) },
   ]
+  // `buildRoleGrants`/`buildScopeGrants` (./grants.ts) drop the pending entry SILENTLY
+  // when it's incomplete (their `&& pending.validFrom` guard exists so a half-filled
+  // form can never reach the API as a malformed grant) — which used to leave حفظ
+  // enabled on an incomplete form: the PUT re-sent only the already-held grants
+  // unchanged, the server accepted that as a legitimate no-op 200, and the modal
+  // closed as if the add had worked. The pending fields are required here too, not
+  // just server-side, so an incomplete add is refused before it is ever sent.
+  const pendingIncomplete = grantMode === 'role' ? !pendingRoleId : !pendingScopeRef.trim()
+  // One act per save: while a withdrawal is being confirmed, the add form's حفظ waits.
+  const grantsDisabled = !reasonGiven(grantReason) || !validFrom || pendingIncomplete || grantsSaving || !!withdrawal
 
-  const grantsSaving = setRoles.isPending || setScopes.isPending
+  const withdrawalLabel = withdrawal === null
+    ? ''
+    : withdrawal.kind === 'role'
+      ? `الدور «${withdrawal.grant.name_ar}»`
+      : `نطاق ${SCOPE_KIND_LABEL[withdrawal.grant.scope_kind]} «${scopeRefLabel(withdrawal.grant, scopeNames)}»`
 
   return (
     <Modal
@@ -120,7 +207,7 @@ export function GrantsEditor({
         footer={
           <>
             <Button variant="ghost" onClick={onClose}>إلغاء</Button>
-            <Button variant="primary" disabled={!reasonGiven(grantReason) || grantsSaving} onClick={submitGrants}>حفظ</Button>
+            <Button variant="primary" disabled={grantsDisabled} onClick={submitGrants}>حفظ</Button>
           </>
         }
       >
@@ -129,7 +216,7 @@ export function GrantsEditor({
             cols={grantCols}
             rows={user?.roles ?? []}
             rowKey={(g) => `${g.role_id}-${g.valid_from}`}
-            rowTone={(g) => isEnded(g.valid_to, today) ? 'muted' : undefined}
+            rowTone={(g) => isClosed(g, today) ? 'muted' : undefined}
             empty="لا أدوار ممنوحة"
           />
         </Card>
@@ -139,9 +226,32 @@ export function GrantsEditor({
             cols={scopeCols}
             rows={user?.scopes ?? []}
             rowKey={(s) => `${s.scope_kind}-${s.scope_ref}-${s.valid_from}`}
+            rowTone={(s) => isClosed(s, today) ? 'muted' : undefined}
             empty="لا نطاقات مسندة"
           />
         </Card>
+
+        {withdrawal && (
+          <Callout
+            tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />}
+            title={`سحب ${withdrawalLabel}`}
+          >
+            <p className="text-[11px] mb-2">
+              يُغلق المنح اليوم ويبقى في الجدول فترةً منتهية؛ لا يُحذف صف (<span className="num">INV-10</span>).
+              لتعديل التواريخ: اسحب المنح ثم أضف منحاً جديداً بالفترة الصحيحة.
+            </p>
+            <Field label="سبب السحب" required refId="§5.8 · PD-44">
+              <Textarea
+                aria-label="سبب السحب" value={withdrawReason} onChange={(e) => setWithdrawReason(e.target.value)}
+                placeholder="مثال: انتهاء التكليف بتغطية الموقع"
+              />
+            </Field>
+            <div className="flex gap-2 justify-end mt-2">
+              <Button variant="ghost" disabled={grantsSaving} onClick={() => { setWithdrawal(null); setWithdrawReason('') }}>تراجع</Button>
+              <Button variant="danger" disabled={!reasonGiven(withdrawReason) || grantsSaving} onClick={submitWithdrawal}>تأكيد السحب</Button>
+            </div>
+          </Callout>
+        )}
 
         <Segmented
           value={grantMode}

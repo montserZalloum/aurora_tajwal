@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
   UserCog, Users, ShieldCheck, Eye, Plus, Ban, CheckCircle2, AlertTriangle, Lock, KeyRound, Send,
+  RotateCcw,
 } from 'lucide-react'
 import { Page } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
@@ -17,16 +18,17 @@ import { fmtDateTime } from '../../lib/format'
 import { todayIso } from '../../lib/iso-date'
 import { reasonGiven } from '../../lib/reason-text'
 import {
-  useDeactivateUser, useFieldVisibility, useInviteUser, useResendInvitation, useRoles,
-  useSetFieldVisibility, useSetUserRoles, useSetUserScopes, useUsers,
+  useDeactivateUser, useFieldVisibility, useInviteUser, useReactivateUser, useResendInvitation,
+  useRoles, useSetFieldVisibility, useSetUserRoles, useSetUserScopes, useUsers,
   type InvitationIssued,
 } from '../../api/users'
+import { useAllDepartments, useClients, useSites, useWorkPackages } from '../../api/org'
 import type {
   FieldVisibility, FieldVisibilityRow, RoleRow, UserRow, UserStatus,
 } from '@tajwal/contracts'
 import type { ScreenDef } from '../../nav/screens'
 import { GrantsEditor } from './A13/GrantsEditor'
-import { SCOPE_KIND_LABEL, isEnded } from './A13/grants'
+import { SCOPE_KIND_LABEL, isClosed, scopeRefLabel } from './A13/grants'
 
 /**
  * A-13 «المستخدمون والأدوار والصلاحيات», wired to `kernel/iam`'s user administration
@@ -106,6 +108,31 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const usersQuery = useUsers()
   const rolesQuery = useRoles()
 
+  // The «نطاق البيانات» column below shows names, not the `scope_ref` ids the API
+  // carries (PD-46's `data_scope` row is keyed by id) — same four catalogues
+  // `scopeRefOptionsFor` (./A13/grants.ts) resolves the grant editor's picker from.
+  const clientsQuery = useClients()
+  const sitesQuery = useSites()
+  const allDepartmentsQuery = useAllDepartments()
+  const workPackagesQuery = useWorkPackages()
+  const clientNameById = useMemo(
+    () => new Map((clientsQuery.data?.rows ?? []).map((c) => [c.id, c.name_ar] as const)),
+    [clientsQuery.data],
+  )
+  const siteNameById = useMemo(
+    () => new Map((sitesQuery.data?.rows ?? []).map((s) => [s.id, s.name_ar] as const)),
+    [sitesQuery.data],
+  )
+  const departmentNameById = useMemo(
+    () => new Map((allDepartmentsQuery.data?.rows ?? []).map((d) => [d.id, d.name_ar] as const)),
+    [allDepartmentsQuery.data],
+  )
+  const workPackageNameById = useMemo(
+    () => new Map((workPackagesQuery.data?.rows ?? []).map((w) => [w.id, w.name] as const)),
+    [workPackagesQuery.data],
+  )
+  const scopeNames = { clientNameById, siteNameById, departmentNameById, workPackageNameById }
+
   const users = useMemo(() => {
     // Presented in account-code order. Phase 0's `GET /users` orders by `created_at DESC`,
     // which reshuffles the directory every time somebody is invited; an administrator
@@ -131,6 +158,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const deactivateTarget = users.find((u) => u.id === deactivateTargetId) ?? null
   const [deactivateReason, setDeactivateReason] = useState('')
 
+  // ── reactivation (the way back; same permission, same reason rule) ────────
+  const [reactivateTargetId, setReactivateTargetId] = useState<string | null>(null)
+  const reactivateTarget = users.find((u) => u.id === reactivateTargetId) ?? null
+  const [reactivateReason, setReactivateReason] = useState('')
+
   // ── invitation ────────────────────────────────────────────────────────────
   const [inviteOpen, setInviteOpen] = useState(false)
   const [inviteName, setInviteName] = useState('')
@@ -152,6 +184,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const setRoles = useSetUserRoles()
   const setScopes = useSetUserScopes()
   const deactivate = useDeactivateUser()
+  const reactivate = useReactivateUser()
   const invite = useInviteUser()
   const resend = useResendInvitation()
   const [invitationIssued, setInvitationIssued] = useState<InvitationIssued | null>(null)
@@ -183,6 +216,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     deactivate.mutate(
       { userId: deactivateTarget.id, reason: deactivateReason.trim() },
       { onSuccess: () => setDeactivateTargetId(null) },
+    )
+  }
+
+  function openReactivate(user: UserRow) {
+    setReactivateTargetId(user.id)
+    setReactivateReason('')
+    reactivate.reset()
+  }
+
+  function submitReactivate() {
+    if (!reactivateTarget || !reasonGiven(reactivateReason)) return
+    reactivate.mutate(
+      { userId: reactivateTarget.id, reason: reactivateReason.trim() },
+      { onSuccess: () => setReactivateTargetId(null) },
     )
   }
 
@@ -263,7 +310,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {u.roles.map((grant) => (
             <Badge
               key={`${grant.role_id}-${grant.valid_from}`}
-              tone={isEnded(grant.valid_to, today) ? 'slate' : 'blue'}
+              tone={isClosed(grant, today) ? 'slate' : 'blue'}
             >
               {grant.name_ar}
             </Badge>
@@ -277,9 +324,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <span className="flex items-center gap-1 flex-wrap">
           {u.scopes.length === 0 && <span className="text-[10px] text-slate-400">بلا تحديد</span>}
           {u.scopes.map((scope) => (
-            <span key={`${scope.scope_kind}-${scope.scope_ref}-${scope.valid_from}`} className="text-[10px] text-slate-600">
-              {SCOPE_KIND_LABEL[scope.scope_kind]} <Code>{scope.scope_ref}</Code>
-            </span>
+            <Badge
+              key={`${scope.scope_kind}-${scope.scope_ref}-${scope.valid_from}`}
+              tone={isClosed(scope, today) ? 'slate' : 'purple'}
+            >
+              {SCOPE_KIND_LABEL[scope.scope_kind]} · {scopeRefLabel(scope, scopeNames)}
+            </Badge>
           ))}
         </span>
       ),
@@ -322,6 +372,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {u.status !== 'deactivated' && (
             <Button variant="danger" className="text-[10px] px-2 py-1" icon={<Ban className="w-3 h-3" />} onClick={() => openDeactivate(u)}>
               تعطيل
+            </Button>
+          )}
+          {u.status === 'deactivated' && (
+            <Button className="text-[10px] px-2 py-1" icon={<RotateCcw className="w-3 h-3" />} onClick={() => openReactivate(u)}>
+              إعادة تفعيل
             </Button>
           )}
         </span>
@@ -391,6 +446,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {deactivate.isError && (
         <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم يُنفَّذ التعطيل">
           {deactivate.error.messageAr || deactivate.error.messageEn}
+        </Callout>
+      )}
+      {reactivate.isError && (
+        <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم تُنفَّذ إعادة التفعيل">
+          {reactivate.error.messageAr || reactivate.error.messageEn}
         </Callout>
       )}
       {invite.isError && (
@@ -554,6 +614,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         key={grantsTargetId ? `${grantsTargetId}:${grantsOpenCount}` : 'closed'}
         user={grantsTarget}
         roleOptions={roleOptions}
+        scopeNames={scopeNames}
         today={today}
         onClose={() => setGrantsTargetId(null)}
         setRoles={setRoles}
@@ -581,6 +642,31 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Textarea
             aria-label="سبب التعطيل" value={deactivateReason} onChange={(e) => setDeactivateReason(e.target.value)}
             placeholder="مثال: انتهاء الانتداب إلى موقع سمنترا"
+          />
+        </Field>
+      </Modal>
+
+      {/* ── reactivation (the way back from INV-10's archive) ──────────────── */}
+      <Modal
+        open={!!reactivateTarget} onClose={() => setReactivateTargetId(null)}
+        title={`إعادة تفعيل حساب — ${reactivateTarget?.display_name ?? ''}`}
+        icon={<RotateCcw className="w-4 h-4" />} width="max-w-lg"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setReactivateTargetId(null)}>تراجع</Button>
+            <Button variant="primary" disabled={!reasonGiven(reactivateReason) || reactivate.isPending} onClick={submitReactivate}>
+              تأكيد إعادة التفعيل
+            </Button>
+          </>
+        }
+      >
+        <Callout tone="blue" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>
+          يعود الحساب نشطاً بأدواره ونطاقاته كما كانت. حساب لم يُعيّن كلمة مرور بعد يعود «مدعواً» ويحتاج رابط دعوة جديداً. مندوب عميل أُنهي حسابه من جهة العميل لا يُعاد تفعيله بل يُدعى من جديد.
+        </Callout>
+        <Field label="سبب إعادة التفعيل" required refId="§5.8 · PD-44">
+          <Textarea
+            aria-label="سبب إعادة التفعيل" value={reactivateReason} onChange={(e) => setReactivateReason(e.target.value)}
+            placeholder="مثال: عودة من الإجازة الطويلة إلى موقع سمنترا"
           />
         </Field>
       </Modal>

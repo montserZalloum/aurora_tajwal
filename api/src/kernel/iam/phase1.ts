@@ -8,6 +8,7 @@ import type {
   FieldVisibilityRow,
   InviteUserInput,
   OffboardUserInput,
+  ReactivateUserInput,
   ReverifyUserInput,
   RevokeDelegationInput,
   SetFieldVisibilityInput,
@@ -186,6 +187,16 @@ export interface UserAdminService {
    * now rather than when a cookie would have expired (PD-3).
    */
   deactivate(userAccountId: string, input: DeactivateUserInput, by: string): Promise<UserRow>
+
+  /**
+   * `POST /users/{id}/reactivate {reason}` — the way back. Only a `deactivated` account
+   * qualifies (422 `ValidationFailed` otherwise), and an OFFBOARDED client rep never
+   * does: §5.8's lifecycle re-invites, it does not resurrect. Restores `active`, or
+   * `invited` when the account never set a password (the invitation is then re-issued
+   * through `resendInvitation`). The `deactivated_*` columns are cleared — the audit
+   * event (`action = activate`, before/after) is where the history lives (INV-10).
+   */
+  reactivate(userAccountId: string, input: ReactivateUserInput, by: string): Promise<UserRow>
 
   /** `POST /users/{id}/reverify` — the external clock; delegates to `ExternalUserService`. */
   reverify(

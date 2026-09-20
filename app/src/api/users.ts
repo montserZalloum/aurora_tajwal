@@ -302,6 +302,26 @@ export function useDeactivateUser(): UseMutationResult<UserRow, ApiError, { user
 }
 
 /**
+ * `POST /users/{id}/reactivate {reason}` — the way back from `deactivate`, as reasoned
+ * as the deactivation was (PD-44). The server decides the restored status (`active`, or
+ * `invited` for an account that never set a password) and refuses an offboarded client
+ * rep; the list is re-read rather than flipped locally, for both reasons.
+ */
+export function useReactivateUser(): UseMutationResult<UserRow, ApiError, { userId: string; reason: string }> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ userId, reason }: { userId: string; reason: string }) =>
+        api.post<UserRow>(`/users/${userId}/reactivate`, { reason }),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.users })
+      },
+    },
+    client,
+  )
+}
+
+/**
  * `PUT /users/{id}/roles` — the COMPLETE dated grant set, not a delta: a PUT of the
  * whole set is what makes the before/after of the audit event mean something. 409
  * `SelfGrant` when the account is the caller's own, and the list is re-read rather than

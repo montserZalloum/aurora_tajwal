@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthBoundary } from '../src/api/AuthBoundary'
+import { buildInvitationLink } from '../src/lib/invitation-link'
 import { SCREENS } from '../src/nav/screens'
 
 /**
@@ -109,6 +110,34 @@ describe('the auth boundary', () => {
     // gate.md §3.8: open a deep link, get the login screen, log in, land on the
     // deep link — not on the home page having lost where you were going.
     expect(sessionStorage.getItem('tajwal:after-login')).toBeTruthy()
+  })
+
+  it('opens the invitation link the modal built on the activation form, with no session', async () => {
+    // The link «رابط الدعوة» copies is opened cold by someone who has no session yet.
+    // The app is on `BrowserRouter`, so the link must be a real path + query string —
+    // a hash-router-shaped `/admin/users#/accept-invitation?…` leaves `pathname` at
+    // `/admin/users` and lands the invitee on the login screen instead.
+    fetchMock.mockResolvedValue(json({ code: 'SessionInvalid', message_ar: '', message_en: '' }, 401))
+    const link = buildInvitationLink('01USER0000000000000000002', 'tok'.repeat(16))
+    const url = new URL(link)
+    expect(url.pathname).toBe('/accept-invitation')
+    expect(url.hash).toBe('')
+    expect(url.searchParams.get('u')).toBe('01USER0000000000000000002')
+    expect(url.searchParams.get('t')).toBe('tok'.repeat(16))
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`${url.pathname}${url.search}`]}>
+          <AuthBoundary>
+            <div>محتوى التطبيق</div>
+          </AuthBoundary>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByRole('form', { name: /تفعيل الحساب/ })).toBeTruthy()
+    expect(screen.queryByRole('form', { name: /تسجيل الدخول/ })).toBeNull()
+    expect(screen.queryByText('محتوى التطبيق')).toBeNull()
   })
 })
 

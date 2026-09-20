@@ -122,7 +122,7 @@ export function Sidebar() {
 
               {isOpen && m.groups.map((g) => (
                 <div key={g.label} className="pb-1">
-                  <div className="px-3 pt-1.5 pb-0.5 text-[9px] font-semibold text-slate-500">{g.label}</div>
+                  <div className="px-3 pt-1.5 pb-0.5 text-[12px] text-green-500 font-bold">{g.label}</div>
                   {g.screens.map((s) => {
                     const SI = icon(s.icon)
                     const c = COUNTERS[s.id]
@@ -137,7 +137,7 @@ export function Sidebar() {
                       >
                         <span className="flex items-center gap-1.5 min-w-0">
                           <SI className="w-3 h-3 shrink-0 opacity-80" />
-                          <span className="truncate">{s.titleAr}</span>
+                          <span className="truncate text-white text-[12px]">{s.titleAr}</span>
                         </span>
                         <span className="flex items-center gap-1 shrink-0">
                           {c && <span className={cn('num text-[8px] text-white font-bold rounded-full px-1.5 leading-4', c.tone)}>{c.n}</span>}

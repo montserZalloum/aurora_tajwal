@@ -1249,3 +1249,324 @@ describe('an active price list is locked, not scolded', () => {
     ).toBeGreaterThan(1)
   })
 })
+
+// ── a contract's FIRST list: POST /price-lists, the row adder, activation ───
+//
+// Clone covers every list but one: the first. A contract with no list has nothing to
+// clone from, and until these three landed the screen had no way to make one, no way to
+// put a (title × grade) row on an empty matrix, and no way to turn a draft into the
+// list that bills. The rules the cases hold down: the create is `POST /price-lists` with
+// the contract in the body and `status: 'draft'`; an added row is LOCAL until its rates
+// go through the same preview → confirm cycle as every other cell; activation is a
+// full-body `PUT /price-lists/{id}` with only the status moved, refused on screen while
+// unsaved edits exist, and never offered on a list that is already active.
+
+const NEW_LIST = '01PRICELIST0000000000NEW1'
+
+function createControl(): HTMLElement {
+  return screen.getByRole('button', { name: /^قائمة جديدة$/ })
+}
+
+function activateControl(): HTMLElement | undefined {
+  return screen.queryAllByRole('button', { name: /اعتماد/ })[0]
+}
+
+function addRowControl(): HTMLElement | undefined {
+  return screen.queryAllByRole('button', { name: /إضافة صف/ })[0]
+}
+
+/** Every editable rate cell in the matrix — the added row's cells are empty strings. */
+function matrixInputs(): HTMLInputElement[] {
+  return within(matrixTable()).queryAllByRole('textbox') as HTMLInputElement[]
+}
+
+describe('a contract\'s first list is created with POST /api/price-lists', () => {
+  it('posts the contract, the code and the validity as a draft, then shows the row the server made', async () => {
+    serveSeededState()
+    const created = priceList({
+      id: NEW_LIST,
+      code: 'PL-CL-02',
+      valid_from: '2028-01-01',
+      valid_to: null,
+      status: 'draft',
+      created_by: '01USER0000000000000000001',
+    })
+    let made = false
+    serve('GET', /^\/api\/price-lists(\?|$)/, () => ({
+      body: listOf(made ? [activeList, draftList, blankList, created] : [activeList, draftList, blankList]),
+    }))
+    serve('POST', /^\/api\/price-lists$/, () => {
+      made = true
+      return { status: 201, body: created }
+    })
+    serve('GET', new RegExp(`^/api/price-lists/${NEW_LIST}/items`), { body: listOf([]) })
+
+    mount()
+    await waitFor(() => listRow('01/01/2026'))
+
+    fireEvent.click(createControl())
+    const codeField = within(dialog()).getByPlaceholderText(/PL/)
+    fireEvent.change(codeField, { target: { value: 'PL-CL-02' } })
+    const [validFrom] = dialog().querySelectorAll<HTMLInputElement>('input[type="date"]')
+    if (validFrom) fireEvent.change(validFrom, { target: { value: '2028-01-01' } })
+    fireEvent.click(within(dialog()).getByRole('button', { name: /إنشاء/ }))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /^\/api\/price-lists$/)
+      if (posts.length === 0) throw new Error('the create control sent no POST /api/price-lists')
+      return posts
+    })
+    // `createPriceListSchema`: the contract is in the BODY, not the query, and the list
+    // opens as a draft — `status` is defaulted by the schema, stated here so a server
+    // that ever changes the default cannot make the first click an activation.
+    expect(JSON.parse(String(post?.init.body ?? '{}'))).toEqual({
+      commercial_contract_id: CONTRACT,
+      code: 'PL-CL-02',
+      valid_from: '2028-01-01',
+      valid_to: null,
+      status: 'draft',
+    })
+    expect(headerOf(post?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
+    expect(callsTo('POST', /\/clone$/), 'the create was made as a clone').toHaveLength(0)
+
+    // The list is re-read and the new row is the server's, then selected — an empty
+    // matrix under it, because nothing was priced.
+    const row = await waitFor(() => listRow('01/01/2028'))
+    expect(row.textContent).toContain('PL-CL-02')
+    await waitFor(() =>
+      expect(callsTo('GET', new RegExp(`^/api/price-lists/${NEW_LIST}/items`)).length).toBeGreaterThan(0),
+    )
+    expect(rateCells()).toHaveLength(0)
+  })
+
+  it('refuses a malformed code on screen and sends nothing', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => listRow('01/01/2026'))
+
+    fireEvent.click(createControl())
+    fireEvent.change(within(dialog()).getByPlaceholderText(/PL/), { target: { value: 'قائمة ١' } })
+    const [validFrom] = dialog().querySelectorAll<HTMLInputElement>('input[type="date"]')
+    if (validFrom) fireEvent.change(validFrom, { target: { value: '2028-01-01' } })
+    fireEvent.click(within(dialog()).getByRole('button', { name: /إنشاء/ }))
+
+    // `code` is `/^[A-Za-z0-9][A-Za-z0-9._-]*$/` (contracts `common.ts`); the server
+    // would answer 422 and the screen says so before the round trip.
+    expect(callsTo('POST', /^\/api\/price-lists$/), 'a code the schema refuses was posted').toHaveLength(0)
+    expect(dialogIsOpen()).toBe(true)
+    expect(dialog().textContent).toMatch(/راجع الحقول/)
+  })
+})
+
+describe('a draft matrix grows rows through the (title × grade) adder', () => {
+  it('adds a row of empty cells, and the typed rate reaches the preview as one item', async () => {
+    serveSeededState()
+    let previewBody: unknown = null
+    serve('PUT', new RegExp(`^/api/price-lists/${BLANK}/items`), (match, init) => {
+      previewBody = JSON.parse(String(init.body ?? 'null'))
+      const added = diffRow(MECH, MECH_B, 'regular', 'added', null, '3.5000')
+      const body = { ...diffOf('preview', { added: [added], unchanged: 0 }), price_list_id: BLANK }
+      return { body: /[?&]preview=true/.test(match.input) ? body : { ...body, mode: 'apply' } }
+    })
+
+    mount()
+    await waitFor(() => listRow('01/01/2026'))
+    await select('01/07/2027', BLANK)
+    await waitFor(() => expect(bodyText()).toMatch(/لا توجد بنود/))
+
+    // The adder names titles, never ids, and offers only BILLING titles.
+    const titleSelect = screen.getByLabelText('المسمى الفوتري للصف الجديد') as HTMLSelectElement
+    expect(within(titleSelect).getByText(MECH_NAME)).toBeTruthy()
+    fireEvent.change(titleSelect, { target: { value: MECH } })
+
+    // Grades are read per title (`GET /job-titles/{id}/grades`), so the grade list
+    // fills after the title is chosen.
+    const gradeSelect = screen.getByLabelText('درجة الصف الجديد') as HTMLSelectElement
+    await waitFor(() => expect(within(gradeSelect).queryAllByText(/^B/).length).toBeGreaterThan(0))
+    fireEvent.change(gradeSelect, { target: { value: MECH_B } })
+    fireEvent.click(addRowControl()!)
+
+    // One row, six cells — one per billing hour class — and every one of them empty:
+    // an added row is an axis entry, not six invented rates.
+    const inputs = await waitFor(() => {
+      const found = matrixInputs()
+      if (found.length === 0) throw new Error('adding a row put nothing on the matrix')
+      return found
+    })
+    expect(inputs).toHaveLength(6)
+    for (const input of inputs) expect(input.value).toBe('')
+    expect(rateCells(), 'the added row came with rates nobody typed').toHaveLength(0)
+    expect(screen.getAllByText(MECH_NAME).length).toBeGreaterThan(0)
+
+    // The same row cannot be added twice.
+    fireEvent.change(gradeSelect, { target: { value: MECH_B } })
+    expect((addRowControl() as HTMLButtonElement).disabled, 'the adder offers a row the matrix already has').toBe(true)
+
+    // Type one rate and review: the payload is that one cell and nothing else — no
+    // empty cells posted as zero, no cell for the five classes left blank.
+    fireEvent.change(inputs[0]!, { target: { value: '3.5000' } })
+    reviewChanges()
+    await waitFor(() => expect(previewCalls().length).toBeGreaterThan(0))
+    expect(previewBody).toEqual([
+      { billing_title_id: MECH, grade_id: MECH_B, hour_class: 'regular', unit_rate: '3.5000', uom: 'hour' },
+    ])
+    await waitFor(() => expect(dialogIsOpen()).toBe(true))
+    expect(dialog().textContent).toContain('3.5000')
+  })
+
+  it('sends nothing for an added row with no rate typed, and says why', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => listRow('01/01/2026'))
+    await select('01/07/2027', BLANK)
+    await waitFor(() => expect(bodyText()).toMatch(/لا توجد بنود/))
+
+    fireEvent.change(screen.getByLabelText('المسمى الفوتري للصف الجديد'), { target: { value: MECH } })
+    const gradeSelect = screen.getByLabelText('درجة الصف الجديد')
+    await waitFor(() => expect(within(gradeSelect).queryAllByText(/^B/).length).toBeGreaterThan(0))
+    fireEvent.change(gradeSelect, { target: { value: MECH_B } })
+    fireEvent.click(addRowControl()!)
+    await waitFor(() => expect(matrixInputs()).toHaveLength(6))
+
+    reviewChanges()
+    // `priceListItemsSchema` is `.min(1)`: an empty matrix is not a preview to send.
+    expect(previewCalls()).toHaveLength(0)
+    expect(bodyText()).toMatch(/سعراً واحداً على الأقل/)
+  })
+
+  it('is not offered on an active list', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => listRow('01/01/2026'))
+    await select('01/01/2026', ACTIVE)
+    await waitFor(() => rateCell('3.2000'))
+
+    expect(addRowControl(), 'a locked list offers to grow').toBeUndefined()
+    expect(screen.queryAllByLabelText('المسمى الفوتري للصف الجديد')).toHaveLength(0)
+  })
+
+  it('drops the added rows when another list is selected', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => listRow('01/01/2026'))
+    await select('01/07/2027', BLANK)
+    await waitFor(() => expect(bodyText()).toMatch(/لا توجد بنود/))
+
+    fireEvent.change(screen.getByLabelText('المسمى الفوتري للصف الجديد'), { target: { value: MECH } })
+    const gradeSelect = screen.getByLabelText('درجة الصف الجديد')
+    await waitFor(() => expect(within(gradeSelect).queryAllByText(/^B/).length).toBeGreaterThan(0))
+    fireEvent.change(gradeSelect, { target: { value: MECH_B } })
+    fireEvent.click(addRowControl()!)
+    await waitFor(() => expect(matrixInputs()).toHaveLength(6))
+
+    // A row added to the blank list must not appear on the draft's matrix — fifteen
+    // server rows of six cells each, not three plus somebody else's axis.
+    await select('01/01/2027', DRAFT)
+    await waitFor(() => rateCell('3.4000'))
+    expect(matrixInputs()).toHaveLength(3 * 6)
+  })
+})
+
+describe('a draft is activated with PUT /api/price-lists/{id}', () => {
+  it('puts the header back with status active, and re-reads the list', async () => {
+    serveSeededState()
+    let activated = false
+    serve('GET', /^\/api\/price-lists(\?|$)/, () => ({
+      body: listOf(activated ? [activeList, { ...draftList, status: 'active' }, blankList] : [activeList, draftList, blankList]),
+    }))
+    serve('PUT', new RegExp(`^/api/price-lists/${DRAFT}$`), () => {
+      activated = true
+      return { body: { ...draftList, status: 'active' } }
+    })
+
+    mount()
+    await waitFor(() => listRow('01/01/2026'))
+    await select('01/01/2027', DRAFT)
+    await waitFor(() => rateCell('3.4000'))
+
+    fireEvent.click(activateControl()!)
+    await waitFor(() => expect(dialogIsOpen()).toBe(true))
+    // The modal says what the click does: the list locks. INV-15's word.
+    expect(dialog().textContent).toMatch(/مقفلة|لا تعديل/)
+    fireEvent.click(within(dialog()).getByRole('button', { name: /تأكيد الاعتماد/ }))
+
+    const [put] = await waitFor(() => {
+      const puts = callsTo('PUT', new RegExp(`^/api/price-lists/${DRAFT}$`))
+      if (puts.length === 0) throw new Error('confirming the activation sent no PUT /api/price-lists/{id}')
+      return puts
+    })
+    // `updatePriceListSchema` is the create schema — a FULL header, not a patch — so the
+    // body is the row as the server sent it with only the status moved. A client that
+    // sends `{status}` alone gets 422; one that retypes the header can move a date.
+    expect(JSON.parse(String(put?.init.body ?? '{}'))).toEqual({
+      commercial_contract_id: CONTRACT,
+      code: CODE,
+      valid_from: '2027-01-01',
+      valid_to: null,
+      status: 'active',
+    })
+    expect(headerOf(put?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
+
+    // Re-read, not spliced: the row on screen is the server's, and it is now locked.
+    await waitFor(() => expect(dialogIsOpen()).toBe(false))
+    await waitFor(() =>
+      expect(callsTo('GET', /^\/api\/price-lists(\?|$)/).length, 'the list was not re-read after activation').toBeGreaterThan(1),
+    )
+    await waitFor(() => {
+      for (const cell of rateCells()) expect(cell.disabled).toBe(true)
+    })
+  })
+
+  it('will not activate over unsaved edits', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => listRow('01/01/2026'))
+    await select('01/01/2027', DRAFT)
+    await waitFor(() => rateCell('3.4000'))
+
+    fireEvent.change(rateCell('3.4000'), { target: { value: '3.6000' } })
+    fireEvent.click(activateControl()!)
+    await waitFor(() => expect(dialogIsOpen()).toBe(true))
+
+    // Activation locks what the SERVER holds. A rate typed and not confirmed is not on
+    // the server, and a list activated under it locks the old rate with the new one
+    // still on screen — the operator would read an uplift that never happened.
+    const confirm = within(dialog()).getByRole('button', { name: /تأكيد الاعتماد/ }) as HTMLButtonElement
+    expect(confirm.disabled, 'activation is offered over an unsaved edit').toBe(true)
+    expect(dialog().textContent).toMatch(/غير محفوظة/)
+    fireEvent.click(confirm)
+    expect(callsTo('PUT', new RegExp(`^/api/price-lists/${DRAFT}$`))).toHaveLength(0)
+  })
+
+  it('shows the API\'s Arabic refusal when the list was activated under the operator', async () => {
+    serveSeededState()
+    serve('PUT', new RegExp(`^/api/price-lists/${DRAFT}$`), {
+      status: 409,
+      body: { ...DATED_ROW_STARTED, message_ar: 'قائمة الأسعار هذه لم تعد مسودة، ولا يمكن تعديلها' },
+    })
+
+    mount()
+    await waitFor(() => listRow('01/01/2026'))
+    await select('01/01/2027', DRAFT)
+    await waitFor(() => rateCell('3.4000'))
+
+    fireEvent.click(activateControl()!)
+    await waitFor(() => expect(dialogIsOpen()).toBe(true))
+    fireEvent.click(within(dialog()).getByRole('button', { name: /تأكيد الاعتماد/ }))
+
+    await waitFor(() =>
+      expect(screen.getAllByText('قائمة الأسعار هذه لم تعد مسودة، ولا يمكن تعديلها').length).toBeGreaterThan(0),
+    )
+    expect(dialogIsOpen(), 'the refusal closed the modal as if it had succeeded').toBe(true)
+  })
+
+  it('is not offered on a list that is already active', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => listRow('01/01/2026'))
+    await select('01/01/2026', ACTIVE)
+    await waitFor(() => rateCell('3.2000'))
+
+    expect(activateControl(), 'an active list offers to be activated again').toBeUndefined()
+  })
+})

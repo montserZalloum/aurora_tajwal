@@ -97,6 +97,13 @@ export const DOMAIN_ERROR_CODES = {
    * the last invoice was raised under.
    */
   DatedRowStarted: 'DatedRowStarted',
+  /**
+   * `POST /sites` with a code another site already carries. 409, `details` = `{ code }`.
+   * `site.code` is UNIQUE across every client (0101:108), so the refusal names the code and
+   * not the client that holds it. The schema cannot see the other rows, which is why this is
+   * a domain refusal and not a 422 — the same shape as `DeviceSerialExists`.
+   */
+  SiteCodeExists: 'SiteCodeExists',
   /** A new reference to an archived lookup row. 409 — the row stays, the reference does not. */
   ArchivedReference: 'ArchivedReference',
   /**

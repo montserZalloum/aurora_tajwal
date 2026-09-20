@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { closeDepartmentSchema, createDepartmentSchema, updateDepartmentSchema } from '@tajwal/contracts'
+import { closeDepartmentSchema, createDepartmentSchema, createSiteSchema, updateDepartmentSchema } from '@tajwal/contracts'
 import A02Sites from '../../src/pages/admin/A02Sites'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
@@ -161,6 +161,104 @@ const rashadiya: ApiSiteRow = {
 }
 
 const SITES_ON_FILE = [cementra, phosphate, rashadiya]
+
+// ── the session, the client picker and the profile picker (P1-T?, «موقع جديد») ────
+//
+// `A02Sites` now calls `useMe()`, `useClients()` and `useSiteProfiles()` too — the
+// permission gate on «موقع جديد», the client picker and the (optional) profile
+// picker on the new-site form. `serveSeededState()` answers all three so every
+// existing test in this file keeps mounting the screen exactly as it did before,
+// and the describe block below overrides `GET /api/auth/me` where a case needs a
+// session without `org.site.create`.
+
+/** Mirrors `MeResponse` (`app/src/api/auth.ts`) — a project_manager holds both
+ *  `org.site.create` and everything the department flows already needed. */
+const ME_PROJECT_MANAGER = {
+  user: { id: '01USER0000000000000PM01', login: 'pm@tajwal.jo', display_name: 'مدير المشروع' },
+  realm: 'staff',
+  roles: ['project_manager'],
+  permissions: [
+    'org.site.create', 'org.site.read',
+    'org.department.read', 'org.department.create', 'org.department.update',
+  ],
+  scopes: [],
+  field_visibility: {},
+}
+
+/** `matrix.ts`: site_manager holds `org.site.read` (the route) but NOT
+ *  `org.site.create` — the exact gap «موقع جديد» must not paper over. */
+const ME_SITE_MANAGER = {
+  ...ME_PROJECT_MANAGER,
+  user: { id: '01USER0000000000000SM01', login: 'sm@tajwal.jo', display_name: 'مدير موقع' },
+  roles: ['site_manager'],
+  permissions: [
+    'org.site.read',
+    'org.department.read', 'org.department.create', 'org.department.update',
+  ],
+}
+
+/** `GET /api/clients` rows — `ClientController.list`'s envelope, `ClientRow` shape. */
+type ApiClientRow = {
+  id: string
+  legal_entity_id: string
+  code: string
+  name_ar: string
+  name_en: string | null
+  tags: string[]
+  status: string
+  archived_at: string | null
+  created_by: string | null
+  created_at: string
+}
+
+/** `id` here matches `site.client_id` on the fixtures above (`cementra`/`phosphate`
+ *  both point at `CL-01`/`CL-02`) — the picker's `value` is the id the sites already
+ *  carry, not a second identifier this file would have to keep in sync by hand. */
+const clientCementra: ApiClientRow = {
+  id: 'CL-01',
+  legal_entity_id: 'TAJWAL',
+  code: 'CL-01',
+  name_ar: 'شركة مصانع الإسمنت — سمنترا',
+  name_en: 'Cementra Cement',
+  tags: [],
+  status: 'active',
+  archived_at: null,
+  created_by: 'seed',
+  created_at: '2026-01-01T00:00:00.000Z',
+}
+
+const clientPhosphate: ApiClientRow = {
+  ...clientCementra,
+  id: 'CL-02',
+  code: 'CL-02',
+  name_ar: 'شركة مناجم الفوسفات الأردنية',
+  name_en: 'JPMC',
+}
+
+const CLIENTS_ON_FILE = [clientCementra, clientPhosphate]
+
+/** `GET /api/site-profiles` rows — `SiteProfileRow` shape (`app/src/api/site-profiles.ts`). */
+type ApiSiteProfileRow = {
+  id: string
+  code: string
+  name_ar: string
+  description: string | null
+  rule_set_id: string
+  cloned_from_id: string | null
+  created_at: string
+}
+
+const goldProfile: ApiSiteProfileRow = {
+  id: 'SP-GOLD',
+  code: 'GOLD',
+  name_ar: 'المثلث الذهبي',
+  description: null,
+  rule_set_id: '01RULESET00000000GOLD1',
+  cloned_from_id: null,
+  created_at: '2026-01-01T00:00:00.000Z',
+}
+
+const SITE_PROFILES_ON_FILE = [goldProfile]
 
 /**
  * `GET /api/sites/{id}/departments?as_of=` rows — `DepartmentRow` verbatim.
@@ -375,7 +473,11 @@ afterEach(() => {
  */
 const wantsClosed = (url: string) => /[?&]include_closed=(true|1)(&|$)/.test(url)
 
-/** The seeded starting state: three sites, Cementra selected, its departments on file. */
+/**
+ * The seeded starting state: three sites, Cementra selected, its departments on
+ * file — plus the session, client and site-profile answers «موقع جديد» needs
+ * (default: a project_manager, who holds `org.site.create`).
+ */
 function serveSeededState() {
   serve('GET', /^\/api\/sites(\?|$)/, { body: listOf(SITES_ON_FILE) })
   serve('GET', new RegExp(`^/api/sites/${CEM}/departments`), (match) => ({
@@ -383,6 +485,9 @@ function serveSeededState() {
   }))
   serve('GET', new RegExp(`^/api/sites/${JPMC}/departments`), { body: listOf([]) })
   serve('GET', new RegExp(`^/api/sites/${RSH}/departments`), { body: listOf([]) })
+  serve('GET', /^\/api\/auth\/me$/, { body: ME_PROJECT_MANAGER })
+  serve('GET', /^\/api\/clients(\?|$)/, { body: listOf(CLIENTS_ON_FILE) })
+  serve('GET', /^\/api\/site-profiles(\?|$)/, { body: listOf(SITE_PROFILES_ON_FILE) })
 }
 
 function mount() {
@@ -483,6 +588,45 @@ function dialogueTextboxes(): HTMLElement[] {
 
 function dateInputs(): HTMLInputElement[] {
   return Array.from(document.querySelectorAll<HTMLInputElement>('input[type="date"]'))
+}
+
+/**
+ * The open Modal/Drawer surface. Neither primitive sets `role="dialog"`
+ * (`src/ui/Modal.tsx`), so the overlay is what identifies it; scoping the new-site
+ * form's field lookups to it matters because the page's own «العميل» `Stat` label
+ * sits right outside it, under the same word.
+ */
+function openDialog(): HTMLElement {
+  const dialog = document.querySelector<HTMLElement>('.fixed.inset-0.z-50')
+  if (!dialog) throw new Error('no form is open — the action did not open one')
+  return dialog
+}
+
+/** The input/select of the `<Field>` whose label matches, scoped to `root`. */
+function fieldControl(label: RegExp, root: HTMLElement = document.body): HTMLElement {
+  const found = Array.from(root.querySelectorAll('label')).find((candidate) =>
+    label.test(candidate.textContent ?? ''),
+  )
+  if (!found) throw new Error(`no field labelled ${label} in this form`)
+  const inner = found.querySelector<HTMLElement>('input, select, textarea')
+  if (inner) return inner
+  const control = found.parentElement?.querySelector<HTMLElement>('input, select, textarea')
+  if (!control) throw new Error(`the field labelled ${label} has no control in it`)
+  return control
+}
+
+/**
+ * The red per-field line `<Field error>` renders beneath a control (DS-33), or
+ * `null` if none is showing. Targeted by class rather than by text, because the
+ * client picker's placeholder option («اختر العميل») and its own required-field
+ * error carry the identical Arabic sentence — a plain `getByText` cannot tell them
+ * apart, and this does not need to.
+ */
+function fieldErrorText(control: HTMLElement): string | null {
+  let node: HTMLElement | null = control.parentElement
+  while (node && !node.querySelector('label')) node = node.parentElement
+  const span = node?.querySelector<HTMLElement>('.text-red-600')
+  return span ? span.textContent : null
 }
 
 /** The control that starts a close. gate.md §3.8 needs one; the prototype has none. */
@@ -1242,5 +1386,356 @@ describe('editing a department', () => {
     ).not.toContain('closed_on')
 
     expect(headerOf(update?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
+  })
+})
+
+// ── creating a site (POST /api/sites, org.site.create) ───────────────────────
+
+const NEW_SITE = '01SITE00000000000000NEW1'
+
+/** The row `POST /api/sites` hands back, echoing whatever the request carried
+ *  (`{...newSiteRow, ...bodyOf(init)}`) — `ApiSiteRow` verbatim, `id` fixed so the
+ *  stateful tests can pre-register its `GET .../departments` route. */
+const newSiteRow: ApiSiteRow = {
+  ...cementra,
+  id: NEW_SITE,
+  client_id: 'CL-01',
+  code: 'NUR',
+  name_ar: 'موقع النور',
+  name_en: null,
+  geo_label: null,
+  geo_lat: null,
+  geo_lng: null,
+  tone: null,
+  profile_id: null,
+}
+
+const SITE_CODE_EXISTS = {
+  code: 'SiteCodeExists',
+  message_ar: 'رمز الموقع «NUR» مستخدم من قبل لموقع آخر',
+  message_en: 'site code NUR is already used by another site',
+  details: { code: 'NUR' },
+  trace_id: '01TRACE0000000000000000A05',
+}
+
+const SITE_PERMISSION_DENIED = {
+  code: 'PermissionDenied',
+  message_ar: 'ليست لديك صلاحية لهذا الإجراء',
+  message_en: 'you do not have permission for this action',
+  details: {},
+  trace_id: '01TRACE0000000000000000A06',
+}
+
+describe('creating a site', () => {
+  /** The non-stateful case: the create succeeds, but `GET /api/sites` still answers
+   *  with the ORIGINAL three — enough for the payload/re-read/flash assertions,
+   *  which do not depend on the new row coming back in the list. */
+  function serveSiteCreate() {
+    serveSeededState()
+    serve('GET', new RegExp(`^/api/sites/${NEW_SITE}/departments`), { body: listOf([]) })
+    serve('POST', /^\/api\/sites$/, (_match, init) => ({ body: { ...newSiteRow, ...bodyOf(init) } }))
+  }
+
+  /** The stateful case (case 6/8): the created row joins what `GET /api/sites`
+   *  answers with afterwards, the way `serveCloseable()` does for a closed
+   *  department above — needed to assert the new site is selected and visible. */
+  function serveSiteCreateStateful() {
+    serveSeededState()
+    let extra: ApiSiteRow[] = []
+    serve('GET', /^\/api\/sites(\?|$)/, () => ({ body: listOf([...SITES_ON_FILE, ...extra]) }))
+    serve('GET', new RegExp(`^/api/sites/${NEW_SITE}/departments`), { body: listOf([]) })
+    serve('POST', /^\/api\/sites$/, (_match, init) => {
+      const row = { ...newSiteRow, ...bodyOf(init), id: NEW_SITE }
+      extra = [row]
+      return { body: row }
+    })
+  }
+
+  async function openNewSiteForm(): Promise<HTMLElement> {
+    await waitFor(() =>
+      expect(
+        screen.queryAllByRole('button', { name: /موقع جديد/ }).length,
+        'the authorized session never grew a «موقع جديد» button to click',
+      ).toBeGreaterThan(0),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /موقع جديد/ }))
+    return openDialog()
+  }
+
+  function fillNewSite(form: HTMLElement, fields: {
+    clientId?: string; code?: string; nameAr?: string; nameEn?: string
+    geoLabel?: string; lat?: string; lng?: string
+  }) {
+    if (fields.clientId !== undefined) {
+      fireEvent.change(fieldControl(/^العميل/, form), { target: { value: fields.clientId } })
+    }
+    if (fields.code !== undefined) {
+      fireEvent.change(fieldControl(/رمز الموقع/, form), { target: { value: fields.code } })
+    }
+    if (fields.nameAr !== undefined) {
+      fireEvent.change(fieldControl(/اسم الموقع بالعربية/, form), { target: { value: fields.nameAr } })
+    }
+    if (fields.nameEn !== undefined) {
+      fireEvent.change(fieldControl(/الاسم بالإنجليزية/, form), { target: { value: fields.nameEn } })
+    }
+    if (fields.geoLabel !== undefined) {
+      fireEvent.change(fieldControl(/اسم المكان/, form), { target: { value: fields.geoLabel } })
+    }
+    if (fields.lat !== undefined) {
+      fireEvent.change(fieldControl(/خط العرض/, form), { target: { value: fields.lat } })
+    }
+    if (fields.lng !== undefined) {
+      fireEvent.change(fieldControl(/خط الطول/, form), { target: { value: fields.lng } })
+    }
+  }
+
+  it('1. an authorized session (org.site.create) sees «موقع جديد»', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => rowWith('سمنترا'))
+    await waitFor(() =>
+      expect(
+        screen.queryAllByRole('button', { name: /موقع جديد/ }).length,
+        'a session holding org.site.create does not see «موقع جديد» — the button is gated on the wrong permission, or on none at all',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  it('2. a session without org.site.create does not render «موقع جديد», and still sees the site list and «قسم جديد»', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/auth\/me$/, { body: ME_SITE_MANAGER })
+    mount()
+    await waitFor(() => rowWith('سمنترا'))
+    await waitFor(() =>
+      expect(
+        callsTo('GET', /^\/api\/auth\/me$/).length,
+        'A-2 never asked for GET /api/auth/me — the button cannot be reading a permission it never fetched',
+      ).toBeGreaterThan(0),
+    )
+    await settle()
+    expect(
+      screen.queryAllByRole('button', { name: /موقع جديد/ }),
+      'a session without org.site.create still sees «موقع جديد» — a button that always answers 403 is not a button',
+    ).toHaveLength(0)
+    expect(rowWith('سمنترا'), 'the site list disappeared for a session without org.site.create').toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: /قسم جديد/ }),
+      '«قسم جديد» must stay unconditional — this task narrows only the new SITE button',
+    ).toBeTruthy()
+  })
+
+  it('3. blocks submit on required fields and shows the Arabic field errors, one refusal at a time', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => rowWith('سمنترا'))
+    const form = await openNewSiteForm()
+    // The picker defaults to the SELECTED site's client (§4 of the brief — it is the
+    // empty-estate case, «create client → create site → select site → قسم جديد»,
+    // that needs no site selected yet). Cementra is already selected on mount here,
+    // so its client is pre-filled; clearing it is what makes «nothing filled» true.
+    fillNewSite(form, { clientId: '' })
+
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ الموقع/ }))
+    await settle()
+    expect(
+      callsTo('POST', /^\/api\/sites$/),
+      'an entirely empty new-site form reached POST /api/sites',
+    ).toHaveLength(0)
+    expect(
+      fieldErrorText(fieldControl(/^العميل/, form)),
+      'no client was chosen and the client field shows no error',
+    ).toBe('اختر العميل')
+    expect(
+      fieldErrorText(fieldControl(/رمز الموقع/, form)),
+      'the code was left blank and the code field shows no error',
+    ).toBe('الرمز مطلوب: حروف وأرقام لاتينية، نقطة، شرطة أو شرطة سفلية (حتى 40 حرفاً)')
+    expect(
+      fieldErrorText(fieldControl(/اسم الموقع بالعربية/, form)),
+      'the Arabic name was left blank and the name field shows no error',
+    ).toBe('اسم الموقع بالعربية مطلوب')
+
+    fillNewSite(form, { code: 'bad code' })
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ الموقع/ }))
+    await settle()
+    expect(
+      callsTo('POST', /^\/api\/sites$/),
+      'a code containing a space reached POST /api/sites',
+    ).toHaveLength(0)
+    expect(
+      fieldErrorText(fieldControl(/رمز الموقع/, form)),
+      'a code with a space in it shows no field error',
+    ).toBe('الرمز مطلوب: حروف وأرقام لاتينية، نقطة، شرطة أو شرطة سفلية (حتى 40 حرفاً)')
+
+    fillNewSite(form, { clientId: 'CL-01', code: 'NUR', nameAr: 'موقع النور', lat: '31.953900' })
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ الموقع/ }))
+    await settle()
+    expect(
+      callsTo('POST', /^\/api\/sites$/),
+      'a latitude with no longitude reached POST /api/sites',
+    ).toHaveLength(0)
+    expect(
+      fieldErrorText(fieldControl(/خط الطول/, form)),
+      'latitude without longitude shows no pair-rule error',
+    ).toBe('خط العرض وخط الطول يُدخلان معاً أو يُتركان معاً')
+  })
+
+  it('4. sends exactly the payload createSiteSchema validates, timezone and profile defaulted by the contract', async () => {
+    serveSiteCreate()
+    mount()
+    await waitFor(() => rowWith('سمنترا'))
+    const form = await openNewSiteForm()
+    fillNewSite(form, {
+      clientId: 'CL-01', code: 'NUR', nameAr: 'موقع النور', nameEn: 'Nour Site',
+      geoLabel: 'النور — معان', lat: '31.953900', lng: '35.910600',
+    })
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ الموقع/ }))
+
+    const [create] = await waitFor(() => {
+      const posts = callsTo('POST', /^\/api\/sites$/)
+      if (posts.length === 0) throw new Error('«حفظ الموقع» sent nothing — the modal is still pushing onto local state')
+      return posts
+    })
+    expect(callsTo('POST', /^\/api\/sites$/), 'more than one POST /api/sites went out for one click').toHaveLength(1)
+
+    const body = bodyOf(create?.init ?? {})
+    const parsed = createSiteSchema.safeParse(body)
+    expect(
+      parsed.success,
+      `the create body does not satisfy createSiteSchema: ${JSON.stringify(parsed.success ? [] : parsed.error.issues)}`,
+    ).toBe(true)
+    expect(body['client_id']).toBe('CL-01')
+    expect(body['code']).toBe('NUR')
+    expect(body['name_ar']).toBe('موقع النور')
+    expect(body['name_en']).toBe('Nour Site')
+    expect(body['geo_label']).toBe('النور — معان')
+    expect(body['geo_lat']).toBe('31.953900')
+    expect(body['geo_lng']).toBe('35.910600')
+    expect(body['timezone'], 'timezone must come from the contract default, never a hard-coded Asia/Amman in the page').toBe('Asia/Amman')
+    expect(body['profile_id'], 'no profile was chosen — profile_id must be null, not undefined or an empty string').toBeNull()
+    expect(headerOf(create?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
+  })
+
+  it('5. re-reads GET /api/sites, closes the dialog and shows the confirmation flash after a 2xx', async () => {
+    serveSiteCreate()
+    mount()
+    await waitFor(() => rowWith('سمنترا'))
+    const readsBefore = callsTo('GET', /^\/api\/sites(\?|$)/).length
+    const form = await openNewSiteForm()
+    fillNewSite(form, { clientId: 'CL-01', code: 'NUR', nameAr: 'موقع النور' })
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ الموقع/ }))
+
+    await waitFor(() =>
+      expect(
+        callsTo('GET', /^\/api\/sites(\?|$)/).length,
+        'the site list was not re-read after the site was created',
+      ).toBeGreaterThan(readsBefore),
+    )
+    await waitFor(() =>
+      expect(
+        document.querySelector('.fixed.inset-0.z-50'),
+        'the new-site dialog is still open after a successful create',
+      ).toBeNull(),
+    )
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(/تم إنشاء الموقع/).length,
+        'no «تم إنشاء الموقع» confirmation appeared after the site was created',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  it('6. selects the new site immediately and enables «قسم جديد» for it', async () => {
+    serveSiteCreateStateful()
+    mount()
+    await waitFor(() => rowWith('سمنترا'))
+    const form = await openNewSiteForm()
+    fillNewSite(form, { clientId: 'CL-01', code: 'NUR', nameAr: 'موقع النور' })
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ الموقع/ }))
+
+    await waitFor(() =>
+      expect(pageText(), 'the newly created site is not shown as the current selection').toContain('موقع النور'),
+    )
+    const openDeptBtn = screen.getByRole('button', { name: /قسم جديد/ }) as HTMLButtonElement
+    expect(
+      openDeptBtn.disabled,
+      '«قسم جديد» stayed disabled after the new site was selected — no site is selected as far as the page knows',
+    ).toBe(false)
+
+    fireEvent.click(openDeptBtn)
+    const deptForm = openDialog()
+    expect(
+      deptForm.textContent,
+      'the «قسم جديد» modal did not open scoped to the site that was just created',
+    ).toContain('موقع النور')
+  })
+
+  it('7a. shows the server\'s duplicate-code refusal and keeps the dialog open', async () => {
+    serveSeededState()
+    serve('POST', /^\/api\/sites$/, { status: 409, body: SITE_CODE_EXISTS })
+    mount()
+    await waitFor(() => rowWith('سمنترا'))
+    const form = await openNewSiteForm()
+    fillNewSite(form, { clientId: 'CL-01', code: 'NUR', nameAr: 'موقع النور' })
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ الموقع/ }))
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(SITE_CODE_EXISTS.message_ar).length,
+        'the 409 SiteCodeExists came back and the user was not told what it said',
+      ).toBeGreaterThan(0),
+    )
+    expect(
+      screen.queryAllByRole('button', { name: /حفظ الموقع/ }).length,
+      'the dialog closed on the refusal, taking what the user typed with it',
+    ).toBeGreaterThan(0)
+    expect(
+      fieldErrorText(fieldControl(/رمز الموقع/, openDialog())),
+      'SiteCodeExists did not also land on the code field',
+    ).toBe(SITE_CODE_EXISTS.message_ar)
+  })
+
+  it('7b. shows the server\'s 403 PermissionDenied envelope', async () => {
+    serveSeededState()
+    serve('POST', /^\/api\/sites$/, { status: 403, body: SITE_PERMISSION_DENIED })
+    mount()
+    await waitFor(() => rowWith('سمنترا'))
+    const form = await openNewSiteForm()
+    fillNewSite(form, { clientId: 'CL-01', code: 'NUR', nameAr: 'موقع النور' })
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ الموقع/ }))
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(SITE_PERMISSION_DENIED.message_ar).length,
+        'the 403 PermissionDenied came back and the user was not told what it said',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  it('8. leaves «قسم جديد» working, and opening it on a freshly created site posts the right site_id', async () => {
+    serveSiteCreateStateful()
+    serve('POST', /^\/api\/departments$/, (_match, init) => ({
+      body: { ...dept({ id: '01DEPT00000000000000NEW2', code: 'NEW', name_ar: 'قسم جديد', opened_on: '2026-07-01' }), ...bodyOf(init) },
+    }))
+    mount()
+    await waitFor(() => rowWith('سمنترا'))
+    const siteForm = await openNewSiteForm()
+    fillNewSite(siteForm, { clientId: 'CL-01', code: 'NUR', nameAr: 'موقع النور' })
+    fireEvent.click(within(siteForm).getByRole('button', { name: /حفظ الموقع/ }))
+    await waitFor(() => expect(pageText()).toContain('موقع النور'))
+
+    fireEvent.click(screen.getByRole('button', { name: /قسم جديد/ }))
+    for (const field of dialogueTextboxes()) fireEvent.change(field, { target: { value: 'WASH2' } })
+    for (const field of dateInputs()) fireEvent.change(field, { target: { value: '2026-07-01' } })
+    fireEvent.click(screen.getByRole('button', { name: /حفظ القسم/ }))
+
+    const [create] = await waitFor(() => {
+      const posts = callsTo('POST', /^\/api\/departments$/)
+      if (posts.length === 0) throw new Error('«حفظ القسم» sent nothing for the site that was just created')
+      return posts
+    })
+    expect(
+      bodyOf(create?.init ?? {})['site_id'],
+      'the department was posted against some other site, not the one just created',
+    ).toBe(NEW_SITE)
   })
 })

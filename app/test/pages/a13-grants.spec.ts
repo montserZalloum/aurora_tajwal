@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type {
-  ClientRow, DataScopeGrant, DepartmentRow, SiteRow, UserRoleRow, WorkPackageRow,
+  ClientRow, DataScopeRow, DepartmentRow, SiteRow, UserRoleRow, WorkPackageRow,
 } from '@tajwal/contracts'
 import {
-  DEFAULT_LEGAL_ENTITY, buildRoleGrants, buildScopeGrants, isEnded, scopeRefOptionsFor,
+  DEFAULT_LEGAL_ENTITY, buildRoleGrants, buildScopeGrants, isClosed, isEnded, scopeRefOptionsFor,
+  withdrawRoleGrant, withdrawScopeGrant,
 } from '../../src/pages/admin/A13/grants'
 
 /**
@@ -19,17 +20,17 @@ import {
 const heldRoles: UserRoleRow[] = [
   {
     role_id: '01ROLE0000000000000000001', code: 'site_supervisor', name_ar: 'مشرف الموقع',
-    valid_from: '2026-01-01', valid_to: null,
+    valid_from: '2026-01-01', valid_to: null, withdrawn_at: null,
   },
   {
     role_id: '01ROLE0000000000000000002', code: 'department_head', name_ar: 'رئيس القسم',
-    valid_from: '2026-03-01', valid_to: '2026-06-30',
+    valid_from: '2026-03-01', valid_to: '2026-06-30', withdrawn_at: null,
   },
 ]
 
-const heldScopes: DataScopeGrant[] = [
-  { scope_kind: 'site', scope_ref: 'CEM', valid_from: '2026-01-01', valid_to: null },
-  { scope_kind: 'site', scope_ref: 'GLD', valid_from: '2026-02-01', valid_to: '2026-02-28' },
+const heldScopes: DataScopeRow[] = [
+  { scope_kind: 'site', scope_ref: 'CEM', valid_from: '2026-01-01', valid_to: null, withdrawn_at: null },
+  { scope_kind: 'site', scope_ref: 'GLD', valid_from: '2026-02-01', valid_to: '2026-02-28', withdrawn_at: null },
 ]
 
 const client: ClientRow = {
@@ -168,6 +169,72 @@ describe('buildScopeGrants', () => {
       { scope_kind: 'site', scope_ref: 'CEM', valid_from: '2026-01-01', valid_to: null },
       { scope_kind: 'site', scope_ref: 'GLD', valid_from: '2026-02-01', valid_to: '2026-02-28' },
     ])
+  })
+})
+
+/**
+ * A grant WITHDRAWN on its own first day (0110): `valid_to` stays open because
+ * `valid_from < valid_to` forbids a same-day close, and `withdrawn_at` alone ends it.
+ * By the dates it looks live; it is not — and naming it in a PUT would revive it.
+ */
+const withdrawnOnFirstDay: UserRoleRow = {
+  role_id: '01ROLE0000000000000000003', code: 'hr', name_ar: 'الموارد البشرية',
+  valid_from: '2026-09-20', valid_to: null, withdrawn_at: '2026-09-20T07:12:04.988Z',
+}
+const withdrawnScope: DataScopeRow = {
+  scope_kind: 'site', scope_ref: 'MNT', valid_from: '2026-09-20', valid_to: null,
+  withdrawn_at: '2026-09-20T07:12:04.988Z',
+}
+
+describe('a withdrawn grant is not held', () => {
+  it('buildRoleGrants leaves a withdrawn row out of the set — naming it again would re-grant it', () => {
+    const grants = buildRoleGrants([...heldRoles, withdrawnOnFirstDay], { roleId: '', validFrom: '', validTo: '' })
+    expect(grants.map((g) => g.role_id)).toEqual([heldRoles[0].role_id, heldRoles[1].role_id])
+  })
+
+  it('buildScopeGrants leaves a withdrawn scope out of the set', () => {
+    const scopes = buildScopeGrants([...heldScopes, withdrawnScope], {
+      scopeKind: 'site', scopeRef: '', validFrom: '', validTo: '',
+    })
+    expect(scopes.map((s) => s.scope_ref)).toEqual(['CEM', 'GLD'])
+  })
+})
+
+describe('withdrawRoleGrant / withdrawScopeGrant', () => {
+  it('is the complete set minus the one row, matched on the server key (role_id|from|to)', () => {
+    const twoPeriods: UserRoleRow[] = [
+      heldRoles[0],
+      { ...heldRoles[0], valid_from: '2025-01-01', valid_to: '2025-12-31' },
+    ]
+    expect(withdrawRoleGrant(twoPeriods, heldRoles[0])).toEqual([
+      { role_id: heldRoles[0].role_id, valid_from: '2025-01-01', valid_to: '2025-12-31' },
+    ])
+  })
+
+  it('keeps the ended period — a withdrawal rewrites nothing that already happened', () => {
+    expect(withdrawRoleGrant(heldRoles, heldRoles[0])).toEqual([
+      { role_id: heldRoles[1].role_id, valid_from: '2026-03-01', valid_to: '2026-06-30' },
+    ])
+  })
+
+  it('withdrawScopeGrant drops exactly the named scope', () => {
+    expect(withdrawScopeGrant(heldScopes, heldScopes[0])).toEqual([
+      { scope_kind: 'site', scope_ref: 'GLD', valid_from: '2026-02-01', valid_to: '2026-02-28' },
+    ])
+  })
+})
+
+describe('isClosed', () => {
+  it('a grant withdrawn on its first day is closed although its valid_to is open', () => {
+    expect(isClosed(withdrawnOnFirstDay, '2026-09-20')).toBe(true)
+  })
+
+  it('an open, unwithdrawn grant is live', () => {
+    expect(isClosed(heldRoles[0], '2026-09-20')).toBe(false)
+  })
+
+  it('an ended period is closed without a withdrawal', () => {
+    expect(isClosed(heldRoles[1], '2026-09-20')).toBe(true)
   })
 })
 

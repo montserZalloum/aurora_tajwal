@@ -825,6 +825,114 @@ describe('A-18 · deactivate revokes live sessions in the same transaction', () 
   })
 })
 
+// ------------------------------------------------------ reactivate: the way back
+
+/** The `activate` events written against one account, oldest first. */
+async function activateEvents(userAccountId: string): Promise<
+  Array<{ reason: string | null; before: Record<string, unknown> | null; after: Record<string, unknown> | null }>
+> {
+  const { rows } = await ownerPool().query<{
+    reason: string | null
+    before: Record<string, unknown> | null
+    after: Record<string, unknown> | null
+  }>(
+    `SELECT reason, before, after FROM audit_event
+      WHERE action = 'activate' AND entity_id = $1 ORDER BY at, id`,
+    [userAccountId],
+  )
+  return rows
+}
+
+describe('A-13 · reactivate is the way back from deactivate, and only from there', () => {
+  it('restores a staff account to active, clears the deactivation columns, and says why', async () => {
+    // INV-10 keeps the row so that a period of access can be accounted for; the same
+    // kept row is what makes restoring the account possible at all. A screen that can
+    // archive and never restore leaves the admin re-inviting a person who already has
+    // an account, a login and a history — which is a duplicate identity, not a fix.
+    const staff = await seedUser({ login: 'returning-staff', passwordHash: 'kept-hash' })
+    const { users } = servicesAt()
+    await users.deactivate(staff.id, { reason: 'إجازة طويلة' }, 'admin')
+    expect((await accountOf(staff.id))?.status).toBe('deactivated')
+
+    const row = await users.reactivate(staff.id, { reason: 'عودة من الإجازة' }, 'admin')
+
+    expect(row.status).toBe('active')
+    const account = await accountOf(staff.id)
+    expect(account?.status).toBe('active')
+    // Cleared TOGETHER, the mirror of how `deactivate` set them together; the history
+    // is on the audit event, not on columns that would otherwise describe an active
+    // account as deactivated.
+    expect(account?.deactivated_at).toBeNull()
+    expect(account?.deactivated_by).toBeNull()
+    expect(account?.deactivation_reason).toBeNull()
+    expect(account?.password_hash, 'the password survives the round trip').toBe('kept-hash')
+
+    const events = await activateEvents(staff.id)
+    expect(events).toHaveLength(1)
+    expect(events[0]?.reason).toBe('عودة من الإجازة')
+    expect(events[0]?.before).toEqual({ status: 'deactivated' })
+    expect(events[0]?.after).toEqual({ status: 'active' })
+  })
+
+  it('returns an account that never set a password to invited, not active', async () => {
+    // `active` with no password hash is a door with no key and no way to cut one:
+    // `resendInvitation` refuses anything but `invited`. So the account goes back to
+    // where it was — waiting for its invitation to be accepted.
+    const invited = await seedUser({ login: 'never-accepted', status: 'invited' })
+    const { users } = servicesAt()
+    await users.deactivate(invited.id, { reason: 'دُعي بالخطأ' }, 'admin')
+
+    const row = await users.reactivate(invited.id, { reason: 'الدعوة صحيحة بعد كل شيء' }, 'admin')
+
+    expect(row.status).toBe('invited')
+    expect((await accountOf(invited.id))?.status).toBe('invited')
+    // And the invitation can be re-issued from there.
+    await expect(users.resendInvitation(invited.id, 'admin')).resolves.toMatchObject({
+      user: { status: 'invited' },
+    })
+  })
+
+  it('refuses an account that is not deactivated', async () => {
+    const active = await seedUser({ login: 'still-active', passwordHash: 'h' })
+    const { users } = servicesAt()
+
+    await expect(users.reactivate(active.id, { reason: 'لا شيء' }, 'admin')).rejects.toMatchObject({
+      status: 422,
+    })
+    expect(await activateEvents(active.id)).toHaveLength(0)
+  })
+
+  it('refuses an offboarded client rep: §5.8 re-invites, it does not resurrect', async () => {
+    // Offboarding closed the link (who, why, which side), every delegation and every
+    // data scope. A status flip would bring back a rep with none of that restored and
+    // a lifecycle record that says the account ended.
+    const org = await seedOrgFixture()
+    const rep = await seedExternalRepFixture({ n: 1, clientId: org.clientId })
+    const { external, users } = servicesAt()
+    await external.offboard(
+      rep.userAccountId,
+      { reason: 'انتهت علاقته بالعميل' },
+      await staffPrincipal('commercial-owner'),
+    )
+    expect((await accountOf(rep.userAccountId))?.status).toBe('deactivated')
+
+    await expect(
+      users.reactivate(rep.userAccountId, { reason: 'رجع إلى العميل' }, 'admin'),
+    ).rejects.toMatchObject({ status: 422 })
+    expect((await accountOf(rep.userAccountId))?.status).toBe('deactivated')
+    expect((await linkOf(rep.userAccountId))?.offboarded_at).not.toBeNull()
+  })
+
+  it('refuses a blank reason (PD-44) and changes nothing', async () => {
+    const staff = await seedUser({ login: 'unreasoned-return', passwordHash: 'h' })
+    const { users } = servicesAt()
+    await users.deactivate(staff.id, { reason: 'إجازة طويلة' }, 'admin')
+
+    await expect(users.reactivate(staff.id, { reason: '  ' }, 'admin')).rejects.toThrow()
+    expect((await accountOf(staff.id))?.status).toBe('deactivated')
+  })
+})
+
 // ------------------------------------ a withdrawal takes effect when it is made
 
 /**
@@ -1146,5 +1254,67 @@ describe('A-13 · a grant withdrawn today is dead today, not at midnight', () =>
       await scopesOfSession(rep.sessionId),
       'the withdrawal was a stamp, not a headstone',
     ).toContainEqual({ kind: 'client', ref: otherOrg.clientId })
+  })
+
+  it('the directory says WHICH row was withdrawn: the dates alone cannot', async () => {
+    // A-13 reads the whole dated history (see the note above) and draws each row live
+    // or closed. A grant withdrawn on its first day keeps `valid_to` open — the CHECK
+    // forbids a same-day close — so without `withdrawn_at` on the row the screen calls
+    // it «مفتوح», and its next complete-set PUT names it again, which REVIVES it (the
+    // case right above). The row has to carry the stamp.
+    const { users } = servicesAt()
+
+    await users.setRoles(
+      target.id,
+      rolesFromToday([superAdminRoleId], 'تفويض مؤقت أثناء إجازة المدير'),
+      actor,
+    )
+    const withdrawn = await users.setRoles(
+      target.id,
+      rolesFromToday([], 'الإسناد كان خطأً وسُحب فوراً'),
+      actor,
+    )
+
+    const row = withdrawn.roles.find((grant) => grant.role_id === superAdminRoleId)
+    expect(row, 'the withdrawn grant is history, not a deleted row (INV-10)').toBeDefined()
+    expect(row?.valid_to, 'a same-day withdrawal cannot close the date range').toBeNull()
+    expect(row?.withdrawn_at, 'so the row must say it was withdrawn').toMatch(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/,
+    )
+    const live = withdrawn.roles.filter((grant) => grant.withdrawn_at === null)
+    expect(live, 'and a live grant says it was not').toHaveLength(0)
+  })
+
+  it('a later set that still omits the withdrawn row leaves its stamp alone', async () => {
+    // `closingDateFor` reads dates only, and a same-day withdrawal left `valid_to` open,
+    // so every later PUT used to find the row «still live by its dates» and re-stamp
+    // `withdrawn_at = now()` — dating the withdrawal to a moment at which nobody withdrew
+    // anything. The audit answer to «when was this taken back» must not drift.
+    const { users } = servicesAt()
+
+    await users.setRoles(
+      target.id,
+      rolesFromToday([superAdminRoleId], 'تفويض مؤقت أثناء إجازة المدير'),
+      actor,
+    )
+    await users.setRoles(target.id, rolesFromToday([], 'الإسناد كان خطأً وسُحب فوراً'), actor)
+    const stampedAt = async () =>
+      (
+        await ownerPool().query<{ withdrawn_at: Date }>(
+          'SELECT withdrawn_at FROM user_role WHERE user_account_id = $1 AND role_id = $2',
+          [target.id, superAdminRoleId],
+        )
+      ).rows[0]?.withdrawn_at
+    const first = await stampedAt()
+    expect(first).toBeInstanceOf(Date)
+
+    // Any unrelated later edit of the same account's set — here an empty one, the
+    // smallest — still omits the withdrawn row.
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    await users.setRoles(target.id, rolesFromToday([], 'مراجعة الأدوار دون تغيير'), actor)
+
+    expect((await stampedAt())?.getTime(), 'the withdrawal keeps its original time').toBe(
+      first?.getTime(),
+    )
   })
 })

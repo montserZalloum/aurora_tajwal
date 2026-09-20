@@ -4,6 +4,7 @@ import {
   deactivateUserSchema,
   inviteUserSchema,
   offboardUserSchema,
+  reactivateUserSchema,
   reverifyUserSchema,
   setFieldVisibilitySchema,
   setUserRolesSchema,
@@ -14,6 +15,7 @@ import {
   type FieldVisibilityRow,
   type InviteUserInput,
   type OffboardUserInput,
+  type ReactivateUserInput,
   type ReverifyUserInput,
   type SetFieldVisibilityInput,
   type SetUserRolesInput,
@@ -157,6 +159,23 @@ export class UsersAdminController {
     @Req() req: HttpRequest,
   ): Promise<UserRow> {
     return notFoundOnMissing(() => services().deactivate(id, body, actorOf(req).userAccountId))
+  }
+
+  /**
+   * The way back from `deactivate`, under the SAME permission: the authority that may
+   * archive an account may restore it, and a separate code would be one more grid cell
+   * saying the same thing (resend-invitation sits under `invite` for the same reason).
+   * 422 unless the account is `deactivated`, and always 422 for an offboarded client
+   * rep — §5.8 re-invites, it does not resurrect.
+   */
+  @RequirePermission('iam.users.deactivate')
+  @Post(':id/reactivate')
+  async reactivate(
+    @Param('id') id: string,
+    @Body(zodBody(reactivateUserSchema)) body: ReactivateUserInput,
+    @Req() req: HttpRequest,
+  ): Promise<UserRow> {
+    return notFoundOnMissing(() => services().reactivate(id, body, actorOf(req).userAccountId))
   }
 
   /**

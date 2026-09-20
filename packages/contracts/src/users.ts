@@ -130,12 +130,6 @@ export const dataScopeGrantSchema = z.object({
 })
 export type DataScopeGrant = z.infer<typeof dataScopeGrantSchema>
 
-/** A returned scope grant with the catalogue label the directory can display beside its ref. */
-export const userScopeRowSchema = dataScopeGrantSchema.extend({
-  scope_label: nameAr.nullable().optional(),
-})
-export type UserScopeRow = z.infer<typeof userScopeRowSchema>
-
 /** Half-open `[from, to)` overlap, `valid_to: null` = open-ended. `yyyy-MM-dd` sorts as text. */
 const overlaps = (a: Validity, b: Validity): boolean =>
   (b.valid_to === null || a.valid_from < b.valid_to) &&
@@ -253,6 +247,18 @@ export const deactivateUserSchema = z.object({
   reason: reasonText,
 })
 export type DeactivateUserInput = z.infer<typeof deactivateUserSchema>
+
+/**
+ * `POST /users/{id}/reactivate {reason}` — the way back from `deactivated`. Archival
+ * (INV-10) cuts both ways: a row that was kept can be restored, and a restoration widens
+ * what somebody can reach, so it is as reasoned as the deactivation was (PD-44). Only a
+ * `deactivated` account qualifies (422 otherwise), and an offboarded client rep never
+ * does — §5.8's lifecycle re-invites, it does not resurrect.
+ */
+export const reactivateUserSchema = z.object({
+  reason: reasonText,
+})
+export type ReactivateUserInput = z.infer<typeof reactivateUserSchema>
 
 /**
  * `POST /users/{id}/offboard {reason, side}` — the external counterpart, available to the
@@ -457,14 +463,34 @@ export const delegationsQuerySchema = z.strictObject({
 })
 export type DelegationsQuery = z.infer<typeof delegationsQuerySchema>
 
+/**
+ * When a grant was taken back, if it was (0110): a withdrawn grant is never deleted
+ * (INV-10) and its dates keep saying what was granted, so the dates alone cannot tell a
+ * grant withdrawn on the day it started — or before it started — from a live one. Every
+ * reader of a LIVE grant filters on this; A-13 shows a withdrawn row as closed and does
+ * NOT send it back in the next complete-set PUT, because a grant named again is granted
+ * again (`users.admin.service.ts`, `setRoles`/`setScopes`).
+ */
+const withdrawnAt = isoTimestamp.nullable()
+
 /** A grant as the users tab reads it back: the dates, plus the role's own identity. */
 export const userRoleRowSchema = z.object({
   role_id: id,
   code,
   name_ar: nameAr,
   ...validitySchema.shape,
+  withdrawn_at: withdrawnAt,
 })
 export type UserRoleRow = z.infer<typeof userRoleRowSchema>
+
+/** A data scope as the users tab reads it back — the PUT's `dataScopeGrantSchema` plus
+ *  `withdrawn_at`, which is the server's to say and not the caller's to send. */
+export const dataScopeRowSchema = dataScopeGrantSchema.extend({
+  withdrawn_at: withdrawnAt,
+  /** The catalogue name the ref points at, so the directory shows «موقع عبدون» and not a ULID. */
+  scope_label: nameAr.nullable().optional(),
+})
+export type DataScopeRow = z.infer<typeof dataScopeRowSchema>
 
 /**
  * A role, as A-13's matrix tab lists them (`GET /roles`).
@@ -521,7 +547,7 @@ export const userRowSchema = z.object({
    */
   is_self: z.boolean(),
   roles: z.array(userRoleRowSchema),
-  scopes: z.array(userScopeRowSchema),
+  scopes: z.array(dataScopeRowSchema),
 })
 export type UserRow = z.infer<typeof userRowSchema>
 

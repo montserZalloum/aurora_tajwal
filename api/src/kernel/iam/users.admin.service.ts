@@ -8,6 +8,7 @@ import {
   type FieldVisibilityRow,
   type InviteUserInput,
   type OffboardUserInput,
+  type ReactivateUserInput,
   type ReverifyUserInput,
   type SetFieldVisibilityInput,
   type SetUserRolesInput,
@@ -64,6 +65,30 @@ class SelfGrant extends DomainError {
       messageAr: 'لا يجوز للمستخدم تعديل صلاحيات حسابه بنفسه',
       messageEn: `a user may not change their own ${what}`,
       details: { field: what },
+    })
+  }
+}
+
+/** 422: `reactivate` on an account that is not `deactivated` — there is nothing to undo. */
+class AccountNotDeactivated extends DomainError {
+  constructor() {
+    super({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'الحساب ليس معطّلاً، لا شيء لإعادة تفعيله',
+      messageEn: 'this account is not deactivated; there is nothing to reactivate',
+    })
+  }
+}
+
+/** 422: `reactivate` on an OFFBOARDED client rep — §5.8 re-invites, it does not resurrect. */
+class AccountOffboarded extends DomainError {
+  constructor() {
+    super({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'أُنهي هذا الحساب من جهة العميل؛ يُدعى المندوب من جديد بدل إعادة تفعيله',
+      messageEn: 'this client representative was offboarded; re-invite them instead of reactivating',
     })
   }
 }
@@ -299,6 +324,60 @@ class PgUserAdminService implements UserAdminService {
     return loadUserRow(userAccountId, by)
   }
 
+  async reactivate(
+    userAccountId: string,
+    input: ReactivateUserInput,
+    by: string,
+  ): Promise<UserRow> {
+    const reason = requireReason(input.reason, 'iam.users.reactivate')
+    await withTransaction(async (tx) => {
+      const { rows } = await tx.query<{
+        status: string
+        password_hash: string | null
+        offboarded_at: Date | null
+      }>(
+        `SELECT ua.status, ua.password_hash, l.offboarded_at
+           FROM user_account ua
+           LEFT JOIN external_user_link l ON l.user_account_id = ua.id
+          WHERE ua.id = $1
+            FOR UPDATE OF ua`,
+        [userAccountId],
+      )
+      const account = rows[0]
+      if (!account) throw new Error(`user_account ${userAccountId} does not exist`)
+      if (account.status !== 'deactivated') throw new AccountNotDeactivated()
+      // §5.8: an offboarded client rep is a CLOSED lifecycle — the link carries who
+      // ended it and from which side, and the delegations and scopes it closed are
+      // not coming back with a status flip. The client re-invites through A-18.
+      if (account.offboarded_at !== null) throw new AccountOffboarded()
+
+      // An account that never set a password (deactivated while still `invited`) goes
+      // back to `invited`, not `active`: `active` with no hash is a door with no key
+      // and no way to issue one, since `resendInvitation` refuses anything but `invited`.
+      const status = account.password_hash === null ? 'invited' : 'active'
+      // The three `deactivated_*` columns clear TOGETHER, the mirror of how
+      // `deactivate` set them; the audit event below is where the history stays.
+      await tx.query(
+        `UPDATE user_account
+            SET status = $2, deactivated_at = NULL, deactivated_by = NULL,
+                deactivation_reason = NULL
+          WHERE id = $1`,
+        [userAccountId, status],
+      )
+      await writeAudit({
+        actorId: by,
+        realm: 'staff',
+        entityType: 'user_account',
+        entityId: userAccountId,
+        action: 'activate',
+        before: { status: 'deactivated' },
+        after: { status },
+        reason,
+      })
+    })
+    return loadUserRow(userAccountId, by)
+  }
+
   async reverify(
     userAccountId: string,
     input: ReverifyUserInput,
@@ -358,6 +437,11 @@ class PgUserAdminService implements UserAdminService {
             }
             continue
           }
+          // Already withdrawn and not named again: leave it as it is. `closingDateFor`
+          // reads dates only, and a grant withdrawn on (or before) its start day keeps
+          // `valid_to` open (0110) — without this, every later PUT would re-stamp
+          // `withdrawn_at` to a moment at which nobody withdrew anything.
+          if (row.withdrawn_at !== null) continue
           const closeOn = closingDateFor(row, asOf)
           if (closeOn === null) continue
           // `valid_to` moves only for a grant that was already live; `withdrawn_at` ends
@@ -434,6 +518,8 @@ class PgUserAdminService implements UserAdminService {
             }
             continue
           }
+          // Already withdrawn and not named again — see `setRoles`.
+          if (row.withdrawn_at !== null) continue
           const closeOn = closingDateFor(row, asOf)
           if (closeOn === null) continue
           await tx.query(
