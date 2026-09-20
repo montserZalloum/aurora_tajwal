@@ -553,6 +553,39 @@ export function usePriceLists(contractId: string | undefined): UseQueryResult<Li
   )
 }
 
+/**
+ * The same read for EVERY version of a contract chain, merged (A-1's price-list picker).
+ * `price_list.commercial_contract_id` names a version ROW, and A-4 opens a list under
+ * whichever version the user had selected, so the lists a contract may point at are
+ * spread over its chain — one request per version, the same `KEYS.priceLists` cache A-4
+ * fills. `error` is the first refused read, so the picker can say what the server said
+ * rather than pretend the estate has no lists.
+ */
+export function usePriceListsOfContracts(contractIds: string[]): {
+  rows: PriceListRow[]
+  isPending: boolean
+  error: ApiError | null
+} {
+  const { client, hasProvider } = useAmbientClient()
+  return useQueries(
+    {
+      queries: contractIds.map((contractId) => ({
+        queryKey: KEYS.priceLists(contractId),
+        queryFn: () =>
+          api.get<ListResponse<PriceListRow>>(`/price-lists?contract=${encodeURIComponent(contractId)}`),
+        enabled: hasProvider && !!contractId,
+      })),
+      combine: (results) => ({
+        rows: results.flatMap((result) => result.data?.rows ?? []),
+        isPending: results.some((result) => result.isPending),
+        // `api.get` throws nothing but `ApiError` (client.ts) — `useQueries` just cannot see that.
+        error: (results.find((result) => result.error)?.error as ApiError | undefined) ?? null,
+      }),
+    },
+    client,
+  )
+}
+
 export function usePriceListItems(
   listId: string | undefined,
 ): UseQueryResult<ListResponse<PriceListItemRow>, ApiError> {

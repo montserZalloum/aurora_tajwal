@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ClientRow, CommercialContractRow } from '@tajwal/contracts'
+import type { ClientRow, CommercialContractRow, PriceListRow } from '@tajwal/contracts'
 import A01Clients from '../../src/pages/admin/A01Clients'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
@@ -72,9 +72,10 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *
  * New surface this file names (the prototype has no successor form, no in-place contract
  * edit and no archive action, so these accessible names are part of the specification):
- * «عقد جديد» creates a contract, «تعديل العقد» edits one in place, «عقد خلف» opens the
- * successor form — «خلف» is the service's own word, from the Arabic message it answers a
- * started edit with — «أرشفة» archives a client and «عميل جديد» creates one. Inside the
+ * «إنشاء عقد» creates a client's FIRST contract (offered only while the chain is empty),
+ * «تعديل العقد» edits one in place, «إصدار جديد للعقد» opens the successor form —
+ * matching wording, the Arabic message it answers a started edit with — «أرشفة» archives
+ * a client and «عميل جديد» creates one. Inside the
  * forms: «ساري اعتباراً من» is the successor's `effective_from`, «حتى تاريخ» the
  * `valid_to`, and the two flags keep the labels the approved layout already gives them.
  * Everything else is queried by text a user would look for.
@@ -270,6 +271,37 @@ const POTASH_CONTRACT: CommercialContractRow = {
   created_at: '2026-08-19T06:20:00.000Z',
 }
 
+/**
+ * The price lists of the estate, each hanging under ONE contract version row
+ * (`price_list.commercial_contract_id`, NOT NULL) — which is why `GET /price-lists`
+ * demands `?contract=` and why A-1's picker reads the whole chain: Cementra's 2025 list
+ * sits under the superseded version, its 2026 list and a 2027 draft under the live one.
+ * Potash has a single draft its future-dated contract does not point at yet; JPMC has
+ * none at all. The codes are what a user recognises; the ids are what the payload carries.
+ */
+const PL_2027_DRAFT = '01JPRICELIST000000CEM2027'
+const PL_POTASH = '01JPRICELIST00000POTASH01'
+
+const priceList = (id: string, contractId: string, code: string, status: PriceListRow['status'], from: string, to: string | null): PriceListRow => ({
+  id,
+  legal_entity_id: 'TAJWAL',
+  commercial_contract_id: contractId,
+  code,
+  valid_from: from,
+  valid_to: to,
+  status,
+  cloned_from_id: null,
+  created_by: 'seed',
+  created_at: '2026-01-04T07:00:02.000Z',
+})
+
+const PRICE_LISTS: PriceListRow[] = [
+  priceList(PL_2025, CEM_V1, 'PL-CEM-25', 'superseded', LAST_YEAR, MONTH_START),
+  priceList(PL_2026, CEM_V2, 'PL-CEM-26', 'active', MONTH_START, null),
+  priceList(PL_2027_DRAFT, CEM_V2, 'PL-CEM-27', 'draft', NEXT_MONTH_START, null),
+  priceList(PL_POTASH, POTASH_C1, 'PL-POT-27', 'draft', NEXT_MONTH_START, null),
+]
+
 const SEEDED_CHAINS: Record<string, CommercialContractRow[]> = {
   [CEMENTRA_ID]: [CEMENTRA_V1, CEMENTRA_V2],
   [JPMC_ID]: [JPMC_CONTRACT],
@@ -293,7 +325,7 @@ const listOf = <T,>(rows: readonly T[]) => ({
 /** `commercial-contract.service.ts`'s refusal, envelope and Arabic message verbatim. */
 const datedRowStarted = (id: string, validFrom: string) => ({
   code: 'DatedRowStarted',
-  message_ar: `العقد ${id} بدأ سريانه بالفعل — استخدم عقداً خلفاً بدلاً من التعديل المباشر`,
+  message_ar: `العقد ${id} بدأ سريانه بالفعل — أنشئ إصداراً جديداً للعقد بدلاً من التعديل المباشر`,
   message_en:
     `commercial contract ${id} has already started (valid_from ${validFrom}); ` +
     'amend it with a successor rather than an in-place edit',
@@ -427,6 +459,14 @@ function serveSeededState() {
   // file's scope, so it answers with an honest empty list and no case asserts on it —
   // present only so a wiring that reaches for it is not answered with a 501.
   serve('GET', /^\/api\/sites$/, { body: listOf([]) })
+
+  // `PriceListController.list`: `?contract=` is REQUIRED (422 without it) and the answer
+  // is the lists under THAT version row only.
+  serve('GET', /^\/api\/price-lists$/, (req) => {
+    const contract = req.query.get('contract')
+    if (!contract) return { status: 422, body: { code: 'ValidationFailed', message_ar: 'العقد مطلوب', message_en: 'contract is required', details: {}, trace_id: '01JTRACE00000000000000422' } }
+    return { body: listOf(PRICE_LISTS.filter((list) => list.commercial_contract_id === contract)) }
+  })
 
   serve('POST', /^\/api\/clients$/, (req) => ({
     body: {
@@ -585,6 +625,13 @@ const versionItems = () => within(cardTitled(/إصدارات العقد/)).getAl
 
 /** Every dd/MM/yyyy in an element, in document order. */
 const datesIn = (el: HTMLElement) => (el.textContent ?? '').match(/\d{2}\/\d{2}\/\d{4}/g) ?? []
+
+/**
+ * The successor control. «إصدار جديد للعقد» is the label the card wears, matching the
+ * wording of the Arabic message it answers a started edit with — the one route through a
+ * locked contract.
+ */
+const SUCCESSOR_BUTTON = /إصدار جديد للعقد/
 
 function actionButton(name: RegExp, why: string): HTMLElement {
   const [button] = screen.queryAllByRole('button', { name })
@@ -1067,7 +1114,7 @@ describe('a started contract is amended by a successor, never edited', () => {
 
     expect(cardTitled(/بيانات العقد/).textContent ?? '').toMatch(/مقفل/)
     expect(
-      actionButton(/خلف/, 'a started contract can only be changed by a successor'),
+      actionButton(SUCCESSOR_BUTTON, 'a started contract can only be changed by a successor'),
     ).toBeTruthy()
   })
 
@@ -1077,7 +1124,7 @@ describe('a started contract is amended by a successor, never edited', () => {
     await waitFor(() => clientRow(CEMENTRA_NAME))
     await selectClient(CEMENTRA)
 
-    fireEvent.click(actionButton(/خلف/, 'gate.md §3.8 creates one from this screen'))
+    fireEvent.click(actionButton(SUCCESSOR_BUTTON, 'gate.md §3.8 creates one from this screen'))
     const form = openDialog()
     fireEvent.change(fieldControl(/اعتبار|ساري من/, form), {
       target: { value: NEXT_MONTH_START },
@@ -1123,7 +1170,7 @@ describe('a started contract is amended by a successor, never edited', () => {
     await selectClient(CEMENTRA)
     await waitFor(() => expect(versionItems()).toHaveLength(2))
 
-    fireEvent.click(actionButton(/خلف/, 'gate.md §3.8 creates one from this screen'))
+    fireEvent.click(actionButton(SUCCESSOR_BUTTON, 'gate.md §3.8 creates one from this screen'))
     const form = openDialog()
     fireEvent.change(fieldControl(/اعتبار|ساري من/, form), {
       target: { value: NEXT_MONTH_START },
@@ -1155,7 +1202,7 @@ describe('a started contract is amended by a successor, never edited', () => {
     await waitFor(() => clientRow(CEMENTRA_NAME))
     await selectClient(CEMENTRA)
 
-    fireEvent.click(actionButton(/خلف/, 'gate.md §3.8 creates one from this screen'))
+    fireEvent.click(actionButton(SUCCESSOR_BUTTON, 'gate.md §3.8 creates one from this screen'))
     const form = openDialog()
     fireEvent.change(fieldControl(/اعتبار|ساري من/, form), {
       target: { value: NEXT_MONTH_START },
@@ -1251,7 +1298,7 @@ describe('a contract that has not started yet is edited in place', () => {
     expect(
       dateField.textContent ?? '',
       'the refusal is somewhere on the page but not on the field it is about',
-    ).toMatch(/بدأ سريانه|خلف/)
+    ).toMatch(/بدأ سريانه|إصدار جديد/)
 
     // The refusal replaces nothing. Losing the timeline to an error page means losing
     // the chain the reader was about to amend, and the way back to it.
@@ -1322,5 +1369,561 @@ describe('a client is created and archived, never deleted', () => {
         'the list was not re-read after the client was created',
       ).toBeGreaterThan(readsBefore),
     )
+  })
+})
+
+// ── the first contract (POST /commercial-contracts) ─────────────────────────
+//
+// A chain has to start somewhere. Every client above already has one, so the fixture
+// here adds a client the server has never seen a contract for — the state a brand-new
+// client is in after «عميل جديد» — and the tests walk the only way out of it that does
+// not go through a direct API call.
+
+const NEWCO_ID = '01JCLIENT0000000000000CL9'
+const NEWCO_NAME = 'شركة البترول الوطنية'
+
+const NEWCO: ClientRow = {
+  ...CEMENTRA,
+  id: NEWCO_ID,
+  code: 'CL-09',
+  name_ar: NEWCO_NAME,
+  name_en: 'National Petroleum',
+  tags: [],
+  status: 'active',
+  created_at: '2026-09-18T09:00:00.000Z',
+}
+
+/** The seeded state plus a client with an EMPTY chain (`chains` has no entry for it). */
+function serveSeededStateWithNewClient() {
+  serveSeededState()
+  serve('GET', /^\/api\/clients$/, { body: listOf([...CLIENT_ROWS, NEWCO]) })
+}
+
+/** The 409 `withOverlapMapped` answers when the `(client_id, code)` range collides. */
+const OVERLAP_CONFLICT = {
+  code: 'DatedRangeOverlap',
+  message_ar: 'يتداخل هذا الإصدار مع إصدار آخر من العقد نفسه',
+  message_en: 'commercial contract CNT-2026-052 overlaps another version of the same code',
+  details: { table: 'commercial_contract' },
+  trace_id: '01JTRACE00000000000000023',
+}
+
+const isDisabled = (el: HTMLElement) => (el as HTMLButtonElement).disabled
+
+/** The create control, or `undefined` — its ABSENCE is what half the cases assert. */
+const createButton = () => screen.queryAllByRole('button', { name: /إنشاء عقد/ })[0]
+
+const openCreateForm = () => {
+  fireEvent.click(actionButton(/إنشاء عقد/, 'a client with no contract needs a way to get one'))
+  return openDialog()
+}
+
+const contractPosts = () => callsTo('POST', /^\/api\/commercial-contracts$/)
+
+describe('a client with no contract is offered «إنشاء عقد», and only then', () => {
+  it('offers the create action and keeps edit and successor unavailable', async () => {
+    serveSeededStateWithNewClient()
+    mount()
+    await waitFor(() => clientRow(NEWCO_NAME))
+    await selectClient(NEWCO)
+
+    // The empty chain is a fact the SERVER stated, not a loading gap: the button appears
+    // once `GET /clients/{id}/commercial-contracts` has answered with no rows.
+    await waitFor(() => expect(createButton(), 'no «إنشاء عقد» for a client with an empty chain').toBeTruthy())
+    expect(cardTitled(/بيانات العقد/).textContent ?? '').toMatch(/لا يوجد عقد تجاري/)
+
+    // There is nothing to edit and nothing to succeed. Both stay on screen, disabled,
+    // so the reader learns the two routes exist before they have anything to use them on.
+    expect(isDisabled(actionButton(/تعديل العقد/, 'the edit control is part of the card')), 'edit is enabled with no contract').toBe(true)
+    expect(isDisabled(actionButton(SUCCESSOR_BUTTON, 'the successor control is part of the card')), 'successor is enabled with no contract').toBe(true)
+    expect(mutations(), 'selecting a client with no contract sent a write').toHaveLength(0)
+  })
+
+  it('never offers a create action beside an existing chain — a renewal is a successor', async () => {
+    serveSeededStateWithNewClient()
+    mount()
+    await waitFor(() => clientRow(CEMENTRA_NAME))
+
+    // A live chain (Cementra), a future-dated one (Potash) and a single open row (JPMC):
+    // none of them is a first contract, and a second «create» beside «إصدار جديد للعقد»
+    // would be an invitation to start a second code where the timeline expects one chain.
+    for (const client of [CEMENTRA, POTASH, JPMC]) {
+      await selectClient(client)
+      await waitFor(() => expect(versionItems().length).toBeGreaterThan(0))
+      expect(createButton(), `«إنشاء عقد» is offered for ${client.name_ar}, which already has a contract`).toBeUndefined()
+      expect(isDisabled(actionButton(SUCCESSOR_BUTTON, 'every chain can be succeeded'))).toBe(false)
+    }
+  })
+
+  it('posts the whole first version to /commercial-contracts and re-reads the chain', async () => {
+    serveSeededStateWithNewClient()
+    mount()
+    await waitFor(() => clientRow(NEWCO_NAME))
+    await selectClient(NEWCO)
+    await waitFor(() => expect(createButton()).toBeTruthy())
+    const readsBefore = callsTo('GET', new RegExp(`^/api/clients/${NEWCO_ID}/commercial-contracts$`)).length
+
+    const form = openCreateForm()
+    fireEvent.change(fieldControl(/رقم العقد/, form), { target: { value: 'CNT-2026-052' } })
+    fireEvent.change(fieldControl(/ساري من/, form), { target: { value: NEXT_MONTH_START } })
+    pressFlag(/اعتماد العميل/, form)
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
+
+    const [post] = await waitFor(() => {
+      const posts = contractPosts()
+      if (posts.length === 0) throw new Error('the first-contract form sent nothing')
+      return posts
+    })
+
+    // `createCommercialContractSchema`: `client_id` is the SELECTED client and never a
+    // field (a contract cannot be moved afterwards — `update()` answers 422), `code` is
+    // the contract's own number, and the terms go out in full because there is no
+    // predecessor to inherit from. The untouched ones are the schema's own defaults.
+    expect(post?.body?.['client_id'], 'the contract was not created under the selected client').toBe(NEWCO_ID)
+    expect(post?.body?.['code']).toBe('CNT-2026-052')
+    expect(post?.body?.['valid_from']).toBe(NEXT_MONTH_START)
+    expect(post?.body?.['valid_to']).toBeNull()
+    expect(post?.body?.['client_approval_enabled'], 'the change the user made did not reach the server').toBe(true)
+    expect(post?.body?.['billable_default']).toBe(true)
+    expect(post?.body?.['special_month_billing_face']).toBe('value')
+    expect(post?.body?.['external_reverify_days']).toBe(90)
+    expect(post?.body?.['status']).toBe('active')
+    expect(post?.body?.['price_list_id']).toBeNull()
+    expect(post?.body?.['effective_from'], 'a first contract has no predecessor to close').toBeUndefined()
+    expect(post?.body?.['supersedes_commercial_contract_id']).toBeUndefined()
+    expect(idempotencyKeyOf(post!), 'the create went out without an Idempotency-Key').toBeTruthy()
+
+    // The server owns the chain: the mutation invalidates the list rather than splicing
+    // the response in, and the refetched chain is what the card now describes.
+    await waitFor(() =>
+      expect(
+        callsTo('GET', new RegExp(`^/api/clients/${NEWCO_ID}/commercial-contracts$`)).length,
+        'the chain was not re-read after the contract was created',
+      ).toBeGreaterThan(readsBefore),
+    )
+    await waitFor(() => expect(versionItems()).toHaveLength(1))
+    expect(document.querySelector('.fixed.inset-0.z-50'), 'the form stayed open after a successful save').toBeNull()
+    expect(within(cardTitled(/بيانات العقد/)).getAllByText(/CNT-2026-052/).length).toBeGreaterThan(0)
+    expect(statValue(/عدد إصدارات/)).toBe('1')
+    expect(versionItems()[0]!.textContent ?? '').toMatch(/الإصدار الأول/)
+
+    // And the state machine moves on by itself: the create action is gone, and because
+    // the row does not start until next month, the in-place edit is open and so is the
+    // successor route — the same two controls every other client has, driven by the
+    // same `current` / `started` the rest of the screen reads.
+    expect(createButton(), '«إنشاء عقد» is still offered after the first contract landed').toBeUndefined()
+    expect(isDisabled(actionButton(/تعديل العقد/, 'a future-dated first contract is editable in place'))).toBe(false)
+    expect(isDisabled(actionButton(SUCCESSOR_BUTTON, 'a first contract can be succeeded'))).toBe(false)
+    expect(cardTitled(/بيانات العقد/).textContent ?? '').not.toMatch(/مقفل/)
+  })
+
+  it('a first contract dated in the past is live at once — locked, successor only', async () => {
+    serveSeededStateWithNewClient()
+    mount()
+    await waitFor(() => clientRow(NEWCO_NAME))
+    await selectClient(NEWCO)
+    await waitFor(() => expect(createButton()).toBeTruthy())
+
+    const form = openCreateForm()
+    fireEvent.change(fieldControl(/رقم العقد/, form), { target: { value: 'CNT-2026-052' } })
+    fireEvent.change(fieldControl(/ساري من/, form), { target: { value: MONTH_START } })
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
+
+    // There is no "activation" step and no draft state: `valid_from <= today()` is what
+    // makes a version live, for a first version exactly as for a successor. A contract
+    // back-dated to the start of the month is already pricing this month, so it gets the
+    // same DS-59 treatment as Cementra's — «مقفل», edit off, successor on.
+    await waitFor(() => expect(contractPosts()).toHaveLength(1))
+    await waitFor(() => expect(versionItems()).toHaveLength(1))
+    expect(cardTitled(/بيانات العقد/).textContent ?? '').toMatch(/مقفل/)
+    expect(isDisabled(actionButton(/تعديل العقد/, 'edit is part of the card'))).toBe(true)
+    expect(isDisabled(actionButton(SUCCESSOR_BUTTON, 'a started first contract is amended by a successor'))).toBe(false)
+    expect(createButton()).toBeUndefined()
+  })
+
+  it('refuses a missing contract number on the field, without a round trip', async () => {
+    serveSeededStateWithNewClient()
+    mount()
+    await waitFor(() => clientRow(NEWCO_NAME))
+    await selectClient(NEWCO)
+    await waitFor(() => expect(createButton()).toBeTruthy())
+
+    const form = openCreateForm()
+    fireEvent.change(fieldControl(/ساري من/, form), { target: { value: NEXT_MONTH_START } })
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
+
+    // `code` is what the exclusion constraint keys on, and it is required with no
+    // default. The schema the form validates with is the one the API validates with, so
+    // the refusal lands on the field before anything is sent.
+    expect(contractPosts(), 'a contract with no number was posted').toHaveLength(0)
+    const codeField = fieldOf(fieldControl(/رقم العقد/, openDialog()))
+    expect(codeField.textContent ?? '', 'the refusal is not on the contract-number field').toMatch(/رقم العقد مطلوب/)
+  })
+
+  it('refuses a start date that is missing, and an end date that does not follow it', async () => {
+    serveSeededStateWithNewClient()
+    mount()
+    await waitFor(() => clientRow(NEWCO_NAME))
+    await selectClient(NEWCO)
+    await waitFor(() => expect(createButton()).toBeTruthy())
+
+    const form = openCreateForm()
+    fireEvent.change(fieldControl(/رقم العقد/, form), { target: { value: 'CNT-2026-052' } })
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
+
+    // No `valid_from`, no contract: the date is the one required field with no default,
+    // and a form that quietly filled in today would start pricing a month nobody agreed.
+    expect(contractPosts(), 'a contract with no start date was posted').toHaveLength(0)
+    expect(fieldOf(fieldControl(/ساري من/, openDialog())).textContent ?? '').toMatch(/تاريخ بدء السريان مطلوب/)
+
+    // Half-open `[from, to)`: `valid_to` must be strictly after `valid_from`. The same
+    // date on both ends is an empty range, and `refineValidRange` says so before the
+    // database CHECK would.
+    fireEvent.change(fieldControl(/ساري من/, form), { target: { value: NEXT_MONTH_START } })
+    fireEvent.change(fieldControl(/حتى تاريخ/, form), { target: { value: NEXT_MONTH_START } })
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
+    expect(contractPosts(), 'an empty validity range was posted').toHaveLength(0)
+    expect(openDialog().textContent ?? '').toMatch(/نصف مفتوح/)
+  })
+
+  it("shows the server's refusal inside the form and keeps the form open", async () => {
+    serveSeededStateWithNewClient()
+    serve('POST', /^\/api\/commercial-contracts$/, { status: 409, body: OVERLAP_CONFLICT })
+    mount()
+    await waitFor(() => clientRow(NEWCO_NAME))
+    await selectClient(NEWCO)
+    await waitFor(() => expect(createButton()).toBeTruthy())
+
+    const form = openCreateForm()
+    fireEvent.change(fieldControl(/رقم العقد/, form), { target: { value: 'CNT-2026-052' } })
+    fireEvent.change(fieldControl(/ساري من/, form), { target: { value: NEXT_MONTH_START } })
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
+
+    // The screen cannot pre-empt a collision the server sees (a colleague created the
+    // same code a moment ago). What the user needs is the server's Arabic message where
+    // they are looking — in the form, with their input intact — not a closed dialogue
+    // and a chain that still says «لا يوجد عقد».
+    await waitFor(() => expect(contractPosts()).toHaveLength(1))
+    await waitFor(() =>
+      expect(screen.getAllByText(OVERLAP_CONFLICT.message_ar).length, 'the 409 came back and the user was not told').toBeGreaterThan(0),
+    )
+    const dialog = openDialog()
+    expect((fieldControl(/رقم العقد/, dialog) as HTMLInputElement).value, 'the refusal wiped the form').toBe('CNT-2026-052')
+    expect(createButton(), 'the create action vanished although nothing was created').toBeTruthy()
+    expect(versionItems, 'the timeline claims a version the server refused').toThrow()
+  })
+})
+
+// ── the two references: a price-list picker, and a template with no entity yet ──
+//
+// `commercial_contract.price_list_id` is an FK to `price_list(id)` (0102), so the box
+// that used to take any string was a box for a pointer the database would refuse. The
+// picker offers the lists of the contract's OWN chain — the only ones the estate has for
+// it — by CODE, and posts the id. `invoice_template_id` has no table, no endpoint and no
+// seed anywhere in the repository (B-2's template preview is a later phase), so there is
+// nothing to pick from and the field is rendered read-only with the phase said out loud,
+// exactly as the holiday face is. The three dialogues share one terms block, so every
+// case here is a statement about all three.
+
+/** The price-list combobox inside the open dialogue. */
+const priceListPicker = (root: HTMLElement) =>
+  within(root).getByRole('combobox', { name: 'قائمة الأسعار' }) as HTMLInputElement
+
+/** Open the picker's list and return the option labels on offer. */
+function openPriceListOptions(root: HTMLElement): string[] {
+  fireEvent.focus(priceListPicker(root))
+  // Scoped to the picker's own listbox: the toolbar's native status `<select>` has
+  // `option`s of its own.
+  return within(screen.getByRole('listbox')).queryAllByRole('option').map((option) => option.textContent ?? '')
+}
+
+function choosePriceList(root: HTMLElement, code: RegExp) {
+  fireEvent.focus(priceListPicker(root))
+  fireEvent.click(screen.getByRole('option', { name: code }))
+}
+
+const clearPriceList = (root: HTMLElement) =>
+  fireEvent.click(within(root).getByRole('button', { name: 'مسح الاختيار' }))
+
+/** No dialogue may still offer a raw-id text box for either reference. */
+function expectNoRawIdInputs(root: HTMLElement) {
+  const rawIdLabels = Array.from(root.querySelectorAll('label')).filter((label) =>
+    /معرّف قائمة الأسعار|معرّف قالب الفاتورة/.test(label.textContent ?? ''),
+  )
+  expect(rawIdLabels, 'a dialogue still asks for a raw identifier').toHaveLength(0)
+}
+
+/** The read-only template face inside the dialogue: its `<Field>` wrapper. */
+function templateFace(root: HTMLElement): HTMLElement {
+  const label = Array.from(root.querySelectorAll('label')).find((candidate) =>
+    /قالب الفاتورة/.test(candidate.textContent ?? ''),
+  )
+  if (!label) throw new Error('the dialogue has no «قالب الفاتورة» face at all')
+  return fieldOf(label)
+}
+
+describe('the price list is picked by code from the chain, and posted as its id', () => {
+  it('offers the chain’s lists by code with their status, never the raw ids (edit)', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => clientRow(POTASH_NAME))
+    await selectClient(POTASH)
+
+    fireEvent.click(actionButton(/تعديل/, 'a future-dated contract is editable in place'))
+    const form = openDialog()
+    expectNoRawIdInputs(form)
+
+    // Potash's contract points at nothing yet, and the picker says so in words.
+    const picker = priceListPicker(form)
+    await waitFor(() => expect(picker.disabled, 'the picker never finished loading').toBe(false))
+    expect(picker.value).toBe('')
+    expect(picker.placeholder).toMatch(/غير مسندة/)
+
+    // The one list the estate holds for THIS chain, by code and status — the ULID is
+    // what the payload carries, not what a project manager recognises a rate card by.
+    const offered = openPriceListOptions(form)
+    expect(offered.some((text) => /PL-POT-27/.test(text) && /مسودة/.test(text)), `the picker offers ${offered}`).toBe(true)
+    expect(offered.some((text) => text.includes(PL_POTASH)), 'the picker shows the raw id as a label').toBe(false)
+    expect(offered.some((text) => /PL-CEM/.test(text)), 'the picker offers another client’s lists').toBe(false)
+
+    // The read was scoped by version: `?contract=` names Potash's row (and, earlier,
+    // Cementra's — the screen selects the first client on mount), never a bare call and
+    // never JPMC, whom nobody selected.
+    const contracts = callsTo('GET', /^\/api\/price-lists$/).map((call) => call.query.get('contract'))
+    expect(contracts).toContain(POTASH_C1)
+    expect(contracts, 'price lists were read for a contract outside any selected chain').not.toContain(JPMC_C1)
+    expect(contracts.every((contract) => !!contract), 'a bare GET /price-lists went out (422 on the server)').toBe(true)
+  })
+
+  it('submits the chosen list’s id in the whole-row PUT (edit)', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => clientRow(POTASH_NAME))
+    await selectClient(POTASH)
+
+    fireEvent.click(actionButton(/تعديل/, 'a future-dated contract is editable in place'))
+    const form = openDialog()
+    await waitFor(() => expect(priceListPicker(form).disabled).toBe(false))
+    choosePriceList(form, /PL-POT-27/)
+    expect(priceListPicker(form).value, 'the picker does not show the chosen code').toBe('PL-POT-27')
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
+
+    const [put] = await waitFor(() => {
+      const requests = callsTo('PUT', /^\/api\/commercial-contracts\//)
+      if (requests.length === 0) throw new Error('the edit form sent nothing')
+      return requests
+    })
+    expect(put?.body?.['price_list_id'], 'the code went out where the id belongs').toBe(PL_POTASH)
+    // Untouched, and there is nothing to touch it with: the template passes through as saved.
+    expect(put?.body?.['invoice_template_id']).toBeNull()
+  })
+
+  it('shows a saved list as its code, and sends it back unchanged when nothing else is touched (edit)', async () => {
+    serveSeededState()
+    serve('GET', new RegExp(`^/api/clients/${POTASH_ID}/commercial-contracts$`), {
+      body: listOf([{ ...POTASH_CONTRACT, price_list_id: PL_POTASH, invoice_template_id: TPL_CEM }]),
+    })
+    mount()
+    await waitFor(() => clientRow(POTASH_NAME))
+    await selectClient(POTASH)
+
+    fireEvent.click(actionButton(/تعديل/, 'a future-dated contract is editable in place'))
+    const form = openDialog()
+    // The saved pointer resolves to the list's CODE once the chain's lists arrive.
+    await waitFor(() => expect(priceListPicker(form).value).toBe('PL-POT-27'))
+    expect(form.textContent ?? '', 'the raw price-list id is on screen').not.toContain(PL_POTASH)
+    // The template has no entity to resolve against; the saved id is shown as itself,
+    // read-only, and the face names the phase that will build it.
+    expect(templateFace(form).textContent ?? '').toContain(TPL_CEM)
+    expect(templateFace(form).querySelector('input, select'), 'the template face is still editable').toBeNull()
+
+    pressFlag(/اعتماد العميل/, form)
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
+    const [put] = await waitFor(() => {
+      const requests = callsTo('PUT', /^\/api\/commercial-contracts\//)
+      if (requests.length === 0) throw new Error('the edit form sent nothing')
+      return requests
+    })
+    // A full-replacement PUT with the pointers exactly as saved — resolving an id to a
+    // label for display must never turn into a change on the way back.
+    expect(put?.body?.['price_list_id']).toBe(PL_POTASH)
+    expect(put?.body?.['invoice_template_id']).toBe(TPL_CEM)
+  })
+
+  it('clearing the selection sends null, not an empty string (edit)', async () => {
+    serveSeededState()
+    serve('GET', new RegExp(`^/api/clients/${POTASH_ID}/commercial-contracts$`), {
+      body: listOf([{ ...POTASH_CONTRACT, price_list_id: PL_POTASH }]),
+    })
+    mount()
+    await waitFor(() => clientRow(POTASH_NAME))
+    await selectClient(POTASH)
+
+    fireEvent.click(actionButton(/تعديل/, 'a future-dated contract is editable in place'))
+    const form = openDialog()
+    await waitFor(() => expect(priceListPicker(form).value).toBe('PL-POT-27'))
+    clearPriceList(form)
+    expect(priceListPicker(form).value).toBe('')
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
+
+    const [put] = await waitFor(() => {
+      const requests = callsTo('PUT', /^\/api\/commercial-contracts\//)
+      if (requests.length === 0) throw new Error('the edit form sent nothing')
+      return requests
+    })
+    // `price_list_id: id.nullable()` — «غير مسندة» is `null` on the wire. `''` would fail
+    // `id.min(1)` at the schema, and the form validates with that schema before sending.
+    expect(put?.body?.['price_list_id']).toBeNull()
+    expect('price_list_id' in (put?.body ?? {}), 'the pointer was dropped from a full-replacement PUT').toBe(true)
+  })
+
+  it('opens the successor on the predecessor’s list by code, offers the whole chain, and diffs by id', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => clientRow(CEMENTRA_NAME))
+    await selectClient(CEMENTRA)
+
+    fireEvent.click(actionButton(SUCCESSOR_BUTTON, 'gate.md §3.8 creates one from this screen'))
+    const form = openDialog()
+    expectNoRawIdInputs(form)
+    // The live version points at PL_2026 → shown as «PL-CEM-26».
+    await waitFor(() => expect(priceListPicker(form).value).toBe('PL-CEM-26'))
+
+    // Every list of the chain is on offer — the 2025 one under the superseded version,
+    // the 2026 one and the 2027 draft under the live one — each with its status and the
+    // version it hangs under, so a renewal can be pointed at next year's rates.
+    const offered = openPriceListOptions(form)
+    expect(offered.some((text) => /PL-CEM-25/.test(text) && /مستبدلة/.test(text))).toBe(true)
+    expect(offered.some((text) => /PL-CEM-26/.test(text) && /سارية/.test(text))).toBe(true)
+    expect(offered.some((text) => /PL-CEM-27/.test(text) && /مسودة/.test(text))).toBe(true)
+    expect(offered.some((text) => /PL-POT-27/.test(text)), 'another client’s list is on offer').toBe(false)
+    const contracts = new Set(callsTo('GET', /^\/api\/price-lists$/).map((call) => call.query.get('contract')))
+    expect(contracts, 'the picker did not read every version of the chain').toEqual(new Set([CEM_V1, CEM_V2]))
+
+    fireEvent.click(screen.getByRole('option', { name: /PL-CEM-27/ }))
+    fireEvent.change(fieldControl(/اعتبار|ساري من/, form), { target: { value: NEXT_MONTH_START } })
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /\/successor$/)
+      if (posts.length === 0) throw new Error('the successor form sent nothing')
+      return posts
+    })
+    // The changed field, as an id; the template was not changed and so is not named.
+    expect(post?.body?.['price_list_id']).toBe(PL_2027_DRAFT)
+    expect(post?.body?.['invoice_template_id']).toBeUndefined()
+  })
+
+  it('clearing the predecessor’s list on a successor sends an explicit null', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => clientRow(CEMENTRA_NAME))
+    await selectClient(CEMENTRA)
+
+    fireEvent.click(actionButton(SUCCESSOR_BUTTON, 'gate.md §3.8 creates one from this screen'))
+    const form = openDialog()
+    await waitFor(() => expect(priceListPicker(form).value).toBe('PL-CEM-26'))
+    clearPriceList(form)
+    fireEvent.change(fieldControl(/اعتبار|ساري من/, form), { target: { value: NEXT_MONTH_START } })
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /\/successor$/)
+      if (posts.length === 0) throw new Error('the successor form sent nothing')
+      return posts
+    })
+    // `price_list_id: id.nullable().optional()` — absent means «inherit the predecessor's»,
+    // `null` means «un-assign». Clearing is the second, and it counts as the one changed
+    // field the successor schema demands.
+    expect(post?.body?.['price_list_id']).toBeNull()
+  })
+
+  it('the first-contract form has no lists to offer and says why, and still saves with null', async () => {
+    serveSeededStateWithNewClient()
+    mount()
+    await waitFor(() => clientRow(NEWCO_NAME))
+    await selectClient(NEWCO)
+    await waitFor(() => expect(createButton()).toBeTruthy())
+
+    const form = openCreateForm()
+    expectNoRawIdInputs(form)
+    // A price list hangs under a contract VERSION ROW, and this one does not exist yet:
+    // there is nothing the server could list, and the screen must not ask it for
+    // `?contract=` of a contract with no id. The picker is inert, and the hint names the
+    // way round (A-4, then assign).
+    const picker = priceListPicker(form)
+    expect(picker.disabled, 'the picker offers a choice that cannot exist yet').toBe(true)
+    expect(picker.placeholder).toMatch(/لا قوائم بعد/)
+    expect(form.textContent ?? '').toMatch(/بعد حفظ العقد/)
+    const reads = callsTo('GET', /^\/api\/price-lists$/)
+    expect(reads.every((call) => !!call.query.get('contract')), 'a bare GET /price-lists went out for the contract that does not exist yet').toBe(true)
+    expect(reads.every((call) => [CEM_V1, CEM_V2].includes(call.query.get('contract') ?? '')), 'price lists were read for something other than the mount-selected chain').toBe(true)
+    expect(templateFace(form).textContent ?? '').toMatch(/غير مسند/)
+
+    fireEvent.change(fieldControl(/رقم العقد/, form), { target: { value: 'CNT-2026-052' } })
+    fireEvent.change(fieldControl(/ساري من/, form), { target: { value: NEXT_MONTH_START } })
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
+    const [post] = await waitFor(() => {
+      const posts = contractPosts()
+      if (posts.length === 0) throw new Error('the first-contract form sent nothing')
+      return posts
+    })
+    expect(post?.body?.['price_list_id']).toBeNull()
+    expect(post?.body?.['invoice_template_id']).toBeNull()
+  })
+
+  it('a chain with no lists yet leaves the picker usable and the form saveable', async () => {
+    serveSeededState()
+    // JPMC's fixture row inherits Cementra's pointer through the spread; here it points
+    // at nothing, which is what a chain with no lists looks like.
+    serve('GET', new RegExp(`^/api/clients/${JPMC_ID}/commercial-contracts$`), {
+      body: listOf([{ ...JPMC_CONTRACT, price_list_id: null }]),
+    })
+    mount()
+    await waitFor(() => clientRow('شركة مناجم الفوسفات الأردنية'))
+    await selectClient(JPMC)
+
+    fireEvent.click(actionButton(SUCCESSOR_BUTTON, 'every chain can be succeeded'))
+    const form = openDialog()
+    const picker = priceListPicker(form)
+    await waitFor(() => expect(picker.disabled).toBe(false))
+    // An empty answer is a fact about THIS chain, said as such — not «no results».
+    const offered = openPriceListOptions(form)
+    expect(offered).toHaveLength(0)
+    expect(screen.getByRole('listbox').textContent ?? '').toMatch(/لا توجد قوائم أسعار لهذا العقد بعد/)
+
+    fireEvent.change(fieldControl(/اعتبار|ساري من/, form), { target: { value: NEXT_MONTH_START } })
+    pressFlag(/فوترة افتراضية/, form)
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
+    await waitFor(() => expect(callsTo('POST', /\/successor$/)).toHaveLength(1))
+  })
+
+  it('a refused list read is shown on the field and the saved pointer survives it', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/price-lists$/, { status: 403, body: { ...PERMISSION_DENIED, message_en: 'this action requires one of: org.price_list.read', details: { required: ['org.price_list.read'] } } })
+    serve('GET', new RegExp(`^/api/clients/${POTASH_ID}/commercial-contracts$`), {
+      body: listOf([{ ...POTASH_CONTRACT, price_list_id: PL_POTASH }]),
+    })
+    mount()
+    await waitFor(() => clientRow(POTASH_NAME))
+    await selectClient(POTASH)
+
+    fireEvent.click(actionButton(/تعديل/, 'a future-dated contract is editable in place'))
+    const form = openDialog()
+    // `org.price_list.read` is a separate code from `org.commercial_contract.update`
+    // (`api/test/authz/matrix.ts`): a user may edit the contract and be refused the
+    // lists. The refusal lands on the field it is about, in the server's words.
+    await waitFor(() => expect(form.textContent ?? '').toContain(PERMISSION_DENIED.message_ar))
+    // The picker cannot resolve the saved id to a code — so it shows the id itself
+    // rather than nothing, and a save carries it through unchanged.
+    await waitFor(() => expect(priceListPicker(form).value).toBe(PL_POTASH))
+    pressFlag(/اعتماد العميل/, form)
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
+    const [put] = await waitFor(() => {
+      const requests = callsTo('PUT', /^\/api\/commercial-contracts\//)
+      if (requests.length === 0) throw new Error('the edit form sent nothing')
+      return requests
+    })
+    expect(put?.body?.['price_list_id'], 'a read the user was refused erased the contract’s pointer').toBe(PL_POTASH)
   })
 })

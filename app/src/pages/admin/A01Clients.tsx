@@ -1,17 +1,18 @@
 import { useMemo, useState } from 'react'
 import {
   Briefcase, Plus, CalendarRange, CalendarDays, History, Percent,
-  ShieldCheck, FileText, Search, Archive, GitBranch, Pencil, AlertTriangle, Lock,
+  ShieldCheck, FileText, FilePlus, Search, Archive, GitBranch, Pencil, AlertTriangle, Lock,
 } from 'lucide-react'
 import {
   commercialContractSuccessorSchema,
   createClientSchema,
+  createCommercialContractSchema,
   updateCommercialContractSchema,
   CLIENT_STATUSES,
   SPECIAL_MONTH_BILLING_FACES,
 } from '@tajwal/contracts'
 import type {
-  ClientStatus, CommercialContractSuccessorInput, SpecialMonthBillingFace,
+  ClientStatus, CommercialContractSuccessorInput, PriceListRow, PriceListStatus, SpecialMonthBillingFace,
 } from '@tajwal/contracts'
 import { Page, Control, ControlSelect, Timeline, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
@@ -21,11 +22,14 @@ import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
 import { Field, Input, Select, Checkbox, Stat, ReadOnly } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
+import { SearchSelect, type SearchSelectOption } from '../../ui/SearchSelect'
 import { fmtDate } from '../../lib/format'
 import {
   useArchiveClient, useClients, useCommercialContracts, useCreateClient,
-  useCreateContractSuccessor, useSites, useUpdateCommercialContract,
+  useCreateCommercialContract, useCreateContractSuccessor, usePriceListsOfContracts, useSites,
+  useUpdateCommercialContract,
 } from '../../api/org'
+import type { ApiError } from '../../api/client'
 import type { ClientRow, CommercialContractRow } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
 
@@ -38,8 +42,16 @@ import type { ScreenDef } from '../../nav/screens'
  * card below is a walk down that chain — July's invoice has to stay explicable by the
  * contract version that was live in July. So an in-place `PUT` is offered only while
  * `valid_from` is still in the future; once it has passed the record is LOCKED (DS-59 —
- * read-only fields and a «مقفل» badge, never an error message after the click) and «عقد
- * خلف» is the way through.
+ * read-only fields and a «مقفل» badge, never an error message after the click) and
+ * «إصدار جديد للعقد» is the way through.
+ *
+ * The chain has to START somewhere: a client whose contract list is empty gets «إنشاء
+ * عقد» instead (`POST /commercial-contracts`, the first version under a new code —
+ * `supersedes_commercial_contract_id` NULL, nothing to overlap with). It is offered only
+ * while the chain is empty: once any version exists, a renewal is a successor and a
+ * second code would be a second contract, and this screen keys everything on the chain.
+ * The create body IS the edit body (`updateCommercialContractSchema` is the create
+ * schema) plus `client_id` and `code`, so the three dialogues share one terms block.
  *
  * Two faces on this screen belong to later phases and are rendered `ReadOnly` with the
  * phase said out loud (§5): `holiday_recognition_policy_id` is written by phase 2
@@ -78,6 +90,13 @@ const CORRECTION_LABEL_AR: Record<string, string> = {
   next_period_adjustment: 'تسوية في الفترة التالية',
 }
 
+/** `price_list.status`, the words A-4 uses for the same three states. */
+const PRICE_LIST_STATUS_LABEL_AR: Record<PriceListStatus, string> = {
+  draft: 'مسودة',
+  active: 'سارية',
+  superseded: 'مستبدلة',
+}
+
 const pad = (n: number) => String(n).padStart(2, '0')
 const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
@@ -114,6 +133,155 @@ function formOf(row: CommercialContractRow): ContractForm {
   }
 }
 
+/**
+ * A first contract starts from `createCommercialContractSchema`'s own `.default()`s, so
+ * what the form shows before anybody touches it is what the server would write for a
+ * body that named only `client_id`, `code` and `valid_from`. `validFrom` is the one
+ * required field with no default — the date is the whole decision.
+ */
+const FIRST_CONTRACT_FORM: ContractForm = {
+  validFrom: '',
+  validTo: '',
+  priceListId: '',
+  invoiceTemplateId: '',
+  face: 'value',
+  billable: true,
+  approval: false,
+  reverifyDays: '90',
+  correction: '',
+  status: 'active',
+}
+
+/**
+ * The create schema's refusals, by the field they land on. The message is what the user
+ * has to change, not what Zod said: «رقم العقد» is a code the exclusion constraint keys
+ * on, and the two dates are half-open `[from, to)`.
+ */
+const FIRST_CONTRACT_FIELD_ERROR_AR: Record<string, string> = {
+  code: 'رقم العقد مطلوب — حروف لاتينية وأرقام ونقطة وشرطة وشرطة سفلية، حتى 40 حرفاً',
+  valid_from: 'تاريخ بدء السريان مطلوب بصيغة yyyy-MM-dd',
+  valid_to: 'راجع تواريخ السريان — المدى نصف مفتوح [من، إلى)',
+  external_reverify_days: 'إعادة التحقق تُكتب بالأيام، بين 1 و3650',
+}
+
+/**
+ * What the price-list picker has to offer, computed ONCE per selected client and handed
+ * to all three dialogues. The lists a contract may point at are the ones hanging under a
+ * version of its OWN chain (`price_list.commercial_contract_id` → a version row, and
+ * `commercial_contract.price_list_id` is an FK back to `price_list`, 0102): a first
+ * contract therefore has none to choose from until it exists, and a successor chooses
+ * among its predecessors' lists. No status is filtered out — the server accepts any
+ * list of the estate on the pointer, and A-4 is where a list's status is managed; the
+ * status is shown beside the code so the choice is an informed one.
+ */
+type PriceListChoices = {
+  options: SearchSelectOption[]
+  isPending: boolean
+  error: ApiError | null
+  /** Why the picker is inert — said instead of an empty list that looks like a fact. */
+  unavailable?: string
+}
+
+function priceListOptionsOf(rows: readonly PriceListRow[], codeOfContract: Map<string, string>): SearchSelectOption[] {
+  return rows.map((list) => ({
+    value: list.id,
+    label: list.code,
+    hint: `${PRICE_LIST_STATUS_LABEL_AR[list.status]} · ${fmtDate(list.valid_from)} → ${list.valid_to ? fmtDate(list.valid_to) : 'مفتوحة'}` +
+      (codeOfContract.get(list.commercial_contract_id) ? ` · ${codeOfContract.get(list.commercial_contract_id)}` : ''),
+    keywords: list.id,
+  }))
+}
+
+/**
+ * The eight terms every contract dialogue edits — the end date, the two references, the
+ * special-month face, the contracting status, the re-verification cadence and the two
+ * flags. Edit, successor and first-contract each put their own start date ABOVE this
+ * block (`valid_from`, `effective_from`, `valid_from`) because that is the field whose
+ * meaning differs between them; the terms themselves do not.
+ *
+ * Two references, two different situations. The price list is a picker over the chain's
+ * lists (`priceLists`), `''` meaning «غير مسندة» exactly as the `<select>` convention has
+ * it, and a saved id the picker cannot find is kept on screen as itself rather than
+ * shown as nothing — an edit that silently dropped a pointer would be a change nobody
+ * made. The invoice template has NO entity behind it yet (no table, no endpoint, no
+ * seed — B-2's «template preview» is a later phase), so it is rendered `ReadOnly` with
+ * the phase said out loud, the way the holiday face is: the saved value passes through
+ * untouched, and a free-text box that accepted any string would have been a pointer to
+ * nothing.
+ */
+function ContractTermsFields({
+  form, setForm, priceLists,
+}: {
+  form: ContractForm
+  setForm: (next: ContractForm) => void
+  priceLists: PriceListChoices
+}) {
+  const priceListOptions = useMemo(() => {
+    if (form.priceListId === '' || priceLists.options.some((option) => option.value === form.priceListId)) {
+      return priceLists.options
+    }
+    return [
+      { value: form.priceListId, label: form.priceListId, hint: 'قائمة محفوظة على العقد — ليست ضمن قوائم هذه السلسلة' },
+      ...priceLists.options,
+    ]
+  }, [form.priceListId, priceLists.options])
+  const priceListInert = priceLists.isPending || !!priceLists.unavailable
+  return (
+    <>
+      <Field label="حتى تاريخ" hint="اتركها فارغة لعقد مفتوح">
+        <Input type="date" numeric value={form.validTo} onChange={(e) => setForm({ ...form, validTo: e.target.value })} />
+      </Field>
+      <Field
+        label="قائمة الأسعار"
+        hint={priceLists.unavailable ?? (priceLists.error ? undefined : 'قوائم هذه السلسلة من العقود — تُدار في شاشة قوائم الأسعار')}
+        error={priceLists.error ? (priceLists.error.messageAr || priceLists.error.messageEn) : undefined}
+      >
+        <SearchSelect
+          aria-label="قائمة الأسعار"
+          value={form.priceListId}
+          onChange={(value) => setForm({ ...form, priceListId: value })}
+          options={priceListOptions}
+          disabled={priceListInert}
+          emptyLabel={priceLists.isPending ? 'جارٍ التحميل…' : priceLists.unavailable ? '— لا قوائم بعد —' : '— غير مسندة —'}
+          noMatchLabel={priceLists.options.length === 0 ? 'لا توجد قوائم أسعار لهذا العقد بعد' : 'لا نتائج مطابقة'}
+        />
+      </Field>
+      <ReadOnly
+        label="قالب الفاتورة"
+        refId="B-2"
+        value={form.invoiceTemplateId
+          ? <Code>{form.invoiceTemplateId}</Code>
+          : <span className="text-slate-400">— غير مسند · قوالب الفواتير تُبنى في مرحلة الفوترة</span>}
+      />
+      <Field label="وجه الفوترة للأشهر الخاصة" refId="FR-ROS-5a(c)">
+        <Select value={form.face} onChange={(e) => setForm({ ...form, face: e.target.value as SpecialMonthBillingFace })}>
+          {SPECIAL_MONTH_BILLING_FACES.map((f) => <option key={f} value={f}>{FACE_LABEL_AR[f]}</option>)}
+        </Select>
+      </Field>
+      <Field label="حالة التعاقد">
+        <Select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as ClientStatus })}>
+          {CLIENT_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL_AR[s]}</option>)}
+        </Select>
+      </Field>
+      <Field label="إعادة تحقق ممثلي العميل (يوم)">
+        <Input type="number" numeric value={form.reverifyDays} onChange={(e) => setForm({ ...form, reverifyDays: e.target.value })} />
+      </Field>
+      <div className="flex flex-col justify-end gap-2">
+        <Checkbox
+          checked={form.billable}
+          onChange={(e) => setForm({ ...form, billable: e.target.checked })}
+          label="فوترة افتراضية للساعات"
+        />
+        <Checkbox
+          checked={form.approval}
+          onChange={(e) => setForm({ ...form, approval: e.target.checked })}
+          label="يتطلب اعتماد العميل على الكشوف"
+        />
+      </div>
+    </>
+  )
+}
+
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const today = useMemo(() => isoOf(new Date()), [])
 
@@ -130,15 +298,41 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const live = chain.find((c) => c.valid_from <= today && (c.valid_to === null || today < c.valid_to))
   const current = live ?? chain[chain.length - 1]
   const started = current ? current.valid_from <= today : false
+  /**
+   * A first contract is offered only once the server has ANSWERED with an empty chain.
+   * While the list is still loading `current` is undefined too, and a create button
+   * shown then would invite a second contract for a client whose first is on its way.
+   */
+  const needsFirstContract = !!selected && contractsQuery.isSuccess && !contractsQuery.isFetching && chain.length === 0
 
   const sitesQuery = useSites(selected?.id)
 
+  // The chain's price lists, one read per version (see `PriceListChoices`).
+  const chainIds = useMemo(() => chain.map((version) => version.id), [chain])
+  const chainLists = usePriceListsOfContracts(chainIds)
+  const priceLists: PriceListChoices = useMemo(() => {
+    const codeOfContract = new Map(chain.map((version) => [version.id, version.code] as const))
+    return {
+      options: priceListOptionsOf(chainLists.rows, codeOfContract),
+      isPending: chainIds.length > 0 && chainLists.isPending,
+      error: chainLists.error,
+    }
+  }, [chain, chainIds.length, chainLists.rows, chainLists.isPending, chainLists.error])
+  /** A first contract has no lists yet: they hang under a version row that does not exist. */
+  const firstContractPriceLists: PriceListChoices = {
+    options: [],
+    isPending: false,
+    error: null,
+    unavailable: 'تُنشأ قوائم الأسعار من شاشة قوائم الأسعار بعد حفظ العقد، ثم تُسند إليه بالتعديل أو بإصدار جديد',
+  }
+
   const createClient = useCreateClient()
   const archiveClient = useArchiveClient()
+  const createContract = useCreateCommercialContract()
   const updateContract = useUpdateCommercialContract()
   const createSuccessor = useCreateContractSuccessor()
 
-  // ── the three dialogues ────────────────────────────────────────────────────
+  // ── the dialogues ──────────────────────────────────────────────────────────
   const [newClientOpen, setNewClientOpen] = useState(false)
   const [nCode, setNCode] = useState('')
   const [nNameAr, setNNameAr] = useState('')
@@ -147,6 +341,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [newClientError, setNewClientError] = useState<string>()
 
   const [archiveOpen, setArchiveOpen] = useState(false)
+
+  const [createOpen, setCreateOpen] = useState(false)
+  const [createCode, setCreateCode] = useState('')
+  const [createForm, setCreateForm] = useState<ContractForm>(FIRST_CONTRACT_FORM)
+  const [createError, setCreateError] = useState<{ path: string; message: string }>()
 
   const [editOpen, setEditOpen] = useState(false)
   const [editForm, setEditForm] = useState<ContractForm | null>(null)
@@ -180,6 +379,50 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         setNewClientOpen(false)
       },
     })
+  }
+
+  function openCreate() {
+    if (!needsFirstContract) return
+    setCreateCode('')
+    setCreateForm(FIRST_CONTRACT_FORM)
+    setCreateError(undefined)
+    createContract.reset()
+    setCreateOpen(true)
+  }
+
+  /**
+   * The first version is the WHOLE row, like the in-place edit and unlike the successor:
+   * there is no predecessor to inherit from, so every term goes out explicitly and the
+   * schema's defaults are what the form was opened with. `client_id` is the selected
+   * client and never a field — a contract created under the wrong client is a contract
+   * that cannot be moved (`update()` refuses a client change with 422).
+   */
+  function submitCreate() {
+    if (!needsFirstContract || !selected) return
+    const parsed = createCommercialContractSchema.safeParse({
+      client_id: selected.id,
+      code: createCode.trim(),
+      valid_from: createForm.validFrom,
+      valid_to: createForm.validTo === '' ? null : createForm.validTo,
+      price_list_id: createForm.priceListId === '' ? null : createForm.priceListId,
+      invoice_template_id: createForm.invoiceTemplateId === '' ? null : createForm.invoiceTemplateId,
+      special_month_billing_face: createForm.face,
+      billable_default: createForm.billable,
+      client_approval_enabled: createForm.approval,
+      external_reverify_days: Number.parseInt(createForm.reverifyDays, 10),
+      correction_policy: createForm.correction === '' ? null : createForm.correction,
+      status: createForm.status,
+    })
+    if (!parsed.success) {
+      const path = String(parsed.error.issues[0]?.path[0] ?? '')
+      setCreateError({
+        path,
+        message: FIRST_CONTRACT_FIELD_ERROR_AR[path] ?? 'راجع بيانات العقد — أحد الحقول غير صالح',
+      })
+      return
+    }
+    setCreateError(undefined)
+    createContract.mutate(parsed.data, { onSuccess: () => setCreateOpen(false) })
   }
 
   function openEdit() {
@@ -262,7 +505,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (!parsed.success) {
       setSuccessorError(
         Object.keys(changed).length === 0
-          ? 'العقد الخلف لا بدّ أن يغيّر بنداً واحداً على الأقل — وإلا فهو إصدار عن لا شيء'
+          ? 'الإصدار الجديد لا بدّ أن يغيّر بنداً واحداً على الأقل — وإلا فهو إصدار عن لا شيء'
           : 'راجع تاريخ السريان — يُكتب بصيغة yyyy-MM-dd ويجب أن يسبق تاريخ الانتهاء',
       )
       return
@@ -297,7 +540,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     },
   ]
 
-  const contractError = updateContract.error ?? createSuccessor.error
+  const contractError = createContract.error ?? updateContract.error ?? createSuccessor.error
 
   return (
     <Page
@@ -362,6 +605,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <span className="flex items-center gap-2">
                 {selected && <Badge tone={STATUS_TONE[selected.status]} dot>{STATUS_LABEL_AR[selected.status]}</Badge>}
                 {started && <Badge tone="slate"><Lock className="w-2.5 h-2.5" />مقفل</Badge>}
+                {needsFirstContract && (
+                  <Button
+                    variant="primary" icon={<FilePlus className="w-3.5 h-3.5" />}
+                    onClick={openCreate}
+                  >
+                    إنشاء عقد
+                  </Button>
+                )}
                 <Button
                   variant="secondary" icon={<Pencil className="w-3.5 h-3.5" />}
                   disabled={!current || started} onClick={openEdit}
@@ -372,7 +623,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   variant="primary" icon={<GitBranch className="w-3.5 h-3.5" />}
                   disabled={!current} onClick={openSuccessor}
                 >
-                  عقد خلف
+                  إصدار جديد للعقد
                 </Button>
                 <Button
                   variant="ghost" icon={<Archive className="w-3.5 h-3.5" />}
@@ -387,7 +638,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <>
                 {started && (
                   <Callout tone="slate" icon={<Lock className="w-3.5 h-3.5" />} title="هذا الإصدار بدأ سريانه — للاطلاع فقط" right={<RefTag>PD-23</RefTag>} className="mb-3">
-                    لا يُعدَّل عقد بدأ سريانه في مكانه؛ أي تغيير يُنشأ كعقد خلف بتاريخ سريان جديد، فتبقى فاتورة الشهر الماضي مفسَّرة بالإصدار الذي كان سارياً حينها.
+                    لا يُعدَّل عقد بدأ سريانه في مكانه؛ أي تغيير يُنشأ كإصدار جديد للعقد بتاريخ سريان جديد، فتبقى فاتورة الشهر الماضي مفسَّرة بالإصدار الذي كان سارياً حينها.
                   </Callout>
                 )}
                 <div className="grid grid-cols-4 gap-3">
@@ -433,7 +684,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             ) : (
               <EmptyState
                 title="لا يوجد عقد تجاري لهذا العميل"
-                hint={contractsQuery.isPending ? 'جارٍ التحميل…' : 'أنشئ عقداً بتاريخ سريان لبدء الفوترة.'}
+                hint={contractsQuery.isPending ? 'جارٍ التحميل…' : 'أنشئ أول عقد بتاريخ سريان من زر «إنشاء عقد» لبدء الفوترة.'}
               />
             )}
           </Card>
@@ -452,7 +703,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   title: <span>إصدار <span className="num">{idx + 1}</span></span>,
                   body: (
                     <span>
-                      {version.supersedes_commercial_contract_id ? 'خلف للإصدار السابق' : 'الإصدار الأول تحت هذا الرمز'}
+                      {version.supersedes_commercial_contract_id ? 'يلي الإصدار السابق' : 'الإصدار الأول تحت هذا الرمز'}
                       {' · '}وجه الشهر الخاص: {FACE_LABEL_AR[version.special_month_billing_face]}
                       {' · '}اعتماد العميل: {version.client_approval_enabled ? 'مطلوب' : 'غير مطلوب'}
                     </span>
@@ -485,7 +736,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               value={current ? FACE_LABEL_AR[current.special_month_billing_face] : '—'}
             />
             <Callout tone="slate" className="mt-2">
-              الوجه بندٌ من بنود العقد: تغييره على عقد بدأ سريانه يكون بعقد خلف لا بتبديله في مكانه. أما الأشهر الخاصة المرتبطة (رمضان، الصيانة السنوية) والفجوة بين وجه الرواتب ووجه الفوترة فتُحسب في المرحلة السابعة — FR-ROS-5a(d).
+              الوجه بندٌ من بنود العقد: تغييره على عقد بدأ سريانه يكون بإصدار جديد للعقد لا بتبديله في مكانه. أما الأشهر الخاصة المرتبطة (رمضان، الصيانة السنوية) والفجوة بين وجه الرواتب ووجه الفوترة فتُحسب في المرحلة السابعة — FR-ROS-5a(d).
             </Callout>
           </Card>
         </div>
@@ -555,6 +806,44 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </p>
       </Modal>
 
+      {/* ── first contract: the chain is empty (POST /commercial-contracts) ── */}
+      <Modal
+        open={createOpen} onClose={() => setCreateOpen(false)}
+        title={`إنشاء عقد — ${selected?.name_ar ?? ''}`} icon={<FilePlus className="w-4 h-4" />}
+        refId={selected?.id} width="max-w-3xl"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCreateOpen(false)}>إلغاء</Button>
+            <Button variant="primary" onClick={submitCreate} disabled={createContract.isPending}>حفظ العقد</Button>
+          </>
+        }
+      >
+        {createContract.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر إنشاء العقد" className="mb-3">
+            {createContract.error.messageAr || createContract.error.messageEn}
+          </Callout>
+        )}
+        <Callout tone="blue" title="الإصدار الأول للعقد" right={<RefTag>FR-BIL-4</RefTag>} className="mb-3">
+          العقد يبدأ سريانه في تاريخ البداية: إن كان التاريخ قد حلّ يصبح العقد سارياً ومقفلاً فوراً، وأي تغيير لاحق يكون بإصدار جديد للعقد؛ وإن كان في المستقبل يبقى قابلاً للتعديل في مكانه حتى يحلّ.
+        </Callout>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="رقم العقد" required error={createError?.path === 'code' ? createError.message : undefined}>
+            <Input value={createCode} onChange={(e) => setCreateCode(e.target.value)} placeholder="CNT-2026-052" />
+          </Field>
+          <Field
+            label="ساري من تاريخ"
+            required
+            error={createError?.path === 'valid_from' ? createError.message : undefined}
+          >
+            <Input type="date" numeric value={createForm.validFrom} onChange={(e) => setCreateForm({ ...createForm, validFrom: e.target.value })} />
+          </Field>
+          {createError && createError.path !== 'code' && createError.path !== 'valid_from' && (
+            <div className="col-span-2 text-[11px] text-red-600">{createError.message}</div>
+          )}
+          <ContractTermsFields form={createForm} setForm={setCreateForm} priceLists={firstContractPriceLists} />
+        </div>
+      </Modal>
+
       {/* ── in-place edit, while valid_from is still in the future ────────── */}
       <Modal
         open={editOpen} onClose={() => setEditOpen(false)}
@@ -576,40 +865,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             >
               <Input type="date" numeric value={editForm.validFrom} onChange={(e) => setEditForm({ ...editForm, validFrom: e.target.value })} />
             </Field>
-            <Field label="حتى تاريخ" hint="اتركها فارغة لعقد مفتوح">
-              <Input type="date" numeric value={editForm.validTo} onChange={(e) => setEditForm({ ...editForm, validTo: e.target.value })} />
-            </Field>
-            <Field label="معرّف قائمة الأسعار">
-              <Input value={editForm.priceListId} onChange={(e) => setEditForm({ ...editForm, priceListId: e.target.value })} />
-            </Field>
-            <Field label="معرّف قالب الفاتورة">
-              <Input value={editForm.invoiceTemplateId} onChange={(e) => setEditForm({ ...editForm, invoiceTemplateId: e.target.value })} />
-            </Field>
-            <Field label="وجه الفوترة للأشهر الخاصة" refId="FR-ROS-5a(c)">
-              <Select value={editForm.face} onChange={(e) => setEditForm({ ...editForm, face: e.target.value as SpecialMonthBillingFace })}>
-                {SPECIAL_MONTH_BILLING_FACES.map((f) => <option key={f} value={f}>{FACE_LABEL_AR[f]}</option>)}
-              </Select>
-            </Field>
-            <Field label="حالة التعاقد">
-              <Select value={editForm.status} onChange={(e) => setEditForm({ ...editForm, status: e.target.value as ClientStatus })}>
-                {CLIENT_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL_AR[s]}</option>)}
-              </Select>
-            </Field>
-            <Field label="إعادة تحقق ممثلي العميل (يوم)">
-              <Input type="number" numeric value={editForm.reverifyDays} onChange={(e) => setEditForm({ ...editForm, reverifyDays: e.target.value })} />
-            </Field>
-            <div className="flex flex-col justify-end gap-2">
-              <Checkbox
-                checked={editForm.billable}
-                onChange={(e) => setEditForm({ ...editForm, billable: e.target.checked })}
-                label="فوترة افتراضية للساعات"
-              />
-              <Checkbox
-                checked={editForm.approval}
-                onChange={(e) => setEditForm({ ...editForm, approval: e.target.checked })}
-                label="يتطلب اعتماد العميل على الكشوف"
-              />
-            </div>
+            <ContractTermsFields form={editForm} setForm={setEditForm} priceLists={priceLists} />
           </div>
         )}
       </Modal>
@@ -617,7 +873,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {/* ── successor (gate.md §3.8) ──────────────────────────────────────── */}
       <Modal
         open={successorOpen} onClose={() => setSuccessorOpen(false)}
-        title={`عقد خلف — ${current?.code ?? ''}`} icon={<GitBranch className="w-4 h-4" />}
+        title={`إصدار جديد للعقد — ${current?.code ?? ''}`} icon={<GitBranch className="w-4 h-4" />}
         refId={current?.id} width="max-w-3xl"
         footer={
           <>
@@ -628,8 +884,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       >
         {successorForm && (
           <>
-            <Callout tone="blue" title="العقد الخلف يُغلق الإصدار الحالي ويفتح التالي في اليوم نفسه" right={<RefTag>PD-23</RefTag>}>
-              المدى نصف مفتوح: الإصدار السابق يُغلق في تاريخ السريان نفسه الذي يفتح فيه الخلف، فلا يوجد يوم واحد يسري فيه إصداران ولا يوم لا يسري فيه أيّهما. الرمز والعميل لا يُعادان في الطلب — الخلف هو العقد نفسه تحت الرمز نفسه.
+            <Callout tone="blue" title="الإصدار الجديد يُغلق الإصدار الحالي ويفتح التالي في اليوم نفسه" right={<RefTag>PD-23</RefTag>}>
+              المدى نصف مفتوح: الإصدار السابق يُغلق في تاريخ السريان نفسه الذي يفتح فيه الإصدار الجديد، فلا يوجد يوم واحد يسري فيه إصداران ولا يوم لا يسري فيه أيّهما. الرمز والعميل لا يُعادان في الطلب — الإصدار الجديد هو العقد نفسه تحت الرمز نفسه.
             </Callout>
             <div className="grid grid-cols-2 gap-3">
               <Field
@@ -639,46 +895,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               >
                 <Input type="date" numeric value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
               </Field>
-              <Field label="حتى تاريخ" hint="اتركها فارغة لعقد مفتوح">
-                <Input type="date" numeric value={successorForm.validTo} onChange={(e) => setSuccessorForm({ ...successorForm, validTo: e.target.value })} />
-              </Field>
-              <Field label="معرّف قائمة الأسعار">
-                <Input value={successorForm.priceListId} onChange={(e) => setSuccessorForm({ ...successorForm, priceListId: e.target.value })} />
-              </Field>
-              <Field label="معرّف قالب الفاتورة">
-                <Input value={successorForm.invoiceTemplateId} onChange={(e) => setSuccessorForm({ ...successorForm, invoiceTemplateId: e.target.value })} />
-              </Field>
-              <Field label="وجه الفوترة للأشهر الخاصة" refId="FR-ROS-5a(c)">
-                <Select value={successorForm.face} onChange={(e) => setSuccessorForm({ ...successorForm, face: e.target.value as SpecialMonthBillingFace })}>
-                  {SPECIAL_MONTH_BILLING_FACES.map((f) => <option key={f} value={f}>{FACE_LABEL_AR[f]}</option>)}
-                </Select>
-              </Field>
-              <Field label="حالة التعاقد">
-                <Select value={successorForm.status} onChange={(e) => setSuccessorForm({ ...successorForm, status: e.target.value as ClientStatus })}>
-                  {CLIENT_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL_AR[s]}</option>)}
-                </Select>
-              </Field>
-              <Field label="إعادة تحقق ممثلي العميل (يوم)">
-                <Input type="number" numeric value={successorForm.reverifyDays} onChange={(e) => setSuccessorForm({ ...successorForm, reverifyDays: e.target.value })} />
-              </Field>
-              <div className="flex flex-col justify-end gap-2">
-                <Checkbox
-                  checked={successorForm.billable}
-                  onChange={(e) => setSuccessorForm({ ...successorForm, billable: e.target.checked })}
-                  label="فوترة افتراضية للساعات"
-                />
-                <Checkbox
-                  checked={successorForm.approval}
-                  onChange={(e) => setSuccessorForm({ ...successorForm, approval: e.target.checked })}
-                  label="يتطلب اعتماد العميل على الكشوف"
-                />
-              </div>
+              <ContractTermsFields form={successorForm} setForm={setSuccessorForm} priceLists={priceLists} />
             </div>
           </>
         )}
       </Modal>
 
-      {contractError && !editOpen && !successorOpen && (
+      {contractError && !createOpen && !editOpen && !successorOpen && (
         <Callout tone="red" icon={<FileText className="w-3.5 h-3.5" />} title="تعذّر حفظ التغيير على العقد" className="shrink-0">
           {contractError.messageAr || contractError.messageEn}
         </Callout>

@@ -37,7 +37,7 @@ Phases 2–11 in `INDEX.md`: employees & contracts (E-1…E-8, E-10), rosters (A
 
 - Do not re-read A-1, A-2, A-3, A-4, A-5, A-6, A-8, A-13, Login/Home/shell, or `api/test/authz/matrix.ts` for their labels and rules — Phase 1 and NOTES.md already hold them with pointers. Re-open only to answer a specific new question.
 - Do not re-derive the lifecycle or the built/not-built boundary — `SYSTEM_MAP.md`.
-- Do not re-investigate the five UI gaps (Q-01…Q-05) unless the codebase has changed (check `git log -- app/src/pages/admin/A01Clients.tsx A02Sites.tsx A03WorkPackages.tsx A04PriceLists.tsx A13Users.tsx`).
+- Do not re-investigate the four UI gaps (Q-02…Q-05; Q-01 first-contract creation was resolved on 2026-09-19 by «إنشاء عقد» on A-1 — lesson 04 still describes the old hand-off and needs re-walking) unless the codebase has changed (check `git log -- app/src/pages/admin/A01Clients.tsx A02Sites.tsx A03WorkPackages.tsx A04PriceLists.tsx A13Users.tsx`).
 
 ### Important discoveries (cross-workflow rules)
 
@@ -54,6 +54,6 @@ Phases 2–11 in `INDEX.md`: employees & contracts (E-1…E-8, E-10), rosters (A
 
 ### Uncertainties
 
-See `OPEN_QUESTIONS.md` Q-01 … Q-12. The five most consequential for training: first-contract creation (Q-01), site creation (Q-02), work-package creation (Q-03), price-list creation/activation (Q-04), invitation delivery/acceptance (Q-05). Until answered, the lessons instruct trainees to hand these steps to the system team.
+See `OPEN_QUESTIONS.md` Q-02 … Q-12 (Q-01, first-contract creation, is resolved: A-1 offers «إنشاء عقد» when the chain is empty). The four most consequential for training: site creation (Q-02), work-package creation (Q-03), price-list creation/activation (Q-04), invitation delivery/acceptance (Q-05). Until answered, the lessons instruct trainees to hand these steps to the system team.
 
 ---

@@ -290,7 +290,7 @@ export class PgCommercialContractService implements CommercialContractService {
       throw new DomainError({
         code: DOMAIN_ERROR_CODES.DatedRowStarted,
         status: 409,
-        messageAr: `العقد ${id} بدأ سريانه بالفعل — استخدم عقداً خلفاً بدلاً من التعديل المباشر`,
+        messageAr: `العقد ${id} بدأ سريانه بالفعل — أنشئ إصداراً جديداً للعقد بدلاً من التعديل المباشر`,
         messageEn: `commercial contract ${id} has already started (valid_from ${before.valid_from}); ` +
           'amend it with a successor rather than an in-place edit',
         details: { commercial_contract_id: id, valid_from: before.valid_from },
@@ -318,7 +318,7 @@ export class PgCommercialContractService implements CommercialContractService {
       throw new DomainError({
         code: DOMAIN_ERROR_CODES.ValidationFailed,
         status: 422,
-        messageAr: 'يجب أن يبدأ العقد الخلف بعد تاريخ بدء العقد الحالي',
+        messageAr: 'يجب أن يبدأ الإصدار الجديد بعد تاريخ بدء العقد الحالي',
         messageEn:
           `successor effective_from (${input.effective_from}) must be after the predecessor's ` +
           `valid_from (${predecessor.valid_from})`,

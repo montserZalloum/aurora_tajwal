@@ -15,7 +15,7 @@ Internal notes for whoever maintains the guide: evidence, confidence, and defect
 | 01 | Roles list, lifecycle stages, built/not-built boundary (`docs/phases/README.md`, `STATUS.md`) | The "six rules" are a synthesis of repeated code comments (INV-10, §5.8 reason rule, half-open ranges, scope fail-closed, INV-5 money) |
 | 02 | Login labels/messages, lockout 5/15 (env-configurable), 12 h session, home page content, sidebar/top bar/status bar content, locked-screen text, live bell in status bar | Ctrl+K wiring not verified; offline-cache behaviour described from `AuthBoundary.tsx` only |
 | 03 | A-13 tabs, table, dialogs, labels, reason rule, self-lock; role permissions from `matrix.ts`; A-18 lifecycle from page + `external.service.ts` + gate walks | The invitation delivery gap (Q-05); which role "the Admin" is (Q-10) |
-| 04 | All A-1 labels, statuses, dialogs, validation messages, successor semantics, overlap constraint, expiry cascade | First-contract creation path (Q-01); free-text id fields |
+| 04 | All A-1 labels, statuses, dialogs, validation messages, successor semantics, overlap constraint, expiry cascade | Free-text id fields. (First-contract creation was Q-01 — resolved 2026-09-19 by «إنشاء عقد» on A-1; the lesson still teaches the hand-off and needs updating) |
 | 05 | All A-2 labels, department dating, close semantics, reopen-as-new-row, exclusion constraint (gate spec) | Site creation path (Q-02) |
 | 06 | All A-5 labels, successor-rate semantics, default-rate-not-in-money-path (gate spec) | — |
 | 07 | All A-6 labels, six domains, archive semantics, SWIFT regex | Seeded allowance kinds all `allowance` (Q-12) |
