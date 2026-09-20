@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import type { LoginInput, Realm } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { useAmbientClient } from './query-plumbing'
 
 /**
  * Auth hooks over `GET /auth/me`, `POST /auth/login`, `POST /auth/logout`
@@ -92,15 +93,26 @@ async function fetchMe(): Promise<MeResponse> {
  * The shell's bootstrap call. `retry: false` is deliberate and independent of
  * whatever the app's QueryClient defaults are: a 401 here means "show the login
  * screen", and retrying it three times with backoff would just delay that.
+ *
+ * Routed through `useAmbientClient()` (`./query-plumbing`) like every other read
+ * hook, not just `useQuery` directly: A-2 (P1-T12) is the first SCREEN to call this
+ * hook itself, rather than only the shell (`AuthBoundary`/`Sidebar`/`ScreenGate`),
+ * and `app/test/render.test.tsx` mounts every screen with no `<QueryClientProvider>`
+ * above it — the provider-less-render contract this file's siblings already keep.
  */
 export function useMe(): UseQueryResult<MeResponse, ApiError> {
-  return useQuery({
-    queryKey: ME_QUERY_KEY,
-    queryFn: fetchMe,
-    retry: false,
-    refetchOnWindowFocus: false,
-    staleTime: 60_000,
-  })
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: ME_QUERY_KEY,
+      queryFn: fetchMe,
+      retry: false,
+      refetchOnWindowFocus: false,
+      staleTime: 60_000,
+      enabled: hasProvider,
+    },
+    client,
+  )
 }
 
 export function useLogin() {

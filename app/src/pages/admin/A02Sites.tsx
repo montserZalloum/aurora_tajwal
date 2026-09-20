@@ -3,22 +3,26 @@ import {
   MapPinned, Plus, Search, Building2, Users, MapPin, History, CheckCircle2, XCircle,
   DoorClosed, AlertTriangle, Lock,
 } from 'lucide-react'
-import { closeDepartmentSchema, createDepartmentSchema, updateDepartmentSchema } from '@tajwal/contracts'
+import { closeDepartmentSchema, createDepartmentSchema, createSiteSchema, updateDepartmentSchema } from '@tajwal/contracts'
 import { Page, Control, Timeline, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Badge, StatusDot, type Tone } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
-import { Field, Input, Textarea, Toggle, Stat, ReadOnly } from '../../ui/Field'
+import { Field, Input, Select, Textarea, Toggle, Stat, ReadOnly } from '../../ui/Field'
 import { Segmented } from '../../ui/Tabs'
 import { Drawer, Modal } from '../../ui/Modal'
 import { fmtDate } from '../../lib/format'
 import { businessToday } from '../../lib/business-date'
+import { useFlash } from '../../lib/use-flash'
+import { useMe } from '../../api/auth'
 import {
-  useCloseDepartment, useCreateDepartment, useDepartments, useSites, useUpdateDepartment,
+  useCloseDepartment, useClients, useCreateDepartment, useCreateSite, useDepartments, useSites,
+  useUpdateDepartment,
 } from '../../api/org'
 import type { DepartmentRow, SiteRow } from '../../api/org'
+import { useSiteProfiles } from '../../api/site-profiles'
 import type { ScreenDef } from '../../nav/screens'
 
 /**
@@ -45,6 +49,23 @@ const toneOf = (tone: string | null): Tone =>
   SITE_TONES.includes((tone ?? '') as Tone) ? ((tone ?? 'slate') as Tone) : 'slate'
 
 type DeptFilter = 'الكل' | 'مفتوحة' | 'مغلقة'
+
+/**
+ * `createSiteSchema.safeParse` issue → the field's Arabic message (spec §5 of the
+ * brief). Keyed by `issue.path[0]` because every field but the geo pair fails on its
+ * own — `geo_lng` carries a SECOND meaning, the `refineGeoPair` custom issue, handled
+ * separately below rather than folded into this table.
+ */
+const SITE_FIELD_ERROR_AR: Record<string, string> = {
+  client_id: 'اختر العميل',
+  code: 'الرمز مطلوب: حروف وأرقام لاتينية، نقطة، شرطة أو شرطة سفلية (حتى 40 حرفاً)',
+  name_ar: 'اسم الموقع بالعربية مطلوب',
+  name_en: 'حتى 200 حرف',
+  geo_label: 'حتى 200 حرف',
+  geo_lat: 'خط العرض بين -90 و90 بست منازل عشرية كحد أقصى',
+  geo_lng: 'خط الطول بين -180 و180 بست منازل عشرية كحد أقصى',
+}
+const GEO_PAIR_ERROR_AR = 'خط العرض وخط الطول يُدخلان معاً أو يُتركان معاً'
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const asOf = useMemo(() => businessToday(), [])
@@ -82,6 +103,98 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const createDepartment = useCreateDepartment()
   const updateDepartment = useUpdateDepartment()
   const closeDepartment = useCloseDepartment()
+  const createSite = useCreateSite()
+  const { message: saved, flash } = useFlash()
+
+  // `org.site.create` is narrower than `org.site.read`, which is all the route
+  // itself needs (`nav/screens.ts`): only super_admin and project_manager hold it
+  // (`matrix.ts`), while site_manager and several read-only roles can still open
+  // this screen. A «موقع جديد» button that always 403s is not a button.
+  const meQuery = useMe()
+  const canCreateSite = meQuery.data?.permissions.includes('org.site.create') ?? false
+
+  const clientsQuery = useClients()
+  const clients = clientsQuery.data?.rows ?? []
+  // A role without `rules.site_profile.read` gets a 403 here; the picker just falls
+  // back to «بدون بروفايل» rather than blocking the rest of the form (§4 of the brief).
+  const siteProfilesQuery = useSiteProfiles()
+  const siteProfiles = siteProfilesQuery.data?.rows ?? []
+
+  // ── new site ────────────────────────────────────────────────────────────────
+  const [siteOpen, setSiteOpen] = useState(false)
+  const [sClientId, setSClientId] = useState('')
+  const [sCode, setSCode] = useState('')
+  const [sNameAr, setSNameAr] = useState('')
+  const [sNameEn, setSNameEn] = useState('')
+  const [sGeoLabel, setSGeoLabel] = useState('')
+  const [sGeoLat, setSGeoLat] = useState('')
+  const [sGeoLng, setSGeoLng] = useState('')
+  const [sProfileId, setSProfileId] = useState('')
+  const [sFieldErrors, setSFieldErrors] = useState<Record<string, string | undefined>>({})
+
+  function openNewSite() {
+    setSClientId(selectedSite?.client_id ?? '')
+    setSCode(''); setSNameAr(''); setSNameEn(''); setSGeoLabel('')
+    setSGeoLat(''); setSGeoLng(''); setSProfileId('')
+    setSFieldErrors({})
+    createSite.reset()
+    setSiteOpen(true)
+  }
+
+  function submitNewSite() {
+    const candidate = {
+      client_id: sClientId,
+      code: sCode,
+      name_ar: sNameAr,
+      name_en: sNameEn === '' ? null : sNameEn,
+      geo_label: sGeoLabel === '' ? null : sGeoLabel,
+      geo_lat: sGeoLat.trim() === '' ? null : sGeoLat.trim(),
+      geo_lng: sGeoLng.trim() === '' ? null : sGeoLng.trim(),
+      profile_id: sProfileId === '' ? null : sProfileId,
+      // No `timezone`, no `tone`: `createSiteSchema` fills `timezone` with its own
+      // default ('Asia/Amman' — org.ts) and `tone` with `null`. Hard-coding either
+      // here would be a second copy of a default the contract already owns.
+    }
+    const parsed = createSiteSchema.safeParse(candidate)
+    if (!parsed.success) {
+      const errors: Record<string, string | undefined> = {}
+      for (const issue of parsed.error.issues) {
+        const path = String(issue.path[0] ?? '')
+        // `refineGeoPair`'s own issue lands on `geo_lng` with `code: 'custom'` — a
+        // different sentence than the plain range refusal that key otherwise gets.
+        errors[path] = path === 'geo_lng' && issue.code === 'custom'
+          ? GEO_PAIR_ERROR_AR
+          : (SITE_FIELD_ERROR_AR[path] ?? 'قيمة غير صالحة')
+      }
+      setSFieldErrors(errors)
+      return
+    }
+    // `site.code` is UNIQUE across every client (0101:108). The server answers a
+    // collision with 409 `SiteCodeExists` (mapped onto the code field in `onError`
+    // below), but the list this page already loaded catches the common case — a
+    // code that is already on screen — without the round trip. Archived sites are
+    // not in this list, so the server's refusal stays the authority.
+    const codeTaken = sites.some((s) => s.code.trim() === parsed.data.code.trim())
+    if (codeTaken) {
+      setSFieldErrors({ code: 'رمز الموقع مستخدم من قبل' })
+      return
+    }
+    setSFieldErrors({})
+    createSite.mutate(parsed.data, {
+      onSuccess: (row) => {
+        setSiteOpen(false)
+        // The search filter must not hide the row the user just created.
+        setQuery('')
+        setSelectedSiteId(row.id)
+        flash(`تم إنشاء الموقع «${row.name_ar}»`)
+      },
+      onError: (err) => {
+        if (err.code === 'SiteCodeExists') {
+          setSFieldErrors((prev) => ({ ...prev, code: err.messageAr || err.messageEn }))
+        }
+      },
+    })
+  }
 
   // ── new department ─────────────────────────────────────────────────────────
   const [newOpen, setNewOpen] = useState(false)
@@ -227,12 +340,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       screen={screen}
       icon={<MapPinned className="w-4 h-4" />}
       actions={
-        <Button
-          variant="primary" icon={<Plus className="w-3.5 h-3.5" />}
-          disabled={!selectedSite} onClick={openNewDepartment}
-        >
-          قسم جديد
-        </Button>
+        <div className="flex items-center gap-2">
+          {saved && (
+            <span className="text-emerald-600 text-xs font-semibold flex items-center gap-1">
+              <CheckCircle2 className="w-4 h-4" />{saved}
+            </span>
+          )}
+          {canCreateSite && (
+            <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openNewSite}>
+              موقع جديد
+            </Button>
+          )}
+          <Button
+            variant="primary" icon={<Plus className="w-3.5 h-3.5" />}
+            disabled={!selectedSite} onClick={openNewDepartment}
+          >
+            قسم جديد
+          </Button>
+        </div>
       }
       toolbar={
         <>
@@ -409,6 +534,63 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Field label="سبب الإغلاق" required error={closeFormError} hint="لا يقلّ عن ثلاثة أحرف — يُكتب في حدث التدقيق">
           <Textarea value={closeReason} onChange={(e) => setCloseReason(e.target.value)} />
         </Field>
+      </Modal>
+
+      {/* ── opening a site (org.site.create — narrower than the route's own permission) ── */}
+      <Modal
+        open={siteOpen} onClose={() => setSiteOpen(false)}
+        title="موقع جديد" icon={<Plus className="w-4 h-4" />}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setSiteOpen(false)}>إلغاء</Button>
+            <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={submitNewSite} disabled={createSite.isPending}>حفظ الموقع</Button>
+          </>
+        }
+      >
+        {createSite.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر إنشاء الموقع">
+            {createSite.error.messageAr || createSite.error.messageEn}
+          </Callout>
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="العميل" required error={sFieldErrors['client_id']}>
+            <Select value={sClientId} onChange={(e) => setSClientId(e.target.value)}>
+              <option value="" disabled>اختر العميل</option>
+              {clients.map((c) => (
+                <option key={c.id} value={c.id}>{c.name_ar} — {c.code}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="رمز الموقع" required error={sFieldErrors['code']} hint="حروف وأرقام لاتينية، نقطة، شرطة أو شرطة سفلية">
+            <Input value={sCode} onChange={(e) => setSCode(e.target.value)} />
+          </Field>
+          <Field label="اسم الموقع بالعربية" required error={sFieldErrors['name_ar']}>
+            <Input value={sNameAr} onChange={(e) => setSNameAr(e.target.value)} />
+          </Field>
+          <Field label="الاسم بالإنجليزية" error={sFieldErrors['name_en']}>
+            <Input value={sNameEn} onChange={(e) => setSNameEn(e.target.value)} />
+          </Field>
+          <Field label="اسم المكان" error={sFieldErrors['geo_label']} hint="مثال: الرشادية — الطفيلة">
+            <Input value={sGeoLabel} onChange={(e) => setSGeoLabel(e.target.value)} />
+          </Field>
+          <Field label="خط العرض" error={sFieldErrors['geo_lat']}>
+            <Input numeric value={sGeoLat} onChange={(e) => setSGeoLat(e.target.value)} />
+          </Field>
+          <Field label="خط الطول" error={sFieldErrors['geo_lng']}>
+            <Input numeric value={sGeoLng} onChange={(e) => setSGeoLng(e.target.value)} />
+          </Field>
+          <Field label="بروفايل الموقع" hint="يُسجَّل البروفايل على الموقع فقط؛ تطبيق قواعده يتم من شاشة بروفايلات المواقع">
+            <Select value={sProfileId} onChange={(e) => setSProfileId(e.target.value)}>
+              <option value="">بدون بروفايل</option>
+              {siteProfiles.map((p) => (
+                <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+        <p className="text-[11px] text-slate-500">
+          المنطقة الزمنية ليست حقلاً هنا: كل المواقع على ساعة العمل الواحدة للنظام، ويملؤها الخادم تلقائياً.
+        </p>
       </Modal>
 
       {/* ── opening a department ───────────────────────────────────────────── */}

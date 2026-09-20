@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
-  useMutation, useQuery,
-  type UseMutationResult, type UseQueryResult,
+  useMutation,
+  type UseMutationResult,
 } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import type { FieldValues, UseFormRegister } from 'react-hook-form'
@@ -21,7 +21,8 @@ import { fmtDate } from '../../lib/format'
 import { api, type ApiError } from '../../api/client'
 import { useAmbientClient } from '../../api/query-plumbing'
 import { useRuleSet, useRuleTemplates } from '../../api/rules'
-import type { ListResponse, RuleRow, TemplateRow } from '../../api/rules'
+import type { RuleRow, TemplateRow } from '../../api/rules'
+import { SITE_PROFILES_KEY, useSiteProfiles, type SiteProfileRow } from '../../api/site-profiles'
 import { ParamsForm } from './rule-editor/ParamsForm'
 import { defaultsFromSchema } from './rule-editor/paramSchema'
 import { KIND_LABEL_AR } from './rule-editor/vocab'
@@ -33,46 +34,20 @@ import { KIND_LABEL_AR } from './rule-editor/vocab'
  * rule-set/rule-template hooks A-9 and A-10 use (`../../api/rules`, landed) — no
  * second copy of that shape here.
  *
- * There is no dedicated `app/src/api/site-profiles.ts` module: the two endpoints
- * this screen needs (list, clone) are small enough that the task brief scoped this
- * file alone as the place to wire them, so the query/mutation hooks below are
- * page-local rather than a shared module. They still follow `rules.ts`'s
- * provider-less-render contract exactly (`useAmbientClient`, see
- * `../../api/query-plumbing.ts`) — `render.test.tsx`
- * mounts this screen with no `<QueryClientProvider>`, and TanStack Query v5 throws
- * at render without one.
+ * `app/src/api/site-profiles.ts` now holds the shared `useSiteProfiles()` read
+ * (`SiteProfileRow`, `SITE_PROFILES_KEY`): A-2's «بروفايل الموقع» picker on the
+ * new-site form (P1-T12) needs the same list this screen does, and a second copy of
+ * the hook is exactly the kind of drift CONVENTIONS §6 exists to stop. The clone
+ * mutation stays page-local — A-2 never clones a profile, only references one by id.
+ * Both still follow `rules.ts`'s provider-less-render contract (`useAmbientClient`,
+ * see `../../api/query-plumbing.ts`) — `render.test.tsx` mounts this screen with no
+ * `<QueryClientProvider>`, and TanStack Query v5 throws at render without one.
  *
  * The parameter viewer (the "المعاملات" button) is A-10's OWN generated form —
  * `./rule-editor/ParamsForm`, imported unchanged (spec §5: "parameters editor (same
  * generated form)"). It is rendered `disabled` here: A-11 only shows what a profile
  * currently carries, the edit path is cloning into a draft and opening it in A-10.
  */
-
-// ── shapes (`site-profile.controller.ts` — snake_case, straight off the SELECT) ─
-
-export type SiteProfileRow = {
-  id: string
-  code: string
-  name_ar: string
-  description: string | null
-  rule_set_id: string
-  cloned_from_id: string | null
-  created_at: string
-}
-
-const SITE_PROFILES_KEY = ['site-profiles', 'list'] as const
-
-function useSiteProfiles(): UseQueryResult<ListResponse<SiteProfileRow>, ApiError> {
-  const { client, hasProvider } = useAmbientClient()
-  return useQuery(
-    {
-      queryKey: SITE_PROFILES_KEY,
-      queryFn: () => api.get<ListResponse<SiteProfileRow>>('/site-profiles'),
-      enabled: hasProvider,
-    },
-    client,
-  )
-}
 
 /** `POST /site-profiles/{id}/clone` — guardrail 4: clone is the primary way a new
  *  site is configured, never forty empty fields. Server truth after the write
