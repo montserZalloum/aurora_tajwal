@@ -4,6 +4,7 @@ import { AlertTriangle, Scale, Building2 } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Badge } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Checkbox } from '../../ui/Field'
@@ -13,6 +14,7 @@ import { useMismatch } from '../../api/attendance'
 import { useDepartments, useSites } from '../../api/org'
 import { SEED_PERIOD } from '@tajwal/seed-data'
 import { cn } from '../../lib/utils'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * T-13 — تعارض الروستر مع الدوام (the three-way comparison, §2.17, FR-ROS-8,
@@ -53,6 +55,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
    *  `Hours`, and seeds at PD-311's band (`DEFAULT_TOLERANCE_HOURS`), not the prototype's 6. */
   const [toleranceHours, setToleranceHours] = useState(DEFAULT_TOLERANCE_HOURS)
   const [mismatchOnly, setMismatchOnly] = useState(false)
+  const { page, limit, setPage, resetPage } = usePage()
 
   const sitesQuery = useSites()
   const departmentsQuery = useDepartments(siteId)
@@ -62,6 +65,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     department: departmentId,
     toleranceSeconds: Hours.fromDecimalHours(String(toleranceHours)).seconds,
     mismatchOnly,
+    page,
+    limit,
   })
   const data = mismatchQuery.data ?? null
 
@@ -121,6 +126,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const totalsFooter = (totals: MismatchResponse['totals']) => (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
       <RowCount n={data?.total_row_count ?? 0} label="عقد" />
+      <Pager page={page} limit={limit} totalRowCount={data?.total_row_count ?? 0} onPage={setPage} />
       <span>الروستر <Num value={totals.roster_hours} tone="total" /></span>
       <span>المصرَّح {totals.declared_hours === null ? <span className="text-slate-400">لم يُصرَّح</span> : <Num value={totals.declared_hours} tone="total" />}</span>
       <span>الفعلي <Num value={totals.actual_hours} tone="total" /></span>
@@ -140,27 +146,27 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <input
               type="month"
               value={period}
-              onChange={(e) => { if (e.target.value) setPeriod(e.target.value) }}
+              onChange={(e) => { if (e.target.value) { resetPage(); setPeriod(e.target.value) } }}
               className="num text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0"
             />
           </Control>
           <Control label="الموقع">
-            <ControlSelect value={siteId ?? ''} onChange={(e) => { setSiteId(e.target.value || undefined); setDepartmentId(undefined) }}>
+            <ControlSelect value={siteId ?? ''} onChange={(e) => { resetPage(); setSiteId(e.target.value || undefined); setDepartmentId(undefined) }}>
               <option value="">الكل</option>
               {(sitesQuery.data?.rows ?? []).map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </ControlSelect>
           </Control>
           <Control label="القسم">
-            <ControlSelect value={departmentId ?? ''} disabled={!siteId} onChange={(e) => setDepartmentId(e.target.value || undefined)}>
+            <ControlSelect value={departmentId ?? ''} disabled={!siteId} onChange={(e) => { resetPage(); setDepartmentId(e.target.value || undefined) }}>
               <option value="">الكل</option>
               {(departmentsQuery.data?.rows ?? []).map((d) => <option key={d.id} value={d.id}>{d.name_ar}</option>)}
             </ControlSelect>
           </Control>
           <Control label="حد التسامح">
-            <input type="range" min={0} max={20} step={1} value={toleranceHours} onChange={(e) => setToleranceHours(Number(e.target.value))} className="w-24 accent-blue-600 cursor-pointer" />
+            <input type="range" min={0} max={20} step={1} value={toleranceHours} onChange={(e) => { resetPage(); setToleranceHours(Number(e.target.value)) }} className="w-24 accent-blue-600 cursor-pointer" />
             <Num kind="hours" value={toleranceHours} bold className="w-10 text-center" />
           </Control>
-          <Checkbox label="التعارضات فقط" checked={mismatchOnly} onChange={(e) => setMismatchOnly(e.target.checked)} />
+          <Checkbox label="التعارضات فقط" checked={mismatchOnly} onChange={(e) => { resetPage(); setMismatchOnly(e.target.checked) }} />
         </>
       }
     >
@@ -207,7 +213,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         ) : data && data.rows.length === 0 ? (
           <EmptyState title="لا توجد صفوف مقارنة" hint="لا عقود مطابقة في هذا النطاق لهذا الشهر — ولا حتى مع إيقاف «التعارضات فقط» بالضرورة." />
         ) : data ? (
-          <DataTable cols={cols} rows={[...data.rows]} rowKey={(r) => r.employment_contract_id} rowTone={(r) => r.beyond_tolerance ? 'danger' : r.rest_days_worked.length > 0 ? 'warn' : undefined} />
+          <DataTable
+            cols={cols} rows={[...data.rows]} rowKey={(r) => r.employment_contract_id}
+            rowTone={(r) => r.beyond_tolerance ? 'danger' : r.rest_days_worked.length > 0 ? 'warn' : undefined}
+            totals={data.totals}
+            totalRowCount={data.total_row_count}
+            footer
+            countLabel="عقد"
+          />
         ) : null}
       </Card>
 

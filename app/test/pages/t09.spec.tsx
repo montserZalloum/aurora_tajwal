@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CLIENTS, SITES } from '@tajwal/seed-data'
@@ -322,20 +322,23 @@ function buildSheetRow(id: string): DailySheetRow {
 }
 
 /** Served defensively — see the msw/fetch-stub note above for why nothing asserts on it. */
-function buildListResponse(id: string): ListDailySheetsResponse {
-  const row: DailySheetListRow = {
-    ...buildSheetRow(id),
-    department_name_ar: DEFAULT_DEPARTMENT,
-    site_name_ar: JPMC_SITE.name,
-    headcount: PRINT_ROWS.length,
-    actual: { seconds: 72_000 }, // 20h — CONVENTIONS §3: durations are integer seconds
-    exception_count: 0,
-    open_queue_item_count: 0,
-    signed_offline: false,
-  }
+function buildListResponse(id: string, count = 1): ListDailySheetsResponse {
+  const rows: DailySheetListRow[] = Array.from({ length: count }, (_, index) => {
+    const rowId = index === 0 ? id : `DS-PAGE-${index + 1}`
+    return {
+      ...buildSheetRow(rowId),
+      department_name_ar: DEFAULT_DEPARTMENT,
+      site_name_ar: JPMC_SITE.name,
+      headcount: PRINT_ROWS.length,
+      actual: { seconds: 72_000 }, // 20h — CONVENTIONS §3: durations are integer seconds
+      exception_count: 0,
+      open_queue_item_count: 0,
+      signed_offline: false,
+    }
+  })
   return {
-    rows: [row],
-    total_row_count: 1,
+    rows,
+    total_row_count: count,
     totals: {
       by_status: { open: 0, supervisor_signed: 1, client_signed: 0, locked: 0 },
       headcount: PRINT_ROWS.length,
@@ -440,8 +443,8 @@ function mount() {
 const PRINT_PATTERN = /^\/api\/daily-sheets\/([^/?]+)\/print(?:\?.*)?$/
 const LIST_PATTERN = /^\/api\/daily-sheets(?:\?.*)?$/
 
-function serveSignedSheet() {
-  serve('GET', LIST_PATTERN, { body: buildListResponse(SHEET_ID) })
+function serveSignedSheet(count = 1) {
+  serve('GET', LIST_PATTERN, { body: buildListResponse(SHEET_ID, count) })
   serve('GET', PRINT_PATTERN, (match) => ({ body: buildPrintView(match[1] ?? SHEET_ID) }))
 }
 
@@ -599,5 +602,26 @@ describe('T-9 prints every fetched row at once, with nothing clicked between mou
         }
       })
     }
+  })
+})
+
+describe('T-9 signed-sheet selector pagination (§8)', () => {
+  it('pages the selector list while leaving the selected sheet print rows bounded', async () => {
+    serveSignedSheet(51)
+    mount()
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('صفحة 1 من 2'))
+    expect(
+      callsTo('GET', LIST_PATTERN).some((call) => new URL(call.url, 'http://localhost').search === '?date=2026-08-18&page=1&limit=50'),
+      'the signed-sheet selector did not use the exact default page window',
+    ).toBe(true)
+    await waitForPrintRequest()
+
+    fireEvent.click(screen.getByRole('button', { name: /التالي/ }))
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('صفحة 2 من 2'))
+    expect(
+      callsTo('GET', LIST_PATTERN).some((call) => new URL(call.url, 'http://localhost').search === '?date=2026-08-18&page=2&limit=50'),
+      'the signed-sheet selector pager did not request page=2',
+    ).toBe(true)
   })
 })

@@ -6,6 +6,7 @@ import {
   DEFAULT_STALENESS_WINDOW_DAYS,
   type ReviewQueueItemRow,
   type ReviewQueueListResponse,
+  type SyncOutboxReceiptRow,
   type SyncStatusResponse,
 } from '@tajwal/contracts'
 import T11SyncStatus from '../../src/pages/attendance/T11SyncStatus'
@@ -407,6 +408,21 @@ function serveConflicts(rows: readonly ReviewQueueItemRow[]) {
  *  conflicts payload's exact content, only that some plausible response exists. */
 const TWO_CONFLICTS = [buildSyncConflictItem(1), buildSyncConflictItem(2)] as const
 
+const REJECTED_RECEIPT: SyncOutboxReceiptRow = {
+  idempotency_key: 'IDEMP-REJECTED-1',
+  device_client_id: 'PWA-TEST-DEVICE-01',
+  command_kind: 'manual_entry',
+  received_at: '2026-08-30T11:00:00Z',
+  applied_at: null,
+  result: 'rejected',
+  conflict_queue_item_id: null,
+  attendance_record_id: null,
+  daily_sheet_id: null,
+  captured_at: '2026-08-30T10:59:00Z',
+  reference_slice_id: 'SLICE-TEST-1',
+  rejection_reason: 'رفض اختبار الخادم',
+}
+
 function serveResolve() {
   serve('POST', RESOLVE_PATTERN, (match) => ({
     body: { item: { id: match[0].split('/')[3] }, audit_event_id: 'AUDIT-TEST-1' },
@@ -754,5 +770,28 @@ describe('a never-enrolled tablet (P3-T37; PD-445; PD-327)', () => {
     mount()
     expect(await screen.findByText(/لم يُسجَّل هذا الجهاز بعد|لم يسجَّل هذا الجهاز بعد/)).toBeTruthy()
     expect(screen.queryByText(/تحقّق من معرّف الجهاز/), 'the old hint asks for something nobody can edit').toBeNull()
+  })
+})
+
+describe('T-11 server-side status filters and list windows (§8)', () => {
+  it('asks the server for rejected receipts instead of filtering a local receipt array', async () => {
+    const base = buildStatus({ ageDays: 1, stalenessWindowDays: 30, lastSyncedAt: LAST_SYNCED_AT })
+    serveStatus(base)
+    serve('GET', STATUS_PATTERN, (match) => {
+      const request = new URL(match[0], 'http://localhost')
+      return request.searchParams.get('result') === 'rejected'
+        ? { body: { ...base, rows: [REJECTED_RECEIPT], total_row_count: 1 } }
+        : { body: base }
+    })
+    serveConflicts([])
+    mount()
+
+    await waitFor(() => expect(screen.getByText('رفض اختبار الخادم')).toBeTruthy())
+    const rejectedCall = callsTo('GET', STATUS_PATTERN).find((call) => new URL(call.url, 'http://localhost').searchParams.get('result') === 'rejected')
+    expect(rejectedCall, 'the rejected status query did not reach the server').toBeTruthy()
+    const rejectedQuery = new URL(rejectedCall!.url, 'http://localhost').searchParams
+    expect(rejectedQuery.get('page')).toBe('1')
+    expect(rejectedQuery.get('limit')).toBe('500')
+    expect(rejectedQuery.get('result')).toBe('rejected')
   })
 })

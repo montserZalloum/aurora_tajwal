@@ -610,7 +610,18 @@ function serveSeededState() {
           inputs_hash: `hash-${period}-${face}`,
         }),
       )
-    return { body: listOf(rows) }
+    return {
+      body: {
+        ...listOf(rows),
+        totals: {
+          required_seconds_total: rows.reduce((sum, row) => sum + row.required.seconds, 0),
+          public_holiday_affected_count: rows.reduce(
+            (sum, row) => sum + row.breakdown.filter((entry) => entry.day_kind === 'public_holiday').length,
+            0,
+          ),
+        },
+      },
+    }
   })
 
   serve('GET', ROSTER_HOURS, (req) => {
@@ -633,7 +644,12 @@ function serveSeededState() {
           inputs_hash: `hash-${period}-roster`,
         }),
       )
-    return { body: listOf(rows) }
+    return {
+      body: {
+        ...listOf(rows),
+        totals: { roster_seconds_total: rows.reduce((sum, row) => sum + row.roster.seconds, 0) },
+      },
+    }
   })
 
   serve('GET', TRANSITION_DAYS, (req) => {

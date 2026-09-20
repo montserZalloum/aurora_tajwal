@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -22,7 +23,7 @@ import type {
   SuggestResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { qs, useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over `operations/attendance` — T-1's monthly grid and its write paths
@@ -119,6 +120,8 @@ export type MismatchParams = {
   contract?: string
   toleranceSeconds?: number
   mismatchOnly?: boolean
+  page?: number
+  limit?: number
 }
 export type RosterVsActualParams = { period: string; department?: string; person?: string; deviationsOnly?: boolean }
 
@@ -139,6 +142,8 @@ const KEYS = {
       params.contract ?? null,
       params.toleranceSeconds ?? null,
       params.mismatchOnly ?? false,
+      params.page ?? null,
+      params.limit ?? null,
     ] as const,
   rosterVsActual: (params: RosterVsActualParams) =>
     [
@@ -218,19 +223,26 @@ export function usePersonMonth(
  */
 export function useMismatch(params: MismatchParams): UseQueryResult<MismatchResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  search.set('period', params.period)
-  if (params.site) search.set('site', params.site)
-  if (params.department) search.set('department', params.department)
-  if (params.person) search.set('person', params.person)
-  if (params.contract) search.set('contract', params.contract)
-  if (params.toleranceSeconds !== undefined) search.set('tolerance_seconds', String(params.toleranceSeconds))
-  if (params.mismatchOnly) search.set('mismatch_only', 'true')
+  const page = params.page ?? 1
+  const limit = params.limit ?? 50
+  const query = qs(
+    {
+      period: params.period,
+      site: params.site,
+      department: params.department,
+      person: params.person,
+      contract: params.contract,
+      tolerance_seconds: params.toleranceSeconds === undefined ? undefined : String(params.toleranceSeconds),
+      mismatch_only: params.mismatchOnly ? 'true' : undefined,
+    },
+    { page, limit },
+  )
   return useQuery(
     {
-      queryKey: KEYS.mismatch(params),
-      queryFn: () => api.get<MismatchResponse>(`/attendance/mismatch?${search.toString()}`),
+      queryKey: KEYS.mismatch({ ...params, page, limit }),
+      queryFn: () => api.get<MismatchResponse>(`/attendance/mismatch${query}`),
       enabled: hasProvider && !!params.period,
+      placeholderData: keepPreviousData,
     },
     client,
   )

@@ -3,7 +3,8 @@ import { Clock, Plus, Pencil, AlertTriangle, LogOut } from 'lucide-react'
 import { boundarySplit, createShiftTypeSchema } from '@tajwal/contracts'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
-import { DataTable, type Col } from '../../ui/DataTable'
+import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -13,6 +14,7 @@ import { useCreateShiftType, useRetireShiftType, useShiftTypes, useUpdateShiftTy
 import type { ShiftTypeRow } from '../../api/rostering'
 import { useSites } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * R-1 «أنواع الشفتات» — wired to `app/src/api/rostering.ts` (P2-T12; phase-2 spec §4, §5;
@@ -116,8 +118,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [selectedId, setSelectedId] = useState<string>()
   const [siteFilter, setSiteFilter] = useState<string>('')
   const [includeRetired, setIncludeRetired] = useState(false)
+  const { page, limit, setPage, resetPage } = usePage()
 
-  const shiftTypesQuery = useShiftTypes({ site: siteFilter || undefined, includeRetired })
+  const shiftTypesQuery = useShiftTypes({ site: siteFilter || undefined, includeRetired, page, limit })
   const shifts = shiftTypesQuery.data?.rows ?? []
   const selected = shifts.find((s) => s.id === selectedId) ?? shifts[0]
 
@@ -231,13 +234,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الموقع">
-            <ControlSelect value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}>
+            <ControlSelect value={siteFilter} onChange={(e) => { resetPage(); setSiteFilter(e.target.value) }}>
               <option value="">كل المواقع</option>
               {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </ControlSelect>
           </Control>
           <Control>
-            <Checkbox checked={includeRetired} onChange={(e) => setIncludeRetired(e.target.checked)} label="إظهار المسحوبة" />
+            <Checkbox checked={includeRetired} onChange={(e) => { resetPage(); setIncludeRetired(e.target.checked) }} label="إظهار المسحوبة" />
           </Control>
           {shiftTypesQuery.isFetching && <span className="text-[10px] text-slate-400">جارٍ التحميل…</span>}
         </>
@@ -247,6 +250,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Card
           title="أنواع الشفتات" icon={<Clock className="w-3.5 h-3.5" />} refId="FR-ROS-3a" dense className="min-h-0"
           bodyClass="flex-1 min-h-0 overflow-auto"
+          footer={shiftTypesQuery.data && (
+            <div className="flex items-center justify-between gap-3">
+              <RowCount n={shiftTypesQuery.data.total_row_count} label="نوع شفت" />
+              <Pager page={page} limit={limit} totalRowCount={shiftTypesQuery.data.total_row_count} onPage={setPage} />
+            </div>
+          )}
         >
           {retireShiftType.isError && (
             <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر سحب نوع الشفت من الخدمة" className="m-3">
@@ -264,6 +273,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               rowKey={(s) => s.id}
               selectedKey={selected?.id}
               onRowClick={(s) => setSelectedId(s.id)}
+              totals={shiftTypesQuery.data?.totals}
+              totalRowCount={shiftTypesQuery.data?.total_row_count}
               footer
               countLabel="نوع شفت"
             />

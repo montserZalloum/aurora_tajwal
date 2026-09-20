@@ -19,7 +19,7 @@ import type {
   TravelMatrixWriteResult,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over `operations/devices` — the registry T-5's upload dialogue and (later,
@@ -43,7 +43,13 @@ export type DeviceListParams = {
   connection?: DeviceConnection
   includeRetired?: boolean
 }
-export type DeviceHealthParams = { page?: number; limit?: number; site?: string; breachingOnly?: boolean }
+export type DeviceHealthParams = {
+  page?: number
+  limit?: number
+  site?: string
+  status?: string
+  breachingOnly?: boolean
+}
 export type DeviceHealthListResponse = Omit<DeviceHealthResponse, 'totals'> & {
   totals: DeviceHealthListTotals
 }
@@ -63,28 +69,32 @@ const KEYS = {
 /** `GET /devices?site=&connection=&include_retired=` — `listDevicesQuerySchema`. Served as of
  *  P3-T32 (PD-320), behind `attendance.device.manage` OR `attendance.import.run` (PD-316) so
  *  T-5's picker works for an import operator; `include_retired` is coerced server-side. */
-export function useDevices(params: DeviceListParams = {}): UseQueryResult<DeviceListResponse, ApiError> {
+export function useDevices(
+  params: DeviceListParams = {},
+): UseQueryResult<DeviceListResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
+  const paged = params.page !== undefined || params.limit !== undefined
   const request = {
-    page: params.page ?? 1,
-    limit: params.limit ?? 50,
+    page: paged ? params.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? params.limit ?? 50 : OPTION_PAGE.limit,
     site: params.site,
     connection: params.connection,
     includeRetired: params.includeRetired,
   }
-  const query = qs(
+  const queryString = qs(
     { site: request.site, connection: request.connection, include_retired: request.includeRetired },
     request,
   )
-  return useQuery(
+  const query = useQuery<DeviceListResponse, ApiError>(
     {
       queryKey: KEYS.list(request),
-      queryFn: () => api.get<DeviceListResponse>(`/devices${query}`),
+      queryFn: () => api.get<DeviceListResponse>(`/devices${queryString}`),
       enabled: hasProvider,
       placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...query, truncated: truncatedOf(query.data) }
 }
 
 // ── the fleet's health (T-12) ────────────────────────────────────────────────
@@ -103,10 +113,18 @@ export function useDeviceHealth(
     page: params.page ?? 1,
     limit: params.limit ?? 50,
     site: params.site,
+    status: params.status,
     breachingOnly: params.breachingOnly,
   }
-  const query = qs({ site: request.site, breaching_only: request.breachingOnly }, request)
-  return useQuery(
+  const query = qs(
+    {
+      site: request.site,
+      status: request.status,
+      breaching_only: request.breachingOnly,
+    },
+    { page: request.page, limit: request.limit },
+  )
+  return useQuery<DeviceHealthListResponse, ApiError>(
     {
       queryKey: KEYS.health(request),
       queryFn: () => api.get<DeviceHealthListResponse>(`/devices/health${query}`),

@@ -3,6 +3,7 @@ import { HardDrive, AlertTriangle, BellRing, CheckCircle2, Plus, Trash2, Activit
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Badge, StatusDot, type Tone } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button, IconButton } from '../../ui/Button'
@@ -12,6 +13,7 @@ import type { ScreenDef } from '../../nav/screens'
 import { Hours, type DeviceAlertKind, type DevicePullStatus } from '@tajwal/contracts'
 import { useDeviceHealth, usePullDevice, type DeviceHealthRow } from '../../api/devices'
 import { fmtDateTime } from '../../lib/format'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * T-12 — صحة الأجهزة. WIRED (P3-T17): `GET /api/devices/health`
@@ -104,8 +106,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   /** Monotonic — a rule id never collides after a delete, and never uses Date.now(). */
   const ruleSeq = useRef(DEFAULT_RULES.length)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const { page, limit, setPage, resetPage } = usePage()
 
-  const healthQuery = useDeviceHealth()
+  const healthQuery = useDeviceHealth({
+    site: siteFilter === 'الكل' ? undefined : siteFilter,
+    status: statusFilter === 'الكل' ? undefined : statusFilter,
+    page,
+    limit,
+  })
   const pullDevice = usePullDevice()
   const data = healthQuery.data ?? null
   const rows = data?.rows ?? []
@@ -117,10 +125,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const breachingRows = rows.filter((d) => d.breaches_silent_hours)
-  const siteOptions = Array.from(new Map(rows.map((d) => [d.site_id, d.site_name_ar])).entries())
-  const filtered = rows.filter(
-    (d) => (siteFilter === 'الكل' || d.site_id === siteFilter) && (statusFilter === 'الكل' || statusOf(d) === statusFilter),
-  )
+  const siteNameById = new Map(rows.map((d) => [d.site_id, d.site_name_ar]))
+  const siteOptions = Object.keys(data?.totals.by_site ?? {}).map((id) => [id, siteNameById.get(id) ?? id] as const)
   const drawerDevice = drawerSerial ? rows.find((d) => d.serial === drawerSerial) ?? null : null
 
   function notifyNow(d: DeviceHealthRow) {
@@ -153,17 +159,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
   function removeRule(id: string) { setRules((rs) => rs.filter((r) => r.id !== id)) }
 
-  /** «ملخص حسب الموقع» — rows grouped by site_id, counts only. */
-  const siteRollup = Array.from(
-    rows.reduce((acc, d) => {
-      const entry = acc.get(d.site_id) ?? { siteId: d.site_id, name: d.site_name_ar, count: 0, breaching: 0, alerts: 0 }
-      entry.count += 1
-      if (d.breaches_silent_hours) entry.breaching += 1
-      entry.alerts += d.open_alerts.length
-      acc.set(d.site_id, entry)
-      return acc
-    }, new Map<string, { siteId: string; name: string; count: number; breaching: number; alerts: number }>()).values(),
-  )
+  /** «ملخص حسب الموقع» — the server's full-set by-site totals, not page rows. */
+  const siteRollup = Object.entries(data?.totals.by_site ?? {}).map(([siteId, totals]) => ({
+    siteId,
+    name: siteNameById.get(siteId) ?? siteId,
+    count: totals.total,
+    breaching: totals.breaching,
+  }))
 
   const cols: Col<DeviceHealthRow>[] = [
     {
@@ -196,7 +198,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'site', header: 'الموقع', render: (r) => <Badge tone="slate">{r.name}</Badge> },
     { key: 'count', header: 'عدد الأجهزة', numeric: true, render: (r) => <Num value={r.count} kind="int" /> },
     { key: 'breaching', header: 'تتجاوز حد الصمت', numeric: true, render: (r) => <Num value={r.breaching} kind="int" tone={r.breaching ? 'bad' : 'good'} /> },
-    { key: 'alerts', header: 'تنبيهات مفتوحة', numeric: true, render: (r) => <Num value={r.alerts} kind="int" tone={r.alerts ? 'bad' : 'muted'} /> },
   ]
 
   const kpiValue = (node: React.ReactNode) => (data ? node : <span className="text-slate-300">—</span>)
@@ -208,13 +209,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الموقع">
-            <ControlSelect value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}>
+            <ControlSelect value={siteFilter} onChange={(e) => { resetPage(); setSiteFilter(e.target.value) }}>
               <option value="الكل">كل المواقع</option>
               {siteOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </ControlSelect>
           </Control>
           <Control label="الحالة">
-            <ControlSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <ControlSelect value={statusFilter} onChange={(e) => { resetPage(); setStatusFilter(e.target.value) }}>
               <option value="الكل">كل الحالات</option>
               {STATUS_FILTER_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
             </ControlSelect>
@@ -224,8 +225,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     >
       {toast && <Callout tone={toast.tone} icon={<CheckCircle2 className="w-3.5 h-3.5" />}>{toast.msg}</Callout>}
 
-      {breachingRows.length > 0 && (
-        <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title={`${breachingRows.length} جهاز تجاوز حد الصمت — لا يمكن تمييزه عن موقع بلا حضور (§7.7)`}>
+      {data && data.totals.breaching_count > 0 && (
+        <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title={`${data.totals.breaching_count} جهاز تجاوز حد الصمت — لا يمكن تمييزه عن موقع بلا حضور (§7.7)`}>
           <div className="space-y-1.5 mt-1">
             {breachingRows.map((d) => (
               <div key={d.serial} className="flex items-center justify-between gap-2 bg-white/70 border border-red-200 rounded px-2 py-1.5 flex-wrap">
@@ -254,7 +255,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <KpiCard label="إجمالي الأجهزة" value={kpiValue(<Num value={data?.total_row_count ?? 0} kind="int" />)} icon={<HardDrive className="w-4 h-4" />} tone="blue" />
         <KpiCard label="بصمات آخر 24 ساعة" value={kpiValue(<Num value={data?.totals.punches_last_24h ?? 0} kind="int" />)} icon={<Activity className="w-4 h-4" />} tone="purple" />
         <KpiCard label="تنبيهات مفتوحة" value={kpiValue(<Num value={data?.totals.open_alerts ?? 0} kind="int" tone={data?.totals.open_alerts ? 'bad' : 'muted'} />)} icon={<BellRing className="w-4 h-4" />} tone="amber" />
-        <KpiCard label="تتجاوز حد الصمت" value={kpiValue(<Num value={data?.totals.breaching ?? 0} kind="int" tone={data?.totals.breaching ? 'bad' : 'good'} />)} icon={<AlertTriangle className="w-4 h-4" />} tone="red" />
+        <KpiCard label="تتجاوز حد الصمت" value={kpiValue(<Num value={data?.totals.breaching_count ?? 0} kind="int" tone={data?.totals.breaching_count ? 'bad' : 'good'} />)} icon={<AlertTriangle className="w-4 h-4" />} tone="red" />
       </div>
 
       <div className="shrink-0 grid grid-cols-3 gap-3">
@@ -266,9 +267,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Card
         className="shrink-0" title="حالة كل جهاز" icon={<HardDrive className="w-3.5 h-3.5" />} refId="§7.7" dense
         footer={data && (
-          <span className="flex items-center gap-3">
+          <span className="flex items-center justify-between gap-3">
             <RowCount n={data.total_row_count} label="جهاز" />
-            {filtered.length !== rows.length && <span className="text-[10px] text-slate-500">يعرض <span className="num font-bold">{filtered.length}</span> بعد الفلترة</span>}
+            <Pager page={page} limit={limit} totalRowCount={data.total_row_count} onPage={setPage} />
           </span>
         )}
       >
@@ -285,8 +286,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <EmptyState title="لا توجد أجهزة" hint="لم يُرجع الخادم أي جهاز في النطاق الحالي." />
         ) : (
           <DataTable
-            cols={cols} rows={filtered} rowKey={(d) => d.serial} onRowClick={(d) => setDrawerSerial(d.serial)}
+            cols={cols} rows={[...rows]} rowKey={(d) => d.serial} onRowClick={(d) => setDrawerSerial(d.serial)}
             rowTone={(d) => statusOf(d) === 'صامت' ? 'danger' : statusOf(d) === 'تحذير' ? 'warn' : undefined}
+            totals={data?.totals}
+            totalRowCount={data?.total_row_count}
+            footer
+            countLabel="جهاز"
           />
         )}
       </Card>

@@ -3,6 +3,7 @@ import { Diff, TrendingDown, TrendingUp, Scale, AlertTriangle, Info, ArrowUpDown
 import { Page, Control } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, type Col, RowCount } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -10,6 +11,7 @@ import { Select } from '../../ui/Field'
 import { useRosterVariance, type VarianceRow } from '../../api/rostering'
 import { currentPeriod } from '../../lib/business-date'
 import type { ScreenDef } from '../../nav/screens'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * R-10 «فروقات الروستر» — wired to `GET /api/roster-variance` (spec §2.7, §4; BR-24).
@@ -53,8 +55,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [department, setDepartment] = useState('')
   const [sortKey, setSortKey] = useState<SortKey>('department')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
+  const { page, limit, setPage, resetPage } = usePage()
 
-  const varianceQuery = useRosterVariance({ period, department: department || undefined })
+  const varianceQuery = useRosterVariance({ period, department: department || undefined, page, limit })
   const rows = varianceQuery.data?.rows ?? []
   const totals = totalsOf(varianceQuery.data?.totals)
   const totalRowCount = varianceQuery.data?.total_row_count ?? 0
@@ -127,12 +130,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <input
               type="month"
               value={period}
-              onChange={(e) => setPeriod(e.target.value)}
+              onChange={(e) => { resetPage(); setPeriod(e.target.value) }}
               className="text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0 num"
             />
           </Control>
           <Control label="القسم">
-            <Select value={department} onChange={(e) => setDepartment(e.target.value)} className="text-xs bg-transparent border-0 p-0">
+            <Select value={department} onChange={(e) => { resetPage(); setDepartment(e.target.value) }} className="text-xs bg-transparent border-0 p-0">
               <option value="">كل الأقسام</option>
               {departmentOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </Select>
@@ -181,11 +184,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             إعلان العميل والإسناد الداخلي كائنان مختلفان بقصد — التزام تغطية مقابل عقد توظيف — ويُتوقَّع أن يختلفا. الفارق أعلاه رؤوس وساعات فقط؛ التسعير — المرحلة السابعة — هو ما يحوّله إلى دينار.
           </Callout>
 
-          <Card className="shrink-0" title={`تفصيل الأقسام${department ? ` — ${departmentOptions.find(([id]) => id === department)?.[1] ?? ''}` : ''}`} icon={<Diff className="w-4 h-4" />} refId="BR-24" dense footer={<RowCount n={totalRowCount} label="قسم" />}>
+          <Card
+            className="shrink-0" title={`تفصيل الأقسام${department ? ` — ${departmentOptions.find(([id]) => id === department)?.[1] ?? ''}` : ''}`} icon={<Diff className="w-4 h-4" />} refId="BR-24" dense
+            footer={
+              <div className="flex items-center justify-between gap-3">
+                <RowCount n={totalRowCount} label="قسم" />
+                <Pager page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
+              </div>
+            }
+          >
             <DataTable
               cols={cols}
               rows={sorted}
               rowKey={(r) => r.department_id}
+              totals={varianceQuery.data?.totals}
+              totalRowCount={totalRowCount}
+              footer
               empty={varianceQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد بيانات'}
             />
             <div className="px-2 pt-2 pb-1 text-[10px] text-slate-400 flex items-center gap-1">

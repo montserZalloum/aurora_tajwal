@@ -11,6 +11,7 @@ import { cn } from '../../lib/utils'
 import { usePatterns, usePatternDays, useSlicePattern, DAY_KIND_AR } from '../../api/rostering'
 import type { DayKind, PatternDayRow, PatternRow } from '../../api/rostering'
 import type { ScreenDef } from '../../nav/screens'
+import { OPTION_PAGE } from '../../api/query-plumbing'
 
 /** R-4 — الخطة السنوية (الفوسفات). Wired to `GET /patterns` + `GET /patterns/{id}/days` +
  *  `POST /patterns/{id}/slices` (phase-2 spec §4/§5). PRD §5.2.1/§5.2.3, FR-ROS-3a/3b.
@@ -124,7 +125,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [patternId, setPatternId] = useState<string | undefined>(undefined)
   const [selectedMonthKey, setSelectedMonthKey] = useState('')
 
-  const patternsQuery = usePatterns({ period, period_kind: 'yearly_plan' })
+  // The yearly-plan picker is bounded to the option window; the plan itself remains
+  // unpaged, and its day axis is fetched separately as one bounded pattern.
+  const patternsQuery = usePatterns({ period, period_kind: 'yearly_plan', ...OPTION_PAGE })
   const plans = patternsQuery.data?.rows ?? []
 
   // A yearly plan is picked, never typed — the first one the server offers for this

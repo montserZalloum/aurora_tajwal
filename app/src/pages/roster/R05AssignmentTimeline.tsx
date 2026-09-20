@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { GanttChartSquare, AlertTriangle, Split, XCircle, Users, Info } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
+import { RowCount } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -15,6 +17,7 @@ import { fmtDate, daysInMonth, isoDay, MONTHS_AR } from '../../lib/format'
 import { businessToday, shiftBusinessDate } from '../../lib/business-date'
 import { messageOf } from '../../lib/api-errors'
 import { cn } from '../../lib/utils'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * `SiteRow.tone` is nullable TEXT on the wire; `Badge`'s `tone` is the closed `Tone` union
@@ -102,7 +105,15 @@ function barToneFor(code: string) {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const assignmentsQuery = useAssignments()
+  const { page, limit, setPage, resetPage } = usePage()
+  const [filterPattern, setFilterPattern] = useState('all')
+  const [zoomMonth, setZoomMonth] = useState('all')
+  const assignmentsQuery = useAssignments({
+    pattern: filterPattern === 'all' ? undefined : filterPattern,
+    period: zoomMonth === 'all' ? undefined : `${YEAR}-${String(Number(zoomMonth)).padStart(2, '0')}`,
+    page,
+    limit,
+  })
   const personsQuery = usePersons()
   const sitesQuery = useSites()
 
@@ -121,8 +132,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return m
   }, [sitesQuery.data])
 
-  const [filterPattern, setFilterPattern] = useState('all')
-  const [zoomMonth, setZoomMonth] = useState('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [splitDate, setSplitDate] = useState('')
   const [splitPatternId, setSplitPatternId] = useState('')
@@ -141,21 +150,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       }
       g.segments.push(row)
     }
-    return Array.from(byContract.values()).sort((a, b) => {
-      const an = personById.get(a.personId)?.master_job_number ?? a.personId
-      const bn = personById.get(b.personId)?.master_job_number ?? b.personId
-      return an.localeCompare(bn)
-    })
-  }, [rows, personById])
+    // Keep the server's assignment order; grouping is display-only and must not
+    // invent a different set/order from the paged response.
+    return Array.from(byContract.values())
+  }, [rows])
 
-  const distinctPersonCount = useMemo(() => new Set(rows.map((r) => r.person_id)).size, [rows])
+  const distinctPersonCount = assignmentsQuery.data?.totals.distinct_person_count ?? 0
 
   const patternOptions = useMemo(() => Array.from(new Set(rows.map((r) => r.pattern_code))).sort(), [rows])
 
-  const filteredContracts = useMemo(
-    () => (filterPattern === 'all' ? contracts : contracts.filter((c) => c.segments.some((s) => s.pattern_code === filterPattern))),
-    [contracts, filterPattern],
-  )
+  const filteredContracts = contracts
 
   const domain = useMemo(() => {
     if (zoomMonth === 'all') return { start: 1, end: YEAR_DAYS }
@@ -227,7 +231,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const splitPatternsQuery = usePatterns({
     period: splitPeriod,
     department: selectedSeg?.department_id ?? undefined,
+    page: 1,
+    limit: 500,
   })
+  const splitPatternsTruncated = (splitPatternsQuery.data?.total_row_count ?? 0) > (splitPatternsQuery.data?.rows.length ?? 0)
 
   // The second half of a split defaults to the segment's OWN pattern — a drag that only
   // moves the boundary, without necessarily choosing a new pattern too. The operator may
@@ -264,13 +271,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="النمط">
-            <ControlSelect value={filterPattern} onChange={(e) => setFilterPattern(e.target.value)}>
+            <ControlSelect value={filterPattern} onChange={(e) => { resetPage(); setFilterPattern(e.target.value) }}>
               <option value="all">كل الأنماط</option>
               {patternOptions.map((code) => <option key={code} value={code}>{code}</option>)}
             </ControlSelect>
           </Control>
           <Control label="التكبير الشهري">
-            <ControlSelect value={zoomMonth} onChange={(e) => setZoomMonth(e.target.value)}>
+            <ControlSelect value={zoomMonth} onChange={(e) => { resetPage(); setZoomMonth(e.target.value) }}>
               <option value="all">السنة كاملة</option>
               {MONTHS_AR.map((m, i) => <option key={i} value={String(i + 1)}>{m}</option>)}
             </ControlSelect>
@@ -287,7 +294,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3">
         <KpiCard label="مقاطع الإسناد" value={<Num kind="int" value={totalRowCount} />} tone="slate" context="عدَّه الخادم على كامل المجموعة — INV-9" />
         <KpiCard label="موظفون معروضون" value={<Num kind="int" value={distinctPersonCount} />} tone="blue" icon={<Users className="w-4 h-4" />} context="عدد الموظفين الذين لهم مقطع إسناد" />
-        <KpiCard label="عقود ضمن العرض" value={<Num kind="int" value={renderedRows.length} />} tone="purple" context="ضمن الفلتر والتكبير الحاليين" />
         <KpiCard label="المدى الزمني المعروض" value={<span className="text-base">{zoomMonth === 'all' ? <>سنة <span className="num">{YEAR}</span></> : MONTHS_AR[Number(zoomMonth) - 1]}</span>} tone="amber" />
       </div>
 
@@ -295,7 +301,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         عدم تداخل مقطعين لنفس العقد (<b>PRD-INV-3</b>) مضمون بقيد <Code>EXCLUDE</Code> في قاعدة البيانات؛ لا تُفحص هذه الشاشة أي تعارض محلياً. كل سحب يُرسَل كطلب حقيقي، ورفض الخادم (٤٠٩) يُعرض هنا كما وصل، دون أي حركة في الشريط.
       </Callout>
 
-      <Card className="shrink-0" title="خط الزمن — مقاطع الإسناد" icon={<GanttChartSquare className="w-3.5 h-3.5" />} refId="FR-ROS-3c">
+      <Card
+        className="shrink-0" title="خط الزمن — مقاطع الإسناد" icon={<GanttChartSquare className="w-3.5 h-3.5" />} refId="FR-ROS-3c"
+        footer={assignmentsQuery.data && (
+          <div className="flex items-center justify-between gap-3">
+            <RowCount n={totalRowCount} label="مقطع" />
+            <Pager page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
+          </div>
+        )}
+      >
         <div className="flex flex-wrap items-center gap-3 mb-2 text-[10px] text-slate-600">
           {patternOptions.map((code) => (
             <span key={code} className="flex items-center gap-1">
@@ -404,6 +418,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <option key={p.id} value={p.id}>{p.code} — {p.name_ar}</option>
                   ))}
                 </Select>
+                {splitPatternsTruncated && <p className="text-[10px] text-amber-700 mt-1">القائمة مقتطعة — ضيّق البحث</p>}
               </Field>
               <Button variant="primary" icon={<Split className="w-3.5 h-3.5" />} disabled={!splitDate || !effectiveSplitPatternId || putMutation.isPending} onClick={doSplit} className="w-full justify-center">
                 تقسيم المقطع

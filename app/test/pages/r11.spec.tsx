@@ -322,11 +322,6 @@ const ENFORCED_REST: TransitionDayRow = {
 /** `ORDER BY t.date` — the order `projections/read.ts` returns them in. */
 const JUNE_ROWS = [SPLIT_DAY, KEPT_BY_OUTGOING, WHOLE_TRANSFER, DOUBLE_SHIFT, ENFORCED_REST]
 
-/** The days two crews each worked part of — `outgoing_seconds > 0 AND incoming_seconds > 0`,
- *  migration 0207's rule read off this fixture: the 6 + 6 day and the `double_shift` day.
- *  THREE of these five carry `split_at_handover`, which is the point. */
-const SPLIT_DAY_COUNT = 2
-
 /** July holds ONE row and none of June's, so a month control that re-reads can be told
  *  from one that filters a list it already had. */
 const JULY_ROW: TransitionDayRow = {
@@ -421,14 +416,22 @@ const PROTOTYPE_DATE = '16/06/2026'
 /** The list envelope every list endpoint returns (CONVENTIONS §4, `ListResponse`). */
 const listOf = <T,>(rows: readonly T[]) => ({
   rows,
-  // `TransitionDayController.list` takes the length of the scoped set: `/transition-days`
-  // is not paged (`projections/read.ts` — one `SELECT` with an `ORDER BY t.date` and no
-  // `LIMIT`), so this fixture cannot make `total_row_count` differ from `rows.length`
-  // without inventing an API. What INV-9 still buys here is asserted in §1: the number
-  // stated on screen is the one the SERVER counted, not the 34 the prototype counted off
-  // an array it built itself.
+  // Option-source lists are small in this spec. Transition-day rows use `transitionListOf`
+  // below so the paged table carries the server's full-set totals and aggregate keys.
   total_row_count: rows.length,
   totals: {},
+})
+
+const transitionListOf = (
+  rows: readonly TransitionDayRow[],
+  totalRows: readonly TransitionDayRow[] = rows,
+) => ({
+  rows,
+  total_row_count: totalRows.length,
+  totals: {
+    affected_people_count: new Set(totalRows.map((row) => row.person_id)).size,
+    flip_count: new Set(totalRows.map((row) => row.flip_event_id)).size,
+  },
 })
 
 /** `PermissionGuard`'s 403 (`platform/http/permission.guard.ts`), envelope verbatim. */
@@ -527,7 +530,17 @@ afterEach(() => {
  * period-aware route (§1) and proves the parameter reaches the server there.
  */
 function serveSeededState() {
-  serve('GET', /^\/api\/transition-days$/, { body: listOf(JUNE_ROWS) })
+  serve('GET', /^\/api\/transition-days$/, (req) => {
+    const period = req.query.get('period')
+    const rule = req.query.get('rule')
+    const fullRows = (period && period !== '2026-06' ? [] : JUNE_ROWS).filter(
+      (row) => !rule || row.rule_applied === rule,
+    )
+    const page = Number(req.query.get('page') ?? '1')
+    const limit = Number(req.query.get('limit') ?? '50')
+    const start = Math.max(0, (page - 1) * limit)
+    return { body: transitionListOf(fullRows.slice(start, start + limit), fullRows) }
+  })
   serve('GET', /^\/api\/persons$/, { body: listOf(PERSONS) })
 }
 
@@ -597,6 +610,9 @@ async function awaitRead() {
       'R-11 never asked for GET /api/transition-days — it is still reading TRANSITION_DAYS from src/data',
     ).toBeGreaterThan(0),
   )
+  const firstListCall = callsTo('GET', /^\/api\/transition-days$/)[0]
+  expect(firstListCall?.query.get('page')).toBe('1')
+  expect(firstListCall?.query.get('limit')).toBe('50')
 }
 
 /**
@@ -791,8 +807,8 @@ describe('the rows are the rows the server sent', () => {
     // Arabic month name must never be what goes on the wire.
     serve('GET', /^\/api\/transition-days$/, (req) => {
       const period = req.query.get('period')
-      if (period === '2026-07') return { body: listOf([JULY_ROW]) }
-      return { body: listOf(JUNE_ROWS) }
+      if (period === '2026-07') return { body: transitionListOf([JULY_ROW]) }
+      return { body: transitionListOf(JUNE_ROWS) }
     })
     serve('GET', /^\/api\/persons$/, { body: listOf(PERSONS) })
     mount()
@@ -828,7 +844,7 @@ describe('the rows are the rows the server sent', () => {
 
   it('shows an empty month as empty, not as the 34 rows it used to have', async () => {
     serveSeededState()
-    serve('GET', /^\/api\/transition-days$/, { body: listOf([]) })
+    serve('GET', /^\/api\/transition-days$/, { body: transitionListOf([]) })
     mount()
     await awaitRead()
 
@@ -945,25 +961,17 @@ describe('the day is its two halves, not its rule name', () => {
     ).toMatch(/تحويل كامل/)
   })
 
-  it('counts two split days among five transition days, not three', async () => {
+  it('reads affected people and generating flips from server totals', async () => {
     serveSeededState()
     mount()
     await awaitRead()
     await waitFor(() => expect(dataRows()).toHaveLength(JUNE_ROWS.length))
 
-    // The same control, one level up, where it is easier to get wrong and harder to
-    // notice: «أيام الانقسام 6/6» counts the days on which two crews each worked part of
-    // the day — `outgoing_seconds > 0 AND incoming_seconds > 0` (migration 0207's own
-    // table, which is where the `double_shift` line comes from: «43,200 + 21,600 → TRUE
-    // (both rosters worked)»). That is TWO of these five.
-    //
-    // THREE of the five carry `split_at_handover`, so a screen counting the rule — which
-    // is what the prototype does, `rule.includes('تقسيم')` — answers three, and the two
-    // whole transfers it counted are exactly the days on which one crew worked alone.
-    expect(
-      microValue(/الانقسام/),
-      'the split-day count was taken from the rule name — the whole transfers are being counted as splits',
-    ).toBe(String(SPLIT_DAY_COUNT))
+    // R-11's set-level KPIs are server aggregates. The list has five rows, five affected
+    // people and five generating flips in this fixture; the screen must not resurrect the
+    // old client-side split-rule count as a substitute for either contract key.
+    expect(microValue(/الموظفون المتأثرون/)).toBe('5')
+    expect(microValue(/عدد القلبات/)).toBe('5')
   })
 
   it('renders eighteen hours and zero hours, so a hard-coded twelve cannot pass', async () => {
@@ -1084,7 +1092,7 @@ describe('the row names both sides and the flip that wrote it', () => {
     ).not.toContain(PROTOTYPE_FOURTH_RULE)
   })
 
-  it('filters by rule locally, because the API has no such filter', async () => {
+  it('filters by rule on the server and resets the page', async () => {
     serveSeededState()
     mount()
     await awaitRead()
@@ -1100,17 +1108,10 @@ describe('the row names both sides and the flip that wrote it', () => {
     await waitFor(() => expect(dataRows()).toHaveLength(1))
     expect(rowText(rowFor(DOUBLE_SHIFT))).toMatch(/مضاعفة/)
 
-    // `listTransitionDaysQuerySchema` accepts `contract`, `department` and `period` — and
-    // nothing else. The controller hands the raw query to `transitionDays()`, which reads
-    // those three keys and IGNORES the rest: a screen that puts `rule` on the query string
-    // gets back the unfiltered set and renders it under a filter chip that says otherwise.
-    // A wrong list is bad; a wrong list wearing the label of a filter is worse.
-    for (const call of callsTo('GET', /^\/api\/transition-days$/)) {
-      expect(
-        call.query.get('rule') ?? call.query.get('rule_applied'),
-        'the rule filter went to the server, which has no rule filter and silently ignores it',
-      ).toBeNull()
-    }
+    const filteredCall = callsTo('GET', /^\/api\/transition-days$/).at(-1)
+    expect(filteredCall?.query.get('rule')).toBe('double_shift')
+    expect(filteredCall?.query.get('page')).toBe('1')
+    expect(filteredCall?.query.get('limit')).toBe('50')
   })
 
   it('states the flip id whole, so the day can be traced back to the decision', async () => {
