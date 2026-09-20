@@ -275,8 +275,10 @@ export function assertRuleSaveable(
       {
         path: 'templateId',
         code: 'unknown_template',
-        message_en: `template ${rule.templateId} does not exist — a rule must point at a registered template version`,
-        message_ar: `القالب ${rule.templateId} غير موجود`,
+        message_en:
+          `the requested template does not exist (template reference ${rule.templateId}) — ` +
+          'a rule must point at a registered template version',
+        message_ar: `القالب المطلوب غير موجود (مرجع القالب: ${rule.templateId})`,
       },
     ])
   }

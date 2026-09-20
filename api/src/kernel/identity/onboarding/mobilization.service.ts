@@ -366,7 +366,12 @@ export class PgMobilizationService implements MobilizationService {
       const readinessTags = await readReadinessTagIds(tx)
 
       const resultRows: MobilizationCommitRow[] = []
-      const applied: Array<{ row_no: number; person_id: string; contract_id: string }> = []
+      const applied: Array<{
+        row_no: number
+        person_id: string
+        person_name_ar: string
+        contract_id: string
+      }> = []
       const memberships: Array<{
         id: string
         tagId: string
@@ -384,6 +389,7 @@ export class PgMobilizationService implements MobilizationService {
             outcome: row.outcome,
             committed: false,
             person_id: null,
+            person_name_ar: null,
             contract_id: null,
           })
           continue
@@ -429,12 +435,25 @@ export class PgMobilizationService implements MobilizationService {
         )
 
         const contractId = written.contract.id
-        applied.push({ row_no: row.row_no, person_id: personId, contract_id: contractId })
+        const personNameAr =
+          written.contract.person_name_ar ??
+          row.person_name_ar ??
+          (row.outcome === 'new_person' ? row.name_ar : null)
+        if (personNameAr === null) {
+          throw new Error(`mobilization row ${row.batch_id}/${row.row_no} has no person name`)
+        }
+        applied.push({
+          row_no: row.row_no,
+          person_id: personId,
+          person_name_ar: personNameAr,
+          contract_id: contractId,
+        })
         resultRows.push({
           row_no: row.row_no,
           outcome: row.outcome,
           committed: true,
           person_id: personId,
+          person_name_ar: personNameAr,
           contract_id: contractId,
         })
 
@@ -464,7 +483,12 @@ export class PgMobilizationService implements MobilizationService {
         const written = appliedByRow.get(row.row_no)
         committedRows.push(
           written
-            ? { ...row, person_id: written.person_id, contract_id: written.contract_id }
+            ? {
+                ...row,
+                person_id: written.person_id,
+                person_name_ar: written.person_name_ar,
+                contract_id: written.contract_id,
+              }
             : row,
         )
       }

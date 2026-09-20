@@ -1120,6 +1120,7 @@ type ScopeDbRow = {
   user_account_id: string
   scope_kind: 'legal_entity' | 'client' | 'site' | 'department' | 'work_package'
   scope_ref: string
+  scope_label: string | null
   valid_from: string
   valid_to: string | null
 }
@@ -1165,11 +1166,24 @@ export async function loadUserRows(
       [ids],
     ),
     pool.query<ScopeDbRow>(
-      `SELECT user_account_id, scope_kind, scope_ref,
-              valid_from::text AS valid_from, valid_to::text AS valid_to
+      `SELECT data_scope.user_account_id, data_scope.scope_kind, data_scope.scope_ref,
+              CASE data_scope.scope_kind
+                WHEN 'legal_entity' THEN le.name_ar
+                WHEN 'client' THEN cl.name_ar
+                WHEN 'site' THEN si.name_ar
+                WHEN 'department' THEN de.name_ar
+                WHEN 'work_package' THEN wp.name
+              END AS scope_label,
+              data_scope.valid_from::text AS valid_from,
+              data_scope.valid_to::text AS valid_to
          FROM data_scope
-        WHERE user_account_id = ANY($1)
-        ORDER BY scope_kind, scope_ref, valid_from`,
+         LEFT JOIN legal_entity le ON le.id = data_scope.scope_ref AND data_scope.scope_kind = 'legal_entity'
+         LEFT JOIN client cl ON cl.id = data_scope.scope_ref AND data_scope.scope_kind = 'client'
+         LEFT JOIN site si ON si.id = data_scope.scope_ref AND data_scope.scope_kind = 'site'
+         LEFT JOIN department de ON de.id = data_scope.scope_ref AND data_scope.scope_kind = 'department'
+         LEFT JOIN work_package wp ON wp.id = data_scope.scope_ref AND data_scope.scope_kind = 'work_package'
+        WHERE data_scope.user_account_id = ANY($1)
+        ORDER BY data_scope.scope_kind, data_scope.scope_ref, data_scope.valid_from`,
       [ids],
     ),
   ])
@@ -1203,6 +1217,7 @@ export async function loadUserRows(
       .map((scope) => ({
         scope_kind: scope.scope_kind,
         scope_ref: scope.scope_ref,
+        scope_label: scope.scope_label,
         valid_from: scope.valid_from,
         valid_to: scope.valid_to,
       })),

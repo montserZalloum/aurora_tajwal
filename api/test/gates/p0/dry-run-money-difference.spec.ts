@@ -217,6 +217,7 @@ describe('phase-0 gate · a dry run reports a per-employee money difference', ()
     )
 
     for (const row of raised) {
+      expect(row.person_name_ar).toBe(EMPLOYEES[0]?.name)
       expect(row.before, 'before is a four-decimal string, not a float').toMatch(MONEY_4DP)
       expect(row.after).toMatch(MONEY_4DP)
       expect(row.delta).toMatch(MONEY_4DP)

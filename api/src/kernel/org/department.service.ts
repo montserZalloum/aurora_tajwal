@@ -210,8 +210,9 @@ export class PgDepartmentService implements DepartmentService {
       throw new DomainError({
         code: DOMAIN_ERROR_CODES.DatedRowStarted,
         status: 409,
-        messageAr: `القسم ${id} مغلق بالفعل منذ ${before.closed_on}`,
-        messageEn: `department ${id} is already closed (closed_on ${before.closed_on})`,
+        messageAr: `القسم «${before.name_ar}» (مرجع ${id}) مغلق بالفعل منذ ${before.closed_on}`,
+        messageEn: `department "${before.name_ar}" (reference ${id}) is already closed ` +
+          `(closed_on ${before.closed_on})`,
         details: { department_id: id, closed_on: before.closed_on },
       })
     }

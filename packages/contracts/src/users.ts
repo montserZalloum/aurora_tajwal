@@ -130,6 +130,12 @@ export const dataScopeGrantSchema = z.object({
 })
 export type DataScopeGrant = z.infer<typeof dataScopeGrantSchema>
 
+/** A returned scope grant with the catalogue label the directory can display beside its ref. */
+export const userScopeRowSchema = dataScopeGrantSchema.extend({
+  scope_label: nameAr.nullable().optional(),
+})
+export type UserScopeRow = z.infer<typeof userScopeRowSchema>
+
 /** Half-open `[from, to)` overlap, `valid_to: null` = open-ended. `yyyy-MM-dd` sorts as text. */
 const overlaps = (a: Validity, b: Validity): boolean =>
   (b.valid_to === null || a.valid_from < b.valid_to) &&
@@ -515,7 +521,7 @@ export const userRowSchema = z.object({
    */
   is_self: z.boolean(),
   roles: z.array(userRoleRowSchema),
-  scopes: z.array(dataScopeGrantSchema),
+  scopes: z.array(userScopeRowSchema),
 })
 export type UserRow = z.infer<typeof userRowSchema>
 
@@ -568,7 +574,9 @@ export const delegationRowSchema = z.object({
   to_user_id: id,
   to_display_name: displayName,
   scope_ref: id,
+  scope_label: nameAr.nullable().optional(),
   station_id: id.nullable(),
+  station_name_ar: nameAr.nullable().optional(),
   from_date: dateString,
   to_date: dateString,
   reason: reasonText,

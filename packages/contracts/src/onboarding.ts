@@ -311,6 +311,8 @@ export type OnboardingListQuery = z.infer<typeof onboardingListQuerySchema>
 export const onboardingDraftSchema = z.object({
   id,
   person_id: id,
+  /** Snapshot of the person label used by the review queue; the id remains the write key. */
+  person_name_ar: nameAr.nullable().optional(),
   site_id: id,
   submitted_by: id,
   submitted_at: timestampString.nullable().default(null),
@@ -442,8 +444,12 @@ export const mobilizationRowPreviewSchema = mobilizationRowSchema
     matched_on: z.enum(MOBILIZATION_MATCH_KEYS).nullable().default(null),
     /** Set on `matched_existing`, and on every row once the batch is committed. */
     person_id: id.nullable().default(null),
+    /** The matched person label is read-only evidence; matching still uses the id fields. */
+    person_name_ar: nameAr.nullable().optional(),
     /** Set on `duplicate_candidate`: the live person this row's id already belongs to. */
     candidate_person_id: id.nullable().default(null),
+    /** The duplicate candidate label is read-only evidence for the operator. */
+    candidate_person_name_ar: nameAr.nullable().optional(),
     /** Filled by commit only. */
     contract_id: id.nullable().default(null),
   })
@@ -543,6 +549,7 @@ export const mobilizationCommitRowSchema = z.object({
   /** False for `duplicate_candidate` and `invalid`: the row stays for a human to settle. */
   committed: z.boolean(),
   person_id: id.nullable().default(null),
+  person_name_ar: nameAr.nullable().optional(),
   contract_id: id.nullable().default(null),
 })
 export type MobilizationCommitRow = z.infer<typeof mobilizationCommitRowSchema>

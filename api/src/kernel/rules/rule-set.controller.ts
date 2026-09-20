@@ -49,7 +49,9 @@ type RuleSetListRow = {
   forked_from_id: string | null
   superseded_by: string | null
   created_by: string
+  created_by_display_name: string | null
   activated_by: string | null
+  activated_by_display_name: string | null
   activated_at: string | null
   completeness_report_id: string | null
   dry_run_report_id: string | null
@@ -66,24 +68,29 @@ export class RuleSetController {
     const kind = stringParam(query, 'kind')
     if (kind) {
       values.push(kind)
-      conditions.push(`kind = $${values.length}`)
+      conditions.push(`s.kind = $${values.length}`)
     }
     const status = stringParam(query, 'status')
     if (status) {
       values.push(status)
-      conditions.push(`status = $${values.length}`)
+      conditions.push(`s.status = $${values.length}`)
     }
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
 
     const [{ rows: countRows }, { rows }] = await Promise.all([
-      appPool().query<{ count: string }>(`SELECT count(*)::text AS count FROM rule_set ${where}`, values),
+      appPool().query<{ count: string }>(`SELECT count(*)::text AS count FROM rule_set s ${where}`, values),
       appPool().query<RuleSetListRow>(
-        `SELECT id, legal_entity_id, name, kind, status, version, version_hash,
-                effective_from::text AS effective_from, effective_to::text AS effective_to,
-                forked_from_id, superseded_by, created_by, activated_by,
-                activated_at::text AS activated_at, completeness_report_id, dry_run_report_id
-           FROM rule_set ${where}
-          ORDER BY created_at DESC, id
+        `SELECT s.id, s.legal_entity_id, s.name, s.kind, s.status, s.version, s.version_hash,
+                s.effective_from::text AS effective_from, s.effective_to::text AS effective_to,
+                s.forked_from_id, s.superseded_by, s.created_by,
+                created_by_user.display_name AS created_by_display_name,
+                s.activated_by, activated_by_user.display_name AS activated_by_display_name,
+                s.activated_at::text AS activated_at, s.completeness_report_id, s.dry_run_report_id
+           FROM rule_set s
+           LEFT JOIN user_account created_by_user ON created_by_user.id = s.created_by
+           LEFT JOIN user_account activated_by_user ON activated_by_user.id = s.activated_by
+          ${where}
+          ORDER BY s.created_at DESC, s.id
           LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
         [...values, limit, offset],
       ),

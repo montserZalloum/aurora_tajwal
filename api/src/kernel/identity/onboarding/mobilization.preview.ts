@@ -92,6 +92,9 @@ export type PopulationSnapshot = {
   byPassport: ReadonlyMap<string, PopulationPerson>
   /** §2.4's «identifier collision»: a live `person_identifier(kind = 'national_id')`. */
   identifierOwnerByNationalId: ReadonlyMap<string, string>
+  identifierOwnerNameByNationalId: ReadonlyMap<string, string>
+  /** Names for collision owners, kept separate from the matching vector. */
+  personById: ReadonlyMap<string, PopulationPerson>
   knownJobTitleIds: ReadonlySet<string>
   /** A start date strictly before this is `start_date_too_old` (`asOf − 60 days`). */
   backdateFloor: BusinessDate
@@ -128,7 +131,7 @@ function indexBy(
 
 export function snapshotOf(args: {
   people: readonly PopulationPerson[]
-  identifierOwners: ReadonlyArray<{ value: string; person_id: string }>
+  identifierOwners: ReadonlyArray<{ value: string; person_id: string; person_name_ar: string }>
   knownJobTitleIds: ReadonlySet<string>
   backdateFloor: BusinessDate
   asOf: BusinessDate
@@ -139,6 +142,10 @@ export function snapshotOf(args: {
     identifierOwnerByNationalId: new Map(
       args.identifierOwners.map((owner) => [owner.value, owner.person_id]),
     ),
+    identifierOwnerNameByNationalId: new Map(
+      args.identifierOwners.map((owner) => [owner.value, owner.person_name_ar]),
+    ),
+    personById: new Map(args.people.map((person) => [person.id, person])),
     knownJobTitleIds: args.knownJobTitleIds,
     backdateFloor: args.backdateFloor,
     asOf: args.asOf,
@@ -250,7 +257,9 @@ function decideRow(
       invalid_reasons: INVALID_REASON_ORDER.filter((reason) => reasons.has(reason)),
       matched_on: null,
       person_id: null,
+      person_name_ar: null,
       candidate_person_id: null,
+      candidate_person_name_ar: null,
       contract_id: null,
     }
   }
@@ -258,6 +267,8 @@ function decideRow(
   const decided = {
     ...row,
     invalid_reasons: [] as MobilizationInvalidReason[],
+    person_name_ar: null,
+    candidate_person_name_ar: null,
     contract_id: null,
   }
 
@@ -281,7 +292,12 @@ function decideRow(
       outcome: 'duplicate_candidate',
       matched_on: 'national_id',
       person_id: null,
+      person_name_ar: null,
       candidate_person_id: collidingOwner,
+      candidate_person_name_ar:
+        snapshot.identifierOwnerNameByNationalId.get(row.national_id ?? '') ??
+        snapshot.personById.get(collidingOwner)?.name_ar ??
+        null,
     }
   }
 
@@ -297,7 +313,9 @@ function decideRow(
     outcome: 'new_person',
     matched_on: null,
     person_id: null,
+    person_name_ar: null,
     candidate_person_id: null,
+    candidate_person_name_ar: null,
   }
 }
 
@@ -317,12 +335,27 @@ function decideRow(
 function verdictFor(
   row: MobilizationRow,
   person: PopulationPerson,
-): Pick<MobilizationRowPreview, 'outcome' | 'person_id' | 'candidate_person_id'> {
+): Pick<
+  MobilizationRowPreview,
+  'outcome' | 'person_id' | 'person_name_ar' | 'candidate_person_id' | 'candidate_person_name_ar'
+> {
   const live = person.status !== 'draft' && person.status !== 'archived'
   if (live && namesAgree(row.name_ar, person.name_ar)) {
-    return { outcome: 'matched_existing', person_id: person.id, candidate_person_id: null }
+    return {
+      outcome: 'matched_existing',
+      person_id: person.id,
+      person_name_ar: person.name_ar,
+      candidate_person_id: null,
+      candidate_person_name_ar: null,
+    }
   }
-  return { outcome: 'duplicate_candidate', person_id: null, candidate_person_id: person.id }
+  return {
+    outcome: 'duplicate_candidate',
+    person_id: null,
+    person_name_ar: null,
+    candidate_person_id: person.id,
+    candidate_person_name_ar: person.name_ar,
+  }
 }
 
 /**

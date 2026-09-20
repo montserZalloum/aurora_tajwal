@@ -914,6 +914,62 @@ async function scopesOfSession(sessionId: string): Promise<ScopeContext['scopes'
   return (await buildScopeContext(sessionId, today())).scopes
 }
 
+describe('A-13 · user scope rows carry the referenced catalogue name', () => {
+  let org: OrgFixture
+
+  beforeEach(async () => {
+    org = await seedOrgFixture()
+  })
+
+  it('resolves each scope reference without replacing the stable key', async () => {
+    const user = await seedUser({
+      login: 'scope-labels',
+      realm: 'staff',
+      scopes: [
+        { kind: 'legal_entity', ref: org.legalEntityId },
+        { kind: 'client', ref: org.clientId },
+        { kind: 'site', ref: org.siteId },
+        { kind: 'department', ref: org.openDepartmentId },
+        { kind: 'work_package', ref: org.workPackageId },
+      ],
+    })
+    const { users } = servicesAt()
+
+    const result = await users.list({}, user.id)
+    const row = result.rows.find((candidate) => candidate.id === user.id)
+    expect(row).toBeDefined()
+    expect(row?.scopes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          scope_kind: 'legal_entity',
+          scope_ref: org.legalEntityId,
+          scope_label: 'تجوال',
+        }),
+        expect.objectContaining({
+          scope_kind: 'client',
+          scope_ref: org.clientId,
+          scope_label: 'عميل 01',
+        }),
+        expect.objectContaining({
+          scope_kind: 'site',
+          scope_ref: org.siteId,
+          scope_label: 'موقع 01',
+        }),
+        expect.objectContaining({
+          scope_kind: 'department',
+          scope_ref: org.openDepartmentId,
+          scope_label: 'التعبئة',
+        }),
+        expect.objectContaining({
+          scope_kind: 'work_package',
+          scope_ref: org.workPackageId,
+          scope_label: 'حزمة عمل 01',
+        }),
+      ]),
+    )
+  })
+})
+
 describe('A-13 · a grant withdrawn today is dead today, not at midnight', () => {
   let org: OrgFixture
   let rep: ExternalRepFixture
