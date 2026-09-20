@@ -3,6 +3,7 @@ import type {
   ResolutionRef,
   ReviewQueueItemDetail,
 } from '../../../api/queues'
+import { businessTomorrowDateTimeLocal } from '../../../lib/business-date'
 
 /**
  * T-7's pure logic, lifted out of `../T07ReviewQueues.tsx` so the resolve dispatch
@@ -22,12 +23,10 @@ export function evidenceText(value: unknown): string {
   return JSON.stringify(value)
 }
 
-/** The defer modal's «حتى» default: tomorrow at the same clock time, in the local
- *  `datetime-local` shape. Called from the open handler, never in the render path. */
+/** The defer modal's «حتى» default: tomorrow at the same business clock time, in
+ *  the `datetime-local` shape. Called from the open handler, never in the render path. */
 export function defaultDeferUntil(nowMs: number): string {
-  const t = new Date(nowMs + 24 * 60 * 60 * 1000)
-  const p = (v: number) => String(v).padStart(2, '0')
-  return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}T${p(t.getHours())}:${p(t.getMinutes())}`
+  return businessTomorrowDateTimeLocal(new Date(nowMs))
 }
 
 // ── the resolve click's dispatch ─────────────────────────────────────────────

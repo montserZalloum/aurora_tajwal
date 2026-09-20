@@ -15,7 +15,7 @@ import { Modal } from '../../ui/Modal'
 import { Segmented } from '../../ui/Tabs'
 import { fmtDate } from '../../lib/format'
 import {
-  SITES, siteById, EMPLOYEES, WORK_PACKAGES, CURRENT_PERIOD,
+  SITES, siteById, EMPLOYEES, WORK_PACKAGES, SEED_PERIOD,
 } from '@tajwal/seed-data'
 import type { ScreenDef } from '../../nav/screens'
 import { refusalOf } from '../../lib/api-errors'
@@ -75,7 +75,7 @@ const UNAUTH_REASON_AR: Record<OtUnauthorisedReason, string> = {
 }
 
 /** «الفترة» the outstanding list is asked about — the current prototype period, آب 2026. */
-const PERIOD = `${CURRENT_PERIOD.year}-${String(CURRENT_PERIOD.month).padStart(2, '0')}`
+const PERIOD = `${SEED_PERIOD.year}-${String(SEED_PERIOD.month).padStart(2, '0')}`
 
 const DEPT_OPTIONS = SITES.flatMap((s) => s.departments.map((d) => ({ site: s.id, dept: d, label: `${d} — ${s.name}` })))
 const CONTRACT_OPTIONS = EMPLOYEES.flatMap((e) => e.contracts.map((c) => ({ id: c.id, site: c.siteId, label: `${c.id} — ${e.name} — ${e.jobTitle}` }))).slice(0, 80)

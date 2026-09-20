@@ -62,12 +62,11 @@ const C2 = screenDef('C-2')
 const SITE_ID = '01SITE00000000000000C02ST'
 const DEPT_A = '01DEPT000000000000000C02A'
 const DEPT_A_NAME = 'التعدين — اختبار شهري A'
-// The page opens on the LIVE month (CONVENTIONS §6 — no pinned period), so the batch's
-// expected scope is derived from the same clock the page reads.
-const NOW = new Date()
-const PERIOD = `${NOW.getUTCFullYear()}-${String(NOW.getUTCMonth() + 1).padStart(2, '0')}`
+// The page opens on the live Amman month (CONVENTIONS §6 — no pinned period), so this
+// fixture pins the expected scope to the month at the test boundary.
+const PERIOD = '2026-09'
 const PERIOD_FROM = `${PERIOD}-01`
-const PERIOD_TO = `${PERIOD}-${String(new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth() + 1, 0)).getUTCDate()).padStart(2, '0')}`
+const PERIOD_TO = `${PERIOD}-30`
 const STATION_ID = '01STATION0000000000C02ST1'
 const VIEW_RECEIPT_ID = '01RECEIPT000000000C02RC1'
 
@@ -217,6 +216,7 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 function serveC2(sheet: ClientSheetResponse = SHEET_RESPONSE) {
@@ -282,6 +282,18 @@ describe('C-2 reads the monthly sheet, not buildGridRows()', () => {
       callsTo('GET', /\/sites\/[^/]+\/departments/).length,
       'the picker still reads GET /sites/{id}/departments — PD-473: it must read the server-narrowed GET /portal/client/departments only',
     ).toBe(0)
+  })
+
+  it('opens on the Amman month at a UTC month boundary', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-08-31T22:30:00Z'))
+    serveC2()
+    mount()
+    await awaitSheetRead()
+
+    await waitFor(() => expect(callsTo('GET', /\/portal\/client\/sheets\/monthly/).length).toBeGreaterThan(0))
+    const url = new URL(callsTo('GET', /\/portal\/client\/sheets\/monthly/)[0].url, 'http://c2.test')
+    expect(url.searchParams.get('period')).toBe('2026-09')
   })
 
   it('renders the served person and the served row flag, not the seed-data roster', async () => {

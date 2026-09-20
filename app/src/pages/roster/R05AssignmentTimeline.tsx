@@ -12,6 +12,7 @@ import { useAssignments, usePutAssignment, useCloseAssignment, usePatterns, type
 import { usePersons, type PersonListRow } from '../../api/identity'
 import { useSites, type SiteRow } from '../../api/org'
 import { fmtDate, daysInMonth, isoDay, MONTHS_AR } from '../../lib/format'
+import { businessToday, shiftBusinessDate } from '../../lib/business-date'
 import { messageOf } from '../../lib/api-errors'
 import { cn } from '../../lib/utils'
 
@@ -49,7 +50,7 @@ function badgeTone(value: string | null | undefined): Tone {
  * defect this file exists to remove.
  */
 
-const YEAR = new Date().getFullYear()
+const YEAR = Number(businessToday().slice(0, 4))
 const yearStart = (y: number) => Date.UTC(y, 0, 1)
 const YEAR_DAYS = Math.round((yearStart(YEAR + 1) - yearStart(YEAR)) / 86400000)
 
@@ -61,18 +62,15 @@ function segmentLabel(seg: AssignmentRow) {
 }
 
 function dayIndexOfYear(iso: string) {
-  const d = new Date(iso + 'T00:00:00')
-  return Math.round((d.getTime() - new Date(YEAR, 0, 1).getTime()) / 86400000) + 1
+  return Math.round((Date.parse(`${iso}T00:00:00Z`) - yearStart(YEAR)) / 86400000) + 1
 }
 
 function addDays(iso: string, delta: number) {
-  const d = new Date(iso + 'T00:00:00')
-  d.setDate(d.getDate() + delta)
-  return d.toISOString().slice(0, 10)
+  return shiftBusinessDate(iso, delta)
 }
 
 function isoFromDayIndex(dayIdx: number) {
-  return new Date(Date.UTC(YEAR, 0, 1) + (dayIdx - 1) * 86400000).toISOString().slice(0, 10)
+  return shiftBusinessDate(`${YEAR}-01-01`, dayIdx - 1)
 }
 
 /** An open segment is clipped at the year's own end for LAYOUT ONLY — never for its name. */

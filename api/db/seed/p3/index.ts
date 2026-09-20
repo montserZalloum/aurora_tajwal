@@ -63,7 +63,7 @@ import { loadReviewQueue } from './queue.js'
  * Idempotent means IDENTICAL, not merely non-duplicating: `pnpm db:seed` twice leaves the
  * same rows with the same ids, and so does `pnpm db:reset && pnpm db:seed`. Nothing here
  * calls `ulid()` and nothing reads the clock — every id comes from `p3/keys.ts` and every
- * instant is derived from `CURRENT_PERIOD`. `gates/p3/seed-idempotent.spec.ts` empties the
+ * instant is derived from `SEED_PERIOD`. `gates/p3/seed-idempotent.spec.ts` empties the
  * database and re-seeds from scratch to catch either, and compares the INSTANTS as well as
  * the ids, because that is what phase 3 newly made possible to get wrong.
  */

@@ -399,7 +399,7 @@ const A_PAGE_THAT_WRITES = [
  * control against.
  */
 const A_PAGE_THAT_FAKES = [
-  "import { SITES, HOLIDAYS_2026, CURRENT_PERIOD } from '../../data'",
+  "import { SITES, HOLIDAYS_2026, SEED_PERIOD } from '../../data'",
   "import { CYCLES } from '@tajwal/seed-data'",
 ].join('\n')
 
@@ -623,7 +623,7 @@ describe('R-7 reads المطلوب from the API — «no write path» must not b
   it('has deleted its packages/seed-data fallback (CONVENTIONS §6)', () => {
     // RED until the wiring lane arrives, and this is the FLOOR the three ceilings above
     // stand on. R-7 imports SITES, PATTERNS, CYCLES, ASSIGNMENTS, HOLIDAYS_2026 and
-    // CURRENT_PERIOD from `../../data`, then computes المطلوب in the browser: a
+    // SEED_PERIOD from `../../data`, then computes المطلوب in the browser: a
     // `CYCLE_DAY_HOURS` map of five hard-coded day lengths, a `walkPattern()` that
     // re-implements spec §5.2.3 against `PH_DATES`, and `+n.toFixed(1)` rounding. Every
     // number on the screen today is a number this file's own repository invented — and a page

@@ -8,6 +8,7 @@ import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Select } from '../../ui/Field'
 import { useRosterVariance, type VarianceRow } from '../../api/rostering'
+import { currentPeriod } from '../../lib/business-date'
 import type { ScreenDef } from '../../nav/screens'
 
 /**
@@ -46,13 +47,6 @@ function totalsOf(totals: Record<string, unknown> | undefined): VarianceTotals {
 }
 
 type SortKey = 'department' | 'gapHours'
-
-/** Today's own month — a sensible starting filter, never asserted by name; every case here
- *  drives «الفترة» to the month it actually needs. */
-function currentPeriod(): string {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-}
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [period, setPeriod] = useState(currentPeriod)

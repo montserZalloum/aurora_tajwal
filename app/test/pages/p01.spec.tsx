@@ -192,6 +192,7 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 function serveP1() {
@@ -284,6 +285,19 @@ describe('P-1 reads /payroll/periods?site=&from=&to= and draws the served matrix
         'the matrix is not drawing the served cells — it is still `CYCLE_MATRIX`',
       ).toBe(PERIODS.rows.length),
     )
+  })
+
+  it('uses the Amman month at a UTC month boundary for the three-month window', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-08-31T22:30:00Z'))
+    serveP1()
+    mount()
+    await awaitMatrix()
+
+    await waitFor(() => expect(periodsCalls().length).toBeGreaterThan(0))
+    const url = new URL(periodsCalls()[0].url, 'http://p1.test')
+    expect(url.searchParams.get('from')).toBe('2026-07')
+    expect(url.searchParams.get('to')).toBe('2026-09')
   })
 
   // P5-FIX-11 (gate walk, item 1): with the site filter on «all», the page resolved names

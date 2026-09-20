@@ -64,7 +64,7 @@ import {
 import { PasteConfirmModal } from './T01/PasteConfirmModal'
 import { WhyThisNumber } from '../../ui/Trace'
 import { ApiError } from '../../api/client'
-import { CURRENT_PERIOD } from '@tajwal/seed-data'
+import { SEED_PERIOD } from '@tajwal/seed-data'
 import { cn } from '../../lib/utils'
 import { dayOfWeekAr, MONTHS_AR } from '../../lib/format'
 import { useNarrowViewport } from '../../lib/useNarrowViewport'
@@ -385,10 +385,10 @@ type EditorState = {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const year = CURRENT_PERIOD.year
+  const year = SEED_PERIOD.year
   const [siteId, setSiteId] = useState('')
   const [departmentId, setDepartmentId] = useState('')
-  const [month, setMonth] = useState<number>(CURRENT_PERIOD.month)
+  const [month, setMonth] = useState<number>(SEED_PERIOD.month)
   const [exceptionsOnly, setExceptionsOnly] = useState(false)
   const [showLegend, setShowLegend] = useState(true)
   const [density, setDensity] = useState<'auto' | 'desktop' | 'touch'>('auto')

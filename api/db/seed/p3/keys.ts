@@ -13,7 +13,7 @@ import { seedId } from '../ids.js'
  * already has the row, and only an empty-database re-run can tell the two apart.
  *
  * TIME IS DERIVED, NEVER READ. Every timestamp below is built from the seeded period
- * (`CURRENT_PERIOD`, آب 2026) in Asia/Amman, so `pnpm db:seed` produces the same database in
+ * (`SEED_PERIOD`, آب 2026) in Asia/Amman, so `pnpm db:seed` produces the same database in
  * September as it does in March. `now()` in a seeded row would make the demo drift and would
  * make `device_pull`'s «silent since» story depend on the day somebody ran it.
  *

@@ -10,6 +10,7 @@ import { Modal } from '../../../ui/Modal'
 import { DataTable, RowCount, type Col } from '../../../ui/DataTable'
 import { Num, Code } from '../../../ui/Num'
 import { fmtDate } from '../../../lib/format'
+import { businessToday } from '../../../lib/business-date'
 import { reasonGiven } from '../../../lib/reason-text'
 import { useCreateDelegation, useDelegations, useRevokeDelegation, useSessionScope } from '../../../api/delegations'
 import type { DelegationRow } from '@tajwal/contracts'
@@ -147,7 +148,7 @@ export function A18Delegations({ active }: { active: boolean }) {
     )
   }
 
-  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), [])
+  const todayIso = useMemo(() => businessToday(), [])
 
   const openDelegations = delegations.filter((row) => row.revoked_at === null).length
   const revokedDelegations = delegations.length - openDelegations

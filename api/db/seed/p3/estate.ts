@@ -1,4 +1,4 @@
-import { CURRENT_PERIOD, DEVICES } from '@tajwal/seed-data'
+import { SEED_PERIOD, DEVICES } from '@tajwal/seed-data'
 import { appPool } from '../../../src/platform/db/pool.js'
 import type { RoleCode } from '../../../test/authz/matrix.js'
 import { ROLE_ID } from '../access-control.js'
@@ -59,8 +59,8 @@ const pad2 = (n: number): string => String(n).padStart(2, '0')
  *  `06:00` local is «before the shift starts», a plausible moment for a standing
  *  condition (no BioTime credentials yet) to already have been true since. Computed by
  *  hand rather than through `ammanLiteral()` below because there is no seed-data literal
- *  to convert here — `CURRENT_PERIOD` is a `{year, month}`, not a clock string. */
-const PERIOD_START = `${CURRENT_PERIOD.year}-${pad2(CURRENT_PERIOD.month)}-01T03:00:00Z`
+ *  to convert here — `SEED_PERIOD` is a `{year, month}`, not a clock string. */
+const PERIOD_START = `${SEED_PERIOD.year}-${pad2(SEED_PERIOD.month)}-01T03:00:00Z`
 
 /** Asia/Amman has run a fixed UTC+3 with no DST since October 2022 (this file's header;
  *  the same fact `imports.ts` and `month.ts` build their own Amman conversions from) — a
@@ -464,7 +464,7 @@ export async function loadSyncClients(): Promise<void> {
  * it is before every record any phase seeds, so the invariant holds for the whole demo
  * window rather than only for August.
  *
- * It stays a LITERAL rather than `CURRENT_PERIOD`-derived arithmetic: the gate is a
+ * It stays a LITERAL rather than `SEED_PERIOD`-derived arithmetic: the gate is a
  * go-live decision, not a rolling offset, and "current period − 0 months" would move
  * it silently every time the seeded period does.
  */

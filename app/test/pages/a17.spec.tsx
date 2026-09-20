@@ -55,7 +55,7 @@ import type { ReasonCodeRow } from '../../src/api/identity'
  *
  * `gate.md` §2's `gate-from-date.spec.ts` row states `ot_authorization_gate_from =
  * 2026-09-01`; `gate.md:108` (§2a, PD-125, `DECISIONS.md:288`) corrects it to
- * **2026-08-01** — `CURRENT_PERIOD` is آب 2026, and a gate one month later would make every
+ * **2026-08-01** — `SEED_PERIOD` is آب 2026, and a gate one month later would make every
  * day the demo has data pre-gate. This screen does not read or filter by that date — resolving
  * the gate is `gate-from-date.spec.ts`'s and `per-department-policy.spec.ts`'s job — so no
  * fixture below depends on it; it is recorded here only because a screen that DID show it would

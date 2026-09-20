@@ -164,7 +164,7 @@ const SITE_ID = '01SITE00000000000T04STUB1'
 const SITE_NAME_AR = 'موقع الاختبار'
 const DEPARTMENT_ID = '01DEPT0000000000T04STUB01'
 const DEPARTMENT_NAME_AR = 'قسم الاختبار'
-const PERIOD = '2026-08' // CURRENT_PERIOD (`packages/seed-data/src/core.ts:226`) — آب 2026
+const PERIOD = '2026-08' // SEED_PERIOD (`packages/seed-data/src/core.ts:226`) — آب 2026
 const DAYS_IN_MONTH = 31
 
 function dateOf(day: number): string {

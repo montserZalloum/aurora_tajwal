@@ -22,6 +22,7 @@ import { Button } from '../../ui/Button'
 import { Field, Input, Select, Checkbox, Stat, ReadOnly } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { fmtDate } from '../../lib/format'
+import { businessToday } from '../../lib/business-date'
 import {
   useArchiveClient, useClients, useCommercialContracts, useCreateClient,
   useCreateContractSuccessor, useSites, useUpdateCommercialContract,
@@ -78,9 +79,6 @@ const CORRECTION_LABEL_AR: Record<string, string> = {
   next_period_adjustment: 'تسوية في الفترة التالية',
 }
 
-const pad = (n: number) => String(n).padStart(2, '0')
-const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-
 /** The chain, oldest first — `valid_from` ascending is the only order a timeline has. */
 function chainOf(rows: readonly CommercialContractRow[]): CommercialContractRow[] {
   return [...rows].sort((a, b) => (a.valid_from < b.valid_from ? -1 : a.valid_from > b.valid_from ? 1 : 0))
@@ -115,7 +113,7 @@ function formOf(row: CommercialContractRow): ContractForm {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const today = useMemo(() => isoOf(new Date()), [])
+  const today = useMemo(() => businessToday(), [])
 
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<ClientStatus | ''>('')

@@ -12,6 +12,7 @@ import { useSites, useDepartmentsOfSites } from '../../api/org'
 import { usePayrollPeriods, type PayrollPeriodRow } from '../../api/payroll'
 import { useApprovalStats } from '../../api/close'
 import { QUEUE_KIND_AR } from '../../api/queues'
+import { currentPeriod, shiftPeriod } from '../../lib/business-date'
 import type { AccountingPeriodStatus, QueueKind } from '@tajwal/contracts'
 import type { ScreenDef } from '../../nav/screens'
 
@@ -47,24 +48,6 @@ type MatrixRow = PayrollPeriodRow & {
   siteTone: Tone
 }
 
-/** The matrix window: the live month and the two before it, computed once off the clock
- *  (never in the render path). `from`/`to` are `yyyy-MM`, the only period wire shape. */
-function currentMonth(): string {
-  const now = new Date()
-  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`
-}
-
-function shiftMonth(yearMonth: string, delta: number): string {
-  const [year, month] = yearMonth.split('-').map(Number)
-  const index = year! * 12 + (month! - 1) + delta
-  const nextYear = Math.floor(index / 12)
-  const nextMonth = (index % 12) + 1
-  return `${nextYear}-${String(nextMonth).padStart(2, '0')}`
-}
-
-const MATRIX_TO = currentMonth()
-const MATRIX_FROM = shiftMonth(MATRIX_TO, -2)
-
 /** `SiteRow.tone` is a free string on the wire; a value outside the palette falls back. */
 const TONES: readonly Tone[] = ['slate', 'blue', 'emerald', 'red', 'amber', 'purple', 'orange', 'cyan', 'pink']
 function asTone(value: string | null | undefined): Tone {
@@ -96,6 +79,8 @@ function queuesHref(kind: QueueKind): string {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
+  const [matrixTo] = useState(() => currentPeriod())
+  const matrixFrom = shiftPeriod(matrixTo, -2)
   const [siteFilter, setSiteFilter] = useState('all')
   const [lateOnly, setLateOnly] = useState(false)
   const [selected, setSelected] = useState<MatrixRow | null>(null)
@@ -107,8 +92,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const departments = useDepartmentsOfSites(catalogueSiteIds)
   const periodsQuery = usePayrollPeriods({
     site: siteFilter !== 'all' ? siteFilter : undefined,
-    from: MATRIX_FROM,
-    to: MATRIX_TO,
+    from: matrixFrom,
+    to: matrixTo,
   })
 
   const departmentIndex = departments.byId

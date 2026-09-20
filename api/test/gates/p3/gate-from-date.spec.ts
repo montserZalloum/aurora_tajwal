@@ -33,7 +33,7 @@ import { ownerPool } from '../../setup.js'
  * `gate.md` §2a corrects its own §2 row **in place, beside it, not over it** (`gate.md:108`,
  * no PD number attached there) and `DECISIONS.md:288` (PD-125) rules the same correction:
  * `legal_entity.ot_authorization_gate_from` is seeded **`2026-08-01`**, not §2's
- * `2026-09-01`. `CURRENT_PERIOD` is آب (August) 2026 — the seeded month, every punch, every
+ * `2026-09-01`. `SEED_PERIOD` is آب (August) 2026 — the seeded month, every punch, every
  * pair and every record live there, and T-1 opens on it. A gate on 1 September makes **every
  * day the demo has data pre-gate**, so FR-ATT-6 is switched off precisely where it would be
  * seen, and the eight seeded authorisations (`seed-idempotent.spec.ts:411-421`) demonstrate a
@@ -221,7 +221,7 @@ import { ownerPool } from '../../setup.js'
 /** PD-125 — `gate.md` §2's own `2026-09-01` is corrected to this in §2a (`gate.md:108`). */
 const GATE_FROM = '2026-08-01'
 
-/** Before the gate under either date — CURRENT_PERIOD is August, so July is the parallel-run
+/** Before the gate under either date — SEED_PERIOD is August, so July is the parallel-run
  *  month `spec.md:394`'s exemption exists for. */
 const JULY_ENTRY = '2026-07-15'
 

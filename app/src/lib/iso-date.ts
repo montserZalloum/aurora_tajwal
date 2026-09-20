@@ -1,15 +1,10 @@
-/**
- * Date-only strings (`yyyy-MM-dd`): string/UTC arithmetic, never local-time Date
- * math — the one exception is `todayIso`, which is deliberately the operator's
- * local day.
- */
+import { businessToday } from './business-date'
 
-/** Today as `yyyy-MM-dd`. Business dates are Asia/Amman on the SERVER; this is only
- *  the default the operator sees before he chooses one. */
+/** Date-only strings (`yyyy-MM-dd`): string/UTC arithmetic, never browser-local Date math. */
+
+/** Today as `yyyy-MM-dd` in the business timezone; kept for the existing callers. */
 export function todayIso(): string {
-  const now = new Date()
-  const pad = (v: number) => String(v).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  return businessToday()
 }
 
 /**

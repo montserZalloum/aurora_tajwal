@@ -17,6 +17,7 @@ import { api, type ApiError } from '../../api/client'
 import { useAmbientClient } from '../../api/query-plumbing'
 import { useAssembleSettlement, useSettleSettlement } from '../../api/disbursement'
 import { usePayCycleHalves, usePayCycles } from '../../api/cycles'
+import { currentPeriod } from '../../lib/business-date'
 import { fmtDate } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
 
@@ -29,9 +30,6 @@ import type { ScreenDef } from '../../nav/screens'
  * answers the single `payment_instruction_id`. The approved layout is kept; only
  * the data source changed (PD-6).
  */
-
-/** A deterministic month seed for the period control — not domain data. */
-const DEFAULT_PERIOD = new Date().toISOString().slice(0, 7)
 
 // ── the assembly bootstrap (ambient client from ../../api/query-plumbing) ────
 
@@ -115,7 +113,7 @@ const slipCols: Col<PayslipRow>[] = [
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [personId, setPersonId] = useState('')
   const [picked, setPicked] = useState<PersonRef | null>(null)
-  const [period, setPeriod] = useState(DEFAULT_PERIOD)
+  const [period, setPeriod] = useState(() => currentPeriod())
   // PD-421: a cycle names what is being assembled instead of the month.
   const [cycleId, setCycleId] = useState('')
   const [settlement, setSettlement] = useState<SettlementRow | null>(null)

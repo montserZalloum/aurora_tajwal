@@ -110,7 +110,7 @@ type EditingCell = {
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [siteId, setSiteId] = useState('')
   const [departmentId, setDepartmentId] = useState('')
-  const [date, setDate] = useState('2026-08-18') // inside the seeded CURRENT_PERIOD (آب 2026, PD-125), as T-3
+  const [date, setDate] = useState('2026-08-18') // inside the seeded SEED_PERIOD (آب 2026, PD-125), as T-3
   const [toast, setToast] = useState('')
   const toastTimer = useRef<number | null>(null)
 

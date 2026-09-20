@@ -17,7 +17,7 @@ import {
 import { useRosterVsActual } from '../../api/attendance'
 import { useDepartments, useSites } from '../../api/org'
 import { usePersons } from '../../api/identity'
-import { CURRENT_PERIOD } from '@tajwal/seed-data'
+import { SEED_PERIOD } from '@tajwal/seed-data'
 import { cn } from '../../lib/utils'
 import { dayOfWeekAr } from '../../lib/format'
 import { KIND_TINT } from './cell-styles'
@@ -151,7 +151,7 @@ function ContractBlock({ row }: { row: RosterVsActualRow }) {
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [level, setLevel] = useState<'department' | 'employee'>('department')
-  const [period, setPeriod] = useState(`${CURRENT_PERIOD.year}-${String(CURRENT_PERIOD.month).padStart(2, '0')}`)
+  const [period, setPeriod] = useState(`${SEED_PERIOD.year}-${String(SEED_PERIOD.month).padStart(2, '0')}`)
   const [siteId, setSiteId] = useState<string | undefined>(undefined)
   const [departmentId, setDepartmentId] = useState<string | undefined>(undefined)
   const [personSearch, setPersonSearch] = useState('')

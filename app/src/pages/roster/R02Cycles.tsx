@@ -22,6 +22,7 @@ import {
 import type { CycleRow, PeriodKind } from '../../api/rostering'
 import { useSites } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
+import { businessToday, shiftBusinessDate } from '../../lib/business-date'
 
 /**
  * R-2 «تعريفات الدورات» — wired to `app/src/api/rostering.ts` (P2-T12; phase-2 spec §4;
@@ -48,14 +49,13 @@ const PERIOD_KIND_LABELS: Record<PeriodKind, string> = {
 
 const DAY_MS = 86_400_000
 const atUTC = (iso: string) => Date.parse(`${iso}T00:00:00Z`)
-const isoOfUTC = (t: number) => new Date(t).toISOString().slice(0, 10)
 /** Whole days from `anchor` to `date` — UTC so a DST change cannot shift the phase. */
 const daysSince = (anchorISO: string, dateISO: string) => Math.round((atUTC(dateISO) - atUTC(anchorISO)) / DAY_MS)
 const mod = (n: number, m: number) => ((n % m) + m) % m
 /** `boundary_day` is an ISO weekday (1=Monday…7=Sunday, PD-59); `DAYS_AR` is indexed the
  *  way `Date#getDay()` is (0=Sunday), and `n % 7` maps one onto the other (7→0). */
 const weekdayArOf = (isoWeekday: number) => DAYS_AR[isoWeekday % 7]
-const todayISO = () => isoOfUTC(Date.now())
+const todayISO = () => businessToday()
 
 type SegmentDraft = { shiftId: string; days: string }
 type SequenceDraft = {
@@ -151,9 +151,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const projection = useMemo(() => {
     if (!selected) return []
     const total = selected.shift_sequence.reduce((s, seg) => s + seg.days, 0) || selected.cycle_length_days
-    const start = atUTC(projectFrom)
     return Array.from({ length: 28 }, (_, i) => {
-      const iso = isoOfUTC(start + i * DAY_MS)
+      const iso = shiftBusinessDate(projectFrom, i)
       const position = mod(daysSince(selected.anchor_date, iso), total)
       let cursor = 0
       let segment: CycleSegment | undefined = selected.shift_sequence[0]

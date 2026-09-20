@@ -24,6 +24,7 @@ import {
 } from '../../api/ss'
 import type { SsAssessmentRow, SsCoverageBasis, SsPotWarning } from '../../api/ss'
 import { SS_COVERAGE_BASES, SS_POT_WARNINGS } from '@tajwal/contracts'
+import { currentPeriod } from '../../lib/business-date'
 import type { ScreenDef } from '../../nav/screens'
 
 /** A decimal string → the 4-dp money string the contracts require (string surgery only, INV-5). */
@@ -35,11 +36,6 @@ function toMoney4(value: string): string {
   const whole = (wholeRaw ?? '').replace(/\D/g, '') || '0'
   const frac = `${fracRaw.replace(/\D/g, '')}0000`.slice(0, 4)
   return `${negative ? '-' : ''}${whole}.${frac}`
-}
-
-function currentPeriod(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
 }
 
 /** The closed coverage-base vocabulary, in the page's own words (exhaustive — unknown = type error). */

@@ -11,7 +11,7 @@ import type { ScreenDef } from '../../nav/screens'
 import { Hours, DEFAULT_MISMATCH_TOLERANCE_SECONDS, type MismatchResponse, type MismatchRollupRow, type MismatchRow, type SecondsObject } from '@tajwal/contracts'
 import { useMismatch } from '../../api/attendance'
 import { useDepartments, useSites } from '../../api/org'
-import { CURRENT_PERIOD } from '@tajwal/seed-data'
+import { SEED_PERIOD } from '@tajwal/seed-data'
 import { cn } from '../../lib/utils'
 
 /**
@@ -46,7 +46,7 @@ function Deviation({ value }: { value: SecondsObject }) {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [period, setPeriod] = useState(`${CURRENT_PERIOD.year}-${String(CURRENT_PERIOD.month).padStart(2, '0')}`)
+  const [period, setPeriod] = useState(`${SEED_PERIOD.year}-${String(SEED_PERIOD.month).padStart(2, '0')}`)
   const [siteId, setSiteId] = useState<string | undefined>(undefined)
   const [departmentId, setDepartmentId] = useState<string | undefined>(undefined)
   /** The slider is HOURS on screen; it crosses the wire as integer `tolerance_seconds` via

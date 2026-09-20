@@ -20,6 +20,7 @@ import {
   useUpdateSettlementComponent,
 } from '../../api/settlements'
 import type { SettlementCategoryRow } from '@tajwal/contracts'
+import { currentPeriod } from '../../lib/business-date'
 import type { ScreenDef } from '../../nav/screens'
 
 /**
@@ -35,11 +36,6 @@ function toMoney4(value: string, sign: 1 | -1 = 1): string {
   const whole = (wholeRaw ?? '').replace(/\D/g, '') || '0'
   const frac = `${fracRaw.replace(/\D/g, '')}0000`.slice(0, 4)
   return `${negative ? '-' : ''}${whole}.${frac}`
-}
-
-function currentPeriod(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
 }
 
 /** The list row as the page renders it — the wire's `settlement_component` line. */

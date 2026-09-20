@@ -18,7 +18,7 @@ import {
 import { usePersonMonth, PERSON_DAY_ALERT_AR, type PersonMonthContractStrip } from '../../api/attendance'
 import { usePersonDay } from '../../api/classification'
 import { usePersonByJobNumber } from '../../api/identity'
-import { CURRENT_PERIOD } from '@tajwal/seed-data'
+import { SEED_PERIOD } from '@tajwal/seed-data'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr, MONTHS_AR } from '../../lib/format'
 import { useNarrowViewport } from '../../lib/useNarrowViewport'
@@ -96,9 +96,9 @@ function isZeroHours(hours: string): boolean {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const year = CURRENT_PERIOD.year
+  const year = SEED_PERIOD.year
   const [jobNoInput, setJobNoInput] = useState('')
-  const [month, setMonth] = useState<number>(CURRENT_PERIOD.month)
+  const [month, setMonth] = useState<number>(SEED_PERIOD.month)
   const [drawerDay, setDrawerDay] = useState<number | null>(null)
   const [density, setDensity] = useState<'auto' | 'desktop' | 'touch'>('auto')
 

@@ -23,6 +23,7 @@ import {
 import type { BillingTreatment, HolidayRow } from '../../api/rostering'
 import { useClients, useCommercialContractsOfClients } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
+import { shiftBusinessDate } from '../../lib/business-date'
 
 /**
  * A-8 «تقويم العطل الرسمية» — wired to `app/src/api/rostering.ts` (P2-T12; phase-2 spec
@@ -44,10 +45,7 @@ const TREATMENT_LABELS: Record<BillingTreatment, string> = {
 }
 
 function addDays(iso: string, n: number): string {
-  const d = new Date(`${iso}T00:00:00`)
-  d.setDate(d.getDate() + n)
-  const p = (v: number) => String(v).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+  return shiftBusinessDate(iso, n)
 }
 
 type NewHolidayForm = { date: string; name: string; days: string }
