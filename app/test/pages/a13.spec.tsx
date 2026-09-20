@@ -6,6 +6,7 @@ import type { FieldVisibility, FieldVisibilityRow, RoleRow, UserRow } from '@taj
 import A13Users from '../../src/pages/admin/A13Users'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 import { EMPLOYEES } from '@tajwal/seed-data'
+import type { SiteRow } from '../../src/api/org'
 
 /**
  * A-13 «المستخدمون والأدوار والصلاحيات» against the real API (spec §5).
@@ -159,7 +160,7 @@ const adminSelf: UserRow = {
   roles: [
     {
       role_id: ROLE_SUPER_ADMIN, code: 'super_admin', name_ar: 'مدير النظام',
-      valid_from: '2026-01-01', valid_to: null,
+      valid_from: '2026-01-01', valid_to: null, withdrawn_at: null,
     },
   ],
   scopes: [],
@@ -178,7 +179,7 @@ const hrReem: UserRow = {
   created_at: '2026-01-01T08:00:00+03:00',
   is_self: false,
   roles: [
-    { role_id: ROLE_HR, code: 'hr', name_ar: 'الموارد البشرية', valid_from: '2026-01-01', valid_to: null },
+    { role_id: ROLE_HR, code: 'hr', name_ar: 'الموارد البشرية', valid_from: '2026-01-01', valid_to: null, withdrawn_at: null },
   ],
   scopes: [],
 }
@@ -207,17 +208,17 @@ const supervisorSami: UserRow = {
   roles: [
     {
       role_id: ROLE_SITE_SUPERVISOR, code: 'site_supervisor', name_ar: 'مشرف الموقع',
-      valid_from: '2026-01-01', valid_to: null,
+      valid_from: '2026-01-01', valid_to: null, withdrawn_at: null,
     },
     {
       role_id: ROLE_DEPARTMENT_HEAD, code: 'department_head', name_ar: 'رئيس القسم',
-      valid_from: '2026-03-01', valid_to: '2026-06-30',
+      valid_from: '2026-03-01', valid_to: '2026-06-30', withdrawn_at: null,
     },
   ],
   // A data scope answers WHICH ROWS, and it is dated exactly like a role grant: the
   // supervisor who covers a second site for one month gets an end date, not a promise
   // that somebody will remember to take it back.
-  scopes: [{ scope_kind: 'site', scope_ref: 'CEM', valid_from: '2026-01-01', valid_to: null }],
+  scopes: [{ scope_kind: 'site', scope_ref: 'CEM', valid_from: '2026-01-01', valid_to: null, withdrawn_at: null }],
 }
 
 const clerkHeba: UserRow = {
@@ -235,10 +236,10 @@ const clerkHeba: UserRow = {
   roles: [
     {
       role_id: ROLE_DATA_ENTRY, code: 'data_entry', name_ar: 'مدخل بيانات',
-      valid_from: '2026-01-01', valid_to: null,
+      valid_from: '2026-01-01', valid_to: null, withdrawn_at: null,
     },
   ],
-  scopes: [{ scope_kind: 'site', scope_ref: 'GLD', valid_from: '2026-01-01', valid_to: null }],
+  scopes: [{ scope_kind: 'site', scope_ref: 'GLD', valid_from: '2026-01-01', valid_to: null, withdrawn_at: null }],
 }
 
 /** The one external account: `realm = external` REQUIRES a `client_id` (spec §2.5). */
@@ -257,13 +258,35 @@ const repZiad: UserRow = {
   roles: [
     {
       role_id: ROLE_EXTERNAL_REP, code: 'external_client_rep', name_ar: 'ممثل العميل',
-      valid_from: '2026-01-01', valid_to: null,
+      valid_from: '2026-01-01', valid_to: null, withdrawn_at: null,
     },
   ],
-  scopes: [{ scope_kind: 'client', scope_ref: 'CL-02', valid_from: '2026-01-01', valid_to: null }],
+  scopes: [{ scope_kind: 'client', scope_ref: 'CL-02', valid_from: '2026-01-01', valid_to: null, withdrawn_at: null }],
 }
 
 const DIRECTORY: UserRow[] = [adminSelf, hrReem, supervisorSami, clerkHeba, repZiad]
+
+/** `GET /sites` — the «مرجع الصف» picker's catalogue for the `site` scope kind
+ *  (GrantsEditor.tsx's `scopeRefOptions`), so the "setting a data scope" test below
+ *  can pick a real row through the UI instead of leaving «مرجع الصف» empty. */
+const SITE_GLD = '01SITE0000000000000000GLD'
+const siteGolden: SiteRow = {
+  id: SITE_GLD,
+  legal_entity_id: 'TAJWAL',
+  client_id: 'CL-02',
+  code: 'GLD',
+  name_ar: 'الموقع الذهبي',
+  name_en: 'Golden Site',
+  geo_label: null,
+  geo_lat: null,
+  geo_lng: null,
+  timezone: 'Asia/Amman',
+  profile_id: null,
+  tone: null,
+  archived_at: null,
+  created_by: 'seed',
+  created_at: '2026-01-01T00:00:00.000Z',
+}
 
 /** The account `POST /users/invite` creates: `status = 'invited'`, no password yet. */
 const invitedNewcomer: UserRow = {
@@ -281,7 +304,7 @@ const invitedNewcomer: UserRow = {
   roles: [
     {
       role_id: ROLE_DEPARTMENT_HEAD, code: 'department_head', name_ar: 'رئيس القسم',
-      valid_from: '2026-09-01', valid_to: null,
+      valid_from: '2026-09-01', valid_to: null, withdrawn_at: null,
     },
   ],
   scopes: [],
@@ -968,7 +991,7 @@ describe('granting a dated role', () => {
                         code: 'department_head',
                         name_ar: 'رئيس القسم',
                         valid_from: '2026-09-01',
-                        valid_to: '2026-12-01',
+                        valid_to: '2026-12-01', withdrawn_at: null,
                       },
                     ],
                   }
@@ -1076,6 +1099,7 @@ describe('granting a dated role', () => {
 describe('setting a data scope', () => {
   it('PUTs the complete dated scope set, keyed on the row it is over', async () => {
     serveDirectory()
+    serve('GET', /^\/api\/sites$/, { body: listOf([siteGolden]) })
     serve('PUT', /^\/api\/users\/[^/]+\/scopes$/, { body: supervisorSami })
     mount()
     await waitFor(() => userRow('سامي العبادي'))
@@ -1083,9 +1107,23 @@ describe('setting a data scope', () => {
     openGrants('سامي العبادي')
     click(/نطاق|صلاحية البيانات|إضافة نطاق/)
     chooseOption('site', /موقع/)
+    // «مرجع الصف» is a SearchSelect over `useSites()` (GrantsEditor.tsx's
+    // `scopeRefOptions`) — its catalogue arrives async, so the option is queried
+    // inside `waitFor` rather than once via `chooseOption`, which would otherwise
+    // run before the fetch resolves and silently leave the picker empty (the exact
+    // shape of the حفظ-with-nothing-picked bug this test now also guards against).
+    await waitFor(() => {
+      const combobox = document.querySelector<HTMLInputElement>('input[role="combobox"]')
+      if (!combobox) throw new Error('the scope-ref picker did not render')
+      fireEvent.focus(combobox)
+      const option = screen.queryAllByRole('option').find((candidate) => /الذهبي/.test(candidate.textContent ?? ''))
+      if (!option) throw new Error('the Golden site option has not loaded into the picker yet')
+      fireEvent.click(option)
+    })
     typePeriod('2026-09-01', '2026-09-30')
     typeReason('تغطية موقع الجولدن خلال إجازة المشرف')
-    click(/حفظ|تأكيد|إسناد/)
+    const saveButton = click(/حفظ|تأكيد|إسناد/)
+    expect(saveButton?.disabled, 'a fully-filled scope form must be submittable').toBe(false)
 
     const [put] = await waitFor(() => {
       const sent = callsTo('PUT', /^\/api\/users\/[^/]+\/scopes$/)
@@ -1102,6 +1140,10 @@ describe('setting a data scope', () => {
       scopes.map((scope) => scope['scope_ref']),
       'the PUT dropped the scopes the account already held',
     ).toContain('CEM')
+    expect(
+      scopes.map((scope) => scope['scope_ref']),
+      'the PUT dropped the new scope the form just picked',
+    ).toContain(SITE_GLD)
     for (const scope of scopes) {
       // `SCOPE_KINDS` is the CHECK in 0005_iam.sql. «كل المواقع» is not one of them,
       // and a scope the repository layer cannot key on is a predicate that matches
@@ -1116,6 +1158,117 @@ describe('setting a data scope', () => {
     }
     expect(String(put?.body?.['reason'] ?? '').trim().length).toBeGreaterThan(2)
     expect(put?.headers.get('Idempotency-Key')).toBeTruthy()
+  })
+
+  it('refuses حفظ on an incomplete scope form instead of silently resending the old set', async () => {
+    // Regression: «من تاريخ» is drawn `required` (GrantsEditor.tsx) but that used to be
+    // cosmetic only — nothing stopped حفظ. `buildScopeGrants` (./A13/grants.ts) drops a
+    // pending scope with no `validFrom`, so an admin who typed a reason but left the
+    // date (or the row) blank got a PUT that resent only the scopes already held: a 200
+    // with no error and no new row, and the dialogue closed as if the add had worked.
+    serveDirectory()
+    serve('GET', /^\/api\/sites$/, { body: listOf([siteGolden]) })
+    serve('PUT', /^\/api\/users\/[^/]+\/scopes$/, { body: supervisorSami })
+    mount()
+    await waitFor(() => userRow('سامي العبادي'))
+
+    openGrants('سامي العبادي')
+    click(/نطاق|صلاحية البيانات|إضافة نطاق/)
+    chooseOption('site', /موقع/)
+    await waitFor(() => {
+      const combobox = document.querySelector<HTMLInputElement>('input[role="combobox"]')
+      if (!combobox) throw new Error('the scope-ref picker did not render')
+      fireEvent.focus(combobox)
+      const option = screen.queryAllByRole('option').find((candidate) => /الذهبي/.test(candidate.textContent ?? ''))
+      if (!option) throw new Error('the Golden site option has not loaded into the picker yet')
+      fireEvent.click(option)
+    })
+    typeReason('تغطية موقع الجولدن خلال إجازة المشرف')
+    // «من تاريخ» left empty on purpose — the exact gap that used to slip through.
+
+    const saveButton = click(/حفظ|تأكيد|إسناد/)
+    expect(saveButton?.disabled, 'حفظ must refuse a scope with no start date').toBe(true)
+    await waitFor(() => expect(callsTo('PUT', /\/scopes$/)).toHaveLength(0))
+    expect(
+      screen.queryAllByText(/تم(ت)? (منح|إسناد|حفظ)/),
+      'the screen announced a scope grant it never sent',
+    ).toHaveLength(0)
+  })
+})
+
+// ── withdrawing a grant (PD-46, INV-10 — a period that CLOSES, not a row deleted) ──
+
+describe('withdrawing a dated grant', () => {
+  it('PUTs the complete role set minus the withdrawn row, with its own reason', async () => {
+    serveDirectory()
+    serve('PUT', /^\/api\/users\/[^/]+\/roles$/, { body: supervisorSami })
+    mount()
+    await waitFor(() => userRow('سامي العبادي'))
+
+    openGrants('سامي العبادي')
+    // Sami holds one live role (مشرف الموقع) and one that ENDED (رئيس القسم, 30/06).
+    // Only the live one can be withdrawn — a closed period has nothing left to close.
+    const withdrawButtons = screen.queryAllByRole('button', { name: /سحب/ })
+    expect(withdrawButtons, 'the editor offers no way to withdraw a grant').toHaveLength(2)
+
+    fireEvent.click(withdrawButtons[0]!)
+    // Confirmation is its own act with its own reason (§5.8) — nothing is sent yet.
+    await waitFor(() => expect(callsTo('PUT', /\/roles$/)).toHaveLength(0))
+    const confirm = click(/تأكيد السحب/)
+    expect(confirm?.disabled, 'a withdrawal with no reason must not be submittable').toBe(true)
+    typeReason('انتهاء التكليف بالإشراف على الموقع')
+    click(/تأكيد السحب/)
+
+    const [put] = await waitFor(() => {
+      const sent = callsTo('PUT', /^\/api\/users\/[^/]+\/roles$/)
+      if (sent.length === 0) throw new Error('withdrawing a role sent nothing')
+      return sent
+    })
+    expect(put?.path).toBe(`/api/users/${SUPERVISOR}/roles`)
+    const grants = (put?.body?.['grants'] ?? []) as Array<Record<string, unknown>>
+    // The complete set minus the withdrawn row: the ENDED period travels along
+    // untouched (it is history), the live one is absent — that absence is what the
+    // server closes (`setRoles`, users.admin.service.ts). No DELETE anywhere.
+    expect(
+      grants.map((grant) => grant['role_id']),
+      'the withdrawn role is still in the set — nothing was withdrawn',
+    ).not.toContain(ROLE_SITE_SUPERVISOR)
+    expect(
+      grants.map((grant) => grant['role_id']),
+      'the ended period was dropped — a withdrawal must not rewrite history',
+    ).toContain(ROLE_DEPARTMENT_HEAD)
+    expect(String(put?.body?.['reason'] ?? '').trim().length).toBeGreaterThan(2)
+    expect(put?.headers.get('Idempotency-Key')).toBeTruthy()
+  })
+
+  it('PUTs the complete scope set minus the withdrawn scope', async () => {
+    serveDirectory()
+    serve('GET', /^\/api\/sites$/, { body: listOf([siteGolden]) })
+    serve('PUT', /^\/api\/users\/[^/]+\/scopes$/, { body: supervisorSami })
+    mount()
+    await waitFor(() => userRow('سامي العبادي'))
+
+    openGrants('سامي العبادي')
+    const withdrawButtons = screen.queryAllByRole('button', { name: /سحب/ })
+    // Two live grants: the role (first table) and the site scope (second table).
+    expect(withdrawButtons).toHaveLength(2)
+    fireEvent.click(withdrawButtons[1]!)
+    typeReason('انتهاء تغطية موقع سمنترا')
+    click(/تأكيد السحب/)
+
+    const [put] = await waitFor(() => {
+      const sent = callsTo('PUT', /^\/api\/users\/[^/]+\/scopes$/)
+      if (sent.length === 0) throw new Error('withdrawing a scope sent nothing')
+      return sent
+    })
+    expect(put?.path).toBe(`/api/users/${SUPERVISOR}/scopes`)
+    const scopes = (put?.body?.['scopes'] ?? []) as Array<Record<string, unknown>>
+    expect(
+      scopes.map((scope) => scope['scope_ref']),
+      'the withdrawn scope is still in the set — nothing was withdrawn',
+    ).not.toContain('CEM')
+    expect(callsTo('PUT', /\/roles$/), 'a scope withdrawal must not touch the roles').toHaveLength(0)
+    expect(String(put?.body?.['reason'] ?? '').trim().length).toBeGreaterThan(2)
   })
 })
 
@@ -1181,6 +1334,92 @@ describe('deactivating an account', () => {
     // is worse than an error, because the admin stops looking.
     expect(within(row).queryAllByText('موقوف'), 'the row was flipped without a request').toHaveLength(0)
     expect(screen.queryAllByText(/تم تعطيل/), 'a confirmation for a change nobody made').toHaveLength(0)
+  })
+})
+
+// ── reactivation (the way back from INV-10's archive) ────────────────────────
+
+describe('reactivating a deactivated account', () => {
+  const deactivatedSami: UserRow = { ...supervisorSami, status: 'deactivated' }
+
+  it('offers the action only on a deactivated row, and never «تعطيل» beside it', async () => {
+    serveDirectory()
+    serve('GET', USERS_PATH, { body: usersList([adminSelf, hrReem, deactivatedSami], 3) })
+    mount()
+
+    const deactivated = await waitFor(() => userRow('سامي العبادي'))
+    expect(within(deactivated).queryAllByRole('button', { name: /إعادة تفعيل/ })).toHaveLength(1)
+    expect(within(deactivated).queryAllByRole('button', { name: /^تعطيل$/ })).toHaveLength(0)
+
+    // An account that is not deactivated has nothing to reactivate.
+    const live = userRow('ريم الشوابكة')
+    expect(within(live).queryAllByRole('button', { name: /إعادة تفعيل/ })).toHaveLength(0)
+  })
+
+  it('posts the reason to /reactivate and re-reads the directory', async () => {
+    serveDirectory()
+    let reactivated = false
+    serve('GET', USERS_PATH, () => ({
+      body: usersList(
+        DIRECTORY.map((row) => (row.id === SUPERVISOR && !reactivated ? deactivatedSami : row)),
+        47,
+      ),
+    }))
+    serve('POST', /^\/api\/users\/[^/]+\/reactivate$/, () => {
+      reactivated = true
+      return { body: supervisorSami }
+    })
+
+    mount()
+    await waitFor(() => userRow('سامي العبادي'))
+
+    click(/إعادة تفعيل/)
+    typeReason('عودة من الإجازة الطويلة')
+    click(/تأكيد إعادة التفعيل/)
+
+    const [post] = await waitFor(() => {
+      const sent = callsTo('POST', /\/reactivate$/)
+      if (sent.length === 0) throw new Error('reactivation sent nothing')
+      return sent
+    })
+    expect(post?.path).toBe(`/api/users/${SUPERVISOR}/reactivate`)
+    expect(String(post?.body?.['reason'] ?? '').trim().length).toBeGreaterThan(2)
+    expect(post?.headers.get('Idempotency-Key')).toBeTruthy()
+
+    // The server decides the restored status (`active`, or `invited` for an account
+    // that never set a password), so the row reads what the re-read said, not a
+    // local flip.
+    await waitFor(() => {
+      const row = userRow('سامي العبادي')
+      expect(within(row).queryAllByText('نشط')).toHaveLength(1)
+      expect(within(row).queryAllByRole('button', { name: /^تعطيل$/ })).toHaveLength(1)
+    })
+  })
+
+  it('will not reactivate without a reason, and shows the server’s refusal when it comes', async () => {
+    serveDirectory()
+    serve('GET', USERS_PATH, { body: usersList([adminSelf, deactivatedSami], 2) })
+    serve('POST', /^\/api\/users\/[^/]+\/reactivate$/, {
+      status: 422,
+      body: {
+        code: 'ValidationFailed',
+        message_ar: 'أُنهي هذا الحساب من جهة العميل؛ يُدعى المندوب من جديد بدل إعادة تفعيله',
+        message_en: 'this client representative was offboarded; re-invite them instead of reactivating',
+      },
+    })
+    mount()
+    const row = await waitFor(() => userRow('سامي العبادي'))
+
+    click(/إعادة تفعيل/)
+    click(/تأكيد إعادة التفعيل/)
+    await waitFor(() => expect(callsTo('POST', /\/reactivate$/)).toHaveLength(0))
+    expect(within(row).queryAllByText('نشط'), 'the row was flipped without a request').toHaveLength(0)
+
+    typeReason('رجع إلى العميل')
+    click(/تأكيد إعادة التفعيل/)
+    await waitFor(() => expect(callsTo('POST', /\/reactivate$/)).toHaveLength(1))
+    await waitFor(() => expect(screen.queryAllByText(/يُدعى المندوب من جديد/).length).toBeGreaterThan(0))
+    expect(within(userRow('سامي العبادي')).queryAllByText('نشط')).toHaveLength(0)
   })
 })
 

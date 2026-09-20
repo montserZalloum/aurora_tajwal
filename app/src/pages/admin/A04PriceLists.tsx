@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import {
-  Tags, Copy, AlertTriangle, CalendarRange, AlarmClockCheck, ListChecks, Lock, GitCompare,
+  Tags, Copy, AlertTriangle, CalendarRange, AlarmClockCheck, ListChecks, Lock, GitCompare, Plus, BadgeCheck,
 } from 'lucide-react'
-import { HOUR_CLASSES, clonePriceListSchema, priceListItemsSchema } from '@tajwal/contracts'
+import {
+  HOUR_CLASSES, clonePriceListSchema, createPriceListSchema, priceListItemsSchema, updatePriceListSchema,
+} from '@tajwal/contracts'
 import type { HourClass, PriceListItemInput, PriceListStatus } from '@tajwal/contracts'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
@@ -10,13 +12,13 @@ import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
-import { Field, Input } from '../../ui/Field'
+import { Field, Input, Select } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { fmtDate } from '../../lib/format'
 import { cn } from '../../lib/utils'
 import {
-  compareMoneyStrings, useClients, useClonePriceList, useCommercialContracts, useGradesOfTitles,
-  usePriceListItems, usePriceLists, useReplacePriceListItems,
+  compareMoneyStrings, useClients, useClonePriceList, useCommercialContracts, useCreatePriceList,
+  useGradesOfTitles, usePriceListItems, usePriceLists, useReplacePriceListItems, useUpdatePriceList,
 } from '../../api/org'
 import { useJobTitles } from '../../api/lookups'
 import type { PriceListItemDiffRow, PriceListItemRow, PriceListItemsDiff, PriceListRow } from '../../api/org'
@@ -36,6 +38,13 @@ import type { ScreenDef } from '../../nav/screens'
  * never an error after the click — and *clone* is the way through, which copies every
  * item across where `POST /price-lists` would open an empty list phase 7 reports as a
  * billing gap on every bucket.
+ *
+ * `POST /price-lists` is still on the screen, for the one case clone cannot cover: a
+ * contract's FIRST list. It opens empty, and a draft grows rows through the (title ×
+ * grade) adder — a row is a local axis entry until its cells carry rates, and the same
+ * preview → confirm cycle writes them. Activation is `PUT /price-lists/{id}` with
+ * `status: 'active'`, behind its own confirmation, because it is the one click after
+ * which every cell is locked.
  *
  * Every rate is the exact decimal STRING the server sent, from the database to the pixel
  * (INV-5). `Number("2.6250")` renders "2.625"; at ten thousand billed hours that is 250
@@ -91,6 +100,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [contractId, setContractId] = useState<string>()
   const [selectedListId, setSelectedListId] = useState<string>()
   const [edits, setEdits] = useState<Record<string, string>>({})
+  /** (title × grade) rows added on screen and not yet priced on the server. */
+  const [addedRows, setAddedRows] = useState<MatrixRow[]>([])
+
+  /** Everything local to ONE list's matrix — dropped whenever another list is shown. */
+  function resetMatrix() {
+    setEdits({})
+    setAddedRows([])
+  }
 
   const clientsQuery = useClients()
   const clients = clientsQuery.data?.rows ?? []
@@ -112,8 +129,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const jobTitles = jobTitlesQuery.data?.rows ?? []
 
   // The matrix axis: one row per (billing title × grade) the SERVER priced, in the order
-  // it sent them. Nothing is invented for a cell there is no row for — an unpriced bucket
-  // is a billing gap phase 7 reports, not a zero.
+  // it sent them, then the rows added on screen for this draft. Nothing is invented for a
+  // cell there is no row for — an unpriced bucket is a billing gap phase 7 reports, not a
+  // zero — and an added row is empty cells until somebody types a rate into them.
   const matrixRows: MatrixRow[] = []
   const seen = new Set<string>()
   for (const item of items) {
@@ -122,8 +140,33 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     seen.add(key)
     matrixRows.push({ billingTitleId: item.billing_title_id, gradeId: item.grade_id })
   }
+  for (const row of addedRows) {
+    const key = `${row.billingTitleId}|${row.gradeId}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    matrixRows.push(row)
+  }
 
-  const grades = useGradesOfTitles(Array.from(new Set(matrixRows.map((row) => row.billingTitleId))))
+  // ── the (title × grade) adder for a draft ──────────────────────────────────
+  const [adderTitleId, setAdderTitleId] = useState('')
+  const [adderGradeId, setAdderGradeId] = useState('')
+  const billingTitles = jobTitles.filter((t) => t.is_billing_title && t.archived_at === null)
+
+  // The adder's title rides along in the same fan-out, so its grades are read the way
+  // every other title's are — per title, never global.
+  const grades = useGradesOfTitles(
+    Array.from(new Set([...matrixRows.map((row) => row.billingTitleId), ...(adderTitleId ? [adderTitleId] : [])])),
+  )
+  const adderGrades = Array.from(grades.byId.values())
+    .filter((g) => g.job_title_id === adderTitleId && g.archived_at === null)
+    .sort((a, b) => a.sort_order - b.sort_order)
+  const adderDuplicate = seen.has(`${adderTitleId}|${adderGradeId}`)
+
+  function addRow() {
+    if (!adderTitleId || !adderGradeId || adderDuplicate) return
+    setAddedRows((prev) => [...prev, { billingTitleId: adderTitleId, gradeId: adderGradeId }])
+    setAdderGradeId('')
+  }
 
   const itemAt = (row: MatrixRow, hourClass: HourClass): PriceListItemRow | undefined =>
     items.find(
@@ -181,6 +224,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function reviewChanges() {
     if (!selectedList || locked) return
     const payload = buildPayload()
+    if (payload.length === 0) {
+      // `priceListItemsSchema` is `.min(1)`, and a matrix of added rows with no rate
+      // typed yet is exactly that — the schema's message would blame the cells' format.
+      setPayloadError('لا توجد أسعار لإرسالها — أدخل سعراً واحداً على الأقل في الصفوف المضافة')
+      return
+    }
     const parsed = priceListItemsSchema.safeParse(payload)
     if (!parsed.success) {
       setPayloadError('راجع الأسعار: كل خلية سعر عشري موجب بأربع خانات على الأكثر، وخلية واحدة لكل مسمى × درجة × صنف ساعة')
@@ -208,9 +257,73 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           setDiffOpen(false)
           setDiff(null)
           setPreviewed(null)
-          setEdits({})
+          resetMatrix()
         },
       },
+    )
+  }
+
+  // ── a contract's FIRST list (everything after it is a clone) ───────────────
+  const createPriceList = useCreatePriceList()
+  const [createOpen, setCreateOpen] = useState(false)
+  const [createForm, setCreateForm] = useState({ code: '', validFrom: '', validTo: '' })
+  const [createError, setCreateError] = useState<string>()
+
+  function openCreate() {
+    setCreateForm({ code: '', validFrom: '', validTo: '' })
+    setCreateError(undefined)
+    createPriceList.reset()
+    setCreateOpen(true)
+  }
+
+  function submitCreate() {
+    if (!contract) return
+    const parsed = createPriceListSchema.safeParse({
+      commercial_contract_id: contract.id,
+      code: createForm.code.trim(),
+      valid_from: createForm.validFrom,
+      valid_to: createForm.validTo === '' ? null : createForm.validTo,
+      status: 'draft',
+    })
+    if (!parsed.success) {
+      setCreateError('راجع الحقول: الرمز حروف لاتينية وأرقام ونقطة وشرطة فقط، وتاريخ السريان مطلوب ويسبق تاريخ الانتهاء إن وُجد')
+      return
+    }
+    setCreateError(undefined)
+    createPriceList.mutate(parsed.data, {
+      onSuccess: (created) => {
+        setCreateOpen(false)
+        setSelectedListId(created.id)
+        resetMatrix()
+      },
+    })
+  }
+
+  // ── activation: the click after which every cell is locked ─────────────────
+  const updatePriceList = useUpdatePriceList()
+  const [activateOpen, setActivateOpen] = useState(false)
+  const dirty = Object.keys(edits).length > 0
+
+  function openActivate() {
+    updatePriceList.reset()
+    setActivateOpen(true)
+  }
+
+  function submitActivate() {
+    if (!selectedList || locked || dirty) return
+    // A full-body PUT (`updatePriceListSchema`): the header exactly as the server has it,
+    // with only the status moved. Anything else on the row is not this button's to change.
+    const parsed = updatePriceListSchema.safeParse({
+      commercial_contract_id: selectedList.commercial_contract_id,
+      code: selectedList.code,
+      valid_from: selectedList.valid_from,
+      valid_to: selectedList.valid_to,
+      status: 'active',
+    })
+    if (!parsed.success) return
+    updatePriceList.mutate(
+      { id: selectedList.id, body: parsed.data },
+      { onSuccess: () => setActivateOpen(false) },
     )
   }
 
@@ -241,7 +354,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         onSuccess: (created) => {
           setCloneOpen(false)
           setSelectedListId(created.id)
-          setEdits({})
+          resetMatrix()
         },
       },
     )
@@ -353,7 +466,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="العميل">
             <ControlSelect
               value={client?.id ?? ''}
-              onChange={(e) => { setClientId(e.target.value); setContractId(undefined); setSelectedListId(undefined); setEdits({}) }}
+              onChange={(e) => { setClientId(e.target.value); setContractId(undefined); setSelectedListId(undefined); resetMatrix() }}
             >
               {clients.map((c) => <option key={c.id} value={c.id}>{c.name_ar}</option>)}
             </ControlSelect>
@@ -361,7 +474,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="العقد التجاري">
             <ControlSelect
               value={contract?.id ?? ''}
-              onChange={(e) => { setContractId(e.target.value); setSelectedListId(undefined); setEdits({}) }}
+              onChange={(e) => { setContractId(e.target.value); setSelectedListId(undefined); resetMatrix() }}
             >
               {contracts.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}
             </ControlSelect>
@@ -375,6 +488,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Card
           title="قوائم الأسعار" icon={<Tags className="w-3.5 h-3.5" />} refId="§3.2.1"
           className="w-[380px] shrink-0" bodyClass="p-0"
+          actions={
+            <Button variant="secondary" icon={<Plus className="w-3.5 h-3.5" />} disabled={!contract} onClick={openCreate}>
+              قائمة جديدة
+            </Button>
+          }
           footer={<RowCount n={listsQuery.data?.total_row_count ?? 0} label="قائمة" />}
         >
           {listsQuery.isError ? (
@@ -386,7 +504,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           ) : (
             <DataTable
               cols={listCols} rows={lists} rowKey={(list) => list.id}
-              onRowClick={(list) => { setSelectedListId(list.id); setEdits({}) }}
+              onRowClick={(list) => { setSelectedListId(list.id); resetMatrix() }}
               selectedKey={selectedList?.id}
             />
           )}
@@ -412,6 +530,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 >
                   مراجعة التغييرات
                 </Button>
+                {selectedList && !locked && (
+                  <Button
+                    variant="success" icon={<BadgeCheck className="w-3.5 h-3.5" />}
+                    disabled={updatePriceList.isPending} onClick={openActivate}
+                  >
+                    اعتماد القائمة
+                  </Button>
+                )}
                 <Button
                   variant="secondary" icon={<Copy className="w-3.5 h-3.5" />}
                   disabled={!selectedList} onClick={openClone}
@@ -460,6 +586,42 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم تُرسل المصفوفة" className="mb-3">
                 {payloadError}
               </Callout>
+            )}
+
+            {selectedList && !locked && (
+              <div className="flex items-end gap-2 mb-3 p-2 bg-slate-50 border border-slate-200 rounded">
+                <Field label="المسمى الفوتري" className="w-[220px]">
+                  <Select
+                    aria-label="المسمى الفوتري للصف الجديد"
+                    value={adderTitleId}
+                    onChange={(e) => { setAdderTitleId(e.target.value); setAdderGradeId('') }}
+                  >
+                    <option value="">— اختر مسمى —</option>
+                    {billingTitles.map((t) => <option key={t.id} value={t.id}>{t.name_ar}</option>)}
+                  </Select>
+                </Field>
+                <Field label="الدرجة" className="w-[140px]">
+                  <Select
+                    aria-label="درجة الصف الجديد"
+                    value={adderGradeId}
+                    disabled={!adderTitleId}
+                    onChange={(e) => setAdderGradeId(e.target.value)}
+                  >
+                    <option value="">{!adderTitleId ? '—' : grades.isPending ? 'جارٍ التحميل…' : adderGrades.length === 0 ? 'لا درجات لهذا المسمى' : '— اختر درجة —'}</option>
+                    {adderGrades.map((g) => <option key={g.id} value={g.id}>{g.code}{g.name_ar ? ` — ${g.name_ar}` : ''}</option>)}
+                  </Select>
+                </Field>
+                <Button
+                  variant="secondary" icon={<Plus className="w-3.5 h-3.5" />}
+                  disabled={!adderTitleId || !adderGradeId || adderDuplicate}
+                  onClick={addRow}
+                >
+                  إضافة صف
+                </Button>
+                <span className="text-[10px] text-slate-500 pb-1.5">
+                  {adderDuplicate ? 'هذا المسمى بهذه الدرجة موجود في المصفوفة' : 'الصف يُحفظ عندما تُراجع أسعاره وتؤكدها'}
+                </span>
+              </div>
             )}
 
             {itemsQuery.isError ? (
@@ -521,6 +683,79 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </p>
           </>
         )}
+      </Modal>
+
+      {/* ── a new, empty list on the contract ─────────────────────────────── */}
+      <Modal
+        open={createOpen} onClose={() => setCreateOpen(false)}
+        title="قائمة أسعار جديدة" icon={<Plus className="w-4 h-4" />}
+        refId={contract?.code}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCreateOpen(false)}>إلغاء</Button>
+            <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={submitCreate} disabled={createPriceList.isPending}>إنشاء القائمة</Button>
+          </>
+        }
+      >
+        {createPriceList.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر إنشاء القائمة">
+            {createPriceList.error.messageAr || createPriceList.error.messageEn}
+          </Callout>
+        )}
+        {lists.length > 0 && (
+          <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="هذا العقد له قوائم بالفعل">
+            القائمة الجديدة تفتح فارغة. لتغيير أسعار قائمة قائمة، استخدم «نسخ إلى قائمة جديدة بتاريخ سريان» فتنتقل كل البنود معها.
+          </Callout>
+        )}
+        <Field label="رمز القائمة" required error={createError} hint="حروف لاتينية وأرقام ونقطة وشرطة — مثل PL-CL-02">
+          <Input dir="ltr" value={createForm.code} onChange={(e) => setCreateForm({ ...createForm, code: e.target.value })} placeholder="PL-…" />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="ساري اعتباراً من" required>
+            <Input type="date" numeric value={createForm.validFrom} onChange={(e) => setCreateForm({ ...createForm, validFrom: e.target.value })} />
+          </Field>
+          <Field label="ينتهي في" hint="اتركه فارغاً لقائمة مفتوحة">
+            <Input type="date" numeric value={createForm.validTo} onChange={(e) => setCreateForm({ ...createForm, validTo: e.target.value })} />
+          </Field>
+        </div>
+        <div className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded p-2">
+          تُفتح القائمة مسودةً بلا بنود على العقد <Code>{contract?.code ?? '—'}</Code>. أضف صفوف (المسمى × الدرجة) في المصفوفة، أدخل الأسعار، راجعها وأكّدها، ثم اعتمد القائمة. كل خلية تُترك فارغة فجوة فوترة تُبلَّغ في المرحلة السابعة.
+        </div>
+      </Modal>
+
+      {/* ── activation ────────────────────────────────────────────────────── */}
+      <Modal
+        open={activateOpen} onClose={() => setActivateOpen(false)}
+        title="اعتماد قائمة الأسعار" icon={<BadgeCheck className="w-4 h-4" />}
+        refId={selectedList?.code}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setActivateOpen(false)}>إلغاء</Button>
+            <Button variant="success" icon={<BadgeCheck className="w-3.5 h-3.5" />} onClick={submitActivate} disabled={dirty || updatePriceList.isPending}>تأكيد الاعتماد</Button>
+          </>
+        }
+      >
+        {updatePriceList.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="رفض الخادم اعتماد القائمة">
+            {updatePriceList.error.messageAr || updatePriceList.error.messageEn}
+          </Callout>
+        )}
+        {dirty && (
+          <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="هناك تعديلات غير محفوظة في المصفوفة">
+            راجع التغييرات وأكّدها أولاً — الاعتماد يقفل القائمة على ما حُفظ في الخادم، لا على ما يظهر في الخلايا.
+          </Callout>
+        )}
+        {items.length === 0 && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="القائمة بلا بنود محفوظة">
+            اعتماد قائمة فارغة يعني أن كل ساعة تُفوتر عليها فجوة فوترة في المرحلة السابعة.
+          </Callout>
+        )}
+        <Callout tone="slate" icon={<Lock className="w-3.5 h-3.5" />} title="بعد الاعتماد لا تعديل" right={<RefTag>INV-15</RefTag>}>
+          تصبح القائمة <Code>{selectedList?.code ?? '—'}</Code> السارية اعتباراً من <Code>{selectedList ? fmtDate(selectedList.valid_from) : '—'}</Code> مقفلة: <Num value={items.length} kind="int" bold /> خلية سعرية لا تُعدَّل بعدها إلا بنسخ القائمة إلى مسودة جديدة بتاريخ سريان.
+        </Callout>
+        <div className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded p-2">
+          الاعتماد لا يُسند القائمة إلى العقد تلقائياً؛ إسنادها للعقد أو للقسم يبقى من شاشة العملاء والعقود.
+        </div>
       </Modal>
 
       {/* ── clone ─────────────────────────────────────────────────────────── */}

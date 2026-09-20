@@ -534,7 +534,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Modal
         open={gradeOpen}
         onClose={() => setGradeOpen(false)}
-        title={selected ? <>إضافة درجة تحت <Code>{selected.code}</Code></> : 'إضافة درجة'}
+        title={selected ? <>إضافة درجة تحت {selected.name_ar}</> : 'إضافة درجة'}
         icon={<Layers3 className="w-4 h-4" />}
         refId="FR-EMP-6"
         footer={
@@ -563,7 +563,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Modal
         open={rateOpen}
         onClose={() => setRateOpen(false)}
-        title={selected ? <>إضافة سعر افتراضي — <Code>{selected.code}</Code></> : 'إضافة سعر افتراضي'}
+        title={selected ? <>إضافة سعر افتراضي — {selected.name_ar}</> : 'إضافة سعر افتراضي'}
         icon={<CalendarClock className="w-4 h-4" />}
         refId="FR-EMP-6"
         footer={

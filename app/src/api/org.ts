@@ -14,6 +14,7 @@ import type {
   CreateClientInput,
   CreateCommercialContractInput,
   CreateDepartmentInput,
+  CreatePriceListInput,
   CreateSiteInput,
   DepartmentRow,
   GradeRow,
@@ -26,6 +27,7 @@ import type {
   UpdateClientInput,
   UpdateCommercialContractInput,
   UpdateDepartmentInput,
+  UpdatePriceListInput,
   UpdateWorkPackageInput,
   WorkPackageRow,
   WorkPackageStatus,
@@ -616,6 +618,49 @@ export function useReplacePriceListItems(): UseMutationResult<
           void client.invalidateQueries({ queryKey: KEYS.priceListsAll() })
         }
         return diff
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /price-lists` — a NEW, EMPTY draft on a contract. This is the first list of a
+ * contract and nothing else: once a contract has a list, `useClonePriceList` is the way
+ * to the next version, because a clone carries every rate across and a bare list carries
+ * none — phase 7 reports every unpriced bucket as a billing gap.
+ */
+export function useCreatePriceList(): UseMutationResult<PriceListRow, ApiError, CreatePriceListInput> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: CreatePriceListInput) => api.post<PriceListRow>('/price-lists', body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.priceListsAll() })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `PUT /price-lists/{id}` — a full-body replacement of a DRAFT list's header, and the
+ * only way to set `status = 'active'`. A-4 uses it for exactly that: activation. The
+ * server answers 409 `DatedRowStarted` once the list is no longer a draft, so a second
+ * click lands on a lock and not on a second activation.
+ */
+export function useUpdatePriceList(): UseMutationResult<
+  PriceListRow,
+  ApiError,
+  { id: string; body: UpdatePriceListInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: UpdatePriceListInput }) =>
+        api.put<PriceListRow>(`/price-lists/${id}`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.priceListsAll() })
       },
     },
     client,

@@ -486,6 +486,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <DeptDetail
             key={drawerDept.id}
             dept={drawerDept}
+            siteName={selectedSite?.name_ar}
             saving={updateDepartment.isPending}
             error={updateDepartment.isError ? (updateDepartment.error.messageAr || updateDepartment.error.messageEn) : undefined}
             onClose={openClose}
@@ -644,9 +645,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
  * and paid against, so the refusal has to be visible before the click.
  */
 function DeptDetail({
-  dept, saving, error, onClose, onSave,
+  dept, siteName, saving, error, onClose, onSave,
 }: {
   dept: DepartmentRow
+  siteName?: string
   saving: boolean
   error?: string
   onClose: () => void
@@ -675,7 +677,7 @@ function DeptDetail({
           value={dept.closed_on ? <Code>{fmtDate(dept.closed_on)}</Code> : <Badge tone="emerald" dot>مفتوح</Badge>}
         />
         <ReadOnly label="القوى العاملة (عقود سارية)" value={<Num value={dept.headcount} kind="int" bold />} />
-        <ReadOnly label="الموقع" value={<Code className="text-[10px]">{dept.site_id}</Code>} />
+        <ReadOnly label="الموقع" value={siteName ?? <Code className="text-[10px]">{dept.site_id}</Code>} />
       </div>
 
       {locked ? (

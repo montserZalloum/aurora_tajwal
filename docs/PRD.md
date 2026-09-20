@@ -2635,6 +2635,7 @@ POST   /api/persons/{id}/identifiers              POST /api/persons/merge
 GET    /api/clients /sites /departments /work-packages          (CRUD, dated)
 GET    /api/users?realm=                          POST /api/users/invite            # v1.1
 POST   /api/users/{id}/deactivate                 POST /api/users/{id}/reverify     # v1.1
+POST   /api/users/{id}/reactivate                 # the way back; same permission as deactivate
 POST   /api/delegations                           GET  /api/delegations?scope=      # v1.1
 
 # Rostering

@@ -421,7 +421,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {/* ── generate: the response IS the preview ───────────────────────── */}
       <Modal
         open={generateOpen} onClose={() => setGenerateOpen(false)}
-        title={`توليد من ${selected?.code ?? ''}`} icon={<Wand2 className="w-4 h-4" />} refId="FR-ROS-3c" width="max-w-3xl"
+        title={`توليد من ${selected?.name_ar ?? ''}`} icon={<Wand2 className="w-4 h-4" />} refId="FR-ROS-3c" width="max-w-3xl"
         footer={
           generateDone ? (
             <Button variant="primary" onClick={() => setGenerateOpen(false)}>إغلاق</Button>

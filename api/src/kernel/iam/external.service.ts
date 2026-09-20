@@ -1114,6 +1114,7 @@ type GrantDbRow = {
   name_ar: string
   valid_from: string
   valid_to: string | null
+  withdrawn_at: Date | null
 }
 
 type ScopeDbRow = {
@@ -1122,6 +1123,7 @@ type ScopeDbRow = {
   scope_ref: string
   valid_from: string
   valid_to: string | null
+  withdrawn_at: Date | null
 }
 
 export async function loadUserRows(
@@ -1158,7 +1160,8 @@ export async function loadUserRows(
   const [{ rows: grants }, { rows: scopes }] = await Promise.all([
     pool.query<GrantDbRow>(
       `SELECT ur.user_account_id, ur.role_id, r.code, r.name_ar,
-              ur.valid_from::text AS valid_from, ur.valid_to::text AS valid_to
+              ur.valid_from::text AS valid_from, ur.valid_to::text AS valid_to,
+              ur.withdrawn_at
          FROM user_role ur JOIN role r ON r.id = ur.role_id
         WHERE ur.user_account_id = ANY($1)
         ORDER BY r.code, ur.valid_from`,
@@ -1166,7 +1169,7 @@ export async function loadUserRows(
     ),
     pool.query<ScopeDbRow>(
       `SELECT user_account_id, scope_kind, scope_ref,
-              valid_from::text AS valid_from, valid_to::text AS valid_to
+              valid_from::text AS valid_from, valid_to::text AS valid_to, withdrawn_at
          FROM data_scope
         WHERE user_account_id = ANY($1)
         ORDER BY scope_kind, scope_ref, valid_from`,
@@ -1197,6 +1200,10 @@ export async function loadUserRows(
         name_ar: grant.name_ar,
         valid_from: grant.valid_from,
         valid_to: grant.valid_to,
+        // 0110: the dates alone cannot show a grant withdrawn on (or before) its start
+        // day — A-13 reads this to draw the row closed and to leave it out of its next
+        // complete-set PUT (a grant named again is granted again).
+        withdrawn_at: iso(grant.withdrawn_at),
       })),
     scopes: scopes
       .filter((scope) => scope.user_account_id === row.id)
@@ -1205,6 +1212,7 @@ export async function loadUserRows(
         scope_ref: scope.scope_ref,
         valid_from: scope.valid_from,
         valid_to: scope.valid_to,
+        withdrawn_at: iso(scope.withdrawn_at),
       })),
   }))
 }

@@ -845,7 +845,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {/* ── in-place edit, while valid_from is still in the future ────────── */}
       <Modal
         open={editOpen} onClose={() => setEditOpen(false)}
-        title={`تعديل العقد — ${current?.code ?? ''}`} icon={<Pencil className="w-4 h-4" />}
+        title={`تعديل العقد — ${selected?.name_ar ?? ''}`} icon={<Pencil className="w-4 h-4" />}
         refId={current?.id} width="max-w-3xl"
         footer={
           <>
@@ -871,7 +871,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {/* ── successor (gate.md §3.8) ──────────────────────────────────────── */}
       <Modal
         open={successorOpen} onClose={() => setSuccessorOpen(false)}
-        title={`إصدار جديد للعقد — ${current?.code ?? ''}`} icon={<GitBranch className="w-4 h-4" />}
+        title={`إصدار جديد للعقد — ${selected?.name_ar ?? ''}`} icon={<GitBranch className="w-4 h-4" />}
         refId={current?.id} width="max-w-3xl"
         footer={
           <>
