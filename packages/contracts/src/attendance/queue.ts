@@ -303,6 +303,8 @@ export type ReviewQueueItemRow = {
   severity: QueueSeverity
 
   subject_ref: SubjectRef
+  /** Human summary of the subject, composed from the projected person, date and department. */
+  subject?: string
   /** `md5(subject_ref::text)`, generated and stored. On the wire because the duplicate-item
    *  error and the gate test both name it: «one open item per subject» is unarguable when
    *  the digest is printable. */

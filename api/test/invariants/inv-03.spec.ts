@@ -583,10 +583,7 @@ describe('INV-3 · PUT /api/assignments answers 409 AssignmentOverlap, and moves
     expect(envelope.message_ar).not.toBe(envelope.message_en)
     expect(envelope.trace_id, 'every envelope carries one').toBeTruthy()
     const spoken = `${envelope.message_ar} ${envelope.message_en}`
-    expect(
-      spoken.includes(GAS1_CODE) || spoken.includes(standing.id),
-      'the message names the other segment, by code or by id (packages/contracts errors.ts)',
-    ).toBe(true)
+    expect(spoken).toContain('الغاز — الطاقم الأول')
 
     // NOTHING MOVED. A 409 that half-applied the change — closing the standing segment and
     // then failing to open the new one — would leave the man with no roster at all from

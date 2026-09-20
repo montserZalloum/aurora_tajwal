@@ -51,12 +51,16 @@ type DeclarationDbRow = {
   import_batch_ref: string | null
   imported_at: string
   imported_by: string | null
+  mapped_pattern_name_ar: string | null
+  imported_by_display_name: string | null
 }
 
 const DECLARATION_COLUMNS = `
   id, legal_entity_id, commercial_contract_id, department_id, period, declared_shift_code,
   duty_string, declared_headcount, mapped_pattern_id, import_batch_ref,
-  imported_at::text AS imported_at, imported_by
+  imported_at::text AS imported_at, imported_by,
+  (SELECT rp.name_ar FROM roster_pattern rp WHERE rp.id = mapped_pattern_id) AS mapped_pattern_name_ar,
+  (SELECT ua.display_name FROM user_account ua WHERE ua.id = imported_by) AS imported_by_display_name
 `
 
 async function readDeclarationDbRow(
@@ -88,18 +92,26 @@ async function findExistingDeclaration(
 async function patternCodeMap(
   queryable: Queryable,
   ids: readonly (string | null)[],
-): Promise<Map<string, string>> {
+): Promise<Map<string, { code: string; name_ar: string }>> {
   const distinct = [...new Set(ids.filter((id): id is string => id !== null))]
   if (distinct.length === 0) return new Map()
-  const { rows } = await queryable.query<{ id: string; code: string }>(
-    'SELECT id, code FROM roster_pattern WHERE id = ANY($1)',
+  const { rows } = await queryable.query<{ id: string; code: string; name_ar: string }>(
+    'SELECT id, code, name_ar FROM roster_pattern WHERE id = ANY($1)',
     [distinct],
   )
-  return new Map(rows.map((row) => [row.id, row.code]))
+  return new Map(rows.map((row) => [row.id, { code: row.code, name_ar: row.name_ar }]))
 }
 
-function toDeclarationRow(row: DeclarationDbRow, patternCode: string | null): DeclarationRow {
-  return { ...row, mapped_pattern_code: patternCode }
+function toDeclarationRow(
+  row: DeclarationDbRow,
+  pattern: { code: string; name_ar: string } | null,
+): DeclarationRow {
+  return {
+    ...row,
+    mapped_pattern_code: pattern?.code ?? null,
+    mapped_pattern_name_ar: pattern?.name_ar ?? null,
+    import_batch_label: row.import_batch_ref ? `دفعة استيراد ${row.import_batch_ref}` : null,
+  }
 }
 
 class DeclarationRepository extends Repository<DeclarationDbRow> {
@@ -176,7 +188,8 @@ export class PgDeclarationService implements DeclarationService {
           duty_string: row.duty_string,
           declared_headcount: row.declared_headcount,
           mapped_pattern_id: mappedPatternId,
-          mapped_pattern_code: mappedPatternId ? (codes.get(mappedPatternId) ?? null) : null,
+          mapped_pattern_code: mappedPatternId ? (codes.get(mappedPatternId)?.code ?? null) : null,
+          mapped_pattern_name_ar: mappedPatternId ? (codes.get(mappedPatternId)?.name_ar ?? null) : null,
           change: changes[index] ?? 'added',
         }
       })
@@ -296,11 +309,14 @@ export class PgDeclarationService implements DeclarationService {
     const base = {
       text: `SELECT cd.id, cd.legal_entity_id, cd.commercial_contract_id, cd.department_id,
                     cd.period, cd.declared_shift_code, cd.duty_string, cd.declared_headcount,
-                    cd.mapped_pattern_id, rp.code AS mapped_pattern_code, cd.import_batch_ref,
+                    cd.mapped_pattern_id, rp.code AS mapped_pattern_code,
+                    rp.name_ar AS mapped_pattern_name_ar, cd.import_batch_ref,
                     cd.imported_at::text AS imported_at, cd.imported_by,
+                    imported_user.display_name AS imported_by_display_name,
                     count(*) OVER ()::text AS total_row_count
                FROM client_roster_declaration cd
                LEFT JOIN roster_pattern rp ON rp.id = cd.mapped_pattern_id
+               LEFT JOIN user_account imported_user ON imported_user.id = cd.imported_by
               ${conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''}`,
       values,
     }
@@ -332,9 +348,12 @@ export class PgDeclarationService implements DeclarationService {
         declared_headcount: row.declared_headcount,
         mapped_pattern_id: row.mapped_pattern_id,
         mapped_pattern_code: row.mapped_pattern_code,
+        mapped_pattern_name_ar: row.mapped_pattern_name_ar,
         import_batch_ref: row.import_batch_ref,
+        import_batch_label: row.import_batch_ref ? `دفعة استيراد ${row.import_batch_ref}` : null,
         imported_at: row.imported_at,
         imported_by: row.imported_by,
+        imported_by_display_name: row.imported_by_display_name,
       })),
       total_row_count: rows.length > 0 ? Number(rows[0]?.total_row_count ?? '0') : 0,
       totals: {},

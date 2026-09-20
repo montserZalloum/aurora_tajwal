@@ -516,6 +516,7 @@ function buildRow(
   let requiredSeconds = 0
   let anyCovered = false
   let patternCode: string | null = null
+  let patternNameAr: string | null = null
 
   for (let day = 1; day <= daysInMonth; day += 1) {
     const date = dateOf(period, day)
@@ -555,7 +556,10 @@ function buildRow(
       anyCovered = true
       requiredSeconds += roster.required_seconds
     }
-    if (roster?.pattern_code && patternCode === null) patternCode = roster.pattern_code
+    if (roster?.pattern_code && patternCode === null) {
+      patternCode = roster.pattern_code
+      patternNameAr = roster.pattern_name_ar
+    }
   }
 
   const row: GridContractRow = {
@@ -566,6 +570,7 @@ function buildRow(
     job_title_ar: contract.job_title_ar,
     attendance_type: contract.attendance_type,
     pattern_code: patternCode,
+    pattern_name_ar: patternNameAr,
     cells,
     totals: {
       actual: hoursOf(actualSeconds),

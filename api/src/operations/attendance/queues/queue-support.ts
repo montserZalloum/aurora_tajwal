@@ -111,6 +111,7 @@ export type QueueItemDbRow = {
   person_name_ar: string | null
   job_no: string | null
   import_batch_id: string | null
+  period: string | null
   detected_at: Date
   aged_since: Date
   due_at: Date | null
@@ -134,6 +135,26 @@ export type QueueItemDbRow = {
   updated_at: Date
 }
 
+type QueueSubjectFields = Pick<
+  QueueItemDbRow,
+  'subject_ref' | 'period' | 'person_name_ar' | 'job_no' | 'department_name_ar'
+>
+
+/** The queue card's stable human summary; identifiers remain in `subject_ref` and details. */
+export function queueItemSubject(row: QueueSubjectFields): string {
+  const date =
+    typeof row.subject_ref['entry_date'] === 'string'
+      ? row.subject_ref['entry_date']
+      : typeof row.subject_ref['date'] === 'string'
+        ? row.subject_ref['date']
+        : typeof row.subject_ref['period'] === 'string'
+          ? row.subject_ref['period']
+          : row.period
+  return [row.person_name_ar, row.job_no, date, row.department_name_ar]
+    .filter((part): part is string => Boolean(part))
+    .join(' · ') || 'عنصر المراجعة'
+}
+
 /** One `SELECT`, reused by every read: the row plus the joins its `*_name_ar` fields need.
  *  `person.master_job_number` is `ReviewQueueItemRow.job_no` (0103): the schema's own name
  *  for the column, restated in the API as T-7's own name for it (queue.ts:303). */
@@ -145,6 +166,7 @@ export const QUEUE_ITEM_DETAIL_SELECT = `
     q.department_id, department.name_ar AS department_name_ar,
     q.person_id, person.name_ar AS person_name_ar, person.master_job_number AS job_no,
     q.import_batch_id,
+    q.period,
     q.detected_at, q.aged_since, q.due_at,
     q.escalates_to_role_id, esc_role.name_ar AS escalates_to_role_name_ar,
     q.escalated_at, q.blocks_close, q.queue_sla_rule_id,
@@ -223,6 +245,7 @@ export function mapQueueItemRow(row: QueueItemDbRow, now: Date): ReviewQueueItem
     severity: row.severity,
 
     subject_ref: row.subject_ref as SubjectRef,
+    subject: queueItemSubject(row),
     subject_key: row.subject_key,
     evidence: row.evidence,
     candidates: (row.candidates as readonly QueueCandidate[] | null) ?? null,

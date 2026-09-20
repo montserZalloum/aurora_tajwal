@@ -14,6 +14,8 @@ import type { RowIdSource } from './row-ids.js'
 const FLIP_EVENT_COLUMNS = `
   id, legal_entity_id, actor_id, authorised_role, decided_at::text AS decided_at,
   effective_from::text AS effective_from, scope_kind, scope_ref, new_pattern_id,
+  preview_report->>'scope_name_ar' AS scope_name_ar,
+  preview_report->>'new_pattern_name_ar' AS new_pattern_name_ar,
   transition_day_rule_applied, reason, to_char(cutover_moment, 'HH24:MI') AS cutover_moment,
   preview_report, affected_contract_ids, compensation_allowance_rule_id,
   created_at::text AS created_at

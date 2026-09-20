@@ -30,6 +30,7 @@ import type { QueueService } from '../index.js'
 import {
   QUEUE_ITEM_DETAIL_SELECT,
   mapQueueItemRow,
+  queueItemSubject,
   readQueueItemDetailRow,
   requireQueueItemRow,
   scopedQueueQuery,
@@ -360,8 +361,8 @@ function assertQueueItemStatusAdmits(
   throw new DomainError({
     code: DOMAIN_ERROR_CODES.DatedRowStarted,
     status: 409,
-    messageAr: `العنصر ${before.id} محلول بالفعل — لا يمكن تنفيذ الإجراء عليه`,
-    messageEn: `review_queue_item ${before.id} is already resolved — '${action}' is not admissible once an item is resolved`,
+    messageAr: `العنصر ${queueItemSubject(before)} محلول بالفعل — لا يمكن تنفيذ الإجراء عليه`,
+    messageEn: `the review item ${queueItemSubject(before)} is already resolved — '${action}' is not admissible once an item is resolved`,
     details: { queue_item_id: before.id, status: before.status, action },
   })
 }

@@ -225,7 +225,12 @@ type ImportBatchDbRow = {
 }
 
 function mapBatchRow(row: ImportBatchDbRow): ImportBatchRow {
-  return { ...row }
+  const sourceFileName = row.source_file_name?.trim()
+  const importedDate = toBusinessDate(new Date(row.imported_at))
+  const label =
+    sourceFileName ||
+    (row.device_id ? `استيراد الجهاز في ${importedDate}` : `دفعة استيراد في ${importedDate}`)
+  return { ...row, label }
 }
 
 const BATCH_COLUMNS = `id, legal_entity_id, source_kind, source_file_key, source_file_name,

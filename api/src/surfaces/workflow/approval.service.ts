@@ -179,7 +179,15 @@ type RecordContextRow = {
   entry_date: string
   created_by: string | null
   person_id: string
+  person_name_ar: string
   client_id: string
+  department_name_ar: string | null
+}
+
+function recordSubject(record: Pick<RecordContextRow, 'person_name_ar' | 'entry_date' | 'department_name_ar'>): string {
+  return [record.person_name_ar, record.entry_date, record.department_name_ar]
+    .filter((part): part is string => Boolean(part))
+    .join(' · ') || 'سجل الحضور'
 }
 
 /** `attendance_record` + its site's `client_id`, tenancy-scoped, `FOR UPDATE`
@@ -193,9 +201,11 @@ async function loadRecordForUpdate(
     `SELECT ar.id, ar.status, ar.current_station_id, ar.current_station_since,
             ar.payable_seconds, ar.device_seconds, ar.department_id, ar.site_id,
             ar.legal_entity_id, ar.entry_date::text AS entry_date, ar.created_by, ar.person_id,
-            s.client_id
+            person.name_ar AS person_name_ar, s.client_id, department.name_ar AS department_name_ar
        FROM attendance_record ar
        JOIN site s ON s.id = ar.site_id
+       JOIN person ON person.id = ar.person_id
+       LEFT JOIN department ON department.id = ar.department_id
       WHERE ar.id = $1 AND ar.legal_entity_id = $2
       FOR UPDATE OF ar`,
     [recordId, legalEntityId],
@@ -716,7 +726,7 @@ async function notifyClientApprovalPending(tx: Tx, record: RecordContextRow, cli
       entityType: 'attendance_record',
       entityId: record.id,
       titleAr: 'إعادة فتح بند موافقة العميل',
-      bodyAr: `تم رفض السجل ${record.id} من داخل السلسلة الداخلية — أُعيد فتح بند موافقة العميل`,
+      bodyAr: `تم رفض السجل ${recordSubject(record)} من داخل السلسلة الداخلية — أُعيد فتح بند موافقة العميل`,
     })
   }
 }
@@ -746,7 +756,7 @@ async function notifyRejection(tx: Tx, record: RecordContextRow, chain: Approval
       entityType: 'attendance_record',
       entityId: record.id,
       titleAr: 'رفض العميل',
-      bodyAr: `رفض العميل بند الموافقة للسجل ${record.id}`,
+      bodyAr: `رفض العميل بند الموافقة للسجل ${recordSubject(record)}`,
     })
   }
 }
@@ -1258,6 +1268,8 @@ type ClientPendingDbRow = {
   person_id: string
   entry_date: string
   department_id: string | null
+  person_name_ar: string
+  department_name_ar: string | null
   age_hours: number
 }
 
@@ -1279,11 +1291,15 @@ export async function clientPendingRead(query: ClientPendingQuery, ctx: ScopeCon
         SELECT ca.id, ca.legal_entity_id, ca.attendance_record_id, ca.station_id, ca.commercial_contract_id,
                ca.state, ca.required_approvals, ca.opened_at, ca.first_action_at, ca.completed_at,
                ca.reopened_count, ca.last_reason_code_id, ca.escalated_at,
-               ar.person_id, ar.entry_date::text AS entry_date, ar.department_id,
+               ar.person_id, person.name_ar AS person_name_ar,
+               ar.entry_date::text AS entry_date, ar.department_id,
+               department.name_ar AS department_name_ar,
                GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (now() - ca.opened_at)) / 3600))::int AS age_hours
           FROM client_approval ca
           JOIN attendance_record ar ON ar.id = ca.attendance_record_id
           JOIN site s ON s.id = ar.site_id
+          JOIN person ON person.id = ar.person_id
+          LEFT JOIN department ON department.id = ar.department_id
          WHERE s.client_id = $1
            AND ar.entry_date >= $2::date
            AND ar.entry_date < ($2::date + INTERVAL '1 month')
@@ -1312,8 +1328,10 @@ export async function clientPendingRead(query: ClientPendingQuery, ctx: ScopeCon
     last_reason_code_id: row.last_reason_code_id,
     escalated_at: row.escalated_at ? row.escalated_at.toISOString() : null,
     person_id: row.person_id,
+    person_name_ar: row.person_name_ar,
     entry_date: row.entry_date,
     department_id: row.department_id ?? '',
+    department_name_ar: row.department_name_ar,
     age_hours: row.age_hours,
   }))
 

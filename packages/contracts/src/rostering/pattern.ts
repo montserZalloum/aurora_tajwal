@@ -142,8 +142,10 @@ export type PatternRow = {
 export type DuplicateCandidate = {
   roster_pattern_id: string
   code: string
+  pattern_name_ar?: string
   duplicate_of_pattern_id: string
   duplicate_of_code: string
+  duplicate_of_pattern_name_ar?: string
   period_start: string
   day_count: number
   /** Assignments that would be affected IF anybody merged. Shown so nobody does it blind. */
