@@ -23,9 +23,10 @@ import {
   type SecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
- * P3-T27 — `GET /api/sync/status?device_client_id=&since=&limit=` (T-11's server half; spec
+ * P3-T27 — `GET /api/sync/status?device_client_id=&since=&page=&limit=` (T-11's server half; spec
  * §4:471; `sync.ts:648-715` — `syncStatusQuerySchema`, `SyncStatusResponse`,
  * `SyncOutboxReceiptRow` at `:120-150` — are the contract, «take the shape from the Zod
  * schema, never from §4's prose», PD-159). The orchestrator's falsifier, written FIRST
@@ -608,11 +609,11 @@ describe('GET /api/sync/status — P3-T27 (PD-179, PD-302; sync.ts:648-715; PD-3
   })
 
   describe('`since` and `limit` narrow the page and NOTHING else (INV-9; PD-300 coercion)', () => {
-    it('`?since=<between K4 and K5>` keeps K6, K5 only; `?limit=2` (a URL STRING) keeps the two newest; totals and total_row_count are unchanged on both', async () => {
+    it('`?since=<between K4 and K5>` keeps K6, K5 only; `?page=1&limit=2` keeps the two newest; totals and total_row_count are unchanged on both', async () => {
       const world = await seedWorld()
       const { agent } = await app.asStaff()
 
-      const since = await agent.get(`/api/sync/status?device_client_id=${world.x}&since=${encodeURIComponent(SINCE_BETWEEN)}`)
+      const since = await agent.get(`/api/sync/status?device_client_id=${world.x}&since=${encodeURIComponent(SINCE_BETWEEN)}&page=1&limit=2`)
       assertSanity(since, [200])
       const sinceBody = since.body as SyncStatusResponse
       expect(keysOf(sinceBody)).toEqual([KEY.K6, KEY.K5])
@@ -620,7 +621,7 @@ describe('GET /api/sync/status — P3-T27 (PD-179, PD-302; sync.ts:648-715; PD-3
       expect(sinceBody.totals).toEqual(X_TOTALS)
       expect(sinceBody.last_synced_at && Date.parse(sinceBody.last_synced_at)).toBe(Date.parse(RECEIVED.K6))
 
-      const limited = await agent.get(`/api/sync/status?device_client_id=${world.x}&limit=2`)
+      const limited = await agent.get(`/api/sync/status?device_client_id=${world.x}&page=1&limit=2`)
       assertSanity(limited, [200])
       const limitedBody = limited.body as SyncStatusResponse
       expect(keysOf(limitedBody)).toEqual([KEY.K6, KEY.K5])
@@ -628,12 +629,19 @@ describe('GET /api/sync/status — P3-T27 (PD-179, PD-302; sync.ts:648-715; PD-3
       expect(limitedBody.totals).toEqual(X_TOTALS)
 
       // `since` exactly AT the shared instant is inclusive (>=): K6, K5, K4, K3.
-      const at = await agent.get(`/api/sync/status?device_client_id=${world.x}&since=${encodeURIComponent(RECEIVED.K3)}`)
+      const at = await agent.get(`/api/sync/status?device_client_id=${world.x}&since=${encodeURIComponent(RECEIVED.K3)}&page=1&limit=50`)
       assertSanity(at, [200])
       expect(keysOf(at.body as SyncStatusResponse)).toEqual([KEY.K6, KEY.K5, KEY.K4, KEY.K3])
+
+      await expectPagedList(agent, '/api/sync/status', {
+        query: { device_client_id: world.x },
+        limit: 2,
+        orderKey: 'idempotency_key',
+        totalsKeys: ['applied', 'duplicate', 'conflict_queued', 'rejected', 'open_conflicts'],
+      })
     })
 
-    it('`limit=0`, `limit=501`, `limit=abc`, a missing device_client_id, `since=yesterday` and `?page=1` are 422 ValidationFailed', async () => {
+    it('`limit=0`, `limit=501`, `limit=abc`, a missing device_client_id, `since=yesterday` and an invalid page are 422 ValidationFailed', async () => {
       const world = await seedWorld()
       const { agent } = await app.asStaff()
       for (const query of [
@@ -642,7 +650,7 @@ describe('GET /api/sync/status — P3-T27 (PD-179, PD-302; sync.ts:648-715; PD-3
         `device_client_id=${world.x}&limit=abc`,
         'limit=10',
         `device_client_id=${world.x}&since=yesterday`,
-        `device_client_id=${world.x}&page=1`,
+        `device_client_id=${world.x}&page=abc`,
       ]) {
         const response = await agent.get(`/api/sync/status?${query}`)
         assertSanity(response, [422])

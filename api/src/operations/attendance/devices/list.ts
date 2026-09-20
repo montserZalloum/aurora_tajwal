@@ -8,6 +8,7 @@ import {
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
+import { pageOf } from '../../../platform/http/pagination.js'
 import { scopedByLegalEntity } from './devices-support.js'
 
 /**
@@ -121,7 +122,9 @@ export async function list(ctx: ScopeContext, query: ListDevicesQuery): Promise<
     }
   }
 
-  const rows = registry.filter((device) => query.include_retired || device.retired_at === null).map(mapDeviceRow)
+  const page = pageOf(query)
+  const filteredRegistry = registry.filter((device) => query.include_retired || device.retired_at === null)
+  const rows = filteredRegistry.slice(page.offset, page.offset + page.limit).map(mapDeviceRow)
 
-  return { rows, total_row_count: rows.length, totals }
+  return { rows, total_row_count: filteredRegistry.length, totals }
 }

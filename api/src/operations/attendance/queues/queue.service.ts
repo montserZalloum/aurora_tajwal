@@ -19,12 +19,14 @@ import {
   type ReviewQueueItemDetail,
   type ReviewQueueKindRailEntry,
   type ReviewQueueListResponse,
+  type ReviewQueueListTotals,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { resolveQueueSlaForEntity } from '../cleaning/parameters.js'
 import type { QueueService } from '../index.js'
 import {
@@ -62,9 +64,6 @@ import {
  */
 export class PgQueueService implements QueueService {
   async list(ctx: ScopeContext, query: QueueQuery): Promise<ReviewQueueListResponse> {
-    const pageSize = 50
-    const offset = (Math.max(query.page, 1) - 1) * pageSize
-
     const conditions: string[] = []
     const values: unknown[] = []
     if (query.kind !== undefined) {
@@ -73,6 +72,10 @@ export class PgQueueService implements QueueService {
     }
     if (query.overdue) {
       conditions.push(`q.status <> 'resolved' AND q.due_at IS NOT NULL AND q.due_at < now()`)
+    }
+    if (query.blocks_close !== undefined) {
+      values.push(query.blocks_close)
+      conditions.push(`q.blocks_close = $${values.length}`)
     }
     if (query.assigned !== undefined) {
       values.push(query.assigned)
@@ -92,82 +95,42 @@ export class PgQueueService implements QueueService {
     }
     const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
 
-    // THE ORDER BY TRAP (tasks.md P3-T26, F4): `scoped()` appends its
-    // `AND q.legal_entity_id IN (…)` at the LITERAL END of the text (`kernel/iam/index.ts:
-    // 111-144`), so ORDER BY/LIMIT/OFFSET cannot ride in the text handed to
-    // `scopedQueueQuery` — the first scoped request answered 42601 → 500. Scope the
-    // SELECT+WHERE only, then append the ordering and page with the two numbers bound
-    // AFTER the scoped values — `rostering/declaration.service.ts:307-317`'s own pattern.
     const scopedRowsQuery = scopedQueueQuery(
       { text: `${QUEUE_ITEM_DETAIL_SELECT} ${whereSql}`, values: [...values] },
       ctx,
     )
-    const limitIdx = scopedRowsQuery.values.length + 1
-    const offsetIdx = scopedRowsQuery.values.length + 2
-    const rowsQuery = {
-      // `, q.id` is the tiebreaker: 52 rows at one identical `detected_at` are a real
-      // fixture, and without it LIMIT/OFFSET is not a guaranteed partition of the set.
-      text: `${scopedRowsQuery.text} ORDER BY q.detected_at DESC, q.id LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
-      values: [...scopedRowsQuery.values, pageSize, offset],
-    }
-    const countQuery = scopedQueueQuery(
-      { text: `SELECT count(*)::text AS count FROM review_queue_item q ${whereSql}`, values: [...values] },
-      ctx,
-    )
-    // `scoped()` picks WHERE-vs-AND by regexing the text for «where» — and the two
-    // aggregate queries carry FILTER (WHERE …) clauses, so with an EMPTY filter set it
-    // would append `AND q.legal_entity_id IN (…)` where no WHERE exists, and the rail's
-    // GROUP BY would take the predicate after the grouping (both 42601, same trap family
-    // as the ORDER BY above). Both therefore scope a plain SELECT FIRST and aggregate
-    // over the scoped subquery — the same rows, the same numbers, the same FILTER text.
-    const scopedTotalsBase = scopedQueueQuery(
-      { text: `SELECT q.* FROM review_queue_item q ${whereSql}`, values: [...values] },
-      ctx,
-    )
-    const totalsQuery = {
-      text: `SELECT
-               count(*) FILTER (WHERE q.status <> 'resolved')::text AS open,
-               count(*) FILTER (
-                 WHERE q.status <> 'resolved' AND q.due_at IS NOT NULL AND q.due_at < now()
-               )::text AS overdue,
-               count(*) FILTER (WHERE q.status = 'deferred')::text AS deferred,
-               count(*) FILTER (WHERE q.status = 'escalated')::text AS escalated,
-               count(*) FILTER (WHERE q.blocks_close AND q.status <> 'resolved')::text AS blocks_close,
-               count(*) FILTER (
-                 WHERE q.status <> 'resolved' AND q.assigned_to IS NULL
-               )::text AS unassigned
-             FROM (${scopedTotalsBase.text}) q`,
-      values: scopedTotalsBase.values,
-    }
-
-    const pool = appPool()
-    const [{ rows }, { rows: countRows }, { rows: totalsRows }, kinds] = await Promise.all([
-      pool.query<QueueItemDbRow>(rowsQuery.text, rowsQuery.values),
-      pool.query<{ count: string }>(countQuery.text, countQuery.values),
-      pool.query<{
-        open: string
-        overdue: string
-        deferred: string
-        escalated: string
-        blocks_close: string
-        unassigned: string
-      }>(totalsQuery.text, totalsQuery.values),
+    const now = new Date()
+    const [result, kinds] = await Promise.all([
+      pagedList<ReviewQueueListResponse['rows'][number], ReviewQueueListTotals>(appPool(), {
+        select: 'q.*',
+        from: `(${scopedRowsQuery.text}) AS q`,
+        values: scopedRowsQuery.values,
+        orderBy: ['detected_at DESC', 'id'],
+        aggregates: {
+          open: "count(*) FILTER (WHERE status <> 'resolved')",
+          overdue: "count(*) FILTER (WHERE status <> 'resolved' AND due_at IS NOT NULL AND due_at < now())",
+          deferred: "count(*) FILTER (WHERE status = 'deferred')",
+          escalated: "count(*) FILTER (WHERE status = 'escalated')",
+          blocks_close: "count(*) FILTER (WHERE blocks_close AND status <> 'resolved')",
+          unassigned: "count(*) FILTER (WHERE status <> 'resolved' AND assigned_to IS NULL)",
+        },
+        mapRow: (raw) => mapQueueItemRow(raw as unknown as QueueItemDbRow, now),
+        mapTotals: (raw) => ({
+          open: Number(raw.open ?? 0),
+          overdue: Number(raw.overdue ?? 0),
+          deferred: Number(raw.deferred ?? 0),
+          escalated: Number(raw.escalated ?? 0),
+          blocks_close: Number(raw.blocks_close ?? 0),
+          unassigned: Number(raw.unassigned ?? 0),
+        }),
+        page: pageOf(query),
+      }),
       kindsRail(ctx),
     ])
-
-    const now = new Date()
-    const totals = totalsRows[0]
     return {
-      rows: rows.map((row) => mapQueueItemRow(row, now)),
-      total_row_count: Number(countRows[0]?.count ?? 0),
-      totals: {
-        open: Number(totals?.open ?? 0),
-        overdue: Number(totals?.overdue ?? 0),
-        deferred: Number(totals?.deferred ?? 0),
-        escalated: Number(totals?.escalated ?? 0),
-        blocks_close: Number(totals?.blocks_close ?? 0),
-        unassigned: Number(totals?.unassigned ?? 0),
-      },
+      rows: result.rows,
+      total_row_count: result.total_row_count,
+      totals: result.totals,
       kinds,
     }
   }

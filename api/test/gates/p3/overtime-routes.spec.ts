@@ -17,6 +17,7 @@ import {
   seedSecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * P3-T28 — the two A-17 routes deferred by PD-179 until this falsifier existed.
@@ -160,6 +161,19 @@ describe('P3-T28 · overtime revoke and unauthorised routes (PD-179, PD-343)', (
     expect(list.status, list.text).toBe(200)
     const listBody = list.body as OvertimeAuthorizationListResponse
     expect(listBody.rows.map((row) => row.id)).toContain(authorisation.id)
+    await expectPagedList(agent, '/api/overtime-authorizations', {
+      query: { department: org.openDepartmentId, status: 'revoked' },
+      limit: 1,
+      orderKey: 'id',
+      totalsKeys: [
+        'ceiling_hours',
+        'uncapped_count',
+        'consumed',
+        'authorised_count',
+        'revoked_count',
+        'expired_count',
+      ],
+    })
   })
 
   it('revoke refuses a foreign reason code before any row or audit write (PD-344)', async () => {
@@ -308,6 +322,12 @@ describe('P3-T28 · overtime revoke and unauthorised routes (PD-179, PD-343)', (
         contract_count: 0,
         blocking_count: 0,
       },
+    })
+    await expectPagedList(agent, '/api/overtime/unauthorised', {
+      query: { period: PERIOD, department: contract.departmentId },
+      limit: 2,
+      orderKey: 'id',
+      totalsKeys: ['unauthorised', 'contract_count', 'blocking_count'],
     })
   })
 

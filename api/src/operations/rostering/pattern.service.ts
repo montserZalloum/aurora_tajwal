@@ -2,6 +2,7 @@ import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
+  type PatternListTotals,
   type CreatePatternInput,
   type DuplicateCandidate,
   type ListPatternsQuery,
@@ -14,6 +15,7 @@ import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { inTransaction } from '../../platform/db/tx.js'
+import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import { findDuplicateCandidates } from './dedup.js'
 import type { ListResult, PatternService } from './index.js'
 import {
@@ -212,13 +214,24 @@ export class PgPatternService implements PatternService {
       ctx,
       PATTERN_SCOPE_COLUMNS,
     )
-    const { rows } = await appPool().query<PatternRow>(
-      `${base.text} ORDER BY rp.scope_site_id, rp.code, rp.period_start`,
-      base.values,
-    )
-    // INV-9: the aggregate states its own row count; there is no pagination on this list
-    // (`listPatternsQuerySchema` carries no limit/offset), so the count is simply the rows.
-    return { rows, total_row_count: rows.length, totals: {} }
+    return await pagedList<PatternRow, PatternListTotals>(appPool(), {
+      select: 'patterns.*',
+      from: `(${base.text}) AS patterns`,
+      values: base.values,
+      orderBy: ['scope_site_id ASC', 'code ASC', 'period_start ASC', 'id'],
+      aggregates: {
+        generated_count: 'COUNT(*) FILTER (WHERE generated_from_cycle_id IS NOT NULL)',
+        personal_count: 'COUNT(*) FILTER (WHERE person_id IS NOT NULL)',
+        period_seconds_total: 'COALESCE(SUM(period_seconds), 0)',
+      },
+      mapRow: (raw) => raw as unknown as PatternRow,
+      mapTotals: (raw) => ({
+        generated_count: Number(raw.generated_count ?? 0),
+        personal_count: Number(raw.personal_count ?? 0),
+        period_seconds_total: Number(raw.period_seconds_total ?? 0),
+      }),
+      page: pageOf(query),
+    })
   }
 
   async get(id: string, ctx: ScopeContext): Promise<PatternRow> {

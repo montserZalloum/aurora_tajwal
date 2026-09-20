@@ -15,6 +15,7 @@ import {
   type SecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * P3-T32 — `GET /api/devices?site=&connection=&include_retired=` (A-15's registry list and
@@ -74,7 +75,7 @@ import {
  * ## Pins, sourced
  *
  *   · `200` — a GET with no `@HttpCode()`. `422 ValidationFailed` — `validation.pipe.ts:33`;
- *     `strictObject` refuses `?page=` (the schema has no page — the registry is not paged),
+ *     the strict list schema validates the canonical `page`/`limit` pair,
  *     `connection` is `deviceConnection` (the CHECK's own four values, `0304:43-44`).
  *   · `site_name_ar` = `site.name_ar` (`0101_org.sql:110`); `DeviceRow`'s own doc:
  *     «Denormalised for A-15's list: the site is the point of the row, not a second fetch».
@@ -312,10 +313,20 @@ describe('GET /api/devices — P3-T32 (PD-179; device.ts:172-225; PD-316, PD-320
       })
     })
 
-    it('`?connection=polled`, `?include_retired=maybe`, `?page=1` and `?site=` are 422 ValidationFailed (strictObject; the CHECK\'s four values; id min(1))', async () => {
+    it('valid paging is accepted; invalid filters remain 422 ValidationFailed (strictObject; the CHECK\'s four values; id min(1))', async () => {
       await seedRegistry()
       const { agent } = await app.asStaff()
-      for (const query of ['connection=polled', 'include_retired=maybe', 'page=1', 'site=']) {
+      const paged = await agent.get('/api/devices?page=1&limit=2')
+      assertSanity(paged, [200])
+      expect((paged.body as DeviceListResponse).rows).toHaveLength(2)
+      expect((paged.body as DeviceListResponse).total_row_count).toBe(5)
+      await expectPagedList(agent, '/api/devices', {
+        limit: 2,
+        orderKey: 'id',
+        totalsKeys: ['active', 'retired', 'without_credentials', 'by_connection'],
+      })
+
+      for (const query of ['connection=polled', 'include_retired=maybe', 'page=abc', 'site=']) {
         const response = await agent.get(`/api/devices?${query}`)
         assertSanity(response, [422])
         expect((response.body as ErrorEnvelope).code, query).toBe('ValidationFailed')

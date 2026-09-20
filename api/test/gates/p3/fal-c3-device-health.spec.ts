@@ -9,6 +9,7 @@ import {
 } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * P3-FAL-C3, F5–F7 — the three device-health assertions the C3a review proved nothing in
@@ -157,6 +158,21 @@ describe('fal-c3-device-health — P3-FAL-C3 F5, F6, F7 (PD-253, PD-259, PD-220,
         [devices.karaj.serial, devices.restaurant.serial, devices.attarat.serial].toSorted(),
       )
       expect(all.total_row_count).toBe(3)
+
+      await expectPagedList(agent, '/api/devices/health', {
+        limit: 2,
+        orderKey: 'device_id',
+        totalsKeys: [
+          'breaching',
+          'never_succeeded',
+          'awaiting_credentials',
+          'not_polled',
+          'open_alerts',
+          'punches_last_24h',
+          'breaching_count',
+          'by_site',
+        ],
+      })
 
       const filtered = await agent.get('/api/devices/health').query({ site: secondSite })
       expect(filtered.status, filtered.text).toBe(200)

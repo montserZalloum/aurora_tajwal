@@ -1,5 +1,14 @@
 import { z } from 'zod'
 import { code, id, periodString } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
+
+export const listDeclarationsQuerySchema = z.strictObject({
+  department: id.optional(),
+  period: periodString.optional(),
+  contract: id.optional(),
+  ...pageQuerySchema.shape,
+})
+export type ListDeclarationsQuery = z.infer<typeof listDeclarationsQuerySchema>
 
 /**
  * The client's declared roster, and the variance (BR-24, FR-ROS-8; spec §1.4 and §2.7).
@@ -81,10 +90,11 @@ export type DeclarationRow = {
   imported_by: string | null
 }
 
-export const varianceQuerySchema = z.object({
+export const varianceQuerySchema = z.strictObject({
   contract: id.optional(),
   department: id.optional(),
   period: periodString,
+  ...pageQuerySchema.shape,
 })
 export type VarianceQuery = z.infer<typeof varianceQuerySchema>
 

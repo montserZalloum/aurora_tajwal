@@ -1,5 +1,16 @@
 import { z } from 'zod'
 import { code, id, nameAr, nameEn, timeString } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
+
+export const listShiftTypesQuerySchema = z.strictObject({
+  site: id.optional(),
+  include_retired: z.preprocess(
+    (value) => (value === undefined ? undefined : value === 'true' || value === '1' ? true : value === 'false' || value === '0' ? false : value),
+    z.boolean().default(false),
+  ),
+  ...pageQuerySchema.shape,
+})
+export type ListShiftTypesQuery = z.infer<typeof listShiftTypesQuerySchema>
 
 /**
  * Shift types (FR-ROS-3a, phase-2 spec §1.1, migration `0200_rostering.sql`).

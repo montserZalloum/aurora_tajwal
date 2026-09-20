@@ -838,22 +838,22 @@ describe('phase-2 gate · the gap runs both ways', () => {
     )
 
     for (const page of [
-      { offset: 0, rows: 1 },
-      { offset: 1, rows: 1 },
-      { offset: 2, rows: 1 },
-      { offset: 3, rows: 0 },
+      { page: 1, rows: 1 },
+      { page: 2, rows: 1 },
+      { page: 3, rows: 1 },
+      { page: 4, rows: 0 },
     ]) {
-      const body = await variance(agent, { limit: 1, offset: page.offset })
-      expect(body.rows, `offset ${page.offset} shows its page`).toHaveLength(page.rows)
+      const body = await variance(agent, { page: page.page, limit: 1 })
+      expect(body.rows, `page ${page.page} shows its page`).toHaveLength(page.rows)
       expect(
         body.total_row_count,
-        `offset ${page.offset}: the count is of the filtered SET and not of the page — case ` +
+        `page ${page.page}: the count is of the filtered SET and not of the page — case ` +
           'L2 hid 42,368.42 JOD behind exactly this mistake, including on the page past the end',
       ).toBe(DEPARTMENTS_WITH_A_VARIANCE)
     }
 
     // Filter-proof as well as range-proof: the count follows the filter and covers all of it.
-    const oneDepartment = await variance(agent, { department: world.maintDepartmentId, limit: 1 })
+    const oneDepartment = await variance(agent, { department: world.maintDepartmentId, page: 1, limit: 1 })
     expect(oneDepartment.total_row_count, 'one department filtered, one row counted').toBe(1)
   })
 })

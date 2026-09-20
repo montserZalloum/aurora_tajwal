@@ -290,7 +290,7 @@ export type RevokeAuthorizationInput = z.infer<typeof revokeAuthorizationSchema>
  * authorisations that straddle a close, which are the ones somebody is looking for.
  */
 export const listAuthorizationsQuerySchema = z
-  .object({
+  .strictObject({
     scope_kind: otScopeKind.optional(),
     scope_ref: id.optional(),
     department: id.optional(),
@@ -331,7 +331,7 @@ export type ListAuthorizationsQuery = z.infer<typeof listAuthorizationsQuerySche
  * takes «true»/«1» and «false»/«0», the int takes a string of decimal digits to `Number(v)`,
  * and anything else passes THROUGH for Zod to refuse with the same 422.
  */
-export const unauthorisedOvertimeQuerySchema = z.object({
+export const unauthorisedOvertimeQuerySchema = z.strictObject({
   period: periodString,
   department: id.optional(),
   site: id.optional(),

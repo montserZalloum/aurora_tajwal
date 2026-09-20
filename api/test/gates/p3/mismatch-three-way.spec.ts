@@ -28,6 +28,7 @@ import {
   type SecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * P3-T30 — `GET /api/attendance/mismatch` (T-13; spec §2.17, §4:459; `grid.ts`'s
@@ -224,6 +225,26 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
         expect(row.job_no).toBe(world.jobNoByContract.get(row.employment_contract_id) ?? null)
         expect(row.period).toBe(PERIOD)
       }
+    })
+
+    it('pages the computed set after sorting while keeping full-set mismatch totals', async () => {
+      await truncateAll()
+      await seedComparisonWorld()
+      const { agent } = await app.asStaff()
+      const { all } = await expectPagedList(agent, '/api/attendance/mismatch', {
+        query: { period: PERIOD },
+        limit: 2,
+        orderKey: 'employment_contract_id',
+        totalsKeys: [
+          'roster_hours',
+          'declared_hours',
+          'actual_hours',
+          'deviation_vs_roster',
+          'deviation_vs_declared',
+          'mismatch_count',
+        ],
+      })
+      expect(all.total_row_count).toBe(6)
     })
 
     it('P1 — actual equals the roster and overshoots the declared third by 42.7 h: within one band, beyond the other, flagged (the two gaps that are findings; PD-313 counts the assignment-less P6 as a head)', () => {
