@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   List, Globe2, FileSignature, Landmark, Wallet, Scale, Boxes,
   Plus, Pencil, Archive, CheckCircle2, ShieldAlert, AlertTriangle, EyeOff,
@@ -14,6 +14,7 @@ import { Modal } from '../../ui/Modal'
 import { SideTabs } from '../../ui/Tabs'
 import type { ScreenDef } from '../../nav/screens'
 import { fmtDateTime } from '../../lib/format'
+import { useFlash } from '../../lib/use-flash'
 import { useArchiveLookup, useCreateLookup, useLookup, useUpdateLookup } from '../../api/lookups'
 import type {
   AllowanceTypeKind, LookupCreateInput, LookupKind, LookupRow,
@@ -166,13 +167,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [form, setForm] = useState<FormState>(emptyForm)
   const [archiving, setArchiving] = useState<LookupRow | null>(null)
   const [archiveReason, setArchiveReason] = useState('')
-  const [saved, setSaved] = useState<string>()
-
-  useEffect(() => {
-    if (!saved) return
-    const timer = window.setTimeout(() => setSaved(undefined), 2600)
-    return () => window.clearTimeout(timer)
-  }, [saved])
+  const { message: saved, flash } = useFlash()
 
   const domain = DOMAINS.find((d) => d.kind === activeKind) ?? DOMAINS[0]!
 
@@ -201,12 +196,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       const { code: _omitted, ...input } = payload
       update.mutate(
         { id: dialog.row.id, input },
-        { onSuccess: (row) => { setDialog(null); setSaved(`تم تعديل «${row.name_ar}»`) } },
+        { onSuccess: (row) => { setDialog(null); flash(`تم تعديل «${row.name_ar}»`) } },
       )
       return
     }
     create.mutate(payload, {
-      onSuccess: (row) => { setDialog(null); setSaved(`تمت إضافة «${row.name_ar}» إلى ${domain.label}`) },
+      onSuccess: (row) => { setDialog(null); flash(`تمت إضافة «${row.name_ar}» إلى ${domain.label}`) },
     })
   }
 
@@ -220,7 +215,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     archive.mutate(
       // A blank reason crosses the wire as null, never as an empty string the audit keeps.
       { id: archiving.id, reason: archiveReason.trim() || null },
-      { onSuccess: (row) => { setArchiving(null); setSaved(`أُرشفت «${row.name_ar}»`) } },
+      { onSuccess: (row) => { setArchiving(null); flash(`أُرشفت «${row.name_ar}»`) } },
     )
   }
 

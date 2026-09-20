@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   IdCard, Plus, Users, Layers3, BadgeCheck, CheckCircle2, Search, Clock, Pencil,
   AlertTriangle, CalendarClock,
@@ -15,6 +15,7 @@ import { Tabs } from '../../ui/Tabs'
 import type { ScreenDef } from '../../nav/screens'
 import { fmtDate } from '../../lib/format'
 import { todayIso } from '../../lib/iso-date'
+import { useFlash } from '../../lib/use-flash'
 import {
   useCreateGrade, useCreateJobTitle, useCreateTitleRate, useJobTitleGrades, useJobTitles,
   useTitleRates, useUpdateJobTitle,
@@ -81,13 +82,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [rateForm, setRateForm] = useState<RateForm>({
     grade_id: '', default_pay_rate_kind: 'daily', valid_from: '', default_pay_rate: '', default_billing_rate: '',
   })
-  const [saved, setSaved] = useState<string>()
-
-  useEffect(() => {
-    if (!saved) return
-    const timer = window.setTimeout(() => setSaved(undefined), 2600)
-    return () => window.clearTimeout(timer)
-  }, [saved])
+  const { message: saved, flash } = useFlash()
 
   const search = q.trim()
   const titlesQuery = useJobTitles(search ? { q: search } : undefined)
@@ -142,13 +137,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       // `code` is deliberately not in the payload — `updateJobTitleSchema` omits it.
       updateTitle.mutate(
         { id: effectiveId, input: payload },
-        { onSuccess: (row) => { setTitleDialog(null); setSaved(`تم تعديل «${row.name_ar}»`) } },
+        { onSuccess: (row) => { setTitleDialog(null); flash(`تم تعديل «${row.name_ar}»`) } },
       )
       return
     }
     createTitle.mutate(
       { code: titleForm.code.trim(), ...payload },
-      { onSuccess: (row) => { setTitleDialog(null); setSaved(`تمت إضافة المسمى «${row.name_ar}»`) } },
+      { onSuccess: (row) => { setTitleDialog(null); flash(`تمت إضافة المسمى «${row.name_ar}»`) } },
     )
   }
 
@@ -165,7 +160,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         // Display order within the title; grades are not alphabetical.
         sort_order: grades.length + 1,
       },
-      { onSuccess: () => { setGradeOpen(false); setSaved('تمت إضافة الدرجة') } },
+      { onSuccess: () => { setGradeOpen(false); flash('تمت إضافة الدرجة') } },
     )
   }
 
@@ -191,7 +186,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         default_pay_rate: rateForm.default_pay_rate.trim(),
         default_billing_rate: rateForm.default_billing_rate.trim() || null,
       },
-      { onSuccess: () => { setRateOpen(false); setSaved('سُجّل السعر الجديد كصفّ خَلَف') } },
+      { onSuccess: () => { setRateOpen(false); flash('سُجّل السعر الجديد كصفّ خَلَف') } },
     )
   }
 

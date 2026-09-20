@@ -15,6 +15,7 @@ import { Tabs, Segmented } from '../../ui/Tabs'
 import { EMPLOYEES, PAYSLIPS, BILLING_LINES, ASSIGNMENTS, siteById, clientById } from '@tajwal/seed-data'
 import { fmtDate } from '../../lib/format'
 import { cn } from '../../lib/utils'
+import { useFlash } from '../../lib/use-flash'
 import type { ScreenDef } from '../../nav/screens'
 
 // ── Semantic layer — screen-local read model over the shared fake data ─────
@@ -228,9 +229,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [templates, setTemplates] = useState<SavedTemplate[]>(SEED_TEMPLATES)
   const [saveOpen, setSaveOpen] = useState(false)
   const [templateName, setTemplateName] = useState('')
-  const [flash, setFlash] = useState<string | null>(null)
-
-  const notify = (msg: string) => { setFlash(msg); window.setTimeout(() => setFlash((cur) => (cur === msg ? null : cur)), 2600) }
+  const { message: flash, flash: notify } = useFlash()
 
   const matched = REPORT_ROWS.filter((r) => matchTree(r, filterTree))
   const activeConditionCount = filterTree.groups.reduce((a, g) => a + g.conditions.length, 0)
