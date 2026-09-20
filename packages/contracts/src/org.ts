@@ -59,6 +59,7 @@ import {
   reasonText,
   validitySchema,
 } from './common.js'
+import { pageQuerySchema } from './pagination.js'
 
 // ------------------------------------------------------------------- closed sets
 
@@ -427,6 +428,17 @@ export type CreateWorkPackageInput = z.infer<typeof createWorkPackageSchema>
 /** A full-body replacement — see the note on `PUT` at the top of this file. */
 export const updateWorkPackageSchema = createWorkPackageSchema
 export type UpdateWorkPackageInput = z.infer<typeof updateWorkPackageSchema>
+
+/** `GET /work-packages?client=&contract=&status=&q=&page=&limit=`. */
+export const workPackageListQuerySchema = z.strictObject({
+  client: id.optional(),
+  contract: id.optional(),
+  status: z.enum(WORK_PACKAGE_STATUSES).optional(),
+  /** Matches package name, PO number and the linked commercial-contract code. */
+  q: z.string().trim().min(1).max(200).optional(),
+  ...pageQuerySchema.shape,
+})
+export type WorkPackageListQuery = z.infer<typeof workPackageListQuerySchema>
 
 export type WorkPackageRow = {
   id: string

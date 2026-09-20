@@ -12,6 +12,7 @@ import {
 import {
   mergeExecuteSchema,
   mergePreviewSchema,
+  pageQuerySchema,
   type MergeCandidateRow,
   type MergeCandidateStatus,
   type MergeExecuteInput,
@@ -79,7 +80,7 @@ export class MergeCandidateController {
     @Query() query: Record<string, string>,
     @Req() request: HttpRequest,
   ): Promise<ListResponse<MergeCandidateRow>> {
-    const { limit, offset } = pageOf(query)
+    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
     const status = stringParam(query, 'status') as MergeCandidateStatus | undefined
     const result = await createMergeService().candidates(
       { status, limit, offset },

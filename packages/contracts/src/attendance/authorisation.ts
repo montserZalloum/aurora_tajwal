@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { dateString, id, periodString, reasonText } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
 import { otAuthorizationStatus, otScopeKind } from './enums.js'
 import type {
   OtAuthorizationStatus,
@@ -299,7 +300,7 @@ export const listAuthorizationsQuerySchema = z
     /** The pagination convention phase 1 settled on and `listImportsQuerySchema` follows.
      *  It is what makes the response's `total_row_count` mean anything: without a window
      *  the count is always `rows.length`, and INV-9 exists precisely because it is not. */
-    page: z.int().min(1).default(1),
+    ...pageQuerySchema.shape,
   })
   .superRefine((query, ctx) => {
     // A ref without its kind is not a filter: the same string could be a person, a contract
@@ -341,12 +342,8 @@ export const unauthorisedOvertimeQuerySchema = z.object({
     (v) => (v === undefined ? undefined : v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
     z.boolean().optional(),
   ),
-  /** Paged like every other list (see `listAuthorizationsQuerySchema`); the totals below
-   *  stay over the whole filtered set, which is the half INV-9 is about. */
-  page: z.preprocess(
-    (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v),
-    z.int().min(1).default(1),
-  ),
+  /** Paged like every other list; the totals stay over the whole filtered set. */
+  ...pageQuerySchema.shape,
 })
 export type UnauthorisedOvertimeQuery = z.infer<typeof unauthorisedOvertimeQuerySchema>
 

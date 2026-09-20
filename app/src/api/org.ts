@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -30,6 +31,7 @@ import type {
   UpdatePriceListInput,
   UpdateWorkPackageInput,
   WorkPackageRow,
+  WorkPackageListTotals,
   WorkPackageStatus,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
@@ -119,7 +121,14 @@ export type PriceListItemsDiff = {
 }
 
 export type ClientListParams = { status?: ClientStatus | ''; q?: string }
-export type WorkPackageListParams = { client?: string; contract?: string; status?: WorkPackageStatus | '' }
+export type WorkPackageListParams = {
+  page?: number
+  limit?: number
+  client?: string
+  contract?: string
+  status?: WorkPackageStatus | ''
+  q?: string
+}
 export type DepartmentListParams = { asOf?: string; includeClosed?: boolean }
 
 // ── query keys ───────────────────────────────────────────────────────────────
@@ -198,11 +207,12 @@ export function useCommercialContracts(
 export function useCommercialContractsOfClients(clientIds: string[]): {
   byId: Map<string, CommercialContractRow>
   isPending: boolean
+  truncated: boolean
 } {
   return useFanOut(clientIds, {
     key: (clientId) => KEYS.contracts(clientId),
-    fetch: (clientId) =>
-      api.get<ListResponse<CommercialContractRow>>(`/clients/${clientId}/commercial-contracts`),
+    fetch: (clientId, page) =>
+      api.get<ListResponse<CommercialContractRow>>(`/clients/${clientId}/commercial-contracts${qs({}, page)}`),
     combine: combineRowsById,
   })
 }
@@ -216,10 +226,11 @@ export function useCommercialContractsOfClients(clientIds: string[]): {
 export function useDepartmentsOfSites(siteIds: string[]): {
   byId: Map<string, DepartmentRow>
   isPending: boolean
+  truncated: boolean
 } {
   return useFanOut(siteIds, {
     key: (siteId) => KEYS.departments(siteId, {}),
-    fetch: (siteId) => api.get<ListResponse<DepartmentRow>>(`/sites/${siteId}/departments`),
+    fetch: (siteId, page) => api.get<ListResponse<DepartmentRow>>(`/sites/${siteId}/departments${qs({}, page)}`),
     combine: combineRowsById,
   })
 }
@@ -486,17 +497,29 @@ export function useCloseDepartment(): UseMutationResult<
 
 // ── work packages (A-3) ──────────────────────────────────────────────────────
 
-/** `GET /work-packages?client=&contract=&status=` — the endpoint's own filters (FR-BIL-9). */
+/** `GET /work-packages?page=&limit=&client=&contract=&status=&q=` — the endpoint's own filters (FR-BIL-9). */
 export function useWorkPackages(
   params?: WorkPackageListParams,
-): UseQueryResult<ListResponse<WorkPackageRow>, ApiError> {
+): UseQueryResult<ListResponse<WorkPackageRow, WorkPackageListTotals>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ client: params?.client, contract: params?.contract, status: params?.status })
+  const request = {
+    page: params?.page ?? 1,
+    limit: params?.limit ?? 50,
+    client: params?.client,
+    contract: params?.contract,
+    status: params?.status,
+    q: params?.q,
+  }
+  const query = qs(
+    { client: request.client, contract: request.contract, status: request.status, q: request.q },
+    { page: request.page, limit: request.limit },
+  )
   return useQuery(
     {
-      queryKey: KEYS.workPackages(params),
-      queryFn: () => api.get<ListResponse<WorkPackageRow>>(`/work-packages${query}`),
+      queryKey: KEYS.workPackages(request),
+      queryFn: () => api.get<ListResponse<WorkPackageRow, WorkPackageListTotals>>(`/work-packages${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
@@ -557,11 +580,12 @@ export function usePriceListsOfContracts(contractIds: string[]): {
   rows: PriceListRow[]
   isPending: boolean
   error: ApiError | null
+  truncated: boolean
 } {
   return useFanOut(contractIds, {
     key: (contractId) => KEYS.priceLists(contractId),
-    fetch: (contractId) =>
-      api.get<ListResponse<PriceListRow>>(`/price-lists?contract=${encodeURIComponent(contractId)}`),
+    fetch: (contractId, page) =>
+      api.get<ListResponse<PriceListRow>>(`/price-lists${qs({ contract: contractId }, page)}`),
     combine: (results) => ({
       rows: results.flatMap((result) => result.data?.rows ?? []),
       isPending: results.some((result) => result.isPending),
@@ -704,10 +728,11 @@ export function useClonePriceList(): UseMutationResult<
 export function useGradesOfTitles(titleIds: string[]): {
   byId: Map<string, GradeRow>
   isPending: boolean
+  truncated: boolean
 } {
   return useFanOut(titleIds, {
     key: (titleId) => KEYS.grades(titleId),
-    fetch: (titleId) => api.get<ListResponse<GradeRow>>(`/job-titles/${titleId}/grades`),
+    fetch: (titleId, page) => api.get<ListResponse<GradeRow>>(`/job-titles/${titleId}/grades${qs({}, page)}`),
     combine: combineRowsById,
   })
 }

@@ -92,6 +92,20 @@ ORDER BY page.<keys>, page.id
   set and the sort is deterministic. Note each such case in the lane report.
 - Tenancy/scope predicates stay inside `filtered`. Paging never widens scope.
 
+### Implementation notes
+
+- `pagedList` accepts `aggregates` as a record of `alias → SQL expression over
+  filtered`; the helper renders each entry as `expression AS alias` and validates the
+  alias, so callers do not hand the helper a parsed select-list fragment.
+- `orderBy` entries are columns of `filtered` with an optional `ASC`/`DESC` direction,
+  never expressions, because the outer query re-qualifies them as `page.<column>`.
+- JSONB is allowed inside an aggregate expression for keyed totals. Money values inside
+  `jsonb_object_agg` must be `to_char(..., 'FM…0.0000')` strings, as work-packages'
+  `by_client` aggregate does; rows themselves are never converted with `to_jsonb`.
+- The shared helper materialises `filtered` once per request. That is intentional at
+  this customer's scale; a lane paging a table above roughly 100k rows says so in its
+  report instead of silently changing the pattern.
+
 ## 4. Option sources and fan-outs (client)
 
 Hooks that fill a `<select>`, `SearchSelect`, `PersonPicker`, or feed `useFanOut`

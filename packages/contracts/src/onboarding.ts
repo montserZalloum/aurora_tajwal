@@ -44,6 +44,7 @@
  */
 
 import { z } from 'zod'
+import { pageQuerySchema } from './pagination.js'
 import {
   ATTENDANCE_TYPES,
   dateString,
@@ -303,7 +304,7 @@ export type RejectOnboardingInput = z.infer<typeof rejectOnboardingSchema>
 export const onboardingListQuerySchema = z.strictObject({
   status: z.enum(ONBOARDING_STATUSES).optional(),
   site_id: id.optional(),
-  page: z.int().min(1).default(1),
+  ...pageQuerySchema.shape,
 })
 export type OnboardingListQuery = z.infer<typeof onboardingListQuerySchema>
 
@@ -592,7 +593,7 @@ export type UnresolvedBadgeSighting = z.infer<typeof unresolvedBadgeSightingSche
 export const unresolvedBadgeListQuerySchema = z.strictObject({
   site_id: id.optional(),
   status: z.enum(SIGHTING_STATUSES).optional(),
-  page: z.int().min(1).default(1),
+  ...pageQuerySchema.shape,
 })
 export type UnresolvedBadgeListQuery = z.infer<typeof unresolvedBadgeListQuerySchema>
 

@@ -1,4 +1,5 @@
 import { Body, Controller, Get, NotFoundException, Param, Post, Query, Req } from '@nestjs/common'
+import { pageQuerySchema } from '@tajwal/contracts'
 import { appPool } from '../../platform/db/pool.js'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
@@ -27,7 +28,7 @@ export class SiteProfileController {
   @RequirePermission('rules.site_profile.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<SiteProfileRow>> {
-    const { limit, offset } = pageOf(query)
+    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
     const [{ rows: countRows }, { rows }] = await Promise.all([
       appPool().query<{ count: string }>('SELECT count(*)::text AS count FROM site_profile'),
       appPool().query<SiteProfileRow>(

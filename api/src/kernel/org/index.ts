@@ -24,9 +24,11 @@ import type {
   UpdateSiteInput,
   UpdateWorkPackageInput,
   WorkPackageRow,
+  WorkPackageListTotals,
   WorkPackageStatus,
 } from '@tajwal/contracts'
 import type { WriteContext } from '../../platform/db/repository.js'
+import type { ListResponse, PageWindow } from '../../platform/http/pagination.js'
 import { PgPriceListService } from './price-list.service.js'
 
 /**
@@ -70,10 +72,9 @@ import { PgPriceListService } from './price-list.service.js'
  * agreed to, since editing an active list in place silently reprices invoices already
  * issued.
  *
- * None of §4's org lists takes a `page` parameter — clients, sites and the departments
- * of one site are counted in dozens — so `list()` returns the whole filtered set and the
- * controller supplies `total_row_count` over it (CONVENTIONS §4, INV-9). `GET /persons`
- * is the paged list in this phase, and it belongs to kernel/identity.
+ * Work packages are the reference pageable org list: the server owns the page window,
+ * full-set totals and the search predicate so A-3 never reconciles a client PO against
+ * only the rows that happened to fit in the browser.
  *
  * Writes take a `WriteContext`, not an actor id. Every business write goes through
  * `Repository.writeAudited`, which needs the actor, the role, the realm and the request
@@ -131,6 +132,7 @@ export type WorkPackageListQuery = {
   clientId?: string
   commercialContractId?: string
   status?: WorkPackageStatus
+  q?: string
 }
 
 export type PriceListListQuery = AsOfQuery & {
@@ -235,7 +237,7 @@ export interface DepartmentService {
 }
 
 export interface WorkPackageService {
-  list(query: WorkPackageListQuery): Promise<WorkPackageRow[]>
+  list(query: WorkPackageListQuery, page: PageWindow): Promise<ListResponse<WorkPackageRow, WorkPackageListTotals>>
   get(id: string): Promise<WorkPackageRow>
   /**
    * `commercial_contract_id` is optional (FR-BIL-9): the shutdown's settlement spanned

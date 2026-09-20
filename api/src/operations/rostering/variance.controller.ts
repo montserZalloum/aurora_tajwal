@@ -1,5 +1,5 @@
 import { Controller, Get, Query, Req } from '@nestjs/common'
-import { varianceQuerySchema, type VarianceRow } from '@tajwal/contracts'
+import { pageQuerySchema, varianceQuerySchema, type VarianceRow } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
@@ -30,7 +30,7 @@ export class VarianceController {
       period: query['period'],
     })
     const result = await createDeclarationService().variance(requestScope(request), parsed)
-    const { limit, offset } = pageOf(query)
+    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
     return {
       rows: result.rows.slice(offset, offset + limit),
       total_row_count: result.total_row_count,

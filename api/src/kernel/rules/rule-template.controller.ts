@@ -1,5 +1,5 @@
 import { Controller, Get, Query } from '@nestjs/common'
-import type { RuleKind } from '@tajwal/contracts'
+import { pageQuerySchema, type RuleKind } from '@tajwal/contracts'
 import { createTemplateRegistry } from './index.js'
 import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
@@ -19,7 +19,7 @@ export class RuleTemplateController {
     const registry = createTemplateRegistry()
     const kind = stringParam(query, 'kind') as RuleKind | undefined
     const all = kind ? await registry.byKind(kind) : await registry.all()
-    const { limit, offset } = pageOf(query)
+    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
     return { rows: all.slice(offset, offset + limit), total_row_count: all.length, totals: {} }
   }
 }

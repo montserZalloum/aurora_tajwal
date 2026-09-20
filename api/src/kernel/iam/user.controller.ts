@@ -1,5 +1,5 @@
 import { Controller, Get, Query, Req } from '@nestjs/common'
-import type { UserRow } from '@tajwal/contracts'
+import { pageQuerySchema, type UserRow } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
@@ -43,7 +43,7 @@ export class UserController {
     @Query() query: Record<string, string>,
     @Req() request: HttpRequest,
   ): Promise<ListResponse<UserRow>> {
-    const { limit, offset } = pageOf(query)
+    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
     const realm = stringParam(query, 'realm')
     const status = stringParam(query, 'status')
 

@@ -5,6 +5,7 @@ import type {
   VarianceQuery,
   VarianceRow,
 } from '@tajwal/contracts'
+import { pageQuerySchema } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { createAuditWriter } from '../../kernel/audit/index.js'
 import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
@@ -305,7 +306,14 @@ export class PgDeclarationService implements DeclarationService {
       values,
     }
     const scopedQuery = scoped(base, ctx, DECLARATION_SCOPE_COLUMNS)
-    const { limit, offset } = pageOf({ limit: query['limit'], offset: query['offset'] })
+    // lane 3: this service still receives the legacy offset-shaped internal query;
+    // the controller above now supplies the canonical page window at the HTTP edge.
+    const legacyLimit = query['limit'] ?? '50'
+    const legacyOffset = query['offset'] ?? '0'
+    const { limit, offset } = pageOf(pageQuerySchema.parse({
+      page: Math.floor(Number(legacyOffset) / Number(legacyLimit)) + 1,
+      limit: legacyLimit,
+    }))
     const limitIdx = scopedQuery.values.length + 1
     const offsetIdx = scopedQuery.values.length + 2
 

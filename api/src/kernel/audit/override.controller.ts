@@ -1,4 +1,5 @@
 import { Controller, Get, Query } from '@nestjs/common'
+import { pageQuerySchema } from '@tajwal/contracts'
 import { appPool } from '../../platform/db/pool.js'
 import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
@@ -34,7 +35,7 @@ export class OverrideController {
   @RequirePermission('audit.override.read')
   @Get('audit')
   async list(@Query() query: Record<string, string>): Promise<ListResponse<OverrideRow>> {
-    const { limit, offset } = pageOf(query)
+    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
     const subject = stringParam(query, 'subject')
     const where = subject ? 'WHERE subject_ref @> $1::jsonb' : ''
     const values = subject ? [JSON.stringify({ person_id: subject })] : []

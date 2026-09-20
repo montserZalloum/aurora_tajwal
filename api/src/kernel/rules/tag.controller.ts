@@ -3,6 +3,7 @@ import {
   closeTagMembershipSchema,
   createTagMembershipSchema,
   createTagSchema,
+  pageQuerySchema,
   type CloseTagMembershipInput,
   type CreateTagInput,
   type CreateTagMembershipInput,
@@ -67,7 +68,7 @@ export class TagController {
   @RequirePermission('tags.tag.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<TagRow>> {
-    const { limit, offset } = pageOf(query)
+    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
     const [{ rows: countRows }, { rows }] = await Promise.all([
       appPool().query<{ count: string }>('SELECT count(*)::text AS count FROM tag'),
       appPool().query<TagRow>(
@@ -96,7 +97,7 @@ export class TagController {
     @Param('id') tagId: string,
     @Query() query: Record<string, string>,
   ): Promise<ListResponse<TagMemberRow>> {
-    const { limit, offset } = pageOf(query)
+    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
     const asOf = stringParam(query, 'as_of') ?? today()
     const { rows } = await appPool().query<TagMemberRow & { total_row_count: string }>(
       `SELECT tm.id, tm.tag_id, tm.subject_kind, tm.subject_ref,

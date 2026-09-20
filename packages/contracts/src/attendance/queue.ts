@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { code, id, reasonText } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
 import type { SecondsObject } from '../common.js'
 import {
   PHASE_3_QUEUE_KINDS,
@@ -514,12 +515,8 @@ export const queueQuerySchema = z.strictObject({
   assigned: id.optional(),
   site: id.optional(),
   department: id.optional(),
-  /** INV-9 exists because lists are paged; the totals below are over the whole filtered set
-   *  and this is over the window. Phase 1's precedent (`unresolvedBadgeListQuerySchema`). */
-  page: z.preprocess(
-    (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v),
-    z.int().min(1).default(1),
-  ),
+  /** INV-9 exists because lists are paged; totals stay over the whole filtered set. */
+  ...pageQuerySchema.shape,
 })
 export type QueueQuery = z.infer<typeof queueQuerySchema>
 

@@ -1,5 +1,5 @@
 import { Controller, Get, NotFoundException, Param, Query, Req } from '@nestjs/common'
-import { Money } from '@tajwal/contracts'
+import { Money, pageQuerySchema } from '@tajwal/contracts'
 import { appPool } from '../../platform/db/pool.js'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
@@ -58,7 +58,7 @@ export class DryRunReportController {
     const report = rows[0]
     if (!report) throw new NotFoundException(`dry-run report ${id} does not exist`)
 
-    const { limit, offset } = pageOf(query)
+    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
     const allRows = report.rows ?? []
     const page = allRows.slice(offset, offset + limit)
 

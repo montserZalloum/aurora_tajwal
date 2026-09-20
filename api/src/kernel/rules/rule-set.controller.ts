@@ -1,5 +1,5 @@
 import { Body, Controller, Get, NotFoundException, Param, Post, Query, Req } from '@nestjs/common'
-import type { RuleKind, ScopeLevel, Targeting } from '@tajwal/contracts'
+import { pageQuerySchema, type RuleKind, type ScopeLevel, type Targeting } from '@tajwal/contracts'
 import { appPool } from '../../platform/db/pool.js'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagination.js'
@@ -60,7 +60,7 @@ export class RuleSetController {
   @RequirePermission('rules.rule_set.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<RuleSetListRow>> {
-    const { limit, offset } = pageOf(query)
+    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
     const conditions: string[] = []
     const values: unknown[] = []
     const kind = stringParam(query, 'kind')

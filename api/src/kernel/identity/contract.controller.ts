@@ -13,6 +13,7 @@ import {
   closeContractSchema,
   createContractSchema,
   setPrimaryContractSchema,
+  pageQuerySchema,
   type AmendContractInput,
   type CloseContractInput,
   type CreateContractInput,
@@ -168,7 +169,7 @@ export class SiteContractController {
     @Query() query: Record<string, string>,
     @Req() request: HttpRequest,
   ): Promise<ListResponse<EmploymentContractRow>> {
-    const { limit, offset } = pageOf(query)
+    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
     const result = await createContractService().list(
       {
         site_id: siteId,

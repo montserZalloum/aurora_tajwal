@@ -54,13 +54,15 @@ const FULL_DELTA_TOTAL = '43368.4200'
 
 /** Page, expected rows on it. The last entry is a page past the end — see below. */
 const PAGES = [
-  { offset: 0, rows: 10 },
-  { offset: 10, rows: 10 },
-  { offset: 20, rows: 5 },
-  { offset: 30, rows: 0 },
+  { page: 1, rows: 10 },
+  { page: 2, rows: 10 },
+  { page: 3, rows: 5 },
+  { page: 4, rows: 0 },
 ]
 
 /** Every P0 list endpoint (spec §4). "Every" is the word the gate row uses. */
+// lane 2: these endpoints still need their strict canonical list-query schemas; the
+// page/limit conversion here keeps this shared gate compiling against pageOf.
 const LIST_ENDPOINTS = [
   '/api/rule-sets',
   '/api/rule-templates',
@@ -140,10 +142,10 @@ describe('phase-0 gate · every list states the row count of the full set', () =
     await app?.close()
   })
 
-  it.each(PAGES)('page at offset $offset still reports all 25', async ({ offset, rows }) => {
+  it.each(PAGES)('page $page still reports all 25', async ({ page, rows }) => {
     const response = await agent
       .get('/api/rule-sets')
-      .query({ kind: 'system', limit: 10, offset })
+      .query({ kind: 'system', limit: 10, page })
     const body = listOf(response)
 
     expect(body.rows).toHaveLength(rows)
@@ -192,11 +194,11 @@ describe('phase-0 gate · totals are computed over the full set (INV-9, case L2)
     await app?.close()
   })
 
-  it.each([0, 10, 20])(
-    'totals every row from offset %i — the 42,368.42 a filtered SUBTOTAL hid',
-    async (offset) => {
+  it.each([1, 2, 3])(
+    'totals every row from page %i — the 42,368.42 a filtered SUBTOTAL hid',
+    async (page) => {
       const body = listOf(
-        await agent.get(`/api/dry-run-reports/${REPORT_ID}`).query({ limit: 10, offset }),
+        await agent.get(`/api/dry-run-reports/${REPORT_ID}`).query({ limit: 10, page }),
       )
 
       expect(body.total_row_count).toBe(REPORT_ROWS)
@@ -211,7 +213,7 @@ describe('phase-0 gate · totals are computed over the full set (INV-9, case L2)
     // already lost the fourth decimal by the time anyone reads it, and INV-5 exists
     // to keep that arithmetic out of the language that cannot do it.
     const body = listOf(
-      await agent.get(`/api/dry-run-reports/${REPORT_ID}`).query({ limit: 10, offset: 0 }),
+      await agent.get(`/api/dry-run-reports/${REPORT_ID}`).query({ limit: 10, page: 1 }),
     )
 
     const row = body.rows[0] as { delta?: unknown; before?: unknown; after?: unknown } | undefined

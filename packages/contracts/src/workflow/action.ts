@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { dateString, id } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
 import { instantString } from '../attendance/enums.js'
 import { approvalStationRowSchema } from './chain.js'
 import { clientApprovalRowSchema } from './client-approval.js'
@@ -170,14 +171,7 @@ export const approvalQueueQuerySchema = z.strictObject({
     (v) => (v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
     z.boolean().optional(),
   ),
-  page: z.preprocess(
-    (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v),
-    z.int().min(1).default(1),
-  ),
-  limit: z.preprocess(
-    (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v),
-    z.int().min(1).max(500).default(50),
-  ),
+  ...pageQuerySchema.shape,
 })
 export type ApprovalQueueQuery = z.infer<typeof approvalQueueQuerySchema>
 

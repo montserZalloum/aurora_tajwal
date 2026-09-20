@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { id } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
 import { instantString } from '../attendance/enums.js'
 import { notificationKind, notificationSeverity } from './enums.js'
 
@@ -42,14 +43,7 @@ export const notificationsQuerySchema = z.strictObject({
     z.boolean().optional(),
   ),
   kind: notificationKind.optional(),
-  page: z.preprocess(
-    (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v),
-    z.int().min(1).default(1),
-  ),
-  limit: z.preprocess(
-    (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v),
-    z.int().min(1).max(200).default(50),
-  ),
+  ...pageQuerySchema.shape,
 })
 export type NotificationsQuery = z.infer<typeof notificationsQuerySchema>
 

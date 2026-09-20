@@ -3,6 +3,7 @@ import {
   createIdentifierSchema,
   createPersonSchema,
   updatePersonSchema,
+  pageQuerySchema,
   type AttendanceType,
   type CreateIdentifierInput,
   type CreatePersonInput,
@@ -99,7 +100,7 @@ export class PersonController {
     @Query() query: Record<string, string>,
     @Req() request: HttpRequest,
   ): Promise<ListResponse<PersonListRow>> {
-    const { limit, offset } = pageOf(query)
+    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
     const listQuery: PersonListQuery = {
       q: stringParam(query, 'q'),
       scope: scopeParam(stringParam(query, 'scope')),

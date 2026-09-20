@@ -1,4 +1,5 @@
 import { Controller, Get, Query } from '@nestjs/common'
+import { pageQuerySchema } from '@tajwal/contracts'
 import { createAuditWriter } from './index.js'
 import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
@@ -16,7 +17,7 @@ export class AuditController {
   @RequirePermission('audit.audit_event.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<unknown>> {
-    const { limit, offset } = pageOf(query)
+    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
     const { rows, total_row_count } = await createAuditWriter().query({
       entityType: stringParam(query, 'entity_type'),
       entityId: stringParam(query, 'entity_id'),

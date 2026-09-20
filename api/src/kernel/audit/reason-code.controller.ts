@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Post, Query, Req } from '@nestjs/common'
 import { ulid } from 'ulid'
+import { pageQuerySchema } from '@tajwal/contracts'
 import { z } from 'zod'
 import { appPool } from '../../platform/db/pool.js'
 import type { HttpRequest } from '../../platform/http/http-request.js'
@@ -60,7 +61,7 @@ export class ReasonCodeController {
   @RequirePermission('audit.reason_code.read', 'portals.client.act')
   @Get()
   async list(@Query() query: Record<string, string>, @Req() req: HttpRequest): Promise<ListResponse<ReasonCodeRow>> {
-    const { limit, offset } = pageOf(query)
+    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
     const { principal } = requestScope(req)
     const isExternal = principal.realm === 'external'
     const domain = isExternal ? 'workflow' : stringParam(query, 'domain')

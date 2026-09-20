@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Post, Put, Query, Req } from '@nestjs/com
 import {
   importDeclarationSchema,
   putDeclarationMappingSchema,
+  pageQuerySchema,
   type DeclarationImportPreview,
   type DeclarationRow,
   type ImportDeclarationInput,
@@ -42,7 +43,7 @@ export class DeclarationController {
     @Query() query: Record<string, string>,
     @Req() request: HttpRequest,
   ): Promise<ListResponse<DeclarationRow>> {
-    const { limit, offset } = pageOf(query)
+    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
     const result = await createDeclarationService().list(requestScope(request), {
       department: query['department'],
       period: query['period'],

@@ -46,11 +46,6 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *   and the five landed p0 page specs already share a working fetch-stub pattern.
  *   One convention beats two.
  *
- *   The page component is imported and `fetch` is stubbed underneath it. Nothing
- *   here imports `app/src/api/org.ts`: that module is the wiring lane's to write,
- *   and a spec that imports it fails `pnpm typecheck` — which is a broken build, not
- *   a red test.
- *
  *   Every payload below is the shape the server really sends, copied from the landed
  *   code rather than invented: `WorkPackageRow` and `ClientRow` are imported from
  *   `@tajwal/contracts` so a drift in either breaks this file rather than silently
@@ -235,16 +230,26 @@ const settlement: WorkPackageRow = {
 
 const PACKAGES = [shutdown, maintenance, settlement]
 
+const WORK_PACKAGE_TOTALS = {
+  budget_total: '227750.5000',
+  consumed_total: '0.0000',
+  remaining_total: '227750.5000',
+  by_client: {
+    [CEM]: { count: 1, budget_total: '185000.0000', consumed_total: '0.0000' },
+    [JPMC]: { count: 1, budget_total: '42750.5000', consumed_total: '0.0000' },
+    [AMCO]: { count: 1, budget_total: '0.0000', consumed_total: '0.0000' },
+  },
+}
+
 /**
  * The list envelope every list endpoint returns (CONVENTIONS §4, `ListResponse`).
- * `WorkPackageController.list` sets `totals` to `{}` — this endpoint computes no
- * server-side totals — so anything the KPI tiles show is assembled on the client from
- * the rows it was sent, and has to stay exact while it is.
+ * `WorkPackageController.list` computes totals over the full filtered set, so the KPI
+ * tiles deliberately receive values that need not equal the rows in this page.
  */
-const listOf = <T,>(rows: T[], totalRowCount = rows.length) => ({
+const listOf = <T,>(rows: T[], totalRowCount = rows.length, totals: Record<string, unknown> = {}) => ({
   rows,
   total_row_count: totalRowCount,
-  totals: {},
+  totals,
 })
 
 /** `permission.guard.ts`'s refusal, envelope and Arabic message verbatim. */
@@ -330,7 +335,7 @@ afterEach(() => {
  * gets seen and named instead of disappearing into a 501.
  */
 function serveSeededState(packages: WorkPackageRow[] = PACKAGES, totalRowCount?: number) {
-  serve('GET', /^\/api\/work-packages(\?|$)/, { body: listOf(packages, totalRowCount) })
+  serve('GET', /^\/api\/work-packages(\?|$)/, { body: listOf(packages, totalRowCount, WORK_PACKAGE_TOTALS) })
   serve('GET', /^\/api\/clients(\?|$)/, { body: listOf(CLIENT_ROWS) })
   serve('GET', /^\/api\/clients\/([^/?]+)\/commercial-contracts(\?|$)/, (match) => ({
     body: listOf(CONTRACTS_BY_CLIENT[match[1] ?? ''] ?? []),
@@ -343,11 +348,11 @@ function serveSeededState(packages: WorkPackageRow[] = PACKAGES, totalRowCount?:
   })
 }
 
-function mount() {
+function mount(entry = A3.path) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[A3.path]}>
+      <MemoryRouter initialEntries={[entry]}>
         <A03WorkPackages screen={A3} />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -623,16 +628,16 @@ describe('budget', () => {
   })
 
   it('totals the budget over the packages the server returned, at that same scale', async () => {
-    serveSeededState()
+    // Only one row is visible, while the envelope's totals describe the full filtered
+    // set. The tile must read `totals`, not add the page-local 185,000.0000.
+    serveSeededState([shutdown], 3)
     mount()
 
     await waitFor(() => packageRow('إيقاف مصنع سمنترا 2026'))
 
     // 185,000.0000 + 42,750.5000, with the third package contributing nothing because
-    // no budget was agreed for it. `WorkPackageController.list` sends `totals: {}` —
-    // this endpoint computes no server-side totals — so the tile is assembled on the
-    // client, and it has to stay exact while it is: adding the strings, or adding
-    // through a decimal type, both land here; `Number()` plus `fmtMoney`'s default
+    // no budget was agreed for it. The full-set `totals` block is the source of truth;
+    // adding only the visible row would be wrong. `Number()` plus `fmtMoney`'s default
     // three places lands on "227,750.500" and the prototype's `dp={0}` rounds it to
     // "227,751", which is a JOD the customer never budgeted.
     const tile = kpi('إجمالي الميزانية')
@@ -761,6 +766,64 @@ describe('the count the page states', () => {
       'the page states no count from the envelope — a total that does not say what it ' +
         'counted is how 42,368 JOD went missing behind a SUBTOTAL over a filtered range',
     ).toMatch(/(محسوب عن|الإجمالي عن)\s*9\b/)
+  })
+})
+
+describe('the page window stays in the server query', () => {
+  it('shows the pager and requests page 2 without blanking the table', async () => {
+    serveSeededState(PACKAGES, 120)
+    mount()
+
+    await waitFor(() => expect(pageText()).toContain('صفحة 1 من 3'))
+    expect(pageText()).toContain('عرض 1–50 من أصل 120')
+
+    fireEvent.click(screen.getByRole('button', { name: /التالي/ }))
+    await waitFor(() =>
+      expect(callsTo('GET', /[?&]page=2(?:&|$)/).length).toBeGreaterThan(0),
+    )
+    expect(pageText()).toContain('إيقاف مصنع سمنترا 2026')
+  })
+
+  it('keeps a deep-linked page through the initial search debounce', async () => {
+    serveSeededState(PACKAGES, 120)
+    mount(`${A3.path}?page=2&limit=50`)
+
+    await waitFor(() => expect(pageText()).toContain('صفحة 2 من 3'))
+    await new Promise((resolve) => window.setTimeout(resolve, 350))
+
+    const workPackageCalls = callsTo('GET', /^\/api\/work-packages(\?|$)/)
+    expect(workPackageCalls.length).toBeGreaterThan(0)
+    expect(workPackageCalls.every((call) => /[?&]page=2(?:&|$)/.test(call.url))).toBe(true)
+  })
+
+  it('resets to page 1 when typing a server search', async () => {
+    serveSeededState(PACKAGES, 120)
+    mount(`${A3.path}?page=2&limit=50`)
+
+    await waitFor(() => expect(pageText()).toContain('صفحة 2 من 3'))
+    fireEvent.change(screen.getByPlaceholderText('اسم الحزمة، رقم أمر الشراء…'), {
+      target: { value: 'سمنترا' },
+    })
+
+    await waitFor(() =>
+      expect(
+        callsTo('GET', /^\/api\/work-packages(\?|$)/).some((call) =>
+          /[?&]q=/.test(call.url) && /[?&]page=1(?:&|$)/.test(call.url),
+        ),
+      ).toBe(true),
+    )
+  })
+
+  it('resets to page 1 when a server filter changes', async () => {
+    serveSeededState(PACKAGES, 120)
+    mount(`${A3.path}?page=2&limit=50`)
+
+    await waitFor(() => expect(pageText()).toContain('صفحة 2 من 3'))
+    chooseOption(JPMC_NAME)
+
+    await waitFor(() =>
+      expect(callsTo('GET', /[?&]client=01CLIENTJPMC(?:&|$)/).some((call) => /[?&]page=1(?:&|$)/.test(call.url))).toBe(true),
+    )
   })
 })
 
