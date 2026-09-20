@@ -58,6 +58,20 @@ C10a `useFlash()` (`474f276`).
   report — a small fix once someone picks the canonical wording (a wording decision, so not
   guessed).
 
+- **Human document numbers for name-less entities — left open by the human-names programme** —
+  *product decision*. Since 2026-09-20 (`issues/names`, inventory
+  `2026-09-20-human-names-inventory.md`, projected fields `…-human-names-api-fields.md`) no
+  screen shows a raw id or enum code as its primary text: names are projected server-side for
+  person/user references, catalogue ids resolve in the browser (`app/src/api/name-resolvers.ts`,
+  `<Name>`), every enum has an exhaustive `*_LABEL_AR` map in contracts, and notifications
+  snapshot names. What remains is the owner's call: invoices, credit notes, settlements,
+  payslips, transfers, flip events and import batches have NO business number, so they render as
+  a «person · period» / «scope · pattern · date» summary with the opaque id as a trailing hint
+  where the summary is not unique. Decide whether these get a dedicated human document number
+  (a new column + sequence each), and whether A16 tag memberships of contracts/records need a
+  subject projection (`#35`). Also open: month names (`MONTHS_AR`) instead of `2026-04` inside
+  those summaries (`#87`, `#91`) — a consistency choice, not a defect.
+
 ## Low
 
 - **`api/src` (NestJS) not yet passed over for AI-readability** — *technical debt*. Candidates
