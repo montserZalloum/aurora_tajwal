@@ -1,6 +1,12 @@
 import { z } from 'zod'
 import { templateEnabled, templateMoney } from './common.js'
 
+export const EOS_WAGE_BASES = ['last_basic_wage'] as const
+export type EosWageBase = (typeof EOS_WAGE_BASES)[number]
+export const EOS_WAGE_BASE_LABEL_AR = {
+  last_basic_wage: 'آخر أجر أساسي',
+} as const satisfies Record<EosWageBase, string>
+
 /**
  * End-of-service indemnity (spec §2.11, §3; DD-6 `unconfirmed`) — v2 (PD-358).
  *
@@ -15,7 +21,7 @@ import { templateEnabled, templateMoney } from './common.js'
 export const eosParameters = z.strictObject({
   enabled: templateEnabled,
   months_per_year: z.int().default(1),
-  wage_base: z.enum(['last_basic_wage']).default('last_basic_wage'),
+  wage_base: z.enum(EOS_WAGE_BASES).default('last_basic_wage'),
   accrue_after_ssc_enrolment: z.boolean().default(false),
   /** §2.11: service years = service days ÷ this basis (365.25). */
   year_basis: templateMoney.default('365.2500'),

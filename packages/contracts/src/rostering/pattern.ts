@@ -30,6 +30,11 @@ export type DayKind = (typeof DAY_KINDS)[number]
 /** Which half of a boundary day this is: the crew arriving, the crew leaving, or one crew doing both. */
 export const BOUNDARY_ROLES = ['incoming', 'outgoing', 'both'] as const
 export type BoundaryRole = (typeof BOUNDARY_ROLES)[number]
+export const BOUNDARY_ROLE_LABEL_AR = {
+  incoming: 'القادم',
+  outgoing: 'المغادر',
+  both: 'كلاهما',
+} as const satisfies Record<BoundaryRole, string>
 
 export const createPatternSchema = z
   .object({

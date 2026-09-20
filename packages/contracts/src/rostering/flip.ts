@@ -27,6 +27,18 @@ import type { DayKind } from './pattern.js'
 
 export const FLIP_SCOPE_KINDS = ['site', 'department', 'contract'] as const
 export type FlipScopeKind = (typeof FLIP_SCOPE_KINDS)[number]
+export const FLIP_SCOPE_KIND_LABEL_AR = {
+  site: 'موقع',
+  department: 'قسم',
+  contract: 'عقد',
+} as const satisfies Record<FlipScopeKind, string>
+
+export const FLIP_REOPEN_SOURCES = ['NoApprovals', 'ApprovalStations'] as const
+export type FlipReopenSource = (typeof FLIP_REOPEN_SOURCES)[number]
+export const FLIP_REOPEN_SOURCE_LABEL_AR = {
+  NoApprovals: 'لا توجد محطات اعتماد',
+  ApprovalStations: 'محطات الاعتماد',
+} as const satisfies Record<FlipReopenSource, string>
 
 export const flipPreviewSchema = z.object({
   scope_kind: z.enum(FLIP_SCOPE_KINDS),

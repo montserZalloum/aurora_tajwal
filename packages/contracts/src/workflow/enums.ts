@@ -43,6 +43,10 @@ export type StationKind = (typeof STATION_KINDS)[number]
  */
 export const STATION_GATES = ['payroll', 'invoice'] as const
 export type StationGate = (typeof STATION_GATES)[number]
+export const STATION_GATE_LABEL_AR = {
+  payroll: 'الرواتب',
+  invoice: 'الفاتورة',
+} as const satisfies Record<StationGate, string>
 
 // ──────────────────────────────────────────────────────────── the action
 
@@ -55,11 +59,24 @@ export const APPROVAL_SUBJECT_KINDS = [
   'advance',
 ] as const
 export type ApprovalSubjectKind = (typeof APPROVAL_SUBJECT_KINDS)[number]
+export const APPROVAL_SUBJECT_KIND_LABEL_AR = {
+  attendance_record: 'سجل حضور',
+  accounting_period: 'فترة محاسبية',
+  leave_request: 'طلب إجازة',
+  advance: 'سلفة',
+} as const satisfies Record<ApprovalSubjectKind, string>
 
 /** `approval_action.decision` (0601). `reopen`/`propose`/`withdraw` cover the payroll
  *  object's own lifecycle (spec §2.3, §2.7); `approve`/`reject` cover a station. */
 export const APPROVAL_DECISIONS = ['approve', 'reject', 'reopen', 'propose', 'withdraw'] as const
 export type ApprovalDecision = (typeof APPROVAL_DECISIONS)[number]
+export const APPROVAL_DECISION_LABEL_AR = {
+  approve: 'اعتماد',
+  reject: 'رفض',
+  reopen: 'إعادة فتح',
+  propose: 'اقتراح',
+  withdraw: 'سحب',
+} as const satisfies Record<ApprovalDecision, string>
 
 // ─────────────────────────────────────────────────────── the client track
 
@@ -144,6 +161,10 @@ export const SUBJECT_FLAG_REASON_AR: Record<SubjectFlag, string> = {
  *  external account's access — spec §2.9. */
 export const OFFBOARDED_SIDES = ['tajwal', 'client'] as const
 export type OffboardedSide = (typeof OFFBOARDED_SIDES)[number]
+export const OFFBOARDED_SIDE_LABEL_AR = {
+  tajwal: 'تجوال',
+  client: 'العميل',
+} as const satisfies Record<OffboardedSide, string>
 
 // ──────────────────────────────────────────────────────────── zod wrappers
 

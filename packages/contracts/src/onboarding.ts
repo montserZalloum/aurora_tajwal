@@ -243,6 +243,12 @@ export type UploadDocumentInput = z.infer<typeof uploadDocumentSchema>
 /** §1.3. `approved` is what turns a draft into somebody who can be paid. */
 export const ONBOARDING_STATUSES = ['in_progress', 'submitted', 'approved', 'rejected'] as const
 export type OnboardingStatus = (typeof ONBOARDING_STATUSES)[number]
+export const ONBOARDING_STATUS_LABEL_AR = {
+  in_progress: 'قيد الإدخال',
+  submitted: 'مُرسل للمراجعة',
+  approved: 'معتمد',
+  rejected: 'مرفوض',
+} as const satisfies Record<OnboardingStatus, string>
 
 /**
  * `POST /onboarding` — creates the draft AND `person(status = draft)`. A draft cannot
@@ -336,6 +342,11 @@ export type MobilizationOutcome = (typeof MOBILIZATION_OUTCOMES)[number]
 /** §1.3. `previewed` is the only state a commit may start from. */
 export const MOBILIZATION_BATCH_STATUSES = ['previewed', 'committed', 'abandoned'] as const
 export type MobilizationBatchStatus = (typeof MOBILIZATION_BATCH_STATUSES)[number]
+export const MOBILIZATION_BATCH_STATUS_LABEL_AR = {
+  previewed: 'قيد المعاينة',
+  committed: 'مثبّت',
+  abandoned: 'متروك',
+} as const satisfies Record<MobilizationBatchStatus, string>
 
 /**
  * The whole set of keys a row may be decided by. There is no `name` member and there

@@ -26,6 +26,7 @@ import {
   payslipHaltReason,
   payslipHourClass,
   payslipLineType,
+  payslipLineSourceStatus,
   payslipStatus,
   personMonthDeductionType,
   restProrationKind,
@@ -237,7 +238,7 @@ export const payslipLineRowSchema = z.strictObject({
   transfer_id: id.nullable(),
   attendance_record_id: id.nullable(),
   payable: z.boolean(),
-  source_status: z.enum(['transferred']).nullable(),
+  source_status: payslipLineSourceStatus.nullable(),
   sequence: int,
 })
 export type PayslipLineRow = z.infer<typeof payslipLineRowSchema>

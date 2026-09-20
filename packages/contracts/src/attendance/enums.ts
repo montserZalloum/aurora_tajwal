@@ -79,6 +79,13 @@ export const RESOLUTION_REASONS = [
   'department_string_mismatch',
 ] as const
 export type ResolutionReason = (typeof RESOLUTION_REASONS)[number]
+export const RESOLUTION_REASON_LABEL_AR = {
+  unknown_badge: 'بطاقة مجهولة',
+  ambiguous_badge: 'بطاقة ملتبسة',
+  no_device: 'لا يوجد جهاز',
+  matched_identifier: 'تطابق معرّف',
+  department_string_mismatch: 'عدم تطابق اسم القسم',
+} as const satisfies Record<ResolutionReason, string>
 
 /**
  * §2.5. A punch is NEVER deleted by cleaning; its state moves and a
@@ -371,6 +378,11 @@ export type OtAuthorizationStatus = (typeof OT_AUTHORIZATION_STATUSES)[number]
  */
 export const OT_POLICY_MODES = ['required', 'required_above_threshold', 'not_required'] as const
 export type OtPolicyMode = (typeof OT_POLICY_MODES)[number]
+export const OT_POLICY_MODE_LABEL_AR = {
+  required: 'مطلوب',
+  required_above_threshold: 'مطلوب فوق الحد',
+  not_required: 'غير مطلوب',
+} as const satisfies Record<OtPolicyMode, string>
 
 /**
  * Why a coverage decision came out the way it did. `pre_gate_date` is PD-13's
@@ -387,6 +399,15 @@ export const OT_COVERAGE_REASONS = [
   'contract_not_eligible',
 ] as const
 export type OtCoverageReason = (typeof OT_COVERAGE_REASONS)[number]
+export const OT_COVERAGE_REASON_LABEL_AR = {
+  pre_gate_date: 'قبل تاريخ التطبيق',
+  department_not_required: 'القسم لا يتطلب اعتماداً',
+  below_threshold: 'دون الحد',
+  authorised: 'مُعتمد',
+  ceiling_exhausted: 'استُنفد السقف',
+  no_authorisation: 'لا يوجد اعتماد',
+  contract_not_eligible: 'العقد غير مؤهل',
+} as const satisfies Record<OtCoverageReason, string>
 
 // ────────────────────────────────────────────────── devices and travel
 
@@ -419,6 +440,10 @@ export type DeviceAlertKind = (typeof DEVICE_ALERT_KINDS)[number]
 
 export const TRAVEL_MATRIX_SOURCES = ['computed', 'edited'] as const
 export type TravelMatrixSource = (typeof TRAVEL_MATRIX_SOURCES)[number]
+export const TRAVEL_MATRIX_SOURCE_LABEL_AR = {
+  computed: 'محسوب',
+  edited: 'معدّل',
+} as const satisfies Record<TravelMatrixSource, string>
 
 // ────────────────────────────────────────────── sheets and offline sync
 
@@ -440,6 +465,12 @@ export type SyncCommandKind = (typeof SYNC_COMMAND_KINDS)[number]
 
 export const SYNC_RESULTS = ['applied', 'duplicate', 'conflict_queued', 'rejected'] as const
 export type SyncResult = (typeof SYNC_RESULTS)[number]
+export const SYNC_RESULT_LABEL_AR = {
+  applied: 'مُطبّق',
+  duplicate: 'مكرّر',
+  conflict_queued: 'تعارض بانتظار المراجعة',
+  rejected: 'مرفوض',
+} as const satisfies Record<SyncResult, string>
 
 // ────────────────────────────────────────────────────────── the grid
 

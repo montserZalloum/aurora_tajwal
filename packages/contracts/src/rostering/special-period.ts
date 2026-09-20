@@ -28,9 +28,19 @@ import { Hours } from '../money.js'
 
 export const SPECIAL_PERIOD_SCOPE_KINDS = ['legal_entity', 'client', 'site', 'department'] as const
 export type SpecialPeriodScopeKind = (typeof SPECIAL_PERIOD_SCOPE_KINDS)[number]
+export const SPECIAL_PERIOD_SCOPE_KIND_LABEL_AR = {
+  legal_entity: 'كيان قانوني',
+  client: 'عميل',
+  site: 'موقع',
+  department: 'قسم',
+} as const satisfies Record<SpecialPeriodScopeKind, string>
 
 export const ADJUST_KINDS = ['explicit_hours', 'ratio'] as const
 export type AdjustKind = (typeof ADJUST_KINDS)[number]
+export const ADJUST_KIND_LABEL_AR = {
+  explicit_hours: 'ساعات صريحة',
+  ratio: 'نسبة',
+} as const satisfies Record<AdjustKind, string>
 
 /** A ratio or an hours value, as a decimal STRING — NUMERIC(10,4) does not survive a float. */
 export const adjustValue = z
