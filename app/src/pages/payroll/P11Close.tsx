@@ -159,6 +159,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const reopen = useReopenPeriod()
 
   const reasonCodes = reasonCodesQuery.data?.rows ?? []
+  const overrideNoteTrimmed = overrideNote.trim()
+  const overrideReady = overrideReasonCode !== '' || overrideNoteTrimmed.length >= 3
   const auditRows = auditQuery.data?.rows ?? []
   const paymentRun = (runsQuery.data?.rows ?? []).find((run) => run.version_kind === 'payment' && run.frozen)
 
@@ -178,12 +180,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   function submitOverride() {
-    if (!periodId || !overrideTarget) return
+    if (!periodId || !overrideTarget || !overrideReady) return
     overrideBlocker.mutate(
       {
         queue_item_id: overrideTarget.queue_item_id,
         reason_code_id: overrideReasonCode || null,
-        note: overrideNote.trim() === '' ? null : overrideNote.trim(),
+        note: overrideNoteTrimmed === '' ? null : overrideNoteTrimmed,
       },
       { onSuccess: () => { setOverrideTarget(null); setOverrideReasonCode(''); setOverrideNote('') } },
     )
@@ -288,7 +290,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <>
             <Button variant="secondary" onClick={() => setOverrideTarget(null)}>إلغاء</Button>
-            <Button variant="danger" disabled={overrideBlocker.isPending} onClick={submitOverride}>تأكيد التجاوز</Button>
+            <Button
+              variant="danger"
+              disabled={overrideBlocker.isPending || !overrideReady}
+              title={!overrideReady ? 'اختر سبباً أو اكتب ملاحظة لا تقل عن ثلاثة أحرف بعد المسح' : undefined}
+              onClick={submitOverride}
+            >
+              تأكيد التجاوز
+            </Button>
           </>
         }
       >
@@ -301,7 +310,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {reasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
           </Select>
         </Field>
-        <Field label="ملاحظة" hint="إلزامية إن لم يُختر سبب.">
+        <Field label="ملاحظة" hint="إلزامية إن لم يُختر سبب — ثلاثة أحرف على الأقل بعد المسح.">
           <Textarea aria-label="ملاحظة التجاوز" value={overrideNote} onChange={(e) => setOverrideNote(e.target.value)} placeholder="وضّح سبب التجاوز" />
         </Field>
         {overrideBlocker.error && (

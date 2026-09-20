@@ -205,6 +205,14 @@ const REASON_CODE_ROW: ReasonCodeRow = {
   retired_at: null,
 }
 
+const REASON_CODE_REQUIRES_NOTE: ReasonCodeRow = {
+  ...REASON_CODE_ROW,
+  id: '01REASON00000000000C01RC2',
+  code: 'C01_TEST_REJECT_NOTE',
+  name_ar: 'سبب رفض يتطلب بياناً',
+  requires_note: true,
+}
+
 const BATCH_RESPONSE: BatchResponse = {
   batch_id: '01BATCH00000000000C01BATC',
   approved_count: EXPECTED_APPROVE_COUNT,
@@ -653,6 +661,32 @@ describe('C-1 reject modal reads GET /api/reason-codes?domain=workflow, not the 
     expect(body.reason_code_id, 'reason_code_id is not a reason-code id — the modal still posts free text').toBe(
       REASON_CODE_ROW.id,
     )
+  })
+
+  it('disables a reject until a code that requires a note has three trimmed characters', async () => {
+    serveC1()
+    serve('GET', /^\/api\/reason-codes(\?.*)?$/, {
+      body: { rows: [REASON_CODE_REQUIRES_NOTE], total_row_count: 1, totals: {} },
+    })
+    mount()
+    await awaitSheetRead()
+
+    fireEvent.click(screen.getAllByTitle('رفض — يتطلب سبباً')[0]!)
+    const reasonSelect = Array.from(document.querySelectorAll('select')).find((select) =>
+      Array.from(select.options).some((option) => option.value === REASON_CODE_REQUIRES_NOTE.id),
+    )
+    if (!reasonSelect) throw new Error('the reject modal has no reason-code select')
+    fireEvent.change(reasonSelect, { target: { value: REASON_CODE_REQUIRES_NOTE.id } })
+
+    const confirm = screen.getByRole('button', { name: 'تأكيد الرفض' })
+    expect((confirm as HTMLButtonElement).disabled).toBe(true)
+    expect(document.body.textContent).toContain('ثلاثة أحرف على الأقل')
+
+    const note = screen.getByPlaceholderText('اكتب توضيحاً…')
+    fireEvent.change(note, { target: { value: 'أ' } })
+    expect((confirm as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(note, { target: { value: 'بيان' } })
+    expect((confirm as HTMLButtonElement).disabled).toBe(false)
   })
 })
 

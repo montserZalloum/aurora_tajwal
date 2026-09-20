@@ -1,4 +1,4 @@
-import { DOMAIN_ERROR_CODES, DomainError, type MergeExecuteInput } from '@tajwal/contracts'
+import { DOMAIN_ERROR_CODES, DomainError, mergeExecuteSchema, type MergeExecuteInput } from '@tajwal/contracts'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   createIdentityResolver,
@@ -943,6 +943,26 @@ describe('the merge pair itself is refused by the schema', () => {
         [world.mergedId],
       ),
     ).rejects.toMatchObject({ code: '23514' })
+  })
+})
+
+describe('the merge execute contract requires the audit note', () => {
+  it('rejects null, blank, and under-length notes before the audit writer', () => {
+    const base = {
+      a: 'person-a',
+      b: 'person-b',
+      survivor: 'person-a',
+      reason_code_id: 'reason-code',
+      preview_hash: 'preview-hash',
+    }
+
+    for (const note of [null, '   ', 'أ', '  أ  ']) {
+      expect(
+        mergeExecuteSchema.safeParse({ ...base, note }).success,
+        `mergeExecuteSchema accepted an invalid note: ${JSON.stringify(note)}`,
+      ).toBe(false)
+    }
+    expect(mergeExecuteSchema.parse({ ...base, note: 'سبب واضح' }).note).toBe('سبب واضح')
   })
 })
 

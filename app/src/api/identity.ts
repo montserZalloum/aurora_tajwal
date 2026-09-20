@@ -850,7 +850,7 @@ export type MergeExecuteVars = {
   b: string
   survivor: string
   reason_code_id: string
-  note: string | null
+  note: string
   preview_hash: string
 }
 
