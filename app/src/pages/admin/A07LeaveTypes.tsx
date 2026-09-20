@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { CalendarOff, Plus, Save, FileText, Search, X, CheckCircle2, Info, AlertTriangle } from 'lucide-react'
 import { Page, Control, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button, IconButton } from '../../ui/Button'
@@ -17,6 +19,7 @@ import type {
   LeaveTypeResponse,
   LeaveTypeRow,
 } from '../../api/leave'
+import { usePage } from '../../api/query-plumbing'
 import type { ScreenDef } from '../../nav/screens'
 
 // ── condition_kind is <extensible> on the wire; this is the editor's affordance,
@@ -143,8 +146,11 @@ const EMPTY_DRAFT: CreateDraft = {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const pageSearch = searchParams.get('q') ?? ''
+  const { page, limit, setPage, resetPage } = usePage()
   const typesQuery = useLeaveTypes()
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(pageSearch)
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
   const rows = typesQuery.data?.rows ?? []
@@ -169,10 +175,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setTiers(data.tiers.map(toDraft))
     setWindowKind(data.window_kind)
   }, [detailQuery.data])
-
-  const filtered = rows.filter(
-    (t) => t.name_ar.includes(query) || t.code.toUpperCase().includes(query.toUpperCase()),
-  )
 
   const error = update.error ?? undefined
   const findings = inlineFindings(error, update.data)
@@ -301,7 +303,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Control label={<Search className="w-3 h-3" />}>
           <input
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              const value = e.target.value
+              setQuery(value)
+              resetPage()
+              setSearchParams((previous) => {
+                const next = new URLSearchParams(previous)
+                if (value.trim()) next.set('q', value)
+                else next.delete('q')
+                return next
+              })
+            }}
             placeholder="ابحث بالاسم أو الكود…"
             className="bg-transparent text-xs focus:outline-none w-48 text-slate-800"
           />
@@ -315,7 +327,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           className="w-72 shrink-0 flex flex-col min-h-0"
           dense
           bodyClass="flex-1 min-h-0 flex flex-col"
-          footer={<RowCount n={total} label="نوع إجازة" />}
+          footer={
+            <div className="flex items-center justify-between gap-2">
+              <RowCount n={total} label="نوع إجازة" />
+              <Pager page={page} limit={limit} totalRowCount={total} onPage={setPage} />
+            </div>
+          }
         >
           {typesQuery.isError && (
             <div className="p-2">
@@ -326,7 +343,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           )}
           <DataTable
             cols={cols}
-            rows={filtered}
+            rows={rows}
             rowKey={(t) => t.id}
             onRowClick={(t) => setSelectedId(t.id)}
             selectedKey={currentId ?? undefined}

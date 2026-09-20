@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -8,6 +9,7 @@ import type {
   CreateDeviceInput,
   DeviceConnection,
   DeviceHealthResponse,
+  DeviceHealthListTotals,
   DeviceListResponse,
   DevicePullRow,
   DeviceRow,
@@ -17,7 +19,7 @@ import type {
   TravelMatrixWriteResult,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { qs, useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over `operations/devices` — the registry T-5's upload dialogue and (later,
@@ -34,14 +36,23 @@ export type { TravelMatrixResponse, TravelMatrixRow, TravelMatrixWriteResult } f
 
 // ── query keys ───────────────────────────────────────────────────────────────
 
-export type DeviceListParams = { site?: string; connection?: DeviceConnection; includeRetired?: boolean }
-export type DeviceHealthParams = { site?: string; breachingOnly?: boolean }
+export type DeviceListParams = {
+  page?: number
+  limit?: number
+  site?: string
+  connection?: DeviceConnection
+  includeRetired?: boolean
+}
+export type DeviceHealthParams = { page?: number; limit?: number; site?: string; breachingOnly?: boolean }
+export type DeviceHealthListResponse = Omit<DeviceHealthResponse, 'totals'> & {
+  totals: DeviceHealthListTotals
+}
 
 const KEYS = {
   list: (params: DeviceListParams) =>
-    ['devices', 'list', params.site ?? null, params.connection ?? null, params.includeRetired ?? false] as const,
+    ['devices', 'list', params] as const,
   listAll: () => ['devices', 'list'] as const,
-  health: (params: DeviceHealthParams) => ['devices', 'health', params.site ?? null, params.breachingOnly ?? false] as const,
+  health: (params: DeviceHealthParams) => ['devices', 'health', params] as const,
   healthAll: () => ['devices', 'health'] as const,
   travelMatrix: (site: string | undefined) => ['travel-matrix', site ?? null] as const,
   travelMatrixAll: () => ['travel-matrix'] as const,
@@ -54,16 +65,23 @@ const KEYS = {
  *  T-5's picker works for an import operator; `include_retired` is coerced server-side. */
 export function useDevices(params: DeviceListParams = {}): UseQueryResult<DeviceListResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  if (params.site) search.set('site', params.site)
-  if (params.connection) search.set('connection', params.connection)
-  if (params.includeRetired) search.set('include_retired', 'true')
-  const query = search.toString()
+  const request = {
+    page: params.page ?? 1,
+    limit: params.limit ?? 50,
+    site: params.site,
+    connection: params.connection,
+    includeRetired: params.includeRetired,
+  }
+  const query = qs(
+    { site: request.site, connection: request.connection, include_retired: request.includeRetired },
+    request,
+  )
   return useQuery(
     {
-      queryKey: KEYS.list(params),
-      queryFn: () => api.get<DeviceListResponse>(`/devices${query ? `?${query}` : ''}`),
+      queryKey: KEYS.list(request),
+      queryFn: () => api.get<DeviceListResponse>(`/devices${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
@@ -77,17 +95,23 @@ export function useDevices(params: DeviceListParams = {}): UseQueryResult<Device
  * keys, and `breaching_only` rides the URL only when the «what is wrong» filter is
  * on (its preprocess maps 'true'/'1' → true; the default is false).
  */
-export function useDeviceHealth(params: DeviceHealthParams = {}): UseQueryResult<DeviceHealthResponse, ApiError> {
+export function useDeviceHealth(
+  params: DeviceHealthParams = {},
+): UseQueryResult<DeviceHealthListResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  if (params.site) search.set('site', params.site)
-  if (params.breachingOnly) search.set('breaching_only', 'true')
-  const query = search.toString()
+  const request = {
+    page: params.page ?? 1,
+    limit: params.limit ?? 50,
+    site: params.site,
+    breachingOnly: params.breachingOnly,
+  }
+  const query = qs({ site: request.site, breaching_only: request.breachingOnly }, request)
   return useQuery(
     {
-      queryKey: KEYS.health(params),
-      queryFn: () => api.get<DeviceHealthResponse>(`/devices/health${query ? `?${query}` : ''}`),
+      queryKey: KEYS.health(request),
+      queryFn: () => api.get<DeviceHealthListResponse>(`/devices/health${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )

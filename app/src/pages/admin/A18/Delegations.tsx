@@ -8,12 +8,14 @@ import { Button } from '../../../ui/Button'
 import { Field, Input, Select, Textarea, ReadOnly } from '../../../ui/Field'
 import { Modal } from '../../../ui/Modal'
 import { DataTable, RowCount, type Col } from '../../../ui/DataTable'
+import { Pager } from '../../../ui/Pager'
 import { Num, Code } from '../../../ui/Num'
 import { fmtDate } from '../../../lib/format'
 import { businessToday } from '../../../lib/business-date'
 import { reasonGiven } from '../../../lib/reason-text'
 import { useCreateDelegation, useDelegations, useRevokeDelegation, useSessionScope } from '../../../api/delegations'
 import type { DelegationRow } from '@tajwal/contracts'
+import { usePage } from '../../../api/query-plumbing'
 
 // Sibling of A18ExternalUsers.tsx; lives in A18/ so the screen glob in
 // test/render.test.tsx (depth 2) and the screen registry's `p('admin', 'A18ExternalUsers')` see exactly one A-18 file.
@@ -76,13 +78,14 @@ const DELEGATION_STATUS_TONE: Record<DelegationStatus, Tone> = {
 export function A18Delegations({ active }: { active: boolean }) {
   // Nothing in this phase consults a delegation, so the list is read when its tab is
   // opened rather than on every visit to the reps tab.
-  const delegationsQuery = useDelegations({ enabled: active })
+  const { page, limit, setPage } = usePage()
+  const delegationsQuery = useDelegations({ enabled: active, page, limit })
 
   const delegations: DelegationRow[] = useMemo(
     () => delegationsQuery.data?.rows ?? [],
     [delegationsQuery.data],
   )
-  const totalDelegations = delegationsQuery.data?.total_row_count ?? delegations.length
+  const totalDelegations = delegationsQuery.data?.total_row_count ?? 0
 
   // ── delegations tab — create / revoke (spec §2.8, phase 6) ──────────────────
 
@@ -150,8 +153,8 @@ export function A18Delegations({ active }: { active: boolean }) {
 
   const todayIso = useMemo(() => businessToday(), [])
 
-  const openDelegations = delegations.filter((row) => row.revoked_at === null).length
-  const revokedDelegations = delegations.length - openDelegations
+  const openDelegations = delegationsQuery.data?.totals.open_count ?? 0
+  const revokedDelegations = Math.max(0, totalDelegations - openDelegations)
 
   const delegationCols: Col<DelegationRow>[] = [
     {
@@ -289,11 +292,18 @@ export function A18Delegations({ active }: { active: boolean }) {
                 تفويض جديد
               </Button>
             }
-            footer={<RowCount n={totalDelegations} label="تفويضاً" />}
+            footer={
+              <div className="flex items-center justify-between gap-2">
+                <RowCount n={totalDelegations} label="تفويضاً" />
+                <Pager page={page} limit={limit} totalRowCount={totalDelegations} onPage={setPage} />
+              </div>
+            }
           >
             <DataTable
               cols={delegationCols} rows={delegations} rowKey={(row) => row.id}
               rowTone={(row) => row.revoked_at ? 'muted' : undefined}
+              totals={delegationsQuery.data?.totals}
+              totalRowCount={delegationsQuery.data?.total_row_count}
               empty={delegationsQuery.isPending ? 'جارٍ تحميل التفويضات…' : 'لا توجد تفويضات'}
             />
           </Card>

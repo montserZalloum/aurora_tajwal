@@ -491,14 +491,16 @@ export function useUnresolvedBadges(
   status: 'open' | 'mapped' | 'foreign_candidate' | 'dismissed' = 'open',
 ): UseQueryResult<ListResponse<UnresolvedBadgeSighting>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
+  const page = { page: 1, limit: 500 }
   return useQuery(
     {
-      queryKey: KEYS.unresolvedBadges(siteId, status),
+      queryKey: [...KEYS.unresolvedBadges(siteId, status), page],
       queryFn: () =>
         api.get<ListResponse<UnresolvedBadgeSighting>>(
-          `/identity/unresolved-badges${qs({ site_id: siteId, status })}`,
+          `/identity/unresolved-badges${qs({ site_id: siteId, status }, page)}`,
         ),
       enabled: hasProvider,
+      placeholderData: (previous) => previous,
     },
     client,
   )

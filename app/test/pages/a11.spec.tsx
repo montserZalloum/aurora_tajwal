@@ -178,6 +178,14 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 const list = (rows: unknown[]) => ({ rows, total_row_count: rows.length, totals: {} })
+const profileList = (rows: Array<{ cloned_from_id: string | null }>, total = rows.length) => ({
+  rows,
+  total_row_count: total,
+  totals: {
+    original_count: rows.filter((row) => row.cloned_from_id === null).length,
+    cloned_count: rows.filter((row) => row.cloned_from_id !== null).length,
+  },
+})
 
 /**
  * Installs the fetch stub. `reply` returns the answer for one request, or
@@ -218,12 +226,12 @@ function stubApi(reply: (req: Recorded) => { status?: number; body: unknown } | 
 
 /** The whole profiles screen answering happily — the baseline most tests start from. */
 function stubHappyPath(overrides: (req: Recorded) => { status?: number; body: unknown } | undefined = () => undefined) {
-  const cloned: unknown[] = []
+  const cloned: Array<{ cloned_from_id: string | null }> = []
   stubApi((req) => {
     const override = overrides(req)
     if (override) return override
     if (req.method === 'GET' && req.path === '/api/site-profiles') {
-      return { body: list([...PROFILE_ROWS, ...cloned]) }
+      return { body: profileList([...PROFILE_ROWS, ...cloned]) }
     }
     if (req.method === 'POST' && /^\/api\/site-profiles\/[^/]+\/clone$/.test(req.path)) {
       const created = { ...PHOSPHATE_CLONE, name_ar: String(req.body?.['name_ar'] ?? PHOSPHATE_CLONE.name_ar) }
@@ -316,7 +324,7 @@ describe('A-11 lists the profiles the server seeded', () => {
     renderScreen()
 
     await screen.findByText('الفوسفات — شفتات')
-    expect(await screen.findByText('9')).toBeTruthy()
+    expect(screen.getAllByText('9').length).toBeGreaterThan(0)
   })
 
   it('says the list failed instead of quietly showing an empty catalogue', async () => {

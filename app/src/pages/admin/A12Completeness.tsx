@@ -89,7 +89,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // network round trip has finished.
   const setParam = searchParams.get('set') ?? undefined
 
-  const ruleSetsQuery = useRuleSets()
+  // Rule-set choices are a bounded option source for this report; the report rows
+  // themselves are returned as one bounded completeness result and are not paged.
+  const ruleSetsQuery = useRuleSets({ page: 1, limit: 500 })
   const rows = useMemo(() => ruleSetsQuery.data?.rows ?? [], [ruleSetsQuery.data])
   const fallbackId = rows.find((r) => r.status === 'draft' || r.status === 'dry_run_ready')?.id
     ?? rows.find((r) => r.status === 'active')?.id
@@ -208,6 +210,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {runCheck.isError && (
         <Callout tone="red" title="تعذّر تشغيل فحص الاكتمال">{runCheck.error.messageAr || runCheck.error.messageEn}</Callout>
       )}
+
+      <Callout className="shrink-0" tone="slate" title="نطاق التقرير">
+        تقرير الاكتمال محدود النطاق ويُعاد كاملاً من الخادم لهذه المسودة؛ لا توجد صفحات لهذا التقرير.
+      </Callout>
 
       <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3">
         <KpiCard

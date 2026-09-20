@@ -7,6 +7,7 @@ import { Hours, type OtAuthorizationStatus, type OtScopeKind, type OtUnauthorise
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -29,6 +30,7 @@ import {
   type UnauthorisedOvertimeRow,
 } from '../../api/authorisations'
 import { useReasonCodes } from '../../api/identity'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * A-17 «تفويضات العمل الإضافي» — the mouse half of INV-21 (FR-ATT-6, PRD §5.3.8,
@@ -132,13 +134,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [revokeReasonCodeId, setRevokeReasonCodeId] = useState('')
   const [revokeNote, setRevokeNote] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
+  const { page, limit, setPage, resetPage } = usePage()
 
-  const authsQuery = useOvertimeAuthorizations(
-    siteFilter === 'الكل' ? undefined : siteFilter,
-    scopeFilter === 'الكل' ? undefined : scopeFilter,
-    statusFilter === 'الكل' ? undefined : statusFilter,
-  )
-  const unauthorisedQuery = useUnauthorisedOvertime(PERIOD)
+  const authsQuery = useOvertimeAuthorizations({
+    page,
+    limit,
+    site: siteFilter === 'الكل' ? undefined : siteFilter,
+    scopeKind: scopeFilter === 'الكل' ? undefined : scopeFilter,
+    status: statusFilter === 'الكل' ? undefined : statusFilter,
+  })
+  const unauthorisedQuery = useUnauthorisedOvertime(PERIOD, { page, limit })
   const reasonCodesQuery = useReasonCodes('overtime_authorization')
   const createAuthorization = useCreateAuthorization()
   const revokeAuthorization = useRevokeAuthorization()
@@ -312,19 +317,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الموقع">
-            <ControlSelect value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}>
+            <ControlSelect value={siteFilter} onChange={(e) => { setSiteFilter(e.target.value); resetPage() }}>
               <option value="الكل">الكل</option>
               {SITES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </ControlSelect>
           </Control>
           <Control label="النطاق">
-            <ControlSelect value={scopeFilter} onChange={(e) => setScopeFilter(e.target.value as 'الكل' | OtScopeKind)}>
+            <ControlSelect value={scopeFilter} onChange={(e) => { setScopeFilter(e.target.value as 'الكل' | OtScopeKind); resetPage() }}>
               <option value="الكل">الكل</option>
               {(Object.keys(SCOPE_AR) as OtScopeKind[]).map((s) => <option key={s} value={s}>{SCOPE_AR[s]}</option>)}
             </ControlSelect>
           </Control>
           <Control label="الحالة">
-            <ControlSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as 'الكل' | OtAuthorizationStatus)}>
+            <ControlSelect value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as 'الكل' | OtAuthorizationStatus); resetPage() }}>
               <option value="الكل">الكل</option>
               {(Object.keys(STATUS_AR) as OtAuthorizationStatus[]).map((s) => <option key={s} value={s}>{STATUS_AR[s]}</option>)}
             </ControlSelect>
@@ -340,11 +345,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         تفويض بلا مستند لا يمكن حفظه. والإضافي غير المفوَّض <b>يمنع إقفال الشهر افتراضيًا</b> — القائمة أدناه هي ما يقرأه بوّاب الإقفال.
       </Callout>
 
-      <Card className="shrink-0" title="سجل التفويضات" refId="FR-ATT-6" dense footer={<RowCount n={authsQuery.data?.total_row_count ?? 0} label="تفويض" />}>
+      <Card
+        className="shrink-0"
+        title="سجل التفويضات"
+        refId="FR-ATT-6"
+        dense
+        footer={
+          <div className="flex items-center justify-between gap-2">
+            <RowCount n={authsQuery.data?.total_row_count ?? 0} label="تفويض" />
+            <Pager page={page} limit={limit} totalRowCount={authsQuery.data?.total_row_count ?? 0} onPage={setPage} />
+          </div>
+        }
+      >
         <DataTable
           cols={authCols}
           rows={rows}
           rowKey={(a) => a.id}
+          totals={authsQuery.data?.totals}
+          totalRowCount={authsQuery.data?.total_row_count}
           footer
           countLabel="تفويض"
           empty={authsQuery.isError ? 'تعذّر تحميل السجل — أعد المحاولة' : 'لا تفويضات مطابقة'}
@@ -364,11 +382,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         />
       </div>
 
-      <Card className="shrink-0" title="قائمة الإضافي غير المفوَّض — بانتظار تغطية" refId="§5.3.8" dense footer={<RowCount n={unauthorisedQuery.data?.total_row_count ?? 0} label="سجل" />}>
+      <Card
+        className="shrink-0"
+        title="قائمة الإضافي غير المفوَّض — بانتظار تغطية"
+        refId="§5.3.8"
+        dense
+        footer={
+          <div className="flex items-center justify-between gap-2">
+            <RowCount n={unauthorisedQuery.data?.total_row_count ?? 0} label="سجل" />
+            <Pager page={page} limit={limit} totalRowCount={unauthorisedQuery.data?.total_row_count ?? 0} onPage={setPage} />
+          </div>
+        }
+      >
         <DataTable
           cols={outCols}
           rows={outstanding}
           rowKey={(r) => r.queue_item_id}
+          totals={unauthorisedQuery.data?.totals}
+          totalRowCount={unauthorisedQuery.data?.total_row_count}
           footer
           countLabel="سجل"
           empty={`لا إضافي غير مفوَّض عن ${PERIOD} — القائمة تأتي من الخادم، ومصنِّفها يصل في المرحلة الرابعة`}

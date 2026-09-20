@@ -8,6 +8,7 @@ import type { Condition, Targeting } from '@tajwal/contracts'
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import type { Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
@@ -25,6 +26,7 @@ import {
   RULE_SET_STATUS_AR,
 } from '../../api/rules'
 import type { DryRunRow, RuleRow, RuleSetDiff, RuleSetListRow, RuleSetStatus } from '../../api/rules'
+import { usePage } from '../../api/query-plumbing'
 
 // ── vocabulary — the API's status/attribute strings translated once, here ───
 
@@ -106,7 +108,8 @@ function diffEntriesOf(diff: RuleSetDiff | undefined): DiffEntry[] {
 // ── screen ────────────────────────────────────────────────────────────────
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const ruleSetsQuery = useRuleSets()
+  const { page, limit, setPage } = usePage()
+  const ruleSetsQuery = useRuleSets({ page, limit })
   const rows = useMemo(() => ruleSetsQuery.data?.rows ?? [], [ruleSetsQuery.data])
 
   const [selectedId, setSelectedId] = useState<string>()
@@ -133,7 +136,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }, [justActivated])
 
   const activeRow = rows.find((r) => r.status === 'active')
-  const pendingCount = rows.filter((r) => r.status === 'draft' || r.status === 'dry_run_ready').length
+  const pendingCount = ruleSetsQuery.data?.totals.pending_count ?? 0
 
   const canActivate = detail && (detail.status === 'draft' || detail.status === 'dry_run_ready')
   const missingDryRun = !detail?.dryRunReportId
@@ -249,14 +252,30 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           tone="blue"
           context={dryRunQuery.data ? <span>عن <Num value={dryRunQuery.data.total_row_count} kind="int" /> موظفاً — {dryRunQuery.data.period}</span> : 'لا يوجد تقرير محمَّل'}
         />
-        <KpiCard label="عدد الإصدارات" value={<Num value={ruleSetsQuery.data?.total_row_count ?? rows.length} kind="int" bold />} icon={<History className="w-5 h-5" />} tone="slate" context="لكل مجموعات القواعد" />
+        <KpiCard label="عدد الإصدارات" value={<Num value={ruleSetsQuery.data?.total_row_count ?? 0} kind="int" bold />} icon={<History className="w-5 h-5" />} tone="slate" context="لكل مجموعات القواعد" />
       </div>
 
       <Callout className="shrink-0" tone="blue" icon={<ShieldCheck className="w-4 h-4" />} title="الضمانتان 2 و3 — نسخ لا يُحرَّر، وتشغيل جاف قبل أي تفعيل" right={<RefTag>§4.4 G2–G3</RefTag>}>
         كل تعديل على القواعد يُفرّع مسوّدة جديدة عن الإصدار النشط (PRD-INV-15) — لا تحرير في مكانه أبداً. ولا يمكن تفعيل مسوّدة قبل إرفاق تقرير تشغيل جاف وتقرير اكتمال بلا أخطاء لنفس النسخة — هذا ما يمنع تعديل قاعدة من أن يعيد تسعير كشف رواتب بصمت.
       </Callout>
 
-      <Card className="shrink-0" title={<span className="flex items-center gap-1.5"><History className="w-3.5 h-3.5" />قائمة الإصدارات</span>} actions={<Badge tone="slate" mono>{rows.length}</Badge>} dense>
+      <Card
+        className="shrink-0"
+        title={<span className="flex items-center gap-1.5"><History className="w-3.5 h-3.5" />قائمة الإصدارات</span>}
+        actions={<Badge tone="slate" mono>{ruleSetsQuery.data?.total_row_count ?? 0}</Badge>}
+        footer={
+          <div className="flex items-center justify-between gap-2">
+            <RowCount n={ruleSetsQuery.data?.total_row_count ?? 0} label="إصدار" />
+            <Pager
+              page={page}
+              limit={limit}
+              totalRowCount={ruleSetsQuery.data?.total_row_count ?? 0}
+              onPage={setPage}
+            />
+          </div>
+        }
+        dense
+      >
         <DataTable
           cols={versionCols}
           rows={rows}
@@ -264,6 +283,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           selectedKey={effectiveId}
           onRowClick={(r) => setSelectedId(r.id)}
           rowTone={(r) => r.status === 'active' ? 'ok' : r.status === 'draft' || r.status === 'dry_run_ready' ? 'warn' : undefined}
+          totals={ruleSetsQuery.data?.totals}
+          totalRowCount={ruleSetsQuery.data?.total_row_count}
           empty={ruleSetsQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد مجموعات قواعد بعد'}
           footer
           countLabel="إصدار"

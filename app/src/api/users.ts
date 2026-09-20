@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -10,13 +11,16 @@ import type {
   DelegationRow,
   ExternalRepRow,
   FieldVisibilityRow,
+  ExternalUserListTotals,
+  DelegationListTotals,
   RoleGrant,
   RoleRow,
   UserRow,
+  UserListTotals,
   UserStatus,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type PageParams } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
 
 /**
@@ -68,7 +72,20 @@ export type { ListResponse }
 export type InvitationIssued = { user: UserRow; token: string; expiresAt: string }
 
 /** `GET /users?realm=&status=` — `usersQuerySchema` is a strict object: no other key. */
-export type UsersQueryParams = { realm?: 'staff' | 'external'; status?: UserStatus }
+export type UsersQueryParams = {
+  page?: number
+  limit?: number
+  realm?: 'staff' | 'external'
+  status?: UserStatus
+  q?: string
+}
+export type ExternalUsersQueryParams = {
+  page?: number
+  limit?: number
+  client?: string
+  status?: UserStatus
+  q?: string
+}
 
 // ── query keys ──────────────────────────────────────────────────────────────
 
@@ -77,10 +94,11 @@ const KEYS = {
   users: ['users'] as const,
   usersList: (params?: UsersQueryParams) => ['users', 'list', params ?? {}] as const,
   externalAll: ['users', 'external'] as const,
-  external: (clientId: string | undefined) => ['users', 'external', clientId ?? 'all'] as const,
-  roles: () => ['roles', 'list'] as const,
-  fieldVisibility: (roleId: string | undefined) => ['roles', roleId, 'field-visibility'] as const,
-  delegations: (scope: string | undefined) => ['delegations', 'list', scope ?? 'all'] as const,
+  external: (params: ExternalUsersQueryParams) => ['users', 'external', params] as const,
+  roles: (params: PageParams) => ['roles', 'list', params] as const,
+  fieldVisibility: (roleId: string | undefined, params?: PageParams) =>
+    ['roles', roleId, 'field-visibility', params ?? {}] as const,
+  delegations: (params: { scope?: string; page: number; limit: number }) => ['delegations', 'list', params] as const,
   clients: () => ['clients', 'list'] as const,
 }
 
@@ -91,17 +109,24 @@ const KEYS = {
  * `z.strictObject({realm, status})`: an unknown parameter is a 422 naming a field the
  * operator never filled in, so nothing else may be appended to be helpful.
  */
-export function useUsers(params?: UsersQueryParams): UseQueryResult<ListResponse<UserRow>, ApiError> {
+export function useUsers(
+  params?: UsersQueryParams,
+): UseQueryResult<ListResponse<UserRow, UserListTotals>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const qs = new URLSearchParams()
-  if (params?.realm) qs.set('realm', params.realm)
-  if (params?.status) qs.set('status', params.status)
-  const query = qs.toString()
+  const request = {
+    page: params?.page ?? 1,
+    limit: params?.limit ?? 50,
+    realm: params?.realm,
+    status: params?.status,
+    q: params?.q,
+  }
+  const query = qs({ realm: request.realm, status: request.status, q: request.q }, request)
   return useQuery(
     {
-      queryKey: KEYS.usersList(params),
-      queryFn: () => api.get<ListResponse<UserRow>>(query ? `/users?${query}` : '/users'),
+      queryKey: KEYS.usersList(request),
+      queryFn: () => api.get<ListResponse<UserRow, UserListTotals>>(`/users${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
@@ -113,16 +138,23 @@ export function useUsers(params?: UsersQueryParams): UseQueryResult<ListResponse
  * seeded from the authorisation matrix: they are not editable at runtime, because the
  * next `pnpm db:seed` would revert anything that was.
  */
-export function useRoles(): UseQueryResult<ListResponse<RoleRow>, ApiError> {
+export function useRoles(
+  params: PageParams = OPTION_PAGE,
+): UseQueryResult<ListResponse<RoleRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery(
     {
-      queryKey: KEYS.roles(),
-      queryFn: () => api.get<ListResponse<RoleRow>>('/roles'),
+      queryKey: KEYS.roles(params),
+      queryFn: () => api.get<ListResponse<RoleRow>>(`/roles${qs({}, params)}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) } as UseQueryResult<
+    ListResponse<RoleRow>,
+    ApiError
+  > & { truncated: boolean }
 }
 
 /**
@@ -132,13 +164,16 @@ export function useRoles(): UseQueryResult<ListResponse<RoleRow>, ApiError> {
  */
 export function useFieldVisibility(
   roleId: string | undefined,
+  params: PageParams = { page: 1, limit: 50 },
 ): UseQueryResult<ListResponse<FieldVisibilityRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
   return useQuery(
     {
-      queryKey: KEYS.fieldVisibility(roleId),
-      queryFn: () => api.get<ListResponse<FieldVisibilityRow>>(`/roles/${roleId}/field-visibility`),
+      queryKey: KEYS.fieldVisibility(roleId, params),
+      queryFn: () =>
+        api.get<ListResponse<FieldVisibilityRow>>(`/roles/${roleId}/field-visibility${qs({}, params)}`),
       enabled: hasProvider && !!roleId,
+      placeholderData: keepPreviousData,
     },
     client,
   )
@@ -149,16 +184,28 @@ export function useFieldVisibility(
  * Not in spec §4's endpoint table, which lists the `/users` verbs only; the tab it feeds
  * is in §5 and the controller ships it. `days_to_due` arrives computed.
  */
-export function useExternalUsers(clientId?: string): UseQueryResult<ListResponse<ExternalRepRow>, ApiError> {
+export function useExternalUsers(
+  clientIdOrParams?: string | ExternalUsersQueryParams,
+): UseQueryResult<ListResponse<ExternalRepRow, ExternalUserListTotals>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
+  const params: ExternalUsersQueryParams =
+    typeof clientIdOrParams === 'string' ? { client: clientIdOrParams } : clientIdOrParams ?? {}
+  const request = {
+    page: params.page ?? 1,
+    limit: params.limit ?? 50,
+    client: params.client,
+    status: params.status,
+    q: params.q,
+  }
   return useQuery(
     {
-      queryKey: KEYS.external(clientId),
+      queryKey: KEYS.external(request),
       queryFn: () =>
-        api.get<ListResponse<ExternalRepRow>>(
-          clientId ? `/users/external?client=${encodeURIComponent(clientId)}` : '/users/external',
+        api.get<ListResponse<ExternalRepRow, ExternalUserListTotals>>(
+          `/users/external${qs({ client: request.client, status: request.status, q: request.q }, request)}`,
         ),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
@@ -173,17 +220,20 @@ export function useExternalUsers(clientId?: string): UseQueryResult<ListResponse
 export function useDelegations(opts?: {
   scope?: string
   enabled?: boolean
-}): UseQueryResult<ListResponse<DelegationRow>, ApiError> {
+  page?: number
+  limit?: number
+}): UseQueryResult<ListResponse<DelegationRow, DelegationListTotals>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const scope = opts?.scope
+  const request = { scope: opts?.scope, page: opts?.page ?? 1, limit: opts?.limit ?? 50 }
   return useQuery(
     {
-      queryKey: KEYS.delegations(scope),
+      queryKey: KEYS.delegations(request),
       queryFn: () =>
-        api.get<ListResponse<DelegationRow>>(
-          scope ? `/delegations?scope=${encodeURIComponent(scope)}` : '/delegations',
+        api.get<ListResponse<DelegationRow, DelegationListTotals>>(
+          `/delegations${qs({ scope: request.scope }, request)}`,
         ),
       enabled: hasProvider && opts?.enabled !== false,
+      placeholderData: keepPreviousData,
     },
     client,
   )
@@ -195,16 +245,22 @@ export function useDelegations(opts?: {
  * the case that matters, so the picker reads the catalogue rather than the list it is
  * about to add to. (`ClientController.list`, spec §4's A-1 row.)
  */
-export function useClientCatalogue(): UseQueryResult<ListResponse<ClientRow>, ApiError> {
+export function useClientCatalogue():
+  UseQueryResult<ListResponse<ClientRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery(
     {
       queryKey: KEYS.clients(),
-      queryFn: () => api.get<ListResponse<ClientRow>>('/clients'),
+      queryFn: () => api.get<ListResponse<ClientRow>>(`/clients${qs({}, OPTION_PAGE)}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) } as UseQueryResult<
+    ListResponse<ClientRow>,
+    ApiError
+  > & { truncated: boolean }
 }
 
 // ── mutations ───────────────────────────────────────────────────────────────

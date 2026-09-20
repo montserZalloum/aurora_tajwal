@@ -3,6 +3,7 @@ import { ScanLine, Plus, Radio, ShieldQuestion, CheckCircle2, UserCheck2, XCircl
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Badge, type Tone } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
@@ -13,7 +14,8 @@ import { SITES, siteById, EMPLOYEES, employeesBySite } from '@tajwal/seed-data'
 import { fmtDate } from '../../lib/format'
 import { refusalOf } from '../../lib/api-errors'
 import { useFlash } from '../../lib/use-flash'
-import { useCreateDevice, useDevices, useRetireDevice, type DeviceRow } from '../../api/devices'
+import { useCreateDevice, useDeviceHealth, useDevices, useRetireDevice, type DeviceRow } from '../../api/devices'
+import { usePage } from '../../api/query-plumbing'
 import { useUnresolvedBadges } from '../../api/identity'
 import type { BadgeSource, DeviceConnection } from '@tajwal/contracts'
 
@@ -66,6 +68,8 @@ const EMPTY_FORM: FormState = { serial: '', name: '', model: '', siteId: SITES[0
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [siteFilter, setSiteFilter] = useState<string>('الكل')
+  const [connectionFilter, setConnectionFilter] = useState<DeviceConnection | ''>('')
+  const [includeRetired, setIncludeRetired] = useState(false)
   const [selectedSerial, setSelectedSerial] = useState<string | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
@@ -74,13 +78,27 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [notice, setNotice] = useState<string | null>(null)
   const [candidates, setCandidates] = useState<Record<string, string>>({})
 
-  const devicesQuery = useDevices({ site: siteFilter === 'الكل' ? undefined : siteFilter })
+  const { page, limit, setPage, resetPage } = usePage()
+  const devicesQuery = useDevices({
+    page,
+    limit,
+    site: siteFilter === 'الكل' ? undefined : siteFilter,
+    connection: connectionFilter || undefined,
+    includeRetired,
+  })
+  const healthQuery = useDeviceHealth({
+    page: 1,
+    limit: 500,
+    site: siteFilter === 'الكل' ? undefined : siteFilter,
+  })
   const unresolvedQuery = useUnresolvedBadges(undefined, 'open')
   const createDevice = useCreateDevice()
   const retireDevice = useRetireDevice()
 
   const rows = [...(devicesQuery.data?.rows ?? [])]
   const totals = devicesQuery.data?.totals
+  const healthTotals = healthQuery.data?.totals
+  const healthBySite = Object.entries(healthTotals?.by_site ?? {})
   const sightings = unresolvedQuery.data?.rows ?? []
   const selected = rows.find((r) => r.serial === selectedSerial) ?? rows[0]
   const badgesOfSelected = selected ? ALL_BADGES.filter((b) => b.device === selected.serial) : []
@@ -179,12 +197,29 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <div className="flex items-center gap-1 bg-slate-50 border border-slate-300 rounded px-2 py-1">
-            <span className="text-[10px] text-slate-500 font-semibold">الموقع:</span>
-            <select value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)} className="text-xs font-bold bg-transparent border-0 focus:ring-0 text-slate-800 p-0 cursor-pointer">
+              <span className="text-[10px] text-slate-500 font-semibold">الموقع:</span>
+            <select value={siteFilter} onChange={(e) => { setSiteFilter(e.target.value); resetPage() }} className="text-xs font-bold bg-transparent border-0 focus:ring-0 text-slate-800 p-0 cursor-pointer">
               <option value="الكل">كل المواقع</option>
               {SITES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </div>
+          <div className="flex items-center gap-1 bg-slate-50 border border-slate-300 rounded px-2 py-1">
+            <span className="text-[10px] text-slate-500 font-semibold">الاتصال:</span>
+            <select
+              value={connectionFilter}
+              onChange={(e) => { setConnectionFilter(e.target.value as DeviceConnection | ''); resetPage() }}
+              className="text-xs font-bold bg-transparent border-0 focus:ring-0 text-slate-800 p-0 cursor-pointer"
+            >
+              <option value="">كل الاتصالات</option>
+              {(Object.keys(CONN_AR) as DeviceConnection[]).map((connection) => (
+                <option key={connection} value={connection}>{CONN_AR[connection]}</option>
+              ))}
+            </select>
+          </div>
+          <label className="flex items-center gap-1.5 text-[10px] text-slate-600">
+            <input type="checkbox" checked={includeRetired} onChange={(e) => { setIncludeRetired(e.target.checked); resetPage() }} />
+            إظهار المتقاعدة
+          </label>
           <div className="flex-1" />
           <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => setModalOpen(true)}>إضافة جهاز</Button>
         </>
@@ -195,7 +230,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       <div className="shrink-0 grid grid-cols-4 gap-3">
         {/* INV-9: the total is the server's `totals.active + totals.retired` over the
-            WHOLE registry — it does not fall when the site filter narrows the table. */}
+            The totals describe the current server-filtered registry, not only this page. */}
         <KpiCard
           label="إجمالي الأجهزة"
           value={<Num value={(totals?.active ?? 0) + (totals?.retired ?? 0)} kind="int" />}
@@ -206,9 +241,40 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <KpiCard label="بطاقات مسجّلة" value={<Num value={ALL_BADGES.length} kind="int" />} icon={<UserCheck2 className="w-4 h-4" />} tone="emerald" context="عبر كل الأجهزة" />
         <KpiCard label="بطاقات بلا مالك" value={<Num value={unresolvedQuery.data?.total_row_count ?? 0} kind="int" tone={(unresolvedQuery.data?.total_row_count ?? 0) ? 'bad' : 'good'} />} icon={<ShieldQuestion className="w-4 h-4" />} tone="red" context="تحتاج إسناداً — FR-ATT-10" />
         <KpiCard label="أجهزة بلا بيانات اعتماد" value={<Num value={totals?.without_credentials ?? 0} kind="int" tone={(totals?.without_credentials ?? 0) ? 'bad' : 'auto'} />} icon={<Radio className="w-4 h-4" />} tone="amber" context="راجع T-12 لصحة الأجهزة" />
+        <KpiCard label="أجهزة تتجاوز حد الصمت" value={<Num value={healthTotals?.breaching_count ?? 0} kind="int" tone={(healthTotals?.breaching_count ?? 0) ? 'bad' : 'good'} />} icon={<ShieldQuestion className="w-4 h-4" />} tone="red" context="من قراءة صحة الأجهزة على الخادم" />
       </div>
 
-      <Card className="shrink-0" title="سجل الأجهزة" icon={<ScanLine className="w-3.5 h-3.5" />} refId="FR-ATT-10" dense>
+      {healthBySite.length > 0 && (
+        <Card title="تجاوزات الصمت حسب الموقع" icon={<ShieldQuestion className="w-3.5 h-3.5" />} dense className="shrink-0">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+            {healthBySite.map(([siteId, siteTotals]) => {
+              const site = SITES.find((candidate) => candidate.id === siteId)
+              return (
+                <div key={siteId} className="border border-slate-200 rounded px-2 py-1.5 flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-semibold text-slate-600">{site?.name ?? siteId}</span>
+                  <span className="text-[10px] num text-slate-500">
+                    <Num value={siteTotals.breaching} kind="int" tone={siteTotals.breaching ? 'bad' : 'good'} /> / <Num value={siteTotals.total} kind="int" />
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        </Card>
+      )}
+
+      <Card
+        className="shrink-0"
+        title="سجل الأجهزة"
+        icon={<ScanLine className="w-3.5 h-3.5" />}
+        refId="FR-ATT-10"
+        dense
+        footer={
+          <div className="flex items-center justify-between gap-2">
+            <RowCount n={devicesQuery.data?.total_row_count ?? 0} label="جهاز" />
+            <Pager page={page} limit={limit} totalRowCount={devicesQuery.data?.total_row_count ?? 0} onPage={setPage} />
+          </div>
+        }
+      >
         <DataTable
           cols={cols}
           rows={rows}
@@ -216,6 +282,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           selectedKey={selected?.serial}
           onRowClick={(r) => setSelectedSerial(r.serial)}
           rowTone={(r) => (r.retired_at ? 'muted' : undefined)}
+          totals={devicesQuery.data?.totals}
+          totalRowCount={devicesQuery.data?.total_row_count}
           footer
           countLabel="جهاز"
           empty={devicesQuery.isError ? 'تعذّر تحميل السجل — أعد المحاولة' : 'لا أجهزة مطابقة'}
