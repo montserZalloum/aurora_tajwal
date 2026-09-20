@@ -360,7 +360,7 @@ function expectPreviewStale(refusal: Response, preview: FlipPreviewReport): void
     details.current_inputs_hash,
     'a "stale" refusal whose two hashes are equal is refusing for some other reason',
   ).not.toBe(preview.inputs_hash)
-  const formattedEffectiveFrom = EFFECTIVE_FROM.split('-').reverse().join('/')
+  const formattedEffectiveFrom = EFFECTIVE_FROM.split('-').toReversed().join('/')
   expect(envelope.message_ar).toContain(formattedEffectiveFrom)
   expect(envelope.message_ar).not.toContain(EFFECTIVE_FROM)
 }

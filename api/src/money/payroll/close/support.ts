@@ -300,10 +300,10 @@ export async function collectBlockers(
     )
     for (const row of rows) roleNames.set(row.code, row.name_ar)
   }
-  return items.map((item) => ({
-    ...item,
-    owner_role_name_ar: item.owner_role_name_ar ?? roleNames.get(item.owner_role) ?? null,
-  }))
+  for (const item of items) {
+    item.owner_role_name_ar = item.owner_role_name_ar ?? roleNames.get(item.owner_role) ?? null
+  }
+  return items
 }
 
 /** The latest `payment` run of the period that may be frozen — completed or already frozen. */
