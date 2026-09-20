@@ -1174,6 +1174,7 @@ describe('the projection is the cycle, not a drawing of one', () => {
       statesHours(cellHours(cells[1]), 28_800),
       'the day after the rest day is not showing the shift’s eight hours',
     ).toBe(true)
+    expect(cells[1].textContent).toContain('نهاري سمنترا')
 
     // Four rest days and twenty-four eight-hour days in twenty-eight — and not one twelve.
     // Twelve is `projectDays()`'s constant, and on a Cementra cycle it is a lie told in a

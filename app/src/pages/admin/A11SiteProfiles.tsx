@@ -90,8 +90,12 @@ function ProfileRuleParams({ rule, template }: { rule: RuleRow; template: Templa
   return (
     <div className="border border-slate-200 rounded p-2.5 space-y-2">
       <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-        <RefTag>{rule.kind}</RefTag>
-        <span className="text-slate-400 font-normal">{KIND_LABEL_AR[rule.kind] ?? rule.kind} — {template?.code ?? rule.templateId}</span>
+        <RefTag>{KIND_LABEL_AR[rule.kind]}</RefTag>
+        <span className="text-slate-400 font-normal">
+          {template
+            ? <><Code>{template.code}</Code> · v{template.templateVersion}</>
+            : <span>قالب غير معروف <Code>معرّف القالب: {rule.templateId}</Code></span>}
+        </span>
       </div>
       <ParamsForm
         template={template}
@@ -109,6 +113,7 @@ function ProfileRuleParams({ rule, template }: { rule: RuleRow; template: Templa
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const profilesQuery = useSiteProfiles()
   const rows = useMemo(() => profilesQuery.data?.rows ?? [], [profilesQuery.data])
+  const profileNameById = useMemo(() => new Map(rows.map((profile) => [profile.id, profile.name_ar] as const)), [rows])
   const totalRowCount = profilesQuery.data?.total_row_count ?? rows.length
   const originalCount = rows.filter((p) => !p.cloned_from_id).length
   const clonedCount = rows.filter((p) => p.cloned_from_id).length
@@ -216,7 +221,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <Badge tone="amber">لم يُفعَّل</Badge>
                   {p.cloned_from_id ? (
-                    <span className="text-[10px] text-slate-500">مستنسخ من <Code>{p.cloned_from_id}</Code></span>
+                    <span className="text-[10px] text-slate-500">
+                      مستنسخ من {profileNameById.get(p.cloned_from_id) ?? 'بروفايل غير معروف'}
+                      {!profileNameById.has(p.cloned_from_id) && <Code>معرّف البروفايل: {p.cloned_from_id}</Code>}
+                    </span>
                   ) : (
                     <span className="text-[10px] text-slate-400">بروفايل أصلي</span>
                   )}
@@ -226,7 +234,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             >
               <div className="space-y-2 text-[11px]">
                 <p className="text-slate-600 leading-relaxed">{p.description || <span className="text-slate-300">بلا وصف</span>}</p>
-                <Stat label="مجموعة القواعد" value={<Code>{p.rule_set_id}</Code>} />
+                <Stat
+                  label="مجموعة القواعد"
+                  value={<span>مجموعة قواعد البروفايل <Code>معرّف المجموعة: {p.rule_set_id}</Code></span>}
+                />
               </div>
             </Card>
           ))}

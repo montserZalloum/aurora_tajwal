@@ -157,8 +157,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'contract', header: 'العقد',
       render: (pkg) => {
         if (!pkg.commercial_contract_id) return <span className="text-[11px] text-slate-500">بدون عقد</span>
-        const code = contracts.byId.get(pkg.commercial_contract_id)?.code
-        return code ? <Code>{code}</Code> : <span className="text-[11px] text-slate-400">…</span>
+        const contract = contracts.byId.get(pkg.commercial_contract_id)
+        return contract
+          ? <span className="text-[11px]">{clientName(pkg.client_id)} · عقد <Code>{contract.code}</Code></span>
+          : <span className="text-[11px] text-slate-400">عقد تجاري غير معروف</span>
       },
     },
     {
@@ -352,12 +354,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </Callout>
             )}
             <div className="grid grid-cols-2 gap-3">
-              <ReadOnly label="رقم الحزمة" value={<Code className="text-[10px]">{drawerPkg.id}</Code>} />
+              <ReadOnly label="اسم الحزمة" value={drawerPkg.name} />
               <ReadOnly label="العميل" value={clientName(drawerPkg.client_id)} />
               <ReadOnly
                 label="العقد التجاري"
                 value={drawerPkg.commercial_contract_id
-                  ? <Code>{contracts.byId.get(drawerPkg.commercial_contract_id)?.code ?? drawerPkg.commercial_contract_id}</Code>
+                  ? contracts.byId.get(drawerPkg.commercial_contract_id)
+                    ? <span>{clientName(drawerPkg.client_id)} · عقد <Code>{contracts.byId.get(drawerPkg.commercial_contract_id)?.code}</Code></span>
+                    : <span>عقد تجاري غير معروف</span>
                   : <span className="text-slate-500">بدون عقد — تسوية تتجاوز كياناً واحداً</span>}
               />
               <ReadOnly

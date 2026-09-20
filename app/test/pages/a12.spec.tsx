@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import A12Completeness from '../../src/pages/admin/A12Completeness'
 import { SCREENS } from '../../src/nav/screens'
+import { KIND_LABEL_AR } from '../../src/pages/admin/rule-editor/vocab'
 
 /**
  * A-12 «اكتمال الإعدادات» wired to the completeness endpoint (spec §5, §2.4).
@@ -452,7 +453,11 @@ describe('every row says what it is about', () => {
     ] as const) {
       const text = row.textContent ?? ''
       // The kind is what tells you which of the 26 registered kinds is short.
-      expect(text, `row for ${finding.code} does not name its kind`).toContain(finding.kind)
+      const kind = finding.kind
+      expect(kind).toBeTruthy()
+      expect(text, `row for ${finding.code} does not name its kind`).toContain(
+        KIND_LABEL_AR[kind as keyof typeof KIND_LABEL_AR],
+      )
       // The code is the taxonomy the server owns: it is what an acknowledgement is
       // keyed on (`acknowledge(reportId, warningKeys)` filters by code), what a
       // support question quotes, and what the four Arabic category headings are a

@@ -191,8 +191,8 @@ export function isClosed(grant: { valid_to: string | null; withdrawn_at: string 
  * A `data_scope` row's readable name (PD-46's `scope_ref` is an id, not a label): the
  * same four catalogues `scopeRefOptionsFor` resolves the picker from, keyed by id so
  * every reference column — the main users table and the grant editor alike — shows the
- * name it resolves to instead of the id, falling back to the id only when the row is
- * gone from the catalogue (e.g. an archived client a closed grant still points to).
+ * name it resolves to instead of the id. An archived or unavailable reference gets an
+ * explicit kind label rather than exposing an opaque identifier.
  */
 export function scopeRefLabel(
   scope: DataScopeRow,
@@ -203,12 +203,13 @@ export function scopeRefLabel(
     workPackageNameById: Map<string, string>
   },
 ): string {
+  if (scope.scope_label) return scope.scope_label
   switch (scope.scope_kind) {
     case 'legal_entity': return DEFAULT_LEGAL_ENTITY.label
-    case 'client': return names.clientNameById.get(scope.scope_ref) ?? scope.scope_ref
-    case 'site': return names.siteNameById.get(scope.scope_ref) ?? scope.scope_ref
-    case 'department': return names.departmentNameById.get(scope.scope_ref) ?? scope.scope_ref
-    case 'work_package': return names.workPackageNameById.get(scope.scope_ref) ?? scope.scope_ref
-    default: return scope.scope_ref
+    case 'client': return names.clientNameById.get(scope.scope_ref) ?? 'عميل غير معروف'
+    case 'site': return names.siteNameById.get(scope.scope_ref) ?? 'موقع غير معروف'
+    case 'department': return names.departmentNameById.get(scope.scope_ref) ?? 'قسم غير معروف'
+    case 'work_package': return names.workPackageNameById.get(scope.scope_ref) ?? 'حزمة عمل غير معروفة'
+    default: return 'نطاق غير معروف'
   }
 }

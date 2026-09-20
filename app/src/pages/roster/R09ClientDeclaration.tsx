@@ -18,6 +18,7 @@ import {
   type DeclarationRow, type ImportDeclarationInput,
 } from '../../api/rostering'
 import { useClients, useSites, useDepartments, useCommercialContracts } from '../../api/org'
+import { useUserNames } from '../../api/name-resolvers'
 import type { ApiError } from '../../api/client'
 import type { ScreenDef } from '../../nav/screens'
 
@@ -47,7 +48,25 @@ const VERDICT_LABEL_AR: Record<string, string> = {
 }
 
 type UnmappedEntry = { declared_shift_code: string; duty_string: string | null; declared_headcount: number }
-type DiffEntry = UnmappedEntry & { mapped_pattern_id: string | null; mapped_pattern_code: string | null; change: 'added' | 'changed' | 'unchanged' }
+type DiffEntry = UnmappedEntry & {
+  mapped_pattern_id: string | null
+  mapped_pattern_code: string | null
+  mapped_pattern_name_ar?: string | null
+  change: 'added' | 'changed' | 'unchanged'
+}
+
+function fieldLabelOf(path: string): string {
+  const labels: Record<string, string> = {
+    commercial_contract_id: 'عقد العميل',
+    department_id: 'القسم',
+    period: 'الفترة',
+    declared_shift_code: 'رمز الشفت',
+    duty_string: 'سلسلة الدوام',
+    declared_headcount: 'الرؤوس المعلنة',
+    rows: 'صفوف الإعلان',
+  }
+  return labels[path.split('.').at(-1) ?? ''] ?? 'حقل غير معروف'
+}
 
 function EntryFacts({ entry }: { entry: UnmappedEntry | DiffEntry }) {
   return (
@@ -58,7 +77,11 @@ function EntryFacts({ entry }: { entry: UnmappedEntry | DiffEntry }) {
         <Users className="w-3 h-3 text-slate-400" /><Num value={entry.declared_headcount} kind="int" bold />
       </span>
       {'mapped_pattern_code' in entry && entry.mapped_pattern_code && (
-        <Badge tone="emerald" dot><Link2 className="w-2.5 h-2.5" />{entry.mapped_pattern_code}</Badge>
+        <Badge tone="emerald" dot>
+          <Link2 className="w-2.5 h-2.5" />
+          {'mapped_pattern_name_ar' in entry && entry.mapped_pattern_name_ar ? entry.mapped_pattern_name_ar : 'نمط غير معروف'}
+          <Code>{entry.mapped_pattern_code}</Code>
+        </Badge>
       )}
       {'mapped_pattern_id' in entry && !entry.mapped_pattern_id && (
         <Badge tone="red" dot><Unlink className="w-2.5 h-2.5" />غير مربوط</Badge>
@@ -120,6 +143,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     [allRows, periodOverride, effectivePeriod],
   )
   const totalRowCount = periodOverride ? declarationsQuery.data?.total_row_count ?? 0 : rows.length
+  const importedByIds = useMemo(
+    () => Array.from(new Set(rows.flatMap((row) => row.imported_by ? [row.imported_by] : []))),
+    [rows],
+  )
+  const importedByNames = useUserNames(importedByIds)
 
   const patternsQuery = usePatterns({ department: effectiveDeptId || undefined, period: effectivePeriod })
 
@@ -197,8 +225,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         return (
           <Select value={r.mapped_pattern_id ?? ''} onChange={(e) => setMapping(r, e.target.value)} className="max-w-[220px]">
             <option value="">— غير مربوط —</option>
-            {ownOptionNeeded && <option value={r.mapped_pattern_id!}>{r.mapped_pattern_code ?? r.mapped_pattern_id}</option>}
-            {options.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.name_ar}</option>)}
+            {ownOptionNeeded && <option value={r.mapped_pattern_id!}>{r.mapped_pattern_name_ar ?? 'نمط غير معروف'}{r.mapped_pattern_code && ` — ${r.mapped_pattern_code}`}</option>}
+            {options.map((p) => <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>)}
           </Select>
         )
       },
@@ -206,7 +234,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'status', header: 'الحالة',
       render: (r) => r.mapped_pattern_id
-        ? <Badge tone="emerald" dot><Link2 className="w-2.5 h-2.5" />مربوط — <Code className="mx-0.5">{r.mapped_pattern_code}</Code></Badge>
+        ? <Badge tone="emerald" dot><Link2 className="w-2.5 h-2.5" />مربوط — {r.mapped_pattern_name_ar ?? 'نمط غير معروف'} <Code className="mx-0.5">{r.mapped_pattern_code}</Code></Badge>
         : <Badge tone="red" dot><Unlink className="w-2.5 h-2.5" />غير مربوط</Badge>,
     },
   ]
@@ -258,7 +286,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-2">
         <KpiCard label="رموز مُعلَنة لهذه الفترة" value={<Num value={totalRowCount} kind="int" />} icon={<Users className="w-4 h-4" />} tone="purple" context={client?.name_ar ?? '—'} />
         <KpiCard label="رموز غير مربوطة" value={<Num value={rows.filter((r) => !r.mapped_pattern_id).length} kind="int" tone={rows.some((r) => !r.mapped_pattern_id) ? 'bad' : 'good'} />} icon={<Unlink className="w-4 h-4" />} tone={rows.some((r) => !r.mapped_pattern_id) ? 'red' : 'emerald'} />
-        <KpiCard label="آخر استيراد" value={latestBatch ? <span className="text-sm">{fmtDate(latestBatch.imported_at)}</span> : <span className="text-slate-300">—</span>} icon={<FileClock className="w-4 h-4" />} tone="slate" context={latestBatch?.import_batch_ref ?? undefined} />
+        <KpiCard label="آخر استيراد" value={latestBatch ? <span className="text-sm">{fmtDate(latestBatch.imported_at)}</span> : <span className="text-slate-300">—</span>} icon={<FileClock className="w-4 h-4" />} tone="slate" context={latestBatch?.import_batch_label ?? 'دفعة استيراد'} />
       </div>
 
       {declarationsQuery.isError && (
@@ -273,16 +301,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Button>
       }>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <Stat label="دفعة الاستيراد" value={latestBatch?.import_batch_ref ? <Code>{latestBatch.import_batch_ref}</Code> : <span className="text-slate-300">—</span>} />
+          <Stat
+            label="دفعة الاستيراد"
+            value={latestBatch ? <span>{latestBatch.import_batch_label ?? `دفعة استيراد — ${fmtDate(latestBatch.imported_at)}`}{latestBatch.import_batch_ref && <Code className="mr-1">{latestBatch.import_batch_ref}</Code>}</span> : <span className="text-slate-300">—</span>}
+          />
           <Stat label="تاريخ الاستيراد" value={latestBatch ? <Code>{fmtDate(latestBatch.imported_at)}</Code> : <span className="text-slate-300">—</span>} />
-          <Stat label="بواسطة" value={latestBatch?.imported_by ? <Code className="text-slate-500">{latestBatch.imported_by}</Code> : <span className="text-slate-300">—</span>} />
+          <Stat label="بواسطة" value={latestBatch?.imported_by_display_name ?? (latestBatch?.imported_by ? importedByNames.byId.get(latestBatch.imported_by) : undefined) ?? <span className="text-slate-300">—</span>} />
           <Stat label="الرموز على الملف" value={<Num value={rows.length} kind="int" bold />} />
         </div>
         {importMutation.isError && (
           <Callout tone="red" className="mt-2" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر الاستيراد">
             {messageOf(importMutation.error)}
             {fieldErrorsOf(importMutation.error).map((f, i) => (
-              <div key={i} className="mt-1"><Code className="font-bold">{f.path}</Code> — {f.message_ar || f.message_en}</div>
+              <div key={i} className="mt-1"><span className="font-bold">{fieldLabelOf(f.path)}</span> — {f.message_ar || f.message_en}</div>
             ))}
           </Callout>
         )}
