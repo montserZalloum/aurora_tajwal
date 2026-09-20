@@ -60,6 +60,7 @@ export type PeriodRow = {
 export type BlockingItem = {
   kind: QueueKind
   owner_role: string
+  owner_role_name_ar: string | null
   queue_item_id: string
 }
 
@@ -210,6 +211,7 @@ export async function collectBlockers(
     items.push({
       kind: item.kind,
       owner_role: item.owner_role_code ?? resolved.escalates_to_role,
+      owner_role_name_ar: null,
       queue_item_id: item.id,
     })
     seen.add(item.id)
@@ -248,13 +250,26 @@ export async function collectBlockers(
       items.push({
         kind,
         owner_role: resolved.escalates_to_role,
+        owner_role_name_ar: null,
         queue_item_id: queueItemId,
       })
       seen.add(queueItemId)
     }
   }
 
-  return items
+  const ownerRoles = [...new Set(items.map((item) => item.owner_role))]
+  const roleNames = new Map<string, string>()
+  if (ownerRoles.length > 0) {
+    const { rows } = await tx.query<{ code: string; name_ar: string }>(
+      'SELECT code, name_ar FROM role WHERE code = ANY($1::text[])',
+      [ownerRoles],
+    )
+    for (const row of rows) roleNames.set(row.code, row.name_ar)
+  }
+  return items.map((item) => ({
+    ...item,
+    owner_role_name_ar: item.owner_role_name_ar ?? roleNames.get(item.owner_role) ?? null,
+  }))
 }
 
 /** The latest `payment` run of the period that may be frozen — completed or already frozen. */

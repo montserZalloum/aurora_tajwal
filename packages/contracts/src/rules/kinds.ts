@@ -42,6 +42,34 @@ export const RULE_KINDS = [
 
 export type RuleKind = (typeof RULE_KINDS)[number]
 
+/** The Arabic name shown for a rule kind on authoring and completeness surfaces. */
+export const RULE_KIND_LABEL_AR = {
+  pay_model: 'نموذج الأجر',
+  rest_proration: 'تحاصص الراحة',
+  ph_multiplier: 'مضاعف العطل الرسمية',
+  rest_day_multiplier: 'مضاعف يوم الراحة',
+  holiday_allowance: 'بدل العطلة',
+  ot_rule: 'قاعدة العمل الإضافي',
+  ot_authorization: 'تفويض العمل الإضافي',
+  rounding: 'التقريب',
+  allowance_proration: 'تحاصص البدلات',
+  ss_policy: 'سياسة الضمان الاجتماعي',
+  ss_allocation: 'توزيع اشتراك الضمان',
+  leave_policy: 'سياسة الإجازات',
+  qualifying_day: 'يوم الاستحقاق',
+  grace_policy: 'سياسة السماحية',
+  transition_day: 'يوم الانتقال',
+  midnight_ph: 'عطلة تمتد بعد منتصف الليل',
+  billing_recognition: 'احتساب الفوترة',
+  billing_ot: 'فوترة العمل الإضافي',
+  fingerprint_exempt_policy: 'إعفاء البصمة',
+  queue_sla: 'مدة الطابور',
+  correction_policy: 'سياسة التصحيح',
+  income_tax: 'ضريبة الدخل',
+  eos: 'مكافأة نهاية الخدمة',
+  classification_source: 'مصدر التصنيف',
+} as const satisfies Record<RuleKind, string>
+
 /** The phase that ships each kind's evaluator. Phase 0 registers all of their schemas. */
 export const KIND_IMPLEMENTED_IN: Record<RuleKind, number> = {
   pay_model: 0, // pay_model.monthly only; the other five variants land in phase 5

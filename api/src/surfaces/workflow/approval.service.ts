@@ -25,6 +25,7 @@ import { appPool } from '../../platform/db/pool.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { withTransaction, type Tx } from '../../platform/db/tx.js'
 import { today } from '../../platform/time.js'
+import { queueItemSubject } from '../../operations/attendance/index.js'
 import { loadStationById, loadStationsForChain, mapStationRow } from './chain.service.js'
 import type { ActorContext, ApprovalService } from './index.js'
 import { nextHoldingStation, previousHoldingStation, previousStation } from './state-machine.js'
@@ -177,17 +178,12 @@ type RecordContextRow = {
   site_id: string
   legal_entity_id: string
   entry_date: string
+  entry_date_label: string
   created_by: string | null
   person_id: string
   person_name_ar: string
   client_id: string
   department_name_ar: string | null
-}
-
-function recordSubject(record: Pick<RecordContextRow, 'person_name_ar' | 'entry_date' | 'department_name_ar'>): string {
-  return [record.person_name_ar, record.entry_date, record.department_name_ar]
-    .filter((part): part is string => Boolean(part))
-    .join(' · ') || 'سجل الحضور'
 }
 
 /** `attendance_record` + its site's `client_id`, tenancy-scoped, `FOR UPDATE`
@@ -200,7 +196,9 @@ async function loadRecordForUpdate(
   const { rows } = await tx.query<RecordContextRow>(
     `SELECT ar.id, ar.status, ar.current_station_id, ar.current_station_since,
             ar.payable_seconds, ar.device_seconds, ar.department_id, ar.site_id,
-            ar.legal_entity_id, ar.entry_date::text AS entry_date, ar.created_by, ar.person_id,
+            ar.legal_entity_id, ar.entry_date::text AS entry_date,
+            to_char(ar.entry_date, 'DD/MM/YYYY') AS entry_date_label,
+            ar.created_by, ar.person_id,
             person.name_ar AS person_name_ar, s.client_id, department.name_ar AS department_name_ar
        FROM attendance_record ar
        JOIN site s ON s.id = ar.site_id
@@ -726,7 +724,7 @@ async function notifyClientApprovalPending(tx: Tx, record: RecordContextRow, cli
       entityType: 'attendance_record',
       entityId: record.id,
       titleAr: 'إعادة فتح بند موافقة العميل',
-      bodyAr: `تم رفض السجل ${recordSubject(record)} من داخل السلسلة الداخلية — أُعيد فتح بند موافقة العميل`,
+      bodyAr: `تم رفض السجل ${queueItemSubject(record)} من داخل السلسلة الداخلية — أُعيد فتح بند موافقة العميل`,
     })
   }
 }
@@ -756,7 +754,7 @@ async function notifyRejection(tx: Tx, record: RecordContextRow, chain: Approval
       entityType: 'attendance_record',
       entityId: record.id,
       titleAr: 'رفض العميل',
-      bodyAr: `رفض العميل بند الموافقة للسجل ${recordSubject(record)}`,
+      bodyAr: `رفض العميل بند الموافقة للسجل ${queueItemSubject(record)}`,
     })
   }
 }

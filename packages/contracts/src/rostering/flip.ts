@@ -164,6 +164,8 @@ export type FlipEventRow = {
   legal_entity_id: string
   actor_id: string
   authorised_role: string
+  /** Nullable for events written before the role-name projection existed. */
+  authorised_role_name_ar?: string | null
   decided_at: string
   effective_from: string
   scope_kind: FlipScopeKind

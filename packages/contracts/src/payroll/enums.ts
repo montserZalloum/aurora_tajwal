@@ -156,6 +156,12 @@ export type PayrollVersionKind = (typeof PAYROLL_VERSION_KINDS)[number]
 /** Spec §1.1 — `accounting_period.status`. */
 export const ACCOUNTING_PERIOD_STATUSES = ['open', 'proposed', 'closed', 'reopened'] as const
 export type AccountingPeriodStatus = (typeof ACCOUNTING_PERIOD_STATUSES)[number]
+export const ACCOUNTING_PERIOD_STATUS_LABEL_AR = {
+  open: 'مفتوحة',
+  proposed: 'مقترحة',
+  closed: 'مغلقة',
+  reopened: 'معاد فتحها',
+} as const satisfies Record<AccountingPeriodStatus, string>
 
 // ------------------------------------------------------------------ cycles
 

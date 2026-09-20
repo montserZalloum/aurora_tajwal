@@ -1,6 +1,7 @@
 import { ulid } from 'ulid'
 import {
   BlockingItems,
+  ACCOUNTING_PERIOD_STATUS_LABEL_AR,
   DOMAIN_ERROR_CODES,
   DomainError,
   PeriodClosed,
@@ -149,7 +150,7 @@ export function createAccountingPeriodService(
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.ValidationFailed,
             status: 409,
-            messageAr: `لا يمكن اعتماد إقفال فترة حالتها ${period.status}`,
+            messageAr: `لا يمكن اعتماد إقفال فترة حالتها ${ACCOUNTING_PERIOD_STATUS_LABEL_AR[period.status as keyof typeof ACCOUNTING_PERIOD_STATUS_LABEL_AR]}`,
             messageEn: `period ${period.year_month} is ${period.status}; only a proposed period can be approved`,
             details: { period_id: period.id, status: period.status },
           })

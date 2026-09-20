@@ -238,6 +238,36 @@ export const QUEUE_KINDS = [
 ] as const
 export type QueueKind = (typeof QUEUE_KINDS)[number]
 
+/** The Arabic name of each review-queue kind used by operator-facing messages. */
+export const QUEUE_KIND_LABEL_AR = {
+  unpaired_punch: 'بصمات غير مقترنة',
+  orphan_out: 'بصمة يتيمة',
+  over_20h_span: 'امتداد يتجاوز 20 ساعة',
+  over_16h_person_day: 'يوم شخص يتجاوز 16 ساعة',
+  over_24h_person_day: 'يوم شخص يتجاوز 24 ساعة',
+  attribution_ambiguous: 'إسناد ملتبس بين قسمين',
+  unknown_badge: 'بطاقة مجهولة',
+  ambiguous_badge: 'بطاقة ملتبسة',
+  foreign_candidate: 'مرشّح من موقع آخر',
+  department_string_mismatch: 'عدم تطابق اسم القسم',
+  roster_mismatch: 'عدم تطابق مع الروستر',
+  punch_state_breach: 'خرق تسلسل حالات البصمة',
+  geographic_implausibility: 'استحالة جغرافية',
+  sync_conflict: 'تعارض مزامنة',
+  stale_reference_disagreement: 'اختلاف بيانات مرجعية قديمة',
+  midnight_ph_choice: 'اختيار منتصف الليل / العطلة',
+  unauthorised_overtime: 'عمل إضافي غير مفوَّض',
+  cross_statement_duplicate: 'تكرار عبر الكشوف',
+  negative_rest_gap: 'فجوة راحة سالبة',
+  advance_recovery: 'استرداد سلفة معلّق',
+  negative_net: 'صافي سالب',
+  tax_brackets_missing: 'شرائح الضريبة مفقودة',
+  roster_exceeds_nominal: 'الروستر يتجاوز اليوم الاسمي',
+  cycle_window_breach: 'حضور خارج نافذة الدورة',
+  ss_pot_divergence: 'فارق وعاء الضمان عن الأجر',
+  advance_reconciliation_gap: 'فجوة مطابقة السلف',
+} as const satisfies Record<QueueKind, string>
+
 // `PAYROLL_QUEUE_KINDS` (the six phase-5 kinds) lives in `payroll/enums.ts`, beside
 // `CLASSIFICATION_QUEUE_KINDS` in the classification module — the same convention: the
 // master `QUEUE_KINDS` list here carries every kind, and each phase's module names its
@@ -316,6 +346,23 @@ export const RESOLUTION_KINDS = [
   'offline_version_applied',
 ] as const
 export type ResolutionKind = (typeof RESOLUTION_KINDS)[number]
+
+/** The Arabic name of each admissible queue resolution. */
+export const RESOLUTION_KIND_LABEL_AR = {
+  paired: 'مقترنة',
+  discarded: 'مستبعدة',
+  accepted_foreign: 'مقبولة كمرشّح أجنبي',
+  returned: 'مُعادة',
+  assigned_contract: 'مسندة إلى عقد',
+  mapped_identifier: 'مربوطة بمعرّف',
+  acknowledged: 'مُقرّ بها',
+  corrected: 'مصحّحة',
+  candidate_chosen: 'اختيار المرشّح',
+  authorisation_attached: 'مرفق بها تفويض',
+  accepted_unauthorised: 'مقبولة دون تفويض',
+  server_version_kept: 'إبقاء نسخة الخادم',
+  offline_version_applied: 'تطبيق النسخة غير المتصلة',
+} as const satisfies Record<ResolutionKind, string>
 
 /**
  * PD-116. Which resolutions each kind admits. `resolve` returns 422 with both the

@@ -70,6 +70,7 @@ describe('phase-0 gate · the auth endpoints exist and carry a session', () => {
     expect(me.status).toBe(200)
     expect(me.body.realm).toBe('staff')
     expect(me.body.roles).toContain('payroll_accountant')
+    expect(me.body.role_names_ar).toEqual(['payroll_accountant'])
     expect(me.body.permissions).toContain('rules.rule_set.read')
   })
 

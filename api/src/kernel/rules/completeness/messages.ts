@@ -1,4 +1,9 @@
-import type { RuleKind, TargetingSubject } from '@tajwal/contracts'
+import {
+  COMPLETENESS_PARAMETER_LABEL_AR,
+  RULE_KIND_LABEL_AR,
+  type RuleKind,
+  type TargetingSubject,
+} from '@tajwal/contracts'
 import type { CompletenessRow } from '../index.js'
 import type { Candidate } from './candidates.js'
 
@@ -23,7 +28,7 @@ export function gapRow(setId: string, kind: RuleKind, cohort: TargetingSubject):
     kind,
     cohort,
     rules: [],
-    message_ar: `لا توجد قاعدة من نوع «${kind}» تنطبق على هذه الفئة — لا يوجد رقم يُحسب لها إطلاقًا`,
+    message_ar: `لا توجد قاعدة من نوع «${RULE_KIND_LABEL_AR[kind]}» تنطبق على هذه الفئة — لا يوجد رقم يُحسب لها إطلاقًا`,
     fix_link: fixLink(setId),
   }
 }
@@ -44,7 +49,7 @@ export function ambiguousRow(
     cohort,
     rules,
     message_ar:
-      `قاعدتان من نوع «${kind}» متساويتان في النطاق والأولوية لهذه الفئة — ` +
+      `قاعدتان من نوع «${RULE_KIND_LABEL_AR[kind]}» متساويتان في النطاق والأولوية لهذه الفئة — ` +
       'لا يمكن الترجيح بينهما تلقائيًا',
     fix_link: fixLink(setId, rules[0]),
   }
@@ -65,7 +70,9 @@ export function missingDefaultRow(
     cohort,
     rules: [winner.id],
     parameter,
-    message_ar: `المعامل «${parameter}» في القاعدة الفائزة لنوع «${kind}» بلا قيمة وبلا قيمة افتراضية`,
+    message_ar:
+      `المعامل «${COMPLETENESS_PARAMETER_LABEL_AR[parameter as keyof typeof COMPLETENESS_PARAMETER_LABEL_AR] ?? 'المعامل'}» ` +
+      `في القاعدة الفائزة لنوع «${RULE_KIND_LABEL_AR[kind]}» بلا قيمة وبلا قيمة افتراضية`,
     fix_link: fixLink(setId, winner.id, parameter),
   }
 }

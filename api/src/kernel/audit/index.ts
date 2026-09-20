@@ -1,4 +1,9 @@
-import { DOMAIN_ERROR_CODES, DomainError } from '@tajwal/contracts'
+import {
+  AUDIT_ACTION_LABEL_AR,
+  auditEntityLabelAr,
+  DOMAIN_ERROR_CODES,
+  DomainError,
+} from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { appPool } from '../../platform/db/pool.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
@@ -282,7 +287,9 @@ export function createAuditWriter(): AuditWriter {
             throw new DomainError({
               code: DOMAIN_ERROR_CODES.ReasonRequired,
               status: 422,
-              messageAr: `السبب مطلوب لإجراء حساس: ${event.entityType}.${event.action}`,
+              messageAr:
+                `السبب مطلوب لإجراء حساس: ${auditEntityLabelAr(event.entityType)} — ` +
+                `${AUDIT_ACTION_LABEL_AR[event.action]}`,
               messageEn:
                 `reason is required for the sensitive action ${event.entityType}.${event.action} ` +
                 '(BR-16) — nothing was recorded',
