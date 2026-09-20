@@ -12,7 +12,15 @@ import { Button } from '../../ui/Button'
 import { Segmented } from '../../ui/Tabs'
 import { Modal, Drawer } from '../../ui/Modal'
 import { Field, Input, Textarea } from '../../ui/Field'
-import { Hours, type InternalTransferPreviewResponse, type InternalTransferRow, type TransferKind } from '@tajwal/contracts'
+import {
+  Hours,
+  PAYSLIP_LINE_SOURCE_STATUS_LABEL_AR,
+  TRANSFER_KIND_LABEL_AR,
+  TRANSFER_STATUS_LABEL_AR,
+  type InternalTransferPreviewResponse,
+  type InternalTransferRow,
+  type TransferKind,
+} from '@tajwal/contracts'
 import { usePayslip } from '../../api/payroll'
 import {
   useApplyInternalTransfer,
@@ -21,9 +29,10 @@ import {
   usePreviewInternalTransfer,
   useVoidInternalTransfer,
 } from '../../api/transfers'
-import { fmtDate } from '../../lib/format'
+import { fmtDateTime } from '../../lib/format'
 import { reasonGiven, REASON_MIN_LENGTH } from '../../lib/reason-text'
 import type { ScreenDef } from '../../nav/screens'
+import { PAYSLIP_LINE_TYPE_AR } from './P04/vocab'
 
 /**
  * P-13 «التحويلات الداخلية» — wired to the phase-5 `/internal-transfers` surface
@@ -41,15 +50,9 @@ const UI_TO_WIRE: Record<UiKind, TransferKind> = {
   'نقل': 'نقل_department_hours',
   'على راتبه': 'على_راتبه_cycle_to_monthly',
 }
-const WIRE_LABEL: Record<TransferKind, UiKind> = {
-  'نقل_department_hours': 'نقل',
-  'على_راتبه_cycle_to_monthly': 'على راتبه',
-}
-const KIND_TONE: Record<UiKind, 'purple' | 'cyan'> = { 'نقل': 'purple', 'على راتبه': 'cyan' }
-const STATUS_LABEL: Record<InternalTransferRow['status'], string> = {
-  draft: 'مسوّدة',
-  applied: 'مطبّق',
-  void: 'ملغى',
+const KIND_TONE: Record<TransferKind, 'purple' | 'cyan'> = {
+  نقل_department_hours: 'purple',
+  على_راتبه_cycle_to_monthly: 'cyan',
 }
 const STATUS_TONE: Record<InternalTransferRow['status'], 'slate' | 'emerald' | 'red'> = {
   draft: 'slate',
@@ -71,11 +74,6 @@ function secondsFromHours(hours: string): number | undefined {
 function hoursDisplay(seconds: number | null): string {
   if (seconds === null) return '—'
   return Hours.fromSeconds(seconds).toDecimalHours().toDecimalPlaces(1).toString()
-}
-
-function refOf(ref: Record<string, unknown>, key: string): string | null {
-  const value = ref[key]
-  return typeof value === 'string' && value ? value : null
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
@@ -107,7 +105,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const targetSlip = usePayslip(applied?.target_payslip_id ?? null)
 
   const filtered = rows.filter((r) => {
-    if (kindFilter !== 'all' && WIRE_LABEL[r.kind] !== kindFilter) return false
+    if (kindFilter !== 'all' && r.kind !== UI_TO_WIRE[kindFilter]) return false
     const haystack = `${r.person_id} ${r.source_payslip_id ?? ''} ${r.target_payslip_id ?? ''}`
     if (search.trim() && !haystack.includes(search.trim())) return false
     return true
@@ -165,9 +163,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'kind',
       header: 'النوع',
       render: (r) => (
-        <Badge tone={KIND_TONE[WIRE_LABEL[r.kind]]}>
-          {WIRE_LABEL[r.kind] === 'نقل' ? <Repeat className="w-3 h-3" /> : <MoveRight className="w-3 h-3" />}
-          {WIRE_LABEL[r.kind]}
+        <Badge tone={KIND_TONE[r.kind]}>
+          {r.kind === 'نقل_department_hours' ? <Repeat className="w-3 h-3" /> : <MoveRight className="w-3 h-3" />}
+          {TRANSFER_KIND_LABEL_AR[r.kind]}
         </Badge>
       ),
     },
@@ -177,20 +175,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       sticky: true,
       render: (r) => (
         <button onClick={() => setSelectedId(r.id)} className="text-right hover:text-blue-700">
-          <Code className="block text-[10px] text-slate-500">{r.person_id}</Code>
-          <Code className="text-[10px] text-slate-400">{r.id}</Code>
+          <span className="block text-[11px] font-semibold text-slate-700">{r.person_name_ar ?? '—'}</span>
+          {r.master_job_number && <Code className="text-[10px] text-slate-500">{r.master_job_number}</Code>}
         </button>
       ),
     },
     {
       key: 'source',
       header: 'المصدر',
-      render: (r) => <Code className="text-[10px]">{r.source_payslip_id ?? refOf(r.from_ref, 'payslip_id') ?? '—'}</Code>,
+      render: (r) => <span className="text-[10px]">{[r.source_payslip_person_name_ar, r.source_payslip_period_ref].filter(Boolean).join(' · ') || 'قسيمة المصدر'}</span>,
     },
     {
       key: 'target',
       header: 'الهدف',
-      render: (r) => <Code className="text-[10px]">{r.target_payslip_id ?? refOf(r.to_ref, 'payslip_id') ?? '—'}</Code>,
+      render: (r) => <span className="text-[10px]">{[r.target_payslip_person_name_ar, r.target_payslip_period_ref].filter(Boolean).join(' · ') || 'قسيمة الهدف'}</span>,
     },
     {
       key: 'hours',
@@ -204,9 +202,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       numeric: true,
       render: (r) => (r.amount ? <Num value={r.amount} kind="money" /> : <span className="text-slate-400">—</span>),
     },
-    { key: 'by', header: 'من قرّر', render: (r) => <Code className="text-[10px]">{r.decided_by}</Code> },
-    { key: 'date', header: 'التاريخ', render: (r) => <Code className="text-[10px]">{fmtDate(r.decided_at)}</Code> },
-    { key: 'status', header: 'الحالة', render: (r) => <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge> },
+    { key: 'by', header: 'من قرّر', render: (r) => <span className="text-[10px]">{r.decided_by_display_name ?? '—'}</span> },
+    { key: 'date', header: 'التاريخ', render: (r) => <Code className="text-[10px]">{fmtDateTime(r.decided_at)}</Code> },
+    { key: 'status', header: 'الحالة', render: (r) => <Badge tone={STATUS_TONE[r.status]}>{TRANSFER_STATUS_LABEL_AR[r.status]}</Badge> },
     {
       key: 'actions',
       header: 'إجراءات',
@@ -274,7 +272,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       <Callout className="shrink-0" tone="amber" icon={<Ban className="w-4 h-4" />} title="لم تكن هذه حركات — كانت مسحاً" right={<RefTag>IR-8 · BR-18</RefTag>}>
         سابقاً، «نقل» و«على راتبه» كانا يُنفَّذان بمسح السعر اليومي يدوياً داخل نفس الصف — فيختفي الأثر ويصبح الرقم النهائي إجمالاً واحداً بلا مصدر.
-        هنا كل حركة <b>حركة نقل صريحة</b>: المصدر يبقى ظاهراً بمقابل صفري (transferred)، والهدف يستقبل بنداً مصنَّفاً، والاثنان مرتبطان — فلا يمكن لكاشف الازدواج (PRD-INV-4) أن يخلط حركة مشروعة بدفعة مزدوجة، ولا العكس.
+        هنا كل حركة <b>حركة نقل صريحة</b>: المصدر يبقى ظاهراً بمقابل صفري («منقول»)، والهدف يستقبل بنداً مصنَّفاً، والاثنان مرتبطان — فلا يمكن لكاشف الازدواج (PRD-INV-4) أن يخلط حركة مشروعة بدفعة مزدوجة، ولا العكس.
       </Callout>
 
       <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -310,12 +308,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <div className="grid grid-cols-2 divide-x divide-slate-100">
             <div className="p-3">
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-bold text-slate-700">المصدر — <Code className="text-[10px]">{applied.source_payslip_id}</Code></span>
-                <Badge tone="red">transferred · بمقابل صفري</Badge>
+                <span className="text-[11px] font-bold text-slate-700">المصدر — {[applied.source_payslip_person_name_ar, applied.source_payslip_period_ref].filter(Boolean).join(' · ') || 'قسيمة المصدر'}</span>
+                <Badge tone="red">{PAYSLIP_LINE_SOURCE_STATUS_LABEL_AR.transferred} · بمقابل صفري</Badge>
               </div>
               {(sourceSlip.data?.lines ?? []).map((line) => (
                 <div key={line.id} className="flex items-center justify-between text-[11px] border-b border-slate-50 py-1">
-                  <span className="flex items-center gap-1.5"><Code>{line.line_type}</Code>{line.source_status && <Badge tone="slate">{line.source_status}</Badge>}</span>
+                  <span className="flex items-center gap-1.5"><span>{PAYSLIP_LINE_TYPE_AR[line.line_type]}</span>{line.source_status && <Badge tone="slate">{PAYSLIP_LINE_SOURCE_STATUS_LABEL_AR[line.source_status]}</Badge>}</span>
                   <span className="flex items-center gap-1.5">
                     <Num value={line.amount} kind="money" />
                     <Badge tone={line.payable ? 'emerald' : 'red'}>{line.payable ? 'قابل للصرف' : 'غير قابل للصرف'}</Badge>
@@ -326,12 +324,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
             <div className="p-3">
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-bold text-slate-700">الهدف — <Code className="text-[10px]">{applied.target_payslip_id}</Code></span>
+                <span className="text-[11px] font-bold text-slate-700">الهدف — {[applied.target_payslip_person_name_ar, applied.target_payslip_period_ref].filter(Boolean).join(' · ') || 'قسيمة الهدف'}</span>
                 <Badge tone="emerald">يستقبل بنداً مصنَّفاً</Badge>
               </div>
               {(targetSlip.data?.lines ?? []).map((line) => (
                 <div key={line.id} className="flex items-center justify-between text-[11px] border-b border-slate-50 py-1">
-                  <span className="flex items-center gap-1.5"><Code>{line.line_type}</Code></span>
+                  <span className="flex items-center gap-1.5"><span>{PAYSLIP_LINE_TYPE_AR[line.line_type]}</span></span>
                   <span className="flex items-center gap-1.5">
                     <Num value={line.amount} kind="money" />
                     <Badge tone={line.payable ? 'emerald' : 'red'}>{line.payable ? 'قابل للصرف' : 'غير قابل للصرف'}</Badge>
@@ -371,8 +369,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="قسيمة المصدر" required><Input numeric value={srcPayslipId} onChange={(e) => setSrcPayslipId(e.target.value)} placeholder="01PAYSLIP…" /></Field>
-          <Field label="قسيمة الهدف" required><Input numeric value={tgtPayslipId} onChange={(e) => setTgtPayslipId(e.target.value)} placeholder="01PAYSLIP…" /></Field>
+          <Field label="قسيمة المصدر" required><Input numeric value={srcPayslipId} onChange={(e) => setSrcPayslipId(e.target.value)} placeholder="مرجع القسيمة" /></Field>
+          <Field label="قسيمة الهدف" required><Input numeric value={tgtPayslipId} onChange={(e) => setTgtPayslipId(e.target.value)} placeholder="مرجع القسيمة" /></Field>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Field label="عدد الساعات" required hint="تنتقل كعدد ثوانٍ صحيح على السلك (INV-5)">
@@ -394,14 +392,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <div className="micro">المصدر — الفرق</div>
                 <Num value={preview.source_delta} kind="money" tone="bad" bold className="block text-sm mt-0.5" />
                 {preview.source_lines.map((line, i) => (
-                  <div key={i} className="flex items-center justify-between text-[10px] mt-1"><Code>{line.line_type}</Code><span className="num">{hoursDisplay(line.hours_seconds)} س</span></div>
+                  <div key={i} className="flex items-center justify-between text-[10px] mt-1"><span>{PAYSLIP_LINE_TYPE_AR[line.line_type]}</span><span className="num">{hoursDisplay(line.hours_seconds)} س</span></div>
                 ))}
               </div>
               <div className="rounded border border-emerald-200 bg-emerald-50/60 p-2">
                 <div className="micro">الهدف — الفرق</div>
                 <Num value={preview.target_delta} kind="money" tone="good" bold className="block text-sm mt-0.5" />
                 {preview.target_lines.map((line, i) => (
-                  <div key={i} className="flex items-center justify-between text-[10px] mt-1"><Code>{line.line_type}</Code><span className="num">{hoursDisplay(line.hours_seconds)} س</span></div>
+                  <div key={i} className="flex items-center justify-between text-[10px] mt-1"><span>{PAYSLIP_LINE_TYPE_AR[line.line_type]}</span><span className="num">{hoursDisplay(line.hours_seconds)} س</span></div>
                 ))}
               </div>
             </div>
@@ -435,31 +433,31 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Field>
       </Modal>
 
-      <Drawer open={!!selected} onClose={() => setSelectedId(null)} title={selected ? `${selected.id}` : ''} icon={<ArrowRightLeft className="w-4 h-4" />}>
+      <Drawer open={!!selected} onClose={() => setSelectedId(null)} title={selected ? `${TRANSFER_KIND_LABEL_AR[selected.kind]} · ${selected.person_name_ar ?? 'الشخص المحدد'} · ${fmtDateTime(selected.decided_at)}` : ''} icon={<ArrowRightLeft className="w-4 h-4" />}>
         {selected && (
           <>
             <div className="flex items-center gap-2">
-              <Badge tone={KIND_TONE[WIRE_LABEL[selected.kind]]}>{WIRE_LABEL[selected.kind]}</Badge>
-              <Badge tone={STATUS_TONE[selected.status]}>{STATUS_LABEL[selected.status]}</Badge>
-              <Code className="text-[10px]">{selected.person_id}</Code>
+              <Badge tone={KIND_TONE[selected.kind]}>{TRANSFER_KIND_LABEL_AR[selected.kind]}</Badge>
+              <Badge tone={STATUS_TONE[selected.status]}>{TRANSFER_STATUS_LABEL_AR[selected.status]}</Badge>
+              <span className="text-[10px]">{selected.person_name_ar ?? 'الشخص المحدد'}</span>
             </div>
             <Card title="أثر الحركة على الطرفين" dense bodyClass="p-2.5">
               <div className="grid grid-cols-2 gap-2 items-center text-[11px]">
                 <div className="rounded border border-red-200 bg-red-50/60 p-2">
                   <div className="micro mb-1">المصدر</div>
-                  <Code className="block">{selected.source_payslip_id ?? '—'}</Code>
+                  <span className="block">{[selected.source_payslip_person_name_ar, selected.source_payslip_period_ref].filter(Boolean).join(' · ') || 'قسيمة المصدر'}</span>
                   <div className="mt-1 flex items-center justify-between"><span>الساعات</span><Num value={hoursDisplay(selected.hours_seconds)} /></div>
                 </div>
                 <div className="rounded border border-emerald-200 bg-emerald-50/60 p-2">
                   <div className="micro mb-1">الهدف</div>
-                  <Code className="block">{selected.target_payslip_id ?? '—'}</Code>
+                  <span className="block">{[selected.target_payslip_person_name_ar, selected.target_payslip_period_ref].filter(Boolean).join(' · ') || 'قسيمة الهدف'}</span>
                   <div className="mt-1 flex items-center justify-between"><span>الساعات</span><Num value={hoursDisplay(selected.hours_seconds)} /></div>
                 </div>
               </div>
             </Card>
             <Card title="القرار والسبب" dense bodyClass="p-2.5 space-y-1.5 text-xs">
-              <div className="flex justify-between"><span className="text-slate-500">من قرّر</span><Code>{selected.decided_by}</Code></div>
-              <div className="flex justify-between"><span className="text-slate-500">التاريخ</span><Code>{fmtDate(selected.decided_at)}</Code></div>
+              <div className="flex justify-between"><span className="text-slate-500">من قرّر</span><span>{selected.decided_by_display_name ?? '—'}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">التاريخ</span><Code>{fmtDateTime(selected.decided_at)}</Code></div>
               <p className="text-[11px] text-slate-600 pt-1 border-t border-slate-100">{selected.reason}</p>
               {selected.void_reason && <p className="text-[11px] text-red-700 pt-1 border-t border-slate-100">{selected.void_reason}</p>}
             </Card>

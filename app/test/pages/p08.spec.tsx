@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   SS_COVERAGE_BASES,
   SS_POT_WARNINGS,
+  SS_COVERAGE_BASIS_LABEL_AR,
   type SsAssessmentRow,
 } from '@tajwal/contracts'
 import P08SocialSecurity from '../../src/pages/payroll/P08SocialSecurity'
@@ -59,6 +60,12 @@ const TRACE_ID = '01TRACE000000000000SS00001'
 const POSTING_SLIP = '01PAYSLIP000000000000SS001'
 const STATEMENT_A = '01STATEMENT000000000000A'
 const STATEMENT_B = '01STATEMENT000000000000B'
+const WARNING_LABEL: Record<(typeof SS_POT_WARNINGS)[number], string> = {
+  none: 'لا تنبيه',
+  pot_below_actual: 'الوعاء أدنى من الأجر الفعلي',
+  pot_above_actual: 'الوعاء أعلى من الأجر الفعلي',
+  pot_above_ceiling: 'الوعاء يتجاوز السقف',
+}
 
 function assessment(over: Partial<SsAssessmentRow> = {}): SsAssessmentRow {
   return {
@@ -77,6 +84,9 @@ function assessment(over: Partial<SsAssessmentRow> = {}): SsAssessmentRow {
     employee_share: '75.0000',
     employer_share: '142.5000',
     posting_payslip_id: POSTING_SLIP,
+    posting_payslip_person_name_ar: 'عامل الضمان الاجتماعي',
+    posting_payslip_master_job_number: '97123',
+    posting_payslip_period_ref: MONTH,
     override_id: null,
     trace_id: TRACE_ID,
     pot_warning: 'none',
@@ -241,8 +251,10 @@ describe('P-8 reads the assessments from the wire (spec §6.5 P-8; gate §3.5)',
     // BR-9b: the aggregated days and EVERY contributing statement id are on the row.
     await waitFor(() => expect(document.body.textContent ?? '', 'the served aggregated_days is absent').toMatch(/\b9\b/))
     await waitFor(() =>
-      expect(document.body.textContent ?? '', 'the served contributing statement id is absent').toContain(STATEMENT_A),
+      expect(document.body.textContent ?? '', 'the contributing statement count is absent').toContain('كشف مساهم'),
     )
+    expect(document.body.textContent).not.toContain(STATEMENT_A)
+    expect(document.body.textContent).not.toContain(STATEMENT_B)
   })
 
   it('names the assessed worker (person_name_ar + master_job_number), never the raw id (PD-423)', async () => {
@@ -272,13 +284,13 @@ describe('P-8 reads the assessments from the wire (spec §6.5 P-8; gate §3.5)',
     mount()
     await settle()
     expect(SS_COVERAGE_BASES.length, 'SS_COVERAGE_BASES moved').toBe(6)
-    const tokens = renderedTokens()
+    const text = document.body.textContent ?? ''
     for (const basis of SS_COVERAGE_BASES) {
       expect(
-        tokens,
-        `coverage basis «${basis}» is not representable on P-8 — the screen maps its own basis strings and ` +
-          'offers no legend over the contract enum',
-      ).toContain(basis)
+        text,
+        `coverage basis «${basis}» has no Arabic label on P-8`,
+      ).toContain(SS_COVERAGE_BASIS_LABEL_AR[basis])
+      expect(text).not.toContain(basis)
     }
   })
 
@@ -287,9 +299,10 @@ describe('P-8 reads the assessments from the wire (spec §6.5 P-8; gate §3.5)',
     mount()
     await settle()
     expect(SS_POT_WARNINGS.length, 'SS_POT_WARNINGS moved').toBe(4)
-    const tokens = renderedTokens()
+    const text = document.body.textContent ?? ''
     for (const warning of SS_POT_WARNINGS) {
-      expect(tokens, `pot warning «${warning}» is not representable on P-8`).toContain(warning)
+      expect(text, `pot warning «${warning}» has no Arabic label on P-8`).toContain(WARNING_LABEL[warning])
+      expect(text).not.toContain(warning)
     }
   })
 })
@@ -344,8 +357,9 @@ describe('P-8 the warning and the reservation (gate §3.5)', () => {
     mount()
     await settle()
     await waitFor(() =>
-      expect(document.body.textContent ?? '', 'the served posting slip id is absent').toContain(POSTING_SLIP),
+      expect(document.body.textContent ?? '', 'the served posting slip summary is absent').toContain('عامل الضمان الاجتماعي · 97123 · 2026-08'),
     )
+    expect(document.body.textContent).not.toContain(POSTING_SLIP)
     // The reservation is the visible deduction status for a primary slip whose period has
     // not run (spec §2.9). PIN-NEEDED: the row carries no `reserved` field.
     expect(

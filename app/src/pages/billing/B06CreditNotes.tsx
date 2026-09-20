@@ -16,9 +16,10 @@ const ELIGIBLE_INVOICES = INVOICES.filter((inv) => inv.status !== 'مسوّدة'
 const BILLING_REASONS = REASON_CODES.filter((r) => r.applies === 'فوترة' || r.applies === 'تسوية')
 const PREPARER = USERS.find((u) => u.id === 'U-140')!.name
 const APPROVER_POOL = USERS.filter((u) => u.id !== 'U-140' && u.status === 'نشط')
-const clientName = (id: string) => CLIENTS.find((c) => c.id === id)?.name ?? id
+const clientName = (id: string) => CLIENTS.find((c) => c.id === id)?.name ?? 'عميل غير معروف'
 const reasonOf = (code: string) => REASON_CODES.find((r) => r.code === code)!
 const invoiceOf = (id: string) => INVOICES.find((inv) => inv.id === id)
+const invoiceSummary = (invoice: (typeof INVOICES)[number]) => `${clientName(invoice.clientId)} · ${invoice.period}`
 const linesOfClient = (clientId: string) => BILLING_LINES.filter((r) => r.clientId === clientId)
 
 type CNStatus = 'بانتظار الاعتماد الثاني' | 'معتمدة'
@@ -76,8 +77,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const approve = (id: string) => setNotes((ns) => ns.map((n) => (n.id === id ? { ...n, status: 'معتمدة' } : n)))
 
   const cols: Col<CreditNote>[] = [
-    { key: 'id', header: 'الإشعار الدائن', sticky: true, render: (n) => <Code className="font-bold">{n.id}</Code> },
-    { key: 'inv', header: 'الفاتورة المصدر', render: (n) => <Code className="text-slate-500">{n.sourceInvoiceId}</Code> },
+    { key: 'id', header: 'الإشعار الدائن', sticky: true, render: (n) => { const invoice = invoiceOf(n.sourceInvoiceId); return <span>{invoice ? invoiceSummary(invoice) : 'إشعار دائن'} <Code className="font-bold">{n.id}</Code></span> } },
+    { key: 'inv', header: 'الفاتورة المصدر', render: (n) => { const invoice = invoiceOf(n.sourceInvoiceId); return invoice ? <span>{invoiceSummary(invoice)} <Code className="text-slate-500">{invoice.id}</Code></span> : 'فاتورة غير متاحة' } },
     { key: 'client', header: 'العميل', render: (n) => clientName(n.clientId) },
     { key: 'reason', header: 'رمز السبب', render: (n) => <Badge tone="purple">{reasonOf(n.reasonCode).code} — {reasonOf(n.reasonCode).label}</Badge> },
     { key: 'amount', header: 'مبلغ التعديل', numeric: true, render: (n) => <Num value={n.amount} kind="money" bold />, total: (rows) => <Num value={rows.reduce((s, n) => s + n.amount, 0)} kind="money" tone="total" bold /> },
@@ -131,7 +132,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Card title="الفاتورة الأصلية" icon={<FileMinus2 className="w-3.5 h-3.5" />} dense bodyClass="p-3 space-y-1.5">
             {(() => { const inv = invoiceOf(selectedNote.sourceInvoiceId)!; return (
               <>
-                <ReadOnly label="رقم الفاتورة" value={<Code className="font-bold">{inv.id}</Code>} />
+                <ReadOnly label="الفاتورة" value={<span>{invoiceSummary(inv)} <Code className="font-bold">{inv.id}</Code></span>} />
                 <ReadOnly label="العميل" value={clientName(inv.clientId)} />
                 <ReadOnly label="الفترة" value={inv.period} />
                 <ReadOnly label="الإجمالي الأصلي" value={<Num value={inv.total} kind="money" bold />} />
@@ -140,7 +141,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             ) })()}
           </Card>
           <Card title="الإشعار الدائن" icon={<ListChecks className="w-3.5 h-3.5" />} dense bodyClass="p-3 space-y-1.5">
-            <ReadOnly label="رقم الإشعار" value={<Code className="font-bold">{selectedNote.id}</Code>} />
+            <ReadOnly label="الإشعار الدائن" value={<span>{invoiceSummary(invoiceOf(selectedNote.sourceInvoiceId)!)} <Code className="font-bold">{selectedNote.id}</Code></span>} />
             <ReadOnly label="رمز السبب" value={reasonOf(selectedNote.reasonCode).label} />
             <ReadOnly label="مبلغ التعديل" value={<Num value={selectedNote.amount} kind="money" bold />} />
             <ReadOnly label="أعدَّه" value={selectedNote.preparedBy} />
@@ -153,7 +154,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <ReadOnly label="الإجمالي الأصلي" value={<Num value={inv.total} kind="money" />} />
                 <ReadOnly label="قيمة الإشعار الدائن" value={<Num value={selectedNote.amount} kind="money" />} />
                 <ReadOnly label="الصافي المستحق" value={<Num value={net} kind="money" tone="total" bold />} />
-                <Badge tone="purple">فاتورة معدَّلة — {selectedNote.id}</Badge>
+                <Badge tone="purple">فاتورة معدَّلة — {invoiceSummary(inv)} <Code>{selectedNote.id}</Code></Badge>
               </>
             ) })()}
           </Card>
@@ -167,7 +168,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Field label="١ — الفاتورة الصادرة المصدر" required>
           <Select value={wInvoiceId} onChange={(e) => { setWInvoiceId(e.target.value); setWLineId('') }}>
             <option value="">اختر فاتورة…</option>
-            {ELIGIBLE_INVOICES.map((inv) => <option key={inv.id} value={inv.id}>{inv.id} — {clientName(inv.clientId)} — {inv.period} — {inv.status}</option>)}
+            {ELIGIBLE_INVOICES.map((inv) => <option key={inv.id} value={inv.id}>{invoiceSummary(inv)} — {inv.id} — {inv.status}</option>)}
           </Select>
         </Field>
         {wInvoice && (

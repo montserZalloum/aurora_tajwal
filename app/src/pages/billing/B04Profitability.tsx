@@ -4,14 +4,15 @@ import { BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Resp
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
-import { Num, Code } from '../../ui/Num'
+import { Num } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { PROFITABILITY, type Profitability, CLIENTS, SITES, SPECIAL_MONTHS, ROSTER_VARIANCE } from '@tajwal/seed-data'
+import { useWorkPackageNames } from '../../api/name-resolvers'
 import type { ScreenDef } from '../../nav/screens'
 
 const PERIODS = ['حزيران 2026', 'تموز 2026', 'آب 2026']
 const sitesOf = (clientId: string) => SITES.filter((s) => s.client === clientId).map((s) => s.id)
-const clientName = (id: string) => CLIENTS.find((c) => c.id === id)?.nameEn ?? id
+const clientName = (id: string) => CLIENTS.find((c) => c.id === id)?.nameEn ?? 'عميل غير معروف'
 
 const COLOR_REVENUE = '#2563eb'
 const COLOR_COST = '#f97316'
@@ -37,6 +38,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [client, setClient] = useState('الكل')
 
   const tableRows = client === 'الكل' ? PROFITABILITY.filter((r) => r.period === period) : PROFITABILITY.filter((r) => r.clientId === client)
+  const packageIds = useMemo(() => [...new Set(tableRows.map((r) => r.packageId))], [tableRows])
+  const workPackageNames = useWorkPackageNames(packageIds)
 
   const totals = useMemo(() => tableRows.reduce((a, r) => ({
     revenue: a.revenue + r.revenue, cost: a.cost + r.cost, margin: a.margin + r.margin,
@@ -55,7 +58,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const cols: Col<Profitability>[] = [
     { key: 'client', header: 'العميل', sticky: true, render: (r) => <span className="font-bold text-slate-800">{CLIENTS.find((c) => c.id === r.clientId)?.name}</span> },
-    { key: 'pkg', header: 'الحزمة', render: (r) => <Code className="text-[10px] text-slate-400">{r.packageId}</Code> },
+    { key: 'pkg', header: 'الحزمة', render: (r) => <span>{workPackageNames.byId.get(r.packageId) ?? (workPackageNames.isPending ? 'جارٍ تحميل الحزمة…' : 'حزمة عمل')}</span> },
     { key: 'period', header: 'الفترة', render: (r) => r.period },
     { key: 'head', header: 'نفس العمال', numeric: true, render: (r) => <Num value={r.headcount} kind="int" /> },
     { key: 'revenue', header: 'الإيراد', numeric: true, render: (r) => <Num value={r.revenue} kind="money" />, total: (rows) => <Num value={rows.reduce((s, r) => s + r.revenue, 0)} kind="money" tone="total" /> },

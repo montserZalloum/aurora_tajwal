@@ -13,7 +13,7 @@ import type { ScreenDef } from '../../nav/screens'
 
 const KIND_OPTIONS = ['مواد', 'عدد وأدوات', 'آليات', 'سقالات', 'حراريات'] as const
 const KIND_TONE: Record<string, Tone> = { 'مواد': 'slate', 'عدد وأدوات': 'blue', 'آليات': 'purple', 'سقالات': 'amber', 'حراريات': 'red' }
-const clientName = (id: string) => CLIENTS.find((c) => c.id === id)?.name ?? id
+const clientName = (id: string) => CLIENTS.find((c) => c.id === id)?.name ?? 'عميل غير معروف'
 
 type Override = { clientId: string; price: number }
 /** §5.7.3 — the same catalog item can be contracted at a different price per client. */
@@ -32,6 +32,11 @@ const USAGE: Record<string, Usage[]> = Object.fromEntries(NON_LABOR.map((item, i
   const invs = INVOICES.filter((inv) => inv.clientId === item.clientId && inv.period === SEED_PERIOD.label)
   return [item.code, invs.map((inv) => { const qty = Math.round(rnd() * 40) + 5; return { invoiceId: inv.id, period: inv.period, qty, amount: +(qty * item.contractPrice).toFixed(3) } })]
 }))
+
+const invoiceSummary = (id: string, period: string) => {
+  const invoice = INVOICES.find((inv) => inv.id === id)
+  return invoice ? `${clientName(invoice.clientId)} · ${invoice.period}` : `فاتورة الفترة ${period}`
+}
 
 const emptyForm = (): NonLaborItem => ({ code: '', name: '', kind: 'مواد', unit: '', contractPrice: 0, clientId: CLIENTS[0].id, stock: 0 })
 
@@ -84,7 +89,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   ]
 
   const usageCols: Col<Usage>[] = [
-    { key: 'invoice', header: 'الفاتورة', render: (u) => <Code>{u.invoiceId}</Code> },
+    { key: 'invoice', header: 'الفاتورة', render: (u) => <span>{invoiceSummary(u.invoiceId, u.period)}</span> },
     { key: 'period', header: 'الفترة', render: (u) => u.period },
     { key: 'qty', header: 'الكمية المستهلكة', numeric: true, render: (u) => <span><Num value={u.qty} kind="int" /> {selectedItem?.unit}</span> },
     { key: 'amount', header: 'المبلغ', numeric: true, render: (u) => <Num value={u.amount} kind="money" bold /> },

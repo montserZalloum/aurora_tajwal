@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LayoutDashboard, AlertTriangle, Building2, Filter, Users2, CalendarClock } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
@@ -8,7 +8,9 @@ import { Num, Code } from '../../ui/Num'
 import { Badge, type Tone } from '../../ui/Badge'
 import { Drawer } from '../../ui/Modal'
 import { Checkbox } from '../../ui/Field'
+import { Name } from '../../ui/Name'
 import { useSites, useDepartmentsOfSites } from '../../api/org'
+import { useRoleNames } from '../../api/name-resolvers'
 import { usePayrollPeriods, type PayrollPeriodRow } from '../../api/payroll'
 import { useApprovalStats } from '../../api/close'
 import { QUEUE_KIND_AR } from '../../api/queues'
@@ -108,12 +110,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   )
 
   const cells = periodsQuery.data?.rows ?? []
+  const ownerRoleIds = useMemo(
+    () => [...new Set((periodsQuery.data?.rows ?? []).flatMap((cell) => cell.blocking.map((blocking) => blocking.owner_role)))],
+    [periodsQuery.data?.rows],
+  )
+  const roleNames = useRoleNames(ownerRoleIds)
   const joined: MatrixRow[] = cells.map((cell) => {
     const department = departmentIndex.get(cell.department_id)
     const site = department ? siteIndex.get(department.site_id) : undefined
     return {
       ...cell,
-      departmentName: department?.name_ar ?? cell.department_id,
+      departmentName: department?.name_ar ?? '—',
       siteName: site?.name_ar ?? '',
       siteTone: asTone(site?.tone),
     }
@@ -210,7 +217,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             >
               <Badge tone="red">{QUEUE_KIND_AR[b.kind]}</Badge>
               <Num value={b.count} kind="int" bold />
-              <span className="text-[10px] text-slate-500">{b.owner_role}</span>
+              <Name byId={roleNames.byId} id={b.owner_role} isPending={roleNames.isPending} />
             </Link>
           ))}
         </div>
@@ -454,7 +461,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       header: 'نوع الطابور',
                       render: (b) => <Badge tone="red">{QUEUE_KIND_AR[b.kind]}</Badge>,
                     },
-                    { key: 'owner', header: 'المالك', render: (b) => b.owner_role },
+                    {
+                      key: 'owner',
+                      header: 'المالك',
+                      render: (b) => <Name byId={roleNames.byId} id={b.owner_role} isPending={roleNames.isPending} />,
+                    },
                     {
                       key: 'count',
                       header: 'العدد',

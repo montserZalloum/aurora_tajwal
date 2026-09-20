@@ -10,6 +10,7 @@ import { Modal } from '../../ui/Modal'
 import { Field, Select, Input } from '../../ui/Field'
 import { BILLING_LINES, INVOICES, NON_LABOR, type NonLaborItem, CLIENTS } from '@tajwal/seed-data'
 import { fmtDate } from '../../lib/format'
+import { useWorkPackageNames } from '../../api/name-resolvers'
 import type { ScreenDef } from '../../nav/screens'
 
 const PERIODS = ['حزيران 2026', 'تموز 2026', 'آب 2026']
@@ -65,6 +66,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const locked = !!existing && existing.status !== 'مسوّدة'
 
   const packages = useMemo(() => ['كل الحزم', ...new Set(BILLING_LINES.filter((r) => r.clientId === clientId && r.period === period).map((r) => r.packageId))], [clientId, period])
+  const packageIds = useMemo(() => packages.filter((value) => value !== 'كل الحزم'), [packages])
+  const workPackageNames = useWorkPackageNames(packageIds)
+  const packageLabel = (value: string) => value === 'كل الحزم'
+    ? value
+    : workPackageNames.byId.get(value) ?? (workPackageNames.isPending ? 'جارٍ تحميل الحزمة…' : 'حزمة عمل')
   const clientItems = NON_LABOR.filter((i) => i.clientId === clientId).filter((i) => !lines.some((l) => l.id === `NL-${i.code}`))
 
   const recalc = () => { setLines([...laborLines(clientId, period, pkg), ...nonLaborLines(clientId, period)]); setIssuedNote('') }
@@ -104,21 +110,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <div className="grid grid-cols-3 gap-2">
               <Field label="العميل"><Select value={clientId} onChange={(e) => { setClientId(e.target.value); setPkg('كل الحزم'); setLines([]); setIssuedNote('') }}>{CLIENTS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
               <Field label="الفترة"><Select value={period} onChange={(e) => { setPeriod(e.target.value); setPkg('كل الحزم'); setLines([]); setIssuedNote('') }}>{PERIODS.map((p) => <option key={p}>{p}</option>)}</Select></Field>
-              <Field label="الحزمة" hint="FR-BIL-9"><Select value={pkg} onChange={(e) => { setPkg(e.target.value); setLines([]); setIssuedNote('') }}>{packages.map((p) => <option key={p} value={p}>{p}</option>)}</Select></Field>
+              <Field label="الحزمة" hint="FR-BIL-9"><Select value={pkg} onChange={(e) => { setPkg(e.target.value); setLines([]); setIssuedNote('') }}>{packages.map((p) => <option key={p} value={p}>{packageLabel(p)}</option>)}</Select></Field>
             </div>
             <div className="flex items-center gap-2 pt-1">
               <Button variant="primary" icon={<Calculator className="w-3.5 h-3.5" />} onClick={recalc} disabled={locked}>احتساب</Button>
               <Button icon={<Eye className="w-3.5 h-3.5" />} onClick={() => setPreviewOpen(true)}>معاينة</Button>
               <Button variant="success" icon={<Send className="w-3.5 h-3.5" />} onClick={() => setConfirmOpen(true)} disabled={locked || lines.length === 0}>إصدار الفاتورة</Button>
               {locked && <Badge tone="red" dot>مقفل — {existing?.status}</Badge>}
-              {issuedNote && <Badge tone="emerald" dot>صادرة — {issuedNote}</Badge>}
+              {issuedNote && <Badge tone="emerald" dot>صادرة — {client.name} · {period} <Code>{issuedNote}</Code></Badge>}
             </div>
             {excludedCount > 0 && <p className="text-[10px] text-amber-700">تنبيه: <Num value={excludedCount} kind="int" className="text-[10px]" /> بند غير قابل للفوترة استُبعد من هذا الاحتساب (كلفة على حساب الشركة) — انظر B-1.</p>}
           </Card>
 
           {locked ? (
             <Callout tone="red" icon={<Lock className="w-3.5 h-3.5" />} title="فاتورة هذه الفترة صادرة بالفعل" right={<RefTag>PRD-INV-19</RefTag>}>
-              الفاتورة <Code>{existing?.id}</Code> بحالة «{existing?.status}» — بنودها غير قابلة للتعديل. أي تصحيح لاحق يجب أن يمر عبر إشعار دائن (شاشة B-6)، وليس تعديلاً مباشراً على هذا السجل.
+              الفاتورة {client.name} · {period} <Code>{existing?.id}</Code> بحالة «{existing?.status}» — بنودها غير قابلة للتعديل. أي تصحيح لاحق يجب أن يمر عبر إشعار دائن (شاشة B-6)، وليس تعديلاً مباشراً على هذا السجل.
             </Callout>
           ) : (
             <Card
@@ -155,16 +161,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           title="معاينة القالب — يتغيّر حسب العميل" icon={<Eye className="w-3.5 h-3.5" />} refId="FR-BIL-1"
           className="min-w-0" bodyClass="p-0"
         >
-          <DocumentPreview clientName={client.name} template={client.invoiceTemplate} tone={tone} period={period} pkg={pkg} lines={locked ? [] : lines} lineCount={locked ? existing!.lines : lines.length}
+          <DocumentPreview clientName={client.name} template={client.invoiceTemplate} tone={tone} period={period} pkg={packageLabel(pkg)} lines={locked ? [] : lines} lineCount={locked ? existing!.lines : lines.length}
             laborTotal={locked ? existing!.laborTotal : laborTotal} nonLaborTotal={locked ? existing!.nonLaborTotal : nonLaborTotal} grandTotal={locked ? existing!.total : grandTotal}
-            recognisesHolidays={client.recognisesHolidays} specialMonthFace={client.specialMonthFace} poNumber={existing?.poNumber} status={existing?.status ?? (issuedNote ? 'صادرة' : 'مسوّدة')} invoiceId={existing?.id ?? (issuedNote || '— بدون رقم —')} dueAt={existing?.dueAt} />
+            recognisesHolidays={client.recognisesHolidays} specialMonthFace={client.specialMonthFace} poNumber={existing?.poNumber} status={existing?.status ?? (issuedNote ? 'صادرة' : 'مسوّدة')} invoiceSummary={`${client.name} · ${period}`} invoiceNumber={existing?.id ?? (issuedNote || undefined)} dueAt={existing?.dueAt} />
         </Card>
       </div>
 
       <Modal open={previewOpen} onClose={() => setPreviewOpen(false)} title="معاينة كاملة للفاتورة" icon={<Eye className="w-4 h-4" />} width="max-w-3xl" footer={<Button onClick={() => setPreviewOpen(false)}>إغلاق</Button>}>
-        <DocumentPreview clientName={client.name} template={client.invoiceTemplate} tone={tone} period={period} pkg={pkg} lines={locked ? [] : lines} lineCount={locked ? existing!.lines : lines.length}
+        <DocumentPreview clientName={client.name} template={client.invoiceTemplate} tone={tone} period={period} pkg={packageLabel(pkg)} lines={locked ? [] : lines} lineCount={locked ? existing!.lines : lines.length}
           laborTotal={locked ? existing!.laborTotal : laborTotal} nonLaborTotal={locked ? existing!.nonLaborTotal : nonLaborTotal} grandTotal={locked ? existing!.total : grandTotal}
-          recognisesHolidays={client.recognisesHolidays} specialMonthFace={client.specialMonthFace} poNumber={existing?.poNumber} status={existing?.status ?? (issuedNote ? 'صادرة' : 'مسوّدة')} invoiceId={existing?.id ?? (issuedNote || '— بدون رقم —')} dueAt={existing?.dueAt} bare />
+          recognisesHolidays={client.recognisesHolidays} specialMonthFace={client.specialMonthFace} poNumber={existing?.poNumber} status={existing?.status ?? (issuedNote ? 'صادرة' : 'مسوّدة')} invoiceSummary={`${client.name} · ${period}`} invoiceNumber={existing?.id ?? (issuedNote || undefined)} dueAt={existing?.dueAt} bare />
       </Modal>
 
       <Modal open={confirmOpen} onClose={() => setConfirmOpen(false)} title="تأكيد إصدار الفاتورة" icon={<ShieldAlert className="w-4 h-4" />} refId="PRD-INV-19"
@@ -179,11 +185,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 }
 
 function DocumentPreview({
-  clientName, template, tone, period, pkg, lines, lineCount, laborTotal, nonLaborTotal, grandTotal, recognisesHolidays, specialMonthFace, poNumber, status, invoiceId, dueAt, bare,
+  clientName, template, tone, period, pkg, lines, lineCount, laborTotal, nonLaborTotal, grandTotal, recognisesHolidays, specialMonthFace, poNumber, status, invoiceSummary, invoiceNumber, dueAt, bare,
 }: {
   clientName: string; template: string; tone: Tone; period: string; pkg: string; lines: Line[]; lineCount: number
   laborTotal: number; nonLaborTotal: number; grandTotal: number
-  recognisesHolidays: boolean; specialMonthFace: string; poNumber?: string; status: string; invoiceId: string; dueAt?: string; bare?: boolean
+  recognisesHolidays: boolean; specialMonthFace: string; poNumber?: string; status: string; invoiceSummary: string; invoiceNumber?: string; dueAt?: string; bare?: boolean
 }) {
   const headerTone: Record<Tone, string> = {
     blue: 'bg-blue-600', emerald: 'bg-emerald-600', amber: 'bg-amber-600', purple: 'bg-purple-600',
@@ -200,7 +206,7 @@ function DocumentPreview({
       </div>
       <div className="p-3.5 space-y-3">
         <div className="grid grid-cols-2 gap-2 text-[11px]">
-          <div><span className="text-slate-400">رقم الفاتورة</span><div className="font-bold"><Code>{invoiceId}</Code></div></div>
+          <div><span className="text-slate-400">الفاتورة</span><div className="font-bold">{invoiceSummary}{invoiceNumber && <Code className="mr-1">{invoiceNumber}</Code>}</div></div>
           <div><span className="text-slate-400">الفترة</span><div className="font-bold">{period}</div></div>
           <div><span className="text-slate-400">أمر الشراء</span><div className="font-bold"><Code>{poNumber ?? '—'}</Code></div></div>
           <div><span className="text-slate-400">الحزمة</span><div className="font-bold">{pkg}</div></div>

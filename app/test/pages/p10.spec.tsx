@@ -312,8 +312,9 @@ describe('P-10 per-channel validation is the contracts\' own (spec §6.5 P-10; g
     )
     expect(
       document.body.textContent ?? '',
-      'the 422 details.fields path is not rendered verbatim',
-    ).toContain('channel_data.phone')
+      'the 422 details.fields path is not mapped to its Arabic field label',
+    ).toContain('الهاتف')
+    expect(document.body.textContent).not.toContain('channel_data.phone')
   })
 })
 

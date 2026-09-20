@@ -22,6 +22,7 @@ import {
 import type { SettlementCategoryRow } from '@tajwal/contracts'
 import { currentPeriod } from '../../lib/business-date'
 import type { ScreenDef } from '../../nav/screens'
+import { PAYSLIP_LINE_TYPE_AR } from './P04/vocab'
 
 /**
  * A decimal string → the 4-dp money string the contracts require, by STRING
@@ -201,18 +202,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (r) => (
         <div>
           <div className="font-bold text-slate-800">{personName.get(r.personId) ?? '—'}</div>
-          <Code className="text-[10px] text-slate-400">{r.personId}</Code>
         </div>
       ),
     },
     {
       key: 'cat',
       header: 'الفئة',
-      render: (r) => <Badge tone={(categoryById.get(r.categoryId ?? '')?.sign ?? 1) < 0 ? 'red' : 'blue'}>{categoryById.get(r.categoryId ?? '')?.name_ar ?? r.categoryId ?? '—'}</Badge>,
+      render: (r) => <Badge tone={(categoryById.get(r.categoryId ?? '')?.sign ?? 1) < 0 ? 'red' : 'blue'}>{categoryById.get(r.categoryId ?? '')?.name_ar ?? '—'}</Badge>,
     },
     { key: 'amount', header: 'المبلغ ±', numeric: true, render: (r) => <Num value={r.amount} kind="money" bold /> },
     { key: 'period', header: 'الفترة المستهدفة', render: (r) => <Code>{r.period}</Code> },
-    { key: 'type', header: 'النوع', render: (r) => <Badge tone="slate" mono>{r.lineType}</Badge> },
+    { key: 'type', header: 'النوع', render: (r) => <Badge tone="slate">{PAYSLIP_LINE_TYPE_AR[r.lineType as keyof typeof PAYSLIP_LINE_TYPE_AR]}</Badge> },
     {
       key: 'status',
       header: 'الحالة',
@@ -275,7 +275,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         dense
         footer={<RowCount n={total} label="تسوية" />}
       >
-        <p className="text-[11px] text-slate-500 px-3 pt-2">كل فرق في هذا النظام مصنَّف بفئة من مرجعية A-6 ومبلغ موقَّع (± ) — لا أرقام حرة ولا فئات نصية. المعروض من نوع <Code>settlement_component</Code> فقط.</p>
+        <p className="text-[11px] text-slate-500 px-3 pt-2">كل فرق في هذا النظام مصنَّف بفئة من مرجعية A-6 ومبلغ موقَّع (± ) — لا أرقام حرة ولا فئات نصية. المعروض من نوع بند تسوية فقط.</p>
         <DataTable cols={cols} rows={filtered} rowKey={(r) => r.id} footer countLabel="تسوية" />
       </Card>
 
@@ -322,7 +322,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {periodOptions.map((p) => <option key={p} value={p}>{p}</option>)}
           </Select>
         </Field>
-        <ReadOnly label="قسيمة الراتب" refId="FR-PAY-7" value={payslipId ? <Code>{payslipId}</Code> : <span className="text-[11px] text-amber-700">لا قسيمة مُجمَّعة لهذه الفترة — تُحلّ عند الإنشاء</span>} />
+        <ReadOnly
+          label="قسيمة الراتب"
+          refId="FR-PAY-7"
+          value={payslipId
+            ? `${assembledQuery.data?.person_name_ar ?? personName.get(effectivePerson) ?? 'الموظف المحدد'} · ${assembledQuery.data?.period ?? fPeriod}`
+            : <span className="text-[11px] text-amber-700">لا قسيمة مُجمَّعة لهذه الفترة — تُحلّ عند الإنشاء</span>}
+        />
         <Field label="السبب" required>
           <Textarea value={fReason} onChange={(e) => setFReason(e.target.value)} placeholder="سبب التسوية…" />
         </Field>
@@ -346,7 +352,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       >
         {editTarget && (
           <>
-            <ReadOnly label="الموظف" value={personName.get(editTarget.personId) ?? editTarget.personId} />
+            <ReadOnly label="الموظف" value={personName.get(editTarget.personId) ?? '—'} />
             <Field label="الفئة">
               <Select value={fCategory} onChange={(e) => setFCategory(e.target.value)}>
                 {categories.map((c) => (

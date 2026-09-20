@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { AlertTriangle, Pencil, XCircle } from 'lucide-react'
 import { Callout } from '../../../ui/Card'
 import { Badge } from '../../../ui/Badge'
-import { Num, Code } from '../../../ui/Num'
+import { Num } from '../../../ui/Num'
 import { Button } from '../../../ui/Button'
 import { Modal } from '../../../ui/Modal'
 import { Field, Input, Textarea, Select } from '../../../ui/Field'
@@ -82,12 +82,12 @@ export function OverrideStrip({ line, locked }: { line: PayslipLineWire; locked?
           <div className="flex items-center gap-1.5 text-[11px] min-w-0 flex-wrap">
             <Badge tone={OVERRIDE_STATUS_TONE[row.status]}>{OVERRIDE_STATUS_LABEL[row.status]}</Badge>
             <span className="text-slate-500">المقترح</span>
-            <Code className="text-[10px] text-slate-600">{row.proposed_by}</Code>
+            <span className="text-[10px] text-slate-600">{row.proposed_by_display_name ?? '—'}</span>
             {row.approved_by && (
               <>
                 <span className="text-slate-300">·</span>
                 <span className="text-slate-500">المعتمد</span>
-                <Code className="text-[10px] text-slate-600">{row.approved_by}</Code>
+                <span className="text-[10px] text-slate-600">{row.approved_by_display_name ?? '—'}</span>
               </>
             )}
             <span className="text-slate-300">·</span>

@@ -303,11 +303,8 @@ describe('P-12 assembles the person\'s slips, then settles once (spec §6.5 P-12
     expect(call.url).toBe(`/api/settlements/${SETTLEMENT_ID}/settle`)
     // The served 2-dp net_payable — and exactly one payment instruction.
     await waitFor(() => expect(screen.getAllByText(NET_PAYABLE).length, 'the served net_payable 25.01 is absent').toBeGreaterThan(0))
-    expect(document.body.textContent ?? '', 'the single payment instruction id is absent').toContain(INSTRUCTION_ID)
-    expect(
-      (document.body.textContent ?? '').match(new RegExp(INSTRUCTION_ID, 'g'))?.length ?? 0,
-      'more than one payment instruction is shown — one settlement makes exactly one',
-    ).toBeLessThanOrEqual(2)
+    expect(document.body.textContent ?? '', 'the payment instruction summary is absent').toContain(`${PERSON_NAME} · ${PERIOD}`)
+    expect(document.body.textContent).not.toContain(INSTRUCTION_ID)
   })
 
   it('shows the TRUNC step exactly once', async () => {
