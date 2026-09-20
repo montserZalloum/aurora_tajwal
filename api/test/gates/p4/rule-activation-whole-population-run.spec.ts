@@ -121,7 +121,9 @@ const RULE_SET_ROW_KEYS: readonly RuleSetRowKey[] = [
   'forkedFromId',
   'supersededBy',
   'createdBy',
+  'createdByDisplayName',
   'activatedBy',
+  'activatedByDisplayName',
   'dryRunReportId',
   'completenessReportId',
 ]
@@ -480,6 +482,8 @@ describe('P4-FIX-12b · rule activation opens a legal_entity whole-population ru
       REASON,
     )
     expect(activated.status, 'the draft must have activated').toBe('active')
+    expect(activated.createdByDisplayName).toBe('fix12b-author')
+    expect(activated.activatedByDisplayName).toBe('fix12b-activator')
 
     const runs = await runsFor(world.setId)
     expect(

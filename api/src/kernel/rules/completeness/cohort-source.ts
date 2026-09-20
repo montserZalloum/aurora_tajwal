@@ -42,7 +42,9 @@ function cohortKey(subject: TargetingSubject): string {
  * population where it would matter (contract-backed, phase 1) would need it to.
  */
 export function createSeedCohortSource(): CohortSource {
+  const names = new Map(EMPLOYEES.map((employee) => [employee.jobNo, employee.name]))
   return {
+    personNameOf: (personId) => names.get(personId) ?? null,
     async enumerate(period: string): Promise<TargetingSubject[]> {
       const date = periodStart(period)
       const seen = new Map<string, TargetingSubject>()

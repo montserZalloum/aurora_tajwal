@@ -80,8 +80,10 @@ export type MobilizationRowDbRow = {
   outcome: MobilizationOutcome
   invalid_reasons: MobilizationInvalidReason[]
   person_id: string | null
+  person_name_ar: string | null
   contract_id: string | null
   candidate_person_id: string | null
+  candidate_person_name_ar: string | null
 }
 
 const BATCH_COLUMNS = `
@@ -93,8 +95,12 @@ const ROW_COLUMNS = `
   r.batch_id, r.row_no, r.name_ar, r.national_id, r.id_or_passport, r.job_title_id,
   r.grade_id, r.daily_rate::text AS daily_rate, r.start_date::text AS start_date,
   r.readiness, r.notes, r.outcome, r.invalid_reasons, r.person_id, r.contract_id,
-  r.candidate_person_id
+  p.name_ar AS person_name_ar, r.candidate_person_id, cp.name_ar AS candidate_person_name_ar
 `
+
+const ROW_FROM = `FROM mobilization_row r
+       LEFT JOIN person p ON p.id = r.person_id
+       LEFT JOIN person cp ON cp.id = r.candidate_person_id`
 
 // --------------------------------------------------------------- the population
 
@@ -158,11 +164,16 @@ export async function readNationalIdIdentifierOwners(
   queryable: Queryable,
   values: readonly string[],
   asOf: BusinessDate,
-): Promise<Array<{ value: string; person_id: string }>> {
+): Promise<Array<{ value: string; person_id: string; person_name_ar: string }>> {
   if (values.length === 0) return []
-  const { rows } = await queryable.query<{ value: string; person_id: string }>(
-    `SELECT pi.value, pi.person_id
+  const { rows } = await queryable.query<{
+    value: string
+    person_id: string
+    person_name_ar: string
+  }>(
+    `SELECT pi.value, pi.person_id, p.name_ar AS person_name_ar
        FROM person_identifier pi
+       JOIN person p ON p.id = pi.person_id
       WHERE pi.kind = 'national_id'
         AND pi.value = ANY($1::text[])
         AND pi.valid_from <= $2::date
@@ -325,7 +336,7 @@ export async function readBatchRows(
   batchId: string,
 ): Promise<MobilizationRowDbRow[]> {
   const { rows } = await queryable.query<MobilizationRowDbRow>(
-    `SELECT ${ROW_COLUMNS} FROM mobilization_row r WHERE r.batch_id = $1 ORDER BY r.row_no`,
+    `SELECT ${ROW_COLUMNS} ${ROW_FROM} WHERE r.batch_id = $1 ORDER BY r.row_no`,
     [batchId],
   )
   return rows

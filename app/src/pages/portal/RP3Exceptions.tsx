@@ -13,6 +13,7 @@ import { Field, Select, Textarea } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { EMPLOYEES, employeeByJobNo, SITES, siteById, REASON_CODES, USERS, SETTLEMENTS, ADVANCES, SS_ASSESSMENTS, seeded, pick } from '@tajwal/seed-data'
 import { fmtDate } from '../../lib/format'
+import { useFlash } from '../../lib/use-flash'
 import type { ScreenDef } from '../../nav/screens'
 
 // ── The exceptions ledger — assembled across settlements, advances, SS ─────
@@ -110,10 +111,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [actor, setActor] = useState<string>(ALL)
   const [siteId, setSiteId] = useState<string>(ALL)
   const [period, setPeriod] = useState<string>(ALL)
-  const [flash, setFlash] = useState<string | null>(null)
+  const { message: flash, flash: notify } = useFlash()
   const [editing, setEditing] = useState<ExceptionRow | null>(null)
 
-  const notify = (msg: string) => { setFlash(msg); window.setTimeout(() => setFlash((cur) => (cur === msg ? null : cur)), 2600) }
 
   // Option lists stay on the full ledger so filtering never hides its own escape hatch.
   const actors = Array.from(new Set(rows.map((r) => r.actor))).sort()

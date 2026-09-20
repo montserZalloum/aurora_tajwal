@@ -276,11 +276,13 @@ describe('E-8 · the preview returns the four outcomes with counts', () => {
     // The matched row names the person AND the key that matched it, because the operator's
     // question is «على أي أساس؟» and the only admissible answer is an id.
     expect(byRow.get(2)?.person_id).toBe(fixture.livePersonId)
+    expect(byRow.get(2)?.person_name_ar).toBe(LIVE_NAME)
     expect(byRow.get(2)?.matched_on).toBe('national_id')
 
     // The duplicate names the man it collides with, so E-8 can open his file rather than
     // leaving the operator to search for a name that is spelled two ways.
     expect(byRow.get(3)?.candidate_person_id).toBe(fixture.draftPersonId)
+    expect(byRow.get(3)?.candidate_person_name_ar).toBe('خالد يوسف الشرع')
     expect(byRow.get(3)?.matched_on).toBe('national_id')
 
     // An invalid row says WHY. The operator fixes the sheet; «مرفوض» fixes nothing.
@@ -493,11 +495,16 @@ describe('commit applies exactly the previewed outcomes, row by row', () => {
     // The matched row creates NO second person — «a new contract only» — which is the
     // whole difference between this outcome and `new_person`.
     expect(byRow.get(2)?.person_id).toBe(fixture.livePersonId)
+    expect(byRow.get(1)?.person_name_ar).toBe('عمر فياض المجالي')
+    expect(byRow.get(2)?.person_name_ar).toBe(LIVE_NAME)
+    expect(byRow.get(5)?.person_name_ar).toBe(LIVE_NAME)
 
     // Nothing at all for the duplicate and the invalid row.
     expect(byRow.get(3)?.person_id).toBeNull()
+    expect(byRow.get(3)?.person_name_ar).toBeNull()
     expect(byRow.get(3)?.contract_id).toBeNull()
     expect(byRow.get(4)?.person_id).toBeNull()
+    expect(byRow.get(4)?.person_name_ar).toBeNull()
     expect(byRow.get(4)?.contract_id).toBeNull()
 
     // The draft man was NOT promoted by a bulk import. Only HR approval moves a person

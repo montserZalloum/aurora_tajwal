@@ -215,6 +215,16 @@ describe('A3 · زيد المشاقبة: mixed attendance types on one man, one 
     // `seedLookupsFixture` create no contracts, and زيد's are the only two written.
     expect(result.total_row_count).toBe(2)
     expect(new Set(result.rows.map((row) => row.person_id))).toEqual(new Set([zaid.personId]))
+    expect(result.rows.every((row) => row.person_name_ar === 'زيد المشاقبة')).toBe(true)
+    expect(result.rows.every((row) => row.site_name_ar === 'موقع 01')).toBe(true)
+    expect(result.rows.find((row) => row.attendance_type === 'شهري')).toMatchObject({
+      job_title_ar: 'فني',
+      department_name_ar: PACKING,
+    })
+    expect(result.rows.find((row) => row.attendance_type === 'يوميات')).toMatchObject({
+      job_title_ar: 'ميكانيكي',
+      department_name_ar: SUCTION,
+    })
   })
 
   it('gives each department its OWN headcount — one row each, not two', async () => {
@@ -255,6 +265,12 @@ describe('A3 · زيد المشاقبة: mixed attendance types on one man, one 
     expect(rows.map((row) => row['id'])).toEqual([zaid.dailyContractId])
     expect(rows[0]?.['attendance_type']).toBe('يوميات')
     expect(rows[0]?.['person_id']).toBe(zaid.personId)
+    expect(rows[0]).toMatchObject({
+      person_name_ar: 'زيد المشاقبة',
+      site_name_ar: 'موقع 01',
+      department_name_ar: SUCTION,
+      job_title_ar: 'ميكانيكي',
+    })
   })
 
   it('yields TWO cohort vectors carrying the SAME person_id', async () => {

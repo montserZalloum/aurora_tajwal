@@ -83,6 +83,33 @@ export function createPgDryRunner(deps: ReportDeps): DryRunner {
         const active = activeRows[0]
 
         const subjects = await deps.cohorts.enumerate(period)
+        const personIds = [
+          ...new Set(
+            subjects.flatMap((subject) => (subject.person_id ? [subject.person_id] : [])),
+          ),
+        ]
+        const personNames = new Map<string, string>()
+        if (personIds.length > 0) {
+          for (const personId of personIds) {
+            const sourceName = deps.cohorts.personNameOf?.(personId)
+            if (sourceName) personNames.set(personId, sourceName)
+          }
+          const { rows: people } = await tx.query<{
+            id: string
+            master_job_number: string | null
+            name_ar: string
+          }>(
+            `SELECT id, master_job_number, name_ar
+               FROM person
+              WHERE legal_entity_id = $1
+                AND (id = ANY($2::text[]) OR master_job_number = ANY($2::text[]))`,
+            [set.legal_entity_id, personIds],
+          )
+          for (const person of people) {
+            personNames.set(person.id, person.name_ar)
+            if (person.master_job_number) personNames.set(person.master_job_number, person.name_ar)
+          }
+        }
 
         const rows: DryRunRow[] = []
         // PD-385 (phase 5): a subject the cohort form CANNOT price — its winning pay model
@@ -135,6 +162,7 @@ export function createPgDryRunner(deps: ReportDeps): DryRunner {
             before: beforeAmount.toString(),
             after: after.amount.toString(),
             delta: delta.toString(),
+            person_name_ar: subject.person_id ? personNames.get(subject.person_id) ?? null : null,
             traceBeforeId,
             traceAfterId,
           })

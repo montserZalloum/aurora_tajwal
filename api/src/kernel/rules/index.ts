@@ -49,7 +49,9 @@ export type RuleSetRow = {
    * the migration and the seed both write rule sets before any account exists.
    */
   createdBy: string
+  createdByDisplayName?: string | null
   activatedBy: string | null
+  activatedByDisplayName?: string | null
   dryRunReportId: string | null
   completenessReportId: string | null
 }
@@ -229,6 +231,8 @@ export type CompletenessRow = {
   kind: RuleKind | null
   /** The attribute vector the finding is about — named, so it can be acted on. */
   cohort: Partial<TargetingSubject>
+  /** Person labels are projected because a report consumer cannot rely on person-list access. */
+  cohort_names?: { person_name_ar: string | null }
   rules: string[]
   parameter?: string
   message_ar: string
@@ -264,6 +268,8 @@ export interface CohortSource {
   /** DISTINCT attribute vectors over the live population, projected on EVERY
    *  targetable attribute including tags and person_id, reduced to equivalence classes. */
   enumerate(period: string): Promise<TargetingSubject[]>
+  /** Optional source-side labels for compatibility cohorts whose key is not a person UUID. */
+  personNameOf?(personId: string): string | null
 }
 
 export interface CompletenessChecker {
@@ -275,6 +281,7 @@ export interface CompletenessChecker {
 // ------------------------------------------------------------------ P0-T13
 export type DryRunRow = {
   subject: Partial<TargetingSubject>
+  person_name_ar?: string | null
   before: string
   after: string
   delta: string

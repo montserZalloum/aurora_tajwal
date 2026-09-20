@@ -621,6 +621,7 @@ describe('phase-1 gate · ContractCohortSource · a person-scope rule, for that 
     ).toEqual(new Set([world.witness]))
     expect(gaps, 'one finding per cohort of his, not one per person').toHaveLength(his.length)
     expect(gaps.every((row) => row.severity === 'error')).toBe(true)
+    expect(gaps.every((row) => row.cohort_names?.person_name_ar === 'زيد المشاقبة')).toBe(true)
     expect(gaps.every((row) => row.rules.length === 0), 'a gap has no rule by definition').toBe(true)
     // Both of his cohorts, named by the attribute that distinguishes them: the report has
     // to say WHICH contract of his is uncovered, or the fix is a guess.
@@ -797,6 +798,7 @@ describe('phase-1 gate · ContractCohortSource · the source the ROUTE actually 
     expect(gaps, 'one finding per live contract of his, not one per person').toHaveLength(
       his.length,
     )
+    expect(gaps.every((row) => row.cohort_names?.person_name_ar === 'زيد المشاقبة')).toBe(true)
     expect(
       new Set(gaps.map((row) => row.cohort.department)),
       'both of his posts — التعبئة and الشافطة — or one contract went unverified',

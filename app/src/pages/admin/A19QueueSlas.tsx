@@ -19,6 +19,7 @@ import {
 } from '../../api/workflow'
 import { useReviewQueue, QUEUE_KIND_AR, type ReviewQueueItemRow } from '../../api/queues'
 import { useRoles } from '../../api/users'
+import { useFlash } from '../../lib/use-flash'
 import type { ScreenDef } from '../../nav/screens'
 
 /**
@@ -63,8 +64,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const overdueRows = overdueQuery.data?.rows ?? []
   const overdueTotals = overdueQuery.data?.totals ?? null
 
-  const [flash, setFlash] = useState<string | null>(null)
-  const notify = (msg: string) => { setFlash(msg); window.setTimeout(() => setFlash((cur) => (cur === msg ? null : cur)), 2600) }
+  const { message: flash, flash: notify } = useFlash()
 
   // ── the station SLA table — a REAL, live edit (unlike the kind table) ───────
   const [editMode, setEditMode] = useState(false)

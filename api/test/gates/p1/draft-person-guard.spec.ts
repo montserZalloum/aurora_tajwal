@@ -352,6 +352,7 @@ describe('FR-EMP-8 · approving the draft assigns a master job number and allows
       }),
       'site-engineer',
     )
+    expect(draft.person_name_ar).toBe('عامل الميدان')
 
     const before = await personRow(draft.person_id)
     expect(before.status, 'a man entering from the field starts as a draft').toBe('draft')
@@ -361,6 +362,7 @@ describe('FR-EMP-8 · approving the draft assigns a master job number and allows
     const approval = await onboarding.approve(draft.id, ctx.principal.userAccountId)
 
     expect(approval.personId).toBe(draft.person_id)
+    expect(approval.personNameAr).toBe('عامل الميدان')
     expect(approval.masterJobNumber, 'approval is what produces the number').toBeTruthy()
 
     const after = await personRow(draft.person_id)
