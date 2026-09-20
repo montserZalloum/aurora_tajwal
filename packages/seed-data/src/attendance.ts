@@ -1,7 +1,7 @@
 import { seeded } from './rand.js'
 import { daysInMonth, isoDay } from './date.js'
 import { EMPLOYEES, type Employee } from './employees.js'
-import { HOLIDAYS_2026, CURRENT_PERIOD } from './core.js'
+import { HOLIDAYS_2026, SEED_PERIOD } from './core.js'
 
 export type DayKind = 'عمل' | 'راحة' | 'جمعة' | 'عطلة رسمية' | 'غياب' | 'إجازة معتمدة' | 'خارج الروستر'
 /** FR-ATT-11 — how the record entered the system. */
@@ -59,8 +59,8 @@ const PH_DATES = new Set(
 export function buildGridRows(
   siteId: string,
   department: string | null,
-  year = CURRENT_PERIOD.year,
-  month = CURRENT_PERIOD.month,
+  year = SEED_PERIOD.year,
+  month = SEED_PERIOD.month,
 ): GridRow[] {
   const dim = daysInMonth(year, month)
   const pool = EMPLOYEES.filter((e) => e.siteId === siteId && (!department || e.department === department))

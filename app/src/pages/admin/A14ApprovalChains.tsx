@@ -16,6 +16,7 @@ import {
   type ApprovalChainWithStations, type ApprovalStationRow, type StationKind,
 } from '../../api/workflow'
 import { useRoles } from '../../api/users'
+import { businessToday } from '../../lib/business-date'
 import type { ScreenDef } from '../../nav/screens'
 
 /**
@@ -166,7 +167,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const forkChain = useForkChain()
   const [forkOpen, setForkOpen] = useState(false)
   const [forkTarget, setForkTarget] = useState<boolean | null>(null)
-  const [todayIso] = useState(() => new Date().toISOString().slice(0, 10))
+  const [todayIso] = useState(() => businessToday())
   const [forkDate, setForkDate] = useState(todayIso)
 
   function openFork() {

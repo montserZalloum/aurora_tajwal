@@ -17,6 +17,7 @@ import { useReasonCodes } from '../../api/identity'
 import {
   useAct, useBatchApprove, useClientDepartments, useClientSheet, useHistory, useReject,
 } from '../../api/portal'
+import { businessToday, shiftBusinessDate } from '../../lib/business-date'
 import { fmtDate, fmtDateTime } from '../../lib/format'
 import { reasonGiven } from '../../lib/reason-text'
 import type { ClientApprovalState, ClientSheetRow } from '@tajwal/contracts'
@@ -55,9 +56,8 @@ import type { ScreenDef } from '../../nav/screens'
 /** Yesterday (`yyyy-MM-dd`, the day whose sheet a rep opens in the morning), computed once
  *  off the clock — never a pinned date (CONVENTIONS §6). `?date=` overrides it. */
 function yesterday(): string {
-  return new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+  return shiftBusinessDate(businessToday(), -1)
 }
-const DEFAULT_DATE = yesterday()
 
 const CLIENT_APPROVAL_STATE_LABEL: Record<ClientApprovalState, string> = {
   pending: 'معلّق',
@@ -90,7 +90,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const departments = useMemo(() => departmentsQuery.data?.rows ?? [], [departmentsQuery.data])
 
   const [manualDept, setManualDept] = useState<string | null>(() => searchParams.get('department_id'))
-  const [date, setDate] = useState<string>(() => searchParams.get('date') ?? DEFAULT_DATE)
+  const [date, setDate] = useState<string>(() => searchParams.get('date') ?? yesterday())
   const departmentId = manualDept ?? departments[0]?.id
   const selectedDepartment = departments.find((d) => d.id === departmentId)
 
@@ -259,9 +259,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <>
           <Control label="اليوم">
             <div className="flex items-center gap-1">
-              <IconButton touch icon={<ChevronRight className="w-4 h-4" />} onClick={() => setDate((d) => addDay(d, -1))} title="اليوم السابق" />
+              <IconButton touch icon={<ChevronRight className="w-4 h-4" />} onClick={() => setDate((d) => shiftBusinessDate(d, -1))} title="اليوم السابق" />
               <span className="num text-sm font-bold text-slate-800 px-1">{fmtDate(date)}</span>
-              <IconButton touch icon={<ChevronLeft className="w-4 h-4" />} onClick={() => setDate((d) => addDay(d, 1))} title="اليوم التالي" />
+              <IconButton touch icon={<ChevronLeft className="w-4 h-4" />} onClick={() => setDate((d) => shiftBusinessDate(d, 1))} title="اليوم التالي" />
             </div>
           </Control>
           <Control label="القسم">
@@ -441,13 +441,4 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Drawer>
     </Page>
   )
-}
-
-/** Local-calendar day arithmetic. `toISOString()` would shift the date in any
- *  UTC+ timezone (Asia/Amman included) and freeze the day navigation. */
-function addDay(iso: string, delta: number): string {
-  const d = new Date(iso + 'T00:00:00')
-  d.setDate(d.getDate() + delta)
-  const p = (v: number) => String(v).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }

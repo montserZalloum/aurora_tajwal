@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Bell } from 'lucide-react'
 import { SCREENS } from '../nav/screens'
-import { fmtDate } from '../lib/format'
+import { fmtDateTime } from '../lib/format'
 import { useMe, REALM_LABEL_AR } from '../api/auth'
 import { useNotificationStream, useUnreadCount } from '../api/notifications'
 
@@ -49,7 +49,6 @@ export function StatusBar() {
   }, [unreadCount])
 
   const screen = SCREENS.find((s) => s.path === loc.pathname)
-  const p = (v: number) => String(v).padStart(2, '0')
 
   return (
     <footer className="bg-slate-900 text-slate-400 h-6 px-3 flex items-center justify-between border-t border-slate-800 shrink-0 text-[10px]">
@@ -76,7 +75,7 @@ export function StatusBar() {
           <span className={`num font-bold ${bumped ? 'text-blue-300' : 'text-slate-300'}`}>{unreadCount}</span>
         </span>
         <span className="text-slate-700">•</span>
-        <span className="num text-slate-300 font-bold">{fmtDate(now)} {p(now.getHours())}:{p(now.getMinutes())}</span>
+        <span className="num text-slate-300 font-bold">{fmtDateTime(now)}</span>
       </div>
     </footer>
   )

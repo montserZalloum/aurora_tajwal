@@ -22,6 +22,7 @@ import type {
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
 import { useAmbientClient } from './query-plumbing'
+import { currentPeriod, shiftPeriod } from '../lib/business-date'
 
 /**
  * Hooks over the payroll run, the period matrix and the payslip reads (phase-5 spec
@@ -132,11 +133,8 @@ export const PAYROLL_QUERY_ROOT = KEYS.all()
  * month only, so a department whose open month was August was unreachable).
  */
 export function payrollMonthsBack(count: number): { from: string; to: string } {
-  const now = new Date()
-  const to = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (count - 1), 1))
-  const from = `${start.getUTCFullYear()}-${String(start.getUTCMonth() + 1).padStart(2, '0')}`
-  return { from, to }
+  const to = currentPeriod()
+  return { from: shiftPeriod(to, -(count - 1)), to }
 }
 
 export function usePayrollPeriods(

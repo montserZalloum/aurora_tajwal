@@ -75,7 +75,7 @@ const S1 = screenDef('S-1')
 const PERSON_ID = '01PERSON000000000S01PER01'
 const JOB_NO = '90501'
 const DISPLAY_NAME = 'موظف اختبار الذاتية'
-const PERIOD = '2026-08'
+const PERIOD = '2026-09'
 const CONTRACT_ID = '01CONTRACT00000000S01C001'
 
 const ME_RESPONSE: PortalMeResponse = {
@@ -301,6 +301,7 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 function serveS1() {
@@ -384,6 +385,19 @@ describe('S-1 attendance tab reads GET /api/portal/me/attendance?period=', () =>
     await waitFor(() =>
       expect(screen.queryAllByText('8.5').length, 'the served day\'s payable_seconds (30600s) is not rendered as "8.5"').toBeGreaterThan(0),
     )
+  })
+
+  it('opens on the Amman month at a UTC month boundary', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-08-31T22:30:00Z'))
+    serveS1()
+    mount()
+    goToTab('دوامي')
+    await awaitMeRead()
+
+    await waitFor(() => expect(callsTo('GET', /\/portal\/me\/attendance/).length).toBeGreaterThan(0))
+    const url = new URL(callsTo('GET', /\/portal\/me\/attendance/)[0].url, 'http://s01.test')
+    expect(url.searchParams.get('period')).toBe('2026-09')
   })
 })
 

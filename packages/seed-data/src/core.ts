@@ -223,4 +223,4 @@ export const SS_EMPLOYEE_RATE = 0.0750
 export const SS_EMPLOYER_RATE = 0.1425
 export const SS_MIN_DAYS = 15
 
-export const CURRENT_PERIOD = { year: 2026, month: 8, label: 'آب 2026' }
+export const SEED_PERIOD = { year: 2026, month: 8, label: 'آب 2026' }

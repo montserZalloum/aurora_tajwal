@@ -28,7 +28,7 @@ import { SEED_ACTOR, authoredPatternId, declarationId } from './keys.js'
 const CEMENTRA_CLIENT_ID = 'CL-01'
 const CEMENTRA_SITE = 'CEM'
 const CEMENTRA_DEPT_INDEX = 0
-const DECLARATION_PERIOD = '2026-08' // CURRENT_PERIOD (`آب 2026`), packages/seed-data/src/core.ts
+const DECLARATION_PERIOD = '2026-08' // SEED_PERIOD (`آب 2026`), packages/seed-data/src/core.ts
 const IMPORTED_AT = '2026-08-01T00:00:00Z' // fixed, never `now()` — idempotent means IDENTICAL
 
 type DeclarationSpec = {

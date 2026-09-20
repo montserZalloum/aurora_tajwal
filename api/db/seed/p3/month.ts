@@ -1,4 +1,4 @@
-import { CURRENT_PERIOD, DEVICES, EMPLOYEES, daysInMonth, isoDay, seeded } from '@tajwal/seed-data'
+import { SEED_PERIOD, DEVICES, EMPLOYEES, daysInMonth, isoDay, seeded } from '@tajwal/seed-data'
 import { ROUNDING_STEP_SECONDS, roundingParameters, type RoundingGranularity } from '@tajwal/contracts'
 import { appPool } from '../../../src/platform/db/pool.js'
 import { employmentContractId } from '../p1/keys.js'
@@ -7,7 +7,7 @@ import { SEED_ACTOR, attendanceRecordId, importBatchId, punchEventId, punchPairI
 import { placeholderSha256, placeholderSizeBytes } from './placeholders.js'
 
 /**
- * `loadAttendanceMonth()` — one generated month (`CURRENT_PERIOD`, آب 2026) of
+ * `loadAttendanceMonth()` — one generated month (`SEED_PERIOD`, آب 2026) of
  * `punch_event → punch_pair → attendance_record` for the ~259 seeded employment
  * contracts (`packages/seed-data` `EMPLOYEES`, phase-1 spec §6). Migrations 0300/0301.
  *
@@ -105,7 +105,7 @@ import { placeholderSha256, placeholderSizeBytes } from './placeholders.js'
  *
  * Nothing here calls `ulid()`, `crypto.randomUUID()`, `Math.random()`, `Date.now()` or
  * bare `new Date()`. Every id is `seedId`-derived (`./keys.js`); every timestamp is
- * built from `CURRENT_PERIOD` through `ammanInstant()`/`addDaysStr()` below, including
+ * built from `SEED_PERIOD` through `ammanInstant()`/`addDaysStr()` below, including
  * the audit columns (`created_at`, `imported_at`, `captured_at`) — a DEFAULT now() on
  * any of them would make `pnpm db:seed` answer differently depending on when it ran,
  * which is exactly what `gates/p3/seed-idempotent.spec.ts`'s from-scratch case exists
@@ -145,9 +145,9 @@ function addDaysStr(date: string, n: number): string {
 
 const pad2 = (n: number): string => String(n).padStart(2, '0')
 
-const PERIOD_START = `${CURRENT_PERIOD.year}-${pad2(CURRENT_PERIOD.month)}-01`
-const PERIOD_DAYS = daysInMonth(CURRENT_PERIOD.year, CURRENT_PERIOD.month)
-const PERIOD_END = isoDay(CURRENT_PERIOD.year, CURRENT_PERIOD.month, PERIOD_DAYS)
+const PERIOD_START = `${SEED_PERIOD.year}-${pad2(SEED_PERIOD.month)}-01`
+const PERIOD_DAYS = daysInMonth(SEED_PERIOD.year, SEED_PERIOD.month)
+const PERIOD_END = isoDay(SEED_PERIOD.year, SEED_PERIOD.month, PERIOD_DAYS)
 /** One day past the period — the exclusive upper bound `effective_to` and the
  *  contract-window comparisons below are written against (0103's `daterange(…, '[)')`). */
 const NEXT_PERIOD_START = addDaysStr(PERIOD_END, 1)
@@ -707,7 +707,7 @@ export async function loadAttendanceMonth(): Promise<void> {
     return cutoff !== undefined && date > cutoff
   }
 
-  const periodKey = `${CURRENT_PERIOD.year}-${pad2(CURRENT_PERIOD.month)}`
+  const periodKey = `${SEED_PERIOD.year}-${pad2(SEED_PERIOD.month)}`
   const siteIds = Array.from(new Set(contracts.map((c) => c.siteId)))
   const batchIdBySite = new Map(
     siteIds.map((siteId) => {
@@ -886,7 +886,7 @@ export async function loadAttendanceMonth(): Promise<void> {
     const primaryContractId = contract.isPrimary ? undefined : primaryContractIdByPerson.get(contract.personId)
 
     for (let d = 1; d <= PERIOD_DAYS; d++) {
-      const date = isoDay(CURRENT_PERIOD.year, CURRENT_PERIOD.month, d)
+      const date = isoDay(SEED_PERIOD.year, SEED_PERIOD.month, d)
       if (date < windowFrom || date >= windowToExclusive) continue
 
       // dual-site (MAJOR): a SECONDARY contract never gets a day the PRIMARY's roster

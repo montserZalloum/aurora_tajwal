@@ -8,7 +8,7 @@ import { Badge, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Modal } from '../../ui/Modal'
 import { Field, Select, Input } from '../../ui/Field'
-import { NON_LABOR, INVOICES, type NonLaborItem, CLIENTS, CURRENT_PERIOD, seeded } from '@tajwal/seed-data'
+import { NON_LABOR, INVOICES, type NonLaborItem, CLIENTS, SEED_PERIOD, seeded } from '@tajwal/seed-data'
 import type { ScreenDef } from '../../nav/screens'
 
 const KIND_OPTIONS = ['مواد', 'عدد وأدوات', 'آليات', 'سقالات', 'حراريات'] as const
@@ -29,7 +29,7 @@ type Usage = { invoiceId: string; period: string; qty: number; amount: number }
 /** Which issued/draft invoices consumed this item, this period. */
 const USAGE: Record<string, Usage[]> = Object.fromEntries(NON_LABOR.map((item, idx): [string, Usage[]] => {
   const rnd = seeded(idx * 17 + 3)
-  const invs = INVOICES.filter((inv) => inv.clientId === item.clientId && inv.period === CURRENT_PERIOD.label)
+  const invs = INVOICES.filter((inv) => inv.clientId === item.clientId && inv.period === SEED_PERIOD.label)
   return [item.code, invs.map((inv) => { const qty = Math.round(rnd() * 40) + 5; return { invoiceId: inv.id, period: inv.period, qty, amount: +(qty * item.contractPrice).toFixed(3) } })]
 }))
 

@@ -1,3 +1,5 @@
+import { toBusinessDate, toBusinessDateTimeLocal } from './business-date'
+
 /** All formatters emit Western digits, LTR — DS-51. */
 
 export const fmtNum = (n: number, dp = 2) =>
@@ -30,19 +32,46 @@ export const fmtMoneyString = (value: string) => {
 
 export const fmtInt = (n: number) => n.toLocaleString('en-US')
 
+const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/
+
+const formatDateOnly = (value: string) => {
+  const match = DATE_ONLY_RE.exec(value)
+  if (!match) return null
+
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
+  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+  const maximumDay = daysInMonth[month - 1]
+  if (maximumDay === undefined || day < 1 || day > maximumDay) return null
+
+  return `${match[3]}/${match[2]}/${match[1]}`
+}
+
+const formatBusinessDate = (yyyyMMdd: string) => {
+  const [year, month, day] = yyyyMMdd.split('-')
+  return `${day}/${month}/${year}`
+}
+
 /** dd/MM/yyyy — the footer + report convention in the samples. */
 export const fmtDate = (d: string | Date) => {
-  const dt = typeof d === 'string' ? new Date(d + (d.length === 10 ? 'T00:00:00' : '')) : d
+  // A date-only API value is a calendar label, so formatting it directly avoids turning it into an instant.
+  if (typeof d === 'string') {
+    const dateOnly = formatDateOnly(d)
+    if (dateOnly !== null) return dateOnly
+  }
+
+  const dt = typeof d === 'string' ? new Date(d) : d
   if (Number.isNaN(dt.getTime())) return String(d)
-  const p = (v: number) => String(v).padStart(2, '0')
-  return `${p(dt.getDate())}/${p(dt.getMonth() + 1)}/${dt.getFullYear()}`
+  return formatBusinessDate(toBusinessDate(dt))
 }
 
 export const fmtDateTime = (d: string | Date) => {
   const dt = typeof d === 'string' ? new Date(d) : d
   if (Number.isNaN(dt.getTime())) return String(d)
-  const p = (v: number) => String(v).padStart(2, '0')
-  return `${fmtDate(dt)} ${p(dt.getHours())}:${p(dt.getMinutes())}`
+  const businessDateTime = toBusinessDateTimeLocal(dt)
+  return `${formatBusinessDate(businessDateTime.slice(0, 10))} ${businessDateTime.slice(11)}`
 }
 
 export const MONTHS_AR = [

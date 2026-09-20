@@ -53,10 +53,10 @@ const CONDITIONS: { value: string; label: string }[] = [
 ]
 
 function inclusiveDays(from: string, to: string): string {
-  const f = new Date(`${from}T00:00:00`)
-  const t = new Date(`${to}T00:00:00`)
-  if (Number.isNaN(f.getTime()) || Number.isNaN(t.getTime())) return '0'
-  const days = Math.round((t.getTime() - f.getTime()) / 86400000) + 1
+  const fromMs = Date.parse(`${from}T00:00:00Z`)
+  const toMs = Date.parse(`${to}T00:00:00Z`)
+  if (Number.isNaN(fromMs) || Number.isNaN(toMs)) return '0'
+  const days = Math.round((toMs - fromMs) / 86400000) + 1
   return String(Math.max(0, days))
 }
 

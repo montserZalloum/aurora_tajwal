@@ -15,7 +15,7 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  * ## What is red, and why it is the sanctioned kind (category (c))
  *
  * `grep -n "fetch(" T13RosterMismatch.tsx` finds nothing — the component imports
- * `employeesBySite, ASSIGNMENTS, PATTERNS, yearlyPlanDays, siteById, CURRENT_PERIOD` from
+ * `employeesBySite, ASSIGNMENTS, PATTERNS, yearlyPlanDays, siteById, SEED_PERIOD` from
  * `../../data` (`T13RosterMismatch.tsx:11-14`), which re-exports `@tajwal/seed-data`
  * (`app/src/data/index.ts:7`), and builds every row itself in `buildShiftRows` (`:43-68`) /
  * `buildMonthlyRows` (`:71-84`) from local `useState`. There is no concept anywhere in the
@@ -54,8 +54,8 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *   `× 3600` in this test file either (ACTION SAFETY's own rule).
  *
  * A third, independently-found unit slip sits beside R-24's two: `T13RosterMismatch.tsx:102`
- * builds its month state key as `` `${CURRENT_PERIOD.year}-${CURRENT_PERIOD.month}` `` —
- * `CURRENT_PERIOD.month` is the plain number `8` (`packages/seed-data/src/core.ts:226`), so
+ * builds its month state key as `` `${SEED_PERIOD.year}-${SEED_PERIOD.month}` `` —
+ * `SEED_PERIOD.month` is the plain number `8` (`packages/seed-data/src/core.ts:226`), so
  * that key is the STRING `"2026-8"`, not `"2026-08"`. `periodString`
  * (`packages/contracts/src/common.ts:26`) requires exactly two month digits
  * (`^\d{4}-(0[1-9]|1[0-2])$`), so a wiring lane that forwards the screen's own state key
@@ -546,7 +546,7 @@ describe('the request shape is mismatchQuerySchema, never spec §4\'s retired pr
       expect(call, 'no GET /api/attendance/mismatch has been sent').toBeTruthy()
 
       // T13RosterMismatch.tsx:102 builds `monthKey` as `${year}-${month}` with
-      // CURRENT_PERIOD.month a plain number (8) — "2026-8", which periodString
+      // SEED_PERIOD.month a plain number (8) — "2026-8", which periodString
       // (common.ts:26, `^\d{4}-(0[1-9]|1[0-2])$`) refuses.
       expect(
         call!.query.get('period'),

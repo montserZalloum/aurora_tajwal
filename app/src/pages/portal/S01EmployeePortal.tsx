@@ -24,6 +24,7 @@ import {
   type SubmitAdvanceRequestInput, type SubmitLeaveRequestInput,
 } from '../../api/employee'
 import { usePayslipTrace } from '../../api/payroll'
+import { businessToday, currentPeriod, shiftPeriod } from '../../lib/business-date'
 import { payrollTraceToDisplaySteps } from '../../api/traces'
 import { fmtDate } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
@@ -46,21 +47,6 @@ import type { ScreenDef } from '../../nav/screens'
  * breakpoint watcher (spec §5, third meeting §2.3 — no horizontal grids).
  */
 
-/** The live month (`yyyy-MM`), computed once off the clock — never a pinned month
- *  (CONVENTIONS §6; P-1's own idiom). The worker's portal opens on the current period. */
-function currentMonth(): string {
-  const now = new Date()
-  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`
-}
-const DEFAULT_PERIOD = currentMonth()
-
-/** `yyyy-MM` ± n months (UTC arithmetic on the first of the month). */
-function shiftMonth(period: string, delta: number): string {
-  const [y, m] = period.split('-').map(Number)
-  const d = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1 + delta, 1))
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
-}
-
 /** The month stepper the attendance and slip tabs share — a worker looks at LAST month's
  *  slip as often as this month's (the walk: the live month had no slip yet). */
 function MonthStepper({ period, onChange }: { period: string; onChange: (p: string) => void }) {
@@ -69,7 +55,7 @@ function MonthStepper({ period, onChange }: { period: string; onChange: (p: stri
       <button
         type="button"
         className="min-h-[44px] min-w-[44px] px-3 rounded border border-slate-300 bg-white text-sm"
-        onClick={() => onChange(shiftMonth(period, -1))}
+        onClick={() => onChange(shiftPeriod(period, -1))}
         title="الشهر السابق"
       >
         ‹
@@ -78,7 +64,7 @@ function MonthStepper({ period, onChange }: { period: string; onChange: (p: stri
       <button
         type="button"
         className="min-h-[44px] min-w-[44px] px-3 rounded border border-slate-300 bg-white text-sm"
-        onClick={() => onChange(shiftMonth(period, 1))}
+        onClick={() => onChange(shiftPeriod(period, 1))}
         title="الشهر التالي"
       >
         ›
@@ -176,7 +162,7 @@ type TabId = (typeof TABS)[number]['id']
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [tab, setTab] = useState<TabId>('id')
-  const [period, setPeriod] = useState<string>(DEFAULT_PERIOD)
+  const [period, setPeriod] = useState<string>(() => currentPeriod())
   const meQuery = useMe()
   const me = meQuery.data
 
@@ -572,7 +558,7 @@ function LeaveRequestForm({
   balances: LeaveBalanceRow[]
   submit: ReturnType<typeof useSubmitLeaveRequest>
 }) {
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), [])
+  const today = useMemo(() => businessToday(), [])
   // Same reasoning as `AdvanceRequestModal` — no explicit `useForm<T>()` generic;
   // `submitLeaveRequestSchema`'s `document_key` field has the same input/output
   // divergence `zodResolver`'s own inference already reconciles.

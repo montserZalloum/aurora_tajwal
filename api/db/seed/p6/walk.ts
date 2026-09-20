@@ -18,7 +18,7 @@ import { ESS_DEMO_LOGIN, p6Id } from './keys.js'
  * JPMC chain and the supervisor role grant those modules create.
  *
  * For JPMC / «التعدين — شفت A» on the date in the current attendance month
- * (`p3/month.ts`'s `CURRENT_PERIOD`, آب 2026) with the most attendance records: submit
+ * (`p3/month.ts`'s `SEED_PERIOD`, آب 2026) with the most attendance records: submit
  * the day's records into the chain (`ApprovalService.submit`), then approve MOST of
  * them at the supervisor station as the seeded supervisor account (U-112 — see
  * `delegations.ts`), which — because JPMC's chain has `client_approval_enabled` — opens

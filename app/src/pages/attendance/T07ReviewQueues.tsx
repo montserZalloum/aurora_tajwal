@@ -34,6 +34,7 @@ import { useUsers } from '../../api/users'
 import { useSites } from '../../api/org'
 import { useReasonCodes } from '../../api/identity'
 import { admissibleFromDetails, defaultDeferUntil, evidenceText, remainingHours, resolveAction } from './T07/logic'
+import { businessDateTimeLocalToInstant } from '../../lib/business-date'
 import MidnightPhChoice from './queue-payloads/MidnightPhChoice'
 import UnauthorisedOvertime from './queue-payloads/UnauthorisedOvertime'
 import type { ScreenDef } from '../../nav/screens'
@@ -241,10 +242,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function confirmDefer() {
     if (!deferItemId || deferMutation.isPending) return
     const reason = deferReason || reasonCodes[0]?.id || ''
-    const untilDate = deferUntil ? new Date(deferUntil) : null
-    if (!reason || !untilDate || Number.isNaN(untilDate.getTime())) return
+    const until = businessDateTimeLocalToInstant(deferUntil)
+    if (!reason || !until) return
     deferMutation.mutate(
-      { id: deferItemId, body: { until: untilDate.toISOString(), reason_code_id: reason } },
+      { id: deferItemId, body: { until, reason_code_id: reason } },
       {
         onSuccess: () => {
           setFlash('تم تأجيل البند مع تسجيل السبب')

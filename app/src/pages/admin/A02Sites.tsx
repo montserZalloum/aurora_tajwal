@@ -14,6 +14,7 @@ import { Field, Input, Textarea, Toggle, Stat, ReadOnly } from '../../ui/Field'
 import { Segmented } from '../../ui/Tabs'
 import { Drawer, Modal } from '../../ui/Modal'
 import { fmtDate } from '../../lib/format'
+import { businessToday } from '../../lib/business-date'
 import {
   useCloseDepartment, useCreateDepartment, useDepartments, useSites, useUpdateDepartment,
 } from '../../api/org'
@@ -45,11 +46,8 @@ const toneOf = (tone: string | null): Tone =>
 
 type DeptFilter = 'الكل' | 'مفتوحة' | 'مغلقة'
 
-const pad = (n: number) => String(n).padStart(2, '0')
-const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const asOf = useMemo(() => isoOf(new Date()), [])
+  const asOf = useMemo(() => businessToday(), [])
 
   const [query, setQuery] = useState('')
   const [selectedSiteId, setSelectedSiteId] = useState<string>()

@@ -47,7 +47,7 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  * rendered through `<WhyThisNumber>` and the `face` switch.
  *
  * The screen is approved UI (PD-6): it is wired in place, never rewritten. Today it reads
- * `SITES`, `PATTERNS`, `CYCLES`, `ASSIGNMENTS`, `HOLIDAYS_2026`, `CURRENT_PERIOD` and
+ * `SITES`, `PATTERNS`, `CYCLES`, `ASSIGNMENTS`, `HOLIDAYS_2026`, `SEED_PERIOD` and
  * `employeesBySite` from `src/data` and SYNTHESISES both numbers with `walkPattern()` — a
  * module-level `CYCLE_DAY_HOURS` map, an `i % 3` fallback pattern lookup and a 12-month
  * spread computed by walking the same invented cycle twelve times. Every assertion below
@@ -102,7 +102,7 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *   **March 2026**, whose first nineteen days Ramadan covers (`[2026-02-18, 2026-03-20)`,
  *   PD-64, the same window `gates/p2/required-hours-faces.spec.ts` seeds). The one
  *   clock-dependent thing — which month the screen opens on — is deliberately not asserted:
- *   §5 does not decide it, and the prototype takes it from `CURRENT_PERIOD` («آب 2026»),
+ *   §5 does not decide it, and the prototype takes it from `SEED_PERIOD` («آب 2026»),
  *   which is a fake-data constant a wired screen may not read. Every case below picks its
  *   own month through the month control instead, which is also the statement that the month
  *   control drives the SERVER.

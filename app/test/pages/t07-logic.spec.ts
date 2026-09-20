@@ -130,9 +130,9 @@ describe('admissibleFromDetails', () => {
 // ── defaultDeferUntil / evidenceText ─────────────────────────────────────────
 
 describe('defaultDeferUntil', () => {
-  it('is tomorrow at the same clock time, in the local datetime-local shape', () => {
-    // A local-time construction keeps the pin timezone-independent.
-    const now = new Date(2026, 7, 18, 14, 30).getTime()
+  it('is tomorrow at the same Amman clock time, in the business datetime-local shape', () => {
+    // 11:30Z is 14:30 in Asia/Amman; using an instant keeps the pin host-timezone-independent.
+    const now = Date.parse('2026-08-18T11:30:00Z')
     expect(defaultDeferUntil(now)).toBe('2026-08-19T14:30')
   })
 })

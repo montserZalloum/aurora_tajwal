@@ -38,6 +38,7 @@ import type {
   CreateAdvanceWindowInput,
 } from '../../api/advances'
 import { ADVANCE_RECOVERY_STAGES } from '@tajwal/contracts'
+import { businessDateTimeLocalToInstant } from '../../lib/business-date'
 import { fmtDate } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
 
@@ -86,15 +87,9 @@ function toMoney4(value: string, sign: 1 | -1 = 1): string {
   return `${negative ? '-' : ''}${whole}.${frac}`
 }
 
-/** A `datetime-local` value → the ISO-8601 instant with offset the contracts require. */
+/** A business-timezone `datetime-local` value → the UTC instant the contracts require. */
 function toInstant(local: string): string {
-  if (!local) return ''
-  const withSeconds = local.length === 16 ? `${local}:00` : local
-  const offset = -new Date().getTimezoneOffset()
-  const sign = offset >= 0 ? '+' : '-'
-  const hh = String(Math.floor(Math.abs(offset) / 60)).padStart(2, '0')
-  const mm = String(Math.abs(offset) % 60).padStart(2, '0')
-  return `${withSeconds}${sign}${hh}:${mm}`
+  return businessDateTimeLocalToInstant(local)
 }
 
 /** PD-178: the messages a 422's `details.fields[]` carries, whichever key names them. */

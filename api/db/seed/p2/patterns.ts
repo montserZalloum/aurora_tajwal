@@ -264,7 +264,7 @@ type SiteAuthoredSpec = {
  * at them are OPEN-ENDED — one segment per contract from its hire date, no `valid_to`
  * (`assignments.ts`) — so from February onwards `rostering_day()` answered `day_kind = NULL`
  * for every contract at six of the eight sites: «the segment covers this date and the pattern
- * does not». In آب 2026, the month `CURRENT_PERIOD` names and T-1 opens on, that was **208 of
+ * does not». In آب 2026, the month `SEED_PERIOD` names and T-1 opens on, that was **208 of
  * 286 contracts**. المطلوب was undefined for them, T-13's three-way comparison and T-14's
  * roster-vs-actual had nothing to compare, and every attendance record captured there came out
  * `out_of_roster = true` — correctly, which is what made it invisible.

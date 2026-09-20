@@ -18,6 +18,7 @@ import {
   usePayrollRunPayslips,
   useStartPayrollRun,
   PAYROLL_VERSION_KIND_AR,
+  payrollMonthsBack,
 } from '../../api/payroll'
 import { usePayCycleHalves, usePayCycles } from '../../api/cycles'
 import { useDepartmentsOfSites, useSites } from '../../api/org'
@@ -44,16 +45,6 @@ import type { ScreenDef } from '../../nav/screens'
  * year_month}` — the first run creates the row, so P-1's «open with no row» and this
  * start agree.
  */
-
-/** The matrix window the picker offers: the current month and the two before it. */
-function monthsBack(count: number): { from: string; to: string } {
-  const now = new Date()
-  const to = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (count - 1), 1))
-  const from = `${start.getUTCFullYear()}-${String(start.getUTCMonth() + 1).padStart(2, '0')}`
-  return { from, to }
-}
-const PICKER_WINDOW = monthsBack(3)
 
 const RUN_STATUS_LABEL: Record<string, string> = {
   queued: 'بالانتظار',
@@ -171,12 +162,13 @@ function EnvelopeFooter({ n, label }: { n: number; label: string }) {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
+  const [pickerWindow] = useState(() => payrollMonthsBack(3))
   const [versionKind, setVersionKind] = useState<PayrollVersionKind>('audit')
   const [runId, setRunId] = useState<string | null>(null)
   const [runCycleId, setRunCycleId] = useState<string | null>(null)
 
   const start = useStartPayrollRun()
-  const periodsQuery = usePayrollPeriods({ from: PICKER_WINDOW.from, to: PICKER_WINDOW.to })
+  const periodsQuery = usePayrollPeriods({ from: pickerWindow.from, to: pickerWindow.to })
   const sitesQuery = useSites()
   // P5-FIX-11: the picker's cells span every site — read every site's catalogue.
   const departments = useDepartmentsOfSites((sitesQuery.data?.rows ?? []).map((s) => s.id))

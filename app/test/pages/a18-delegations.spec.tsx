@@ -145,6 +145,7 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 function callsTo(method: string, pattern: RegExp) {
@@ -201,6 +202,8 @@ function fieldByLabel(regex: RegExp): HTMLElement | null {
 
 describe('A-18 delegations tab reads GET /api/delegations?scope= with the landed contract (no active= param)', () => {
   it('derives active/upcoming/ended from from_date/to_date/revoked_at — not a flat «مسجَّل» for every non-revoked row', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-08-31T22:30:00Z'))
     serveBase()
     mount()
     await settle()

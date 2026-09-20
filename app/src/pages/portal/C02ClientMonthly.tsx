@@ -13,6 +13,7 @@ import { Field, Select, Textarea } from '../../ui/Field'
 import { Segmented } from '../../ui/Tabs'
 import { useReasonCodes } from '../../api/identity'
 import { useAct, useBatchApprove, useClientDepartments, useClientSheet, useReject } from '../../api/portal'
+import { currentPeriod, periodParts, shiftPeriod } from '../../lib/business-date'
 import { MONTHS_AR, daysInMonth, isoDay, dayOfWeekAr } from '../../lib/format'
 import { cn } from '../../lib/utils'
 import { reasonGiven } from '../../lib/reason-text'
@@ -49,25 +50,13 @@ import type { ScreenDef } from '../../nav/screens'
  * flagged in the task report as a judgement call, not a contradiction.
  */
 
-/** The live month (`yyyy-MM`), computed once off the clock — never a pinned month
- *  (CONVENTIONS §6). */
-function currentMonth(): string {
-  const now = new Date()
-  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`
-}
-const DEFAULT_PERIOD = currentMonth()
-
 /** A stable reference — `sheet?.rows ?? []` would otherwise mint a fresh empty array
  *  every render the sheet has no data yet, defeating `groups`'s memoization. */
 const EMPTY_ROWS: ClientSheetRow[] = []
 
-function periodYearMonth(period: string): { year: number; month: number } {
-  const [year, month] = period.split('-').map(Number)
-  return { year, month }
-}
-
 function periodRange(period: string): { date_from: string; date_to: string } {
-  const { year, month } = periodYearMonth(period)
+  const { year, month } = periodParts(period)
+  // `date_to` is INCLUSIVE for the batch scope; the API expects the month's last day.
   return { date_from: `${period}-01`, date_to: `${period}-${String(daysInMonth(year, month)).padStart(2, '0')}` }
 }
 
@@ -102,10 +91,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const departments = useMemo(() => departmentsQuery.data?.rows ?? [], [departmentsQuery.data])
 
   const [manualDept, setManualDept] = useState<string | null>(null)
-  const [period, setPeriod] = useState(DEFAULT_PERIOD)
+  const [period, setPeriod] = useState(() => currentPeriod())
   const departmentId = manualDept ?? departments[0]?.id
   const selectedDepartment = departments.find((d) => d.id === departmentId)
-  const { year, month } = periodYearMonth(period)
+  const { year, month } = periodParts(period)
   const dim = daysInMonth(year, month)
   const dayNumbers = useMemo(() => Array.from({ length: dim }, (_, i) => dim - i), [dim]) // day 1 leftmost in RTL DOM order
 
@@ -265,9 +254,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <>
           <Control label="الشهر">
             <div className="flex items-center gap-1">
-              <IconButton touch icon={<ChevronRight className="w-4 h-4" />} onClick={() => setPeriod((p) => addMonth(p, -1))} title="الشهر السابق" />
+              <IconButton touch icon={<ChevronRight className="w-4 h-4" />} onClick={() => setPeriod((p) => shiftPeriod(p, -1))} title="الشهر السابق" />
               <span className="text-sm font-bold text-slate-800 px-1 whitespace-nowrap">{MONTHS_AR[month - 1]} <span className="num">{year}</span></span>
-              <IconButton touch icon={<ChevronLeft className="w-4 h-4" />} onClick={() => setPeriod((p) => addMonth(p, 1))} title="الشهر التالي" />
+              <IconButton touch icon={<ChevronLeft className="w-4 h-4" />} onClick={() => setPeriod((p) => shiftPeriod(p, 1))} title="الشهر التالي" />
             </div>
           </Control>
           <Control label="القسم">
@@ -413,11 +402,4 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Modal>
     </Page>
   )
-}
-
-/** `period` local-calendar arithmetic — `YYYY-MM ± 1 month`. */
-function addMonth(period: string, delta: number): string {
-  const { year, month } = periodYearMonth(period)
-  const d = new Date(Date.UTC(year, month - 1 + delta, 1))
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
 }

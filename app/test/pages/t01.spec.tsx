@@ -156,7 +156,7 @@ const SITE_ID = 'JPMC'
 /** A real JPMC department string (`packages/seed-data/src/core.ts:37`) — the toolbar's
  *  department `<select>` only offers real ones, so the fixture must use one too. */
 const DEPARTMENT_NAME = 'الصيانة المركزية'
-const PERIOD = '2026-08' // CURRENT_PERIOD (`core.ts:226`) — the default month is already August
+const PERIOD = '2026-08' // SEED_PERIOD (`core.ts:226`) — the default month is already August
 const DEPARTMENT_ID = '01DEPARTMENT0000JPMCMAINT1'
 const CONTRACT_ID = '01CONTRACT0000000T01STUB01'
 const PERSON_ID = '01PERSON00000000T01STUB001'

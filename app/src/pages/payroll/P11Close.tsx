@@ -1,9 +1,6 @@
 import { useState } from 'react'
 import { useDepartmentsOfSites, useSites } from '../../api/org'
 import { payrollMonthsBack } from '../../api/payroll'
-
-/** The current month and the two before it — the window P-2 offers too. */
-const PICKER_WINDOW = payrollMonthsBack(3)
 import {
   Lock, LockOpen, ShieldAlert, CheckCircle2, Send, History, Archive,
   AlertTriangle, ListChecks,
@@ -98,6 +95,7 @@ function periodIdOf(row: PayrollPeriodRow): string {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
+  const [pickerWindow] = useState(() => payrollMonthsBack(3))
   const [selected, setSelected] = useState<string | null>(null)
   const [reopenOpen, setReopenOpen] = useState(false)
   const [reopenReasonCode, setReopenReasonCode] = useState('')
@@ -106,7 +104,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [overrideReasonCode, setOverrideReasonCode] = useState('')
   const [overrideNote, setOverrideNote] = useState('')
 
-  const periodsQuery = usePayrollPeriods(PICKER_WINDOW)
+  const periodsQuery = usePayrollPeriods(pickerWindow)
   const periods = periodsQuery.data?.rows ?? []
   const selectedRow = periods.find((row) => periodKey(row) === selected) ?? periods[0] ?? null
   const periodId = selectedRow ? periodIdOf(selectedRow) : null
