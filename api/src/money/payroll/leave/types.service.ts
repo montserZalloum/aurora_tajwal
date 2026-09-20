@@ -111,20 +111,23 @@ class LeaveTypeRepository extends Repository<Record<string, unknown>> {
 }
 
 /** The 422 A-7 renders inline: the condition and the days its schedule fails to cover. */
-function contiguityError(findings: ReturnType<typeof leaveTierContiguityFindings>, code: string): DomainError {
+function contiguityError(
+  findings: ReturnType<typeof leaveTierContiguityFindings>,
+  nameAr: string,
+): DomainError {
   const first = findings[0]!
   const errors: LeaveContiguityError[] = findings.map((finding) => ({
     condition_kind: finding.condition_kind,
     gap_from_day: finding.gap_from_day,
     gap_to_day: finding.gap_to_day,
-    message_ar: `الشرائح غير متصلة داخل الشرط «${finding.condition_kind}»`,
-    message_en: `leave tiers of ${code} are not contiguous within condition ${finding.condition_kind}`,
+    message_ar: `شرائح «${nameAr}» غير متصلة داخل الشرط «${finding.condition_kind}»`,
+    message_en: `leave tiers of ${nameAr} are not contiguous within condition ${finding.condition_kind}`,
   }))
   return new DomainError({
     code: DOMAIN_ERROR_CODES.ValidationFailed,
     status: 422,
-    messageAr: `شرائح الإجازة «${code}» غير متصلة — يوجد شرط لا تغطي شرائحه أيامه كاملة`,
-    messageEn: `leave tiers of ${code} are not contiguous: ${findings
+    messageAr: `شرائح الإجازة «${nameAr}» غير متصلة — يوجد شرط لا تغطي شرائحه أيامه كاملة`,
+    messageEn: `leave tiers of ${nameAr} are not contiguous: ${findings
       .map((f) => `${f.condition_kind} days ${f.gap_from_day}–${f.gap_to_day}`)
       .join('; ')}`,
     details: {
@@ -142,9 +145,9 @@ function contiguityError(findings: ReturnType<typeof leaveTierContiguityFindings
   })
 }
 
-function assertContiguous(tiers: readonly LeaveTierLike[], code: string): void {
+function assertContiguous(tiers: readonly LeaveTierLike[], nameAr: string): void {
   const findings = leaveTierContiguityFindings(tiers)
-  if (findings.length > 0) throw contiguityError(findings, code)
+  if (findings.length > 0) throw contiguityError(findings, nameAr)
 }
 
 async function readTypeTx(tx: Tx, id: string, legalEntityId: string | undefined): Promise<LeaveTypeDbRow> {
@@ -289,7 +292,7 @@ export function createLeaveTypeService(): LeaveTypeService {
     },
 
     async create(input: CreateLeaveTypeInput, ctx: WriteContext): Promise<LeaveTypeResponse> {
-      assertContiguous(input.tiers, input.code)
+      assertContiguous(input.tiers, input.name_ar)
       const entityId = (ctx as { legalEntityId?: string }).legalEntityId
       return await inTransaction(async (tx) => {
         const id = ulid()
@@ -304,7 +307,7 @@ export function createLeaveTypeService(): LeaveTypeService {
     },
 
     async update(id: string, input: UpdateLeaveTypeInput, ctx: WriteContext): Promise<LeaveTypeResponse> {
-      assertContiguous(input.tiers, id)
+      assertContiguous(input.tiers, input.name_ar)
       const entityId = (ctx as { legalEntityId?: string }).legalEntityId
       return await inTransaction(async (tx) => {
         const before = await readTypeTx(tx, id, entityId)

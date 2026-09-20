@@ -25,6 +25,7 @@ import type { WriteContext } from '../../../platform/db/repository.js'
 import type { AdvanceService, EvaluatedLine, PersonLevelPassInput } from '../index.js'
 import {
   ADVANCE_COLUMNS,
+  ADVANCE_READ_COLUMNS,
   advanceAmountOf,
   ammanMonthOf,
   closeRecoveriesOnReentry,
@@ -398,21 +399,25 @@ export function createAdvanceService(): AdvanceService {
       const values: unknown[] = []
       if (query.cycle !== undefined) {
         values.push(query.cycle)
-        conditions.push(`pay_cycle_id = $${values.length}`)
+        conditions.push(`a.pay_cycle_id = $${values.length}`)
       }
       if (query.person !== undefined) {
         values.push(query.person)
-        conditions.push(`person_id = $${values.length}`)
+        conditions.push(`a.person_id = $${values.length}`)
       }
       const scopedQuery = scoped(
         {
-          text: `SELECT ${ADVANCE_COLUMNS} FROM advance${
+          text: `SELECT ${ADVANCE_READ_COLUMNS}
+                   FROM advance a
+                   JOIN person p ON p.id = a.person_id
+                   LEFT JOIN user_account reviewed ON reviewed.id = a.reviewed_by
+                   LEFT JOIN user_account approved ON approved.id = a.approved_by${
             conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''
           }`,
           values,
         },
         ctx,
-        { legal_entity: 'legal_entity_id' },
+        { legal_entity: 'a.legal_entity_id' },
       )
       const { rows } = await appPool().query<AdvanceDbRow>(
         `${scopedQuery.text} ORDER BY created_at DESC, id`,

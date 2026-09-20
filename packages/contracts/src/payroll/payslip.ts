@@ -95,6 +95,8 @@ export type AssembledPayslipHalf = z.infer<typeof assembledPayslipHalfSchema>
 
 export const assembledPayslipResponseSchema = z.strictObject({
   person_id: id,
+  person_name_ar: z.string().nullable().optional(),
+  master_job_number: z.string().nullable().optional(),
   period: periodString,
   slips: z.array(payslipRowSchema),
   primary_payslip_id: id.nullable(),

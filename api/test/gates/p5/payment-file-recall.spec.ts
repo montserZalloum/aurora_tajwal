@@ -92,6 +92,7 @@ describe('gate p5 · payment-file-recall: recall marks the file, holds the instr
     const recalled = await createPaymentFileService().recall(fileId, { reason_code_id: reasonCodeId }, CTX)
 
     expect(recalled.file.status, 'the file is marked recalled (spec.md:327)').toBe('recalled')
+    expect(recalled.file.original_filename).toBeNull()
     const { rows: instructions } = await ownerPool().query<{ status: string; suspense_balance_id: string | null }>(
       `SELECT status, suspense_balance_id FROM payment_instruction WHERE id = $1`,
       [instructionId],

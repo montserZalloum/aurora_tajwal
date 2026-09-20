@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { payCycleParticipantsResponseSchema } from '@tajwal/contracts'
 import {
   P5_PERIOD_MAY,
   seedPayCycleFixture,
@@ -69,6 +70,13 @@ describe('p5 gate · scoped reads order in memory, never inside the scoped text'
         rate_source_document_key: null,
       })
     expect([200, 201], response.text).toContain(response.status)
-    expect(response.body.total_row_count).toBe(1)
+    const envelope = payCycleParticipantsResponseSchema.parse(response.body)
+    expect(envelope.total_row_count).toBe(1)
+    expect(envelope.rows[0]?.person_name_ar).toBe(month.person.nameAr)
+    expect(envelope.rows[0]?.master_job_number).toBe(month.person.masterJobNumber)
+    expect(envelope.rows[0]?.job_title_ar).toBeTruthy()
+    expect(envelope.rows[0]?.site_name_ar).toBeTruthy()
+    expect(envelope.rows[0]?.department_name_ar).toBeTruthy()
+    expect(envelope.rows[0]?.start_date).toBe('2026-01-01')
   })
 })

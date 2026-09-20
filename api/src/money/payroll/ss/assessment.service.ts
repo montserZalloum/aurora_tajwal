@@ -721,18 +721,33 @@ export function createSsAssessmentService(): SsAssessmentService {
         {
           text: `SELECT a.person_id, a.year_month, a.legal_entity_id,
                         p.name_ar AS person_name_ar, p.master_job_number,
-                        a.employment_types, a.aggregated_days,
-                        a.contributing_contract_ids, a.contributing_statement_ids,
-                        a.covered, a.coverage_basis,
-                        a.pot::text AS pot, a.employee_share::text AS employee_share,
-                        a.employer_share::text AS employer_share,
-                        a.posting_payslip_id, a.override_id, a.trace_id, a.pot_warning,
+                       a.employment_types, a.aggregated_days,
+                       a.contributing_contract_ids, a.contributing_statement_ids,
+                        cardinality(a.contributing_statement_ids) AS contributing_statement_count,
+                       a.covered, a.coverage_basis,
+                       a.pot::text AS pot, a.employee_share::text AS employee_share,
+                       a.employer_share::text AS employer_share,
+                        COALESCE(
+                          (SELECT array_agg(COALESCE(NULLIF(ib.source_file_name, ''), so.original_name)
+                                      ORDER BY ib.id)
+                             FROM import_batch ib
+                             LEFT JOIN stored_object so ON so.key = ib.source_file_key
+                            WHERE ib.id = ANY(a.contributing_statement_ids)
+                              AND COALESCE(NULLIF(ib.source_file_name, ''), so.original_name) IS NOT NULL),
+                          '{}'
+                        ) AS contributing_statement_labels,
+                        a.posting_payslip_id, post_person.name_ar AS posting_payslip_person_name_ar,
+                        post_person.master_job_number AS posting_payslip_master_job_number,
+                        trim(post_payslip.period_ref) AS posting_payslip_period_ref,
+                        a.override_id, a.trace_id, a.pot_warning,
                         a.warning_reason_code_id, a.warning_acknowledged_by,
                         to_char(a.warning_acknowledged_at, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
                           AS warning_acknowledged_at,
                         a.ceiling_applied::text AS ceiling_applied, a.payroll_run_id
-                   FROM ss_assessment a
-                   JOIN person p ON p.id = a.person_id
+                  FROM ss_assessment a
+                  JOIN person p ON p.id = a.person_id
+                   LEFT JOIN payslip post_payslip ON post_payslip.id = a.posting_payslip_id
+                   LEFT JOIN person post_person ON post_person.id = post_payslip.person_id
                   WHERE ${filters.join(" AND ")}`,
           values,
         },
