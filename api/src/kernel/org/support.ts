@@ -60,6 +60,25 @@ function isExcludeViolation(error: unknown): error is { code: string } {
 }
 
 /**
+ * True when `error` is a `23505` on EXACTLY the named UNIQUE constraint — never a bare
+ * SQLSTATE check, which would misreport an unrelated collision (a minted ulid's primary
+ * key, say) as the constraint the caller asked about. Same shape as
+ * `operations/attendance/devices/registry.ts`'s `isDuplicateSerial`, generalised over the
+ * constraint name because this module has more than one UNIQUE column to answer for
+ * (`site.code` today; `client.code` reads the same way tomorrow).
+ */
+export function isUniqueViolation(error: unknown, constraint: string): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code: unknown }).code === '23505' &&
+    'constraint' in error &&
+    (error as { constraint: unknown }).constraint === constraint
+  )
+}
+
+/**
  * Runs a write that may collide with a `gist EXCLUDE` constraint (`department_no_overlap`,
  * `commercial_contract_no_overlap`, migration 0101) and, on SQLSTATE 23P01, converts the
  * raw Postgres error into the ONE envelope CONVENTIONS §4 promises — a 409 carrying the

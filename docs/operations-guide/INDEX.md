@@ -31,7 +31,8 @@ Statuses: Not discovered · Discovered · Researching · Documented · Verified 
 | Clients | Register a client | Documented | 01 | [04](phases/phase-01/04-register-client-and-contract.html) |
 | Clients | Create the first commercial contract | Covered — A-1 «إنشاء عقد» (added 2026-09-19; lesson 04 predates it) | 01 | [04](phases/phase-01/04-register-client-and-contract.html) |
 | Clients | Amend a started contract (successor); archive a client | Documented | 01 | [04](phases/phase-01/04-register-client-and-contract.html) |
-| Sites | Create a site | Needs clarification (Q-02) | 01 | [05](phases/phase-01/05-sites-and-departments.html) |
+| Sites | Create a site | Built (A-2 «موقع جديد», super_admin/project_manager) | 01 | [05](phases/phase-01/05-sites-and-departments.html) |
+| Sites | Edit a site | Not built (system team) | 01 | [05](phases/phase-01/05-sites-and-departments.html) |
 | Sites | Create, edit, close, reopen a department | Documented | 01 | [05](phases/phase-01/05-sites-and-departments.html) |
 | Reference | Add a job title, grades, dated default rates | Documented | 01 | [06](phases/phase-01/06-job-titles-and-grades.html) |
 | Reference | Add / edit / archive lookup values (6 lists) | Documented | 01 | [07](phases/phase-01/07-reference-lists.html) |

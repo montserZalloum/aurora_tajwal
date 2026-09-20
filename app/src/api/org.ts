@@ -14,6 +14,7 @@ import type {
   CreateClientInput,
   CreateCommercialContractInput,
   CreateDepartmentInput,
+  CreateSiteInput,
   DepartmentRow,
   GradeRow,
   JobTitleRow,
@@ -399,6 +400,20 @@ export function useAllDepartments(
       queryKey: KEYS.allDepartments(params),
       queryFn: () => api.get<ListResponse<DepartmentRow>>(`/departments${query}`),
       enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+/** `POST /sites` — the list is the source of truth, so it is re-read, never spliced. */
+export function useCreateSite(): UseMutationResult<SiteRow, ApiError, CreateSiteInput> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: CreateSiteInput) => api.post<SiteRow>('/sites', body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.sitesAll() })
+      },
     },
     client,
   )
