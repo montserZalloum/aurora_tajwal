@@ -48,6 +48,7 @@ describe('gate p5 · pay-cycles-list: GET /pay-cycles is scoped, filtered and co
   })
 
   it('serves the scoped cycles in a {rows, total_row_count} envelope, period_start DESC', async () => {
+    const { agent, userAccountId } = await app.asStaff({ login: 'p5-pay-cycles-list-opened' })
     const earlier = await seedPayCycleFixture({
       kind: 'free_date',
       periodStart: '2026-04-15',
@@ -55,6 +56,7 @@ describe('gate p5 · pay-cycles-list: GET /pay-cycles is scoped, filtered and co
       endMode: 'planned_editable',
       status: 'open',
       participants: [],
+      openedBy: userAccountId,
     })
     const later = await seedPayCycleFixture({
       kind: 'free_date',
@@ -63,9 +65,9 @@ describe('gate p5 · pay-cycles-list: GET /pay-cycles is scoped, filtered and co
       endMode: 'planned_editable',
       status: 'open',
       participants: [],
+      openedBy: userAccountId,
     })
 
-    const { agent } = await app.asStaff()
     const response = await agent.get('/api/pay-cycles')
     expect(response.status, response.text).toBe(200)
     const envelope = payCyclesResponseSchema.parse(response.body)
@@ -74,6 +76,9 @@ describe('gate p5 · pay-cycles-list: GET /pay-cycles is scoped, filtered and co
       envelope.rows.map((row) => row.id),
       'rows are not ordered period_start DESC',
     ).toEqual([later.id, earlier.id])
+    expect(envelope.rows[0]?.participant_count).toBe(0)
+    expect(envelope.rows[0]?.payslip_count).toBe(0)
+    expect(envelope.rows[0]?.opened_by_display_name).toBe('p5-pay-cycles-list-opened')
   })
 
   it('filters by status', async () => {

@@ -164,8 +164,10 @@ describe('M12 (authored) — the employee portal, own data only (spec §2.10; PD
     expect(res.status, res.text).toBe(200)
     const body = assembledPayslipResponseSchema.parse(res.body)
     expect(body.person_id).toBe(world.personId)
+    expect(body.person_name_ar).toBe('عامل 01')
 
     expect(body.slips.length, 'the primary slip this file seeded').toBeGreaterThan(0)
+    expect(body.slips.every((slip) => slip.person_name_ar === 'عامل 01')).toBe(true)
 
     // The lines live on the SLIP's own `payslip_line` rows, inside `body.slips`
     // (spec §2.14) — read back from the database here (never re-derived from the

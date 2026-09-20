@@ -27,6 +27,23 @@ export const DEFAULT_LEGAL_ENTITY_ID = '00000000000000000000000000'
 
 export type DisbursementWriteContext = WriteContext & { legalEntityId?: string }
 
+export const SETTLEMENT_READ_COLUMNS = `
+  s.*, p.name_ar AS person_name_ar, p.master_job_number,
+  settled.display_name AS settled_by_display_name`
+
+export const INSTRUCTION_READ_COLUMNS = `
+  pi.*, p.name_ar AS person_name_ar, p.master_job_number,
+  s.period_ref AS settlement_period_ref, s.status AS settlement_status,
+  held.display_name AS held_by_display_name, released.display_name AS released_by_display_name`
+
+export const FILE_READ_COLUMNS = `
+  pf.*, so.original_name AS original_filename,
+  generated.display_name AS generated_by_display_name, recalled.display_name AS recalled_by_display_name`
+
+export const SUSPENSE_READ_COLUMNS = `
+  sb.*, p.name_ar AS person_name_ar, p.master_job_number,
+  cleared.display_name AS cleared_by_display_name`
+
 /** The transaction-scoped query helper: joins the ambient tx, or opens one statement. */
 export function run<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
   return inTransaction(fn)
@@ -112,6 +129,9 @@ export function mapSettlementRow(row: Record<string, unknown>): SettlementRow {
     work_package_ids: stringArray(row['work_package_ids']),
     status: row['status'] as SettlementRow['status'],
     superseded_by_settlement_id: nullableString(row['superseded_by_settlement_id']),
+    person_name_ar: nullableString(row['person_name_ar']),
+    master_job_number: nullableString(row['master_job_number']),
+    settled_by_display_name: nullableString(row['settled_by_display_name']),
   }
 }
 
@@ -135,6 +155,12 @@ export function mapInstructionRow(row: Record<string, unknown>): PaymentInstruct
     released_at: instant(row['released_at']),
     suspense_balance_id: nullableString(row['suspense_balance_id']),
     payment_file_id: nullableString(row['payment_file_id']),
+    person_name_ar: nullableString(row['person_name_ar']),
+    master_job_number: nullableString(row['master_job_number']),
+    settlement_period_ref: nullableString(row['settlement_period_ref']),
+    settlement_status: row['settlement_status'] as PaymentInstructionRow['settlement_status'],
+    held_by_display_name: nullableString(row['held_by_display_name']),
+    released_by_display_name: nullableString(row['released_by_display_name']),
   }
 }
 
@@ -155,6 +181,9 @@ export function mapFileRow(row: Record<string, unknown>): PaymentFileRow {
     recall_reason_code_id: nullableString(row['recall_reason_code_id']),
     transmitted_at: instant(row['transmitted_at']),
     sha256: String(row['sha256']),
+    original_filename: nullableString(row['original_filename']),
+    generated_by_display_name: nullableString(row['generated_by_display_name']),
+    recalled_by_display_name: nullableString(row['recalled_by_display_name']),
   }
 }
 
@@ -171,6 +200,9 @@ export function mapSuspenseRow(row: Record<string, unknown>): SuspenseBalanceRow
     cleared_at: instant(row['cleared_at']),
     cleared_by: nullableString(row['cleared_by']),
     cleared_to_ref: nullableString(row['cleared_to_ref']),
+    person_name_ar: nullableString(row['person_name_ar']),
+    master_job_number: nullableString(row['master_job_number']),
+    cleared_by_display_name: nullableString(row['cleared_by_display_name']),
   }
 }
 

@@ -118,8 +118,11 @@ describe('p5 gate · a settlement assembles from a HALTED run for the persons th
     const service = createSettlementService()
     const assembled = await service.assemble({ period: P5_PERIOD_MAY, person_id: a.person.id }, CTX)
     expect(assembled.settlement.net, 'the computed slip is aggregated').toBe('600.0000')
+    expect(assembled.settlement.person_name_ar).toBe(a.person.nameAr)
+    expect(assembled.settlement.master_job_number).toBe(a.person.masterJobNumber)
     const settled = await service.settle(assembled.settlement.id, CTX)
     expect(settled.settlement.net_payable, 'INV-6 second cut').toBe('600.00')
+    expect(settled.settlement.settled_by_display_name).toBe(CTX.actorId)
 
     // The halted person: excluded by the SLIP status, so the same call is the 409 the
     // service reserves for «a settlement never invents slips».

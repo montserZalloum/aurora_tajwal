@@ -24,6 +24,14 @@ const PERSON_LEVEL_LINE_TYPES = new Set([
   'eos_accrual',
 ])
 
+const PAYSLIP_READ_COLUMNS = `
+  p.id, p.legal_entity_id, p.payroll_run_id, p.person_id, p.employment_contract_id,
+  p.is_person_primary, p.gross::text AS gross, p.deductions::text AS deductions,
+  p.net::text AS net, p.trace_id, p.status, p.halt_reason, trim(p.period_ref) AS period_ref,
+  person.name_ar AS person_name_ar, person.master_job_number,
+  jt.name_ar AS job_title_ar, site.name_ar AS site_name_ar, department.name_ar AS department_name_ar,
+  ec.effective_from::text AS start_date`
+
 function mapLine(row: Record<string, unknown>): PayslipLineWire {
   const hourClass = (row['hour_class'] as string | null) ?? null
   const quantitySeconds = row['quantity_seconds'] === null ? null : Number(row['quantity_seconds'])
@@ -78,14 +86,30 @@ function mapSlip(row: Record<string, unknown>): PayslipRow {
     status: row['status'] as PayslipRow['status'],
     halt_reason: (row['halt_reason'] as PayslipRow['halt_reason']) ?? null,
     period_ref: String(row['period_ref']),
+    person_name_ar: (row['person_name_ar'] as string | null) ?? null,
+    master_job_number: (row['master_job_number'] as string | null) ?? null,
+    job_title_ar: (row['job_title_ar'] as string | null) ?? null,
+    site_name_ar: (row['site_name_ar'] as string | null) ?? null,
+    department_name_ar: (row['department_name_ar'] as string | null) ?? null,
+    start_date: (row['start_date'] as string | null) ?? null,
   }
 }
 
 async function loadSlipScoped(ctx: ScopeContext, payslipId: string): Promise<Record<string, unknown>> {
   const query = scoped(
-    { text: `SELECT * FROM payslip WHERE id = $1`, values: [payslipId] },
+    {
+      text: `SELECT ${PAYSLIP_READ_COLUMNS}
+               FROM payslip p
+               JOIN person ON person.id = p.person_id
+               JOIN employment_contract ec ON ec.id = p.employment_contract_id
+               JOIN job_title jt ON jt.id = ec.job_title_id
+               JOIN site ON site.id = ec.site_id
+               LEFT JOIN department ON department.id = ec.department_id
+              WHERE p.id = $1`,
+      values: [payslipId],
+    },
     ctx,
-    { legal_entity: 'legal_entity_id' },
+    { legal_entity: 'p.legal_entity_id' },
   )
   const { rows } = await appPool().query(query.text, query.values)
   const row = rows[0]
@@ -131,11 +155,18 @@ export function createPayrollSlipReadService() {
       const query = scoped(
         {
           // FIX-10 (PD-420): no ORDER BY inside a scoped text — sorted in memory below.
-          text: `SELECT * FROM payslip WHERE person_id = $1 AND period_ref = $2`,
+          text: `SELECT ${PAYSLIP_READ_COLUMNS}
+                   FROM payslip p
+                   JOIN person ON person.id = p.person_id
+                   JOIN employment_contract ec ON ec.id = p.employment_contract_id
+                   JOIN job_title jt ON jt.id = ec.job_title_id
+                   JOIN site ON site.id = ec.site_id
+                   LEFT JOIN department ON department.id = ec.department_id
+                  WHERE p.person_id = $1 AND p.period_ref = $2`,
           values: [personId, period],
         },
         ctx,
-        { legal_entity: 'legal_entity_id' },
+        { legal_entity: 'p.legal_entity_id' },
       )
       const { rows } = await appPool().query(query.text, query.values)
       const slips = rows
@@ -149,6 +180,8 @@ export function createPayrollSlipReadService() {
       const status = slips.some((slip) => slip.status === 'halted') ? 'halted' : 'computed'
       return {
         person_id: personId,
+        person_name_ar: slips[0]?.person_name_ar ?? null,
+        master_job_number: slips[0]?.master_job_number ?? null,
         period,
         slips,
         primary_payslip_id: primary?.id ?? null,

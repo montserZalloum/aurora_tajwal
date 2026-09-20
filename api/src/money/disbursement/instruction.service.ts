@@ -23,10 +23,10 @@ import type { PaymentInstructionService } from './index.js'
 import {
   lastDayOfMonth,
   ensureActor,
+  INSTRUCTION_READ_COLUMNS,
   mapInstructionRow,
   run,
   scopeFor,
-  scopedById,
   type DisbursementWriteContext,
 } from './support.js'
 
@@ -132,7 +132,7 @@ export function createPaymentInstructionService(): PaymentInstructionService {
         const status = validation.ok ? 'normal' : 'incomplete'
 
         const id = ulid()
-        const { rows } = await tx.query(
+        await tx.query(
           `INSERT INTO payment_instruction
              (id, legal_entity_id, settlement_id, person_id, channel, status, amount, channel_data)
            VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::jsonb)
@@ -148,7 +148,8 @@ export function createPaymentInstructionService(): PaymentInstructionService {
             JSON.stringify(channelData),
           ],
         )
-        const row = mapInstructionRow(rows[0] as Record<string, unknown>)
+        const insertedRow = await loadInstructionForUpdate(tx, id, ctx as DisbursementWriteContext)
+        const row = mapInstructionRow(insertedRow)
 
         await createAuditWriter().write({
           actorId: ctx.actorId,
@@ -193,8 +194,12 @@ export function createPaymentInstructionService(): PaymentInstructionService {
       }
       const scopedQuery = scoped(
         {
-          text: `SELECT pi.* FROM payment_instruction pi
-                   JOIN settlement s ON s.id = pi.settlement_id${
+          text: `SELECT ${INSTRUCTION_READ_COLUMNS}
+                   FROM payment_instruction pi
+                   JOIN settlement s ON s.id = pi.settlement_id
+                   JOIN person p ON p.id = pi.person_id
+                   LEFT JOIN user_account held ON held.id = pi.held_by
+                   LEFT JOIN user_account released ON released.id = pi.released_by${
                      conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''
                    }`,
           values,
@@ -241,7 +246,7 @@ export function createPaymentInstructionService(): PaymentInstructionService {
           ],
         )
 
-        const { rows } = await tx.query(
+        await tx.query(
           `UPDATE payment_instruction
               SET status = 'موقف', held_by = $2, held_at = now(),
                   held_reason_code_id = $3, suspense_balance_id = $4
@@ -249,7 +254,8 @@ export function createPaymentInstructionService(): PaymentInstructionService {
             RETURNING *`,
           [id, ctx.actorId, input.reason_code_id, suspenseId],
         )
-        const held = mapInstructionRow(rows[0] as Record<string, unknown>)
+        const heldRow = await loadInstructionForUpdate(tx, id, ctx as DisbursementWriteContext)
+        const held = mapInstructionRow(heldRow)
         await auditInstruction(ctx, 'update', held, current as unknown as Record<string, unknown>)
         return held
       })
@@ -285,7 +291,7 @@ export function createPaymentInstructionService(): PaymentInstructionService {
         // the coordinates are written (PD-365), not by a hold being lifted.
         const status = 'normal'
         await ensureActor(tx, ctx.actorId, ctx.realm)
-        const { rows } = await tx.query(
+        await tx.query(
           `UPDATE payment_instruction
               SET status = $2, released_by = $3, released_at = now()
             WHERE id = $1
@@ -300,7 +306,8 @@ export function createPaymentInstructionService(): PaymentInstructionService {
             [current.suspense_balance_id, ctx.actorId, id],
           )
         }
-        const released = mapInstructionRow(rows[0] as Record<string, unknown>)
+        const releasedRow = await loadInstructionForUpdate(tx, id, ctx as DisbursementWriteContext)
+        const released = mapInstructionRow(releasedRow)
         await auditInstruction(ctx, 'update', released, current as unknown as Record<string, unknown>)
         return released
       })
@@ -338,14 +345,15 @@ export function createPaymentInstructionService(): PaymentInstructionService {
             details: { payment_file_id: current.payment_file_id },
           })
         }
-        const { rows } = await tx.query(
+        await tx.query(
           `UPDATE payment_instruction
               SET channel = $2, channel_data = $3::jsonb, status = $4
             WHERE id = $1
             RETURNING *`,
           [id, channel, JSON.stringify(channelData), status],
         )
-        const updated = mapInstructionRow(rows[0] as Record<string, unknown>)
+        const updatedRow = await loadInstructionForUpdate(tx, id, ctx as DisbursementWriteContext)
+        const updated = mapInstructionRow(updatedRow)
         await auditInstruction(ctx, 'update', updated, current as unknown as Record<string, unknown>)
         return updated
       })
@@ -358,8 +366,21 @@ async function loadInstructionForUpdate(
   id: string,
   ctx: DisbursementWriteContext,
 ): Promise<Record<string, unknown>> {
-  const query = scopedById('payment_instruction', id, scopeFor(ctx))
-  const locked = { text: `${query.text} FOR UPDATE`, values: query.values }
+  const query = scoped(
+    {
+      text: `SELECT ${INSTRUCTION_READ_COLUMNS}
+               FROM payment_instruction pi
+               JOIN settlement s ON s.id = pi.settlement_id
+               JOIN person p ON p.id = pi.person_id
+               LEFT JOIN user_account held ON held.id = pi.held_by
+               LEFT JOIN user_account released ON released.id = pi.released_by
+              WHERE pi.id = $1`,
+      values: [id],
+    },
+    scopeFor(ctx),
+    { legal_entity: 'pi.legal_entity_id' },
+  )
+  const locked = { text: `${query.text} FOR UPDATE OF pi`, values: query.values }
   const { rows } = await tx.query(locked.text, locked.values)
   const row = rows[0]
   if (!row) throw new Error(`payment instruction ${id} does not exist`)

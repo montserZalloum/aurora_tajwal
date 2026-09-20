@@ -52,6 +52,8 @@ export const payrollRunHaltSchema = z.strictObject({
   person_id: id,
   reason: payslipHaltReason,
   queue_item_id: id.nullable(),
+  person_name_ar: z.string().nullable().optional(),
+  master_job_number: z.string().nullable().optional(),
 })
 export type PayrollRunHalt = z.infer<typeof payrollRunHaltSchema>
 

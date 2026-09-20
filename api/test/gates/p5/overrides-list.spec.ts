@@ -3,7 +3,7 @@ import { overrideListResponseSchema } from '@tajwal/contracts'
 import { createPayrollOverrideService } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { seedOrgFixture } from '../../fixtures/p1/index.js'
-import { seedReasonCode } from '../../fixtures/p0/index.js'
+import { seedReasonCode, seedUser } from '../../fixtures/p0/index.js'
 import {
   HOUR,
   P5_PERIOD_MAY,
@@ -54,6 +54,8 @@ type Seeded = { lines: string[]; proposed: string; approved: string }
 
 /** Two lines on one payslip; one override proposed, the other proposed then approved. */
 async function seedLineOverrides(): Promise<Seeded> {
+  await seedUser({ id: CTX.actorId, login: CTX.actorId })
+  await seedUser({ id: APPROVER, login: APPROVER })
   await seedPayrollRuleLayer()
   const org = await seedOrgFixture()
   const month = await seedPayrollMonthFixture({
@@ -136,6 +138,7 @@ describe('gate p5 · overrides-list: GET /overrides is scoped, filtered and coun
     expect(row.status).toBe('proposed')
     expect(row.subject_ref['payslip_line']).toBe(seeded.lines[0])
     expect(row.proposed_by).toBe(CTX.actorId)
+    expect(row.proposed_by_display_name).toBe(CTX.actorId)
     expect(row.approved_by).toBeNull()
     expect(row.applied_value).toBe('210')
     expect(typeof row.money_effect, 'the money effect is shown on the row').toBe('string')
@@ -160,6 +163,7 @@ describe('gate p5 · overrides-list: GET /overrides is scoped, filtered and coun
     expect(advanced.total_row_count).toBe(1)
     expect(advanced.rows[0]?.status).toBe('approved')
     expect(advanced.rows[0]?.approved_by).toBe(APPROVER)
+    expect(advanced.rows[0]?.approved_by_display_name).toBe(APPROVER)
     expect(advanced.rows[0]?.applied_value).toBe('25.0000')
 
     // The whole entity, then the same set filtered by status.

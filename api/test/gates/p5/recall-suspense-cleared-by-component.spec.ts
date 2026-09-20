@@ -176,6 +176,8 @@ describe('p5 gate · recall → فروقات clears the suspense balance', () =>
     const beforeEnvelope = heldPaymentsResponseSchema.parse(heldBefore.body)
     expect(beforeEnvelope.total_row_count, 'the open balance is visible on P-10').toBe(1)
     expect(beforeEnvelope.rows[0]?.suspense_balance?.id).toBe(balance.id)
+    expect(beforeEnvelope.rows[0]?.instruction.person_name_ar).toBe(month.person.nameAr)
+    expect(beforeEnvelope.rows[0]?.suspense_balance?.person_name_ar).toBe(month.person.nameAr)
 
     // The human P-7 action: a signed, categorised فروقات line naming the balance (PD-379).
     const created = await agent

@@ -111,6 +111,11 @@ export const payCycleRowSchema = z.strictObject({
   closed_at: instantString.nullable(),
   close_decided_by: z.string().nullable(),
   created_at: instantString,
+  participant_count: nonNegativeInt.optional(),
+  payslip_count: nonNegativeInt.optional(),
+  opened_by_display_name: z.string().nullable().optional(),
+  closed_by_display_name: z.string().nullable().optional(),
+  close_decided_by_display_name: z.string().nullable().optional(),
 })
 export type PayCycleRow = z.infer<typeof payCycleRowSchema>
 
@@ -126,6 +131,13 @@ export const payCycleParticipationRowSchema = z.strictObject({
   left_at: instantString.nullable(),
   personal_daily_rate: moneyString.nullable(),
   rate_source_document_key: z.string().nullable(),
+  person_name_ar: nameAr.nullable().optional(),
+  master_job_number: z.string().nullable().optional(),
+  job_title_ar: nameAr.nullable().optional(),
+  site_name_ar: nameAr.nullable().optional(),
+  department_name_ar: nameAr.nullable().optional(),
+  start_date: dateString.nullable().optional(),
+  rate_source_document_filename: z.string().nullable().optional(),
 })
 export type PayCycleParticipationRow = z.infer<typeof payCycleParticipationRowSchema>
 
@@ -176,6 +188,12 @@ export const payrollRunRowSchema = z.strictObject({
   computed_by: id,
   started_at: instantString,
   finished_at: instantString.nullable(),
+  year_month: periodString.nullable().optional(),
+  period_start: dateString.nullable().optional(),
+  period_end: dateString.nullable().optional(),
+  participant_count: nonNegativeInt.optional(),
+  payslip_count: nonNegativeInt.optional(),
+  computed_by_display_name: z.string().nullable().optional(),
 })
 export type PayrollRunRow = z.infer<typeof payrollRunRowSchema>
 
@@ -208,6 +226,12 @@ export const payslipRowSchema = z.strictObject({
   status: payslipStatus,
   halt_reason: payslipHaltReason.nullable(),
   period_ref: periodString,
+  person_name_ar: nameAr.nullable().optional(),
+  master_job_number: z.string().nullable().optional(),
+  job_title_ar: nameAr.nullable().optional(),
+  site_name_ar: nameAr.nullable().optional(),
+  department_name_ar: nameAr.nullable().optional(),
+  start_date: dateString.nullable().optional(),
 })
 export type PayslipRow = z.infer<typeof payslipRowSchema>
 
@@ -380,6 +404,14 @@ export const leaveRequestRowSchema = z.strictObject({
   decided_at: instantString.nullable(),
   /** NULL until approval resolves it from (scope × leave type) — «not decided yet». */
   counts_toward_rest_week: z.boolean().nullable(),
+  person_name_ar: nameAr.nullable().optional(),
+  master_job_number: z.string().nullable().optional(),
+  job_title_ar: nameAr.nullable().optional(),
+  site_name_ar: nameAr.nullable().optional(),
+  department_name_ar: nameAr.nullable().optional(),
+  start_date: dateString.nullable().optional(),
+  approved_by_display_name: z.string().nullable().optional(),
+  document_filename: z.string().nullable().optional(),
 })
 export type LeaveRequestRow = z.infer<typeof leaveRequestRowSchema>
 
@@ -416,6 +448,10 @@ export const advanceRowSchema = z.strictObject({
   statement_ref: z.string().nullable(),
   request_window_id: id.nullable(),
   created_at: instantString,
+  person_name_ar: nameAr.nullable().optional(),
+  master_job_number: z.string().nullable().optional(),
+  reviewed_by_display_name: z.string().nullable().optional(),
+  approved_by_display_name: z.string().nullable().optional(),
 })
 export type AdvanceRow = z.infer<typeof advanceRowSchema>
 
@@ -485,6 +521,11 @@ export const ssAssessmentRowSchema = z.strictObject({
   employee_share: moneyString.nullable(),
   employer_share: moneyString.nullable(),
   posting_payslip_id: id.nullable(),
+  contributing_statement_labels: z.array(z.string()).optional(),
+  contributing_statement_count: nonNegativeInt.optional(),
+  posting_payslip_person_name_ar: nameAr.nullable().optional(),
+  posting_payslip_master_job_number: z.string().nullable().optional(),
+  posting_payslip_period_ref: periodString.nullable().optional(),
   override_id: id.nullable(),
   trace_id: id.nullable(),
   pot_warning: ssPotWarning,
@@ -575,6 +616,9 @@ export const settlementRowSchema = z.strictObject({
   work_package_ids: z.array(id),
   status: settlementStatus,
   superseded_by_settlement_id: id.nullable(),
+  person_name_ar: nameAr.nullable().optional(),
+  master_job_number: z.string().nullable().optional(),
+  settled_by_display_name: z.string().nullable().optional(),
 })
 export type SettlementRow = z.infer<typeof settlementRowSchema>
 
@@ -596,6 +640,12 @@ export const paymentInstructionRowSchema = z.strictObject({
   released_at: instantString.nullable(),
   suspense_balance_id: id.nullable(),
   payment_file_id: id.nullable(),
+  person_name_ar: nameAr.nullable().optional(),
+  master_job_number: z.string().nullable().optional(),
+  settlement_period_ref: periodString.nullable().optional(),
+  settlement_status: settlementStatus.nullable().optional(),
+  held_by_display_name: z.string().nullable().optional(),
+  released_by_display_name: z.string().nullable().optional(),
 })
 export type PaymentInstructionRow = z.infer<typeof paymentInstructionRowSchema>
 
@@ -616,6 +666,9 @@ export const paymentFileRowSchema = z.strictObject({
   recall_reason_code_id: id.nullable(),
   transmitted_at: instantString.nullable(),
   sha256: z.string().min(1),
+  original_filename: z.string().nullable().optional(),
+  generated_by_display_name: z.string().nullable().optional(),
+  recalled_by_display_name: z.string().nullable().optional(),
 })
 export type PaymentFileRow = z.infer<typeof paymentFileRowSchema>
 
@@ -632,6 +685,9 @@ export const suspenseBalanceRowSchema = z.strictObject({
   cleared_at: instantString.nullable(),
   cleared_by: z.string().nullable(),
   cleared_to_ref: z.string().nullable(),
+  person_name_ar: nameAr.nullable().optional(),
+  master_job_number: z.string().nullable().optional(),
+  cleared_by_display_name: z.string().nullable().optional(),
 })
 export type SuspenseBalanceRow = z.infer<typeof suspenseBalanceRowSchema>
 
@@ -658,6 +714,14 @@ export const internalTransferRowSchema = z.strictObject({
   voided_by: id.nullable(),
   voided_at: instantString.nullable(),
   void_reason: z.string().nullable(),
+  person_name_ar: nameAr.nullable().optional(),
+  master_job_number: z.string().nullable().optional(),
+  decided_by_display_name: z.string().nullable().optional(),
+  voided_by_display_name: z.string().nullable().optional(),
+  source_payslip_person_name_ar: nameAr.nullable().optional(),
+  source_payslip_period_ref: periodString.nullable().optional(),
+  target_payslip_person_name_ar: nameAr.nullable().optional(),
+  target_payslip_period_ref: periodString.nullable().optional(),
 })
 export type InternalTransferRow = z.infer<typeof internalTransferRowSchema>
 

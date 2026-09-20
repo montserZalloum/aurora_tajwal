@@ -74,7 +74,7 @@ describe('p5 gate · run lifecycle', () => {
       yearMonth: P5_PERIOD_MAY,
     })
 
-    const { agent } = await app.asStaff()
+    const { agent } = await app.asStaff({ login: 'p5-run-lifecycle-start' })
     const response = await agent
       .post('/api/payroll/runs')
       .set('Idempotency-Key', 'p5-run-lifecycle-start-1')
@@ -89,6 +89,12 @@ describe('p5 gate · run lifecycle', () => {
     const run = payrollRunResponseSchema.parse(runResponse.body)
     expect(['queued', 'running', 'completed', 'halted']).toContain(run.run.status)
     expect(run.input_snapshot_id, 'the snapshot is taken at start (AD-2)').toBeTruthy()
+    expect(run.run.year_month).toBe(P5_PERIOD_MAY)
+    expect(run.run.period_start).toBe('2026-05-01')
+    expect(run.run.period_end).toBe('2026-05-31')
+    expect(run.run.participant_count).toBe(0)
+    expect(run.run.payslip_count).toBe(0)
+    expect(run.run.computed_by_display_name).toBe('p5-run-lifecycle-start')
 
     const { rows } = await ownerPool().query<{
       content_hash: string

@@ -96,7 +96,7 @@ export class DisbursementController {
   async export(
     @Param('fileId') fileId: string,
     @Req() request: HttpRequest,
-  ): Promise<{ storageKey: string; sha256: string }> {
+  ): Promise<{ storageKey: string; sha256: string; originalFilename: string | null }> {
     return notFound(() => createPaymentFileService().export(fileId, requestScope(request)))
   }
 
