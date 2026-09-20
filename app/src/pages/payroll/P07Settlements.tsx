@@ -3,6 +3,7 @@ import { Scale, Plus, TrendingUp, TrendingDown, Pencil } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -22,6 +23,7 @@ import {
 import type { SettlementCategoryRow } from '@tajwal/contracts'
 import { currentPeriod } from '../../lib/business-date'
 import type { ScreenDef } from '../../nav/screens'
+import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 
 /**
  * A decimal string → the 4-dp money string the contracts require, by STRING
@@ -53,9 +55,17 @@ type ComponentView = {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const personsQuery = usePersons()
-  const categoriesQuery = useLookup('settlement-categories')
-  const componentsQuery = useSettlementComponents()
+  const { page, limit, setPage, resetPage } = usePage()
+  const personsQuery = usePersons(OPTION_PAGE)
+  const categoriesQuery = useLookup('settlement-categories', OPTION_PAGE)
+  const [personFilter, setPersonFilter] = useState('all')
+  const [periodFilter, setPeriodFilter] = useState('all')
+  const componentsQuery = useSettlementComponents({
+    person: personFilter === 'all' ? undefined : personFilter,
+    period: periodFilter === 'all' ? undefined : periodFilter,
+    page,
+    limit,
+  })
   const create = useCreateSettlementComponent()
   const update = useUpdateSettlementComponent()
 
@@ -68,8 +78,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [editTarget, setEditTarget] = useState<ComponentView | null>(null)
   const [createdRows, setCreatedRows] = useState<ComponentView[]>([])
   const [toast, setToast] = useState('')
-  const [personFilter, setPersonFilter] = useState('all')
-  const [periodFilter, setPeriodFilter] = useState('all')
 
   const [fPerson, setFPerson] = useState('')
   const [fCategory, setFCategory] = useState('')
@@ -89,9 +97,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   )
   const payslipId = assembledQuery.data?.primary_payslip_id ?? assembledQuery.data?.slips[0]?.id ?? ''
 
-  const wireRows: ComponentView[] = (componentsQuery.data?.rows ?? [])
-    .filter((r) => r.line_type === 'settlement_component')
-    .map((r) => ({
+  // The endpoint is already scoped to settlement-component lines; do not filter a
+  // pageable response locally or the server totals would describe a different set.
+  const wireRows: ComponentView[] = (componentsQuery.data?.rows ?? []).map((r) => ({
       id: r.id,
       personId: r.person_id,
       categoryId: r.settlement_category_id,
@@ -107,14 +115,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   for (const row of [...createdRows, ...wireRows]) byId.set(row.id, row)
   const visible = Array.from(byId.values())
 
-  const filtered = visible.filter((r) =>
-    (personFilter === 'all' || r.personId === personFilter) &&
-    (periodFilter === 'all' || r.period === periodFilter))
-
   const periodOptions = Array.from(new Set([currentPeriod(), ...visible.map((r) => r.period)])).sort()
-  const positives = filtered.filter((r) => !r.amount.startsWith('-')).length
-  const negatives = filtered.length - positives
-  const total = componentsQuery.data?.total_row_count ?? visible.length
+  const positives = componentsQuery.data?.totals?.positive_count ?? 0
+  const negatives = componentsQuery.data?.totals?.negative_count ?? 0
+  const total = componentsQuery.data?.total_row_count ?? 0
 
   function flash(message: string) {
     setToast(message)
@@ -242,11 +246,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="الموظف">
             <PersonPicker
               value={personFilter === 'all' ? null : personFilter}
-              onChange={(next) => setPersonFilter(next?.id ?? 'all')}
+              onChange={(next) => { setPersonFilter(next?.id ?? 'all'); resetPage() }}
             />
           </Control>
           <Control label="الفترة">
-            <ControlSelect value={periodFilter} onChange={(e) => setPeriodFilter(e.target.value)}>
+            <ControlSelect value={periodFilter} onChange={(e) => { setPeriodFilter(e.target.value); resetPage() }}>
               <option value="all">الكل</option>
               {periodOptions.map((p) => <option key={p} value={p}>{p}</option>)}
             </ControlSelect>
@@ -261,10 +265,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )}
 
       <div className="shrink-0 grid grid-cols-4 gap-3">
-        <KpiCard label="صفوف معروضة" value={<Num value={filtered.length} kind="int" />} tone="slate" context={<RowCount n={total} label="تسوية" />} />
+        <KpiCard label="صفوف التسويات" value={<Num value={total} kind="int" />} tone="slate" context="الإجمالي المحسوب للخادم" />
         <KpiCard label="بنود موجبة" value={<Num value={positives} kind="int" tone="good" />} icon={<TrendingUp className="w-4 h-4" />} tone="emerald" context="فروقات لصالح العامل (±)" />
         <KpiCard label="بنود سالبة" value={<Num value={negatives} kind="int" tone="bad" />} icon={<TrendingDown className="w-4 h-4" />} tone="red" context="فروقات خصم (±)" />
-        <KpiCard label="فئات المخالصة" value={<Num value={categories.length} kind="int" />} tone="blue" context="A-6 · settlement-categories" />
+        <KpiCard label="فئات المخالصة" value={<Num value={categoriesQuery.data?.total_row_count ?? 0} kind="int" />} tone="blue" context="A-6 · settlement-categories" />
       </div>
 
       <Card
@@ -273,10 +277,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         icon={<Scale className="w-3.5 h-3.5" />}
         refId="DS-58"
         dense
-        footer={<RowCount n={total} label="تسوية" />}
+        footer={(
+          <div className="flex items-center justify-between gap-3">
+            <RowCount n={total} label="تسوية" />
+            <Pager page={page} limit={limit} totalRowCount={total} onPage={setPage} />
+          </div>
+        )}
       >
         <p className="text-[11px] text-slate-500 px-3 pt-2">كل فرق في هذا النظام مصنَّف بفئة من مرجعية A-6 ومبلغ موقَّع (± ) — لا أرقام حرة ولا فئات نصية. المعروض من نوع <Code>settlement_component</Code> فقط.</p>
-        <DataTable cols={cols} rows={filtered} rowKey={(r) => r.id} footer countLabel="تسوية" />
+        <DataTable cols={cols} rows={visible} rowKey={(r) => r.id} totals={componentsQuery.data?.totals} totalRowCount={total} />
       </Card>
 
       <Modal

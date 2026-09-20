@@ -6,12 +6,14 @@ import {
 import { Page, Control, ControlSelect, Timeline } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Badge } from '../../ui/Badge'
 import { Stat } from '../../ui/Field'
 import { EMPLOYEES, siteById, PAYSLIPS, INVOICES, USERS, REASON_CODES, seeded, pick } from '@tajwal/seed-data'
 import { fmtDate } from '../../lib/format'
 import { cn } from '../../lib/utils'
 import type { ScreenDef } from '../../nav/screens'
+import { usePage } from '../../api/query-plumbing'
 
 // ── Entity picker & synthetic change history — §7.4 audit explorer ────────
 
@@ -127,6 +129,7 @@ function buildEvents(entity: EntityInstance): AuditEvent[] {
 const ALL = 'الكل'
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
+  const { page, limit, setPage, resetPage } = usePage()
   const [entityType, setEntityType] = useState<EntityType>('موظف')
   const [search, setSearch] = useState('')
   const [selectedKey, setSelectedKey] = useState<string>(EMPLOYEES[0].jobNo)
@@ -145,8 +148,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const first = buildInstances(t)[0]
     setSelectedKey(first?.key ?? '')
     setSelectedEventId(null)
+    resetPage()
   }
-  const selectInstance = (key: string) => { setSelectedKey(key); setSelectedEventId(null) }
+  const selectInstance = (key: string) => { setSelectedKey(key); setSelectedEventId(null); resetPage() }
+
+  const pagedInstances = filteredInstances.slice((page - 1) * limit, page * limit)
 
   const events = selectedInstance ? buildEvents(selectedInstance) : []
   const filteredEvents = events.filter((e) =>
@@ -184,10 +190,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<History className="w-4 h-4" />}
       toolbar={
         <>
-          <Control label="الفاعل"><ControlSelect value={actorFilter} onChange={(e) => setActorFilter(e.target.value)}><option value={ALL}>الكل</option>{USERS.map((u) => <option key={u.id} value={u.name}>{u.name}</option>)}</ControlSelect></Control>
-          <Control label="نوع الإجراء"><ControlSelect value={actionFilter} onChange={(e) => setActionFilter(e.target.value)}><option value={ALL}>كل الإجراءات</option>{ALL_ACTIONS.map((a) => <option key={a}>{a}</option>)}</ControlSelect></Control>
-          <Control label="من"><input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="text-xs bg-transparent border-0 focus:ring-0 p-0" /></Control>
-          <Control label="إلى"><input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="text-xs bg-transparent border-0 focus:ring-0 p-0" /></Control>
+          <Control label="الفاعل"><ControlSelect value={actorFilter} onChange={(e) => { setActorFilter(e.target.value); resetPage() }}><option value={ALL}>الكل</option>{USERS.map((u) => <option key={u.id} value={u.name}>{u.name}</option>)}</ControlSelect></Control>
+          <Control label="نوع الإجراء"><ControlSelect value={actionFilter} onChange={(e) => { setActionFilter(e.target.value); resetPage() }}><option value={ALL}>كل الإجراءات</option>{ALL_ACTIONS.map((a) => <option key={a}>{a}</option>)}</ControlSelect></Control>
+          <Control label="من"><input type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); resetPage() }} className="text-xs bg-transparent border-0 focus:ring-0 p-0" /></Control>
+          <Control label="إلى"><input type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); resetPage() }} className="text-xs bg-transparent border-0 focus:ring-0 p-0" /></Control>
         </>
       }
     >
@@ -207,11 +213,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </div>
           <div className="flex items-center gap-1.5 bg-white border border-slate-300 rounded px-2 py-1.5 shrink-0">
             <Search className="w-3.5 h-3.5 text-slate-400" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="بحث بالاسم أو الرقم…" className="text-xs flex-1 outline-none" />
+            <input value={search} onChange={(e) => { setSearch(e.target.value); resetPage() }} placeholder="بحث بالاسم أو الرقم…" className="text-xs flex-1 outline-none" />
           </div>
-          <Card title={`سجلات — ${entityType}`} bodyClass="p-0 flex-1 min-h-0" className="flex-1 min-h-0 flex flex-col" footer={<RowCount n={filteredInstances.length} label="سجل" />}>
+          <Card title={`سجلات — ${entityType}`} bodyClass="p-0 flex-1 min-h-0" className="flex-1 min-h-0 flex flex-col" footer={<div className="flex items-center justify-between gap-2"><RowCount n={filteredInstances.length} label="سجل" /><Pager page={page} limit={limit} totalRowCount={filteredInstances.length} onPage={setPage} /></div>}>
             <div className="overflow-y-auto h-full divide-y divide-slate-100">
-              {filteredInstances.map((i) => (
+              {pagedInstances.map((i) => (
                 <button key={i.key} onClick={() => selectInstance(i.key)} className={cn('w-full text-right px-2.5 py-2 hover:bg-slate-50 transition', selectedKey === i.key && 'bg-blue-50')}>
                   <div className="text-[11px] font-bold text-slate-800 truncate">{i.label}</div>
                   <div className="text-[10px] text-slate-400 truncate">{i.sub}</div>

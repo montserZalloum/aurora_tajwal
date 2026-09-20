@@ -37,8 +37,8 @@ import type {
   WorkPackageStatus,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { combineRowsById, qs, truncatedOf, useAmbientClient, useFanOut } from './query-plumbing'
-import type { ListResponse } from './query-plumbing'
+import { OPTION_PAGE, combineRowsById, qs, truncatedOf, useAmbientClient, useFanOut } from './query-plumbing'
+import type { ListResponse, PageParams } from './query-plumbing'
 
 /**
  * Hooks over `kernel/org` — clients, commercial contracts, sites, dated departments,
@@ -391,39 +391,33 @@ export function useCreateContractSuccessor(): UseMutationResult<
 // ── sites and departments (A-2) ──────────────────────────────────────────────
 
 export function useSites(
-  clientIdOrParams?: string | SiteListParams,
-  legacyParams?: SiteListParams,
+  clientIdOrParams?: string | SiteListParams | PageParams,
+  legacyParams?: SiteListParams | PageParams,
 ): UseQueryResult<ListResponse<SiteRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const params: SiteListParams =
-    typeof clientIdOrParams === 'string'
-      ? { ...legacyParams, client: clientIdOrParams }
-      : clientIdOrParams ?? {}
-  const hasPageWindow = clientIdOrParams !== undefined || legacyParams !== undefined
+  const rawParams = typeof clientIdOrParams === 'string'
+    ? legacyParams
+    : clientIdOrParams ?? legacyParams
+  const params = (rawParams ?? {}) as SiteListParams
+  const clientId = typeof clientIdOrParams === 'string' ? clientIdOrParams : params.client
+  const hasPageWindow = params.page !== undefined || params.limit !== undefined
   const request = {
-    page: params.page ?? 1,
-    limit: params.limit ?? 50,
-    client: params.client,
+    page: hasPageWindow ? params.page ?? 1 : OPTION_PAGE.page,
+    limit: hasPageWindow ? params.limit ?? 50 : OPTION_PAGE.limit,
+    client: clientId,
     q: params.q,
   }
-  // Attendance and roster still call this as a bounded catalogue with no arguments;
-  // keep that legacy wire shape until those lanes move their pickers to OPTION_PAGE.
-  const query = hasPageWindow
-    ? qs({ client: request.client, q: request.q }, request)
-    : qs({ client: request.client, q: request.q })
-  const result = useQuery(
+  const query = qs({ client: request.client, q: request.q }, request)
+  const result = useQuery<ListResponse<SiteRow>, ApiError>(
     {
-      queryKey: KEYS.sites(hasPageWindow ? request : {}),
+      queryKey: KEYS.sites(request),
       queryFn: () => api.get<ListResponse<SiteRow>>(`/sites${query}`),
       enabled: hasProvider,
       placeholderData: keepPreviousData,
     },
     client,
   )
-  return { ...result, truncated: truncatedOf(result.data) } as UseQueryResult<
-    ListResponse<SiteRow>,
-    ApiError
-  > & { truncated: boolean }
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -438,34 +432,40 @@ export function useSites(
  */
 export function useDepartments(
   siteId: string | undefined,
-  params?: DepartmentListParams,
-): UseQueryResult<ListResponse<DepartmentRow, DepartmentListTotals>, ApiError> {
+  params: DepartmentListParams = {},
+  page?: PageParams,
+): UseQueryResult<ListResponse<DepartmentRow, DepartmentListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
+  const requestPage: PageParams = page ?? (
+    params.page !== undefined || params.limit !== undefined
+      ? { page: params.page ?? 1, limit: params.limit ?? 50 }
+      : OPTION_PAGE
+  )
   const request = {
-    page: params?.page ?? 1,
-    limit: params?.limit ?? 50,
-    asOf: params?.asOf,
-    includeClosed: params?.includeClosed,
-    status: params?.status,
+    page: requestPage.page,
+    limit: requestPage.limit,
+    asOf: params.asOf,
+    includeClosed: params.includeClosed,
+    status: params.status,
   }
-  const hasPageWindow = params?.page !== undefined || params?.limit !== undefined
   const query = qs(
     {
       as_of: request.asOf,
       include_closed: request.includeClosed ? 'true' : undefined,
       status: request.status,
     },
-    hasPageWindow ? request : undefined,
+    requestPage,
   )
-  return useQuery(
+  const result = useQuery<ListResponse<DepartmentRow, DepartmentListTotals>, ApiError>(
     {
-      queryKey: KEYS.departments(siteId, hasPageWindow ? request : params ?? {}),
+      queryKey: KEYS.departments(siteId, request),
       queryFn: () => api.get<ListResponse<DepartmentRow, DepartmentListTotals>>(`/sites/${siteId}/departments${query}`),
       enabled: hasProvider && !!siteId,
       placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**

@@ -20,6 +20,7 @@ import { usePayCycleHalves, usePayCycles } from '../../api/cycles'
 import { currentPeriod } from '../../lib/business-date'
 import { fmtDate } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
+import { OPTION_PAGE } from '../../api/query-plumbing'
 
 /**
  * P-12 «تجميع التسوية» — wired to the phase-5 `/settlements` surface (spec §4/§5
@@ -124,7 +125,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const persons = bootstrap.data?.persons ?? []
   const effectivePerson = bootstrap.data?.person_id ?? null
   const assembled = bootstrap.data?.assembled ?? null
-  const cyclesQuery = usePayCycles()
+  const cyclesQuery = usePayCycles(OPTION_PAGE)
   const cycles = cyclesQuery.data?.rows ?? []
   // The halves the chosen cycle aggregates (BR-19, §2.14) — shown on the settlement card.
   const cycleHalvesQuery = usePayCycleHalves(cycleId || null)

@@ -7,8 +7,8 @@ import {
 } from '@tanstack/react-query'
 import type { TagListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient, type PageParams } from './query-plumbing'
-import type { ListResponse } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import type { ListResponse, PageParams } from './query-plumbing'
 
 /**
  * Hooks over `kernel/rules/tag.controller.ts` (spec §4, §1.2, third meeting §5.4).
@@ -70,10 +70,10 @@ const KEYS = {
 // ── reads ─────────────────────────────────────────────────────────────────
 
 export function useTags(
-  params: PageParams = { page: 1, limit: 50 },
-): UseQueryResult<ListResponse<TagRow, TagListTotals>, ApiError> {
+  params: PageParams = OPTION_PAGE,
+): UseQueryResult<ListResponse<TagRow, TagListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const query = useQuery<ListResponse<TagRow, TagListTotals>, ApiError>(
     {
       queryKey: KEYS.tags(params),
       queryFn: () => api.get<ListResponse<TagRow, TagListTotals>>(`/tags${qs({}, params)}`),
@@ -82,6 +82,7 @@ export function useTags(
     },
     client,
   )
+  return { ...query, truncated: truncatedOf(query.data) }
 }
 
 /**
@@ -122,7 +123,7 @@ export function useCreateTag(): UseMutationResult<
       mutationFn: (body: { name_ar: string; applies_to: TagAppliesTo[]; description?: string }) =>
         api.post<TagRow>('/tags', body),
       onSuccess: () => {
-        void client.invalidateQueries({ queryKey: KEYS.tags() })
+        void client.invalidateQueries({ queryKey: ['tags', 'list'] })
       },
     },
     client,

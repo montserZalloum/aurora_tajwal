@@ -716,6 +716,14 @@ describe('the search box', () => {
 
     await waitFor(() =>
       expect(
+        listCalls().some((call) => paramsOf(call.url).get('q') === 'سامي العموش'),
+        'the search term never reached the server',
+      ).toBe(true),
+    )
+    const searchCall = listCalls().find((call) => paramsOf(call.url).get('q') === 'سامي العموش')!
+    expect(searchCall.url).toBe(`/api/persons?${new URLSearchParams({ q: 'سامي العموش' }).toString()}&page=1&limit=50`)
+    await waitFor(() =>
+      expect(
         screen.getAllByRole('row').filter((row) => (row.textContent ?? '').includes('سامي العموش'))
           .length,
         'one of the two سامي العموش rows is missing — the list is keyed on the name',

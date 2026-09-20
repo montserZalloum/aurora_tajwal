@@ -187,27 +187,30 @@ const KEYS = {
 export function useLookup(
   kind: LookupKind,
   params?: LookupListParams,
-): UseQueryResult<ListResponse<LookupRow, LookupListTotals>, ApiError> {
+): UseQueryResult<ListResponse<LookupRow, LookupListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
+  const paged = params?.page !== undefined || params?.limit !== undefined
+  const page: PageParams = paged
+    ? { page: params?.page ?? 1, limit: params?.limit ?? 50 }
+    : OPTION_PAGE
   const request = {
-    page: params?.page ?? 1,
-    limit: params?.limit ?? 50,
+    page: page.page,
+    limit: page.limit,
     includeArchived: params?.includeArchived,
     q: params?.q,
   }
-  const query = qs(
-    { include_archived: request.includeArchived, q: request.q },
-    request,
-  )
-  return useQuery(
+  const query = useQuery<ListResponse<LookupRow, LookupListTotals>, ApiError>(
     {
       queryKey: KEYS.lookup(kind, request),
-      queryFn: () => api.get<ListResponse<LookupRow, LookupListTotals>>(`/lookups/${kind}${query}`),
+      queryFn: () => api.get<ListResponse<LookupRow, LookupListTotals>>(
+        `/lookups/${kind}${qs({ include_archived: request.includeArchived, q: request.q }, page)}`,
+      ),
       enabled: hasProvider,
       placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...query, truncated: truncatedOf(query.data) }
 }
 
 export function useCreateLookup(
@@ -277,13 +280,16 @@ export function useJobTitles(
   params?: JobTitleListParams,
 ): UseQueryResult<ListResponse<JobTitleRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const input: JobTitleListParams = params ?? OPTION_PAGE
+  const paged = params?.page !== undefined || params?.limit !== undefined
+  const page: PageParams = paged
+    ? { page: params?.page ?? 1, limit: params?.limit ?? 50 }
+    : OPTION_PAGE
   const request = {
-    page: input.page ?? OPTION_PAGE.page,
-    limit: input.limit ?? OPTION_PAGE.limit,
-    q: input.q,
-    includeArchived: input.includeArchived,
-    billingOnly: input.billingOnly,
+    page: page.page,
+    limit: page.limit,
+    q: params?.q,
+    includeArchived: params?.includeArchived,
+    billingOnly: params?.billingOnly,
   }
   const query = qs(
     {
@@ -291,9 +297,9 @@ export function useJobTitles(
       include_archived: request.includeArchived,
       billing_only: request.billingOnly,
     },
-    request,
+    page,
   )
-  const result = useQuery(
+  const result = useQuery<ListResponse<JobTitleRow>, ApiError>(
     {
       queryKey: KEYS.jobTitles(request),
       queryFn: () => api.get<ListResponse<JobTitleRow>>(`/job-titles${query}`),
@@ -302,10 +308,7 @@ export function useJobTitles(
     },
     client,
   )
-  return { ...result, truncated: truncatedOf(result.data) } as UseQueryResult<
-    ListResponse<JobTitleRow>,
-    ApiError
-  > & { truncated: boolean }
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 export function useJobTitle(id: string | undefined): UseQueryResult<JobTitleRow, ApiError> {

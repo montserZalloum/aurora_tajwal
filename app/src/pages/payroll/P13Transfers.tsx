@@ -6,6 +6,7 @@ import {
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { DataTable, type Col, RowCount } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
@@ -24,6 +25,7 @@ import {
 import { fmtDate } from '../../lib/format'
 import { reasonGiven, REASON_MIN_LENGTH } from '../../lib/reason-text'
 import type { ScreenDef } from '../../nav/screens'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * P-13 «التحويلات الداخلية» — wired to the phase-5 `/internal-transfers` surface
@@ -79,12 +81,19 @@ function refOf(ref: Record<string, unknown>, key: string): string | null {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const listQuery = useInternalTransfers()
-  const rows = listQuery.data?.rows ?? []
+  const { page, limit, setPage, resetPage } = usePage()
 
   const [kindFilter, setKindFilter] = useState<'all' | UiKind>('all')
   const [search, setSearch] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+
+  const listQuery = useInternalTransfers({
+    kind: kindFilter === 'all' ? undefined : UI_TO_WIRE[kindFilter],
+    q: search.trim() || undefined,
+    page,
+    limit,
+  })
+  const rows = listQuery.data?.rows ?? []
 
   const [newOpen, setNewOpen] = useState(false)
   const [kind, setKind] = useState<UiKind>('نقل')
@@ -106,12 +115,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const sourceSlip = usePayslip(applied?.source_payslip_id ?? null)
   const targetSlip = usePayslip(applied?.target_payslip_id ?? null)
 
-  const filtered = rows.filter((r) => {
-    if (kindFilter !== 'all' && WIRE_LABEL[r.kind] !== kindFilter) return false
-    const haystack = `${r.person_id} ${r.source_payslip_id ?? ''} ${r.target_payslip_id ?? ''}`
-    if (search.trim() && !haystack.includes(search.trim())) return false
-    return true
-  })
+  const filtered = rows
 
   const selected = rows.find((r) => r.id === selectedId) ?? null
 
@@ -240,7 +244,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label={<Search className="w-3 h-3" />}>
             <input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setSearch(e.target.value); resetPage() }}
               placeholder="بحث بالشخص أو القسيمة"
               className="text-xs bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 w-40"
             />
@@ -248,7 +252,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Control>
           <Segmented
             value={kindFilter}
-            onChange={setKindFilter}
+            onChange={(value) => { setKindFilter(value); resetPage() }}
             options={[{ value: 'all', label: 'الكل' }, { value: 'نقل', label: 'نقل' }, { value: 'على راتبه', label: 'على راتبه' }]}
           />
           <Control label={<CalendarClock className="w-3 h-3" />}>
@@ -279,9 +283,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="card p-2.5"><div className="micro">إجمالي الحركات</div><Num value={listQuery.data?.total_row_count ?? 0} kind="int" className="block text-2xl font-bold mt-0.5" /><RowCount n={listQuery.data?.total_row_count ?? 0} label="حركة بالسجل" className="block mt-0.5" /></div>
-        <div className="card p-2.5"><div className="micro">نقل (بين أقسام)</div><Num value={rows.filter((r) => r.kind === 'نقل_department_hours').length} kind="int" className="block text-2xl font-bold mt-0.5 text-purple-600" /></div>
-        <div className="card p-2.5"><div className="micro">على راتبه (دورة ← شهري)</div><Num value={rows.filter((r) => r.kind === 'على_راتبه_cycle_to_monthly').length} kind="int" className="block text-2xl font-bold mt-0.5 text-cyan-600" /></div>
-        <div className="card p-2.5"><div className="micro">مطبّقة</div><Num value={rows.filter((r) => r.status === 'applied').length} kind="int" className="block text-2xl font-bold mt-0.5 text-emerald-600" /></div>
+        <div className="card p-2.5"><div className="micro">نقل (بين أقسام)</div><Num value={listQuery.data?.totals?.by_kind?.['نقل_department_hours'] ?? 0} kind="int" className="block text-2xl font-bold mt-0.5 text-purple-600" /></div>
+        <div className="card p-2.5"><div className="micro">على راتبه (دورة ← شهري)</div><Num value={listQuery.data?.totals?.by_kind?.['على_راتبه_cycle_to_monthly'] ?? 0} kind="int" className="block text-2xl font-bold mt-0.5 text-cyan-600" /></div>
+        <div className="card p-2.5"><div className="micro">مطبّقة</div><Num value={listQuery.data?.totals?.by_status?.applied ?? 0} kind="int" className="block text-2xl font-bold mt-0.5 text-emerald-600" /></div>
       </div>
 
       <Card
@@ -291,7 +295,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         dense
         bodyClass="p-0"
         className="flex-1 min-h-0"
-        footer={<RowCount n={listQuery.data?.total_row_count ?? 0} label="حركة" />}
+        footer={(
+          <div className="flex items-center justify-between gap-3">
+            <RowCount n={listQuery.data?.total_row_count ?? 0} label="حركة" />
+            <Pager page={page} limit={limit} totalRowCount={listQuery.data?.total_row_count ?? 0} onPage={setPage} />
+          </div>
+        )}
       >
         <DataTable
           cols={cols}
@@ -300,8 +309,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           selectedKey={selectedId ?? undefined}
           onRowClick={(t) => setSelectedId(t.id)}
           rowTone={(t) => (t.status === 'void' ? 'muted' : t.status === 'draft' ? 'warn' : undefined)}
-          footer
-          countLabel="حركة"
+          totals={listQuery.data?.totals}
+          totalRowCount={listQuery.data?.total_row_count}
         />
       </Card>
 

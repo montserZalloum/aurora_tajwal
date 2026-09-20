@@ -316,7 +316,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <KpiCard label="إجمالي أيام القسم" value={<Num value={sheet?.total_row_count ?? 0} kind="int" />} tone="blue" />
             <KpiCard label="قابلة للاعتماد" value={<Num value={approvableCount} kind="int" tone="good" />} tone="emerald" />
             <KpiCard label="مؤشَّرة — تستثنى من الاعتماد الجماعي" value={<Num value={flaggedCount} kind="int" />} tone="amber" />
-            <KpiCard label="صفوف معروضة الآن" value={<Num value={rows.length} kind="int" />} tone="slate" />
+            <KpiCard label="وصلت إلى محطة العميل" value={<Num value={sheet?.pending_count ?? 0} kind="int" />} tone="slate" context="pending_count من الخادم" />
           </div>
 
           <Card title="الكشف اليومي المقدَّم من تجوال" refId="§5.6 · FR-WFL-3" className="flex-1 min-h-[300px]" bodyClass="p-0 min-h-0" dense>
@@ -326,6 +326,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               rowKey={(r) => r.attendance_record_id}
               onRowClick={(r) => setHistoryTarget(r)}
               rowTone={(r) => (r.flags.length ? 'warn' : r.status === 'approved' ? 'ok' : undefined)}
+              totalRowCount={sheet?.total_row_count}
               footer
               countLabel="صف"
               touch

@@ -16,7 +16,7 @@ import type {
   RejectResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over the client portal's departments/sheet reads (C-1/C-2, spec §2.10) and the
@@ -49,7 +49,7 @@ export type ClientSheetKind = 'daily' | 'monthly'
 // ── query keys ───────────────────────────────────────────────────────────────
 
 const KEYS = {
-  departments: () => ['portal', 'client-departments'] as const,
+  departments: () => ['portal', 'client-departments', OPTION_PAGE.page, OPTION_PAGE.limit] as const,
   sheet: (kind: ClientSheetKind, departmentId: string | undefined, dateOrPeriod: string | undefined) =>
     ['portal', 'client-sheet', kind, departmentId ?? null, dateOrPeriod ?? null] as const,
   history: (subjectKind: string, subjectRef: string | undefined) =>
@@ -65,17 +65,18 @@ const KEYS = {
  *  server-side (no `/auth/me` scopes, no `GET /sites/{id}/departments`, no hard-coded
  *  site). `client_approval_enabled` on a row tells the picker a read-only sheet ahead
  *  of the sheet read itself. */
-export function useClientDepartments(): UseQueryResult<ClientDepartmentsResponse, ApiError> {
+export function useClientDepartments(): UseQueryResult<ClientDepartmentsResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const query = useQuery<ClientDepartmentsResponse, ApiError>(
     {
       queryKey: KEYS.departments(),
-      queryFn: () => api.get<ClientDepartmentsResponse>('/portal/client/departments'),
+      queryFn: () => api.get<ClientDepartmentsResponse>(`/portal/client/departments${qs({}, OPTION_PAGE)}`),
       enabled: hasProvider,
       staleTime: 60_000,
     },
     client,
   )
+  return { ...query, truncated: truncatedOf(query.data) }
 }
 
 // ── the two sheet reads ───────────────────────────────────────────────────────

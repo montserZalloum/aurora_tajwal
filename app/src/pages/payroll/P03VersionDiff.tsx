@@ -9,6 +9,7 @@ import { DIFF_REASONS } from '@tajwal/contracts'
 import type { DiffReason, PayrollRunDiffRow, PayrollRunRow } from '@tajwal/contracts'
 import { usePayrollRunDiff, usePayrollRuns, PAYROLL_VERSION_KIND_AR } from '../../api/payroll'
 import type { ScreenDef } from '../../nav/screens'
+import { OPTION_PAGE } from '../../api/query-plumbing'
 
 /**
  * P-3 «مقارنة الإصدارات» — WIRED (P5-T19). The two run pickers read `GET /payroll/runs`
@@ -68,7 +69,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return () => window.clearTimeout(timer)
   }, [])
 
-  const runsQuery = usePayrollRuns({}, { enabled: ready })
+  const runsQuery = usePayrollRuns(OPTION_PAGE, { enabled: ready })
   const runs = runsQuery.data?.rows ?? []
 
   const [fromSel, setFromSel] = useState('')

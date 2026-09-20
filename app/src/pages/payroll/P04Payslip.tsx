@@ -22,6 +22,7 @@ import {
   type PayslipRow,
 } from '../../api/payroll'
 import { payrollTraceToDisplaySteps } from '../../api/traces'
+import { OPTION_PAGE } from '../../api/query-plumbing'
 import type { ScreenDef } from '../../nav/screens'
 import { OverrideModal, OverrideStrip } from './P04/Overrides'
 import {
@@ -232,7 +233,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [overrideLine, setOverrideLine] = useState<PayslipLineWire | null>(null)
   const [printOpen, setPrintOpen] = useState(false)
 
-  const personsQuery = usePersons()
+  const personsQuery = usePersons(OPTION_PAGE)
   const persons = personsQuery.data?.rows ?? []
   const selectedPersonId = personId ?? persons[0]?.id ?? null
   const person = persons.find((p) => p.id === selectedPersonId) ?? null
@@ -267,7 +268,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // PD-433: a `leave_pay` line carries its leave type; `LineRow` cannot call the hook
   // itself (it renders many times per slip), so the read happens once here and the
   // id → name_ar map is handed down. Unresolved yet ⇒ an empty map ⇒ the label alone.
-  const leaveTypesQuery = useLeaveTypes()
+  const leaveTypesQuery = useLeaveTypes(OPTION_PAGE)
   const leaveTypeNames = useMemo(() => {
     const map = new Map<string, string>()
     for (const row of leaveTypesQuery.data?.rows ?? []) map.set(row.id, row.name_ar)

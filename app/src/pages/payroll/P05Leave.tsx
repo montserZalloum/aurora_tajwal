@@ -3,6 +3,7 @@ import { CalendarOff, Check, X, Plus, FileWarning, FileCheck2, Upload, AlertTria
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -28,6 +29,7 @@ import type {
 import { fmtDate } from '../../lib/format'
 import { todayIso } from '../../lib/iso-date'
 import type { ScreenDef } from '../../nav/screens'
+import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 
 // ── display law for the wire's closed vocabularies (PD-6 keeps the approved page's own words) ──
 
@@ -110,7 +112,7 @@ function NewRequestForm({
   const [to, setTo] = useState(() => todayIso())
   const [contractId, setContractId] = useState('')
   const [documentKey, setDocumentKey] = useState<string | null>(null)
-  const contractsQuery = useContracts(personId ?? undefined, from)
+  const contractsQuery = useContracts(personId ?? undefined, from, OPTION_PAGE)
   const contracts = contractsQuery.data?.rows ?? []
   const effectiveContractId = contractId || contracts[0]?.id || ''
   const create = useCreateLeaveRequest()
@@ -202,7 +204,8 @@ function NewRequestForm({
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const personsQuery = usePersons()
+  const { page, limit, setPage, resetPage } = usePage()
+  const personsQuery = usePersons(OPTION_PAGE)
   const persons = personsQuery.data?.rows ?? []
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null)
   const [picked, setPicked] = useState<PersonRef | null>(null)
@@ -211,10 +214,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [asOf, setAsOf] = useState(() => todayIso())
   const [statusFilter, setStatusFilter] = useState<'all' | LeaveRequestStatus>('all')
 
-  const typesQuery = useLeaveTypes()
+  const typesQuery = useLeaveTypes(OPTION_PAGE)
   const types = typesQuery.data?.rows ?? []
-  const balancesQuery = useLeaveBalances(personId, asOf)
-  const requestsQuery = useLeaveRequests(personId, asOf)
+  const balancesQuery = useLeaveBalances(personId, asOf, { page, limit })
+  const requestsQuery = useLeaveRequests(personId, asOf, { page, limit, status: statusFilter === 'all' ? undefined : statusFilter })
 
   const decide = useDecideLeaveRequest()
   const upload = useUploadLeaveDocument()
@@ -230,7 +233,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const requestRows = requestsQuery.data?.rows ?? []
   const requestTotal = requestsQuery.data?.total_row_count ?? 0
-  const filtered = requestRows.filter((r) => statusFilter === 'all' || r.status === statusFilter)
 
   const balanceRows = balancesQuery.data?.rows ?? []
   const balanceTotal = balancesQuery.data?.total_row_count ?? 0
@@ -384,19 +386,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <PersonPicker
               value={personId}
               selected={picked}
-              onChange={(next) => { setPicked(next); setSelectedPersonId(next?.id ?? null) }}
+              onChange={(next) => { setPicked(next); setSelectedPersonId(next?.id ?? null); resetPage() }}
             />
           </Control>
           <Control label="كما في">
             <input
               type="date"
               value={asOf}
-              onChange={(e) => setAsOf(e.target.value)}
+              onChange={(e) => { setAsOf(e.target.value); resetPage() }}
               className="num text-xs bg-transparent border-0 focus:outline-none text-slate-800"
             />
           </Control>
           <Control label="الحالة">
-            <ControlSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as 'all' | LeaveRequestStatus)}>
+            <ControlSelect value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as 'all' | LeaveRequestStatus); resetPage() }}>
               <option value="all">الكل</option>
               {(Object.keys(STATUS_LABEL) as LeaveRequestStatus[]).map((s) => (
                 <option key={s} value={s}>
@@ -425,27 +427,32 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         icon={<CalendarOff className="w-3.5 h-3.5" />}
         refId="FR-PAY-15"
         dense
-        footer={<RowCount n={requestTotal} label="طلب" />}
+        footer={(
+          <div className="flex items-center justify-between gap-3">
+            <RowCount n={requestTotal} label="طلب" />
+            <Pager page={page} limit={limit} totalRowCount={requestTotal} onPage={setPage} />
+          </div>
+        )}
       >
-        <DataTable cols={cols} rows={filtered} rowKey={(r) => r.id} footer countLabel="طلب" />
+        <DataTable cols={cols} rows={requestRows} rowKey={(r) => r.id} totals={requestsQuery.data?.totals} totalRowCount={requestTotal} />
       </Card>
 
       <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3">
         <KpiCard
           label="طلبات بانتظار الموافقة"
-          value={<Num value={requestRows.filter((r) => r.status === 'requested').length} kind="int" />}
+          value={<Num value={requestsQuery.data?.totals?.requested_count ?? 0} kind="int" />}
           tone="amber"
           context={<RowCount n={requestTotal} label="طلب معروض" />}
         />
         <KpiCard
           label="طلبات مسقوفة عند الرصيد"
-          value={<Num value={requestRows.filter((r) => r.capped_at_balance).length} kind="int" />}
+          value={<Num value={requestsQuery.data?.totals?.capped_count ?? 0} kind="int" />}
           tone="red"
           context={<RowCount n={requestTotal} label="طلب معروض" />}
         />
         <KpiCard
           label="معتمدة"
-          value={<Num value={requestRows.filter((r) => r.status === 'approved').length} kind="int" />}
+          value={<Num value={requestsQuery.data?.totals?.approved_count ?? 0} kind="int" />}
           tone="emerald"
           context={<RowCount n={requestTotal} label="طلب معروض" />}
         />
@@ -510,7 +517,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         icon={<CalendarOff className="w-3.5 h-3.5" />}
         refId="§5.5.4"
         dense
-        footer={<RowCount n={balanceTotal} label="رصيد" />}
+        footer={(
+          <div className="flex items-center justify-between gap-3">
+            <RowCount n={balanceTotal} label="رصيد" />
+            <Pager page={page} limit={limit} totalRowCount={balanceTotal} onPage={setPage} />
+          </div>
+        )}
       >
         {balancesQuery.isError && (
           <div className="p-2">
@@ -519,7 +531,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Callout>
           </div>
         )}
-        <DataTable cols={balCols} rows={balanceRows} rowKey={(b) => b.id} />
+        <DataTable cols={balCols} rows={balanceRows} rowKey={(b) => b.id} totalRowCount={balanceTotal} totals={balancesQuery.data?.totals} />
       </Card>
 
       <Modal

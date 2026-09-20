@@ -6,6 +6,7 @@ import {
 import { Page, EmptyState, Control, ControlSelect } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -34,6 +35,7 @@ import {
   type PaymentInstructionRow,
 } from '../../api/payments'
 import type { ScreenDef } from '../../nav/screens'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * P-10 «الصرف وتعليمات الدفع» — wired to the phase-5 `/payments` surface (spec §4,
@@ -102,7 +104,8 @@ function baseChannelData(row: PaymentInstructionRow): Record<string, string> {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [active, setActive] = useState<PaymentChannel | null>(null)
+  const { page, limit, setPage, resetPage } = usePage()
+  const [active, setActive] = useState<PaymentChannel>(PAYMENT_CHANNELS[0])
   const [scope, setScope] = useState(SCOPE_OPTIONS[0])
   const [editorOpen, setEditorOpen] = useState(false)
   const [editorRow, setEditorRow] = useState<PaymentInstructionRow | null>(null)
@@ -114,8 +117,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [recallReason, setRecallReason] = useState('')
   const [generated, setGenerated] = useState<CreatePaymentFileResponse | null>(null)
 
-  const instructionsQuery = usePaymentInstructions({})
-  const heldQuery = useHeldPayments({})
+  const activeChannel = active
+  const instructionsQuery = usePaymentInstructions({ scope, channel: activeChannel, page, limit })
+  const channelTotalsQuery = usePaymentInstructions({ scope, page: 1, limit: 1 })
+  const heldQuery = useHeldPayments({ scope, channel: activeChannel, page, limit })
   // P5-FIX-17: the hold/recall reasons are the payroll domain's RC-P01/RC-P06 (the seed
   // registers no `disbursement` domain, so the dialog listed nothing and every hold was 422).
   const reasonCodesQuery = useReasonCodes('payroll')
@@ -133,10 +138,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const reasonCodes = reasonCodesQuery.data?.rows ?? []
 
   const counts: Record<PaymentChannel, number> = { bank: 0, cash: 0, exchange_house: 0, wallet: 0 }
-  for (const row of instructions) counts[row.channel] += 1
+  for (const channel of PAYMENT_CHANNELS) counts[channel] = channelTotalsQuery.data?.totals?.by_channel?.[channel]?.count ?? 0
 
-  const activeChannel: PaymentChannel = active ?? instructions[0]?.channel ?? PAYMENT_CHANNELS[0]
-  const currentRows = instructions.filter((row) => row.channel === activeChannel)
+  const currentRows = instructions
   const editorTarget = editorRow ?? currentRows[0] ?? null
 
   const tabs: TabDef[] = PAYMENT_CHANNELS.map((channel) => ({
@@ -322,7 +326,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="نطاق الملف">
-            <ControlSelect value={scope} onChange={(e) => setScope(e.target.value)}>
+            <ControlSelect value={scope} onChange={(e) => { setScope(e.target.value); resetPage() }}>
               {SCOPE_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
             </ControlSelect>
           </Control>
@@ -436,14 +440,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             value={<Num kind="int" value={totalRowCount} />}
             icon={<Banknote className="w-4 h-4" />}
             tone="blue"
-            context={<RowCount n={instructions.length} label="صف محمّل" />}
+            context={<Num value={channelTotalsQuery.data?.totals?.amount_total ?? '0.0000'} kind="money" />}
           />
           <KpiCard
             label="موقوفة «موقف» (من الخادم)"
             value={<Num kind="int" value={heldRowCount} />}
             icon={<Lock className="w-4 h-4" />}
             tone="red"
-            context={<RowCount n={heldRows.length} label="صف محمّل" />}
+            context={<RowCount n={heldRowCount} label="صفوف الحجز" />}
           />
           <KpiCard
             label="ملف الدفع — الإجمالي المُخدَّم"
@@ -480,12 +484,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Button>
           ) : undefined
         }
-        footer={<RowCount n={heldRowCount} label="تعليمة موقوفة" />}
+        footer={(
+          <div className="flex items-center justify-between gap-3">
+            <RowCount n={heldRowCount} label="تعليمة موقوفة" />
+            <Pager page={page} limit={limit} totalRowCount={heldRowCount} onPage={setPage} />
+          </div>
+        )}
       >
         {heldRows.length === 0 ? (
           <EmptyState icon={<Lock className="w-5 h-5" />} title="لا تعليمات موقوفة في هذا النطاق" hint="تُقرأ القائمة من GET /payments/held مع أرصدة الأمانات." />
         ) : (
-          <DataTable cols={heldCols} rows={heldRows} rowKey={(r) => r.instruction.id} countLabel="تعليمة موقوفة" />
+          <DataTable cols={heldCols} rows={heldRows} rowKey={(r) => r.instruction.id} totalRowCount={heldRowCount} totals={heldQuery.data?.totals} />
         )}
         {release.error && (
           <Callout tone="red" className="mt-2" icon={<ShieldAlert className="w-3.5 h-3.5" />} title="مرفوض — فصل الصلاحيات (PRD-INV-14)">
@@ -494,7 +503,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
       </Card>
 
-      <Tabs className="shrink-0" tabs={tabs} active={activeChannel} onChange={(id) => setActive(id as PaymentChannel)} />
+      <Tabs className="shrink-0" tabs={tabs} active={activeChannel} onChange={(id) => { setActive(id as PaymentChannel); resetPage() }} />
 
       <Card
         className="shrink-0"
@@ -525,7 +534,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {currentRows.length === 0 ? (
           <EmptyState icon={CHANNEL_ICON[activeChannel]} title={`لا تعليمات على قناة «${PAYMENT_CHANNEL_LABEL_AR[activeChannel]}» في هذا النطاق`} />
         ) : (
-          <DataTable cols={instructionCols} rows={currentRows} rowKey={(row) => row.id} countLabel="تعليمة" />
+          <DataTable cols={instructionCols} rows={currentRows} rowKey={(row) => row.id} totals={instructionsQuery.data?.totals} totalRowCount={totalRowCount} />
         )}
 
         {generated && (
@@ -562,7 +571,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Callout>
         )}
 
-        <RowCount n={totalRowCount} label="تعليمة في النطاق" className="mt-1 block" />
+        <div className="flex items-center justify-between gap-3 mt-1">
+          <RowCount n={totalRowCount} label="تعليمة في النطاق" />
+          <Pager page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
+        </div>
       </Card>
     </Page>
   )
