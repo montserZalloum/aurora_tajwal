@@ -171,6 +171,10 @@ const JULY_DEVICE_ID = '01DEVICE0000000000PHOSAM1'
 
 const FILO_BATCH_ID = '01IMPORT00000000000FILO01'
 const FILO_DEVICE_ID = '01DEVICE0000000000ATARAT1' // the Attarat device/site (spec.md:238)
+const BATCH_LABELS: Record<string, string> = {
+  [JULY_BATCH_ID]: 'Transaction_July_2026.xlsx',
+  [FILO_BATCH_ID]: 'FILO_20260815-101013.xls',
+}
 
 const IMPORTED_BY = '01USER000000000000000HR01'
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -639,16 +643,19 @@ async function uploadFile(file: File) {
 }
 
 /**
- * Locate a batch's row by id and click it to select it, then wait for the report request it
+ * Locate a batch's row by its filename and click it to select it, then wait for the report request it
  * must send (spec.md:434, spec.md:466 — "cleaning report tabs … from the report endpoint").
  * Mirrors `a09.spec.tsx`'s `select(version, id)`.
  */
 async function selectBatch(id: string) {
+  const label = BATCH_LABELS[id]
+  if (!label) throw new Error(`no human batch label is defined for ${id}`)
   const row = await waitFor(() => {
-    const found = screen.getAllByRole('row').find((candidate) => (candidate.textContent ?? '').includes(id))
+    const found = screen.getAllByRole('row').find((candidate) => (candidate.textContent ?? '').includes(label))
     if (!found) {
-      throw new Error(`T-5 shows no batch row for ${id} — the batch list is not reading GET /api/imports`)
+      throw new Error(`T-5 shows no batch row for ${label} — the batch list is not reading GET /api/imports`)
     }
+    expect(screen.queryByText(id)).toBeNull()
     return found
   })
   fireEvent.click(row)
@@ -807,9 +814,10 @@ describe('upload the same file again (spec.md:227,433)', () => {
 
     mount()
     await waitFor(() => {
-      if (screen.queryAllByText(existing.id).length === 0) {
-        throw new Error(`the batch list does not show ${existing.id} — GET /api/imports is not being read`)
+      if (screen.queryAllByText(BATCH_LABELS[existing.id]!).length === 0) {
+        throw new Error(`the batch list does not show ${BATCH_LABELS[existing.id]} — GET /api/imports is not being read`)
       }
+      expect(screen.queryByText(existing.id)).toBeNull()
     })
     const rowsBefore = screen.getAllByRole('row').length
 

@@ -9,7 +9,7 @@ import { Badge, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Drawer } from '../../ui/Modal'
 import { Segmented } from '../../ui/Tabs'
-import { Num, Code } from '../../ui/Num'
+import { Num } from '../../ui/Num'
 import { RowCount } from '../../ui/DataTable'
 import {
   useNotifications, useMarkRead, useMarkAllRead, NOTIFICATION_KINDS,
@@ -204,12 +204,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {selected.read_at && <Badge tone="slate">مقروء</Badge>}
             </div>
             <p className="text-xs text-slate-700 leading-relaxed">{withNums(selected.body_ar)}</p>
-            {selected.entity_type && (
-              <div className="border-t border-slate-100 pt-2 text-[11px] text-slate-500">
-                الكيان: <Code className="text-slate-700">{selected.entity_type}</Code>
-                {selected.entity_id && <> — <Code className="text-slate-700">{selected.entity_id}</Code></>}
-              </div>
-            )}
           </>
         )}
       </Drawer>

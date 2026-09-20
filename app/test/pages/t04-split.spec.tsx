@@ -52,6 +52,7 @@ const CONTRACT_ID = '01CONTRACT0000000T12T04ST1'
 const JOB_TITLE_AR = 'فني اختبار'
 const SITE_ID = '01SITE00000000000T12T04ST1'
 const SITE_NAME_AR = 'موقع الاختبار'
+const CONTRACT_LABEL = `${JOB_TITLE_AR} · ${SITE_NAME_AR}`
 const DEPARTMENT_ID = '01DEPT0000000000T12T04ST1'
 const DEPARTMENT_NAME_AR = 'قسم الاختبار'
 const PERIOD = '2026-08'
@@ -278,9 +279,10 @@ async function openMonth() {
   fireEvent.change(screen.getByPlaceholderText('80000'), { target: { value: JOB_NO } })
   return waitFor(
     () => {
-      const code = screen.queryByText(CONTRACT_ID)
-      const strip = code?.closest<HTMLElement>('[dir="ltr"]')
+      const name = screen.queryByText(CONTRACT_LABEL)
+      const strip = name?.closest<HTMLElement>('[dir="ltr"]')
       if (!strip) throw new Error('T-4 never rendered the person-month strip')
+      expect(screen.queryByText(CONTRACT_ID)).toBeNull()
       return strip
     },
     { timeout: 500 },
@@ -350,6 +352,7 @@ describe('P4 · T-4 renders the person-day classification split from the server'
 
 const CONTRACT_ID_2 = '01CONTRACT0000000T12T04ST2'
 const JOB_TITLE_AR_2 = 'فني اختبار T-4 (٢)'
+const CONTRACT_LABEL_2 = `${JOB_TITLE_AR_2} · ${SITE_NAME_AR}`
 
 /** Whole hours, so `hoursDisplay`'s one-decimal render is the exact string, not a rounding. */
 const CLASSIFIED_STRIP_TOTALS: PersonMonthTotals = {
@@ -398,11 +401,12 @@ function buildBucketsResponse(): PersonMonthResponse {
   }
 }
 
-/** The strip element for a contract id — the same «find the id, climb to `dir="ltr"`» walk. */
-function stripEl(contractId: string): HTMLElement {
-  const code = screen.getByText(contractId)
-  const el = code.closest<HTMLElement>('[dir="ltr"]')
-  if (!el) throw new Error(`no dir="ltr" strip contains ${contractId}`)
+/** The strip element for a contract summary; the opaque id remains only a wire/test key. */
+function stripEl(contractId: string, label: string): HTMLElement {
+  const name = screen.getByText(label)
+  const el = name.closest<HTMLElement>('[dir="ltr"]')
+  if (!el) throw new Error(`no dir="ltr" strip contains ${label}`)
+  expect(screen.queryByText(contractId)).toBeNull()
   return el
 }
 
@@ -411,7 +415,7 @@ describe('P4 · T-4 renders the per-contract Phase-4 buckets from the server (PD
     serve('GET', /^\/api\/attendance\/person-month/, { body: buildBucketsResponse() })
     await openMonth()
 
-    const classifiedBuckets = within(stripEl(CONTRACT_ID)).getByTestId('strip-buckets')
+    const classifiedBuckets = within(stripEl(CONTRACT_ID, CONTRACT_LABEL)).getByTestId('strip-buckets')
     for (const [value, field] of [
       ['8', 'basic'],
       ['1', 'ot_authorised'],
@@ -425,7 +429,7 @@ describe('P4 · T-4 renders the per-contract Phase-4 buckets from the server (PD
       ).toBeGreaterThan(0)
     }
 
-    const unclassifiedBuckets = within(stripEl(CONTRACT_ID_2)).getByTestId('strip-buckets')
+    const unclassifiedBuckets = within(stripEl(CONTRACT_ID_2, CONTRACT_LABEL_2)).getByTestId('strip-buckets')
     expect(
       within(unclassifiedBuckets).getAllByText('—').length,
       'an unclassified strip must render «—» for each of the five buckets',

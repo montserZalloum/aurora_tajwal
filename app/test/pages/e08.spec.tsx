@@ -83,6 +83,7 @@ const E8 = screenDef('E-8')
 const BATCH = '01MOBBATCH00000000000001'
 const PREVIEW_HASH = 'p1-mob-9c2f41ab7d3e5580'
 const LIVE_PERSON = '01PERSON0000000000000042'
+const LIVE_PERSON_NAME = 'محمد عبدالله'
 const NEW_PERSON = '01PERSON0000000000000901'
 const NEW_CONTRACT = '01CONTRACT000000000000901'
 const JOB_TITLE = '01JOBTITLE000000000000001'
@@ -123,6 +124,7 @@ type ApiPreviewRow = ApiRow & {
   matched_on: 'national_id' | 'passport' | null
   person_id: string | null
   candidate_person_id: string | null
+  candidate_person_name_ar?: string | null
   contract_id: string | null
 }
 
@@ -253,6 +255,7 @@ const asDuplicate: Partial<ApiPreviewRow> = {
   outcome: 'duplicate_candidate',
   matched_on: 'national_id',
   candidate_person_id: LIVE_PERSON,
+  candidate_person_name_ar: LIVE_PERSON_NAME,
 }
 
 /** gate.md §3.6's answer: 19 new + 1 candidate out of 20. */
@@ -300,6 +303,7 @@ const PREVIEW_MIXED = previewOf(SHEET, (row) => {
         outcome: 'duplicate_candidate',
         matched_on: 'passport',
         candidate_person_id: LIVE_PERSON,
+        candidate_person_name_ar: LIVE_PERSON_NAME,
       }
     // The id matched a live person and the name AGREES: he is already on file, so
     // commit gives him a contract and creates nobody (§2.4).
@@ -983,9 +987,9 @@ describe('the preview counts the four outcomes', () => {
     ).toHaveLength(0)
 
     // And the live person the id belongs to is named, so the operator can go and settle
-    // it. `candidate_person_id` is the only handle the response carries — there is no
-    // name on it, deliberately.
-    expect(text(), 'the candidate is not identified at all').toContain(LIVE_PERSON)
+    // it. The id stays in the response for the action, not as the human-facing label.
+    expect(text(), 'the candidate is not identified at all').toContain(LIVE_PERSON_NAME)
+    expect(screen.queryByText(LIVE_PERSON)).toBeNull()
   })
 
   it('renders a national id as an identifier and a rate as the string it was typed as', async () => {

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Download, PlayCircle, CalendarClock, FileSpreadsheet, FileText, History, Bell, Plus,
   Users as UsersIcon, X, Search, AlertTriangle,
@@ -19,6 +19,7 @@ import {
 import { fmtDateTime, fmtDate } from '../../lib/format'
 import { cn } from '../../lib/utils'
 import { useFlash } from '../../lib/use-flash'
+import { usePatternNames, useWorkPackageNames } from '../../api/name-resolvers'
 import type { ScreenDef } from '../../nav/screens'
 
 // ── The report catalog — fixed system reports + templates authored in RP-1 ─
@@ -52,14 +53,19 @@ type RunColumn = { key: string; label: string; numeric?: boolean; kind?: NumKind
 type RunRow = Record<string, string | number>
 type RunParams = { period: string; siteId: string; clientId: string; department: string }
 
-function buildRun(t: ReportTemplate, p: RunParams): { columns: RunColumn[]; rows: RunRow[] } {
+function buildRun(
+  t: ReportTemplate,
+  p: RunParams,
+  workPackageNames: ReadonlyMap<string, string>,
+  patternNames: ReadonlyMap<string, string>,
+): { columns: RunColumn[]; rows: RunRow[] } {
   const siteOK = (id: string) => p.siteId === 'الكل' || id === p.siteId
   const deptOK = (d: string) => p.department === 'الكل' || d === p.department
   const periodOK = (period: string) => p.period === 'الكل' || period === p.period
 
   if (t.dataset === 'profitability') {
     const rows = PROFITABILITY.filter((r) => (p.clientId === 'الكل' || r.clientId === p.clientId) && periodOK(r.period))
-      .map((r) => ({ _id: `${r.clientId}-${r.packageId}-${r.period}`, العميل: r.clientName, الحزمة: r.packageId, الفترة: r.period, الإيراد: r.revenue, التكلفة: r.cost, الهامش: r.margin, 'نسبة الهامش%': r.marginPct, عدد_الموظفين: r.headcount }))
+      .map((r) => ({ _id: `${r.clientId}-${r.packageId}-${r.period}`, العميل: r.clientName, الحزمة: workPackageNames.get(r.packageId) ?? 'حزمة غير معروفة', الفترة: r.period, الإيراد: r.revenue, التكلفة: r.cost, الهامش: r.margin, 'نسبة الهامش%': r.marginPct, عدد_الموظفين: r.headcount }))
     return { rows, columns: [{ key: 'العميل', label: 'العميل' }, { key: 'الحزمة', label: 'الحزمة' }, { key: 'الفترة', label: 'الفترة' }, { key: 'الإيراد', label: 'الإيراد', numeric: true, kind: 'money' }, { key: 'التكلفة', label: 'التكلفة', numeric: true, kind: 'money' }, { key: 'الهامش', label: 'الهامش', numeric: true, kind: 'money' }, { key: 'نسبة الهامش%', label: 'الهامش %', numeric: true, kind: 'num', ratio: true }, { key: 'عدد_الموظفين', label: 'عدد الموظفين', numeric: true, kind: 'int' }] }
   }
   if (t.dataset === 'rosterVariance') {
@@ -69,7 +75,7 @@ function buildRun(t: ReportTemplate, p: RunParams): { columns: RunColumn[]; rows
   }
   if (t.dataset === 'specialMonths') {
     const rows = SPECIAL_MONTHS.filter((r) => siteOK(r.siteId))
-      .map((r) => ({ _id: r.id, الشهر: r.month, الموقع: siteById(r.siteId).name, النمط: r.patternCode, وجه_الرواتب: r.payrollFace, وجه_الفوترة: r.billingFace, الفارق: +(r.billingFace - r.payrollFace).toFixed(1), ملاحظة: r.note }))
+      .map((r) => ({ _id: r.id, الشهر: r.month, الموقع: siteById(r.siteId).name, النمط: patternNames.get(r.patternCode) ?? 'نمط غير معروف', وجه_الرواتب: r.payrollFace, وجه_الفوترة: r.billingFace, الفارق: +(r.billingFace - r.payrollFace).toFixed(1), ملاحظة: r.note }))
     return { rows, columns: [{ key: 'الشهر', label: 'الشهر' }, { key: 'الموقع', label: 'الموقع' }, { key: 'النمط', label: 'نمط الروستر' }, { key: 'وجه_الرواتب', label: 'وجه الرواتب', numeric: true, kind: 'hours' }, { key: 'وجه_الفوترة', label: 'وجه الفوترة', numeric: true, kind: 'hours' }, { key: 'الفارق', label: 'الفارق', numeric: true, kind: 'hours' }, { key: 'ملاحظة', label: 'ملاحظة' }] }
   }
   if (t.dataset === 'ssAssessments') {
@@ -79,13 +85,13 @@ function buildRun(t: ReportTemplate, p: RunParams): { columns: RunColumn[]; rows
   }
   if (t.dataset === 'advances') {
     const rows = ADVANCES.filter((r) => siteOK(r.siteId))
-      .map((r) => ({ _id: r.id, رقم_السلفة: r.id, الموظف: r.name, الموقع: siteById(r.siteId).name, المطلوب: r.requested, المعتمد: r.approved, المحتجز: r.withheld, المصروف: r.vouchered, الحالة: r.status }))
-    return { rows, columns: [{ key: 'رقم_السلفة', label: 'رقم السلفة' }, { key: 'الموظف', label: 'الموظف' }, { key: 'الموقع', label: 'الموقع' }, { key: 'المطلوب', label: 'المطلوب', numeric: true, kind: 'money' }, { key: 'المعتمد', label: 'المعتمد', numeric: true, kind: 'money' }, { key: 'المحتجز', label: 'المحتجز', numeric: true, kind: 'money' }, { key: 'المصروف', label: 'المصروف فعلياً', numeric: true, kind: 'money' }, { key: 'الحالة', label: 'الحالة' }] }
+      .map((r) => ({ _id: r.id, السلفة: `${r.name} · ${fmtDate(r.requestedAt)}`, الموظف: r.name, الموقع: siteById(r.siteId).name, المطلوب: r.requested, المعتمد: r.approved, المحتجز: r.withheld, المصروف: r.vouchered, الحالة: r.status }))
+    return { rows, columns: [{ key: 'السلفة', label: 'السلفة' }, { key: 'الموظف', label: 'الموظف' }, { key: 'الموقع', label: 'الموقع' }, { key: 'المطلوب', label: 'المطلوب', numeric: true, kind: 'money' }, { key: 'المعتمد', label: 'المعتمد', numeric: true, kind: 'money' }, { key: 'المحتجز', label: 'المحتجز', numeric: true, kind: 'money' }, { key: 'المصروف', label: 'المصروف فعلياً', numeric: true, kind: 'money' }, { key: 'الحالة', label: 'الحالة' }] }
   }
   if (t.dataset === 'settlements') {
     const rows = SETTLEMENTS.filter((r) => periodOK(r.targetPeriod) && siteOK(employeeByJobNo(r.jobNo)?.siteId ?? ''))
-      .map((r) => ({ _id: r.id, رقم_التسوية: r.id, الموظف: r.name, الفئة: r.category, المبلغ: r.amount, الفترة_المستهدفة: r.targetPeriod, السبب: r.reason, بواسطة: r.by, الحالة: r.status }))
-    return { rows, columns: [{ key: 'رقم_التسوية', label: 'رقم التسوية' }, { key: 'الموظف', label: 'الموظف' }, { key: 'الفئة', label: 'الفئة' }, { key: 'المبلغ', label: 'المبلغ', numeric: true, kind: 'money' }, { key: 'الفترة_المستهدفة', label: 'الفترة المستهدفة' }, { key: 'السبب', label: 'السبب' }, { key: 'بواسطة', label: 'بواسطة' }, { key: 'الحالة', label: 'الحالة' }] }
+      .map((r) => ({ _id: r.id, التسوية: `${r.name} · ${r.targetPeriod}`, الموظف: r.name, الفئة: r.category, المبلغ: r.amount, الفترة_المستهدفة: r.targetPeriod, السبب: r.reason, بواسطة: r.by, الحالة: r.status }))
+    return { rows, columns: [{ key: 'التسوية', label: 'التسوية' }, { key: 'الموظف', label: 'الموظف' }, { key: 'الفئة', label: 'الفئة' }, { key: 'المبلغ', label: 'المبلغ', numeric: true, kind: 'money' }, { key: 'الفترة_المستهدفة', label: 'الفترة المستهدفة' }, { key: 'السبب', label: 'السبب' }, { key: 'بواسطة', label: 'بواسطة' }, { key: 'الحالة', label: 'الحالة' }] }
   }
   // billing — aggregated hours/cost/revenue per site+department
   const agg = new Map<string, { siteId: string; department: string; hours: number; cost: number; revenue: number }>()
@@ -140,13 +146,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const selected = templateById(selectedId)
   const filteredCatalog = CATALOG.filter((t) => !search.trim() || t.name.includes(search.trim()) || t.subject.includes(search.trim()))
   const departments = params.siteId === 'الكل' ? [] : siteById(params.siteId).departments
+  const packageIds = useMemo(() => Array.from(new Set(PROFITABILITY.map((row) => row.packageId))), [])
+  const patternCodes = useMemo(() => Array.from(new Set(SPECIAL_MONTHS.map((row) => row.patternCode))), [])
+  const workPackageNames = useWorkPackageNames(packageIds)
+  const patternNames = usePatternNames(patternCodes)
 
   /** A result belongs to the parameters it was run with. If those move, the totals
    *  and the row count on screen stop describing what the toolbar says (PRD-INV-9). */
   const stale = !!result && result.templateId === selected.id && JSON.stringify(result.params) !== JSON.stringify(params)
 
   const runNow = () => {
-    const r = buildRun(selected, params)
+    const r = buildRun(selected, params, workPackageNames.byId, patternNames.byId)
     setResult({ ...r, templateId: selected.id, params: { ...params } })
     const duration = 260 + r.rows.length * 9
     setHistory((prev) => [{ id: `RUN-${9000 + prev.length + 1}`, templateId: selected.id, templateName: selected.name, runAt: '2026-08-26 ' + `${9 + (prev.length % 8)}`.padStart(2, '0') + ':' + `${(prev.length * 7) % 60}`.padStart(2, '0'), by: 'أحمد الرياحي (أنت)', durationMs: duration, rows: r.rows.length, status: 'نجاح', trigger: 'يدوي' }, ...prev])

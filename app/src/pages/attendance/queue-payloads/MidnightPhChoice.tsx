@@ -228,7 +228,7 @@ export default function MidnightPhChoice({
               >
                 {reasonCodes.map((reason) => (
                   <option key={reason.id} value={reason.id}>
-                    {reason.code} — {reason.name_ar}
+                    {reason.name_ar} — {reason.code}
                   </option>
                 ))}
               </Select>

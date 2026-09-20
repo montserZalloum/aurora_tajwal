@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EmploymentContractRow } from '@tajwal/contracts'
 import E03ContractLinking from '../../src/pages/employee/E03ContractLinking'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { fmtDate } from '../../src/lib/format'
 
 /**
  * E-3 «ربط وإدارة العقود المتعددة» against the real API (spec §5).
@@ -84,6 +85,12 @@ const PACKING = 'DP-CEM-PACK'
 const SUCTION = 'DP-CEM-SUCT'
 const JT_LABOURER = 'JT-01'
 const JT_OPERATOR = 'JT-06'
+const PERSON_NAME_AR = 'زيد المشاقبة'
+const SITE_NAME_AR = 'موقع الإسمنت'
+const PACKING_NAME_AR = 'التعبئة'
+const SUCTION_NAME_AR = 'الشافطة'
+const LABOURER_NAME_AR = 'عامل إنتاج'
+const OPERATOR_NAME_AR = 'مشغّل معدّات'
 
 const C_MONTHLY = '01CONTRACT00000ZAIDPACK1'
 const C_DAILY = '01CONTRACT00000ZAIDSUCT1'
@@ -127,9 +134,13 @@ function contractRow(over: Partial<ApiContractRow> & { id: string }): ApiContrac
     legal_entity_id: 'TAJWAL',
     person_id: ZAID,
     site_id: CEM,
+    site_name_ar: SITE_NAME_AR,
     department_id: PACKING,
+    department_name_ar: PACKING_NAME_AR,
     work_package_id: null,
     job_title_id: JT_LABOURER,
+    person_name_ar: PERSON_NAME_AR,
+    job_title_ar: LABOURER_NAME_AR,
     grade_id: null,
     contract_type_id: null,
     attendance_type: 'شهري',
@@ -170,7 +181,9 @@ const packing = contractRow({
 const suction = contractRow({
   id: C_DAILY,
   department_id: SUCTION,
+  department_name_ar: SUCTION_NAME_AR,
   job_title_id: JT_OPERATOR,
+  job_title_ar: OPERATOR_NAME_AR,
   attendance_type: 'يوميات',
   pay_rate_kind: 'daily',
   pay_rate: DAILY_RATE,
@@ -202,7 +215,9 @@ const probation = contractRow({
 const third = contractRow({
   id: C_THIRD,
   department_id: 'DP-CEM-LAB',
+  department_name_ar: 'المختبر',
   job_title_id: JT_OPERATOR,
+  job_title_ar: OPERATOR_NAME_AR,
   attendance_type: 'شفتات',
   pay_rate_kind: 'hourly',
   pay_rate: '2.2500',
@@ -397,6 +412,28 @@ const CONTRACTS_PATH = /^\/api\/persons\/[^/]+\/contracts(\?|$)/
 function serveSeededState() {
   serve('GET', CONTRACTS_PATH, { body: listOf([packing, suction]) })
   serve('GET', /^\/api\/reason-codes(\?|$)/, { body: listOf(REASON_CODES) })
+  serve('GET', /^\/api\/sites(\?|$)/, {
+    body: listOf([{ id: CEM, code: 'CEM', name_ar: SITE_NAME_AR }]),
+  })
+  serve('GET', /^\/api\/departments(\?|$)/, {
+    body: listOf([
+      { id: PACKING, site_id: CEM, code: 'PACK', name_ar: PACKING_NAME_AR },
+      { id: SUCTION, site_id: CEM, code: 'SUCTION', name_ar: SUCTION_NAME_AR },
+      { id: 'DP-CEM-LAB', site_id: CEM, code: 'LAB', name_ar: 'المختبر' },
+    ]),
+  })
+  serve('GET', /^\/api\/job-titles(\?|$)/, {
+    body: listOf([
+      { id: JT_LABOURER, code: 'LABOURER', name_ar: LABOURER_NAME_AR },
+      { id: JT_OPERATOR, code: 'OPERATOR', name_ar: OPERATOR_NAME_AR },
+    ]),
+  })
+  serve('GET', /^\/api\/tags(\?|$)/, {
+    body: listOf([{
+      id: 'TAG-OVERTIME', code: 'مؤهل للإضافي', name_ar: 'مؤهل للإضافي', description: null,
+      applies_to: ['contract'], created_at: '2026-01-01T00:00:00.000Z', retired_at: null,
+    }]),
+  })
 }
 
 function mount(search = '') {
@@ -435,22 +472,34 @@ function bodyOf(call: { init: RequestInit } | undefined): Record<string, unknown
   return JSON.parse(String(call?.init.body ?? '{}')) as Record<string, unknown>
 }
 
-/**
- * The table row for a contract, located by the contract id — the thing an accountant
- * points at when he asks which posting a day of work was paid under. A row that is
- * not there throws with the reason rather than returning `undefined` and letting the
- * failure surface four assertions later as "cannot read property of undefined".
- */
+function contractLabel(contract: ApiContractRow): string {
+  return [
+    contract.person_name_ar,
+    contract.job_title_ar,
+    contract.site_name_ar,
+    contract.department_name_ar,
+    fmtDate(contract.effective_from),
+  ].filter(Boolean).join(' · ') || 'عقد عمل'
+}
+
+const CONTRACT_LABELS = new Map(
+  [packing, suction, probation, third, closedDaily, successorDaily].map((contract) => [contract.id, contractLabel(contract)]),
+)
+
+/** The table row is located by its human summary; the opaque id remains a wire/test key. */
 function row(contractId: string): HTMLElement {
+  const label = CONTRACT_LABELS.get(contractId)
+  if (!label) throw new Error(`no human contract label is defined for ${contractId}`)
   const found = screen
     .getAllByRole('row')
-    .find((candidate) => (candidate.textContent ?? '').includes(contractId))
+    .find((candidate) => (candidate.textContent ?? '').includes(label))
   if (!found) {
     throw new Error(
-      `E-3 shows no row for contract ${contractId} — the table is not reading ` +
+      `E-3 shows no row for contract ${label} — the table is not reading ` +
         'GET /api/persons/{id}/contracts',
     )
   }
+  expect(screen.queryByText(contractId)).toBeNull()
   return found
 }
 
@@ -479,7 +528,26 @@ function control(label: string | RegExp): HTMLElement {
 }
 
 function setControl(label: string | RegExp, value: string) {
-  fireEvent.change(control(label), { target: { value } })
+  const field = control(label)
+  if (field.getAttribute('role') === 'combobox') {
+    const labels: Record<string, string> = {
+      [CEM]: SITE_NAME_AR,
+      [PACKING]: PACKING_NAME_AR,
+      [SUCTION]: SUCTION_NAME_AR,
+      'DP-CEM-LAB': 'المختبر',
+      [JT_LABOURER]: LABOURER_NAME_AR,
+      [JT_OPERATOR]: OPERATOR_NAME_AR,
+    }
+    fireEvent.focus(field)
+    fireEvent.click(field)
+    const option = screen.getAllByRole('option').find((candidate) =>
+      (candidate.querySelector('span')?.textContent ?? candidate.textContent ?? '').trim() === labels[value],
+    )
+    if (!option) throw new Error(`E-3 has no SearchSelect option for ${value}`)
+    fireEvent.click(option)
+    return
+  }
+  fireEvent.change(field, { target: { value } })
 }
 
 function clickButton(name: RegExp) {
@@ -512,10 +580,10 @@ function openClose(contractId: string) {
 }
 
 /** Fill the add-contract form with a posting that overlaps زيد's live شهري row. */
-function fillThirdContract({ department }: { department: string }) {
-  setControl(/^الموقع/, CEM)
-  setControl(/القسم/, department)
-  setControl(/المسمى/, JT_OPERATOR)
+async function fillThirdContract({ department }: { department: string }) {
+  await waitFor(() => setControl(/^الموقع/, CEM), { timeout: 1000 })
+  await waitFor(() => setControl(/القسم/, department), { timeout: 1000 })
+  await waitFor(() => setControl(/المسمى/, JT_OPERATOR), { timeout: 1000 })
   setControl(/نوع الدوام/, 'شفتات')
   setControl(/ريت أجر الموظف/, '2.2500')
   setControl(/ريت الفوترة/, '3.1000')
@@ -740,7 +808,7 @@ describe('adding a third contract', () => {
     await seededRows()
 
     openAdd()
-    fillThirdContract({ department: 'DP-CEM-LAB' })
+    await fillThirdContract({ department: 'DP-CEM-LAB' })
     clickButton(/تثبيت/)
 
     const [post] = await waitFor(() => {
@@ -779,7 +847,7 @@ describe('adding a third contract', () => {
     // department, TITLE) — this one is legal, and it is the second clause of gate
     // §3.3. The prototype's own `rangesOverlap()` refuses it on (site, department)
     // alone, in the browser, before anything is asked.
-    fillThirdContract({ department: 'DP-CEM-LAB' })
+    await fillThirdContract({ department: 'DP-CEM-LAB' })
     clickButton(/تثبيت/)
 
     await waitFor(() =>
@@ -801,7 +869,7 @@ describe('adding a third contract', () => {
     openAdd()
     // Same site, same department, same title, overlapping dates — the one shape the
     // exclusion constraint refuses, and gate §3.3's first clause.
-    fillThirdContract({ department: PACKING })
+    await fillThirdContract({ department: PACKING })
     setControl(/المسمى/, JT_LABOURER)
     clickButton(/تثبيت/)
 
@@ -822,7 +890,8 @@ describe('adding a third contract', () => {
     // key columns collided, and «حدث خطأ» throws away the only usable half of the reply.
     expect(screen.getAllByText(SAME_POST_OVERLAP.message_ar).length).toBeGreaterThan(0)
     // «مع أي عقد؟» is the reviewer's next question and `details` carries the answer.
-    expect((document.body.textContent ?? '')).toContain(C_MONTHLY)
+    expect((document.body.textContent ?? '')).toContain(CONTRACT_LABELS.get(C_MONTHLY)!)
+    expect(screen.queryByText(C_MONTHLY)).toBeNull()
 
     // The refusal replaces nothing. Losing the form means retyping seven fields;
     // losing the list means losing the row the new contract collided with.
@@ -846,13 +915,14 @@ describe('adding a third contract', () => {
     await seededRows()
 
     openAdd()
-    fillThirdContract({ department: 'DP-CEM-LAB' })
+    await fillThirdContract({ department: 'DP-CEM-LAB' })
     clickButton(/تثبيت/)
 
     // The server's own sentence, which the client could not have written: it names
     // the OTHER contract and the site, because «مع أي عقد؟» is the question.
     const advisory = await screen.findByText(SAME_SITE_WARNING.message_ar)
-    expect((document.body.textContent ?? '')).toContain(SAME_SITE_WARNING.contract_id)
+    expect((document.body.textContent ?? '')).toContain(CONTRACT_LABELS.get(SAME_SITE_WARNING.contract_id)!)
+    expect(screen.queryByText(SAME_SITE_WARNING.contract_id)).toBeNull()
 
     // Amber (advisory), never red (refusal). The whole difference between the two
     // clauses of gate §3.3 is that this one SAVED, and a save dressed as a failure
@@ -879,7 +949,7 @@ describe('adding a third contract', () => {
     await seededRows()
 
     openAdd()
-    fillThirdContract({ department: 'DP-CEM-LAB' })
+    await fillThirdContract({ department: 'DP-CEM-LAB' })
     clickButton(/تثبيت/)
 
     await waitFor(() => expect(callsTo('POST', CONTRACTS_PATH).length).toBeGreaterThan(0))
@@ -1082,7 +1152,8 @@ describe('amending a rate', () => {
     // and paid at 25; a screen that shows only the successor has answered "what is he
     // on now" in place of "what was he paid for the month in question".
     const text = document.body.textContent ?? ''
-    expect(text, 'the amended-away contract is no longer identified').toContain(C_DAILY)
+    expect(text, 'the amended-away contract is no longer identified').toContain(CONTRACT_LABELS.get(C_DAILY)!)
+    expect(screen.queryByText(C_DAILY)).toBeNull()
     expect(text, 'the amended-away rate has disappeared from the screen').toContain(DAILY_RATE)
 
     // `[from, to)`: the predecessor closes AT 30/04 and the successor opens ON 30/04,

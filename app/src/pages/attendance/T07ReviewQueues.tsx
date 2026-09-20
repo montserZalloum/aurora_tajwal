@@ -255,7 +255,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       { id: item.id, body: { resolution_kind: rk, resolution_ref: ref } },
       {
         onSuccess: () => {
-          notify(`تم حل البند ${item.id}${rk === 'candidate_chosen' ? ' — وفق الاحتساب المختار' : ''}`)
+          notify(`تم حل ${item.subject ?? item.person_name_ar ?? 'البند المحدد'}${rk === 'candidate_chosen' ? ' — وفق الاحتساب المختار' : ''}`)
           setSelectedItemId(null)
           setResolvingWith(null)
         },
@@ -343,7 +343,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   ]
 
   const kindTitle = blocksSelected ? 'يحجب إقفال الشهر — كل الأنواع' : activeKind ? QUEUE_KIND_AR[activeKind] : 'طابور المراجعة'
-  const kindRefId = blocksSelected ? 'A-19' : (activeKind ?? undefined)
+  const kindRefId = blocksSelected ? 'A-19' : undefined
 
   return (
     <Page screen={screen} icon={<ListChecks className="w-4 h-4" />} scroll={false}>
@@ -510,7 +510,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 </Callout>
               ) : detail ? (
                 <>
-                  <Card title={QUEUE_KIND_AR[detail.kind]} icon={<ListChecks className="w-3.5 h-3.5" />} refId={detail.id}>
+                  <Card title={QUEUE_KIND_AR[detail.kind]} icon={<ListChecks className="w-3.5 h-3.5" />} refId={detail.subject ?? detail.person_name_ar ?? undefined}>
                     {/* The SLA line reads the RAIL entry's rule answer for this kind
                         (PD-146 — never a client-side table); no rule → «لا توجد قاعدة». */}
                     {detailRail && detailRail.due_after_hours !== null ? (
@@ -537,8 +537,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         <dl className="mt-1 space-y-1">
                           {Object.entries(detail.evidence).map(([key, value]) => (
                             <div key={key} className="flex items-baseline gap-2 text-[11px]">
-                              <dt className="shrink-0"><Code className="text-[10px] text-slate-400">{key}</Code></dt>
-                              <dd className="text-slate-700 break-all min-w-0">{evidenceText(value)}</dd>
+                              <dt className="shrink-0 text-[9px] text-slate-400">مفتاح تقني: <Code>{key}</Code></dt>
+                              <dd className="text-slate-500 break-all min-w-0">{evidenceText(value)}</dd>
                             </div>
                           ))}
                         </dl>
@@ -645,7 +645,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <Callout tone="red" title="تعذّر تنفيذ الإجراء" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="mt-2">
                         {actionError.messageAr || actionError.messageEn || 'تعذّر الاتصال بالخادم'}
                         {admissibleInError.length > 0 && (
-                          <span className="block mt-1">القرارات المقبولة لهذا النوع: {admissibleInError.map((k) => RESOLUTION_LABEL_AR[k as ResolutionKind] ?? k).join('، ')}</span>
+                          <span className="block mt-1">القرارات المقبولة لهذا النوع: {admissibleInError.map((k) => RESOLUTION_LABEL_AR[k as ResolutionKind] ?? 'قرار غير معروف').join('، ')}</span>
                         )}
                         {actionError.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {actionError.traceId}</span>}
                       </Callout>
@@ -676,7 +676,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Field>
         <Field label="سبب التأجيل" required hint={reasonCodesQuery.isPending ? 'جارٍ تحميل رموز السبب…' : undefined}>
           <Select value={deferReasonEffective} onChange={(e) => setDeferReason(e.target.value)}>
-            {reasonCodes.map((r) => <option key={r.id} value={r.id}>{r.code} — {r.name_ar}</option>)}
+            {reasonCodes.map((r) => <option key={r.id} value={r.id}>{r.name_ar} — {r.code}</option>)}
           </Select>
         </Field>
         <Field label="ملاحظة (اختياري)">

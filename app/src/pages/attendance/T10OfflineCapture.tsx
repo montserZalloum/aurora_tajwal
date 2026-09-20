@@ -87,6 +87,7 @@ type SheetRow = {
   jobNo: string
   jobTitle: string | null
   patternCode: string | null
+  patternName: string | null
   /** What the slice SHOWED for this (contract, date) — or null, which IS an answer (§2.10). */
   suggestedSeconds: SecondsObject | null
   /** The suggestion text AS THE SLICE SENT IT — never recomputed from seconds. */
@@ -182,10 +183,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       out.push({
         contractId: contract.employment_contract_id,
         personId: contract.person_id,
-        name: employee?.name_ar ?? contract.person_id,
+        name: employee?.name_ar ?? 'غير معروف',
         jobNo: employee?.job_no ?? '—',
         jobTitle: employee?.job_title_ar ?? null,
         patternCode: contract.pattern_code,
+        patternName: contract.pattern_name_ar ?? null,
         suggestedSeconds: rosterDay?.suggested_seconds ?? null,
         suggestedHours: rosterDay?.suggested_hours ?? null,
         dayKind: rosterDay?.kind ?? null,
@@ -353,7 +355,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {r.jobTitle ?? '—'} — <Code>{r.jobNo}</Code>
             {/* sync.ts:227-229 — the pattern the suggestion came from, so «why does it say
                 9.5» is answerable with no network. */}
-            {r.patternCode !== null && <> · <Code>{r.patternCode}</Code></>}
+            {r.patternCode !== null && <> · <span className="font-semibold text-slate-700">{r.patternName ?? 'غير معروف'}</span> <Code>{r.patternCode}</Code></>}
           </div>
         </div>
       ),
@@ -453,7 +455,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           {/* The site is SHOWN, not picked — provisioning sets it on T-11. */}
-          <Control label="الموقع"><Code className="text-xs font-bold text-slate-800">{site}</Code></Control>
+          <Control label="موقع هذا الجهاز"><span className="text-xs font-bold text-slate-800">من الشريحة المخزَّنة</span></Control>
           <Control label="اليوم">
             {slice ? (
               <ControlSelect value={sheetDate} onChange={(e) => setPickedDay(e.target.value)}>
@@ -604,7 +606,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <div key={key} className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded px-2.5 py-1.5 text-[11px]">
                   <Badge tone="slate" dot>معلَّق</Badge>
                   <span className="font-bold text-slate-700">
-                    {slice?.contracts.find((c) => c.department_id === command.department_id)?.department_name_ar ?? <Code>{command.department_id}</Code>}
+                    {slice?.contracts.find((c) => c.department_id === command.department_id)?.department_name_ar ?? 'قسم غير معروف'}
                   </span>
                   <span className="num text-slate-500">{fmtDate(command.sheet_date)}</span>
                   <span className="text-slate-400">|</span>
