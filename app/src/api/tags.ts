@@ -1,11 +1,13 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query'
+import type { TagListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { qs, useAmbientClient, type PageParams } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
 
 /**
@@ -59,20 +61,24 @@ export type TagMembershipRow = {
 // ── query keys ────────────────────────────────────────────────────────────
 
 const KEYS = {
-  tags: () => ['tags', 'list'] as const,
-  members: (tagId: string | undefined, asOf: string | undefined) => ['tags', 'members', tagId, asOf] as const,
+  tags: (params?: PageParams) => ['tags', 'list', params ?? {}] as const,
+  members: (tagId: string | undefined, asOf: string | undefined, params: PageParams) =>
+    ['tags', 'members', tagId, asOf, params] as const,
   membersAll: (tagId: string | undefined) => ['tags', 'members', tagId] as const,
 }
 
 // ── reads ─────────────────────────────────────────────────────────────────
 
-export function useTags(): UseQueryResult<ListResponse<TagRow>, ApiError> {
+export function useTags(
+  params: PageParams = { page: 1, limit: 50 },
+): UseQueryResult<ListResponse<TagRow, TagListTotals>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
   return useQuery(
     {
-      queryKey: KEYS.tags(),
-      queryFn: () => api.get<ListResponse<TagRow>>('/tags'),
+      queryKey: KEYS.tags(params),
+      queryFn: () => api.get<ListResponse<TagRow, TagListTotals>>(`/tags${qs({}, params)}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
@@ -86,13 +92,15 @@ export function useTags(): UseQueryResult<ListResponse<TagRow>, ApiError> {
 export function useTagMembers(
   tagId: string | undefined,
   asOf: string | undefined,
+  params: PageParams = { page: 1, limit: 50 },
 ): UseQueryResult<ListResponse<TagMembershipRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
   return useQuery(
     {
-      queryKey: KEYS.members(tagId, asOf),
-      queryFn: () => api.get<ListResponse<TagMembershipRow>>(`/tags/${tagId}/members?as_of=${asOf}`),
+      queryKey: KEYS.members(tagId, asOf, params),
+      queryFn: () => api.get<ListResponse<TagMembershipRow>>(`/tags/${tagId}/members${qs({ as_of: asOf }, params)}`),
       enabled: hasProvider && !!tagId && !!asOf,
+      placeholderData: keepPreviousData,
     },
     client,
   )

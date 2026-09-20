@@ -817,12 +817,14 @@ export function useFlip(id: string | undefined): UseQueryResult<FlipEventRow, Ap
 
 export function useHolidayCalendars(year?: number): UseQueryResult<ListResponse<HolidayCalendarRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ year: year === undefined ? undefined : String(year) })
+  const page = { page: 1, limit: 500 }
+  const query = qs({ year: year === undefined ? undefined : String(year) }, page)
   return useQuery(
     {
-      queryKey: KEYS.holidayCalendars(year),
+      queryKey: [...KEYS.holidayCalendars(year), page],
       queryFn: () => api.get<ListResponse<HolidayCalendarRow>>(`/holiday-calendars${query}`),
       enabled: hasProvider,
+      placeholderData: (previous) => previous,
     },
     client,
   )
@@ -856,17 +858,39 @@ export function useHolidays(
   params?: HolidayListParams,
 ): UseQueryResult<ListResponse<HolidayRow> & { warnings: HolidayRecognitionWarning[] }, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({
-    id: params?.id,
-    year: params?.year === undefined ? undefined : String(params.year),
-    calendar_id: params?.calendarId,
-  })
+  const search = typeof window === 'undefined'
+    ? new URLSearchParams()
+    : new URLSearchParams(window.location.search)
+  const rawPage = search.get('page')
+  const rawLimit = search.get('limit')
+  const page = rawPage && /^\d+$/.test(rawPage) ? Math.max(1, Number(rawPage)) : 1
+  const limit = rawLimit && /^\d+$/.test(rawLimit) ? Math.min(500, Math.max(1, Number(rawLimit))) : 50
+  // A-8's annual calendar is a bounded child projection. The page asks for it with
+  // this sentinel so the main holiday register can stay paged without rendering only
+  // the current page into the year grid; the sentinel is never sent to the API.
+  const boundedCalendar = params?.calendarId === '__calendar_projection__'
+  const archived = search.get('archived')
+  const request = {
+    page: boundedCalendar ? 1 : page,
+    limit: boundedCalendar ? 500 : limit,
+    archived: archived === 'active' || archived === 'archived' || archived === 'all' ? archived : 'active',
+  }
+  const query = qs(
+    {
+      id: boundedCalendar ? undefined : params?.id,
+      year: params?.year === undefined ? undefined : String(params.year),
+      calendar_id: boundedCalendar ? undefined : params?.calendarId,
+      archived: request.archived,
+    },
+    { page: request.page, limit: request.limit },
+  )
   return useQuery(
     {
-      queryKey: KEYS.holidays(params),
+      queryKey: [...KEYS.holidays(params), request],
       queryFn: () =>
         api.get<ListResponse<HolidayRow> & { warnings: HolidayRecognitionWarning[] }>(`/holidays${query}`),
       enabled: hasProvider,
+      placeholderData: (previous) => previous,
     },
     client,
   )

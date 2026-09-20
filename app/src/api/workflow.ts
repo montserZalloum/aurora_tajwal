@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -6,7 +7,6 @@ import {
 } from '@tanstack/react-query'
 import type {
   ApprovalChainWithStations,
-  ApprovalChainsResponse,
   ApprovalStationRow,
   ApprovalStatsResponse,
   ChainsQuery,
@@ -18,7 +18,7 @@ import type {
   UpdateStationInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { qs, useAmbientClient, type ListResponse } from './query-plumbing'
 
 /**
  * P6-T12 — the approval-chain half of the phase-6 workflow surface (spec §5's
@@ -81,6 +81,8 @@ export type {
   UpdateStationInput,
 } from '@tajwal/contracts'
 
+export type ChainsListParams = ChainsQuery & { page?: number; limit?: number }
+
 /** Approval-station kind → Arabic label — A-14/A-19's one shared map (tones and icons
  *  stay page-local). */
 export const STATION_KIND_AR: Record<StationKind, string> = {
@@ -94,8 +96,7 @@ export const STATION_KIND_AR: Record<StationKind, string> = {
 // ── query keys ────────────────────────────────────────────────────────────
 
 const KEYS = {
-  chains: (params: ChainsQuery) =>
-    ['workflow', 'chains', params.scope_kind ?? null, params.scope_ref ?? null] as const,
+  chains: (params: ChainsListParams) => ['workflow', 'chains', params] as const,
   resolve: (query: ResolveChainQuery) =>
     ['workflow', 'chains', 'resolve', query.department_id, query.date] as const,
   stats: (departmentId: string | undefined) => ['workflow', 'stats', departmentId ?? null] as const,
@@ -110,18 +111,24 @@ const KEYS = {
  *  stations already ordered by `sequence` (chain.ts's own doc comment). Both filters
  *  optional; an unfiltered read is admitted. */
 export function useChains(
-  params: ChainsQuery = {},
-): UseQueryResult<ApprovalChainsResponse, ApiError> {
+  params: ChainsListParams = {},
+): UseQueryResult<ListResponse<ApprovalChainWithStations>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  if (params.scope_kind) search.set('scope_kind', params.scope_kind)
-  if (params.scope_ref) search.set('scope_ref', params.scope_ref)
-  const qs = search.toString()
+  const request = {
+    page: params.page ?? 1,
+    limit: params.limit ?? 50,
+    scope_kind: params.scope_kind,
+    scope_ref: params.scope_ref,
+  }
   return useQuery(
     {
-      queryKey: KEYS.chains(params),
-      queryFn: () => api.get<ApprovalChainsResponse>(qs ? `/approval-chains?${qs}` : '/approval-chains'),
+      queryKey: KEYS.chains(request),
+      queryFn: () =>
+        api.get<ListResponse<ApprovalChainWithStations>>(
+          `/approval-chains${qs({ scope_kind: request.scope_kind, scope_ref: request.scope_ref }, request)}`,
+        ),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )

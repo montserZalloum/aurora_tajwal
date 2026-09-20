@@ -3,9 +3,10 @@ import {
   UserCog, Users, ShieldCheck, Eye, Plus, Ban, CheckCircle2, AlertTriangle, Lock, KeyRound, Send,
   RotateCcw,
 } from 'lucide-react'
-import { Page } from '../../ui/Page'
+import { Page, Control } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Badge, RefTag, type Tone } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
@@ -23,6 +24,7 @@ import {
   type InvitationIssued,
 } from '../../api/users'
 import { useAllDepartments, useClients, useSites, useWorkPackages } from '../../api/org'
+import { usePage } from '../../api/query-plumbing'
 import type {
   FieldVisibility, FieldVisibilityRow, RoleRow, UserRow, UserStatus,
 } from '@tajwal/contracts'
@@ -104,17 +106,20 @@ type Tab = 'users' | 'matrix' | 'fields'
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [tab, setTab] = useState<Tab>('users')
   const [today] = useState(() => todayIso())
+  const [query, setQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState<UserStatus | ''>('')
+  const { page, limit, setPage, resetPage } = usePage()
 
-  const usersQuery = useUsers()
-  const rolesQuery = useRoles()
+  const usersQuery = useUsers({ page, limit, q: query.trim() || undefined, status: statusFilter || undefined })
+  const rolesQuery = useRoles({ page: 1, limit: 500 })
 
   // The «نطاق البيانات» column below shows names, not the `scope_ref` ids the API
   // carries (PD-46's `data_scope` row is keyed by id) — same four catalogues
   // `scopeRefOptionsFor` (./A13/grants.ts) resolves the grant editor's picker from.
-  const clientsQuery = useClients()
-  const sitesQuery = useSites()
-  const allDepartmentsQuery = useAllDepartments()
-  const workPackagesQuery = useWorkPackages()
+  const clientsQuery = useClients({ page: 1, limit: 500 })
+  const sitesQuery = useSites({ page: 1, limit: 500 })
+  const allDepartmentsQuery = useAllDepartments({ page: 1, limit: 500 })
+  const workPackagesQuery = useWorkPackages({ page: 1, limit: 500 })
   const clientNameById = useMemo(
     () => new Map((clientsQuery.data?.rows ?? []).map((c) => [c.id, c.name_ar] as const)),
     [clientsQuery.data],
@@ -132,14 +137,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     [workPackagesQuery.data],
   )
   const scopeNames = { clientNameById, siteNameById, departmentNameById, workPackageNameById }
+  const scopeOptionsTruncated = clientsQuery.truncated
+    || sitesQuery.truncated
+    || allDepartmentsQuery.truncated
+    || ((workPackagesQuery.data?.total_row_count ?? 0) > (workPackagesQuery.data?.rows.length ?? 0))
 
-  const users = useMemo(() => {
-    // Presented in account-code order. Phase 0's `GET /users` orders by `created_at DESC`,
-    // which reshuffles the directory every time somebody is invited; an administrator
-    // scanning for a colleague should find the list where he left it.
-    const rows = usersQuery.data?.rows ?? []
-    return [...rows].sort((a, b) => a.login.localeCompare(b.login))
-  }, [usersQuery.data])
+  const users = usersQuery.data?.rows ?? []
   const roles: RoleRow[] = useMemo(() => rolesQuery.data?.rows ?? [], [rolesQuery.data])
   // The grant editor's role picker: the code beside the name (PD-29 — the code is what an
   // audit row names), the English name matched but not shown.
@@ -147,7 +150,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     () => roles.map((r) => ({ value: r.id, label: r.name_ar, hint: `${r.code} · ${r.realm === 'external' ? 'خارجي' : 'داخلي'}`, keywords: r.name_en ?? undefined })),
     [roles],
   )
-  const totalUsers = usersQuery.data?.total_row_count ?? users.length
+  const totalUsers = usersQuery.data?.total_row_count ?? 0
 
   // ── the dated-grant editor (./A13/GrantsEditor.tsx) ───────────────────────
   const [grantsTargetId, setGrantsTargetId] = useState<string | null>(null)
@@ -173,7 +176,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // ── the field-visibility matrix ───────────────────────────────────────────
   const [fieldsRoleId, setFieldsRoleId] = useState('')
   const effectiveFieldsRoleId = fieldsRoleId || roles[0]?.id || ''
-  const fieldVisQuery = useFieldVisibility(effectiveFieldsRoleId || undefined)
+  const fieldVisQuery = useFieldVisibility(effectiveFieldsRoleId || undefined, { page: 1, limit: 500 })
   const serverMatrix: FieldVisibilityRow[] = useMemo(
     () => fieldVisQuery.data?.rows ?? [],
     [fieldVisQuery.data],
@@ -288,9 +291,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     )
   }
 
-  const activeCount = users.filter((u) => u.status === 'active').length
-  const suspendedCount = users.filter((u) => u.status === 'suspended').length
-  const externalCount = users.filter((u) => u.realm === 'external').length
+  const activeCount = usersQuery.data?.totals.active_count ?? 0
+  const suspendedCount = usersQuery.data?.totals.suspended_count ?? 0
+  const externalCount = usersQuery.data?.totals.external_count ?? 0
 
   const userCols: Col<UserRow>[] = [
     {
@@ -432,6 +435,31 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       actions={tab === 'users'
         ? <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openInvite}>دعوة مستخدم</Button>
         : undefined}
+      toolbar={
+        <>
+          <Control label="بحث">
+            <Input
+              value={query}
+              onChange={(e) => { setQuery(e.target.value); resetPage() }}
+              placeholder="اسم المستخدم أو اسم الدخول…"
+              className="w-48"
+            />
+          </Control>
+          <Control label="الحالة">
+            <Select
+              value={statusFilter}
+              onChange={(e) => { setStatusFilter(e.target.value as UserStatus | ''); resetPage() }}
+            >
+              <option value="">الكل</option>
+              {(Object.keys(STATUS_LABEL) as UserStatus[]).map((status) => (
+                <option key={status} value={status}>{STATUS_LABEL[status]}</option>
+              ))}
+            </Select>
+          </Control>
+          <span className="mr-auto" />
+          {usersQuery.isFetching && <span className="text-[10px] text-slate-400">جارٍ التحميل…</span>}
+        </>
+      }
     >
       {usersQuery.isError && (
         <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل دليل المستخدمين">
@@ -477,12 +505,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <KpiCard
           label="حسابات نشطة" value={<Num value={activeCount} kind="int" />}
           icon={<CheckCircle2 className="w-4 h-4" />} tone="emerald"
-          context={<span>من أصل <Num value={users.length} kind="int" /> صفاً معروضاً</span>}
+          context={<span>من أصل <Num value={totalUsers} kind="int" /> حساباً في المجموعة المفلترة</span>}
         />
         <KpiCard
           label="حسابات موقوفة" value={<Num value={suspendedCount} kind="int" />}
           icon={<Ban className="w-4 h-4" />} tone="amber"
-          context={<span>من أصل <Num value={users.length} kind="int" /> صفاً معروضاً</span>}
+          context={<span>من أصل <Num value={totalUsers} kind="int" /> حساباً في المجموعة المفلترة</span>}
         />
         <KpiCard
           label="هويات خارجية (عميل)" value={<Num value={externalCount} kind="int" />}
@@ -501,11 +529,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             title="المستخدمون" icon={<Users className="w-3.5 h-3.5" />} refId="§4.9 · §5.8" bodyClass="p-0"
             /* INV-9: the count the SERVER computed over the whole filtered directory, not
                the number of rows this page happens to be drawing. */
-            footer={<RowCount n={totalUsers} label="حساباً" />}
+            footer={
+              <div className="flex items-center justify-between gap-2">
+                <RowCount n={totalUsers} label="حساباً" />
+                <Pager page={page} limit={limit} totalRowCount={totalUsers} onPage={setPage} />
+              </div>
+            }
           >
             <DataTable
               cols={userCols} rows={users} rowKey={(u) => u.id}
               rowTone={(u) => u.is_self ? 'muted' : u.status === 'deactivated' ? 'muted' : undefined}
+              totals={usersQuery.data?.totals}
+              totalRowCount={usersQuery.data?.total_row_count}
               empty={usersQuery.isPending ? 'جارٍ تحميل الدليل…' : 'لا توجد حسابات'}
             />
           </Card>
@@ -520,10 +555,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Callout>
             <Card
               title="كتالوج الأدوار" icon={<ShieldCheck className="w-3.5 h-3.5" />} refId="§4.9" bodyClass="p-0"
-              footer={<RowCount n={rolesQuery.data?.total_row_count ?? roles.length} label="دوراً" />}
+              footer={<RowCount n={rolesQuery.data?.total_row_count ?? 0} label="دوراً" />}
             >
               <DataTable
                 cols={roleCols} rows={roles} rowKey={(r) => r.id}
+                totals={rolesQuery.data?.totals}
+                totalRowCount={rolesQuery.data?.total_row_count}
                 empty={rolesQuery.isPending ? 'جارٍ تحميل الأدوار…' : 'لا توجد أدوار'}
               />
             </Card>
@@ -544,7 +581,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   {roles.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
                 </Select>
               }
-              footer={<RowCount n={fieldVisQuery.data?.total_row_count ?? serverMatrix.length} label="عموداً حسّاساً" />}
+              footer={<RowCount n={fieldVisQuery.data?.total_row_count ?? 0} label="عموداً حسّاساً" />}
             >
               <DataTable
                 cols={fieldCols} rows={serverMatrix} rowKey={(row) => fieldKey(row)}
@@ -614,7 +651,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         key={grantsTargetId ? `${grantsTargetId}:${grantsOpenCount}` : 'closed'}
         user={grantsTarget}
         roleOptions={roleOptions}
+        roleOptionsTruncated={rolesQuery.truncated}
         scopeNames={scopeNames}
+        scopeOptionsTruncated={scopeOptionsTruncated}
         today={today}
         onClose={() => setGrantsTargetId(null)}
         setRoles={setRoles}

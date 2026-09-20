@@ -6,6 +6,7 @@ import {
 import { Page, Control } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, type Col, RowCount } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -21,6 +22,7 @@ import {
   useTitleRates, useUpdateJobTitle,
 } from '../../api/lookups'
 import type { GradeRow, JobTitleGradeRateRow, JobTitleRow, PayRateKind } from '../../api/lookups'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * A-5 «المسميات الوظيفية والدرجات» — wired to `kernel/lookups` (spec §4's `job-titles`
@@ -82,22 +84,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [rateForm, setRateForm] = useState<RateForm>({
     grade_id: '', default_pay_rate_kind: 'daily', valid_from: '', default_pay_rate: '', default_billing_rate: '',
   })
+  const { page, limit, setPage, resetPage } = usePage()
   const { message: saved, flash } = useFlash()
 
   const search = q.trim()
-  const titlesQuery = useJobTitles(search ? { q: search } : undefined)
+  const titlesQuery = useJobTitles({ page, limit, q: search || undefined })
   const titles = titlesQuery.data?.rows ?? []
   const effectiveId = selectedId ?? titles[0]?.id
   const selected = titles.find((t) => t.id === effectiveId)
 
-  const gradesQuery = useJobTitleGrades(effectiveId)
+  const gradesQuery = useJobTitleGrades(effectiveId, { page: 1, limit: 500 })
   const grades = gradesQuery.data?.rows ?? []
 
   /** The matrix: the rows LIVE on the chosen date, filtered by the server. */
-  const matrixQuery = useTitleRates(asOf ? effectiveId : undefined, asOf)
+  const matrixQuery = useTitleRates(asOf ? effectiveId : undefined, asOf, { page: 1, limit: 500 })
   const matrixRates = matrixQuery.data?.rows ?? []
   /** The history: every dated row for this title, so a change reads as two rows, not one. */
-  const historyQuery = useTitleRates(effectiveId)
+  const historyQuery = useTitleRates(effectiveId, undefined, { page: 1, limit: 500 })
   const history = historyQuery.data?.rows ?? []
 
   const createTitle = useCreateJobTitle()
@@ -342,13 +345,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Field className="w-56">
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2" />
-                  <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بالاسم أو الرمز…" className="pr-7" />
+                  <Input value={q} onChange={(e) => { setQ(e.target.value); resetPage() }} placeholder="بحث بالاسم أو الرمز…" className="pr-7" />
                 </div>
               </Field>
             }
             footer={
               titlesQuery.data
-                ? <RowCount n={titlesQuery.data.total_row_count} label="مسمى وظيفي في الدليل" />
+                ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <RowCount n={titlesQuery.data.total_row_count} label="مسمى وظيفي في الدليل" />
+                    <Pager
+                      page={page}
+                      limit={limit}
+                      totalRowCount={titlesQuery.data.total_row_count}
+                      onPage={setPage}
+                    />
+                  </div>
+                )
                 : <span className="text-slate-400">—</span>
             }
             dense
@@ -360,6 +373,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               selectedKey={effectiveId}
               onRowClick={(r) => setSelectedId(r.id)}
               rowTone={(r) => r.archived_at ? 'muted' : undefined}
+              totals={titlesQuery.data?.totals}
+              totalRowCount={titlesQuery.data?.total_row_count}
               empty={titlesQuery.isPending ? 'جارٍ التحميل…' : listError ? 'تعذّر قراءة الدليل' : 'لا توجد مسميات وظيفية'}
             />
           </Card>

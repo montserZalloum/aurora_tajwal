@@ -210,6 +210,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {' '}— بند لم يُحلّ من هذه الأنواع يمنع إقفال الدورة إلا بتجاوز مسبَّب (§5.6).
       </Callout>
 
+      <Callout className="shrink-0" tone="slate" title="نطاق إعدادات الطوابير">
+        إعدادات مدد الطوابير والمحطات نطاقها محدود ويُعاد كاملاً من الخادم؛ لا توجد صفحات لهذه الجداول.
+      </Callout>
+
       <Card
         title="مدد الطوابير والتصعيد" icon={<Timer className="w-3.5 h-3.5" />} refId="§5.6" bodyClass="p-0" className="min-h-0"
         actions={

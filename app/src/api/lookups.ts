@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -17,6 +18,7 @@ import type {
   GradeRow,
   JobTitleGradeRateRow,
   JobTitleRow,
+  LookupListTotals,
   LookupKind,
   LookupRowMeta,
   NationalityRow,
@@ -27,7 +29,7 @@ import type {
   UpdateJobTitleInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type PageParams } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
 
 /**
@@ -150,8 +152,14 @@ export type DefaultRateSuccession = {
 
 // ── query keys ────────────────────────────────────────────────────────────
 
-export type LookupListParams = { includeArchived?: boolean; q?: string }
-export type JobTitleListParams = { includeArchived?: boolean; billingOnly?: boolean; q?: string }
+export type LookupListParams = { page?: number; limit?: number; includeArchived?: boolean; q?: string }
+export type JobTitleListParams = {
+  page?: number
+  limit?: number
+  includeArchived?: boolean
+  billingOnly?: boolean
+  q?: string
+}
 
 const KEYS = {
   lookup: (kind: LookupKind, params?: LookupListParams) =>
@@ -179,14 +187,24 @@ const KEYS = {
 export function useLookup(
   kind: LookupKind,
   params?: LookupListParams,
-): UseQueryResult<ListResponse<LookupRow>, ApiError> {
+): UseQueryResult<ListResponse<LookupRow, LookupListTotals>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ include_archived: params?.includeArchived, q: params?.q })
+  const request = {
+    page: params?.page ?? 1,
+    limit: params?.limit ?? 50,
+    includeArchived: params?.includeArchived,
+    q: params?.q,
+  }
+  const query = qs(
+    { include_archived: request.includeArchived, q: request.q },
+    request,
+  )
   return useQuery(
     {
-      queryKey: KEYS.lookup(kind, params),
-      queryFn: () => api.get<ListResponse<LookupRow>>(`/lookups/${kind}${query}`),
+      queryKey: KEYS.lookup(kind, request),
+      queryFn: () => api.get<ListResponse<LookupRow, LookupListTotals>>(`/lookups/${kind}${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
@@ -257,21 +275,37 @@ export function useArchiveLookup(
  */
 export function useJobTitles(
   params?: JobTitleListParams,
-): UseQueryResult<ListResponse<JobTitleRow>, ApiError> {
+): UseQueryResult<ListResponse<JobTitleRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({
-    q: params?.q,
-    include_archived: params?.includeArchived,
-    billing_only: params?.billingOnly,
-  })
-  return useQuery(
+  const input: JobTitleListParams = params ?? OPTION_PAGE
+  const request = {
+    page: input.page ?? OPTION_PAGE.page,
+    limit: input.limit ?? OPTION_PAGE.limit,
+    q: input.q,
+    includeArchived: input.includeArchived,
+    billingOnly: input.billingOnly,
+  }
+  const query = qs(
     {
-      queryKey: KEYS.jobTitles(params),
+      q: request.q,
+      include_archived: request.includeArchived,
+      billing_only: request.billingOnly,
+    },
+    request,
+  )
+  const result = useQuery(
+    {
+      queryKey: KEYS.jobTitles(request),
       queryFn: () => api.get<ListResponse<JobTitleRow>>(`/job-titles${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) } as UseQueryResult<
+    ListResponse<JobTitleRow>,
+    ApiError
+  > & { truncated: boolean }
 }
 
 export function useJobTitle(id: string | undefined): UseQueryResult<JobTitleRow, ApiError> {
@@ -296,12 +330,22 @@ export function useJobTitleGrades(
   params?: LookupListParams,
 ): UseQueryResult<ListResponse<GradeRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ include_archived: params?.includeArchived, q: params?.q })
+  const request = {
+    page: params?.page ?? 1,
+    limit: params?.limit ?? 50,
+    includeArchived: params?.includeArchived,
+    q: params?.q,
+  }
+  const query = qs(
+    { include_archived: request.includeArchived, q: request.q },
+    request,
+  )
   return useQuery(
     {
-      queryKey: [...KEYS.grades(jobTitleId), params ?? {}],
+      queryKey: [...KEYS.grades(jobTitleId), request],
       queryFn: () => api.get<ListResponse<GradeRow>>(`/job-titles/${jobTitleId}/grades${query}`),
       enabled: hasProvider && !!jobTitleId,
+      placeholderData: keepPreviousData,
     },
     client,
   )
@@ -320,15 +364,18 @@ export function useJobTitleGrades(
 export function useTitleRates(
   jobTitleId: string | undefined,
   asOf?: string,
+  params?: PageParams,
 ): UseQueryResult<ListResponse<JobTitleGradeRateRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ as_of: asOf })
+  const request = params ?? { page: 1, limit: 50 }
+  const query = qs({ as_of: asOf }, request)
   return useQuery(
     {
-      queryKey: KEYS.rates(jobTitleId, asOf),
+      queryKey: [...KEYS.rates(jobTitleId, asOf), request],
       queryFn: () =>
         api.get<ListResponse<JobTitleGradeRateRow>>(`/job-titles/${jobTitleId}/rates${query}`),
       enabled: hasProvider && !!jobTitleId,
+      placeholderData: keepPreviousData,
     },
     client,
   )

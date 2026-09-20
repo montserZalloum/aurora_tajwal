@@ -476,11 +476,6 @@ const NEW_YEAR = Math.max(...SEEDED_CALENDARS.map((calendar) => calendar.year)) 
 /** The list envelope every list endpoint returns (CONVENTIONS §4, `ListResponse`). */
 const listOf = <T,>(rows: readonly T[]) => ({
   rows,
-  // Neither holiday endpoint is paged (`PgHolidayService` takes the length of what it
-  // selected), so this fixture cannot make `total_row_count` differ from `rows.length`
-  // without inventing an API. What INV-9 still buys on this screen is asserted instead
-  // through the CALENDAR's `holiday_count`, which the server computes over a different set
-  // than the one it hands the browser — see the count case.
   total_row_count: rows.length,
   totals: {},
 })
@@ -532,10 +527,19 @@ function warningsFor(rows: readonly HolidayRow[]): RecognitionWarning[] {
   return warnings
 }
 
-const holidayListOf = (rows: readonly HolidayRow[]) => ({
-  ...listOf(rows),
-  warnings: warningsFor(rows),
-})
+const holidayListOf = (rows: readonly HolidayRow[]) => {
+  const active = rows.filter((row) => row.archived_at === null)
+  return {
+    rows,
+    total_row_count: rows.length,
+    totals: {
+      active_count: active.length,
+      warning_pair_count: warningsFor(rows).length,
+      affected_pattern_count: active.reduce((sum, row) => sum + row.affected_pattern_count, 0),
+    },
+    warnings: warningsFor(rows),
+  }
+}
 
 /** The 404 `notFoundOn404` translates a service's "does not exist" into. */
 const notFound = (entity: string, id: string) => ({
@@ -1114,9 +1118,9 @@ describe('the calendar is a year on the server, not a module-level array', () =>
     // labels are true: seven DAYS across TWO holidays — the six-day block is one holiday,
     // grouped by `block_id`, plus the king's birthday.
     expect(
-      kpiValue(/عدد العطل/),
-      'a six-day block is ONE holiday of six days, not six holidays',
-    ).toBe('2')
+      kpiValue(/أيام العطل الرسمية/),
+      'the active holiday count is not the server total for the set',
+    ).toBe('7')
 
     // The archived row is still listed, and says what it is. INV-10: nothing is deleted,
     // because the fact that somebody once entered this date has to survive the correction.

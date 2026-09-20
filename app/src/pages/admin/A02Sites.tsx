@@ -7,6 +7,7 @@ import { closeDepartmentSchema, createDepartmentSchema, createSiteSchema, update
 import { Page, Control, Timeline, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Badge, StatusDot, type Tone } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
@@ -23,6 +24,7 @@ import {
 } from '../../api/org'
 import type { DepartmentRow, SiteRow } from '../../api/org'
 import { useSiteProfiles } from '../../api/site-profiles'
+import { usePage } from '../../api/query-plumbing'
 import type { ScreenDef } from '../../nav/screens'
 
 /**
@@ -74,31 +76,25 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [selectedSiteId, setSelectedSiteId] = useState<string>()
   const [deptFilter, setDeptFilter] = useState<DeptFilter>('الكل')
   const [drawerDeptId, setDrawerDeptId] = useState<string>()
+  const { page, limit, setPage, resetPage } = usePage()
 
-  const sitesQuery = useSites()
+  const sitesQuery = useSites({ page, limit, q: query })
   const sites = sitesQuery.data?.rows ?? []
-  const filteredSites = sites.filter((site) => {
-    const q = query.trim()
-    if (!q) return true
-    return (
-      site.name_ar.includes(q) ||
-      (site.name_en ?? '').toLowerCase().includes(q.toLowerCase()) ||
-      (site.geo_label ?? '').includes(q) ||
-      site.code.toLowerCase().includes(q.toLowerCase())
-    )
-  })
-  const selectedSite = sites.find((s) => s.id === selectedSiteId) ?? filteredSites[0] ?? sites[0]
+  const selectedSite = sites.find((s) => s.id === selectedSiteId) ?? sites[0]
 
   // «الكل» and «مغلقة» need the closed rows, and the closed rows live on the server's
   // side of the as-of predicate — a page that filters what it already has shows nothing.
   const includeClosed = deptFilter !== 'مفتوحة'
-  const departmentsQuery = useDepartments(selectedSite?.id, { asOf, includeClosed })
-  const allDepartments = departmentsQuery.data?.rows ?? []
-  const departments = deptFilter === 'مغلقة'
-    ? allDepartments.filter((d) => d.closed_on !== null)
-    : allDepartments
+  const departmentsQuery = useDepartments(selectedSite?.id, {
+    page,
+    limit,
+    asOf,
+    includeClosed,
+    status: deptFilter === 'مغلقة' ? 'closed' : deptFilter === 'مفتوحة' ? 'open' : undefined,
+  })
+  const departments = departmentsQuery.data?.rows ?? []
 
-  const drawerDept = allDepartments.find((d) => d.id === drawerDeptId)
+  const drawerDept = departments.find((d) => d.id === drawerDeptId)
 
   const createDepartment = useCreateDepartment()
   const updateDepartment = useUpdateDepartment()
@@ -113,11 +109,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const meQuery = useMe()
   const canCreateSite = meQuery.data?.permissions.includes('org.site.create') ?? false
 
-  const clientsQuery = useClients()
+  const clientsQuery = useClients({ page: 1, limit: 500 })
   const clients = clientsQuery.data?.rows ?? []
   // A role without `rules.site_profile.read` gets a 403 here; the picker just falls
   // back to «بدون بروفايل» rather than blocking the rest of the form (§4 of the brief).
-  const siteProfilesQuery = useSiteProfiles()
+  const siteProfilesQuery = useSiteProfiles({ page: 1, limit: 500 })
   const siteProfiles = siteProfilesQuery.data?.rows ?? []
 
   // ── new site ────────────────────────────────────────────────────────────────
@@ -333,7 +329,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'hc', header: 'القوى العاملة', numeric: true, render: (d) => <Num value={d.headcount} kind="int" /> },
   ]
 
-  const outsideCount = departments.filter((d) => d.outside_base_contract).length
+  const outsideCount = departmentsQuery.data?.totals.outside_base_contract_count ?? 0
 
   return (
     <Page
@@ -364,7 +360,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="بحث">
             <Search className="w-3 h-3 text-slate-400" />
             <input
-              value={query} onChange={(e) => setQuery(e.target.value)}
+              value={query} onChange={(e) => { setQuery(e.target.value); resetPage() }}
               placeholder="اسم الموقع، الموقع الجغرافي…"
               className="text-xs bg-transparent border-0 focus:ring-0 focus:outline-none w-44"
             />
@@ -378,22 +374,34 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Card
           title="المواقع" icon={<MapPinned className="w-3.5 h-3.5" />} refId="§3.2.1"
           className="w-[420px] shrink-0" bodyClass="p-0"
-          footer={<RowCount n={sitesQuery.data?.total_row_count ?? 0} label="موقع" />}
+          footer={
+            <div className="flex items-center justify-between gap-2">
+              <RowCount n={sitesQuery.data?.total_row_count ?? 0} label="موقع" />
+              <Pager
+                page={page}
+                limit={limit}
+                totalRowCount={sitesQuery.data?.total_row_count ?? 0}
+                onPage={setPage}
+              />
+            </div>
+          }
         >
           {sitesQuery.isError ? (
             <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل المواقع" className="m-3">
               {sitesQuery.error.messageAr || sitesQuery.error.messageEn}
             </Callout>
-          ) : filteredSites.length === 0 ? (
+          ) : sites.length === 0 ? (
             <EmptyState
               title="لا توجد مواقع"
               hint={sitesQuery.isPending ? 'جارٍ التحميل…' : 'جرّب تعديل البحث.'}
             />
           ) : (
             <DataTable
-              cols={siteCols} rows={filteredSites} rowKey={(s) => s.id}
-              onRowClick={(s) => { setSelectedSiteId(s.id); setDrawerDeptId(undefined) }}
+              cols={siteCols} rows={sites} rowKey={(s) => s.id}
+              onRowClick={(s) => { setSelectedSiteId(s.id); setDrawerDeptId(undefined); resetPage() }}
               selectedKey={selectedSite?.id}
+              totals={sitesQuery.data?.totals}
+              totalRowCount={sitesQuery.data?.total_row_count}
             />
           )}
         </Card>
@@ -439,7 +447,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             actions={
               <Segmented
                 value={deptFilter}
-                onChange={(value) => { setDeptFilter(value); setDrawerDeptId(undefined) }}
+                onChange={(value) => { setDeptFilter(value); setDrawerDeptId(undefined); resetPage() }}
                 options={[
                   { value: 'الكل' as DeptFilter, label: 'الكل' },
                   { value: 'مفتوحة' as DeptFilter, label: 'مفتوحة' },
@@ -448,7 +456,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               />
             }
             bodyClass="p-0"
-            footer={<RowCount n={departmentsQuery.data?.total_row_count ?? 0} label="قسم" />}
+            footer={
+              <div className="flex items-center justify-between gap-2">
+                <RowCount n={departmentsQuery.data?.total_row_count ?? 0} label="قسم" />
+                <Pager
+                  page={page}
+                  limit={limit}
+                  totalRowCount={departmentsQuery.data?.total_row_count ?? 0}
+                  onPage={setPage}
+                />
+              </div>
+            }
           >
             {departmentsQuery.isError ? (
               <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل أقسام الموقع" className="m-3">
@@ -463,13 +481,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <DataTable
                 cols={deptCols} rows={departments} rowKey={(d) => d.id}
                 onRowClick={(d) => setDrawerDeptId(d.id)} selectedKey={drawerDeptId}
+                totals={departmentsQuery.data?.totals}
+                totalRowCount={departmentsQuery.data?.total_row_count}
               />
             )}
           </Card>
 
           {outsideCount > 0 && (
             <Callout tone="amber" icon={<XCircle className="w-3.5 h-3.5" />} title="أقسام مسعّرة خارج العقد الأساسي" right={<span className="num text-[10px]">FR-BIL-9</span>}>
-              <Num value={outsideCount} kind="int" bold /> من <Num value={departments.length} kind="int" /> قسم في هذا الموقع يُسعّر بقائمة أسعار مستقلة عن قائمة العقد — راجع «قوائم الأسعار» (A-4).
+              <Num value={outsideCount} kind="int" bold /> من <Num value={departmentsQuery.data?.total_row_count ?? 0} kind="int" /> قسم في هذا الموقع يُسعّر بقائمة أسعار مستقلة عن قائمة العقد — راجع «قوائم الأسعار» (A-4).
             </Callout>
           )}
         </div>
@@ -561,6 +581,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <option key={c.id} value={c.id}>{c.name_ar} — {c.code}</option>
               ))}
             </Select>
+            {clientsQuery.truncated && <span className="mt-1 block text-[10px] text-amber-700">القائمة مقتطعة — ضيّق البحث</span>}
           </Field>
           <Field label="رمز الموقع" required error={sFieldErrors['code']} hint="حروف وأرقام لاتينية، نقطة، شرطة أو شرطة سفلية">
             <Input value={sCode} onChange={(e) => setSCode(e.target.value)} />
@@ -587,6 +608,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>
               ))}
             </Select>
+            {siteProfilesQuery.truncated && <span className="mt-1 block text-[10px] text-amber-700">القائمة مقتطعة — ضيّق البحث</span>}
           </Field>
         </div>
         <p className="text-[11px] text-slate-500">

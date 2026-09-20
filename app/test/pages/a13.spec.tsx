@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { FieldVisibility, FieldVisibilityRow, RoleRow, UserRow } from '@tajwal/contracts'
+import type { FieldVisibility, FieldVisibilityRow, RoleRow, UserListTotals, UserRow } from '@tajwal/contracts'
 import A13Users from '../../src/pages/admin/A13Users'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 import { EMPLOYEES } from '@tajwal/seed-data'
@@ -311,16 +311,22 @@ const invitedNewcomer: UserRow = {
 }
 
 /**
- * The list envelope every list endpoint returns (CONVENTIONS §4). `totals` is `{}`
- * here — a directory has nothing to total — and `total_row_count` is a promise about
+ * The list envelope every list endpoint returns (CONVENTIONS §4). The user totals are
+ * over the filtered set, while `total_row_count` is a promise about
  * the WHOLE filtered set, not about the page that came back: `GET /users` is paged
  * (`pageOf()` in phase 0's `UserController`, and `gates/p0/pagination-row-count.spec.ts`
  * exists because of it).
  */
-const usersList = (rows: UserRow[], total = rows.length) => ({
+const userTotals = (rows: UserRow[]): UserListTotals => ({
+  active_count: rows.filter((row) => row.status === 'active').length,
+  suspended_count: rows.filter((row) => row.status === 'suspended').length,
+  external_count: rows.filter((row) => row.realm === 'external').length,
+})
+
+const usersList = (rows: UserRow[], total = rows.length, totals = userTotals(rows)) => ({
   rows,
   total_row_count: total,
-  totals: {},
+  totals,
 })
 
 const listOf = <T,>(rows: T[]) => ({ rows, total_row_count: rows.length, totals: {} })
@@ -709,7 +715,7 @@ function openGrants(name: string) {
 // ── the users tab (spec §5, INV-9) ──────────────────────────────────────────
 
 describe('the users tab reads GET /api/users', () => {
-  it('asks the server, and sends only the two filters that endpoint accepts', async () => {
+  it('asks the server with the filters and shared page parameters it accepts', async () => {
     serveDirectory()
     mount()
 
@@ -720,15 +726,14 @@ describe('the users tab reads GET /api/users', () => {
       ).toBeGreaterThan(0),
     )
 
-    // `usersQuerySchema` is a `z.strictObject({realm, status})`: an extra parameter is
-    // not ignored, it is a 422. A screen that appends `q=` or `page=` to be helpful
-    // gets a validation failure instead of a directory, and the failure names a field
-    // the user never filled in.
+    expect(callsTo('GET', USERS_PATH)[0]?.url).toBe('/api/users?page=1&limit=50')
+    // The server owns both search and pagination. A strict query schema still matters:
+    // every key here is deliberate, rather than an accidental client-side filter.
     for (const request of callsTo('GET', USERS_PATH)) {
       for (const key of Array.from(request.query.keys())) {
         expect(
-          ['realm', 'status'],
-          `GET /api/users was sent «${key}», which usersQuerySchema refuses`,
+          ['realm', 'status', 'q', 'page', 'limit'],
+          `GET /api/users was sent an undeclared key «${key}»`,
         ).toContain(key)
       }
     }
@@ -1294,7 +1299,7 @@ describe('deactivating an account', () => {
     mount()
     await waitFor(() => userRow('سامي العبادي'))
 
-    click(/تعطيل/)
+    fireEvent.click(within(userRow('سامي العبادي')).getByRole('button', { name: /تعطيل/ }))
     typeReason('انتهاء الانتداب إلى موقع سمنترا')
     click(/تأكيد|تعطيل الحساب|حفظ/)
 
@@ -1325,7 +1330,7 @@ describe('deactivating an account', () => {
     mount()
     const row = await waitFor(() => userRow('سامي العبادي'))
 
-    click(/تعطيل/)
+    fireEvent.click(within(userRow('سامي العبادي')).getByRole('button', { name: /تعطيل/ }))
     click(/تأكيد|تعطيل الحساب|حفظ/)
 
     await waitFor(() => expect(callsTo('POST', /\/deactivate$/)).toHaveLength(0))

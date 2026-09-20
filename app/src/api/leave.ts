@@ -104,11 +104,25 @@ const KEYS = {
 /** `GET /leave-types` → `{rows, total_row_count}` (spec §4; A-7). */
 export function useLeaveTypes(): UseQueryResult<LeaveTypesResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
+  const search = typeof window === 'undefined'
+    ? new URLSearchParams()
+    : new URLSearchParams(window.location.search)
+  const rawPage = search.get('page')
+  const rawLimit = search.get('limit')
+  const page = rawPage && /^\d+$/.test(rawPage) ? Math.max(1, Number(rawPage)) : 1
+  const limit = rawLimit && /^\d+$/.test(rawLimit) ? Math.min(500, Math.max(1, Number(rawLimit))) : 50
+  const q = search.get('q')?.trim() || undefined
+  const request = { page, limit, q }
+  const queryParams = new URLSearchParams()
+  if (q) queryParams.set('q', q)
+  queryParams.set('page', String(page))
+  queryParams.set('limit', String(limit))
   return useQuery(
     {
-      queryKey: KEYS.types(),
-      queryFn: () => api.get<LeaveTypesResponse>('/leave-types'),
+      queryKey: [...KEYS.types(), request],
+      queryFn: () => api.get<LeaveTypesResponse>(`/leave-types?${queryParams.toString()}`),
       enabled: hasProvider,
+      placeholderData: (previous) => previous,
     },
     client,
   )

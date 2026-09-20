@@ -4,6 +4,7 @@ import { CalendarDays, AlertTriangle, CalendarRange, Plus, Archive, CalendarPlus
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -24,6 +25,8 @@ import type { BillingTreatment, HolidayRow } from '../../api/rostering'
 import { useClients, useCommercialContractsOfClients } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
 import { shiftBusinessDate } from '../../lib/business-date'
+import { usePage } from '../../api/query-plumbing'
+import { useSearchParams } from 'react-router-dom'
 
 /**
  * A-8 «تقويم العطل الرسمية» — wired to `app/src/api/rostering.ts` (P2-T12; phase-2 spec
@@ -53,6 +56,12 @@ const emptyHolidayForm: NewHolidayForm = { date: '', name: '', days: '1' }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [year, setYear] = useState(2026)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [archiveFilter, setArchiveFilter] = useState<'active' | 'archived' | 'all'>(() => {
+    const value = searchParams.get('archived')
+    return value === 'archived' || value === 'all' ? value : 'active'
+  })
+  const { page, limit, setPage, resetPage } = usePage()
 
   const calendarsQuery = useHolidayCalendars()
   const calendars = calendarsQuery.data?.rows ?? []
@@ -64,15 +73,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const newYear = calendars.length ? Math.max(...calendars.map((c) => c.year)) + 1 : year + 1
 
   const holidaysQuery = useHolidays({ year })
+  const calendarProjectionQuery = useHolidays({ year, calendarId: '__calendar_projection__' })
   const rows = holidaysQuery.data?.rows ?? []
+  const projectionRows = calendarProjectionQuery.data?.rows ?? []
   const warnings = holidaysQuery.data?.warnings ?? []
-  const liveRows = useMemo(() => rows.filter((h) => h.archived_at === null), [rows])
+  const liveRows = useMemo(() => projectionRows.filter((h) => h.archived_at === null), [projectionRows])
+  const holidayTotals = holidaysQuery.data?.totals as {
+    active_count: number
+    warning_pair_count: number
+    affected_pattern_count: number
+  } | undefined
   const warnedPairs = useMemo(
     () => new Set(warnings.map((w) => `${w.holiday_id}|${w.commercial_contract_id}`)),
     [warnings],
   )
 
-  const clientsQuery = useClients()
+  const clientsQuery = useClients({ page: 1, limit: 500 })
   const clients = clientsQuery.data?.rows ?? []
   const clientIds = useMemo(() => clients.map((c) => c.id), [clients])
   const { byId: contractsById } = useCommercialContractsOfClients(clientIds)
@@ -90,23 +106,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return map
   }, [liveRows])
 
-  const holidayGroups = useMemo(() => {
-    const seen = new Set<string>()
-    for (const h of liveRows) seen.add(h.block_id ?? h.id)
-    return seen.size
-  }, [liveRows])
-
   const totalDays = calendar?.holiday_count ?? 0
-  const affectedTotal = liveRows.reduce((s, h) => s + h.affected_pattern_count, 0)
-
-  const contractRates = contracts.map((contract) => {
-    const client = clientOfContract(contract.client_id)
-    const answered = liveRows.filter((h) =>
-      h.recognitions.some((r) => r.commercial_contract_id === contract.id && r.recognised),
-    ).length
-    const pct = liveRows.length ? Math.round((answered / liveRows.length) * 100) : 0
-    return { contract, client, answered, pct }
-  })
+  const activeCount = holidayTotals?.active_count ?? 0
+  const warningPairCount = holidayTotals?.warning_pair_count ?? 0
+  const affectedTotal = holidayTotals?.affected_pattern_count ?? 0
 
   // ── dialogs ──────────────────────────────────────────────────────────────
   const [newCalendarOpen, setNewCalendarOpen] = useState(false)
@@ -302,8 +305,27 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="السنة">
-            <ControlSelect value={year} onChange={(e) => setYear(Number(e.target.value))}>
+            <ControlSelect value={year} onChange={(e) => { setYear(Number(e.target.value)); resetPage() }}>
               {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
+            </ControlSelect>
+          </Control>
+          <Control label="حالة الأرشفة">
+            <ControlSelect
+              value={archiveFilter}
+              onChange={(e) => {
+                const value = e.target.value as 'active' | 'archived' | 'all'
+                setArchiveFilter(value)
+                resetPage()
+                setSearchParams((previous) => {
+                  const next = new URLSearchParams(previous)
+                  next.set('archived', value)
+                  return next
+                })
+              }}
+            >
+              <option value="active">النشطة</option>
+              <option value="archived">المؤرشفة</option>
+              <option value="all">الكل</option>
             </ControlSelect>
           </Control>
           {calendar?.unconfirmed && <Badge tone="amber" dot>تقويم غير مؤكد</Badge>}
@@ -326,9 +348,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       ) : (
         <>
           <div className="grid grid-cols-4 gap-3 shrink-0">
-            <KpiCard label="عدد العطل الرسمية" value={<Num value={holidayGroups} kind="int" />} icon={<CalendarDays className="w-4 h-4" />} tone="blue" context={<span>سنة <Num value={year} kind="int" /></span>} />
+            <KpiCard label="أيام العطل الرسمية" value={<Num value={activeCount} kind="int" />} icon={<CalendarDays className="w-4 h-4" />} tone="blue" context={<span>سنة <Num value={year} kind="int" /></span>} />
             <KpiCard label="إجمالي أيام العطل" value={<Num value={totalDays} kind="int" />} icon={<CalendarRange className="w-4 h-4" />} tone="amber" context="محسوبة من الخادم، تستثني المؤرشف" />
-            <KpiCard label="فجوات اعتراف غير محسومة" value={<Num value={warnings.length} kind="int" tone={warnings.length ? 'bad' : 'good'} />} icon={<AlertTriangle className="w-4 h-4" />} tone={warnings.length ? 'amber' : 'slate'} context={<span>تُحسم افتراضياً حسب <RefTag>DD-8</RefTag></span>} />
+            <KpiCard label="فجوات اعتراف غير محسومة" value={<Num value={warningPairCount} kind="int" tone={warningPairCount ? 'bad' : 'good'} />} icon={<AlertTriangle className="w-4 h-4" />} tone={warningPairCount ? 'amber' : 'slate'} context={<span>تُحسم افتراضياً حسب <RefTag>DD-8</RefTag></span>} />
             <KpiCard label="إجمالي الأنماط المتأثرة" value={<Num value={affectedTotal} kind="int" />} icon={<Layers className="w-4 h-4" />} tone="purple" context="عبر أيام العطل الحيّة" />
           </div>
 
@@ -364,8 +386,31 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
           </Card>
 
-          <Card title="قائمة العطل الرسمية" refId="FR-FRI-11" dense footer={<RowCount n={rows.length} label="عطلة" />}>
-            <DataTable cols={listCols} rows={rows} rowKey={(h) => h.id} footer countLabel="عطلة" />
+          <Card
+            title="قائمة العطل الرسمية"
+            refId="FR-FRI-11"
+            dense
+            footer={
+              <div className="flex items-center justify-between gap-2">
+                <RowCount n={holidaysQuery.data?.total_row_count ?? 0} label="عطلة" />
+                <Pager
+                  page={page}
+                  limit={limit}
+                  totalRowCount={holidaysQuery.data?.total_row_count ?? 0}
+                  onPage={setPage}
+                />
+              </div>
+            }
+          >
+            <DataTable
+              cols={listCols}
+              rows={rows}
+              rowKey={(h) => h.id}
+              totals={holidaysQuery.data?.totals}
+              totalRowCount={holidaysQuery.data?.total_row_count}
+              footer
+              countLabel="عطلة"
+            />
           </Card>
 
           {archiveHoliday.isError && (
@@ -382,7 +427,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="space-y-1 text-[11px] text-slate-500">
                 <div>الأثر الداخلي في الرواتب <b>ملزم</b> لكل عميل بغض النظر عن هذا الجدول؛ هذا العمود هو <b>الفوترة</b> فقط.</div>
                 <div>الخلية «غير محدد» تعني عدم وجود إجابة من العميل — تُحسم افتراضياً حسب <RefTag>DD-8</RefTag> بأن العطلة <b>معترف</b> بها حتى يُقرَّر غير ذلك تجارياً.</div>
-                <RowCount n={liveRows.length} label="عطلة" />
+                <RowCount n={activeCount} label="عطلة" />
               </div>
             }
           >
@@ -394,19 +439,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {setRecognition.error.messageAr || setRecognition.error.messageEn}
             </Callout>
           )}
-
-          <Card title="نسبة الاعتراف الفعلية حسب العقد" refId="BR-22" dense bodyClass="p-3">
-            <div className="grid grid-cols-3 md:grid-cols-7 gap-2">
-              {contractRates.map(({ contract, client, answered, pct }) => (
-                <div key={contract.id} className="border border-slate-200 rounded p-2 text-center bg-white">
-                  <div className="text-[10px] font-bold text-slate-700 truncate"><Code>{contract.code}</Code></div>
-                  <div className="text-[9px] text-slate-400 truncate mb-1">{client?.name_ar ?? '—'}</div>
-                  <Num value={pct} kind="int" suffix="%" bold className={cn('text-sm', pct === 100 ? 'text-emerald-600' : pct === 0 ? 'text-red-500' : 'text-slate-700')} />
-                  <div className="text-[9px] text-slate-400 mt-0.5"><Num value={answered} kind="int" />/<Num value={liveRows.length} kind="int" tone="muted" /> عطلة</div>
-                </div>
-              ))}
-            </div>
-          </Card>
 
           <Callout
             tone="amber"

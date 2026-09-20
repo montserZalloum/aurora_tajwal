@@ -12,6 +12,7 @@ import { Modal } from '../../ui/Modal'
 import { InvitationLinkModal } from '../../ui/InvitationLinkModal'
 import { Tabs } from '../../ui/Tabs'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { fmtDate } from '../../lib/format'
 import { reasonGiven } from '../../lib/reason-text'
@@ -24,6 +25,7 @@ import type { ExternalRepRow, UserStatus } from '@tajwal/contracts'
 import type { ScreenDef } from '../../nav/screens'
 import { A18Delegations } from './A18/Delegations'
 import { reverifyState } from './A18/reverify-state'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * A-18 «المستخدمون الخارجيون والتفويضات», wired to `kernel/iam`'s external-user
@@ -77,6 +79,13 @@ const REP_STATUS_TONE: Record<UserStatus, Tone> = {
 
 const REP_FILTERS = ['الكل', 'مدعو', 'نشط', 'موقوف', 'أُنهي'] as const
 type RepFilter = (typeof REP_FILTERS)[number]
+const REP_STATUS_VALUE: Record<RepFilter, UserStatus | undefined> = {
+  الكل: undefined,
+  مدعو: 'invited',
+  نشط: 'active',
+  موقوف: 'suspended',
+  أُنهي: 'deactivated',
+}
 
 /**
  * The role every client representative is invited with.
@@ -97,18 +106,24 @@ type Tab = 'reps' | 'delegations'
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [tab, setTab] = useState<Tab>('reps')
+  const [query, setQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState<RepFilter>('الكل')
+  const [clientFilter, setClientFilter] = useState('')
+  const { page, limit, setPage, resetPage } = usePage()
 
-  const repsQuery = useExternalUsers()
+  const repsQuery = useExternalUsers({
+    page,
+    limit,
+    q: query.trim() || undefined,
+    status: REP_STATUS_VALUE[statusFilter],
+    client: clientFilter || undefined,
+  })
   const clientsQuery = useClientCatalogue()
   const rolesQuery = useRoles()
 
   const reps: ExternalRepRow[] = useMemo(() => repsQuery.data?.rows ?? [], [repsQuery.data])
-  const totalReps = repsQuery.data?.total_row_count ?? reps.length
-
-  const [statusFilter, setStatusFilter] = useState<RepFilter>('الكل')
-  const filteredReps = reps.filter(
-    (rep) => statusFilter === 'الكل' || REP_STATUS_LABEL[rep.status] === statusFilter,
-  )
+  const totalReps = repsQuery.data?.total_row_count ?? 0
+  const totals = repsQuery.data?.totals
 
   const [inviteOpen, setInviteOpen] = useState(false)
   const [inviteName, setInviteName] = useState('')
@@ -188,12 +203,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     )
   }
 
-  const activeCount = reps.filter((rep) => rep.status === 'active').length
-  const suspendedCount = reps.filter((rep) => rep.status === 'suspended').length
-  const invitedCount = reps.filter((rep) => rep.status === 'invited').length
-  const dueSoonCount = reps.filter(
-    (rep) => rep.status === 'active' && reverifyState(rep) === 'soon',
-  ).length
+  const activeCount = totals?.active_count ?? 0
+  const suspendedCount = totals?.suspended_count ?? 0
+  const invitedCount = totals?.invited_count ?? 0
+  const dueSoonCount = totals?.due_soon_count ?? 0
 
   const repCols: Col<ExternalRepRow>[] = [
     {
@@ -386,8 +399,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             bodyClass="p-0" className="min-h-0 flex-1"
             actions={
               <>
+                <Control label="بحث">
+                  <input
+                    value={query}
+                    onChange={(e) => { setQuery(e.target.value); resetPage() }}
+                    placeholder="الاسم، الدخول، البريد…"
+                    className="text-xs bg-transparent border-0 focus:ring-0 focus:outline-none w-40"
+                  />
+                </Control>
+                <Control label="العميل">
+                  <ControlSelect value={clientFilter} onChange={(e) => { setClientFilter(e.target.value); resetPage() }}>
+                    <option value="">كل العملاء</option>
+                    {clientOptions.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
+                  </ControlSelect>
+                </Control>
                 <Control label="الحالة">
-                  <ControlSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as RepFilter)}>
+                  <ControlSelect value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as RepFilter); resetPage() }}>
                     {REP_FILTERS.map((option) => <option key={option} value={option}>{option}</option>)}
                   </ControlSelect>
                 </Control>
@@ -396,27 +423,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 </Button>
               </>
             }
-            /* INV-9. The endpoint takes `?client=` and no status, so the filter above is
-               the reader's own and the rows in front of him are a SUBTOTAL over a filtered
-               range. The server's count of the whole population stays on screen beside it. */
             footer={
-              <span className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center justify-between gap-2">
                 <RowCount n={totalReps} label="ممثلاً" />
-                {filteredReps.length !== reps.length && (
-                  <span className="text-[10px] text-slate-500">
-                    المعروض بعد التصفية <Num value={filteredReps.length} kind="int" bold /> صفاً
-                  </span>
-                )}
-              </span>
+                <Pager page={page} limit={limit} totalRowCount={totalReps} onPage={setPage} />
+              </div>
             }
           >
             <DataTable
-              cols={repCols} rows={filteredReps} rowKey={(rep) => rep.user_account_id}
+              cols={repCols} rows={reps} rowKey={(rep) => rep.user_account_id}
               rowTone={(rep) =>
                 rep.status === 'deactivated' ? 'muted'
                 : rep.status === 'suspended' ? 'danger'
                 : reverifyState(rep) === 'soon' ? 'warn'
                 : undefined}
+              totals={repsQuery.data?.totals}
+              totalRowCount={repsQuery.data?.total_row_count}
               empty={repsQuery.isPending ? 'جارٍ تحميل الممثلين…' : 'لا يوجد ممثلون'}
             />
           </Card>
@@ -449,6 +471,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <option value="">— اختر العميل —</option>
             {clientOptions.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
           </Select>
+          {clientsQuery.truncated && <span className="mt-1 block text-[10px] text-amber-700">القائمة مقتطعة — ضيّق البحث</span>}
         </Field>
         <Field label="البريد الإلكتروني" required hint="إليه يُرسَل رابط الدعوة لمرة واحدة، ويعيش 72 ساعة">
           <Input aria-label="البريد الإلكتروني" type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="name@client.example" />
