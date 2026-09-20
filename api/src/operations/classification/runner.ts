@@ -218,6 +218,7 @@ type AttendanceRow = {
   person_name_ar: string
   department_name_ar: string | null
   entry_date: string
+  entry_date_label: string
   payable_seconds: number
   source_flag: string
   status: string
@@ -1597,7 +1598,7 @@ function lockedCounters(): RunCounters {
 class LockedPeriodError extends DomainError {}
 
 function lockedPeriodError(record: AttendanceRow): LockedPeriodError {
-  const subject = [record.person_name_ar, record.entry_date, record.department_name_ar]
+  const subject = [record.person_name_ar, record.entry_date_label, record.department_name_ar]
     .filter((part): part is string => Boolean(part))
     .join(' · ') || 'سجل الحضور'
   return new LockedPeriodError({
@@ -1666,6 +1667,7 @@ async function resolveCallerLegalEntity(
 const RECORD_COLUMNS = `
   ar.id, ar.person_id, ar.employment_contract_id, ar.site_id, ar.department_id,
   to_char(ar.entry_date, 'YYYY-MM-DD') AS entry_date, ar.payable_seconds, ar.source_flag,
+  to_char(ar.entry_date, 'DD/MM/YYYY') AS entry_date_label,
   ar.status, ar.out_of_roster, ar.times_unknown, ar.manual_in_at, ar.manual_out_at,
   ec.legal_entity_id, ec.attendance_type, ec.job_title_id, ec.grade_id, ec.contract_type_id,
   ec.work_package_id, ec.overtime_eligible, s.client_id,

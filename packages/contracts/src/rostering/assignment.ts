@@ -100,6 +100,7 @@ export type AssignmentOverlapDetails = {
     person_name_ar?: string | null
     department_name_ar?: string | null
     valid_from: string
+    valid_from_label?: string | null
     valid_to: string | null
   }
 }

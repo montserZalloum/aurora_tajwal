@@ -9,7 +9,11 @@ import {
 } from '@tajwal/contracts'
 import { commercialOwnersOf } from '../../kernel/iam/index.js'
 import { collectBlockers, QueueSlaResolver, type PeriodRow } from '../../money/payroll/index.js'
-import { escalateOverdueQueueItemsReturning, resolveQueueSlaForEntity } from '../../operations/attendance/index.js'
+import {
+  escalateOverdueQueueItemsReturning,
+  queueItemSubject,
+  resolveQueueSlaForEntity,
+} from '../../operations/attendance/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import { withTransaction, type Tx } from '../../platform/db/tx.js'
 import { toBusinessDate } from '../../platform/time.js'
@@ -55,22 +59,15 @@ type StationEscalationRow = {
 type RecordSubjectRow = {
   id: string
   person_name_ar: string
-  entry_date: string
+  entry_date_label: string
   department_name_ar: string | null
-}
-
-function recordSubject(row: Pick<RecordSubjectRow, 'person_name_ar' | 'entry_date' | 'department_name_ar'> | undefined): string {
-  return row
-    ? [row.person_name_ar, row.entry_date, row.department_name_ar]
-        .filter((part): part is string => Boolean(part))
-        .join(' · ') || 'سجل الحضور'
-    : 'سجل الحضور'
 }
 
 async function loadRecordSubjects(tx: Tx, recordIds: readonly string[]): Promise<Map<string, RecordSubjectRow>> {
   if (recordIds.length === 0) return new Map()
   const { rows } = await tx.query<RecordSubjectRow>(
-    `SELECT ar.id, person.name_ar AS person_name_ar, ar.entry_date::text AS entry_date,
+    `SELECT ar.id, person.name_ar AS person_name_ar,
+            to_char(ar.entry_date, 'DD/MM/YYYY') AS entry_date_label,
             department.name_ar AS department_name_ar
        FROM attendance_record ar
        JOIN person ON person.id = ar.person_id
@@ -161,7 +158,7 @@ async function sweepStationBreaches(tx: Tx, asOf: string, day: string): Promise<
           entity: { type: 'attendance_record', id: recordId },
           recipients: { userIds: recipients },
           titleAr: 'تجاوز مهلة المحطة',
-          bodyAr: `تجاوز السجل ${recordSubject(subjects.get(recordId))} المهلة الزمنية المحددة لهذه المحطة`,
+          bodyAr: `تجاوز السجل ${queueItemSubject(subjects.get(recordId))} المهلة الزمنية المحددة لهذه المحطة`,
           dedupeKey: `sla_breach:${recordId}:${day}`,
         },
         tx,
@@ -190,14 +187,21 @@ async function sweepQueueKindBreaches(tx: Tx, asOf: string, day: string): Promis
 
   const { rows: queueSubjectRows } = await tx.query<{
     id: string
+    subject_ref: Record<string, unknown>
     person_name_ar: string | null
     job_no: string | null
-    entry_date: string | null
+    entry_date_label: string | null
     period: string | null
     department_name_ar: string | null
   }>(
     `SELECT q.id, person.name_ar AS person_name_ar, person.master_job_number AS job_no,
-            q.subject_ref->>'entry_date' AS entry_date, q.subject_ref->>'period' AS period,
+            q.subject_ref,
+            CASE
+              WHEN COALESCE(q.subject_ref->>'entry_date', q.subject_ref->>'date') ~ '^\\d{4}-\\d{2}-\\d{2}$'
+              THEN to_char(COALESCE(q.subject_ref->>'entry_date', q.subject_ref->>'date')::date, 'DD/MM/YYYY')
+              ELSE NULL
+            END AS entry_date_label,
+            q.subject_ref->>'period' AS period,
             department.name_ar AS department_name_ar
        FROM review_queue_item q
        LEFT JOIN person ON person.id = COALESCE(q.person_id, q.subject_ref->>'person_id')
@@ -205,12 +209,7 @@ async function sweepQueueKindBreaches(tx: Tx, asOf: string, day: string): Promis
       WHERE q.id = ANY($1::text[])`,
     [items.map((item) => item.id)],
   )
-  const queueSubjects = new Map(queueSubjectRows.map((row) => [row.id, [
-    row.person_name_ar,
-    row.job_no,
-    row.entry_date ?? row.period,
-    row.department_name_ar,
-  ].filter((part): part is string => Boolean(part)).join(' · ') || 'عنصر المراجعة']))
+  const queueSubjects = new Map(queueSubjectRows.map((row) => [row.id, queueItemSubject(row)]))
 
   const byEntity = new Map<string, typeof items>()
   for (const item of items) {
@@ -314,10 +313,11 @@ async function sweepClientAging(tx: Tx, asOf: string, day: string): Promise<numb
   const { rows: subjectRows } = await tx.query<{
     id: string
     person_name_ar: string
-    entry_date: string
+    entry_date_label: string
     department_name_ar: string | null
   }>(
-    `SELECT ca.id, person.name_ar AS person_name_ar, ar.entry_date::text AS entry_date,
+    `SELECT ca.id, person.name_ar AS person_name_ar,
+            to_char(ar.entry_date, 'DD/MM/YYYY') AS entry_date_label,
             department.name_ar AS department_name_ar
        FROM client_approval ca
        JOIN attendance_record ar ON ar.id = ca.attendance_record_id
@@ -326,7 +326,7 @@ async function sweepClientAging(tx: Tx, asOf: string, day: string): Promise<numb
       WHERE ca.id = ANY($1::text[])`,
     [rows.map((row) => row.item_id)],
   )
-  const clientApprovalSubjects = new Map(subjectRows.map((row) => [row.id, recordSubject(row)]))
+  const clientApprovalSubjects = new Map(subjectRows.map((row) => [row.id, queueItemSubject(row)]))
 
   const byClient = new Map<string, string[]>()
   for (const row of rows) {

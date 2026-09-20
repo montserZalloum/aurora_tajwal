@@ -9,6 +9,20 @@ import {
   leaveTypeRowSchema,
 } from './rows.js'
 
+/** Conditions that can select a leave-tier ladder; the set is closed by the payroll rules. */
+export const LEAVE_CONDITION_KINDS = ['none', 'hospitalised', 'medical_committee'] as const
+export type LeaveConditionKind = (typeof LEAVE_CONDITION_KINDS)[number]
+export const LEAVE_CONDITION_KIND_LABEL_AR = {
+  none: 'بدون شرط',
+  hospitalised: 'دخول المستشفى',
+  medical_committee: 'اللجنة الطبية',
+} as const satisfies Record<LeaveConditionKind, string>
+
+/** Extensible condition values still receive a human-safe generic label. */
+export function leaveConditionLabelAr(condition: string): string {
+  return LEAVE_CONDITION_KIND_LABEL_AR[condition as LeaveConditionKind] ?? 'شرط إضافي'
+}
+
 /**
  * `/leave-types`, `/leave-balances` and `/leave-requests` (spec §4, §2.7, A-7).
  *

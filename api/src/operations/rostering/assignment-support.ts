@@ -82,7 +82,9 @@ async function findConflictingSegment(range: ConflictRange): Promise<Conflicting
   const { rows } = await appPool().query<ConflictingSegment>(
     `SELECT a.id, a.roster_pattern_id, p.code AS pattern_code, p.name_ar AS pattern_name_ar,
             per.name_ar AS person_name_ar, d.name_ar AS department_name_ar,
-            a.valid_from::text AS valid_from, a.valid_to::text AS valid_to
+            a.valid_from::text AS valid_from,
+            to_char(a.valid_from, 'DD/MM/YYYY') AS valid_from_label,
+            a.valid_to::text AS valid_to
        FROM pattern_assignment a
        JOIN roster_pattern p ON p.id = a.roster_pattern_id
        JOIN employment_contract ec ON ec.id = a.employment_contract_id
@@ -123,13 +125,14 @@ export function assignmentOverlapError(
       person_name_ar: null,
       department_name_ar: null,
       valid_from: range.from,
+      valid_from_label: null,
       valid_to: range.to,
     },
   }
   const who = conflicting
     ? [
         conflicting.person_name_ar,
-        conflicting.valid_from,
+        conflicting.valid_from_label ?? conflicting.valid_from,
         conflicting.department_name_ar,
         conflicting.pattern_name_ar,
       ]

@@ -3,7 +3,9 @@ import {
   DOMAIN_ERROR_CODES,
   DomainError,
   PHASE_3_QUEUE_KINDS,
+  QUEUE_KIND_LABEL_AR,
   QUEUE_KINDS,
+  RESOLUTION_KIND_LABEL_AR,
   RESOLUTION_REF_FIELD,
   admissibleResolutionKinds,
   queueSlaParameters,
@@ -289,7 +291,9 @@ export class PgQueueService implements QueueService {
         throw new DomainError({
           code: DOMAIN_ERROR_CODES.ValidationFailed,
           status: 422,
-          messageAr: `نوع الحل "${input.resolution_kind}" غير مقبول لعنصر من نوع "${before.kind}"`,
+          messageAr:
+            `نوع الحل «${RESOLUTION_KIND_LABEL_AR[input.resolution_kind]}» غير مقبول ` +
+            `لعنصر من نوع «${QUEUE_KIND_LABEL_AR[before.kind]}»`,
           messageEn:
             `resolution_kind '${input.resolution_kind}' is not admissible for queue kind ` +
             `'${before.kind}' — admissible: ${admissible.join(', ')}`,

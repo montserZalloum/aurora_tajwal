@@ -1,4 +1,28 @@
-import { DOMAIN_ERROR_CODES, DomainError, reasonText } from '@tajwal/contracts'
+import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  ONBOARDING_ACTION_LABEL_AR,
+  ONBOARDING_ENTITY_LABEL_AR,
+  ONBOARDING_STATUS_LABEL_AR,
+  reasonText,
+  SIGHTING_STATUS_LABEL_AR,
+} from '@tajwal/contracts'
+
+function actionLabelAr(action: string): string {
+  return ONBOARDING_ACTION_LABEL_AR[action as keyof typeof ONBOARDING_ACTION_LABEL_AR] ?? 'هذا الإجراء'
+}
+
+function entityLabelAr(entity: string): string {
+  return ONBOARDING_ENTITY_LABEL_AR[entity as keyof typeof ONBOARDING_ENTITY_LABEL_AR] ?? 'العنصر'
+}
+
+function statusLabelAr(status: string): string {
+  return (
+    ONBOARDING_STATUS_LABEL_AR[status as keyof typeof ONBOARDING_STATUS_LABEL_AR] ??
+    SIGHTING_STATUS_LABEL_AR[status as keyof typeof SIGHTING_STATUS_LABEL_AR] ??
+    'الحالة الحالية'
+  )
+}
 
 /**
  * The two refusals this directory raises more than once, spelled once (PD-40).
@@ -31,7 +55,7 @@ export function requireReason(
   throw new DomainError({
     code: DOMAIN_ERROR_CODES.ReasonRequired,
     status: 422,
-    messageAr: `السبب مطلوب لهذا الإجراء: ${action}`,
+    messageAr: `السبب مطلوب لهذا الإجراء: ${actionLabelAr(action)}`,
     messageEn: `${action} requires a reason of at least ${REASON_MIN_LENGTH} characters`,
     details: { ...details, action },
   })
@@ -58,7 +82,9 @@ export function wrongState(args: {
   return new DomainError({
     code: DOMAIN_ERROR_CODES.ValidationFailed,
     status: 422,
-    messageAr: `لا يمكن تنفيذ ${args.action} على ${args.entity} في الحالة ${args.status}`,
+    messageAr:
+      `لا يمكن تنفيذ ${actionLabelAr(args.action)} على ${entityLabelAr(args.entity)} ` +
+      `في الحالة ${statusLabelAr(args.status)}`,
     messageEn:
       `${args.entity} ${args.id} is ${args.status}; ${args.action} requires ` +
       `one of: ${args.expected.join(', ')}`,

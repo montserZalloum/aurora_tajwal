@@ -15,6 +15,8 @@ import type { WriteContext } from '../../../platform/db/repository.js'
 import type { HttpRequest } from '../../../platform/http/http-request.js'
 import { requestScope } from '../../../platform/http/session.guard.js'
 import type { Tx } from '../../../platform/db/tx.js'
+import { queueItemSubject } from './subject-label.js'
+export { queueItemSubject } from './subject-label.js'
 
 /**
  * The handful of things `queue.service.ts` and `queue.controller.ts` share, copied rather
@@ -110,6 +112,7 @@ export type QueueItemDbRow = {
   person_id: string | null
   person_name_ar: string | null
   job_no: string | null
+  entry_date_label: string | null
   import_batch_id: string | null
   period: string | null
   detected_at: Date
@@ -135,26 +138,6 @@ export type QueueItemDbRow = {
   updated_at: Date
 }
 
-type QueueSubjectFields = Pick<
-  QueueItemDbRow,
-  'subject_ref' | 'period' | 'person_name_ar' | 'job_no' | 'department_name_ar'
->
-
-/** The queue card's stable human summary; identifiers remain in `subject_ref` and details. */
-export function queueItemSubject(row: QueueSubjectFields): string {
-  const date =
-    typeof row.subject_ref['entry_date'] === 'string'
-      ? row.subject_ref['entry_date']
-      : typeof row.subject_ref['date'] === 'string'
-        ? row.subject_ref['date']
-        : typeof row.subject_ref['period'] === 'string'
-          ? row.subject_ref['period']
-          : row.period
-  return [row.person_name_ar, row.job_no, date, row.department_name_ar]
-    .filter((part): part is string => Boolean(part))
-    .join(' · ') || 'عنصر المراجعة'
-}
-
 /** One `SELECT`, reused by every read: the row plus the joins its `*_name_ar` fields need.
  *  `person.master_job_number` is `ReviewQueueItemRow.job_no` (0103): the schema's own name
  *  for the column, restated in the API as T-7's own name for it (queue.ts:303). */
@@ -165,6 +148,11 @@ export const QUEUE_ITEM_DETAIL_SELECT = `
     q.site_id, site.name_ar AS site_name_ar,
     q.department_id, department.name_ar AS department_name_ar,
     q.person_id, person.name_ar AS person_name_ar, person.master_job_number AS job_no,
+    CASE
+      WHEN COALESCE(q.subject_ref->>'entry_date', q.subject_ref->>'date') ~ '^\\d{4}-\\d{2}-\\d{2}$'
+      THEN to_char(COALESCE(q.subject_ref->>'entry_date', q.subject_ref->>'date')::date, 'DD/MM/YYYY')
+      ELSE NULL
+    END AS entry_date_label,
     q.import_batch_id,
     q.period,
     q.detected_at, q.aged_since, q.due_at,

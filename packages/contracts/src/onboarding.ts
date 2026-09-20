@@ -250,6 +250,45 @@ export const ONBOARDING_STATUS_LABEL_AR = {
   rejected: 'مرفوض',
 } as const satisfies Record<OnboardingStatus, string>
 
+/** Actions and entities named by onboarding's state and reason errors. */
+export const ONBOARDING_ACTIONS = [
+  'onboarding.reject',
+  'document.archive',
+  'unresolved_badge.dismiss',
+  'update',
+  'submit',
+  'approve',
+  'reject',
+  'dismiss',
+] as const
+export type OnboardingAction = (typeof ONBOARDING_ACTIONS)[number]
+export const ONBOARDING_ACTION_LABEL_AR = {
+  'onboarding.reject': 'رفض المسودة',
+  'document.archive': 'أرشفة المستند',
+  'unresolved_badge.dismiss': 'إغلاق البلاغ',
+  update: 'تعديل',
+  submit: 'إرسال',
+  approve: 'اعتماد',
+  reject: 'رفض',
+  dismiss: 'إغلاق',
+} as const satisfies Record<OnboardingAction, string>
+
+export const ONBOARDING_ENTITY_TYPES = [
+  'onboarding_draft',
+  'onboarding draft',
+  'person_document',
+  'unresolved_badge_sighting',
+  'badge sighting',
+] as const
+export type OnboardingEntityType = (typeof ONBOARDING_ENTITY_TYPES)[number]
+export const ONBOARDING_ENTITY_LABEL_AR = {
+  onboarding_draft: 'مسودة الموظف',
+  'onboarding draft': 'مسودة الموظف',
+  person_document: 'مستند الشخص',
+  unresolved_badge_sighting: 'بلاغ بطاقة غير معروفة',
+  'badge sighting': 'بلاغ بطاقة غير معروفة',
+} as const satisfies Record<OnboardingEntityType, string>
+
 /**
  * `POST /onboarding` — creates the draft AND `person(status = draft)`. A draft cannot
  * hold a contract (the 0106 trigger) and does not appear in E-1 unless `include_drafts`.
@@ -580,6 +619,12 @@ export type MobilizationCommitResult = z.infer<typeof mobilizationCommitResultSc
 /** §1.3. `foreign_candidate` is a badge that belongs to somebody else's payroll. */
 export const SIGHTING_STATUSES = ['open', 'mapped', 'foreign_candidate', 'dismissed'] as const
 export type SightingStatus = (typeof SIGHTING_STATUSES)[number]
+export const SIGHTING_STATUS_LABEL_AR = {
+  open: 'مفتوح',
+  mapped: 'مربوط',
+  foreign_candidate: 'مرشّح أجنبي',
+  dismissed: 'مغلق',
+} as const satisfies Record<SightingStatus, string>
 
 /**
  * A badge `resolve()` could not place, kept as EVIDENCE rather than discarded or

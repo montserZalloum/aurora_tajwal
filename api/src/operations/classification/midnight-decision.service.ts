@@ -9,6 +9,7 @@ import {
   firstPassResultSchema,
   midnightPhDecisionRowSchema,
   midnightSplitSource,
+  QUEUE_KIND_LABEL_AR,
   weightedHoursDeltaSchema,
   type BucketDistribution,
   type DayClassificationRow,
@@ -17,9 +18,11 @@ import {
   type FirstPassResult,
   type MidnightPhDecisionRow,
   type MidnightSplitSource,
+  type QueueKind,
   type WeightedHoursDelta,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../kernel/audit/index.js'
+import { queueItemSubject } from '../attendance/queues/subject-label.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
 
@@ -110,6 +113,7 @@ type QueueItemRow = {
   evidence: Record<string, unknown> | null
   person_name_ar: string | null
   entry_date: string | null
+  entry_date_label: string | null
   department_name_ar: string | null
   period: string | null
 }
@@ -226,7 +230,7 @@ export function buildMidnightPhDecisionService(
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.DatedRowStarted,
             status: 409,
-            messageAr: `عنصر المراجعة ${queueItemSubject(item)} من النوع "${item.kind}" وليس قرار اختيار منتصف الليل`,
+            messageAr: `عنصر المراجعة ${queueItemSubject(item)} من النوع "${QUEUE_KIND_LABEL_AR[item.kind as QueueKind] ?? 'نوع آخر'}" وليس ${QUEUE_KIND_LABEL_AR.midnight_ph_choice}`,
             messageEn:
               `the review item ${queueItemSubject(item)} has kind '${item.kind}', not 'midnight_ph_choice' ` +
               '— it does not carry a decision this route can settle',
@@ -443,7 +447,9 @@ async function lockQueueItem(
 ): Promise<(QueueItemRow & { status: string }) | null> {
   const { rows } = await tx.query<QueueItemRow & { status: string }>(
     `SELECT q.id, q.legal_entity_id, q.kind, q.subject_ref, q.status, q.evidence,
-            person.name_ar AS person_name_ar, ar.entry_date::text AS entry_date,
+            person.name_ar AS person_name_ar,
+            ar.entry_date::text AS entry_date,
+            to_char(ar.entry_date, 'DD/MM/YYYY') AS entry_date_label,
             department.name_ar AS department_name_ar, q.period
        FROM review_queue_item q
        LEFT JOIN attendance_record ar ON ar.id = q.subject_ref->>'attendance_record_id'
@@ -454,12 +460,6 @@ async function lockQueueItem(
     [queueItemId, legalEntityId],
   )
   return rows[0] ?? null
-}
-
-function queueItemSubject(item: Pick<QueueItemRow, 'person_name_ar' | 'entry_date' | 'period' | 'department_name_ar'>): string {
-  return [item.person_name_ar, item.entry_date ?? item.period, item.department_name_ar]
-    .filter((part): part is string => Boolean(part))
-    .join(' · ') || 'عنصر المراجعة'
 }
 
 /**

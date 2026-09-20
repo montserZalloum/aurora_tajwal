@@ -1,4 +1,4 @@
-import { DOMAIN_ERROR_CODES, DomainError } from '@tajwal/contracts'
+import { DOMAIN_ERROR_CODES, DomainError, RULE_SET_STATUS_LABEL_AR } from '@tajwal/contracts'
 import { createAuditWriter } from '../../audit/index.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { today } from '../../../platform/time.js'
@@ -108,7 +108,7 @@ export function createPgActivationService(): ActivationService {
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.RuleSetFrozen,
             status: 409,
-            messageAr: `مجموعة القواعد ${set.status} — لا يمكن اعتماد إلا مسودة`,
+            messageAr: `مجموعة القواعد بحالة ${RULE_SET_STATUS_LABEL_AR[set.status]} — لا يمكن اعتماد إلا مسودة`,
             messageEn: `rule set is ${set.status}, not a draft — only a draft can be activated (INV-15)`,
             details: { ruleSetId, status: set.status },
           })

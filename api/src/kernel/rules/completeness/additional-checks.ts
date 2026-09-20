@@ -1,4 +1,10 @@
-import { SCOPE_LEVELS, type TargetingSubject } from '@tajwal/contracts'
+import {
+  COMPLETENESS_PARAMETER_LABEL_AR,
+  RULE_KIND_LABEL_AR,
+  SCOPE_LEVELS,
+  leaveConditionLabelAr,
+  type TargetingSubject,
+} from '@tajwal/contracts'
 import type { CompletenessRow } from '../index.js'
 import { groupByWinningRule, mergedParameters, scopeTruncatedCohort, type Resolution } from './candidates.js'
 import { fixLink } from './messages.js'
@@ -200,7 +206,7 @@ export function leavePolicyFindings(setId: string, resolutions: readonly Resolut
           rules: [rule.id],
           parameter: 'annual_tiers',
           message_ar:
-            'شرائح الإجازة السنوية (annual_tiers) غير متصلة أو لا تبدأ من السنة الأولى — ' +
+            `شرائح الإجازة السنوية (${COMPLETENESS_PARAMETER_LABEL_AR.annual_tiers}) غير متصلة أو لا تبدأ من السنة الأولى — ` +
             'توجد فجوة أو تداخل بين الشرائح',
           fix_link: fixLink(setId, rule.id, 'annual_tiers'),
         })
@@ -217,7 +223,8 @@ export function leavePolicyFindings(setId: string, resolutions: readonly Resolut
           cohort,
           rules: [rule.id],
           parameter: 'accrual_window',
-          message_ar: 'نافذة استحقاق الإجازة (accrual_window) غير محددة لهذه القاعدة الفائزة',
+          message_ar:
+            `نافذة استحقاق الإجازة (${COMPLETENESS_PARAMETER_LABEL_AR.accrual_window}) غير محددة لهذه القاعدة الفائزة`,
           fix_link: fixLink(setId, rule.id, 'accrual_window'),
         })
       }
@@ -230,6 +237,7 @@ export function leavePolicyFindings(setId: string, resolutions: readonly Resolut
 /** One `leave_type` of the site as the completeness check reads it, tiers included. */
 export type LeaveTypeCompletenessInput = {
   code: string
+  name_ar: string
   legal_entity_id: string
   tiers: readonly LeaveTierLike[]
   /** Whether a `leave_accrual_window` row exists for the type (spec §3, DD-15). */
@@ -262,7 +270,7 @@ export function leaveTypeFindings(
         rules: [],
         parameter: 'leave_tier',
         message_ar:
-          `شرائح الإجازة «${type.code}» غير متصلة داخل الشرط «${finding.condition_kind}»` +
+          `شرائح الإجازة «${type.name_ar}» غير متصلة داخل الشرط «${leaveConditionLabelAr(finding.condition_kind)}»` +
           `${days} — الفجوة أو التداخل تسمح بحساب نسبة خاطئة في يوم الإجازة`,
         fix_link: fixLink(setId, undefined, 'leave_tier'),
       })
@@ -275,7 +283,7 @@ export function leaveTypeFindings(
         cohort,
         rules: [],
         parameter: 'window_kind',
-        message_ar: `لا توجد نافذة استحقاق (accrual_window) لنوع الإجازة «${type.code}»`,
+        message_ar: `لا توجد نافذة استحقاق (accrual_window) لنوع الإجازة «${type.name_ar}»`,
         fix_link: fixLink(setId, undefined, 'window_kind'),
       })
     }
@@ -333,7 +341,7 @@ export function vacuousFindings(
       cohort: scopeTruncatedCohort(representative, SCOPE_LEVELS.commercial_contract),
       rules: [],
       message_ar:
-        'لا توجد قاعدة «correction_policy» تنطبق على العقد التجاري ' +
+        `لا توجد قاعدة «${RULE_KIND_LABEL_AR.correction_policy}» تنطبق على العقد التجاري ` +
         `«${contract}» — تصحيح فاتورة صادرة عنه بلا سياسة تحكمه`,
       fix_link: fixLink(setId),
     })

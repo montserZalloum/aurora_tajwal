@@ -2,8 +2,13 @@ import {
   DOMAIN_ERROR_CODES,
   DomainError,
   RULE_KINDS,
+  RULE_KIND_LABEL_AR,
+  RULE_SET_STATUS_LABEL_AR,
   SCOPE_NAME_BY_LEVEL,
   TARGETING_ATTRS,
+  COMPLETENESS_PARAMETER_LABEL_AR,
+  ruleFieldPathLabelAr,
+  targetingAttrLabelAr,
   scopeLevelOf,
   targetingSchema,
   type FieldError,
@@ -35,7 +40,7 @@ function validationFailed(fields: FieldError[]): DomainError {
   return new DomainError({
     code: DOMAIN_ERROR_CODES.ValidationFailed,
     status: 422,
-    messageAr: `فشل التحقق من صحة القاعدة: ${fields.map((field) => field.path).join('، ')}`,
+    messageAr: `فشل التحقق من صحة القاعدة: ${fields.map((field) => ruleFieldPathLabelAr(field.path)).join('، ')}`,
     messageEn:
       'rule failed validation: ' +
       fields.map((field) => `${field.path}: ${field.message_en}`).join('; '),
@@ -83,7 +88,7 @@ export function assertValidTargeting(raw: unknown): Targeting {
         path: `${path}.attr`,
         code: 'unknown_attribute',
         message_en: `attribute ${JSON.stringify(attr)} is not in the closed targeting set (${TARGETING_ATTRS.join(', ')})`,
-        message_ar: `السمة ${JSON.stringify(attr)} ليست ضمن مجموعة الاستهداف المغلقة`,
+        message_ar: `${targetingAttrLabelAr(String(attr))} ليست ضمن مجموعة الاستهداف المغلقة`,
       })
     }
   }
@@ -155,7 +160,7 @@ export function assertKnownKind(kind: string): asserts kind is RuleKind {
         path: 'kind',
         code: 'unknown_kind',
         message_en: `kind ${JSON.stringify(kind)} is not one of the ${RULE_KINDS.length} registered rule kinds`,
-        message_ar: `نوع القاعدة ${JSON.stringify(kind)} غير مسجّل`,
+        message_ar: 'نوع القاعدة المحدد غير مسجّل',
       },
     ])
   }
@@ -219,7 +224,7 @@ export function assertParametersValid(template: TemplateRow, parameters: unknown
           path: `parameters.${key}`,
           code: 'unknown_parameter',
           message_en: `parameter "${key}" is not declared by ${templateName}`,
-          message_ar: `المعامل "${key}" غير معرّف في ${templateName}`,
+          message_ar: `المعامل «${COMPLETENESS_PARAMETER_LABEL_AR[key as keyof typeof COMPLETENESS_PARAMETER_LABEL_AR] ?? 'المعامل'}» غير معرّف في هذا القالب`,
         })
       }
       continue
@@ -229,7 +234,7 @@ export function assertParametersValid(template: TemplateRow, parameters: unknown
         path: `parameters.${key}`,
         code: 'invalid_type',
         message_en: `parameter "${key}" must be of type ${property.type} (${templateName})`,
-        message_ar: `المعامل "${key}" يجب أن يكون من نوع ${property.type}`,
+        message_ar: `المعامل «${COMPLETENESS_PARAMETER_LABEL_AR[key as keyof typeof COMPLETENESS_PARAMETER_LABEL_AR] ?? 'المعامل'}» يجب أن يكون من نوع ${property.type}`,
       })
     }
   }
@@ -248,7 +253,7 @@ export function assertSetWritable(set: RuleSetRow): void {
   throw new DomainError({
     code: DOMAIN_ERROR_CODES.RuleSetFrozen,
     status: 409,
-    messageAr: `مجموعة القواعد بحالة ${set.status} ولا يمكن تعديلها (INV-15) — انسخها إلى مسودة جديدة`,
+    messageAr: `مجموعة القواعد بحالة ${RULE_SET_STATUS_LABEL_AR[set.status]} ولا يمكن تعديلها (INV-15) — انسخها إلى مسودة جديدة`,
     messageEn: `rule set ${set.id} is ${set.status} and immutable (INV-15); fork it instead`,
     details: { ruleSetId: set.id, status: set.status },
   })
@@ -278,7 +283,7 @@ export function assertRuleSaveable(
         message_en:
           `the requested template does not exist (template reference ${rule.templateId}) — ` +
           'a rule must point at a registered template version',
-        message_ar: `القالب المطلوب غير موجود (مرجع القالب: ${rule.templateId})`,
+        message_ar: 'القالب المطلوب غير موجود',
       },
     ])
   }
@@ -290,7 +295,7 @@ export function assertRuleSaveable(
         message_en:
           `template ${template.kind}.${template.code} v${template.templateVersion} does not ` +
           `implement kind ${rule.kind}`,
-        message_ar: `القالب ${template.kind}.${template.code} لا ينفّذ نوع القاعدة ${rule.kind}`,
+        message_ar: `القالب ${RULE_KIND_LABEL_AR[template.kind]} لا ينفّذ نوع القاعدة ${RULE_KIND_LABEL_AR[rule.kind]}`,
       },
     ])
   }

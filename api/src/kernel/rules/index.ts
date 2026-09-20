@@ -3,6 +3,7 @@ import type {
   ResolutionTrace,
   ResolutionTraceStep,
   RuleKind,
+  RuleSetStatus as ContractRuleSetStatus,
   ScopeLevel,
   ScopeName,
   Targeting,
@@ -17,7 +18,7 @@ import type {
  * activation, the monthly evaluator).
  */
 
-export type RuleSetStatus = 'draft' | 'dry_run_ready' | 'active' | 'superseded' | 'retired'
+export type RuleSetStatus = ContractRuleSetStatus
 
 export type RuleRow = {
   id: string

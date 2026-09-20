@@ -24,6 +24,8 @@ export type PayrollPeriodsQuery = z.infer<typeof payrollPeriodsQuerySchema>
 export const payrollPeriodBlockingSchema = z.strictObject({
   kind: queueKind,
   owner_role: z.string().min(1),
+  /** Nullable when the configured role was deleted after the queue item was created. */
+  owner_role_name_ar: z.string().min(1).nullable().optional(),
   count: z.int().nonnegative(),
 })
 export type PayrollPeriodBlocking = z.infer<typeof payrollPeriodBlockingSchema>
@@ -82,6 +84,7 @@ export const blockingItemsSchema = z.strictObject({
     z.strictObject({
       kind: queueKind,
       owner_role: z.string().min(1),
+      owner_role_name_ar: z.string().min(1).nullable().optional(),
       queue_item_id: id,
     }),
   ),

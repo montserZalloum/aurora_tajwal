@@ -652,6 +652,7 @@ export {
   createPayableService,
 } from './records.factories.js'
 export { createQueueService } from './queues.factories.js'
+export { queueItemSubject } from './queues/subject-label.js'
 export {
   createOvertimeAuthorizationService,
   createOvertimeCoverageReader,

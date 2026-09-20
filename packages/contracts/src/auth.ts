@@ -21,3 +21,27 @@ export const loginSchema = z.object({
 })
 
 export type LoginInput = z.infer<typeof loginSchema>
+
+const AUTH_SCOPE_KINDS = ['legal_entity', 'client', 'site', 'department', 'work_package'] as const
+
+/** `GET /auth/me`: the shell receives role codes and their human names together. */
+export const authMeResponseSchema = z.strictObject({
+  user: z.strictObject({
+    id: z.string().min(1),
+    login: z.string().min(1),
+    display_name: z.string().min(1),
+  }),
+  realm: z.enum(REALMS),
+  roles: z.array(z.string().min(1)),
+  /** Added beside role codes so older clients can continue to parse a bootstrap response. */
+  role_names_ar: z.array(z.string().min(1)).optional(),
+  permissions: z.array(z.string().min(1)),
+  scopes: z.array(
+    z.strictObject({
+      kind: z.enum(AUTH_SCOPE_KINDS),
+      ref: z.string().min(1),
+    }),
+  ),
+  field_visibility: z.record(z.string(), z.record(z.string(), z.enum(['visible', 'masked', 'hidden']))),
+})
+export type AuthMeResponse = z.infer<typeof authMeResponseSchema>

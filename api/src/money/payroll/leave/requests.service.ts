@@ -4,6 +4,7 @@ import {
   Dec,
   DomainError,
   NoRuleResolves,
+  leaveConditionLabelAr,
   type CreateLeaveRequestInput,
   type DecideLeaveRequestInput,
   type DecimalValue,
@@ -471,7 +472,7 @@ export function createLeaveRequestService(): LeaveRequestService {
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.ValidationFailed,
             status: 422,
-            messageAr: `الشرط «${condition}» يتطلب مستنداً ولم يُرفع أي مستند`,
+            messageAr: `الشرط «${leaveConditionLabelAr(condition)}» يتطلب مستنداً ولم يُرفع أي مستند`,
             messageEn: `condition ${condition} requires evidence and document_key is null (PD-372)`,
             details: { condition_kind: condition, document_key: input.document_key },
           })
@@ -492,8 +493,8 @@ export function createLeaveRequestService(): LeaveRequestService {
             day_index: index + 1,
             day_counter: counter,
             reason_ar: tier
-              ? `الشريحة ${tier.sequence} (${tier.from_day}–${tier.to_day ?? '∞'}) بنسبة ${tier.pay_percentage}٪ — الشرط «${condition}»`
-              : `اليوم ${counter} خارج شرائح الشرط «${condition}» — لا نسبة`,
+              ? `الشريحة ${tier.sequence} (${tier.from_day}–${tier.to_day ?? '∞'}) بنسبة ${tier.pay_percentage}٪ — الشرط «${leaveConditionLabelAr(condition)}»`
+              : `اليوم ${counter} خارج شرائح الشرط «${leaveConditionLabelAr(condition)}» — لا نسبة`,
             sequence: tier?.sequence ?? null,
             tier_sequence: tier?.sequence ?? null,
             pct: tier?.pay_percentage ?? '0.00',

@@ -2,8 +2,23 @@ export type { TraceStep, TraceStepLayer } from './trace.js'
 export { Dec, Hours, Money, MONEY_MAX_DECIMALS, truncate } from './money.js'
 export type { DecimalValue, MoneyScale } from './money.js'
 
-export { REALMS, loginSchema } from './auth.js'
-export type { LoginInput, Realm } from './auth.js'
+export { REALMS, authMeResponseSchema, loginSchema } from './auth.js'
+export type { AuthMeResponse, LoginInput, Realm } from './auth.js'
+export {
+  AUDIT_ACTIONS,
+  AUDIT_ACTION_LABEL_AR,
+  AUDIT_ENTITY_TYPES,
+  AUDIT_ENTITY_TYPE_LABEL_AR,
+  auditEntityLabelAr,
+} from './audit.js'
+export type { AuditAction, AuditEntityType } from './audit.js'
+export {
+  IAM_GRANT_KINDS,
+  IAM_GRANT_LABEL_AR,
+  IAM_SENSITIVE_ACTIONS,
+  IAM_SENSITIVE_ACTION_LABEL_AR,
+} from './iam.js'
+export type { IamGrantKind, IamSensitiveAction } from './iam.js'
 
 export {
   AmbiguousRuleResolution,
@@ -25,6 +40,7 @@ export type { ScopeLevel, ScopeName } from './rules/scope.js'
 
 export {
   ATTR_SCOPE_LEVEL,
+  TARGETING_ATTR_LABEL_AR,
   TARGETING_ATTRS,
   TARGETING_OPS,
   conditionSchema,
@@ -48,9 +64,21 @@ export {
   KIND_IMPLEMENTED_IN,
   NOT_IMPLEMENTED_TEMPLATE,
   P0_IMPLEMENTED_TEMPLATE,
+  RULE_KIND_LABEL_AR,
   RULE_KINDS,
 } from './rules/kinds.js'
 export type { RuleKind } from './rules/kinds.js'
+export {
+  COMPLETENESS_PARAMETER_LABEL_AR,
+  COMPLETENESS_PARAMETER_NAMES,
+  RULE_FIELD_LABEL_AR,
+  ruleFieldPathLabelAr,
+  ruleKindLabelAr,
+  targetingAttrLabelAr,
+} from './rules/labels.js'
+export type { CompletenessParameterName } from './rules/labels.js'
+export { RULE_SET_STATUS_LABEL_AR, RULE_SET_STATUSES } from './rules/status.js'
+export type { RuleSetStatus } from './rules/status.js'
 
 export {
   TAG_SUBJECT_KINDS,
@@ -385,8 +413,13 @@ export {
   MOBILIZATION_OUTCOMES,
   MOBILIZATION_PAY_RATE_KIND,
   OCR_SUGGESTION_FIELDS,
+  ONBOARDING_ACTION_LABEL_AR,
+  ONBOARDING_ACTIONS,
+  ONBOARDING_ENTITY_LABEL_AR,
+  ONBOARDING_ENTITY_TYPES,
   ONBOARDING_STATUSES,
   ONBOARDING_STATUS_LABEL_AR,
+  SIGHTING_STATUS_LABEL_AR,
   SIGHTING_STATUSES,
   approveOnboardingSchema,
   beneficiarySwift,
@@ -444,6 +477,8 @@ export type {
   OcrSuggestionField,
   OcrSuggestions,
   OnboardingDraft,
+  OnboardingAction,
+  OnboardingEntityType,
   OnboardingListQuery,
   OnboardingStatus,
   PersonDocument,

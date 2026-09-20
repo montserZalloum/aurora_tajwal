@@ -4,9 +4,11 @@ import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
+  IAM_SENSITIVE_ACTION_LABEL_AR,
   type AcceptInvitationInput,
   type ExternalRepRow,
   type InviteUserInput,
+  type IamSensitiveAction,
   type NotificationKind,
   type NotificationSeverity,
   type OffboardUserInput,
@@ -114,11 +116,11 @@ export class InvitationNotPending extends DomainError {
 
 /** 422 (PD-44): a sensitive action attempted without a reason. Whitespace is not one. */
 export class ReasonRequired extends DomainError {
-  constructor(what: string) {
+  constructor(what: IamSensitiveAction) {
     super({
       code: DOMAIN_ERROR_CODES.ReasonRequired,
       status: 422,
-      messageAr: `السبب مطلوب لإجراء حساس: ${what}`,
+      messageAr: `السبب مطلوب لإجراء حساس: ${IAM_SENSITIVE_ACTION_LABEL_AR[what]}`,
       messageEn: `reason is required for the sensitive action ${what} — nothing was recorded`,
       details: { action: what },
     })
@@ -138,7 +140,7 @@ export class NotAllowedHere extends DomainError {
  * `external_user_link_offboarding_has_reason` says the same thing from underneath, and
  * a NOT NULL check is satisfied by exactly the input this refuses.
  */
-export function requireReason(reason: string | null | undefined, what: string): string {
+export function requireReason(reason: string | null | undefined, what: IamSensitiveAction): string {
   const trimmed = (reason ?? '').trim()
   if (trimmed.length < 3) throw new ReasonRequired(what)
   return trimmed

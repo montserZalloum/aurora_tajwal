@@ -135,11 +135,12 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
         // `[1, max_days]`, and a `leave_accrual_window` row.
         const { rows: leaveTypeRows } = await tx.query<{
           code: string
+          name_ar: string
           legal_entity_id: string
           tiers: LeaveTierLike[]
           has_window: boolean
         }>(
-          `SELECT lt.code, lt.legal_entity_id,
+          `SELECT lt.code, lt.name_ar, lt.legal_entity_id,
                   COALESCE(
                     jsonb_agg(jsonb_build_object(
                       'from_day', t.from_day, 'to_day', t.to_day,
@@ -151,7 +152,7 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
              LEFT JOIN leave_tier t ON t.leave_type_id = lt.id AND t.archived_at IS NULL
              LEFT JOIN leave_accrual_window w ON w.leave_type_id = lt.id
             WHERE lt.archived_at IS NULL
-            GROUP BY lt.code, lt.legal_entity_id, w.leave_type_id
+            GROUP BY lt.code, lt.name_ar, lt.legal_entity_id, w.leave_type_id
             ORDER BY lt.legal_entity_id, lt.code`,
         )
         rows.push(...leaveTypeFindings(ruleSetId, leaveTypeRows as LeaveTypeCompletenessInput[]))

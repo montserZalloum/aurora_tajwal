@@ -2,6 +2,7 @@ import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
+  leaveConditionLabelAr,
   type CreateLeaveTypeInput,
   type LeaveContiguityError,
   type LeaveTierRow,
@@ -120,7 +121,7 @@ function contiguityError(
     condition_kind: finding.condition_kind,
     gap_from_day: finding.gap_from_day,
     gap_to_day: finding.gap_to_day,
-    message_ar: `شرائح «${nameAr}» غير متصلة داخل الشرط «${finding.condition_kind}»`,
+    message_ar: `شرائح «${nameAr}» غير متصلة داخل الشرط «${leaveConditionLabelAr(finding.condition_kind)}»`,
     message_en: `leave tiers of ${nameAr} are not contiguous within condition ${finding.condition_kind}`,
   }))
   return new DomainError({

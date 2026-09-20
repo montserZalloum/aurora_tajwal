@@ -109,6 +109,16 @@ export function createPeriodMatrixQuery(): PeriodMatrixQuery {
         blocking.set(key, { owner: held?.owner ?? owner, count: (held?.count ?? 0) + Number(item.count) })
       }
 
+      const ownerRoles = [...new Set([...blocking.values()].map((entry) => entry.owner))]
+      const roleNames = new Map<string, string>()
+      if (ownerRoles.length > 0) {
+        const { rows } = await appPool().query<{ code: string; name_ar: string }>(
+          'SELECT code, name_ar FROM role WHERE code = ANY($1::text[])',
+          [ownerRoles],
+        )
+        for (const row of rows) roleNames.set(row.code, row.name_ar)
+      }
+
       const rows: PayrollPeriodRow[] = []
       for (const departmentId of departmentIds) {
         for (const month of months) {
@@ -121,7 +131,14 @@ export function createPeriodMatrixQuery(): PeriodMatrixQuery {
             .filter((key) => key.startsWith(`${departmentId}|${month}|`))
             .map((key) => key.split('|')[2] as QueueKind)) {
             const entry = blocking.get(`${departmentId}|${month}|${kind}`)
-            if (entry) blockingRows.push({ kind, owner_role: entry.owner, count: entry.count })
+            if (entry) {
+              blockingRows.push({
+                kind,
+                owner_role: entry.owner,
+                owner_role_name_ar: roleNames.get(entry.owner) ?? null,
+                count: entry.count,
+              })
+            }
           }
           rows.push({
             accounting_period_id: period?.id ?? null,
