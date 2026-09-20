@@ -16,7 +16,8 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *
  * `T04EmployeeMonth.tsx` is a LANDED PROTOTYPE (CONVENTIONS.md:98) — read whole (401 lines)
  * before writing a line here. It makes **zero** network calls today: no `fetch`, no
- * `useQuery`, anywhere in the file; its one `useEffect` (`useNarrowViewport`, lines 43-57) is
+ * `useQuery`, anywhere in the file; the shared `useNarrowViewport` hook's one `useEffect`
+ * (`app/src/lib/useNarrowViewport.ts:9-16`) is
  * the touch/desktop breakpoint watcher, unrelated to data. The month is instead computed
  * locally — `employee = employeeByJobNo(jobNoInput)` (line 101) against `packages/seed-data`'s
  * fixed 240-employee pool, then `buildGridRows(employee.siteId, null, year, month)` (line 107)

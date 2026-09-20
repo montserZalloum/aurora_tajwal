@@ -96,7 +96,7 @@ Module boundaries follow PRD §2.3 **exactly**: each module exposes one `index.t
 ## 6. Frontend wiring rules (for `app/`)
 
 - The prototype's design law (`design-guidelines.md`, `app/AGENTS.md`) stays in force for anything visual. Phase 0 rewrites `app/AGENTS.md` for the wiring era (the "DO NOT EDIT" list changes; the density and RTL rules do not).
-- **Wiring a screen** means: replace its imports from `app/src/data` with hooks from `app/src/api/<module>.ts` (TanStack Query), replace local mutation state with mutations that carry an `Idempotency-Key`, add the loading/error/locked/offline states the screen's row in `screens.md` requires, and keep the screen's fake-data fallback **deleted**, not commented out.
+- **Wiring a screen** means: replace its imports from `@tajwal/seed-data` (`packages/seed-data`) with hooks from `app/src/api/<module>.ts` (TanStack Query), replace local mutation state with mutations that carry an `Idempotency-Key`, add the loading/error/locked/offline states the screen's row in `screens.md` requires, and keep the screen's fake-data fallback **deleted**, not commented out.
 - Forms use React Hook Form + the Zod schema from `packages/contracts` (the same schema the API validates with).
 - Numbers still render through `<Num>`/`<Code>`; the API returns money as **strings** (`"576.9230"`), never JS numbers, and the client formats with the contracts' formatter.
 - Until a screen is wired, it keeps reading `packages/seed-data` (moved from `app/src/data`) so the prototype keeps working for client demos.
