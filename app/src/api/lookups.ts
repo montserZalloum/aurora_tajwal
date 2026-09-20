@@ -6,13 +6,24 @@ import {
 } from '@tanstack/react-query'
 import { LOOKUP_KINDS } from '@tajwal/contracts'
 import type {
+  AllowanceTypeKind,
+  AllowanceTypeRow,
+  ArchiveLookupInput,
+  BankRow,
+  ContractTypeRow,
   CreateGradeInput,
   CreateJobTitleGradeRateInput,
   CreateJobTitleInput,
   GradeRow,
   JobTitleGradeRateRow,
   JobTitleRow,
+  LookupKind,
+  LookupRowMeta,
+  NationalityRow,
+  NonLaborKindRow,
   PayRateKind,
+  SettlementCategoryRow,
+  SettlementSign,
   UpdateJobTitleInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
@@ -54,50 +65,47 @@ import type { ListResponse } from './query-plumbing'
 
 export type { ListResponse }
 
-export type LookupKind = (typeof LOOKUP_KINDS)[number]
+export type {
+  AllowanceTypeKind,
+  AllowanceTypeRow,
+  ArchiveLookupInput,
+  BankRow,
+  ContractTypeRow,
+  GradeRow,
+  JobTitleGradeRateRow,
+  JobTitleRow,
+  LookupKind,
+  LookupRowMeta,
+  NationalityRow,
+  NonLaborKindRow,
+  PayRateKind,
+  SettlementCategoryRow,
+  SettlementSign,
+  UpdateJobTitleInput,
+}
 
 export { LOOKUP_KINDS }
 
-/** What every lookup read row carries beyond its own columns (`lookupRowMetaSchema`). */
-export type LookupRowMeta = {
-  id: string
+/**
+ * The widest lookup row: the contract's shared meta (`lookupRowMetaSchema` — id,
+ * archived_at, usage_count) plus the code and Arabic name every kind carries, plus
+ * every kind's own columns, each OPTIONAL. The per-kind rows (`NationalityRow`,
+ * `BankRow`, …) are the contract's own; this one exists because A-6 renders one table
+ * over a kind chosen at runtime, so it cannot narrow a six-way union at every cell;
+ * and a field the server did not send is an ABSENT key, not `null` (spec §4's
+ * projection filtering — PD-26), which is exactly what `?:` says and what a renderer
+ * has to survive without printing "undefined".
+ */
+export type LookupRow = LookupRowMeta & {
   code: string
   name_ar: string
-  /** An ISO-8601 instant, `null` while the row is live. INV-10: archived, never deleted. */
-  archived_at: string | null
-  /** Live rows pointing at this one, counted server-side over the reference registry. */
-  usage_count: number
+  name_en?: string | null
+  swift?: string | null
+  kind?: AllowanceTypeKind
+  taxable?: boolean
+  prorated?: boolean
+  sign?: SettlementSign
 }
-
-export type NationalityRow = LookupRowMeta & { name_en: string | null }
-export type ContractTypeRow = LookupRowMeta & { name_en: string | null }
-export type BankRow = LookupRowMeta & { name_en: string | null; swift: string | null }
-
-/**
- * PD-47 / migration `0109_allowance_type_deduction.sql` added `deduction` as the fourth
- * member: five of the customer's ten rows are استقطاعات (social security, the advance
- * instalment, absence, an administrative deduction, health insurance) and 0102's closed
- * CHECK had no home for half of the catalogue.
- *
- * `packages/contracts`' own `ALLOWANCE_TYPE_KINDS` still lists three — the migration
- * landed, the Zod enum did not follow — so this union is written out here rather than
- * imported. That gap is the API's to close; importing the stale enum would make A-6
- * unable to name half of what the server sends it.
- */
-export type AllowanceTypeKind = 'allowance' | 'reimbursement' | 'bonus' | 'deduction'
-
-export type AllowanceTypeRow = LookupRowMeta & {
-  kind: AllowanceTypeKind
-  /** Whether the amount enters the income-tax base. */
-  taxable: boolean
-  /** Whether a partial month earns a partial amount; a lump-sum bonus does not. */
-  prorated: boolean
-}
-
-/** `+1` adds to the settlement, `-1` deducts — a signed int, never a boolean. */
-export type SettlementSign = 1 | -1
-export type SettlementCategoryRow = LookupRowMeta & { sign: SettlementSign }
-export type NonLaborKindRow = LookupRowMeta
 
 /** Segment → the exact row that segment serves. */
 export type LookupRowByKind = {
@@ -107,23 +115,6 @@ export type LookupRowByKind = {
   'allowance-types': AllowanceTypeRow
   'settlement-categories': SettlementCategoryRow
   'non-labor-kinds': NonLaborKindRow
-}
-
-/**
- * The widest lookup row: the shared meta plus every kind's own columns, each OPTIONAL.
- *
- * A-6 renders one table over a kind chosen at runtime, so it cannot narrow a six-way
- * union at every cell; and a field the server did not send is an ABSENT key, not `null`
- * (spec §4's projection filtering — PD-26), which is exactly what `?:` says and what a
- * renderer has to survive without printing "undefined".
- */
-export type LookupRow = LookupRowMeta & {
-  name_en?: string | null
-  swift?: string | null
-  kind?: AllowanceTypeKind
-  taxable?: boolean
-  prorated?: boolean
-  sign?: SettlementSign
 }
 
 /**
@@ -145,17 +136,6 @@ export type LookupCreateInput = {
 
 /** `code` is absent from all six UPDATE schemas on purpose — see `archiveLookupSchema`'s note. */
 export type LookupUpdateInput = Omit<LookupCreateInput, 'code'>
-
-/**
- * `POST /lookups/{kind}/{id}/archive`. The reason is OPTIONAL — §5.8 does not list a
- * lookup archive among the sensitive actions, and `archiveLookupSchema` is
- * `{reason: reasonText.nullable().default(null)}` — but it is recorded when given: "who
- * retired «موسمي» and why" is the question asked six months later, not six minutes later.
- * A blank reason crosses the wire as `null`, never as an empty string the audit trail keeps.
- */
-export type ArchiveLookupInput = { reason: string | null }
-
-export type { GradeRow, JobTitleGradeRateRow, JobTitleRow, PayRateKind }
 
 /**
  * `POST /job-titles/{id}/rates` — `DefaultRateSuccession` (`kernel/lookups/index.ts`).
