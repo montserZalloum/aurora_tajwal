@@ -218,6 +218,8 @@ export type ImportBatchRow = {
   site_id: string | null
   imported_by: string | null
   imported_at: string
+  /** A human label for the batch, derived from the stored source name or import date. */
+  label?: string
   /**
    * The window the file DECLARES (BioTime writes it in row 2), never the span of the rows
    * it happens to contain. A row outside the declared window is an L5 validation error,

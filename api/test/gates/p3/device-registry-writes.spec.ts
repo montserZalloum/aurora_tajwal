@@ -44,10 +44,11 @@ import {
  *      (pinned INSIDE the call's own window and to `instantString`'s wire form — PD-321 §2),
  *      `site_name_ar` the joined site's; the answer is `list.ts`'s `mapDeviceRow` shape — all
  *      EIGHTEEN `DeviceRow` keys, no more, no fewer. ONE `audit_event {device, create}`.
- *   2. **A taken serial is a 409 that says only «taken»** (PD-329): `device.serial` is UNIQUE
- *      across legal entities (`0304:33`), so `DeviceSerialExists` carries `details {serial}`
- *      and nothing that names the other registry. The schema cannot see the other rows
- *      (`device.ts:80-85`), which is why it is a domain refusal and never a 422.
+ *   2. **A taken serial is a named 409** (PD-329): `device.serial` is UNIQUE across legal
+ *      entities (`0304:33`), so `DeviceSerialExists` names the existing device, keeps
+ *      `details {serial}` actionable, and never identifies the other registry. The schema
+ *      cannot see the other rows (`device.ts:80-85`), which is why it is a domain refusal
+ *      and never a 422.
  *   3. **A site is a by-id SUBJECT** (PD-223's shape, PD-329): a site in another entity and a
  *      site that does not exist answer the SAME 404 text, and nothing is written.
  *   4. **Update replaces the body minus the serial** (`device.ts:136-149`): a body carrying
@@ -364,7 +365,7 @@ describe('device-registry-writes.spec.ts — P3-T31: POST /api/devices, PUT /api
       expect(await countDevices(), 'a refused body writes nothing').toBe(countBefore)
     })
 
-    it('a serial already registered → 409 DeviceSerialExists with details EXACTLY {serial} and the registry count unchanged (PD-329; device.serial UNIQUE across entities, 0304:33)', async () => {
+    it('a serial already registered → 409 DeviceSerialExists names the device and keeps the serial in details (PD-329; device.serial UNIQUE across entities, 0304:33)', async () => {
       const world = await seedWorld()
       const { agent } = await app.asStaff()
 
@@ -378,20 +379,22 @@ describe('device-registry-writes.spec.ts — P3-T31: POST /api/devices, PUT /api
       expect(again.status, `expected 409 — got ${again.status} (${again.text})`).toBe(409)
       const envelope = again.body as ErrorEnvelope
       expect(envelope.code).toBe(DOMAIN_ERROR_CODES.DeviceSerialExists)
-      expect(envelope.details, 'the refusal says the sticker is taken and nothing else').toEqual({ serial: 'T31W-NEW-01' })
+      expect(envelope.message_ar).toContain('بوابة الورشة')
+      expect(envelope.message_ar).toContain('T31W-NEW-01')
+      expect(envelope.details, 'the actionable serial remains in details').toEqual({ serial: 'T31W-NEW-01' })
       expect(envelope.trace_id).toBeTruthy()
       expect(await countDevices()).toBe(countBefore)
       // The first row is untouched — its name is still the first body's.
       expect((await readDeviceBySerial('T31W-NEW-01'))?.name).toBe('بوابة الورشة')
     })
 
-    it('a serial held by a device in the SECOND legal entity is still 409 DeviceSerialExists with details EXACTLY {serial} — the serial is global (0304:33), never a 201 in this entity (review A, mutation 6)', async () => {
+    it('a serial held by a device in the SECOND legal entity is still 409 DeviceSerialExists with the device name and serial — the serial is global (0304:33), never a 201 in this entity (review A, mutation 6)', async () => {
       let second: SecondLegalEntity | null = null
       const serial = 'T31W-DUP-ENTITY-2'
       try {
         second = await seedSecondLegalEntity()
         const world = await seedWorld()
-        const other = await ensureDeviceFixture(serial, { siteId: world.orgSiteId, connection: 'pull' })
+        const other = await ensureDeviceFixture(serial, { name: 'جهاز الجهة الثانية', siteId: world.orgSiteId, connection: 'pull' })
         await ownerPool().query('UPDATE device SET legal_entity_id = $2 WHERE id = $1', [other.id, second.id])
         const { agent } = await app.asStaff()
         const countBefore = await countDevices()
@@ -400,7 +403,9 @@ describe('device-registry-writes.spec.ts — P3-T31: POST /api/devices, PUT /api
         assertSanity(response, [409])
         expect(response.status, `expected 409 — got ${response.status} (${response.text})`).toBe(409)
         expect((response.body as ErrorEnvelope).code).toBe(DOMAIN_ERROR_CODES.DeviceSerialExists)
-        expect((response.body as ErrorEnvelope).details, 'nothing but the serial — not the other registry').toEqual({ serial })
+        expect((response.body as ErrorEnvelope).message_ar).toContain('جهاز الجهة الثانية')
+        expect((response.body as ErrorEnvelope).message_ar).toContain(serial)
+        expect((response.body as ErrorEnvelope).details, 'the serial is actionable without exposing the other registry').toEqual({ serial })
         expect(await countDevices()).toBe(countBefore)
         expect((await readDeviceBySerial(serial))?.legal_entity_id, 'the entity-2 row is untouched').toBe(second.id)
       } finally {

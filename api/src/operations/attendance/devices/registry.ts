@@ -34,14 +34,15 @@ function isDuplicateSerial(error: unknown): boolean {
   )
 }
 
-/** PD-329: the refusal says the sticker is taken and nothing else — `device.serial` is
- *  UNIQUE across legal entities (0304:33), so the schema cannot see the other registry's row. */
-function serialExistsError(serial: string): DomainError {
+/** The serial is the actionable discriminator, but the device name is the human subject.
+ *  The serial remains in `details` for callers that need the exact sticker value. */
+function serialExistsError(serial: string, deviceName: string | null): DomainError {
+  const label = deviceName ?? 'المسجّل'
   return new DomainError({
     code: DOMAIN_ERROR_CODES.DeviceSerialExists,
     status: 409,
-    messageAr: `الرقم التسلسلي "${serial}" مسجَّل مسبقاً`,
-    messageEn: `device serial ${serial} is already registered`,
+    messageAr: `الجهاز «${label}» ذو الرقم التسلسلي «${serial}» مسجّل مسبقاً`,
+    messageEn: `device "${label}" with serial ${serial} is already registered`,
     details: { serial },
   })
 }
@@ -100,23 +101,21 @@ async function reloadDevice(tx: Tx, id: string): Promise<DeviceRow> {
  * before the INSERT answers the common case with no round trip lost to a failed statement,
  * and the INSERT's own `23505` on `device_serial_key` (never a bare SQLSTATE, which would
  * also fire on a primary-key collision) catches the race a concurrent create can still win.
- * No SAVEPOINT: the catch below THROWS immediately with nothing else queued in this
- * transaction, so `inTransaction`'s own ROLLBACK on the propagated error is already correct —
- * a savepoint would only matter if a query needed to keep running after the 23505, which
- * nothing here does (contrast `manual-entry.service.ts`'s race arm, which re-reads the
- * winning row on the SAME connection and needs one for exactly that reason).
+ * The duplicate path rolls back to a savepoint before reading the winning device name; the
+ * name is part of the operator-facing refusal, while the serial remains in its details.
  */
 export async function createDevice(input: CreateDeviceInput, rawCtx: WriteContext): Promise<DeviceRow> {
   const ctx = rawCtx as DeviceWriteContext
   return inTransaction(async (tx) => {
     await assertSiteInEntity(tx, input.site_id, ctx.legalEntityId)
 
-    const { rows: taken } = await tx.query<{ id: string }>('SELECT id FROM device WHERE serial = $1', [
+    const { rows: taken } = await tx.query<{ id: string; name: string }>('SELECT id, name FROM device WHERE serial = $1', [
       input.serial,
     ])
-    if (taken.length > 0) throw serialExistsError(input.serial)
+    if (taken.length > 0) throw serialExistsError(input.serial, taken[0]?.name ?? null)
 
     const id = ulid()
+    await tx.query('SAVEPOINT device_serial_insert')
     try {
       await tx.query(
         `INSERT INTO device
@@ -140,8 +139,16 @@ export async function createDevice(input: CreateDeviceInput, rawCtx: WriteContex
           ctx.actorId,
         ],
       )
+      await tx.query('RELEASE SAVEPOINT device_serial_insert')
     } catch (error) {
-      if (isDuplicateSerial(error)) throw serialExistsError(input.serial)
+      if (isDuplicateSerial(error)) {
+        await tx.query('ROLLBACK TO SAVEPOINT device_serial_insert')
+        const { rows: conflict } = await tx.query<{ name: string }>('SELECT name FROM device WHERE serial = $1', [
+          input.serial,
+        ])
+        await tx.query('RELEASE SAVEPOINT device_serial_insert')
+        throw serialExistsError(input.serial, conflict[0]?.name ?? null)
+      }
       throw error
     }
 

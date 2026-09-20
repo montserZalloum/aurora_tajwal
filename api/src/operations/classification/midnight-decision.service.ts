@@ -108,6 +108,10 @@ type QueueItemRow = {
   kind: string
   subject_ref: Record<string, unknown>
   evidence: Record<string, unknown> | null
+  person_name_ar: string | null
+  entry_date: string | null
+  department_name_ar: string | null
+  period: string | null
 }
 
 type DayRow = {
@@ -222,9 +226,9 @@ export function buildMidnightPhDecisionService(
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.DatedRowStarted,
             status: 409,
-            messageAr: `عنصر الطابور ${item.id} من النوع "${item.kind}" وليس قرار اختيار منتصف الليل`,
+            messageAr: `عنصر المراجعة ${queueItemSubject(item)} من النوع "${item.kind}" وليس قرار اختيار منتصف الليل`,
             messageEn:
-              `review_queue_item ${item.id} has kind '${item.kind}', not 'midnight_ph_choice' ` +
+              `the review item ${queueItemSubject(item)} has kind '${item.kind}', not 'midnight_ph_choice' ` +
               '— it does not carry a decision this route can settle',
             details: { queue_item_id: item.id, kind: item.kind },
           })
@@ -233,9 +237,9 @@ export function buildMidnightPhDecisionService(
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.DatedRowStarted,
             status: 409,
-            messageAr: `عنصر الطابور ${item.id} محلول بالفعل — لا يمكن قرار خيار جديد عليه`,
+            messageAr: `عنصر المراجعة ${queueItemSubject(item)} محلول بالفعل — لا يمكن قرار خيار جديد عليه`,
             messageEn:
-              `review_queue_item ${item.id} is already resolved — a settled choice cannot be ` +
+              `the review item ${queueItemSubject(item)} is already resolved — a settled choice cannot be ` +
               'decided again in place (PD-348); open a new item to supersede it',
             details: { queue_item_id: item.id, status: item.status },
           })
@@ -438,13 +442,24 @@ async function lockQueueItem(
   legalEntityId: string,
 ): Promise<(QueueItemRow & { status: string }) | null> {
   const { rows } = await tx.query<QueueItemRow & { status: string }>(
-    `SELECT id, legal_entity_id, kind, subject_ref, status, evidence
-       FROM review_queue_item
-      WHERE id = $1 AND legal_entity_id = $2
-      FOR UPDATE`,
+    `SELECT q.id, q.legal_entity_id, q.kind, q.subject_ref, q.status, q.evidence,
+            person.name_ar AS person_name_ar, ar.entry_date::text AS entry_date,
+            department.name_ar AS department_name_ar, q.period
+       FROM review_queue_item q
+       LEFT JOIN attendance_record ar ON ar.id = q.subject_ref->>'attendance_record_id'
+       LEFT JOIN person ON person.id = COALESCE(q.person_id, ar.person_id)
+       LEFT JOIN department ON department.id = COALESCE(q.department_id, ar.department_id)
+      WHERE q.id = $1 AND q.legal_entity_id = $2
+      FOR UPDATE OF q`,
     [queueItemId, legalEntityId],
   )
   return rows[0] ?? null
+}
+
+function queueItemSubject(item: Pick<QueueItemRow, 'person_name_ar' | 'entry_date' | 'period' | 'department_name_ar'>): string {
+  return [item.person_name_ar, item.entry_date ?? item.period, item.department_name_ar]
+    .filter((part): part is string => Boolean(part))
+    .join(' · ') || 'عنصر المراجعة'
 }
 
 /**

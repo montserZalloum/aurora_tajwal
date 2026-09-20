@@ -138,6 +138,7 @@ export type SpecialPeriodRow = {
   valid_to: string
   roster_pattern_id: string | null
   roster_pattern_code: string | null
+  roster_pattern_name_ar?: string | null
   adjust_kind: AdjustKind
   adjust_value: string
   billing_adjust_kind: AdjustKind | null

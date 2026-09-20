@@ -43,8 +43,10 @@ export type ClientPendingQuery = z.infer<typeof clientPendingQuerySchema>
 const clientPendingRowSchema = z.strictObject({
   ...clientApprovalRowSchema.shape,
   person_id: id,
+  person_name_ar: z.string().optional(),
   entry_date: dateString,
   department_id: id,
+  department_name_ar: z.string().nullable().optional(),
   /** Whole hours since `opened_at` — the same server-computed ageing PD-306/§2.6's
    *  reasoning applies everywhere a browser must not decide "how old". */
   age_hours: nonNegativeInt,

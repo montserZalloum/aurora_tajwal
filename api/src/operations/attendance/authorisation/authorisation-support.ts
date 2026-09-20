@@ -311,7 +311,10 @@ export const AUTHORIZATION_ROW_COLUMNS = `
   oa.hours_ceiling::text AS hours_ceiling, oa.consumed_seconds,
   oa.document_key, so.original_name AS document_name, so.size_bytes AS document_size_bytes,
   oa.reason_code_id, rc.name_ar AS reason_code_name_ar,
-  oa.requested_by, oa.authorised_by, oa.authorised_at::text AS authorised_at,
+  oa.requested_by, requested_user.display_name AS requested_by_display_name,
+  oa.authorised_by, authorised_user.display_name AS authorised_by_display_name,
+  auth_department.name_ar AS department_name_ar,
+  oa.authorised_at::text AS authorised_at,
   oa.note, oa.status, oa.revoked_by, oa.revoked_at::text AS revoked_at,
   oa.revoke_reason_code_id, oa.created_at::text AS created_at
 `.trim()
@@ -322,6 +325,9 @@ export const AUTHORIZATION_ROW_COLUMNS = `
 export const AUTHORIZATION_ROW_JOINS = `
   JOIN stored_object so ON so.key = oa.document_key
   JOIN reason_code rc ON rc.id = oa.reason_code_id
+  LEFT JOIN user_account requested_user ON requested_user.id = oa.requested_by
+  LEFT JOIN user_account authorised_user ON authorised_user.id = oa.authorised_by
+  LEFT JOIN department auth_department ON auth_department.id = oa.department_id
 `.trim()
 
 export type OvertimeAuthorizationRawRow = {
@@ -340,7 +346,10 @@ export type OvertimeAuthorizationRawRow = {
   reason_code_id: string
   reason_code_name_ar: string
   requested_by: string
+  requested_by_display_name: string | null
   authorised_by: string
+  authorised_by_display_name: string | null
+  department_name_ar: string | null
   authorised_at: string
   note: string | null
   status: OtAuthorizationStatus
@@ -381,7 +390,9 @@ export function mapAuthorizationRow(row: OvertimeAuthorizationRawRow): OvertimeA
     reason_code_id: row.reason_code_id,
     reason_code_name_ar: row.reason_code_name_ar,
     requested_by: row.requested_by,
+    requested_by_display_name: row.requested_by_display_name,
     authorised_by: row.authorised_by,
+    authorised_by_display_name: row.authorised_by_display_name,
     authorised_at: row.authorised_at,
     note: row.note,
     status: row.status,

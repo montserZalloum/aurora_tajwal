@@ -252,7 +252,7 @@ function list(query: Record<string, string> = {}): string {
 
 const ROW_KEYS: ReadonlyArray<keyof ImportBatchRow> = [
   'id', 'legal_entity_id', 'source_kind', 'source_file_key', 'source_file_name', 'device_id',
-  'site_id', 'imported_by', 'imported_at', 'window_start', 'window_end', 'row_count',
+  'site_id', 'imported_by', 'imported_at', 'label', 'window_start', 'window_end', 'row_count',
   'physical_rows', 'inserted_count', 'quarantined_count', 'status', 'checksum',
   'cleaning_report', 'warnings', 'error', 'job_id', 'superseded_by_batch_id',
 ]
@@ -299,6 +299,8 @@ describe('GET /api/imports and /{id} — P3-T32 (PD-179; PD-316, PD-317; punch.t
       expect(pull?.device_id).toBeNull()
       const failed = body.rows.find((row) => row.id === IDS.b3)
       expect(typeof failed?.error).toBe('string')
+      expect(body.rows.find((row) => row.id === IDS.b1)?.label).toBe('استيراد الجهاز في 2026-08-26')
+      expect(body.rows.find((row) => row.id === IDS.b5)?.label).toBe('دفعة استيراد في 2026-08-23')
       // A non-empty warnings array on exactly the one batch the fixture gave one.
       expect(body.rows.find((row) => row.id === IDS.b2)?.warnings).toEqual(ONE_WARNING)
       expect(body.rows.filter((row) => row.warnings.length > 0).map((row) => row.id)).toEqual([IDS.b2])
@@ -520,6 +522,7 @@ describe('GET /api/imports and /{id} — P3-T32 (PD-179; PD-316, PD-317; punch.t
         window_start: '2026-08-24',
         window_end: '2026-08-25',
         checksum: world.b2Checksum,
+        label: 'استيراد الجهاز في 2026-08-25',
         warnings: ONE_WARNING,
         cleaning_report: {},
         error: null,

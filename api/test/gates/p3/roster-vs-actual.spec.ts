@@ -182,6 +182,7 @@ describe('GET /api/attendance/roster-vs-actual — P3-T30 (PD-179/PD-214; grid.t
           job_no: world.jobNoByContract.get(row.employment_contract_id) ?? null,
           attendance_type: world.p1.attendanceType,
           pattern_code: row.employment_contract_id === world.p6.id ? null : expect.any(String),
+          pattern_name_ar: row.employment_contract_id === world.p6.id ? null : 'تغطية 2026-07',
         })
       }
       // P6: employed, never rostered, never recorded — 31 blanks against a zero roster.

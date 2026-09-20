@@ -171,8 +171,8 @@ function conflictError(key: string): DomainError {
   return new DomainError({
     code: DOMAIN_ERROR_CODES.IdempotencyKeyConflict,
     status: 422,
-    messageAr: `مفتاح Idempotency-Key "${key}" استُخدم سابقاً بجسم طلب مختلف`,
-    messageEn: `Idempotency-Key "${key}" was already used with a different request body`,
+    messageAr: 'مفتاح الطلب التقني استُخدم سابقاً بجسم طلب مختلف',
+    messageEn: 'the technical request key was already used with a different request body',
     details: { key },
   })
 }

@@ -210,6 +210,7 @@ describe('GET /api/sync/reference-data — P3-T26 (PD-179, PD-300; sync.ts:182-3
       for (const day of days) {
         expect(day.person_id).toBe(contract.personId)
         expect(day.pattern_code, `${day.date}: which pattern said so`).toEqual(expect.any(String))
+        expect(day.pattern_name_ar, `${day.date}: which pattern said so`).toBe('تغطية 2026-07')
         if (day.date === FRIDAY) {
           expect(day.suggested_seconds, 'a rest day suggests NOTHING (§2.10)').toBeNull()
           expect(day.suggested_hours).toBeNull()
@@ -266,6 +267,7 @@ describe('GET /api/sync/reference-data — P3-T26 (PD-179, PD-300; sync.ts:182-3
         times_unknown: false,
       })
       expect(contractRow?.pattern_code).toEqual(expect.any(String))
+      expect(contractRow?.pattern_name_ar).toBe('تغطية 2026-07')
       const employee = body.employees.find((row) => row.person_id === contractRow?.person_id)
       expect(employee?.job_title_ar).toBe(title.name_ar)
     }

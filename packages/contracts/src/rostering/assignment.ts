@@ -64,6 +64,7 @@ export type AssignmentRow = {
   department_id: string | null
   roster_pattern_id: string
   pattern_code: string
+  pattern_name_ar?: string
   valid_from: string
   valid_to: string | null
   reason: string | null
@@ -95,6 +96,9 @@ export type AssignmentOverlapDetails = {
     id: string
     roster_pattern_id: string
     pattern_code: string
+    pattern_name_ar?: string | null
+    person_name_ar?: string | null
+    department_name_ar?: string | null
     valid_from: string
     valid_to: string | null
   }

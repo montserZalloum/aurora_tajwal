@@ -567,7 +567,11 @@ describe('phase-2 gate · the override-first walk · المطلوب', () => {
         entries.filter((entry) => entry.source === 'segment').map((entry) => entry.pattern_code),
       ),
       'every segment day came from the one pattern the segment names',
-    ).toEqual(new Set([world.morningPatternCode]))
+      ).toEqual(new Set([world.morningPatternCode]))
+    expect(
+      entries.filter((entry) => entry.source === 'segment').every((entry) => entry.pattern_name_ar === 'الفوسفات A1 — صباحي ثابت'),
+      'every segment day carries the human name beside the pattern code',
+    ).toBe(true)
   })
 
   it('gives an employed date with no segment and no override a real answer, not a zero', async () => {
