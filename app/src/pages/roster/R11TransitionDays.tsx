@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { AlertTriangle, ArrowLeftRight, Info, Lock } from 'lucide-react'
 import { Page, Control } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
-import { DataTable, type Col } from '../../ui/DataTable'
+import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { ReadOnly, Stat } from '../../ui/Field'
@@ -14,6 +15,7 @@ import { useTransitionDays, TRANSITION_DAY_RULES, type TransitionDayRow } from '
 import type { TransitionDayRule } from '@tajwal/contracts'
 import { usePersons } from '../../api/identity'
 import type { ScreenDef } from '../../nav/screens'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * R-11 «أيام الانتقال» — wired to `GET /transition-days` (phase-2 spec §4/§5, gate.md §3
@@ -62,8 +64,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [period, setPeriod] = useState(YEAR_MONTH_FLOOR)
   const [ruleFilter, setRuleFilter] = useState<'all' | TransitionDayRule>('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const { page, limit, setPage, resetPage } = usePage()
 
-  const transitionQuery = useTransitionDays({ period })
+  const transitionQuery = useTransitionDays({ period, rule: ruleFilter === 'all' ? undefined : ruleFilter, page, limit })
   const personsQuery = usePersons({})
 
   const nameById = useMemo(() => {
@@ -73,11 +76,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }, [personsQuery.data])
 
   const rows = transitionQuery.data?.rows ?? []
-  const filteredRows = ruleFilter === 'all' ? rows : rows.filter((t) => t.rule_applied === ruleFilter)
-
-  const splitCount = filteredRows.filter(isSplit).length
-  const affectedPeople = new Set(filteredRows.map((t) => t.person_id)).size
-  const flipCount = new Set(filteredRows.map((t) => t.flip_event_id)).size
+  const filteredRows = rows
+  const totalRowCount = transitionQuery.data?.total_row_count ?? 0
+  const affectedPeople = transitionQuery.data?.totals.affected_people_count ?? 0
+  const flipCount = transitionQuery.data?.totals.flip_count ?? 0
 
   const selected = filteredRows.find((t) => t.id === selectedId) ?? null
 
@@ -109,7 +111,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'total', header: 'إجمالي اليوم', numeric: true,
       render: (t) => <Num kind="hours" value={t.seconds / 3600} tone={t.seconds === 0 ? 'muted' : 'auto'} bold />,
-      total: (ts) => <Num kind="hours" value={ts.reduce((s, r) => s + r.seconds, 0) / 3600} tone="total" bold />,
     },
     { key: 'rule', header: 'القاعدة المطبّقة', render: (t) => <Badge tone={RULE_TONE[t.rule_applied]}>{RULE_LABEL[t.rule_applied]}</Badge> },
     { key: 'flip', header: 'القلب المولّد', render: (t) => <Code className="text-slate-500">{t.flip_event_id}</Code> },
@@ -125,7 +126,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <input
               type="month"
               value={period}
-              onChange={(e) => setPeriod(e.target.value)}
+              onChange={(e) => { resetPage(); setPeriod(e.target.value) }}
               className="text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0 cursor-pointer"
             />
           </Control>
@@ -133,7 +134,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <select
               className="text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0 cursor-pointer"
               value={ruleFilter}
-              onChange={(e) => setRuleFilter(e.target.value as 'all' | TransitionDayRule)}
+              onChange={(e) => { resetPage(); setRuleFilter(e.target.value as 'all' | TransitionDayRule) }}
             >
               <option value="all">كل القواعد</option>
               {TRANSITION_DAY_RULES.map((r) => <option key={r} value={r}>{RULE_LABEL[r]}</option>)}
@@ -149,10 +150,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
       )}
 
-      <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3">
-        <KpiCard label="صفوف الانتقال" value={<Num kind="int" value={filteredRows.length} />} tone="blue" icon={<ArrowLeftRight className="w-4 h-4" />} context="مولَّدة بالكامل من القلب" />
+      <div className="shrink-0 grid grid-cols-2 md:grid-cols-3 gap-3">
+        <KpiCard label="صفوف الانتقال" value={<Num kind="int" value={totalRowCount} />} tone="blue" icon={<ArrowLeftRight className="w-4 h-4" />} context="مولَّدة بالكامل من القلب" />
         <KpiCard label="الموظفون المتأثرون" value={<Num kind="int" value={affectedPeople} />} tone="purple" />
-        <KpiCard label="أيام الانقسام 6/6" value={<Num kind="int" value={splitCount} />} tone="amber" context="خارج + داخل، كلاهما > 0" />
         <KpiCard label="عدد القلبات المولِّدة" value={<Num kind="int" value={flipCount} />} tone="slate" />
       </div>
 
@@ -170,15 +170,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         title="صفوف الانتقال"
         icon={<ArrowLeftRight className="w-3.5 h-3.5" />}
         refId="FR-ROS-6"
-        footer={<span className="text-[10px] text-slate-500">الإجمالي عن <span className="num font-bold text-slate-700">{filteredRows.length}</span> صف انتقال</span>}
+        footer={transitionQuery.data && (
+          <div className="flex items-center justify-between gap-3">
+            <RowCount n={totalRowCount} label="صف انتقال" />
+            <Pager page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
+          </div>
+        )}
       >
         <DataTable
           cols={cols}
-          rows={filteredRows}
+          rows={[...filteredRows]}
           rowKey={(t) => t.id}
           onRowClick={(t) => setSelectedId(t.id)}
           selectedKey={selectedId ?? undefined}
           rowTone={(t) => (isSplit(t) ? 'warn' : t.seconds === 0 ? 'muted' : undefined)}
+          totals={transitionQuery.data?.totals}
+          totalRowCount={totalRowCount}
           footer
           countLabel="صف انتقال"
           empty={transitionQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد أيام انتقال لهذا الشهر'}

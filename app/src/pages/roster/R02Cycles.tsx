@@ -4,6 +4,8 @@ import { createCycleSchema } from '@tajwal/contracts'
 import type { CycleSegment, TransitionDayRule } from '@tajwal/contracts'
 import { Page, Control, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
+import { RowCount } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -23,6 +25,7 @@ import type { CycleRow, PeriodKind } from '../../api/rostering'
 import { useSites } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
 import { businessToday, shiftBusinessDate } from '../../lib/business-date'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * R-2 «تعريفات الدورات» — wired to `app/src/api/rostering.ts` (P2-T12; phase-2 spec §4;
@@ -90,8 +93,9 @@ const emptyGenerateForm: GenerateForm = { from: '', to: '', periodKind: 'monthly
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [selectedId, setSelectedId] = useState<string>()
+  const { page, limit, setPage } = usePage()
 
-  const cyclesQuery = useCycles()
+  const cyclesQuery = useCycles({ page, limit })
   const cycles = cyclesQuery.data?.rows ?? []
   const selected = cycles.find((c) => c.id === selectedId) ?? cycles[0]
 
@@ -99,8 +103,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const sites = sitesQuery.data?.rows ?? []
   const siteNameOf = (id: string) => sites.find((s) => s.id === id)?.name_ar ?? id
 
-  const shiftTypesQuery = useShiftTypes()
+  // The sequence editor is a bounded option source, not the paged cycle list.
+  const shiftTypesQuery = useShiftTypes({ page: 1, limit: 500 })
   const shiftTypes = shiftTypesQuery.data?.rows ?? []
+  const shiftTypesTruncated = (shiftTypesQuery.data?.total_row_count ?? 0) > shiftTypes.length
   const shiftById = useMemo(() => new Map(shiftTypes.map((s) => [s.id, s])), [shiftTypes])
   const shiftLabel = (id: string | null) => (id ? shiftById.get(id)?.name_ar ?? id : 'راحة')
   const flippingOf = (c: CycleRow) =>
@@ -236,7 +242,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Card
           title="تعريفات الدورات" icon={<RefreshCw className="w-3.5 h-3.5" />} refId="FR-ROS-3a" dense className="min-h-0"
           bodyClass="flex-1 min-h-0 overflow-auto"
-          footer={<span className="text-[10px] text-slate-500">محسوب عن <span className="num font-bold text-slate-700">{cycles.length}</span> دورة</span>}
+          footer={cyclesQuery.data && (
+            <div className="flex items-center justify-between gap-3">
+              <RowCount n={cyclesQuery.data.total_row_count} label="دورة" />
+              <Pager page={page} limit={limit} totalRowCount={cyclesQuery.data.total_row_count} onPage={setPage} />
+            </div>
+          )}
         >
           {cyclesQuery.isError ? (
             <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل الدورات" className="m-3">
@@ -311,7 +322,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   </Field>
                 </div>
                 <div className="space-y-1.5">
-                  {draft.segments.map((seg, i) => (
+                {draft.segments.map((seg, i) => (
                     <div key={i} className="grid grid-cols-[1fr_100px] gap-2 items-end border border-slate-200 rounded p-1.5">
                       <Field label="الشفت">
                         <Select value={seg.shiftId} onChange={(e) => setSegment(i, { shiftId: e.target.value })}>
@@ -325,6 +336,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </div>
                   ))}
                 </div>
+                {shiftTypesTruncated && <div className="text-[10px] text-amber-700">القائمة مقتطعة — ضيّق البحث</div>}
                 {sequenceError && <div className="text-[11px] text-red-600 font-semibold">{sequenceError}</div>}
               </div>
             </Card>

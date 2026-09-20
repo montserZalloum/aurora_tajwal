@@ -5,6 +5,7 @@ import type { SyncCommandInput, SyncCommandKind } from '@tajwal/contracts'
 import { Page, Control, ControlSelect, Timeline } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -13,14 +14,14 @@ import type { ScreenDef } from '../../nav/screens'
 import { fmtDateTime } from '../../lib/format'
 import {
   useDevice, setDeviceSite, effectiveSiteId, useOnline, useNow,
-  useOutbox, useOutboxDepth, useSyncAttempts, useReceipts,
+  useOutbox, useOutboxDepth, useSyncAttempts,
   useCachedSlice, storeSlice, sliceVerdict, statusVerdict,
   replayOutbox, type ReplayOutcome, type OutboxCommandRow, type StalenessVerdict,
 } from '../../pwa'
 import { useSyncStatus, useReferenceSlice } from '../../api/sync'
 import { useReviewQueue, useResolveQueueItem, type ReviewQueueItemRow, type ResolutionKind } from '../../api/queues'
 import { useSites } from '../../api/org'
-import { FALLBACK_QUERY_CLIENT } from '../../api/query-plumbing'
+import { FALLBACK_QUERY_CLIENT, usePage } from '../../api/query-plumbing'
 
 /**
  * T-11 — حالة المزامنة والبيانات المرجعية (spec.md §2.15, §5; screens.md:109). WIRED (P3-T19, lane B).
@@ -30,8 +31,9 @@ import { FALLBACK_QUERY_CLIENT } from '../../api/query-plumbing'
  * (CONVENTIONS §6). Where each number now comes from (sync.ts:661-671 names them):
  *
  *   LOCAL (the device's by definition): outbox depth and the pending table (`useOutboxDepth` /
- *   `useOutbox` over the Dexie outbox), the attempt log (`useSyncAttempts`), rejected receipts
- *   (`useReceipts`), the cached slice (`useCachedSlice`).
+ *   `useOutbox` over the Dexie outbox), the attempt log (`useSyncAttempts`), and the cached
+ *   slice (`useCachedSlice`). Rejected receipts are read from the server's result-filtered
+ *   status list; the local attempt log is not the complete server receipt history.
  *
  *   SERVER (`GET /api/sync/status`, sync.ts:672-709): `last_synced_at`, the slice's `age_days`,
  *   the staleness window (`sync.ts:71-77 — the response carries the effective value so the
@@ -149,6 +151,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   useEffect(() => { setOverride(null) }, [browserOnline])
   const onlineSel = override ?? browserOnline
   const setOnlineSel = (value: boolean) => setOverride(value)
+  const { page, limit, setPage } = usePage()
 
   // ── the local half (the numbers that are the device's by definition, sync.ts:665) ──
   // `undefined` = the store is still being read (or the read failed) — NEVER shown as a
@@ -158,12 +161,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const outboxRows = outboxRowsKnown ?? []
   const depthKnown = useOutboxDepth()
   const attempts = useSyncAttempts(10)
-  const receipts = useReceipts()
   const cached = useCachedSlice(site, null)
   const cachedSlice = cached?.slice ?? null
 
   // ── the server half (sync.ts:646-651) ──
-  const statusQuery = useSyncStatus({ deviceClientId: device?.device_client_id })
+  const statusQuery = useSyncStatus({ deviceClientId: device?.device_client_id, page: 1, limit: 50 })
+  // Rejections are a server-side result filter; the local receipt store is for the device's
+  // replay history, not the complete server receipt history shown by this screen.
+  const rejectedQuery = useSyncStatus({ deviceClientId: device?.device_client_id, result: 'rejected', page: 1, limit: 500 })
   const status = statusQuery.data ?? null
   /** The one-tap refresh: never fires on its own (`enabled: false`) — `refetch()` on tap,
    *  only while «متصل», then `storeSlice()` rebuilds the disposable cache (§2.15).
@@ -177,7 +182,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // Scoped to this tablet's SITE — the queue has no per-device filter (queueQuerySchema) and
   // an unscoped list would offer another site's conflicts under this device's KPI (found in
   // review). The KPI above counts THIS DEVICE's (sync.ts:679-686); the card says «هذا الموقع».
-  const conflictsQuery = useReviewQueue({ kind: 'sync_conflict', site })
+  const conflictsQuery = useReviewQueue({ kind: 'sync_conflict', site, page: 1, limit: 50 })
   const resolve = useResolveQueueItem()
 
   // ── «مزامنة الآن» — the replay. NEVER a fake progress timer; NEVER a local clear:
@@ -243,10 +248,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     freshness = { source: 'cache', age_days: cachedVerdict.age_days, window_days: cachedVerdict.staleness_window_days, verdict: cachedVerdict }
   }
 
-  const conflictRows = (conflictsQuery.data?.rows ?? []).filter((row) => row.status === 'open')
-  // DEBT: page 1 only — `useReviewQueue` sends no `page`; the RowCount above the cards shows
-  // the server's total so a longer list is visible as such (T-7 carries the same debt).
-  const rejectedReceipts = (receipts ?? []).filter((receipt) => receipt.result === 'rejected')
+  const conflictRows = conflictsQuery.data?.rows ?? []
+  const rejectedReceipts = rejectedQuery.data?.rows ?? []
+  const outboxPageRows = outboxRows.slice((page - 1) * limit, page * limit)
   const lastOkAttempt = attempts?.find((attempt) => attempt.outcome === 'ok')
 
   const outboxCols: Col<OutboxCommandRow>[] = [
@@ -466,11 +470,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           )}
         </Card>
 
-        <Card title="عمق الصادر — العناصر المعلَّقة" icon={<Inbox className="w-3.5 h-3.5" />} bodyClass="p-0">
+        <Card
+          title="عمق الصادر — العناصر المعلَّقة" icon={<Inbox className="w-3.5 h-3.5" />} bodyClass="p-0"
+          footer={outboxRowsKnown !== undefined && (
+            <div className="flex items-center justify-between gap-3">
+              <RowCount n={outboxRows.length} label="عنصر" />
+              <Pager page={page} limit={limit} totalRowCount={outboxRows.length} onPage={setPage} />
+            </div>
+          )}
+        >
           {outboxRowsKnown === undefined ? (
             <p className="text-[11px] text-slate-400 p-3">يقرأ الجهاز صادره…</p>
           ) : (
-            <DataTable touch cols={outboxCols} rows={outboxRows} rowKey={(row) => row.idempotency_key} footer countLabel="عنصر"
+            <DataTable touch cols={outboxCols} rows={outboxPageRows} rowKey={(row) => row.idempotency_key} totalRowCount={outboxRows.length} footer countLabel="عنصر"
               empty={<span className="flex items-center gap-1.5 justify-center text-emerald-600"><CheckCircle2 className="w-4 h-4" />لا عناصر معلَّقة — الصادر فارغ</span>} />
           )}
         </Card>
@@ -493,10 +505,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <ul className="space-y-1.5">
                 {rejectedReceipts.map((receipt) => (
                   <li key={receipt.idempotency_key} className="flex items-start gap-2 text-[11px]">
-                    {receipt.kind !== null && <Badge tone={KIND_BADGE[receipt.kind].tone}>{KIND_BADGE[receipt.kind].label}</Badge>}
+                    <Badge tone={KIND_BADGE[receipt.command_kind].tone}>{KIND_BADGE[receipt.command_kind].label}</Badge>
                     <span className="min-w-0">
                       <span className="block text-red-700">{receipt.rejection_reason ?? '—'}</span>
-                      <Code className="text-[10px] text-slate-400">{fmtDateTime(receipt.synced_at)}</Code>
+                      <Code className="text-[10px] text-slate-400">{fmtDateTime(receipt.received_at)}</Code>
                     </span>
                   </li>
                 ))}

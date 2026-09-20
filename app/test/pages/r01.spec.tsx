@@ -347,14 +347,11 @@ const SITE_ROWS: SiteRow[] = [
 ]
 
 /** The list envelope every list endpoint returns (CONVENTIONS §4, `ListResponse`). */
-const listOf = <T,>(rows: readonly T[]) => ({
+const listOf = <T,>(rows: readonly T[], totalRows: readonly T[] = rows) => ({
   rows,
-  // `PgShiftTypeService.list` takes `count(*) OVER ()` on the FILTERED set and hands it
-  // back beside the rows; the catalogue is not paged, so this fixture cannot make the two
-  // differ without inventing an API. What INV-9 still buys here is asserted below: the
-  // number the footer states is the one the SERVER computed over the filtered set, not one
-  // the browser counted off a list it filtered itself.
-  total_row_count: rows.length,
+  // `PgShiftTypeService.list` counts the FILTERED set before the page window. The table
+  // receives only the requested page; the footer must still state the server's count.
+  total_row_count: totalRows.length,
   totals: {},
 })
 
@@ -502,12 +499,15 @@ function serveSeededState() {
   serve('GET', /^\/api\/shift-types$/, (req) => {
     const site = req.query.get('site')
     const includeRetired = req.query.get('include_retired') === 'true'
-    const rows = catalogue.filter((row) => {
+    const filteredRows = catalogue.filter((row) => {
       const matchesSite = site === null || row.site_id === site
       const matchesRetired = includeRetired || row.retired_at === null
       return matchesSite && matchesRetired
     })
-    return { body: listOf(rows) }
+    const page = Number(req.query.get('page') ?? '1')
+    const limit = Number(req.query.get('limit') ?? '50')
+    const rows = filteredRows.slice((page - 1) * limit, page * limit)
+    return { body: listOf(rows, filteredRows) }
   })
 
   serve('GET', /^\/api\/shift-types\/([^/]+)$/, (_req, match) => {
@@ -833,6 +833,9 @@ describe('the catalogue comes from GET /api/shift-types', () => {
         'R-1 never asked for GET /api/shift-types — it is still reading the SHIFT_TYPES fixture',
       ).toBeGreaterThan(0),
     )
+    const firstListCall = callsTo('GET', /^\/api\/shift-types$/)[0]
+    expect(firstListCall?.query.get('page')).toBe('1')
+    expect(firstListCall?.query.get('limit')).toBe('50')
 
     // «حراسة مستمرة» exists only in the server's answer and «يوميات 10 ساعات» only in
     // `packages/seed-data`. CONVENTIONS §6 is explicit that a wired screen DELETES its

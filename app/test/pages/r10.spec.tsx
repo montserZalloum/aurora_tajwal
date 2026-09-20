@@ -110,8 +110,8 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *
  * `readVariance()` returns the WHOLE filtered set and the controller pages `rows` AFTER
  * `total_row_count` and `totals` are computed over all of it. The fixture therefore serves
- * a 57-department estate for the period, and — with no `limit` on the query — the default
- * page is the first 50. Every total the screen states must be the server's over 57, never
+ * a 57-department estate for the period, and the default `page=1&limit=50` is the first
+ * page. Every total the screen states must be the server's over 57, never
  * a sum over the 50 it is holding. That gap is not decorative: Case L2 hid 42,368.42 JOD
  * behind a `SUBTOTAL` over a filtered range, which is why `ListResponse` has the shape it
  * has.
@@ -584,7 +584,8 @@ function serveVariance() {
     // money or an hours value — the response carries no money at all, and its durations are
     // already integers (INV-5).
     const limit = Number(req.query.get('limit') ?? DEFAULT_PAGE_SIZE)
-    const offset = Number(req.query.get('offset') ?? 0)
+    const page = Number(req.query.get('page') ?? 1)
+    const offset = (page - 1) * limit
     return {
       body: {
         rows: rows.slice(offset, offset + limit),
@@ -839,6 +840,8 @@ describe('the variance comes from GET /api/roster-variance', () => {
     // slightly wrong, it is blank.
     const reads = callsTo('GET', VARIANCE_PATH)
     expect(reads.length, 'R-10 never asked GET /api/roster-variance').toBeGreaterThan(0)
+    expect(reads[0]?.query.get('page')).toBe('1')
+    expect(reads[0]?.query.get('limit')).toBe('50')
     expect(
       reads.every((call) => PERIOD_SHAPE.test(call.query.get('period') ?? '')),
       'a variance read went out without a yyyy-MM period',

@@ -377,14 +377,11 @@ const PROTOTYPE_ONLY = [
 ]
 
 /** The list envelope every list endpoint returns (CONVENTIONS §4, INV-9, `ListResponse`). */
-const listOf = <T,>(rows: readonly T[]) => ({
+const listOf = <T,>(rows: readonly T[], totalRows: readonly T[] = rows) => ({
   rows,
-  // `CycleService.list` takes `count(*) OVER ()` over the same filtered set with no LIMIT,
-  // so this fixture cannot make `total_row_count` differ from `rows.length` without
-  // inventing an API — the cycles of one legal entity are counted in dozens and the list
-  // is not paged. What INV-9 still buys here is asserted below: the number the footer
-  // states is the one the SERVER counted, not one the browser counted off a local array.
-  total_row_count: rows.length,
+  // `CycleService.list` counts the filtered set before applying page/limit. The sequence
+  // editor below remains bounded to the selected cycle; only this catalogue is paged.
+  total_row_count: totalRows.length,
   totals: {},
 })
 
@@ -619,8 +616,11 @@ function serveSeededState() {
     // The server owns the filter (`CycleService.list`): `site` and `department` are ids,
     // never labels (INV-8), and `retired_at IS NULL` is applied there, not here.
     const scopeSite = req.query.get('site')
-    const rows = cycles.filter((row) => !scopeSite || row.scope_site_id === scopeSite)
-    return { body: listOf(rows) }
+    const filteredRows = cycles.filter((row) => !scopeSite || row.scope_site_id === scopeSite)
+    const page = Number(req.query.get('page') ?? '1')
+    const limit = Number(req.query.get('limit') ?? '50')
+    const rows = filteredRows.slice((page - 1) * limit, page * limit)
+    return { body: listOf(rows, filteredRows) }
   })
 
   serve('GET', /^\/api\/cycles\/([^/]+)$/, (_req, match) => {
@@ -934,6 +934,9 @@ describe('the cycle list comes from GET /api/cycles', () => {
         'R-2 never asked for GET /api/cycles — it is still reading the CYCLES fixture',
       ).toBeGreaterThan(0),
     )
+    const firstListCall = callsTo('GET', /^\/api\/cycles$/)[0]
+    expect(firstListCall?.query.get('page')).toBe('1')
+    expect(firstListCall?.query.get('limit')).toBe('50')
 
     // «سمنترا — ستة أيام وراحة» exists only in the server's answer; «دورة سمنترا الثلاثية»
     // and «دورة الشت داون المستمرة» only in `packages/seed-data`. CONVENTIONS §6 is explicit

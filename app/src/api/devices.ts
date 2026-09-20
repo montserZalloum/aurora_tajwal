@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -16,8 +17,9 @@ import type {
   TravelMatrixResponse,
   TravelMatrixWriteResult,
 } from '@tajwal/contracts'
+import type { DeviceHealthListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { qs, useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over `operations/devices` — the registry T-5's upload dialogue and (later,
@@ -77,17 +79,26 @@ export function useDevices(params: DeviceListParams = {}): UseQueryResult<Device
  * keys, and `breaching_only` rides the URL only when the «what is wrong» filter is
  * on (its preprocess maps 'true'/'1' → true; the default is false).
  */
-export function useDeviceHealth(params: DeviceHealthParams = {}): UseQueryResult<DeviceHealthResponse, ApiError> {
+export function useDeviceHealth(
+  params: DeviceHealthParams & { status?: string; page?: number; limit?: number } = {},
+): UseQueryResult<Omit<DeviceHealthResponse, 'totals'> & { totals: DeviceHealthListTotals }, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  if (params.site) search.set('site', params.site)
-  if (params.breachingOnly) search.set('breaching_only', 'true')
-  const query = search.toString()
+  const page = params.page ?? 1
+  const limit = params.limit ?? 50
+  const query = qs(
+    {
+      site: params.site,
+      status: params.status,
+      breaching_only: params.breachingOnly ? 'true' : undefined,
+    },
+    { page, limit },
+  )
   return useQuery(
     {
-      queryKey: KEYS.health(params),
-      queryFn: () => api.get<DeviceHealthResponse>(`/devices/health${query ? `?${query}` : ''}`),
+      queryKey: ['devices', 'health', { ...params, page, limit }],
+      queryFn: () => api.get<Omit<DeviceHealthResponse, 'totals'> & { totals: DeviceHealthListTotals }>(`/devices/health${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )

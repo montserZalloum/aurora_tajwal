@@ -6,7 +6,8 @@ import {
 import { Hours, QUEUE_KINDS, type MidnightSplitSource } from '@tajwal/contracts'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
-import { DataTable, type Col } from '../../ui/DataTable'
+import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Badge, type Tone } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
@@ -33,6 +34,7 @@ import {
 } from '../../api/queues'
 import { useUsers } from '../../api/users'
 import { useSites } from '../../api/org'
+import { usePage } from '../../api/query-plumbing'
 import { useReasonCodes } from '../../api/identity'
 import { admissibleFromDetails, defaultDeferUntil, evidenceText, remainingHours, resolveAction } from './T07/logic'
 import { businessDateTimeLocalToInstant } from '../../lib/business-date'
@@ -121,9 +123,8 @@ const REASON_DOMAIN = 'attendance_correction'
 export default function Screen({ screen }: { screen: ScreenDef }) {
   /** Null until the list answers — the rail's FIRST entry then becomes the selected kind
    *  (PD-146: the payload is in `QUEUE_KINDS` order, so that is `unpaired_punch`).
-   *  'blocks' is the «يحجب إقفال الشهر» aggregate: it sends NO `kind` (§4's query has no
-   *  `blocks_close` filter) and narrows the answered rows client-side — the one place
-   *  this screen filters locally. */
+   *  'blocks' is the «يحجب إقفال الشهر» aggregate: it is sent as the server's
+   *  `blocks_close` predicate, so the visible rows and `total_row_count` describe one set. */
   const [kindSel, setKindSel] = useState<QueueKind | 'blocks' | null>(null)
   /** One clock read per mount for the «متبقٍ N س» badge (AGENTS.md: no `Date.now()` in the
    *  render path). The badge is a coarse hours figure; a refetch remounts the rows anyway. */
@@ -146,6 +147,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [refText, setRefText] = useState('')
 
   const isTouch = useNarrowViewport(TOUCH_BREAKPOINT)
+  const { page, limit, setPage, resetPage } = usePage()
 
   // ── the toolbar/detail catalogues (PD-286: sites, users, reason codes are reads) ──
   const usersQuery = useUsers()
@@ -163,11 +165,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     overdue: overdueOnly || undefined,
     site: siteFilter || undefined,
     assigned: assigneeFilter || undefined,
+    blocksClose: blocksSelected || undefined,
+    page,
+    limit,
   })
   const list = listQuery.data ?? null
   const kinds = list?.kinds ?? []
   const rows = list?.rows ?? []
-  const visibleRows = blocksSelected ? rows.filter((r) => r.blocks_close) : rows
+  // `blocks_close` is a server predicate so the page and total stay aligned.
+  const visibleRows = rows
   const activeKind: QueueKind | null = blocksSelected ? null : (kindSel ?? kinds[0]?.kind ?? null)
 
   // The first (unfiltered) answer carries the rail — apply its first entry as the default
@@ -198,6 +204,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const resolveMutation = useResolveQueueItem()
 
   function pickKind(sel: QueueKind | 'blocks') {
+    resetPage()
     setKindSel(sel)
     setSelectedItemId(null)
     setResolvingWith(null)
@@ -437,25 +444,28 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <section className={cn('flex-1 min-w-0 min-h-0 flex flex-col gap-2', selectedItemId ? 'hidden lg:flex' : 'flex')}>
           <div className="shrink-0 flex flex-wrap items-center gap-2">
             <Control label="الموقع">
-              <ControlSelect value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}>
+              <ControlSelect value={siteFilter} onChange={(e) => { resetPage(); setSiteFilter(e.target.value) }}>
                 <option value="">الكل</option>
                 {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
               </ControlSelect>
             </Control>
             <Control label="المكلَّف">
-              <ControlSelect value={assigneeFilter} onChange={(e) => setAssigneeFilter(e.target.value)}>
+              <ControlSelect value={assigneeFilter} onChange={(e) => { resetPage(); setAssigneeFilter(e.target.value) }}>
                 <option value="">الكل</option>
                 {users.map((u) => <option key={u.id} value={u.id}>{u.display_name}</option>)}
               </ControlSelect>
             </Control>
-            <Checkbox label="متأخر فقط" checked={overdueOnly} onChange={(e) => setOverdueOnly(e.target.checked)} />
-            {list && (
-              <span className="text-[10px] text-slate-400 mr-auto">
-                <Num kind="int" value={visibleRows.length} /> من <Num kind="int" value={blocksSelected ? list.totals.blocks_close : list.total_row_count} /> بند
-              </span>
-            )}
+            <Checkbox label="متأخر فقط" checked={overdueOnly} onChange={(e) => { resetPage(); setOverdueOnly(e.target.checked) }} />
           </div>
-          <Card title={kindTitle} icon={<ListChecks className="w-3.5 h-3.5" />} refId={kindRefId} dense className="flex-1 min-h-0 overflow-y-auto">
+          <Card
+            title={kindTitle} icon={<ListChecks className="w-3.5 h-3.5" />} refId={kindRefId} dense className="flex-1 min-h-0 overflow-y-auto"
+            footer={list && (
+              <div className="flex items-center justify-between gap-3">
+                <RowCount n={list.total_row_count} label="بند" />
+                <Pager page={page} limit={limit} totalRowCount={list.total_row_count} onPage={setPage} />
+              </div>
+            )}
+          >
             {!list ? (
               listQuery.isError ? (
                 <p className="text-[11px] text-slate-400 py-6 text-center">تعذّر تحميل البنود — التفاصيل في الشريط أعلى الصفحة</p>
@@ -475,6 +485,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 onRowClick={(i) => selectItem(i.id)}
                 selectedKey={selectedItemId ?? undefined}
                 rowTone={(i) => i.overdue ? 'danger' : i.blocks_close ? 'warn' : undefined}
+                totals={list.totals}
+                totalRowCount={list.total_row_count}
                 footer
                 countLabel="بند"
               />

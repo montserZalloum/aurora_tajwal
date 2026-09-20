@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { Fingerprint, Clock3, ArrowLeftRight, HelpCircle, Wrench, History as HistoryIcon, CheckCircle2, AlertTriangle, MoonStar } from 'lucide-react'
 import { Page, Control, Timeline } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
-import { DataTable, type Col } from '../../ui/DataTable'
+import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Badge, type Tone } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
@@ -11,12 +12,13 @@ import { cn } from '../../lib/utils'
 import { fmtDate } from '../../lib/format'
 import { Hours } from '@tajwal/contracts'
 import type { CleaningState, PairConfidence, PairingMethod, PunchState } from '@tajwal/contracts'
-import { usePunches, useManualPair, type PunchEventRow } from '../../api/punches'
+import { usePunches, useUnresolvedPunches, useManualPair, type PunchEventRow } from '../../api/punches'
 import { usePersons } from '../../api/identity'
 import { ApiError } from '../../api/client'
 import type { ScreenDef } from '../../nav/screens'
 import { useReasonCatalogue } from './useReasonCatalogue'
 import { useFlash } from '../../lib/use-flash'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * T-6 — فاحص البصمات (`docs/screens.md:104`). WIRED (P3-T16): `GET /api/punches` (a
@@ -100,6 +102,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [manualError, setManualError] = useState<string | null>(null)
 
   const { message: toast, flash } = useFlash()
+  const { page, limit, setPage, resetPage } = usePage()
 
   // ── the wired toolbar catalogues ─────────────────────────────────────────
   const personsQuery = usePersons({ q: search || undefined })
@@ -110,6 +113,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   // ── the day's punches (both are required — punch.ts:471-492) ────────────
   const punchesQuery = usePunches({ person: effectivePersonId || undefined, date, includeCleaned: true })
+  // The person's one-day table remains bounded; this separate queue is the paged work list.
+  const unresolvedQuery = useUnresolvedPunches({ period: date.slice(0, 7), page, limit })
   const data = punchesQuery.data ?? null
   // The manual-pairing form and the rest of the shell render immediately — the toolbar's
   // catalogue reads and this query all still race the same mount, and a supervisor should
@@ -169,12 +174,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="بحث">
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="اسم أو رقم وظيفي…" className="w-40 !border-0 !p-0 focus:!ring-0 bg-transparent" />
+            <Input value={search} onChange={(e) => { resetPage(); setSearch(e.target.value) }} placeholder="اسم أو رقم وظيفي…" className="w-40 !border-0 !p-0 focus:!ring-0 bg-transparent" />
           </Control>
           <Control label="الموظف">
             <select
               value={effectivePersonId}
-              onChange={(e) => setPersonId(e.target.value)}
+              onChange={(e) => { resetPage(); setPersonId(e.target.value) }}
               className="text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0 cursor-pointer max-w-[220px]"
             >
               {persons.map((p) => (
@@ -183,7 +188,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </select>
           </Control>
           <Control label="التاريخ">
-            <Input type="date" value={date} onChange={(e) => { if (e.target.value) setDate(e.target.value) }} className="!border-0 !p-0 focus:!ring-0 bg-transparent num font-bold" />
+            <Input type="date" value={date} onChange={(e) => { if (e.target.value) { resetPage(); setDate(e.target.value) } }} className="!border-0 !p-0 focus:!ring-0 bg-transparent num font-bold" />
           </Control>
           {toast && <Badge tone="emerald" dot className="mr-auto animate-fadeIn"><CheckCircle2 className="w-3 h-3" />{toast}</Badge>}
         </>
@@ -273,6 +278,33 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               rowTone={(p) => CLEANING_STATE_ROW_TONE[p.cleaning_state]}
               footer countLabel="بصمة"
             />
+          </Card>
+
+          <Card
+            className="shrink-0" title="البصمات غير المحسومة" icon={<HelpCircle className="w-4 h-4" />} refId="FR-ATT-2" dense
+            footer={unresolvedQuery.data && (
+              <div className="flex items-center justify-between gap-3">
+                <RowCount n={unresolvedQuery.data.total_row_count} label="بصمة" />
+                <Pager page={page} limit={limit} totalRowCount={unresolvedQuery.data.total_row_count} onPage={setPage} />
+              </div>
+            )}
+          >
+            {unresolvedQuery.isError ? (
+              <Callout tone="red" title="تعذّر تحميل البصمات غير المحسومة" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+                {unresolvedQuery.error.messageAr || unresolvedQuery.error.messageEn || 'تعذّر الاتصال بالخادم'}
+              </Callout>
+            ) : (
+              <DataTable
+                cols={punchCols}
+                rows={(unresolvedQuery.data?.rows ?? []) as PunchEventRow[]}
+                rowKey={(p) => p.id}
+                rowTone={(p) => CLEANING_STATE_ROW_TONE[p.cleaning_state]}
+                totals={unresolvedQuery.data?.totals}
+                totalRowCount={unresolvedQuery.data?.total_row_count}
+                footer
+                countLabel="بصمة"
+              />
+            )}
           </Card>
 
           <Card className="shrink-0" title="قرارات الاقتران" icon={<ArrowLeftRight className="w-4 h-4" />} refId="FR-ATT-3 · BR-5">

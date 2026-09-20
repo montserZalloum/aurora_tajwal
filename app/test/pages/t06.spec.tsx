@@ -12,6 +12,7 @@ import type {
   PunchListResponse,
   PunchPairRow,
   PunchState,
+  UnresolvedPunchListResponse,
 } from '@tajwal/contracts'
 import type { ReasonCodeRow } from '../../src/api/identity'
 import T06PunchInspector from '../../src/pages/attendance/T06PunchInspector'
@@ -247,6 +248,20 @@ beforeEach(() => {
       ),
     )
   })
+  serve('GET', /^\/api\/punches\/unresolved(\?|$)/, () => ({
+    body: {
+      rows: [],
+      total_row_count: 0,
+      totals: {
+        quarantined: 0,
+        foreign_candidate: 0,
+        distinct_badges: 0,
+        distinct_devices: 0,
+        earliest_punched_at: null,
+        latest_punched_at: null,
+      },
+    } satisfies UnresolvedPunchListResponse,
+  }))
   vi.stubGlobal('fetch', fetchMock)
 })
 
@@ -265,6 +280,7 @@ function headerOf(init: RequestInit, name: string): string | undefined {
 }
 
 const PUNCHES_PATH = /^\/api\/punches(\?|$)/
+const UNRESOLVED_PATH = /^\/api\/punches\/unresolved(\?|$)/
 const PAIR_PATH = /^\/api\/punches\/pair$/
 
 function punchesRequestsFor(date: string) {
@@ -818,5 +834,57 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
       callsTo('POST', /\/api\/attendance\/manual$/),
       'the manual pairing form posted to /attendance/manual — that is PD-12\'s typed entry (manual), not PD-135\'s manual_pair',
     ).toHaveLength(0)
+  })
+})
+
+describe('T-6 unresolved work list pagination (§8)', () => {
+  it('sends the exact page window, keeps the bounded day table separate, and resets on date change', async () => {
+    const unresolvedRows = Array.from({ length: 51 }, (_, index) => ({
+      ...NAJEH_ROWS[0]!,
+      id: `UNRESOLVED-${index + 1}`,
+      device_serial: `UNRESOLVED-${index + 1}`,
+      raw_badge: `BADGE-${index + 1}`,
+    }))
+    serve('GET', PUNCHES_PATH, () => ({ body: najehResponse() }))
+    serve('GET', UNRESOLVED_PATH, () => {
+      const request = new URL(String(calls.at(-1)?.url), 'http://localhost')
+      const page = Number(request.searchParams.get('page') ?? '1')
+      return {
+        body: {
+          rows: unresolvedRows.slice((page - 1) * 50, page * 50),
+          total_row_count: unresolvedRows.length,
+          totals: {
+            quarantined: unresolvedRows.length,
+            foreign_candidate: 0,
+            distinct_badges: unresolvedRows.length,
+            distinct_devices: unresolvedRows.length,
+            earliest_punched_at: unresolvedRows[0]!.punched_at,
+            latest_punched_at: unresolvedRows.at(-1)!.punched_at,
+          },
+        } satisfies UnresolvedPunchListResponse,
+      }
+    })
+    mount()
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('صفحة 1 من 2'))
+    expect(
+      callsTo('GET', UNRESOLVED_PATH).some((call) => new URL(call.url, 'http://localhost').search === '?period=2026-08&page=1&limit=50'),
+      'the unresolved list did not use the exact default page window',
+    ).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: /التالي/ }))
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('صفحة 2 من 2'))
+    expect(
+      callsTo('GET', UNRESOLVED_PATH).some((call) => new URL(call.url, 'http://localhost').search === '?period=2026-08&page=2&limit=50'),
+      'the next-page action did not reach page=2',
+    ).toBe(true)
+    expect(document.body.textContent ?? '').toContain('UNRESOLVED-51')
+
+    fireEvent.change(dateInput(), { target: { value: '2026-07-31' } })
+    await waitFor(() =>
+      expect(
+        callsTo('GET', UNRESOLVED_PATH).some((call) => new URL(call.url, 'http://localhost').search === '?period=2026-07&page=1&limit=50'),
+      ).toBe(true),
+    )
   })
 })
