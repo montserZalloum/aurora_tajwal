@@ -124,7 +124,6 @@ function periodRow(over: Partial<PayrollPeriodRow> & Pick<PayrollPeriodRow, 'dep
  */
 const PERIODS: PayrollPeriodsResponse = {
   rows: [
-    periodRow({ department_id: DEP_A_ID, year_month: '2026-07', status: 'closed' }),
     periodRow({
       department_id: DEP_A_ID,
       year_month: '2026-08',
@@ -134,6 +133,7 @@ const PERIODS: PayrollPeriodsResponse = {
       alert: true,
     }),
     periodRow({ department_id: DEP_B_ID, year_month: '2026-07', status: 'closed' }),
+    periodRow({ department_id: DEP_A_ID, year_month: '2026-07', status: 'closed' }),
     periodRow({
       department_id: DEP_B_ID,
       year_month: '2026-08',

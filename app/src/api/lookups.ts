@@ -27,7 +27,7 @@ import type {
   UpdateJobTitleInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient } from './query-plumbing'
+import { qs, truncatedOf, useAmbientClient } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
 
 /**
@@ -150,8 +150,8 @@ export type DefaultRateSuccession = {
 
 // ── query keys ────────────────────────────────────────────────────────────
 
-export type LookupListParams = { includeArchived?: boolean; q?: string }
-export type JobTitleListParams = { includeArchived?: boolean; billingOnly?: boolean; q?: string }
+export type LookupListParams = { includeArchived?: boolean; q?: string; page?: number; limit?: number }
+export type JobTitleListParams = { includeArchived?: boolean; billingOnly?: boolean; q?: string; page?: number; limit?: number }
 
 const KEYS = {
   lookup: (kind: LookupKind, params?: LookupListParams) =>
@@ -179,17 +179,20 @@ const KEYS = {
 export function useLookup(
   kind: LookupKind,
   params?: LookupListParams,
-): UseQueryResult<ListResponse<LookupRow>, ApiError> {
+): UseQueryResult<ListResponse<LookupRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ include_archived: params?.includeArchived, q: params?.q })
-  return useQuery(
+  const page = params?.page === undefined || params?.limit === undefined
+    ? undefined
+    : { page: params.page, limit: params.limit }
+  const query = useQuery<ListResponse<LookupRow>, ApiError>(
     {
       queryKey: KEYS.lookup(kind, params),
-      queryFn: () => api.get<ListResponse<LookupRow>>(`/lookups/${kind}${query}`),
+      queryFn: () => api.get<ListResponse<LookupRow>>(`/lookups/${kind}${qs({ include_archived: params?.includeArchived, q: params?.q }, page)}`),
       enabled: hasProvider,
     },
     client,
   )
+  return { ...query, truncated: truncatedOf(query.data) }
 }
 
 export function useCreateLookup(
@@ -257,14 +260,14 @@ export function useArchiveLookup(
  */
 export function useJobTitles(
   params?: JobTitleListParams,
-): UseQueryResult<ListResponse<JobTitleRow>, ApiError> {
+): UseQueryResult<ListResponse<JobTitleRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   const query = qs({
     q: params?.q,
     include_archived: params?.includeArchived,
     billing_only: params?.billingOnly,
-  })
-  return useQuery(
+  }, params?.page === undefined || params?.limit === undefined ? undefined : { page: params.page, limit: params.limit })
+  const result = useQuery<ListResponse<JobTitleRow>, ApiError>(
     {
       queryKey: KEYS.jobTitles(params),
       queryFn: () => api.get<ListResponse<JobTitleRow>>(`/job-titles${query}`),
@@ -272,6 +275,7 @@ export function useJobTitles(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 export function useJobTitle(id: string | undefined): UseQueryResult<JobTitleRow, ApiError> {

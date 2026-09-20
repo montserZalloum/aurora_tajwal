@@ -4,6 +4,7 @@ import { LayoutDashboard, AlertTriangle, Building2, Filter, Users2, CalendarCloc
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, type Tone } from '../../ui/Badge'
 import { Drawer } from '../../ui/Modal'
@@ -15,6 +16,7 @@ import { QUEUE_KIND_AR } from '../../api/queues'
 import { currentPeriod, shiftPeriod } from '../../lib/business-date'
 import type { AccountingPeriodStatus, QueueKind } from '@tajwal/contracts'
 import type { ScreenDef } from '../../nav/screens'
+import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 
 /**
  * P-1 «لوحة الدورة الشهرية» — WIRED (P5-T19). The matrix is `GET /payroll/periods`
@@ -84,8 +86,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [siteFilter, setSiteFilter] = useState('all')
   const [lateOnly, setLateOnly] = useState(false)
   const [selected, setSelected] = useState<MatrixRow | null>(null)
+  const { page, limit, setPage, resetPage } = usePage()
 
-  const sitesQuery = useSites()
+  const sitesQuery = useSites(undefined, OPTION_PAGE)
   const sites = sitesQuery.data?.rows ?? []
   // P5-FIX-11: «all sites» needs every site's catalogue — the matrix rows span them.
   const catalogueSiteIds = siteFilter !== 'all' ? [siteFilter] : sites.map((s) => s.id)
@@ -94,6 +97,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     site: siteFilter !== 'all' ? siteFilter : undefined,
     from: matrixFrom,
     to: matrixTo,
+    late: lateOnly,
+    page,
+    limit,
   })
 
   const departmentIndex = departments.byId
@@ -119,20 +125,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }
   })
 
-  // Alerts rise to the top; the server's own order holds for everything else. The
-  // matrix stays one row per served cell — the flat shape the server returns.
-  const ordered = [...joined].sort(
-    (a, b) => Number(b.alert) - Number(a.alert) || b.days_late - a.days_late,
-  )
-  const rows = ordered.filter(
-    (r) => !lateOnly || r.days_late > 0 || r.status === 'open',
-  )
+  // The API owns deterministic ordering for this pageable set; re-sorting a single
+  // page here would make rows move between pages and disagree with total aggregates.
+  const rows = joined
 
-  const totalCells = periodsQuery.data?.total_row_count ?? cells.length
-  const closedN = rows.filter((r) => r.status === 'closed').length
-  const proposedN = rows.filter((r) => r.status === 'proposed').length
-  const openN = rows.filter((r) => r.status === 'open').length
-  const lateN = rows.filter((r) => r.days_late > 0).length
+  const totalCells = periodsQuery.data?.total_row_count ?? 0
+  const closedN = periodsQuery.data?.totals?.closed_count ?? 0
+  const proposedN = periodsQuery.data?.totals?.proposed_count ?? 0
+  const openN = periodsQuery.data?.totals?.open_count ?? 0
+  const lateN = periodsQuery.data?.totals?.late_count ?? 0
 
   const nameCol: Col<MatrixRow> = {
     key: 'dept',
@@ -242,7 +243,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الموقع">
-            <ControlSelect value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}>
+            <ControlSelect value={siteFilter} onChange={(e) => { setSiteFilter(e.target.value); resetPage() }}>
               <option value="all">كل المواقع</option>
               {sites.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -254,7 +255,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control>
             <Checkbox
               checked={lateOnly}
-              onChange={(e) => setLateOnly(e.target.checked)}
+              onChange={(e) => { setLateOnly(e.target.checked); resetPage() }}
               label={
                 <span className="flex items-center gap-1">
                   <Filter className="w-3 h-3" />
@@ -286,28 +287,28 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           value={<Num value={closedN} kind="int" />}
           tone="emerald"
           icon={<Building2 className="w-4 h-4" />}
-          context={<RowCount n={rows.length} label="صف معروض" />}
+          context={<RowCount n={totalCells} label="خلية فترة" />}
         />
         <KpiCard
           label="مقترحة للإقفال"
           value={<Num value={proposedN} kind="int" />}
           tone="amber"
           icon={<Building2 className="w-4 h-4" />}
-          context={<RowCount n={rows.length} label="صف معروض" />}
+          context={<RowCount n={totalCells} label="خلية فترة" />}
         />
         <KpiCard
           label="مفتوحة"
           value={<Num value={openN} kind="int" tone={openN > 0 ? 'bad' : 'plain'} />}
           tone="red"
           icon={<Building2 className="w-4 h-4" />}
-          context={<RowCount n={rows.length} label="صف معروض" />}
+          context={<RowCount n={totalCells} label="خلية فترة" />}
         />
         <KpiCard
           label="متأخرة عن اليوم المستهدف"
           value={<Num value={lateN} kind="int" tone={lateN > 0 ? 'bad' : 'plain'} />}
           tone="orange"
           icon={<CalendarClock className="w-4 h-4" />}
-          context={<RowCount n={rows.length} label="صف معروض" />}
+          context={<RowCount n={totalCells} label="خلية فترة" />}
         />
       </div>
 
@@ -317,7 +318,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           icon={<Users2 className="w-3.5 h-3.5" />}
           refId="§5.5.9 · §5.6"
           bodyClass="p-0"
-          footer={<RowCount n={totalCells} label="خلية فترة" />}
+          footer={(
+            <div className="flex items-center justify-between gap-3">
+              <RowCount n={totalCells} label="خلية فترة" />
+              <Pager page={page} limit={limit} totalRowCount={totalCells} onPage={setPage} />
+            </div>
+          )}
         >
           {rows.length === 0 && !periodsQuery.isLoading ? (
             <div className="p-3">
@@ -328,7 +334,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               />
             </div>
           ) : (
-            <DataTable cols={cols} rows={rows} rowKey={(r) => `${r.department_id}::${r.year_month}`} onRowClick={(r) => setSelected(r)} selectedKey={selected ? `${selected.department_id}::${selected.year_month}` : undefined} />
+            <DataTable cols={cols} rows={rows} rowKey={(r) => `${r.department_id}::${r.year_month}`} onRowClick={(r) => setSelected(r)} selectedKey={selected ? `${selected.department_id}::${selected.year_month}` : undefined} totals={periodsQuery.data?.totals} totalRowCount={totalCells} />
           )}
         </Card>
       </div>

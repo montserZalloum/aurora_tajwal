@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -6,7 +7,7 @@ import {
 } from '@tanstack/react-query'
 import type {
   AdvanceInstallmentsResponse,
-  AdvanceListResponse,
+  AdvanceListResponse as ContractAdvanceListResponse,
   AdvanceReconciliationResponse,
   AdvanceRecoveryResponse,
   AdvanceRecoveryStageInput,
@@ -20,8 +21,10 @@ import type {
   ReviewAdvanceInput,
   VoucherAdvanceInput,
 } from '@tajwal/contracts'
+import type { AdvanceListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { qs, useAmbientClient } from './query-plumbing'
+import type { PageParams } from './query-plumbing'
 
 
 /**
@@ -54,7 +57,6 @@ export type {
   AdvanceInstallmentRow,
   AdvanceInstallmentsResponse,
   AdvanceListQuery,
-  AdvanceListResponse,
   AdvanceRecoveryEventRow,
   AdvanceRecoveryResponse,
   AdvanceRecoveryRow,
@@ -78,14 +80,21 @@ export type {
 
 /** `POST /advance-windows` answers the new window's id. */
 export type AdvanceWindowResponse = { id: string }
+export type AdvanceListResponse = ContractAdvanceListResponse & { totals: AdvanceListTotals }
 
 // ── query keys ───────────────────────────────────────────────────────────────
 
-export type AdvanceListParams = { cycle?: string; person?: string }
+export type AdvanceListParams = {
+  cycle?: string
+  person?: string
+  status?: string
+  page?: number
+  limit?: number
+}
 
 const KEYS = {
   list: (params: AdvanceListParams) =>
-    ['advances', 'list', params.cycle ?? null, params.person ?? null] as const,
+    ['advances', 'list', params.cycle ?? null, params.person ?? null, params.status ?? null, params.page ?? 1, params.limit ?? 50] as const,
   reconciliation: (cycle: string | null | undefined) =>
     ['advances', 'reconciliation', cycle ?? null] as const,
   installments: (id: string | null | undefined) =>
@@ -105,15 +114,13 @@ export function useAdvances(
   params: AdvanceListParams = {},
 ): UseQueryResult<AdvanceListResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  if (params.cycle) search.set('cycle', params.cycle)
-  if (params.person) search.set('person', params.person)
-  const query = search.toString()
+  const page: PageParams = { page: params.page ?? 1, limit: params.limit ?? 50 }
   return useQuery(
     {
       queryKey: KEYS.list(params),
-      queryFn: () => api.get<AdvanceListResponse>(`/advances${query ? `?${query}` : ''}`),
+      queryFn: () => api.get<AdvanceListResponse>(`/advances${qs({ cycle: params.cycle, person: params.person, status: params.status }, page)}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )

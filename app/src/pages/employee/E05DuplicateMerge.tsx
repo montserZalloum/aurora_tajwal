@@ -5,6 +5,7 @@ import {
 import { Page } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -22,6 +23,7 @@ import {
 import { messageOf } from '../../lib/api-errors'
 import { reasonGiven } from '../../lib/reason-text'
 import type { ScreenDef } from '../../nav/screens'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * E-5 «دمج السجلات المكرّرة» — wired to `GET /api/identity/merge-candidates` and the
@@ -89,6 +91,7 @@ function CompareValue({ value }: { value: string | null | undefined }) {
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [statusFilter, setStatusFilter] = useState<'all' | MergeCandidateStatus>('all')
+  const { page, limit, setPage, resetPage } = usePage()
   const [selectedId, setSelectedId] = useState<string>()
   const [survivorId, setSurvivorId] = useState<string>()
   const [reasonCodeId, setReasonCodeId] = useState('')
@@ -96,7 +99,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [acknowledged, setAcknowledged] = useState(false)
   const [result, setResult] = useState<MergeResult | null>(null)
 
-  const queue = useMergeCandidates(statusFilter === 'all' ? undefined : statusFilter)
+  const queue = useMergeCandidates(statusFilter === 'all' ? undefined : statusFilter, { page, limit })
   const reasonCodes = useReasonCodes()
   const preview = useMergePreview()
   const merge = useMerge()
@@ -236,7 +239,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <Segmented
           value={statusFilter}
-          onChange={setStatusFilter}
+          onChange={(value) => { setStatusFilter(value); resetPage() }}
           options={STATUS_FILTERS.map((f) => ({ value: f.value, label: f.label }))}
         />
       }
@@ -289,8 +292,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           value={<Num value={totalRowCount} kind="int" />} context="احتسبه الخادم على كامل المجموعة"
         />
         <KpiCard
-          label="المعروض في هذه الصفحة" tone="slate" icon={<ShieldAlert className="w-4 h-4" />}
-          value={<Num value={rows.length} kind="int" />} context="صفوف هذه الصفحة فقط"
+          label="أزواج مطابقة للمرشح" tone="slate" icon={<ShieldAlert className="w-4 h-4" />}
+          value={<Num value={totalRowCount} kind="int" />} context="إجمالي الطابور بعد الفلتر"
         />
         <KpiCard
           label="الزوج المفتوح" tone="amber" icon={<Split className="w-4 h-4" />}
@@ -323,7 +326,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         icon={<Combine className="w-3.5 h-3.5" />}
         refId="FR-EMP-5 / PRD-INV-9"
         bodyClass="p-0"
-        footer={<RowCount n={totalRowCount} label="زوج مرشّح" />}
+        footer={(
+          <div className="flex items-center justify-between gap-3">
+            <RowCount n={totalRowCount} label="زوج مرشّح" />
+            <Pager page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
+          </div>
+        )}
       >
         <DataTable
           cols={cols}
@@ -332,6 +340,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           onRowClick={selectPair}
           selectedKey={selectedId}
           rowTone={(r) => (r.status === 'merged' ? 'ok' : r.status === 'confirmed' ? 'warn' : undefined)}
+          totals={queue.data?.totals}
+          totalRowCount={totalRowCount}
           empty={queue.isPending ? 'جارٍ التحميل…' : 'لا يوجد تطابق في هذا الطابور'}
         />
       </Card>

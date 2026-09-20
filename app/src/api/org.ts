@@ -35,8 +35,8 @@ import type {
   WorkPackageStatus,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { combineRowsById, qs, useAmbientClient, useFanOut } from './query-plumbing'
-import type { ListResponse } from './query-plumbing'
+import { combineRowsById, qs, truncatedOf, useAmbientClient, useFanOut } from './query-plumbing'
+import type { ListResponse, PageParams } from './query-plumbing'
 
 /**
  * Hooks over `kernel/org` — clients, commercial contracts, sites, dated departments,
@@ -358,17 +358,18 @@ export function useCreateContractSuccessor(): UseMutationResult<
 
 // ── sites and departments (A-2) ──────────────────────────────────────────────
 
-export function useSites(clientId?: string): UseQueryResult<ListResponse<SiteRow>, ApiError> {
+export function useSites(clientId?: string, page?: PageParams): UseQueryResult<ListResponse<SiteRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ client: clientId })
-  return useQuery(
+  const query = qs({ client: clientId }, page)
+  const result = useQuery<ListResponse<SiteRow>, ApiError>(
     {
-      queryKey: KEYS.sites(clientId),
+      queryKey: [...KEYS.sites(clientId), page?.page ?? null, page?.limit ?? null],
       queryFn: () => api.get<ListResponse<SiteRow>>(`/sites${query}`),
       enabled: hasProvider,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -384,17 +385,19 @@ export function useSites(clientId?: string): UseQueryResult<ListResponse<SiteRow
 export function useDepartments(
   siteId: string | undefined,
   params: DepartmentListParams = {},
-): UseQueryResult<ListResponse<DepartmentRow>, ApiError> {
+  page?: PageParams,
+): UseQueryResult<ListResponse<DepartmentRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ as_of: params.asOf, include_closed: params.includeClosed ? 'true' : undefined })
-  return useQuery(
+  const query = qs({ as_of: params.asOf, include_closed: params.includeClosed ? 'true' : undefined }, page)
+  const result = useQuery<ListResponse<DepartmentRow>, ApiError>(
     {
-      queryKey: KEYS.departments(siteId, params),
+      queryKey: [...KEYS.departments(siteId, params), page?.page ?? null, page?.limit ?? null],
       queryFn: () => api.get<ListResponse<DepartmentRow>>(`/sites/${siteId}/departments${query}`),
       enabled: hasProvider && !!siteId,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**

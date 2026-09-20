@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -8,12 +9,14 @@ import type {
   AcknowledgeSsWarningInput,
   OverrideSsAssessmentInput,
   PutSsWageBoundInput,
-  SsAssessmentsQuery,
-  SsAssessmentsResponse,
+  SsAssessmentsQuery as ContractSsAssessmentsQuery,
+  SsAssessmentsResponse as ContractSsAssessmentsResponse,
   SsWageBoundsResponse,
 } from '@tajwal/contracts'
+import type { SsAssessmentListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { qs, useAmbientClient } from './query-plumbing'
+import type { PageParams } from './query-plumbing'
 
 // The P-8 spec's `settle()` never waits for the default `setTimeout(0)` query
 // notification; microtask scheduling lets the first `act` flush deliver the rows.
@@ -48,8 +51,6 @@ export type {
   OverrideSsAssessmentInput,
   PutSsWageBoundInput,
   SsAssessmentRow,
-  SsAssessmentsQuery,
-  SsAssessmentsResponse,
   SsCoverageBasis,
   SsPotWarning,
   SsWageBoundRow,
@@ -58,12 +59,14 @@ export type {
 
 /** The override/acknowledge controllers answer the service result untyped. */
 export type SsMutationResponse = unknown
+export type SsAssessmentsResponse = ContractSsAssessmentsResponse & { totals: SsAssessmentListTotals }
+export type SsAssessmentsQuery = ContractSsAssessmentsQuery & { page?: number; limit?: number }
 
 // ── query keys ───────────────────────────────────────────────────────────────
 
 const KEYS = {
   assessments: (query: SsAssessmentsQuery) =>
-    ['ss', 'assessments', query.period, query.site ?? null, query.warning ?? null] as const,
+    ['ss', 'assessments', query.period, query.site ?? null, query.warning ?? null, query.page ?? 1, query.limit ?? 50] as const,
   wageBounds: (asOf: string | undefined) => ['ss', 'wage-bounds', asOf ?? 'today'] as const,
   /** The prefix every SS read shares — a write invalidates them together. */
   all: () => ['ss'] as const,
@@ -80,14 +83,13 @@ export function useSsAssessments(
   query: SsAssessmentsQuery,
 ): UseQueryResult<SsAssessmentsResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams({ period: query.period })
-  if (query.site) search.set('site', query.site)
-  if (query.warning) search.set('warning', query.warning)
+  const page: PageParams = { page: query.page ?? 1, limit: query.limit ?? 50 }
   return useQuery(
     {
       queryKey: KEYS.assessments(query),
-      queryFn: () => api.get<SsAssessmentsResponse>(`/ss-assessments?${search.toString()}`),
+      queryFn: () => api.get<SsAssessmentsResponse>(`/ss-assessments${qs({ period: query.period, site: query.site, warning: query.warning }, page)}`),
       enabled: hasProvider && !!query.period,
+      placeholderData: keepPreviousData,
     },
     client,
   )

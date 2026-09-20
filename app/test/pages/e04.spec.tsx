@@ -338,11 +338,14 @@ const S_8814 = sighting('8814', 'TAD-DEV-01', TAD, 5, {
 const OPEN_QUEUE = [S_4408, S_7741, S_7802, S_6120, S_9013, S_8814]
 
 /** The list envelope every paged endpoint returns (CONVENTIONS §4, `ListResponse`). */
-const listOf = <T,>(rows: T[], total = rows.length) => ({
+const listOf = <T,>(rows: T[], total = rows.length, totals: Record<string, unknown> = {}) => ({
   rows,
   total_row_count: total,
-  totals: {},
+  totals,
 })
+
+const chainsList = (rows: typeof CHAINS = CHAINS, total = rows.length) =>
+  listOf(rows, total, { live_count: rows.filter((row) => row.valid_to === null).length })
 
 /** `PersonListRow` — E-1's row. No national id, no `_masked`: nothing here is sensitive. */
 type ApiPersonListRow = {
@@ -479,7 +482,7 @@ function serveSeededState() {
       created_at: '2019-03-01T07:00:00.000Z',
     },
   })
-  serve('GET', IDENTIFIERS(HUSSAM.id), { body: CHAINS })
+  serve('GET', IDENTIFIERS(HUSSAM.id), { body: chainsList() })
   serve('GET', UNRESOLVED, { body: listOf(OPEN_QUEUE) })
   // `POST /persons/{id}/identifiers` — adding a chain by hand. Served so the route
   // exists for whoever adds the control; no case below exercises it, because on THIS
@@ -717,7 +720,7 @@ describe("one man's identifier chains come from GET /api/persons/{id}/identifier
     // reading another site's badge map. A screen that filters a full in-memory table
     // instead has already loaded what it is not allowed to show.
     const [request] = callsTo('GET', IDENTIFIERS(HUSSAM.id))
-    expect(request?.url).toBe(`/api/persons/${HUSSAM.id}/identifiers`)
+    expect(request?.url).toBe(`/api/persons/${HUSSAM.id}/identifiers?page=1&limit=500`)
   })
 
   it('shows one row per chain per period — four kinds, and TB121 twice', async () => {
@@ -829,7 +832,7 @@ describe("one man's identifier chains come from GET /api/persons/{id}/identifier
     // print the raw national id next to the server's «•••» and call it a fallback.
     serveSeededState()
     serve('GET', IDENTIFIERS(HUSSAM.id), {
-      body: [...CHAINS, { ...CHAIN_STATEMENT, id: '01IDENT000000000NATIONALID', kind: 'national_id', value: '•••' }],
+      body: chainsList([...CHAINS, { ...CHAIN_STATEMENT, id: '01IDENT000000000NATIONALID', kind: 'national_id', value: '•••' }]),
     })
     await showChainsOf()
 
@@ -1167,7 +1170,7 @@ describe('mapping an unresolved badge to a person', () => {
     serve('GET', UNRESOLVED, () => ({
       body: listOf(mapped ? OPEN_QUEUE.filter((row) => row.id !== S_7741.id) : OPEN_QUEUE),
     }))
-    serve('GET', IDENTIFIERS(HUSSAM.id), () => ({ body: mapped ? [...CHAINS, NEW_CHAIN] : CHAINS }))
+    serve('GET', IDENTIFIERS(HUSSAM.id), () => ({ body: mapped ? chainsList([...CHAINS, NEW_CHAIN]) : chainsList() }))
     serve('POST', new RegExp(`^/api/identity/unresolved-badges/${S_7741.id}/map$`), () => {
       mapped = true
       return { body: { ...S_7741, status: 'mapped', resolved_person_id: HUSSAM.id } }

@@ -686,8 +686,10 @@ describe('the queue comes from GET /api/identity/merge-candidates', () => {
         'the status filter never reached the server; it is slicing the loaded page',
       ).toBeGreaterThan(0),
     )
-    const text = (document.body.textContent ?? '').replace(/\s+/g, ' ')
-    expect(text, 'the count did not follow the filter').toMatch(/(محسوب عن|الإجمالي عن) 12/)
+    await waitFor(() => {
+      const text = (document.body.textContent ?? '').replace(/\s+/g, ' ')
+      expect(text, 'the count did not follow the filter').toMatch(/(محسوب عن|الإجمالي عن) 12/)
+    })
   })
 
   it('renders every candidate status in Arabic and never leaks the raw enum', async () => {

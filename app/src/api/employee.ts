@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -16,7 +17,8 @@ import type {
   SubmitLeaveRequestInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { qs, useAmbientClient } from './query-plumbing'
+import type { PageParams } from './query-plumbing'
 
 /**
  * P6-T14 — the employee-portal half of the phase-6 workflow surface (spec §2.10,
@@ -64,8 +66,8 @@ const KEYS = {
   me: () => ['employee', 'me'] as const,
   attendance: (period: string | null | undefined) => ['employee', 'attendance', period ?? null] as const,
   payslip: (period: string | null | undefined) => ['employee', 'payslip', period ?? null] as const,
-  advances: () => ['employee', 'advances'] as const,
-  leaveBalances: () => ['employee', 'leave-balances'] as const,
+  advances: (page: PageParams) => ['employee', 'advances', page.page, page.limit] as const,
+  leaveBalances: (page: PageParams) => ['employee', 'leave-balances', page.page, page.limit] as const,
   /** The prefix every read in this module shares — a write invalidates them together. */
   all: () => ['employee'] as const,
 }
@@ -121,13 +123,14 @@ export function useMyPayslip(
 }
 
 /** `GET /portal/me/advances` — the caller's own advance rows (`advanceRowSchema`, unchanged). */
-export function useMyAdvances(): UseQueryResult<MyAdvancesResponse, ApiError> {
+export function useMyAdvances(page: PageParams = { page: 1, limit: 50 }): UseQueryResult<MyAdvancesResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
   return useQuery(
     {
-      queryKey: KEYS.advances(),
-      queryFn: () => api.get<MyAdvancesResponse>('/portal/me/advances'),
+      queryKey: KEYS.advances(page),
+      queryFn: () => api.get<MyAdvancesResponse>(`/portal/me/advances${qs({}, page)}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
@@ -135,13 +138,14 @@ export function useMyAdvances(): UseQueryResult<MyAdvancesResponse, ApiError> {
 
 /** `GET /portal/me/leave-balances` — the caller's own balance rows
  *  (`leaveBalanceRowSchema`, unchanged; one row per `leave_type_id`). */
-export function useMyLeaveBalances(): UseQueryResult<MyLeaveBalancesResponse, ApiError> {
+export function useMyLeaveBalances(page: PageParams = { page: 1, limit: 50 }): UseQueryResult<MyLeaveBalancesResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
   return useQuery(
     {
-      queryKey: KEYS.leaveBalances(),
-      queryFn: () => api.get<MyLeaveBalancesResponse>('/portal/me/leave-balances'),
+      queryKey: KEYS.leaveBalances(page),
+      queryFn: () => api.get<MyLeaveBalancesResponse>(`/portal/me/leave-balances${qs({}, page)}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
