@@ -38,7 +38,6 @@ import {
   type PasteDiffPreview,
   type SuggestResponse,
 } from '../../api/attendance'
-import { useDepartments, useSites } from '../../api/org'
 import {
   useClassificationSummary,
   useDayClassification,
@@ -68,6 +67,7 @@ import { CURRENT_PERIOD } from '@tajwal/seed-data'
 import { cn } from '../../lib/utils'
 import { dayOfWeekAr, MONTHS_AR } from '../../lib/format'
 import { useNarrowViewport } from '../../lib/useNarrowViewport'
+import { useSiteDepartmentScope } from './site-department-scope'
 
 /**
  * T-1 — شبكة الدوام الشهرية (موظف × يوم). PRD §6.4.1. WIRED (P3-T14):
@@ -428,15 +428,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const totalsW = TOTALS_COLS.length * m.TOTALS_COL_W
 
   // ── the wired data ─────────────────────────────────────────────────────
-  const sitesQuery = useSites()
-  const sites = useMemo(() => sitesQuery.data?.rows ?? [], [sitesQuery.data])
-  // Default site: the first row the server returns (R06Flip.tsx precedent).
-  const effectiveSiteId = siteId || sites[0]?.id || ''
-  const departmentsQuery = useDepartments(effectiveSiteId || undefined)
-  const departments = useMemo(() => departmentsQuery.data?.rows ?? [], [departmentsQuery.data])
+  const { sites, departments, effectiveSiteId, catalogueError } = useSiteDepartmentScope({ siteId, departmentId })
   const { rows: reasonRows, error: reasonCodesError } = useReasonCatalogue(ADJUST_REASON_DOMAIN)
   /** The reason pickers have no empty-but-happy state: a failed or empty catalogue is said out loud. */
-  const catalogueError: ApiError | null = sitesQuery.error ?? departmentsQuery.error ?? null
 
   const period = `${year}-${String(month).padStart(2, '0')}`
   // grid.ts:79-83 — ONE DEPARTMENT AT A TIME: «كل الأقسام» (departmentId '') has

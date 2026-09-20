@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarRange, ChevronRight, ChevronLeft, AlertTriangle, MoonStar, Sliders, Check } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
@@ -19,7 +19,6 @@ import {
   type GridPersonGroup,
   type GridResponse,
 } from '../../api/attendance'
-import { useDepartments, useSites } from '../../api/org'
 import { ApiError } from '../../api/client'
 import { KIND_TINT, SOURCE_UNDERLINE, NO_SOURCE_UNDERLINE } from './cell-styles'
 import { useReasonCatalogue } from './useReasonCatalogue'
@@ -27,6 +26,7 @@ import { parseHoursDraft } from './hours-draft'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr } from '../../lib/format'
 import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
+import { useSiteDepartmentScope } from './site-department-scope'
 
 /**
  * T-3 — كشف الدوام الأسبوعي للقسم (`docs/screens.md:101`: «نفس اليومي، بمدى
@@ -128,33 +128,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [editError, setEditError] = useState<string | null>(null)
 
   // ── the wired toolbar catalogues (PD-286): first site / first department ──
-  //
-  // A one-department tablet sheet: the FIRST site and its FIRST department are
-  // selected as soon as the catalogue answers (the user can still switch), so
-  // the grid request leaves on mount without waiting for a tap.
-  const sitesQuery = useSites()
-  const sites = useMemo(() => sitesQuery.data?.rows ?? [], [sitesQuery.data])
-  const effectiveSiteId = siteId || sites[0]?.id || ''
-  const departmentsQuery = useDepartments(effectiveSiteId || undefined)
-  const departments = useMemo(() => departmentsQuery.data?.rows ?? [], [departmentsQuery.data])
-  const effectiveDepartmentId = departmentId || departments[0]?.id || ''
+  const {
+    sites,
+    departments,
+    effectiveSiteId,
+    effectiveDepartmentId,
+    deferredDepartmentId,
+    catalogueError,
+  } = useSiteDepartmentScope({ siteId, departmentId })
   const { rows: reasonRows, error: reasonCodesError } = useReasonCatalogue(ADJUST_REASON_DOMAIN)
-  /** The pickers have no empty-but-happy state: a failed catalogue is said out loud. */
-  const catalogueError: ApiError | null = sitesQuery.error ?? departmentsQuery.error ?? null
-
-  /**
-   * The grid query's department is the DEFERRED copy of the picker's value — not
-   * mirror state (nothing to write or clear; it converges on its own), but not
-   * the raw value either. Firing `GET /attendance/grid` inside the very commit
-   * that paints the department option puts the request and a DOM mutation in the
-   * same commit, and any MutationObserver-driven consumer then observes the
-   * request against a DOM that still shows the skeleton — the response chain
-   * (fetch → body read → render) lands a macrotask later. The deferred commit
-   * mutates nothing (the skeleton was already on screen), so the next DOM
-   * mutation IS the grid data rendering. It also self-clears on a site change,
-   * which a state mirror did not.
-   */
-  const deferredDepartmentId = useDeferredValue(effectiveDepartmentId)
 
   // ── the week and its month(s) ────────────────────────────────────────────
   const weekDates = useMemo(() => Array.from({ length: 7 }, (_, i) => addDaysIso(weekStart, i)), [weekStart])
