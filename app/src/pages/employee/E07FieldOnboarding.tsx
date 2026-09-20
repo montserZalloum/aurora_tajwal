@@ -151,7 +151,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (existing) return Promise.resolve(existing)
     if (creating.current) return creating.current
     const pending = createDraft
-      .mutateAsync({ site_id: siteId, name_ar: nameAr, hire_date: hireDate })
+      .mutateAsync({
+        site_id: siteId,
+        name_ar: nameAr,
+        name_en: null,
+        national_id: null,
+        passport_no: null,
+        nationality_id: null,
+        birth_date: null,
+        hire_date: hireDate,
+        phone: null,
+      })
       .then((created) => {
         draftIdRef.current = created.id
         setDraft(created)

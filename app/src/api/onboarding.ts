@@ -6,12 +6,27 @@ import {
 } from '@tanstack/react-query'
 import type {
   AttendanceType,
+  CreateMobilizationBatchInput,
+  CreateOnboardingInput,
   DocumentKind,
+  MobilizationBatchStatus,
+  MobilizationCommitResult,
+  MobilizationCommitRow,
   MobilizationInvalidReason,
   MobilizationMatchKey,
   MobilizationOutcome,
-  OcrSuggestionField,
+  MobilizationPreview,
+  MobilizationPreviewCounts,
+  MobilizationRow,
+  MobilizationRowPreview,
+  OcrSuggestion,
+  OcrSuggestions,
+  OnboardingDraft,
   OnboardingStatus,
+  PersonDocument,
+  Readiness,
+  SiteRow,
+  UpdateOnboardingInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
 import { useAmbientClient } from './query-plumbing'
@@ -43,58 +58,38 @@ import type { ListResponse } from './query-plumbing'
 /** The list envelope every list endpoint returns — re-exported from `./query-plumbing`. */
 export type { ListResponse }
 
-/** `OcrSuggestion` — `packages/contracts/src/onboarding.ts`. */
-export type OcrSuggestion = {
-  field: OcrSuggestionField
-  value: string
-  /** Whole percent, 0–100. A suggestion is never a verdict, whatever the number says. */
-  confidence: number
-  /** Never true from a provider: `accepted` is what a HUMAN sets by confirming. */
-  accepted: boolean
+export type {
+  AttendanceType,
+  CreateMobilizationBatchInput,
+  CreateOnboardingInput,
+  DocumentKind,
+  MobilizationBatchStatus,
+  MobilizationCommitResult,
+  MobilizationCommitRow,
+  MobilizationInvalidReason,
+  MobilizationMatchKey,
+  MobilizationOutcome,
+  MobilizationPreview,
+  MobilizationPreviewCounts,
+  MobilizationRow,
+  MobilizationRowPreview,
+  OcrSuggestion,
+  OcrSuggestions,
+  OnboardingDraft,
+  OnboardingStatus,
+  PersonDocument,
+  Readiness,
+  SiteRow,
+  UpdateOnboardingInput,
 }
 
-/** `OcrSuggestions` — the `ocr_suggestions` jsonb, and `POST …/ocr`'s whole response. */
-export type OcrSuggestions = {
-  document_id: string
-  provider: string
-  fields: OcrSuggestion[]
-}
-
-/**
- * An `onboarding_draft` row as `mapOnboardingDraft` sends it.
- *
- * Note what is NOT on it: no name, no national id, no birth date. Those columns live on
- * the `person` the draft created and `GET /onboarding/{id}` does not project them — a
- * screen that renders `draft.name_ar` shows a blank card.
- */
-export type OnboardingDraft = {
-  id: string
-  person_id: string
-  site_id: string
-  submitted_by: string
-  submitted_at: string | null
-  status: OnboardingStatus
-  reviewed_by: string | null
-  reviewed_at: string | null
-  rejection_reason: string | null
-  ocr_suggestions: OcrSuggestions | null
-}
-
-/** `PersonDocument` — the row `writePersonDocument` inserts; the bytes are on a volume. */
-export type PersonDocument = {
-  id: string
-  person_id: string
-  kind: DocumentKind
-  object_key: string
-  content_type: string
-  uploaded_by: string
-  uploaded_at: string
-  verified_by: string | null
-  verified_at: string | null
-  ocr_fields: OcrSuggestions | null
-  expires_on: string | null
-  archived_at: string | null
-}
+/** Keep the API module's established names while sourcing their shapes from contracts. */
+export type CreateOnboardingBody = CreateOnboardingInput
+export type UpdateOnboardingBody = UpdateOnboardingInput
+export type MobilizationReadiness = Readiness
+export type MobilizationRowInput = MobilizationRow
+export type MobilizationCounts = MobilizationPreviewCounts
+export type CreateMobilizationBatchBody = CreateMobilizationBatchInput
 
 /**
  * `POST /onboarding/{id}/approve`'s answer — `OnboardingApproval` from
@@ -106,111 +101,6 @@ export type OnboardingApproval = {
   draft: OnboardingDraft
   personId: string
   masterJobNumber: string
-}
-
-/** `createOnboardingSchema`'s input. `site_id`, `name_ar` and `hire_date` are required. */
-export type CreateOnboardingBody = {
-  site_id: string
-  name_ar: string
-  /** `yyyy-MM-dd`, and nothing else — case A10 kept hire dates inside the name string. */
-  hire_date: string
-  name_en?: string | null
-  national_id?: string | null
-  passport_no?: string | null
-  nationality_id?: string | null
-  birth_date?: string | null
-  phone?: string | null
-}
-
-/** `updateOnboardingSchema` = `createOnboardingSchema.partial()` — nine keys, no more. */
-export type UpdateOnboardingBody = Partial<CreateOnboardingBody>
-
-/** The three gates a man passes before he is on site. */
-export type MobilizationReadiness = { medical: boolean; safety: boolean; equipment: boolean }
-
-/** `mobilizationRowSchema` — one row of «كشف المباشرات» as it is pasted or typed. */
-export type MobilizationRowInput = {
-  /** 1-based, the OPERATOR's own row number; `(batch_id, row_no)` is the primary key. */
-  row_no: number
-  name_ar: string
-  national_id: string | null
-  id_or_passport: string | null
-  job_title_id: string | null
-  grade_id: string | null
-  /** A decimal STRING, never a JS number (INV-5). */
-  daily_rate: string | null
-  start_date: string | null
-  readiness: MobilizationReadiness
-  notes: string | null
-}
-
-/** `mobilizationRowPreviewSchema` — the submitted row plus what the SERVER decided. */
-export type MobilizationRowPreview = MobilizationRowInput & {
-  outcome: MobilizationOutcome
-  invalid_reasons: MobilizationInvalidReason[]
-  /** Which id key decided the row. There is no `name` member and never will be (INV-8). */
-  matched_on: MobilizationMatchKey | null
-  person_id: string | null
-  candidate_person_id: string | null
-  contract_id: string | null
-}
-
-/** One count per `MOBILIZATION_OUTCOMES` member; they account for every row (INV-9). */
-export type MobilizationCounts = Record<MobilizationOutcome, number>
-
-export type MobilizationPreview = {
-  batch_id: string
-  site_id: string
-  work_package_id: string | null
-  department_id: string | null
-  attendance_type: AttendanceType
-  status: 'previewed' | 'committed' | 'abandoned'
-  rows: MobilizationRowPreview[]
-  counts: MobilizationCounts
-  /** INV-9: over the whole batch, not over what fitted on the screen. */
-  total_row_count: number
-  /** The operator's receipt. Commit sends it back; a stale one is refused with 409. */
-  preview_hash: string
-}
-
-/** `createMobilizationBatchSchema` — the sheet plus where it lands. */
-export type CreateMobilizationBatchBody = {
-  site_id: string
-  work_package_id: string | null
-  department_id: string | null
-  /** Required with NO default: a silent one is how a crew of شفتات becomes يوميات. */
-  attendance_type: AttendanceType
-  rows: MobilizationRowInput[]
-}
-
-/** `mobilizationCommitRowSchema` — what commit did with one row. */
-export type MobilizationCommitRow = {
-  row_no: number
-  outcome: MobilizationOutcome
-  /** False for `duplicate_candidate` and `invalid`: the row stays for a human to settle. */
-  committed: boolean
-  person_id: string | null
-  contract_id: string | null
-}
-
-export type MobilizationCommitResult = {
-  batch_id: string
-  preview_hash: string
-  rows: MobilizationCommitRow[]
-  counts: MobilizationCounts
-  total_row_count: number
-}
-
-/**
- * `GET /sites` — `SiteRow` (`contracts/src/org.ts`), narrowed to what E-7's site select
- * needs. The org lookups are P1-T12's brief; this reads the endpoint rather than
- * inventing a second copy of it, and the extra columns simply come along in the JSON.
- */
-export type SiteRow = {
-  id: string
-  code: string
-  name_ar: string
-  name_en: string | null
 }
 
 // ── query keys ────────────────────────────────────────────────────────────
