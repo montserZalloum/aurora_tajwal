@@ -20,6 +20,7 @@ import {
   type MergeCandidateRow, type MergeCandidateStatus, type MergeResult, type PersonRow,
 } from '../../api/identity'
 import { messageOf } from '../../lib/api-errors'
+import { reasonGiven } from '../../lib/reason-text'
 import type { ScreenDef } from '../../nav/screens'
 
 /**
@@ -155,7 +156,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const alreadyMerged = pair?.status === 'merged'
   const canExecute =
     !!pair && !!survivorId && !!previewData && !alreadyMerged &&
-    reasonCodeId.trim().length > 0 && note.trim().length > 0 && acknowledged && !merge.isPending
+    reasonCodeId.trim().length > 0 && reasonGiven(note) && acknowledged && !merge.isPending
 
   function executeMerge() {
     if (!pair || !survivorId || !previewData || !canExecute) return
@@ -434,7 +435,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
             <Card title="تنفيذ الدمج" icon={<CheckCircle2 className="w-3.5 h-3.5" />} refId="PD-44 / §5.8">
               <div className="space-y-2.5">
-                <Field label="ملاحظة الدمج" required hint="تُحفظ في محضر التدقيق مع المستخدم والوقت — وهي أيضاً سبب الاستبعاد إن قررت أنهما ليسا الشخص نفسه">
+                <Field
+                  label="ملاحظة الدمج"
+                  required
+                  hint="تُحفظ في محضر التدقيق مع المستخدم والوقت — ثلاثة أحرف على الأقل بعد المسح."
+                  error={note.trim() !== '' && !reasonGiven(note) ? 'الملاحظة مطلوبة — ثلاثة أحرف على الأقل بعد المسح.' : undefined}
+                >
                   <Textarea
                     value={note}
                     onChange={(e) => setNote(e.target.value)}

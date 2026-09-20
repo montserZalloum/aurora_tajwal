@@ -249,7 +249,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {c.status !== 'active' && <Badge tone="slate">{c.status === 'ended' ? 'منتهٍ' : 'معلّق'}</Badge>}
           </div>
           {c.supersedes_contract_id && (
-            <div className="text-[10px] text-slate-400">خلف لـ <Code>{c.supersedes_contract_id}</Code></div>
+            <div className="text-[10px] text-slate-400">يلي <Code>{c.supersedes_contract_id}</Code></div>
           )}
         </div>
       ),
@@ -386,7 +386,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </div>
             </div>
             <div className="border border-emerald-200 rounded p-2 bg-white/60">
-              <div className="micro">العقد الخلف</div>
+              <div className="micro">العقد الجديد</div>
               <div className="font-bold"><Code>{amendResult.successor.id}</Code></div>
               <div className="text-[11px]">
                 بالقيمة{' '}
@@ -477,7 +477,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <div className="text-[10px] text-slate-500 bg-slate-50 p-1.5 rounded border border-slate-200 flex items-center gap-1.5 mt-2">
             <Info className="w-3 h-3 text-slate-400 shrink-0" />
             المدى نصف مفتوح <Code>[from, to)</Code>: العقد المُغلق في تاريخ ما لا يشترك ولو بيوم واحد
-            مع خلفه المفتوح في التاريخ نفسه.
+            مع الإصدار التالي له المفتوح في التاريخ نفسه.
           </div>
         </div>
       </Card>

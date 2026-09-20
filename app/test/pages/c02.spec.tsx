@@ -155,6 +155,14 @@ const REASON_CODE_ROW: ReasonCodeRow = {
   retired_at: null,
 }
 
+const REASON_CODE_REQUIRES_NOTE: ReasonCodeRow = {
+  ...REASON_CODE_ROW,
+  id: '01REASON00000000000C02RC2',
+  code: 'C02_TEST_REJECT_NOTE',
+  name_ar: 'سبب رفض شهري يتطلب بياناً',
+  requires_note: true,
+}
+
 const BATCH_RESPONSE: BatchResponse = {
   batch_id: '01BATCH00000000000C02BATC',
   approved_count: EXPECTED_APPROVE_COUNT,
@@ -219,11 +227,14 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function serveC2(sheet: ClientSheetResponse = SHEET_RESPONSE) {
+function serveC2(sheet: ClientSheetResponse = SHEET_RESPONSE, reasonRows: ReasonCodeRow[] = [REASON_CODE_ROW]) {
   serve('GET', /^\/api\/portal\/client\/departments(\?.*)?$/, { body: CLIENT_DEPARTMENTS_RESPONSE })
   serve('GET', /^\/api\/portal\/client\/sheets\/monthly(\?.*)?$/, { body: sheet })
-  serve('GET', /^\/api\/reason-codes(\?.*)?$/, { body: { rows: [REASON_CODE_ROW], total_row_count: 1, totals: {} } })
+  serve('GET', /^\/api\/reason-codes(\?.*)?$/, { body: { rows: reasonRows, total_row_count: reasonRows.length, totals: {} } })
   serve('POST', new RegExp(`^/api/approvals/${STATION_ID}/batch$`), { body: BATCH_RESPONSE })
+  serve('POST', new RegExp(`^/api/approvals/attendance_record/${ROWS[0]!.attendance_record_id}/reject$`), {
+    body: { moved_to_station: null, client_approval_state: null },
+  })
 }
 
 function mount() {
@@ -339,6 +350,29 @@ describe('C-2 reads the monthly sheet, not buildGridRows()', () => {
       screen.queryAllByTitle('رفض — يتطلب سبباً').length,
       'the not-yet-arrived employee renders a "رفض" control it must not have',
     ).toBe(2)
+  })
+
+  it('disables a reject until a selected requires_note code has three trimmed characters', async () => {
+    serveC2(SHEET_RESPONSE, [REASON_CODE_REQUIRES_NOTE])
+    mount()
+    await awaitSheetRead()
+
+    fireEvent.click(screen.getAllByTitle('رفض — يتطلب سبباً')[0]!)
+    const reasonSelect = Array.from(document.querySelectorAll('select')).find((select) =>
+      Array.from(select.options).some((option) => option.value === REASON_CODE_REQUIRES_NOTE.id),
+    )
+    if (!reasonSelect) throw new Error('the monthly reject modal has no reason-code select')
+    fireEvent.change(reasonSelect, { target: { value: REASON_CODE_REQUIRES_NOTE.id } })
+
+    const confirm = screen.getByRole('button', { name: 'تأكيد الرفض' })
+    expect((confirm as HTMLButtonElement).disabled).toBe(true)
+    expect(document.body.textContent).toContain('ثلاثة أحرف على الأقل')
+
+    const note = screen.getByPlaceholderText('اكتب توضيحاً…')
+    fireEvent.change(note, { target: { value: 'أ' } })
+    expect((confirm as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(note, { target: { value: 'بيان' } })
+    expect((confirm as HTMLButtonElement).disabled).toBe(false)
   })
 })
 

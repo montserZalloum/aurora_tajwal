@@ -298,10 +298,10 @@ function exportedHooks(source: string): Hook[] {
  * A hook that writes: it builds a TanStack mutation, it calls a non-GET verb through the
  * typed client, or it sends one AROUND the client with a raw `fetch`.
  *
- * The third clause is not hypothetical — `app/src/api/onboarding.ts` and
- * `app/src/api/identity.ts` both hold a `postMultipart()` that does exactly that, because
- * `client.ts` sends JSON and a file upload is not JSON. Without it, a `useSaveRequiredHours`
- * built on `fetch(url, {method: 'PUT'})` would be classified as a READ and walk past the
+ * Multipart writes use the public `api.postMultipart` helper in `app/src/api/client.ts`;
+ * the raw-method clause below guards the remaining escape hatch, a hook that writes with
+ * `fetch(url, {method: 'PUT'})` instead of the typed client. Without it, a
+ * `useSaveRequiredHours` built that way would be classified as a READ and walk past the
  * tripwire. It reclassifies nothing that exists: 61 write hooks with the clause and 61
  * without it.
  */

@@ -1,6 +1,5 @@
 import {
   useMutation,
-  useQueries,
   useQuery,
   type UseMutationResult,
   type UseQueryResult,
@@ -31,7 +30,7 @@ import type {
   WorkPackageStatus,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient } from './query-plumbing'
+import { combineRowsById, qs, useAmbientClient, useFanOut } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
 
 /**
@@ -197,24 +196,12 @@ export function useCommercialContractsOfClients(clientIds: string[]): {
   byId: Map<string, CommercialContractRow>
   isPending: boolean
 } {
-  const { client, hasProvider } = useAmbientClient()
-  return useQueries(
-    {
-      queries: clientIds.map((clientId) => ({
-        queryKey: KEYS.contracts(clientId),
-        queryFn: () =>
-          api.get<ListResponse<CommercialContractRow>>(`/clients/${clientId}/commercial-contracts`),
-        enabled: hasProvider && !!clientId,
-      })),
-      combine: (results) => ({
-        byId: new Map(
-          results.flatMap((result) => (result.data?.rows ?? []).map((row) => [row.id, row] as const)),
-        ),
-        isPending: results.some((result) => result.isPending),
-      }),
-    },
-    client,
-  )
+  return useFanOut(clientIds, {
+    key: (clientId) => KEYS.contracts(clientId),
+    fetch: (clientId) =>
+      api.get<ListResponse<CommercialContractRow>>(`/clients/${clientId}/commercial-contracts`),
+    combine: combineRowsById,
+  })
 }
 
 /**
@@ -227,23 +214,11 @@ export function useDepartmentsOfSites(siteIds: string[]): {
   byId: Map<string, DepartmentRow>
   isPending: boolean
 } {
-  const { client, hasProvider } = useAmbientClient()
-  return useQueries(
-    {
-      queries: siteIds.map((siteId) => ({
-        queryKey: KEYS.departments(siteId, {}),
-        queryFn: () => api.get<ListResponse<DepartmentRow>>(`/sites/${siteId}/departments`),
-        enabled: hasProvider && !!siteId,
-      })),
-      combine: (results) => ({
-        byId: new Map(
-          results.flatMap((result) => (result.data?.rows ?? []).map((row) => [row.id, row] as const)),
-        ),
-        isPending: results.some((result) => result.isPending),
-      }),
-    },
-    client,
-  )
+  return useFanOut(siteIds, {
+    key: (siteId) => KEYS.departments(siteId, {}),
+    fetch: (siteId) => api.get<ListResponse<DepartmentRow>>(`/sites/${siteId}/departments`),
+    combine: combineRowsById,
+  })
 }
 
 /** `POST /clients` — the list is the source of truth, so it is re-read, never spliced. */
@@ -553,6 +528,32 @@ export function usePriceLists(contractId: string | undefined): UseQueryResult<Li
   )
 }
 
+/**
+ * The same read for EVERY version of a contract chain, merged (A-1's price-list picker).
+ * `price_list.commercial_contract_id` names a version ROW, and A-4 opens a list under
+ * whichever version the user had selected, so the lists a contract may point at are
+ * spread over its chain — one request per version, the same `KEYS.priceLists` cache A-4
+ * fills. `error` is the first refused read, so the picker can say what the server said
+ * rather than pretend the estate has no lists.
+ */
+export function usePriceListsOfContracts(contractIds: string[]): {
+  rows: PriceListRow[]
+  isPending: boolean
+  error: ApiError | null
+} {
+  return useFanOut(contractIds, {
+    key: (contractId) => KEYS.priceLists(contractId),
+    fetch: (contractId) =>
+      api.get<ListResponse<PriceListRow>>(`/price-lists?contract=${encodeURIComponent(contractId)}`),
+    combine: (results) => ({
+      rows: results.flatMap((result) => result.data?.rows ?? []),
+      isPending: results.some((result) => result.isPending),
+      // `api.get` throws nothing but `ApiError` (client.ts) — `useQueries` just cannot see that.
+      error: (results.find((result) => result.error)?.error as ApiError | undefined) ?? null,
+    }),
+  })
+}
+
 export function usePriceListItems(
   listId: string | undefined,
 ): UseQueryResult<ListResponse<PriceListItemRow>, ApiError> {
@@ -644,23 +645,11 @@ export function useGradesOfTitles(titleIds: string[]): {
   byId: Map<string, GradeRow>
   isPending: boolean
 } {
-  const { client, hasProvider } = useAmbientClient()
-  return useQueries(
-    {
-      queries: titleIds.map((titleId) => ({
-        queryKey: KEYS.grades(titleId),
-        queryFn: () => api.get<ListResponse<GradeRow>>(`/job-titles/${titleId}/grades`),
-        enabled: hasProvider && !!titleId,
-      })),
-      combine: (results) => ({
-        byId: new Map(
-          results.flatMap((result) => (result.data?.rows ?? []).map((row) => [row.id, row] as const)),
-        ),
-        isPending: results.some((result) => result.isPending),
-      }),
-    },
-    client,
-  )
+  return useFanOut(titleIds, {
+    key: (titleId) => KEYS.grades(titleId),
+    fetch: (titleId) => api.get<ListResponse<GradeRow>>(`/job-titles/${titleId}/grades`),
+    combine: combineRowsById,
+  })
 }
 
 // ── decimal-string arithmetic (INV-5) ────────────────────────────────────────

@@ -113,6 +113,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [rejectNote, setRejectNote] = useState('')
   const [historyTarget, setHistoryTarget] = useState<ClientSheetRow | null>(null)
 
+  const selectedRejectReason = reasonCodes.find((reason) => reason.id === rejectReasonCodeId)
+  const rejectNoteTrimmed = rejectNote.trim()
+  const rejectNoteRequired = selectedRejectReason?.requires_note === true
+  const canReject =
+    !!rejectTarget && !!stationId && !!rejectReasonCodeId && !reject.isPending &&
+    (!rejectNoteRequired || reasonGiven(rejectNote))
+
   const historyQuery = useHistory('attendance_record', historyTarget?.attendance_record_id)
 
   // INV-9 / gate.md §2: the SERVER'S two numbers — never rows.length. N is
@@ -156,12 +163,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setRejectNote('')
   }
   function confirmReject() {
-    if (!rejectTarget || !stationId || !rejectReasonCodeId) return
+    if (!canReject || !rejectTarget || !stationId || !rejectReasonCodeId) return
     reject.mutate(
       {
         subjectKind: 'attendance_record',
         subjectRef: rejectTarget.attendance_record_id,
-        body: { station_id: stationId, reason_code_id: rejectReasonCodeId, note: rejectNote.trim() || null },
+        body: { station_id: stationId, reason_code_id: rejectReasonCodeId, note: rejectNoteTrimmed || null },
       },
       { onSuccess: () => setRejectTarget(null) },
     )
@@ -368,7 +375,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <>
             <Button variant="ghost" onClick={() => setRejectTarget(null)}>إلغاء</Button>
-            <Button variant="danger" onClick={confirmReject} disabled={!rejectReasonCodeId || reject.isPending}>
+            <Button
+              variant="danger"
+              onClick={confirmReject}
+              disabled={!canReject}
+              title={rejectNoteRequired && !reasonGiven(rejectNote) ? 'اكتب بياناً لا يقل عن ثلاثة أحرف بعد المسح' : undefined}
+            >
               تأكيد الرفض
             </Button>
           </>
@@ -391,7 +403,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {reasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
           </Select>
         </Field>
-        <Field label="تفصيل إضافي" hint="يظهر هذا التوضيح في سجل التدقيق ويعود الصف محطة واحدة للخلف (§5.6).">
+        <Field
+          label="تفصيل إضافي"
+          required={rejectNoteRequired}
+          hint={rejectNoteRequired ? 'إلزامي لهذا السبب — ثلاثة أحرف على الأقل بعد المسح.' : 'يظهر هذا التوضيح في سجل التدقيق ويعود الصف محطة واحدة للخلف (§5.6).'}
+          error={rejectNoteRequired && rejectNoteTrimmed !== '' && !reasonGiven(rejectNote) ? 'هذا السبب يتطلب بياناً من ثلاثة أحرف على الأقل بعد المسح.' : undefined}
+        >
           <Textarea value={rejectNote} onChange={(e) => setRejectNote(e.target.value)} placeholder="اكتب توضيحاً…" rows={3} />
         </Field>
       </Modal>

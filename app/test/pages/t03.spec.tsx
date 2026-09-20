@@ -127,7 +127,7 @@ const T3 = screenDef('T-3')
 // ── the week (T03WeeklySheet.tsx:100's own default — Sunday, inside the seeded
 //    SEED_PERIOD of آب 2026, PD-125) ──────────────────────────────────────
 
-// UTC arithmetic, matching the wired `addDaysIso` (T03WeeklySheet.tsx) — parsing
+// UTC arithmetic, matching the wired `addDaysIso` (`app/src/lib/iso-date.ts:30-38`) — parsing
 // `${iso}T00:00:00` is LOCAL midnight and `toISOString()` reads UTC back, so under
 // TZ=Asia/Amman the week began a day early ('2026-08-16' → '2026-08-15') and drifted
 // one day per step (orchestrator-sanctioned fixture fix; no assertion changed).

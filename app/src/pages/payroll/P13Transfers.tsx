@@ -22,6 +22,7 @@ import {
   useVoidInternalTransfer,
 } from '../../api/transfers'
 import { fmtDate } from '../../lib/format'
+import { reasonGiven, REASON_MIN_LENGTH } from '../../lib/reason-text'
 import type { ScreenDef } from '../../nav/screens'
 
 /**
@@ -142,7 +143,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   function submitVoid() {
-    if (!voidTarget) return
+    if (!voidTarget || !reasonGiven(voidReason)) return
     voidMutation.mutate(
       { id: voidTarget.id, body: { reason: voidReason.trim() } },
       {
@@ -417,12 +418,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <>
             <Button variant="secondary" onClick={() => setVoidTarget(null)}>رجوع</Button>
-            <Button variant="danger" onClick={submitVoid}>تأكيد الإلغاء</Button>
+            <Button variant="danger" onClick={submitVoid} disabled={voidMutation.isPending || !reasonGiven(voidReason)}>
+              تأكيد الإلغاء
+            </Button>
           </>
         }
       >
         <p className="text-[11px] text-slate-500">إلغاء الحركة يعكس بندي الطرفين؛ لذلك يلزم سبب موثَّق — يُرسَل كـ <Code>{'{ reason }'}</Code> وحده.</p>
-        <Field label="سبب الإلغاء" required>
+        <Field
+          label="سبب الإلغاء"
+          required
+          hint={`ثلاثة أحرف على الأقل بعد المسح (${REASON_MIN_LENGTH}).`}
+          error={voidReason.trim() !== '' && !reasonGiven(voidReason) ? 'السبب مطلوب — ثلاثة أحرف على الأقل بعد المسح.' : undefined}
+        >
           <Textarea value={voidReason} onChange={(e) => setVoidReason(e.target.value)} placeholder="سبب الإلغاء…" />
         </Field>
       </Modal>

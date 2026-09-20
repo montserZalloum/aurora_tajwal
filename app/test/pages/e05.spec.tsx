@@ -1066,6 +1066,11 @@ describe('execute', () => {
       'a merge was submitted with a code and a blank note',
     ).toHaveLength(0)
 
+    writeNote('أ')
+    await waitFor(() =>
+      expect(executeControl()?.disabled, 'the execute button is live with a note shorter than the contract floor').toBe(true),
+    )
+
     // DS-59 / §4.4: the refusal is readable before it is met, not after.
     const button = executeControl()
     expect(button, 'E-5 has no execute control at all').toBeTruthy()

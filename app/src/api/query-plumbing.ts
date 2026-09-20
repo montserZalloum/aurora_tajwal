@@ -1,5 +1,5 @@
 import { useContext } from 'react'
-import { QueryClient, QueryClientContext } from '@tanstack/react-query'
+import { QueryClient, QueryClientContext, useQueries, type UseQueryResult } from '@tanstack/react-query'
 
 /**
  * The provider-less render-smoke-test contract — the ONE place it lives.
@@ -28,6 +28,55 @@ export function useAmbientClient(): { client: QueryClient; hasProvider: boolean 
 }
 
 export type ListResponse<T> = { rows: T[]; total_row_count: number; totals: Record<string, unknown> }
+
+type FanOutResult<Row> = Pick<UseQueryResult<ListResponse<Row>, unknown>, 'data' | 'isPending' | 'error'>
+
+type FanOutOptions<Row, CombinedResult> = {
+  key: (id: string) => readonly unknown[]
+  fetch: (id: string) => Promise<ListResponse<Row>>
+  combine: (results: FanOutResult<Row>[]) => CombinedResult
+}
+
+/**
+ * The catalog fan-outs all have the same plumbing: one cached read per id, disabled
+ * without a provider, and one caller-owned projection of the query results. Keeping
+ * that wiring here means a hook can explain its endpoint and merge rule where the
+ * domain row is still in view, while the provider-less render contract stays singular.
+ */
+/**
+ * The projection three of the fan-outs share: every row of every answered read, keyed by
+ * its id, plus "still waiting on at least one". A `Map` because the consumers look rows up
+ * by the id another row names (a contract by `commercial_contract_id`, a department by
+ * `department_id`, a grade by `grade_id`), never iterate them in order.
+ */
+export function combineRowsById<Row extends { id: string }>(
+  results: FanOutResult<Row>[],
+): { byId: Map<string, Row>; isPending: boolean } {
+  return {
+    byId: new Map(
+      results.flatMap((result) => (result.data?.rows ?? []).map((row) => [row.id, row] as const)),
+    ),
+    isPending: results.some((result) => result.isPending),
+  }
+}
+
+export function useFanOut<Row, CombinedResult>(
+  ids: readonly string[],
+  options: FanOutOptions<Row, CombinedResult>,
+): CombinedResult {
+  const { client, hasProvider } = useAmbientClient()
+  return useQueries(
+    {
+      queries: ids.map((id) => ({
+        queryKey: options.key(id),
+        queryFn: () => options.fetch(id),
+        enabled: hasProvider && !!id,
+      })),
+      combine: options.combine,
+    },
+    client,
+  )
+}
 
 /**
  * `?a=1&b=true`, or `''` — keys keep insertion order; `undefined`, `''` and

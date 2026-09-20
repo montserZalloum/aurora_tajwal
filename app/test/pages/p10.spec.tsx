@@ -429,7 +429,16 @@ describe('P-10 the payment file generate → export → transmit → recall (spe
     await waitFor(() => {
       if (callsTo('POST', /\/transmit$/).length === 0) throw new Error('transmit never POSTed /payments/files/{id}/transmit')
     })
-    if (!clickIf(/استدعاء|recall/)) throw new Error('P-10 exposes no recall control')
+    const recallButton = Array.from(document.querySelectorAll('button')).find((button) => /استدعاء|recall/.test(button.textContent ?? ''))
+    if (!recallButton) throw new Error('P-10 exposes no recall control')
+    expect((recallButton as HTMLButtonElement).disabled, 'recall is enabled without an explicit reason code').toBe(true)
+    const recallSelect = Array.from(document.querySelectorAll('select')).find((select) =>
+      Array.from(select.options).some((option) => option.value === 'RC-HOLD'),
+    )
+    if (!recallSelect) throw new Error('P-10 exposes no recall reason-code select')
+    fireEvent.change(recallSelect, { target: { value: 'RC-HOLD' } })
+    expect((recallButton as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(recallButton)
     await waitFor(() => {
       if (callsTo('POST', /\/recall$/).length === 0) throw new Error('recall never POSTed /payments/files/{id}/recall')
     })

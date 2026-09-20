@@ -29,7 +29,7 @@ Statuses: Not discovered · Discovered · Researching · Documented · Verified 
 | Access | Create a staff user, grant role + data scope, change field visibility, deactivate | Documented (activation needs system team, Q-05) | 01 | [03](phases/phase-01/03-roles-and-user-accounts.html) |
 | Access | Invite / re-verify / offboard a client representative; delegations | Documented (overview) — full lesson in phase 06/10 | 01 | [03](phases/phase-01/03-roles-and-user-accounts.html) |
 | Clients | Register a client | Documented | 01 | [04](phases/phase-01/04-register-client-and-contract.html) |
-| Clients | Create the first commercial contract | Needs clarification (Q-01) | 01 | [04](phases/phase-01/04-register-client-and-contract.html) |
+| Clients | Create the first commercial contract | Covered — A-1 «إنشاء عقد» (added 2026-09-19; lesson 04 predates it) | 01 | [04](phases/phase-01/04-register-client-and-contract.html) |
 | Clients | Amend a started contract (successor); archive a client | Documented | 01 | [04](phases/phase-01/04-register-client-and-contract.html) |
 | Sites | Create a site | Needs clarification (Q-02) | 01 | [05](phases/phase-01/05-sites-and-departments.html) |
 | Sites | Create, edit, close, reopen a department | Documented | 01 | [05](phases/phase-01/05-sites-and-departments.html) |
