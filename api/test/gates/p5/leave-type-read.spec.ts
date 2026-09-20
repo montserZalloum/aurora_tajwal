@@ -7,6 +7,7 @@ import {
   type SecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * `gates/p5/leave-type-read.spec.ts` — P5-FIX-01.
@@ -47,6 +48,11 @@ describe('gate p5 · leave-type-read: GET /leave-types/{id} returns the type wit
     if (sick === undefined) throw new Error('seedLeaveTypesFixture returned no SICK type')
 
     const { agent } = await app.asStaff()
+    await expectPagedList(agent, '/api/leave-types', {
+      limit: 1,
+      orderKey: 'id',
+      totalsKeys: [],
+    })
     const response = await agent.get(`/api/leave-types/${sick}`)
     expect(response.status, response.text).toBe(200)
     const parsed = leaveTypeResponseSchema.parse(response.body)

@@ -17,6 +17,7 @@ import {
 } from '../../fixtures/p6/notifications.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * `gate.md` §2 (`docs/phases/phase-6-workflow-portals/gate.md:24`), row
@@ -262,6 +263,13 @@ describe('M10 (authored) — notifications, the only channel (spec §2.11, requi
     const vNotification = await seedNotificationFixture({ recipientUserId: v.userAccountId, kind: 'sla_breach' })
     const before = (await readNotifications(u.userAccountId)).find((r) => r.id === n1.id)!
 
+    await expectPagedList(u.agent, '/api/notifications', {
+      query: { unread: true },
+      limit: 1,
+      orderKey: 'id',
+      totalsKeys: ['unread_count'],
+    })
+
     const read = await u.agent.post(`/api/notifications/${n1.id}/read`).send({})
     expect(read.status, `mark-read — got ${read.status} (${read.text})`).toBe(200)
     const after = (await readNotifications(u.userAccountId)).find((r) => r.id === n1.id)!
@@ -284,7 +292,7 @@ describe('M10 (authored) — notifications, the only channel (spec §2.11, requi
     const list = await u.agent.get('/api/notifications?unread=true')
     expect(list.status).toBe(200)
     const listBody = notificationsResponseSchema.parse(list.body)
-    expect(listBody.unread_count, 'INV-9: over the WHOLE set, never the page').toBe(0)
+    expect(listBody.totals.unread_count, 'INV-9: over the WHOLE set, never the page').toBe(0)
     expect(listBody.total_row_count).toBeGreaterThanOrEqual(2)
     void n2
   })

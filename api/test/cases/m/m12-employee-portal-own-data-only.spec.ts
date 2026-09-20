@@ -17,6 +17,7 @@ import {
 import { seedChainWorld } from '../../fixtures/p6/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * `gate.md` §2 row `m12-employee-portal-own-data-only.spec.ts` (docs/phases/
@@ -106,6 +107,16 @@ describe('M12 (authored) — the employee portal, own data only (spec §2.10; PD
       attendance.total_row_count,
       "the department scope must not widen /me/* — only P's own 3 seeded records",
     ).toBe(world.records.length)
+    await expectPagedList(P.agent, '/api/portal/me/advances', {
+      limit: 1,
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    await expectPagedList(P.agent, '/api/portal/me/leave-balances', {
+      limit: 1,
+      orderKey: 'leave_type_id',
+      totalsKeys: [],
+    })
   })
 
   it('case 2 — a staff route 403s (green anchor — realm/permission already correct); the client portal 403s too, though PortalsModule being empty means it is actually 404 today, not a permission read (RED)', async () => {

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { dateString, id, periodString } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
 import { advanceRowSchema, leaveBalanceRowSchema } from '../payroll/rows.js'
 import { createAdvanceSchema } from '../payroll/advance.js'
 import { createLeaveRequestSchema } from '../payroll/leave.js'
@@ -104,9 +105,15 @@ export const clientDepartmentRowSchema = z.strictObject({
   client_approval_enabled: z.boolean(),
 })
 export type ClientDepartmentRow = z.infer<typeof clientDepartmentRowSchema>
+export const clientDepartmentsQuerySchema = z.strictObject({
+  ...pageQuerySchema.shape,
+})
+export type ClientDepartmentsQuery = z.infer<typeof clientDepartmentsQuerySchema>
+
 export const clientDepartmentsResponseSchema = z.strictObject({
   rows: z.array(clientDepartmentRowSchema),
   total_row_count: z.int().nonnegative(),
+  totals: z.strictObject({}),
 })
 export type ClientDepartmentsResponse = z.infer<typeof clientDepartmentsResponseSchema>
 
@@ -162,17 +169,29 @@ export type MyAttendanceResponse = z.infer<typeof myAttendanceResponseSchema>
 /** `GET /portal/me/advances` (spec §2.10, §4). Reuses phase 5's `advanceRowSchema`
  *  (payroll/rows.ts) unchanged — the scope predicate (`person_id = me`) is what makes
  *  this the caller's OWN advances, not a different row shape. */
+export const myAdvancesQuerySchema = z.strictObject({
+  ...pageQuerySchema.shape,
+})
+export type MyAdvancesQuery = z.infer<typeof myAdvancesQuerySchema>
+
 export const myAdvancesResponseSchema = z.strictObject({
   rows: z.array(advanceRowSchema),
   total_row_count: nonNegativeInt,
+  totals: z.strictObject({}),
 })
 export type MyAdvancesResponse = z.infer<typeof myAdvancesResponseSchema>
 
 /** `GET /portal/me/leave-balances` (spec §2.10, §4). Reuses phase 5's
  *  `leaveBalanceRowSchema` unchanged, same reasoning as `myAdvancesResponseSchema`. */
+export const myLeaveBalancesQuerySchema = z.strictObject({
+  ...pageQuerySchema.shape,
+})
+export type MyLeaveBalancesQuery = z.infer<typeof myLeaveBalancesQuerySchema>
+
 export const myLeaveBalancesResponseSchema = z.strictObject({
   rows: z.array(leaveBalanceRowSchema),
   total_row_count: nonNegativeInt,
+  totals: z.strictObject({}),
 })
 export type MyLeaveBalancesResponse = z.infer<typeof myLeaveBalancesResponseSchema>
 

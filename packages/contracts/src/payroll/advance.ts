@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import { dateString, id, moneyString, periodString } from '../common.js'
+import { advanceListTotalsSchema } from '../list-totals.js'
+import { pageQuerySchema } from '../pagination.js'
 import { instantString } from '../attendance/enums.js'
 import { advanceChannel, advanceRecoveryStage } from './enums.js'
 import { advanceInstallmentRowSchema, advanceRecoveryRowSchema, advanceRowSchema } from './rows.js'
@@ -82,12 +84,14 @@ export type AdvanceResponse = z.infer<typeof advanceResponseSchema>
 export const advanceListQuerySchema = z.strictObject({
   cycle: id.optional(),
   person: id.optional(),
+  ...pageQuerySchema.shape,
 })
 export type AdvanceListQuery = z.infer<typeof advanceListQuerySchema>
 
 export const advanceListResponseSchema = z.strictObject({
   rows: z.array(advanceRowSchema),
   total_row_count: z.int().nonnegative(),
+  totals: advanceListTotalsSchema,
 })
 export type AdvanceListResponse = z.infer<typeof advanceListResponseSchema>
 
@@ -95,8 +99,15 @@ export const advanceInstallmentsResponseSchema = z.strictObject({
   advance_id: id,
   rows: z.array(advanceInstallmentRowSchema),
   total_row_count: z.int().nonnegative(),
+  totals: z.strictObject({}),
 })
 export type AdvanceInstallmentsResponse = z.infer<typeof advanceInstallmentsResponseSchema>
+
+/** `GET /advances/{id}/installments` (spec §4). */
+export const advanceInstallmentsQuerySchema = z.strictObject({
+  ...pageQuerySchema.shape,
+})
+export type AdvanceInstallmentsQuery = z.infer<typeof advanceInstallmentsQuerySchema>
 
 /** One unmatched reimbursement row in the reconciliation (H3 — never a bare constant). */
 export const advanceReconciliationRowSchema = z.strictObject({

@@ -11,6 +11,7 @@ import {
 } from '@tajwal/contracts'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
+import { pageOf } from '../../../platform/http/pagination.js'
 import { Repository, type WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import {
@@ -219,7 +220,12 @@ export function createLeaveBalanceService(): LeaveBalanceService {
                   .div(12)
           rows.push(balanceRow(query.person, rowType, query.as_of, projected))
         }
-        return { rows, total_row_count: rows.length }
+        const page = pageOf(query)
+        return {
+          rows: rows.slice(page.offset, page.offset + page.limit),
+          total_row_count: rows.length,
+          totals: {},
+        }
       })
     },
 

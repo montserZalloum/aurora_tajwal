@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import { id, periodString } from '../common.js'
+import { payrollPeriodListTotalsSchema } from '../list-totals.js'
+import { pageQuerySchema } from '../pagination.js'
 import { queueKind } from '../attendance/enums.js'
 import { accountingPeriodStatus } from './enums.js'
 
@@ -17,6 +19,7 @@ export const payrollPeriodsQuerySchema = z.strictObject({
   site: id.optional(),
   from: periodString.optional(),
   to: periodString.optional(),
+  ...pageQuerySchema.shape,
 })
 export type PayrollPeriodsQuery = z.infer<typeof payrollPeriodsQuerySchema>
 
@@ -46,6 +49,7 @@ export type PayrollPeriodRow = z.infer<typeof payrollPeriodRowSchema>
 export const payrollPeriodsResponseSchema = z.strictObject({
   rows: z.array(payrollPeriodRowSchema),
   total_row_count: z.int().nonnegative(),
+  totals: payrollPeriodListTotalsSchema,
 })
 export type PayrollPeriodsResponse = z.infer<typeof payrollPeriodsResponseSchema>
 

@@ -4,11 +4,13 @@ import {
   DomainError,
   type PutSsWageBoundInput,
   type SsWageBoundRow,
+  type SsWageBoundsQuery,
   type SsWageBoundsResponse,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
+import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { currentTx, inTransaction } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { asOf as asOfFragment, today } from '../../../platform/time.js'
@@ -99,7 +101,7 @@ export async function loadSsWageBound(
 async function readBounds(entityId: string, asOfDate: string): Promise<SsWageBoundsResponse> {
   const bound = await loadSsWageBound(entityId, asOfDate)
   const rows = bound ? [bound] : []
-  return { rows, total_row_count: rows.length }
+  return { rows, total_row_count: rows.length, totals: {} }
 }
 
 function windowError(reason: string, details: Record<string, unknown>): DomainError {
@@ -114,9 +116,9 @@ function windowError(reason: string, details: Record<string, unknown>): DomainEr
 
 export function createSsWageBoundService(): SsWageBoundService {
   return {
-    async list(ctx: ScopeContext, asOfDate: string): Promise<SsWageBoundsResponse> {
-      const date = asOfDate || today()
-      const query = scoped(
+    async list(ctx: ScopeContext, query: SsWageBoundsQuery): Promise<SsWageBoundsResponse> {
+      const date = query.as_of ?? today()
+      const scopedQuery = scoped(
         {
           // No ORDER BY in the text: `scoped()` appends its predicate at the end (sorted below).
           text: `SELECT ${BOUND_COLUMNS} FROM ss_wage_bound b
@@ -126,9 +128,15 @@ export function createSsWageBoundService(): SsWageBoundService {
         ctx,
         { legal_entity: 'b.legal_entity_id' },
       )
-      const { rows } = await appPool().query<BoundDbRow>(query.text, query.values)
-      const mapped = rows.map(mapBoundRow).toSorted((a, b) => b.valid_from.localeCompare(a.valid_from))
-      return { rows: mapped, total_row_count: mapped.length }
+      return pagedList<SsWageBoundRow, Record<string, never>>(appPool(), {
+        select: 'bounds.*',
+        from: '(' + scopedQuery.text + ') AS bounds',
+        values: scopedQuery.values,
+        orderBy: ['valid_from DESC', 'id ASC'],
+        mapRow: (raw) => mapBoundRow(raw as BoundDbRow),
+        mapTotals: () => ({}),
+        page: pageOf(query),
+      })
     },
 
     async put(input: PutSsWageBoundInput, ctx: WriteContext): Promise<SsWageBoundsResponse> {

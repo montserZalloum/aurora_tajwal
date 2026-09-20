@@ -85,7 +85,7 @@ describe('gate p5 · sick-does-not-carry-over: the balance lapses with the contr
       anchor: '2025-01-01',
     })
 
-    const query: LeaveBalancesQuery = { person: month.person.id, as_of: AS_OF }
+    const query: LeaveBalancesQuery = { person: month.person.id, as_of: AS_OF, page: 1, limit: 50 }
     // RED HERE: `LeaveBalanceService is not implemented yet — P5-T08 owes it`.
     const balances = await createLeaveBalanceService().list(await readerContext(AS_OF), query)
 

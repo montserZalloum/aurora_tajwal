@@ -108,7 +108,7 @@ describe('gates/p6/close-policy-resolution — resolveFor precedence and update 
     const proposer = await roleFor('payroll_accountant', 'p6t11-c1b-proposer')
     const approver = await roleFor('hr', 'p6t11-c1b-approver')
     const { createClosePolicyService } = await import('../../../src/surfaces/workflow/index.js')
-    const none = await createClosePolicyService().list({ department_id: org.openDepartmentId })
+    const none = await createClosePolicyService().list({ department_id: org.openDepartmentId, page: 1, limit: 50 })
     expect(none.rows, 'no row at all → empty (the shipped default is the reader\'s)').toHaveLength(0)
     expect(none.total_row_count).toBe(0)
 
@@ -120,7 +120,7 @@ describe('gates/p6/close-policy-resolution — resolveFor precedence and update 
       approverRoleId: approver,
       targetDay: 3,
     })
-    const entity = await createClosePolicyService().list({ department_id: org.openDepartmentId })
+    const entity = await createClosePolicyService().list({ department_id: org.openDepartmentId, page: 1, limit: 50 })
     expect(entity.rows.map((r) => r.department_id), 'the entity row governs a department without its own').toEqual([null])
     expect(entity.rows[0]?.target_day_of_month).toBe(3)
 
@@ -131,7 +131,7 @@ describe('gates/p6/close-policy-resolution — resolveFor precedence and update 
       approverRoleId: approver,
       targetDay: 7,
     })
-    const own = await createClosePolicyService().list({ department_id: org.openDepartmentId })
+    const own = await createClosePolicyService().list({ department_id: org.openDepartmentId, page: 1, limit: 50 })
     expect(own.rows.map((r) => r.department_id)).toEqual([org.openDepartmentId])
     expect(own.rows[0]?.target_day_of_month).toBe(7)
   })

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { dateString, id, nameAr } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
 import { instantString, queueKind } from '../attendance/enums.js'
 import { chainScopeKind, stationGate, stationKind } from './enums.js'
 
@@ -57,6 +58,7 @@ export type ApprovalChainWithStations = z.infer<typeof approvalChainWithStations
 export const approvalChainsResponseSchema = z.strictObject({
   rows: z.array(approvalChainWithStationsSchema),
   total_row_count: z.int().nonnegative(),
+  totals: z.strictObject({}),
 })
 export type ApprovalChainsResponse = z.infer<typeof approvalChainsResponseSchema>
 
@@ -147,6 +149,7 @@ export type UpdateStationInput = z.infer<typeof updateStationSchema>
 export const chainsQuerySchema = z.strictObject({
   scope_kind: chainScopeKind.optional(),
   scope_ref: id.optional(),
+  ...pageQuerySchema.shape,
 })
 export type ChainsQuery = z.infer<typeof chainsQuerySchema>
 

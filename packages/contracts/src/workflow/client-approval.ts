@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { dateString, id, periodString } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
 import { instantString } from '../attendance/enums.js'
 import { clientApprovalState } from './enums.js'
 
@@ -35,6 +36,7 @@ export type ClientApprovalRow = z.infer<typeof clientApprovalRowSchema>
 export const clientPendingQuerySchema = z.strictObject({
   client_id: id,
   period: periodString,
+  ...pageQuerySchema.shape,
 })
 export type ClientPendingQuery = z.infer<typeof clientPendingQuerySchema>
 
@@ -58,5 +60,6 @@ export const clientPendingResponseSchema = z.strictObject({
   pending_person_days: nonNegativeInt,
   oldest_age_hours: nonNegativeInt.nullable(),
   oldest_attendance_record_id: id.nullable(),
+  totals: z.strictObject({}),
 })
 export type ClientPendingResponse = z.infer<typeof clientPendingResponseSchema>

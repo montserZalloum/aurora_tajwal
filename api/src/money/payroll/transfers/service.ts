@@ -6,6 +6,7 @@ import {
   Money,
   type CreateInternalTransferInput,
   type InternalTransferPreviewResponse,
+  type InternalTransferListTotals,
   type InternalTransferResponse,
   type InternalTransfersQuery,
   type InternalTransfersResponse,
@@ -15,6 +16,7 @@ import {
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
+import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { EvaluatedLine, InternalTransferService } from '../index.js'
@@ -337,11 +339,27 @@ export function createInternalTransferService(): InternalTransferService {
         ctx,
         { legal_entity: 'it.legal_entity_id' },
       )
-      const { rows } = await appPool().query<TransferDbRow>(
-        `${scopedQuery.text} ORDER BY it.decided_at DESC, it.id`,
-        scopedQuery.values,
-      )
-      return { rows: rows.map(mapTransferRow), total_row_count: rows.length }
+      const result = await pagedList<InternalTransfersResponse['rows'][number], InternalTransferListTotals>(appPool(), {
+        select: 'transfers.*',
+        from: '(' + scopedQuery.text + ') AS transfers',
+        values: scopedQuery.values,
+        orderBy: ['decided_at DESC', 'id ASC'],
+        aggregates: {
+          by_status: "COALESCE((SELECT jsonb_object_agg(status, status_count) FROM (SELECT status, count(*)::int AS status_count FROM filtered GROUP BY status) status_totals), '{}'::jsonb)",
+          by_kind: "COALESCE((SELECT jsonb_object_agg(kind, kind_count) FROM (SELECT kind, count(*)::int AS kind_count FROM filtered GROUP BY kind) kind_totals), '{}'::jsonb)",
+        },
+        mapRow: (raw) => mapTransferRow(raw as TransferDbRow),
+        mapTotals: (raw) => ({
+          by_status: raw.by_status && typeof raw.by_status === 'object'
+            ? raw.by_status as InternalTransferListTotals['by_status']
+            : {},
+          by_kind: raw.by_kind && typeof raw.by_kind === 'object'
+            ? raw.by_kind as InternalTransferListTotals['by_kind']
+            : {},
+        }),
+        page: pageOf(query),
+      })
+      return result
     },
 
     async preview(

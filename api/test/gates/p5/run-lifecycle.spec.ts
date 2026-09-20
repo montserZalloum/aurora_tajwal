@@ -18,6 +18,7 @@ import {
   type SecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * `gate.md` §2.3 row 1:
@@ -155,9 +156,20 @@ describe('p5 gate · run lifecycle', () => {
     const list = await agent.get(`/api/payroll/runs?period=${P5_PERIOD_MAY}`)
     expect(list.status, list.text).toBe(200)
     expect(list.body.total_row_count, 'the run is listed for its month').toBeGreaterThan(0)
+    await expectPagedList(agent, '/api/payroll/runs', {
+      query: { period: P5_PERIOD_MAY },
+      limit: 1,
+      orderKey: 'id',
+      totalsKeys: [],
+    })
     const slips = await agent.get(`/api/payroll/runs/${started.body.run_id}/payslips`)
     expect(slips.status, slips.text).toBe(200)
     expect(slips.body.total_row_count).toBe(slips.body.rows.length)
+    await expectPagedList(agent, `/api/payroll/runs/${started.body.run_id}/payslips`, {
+      limit: 1,
+      orderKey: 'id',
+      totalsKeys: ['gross', 'deductions', 'net'],
+    })
   })
 
   it('answers 409 on a closed period (RED: route unregistered)', async () => {

@@ -20,6 +20,7 @@ import type {
   CloseBlockersResponse,
   CreateApprovalChainInput,
   HistoryResponse,
+  HistoryQuery,
   NotificationKind,
   NotificationSeverity,
   NotificationsQuery,
@@ -210,7 +211,7 @@ export interface ApprovalService {
   ): Promise<RejectResponse>
 
   /** `GET /approvals/{subject_kind}/{subject_ref}/history` (spec §2.8, §4). «نيابةً عن» — C-1's history drawer, A-14/RP-4's timeline. */
-  history(subjectKind: ApprovalSubjectKind, subjectRef: string): Promise<HistoryResponse>
+  history(subjectKind: ApprovalSubjectKind, subjectRef: string, query: HistoryQuery): Promise<HistoryResponse>
 
   /** `GET /approvals/{station}/queue?...` (spec §2.5, §4). `?with_receipt=true` writes a `station_view_receipt` for this actor/scope. */
   queue(stationId: string, query: ApprovalQueueQuery, actor: ActorContext): Promise<ApprovalQueueResponse>

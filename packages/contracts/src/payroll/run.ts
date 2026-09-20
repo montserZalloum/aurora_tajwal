@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { id, moneyString, periodString } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
 import { payslipHaltReason, payrollRunStatus, payrollVersionKind } from './enums.js'
 import { payrollRunRowSchema, payslipRowSchema } from './rows.js'
 
@@ -79,12 +80,14 @@ export type PayrollRunResponse = z.infer<typeof payrollRunResponseSchema>
 export const payrollRunsQuerySchema = z.strictObject({
   period: periodString.optional(),
   cycle: id.optional(),
+  ...pageQuerySchema.shape,
 })
 export type PayrollRunsQuery = z.infer<typeof payrollRunsQuerySchema>
 
 export const payrollRunsResponseSchema = z.strictObject({
   rows: z.array(payrollRunRowSchema),
   total_row_count: z.int().nonnegative(),
+  totals: z.strictObject({}),
 })
 export type PayrollRunsResponse = z.infer<typeof payrollRunsResponseSchema>
 
@@ -96,6 +99,7 @@ export const payrollRunPayslipsQuerySchema = z.strictObject({
         value === undefined ? undefined : value === 'true' || value === '1',
       z.boolean().default(false),
     ),
+  ...pageQuerySchema.shape,
 })
 export type PayrollRunPayslipsQuery = z.infer<typeof payrollRunPayslipsQuerySchema>
 

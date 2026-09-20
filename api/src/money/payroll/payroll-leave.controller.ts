@@ -5,6 +5,7 @@ import {
   createLeaveTypeSchema,
   decideLeaveRequestSchema,
   leaveBalancesQuerySchema,
+  leaveTypesQuerySchema,
   leaveRequestsQuerySchema,
   updateLeaveTypeSchema,
   type CreateLeaveBalanceOpeningInput,
@@ -12,7 +13,9 @@ import {
   type CreateLeaveTypeInput,
   type DecideLeaveRequestInput,
   type LeaveBalanceOpeningResponse,
+  type LeaveBalancesQuery,
   type LeaveBalancesResponse,
+  type LeaveTypesQuery,
   type LeaveRequestApproveResponse,
   type LeaveRequestResponse,
   type LeaveRequestsQuery,
@@ -72,8 +75,11 @@ async function notFoundOn404<T>(attempt: () => Promise<T>): Promise<T> {
 export class LeaveTypeController {
   @RequirePermission('payroll.leave.read')
   @Get()
-  async list(@Req() req: HttpRequest): Promise<LeaveTypesResponse> {
-    return await createLeaveTypeService().list(requestScope(req))
+  async list(
+    @Query(zodBody(leaveTypesQuerySchema)) query: LeaveTypesQuery,
+    @Req() req: HttpRequest,
+  ): Promise<LeaveTypesResponse> {
+    return await createLeaveTypeService().list(requestScope(req), query)
   }
 
   /** P5-FIX-01 — `GET /leave-types/{id}` (PD-94): the type with its tiers and window. */
@@ -108,11 +114,10 @@ export class LeaveBalanceController {
   @RequirePermission('payroll.leave.read')
   @Get()
   async list(
-    @Query() query: Record<string, string>,
+    @Query(zodBody(leaveBalancesQuerySchema)) query: LeaveBalancesQuery,
     @Req() req: HttpRequest,
   ): Promise<LeaveBalancesResponse> {
-    const parsed = leaveBalancesQuerySchema.parse(query)
-    return await notFoundOn404(() => createLeaveBalanceService().list(requestScope(req), parsed))
+    return await notFoundOn404(() => createLeaveBalanceService().list(requestScope(req), query))
   }
 
   @RequirePermission('payroll.leave.opening_balance')

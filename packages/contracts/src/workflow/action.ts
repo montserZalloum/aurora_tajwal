@@ -55,8 +55,15 @@ export type ApprovalActionHistoryRow = z.infer<typeof approvalActionHistoryRowSc
 export const historyResponseSchema = z.strictObject({
   rows: z.array(approvalActionHistoryRowSchema),
   total_row_count: nonNegativeInt,
+  totals: z.strictObject({}),
 })
 export type HistoryResponse = z.infer<typeof historyResponseSchema>
+
+/** `GET /approvals/{subject_kind}/{subject_ref}/history` (spec §4). */
+export const historyQuerySchema = z.strictObject({
+  ...pageQuerySchema.shape,
+})
+export type HistoryQuery = z.infer<typeof historyQuerySchema>
 
 /**
  * `POST /approvals/submit` (P6-FIX-03; spec §2.2: "submit (creator, or automatic for
@@ -202,5 +209,6 @@ export const approvalQueueResponseSchema = z.strictObject({
   flagged_count: nonNegativeInt,
   /** Set only when `?with_receipt=true` wrote one this call (spec §4). */
   view_receipt_id: id.nullable(),
+  totals: z.strictObject({}),
 })
 export type ApprovalQueueResponse = z.infer<typeof approvalQueueResponseSchema>

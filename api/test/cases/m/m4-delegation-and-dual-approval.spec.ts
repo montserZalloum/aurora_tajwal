@@ -25,6 +25,7 @@ import {
   type SecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * `gate.md` §2 row `m4-delegation-and-dual-approval.spec.ts` (docs/phases/
@@ -209,6 +210,11 @@ describe('M4 (authored) — delegation and dual approval (spec §2.8; PD-450, PD
     const hist = await S2.agent.get(`/api/approvals/attendance_record/${R.id}/history`)
     expect(hist.status, hist.text).toBe(200)
     const histBody = historyResponseSchema.parse(hist.body)
+    await expectPagedList(S2.agent, `/api/approvals/attendance_record/${R.id}/history`, {
+      limit: 1,
+      orderKey: 'id',
+      totalsKeys: [],
+    })
     const historyRow = histBody.rows[0]
     expect(historyRow?.acting_for_user_id).toBe(S1.userAccountId)
 

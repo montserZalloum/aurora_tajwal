@@ -6,6 +6,7 @@ import {
   seedPayrollRuleLayer,
 } from '../../fixtures/p5/index.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * P5-T28's finding, pinned at the routes: `scoped()` APPENDS its tenancy predicate to the
@@ -32,9 +33,21 @@ describe('p5 gate · scoped reads order in memory, never inside the scoped text'
     expect(brackets.body.total_row_count, 'the seeded ladder').toBeGreaterThan(0)
     const sequences = (brackets.body.rows as Array<{ sequence: number }>).map((row) => row.sequence)
     expect(sequences, 'ordered by sequence').toEqual([...sequences].toSorted((a, b) => a - b))
+    await expectPagedList(agent, '/api/tax-brackets', {
+      query: { as_of: '2026-05-31' },
+      limit: 1,
+      orderKey: 'id',
+      totalsKeys: [],
+    })
     const bounds = await agent.get('/api/ss-wage-bounds?as_of=2026-05-01')
     expect(bounds.status, bounds.text).toBe(200)
     expect(bounds.body.total_row_count).toBeGreaterThan(0)
+    await expectPagedList(agent, '/api/ss-wage-bounds', {
+      query: { as_of: '2026-05-01' },
+      limit: 1,
+      orderKey: 'id',
+      totalsKeys: [],
+    })
   })
 
   it('POST /pay-cycles/{id}/participants answers with the participants envelope', async () => {
