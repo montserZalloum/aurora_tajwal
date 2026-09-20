@@ -87,6 +87,7 @@ const PERSON_ID = '01PERSON00000000T12DAY001'
 const PERIOD = '2026-08'
 const DAYS = 3
 const LEGAL_ENTITY_ID = '01LEGALENTITY00000T12DAY01'
+const CONTRACT_LABEL = 'فني اختبار · الفوسفات — الشيدية'
 
 const RECORD_DAY_1 = 'RECORD-CLASS-DAY-1'
 const RECORD_DAY_3 = 'RECORD-CLASS-DAY-3'
@@ -463,11 +464,12 @@ async function chooseDepartment(label: string) {
   fireEvent.change(select, { target: { value: option.value } })
 }
 
-function contractRowEl(contractId: string): HTMLElement {
-  const code = screen.queryByText(contractId)
-  if (!code) throw new Error(`no element renders contract ${contractId}`)
-  const row = code.closest<HTMLElement>('[dir="ltr"]')
-  if (!row) throw new Error(`no LTR-wrapped row contains ${contractId}`)
+function contractRowEl(label = CONTRACT_LABEL): HTMLElement {
+  const summary = screen.queryByText(label)
+  if (!summary) throw new Error(`no element renders contract summary ${label}`)
+  const row = summary.closest<HTMLElement>('[dir="ltr"]')
+  if (!row) throw new Error(`no LTR-wrapped row contains ${label}`)
+  expect(screen.queryByText(CONTRACT_ID)).toBeNull()
   return row
 }
 
@@ -517,7 +519,7 @@ function selectCell(cell: HTMLElement) {
 }
 
 async function openDayDetail(day: number): Promise<HTMLElement> {
-  const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+  const row = await waitFor(() => contractRowEl(), { timeout: 500 })
   selectCell(dayCellEl(row, day))
   return waitFor(() => dayDetail(), { timeout: 500 })
 }
@@ -583,7 +585,7 @@ describe('P4-FIX-08 · T-1 day detail renders the day read, not the contract-mon
   it('a blank cell never requests /classification/day (INV-7: no record, no read)', async () => {
     mount()
     await chooseDepartment(DEPARTMENT_NAME)
-    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+    const row = await waitFor(() => contractRowEl(), { timeout: 500 })
     // Day 2 has GridCell.record_id === null.
     selectCell(dayCellEl(row, 2))
     // Let any erroneous request settle.
@@ -640,7 +642,7 @@ describe('P4-FIX-08 · T-1 day detail renders the day read, not the contract-mon
   it('preserves the F2 editor: double-clicking a recorded cell still opens it', async () => {
     mount()
     await chooseDepartment(DEPARTMENT_NAME)
-    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+    const row = await waitFor(() => contractRowEl(), { timeout: 500 })
 
     fireEvent.doubleClick(dayCellEl(row, 1))
     await waitFor(() => expect(screen.getByRole('spinbutton')).toBeTruthy(), { timeout: 500 })

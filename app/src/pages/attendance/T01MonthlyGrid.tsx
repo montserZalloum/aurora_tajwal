@@ -45,6 +45,7 @@ import {
   type ClassificationSummaryRow,
 } from '../../api/classification'
 import { useTrace } from '../../api/rules'
+import { usePatternNames } from '../../api/name-resolvers'
 import { classificationTraceToDisplaySteps } from '../../api/traces'
 import { KIND_TINT, SOURCE_UNDERLINE, NO_SOURCE_UNDERLINE, ALERT_TONE } from './cell-styles'
 import { useReasonCatalogue } from './useReasonCatalogue'
@@ -83,9 +84,8 @@ import { useSiteDepartmentScope } from './site-department-scope'
  * `dir="ltr"` and rely on physical DOM order — [totals][day 1..dim][name] —
  * so day 1 lands leftmost and the name column lands rightmost, sticky both.
  * One `dir="ltr"` div per contract row carries the day cells as that row's
- * ONLY [tabindex] elements; `<Code>{employment_contract_id}</Code>` sits in
- * the row's name column (no `dir` of its own — `.closest('[dir="ltr"]')`
- * from it lands on the row).
+ * ONLY [tabindex] elements; the human row summary sits in the name column
+ * (no `dir` of its own — `.closest('[dir="ltr"]')` from it lands on the row).
  *
  * Siblings: the pure decision logic (editor commits, Ctrl+D fill, paste-block
  * parsing, tooltips) is `./T01/logic.ts`; the paste-confirm dialog is
@@ -501,6 +501,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     () => flatItems.flatMap((item) => (item.kind === 'row' ? [{ group: item.group, row: item.row }] : [])),
     [flatItems],
   )
+  const patternCodes = useMemo(
+    () => [...new Set(flatRows.flatMap(({ row }) => row.pattern_code && !row.pattern_name_ar ? [row.pattern_code] : []))],
+    [flatRows],
+  )
+  const patternNames = usePatternNames(patternCodes)
 
   const siteNameById = useMemo(() => new Map(sites.map((s) => [s.id, s.name_ar])), [sites])
   const siteToneById = useMemo(() => new Map(sites.map((s) => [s.id, s.tone])), [sites])
@@ -977,7 +982,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           {item.group.site_id !== null && (
                             <span
                               className={cn('w-2.5 h-2.5 rounded-full shrink-0 ring-2 ring-white', siteDotClass(item.group.site_id))}
-                              title={siteNameById.get(item.group.site_id) ?? item.group.site_id}
+                              title={siteNameById.get(item.group.site_id) ?? 'غير معروف'}
                             />
                           )}
                           <span className="text-[10px] text-slate-500 shrink-0">عقود: <span className="num font-bold text-slate-700">{item.group.contract_count}</span></span>
@@ -1029,12 +1034,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                             </div>
                             <div className="sticky right-0 z-10 bg-white border-r border-slate-200 px-2 py-1 flex flex-col justify-center gap-0.5 overflow-hidden" style={{ width: m.NAME_W }}>
                               <div className="flex items-center gap-1.5 min-w-0">
-                                <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', siteDotClass(row.site_id))} title={siteNameById.get(row.site_id) ?? row.site_id} />
-                                <span className="text-[10px] font-bold text-slate-700 truncate">{row.job_title_ar}</span>
+                                <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', siteDotClass(row.site_id))} title={siteNameById.get(row.site_id) ?? 'غير معروف'} />
+                                {row.pattern_code !== null && (
+                                  <span className="text-[10px] font-bold text-slate-700 truncate">
+                                    {row.pattern_name_ar ?? patternNames.byId.get(row.pattern_code) ?? 'غير معروف'}
+                                  </span>
+                                )}
                                 <Badge tone={ATT_TYPE_TONE[row.attendance_type]} className="shrink-0">{row.attendance_type}</Badge>
                                 {row.pattern_code !== null && <Code className="text-[9px] text-slate-400 shrink-0">{row.pattern_code}</Code>}
                               </div>
-                              <div className="text-[9px] text-slate-400 truncate">{row.department_name_ar} · <Code>{row.employment_contract_id}</Code></div>
+                              <div className="text-[9px] text-slate-400 truncate">{row.job_title_ar} · {siteNameById.get(row.site_id) ?? 'غير معروف'}</div>
                             </div>
                           </div>
                         )
@@ -1168,7 +1177,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             ) : (
               <Field label={editor.recordId === null ? 'رمز السبب (اختياري لسجل جديد)' : 'رمز السبب'}>
                 <Select disabled={writePending} value={effectiveReason} onChange={(e) => setDraftReason(e.target.value)}>
-                  {reasonRows.map((rc) => <option key={rc.id} value={rc.id}>{rc.code} — {rc.name_ar}</option>)}
+                  {reasonRows.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar} — {rc.code}</option>)}
                 </Select>
               </Field>
             )}

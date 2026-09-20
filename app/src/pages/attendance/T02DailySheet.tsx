@@ -34,6 +34,7 @@ import { fmtDate, dayOfWeekAr } from '../../lib/format'
 import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
 import { useSiteDepartmentScope } from './site-department-scope'
 import { useFlash } from '../../lib/use-flash'
+import { usePatternNames } from '../../api/name-resolvers'
 
 /**
  * T-2 — كشف الدوام اليومي للقسم (`docs/screens.md:100`): one department, one day, on a
@@ -167,6 +168,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }
     return out
   }, [grid])
+  const patternCodes = useMemo(
+    () => [...new Set(flatRows.flatMap(({ row }) => row.pattern_code && !row.pattern_name_ar ? [row.pattern_code] : []))],
+    [flatRows],
+  )
+  const patternNames = usePatternNames(patternCodes)
   const byContract = useMemo(() => {
     const map = new Map<string, RowEntry>()
     for (const entry of flatRows) map.set(entry.row.employment_contract_id, entry)
@@ -636,7 +642,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       </td>
                       <td className="px-3 py-3 align-middle text-center">
                         {row.pattern_code !== null
-                          ? <Code className="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-bold">{row.pattern_code}</Code>
+                          ? <span className="flex items-center justify-center gap-1.5">
+                            <Badge tone="blue">{row.pattern_name_ar ?? patternNames.byId.get(row.pattern_code) ?? 'غير معروف'}</Badge>
+                            <Code className="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-bold">{row.pattern_code}</Code>
+                          </span>
                           : <span className="text-slate-300">—</span>}
                       </td>
                       <td className={cn('px-3 py-3 align-middle text-center')}>

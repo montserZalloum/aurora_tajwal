@@ -532,7 +532,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Stat label="الاسم (بعد القراءة والتصحيح)" value={values.name_ar || nameAr || '—'} />
             <Stat label="رقم وطني" value={values.national_id ? <Code>{values.national_id}</Code> : '—'} />
             <Stat label="الجنسية" value={values.nationality || '—'} />
-            <Stat label="معرّف الشخص المؤقت" value={draft ? <Code>{draft.person_id}</Code> : '—'} />
+            <Stat label="الشخص" value={draft?.person_name_ar ?? values.name_ar ?? nameAr ?? '—'} />
           </div>
           <div className="grid grid-cols-2 gap-3 mt-3 pt-3 border-t border-slate-100">
             <Field label="الموقع" required hint="الإسناد الوحيد الذي يحمله سجل المسودة">
@@ -595,7 +595,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     label="الرقم الوظيفي الرئيسي — مُنِح بالاعتماد"
                     value={<Code className="text-blue-700 font-bold">{approval.masterJobNumber}</Code>}
                   />
-                  <Stat label="معرّف الشخص" value={<Code>{approval.personId}</Code>} />
+                  <Stat label="الموظف المعتمد" value={approval.draft.person_name_ar ?? values.name_ar ?? nameAr ?? '—'} />
                   <Stat label="الحالة" value={<Badge tone="emerald" dot>تحت التجربة — يمكنه حمل عقد</Badge>} />
                 </div>
               ) : draft?.status === 'submitted' ? (

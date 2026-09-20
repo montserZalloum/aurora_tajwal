@@ -427,7 +427,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         return (
           <div className="flex flex-col items-center gap-1">
             <Badge tone={badge.tone} dot>{badge.label}</Badge>
-            {applied.person_id && <Code className="text-[10px] text-slate-500">{applied.person_id}</Code>}
+            <span className="text-[10px] text-slate-500">{applied.person_name_ar ?? r.name_ar}</span>
           </div>
         )
       },
@@ -641,8 +641,8 @@ const attentionCols: Col<MobilizationRowPreview>[] = [
         {r.matched_on && (
           <div className="text-[11px] text-slate-700">
             طابق على <strong>{MATCH_LABEL[r.matched_on]}</strong>
-            {(r.candidate_person_id ?? r.person_id) && (
-              <> — الشخص القائم <Code>{r.candidate_person_id ?? r.person_id}</Code></>
+            {(r.candidate_person_name_ar ?? r.person_name_ar) && (
+              <> — الشخص القائم <span>{r.candidate_person_name_ar ?? r.person_name_ar}</span></>
             )}
           </div>
         )}

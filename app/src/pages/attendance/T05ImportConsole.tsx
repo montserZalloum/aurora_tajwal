@@ -127,6 +127,10 @@ function foreignDepartment(evidence: Record<string, unknown> | null): string | n
   return typeof dept === 'string' ? dept : null
 }
 
+function batchLabel(batch: ImportBatchRow): string {
+  return batch.label ?? batch.source_file_name ?? `دفعة استيراد · ${fmtDateTime(batch.imported_at)}`
+}
+
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const invalidateImports = useInvalidateImports()
 
@@ -140,7 +144,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [uploadDeviceId, setUploadDeviceId] = useState('')
   const [uploadSiteId, setUploadSiteId] = useState('')
   const [uploadError, setUploadError] = useState<string | null>(null)
-  const [duplicateBatchId, setDuplicateBatchId] = useState<string | null>(null)
+  const [duplicateBatch, setDuplicateBatch] = useState<ImportBatchRow | null>(null)
   /** Set by the confirm click; the effect below fires the real request once the
    *  device/site catalogue the payload needs has actually landed (it may still be
    *  in flight at the moment of the click — the confirm click is not a wait). */
@@ -186,6 +190,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // ── the toolbar catalogues the upload dialogue reads ────────────────────────
   const devicesQuery = useDevices()
   const devices = devicesQuery.data?.rows ?? []
+  const deviceNameBySerial = new Map(devices.map((device) => [device.serial, device.name]))
   const sitesQuery = useSites()
   const sites = sitesQuery.data?.rows ?? []
   const needsDevice = uploadSourceKind === 'biotime_export' || uploadSourceKind === 'filo_xls'
@@ -203,7 +208,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setUploadDeviceId('')
     setUploadSiteId('')
     setUploadError(null)
-    setDuplicateBatchId(null)
+    setDuplicateBatch(null)
   }
 
   function onFileInputChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -223,7 +228,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (uploadMutation.isPending || !catalogueReady) return
     if (!uploadFile) { setUploadError('اختر ملفاً أولاً'); return }
     setUploadError(null)
-    setDuplicateBatchId(null)
+    setDuplicateBatch(null)
     const form = new FormData()
     form.set('file', uploadFile)
     form.set('source_kind', uploadSourceKind)
@@ -239,7 +244,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         } else {
           // §5.3.7 — checksum duplicate: no new batch, a NEW notice for the operator — and the
           // same bytes are not offered for a second «بدء المعالجة» under a fresh key.
-          setDuplicateBatchId(result.batch.id)
+          setDuplicateBatch(result.batch)
           setUploadFile(null)
         }
       },
@@ -265,7 +270,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           setRerunReason('')
           setRerunError(null)
           setSelectedId(result.batch.id)
-          showToast(`تمت إعادة تشغيل الدفعة ${result.batch.id}`)
+          showToast(`تمت إعادة تشغيل ${batchLabel(result.batch)}`)
         },
         onError: (err) => setRerunError(err.messageAr || err.messageEn || 'تعذّر إعادة التشغيل'),
       },
@@ -273,7 +278,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const batchCols: Col<ImportBatchRow>[] = [
-    { key: 'id', header: 'رقم الدفعة', sticky: true, render: (b) => <Code className="font-bold text-blue-700">{b.id}</Code> },
+    { key: 'id', header: 'الدفعة', sticky: true, render: (b) => <span className="font-bold text-blue-700">{batchLabel(b)}</span> },
     { key: 'source', header: 'ملف المصدر', render: (b) => b.source_file_name ? <Code className="text-[10px] break-all">{b.source_file_name}</Code> : <span className="text-slate-300">—</span> },
     { key: 'kind', header: 'نوع المصدر', render: (b) => <Badge tone="slate">{SOURCE_KIND_LABEL[b.source_kind]}</Badge> },
     { key: 'status', header: 'الحالة', render: (b) => <Badge tone={STATUS_TONE[b.status]}>{STATUS_LABEL[b.status]}</Badge> },
@@ -286,12 +291,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const qCols: Col<QuarantinedPunch>[] = [
     { key: 'badge', header: 'البطاقة', render: (q) => <Code>{q.punch.raw_badge}</Code> },
-    { key: 'device', header: 'الجهاز', render: (q) => <Code>{q.punch.device_serial}</Code> },
+    {
+      key: 'device', header: 'الجهاز', render: (q) => (
+        <span className="flex items-center gap-1.5">
+          <span>{deviceNameBySerial.get(q.punch.device_serial) ?? 'جهاز غير معروف'}</span>
+          <Code className="text-[9px] text-slate-400">{q.punch.device_serial}</Code>
+        </span>
+      ),
+    },
     { key: 'ts', header: 'الطابع الزمني', render: (q) => <Code className="text-[10px]">{fmtDateTime(q.punch.punched_at)}</Code> },
     { key: 'status', header: 'الحالة', render: (q) => <Badge tone="red">{RESOLUTION_STATUS_LABEL[q.punch.resolution_status]}</Badge> },
     { key: 'dept', header: 'القسم (دليل خارجي)', render: (q) => { const d = foreignDepartment(q.punch.foreign_evidence); return d ? <span className="text-[10px] text-slate-600">{d}</span> : <span className="text-slate-300">—</span> } },
     { key: 'candidates', header: 'المرشّحون', numeric: true, render: (q) => <Num value={q.candidate_person_ids.length} kind="int" /> },
-    { key: 'review', header: 'عنصر المراجعة', render: (q) => q.review_item_id ? <Code className="text-[10px]">{q.review_item_id}</Code> : <span className="text-slate-300">—</span> },
+    { key: 'review', header: 'عنصر المراجعة', render: (q) => q.review_item_id ? <span className="text-[10px] text-slate-500">مراجعة مرتبطة</span> : <span className="text-slate-300">—</span> },
   ]
 
   const rCols: Col<CleaningRuleGroup>[] = [
@@ -339,14 +351,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Card>
 
       <Card
-        title={selected ? <span>تقرير التنظيف — <Code className="text-blue-700">{selected.id}</Code></span> : 'تقرير التنظيف'}
+        title={selected ? <span>تقرير التنظيف — <span className="text-blue-700">{batchLabel(selected)}</span></span> : 'تقرير التنظيف'}
         icon={<Wrench className="w-3.5 h-3.5" />}
         refId="§5.3.3"
         className="min-h-[320px] flex-1"
         bodyClass="min-h-0 flex flex-col gap-3"
         actions={selected ? (
           <>
-            <Button variant="secondary" icon={<Download className="w-3 h-3" />} onClick={() => showToast(`تم تجهيز تقرير التنظيف للدفعة ${selected.id} للتنزيل`)}>تنزيل تقرير التنظيف</Button>
+            <Button variant="secondary" icon={<Download className="w-3 h-3" />} onClick={() => showToast(`تم تجهيز تقرير التنظيف لـ ${batchLabel(selected)} للتنزيل`)}>تنزيل تقرير التنظيف</Button>
             <Button variant="secondary" icon={<RotateCcw className="w-3 h-3" />} onClick={openRerun}>إعادة تشغيل الدفعة</Button>
           </>
         ) : undefined}
@@ -416,7 +428,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {needsDevice ? (
           <Field label="الجهاز المصدر" required>
             <Select value={effectiveDeviceId} onChange={(e) => setUploadDeviceId(e.target.value)}>
-              {devices.map((d) => <option key={d.id} value={d.id}>{d.serial} — {d.name}</option>)}
+              {devices.map((d) => <option key={d.id} value={d.id}>{d.name} — {d.serial}</option>)}
             </Select>
           </Field>
         ) : (
@@ -427,9 +439,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Field>
         )}
         <Callout tone="blue" icon={<PackageSearch className="w-3.5 h-3.5" />}>النافذة تمتد عمداً لليوم التالي لالتقاط الشفتات الليلية العابرة لمنتصف الليل — §5.3.1.</Callout>
-        {duplicateBatchId && (
+        {duplicateBatch && (
           <Callout tone="amber" icon={<Copy className="w-3.5 h-3.5" />} title="الملف مكرّر">
-            الملف مكرّر — الدفعة <Code>{duplicateBatchId}</Code> محمَّلة مسبقاً.
+            الملف مكرّر — {batchLabel(duplicateBatch)} محمَّلة مسبقاً.
           </Callout>
         )}
         {uploadError && (

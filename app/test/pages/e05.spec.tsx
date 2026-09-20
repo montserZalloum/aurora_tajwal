@@ -538,9 +538,9 @@ async function openPendingPair() {
 }
 
 /** Switch the surviving record. The approved control is a `Segmented` labelled with the two
- *  job numbers, so the accessible name of each option IS the number. */
-function chooseSurvivor(jobNumber: string) {
-  const [control] = screen.queryAllByRole('button', { name: jobNumber })
+ *  person names and their job numbers, so the accessible name starts with the name. */
+function chooseSurvivor(personName: string) {
+  const [control] = screen.queryAllByRole('button', { name: new RegExp(personName) })
   if (control) fireEvent.click(control)
 }
 
@@ -1005,7 +1005,7 @@ describe('the preview', () => {
     mount()
     await openPendingPair()
 
-    chooseSurvivor(ARCHIVED_JOB_NO)
+    chooseSurvivor(ARCHIVED_NAME)
 
     // What moves depends entirely on which file survives — the counts are computed
     // `(merged → survivor)`, and the hash is derived from the pair AND the survivor
@@ -1124,7 +1124,7 @@ describe('execute', () => {
     mount()
     await openPendingPair()
 
-    chooseSurvivor(ARCHIVED_JOB_NO)
+    chooseSurvivor(ARCHIVED_NAME)
     await waitFor(() =>
       expect(
         callsTo('POST', /\/api\/persons\/merge\/preview$/).length,

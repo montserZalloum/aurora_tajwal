@@ -181,7 +181,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="النوع"><ControlSelect value={kind} onChange={(e) => setKind(e.target.value)}><option value={ALL}>كل الأنواع</option>{KINDS.map((k) => <option key={k}>{k}</option>)}</ControlSelect></Control>
-          <Control label="السبب"><ControlSelect value={reasonFilter} onChange={(e) => setReasonFilter(e.target.value)}><option value={ALL}>كل الحالات</option><option value="NONE">بدون سبب فقط</option>{REASON_CODES.map((r) => <option key={r.code} value={r.code}>{r.code} — {r.label}</option>)}</ControlSelect></Control>
+          <Control label="السبب"><ControlSelect value={reasonFilter} onChange={(e) => setReasonFilter(e.target.value)}><option value={ALL}>كل الحالات</option><option value="NONE">بدون سبب فقط</option>{REASON_CODES.map((r) => <option key={r.code} value={r.code}>{r.label} — {r.code}</option>)}</ControlSelect></Control>
           <Control label="الفاعل"><ControlSelect value={actor} onChange={(e) => setActor(e.target.value)}><option value={ALL}>الكل</option>{actors.map((a) => <option key={a}>{a}</option>)}</ControlSelect></Control>
           <Control label="الموقع"><ControlSelect value={siteId} onChange={(e) => setSiteId(e.target.value)}><option value={ALL}>كل المواقع</option>{SITES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</ControlSelect></Control>
           <Control label="الفترة"><ControlSelect value={period} onChange={(e) => setPeriod(e.target.value)}><option value={ALL}>كل الفترات</option>{periods.map((p) => <option key={p}>{p}</option>)}</ControlSelect></Control>
@@ -268,7 +268,7 @@ function ReasonModal({ row, onClose, onSave }: { row: ExceptionRow; onClose: () 
       </div>
       <Field label="رمز السبب" required>
         <Select value={reasonCode} onChange={(e) => setReasonCode(e.target.value)}>
-          {applicable.map((r) => <option key={r.code} value={r.code}>{r.code} — {r.label}</option>)}
+          {applicable.map((r) => <option key={r.code} value={r.code}>{r.label} — {r.code}</option>)}
         </Select>
       </Field>
       <Field label="ملاحظة (إلزامية)" required hint="سبب مكتوب — يظهر في السجل وفي أي تدقيق لاحق">

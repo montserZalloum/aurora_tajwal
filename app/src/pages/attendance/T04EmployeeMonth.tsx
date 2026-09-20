@@ -299,7 +299,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <span className="text-[11px] font-bold text-slate-700 truncate">{row.job_title_ar}</span>
                       <Badge tone={ATT_TYPE_TONE[row.attendance_type]} className="shrink-0">{row.attendance_type}</Badge>
                     </div>
-                    <div className="text-[9px] text-slate-400 truncate">{row.site_name_ar} · <Code>{row.employment_contract_id}</Code></div>
+                    <div className="text-[9px] text-slate-400 truncate">{row.job_title_ar} · {row.site_name_ar}</div>
                     <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] text-slate-500">
                       <span>فعلي <span className="num font-bold text-slate-700">{hoursDisplay(row.totals.payable)}</span></span>
                       <span>جهاز <span className="num font-bold text-slate-700">{hoursDisplay(row.totals.device)}</span></span>
@@ -460,7 +460,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               return (
                 <div key={row.employment_contract_id} className="border border-slate-200 rounded p-2 space-y-1.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-[11px] font-bold text-slate-800">{row.job_title_ar} <Code className="text-slate-400">{row.employment_contract_id}</Code></span>
+                    <span className="text-[11px] font-bold text-slate-800">{row.job_title_ar} · {row.site_name_ar}</span>
                     <Badge tone={ATT_TYPE_TONE[row.attendance_type]}>{row.attendance_type}</Badge>
                   </div>
                   <div className="flex flex-wrap gap-x-4 gap-y-1">
