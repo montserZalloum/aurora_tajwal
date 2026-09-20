@@ -12,6 +12,7 @@ import {
   type AttendanceStatus,
   type AttendanceWriteResult,
   type DiscretionCeilingExceededDetails,
+  type FieldError,
   type ManualEntryInput,
   type SourceFlag,
   type TargetingSubject,
@@ -257,6 +258,39 @@ async function isOverrideApproved(tx: Tx, overrideId: string, legalEntityId: str
   return rows[0]?.status === 'approved'
 }
 
+/** `reason_code.requires_note` is a catalogue rule for T-8's adjustment writer. Keep the
+ * lookup here, inside the same transaction as the adjustment, so a direct API caller cannot
+ * bypass the UI's selected-code check. The UI's existing rule treats a trimmed blank as absent;
+ * the contract's three-character schema floor handles shorter nonblank notes at the edge. */
+async function assertAdjustmentNoteIfRequired(
+  tx: Tx,
+  reasonCodeId: string,
+  legalEntityId: string,
+  note: string | null,
+): Promise<void> {
+  const { rows } = await tx.query<{ requires_note: boolean }>(
+    'SELECT requires_note FROM reason_code WHERE id = $1 AND legal_entity_id = $2 AND retired_at IS NULL',
+    [reasonCodeId, legalEntityId],
+  )
+  if (!rows[0]?.requires_note || (note !== null && note.trim() !== '')) return
+
+  const fields: FieldError[] = [
+    {
+      path: 'note',
+      code: 'required',
+      message_en: 'this reason code requires a note',
+      message_ar: 'هذا السبب يتطلب بياناً',
+    },
+  ]
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 422,
+    messageAr: 'يلزم بيان مع هذا السبب',
+    messageEn: `reason_code_id ${reasonCodeId} requires a note`,
+    details: { fields },
+  })
+}
+
 function mapAdjustmentRow(
   id: string,
   recordId: string,
@@ -423,6 +457,8 @@ async function adjust(
         },
       })
     }
+
+    await assertAdjustmentNoteIfRequired(tx, input.reason_code_id, ctx.legalEntityId, input.note)
 
     let adjustment: AttendanceAdjustmentRow | null = null
     // Deferred so `after.payable_seconds` is read off the TRAILING trace — the number the

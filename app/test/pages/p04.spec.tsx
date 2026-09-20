@@ -331,6 +331,9 @@ function serveP4(assembled: AssembledPayslipResponse = ASSEMBLED) {
   // PD-425: the P-4 strip reads each line's overrides; the default is an empty list, so a
   // line with no override renders no strip. A case below serves a specific line's rows.
   serve('GET', /^\/api\/overrides(\?.*)?$/, { body: { rows: [], total_row_count: 0, totals: {} } })
+  serve('GET', /^\/api\/reason-codes(\?.*)?$/, {
+    body: { rows: [{ id: 'RC-P04', domain: 'payroll', code: 'RC-P04', name_ar: 'سبب تجاوز', name_en: null, requires_note: false, requires_approval: false, created_at: '2026-01-01T00:00:00Z', retired_at: null }], total_row_count: 1, totals: {} },
+  })
 }
 
 /** Serve one line's override rows (the strip's `GET /overrides?subject=…`). */
@@ -593,6 +596,13 @@ describe('P-4 previews an override\'s money effect before approval', () => {
       { timeout: 3000 },
     )
     fireEvent.click(entry)
+
+    await waitFor(() =>
+      expect(
+        callsTo('GET', /^\/api\/reason-codes\?.*domain=payroll/).length,
+        'P-4 propose read reason codes without the payroll domain scope',
+      ).toBeGreaterThan(0),
+    )
 
     // The applied value is typed; the preview is asked for BEFORE any approval. Scope to
     // the override modal — the toolbar's person picker is also a text input (PD-423).

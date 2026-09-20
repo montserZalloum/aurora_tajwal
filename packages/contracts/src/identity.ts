@@ -524,7 +524,9 @@ export const mergeExecuteSchema = z
     b: id,
     survivor: id,
     reason_code_id: id,
-    note: reasonText.nullable().default(null),
+    // Trimmed BEFORE the floor: the sensitive-audit writer refuses a blank reason, and a
+    // note of spaces around one letter is blank once the writer has it.
+    note: z.string().trim().min(3).max(1000),
     preview_hash: z.string().min(1).max(128),
   })
   .superRefine((merge, ctx) => {

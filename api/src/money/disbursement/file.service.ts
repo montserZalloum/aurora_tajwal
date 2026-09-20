@@ -311,7 +311,7 @@ async function auditFile(
     before: null,
     after: after as unknown as Record<string, unknown>,
     reason: ctx.reason ?? null,
-    reasonCodeId: null,
+    reasonCodeId: after.recall_reason_code_id,
     ip: ctx.ip ?? null,
     station: ctx.station ?? null,
     requestId: ctx.requestId,

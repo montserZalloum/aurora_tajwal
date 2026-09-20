@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PayrollRunRow } from '@tajwal/contracts'
@@ -341,10 +341,8 @@ describe('P-11 an «override» control per blocker posts POST .../override-block
     fireEvent.click(override)
     await settle()
 
-    const reasonField = Array.from(document.querySelectorAll('[aria-label], select, textarea')).find((el) =>
-      /سبب|ملاحظة/.test(el.getAttribute?.('aria-label') ?? el.textContent ?? ''),
-    )
-    if (reasonField) fireEvent.change(reasonField, { target: { value: 'استثناء مسبَّب' } })
+    const reasonField = document.querySelector('select[aria-label="سبب التجاوز"]')
+    if (reasonField) fireEvent.change(reasonField, { target: { value: 'RC-REOPEN' } })
     if (!clickIf(/تأكيد|حفظ|تجاوز/)) throw new Error('the override dialog offers no confirm control')
 
     await waitFor(() => {
@@ -357,6 +355,27 @@ describe('P-11 an «override» control per blocker posts POST .../override-block
       ['note', 'queue_item_id', 'reason_code_id'],
     )
     expect(body.queue_item_id, 'the override body names the wrong queue_item_id').toBe(BLOCKER_QUEUE_ITEM_ID)
+  })
+
+  it('keeps the override confirm disabled until it has a code or a three-character note', async () => {
+    serveLanded()
+    serveP6(ME_PAYROLL_WITH_OVERRIDE)
+    mount()
+    await settle()
+
+    const override = buttonLike(/تجاوز/)
+    if (!override) throw new Error('P-11 offers no override control for a blocking item')
+    fireEvent.click(override)
+    await settle()
+
+    const confirm = screen.getByRole('button', { name: 'تأكيد التجاوز' })
+    expect((confirm as HTMLButtonElement).disabled).toBe(true)
+
+    const note = screen.getByLabelText('ملاحظة التجاوز')
+    fireEvent.change(note, { target: { value: 'أ' } })
+    expect((confirm as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(note, { target: { value: 'بيان' } })
+    expect((confirm as HTMLButtonElement).disabled).toBe(false)
   })
 })
 

@@ -131,7 +131,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const instructions = instructionsQuery.data?.rows ?? []
   const heldRows = heldQuery.data?.rows ?? []
   const reasonCodes = reasonCodesQuery.data?.rows ?? []
-  const reasonId = (chosen: string) => chosen || (reasonCodes[0]?.id ?? '')
 
   const counts: Record<PaymentChannel, number> = { bank: 0, cash: 0, exchange_house: 0, wallet: 0 }
   for (const row of instructions) counts[row.channel] += 1
@@ -180,7 +179,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }
     if (!target) return
     hold.mutate(
-      { id: target.id, body: { reason_code_id: reasonId(holdReason) } },
+      { id: target.id, body: { reason_code_id: holdReason } },
       { onSuccess: () => { setHoldOpen(false); setHoldRow(null); setHoldReason('') } },
     )
   }
@@ -544,8 +543,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Button
               variant="danger"
               className="!text-[11px]"
-              disabled={recallFile.isPending}
-              onClick={() => recallFile.mutate({ id: generated.id, body: { reason_code_id: reasonId(recallReason) } })}
+              disabled={recallFile.isPending || !recallReason}
+              onClick={() => recallFile.mutate({ id: generated.id, body: { reason_code_id: recallReason } })}
             >
               استدعاء
             </Button>

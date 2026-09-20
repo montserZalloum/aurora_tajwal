@@ -221,7 +221,7 @@ export function OverrideModal({ line, onClose }: { line: PayslipLineWire; onClos
 
   const subject = JSON.stringify({ payslip_line: line.id })
   const preview = useOverridePreview(subject, appliedValue)
-  const reasonCodes = useReasonCodes()
+  const reasonCodes = useReasonCodes('payroll')
   const propose = useProposeOverride()
   const serverFieldErrors = fieldErrorsOf(propose.error)
 

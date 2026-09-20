@@ -568,4 +568,45 @@ describe('fal-c3-manual-writes.spec.ts — P3-FAL-C3 F1–F4 (PD-250, PD-208/PD-
       expect(await readAcceptance(recordId), 'the standing approver survives a second supervisor').toEqual(standing)
     })
   })
+
+  describe('F5 — a catalogue reason that requires a note is enforced by the adjustment writer', () => {
+    it('rejects a trimmed-blank note with the approval service 422 shape and writes no adjustment', async () => {
+      await activateRules('nearest_half')
+      const { contractId, departmentId } = await seedCoveredContract()
+      const record = await seedAttendanceRecordFixture({
+        employmentContractId: contractId,
+        departmentId,
+        entryDate: ENTRY_DATE,
+        deviceSeconds: EXACT_SHIFT_SECONDS,
+      })
+      const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FALC3REQNOTE', requiresNote: true })
+      const { agent } = await app.asStaff()
+
+      const response = await agent.put(`/api/attendance/${record.id}`).send({
+        kind: 'correction',
+        to_seconds: { seconds: EXACT_SHIFT_SECONDS },
+        reason_code_id: reasonCodeId,
+        note: '   ',
+        expected_version: record.version,
+      })
+      assertSanity(response, [422])
+      const envelope = response.body as ErrorEnvelope
+      assertEnvelopeShape(envelope)
+      expect(envelope.code).toBe('ValidationFailed')
+      expect(envelope.message_ar).toBe('يلزم بيان مع هذا السبب')
+      expect(envelope.details).toEqual({
+        fields: [{
+          path: 'note',
+          code: 'required',
+          message_en: 'this reason code requires a note',
+          message_ar: 'هذا السبب يتطلب بياناً',
+        }],
+      })
+      const { rows } = await ownerPool().query<{ count: string }>(
+        'SELECT count(*)::text AS count FROM attendance_adjustment WHERE attendance_record_id = $1',
+        [record.id],
+      )
+      expect(rows[0]?.count).toBe('0')
+    })
+  })
 })

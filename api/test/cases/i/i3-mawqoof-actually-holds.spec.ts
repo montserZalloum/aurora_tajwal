@@ -3,7 +3,7 @@ import { createPaymentFileService, createPaymentInstructionService } from '../..
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
-import { P5_PERIOD_MAY, seedPaymentInstructionFixture, seedSettlementFixture } from '../../fixtures/p5/index.js'
+import { P5_PERIOD_MAY, seedPaymentFileFixture, seedPaymentInstructionFixture, seedSettlementFixture } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -67,6 +67,14 @@ describe('I3 · موقف actually holds the funds — 568.33 held, in suspense, 
     const held = await createPaymentInstructionService().hold(instructionId, { reason_code_id: reasonCodeId }, CTX)
     expect(held.status).toBe('موقف')
 
+    const { rows: instructionAudit } = await ownerPool().query<{ reason_code_id: string | null }>(
+      `SELECT reason_code_id FROM audit_event
+        WHERE entity_type = 'payment_instruction' AND entity_id = $1 AND action = 'update'
+        ORDER BY at DESC, id DESC LIMIT 1`,
+      [instructionId],
+    )
+    expect(instructionAudit[0]?.reason_code_id, 'the instruction audit dropped its held reason code').toBe(reasonCodeId)
+
     const { rows: suspense } = await ownerPool().query<{ amount: string; source: string }>(
       `SELECT amount, source FROM suspense_balance WHERE id = $1`,
       [held.suspense_balance_id],
@@ -78,5 +86,43 @@ describe('I3 · موقف actually holds the funds — 568.33 held, in suspense, 
     const file = await createPaymentFileService().generate({ scope: P5_PERIOD_MAY, channel: 'bank' }, CTX)
     expect(file.instruction_count, 'nothing stops a موقف today; the file query must (spec.md:590)').toBe(0)
     expect(file.total).toBe('0.00')
+  })
+
+  it('carries the recall code into the payment-file audit row', async () => {
+    const person = await seedPersonFixture({ n: 9302, nameAr: 'عامل استدعاء اختبار' })
+    const { id: settlementId } = await seedSettlementFixture({
+      personId: person.id,
+      periodRef: P5_PERIOD_MAY,
+      payslipIds: ['I3-RECALL-SLIP'],
+      gross: '568.3300',
+      deductions: '0.0000',
+      net: '568.3300',
+      settled: true,
+    })
+    const { id: instructionId } = await seedPaymentInstructionFixture({
+      settlementId,
+      personId: person.id,
+      channel: 'bank',
+      channelData: { bank_id: 'I3-RECALL-BANK', iban: 'JO94CBJO0010000000000131000302', account_name: 'WORKER' },
+      status: 'normal',
+    })
+    const file = await seedPaymentFileFixture({
+      channel: 'bank',
+      scopeRef: P5_PERIOD_MAY,
+      instructionIds: [instructionId],
+      status: 'transmitted',
+    })
+    const reasonCodeId = await seedReasonCode({ domain: 'payroll', code: 'I3RECALL' })
+
+    const recalled = await createPaymentFileService().recall(file.id, { reason_code_id: reasonCodeId }, CTX)
+    expect(recalled.file.recall_reason_code_id).toBe(reasonCodeId)
+
+    const { rows: fileAudit } = await ownerPool().query<{ reason_code_id: string | null }>(
+      `SELECT reason_code_id FROM audit_event
+        WHERE entity_type = 'payment_file' AND entity_id = $1 AND action = 'update'
+        ORDER BY at DESC, id DESC LIMIT 1`,
+      [file.id],
+    )
+    expect(fileAudit[0]?.reason_code_id, 'the payment-file audit dropped its recall reason code').toBe(reasonCodeId)
   })
 })

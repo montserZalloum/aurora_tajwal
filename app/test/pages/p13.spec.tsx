@@ -324,6 +324,22 @@ describe('P-13 applies, shows the transferred source and the typed target, then 
     expect(Object.keys(body), 'the void body is not `voidInternalTransferSchema`').toEqual(['reason'])
   })
 
+  it('keeps void confirmation disabled until the trimmed reason has three characters', async () => {
+    serveBase()
+    serve('POST', /^\/api\/internal-transfers\/[^/]+\/void$/, { body: { transfer: transferRow({ status: 'void' }) } })
+    mount()
+    await settle()
+
+    if (!clickIf(/إلغاء|void|إبطال/)) throw new Error('P-13 exposes no void control on a transfer')
+    const confirm = screen.getByRole('button', { name: 'تأكيد الإلغاء' })
+    expect((confirm as HTMLButtonElement).disabled).toBe(true)
+    const reason = within(panel()).getByRole('textbox')
+    fireEvent.change(reason, { target: { value: 'أ' } })
+    expect((confirm as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(reason, { target: { value: 'سبب' } })
+    expect((confirm as HTMLButtonElement).disabled).toBe(false)
+  })
+
   it('surfaces the 409 target_slip_missing envelope verbatim', async () => {
     serveBase()
     serve('POST', /^\/api\/internal-transfers\/[^/]+\/apply$/, { status: 409, body: TARGET_SLIP_MISSING })
