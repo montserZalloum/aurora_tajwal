@@ -298,6 +298,7 @@ const DELEGATIONS: DelegationRow[] = [
     to_user_id: '01USER0000000000000000012',
     to_display_name: 'فادي النسور',
     scope_ref: SCOPE_JPMC,
+    scope_label: 'موقع الفوسفات — الشيدية',
     station_id: null,
     from_date: '2026-08-28',
     to_date: '2026-09-10',
@@ -315,7 +316,9 @@ const DELEGATIONS: DelegationRow[] = [
     to_user_id: '01USER0000000000000000014',
     to_display_name: 'م. عاطف الدروبي',
     scope_ref: SCOPE_CEM,
+    scope_label: 'موقع سمنترا',
     station_id: '01STATION000000000000ENG1',
+    station_name_ar: 'مهندس القسم',
     from_date: '2026-09-20',
     to_date: '2026-09-30',
     reason: 'دورة تدريبية خارج الأردن',
@@ -334,6 +337,7 @@ const DELEGATIONS: DelegationRow[] = [
     to_user_id: '01USER0000000000000000016',
     to_display_name: 'ماهر الحياري',
     scope_ref: SCOPE_CEM,
+    scope_label: 'موقع سمنترا',
     station_id: null,
     from_date: '2026-07-01',
     to_date: '2026-07-15',
@@ -1321,10 +1325,8 @@ describe('the delegations tab', () => {
     // validity in this system: it is a span of working days a human typed.
     expect(row.textContent).toContain('28/08/2026')
     expect(row.textContent).toContain('10/09/2026')
-    // `scope_ref` arrives as an id and nothing on the row names it — that is the phase-6
-    // gap. Showing the reference is still better than showing nothing: a delegation whose
-    // scope is invisible is one nobody can audit.
-    expect(row.textContent).toContain(SCOPE_JPMC)
+    expect(row.textContent).toContain('موقع الفوسفات — الشيدية')
+    expect(row.textContent).not.toContain(SCOPE_JPMC)
 
     expect(pageText(), 'the delegations list states no row count').toMatch(
       /(محسوب عن|الإجمالي عن) 3/,
@@ -1367,4 +1369,3 @@ describe('the delegations tab', () => {
     expect(callsTo('PUT', /\/api\/delegations/)).toHaveLength(0)
   })
 })
-

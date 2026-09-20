@@ -205,8 +205,10 @@ const SPLIT_DAY: TransitionDayRow = {
   rule_applied: 'split_at_handover',
   outgoing_pattern_id: patternId('A1'),
   outgoing_pattern_code: 'A1',
+  outgoing_pattern_name_ar: 'الفوسفات — صباحي ثابت',
   incoming_pattern_id: patternId('A2'),
   incoming_pattern_code: 'A2',
+  incoming_pattern_name_ar: 'الفوسفات — مسائي ثابت',
   outgoing_seconds: 21600,
   incoming_seconds: 21600,
   flip_event_id: FLIP_SPLIT,
@@ -233,8 +235,10 @@ const WHOLE_TRANSFER: TransitionDayRow = {
   date: '2026-06-21',
   outgoing_pattern_id: patternId('B2'),
   outgoing_pattern_code: 'B2',
+  outgoing_pattern_name_ar: 'الفوسفات — مسائي بديل',
   incoming_pattern_id: patternId('B1'),
   incoming_pattern_code: 'B1',
+  incoming_pattern_name_ar: 'الفوسفات — أسبوعي',
   outgoing_seconds: 0,
   incoming_seconds: 43200,
   flip_event_id: FLIP_WHOLE,
@@ -262,8 +266,10 @@ const KEPT_BY_OUTGOING: TransitionDayRow = {
   date: '2026-06-17',
   outgoing_pattern_id: patternId('A1'),
   outgoing_pattern_code: 'A1',
+  outgoing_pattern_name_ar: 'الفوسفات — صباحي ثابت',
   incoming_pattern_id: patternId('B1'),
   incoming_pattern_code: 'B1',
+  incoming_pattern_name_ar: 'الفوسفات — أسبوعي',
   outgoing_seconds: 43200,
   incoming_seconds: 0,
   flip_event_id: FLIP_KEPT,
@@ -288,8 +294,10 @@ const DOUBLE_SHIFT: TransitionDayRow = {
   rule_applied: 'double_shift',
   outgoing_pattern_id: patternId('A3'),
   outgoing_pattern_code: 'A3',
+  outgoing_pattern_name_ar: 'الفوسفات — صباحي ممتد',
   incoming_pattern_id: patternId('B3'),
   incoming_pattern_code: 'B3',
+  incoming_pattern_name_ar: 'الفوسفات — أسبوعي ممتد',
   outgoing_seconds: 43200,
   incoming_seconds: 21600,
   flip_event_id: FLIP_DOUBLE,
@@ -310,8 +318,10 @@ const ENFORCED_REST: TransitionDayRow = {
   rule_applied: 'enforced_rest',
   outgoing_pattern_id: patternId('A4'),
   outgoing_pattern_code: 'A4',
+  outgoing_pattern_name_ar: 'الفوسفات — صباحي راحة',
   incoming_pattern_id: patternId('B4'),
   incoming_pattern_code: 'B4',
+  incoming_pattern_name_ar: 'الفوسفات — أسبوعي راحة',
   outgoing_seconds: 0,
   incoming_seconds: 0,
   flip_event_id: FLIP_REST,
@@ -334,7 +344,9 @@ const JULY_ROW: TransitionDayRow = {
   id: '01JTDAY0000000000000JULY01',
   date: '2026-07-12',
   outgoing_pattern_code: 'A2',
+  outgoing_pattern_name_ar: 'الفوسفات — مسائي ثابت',
   incoming_pattern_code: 'A1',
+  incoming_pattern_name_ar: 'الفوسفات — صباحي ثابت',
   flip_event_id: FLIP_JULY,
   created_at: '2026-07-09 08:20:00+00',
 }
@@ -1113,7 +1125,7 @@ describe('the row names both sides and the flip that wrote it', () => {
     }
   })
 
-  it('states the flip id whole, so the day can be traced back to the decision', async () => {
+  it('names the patterns and keeps the flip id as a trace hint', async () => {
     serveSeededState()
     mount()
     await awaitRead()
@@ -1124,6 +1136,7 @@ describe('the row names both sides and the flip that wrote it', () => {
     // because it is what somebody carries to `GET /flips/{id}`; a truncated id is a
     // reference nobody can follow.
     const row = await waitFor(() => rowFor(SPLIT_DAY))
+    expect(rowText(row), 'the row does not name the pattern that entered').toContain('الفوسفات — مسائي ثابت')
     expect(rowText(row), 'the row does not name the flip that wrote it').toContain(FLIP_SPLIT)
     expect(rowText(rowFor(DOUBLE_SHIFT))).toContain(FLIP_DOUBLE)
 

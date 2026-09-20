@@ -13,15 +13,17 @@ import { Button } from '../../ui/Button'
 import { Field, Input, Select, Textarea, Toggle, Stat, ReadOnly } from '../../ui/Field'
 import { Segmented } from '../../ui/Tabs'
 import { Drawer, Modal } from '../../ui/Modal'
+import { SearchSelect, type SearchSelectOption } from '../../ui/SearchSelect'
 import { fmtDate } from '../../lib/format'
 import { businessToday } from '../../lib/business-date'
 import { useFlash } from '../../lib/use-flash'
 import { useMe } from '../../api/auth'
 import {
-  useCloseDepartment, useClients, useCreateDepartment, useCreateSite, useDepartments, useSites,
-  useUpdateDepartment,
+  useCloseDepartment, useClients, useCommercialContracts, useCreateDepartment, useCreateSite,
+  useDepartments, usePriceListsOfContracts, useSites, useUpdateDepartment,
 } from '../../api/org'
 import type { DepartmentRow, SiteRow } from '../../api/org'
+import { useClientNames } from '../../api/name-resolvers'
 import { useSiteProfiles } from '../../api/site-profiles'
 import type { ScreenDef } from '../../nav/screens'
 
@@ -76,7 +78,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [drawerDeptId, setDrawerDeptId] = useState<string>()
 
   const sitesQuery = useSites()
-  const sites = sitesQuery.data?.rows ?? []
+  const sites = useMemo(() => sitesQuery.data?.rows ?? [], [sitesQuery.data])
   const filteredSites = sites.filter((site) => {
     const q = query.trim()
     if (!q) return true
@@ -115,6 +117,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const clientsQuery = useClients()
   const clients = clientsQuery.data?.rows ?? []
+  const clientIds = useMemo(() => Array.from(new Set(sites.map((site) => site.client_id))), [sites])
+  const clientNames = useClientNames(clientIds)
+  const contractsQuery = useCommercialContracts(selectedSite?.client_id)
+  const contractIds = useMemo(() => (contractsQuery.data?.rows ?? []).map((contract) => contract.id), [contractsQuery.data])
+  const priceListsQuery = usePriceListsOfContracts(contractIds)
+  const priceListOptions = useMemo<SearchSelectOption[]>(
+    () => priceListsQuery.rows.map((list) => ({
+      value: list.id,
+      label: 'قائمة أسعار',
+      hint: list.code,
+      keywords: list.id,
+    })),
+    [priceListsQuery.rows],
+  )
+  const priceListLabel = (id: string) => {
+    const list = priceListsQuery.rows.find((row) => row.id === id)
+    return list
+      ? <span>قائمة أسعار <Code>{list.code}</Code></span>
+      : <span>قائمة أسعار محفوظة <Code>معرّف القائمة: {id}</Code></span>
+  }
   // A role without `rules.site_profile.read` gets a 403 here; the picker just falls
   // back to «بدون بروفايل» rather than blocking the rest of the form (§4 of the brief).
   const siteProfilesQuery = useSiteProfiles()
@@ -289,7 +311,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         ? <span className="text-[11px] text-slate-600">{s.geo_label}</span>
         : <span className="text-slate-300">—</span>,
     },
-    { key: 'client', header: 'العميل', render: (s) => <Code className="text-slate-600">{s.client_id}</Code> },
+    { key: 'client', header: 'العميل', render: (s) => <span className="text-[11px]">{clientNames.byId.get(s.client_id) ?? '—'}</span> },
   ]
 
   const deptCols: Col<DepartmentRow>[] = [
@@ -327,7 +349,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'override', header: 'تجاوز قائمة الأسعار',
       render: (d) => d.price_list_override_id
-        ? <Code className="text-[10px]">{d.price_list_override_id}</Code>
+        ? priceListLabel(d.price_list_override_id)
         : <span className="text-slate-300 text-[11px]">قائمة العقد</span>,
     },
     { key: 'hc', header: 'القوى العاملة', numeric: true, render: (d) => <Num value={d.headcount} kind="int" /> },
@@ -411,7 +433,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             actions={selectedSite && <Code className="text-[11px]">{selectedSite.code}</Code>}
           >
             <div className="grid grid-cols-5 gap-3">
-              <Stat label="العميل" value={selectedSite ? <Code>{selectedSite.client_id}</Code> : '—'} />
+              <Stat label="العميل" value={selectedSite ? (clientNames.byId.get(selectedSite.client_id) ?? '—') : '—'} />
               <Stat
                 label="الموقع الجغرافي"
                 value={
@@ -487,6 +509,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             key={drawerDept.id}
             dept={drawerDept}
             siteName={selectedSite?.name_ar}
+            priceListOptions={priceListOptions}
             saving={updateDepartment.isPending}
             error={updateDepartment.isError ? (updateDepartment.error.messageAr || updateDepartment.error.messageEn) : undefined}
             onClose={openClose}
@@ -645,10 +668,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
  * and paid against, so the refusal has to be visible before the click.
  */
 function DeptDetail({
-  dept, siteName, saving, error, onClose, onSave,
+  dept, siteName, priceListOptions, saving, error, onClose, onSave,
 }: {
   dept: DepartmentRow
   siteName?: string
+  priceListOptions: SearchSelectOption[]
   saving: boolean
   error?: string
   onClose: () => void
@@ -657,6 +681,19 @@ function DeptDetail({
   const locked = dept.closed_on !== null
   const [outside, setOutside] = useState(dept.outside_base_contract)
   const [overrideId, setOverrideId] = useState(dept.price_list_override_id ?? '')
+  const overrideOptions = useMemo(() => {
+    if (!dept.price_list_override_id || priceListOptions.some((option) => option.value === dept.price_list_override_id)) {
+      return priceListOptions
+    }
+    return [
+      {
+        value: dept.price_list_override_id,
+        label: 'قائمة أسعار محفوظة',
+        hint: 'معرّف القائمة: ' + dept.price_list_override_id,
+      },
+      ...priceListOptions,
+    ]
+  }, [dept.price_list_override_id, priceListOptions])
 
   return (
     <>
@@ -677,7 +714,7 @@ function DeptDetail({
           value={dept.closed_on ? <Code>{fmtDate(dept.closed_on)}</Code> : <Badge tone="emerald" dot>مفتوح</Badge>}
         />
         <ReadOnly label="القوى العاملة (عقود سارية)" value={<Num value={dept.headcount} kind="int" bold />} />
-        <ReadOnly label="الموقع" value={siteName ?? <Code className="text-[10px]">{dept.site_id}</Code>} />
+        <ReadOnly label="الموقع" value={siteName ?? '—'} />
       </div>
 
       {locked ? (
@@ -691,8 +728,15 @@ function DeptDetail({
             <Toggle checked={outside} onChange={setOutside} label="يُسعّر بتجاوز سعر مستقل" />
           </Field>
           {outside && (
-            <Field label="معرّف قائمة الأسعار البديلة" hint="مرجع إلى قائمة أسعار في A-4 — لا سعر يُكتب هنا">
-              <Input value={overrideId} onChange={(e) => setOverrideId(e.target.value)} />
+            <Field label="قائمة الأسعار البديلة" hint="مرجع إلى قائمة أسعار في A-4 — لا سعر يُكتب هنا">
+              <SearchSelect
+                aria-label="قائمة الأسعار البديلة"
+                value={overrideId}
+                onChange={setOverrideId}
+                options={overrideOptions}
+                emptyLabel="— قائمة العقد —"
+                noMatchLabel="لا توجد قائمة مطابقة"
+              />
             </Field>
           )}
         </>

@@ -436,7 +436,8 @@ describe('membership is answered as of a date', () => {
   it('re-asks as of the date the operator picks, and shows that days answer', async () => {
     stubHappyPath()
     await selectOvertimeTag()
-    expect(await screen.findByText('EC-2071')).toBeTruthy()
+    expect(await screen.findByText('عقد بلا اسم متاح')).toBeTruthy()
+    expect(screen.queryByText('EC-2071'), 'the contract id leaked into the membership table').toBeNull()
 
     fireEvent.change(screen.getByLabelText(/كما في تاريخ/), { target: { value: '2026-05-31' } })
 
@@ -449,7 +450,8 @@ describe('membership is answered as of a date', () => {
         'changing the as-of date did not re-ask the server',
       ).toBe(true),
     )
-    expect(await screen.findByText('EC-1042')).toBeTruthy()
+    expect(await screen.findByText('عقد بلا اسم متاح')).toBeTruthy()
+    expect(screen.queryByText('EC-1042'), 'the contract id leaked into the membership table').toBeNull()
     expect(screen.queryByText('EC-2071')).toBeNull()
   })
 
@@ -461,8 +463,9 @@ describe('membership is answered as of a date', () => {
     expect(forOtTag.length).toBeGreaterThan(0)
     // The member of a contract tag is a contract. Showing a person here would answer
     // a different question than the one asked.
-    const member = await screen.findByText('EC-2071')
+    const member = await screen.findByText('عقد بلا اسم متاح')
     expect(within(member.closest('tr')!).getByText('عقد')).toBeTruthy()
+    expect(screen.queryByText('EC-2071')).toBeNull()
   })
 
   it('reads members from the server rather than filtering the seed fixture', async () => {
@@ -554,7 +557,8 @@ describe('removing a membership ends it', () => {
   it('closes the interval with a reason instead of deleting the row', async () => {
     stubHappyPath()
     await selectOvertimeTag()
-    const member = await screen.findByText('EC-2071')
+    const member = await screen.findByText('عقد بلا اسم متاح')
+    expect(screen.queryByText('EC-2071')).toBeNull()
 
     // Scoped to that member's own row: with several members on screen, an unscoped
     // query would end whichever one the list happened to draw first.

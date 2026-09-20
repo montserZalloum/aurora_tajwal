@@ -183,9 +183,9 @@ type PriceListChoices = {
 function priceListOptionsOf(rows: readonly PriceListRow[], codeOfContract: Map<string, string>): SearchSelectOption[] {
   return rows.map((list) => ({
     value: list.id,
-    label: list.code,
-    hint: `${PRICE_LIST_STATUS_LABEL_AR[list.status]} · ${fmtDate(list.valid_from)} → ${list.valid_to ? fmtDate(list.valid_to) : 'مفتوحة'}` +
-      (codeOfContract.get(list.commercial_contract_id) ? ` · ${codeOfContract.get(list.commercial_contract_id)}` : ''),
+    label: 'قائمة أسعار',
+    hint: `${list.code} · ${PRICE_LIST_STATUS_LABEL_AR[list.status]} · ${fmtDate(list.valid_from)} → ${list.valid_to ? fmtDate(list.valid_to) : 'مفتوحة'}` +
+      (codeOfContract.get(list.commercial_contract_id) ? ` · عقد ${codeOfContract.get(list.commercial_contract_id)}` : ''),
     keywords: list.id,
   }))
 }
@@ -219,7 +219,11 @@ function ContractTermsFields({
       return priceLists.options
     }
     return [
-      { value: form.priceListId, label: form.priceListId, hint: 'قائمة محفوظة على العقد — ليست ضمن قوائم هذه السلسلة' },
+      {
+        value: form.priceListId,
+        label: 'قائمة أسعار محفوظة',
+        hint: `معرّف القائمة: ${form.priceListId} · ليست ضمن قوائم هذه السلسلة`,
+      },
       ...priceLists.options,
     ]
   }, [form.priceListId, priceLists.options])
@@ -248,7 +252,7 @@ function ContractTermsFields({
         label="قالب الفاتورة"
         refId="B-2"
         value={form.invoiceTemplateId
-          ? <Code>{form.invoiceTemplateId}</Code>
+          ? <span>قالب فاتورة محفوظ <Code>معرّف القالب: {form.invoiceTemplateId}</Code></span>
           : <span className="text-slate-400">— غير مسند · قوالب الفواتير تُبنى في مرحلة الفوترة</span>}
       />
       <Field label="وجه الفوترة للأشهر الخاصة" refId="FR-ROS-5a(c)">
@@ -322,6 +326,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     isPending: false,
     error: null,
     unavailable: 'تُنشأ قوائم الأسعار من شاشة قوائم الأسعار بعد حفظ العقد، ثم تُسند إليه بالتعديل أو بإصدار جديد',
+  }
+
+  function priceListValue(id: string | null | undefined) {
+    if (!id) return <span className="text-slate-400">— غير مسندة</span>
+    const list = chainLists.rows.find((row) => row.id === id)
+    return list
+      ? <span>قائمة أسعار <Code>{list.code}</Code></span>
+      : <span>قائمة أسعار محفوظة <Code>معرّف القائمة: {id}</Code></span>
   }
 
   const createClient = useCreateClient()
@@ -649,11 +661,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <Stat label="عدد إصدارات العقد" value={<Num value={chain.length} kind="int" />} />
                   <Stat
                     label="قائمة الأسعار"
-                    value={current.price_list_id ? <Code>{current.price_list_id}</Code> : <span className="text-slate-400">— غير مسندة</span>}
+                    value={priceListValue(current.price_list_id)}
                   />
                   <Stat
                     label="قالب الفاتورة"
-                    value={current.invoice_template_id ? <Code>{current.invoice_template_id}</Code> : <span className="text-slate-400">— غير مسند</span>}
+                    value={current.invoice_template_id
+                      ? <span>قالب فاتورة محفوظ <Code>معرّف القالب: {current.invoice_template_id}</Code></span>
+                      : <span className="text-slate-400">— غير مسند</span>}
                   />
                   <Stat label="عدد المواقع" value={<Num value={sitesQuery.data?.total_row_count ?? 0} kind="int" />} />
                   <Stat label="إعادة تحقق ممثلي العميل (يوم)" value={<Num value={current.external_reverify_days} kind="int" />} />
@@ -675,7 +689,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   />
                   <ReadOnly
                     label="سياسة التصحيح"
-                    value={current.correction_policy ? CORRECTION_LABEL_AR[current.correction_policy] ?? current.correction_policy : '— تُقرَّر بالقاعدة'}
+                    value={current.correction_policy ? CORRECTION_LABEL_AR[current.correction_policy] ?? 'سياسة تصحيح غير معروفة' : '— تُقرَّر بالقاعدة'}
                   />
                 </div>
               </>
@@ -720,7 +734,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <ReadOnly
               label="سياسة الاعتراف بالعطل المرتبطة بالعقد"
               value={current?.holiday_recognition_policy_id
-                ? <Code>{current.holiday_recognition_policy_id}</Code>
+                ? <span>سياسة اعتراف محفوظة <Code>معرّف السياسة: {current.holiday_recognition_policy_id}</Code></span>
                 : <span className="text-slate-400">— لم تُسند بعد</span>}
             />
             <Callout tone="slate" className="mt-2">
@@ -808,7 +822,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Modal
         open={createOpen} onClose={() => setCreateOpen(false)}
         title={`إنشاء عقد — ${selected?.name_ar ?? ''}`} icon={<FilePlus className="w-4 h-4" />}
-        refId={selected?.id} width="max-w-3xl"
+        refId={selected?.code} width="max-w-3xl"
         footer={
           <>
             <Button variant="ghost" onClick={() => setCreateOpen(false)}>إلغاء</Button>
@@ -846,7 +860,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Modal
         open={editOpen} onClose={() => setEditOpen(false)}
         title={`تعديل العقد — ${selected?.name_ar ?? ''}`} icon={<Pencil className="w-4 h-4" />}
-        refId={current?.id} width="max-w-3xl"
+        refId={current ? `${current.code} · ${fmtDate(current.valid_from)}` : undefined} width="max-w-3xl"
         footer={
           <>
             <Button variant="ghost" onClick={() => setEditOpen(false)}>إلغاء</Button>
@@ -872,7 +886,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Modal
         open={successorOpen} onClose={() => setSuccessorOpen(false)}
         title={`إصدار جديد للعقد — ${selected?.name_ar ?? ''}`} icon={<GitBranch className="w-4 h-4" />}
-        refId={current?.id} width="max-w-3xl"
+        refId={current ? `${current.code} · ${fmtDate(current.valid_from)}` : undefined} width="max-w-3xl"
         footer={
           <>
             <Button variant="ghost" onClick={() => setSuccessorOpen(false)}>إلغاء</Button>

@@ -57,19 +57,21 @@ const pad2 = (n: number) => String(n).padStart(2, '0')
  *  sits beside another number with nothing between — the composed line is one text node,
  *  so no cell boundary can ever glue two figures into one unreadable run of digits. */
 function dayFacts(entry: BreakdownEntry, transition: TransitionDayRow | undefined): string {
+  const patternText = (name: string | null | undefined, code: string | null | undefined) =>
+    name ? `${name}${code ? ` · ${code}` : ''}` : code ? `نمط غير معروف · ${code}` : 'نمط غير معروف'
   if (entry.source === 'override') {
     if (!transition) return 'يوم انتقال — جارٍ التحميل…'
     const outgoing = transition.outgoing_seconds
     const incoming = transition.incoming_seconds
     const wholeTransfer = outgoing + incoming > 0 && (outgoing === 0 || incoming === 0)
     return [
-      `${transition.outgoing_pattern_code ?? '—'} → ${transition.incoming_pattern_code}`,
+      `${patternText(transition.outgoing_pattern_name_ar, transition.outgoing_pattern_code)} → ${patternText(transition.incoming_pattern_name_ar, transition.incoming_pattern_code)}`,
       `${fmtHours(outgoing / 3600)} + ${fmtHours(incoming / 3600)} = ${fmtHours((outgoing + incoming) / 3600)}`,
       wholeTransfer ? 'تحويل كامل' : null,
     ].filter((part): part is string => part !== null).join(' · ')
   }
   return [
-    entry.pattern_code,
+    patternText(entry.pattern_name_ar, entry.pattern_code),
     `المطلوب ${fmtHours(entry.required_seconds / 3600)}`,
     `roster_hours ${fmtHours(entry.roster_seconds / 3600)}`,
     entry.special_period ? `${entry.special_period.name_ar} × ${entry.special_period.adjust_value}` : null,
@@ -140,7 +142,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       return {
         contractId: row.employment_contract_id,
         personId: row.person_id,
-        name: person?.name ?? row.person_id,
+        name: person?.name ?? 'موظف غير معروف',
         jobNumber: person?.jobNumber,
         requiredSeconds: row.required.seconds,
         rosterSeconds: rosterByContract.get(row.employment_contract_id),
@@ -180,7 +182,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (p) => (
         <div>
           <div className="font-bold text-slate-800">{p.name}</div>
-          <Code className="text-slate-400">{p.jobNumber ?? p.personId}</Code>
+        <Code className="text-slate-400">{p.jobNumber ?? '—'}</Code>
         </div>
       ),
     },

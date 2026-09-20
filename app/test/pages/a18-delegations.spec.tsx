@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DelegationRow } from '@tajwal/contracts'
@@ -158,7 +158,11 @@ function bodyOf(call: { init: RequestInit } | undefined): Record<string, unknown
 
 function serveBase() {
   serve('GET', /^\/api\/users\/external(\?|$)/, { body: { rows: [], total_row_count: 0, totals: {} } })
+  serve('GET', /^\/api\/users(\?|$)/, { body: { rows: [{ id: TO_USER, login: 'U-202', display_name: 'زميل التفويض' }], total_row_count: 1, totals: {} } })
   serve('GET', /^\/api\/clients(\?|$)/, { body: { rows: [], total_row_count: 0, totals: {} } })
+  serve('GET', /^\/api\/sites(\?|$)/, { body: { rows: [{ id: '01SITE00000000000A18OWN2', name_ar: 'موقع التفويض' }], total_row_count: 1, totals: {} } })
+  serve('GET', /^\/api\/departments(\?|$)/, { body: { rows: [{ id: '01DEPT0000000000A18OWN1', name_ar: 'قسم التفويض' }], total_row_count: 1, totals: {} } })
+  serve('GET', /^\/api\/work-packages(\?|$)/, { body: { rows: [], total_row_count: 0, totals: {} } })
   serve('GET', /^\/api\/roles(\?|$)/, { body: { rows: [], total_row_count: 0, totals: {} } })
   serve('GET', /^\/api\/delegations(\?|$)/, { body: { rows: DELEGATIONS, total_row_count: DELEGATIONS.length, totals: {} } })
   serve('GET', /^\/api\/auth\/me$/, { body: ME })
@@ -196,6 +200,13 @@ function fieldByLabel(regex: RegExp): HTMLElement | null {
       regex.test(el.getAttribute('aria-label') ?? ''),
     ) as HTMLElement | undefined) ?? null
   )
+}
+
+function chooseSearchSelect(field: HTMLElement, label: RegExp) {
+  fireEvent.focus(field)
+  const option = screen.queryAllByRole('option').find((candidate) => label.test(candidate.textContent ?? ''))
+  if (!option) throw new Error(`no SearchSelect option matched ${label}`)
+  fireEvent.click(option)
 }
 
 // ── the read: status tells active/upcoming/ended apart (spec §4, §5) ────────
@@ -255,8 +266,8 @@ describe('A-18 the delegations tab gains a create-delegation control (spec §5 �
         `the create-delegation modal is missing a required field (to_user=${!!toField}, scope=${!!scopeField}, from_date=${!!fromDateField}, to_date=${!!toDateField}, reason=${!!reasonField})`,
       )
     }
-    fireEvent.change(toField, { target: { value: TO_USER } })
-    fireEvent.change(scopeField, { target: { value: ME.scopes[0]!.ref } })
+    chooseSearchSelect(toField, /زميل التفويض/)
+    chooseSearchSelect(scopeField, /قسم التفويض/)
     fireEvent.change(fromDateField, { target: { value: '2026-10-01' } })
     fireEvent.change(toDateField, { target: { value: '2026-10-05' } })
     fireEvent.change(reasonField, { target: { value: 'إجازة قصيرة لتغطية الموقع' } })
@@ -289,8 +300,8 @@ describe('A-18 the delegations tab gains a create-delegation control (spec §5 �
     if (!toField || !scopeField || !fromDateField || !toDateField || !reasonField) {
       throw new Error('the create-delegation modal is missing a required field')
     }
-    fireEvent.change(toField, { target: { value: TO_USER } })
-    fireEvent.change(scopeField, { target: { value: ME.scopes[0]!.ref } })
+    chooseSearchSelect(toField, /زميل التفويض/)
+    chooseSearchSelect(scopeField, /قسم التفويض/)
     fireEvent.change(fromDateField, { target: { value: '2026-10-01' } })
     fireEvent.change(toDateField, { target: { value: '2026-10-05' } })
     fireEvent.change(reasonField, { target: { value: 'محاولة تفويض عبر واقع مختلف' } })
@@ -313,13 +324,16 @@ describe('A-18 the delegations tab gains a create-delegation control (spec §5 �
     openCreate()
     await settle()
 
-    const scopeField = fieldByLabel(/النطاق/) as HTMLSelectElement | null
+    const scopeField = fieldByLabel(/النطاق/)
     if (!scopeField) throw new Error('the create-delegation modal offers no scope picker')
-    const options = Array.from(scopeField.querySelectorAll('option')).map((o) => o.value)
+    fireEvent.focus(scopeField)
+    const options = screen.queryAllByRole('option').map((option) => option.textContent ?? '')
+    expect(options.some((text) => text.includes('قسم التفويض')), 'the department scope is not named in the picker').toBe(true)
+    expect(options.some((text) => text.includes('موقع التفويض')), 'the site scope is not named in the picker').toBe(true)
     for (const scope of ME.scopes) {
-      expect(options, `me.scopes' ${scope.kind}/${scope.ref} is not offered as a scope option`).toContain(scope.ref)
+      expect(options.some((text) => text.includes(scope.ref)), `me.scopes' ${scope.kind}/${scope.ref} is not offered as a scope option`).toBe(true)
     }
-    expect(options, 'the scope picker offers a scope the delegator was never served').not.toContain(FOREIGN_SCOPE_REF)
+    expect(options.some((text) => text.includes(FOREIGN_SCOPE_REF)), 'the scope picker offers a scope the delegator was never served').toBe(false)
   })
 })
 

@@ -696,7 +696,14 @@ function serveSeededState() {
   serve('GET', /^\/api\/persons$/, { body: listOf([PERSON]) })
   serve('GET', /^\/api\/persons\/[^/]+$/, { body: PERSON })
   serve('GET', /^\/api\/persons\/[^/]+\/contracts$/, { body: listOf([CONTRACT]) })
+  serve('GET', /^\/api\/patterns\/([^/]+)$/, (_req, match) => {
+    const row = [PATTERN_A1, PATTERN_A2].find((pattern) => pattern.id === match[1])
+    return row ? { body: row } : { status: 404, body: notFound('pattern', match[1] ?? '') }
+  })
   serve('GET', /^\/api\/patterns$/, { body: listOf([PATTERN_A1, PATTERN_A2]) })
+  serve('GET', /^\/api\/roles$/, {
+    body: listOf([{ id: '01JROLE000000000000PROJECT', code: 'project_manager', name_ar: 'مدير المشروع' }]),
+  })
 
   // A function, not a literal: the confirm below REPLACES `flips`, and a body captured at
   // registration time would hand every later read the list as it stood before the flip.
@@ -1445,7 +1452,7 @@ describe('the empty re-open list is shown beside the source that produced it', (
         bodyText(),
         'the re-open list does not name `reopen_source` — an empty list without it is a promise ' +
           'the system cannot keep until phases 3 and 6',
-      ).toContain('NoApprovals'),
+      ).toContain('لا توجد محطات اعتماد'),
     )
     expect(bodyText(), 'the note does not say which phase brings approval stations').toMatch(
       /المرحلة (الثالثة|3)/,
@@ -1491,8 +1498,8 @@ describe('the empty re-open list is shown beside the source that produced it', (
     )
     expect(bodyText(), 'the second re-open day is missing').toContain(displayed(secondDay))
     expect(bodyText(), 'the station that approved the day is not named').toContain('مهندس القسم')
-    expect(bodyText(), 'the source is still reported as the phase-2 no-op').not.toContain('NoApprovals')
-    expect(bodyText(), 'the source that produced this list is not named').toContain('ApprovalStations')
+    expect(bodyText(), 'the source is still reported as the phase-2 no-op').not.toContain('لا توجد محطات اعتماد')
+    expect(bodyText(), 'the source that produced this list is not named').toContain('محطات الاعتماد')
   })
 })
 

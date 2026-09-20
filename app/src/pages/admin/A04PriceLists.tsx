@@ -180,7 +180,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     edits[cellKey(row, hourClass)] ?? itemAt(row, hourClass)?.unit_rate ?? ''
 
   const titleName = (id: string) => jobTitles.find((t) => t.id === id)?.name_ar ?? '—'
-  const gradeName = (id: string) => grades.byId.get(id)?.code ?? ''
+  const gradeName = (id: string) => grades.byId.get(id)?.name_ar ?? grades.byId.get(id)?.code ?? ''
+  const gradeCode = (id: string) => grades.byId.get(id)?.code
 
   /** BR-3 — decimal comparison, never lexicographic. */
   function inversionsOf(row: MatrixRow): HourClass[] {
@@ -367,7 +368,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'code', header: 'قائمة الأسعار', sticky: true,
       render: (list) => (
         <div className="min-w-0">
-          <Code className="font-bold text-slate-800">{list.code}</Code>
+          <div className="font-bold text-slate-800">{client?.name_ar ?? 'قائمة أسعار'}</div>
+          <Code className="text-slate-500">{list.code}</Code>
           {list.cloned_from_id && <div className="text-[10px] text-slate-400">منسوخة عن نسخة سابقة</div>}
         </div>
       ),
@@ -402,7 +404,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <span className="font-bold text-slate-800">{titleName(row.billingTitleId)}</span>
-            {gradeName(row.gradeId) && <Badge tone="slate" mono>{gradeName(row.gradeId)}</Badge>}
+            {gradeName(row.gradeId) && <span className="flex items-center gap-1.5">
+              <span>{gradeName(row.gradeId)}</span>
+              {gradeCode(row.gradeId) && gradeName(row.gradeId) !== gradeCode(row.gradeId) && <Badge tone="slate" mono>{gradeCode(row.gradeId)}</Badge>}
+            </span>}
             {inversionsOf(row).length > 0 && <AlertTriangle className="w-3 h-3 text-red-500" />}
           </div>
         </div>
@@ -441,7 +446,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const diffCols: Col<PriceListItemDiffRow>[] = [
     { key: 'title', header: 'المسمى الفوتري', render: (row) => <span className="font-semibold">{titleName(row.billing_title_id)}</span> },
-    { key: 'grade', header: 'الدرجة', render: (row) => <Badge tone="slate" mono>{gradeName(row.grade_id) || '—'}</Badge> },
+    { key: 'grade', header: 'الدرجة', render: (row) => <span className="flex items-center gap-1.5">{gradeName(row.grade_id) || '—'}{gradeCode(row.grade_id) && gradeName(row.grade_id) !== gradeCode(row.grade_id) && <Badge tone="slate" mono>{gradeCode(row.grade_id)}</Badge>}</span> },
     { key: 'class', header: 'صنف الساعة', render: (row) => HOUR_CLASS_LABEL_AR[row.hour_class] },
     {
       key: 'before', header: 'السعر قبل', numeric: true,
@@ -476,7 +481,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               value={contract?.id ?? ''}
               onChange={(e) => { setContractId(e.target.value); setSelectedListId(undefined); resetMatrix() }}
             >
-              {contracts.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}
+              {contracts.map((c) => <option key={c.id} value={c.id}>{client?.name_ar ?? 'عقد تجاري'} — {c.code}</option>)}
             </ControlSelect>
           </Control>
           <span className="mr-auto" />
@@ -514,7 +519,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Card
             title={
               <span className="flex items-center gap-2">
-                مصفوفة الأسعار — <Code>{selectedList?.code ?? '—'}</Code>
+                مصفوفة الأسعار — {client?.name_ar ?? 'قائمة أسعار'} <Code>{selectedList?.code ?? '—'}</Code>
                 <Badge tone="slate">مؤرَّخ بالسريان</Badge>
                 {locked && <Badge tone="slate"><Lock className="w-2.5 h-2.5" />مقفل</Badge>}
               </span>
@@ -608,7 +613,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     onChange={(e) => setAdderGradeId(e.target.value)}
                   >
                     <option value="">{!adderTitleId ? '—' : grades.isPending ? 'جارٍ التحميل…' : adderGrades.length === 0 ? 'لا درجات لهذا المسمى' : '— اختر درجة —'}</option>
-                    {adderGrades.map((g) => <option key={g.id} value={g.id}>{g.code}{g.name_ar ? ` — ${g.name_ar}` : ''}</option>)}
+                    {adderGrades.map((g) => <option key={g.id} value={g.id}>{g.name_ar ? `${g.name_ar} — ${g.code}` : g.code}</option>)}
                   </Select>
                 </Field>
                 <Button
